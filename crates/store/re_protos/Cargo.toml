@@ -39,7 +39,7 @@ arrow.workspace = true
 http.workspace = true
 itertools.workspace = true
 jiff.workspace = true
-lz4_flex.workspace = true
+lz4rip.workspace = true
 opentelemetry.workspace = true
 # For `json`, which transcodes through the embedded descriptor set.
 prost-reflect = { workspace = true, features = ["serde"] }

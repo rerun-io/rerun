@@ -77,7 +77,7 @@ mod app_id_injector;
 mod transport_to_app;
 
 pub mod external {
-    pub use lz4_flex;
+    pub use lz4rip;
 }
 
 pub use self::app_id_injector::{

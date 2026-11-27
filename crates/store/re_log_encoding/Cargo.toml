@@ -66,7 +66,7 @@ crossbeam.workspace = true
 futures.workspace = true
 itertools.workspace = true
 jiff.workspace = true
-lz4_flex = { workspace = true }
+lz4rip = { workspace = true }
 parking_lot.workspace = true
 quiver.workspace = true
 sha2.workspace = true

@@ -363,7 +363,7 @@ libc = "0.2.189"
 libloading = "0.8"
 linked-hash-map = { version = "0.5.6", default-features = false }
 log = "0.4.33"
-lz4_flex = "0.13.1"
+lz4rip = { version = "0.12.11", default-features = false, features = ["alloc"] }
 mcap = "0.25.0"
 memmap2 = "0.9.11"
 memory-stats = "1.2"

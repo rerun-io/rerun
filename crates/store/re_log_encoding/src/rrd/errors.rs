@@ -89,7 +89,7 @@ pub enum CodecError {
     MessagePayloadTooLarge { len: u64 },
 
     #[error("lz4 error: {0}")]
-    Lz4(#[from] lz4_flex::block::DecompressError),
+    Lz4(#[from] lz4rip::block::DecompressError),
 
     #[error(
         "Declared uncompressed size {declared} exceeds the {max} byte maximum for this payload"

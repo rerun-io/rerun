@@ -100,7 +100,7 @@ kurbo = { version = "0.13" }
 litemap = { version = "0.8", default-features = false, features = ["alloc"] }
 lock_api = { version = "0.4", features = ["arc_lock", "serde"] }
 log = { version = "0.4", default-features = false, features = ["release_max_level_debug", "std"] }
-lz4_flex = { version = "0.13" }
+lz4_flex = { version = "0.13", default-features = false, features = ["frame"] }
 matrixmultiply = { version = "0.3", default-features = false, features = ["cgemm", "threading"] }
 memchr = { version = "2" }
 mime_guess = { version = "2" }
@@ -265,7 +265,7 @@ kurbo = { version = "0.13" }
 litemap = { version = "0.8", default-features = false, features = ["alloc"] }
 lock_api = { version = "0.4", features = ["arc_lock", "serde"] }
 log = { version = "0.4", default-features = false, features = ["release_max_level_debug", "std"] }
-lz4_flex = { version = "0.13" }
+lz4_flex = { version = "0.13", default-features = false, features = ["frame"] }
 matrixmultiply = { version = "0.3", default-features = false, features = ["cgemm", "threading"] }
 memchr = { version = "2" }
 mime_guess = { version = "2" }

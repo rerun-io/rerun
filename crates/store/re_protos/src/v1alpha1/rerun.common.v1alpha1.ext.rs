@@ -1303,7 +1303,7 @@ pub fn compress_lz4_if_worthwhile(uncompressed: Vec<u8>) -> (Vec<u8>, Compressio
     re_tracing::profile_function!();
     let _span = tracing::trace_span!("lz4::compress").entered();
 
-    let compressed = lz4_flex::block::compress(&uncompressed);
+    let compressed = lz4rip::block::compress(&uncompressed);
 
     if (compressed.len() as u64) * 100
         <= (uncompressed.len() as u64) * MAX_LZ4_COMPRESSED_FRACTION_PERCENT
@@ -1356,7 +1356,7 @@ pub enum IpcDecodeError {
 
     /// The payload is not valid LZ4 block data, or decompresses to more than the declared size.
     #[error("LZ4 decompression failure: {0}")]
-    Lz4(#[from] lz4_flex::block::DecompressError),
+    Lz4(#[from] lz4rip::block::DecompressError),
 
     /// The declared uncompressed size passed the bound but exceeds `usize` (32-bit and wasm
     /// targets).
@@ -1431,7 +1431,7 @@ pub fn decompress_lz4_payload(
         uncompressed
     };
 
-    let actual = lz4_flex::block::decompress_into(payload, uncompressed.as_slice_mut())?;
+    let actual = lz4rip::block::decompress_into(payload, uncompressed.as_slice_mut())?;
     if actual != uncompressed_size {
         return Err(IpcDecodeError::UncompressedSizeMismatch {
             declared: uncompressed_size as _,
@@ -2058,7 +2058,7 @@ mod tests {
     fn lz4_payloads_decompress_into_aligned_buffers() {
         for len in [1, 15, 16, 17, 4096 + 3] {
             let uncompressed = vec![0xAB_u8; len];
-            let compressed = lz4_flex::block::compress(&uncompressed);
+            let compressed = lz4rip::block::compress(&uncompressed);
             let decompressed = decompress_lz4_payload(&compressed, len as u64).unwrap();
             assert_eq!(decompressed.as_slice(), uncompressed.as_slice());
             assert_eq!(decompressed.as_ptr().align_offset(align_of::<u128>()), 0);
@@ -2068,7 +2068,7 @@ mod tests {
     /// A payload that decompresses to fewer bytes than declared is rejected, not zero-padded.
     #[test]
     fn lz4_payload_decompressing_to_fewer_bytes_than_declared_is_rejected() {
-        let compressed = lz4_flex::block::compress(&[0xAB_u8; 64]);
+        let compressed = lz4rip::block::compress(&[0xAB_u8; 64]);
         let err = decompress_lz4_payload(&compressed, 65).unwrap_err();
         assert!(
             matches!(
