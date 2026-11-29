@@ -35,7 +35,7 @@ Click the agent button in the top right of the Viewer to open the experimental c
 
 [Watch the agent investigate the recordings](https://static.rerun.io/f28ec42d7e0f6423ee585b343fcf9b0d9321567a_agent_panel_find_anomalies.mp4).
 
-The native Viewer can run an installed coding agent. It supports Claude Code, Codex, Gemini CLI, GitHub Copilot CLI, OpenCode, Goose, and Cursor CLI. To use Claude Code or Codex in the panel, install Node.js as well.
+The native Viewer can run an installed coding agent. It supports Claude Code, Codex, Gemini CLI, GitHub Copilot CLI, OpenCode, Goose, and Cursor CLI. Claude Code and Codex also need Node.js installed, because the panel starts their [Agent Client Protocol](https://agentclientprotocol.com) adapters with `npx`.
 
 The panel connects your agent to Rerun’s tools and skills. The agent can edit files and run code. The panel defaults to auto mode for Claude Code and agent mode for Codex. You can change the mode in the panel.
 
