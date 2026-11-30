@@ -2875,8 +2875,9 @@ pub mod viewer_control_service_client {
         }
         /// One `egui_inspection` request/response exchange, driving the viewer's widgets directly.
         ///
-        /// The bodies are opaque to this service: `egui_mcp`'s UI tools (`click`, `widget_tree`,
-        /// `screenshot`, …) encode them, and the viewer's `egui_inspection` plugin services them.
+        /// The bodies are opaque to this service: the UI tools of `egui_inspection_tools` (`ui_click`,
+        /// `ui_widget_tree`, `ui_screenshot`, …) encode them, and the viewer's `egui_inspection` plugin
+        /// services them.
         pub async fn egui_inspect(
             &mut self,
             request: impl tonic::IntoRequest<super::EguiInspectRequest>,
@@ -2921,8 +2922,9 @@ pub mod viewer_control_service_server {
         ) -> std::result::Result<tonic::Response<super::ViewerControlResponse>, tonic::Status>;
         /// One `egui_inspection` request/response exchange, driving the viewer's widgets directly.
         ///
-        /// The bodies are opaque to this service: `egui_mcp`'s UI tools (`click`, `widget_tree`,
-        /// `screenshot`, …) encode them, and the viewer's `egui_inspection` plugin services them.
+        /// The bodies are opaque to this service: the UI tools of `egui_inspection_tools` (`ui_click`,
+        /// `ui_widget_tree`, `ui_screenshot`, …) encode them, and the viewer's `egui_inspection` plugin
+        /// services them.
         async fn egui_inspect(
             &self,
             request: tonic::Request<super::EguiInspectRequest>,

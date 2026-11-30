@@ -12,7 +12,7 @@ https://vimeo.com/983024799?autoplay=1&loop=1&autopause=0&background=1&muted=1&r
 
 ## Background
 
-LeRobot is a project by huggingface that aims to provide models, datasets and tools for real-world robotics in PyTorch. This example shows how one can train a model on the [pusht-dataset](https://huggingface.co/datAsets/lerobot/pusht) and visualize it's progress using rerun.
+LeRobot is a project by huggingface that aims to provide models, datasets and tools for real-world robotics in PyTorch. This example shows how one can train a model on the [pusht-dataset](https://huggingface.co/datasets/lerobot/pusht) and visualize it's progress using rerun.
 
 ## Run the code
 
