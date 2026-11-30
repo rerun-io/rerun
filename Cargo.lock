@@ -11808,7 +11808,6 @@ dependencies = [
 name = "re_view_bar_chart"
 version = "0.45.0-alpha.1+dev"
 dependencies = [
- "ahash",
  "arrow",
  "egui",
  "egui_plot",

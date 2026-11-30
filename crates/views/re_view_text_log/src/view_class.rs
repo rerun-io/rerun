@@ -225,10 +225,10 @@ Filter message types and toggle column visibility in a selection panel.",
                     TextLogScroll::Top(row) => (row, egui::Align::TOP),
                 });
 
+            let view_ctx = self.view_context(ctx, query.view_id, state, query.space_origin);
             let visible_rows = table_ui(
-                ctx,
+                &view_ctx,
                 ui,
-                query.view_id,
                 &timeline_columns,
                 &columns,
                 **monospace_body,
@@ -254,15 +254,15 @@ fn table_id_salt(view_id: ViewId) -> impl egui::AsIdSalt {
 /// `scroll_to_row` indicates how far down we want to scroll in terms of logical rows,
 /// as opposed to a scroll offset in points, which `egui_table` computes from it.
 fn table_ui(
-    ctx: &ViewerContext<'_>,
+    view_ctx: &ViewContext<'_>,
     ui: &mut egui::Ui,
-    view_id: ViewId,
     timeline_columns: &[TimelineColumn],
     columns: &[TextLogColumn],
     monospace_body: bool,
     visualizer_output: &TextLogEntries,
     scroll_to_row: Option<(usize, egui::Align)>,
 ) -> Option<Range<usize>> {
+    let ctx = view_ctx.viewer_ctx;
     let tokens = ui.tokens();
     let table_style = TableStyle::Dense;
 
@@ -311,7 +311,7 @@ fn table_ui(
 
     let num_rows = visualizer_output.navigation.index.len() as u64;
     let mut delegate = TextLogTableDelegate {
-        ctx,
+        view_ctx,
         table_style,
         row_height: tokens.table_row_height(table_style),
         column_kinds: &column_kinds,
@@ -327,7 +327,7 @@ fn table_ui(
     apply_table_style_fixes(ui.style_mut());
 
     let mut table = egui_table::Table::new()
-        .id_salt(table_id_salt(view_id))
+        .id_salt(table_id_salt(view_ctx.view_id))
         .columns(table_columns)
         .headers(vec![egui_table::HeaderRow::new(
             tokens.table_header_height(),
@@ -348,7 +348,7 @@ enum ColumnKind {
 }
 
 struct TextLogTableDelegate<'a> {
-    ctx: &'a ViewerContext<'a>,
+    view_ctx: &'a ViewContext<'a>,
     table_style: TableStyle,
     row_height: f32,
     column_kinds: &'a [ColumnKind],
@@ -374,7 +374,7 @@ impl egui_table::TableDelegate for TextLogTableDelegate<'_> {
         header_ui(ui, self.table_style, is_last, |ui| {
             match &self.column_kinds[col_nr] {
                 ColumnKind::Timeline(timeline) => {
-                    timeline_button(&self.ctx.app_ctx, ui, timeline);
+                    timeline_button(&self.view_ctx.viewer_ctx.app_ctx, ui, timeline);
                 }
                 ColumnKind::Kind(kind) => {
                     ui.strong(kind.name());
@@ -401,13 +401,21 @@ impl egui_table::TableDelegate for TextLogTableDelegate<'_> {
                 ColumnKind::Timeline(timeline) => {
                     ui.set_truncate_style();
                     if let Some(row_time) = entry.timepoint.get(timeline) {
-                        item_ui::time_button(self.ctx, ui, timeline, TimeInt::from(row_time));
+                        item_ui::time_button(
+                            self.view_ctx.viewer_ctx,
+                            ui,
+                            timeline,
+                            TimeInt::from(row_time),
+                        );
                     }
                 }
                 ColumnKind::Kind(bp_encodings::TextLogColumnKind::EntityPath) => {
                     ui.set_truncate_style();
                     item_ui::entity_path_button(
-                        &self.ctx.active_recording_store_view_context(),
+                        &self
+                            .view_ctx
+                            .viewer_ctx
+                            .active_recording_store_view_context(),
                         ui,
                         None,
                         &entry.entity_path,
@@ -441,7 +449,10 @@ impl egui_table::TableDelegate for TextLogTableDelegate<'_> {
                         text = text.color(color);
                     }
 
-                    ui.label(text).on_hover_text(body);
+                    let response = ui.label(text);
+                    self.view_ctx.show_view_tooltip_for(&response, || {
+                        response.clone().on_hover_text(body);
+                    });
                 }
             }
         });

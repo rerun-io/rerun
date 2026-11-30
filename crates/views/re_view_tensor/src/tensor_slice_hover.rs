@@ -31,22 +31,22 @@ pub fn tensor_slice_hover_ui(
     };
 
     let center_texel = texel.map(i64::from);
-    paint_zoomed_texture_region_outline(
-        ui.ctx(),
-        ui.clip_rect().intersect(response.rect),
-        egui::vec2(width as f32, height as f32),
-        center_texel,
-        image_rect,
-    );
 
     // One hovered slice per view and no GPU readback, so a fixed index is safe.
     let interaction_id = TextureInteractionId {
         entity_path: &tensor_view.entity_path,
         interaction_idx: 0,
     };
-    response
-        .on_hover_cursor(egui::CursorIcon::Crosshair)
-        .on_hover_ui_at_pointer(|ui| {
+    let response = response.on_hover_cursor(egui::CursorIcon::Crosshair);
+    ctx.show_view_tooltip(|| {
+        paint_zoomed_texture_region_outline(
+            ui.ctx(),
+            ui.clip_rect().intersect(response.rect),
+            egui::vec2(width as f32, height as f32),
+            center_texel,
+            image_rect,
+        );
+        response.on_hover_ui_at_pointer(|ui| {
             ui.horizontal(|ui| {
                 zoomed_texture_region_ui(
                     ctx.render_ctx(),
@@ -59,6 +59,7 @@ pub fn tensor_slice_hover_ui(
                 );
             });
         });
+    });
 }
 
 /// Texel of a `[width, height]` texture under `pointer`, clamped to the texture.

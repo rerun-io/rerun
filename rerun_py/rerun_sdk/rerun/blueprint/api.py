@@ -71,6 +71,7 @@ class View:
         name: Utf8Like | None,
         visible: BoolLike | None = None,
         titlebar: BoolLike | None = None,
+        tooltips: BoolLike | None = None,
         properties: dict[str, AsComponents] | None = None,
         defaults: Iterable[AsComponents | Iterable[DescribedComponentBatch]] | None = None,
         overrides: Mapping[EntityPathLike, VisualizerLike | Iterable[VisualizerLike]] | None = None,
@@ -99,6 +100,12 @@ class View:
             Whether this view shows its title bar.
 
             The title bar is always shown when the view shares a tab container with other views.
+
+            Defaults to true if not specified.
+        tooltips:
+            Whether this view shows tooltips for the data under the pointer.
+
+            Hovering still highlights the data in this view and in the rest of the viewer.
 
             Defaults to true if not specified.
         properties
@@ -130,6 +137,7 @@ class View:
         self.contents = contents
         self.visible = visible
         self.titlebar = titlebar
+        self.tooltips = tooltips
         self.properties = properties if properties is not None else {}
         self.defaults = list(defaults) if defaults is not None else []
         self.visualizer_overrides = dict(overrides.items()) if overrides is not None else {}
@@ -190,6 +198,7 @@ class View:
             space_origin=self.origin,
             visible=self.visible,
             titlebar=self.titlebar,
+            tooltips=self.tooltips,
         )
 
         stream.log(self.blueprint_path(), arch)

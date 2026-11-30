@@ -6358,6 +6358,13 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         docstring_md: "Whether this view shows its title bar.\n\nThe title bar is always shown when the view shares a tab container with other views.\n\nDefaults to true if not specified.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
+                    ArchetypeFieldReflection {
+                        name: "tooltips",
+                        display_name: "Tooltips",
+                        component_type: "rerun.blueprint.components.Enabled".into(),
+                        docstring_md: "Whether this view shows tooltips for the data under the pointer.\n\nHovering still highlights the data in this view and in the rest of the viewer.\n\nDefaults to true if not specified.",
+                        flags: ArchetypeFieldFlags::UI_EDITABLE,
+                    },
                 ],
             },
         ),

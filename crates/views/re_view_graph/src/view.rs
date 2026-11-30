@@ -221,7 +221,11 @@ impl ViewClass for GraphView {
 
         // Perform all layout-related tasks.
         let request = LayoutRequest::from_graphs(graphs.iter());
-        let layout = state.layout_state.get(request, params);
+        state.layout_state.update_layout(request, params);
+        let view_ctx = self.view_context(ctx, query.view_id, state, query.space_origin);
+        let Some(layout) = state.layout_state.layout() else {
+            return Ok(Default::default());
+        };
 
         let mut scene_rect = egui::Rect::from(rect_in_scene);
         let scene_rect_ref = scene_rect;
@@ -242,7 +246,7 @@ impl ViewClass for GraphView {
                 for graph in &graphs {
                     draw_graph(
                         ui,
-                        &ctx.active_recording_store_view_context(),
+                        &view_ctx,
                         graph,
                         layout,
                         query,

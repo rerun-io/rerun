@@ -7,7 +7,7 @@ use re_test_context::TestContext;
 use re_test_context::external::egui_kittest::{SnapshotResults, kittest::Queryable as _};
 use re_test_viewport::TestContextExt as _;
 use re_view_time_series::TimeSeriesView;
-use re_viewer_context::{BlueprintContext as _, ViewClass as _};
+use re_viewer_context::{BlueprintContext as _, ViewClass as _, ViewId};
 use re_viewport_blueprint::{ViewBlueprint, ViewProperty};
 
 #[test]
@@ -19,7 +19,59 @@ fn test_tooltips() {
     }
 }
 
+/// With the view's tooltips turned off, hovering a series shows no tooltip.
+#[test]
+fn test_tooltips_disabled() {
+    let (test_context, view_id) = setup_series(TooltipMode::All, false);
+
+    let size = egui::vec2(500.0, 300.0);
+    let mut harness = test_context
+        .setup_kittest_for_rendering_ui(size)
+        .build_ui(|ui| test_context.run_with_single_view(ui, view_id));
+
+    harness.hover_at(egui::pos2(size.x * 0.43, size.y * 0.51));
+    harness.run();
+
+    assert!(
+        harness.query_by_label_contains("… and 2 more").is_none(),
+        "the view should show no tooltip when its tooltips are off"
+    );
+}
+
 fn test_tooltip_mode(tooltip_mode: TooltipMode, snapshot_results: &mut SnapshotResults) {
+    let (test_context, view_id) = setup_series(tooltip_mode, true);
+
+    let size = egui::vec2(500.0, 300.0);
+    let mut harness = test_context
+        .setup_kittest_for_rendering_ui(size)
+        .build_ui(|ui| test_context.run_with_single_view(ui, view_id));
+
+    harness.hover_at(egui::pos2(size.x * 0.43, size.y * 0.51));
+    harness.run();
+
+    let snapshot_name = match tooltip_mode {
+        TooltipMode::Nearest => "tooltip_nearest",
+        TooltipMode::All => "tooltip_all",
+    };
+    snapshot_results.add(harness.try_snapshot(snapshot_name));
+
+    let omitted_series_label = harness.query_by_label_contains("… and 2 more");
+    match tooltip_mode {
+        TooltipMode::Nearest => {
+            assert!(
+                omitted_series_label.is_none(),
+                "the nearest tooltip should only show the hovered series"
+            );
+        }
+        TooltipMode::All => assert!(
+            omitted_series_label.is_some(),
+            "the shared tooltip should cap its visible rows and report omitted series"
+        ),
+    }
+}
+
+/// Logs the series and adds a time series view with the legend hidden.
+fn setup_series(tooltip_mode: TooltipMode, tooltips: bool) -> (TestContext, ViewId) {
     let mut test_context = TestContext::new_with_view_class::<TimeSeriesView>();
     let timeline = test_context
         .active_timeline()
@@ -65,7 +117,8 @@ fn test_tooltip_mode(tooltip_mode: TooltipMode, snapshot_results: &mut SnapshotR
     }
 
     let view_id = test_context.setup_viewport_blueprint(|ctx, blueprint| {
-        let view = ViewBlueprint::new_with_root_wildcard(TimeSeriesView::identifier());
+        let mut view = ViewBlueprint::new_with_root_wildcard(TimeSeriesView::identifier());
+        view.tooltips = tooltips;
         let interaction = ViewProperty::from_archetype_for_view::<PlotInteraction>(ctx, view.id);
         ctx.save_blueprint_archetype(
             interaction.blueprint_store_path,
@@ -81,31 +134,5 @@ fn test_tooltip_mode(tooltip_mode: TooltipMode, snapshot_results: &mut SnapshotR
         blueprint.add_view_at_root(view)
     });
 
-    let size = egui::vec2(500.0, 300.0);
-    let mut harness = test_context
-        .setup_kittest_for_rendering_ui(size)
-        .build_ui(|ui| test_context.run_with_single_view(ui, view_id));
-
-    harness.hover_at(egui::pos2(size.x * 0.43, size.y * 0.51));
-    harness.run();
-
-    let snapshot_name = match tooltip_mode {
-        TooltipMode::Nearest => "tooltip_nearest",
-        TooltipMode::All => "tooltip_all",
-    };
-    snapshot_results.add(harness.try_snapshot(snapshot_name));
-
-    let omitted_series_label = harness.query_by_label_contains("… and 2 more");
-    match tooltip_mode {
-        TooltipMode::Nearest => {
-            assert!(
-                omitted_series_label.is_none(),
-                "the nearest tooltip should only show the hovered series"
-            );
-        }
-        TooltipMode::All => assert!(
-            omitted_series_label.is_some(),
-            "the shared tooltip should cap its visible rows and report omitted series"
-        ),
-    }
+    (test_context, view_id)
 }

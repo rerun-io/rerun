@@ -59,6 +59,7 @@ fn init_method(reporter: &Reporter, objects: &Objects, obj: &Object) -> String {
     name: Utf8Like | None = None,
     visible: encodings.BoolLike | None = None,
     titlebar: encodings.BoolLike | None = None,
+    tooltips: encodings.BoolLike | None = None,
     defaults: Iterable[AsComponents | Iterable[DescribedComponentBatch]] | None = None,
     overrides: Mapping[EntityPathLike, VisualizerLike | Iterable[VisualizerLike]] | None = None,
     "#
@@ -122,22 +123,27 @@ See [rerun.blueprint.archetypes.ViewContents][]."
                 .to_owned(),
         ),
         ("name", "The display name of the view.".to_owned()),
-        (
-            "visible",
-            "Whether this view is visible.
+    ];
 
-Defaults to true if not specified."
-                .to_owned(),
-        ),
-        (
-            "titlebar",
-            "Whether this view shows its title bar.
+    let view_blueprint = &objects["rerun.blueprint.archetypes.ViewBlueprint"];
+    for name in ["visible", "titlebar", "tooltips"] {
+        let Some(field) = view_blueprint
+            .fields
+            .iter()
+            .find(|field| field.name == name)
+        else {
+            reporter.error(
+                &view_blueprint.virtpath,
+                &view_blueprint.fqname,
+                format!("Missing field {name}"),
+            );
+            continue;
+        };
+        let doc_content = field.docs.lines_for(reporter, objects, Target::Python);
+        parameter_docs.push((&field.name, doc_content.join("\n")));
+    }
 
-The title bar is always shown when the view shares a tab container with other views.
-
-Defaults to true if not specified."
-                .to_owned(),
-        ),
+    parameter_docs.extend([
         (
             "defaults",
             "List of archetypes or (described) component batches to add to the view.
@@ -160,7 +166,8 @@ Important note: the path must be a fully qualified entity path starting at the r
 do not yet support `$origin` relative paths or glob expressions.
 This will be addressed in <https://github.com/rerun-io/rerun/issues/6673>.
 ".to_owned(),)
-    ];
+    ]);
+
     for field in &obj.fields {
         let doc_content = field.docs.lines_for(reporter, objects, Target::Python);
         if doc_content.is_empty() {
@@ -225,7 +232,7 @@ This will be addressed in <https://github.com/rerun-io/rerun/issues/6673>.
     }
     code.push_indented(
         1,
-        format!(r#"super().__init__(class_identifier="{identifier}", origin=origin, contents=contents, name=name, visible=visible, titlebar=titlebar, properties=properties, defaults=defaults, overrides=overrides)"#),
+        format!(r#"super().__init__(class_identifier="{identifier}", origin=origin, contents=contents, name=name, visible=visible, titlebar=titlebar, tooltips=tooltips, properties=properties, defaults=defaults, overrides=overrides)"#),
         1,
     );
 

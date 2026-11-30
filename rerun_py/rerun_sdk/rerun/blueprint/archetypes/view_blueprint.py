@@ -38,6 +38,7 @@ class ViewBlueprint(Archetype):
         space_origin: encodings.EntityPathLike | None = None,
         visible: encodings.BoolLike | None = None,
         titlebar: encodings.BoolLike | None = None,
+        tooltips: encodings.BoolLike | None = None,
     ) -> None:
         """
         Create a new instance of the ViewBlueprint archetype.
@@ -68,6 +69,12 @@ class ViewBlueprint(Archetype):
             The title bar is always shown when the view shares a tab container with other views.
 
             Defaults to true if not specified.
+        tooltips:
+            Whether this view shows tooltips for the data under the pointer.
+
+            Hovering still highlights the data in this view and in the rest of the viewer.
+
+            Defaults to true if not specified.
 
         """
 
@@ -79,6 +86,7 @@ class ViewBlueprint(Archetype):
                 space_origin=space_origin,
                 visible=visible,
                 titlebar=titlebar,
+                tooltips=tooltips,
             )
             return
         self.__attrs_clear__()
@@ -91,6 +99,7 @@ class ViewBlueprint(Archetype):
             space_origin=None,
             visible=None,
             titlebar=None,
+            tooltips=None,
         )
 
     @classmethod
@@ -110,6 +119,7 @@ class ViewBlueprint(Archetype):
         space_origin: encodings.EntityPathLike | None = None,
         visible: encodings.BoolLike | None = None,
         titlebar: encodings.BoolLike | None = None,
+        tooltips: encodings.BoolLike | None = None,
     ) -> ViewBlueprint:
         """
         Update only some specific fields of a `ViewBlueprint`.
@@ -142,6 +152,12 @@ class ViewBlueprint(Archetype):
             The title bar is always shown when the view shares a tab container with other views.
 
             Defaults to true if not specified.
+        tooltips:
+            Whether this view shows tooltips for the data under the pointer.
+
+            Hovering still highlights the data in this view and in the rest of the viewer.
+
+            Defaults to true if not specified.
 
         """
 
@@ -153,6 +169,7 @@ class ViewBlueprint(Archetype):
                 "space_origin": space_origin,
                 "visible": visible,
                 "titlebar": titlebar,
+                "tooltips": tooltips,
             }
 
             if clear_unset:
@@ -205,6 +222,14 @@ class ViewBlueprint(Archetype):
     def descriptor_titlebar() -> ComponentDescriptor:
         return ComponentDescriptor(
             "ViewBlueprint:titlebar",
+            archetype=ViewBlueprint.NAME,
+            component_type=blueprint_components.EnabledBatch._COMPONENT_TYPE,
+        )
+
+    @staticmethod
+    def descriptor_tooltips() -> ComponentDescriptor:
+        return ComponentDescriptor(
+            "ViewBlueprint:tooltips",
             archetype=ViewBlueprint.NAME,
             component_type=blueprint_components.EnabledBatch._COMPONENT_TYPE,
         )
@@ -263,6 +288,19 @@ class ViewBlueprint(Archetype):
     # Whether this view shows its title bar.
     #
     # The title bar is always shown when the view shares a tab container with other views.
+    #
+    # Defaults to true if not specified.
+    #
+    # (Docstring intentionally commented out to hide this field from the docs)
+
+    tooltips: blueprint_components.EnabledBatch | None = field(
+        metadata={"component": True},
+        default=None,
+        converter=blueprint_components.EnabledBatch._converter,  # type: ignore[misc]
+    )
+    # Whether this view shows tooltips for the data under the pointer.
+    #
+    # Hovering still highlights the data in this view and in the rest of the viewer.
     #
     # Defaults to true if not specified.
     #
