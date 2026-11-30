@@ -193,7 +193,11 @@ The default is `RDF`: +X is right, +Y is down, and +Z is forward.
 Changing `camera_xyz` reorients the camera frustum, projected depth data, and the projection of 3D content into the camera view.
 See the [`Pinhole` reference](../../reference/types/archetypes/pinhole.md) for an example with a non-default camera orientation.
 
-For 2D spaces and other entities, view coordinates currently have no effect ([#1387](https://github.com/rerun-io/rerun/issues/1387)).
+For a 2D view, [`SpatialInformation.axes`](../../reference/types/views/spatial2d_view.md) sets whether X points left or right and whether Y points up or down on screen.
+By default, the view uses a `ViewCoordinates` logged on the entity of its target frame.
+For example, `rr.log("plot", rr.ViewCoordinates.RUB, static=True)` makes +Y point up in a 2D view with origin `plot`.
+The view doesn't search parent entities.
+If there is no `ViewCoordinates`, or X doesn't point left or right or Y doesn't point up or down, X points right and Y points down, like image coordinates.
 
 ### Pose transforms
 

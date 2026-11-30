@@ -54,6 +54,7 @@ pub fn tensor_slice_hover_ui(
                     texture,
                     &interaction_id,
                     center_texel,
+                    re_mirror::Mirror::NONE,
                     &|ui| element_value_ui(ui, tensor, &index),
                 );
             });

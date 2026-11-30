@@ -406,6 +406,7 @@ fn create_view_builder(
             },
             // No transform after view/projection needed.
             viewport_transformation: re_renderer::RectTransform::IDENTITY,
+            mirror: re_mirror::Mirror::NONE,
             pixels_per_point,
             outline_config: highlights
                 .any_outlines()

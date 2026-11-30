@@ -8,6 +8,7 @@ struct CompositeUniformBuffer {
     outline_color_layer_b: vec4f,
     outline_radius_pixel: f32,
     blend_with_background: u32,
+    mirror: vec2u,
 };
 @group(1) @binding(0)
 var<uniform> uniforms: CompositeUniformBuffer;
@@ -21,12 +22,13 @@ var outline_voronoi_texture: texture_2d<f32>;
 @fragment
 fn main(in: FragmentInput) -> @location(0) vec4f {
     let resolution = vec2f(textureDimensions(color_texture).xy);
-    let pixel_coordinates = floor(resolution * in.texcoord);
+    let texcoord = select(in.texcoord, vec2f(1.0) - in.texcoord, uniforms.mirror != vec2u(0u));
+    let pixel_coordinates = floor(resolution * texcoord);
 
     // Note that we can't use a simple textureLoad using @builtin(position) here despite the lack of filtering.
     // The issue is that positions provided by @builtin(position) are not dependent on the set viewport,
     // but are about the location of the texel in the target texture.
-    var color = textureSample(color_texture, nearest_sampler_clamped, in.texcoord);
+    var color = textureSample(color_texture, nearest_sampler_clamped, texcoord);
 
 
     // `blend_with_background` is a tristate (see `BlendWithBackground` in `view_builder.rs`):
@@ -50,7 +52,7 @@ fn main(in: FragmentInput) -> @location(0) vec4f {
 
     // Outlines
     {
-        let closest_positions = textureSample(outline_voronoi_texture, nearest_sampler_clamped, in.texcoord);
+        let closest_positions = textureSample(outline_voronoi_texture, nearest_sampler_clamped, texcoord);
 
         let distance_pixel_a = distance(pixel_coordinates, closest_positions.xy);
         let distance_pixel_b = distance(pixel_coordinates, closest_positions.zw);

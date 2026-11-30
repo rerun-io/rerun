@@ -80,6 +80,8 @@ pub struct PickingContext {
     /// Transforms ui coordinates to "ui-camera-plane-coordinates"
     /// Ui camera plane coordinates are ui coordinates that have been panned and zoomed.
     ///
+    /// Its scale is negative along the axes on which the view is shown mirrored.
+    ///
     /// See also [`Self::pointer_in_camera_plane`].
     pub camera_plane_from_ui: egui::emath::RectTransform,
 
@@ -105,15 +107,30 @@ impl PickingContext {
         let pointer_in_camera_plane = camera_plane_from_ui.transform_pos(pointer_in_ui);
         let pointer_in_camera_plane =
             glam::vec2(pointer_in_camera_plane.x, pointer_in_camera_plane.y);
-        let pointer_in_pixel =
-            (pointer_in_ui - camera_plane_from_ui.from().left_top()) * pixels_per_point;
+
+        // The renderer draws an unflipped image and the compositor flips it along the mirrored
+        // axes, so the pointer is flipped the same way within the canvas.
+        let mirror = re_mirror::Mirror::from_transform(&camera_plane_from_ui);
+        let ui_rect = *camera_plane_from_ui.from();
+        let mut pointer_in_pixel = (pointer_in_ui - ui_rect.left_top()) * pixels_per_point;
+        let [canvas_width, canvas_height] =
+            re_viewer_context::gpu_bridge::viewport_resolution_in_pixels(ui_rect, pixels_per_point);
+        if mirror.x {
+            pointer_in_pixel.x = canvas_width as f32 - pointer_in_pixel.x;
+        }
+        if mirror.y {
+            pointer_in_pixel.y = canvas_height as f32 - pointer_in_pixel.y;
+        }
+
+        // The ray is computed in the unflipped image that the renderer draws.
+        let camera_plane_rect = mirror.flip_rect(*camera_plane_from_ui.to());
 
         Self {
             pointer_in_camera_plane,
             pointer_in_pixel: glam::vec2(pointer_in_pixel.x, pointer_in_pixel.y),
             pointer_in_ui: glam::vec2(pointer_in_ui.x, pointer_in_ui.y),
             camera_plane_from_ui,
-            ray_in_world: eye.picking_ray(*camera_plane_from_ui.to(), pointer_in_camera_plane),
+            ray_in_world: eye.picking_ray(camera_plane_rect, pointer_in_camera_plane),
         }
     }
 

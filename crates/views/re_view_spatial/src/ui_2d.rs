@@ -3,6 +3,7 @@ use egui::{Align2, Pos2, Rect, Shape, pos2, vec2};
 use re_chunk_store::MissingChunkReporter;
 use re_log::ResultExt as _;
 use re_math::IsoTransform;
+use re_mirror::Mirror;
 use re_plot::RulersLayout;
 use re_renderer::LineDrawableBuilder;
 use re_renderer::view_builder::{TargetConfiguration, ViewBuilder};
@@ -10,14 +11,15 @@ use re_sdk_types::blueprint::archetypes::{
     Background, NearClipPlane, Rulers, SpatialInformation, VisualBounds2D,
 };
 use re_sdk_types::blueprint::components::{self as blueprint_components, Enabled};
-use re_sdk_types::components::{Name, Visible};
+use re_sdk_types::components::{Name, ViewCoordinates, Visible};
+use re_sdk_types::encodings::ViewDir;
 use re_sdk_types::{Archetype as _, archetypes};
-use re_tf::TransformFrameIdHash;
-use re_ui::{ContextExt as _, Help, MouseButtonText, icons};
+use re_tf::{TransformFrameIdHash, image_view_coordinates};
+use re_ui::{ContextExt as _, Help, MouseButtonText, UiExt as _, icons};
 use re_view::controls::DRAG_PAN2D_BUTTON;
 use re_viewer_context::{
     ItemContext, QueryContext, ViewClassExt as _, ViewContext, ViewQuery, ViewSystemExecutionError,
-    ViewerContext, gpu_bridge, typed_fallback_for,
+    ViewerContext, ViewerDiagnostic, ViewerReportSeverity, gpu_bridge, typed_fallback_for,
 };
 use re_viewport_blueprint::ViewProperty;
 
@@ -25,7 +27,9 @@ use super::eye::Eye;
 use super::ui::{create_labels, draw_bounding_boxes, draw_origin_axes};
 use crate::SpaceKind;
 use crate::contexts::TransformTreeContext;
-use crate::ui::{ScreenSpace2D, SpatialViewState};
+use crate::ui::{
+    ScreenSpace2D, SpatialViewState, transform_rect_unmirrored, validate_view_coordinates,
+};
 use crate::visualizers::{Axes, collect_ui_labels};
 use crate::{Pinhole, SpatialView2D};
 // ---
@@ -55,6 +59,7 @@ fn ui_from_scene(
     response: &egui::Response,
     view_state: &mut SpatialViewState,
     bounds_property: &ViewProperty,
+    mirror: Mirror,
 ) -> RectTransform {
     let bounds: blueprint_components::VisualBounds2D = bounds_property
         .component_or_fallback(ctx, VisualBounds2D::descriptor_range().component)
@@ -76,7 +81,130 @@ fn ui_from_scene(
         bounds,
         re_view::VisualBoundsFit::Letterbox,
         content_size,
+        mirror,
     )
+}
+
+/// Validates the view coordinates of a 2D view, and overwrites them with image coordinates if
+/// X does not point left or right, or Y does not point up or down.
+pub fn view_coordinates_validator_2d(
+    coordinates: &mut ViewCoordinates,
+) -> Option<ViewerDiagnostic> {
+    if is_valid_view_coordinates_2d(*coordinates) {
+        return None;
+    }
+
+    let invalid = *coordinates;
+    *coordinates = image_view_coordinates();
+    Some(ViewerDiagnostic {
+        severity: ViewerReportSeverity::Error,
+        summary: "Invalid view coordinates for a 2D view".to_owned(),
+        details: Some(format!(
+            "In a 2D view, X points left or right and Y points up or down (found {}).\n\
+                Falling back to the default ({}).",
+            invalid.describe(),
+            coordinates.describe()
+        )),
+    })
+}
+
+/// Returns whether X points left or right and Y points up or down.
+pub fn is_valid_view_coordinates_2d(coordinates: ViewCoordinates) -> bool {
+    let [x, y, _] = *coordinates.0;
+    matches!(x, ViewDir::Left | ViewDir::Right) && matches!(y, ViewDir::Up | ViewDir::Down)
+}
+
+/// Returns which axes a 2D view with these view coordinates mirrors, compared to image
+/// coordinates where X points right and Y points down.
+fn mirrored_axes(coordinates: ViewCoordinates) -> Mirror {
+    let [x, y, _] = *coordinates.0;
+    Mirror::new(egui::Vec2b::new(x == ViewDir::Left, y == ViewDir::Up))
+}
+
+/// The view coordinates a 2D view offers in its selection panel, each with the kind of data
+/// that commonly uses it.
+///
+/// Z is chosen so that each system is right-handed. A 2D view ignores Z.
+const VIEW_COORDINATES_2D: [(ViewCoordinates, Option<&str>); 4] = {
+    use ViewDir::{Back, Down, Forward, Left, Right, Up};
+    [
+        (ViewCoordinates::new(Right, Down, Forward), Some("Images")),
+        (ViewCoordinates::new(Right, Up, Back), Some("Plots")),
+        (ViewCoordinates::new(Left, Down, Back), None),
+        (ViewCoordinates::new(Left, Up, Forward), None),
+    ]
+};
+
+/// Describes the X and Y directions of `coordinates`, e.g. "X right, Y down".
+fn describe_view_coordinates_2d(coordinates: ViewCoordinates) -> String {
+    let [x, y, _] = *coordinates.0;
+    format!(
+        "X {}, Y {}",
+        x.long().to_lowercase(),
+        y.long().to_lowercase()
+    )
+}
+
+/// Drop-down over the four valid 2D view coordinates, for the `axes` of [`SpatialInformation`].
+fn view_coordinates_2d_ui(ctx: &ViewContext<'_>, ui: &mut egui::Ui, property: &ViewProperty) {
+    let Ok(current) = property.component_or_fallback::<ViewCoordinates>(
+        ctx,
+        SpatialInformation::descriptor_axes().component,
+    ) else {
+        ui.error_label("Failed to query axes component");
+        return;
+    };
+
+    let [current_x, current_y, _] = *current.0;
+    let is_current = |option: ViewCoordinates| {
+        let [x, y, _] = *option.0;
+        x == current_x && y == current_y
+    };
+    let selected_text = if VIEW_COORDINATES_2D.iter().any(|(c, _)| is_current(*c)) {
+        describe_view_coordinates_2d(current)
+    } else {
+        "Invalid".to_owned()
+    };
+
+    let mut selected = None;
+    egui::ComboBox::from_id_salt(("viewcoordinates_2d", ctx.view_id))
+        .selected_text(selected_text)
+        .show_ui(ui, |ui| {
+            for (option, used_by) in VIEW_COORDINATES_2D {
+                let mut item = re_ui::ComboItem::new(describe_view_coordinates_2d(option))
+                    .selected(is_current(option));
+                if let Some(used_by) = used_by {
+                    item = item.value(egui::RichText::new(used_by).color(ui.tokens().text_subdued));
+                }
+                if ui.add(item).clicked() {
+                    selected = Some(option);
+                }
+            }
+        });
+
+    if let Some(selected) = selected
+        && !is_current(selected)
+    {
+        property.save_blueprint_component(
+            ctx.viewer_ctx,
+            &SpatialInformation::descriptor_axes(),
+            &selected,
+        );
+    }
+}
+
+/// Shows the [`SpatialInformation`] view property of a 2D view, with an `axes` editor that only
+/// offers directions a 2D view supports.
+pub fn spatial_information_ui_2d(ctx: &ViewContext<'_>, ui: &mut egui::Ui) {
+    let property = ViewProperty::from_archetype::<SpatialInformation>(ctx);
+    re_view::view_property_ui_with_custom_editors::<SpatialInformation>(
+        ctx,
+        ui,
+        &[re_view::CustomComponentEditor {
+            component: SpatialInformation::descriptor_axes().component,
+            editor: &|ui| view_coordinates_2d_ui(ctx, ui, &property),
+        }],
+    );
 }
 
 pub fn help(os: egui::os::OperatingSystem) -> Help {
@@ -143,7 +271,16 @@ impl SpatialView2D {
                     }
                 });
 
+        let mut view_ui_output = re_viewer_context::ViewClassUiOutput::default();
+
         let view_ctx = self.view_context(ctx, query.view_id, state, query.space_origin);
+
+        let (view_coordinates, report) =
+            validate_view_coordinates(&view_ctx, view_coordinates_validator_2d)?;
+        if let Some(report) = report {
+            view_ui_output = view_ui_output.with_report(report);
+        }
+        let mirror = mirrored_axes(view_coordinates);
 
         let rulers = {
             let property = ViewProperty::from_archetype::<Rulers>(&view_ctx);
@@ -164,6 +301,7 @@ impl SpatialView2D {
                     ui.make_persistent_id(("rulers", query.view_id)),
                     name_x.as_str(),
                     name_y.as_str(),
+                    mirror,
                 ))
             } else {
                 None
@@ -185,8 +323,13 @@ impl SpatialView2D {
         // Convert ui coordinates to/from scene coordinates.
         let ui_from_scene = {
             let mut new_state = state.clone();
-            let ui_from_scene =
-                ui_from_scene(&view_ctx, &response, &mut new_state, &bounds_property);
+            let ui_from_scene = ui_from_scene(
+                &view_ctx,
+                &response,
+                &mut new_state,
+                &bounds_property,
+                mirror,
+            );
 
             *state = new_state;
 
@@ -196,9 +339,10 @@ impl SpatialView2D {
 
         // Visualizers already ran this frame, so a change needs another frame.
         let screen_space = ScreenSpace2D {
-            pixels_per_scene_unit: ui.ctx().pixels_per_point() * ui_from_scene.scale().max_elem(),
+            pixels_per_scene_unit: ui.ctx().pixels_per_point()
+                * ui_from_scene.scale().abs().max_elem(),
             viewport_size: response.rect.size(),
-            visible_scene_rect: scene_from_ui.transform_rect(response.rect),
+            visible_scene_rect: transform_rect_unmirrored(&scene_from_ui, response.rect),
         };
         if store_screen_space_2d(state, screen_space) {
             ui.request_repaint();
@@ -222,18 +366,17 @@ impl SpatialView2D {
         // Don't let clipping plane become zero
         let near_clip_plane = f32::max(f32::MIN_POSITIVE, *near_clip_plane.0);
 
-        let scene_bounds = *scene_from_ui.to();
         let Ok(mut target_config) = setup_target_config(
             ctx.render_mode(),
             &painter,
             ui_rect,
-            scene_bounds,
+            &scene_from_ui,
             near_clip_plane,
             &query.space_origin.to_string(),
             query.highlights.any_outlines(),
             state.pinhole_at_origin.as_ref(),
         ) else {
-            return Ok(Default::default());
+            return Ok(view_ui_output);
         };
 
         // Create labels now since their shapes participate are added to scene.ui for picking.
@@ -365,7 +508,7 @@ impl SpatialView2D {
             rulers_layout.paint(ui, &ui_from_scene);
         }
 
-        Ok(Default::default())
+        Ok(view_ui_output)
     }
 }
 
@@ -373,13 +516,16 @@ fn setup_target_config(
     render_mode: re_renderer::RenderMode,
     egui_painter: &egui::Painter,
     ui_rect: Rect,
-    scene_bounds: Rect,
+    scene_from_ui: &RectTransform,
     near_clip_plane: f32,
     space_name: &str,
     any_outlines: bool,
     scene_pinhole: Option<&Pinhole>,
 ) -> anyhow::Result<TargetConfiguration> {
     // ⚠️ When changing this code, make sure to run `tests/rust/test_pinhole_projection`.
+
+    let mirror = Mirror::from_transform(scene_from_ui);
+    let scene_bounds = mirror.flip_rect(*scene_from_ui.to());
 
     // TODO(#1025):
     // The camera setup is done in a way that works well with the way we inverse pinhole camera transformations right now.
@@ -472,6 +618,7 @@ fn setup_target_config(
             view_from_world,
             projection_from_view,
             viewport_transformation,
+            mirror,
             pixels_per_point,
             outline_config: any_outlines.then(|| re_view::outline_config(egui_painter.ctx())),
             blend_with_background: re_renderer::BlendWithBackground::No,
@@ -490,8 +637,15 @@ fn ui2d_from_world(config: &TargetConfiguration, ui_rect: Rect) -> glam::Mat4 {
     let projection_from_view = ndc_scale_and_translation * projection_from_view;
 
     // Map NDC to ui coordinates (y axis points down in ui space).
+    // The compositor flips the image along the mirrored axes.
+    let mirror_sign = config.mirror.sign();
+    let ndc_to_ui_scale = glam::vec3(
+        mirror_sign.x * ui_rect.width(),
+        -mirror_sign.y * ui_rect.height(),
+        1.0,
+    );
     glam::Mat4::from_translation(glam::vec3(ui_rect.center().x, ui_rect.center().y, 0.0))
-        * glam::Mat4::from_scale(0.5 * glam::vec3(ui_rect.width(), -ui_rect.height(), 1.0))
+        * glam::Mat4::from_scale(0.5 * ndc_to_ui_scale)
         * projection_from_view
         * config.view_from_world.to_mat4()
 }

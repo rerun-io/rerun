@@ -40,20 +40,31 @@ pub struct SpatialInformation {
     /// Whether axes should be shown at the origin.
     pub show_axes: Option<SerializedComponentBatch>,
 
-    /// Controls the orientation of the axes in a 3D view; it has no effect in a 2D view.
+    /// Controls the orientation of the axes.
     ///
-    /// This determines the 3D eye orientation, navigation, and default grid plane.
+    /// The three directions are always ordered as [x, y, z]
+    /// and specify where each positive axis points.
+    /// For example, [Right, Down, Forward] means that
+    /// +X points right, +Y points down, and +Z points forward.
     ///
-    /// The three directions are always ordered as [x, y, z] and specify where each positive axis points.
-    /// For example, [Right, Down, Forward] means that +X points right, +Y points down, and +Z points forward.
-    ///
-    /// When this property is unset, a 3D view first uses [`archetypes::ViewCoordinates`][crate::archetypes::ViewCoordinates] logged at its origin entity or the closest ancestor.
-    /// If none is found, it uses the camera orientation from the closest ancestor [`archetypes::Pinhole`][crate::archetypes::Pinhole].
+    /// In a 3D view, this determines the eye orientation, navigation, and default grid plane.
+    /// When this property is unset, a 3D view first uses [`archetypes::ViewCoordinates`][crate::archetypes::ViewCoordinates]
+    /// logged at its origin entity or the closest ancestor.
+    /// If none is found, it uses the camera orientation
+    /// from the closest ancestor [`archetypes::Pinhole`][crate::archetypes::Pinhole].
     /// If neither is found, the fallback is RFU.
     ///
-    /// This property is hidden from the selection panel for 2D views.
+    /// In a 2D view, only the directions of X and Y are used,
+    /// which determine where the axes point on screen.
+    /// X points either left or right, and Y points either up or down.
+    /// For example, [Right, Up, Back] shows +Y pointing up, like in a plot.
+    /// When this property is unset, a 2D view uses [`archetypes::ViewCoordinates`][crate::archetypes::ViewCoordinates]
+    /// logged on the entity of its target frame,
+    /// if X points left or right and Y points up or down.
+    /// Otherwise it uses [Right, Down, Forward], like image coordinates.
     ///
-    /// ⚠ [Rerun does not yet support left-handed coordinate systems](https://github.com/rerun-io/rerun/issues/5032).
+    /// ⚠ Rerun does not yet support left-handed coordinate systems in 3D views,
+    /// see [#5032](https://github.com/rerun-io/rerun/issues/5032).
     pub axes: Option<SerializedComponentBatch>,
 }
 
@@ -309,20 +320,31 @@ impl SpatialInformation {
         self
     }
 
-    /// Controls the orientation of the axes in a 3D view; it has no effect in a 2D view.
+    /// Controls the orientation of the axes.
     ///
-    /// This determines the 3D eye orientation, navigation, and default grid plane.
+    /// The three directions are always ordered as [x, y, z]
+    /// and specify where each positive axis points.
+    /// For example, [Right, Down, Forward] means that
+    /// +X points right, +Y points down, and +Z points forward.
     ///
-    /// The three directions are always ordered as [x, y, z] and specify where each positive axis points.
-    /// For example, [Right, Down, Forward] means that +X points right, +Y points down, and +Z points forward.
-    ///
-    /// When this property is unset, a 3D view first uses [`archetypes::ViewCoordinates`][crate::archetypes::ViewCoordinates] logged at its origin entity or the closest ancestor.
-    /// If none is found, it uses the camera orientation from the closest ancestor [`archetypes::Pinhole`][crate::archetypes::Pinhole].
+    /// In a 3D view, this determines the eye orientation, navigation, and default grid plane.
+    /// When this property is unset, a 3D view first uses [`archetypes::ViewCoordinates`][crate::archetypes::ViewCoordinates]
+    /// logged at its origin entity or the closest ancestor.
+    /// If none is found, it uses the camera orientation
+    /// from the closest ancestor [`archetypes::Pinhole`][crate::archetypes::Pinhole].
     /// If neither is found, the fallback is RFU.
     ///
-    /// This property is hidden from the selection panel for 2D views.
+    /// In a 2D view, only the directions of X and Y are used,
+    /// which determine where the axes point on screen.
+    /// X points either left or right, and Y points either up or down.
+    /// For example, [Right, Up, Back] shows +Y pointing up, like in a plot.
+    /// When this property is unset, a 2D view uses [`archetypes::ViewCoordinates`][crate::archetypes::ViewCoordinates]
+    /// logged on the entity of its target frame,
+    /// if X points left or right and Y points up or down.
+    /// Otherwise it uses [Right, Down, Forward], like image coordinates.
     ///
-    /// ⚠ [Rerun does not yet support left-handed coordinate systems](https://github.com/rerun-io/rerun/issues/5032).
+    /// ⚠ Rerun does not yet support left-handed coordinate systems in 3D views,
+    /// see [#5032](https://github.com/rerun-io/rerun/issues/5032).
     #[inline]
     pub fn with_axes(mut self, axes: impl Into<crate::components::ViewCoordinates>) -> Self {
         self.axes = try_serialize_field(Self::descriptor_axes(), [axes]);

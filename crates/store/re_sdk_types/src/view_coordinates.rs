@@ -35,6 +35,10 @@ pub enum ViewCoordinatesError {
     )]
     LeftHanded(crate::components::ViewCoordinates),
 
+    /// X does not point left or right, or Y does not point up or down.
+    #[error("In 2D, X must point left or right and Y must point up or down (found X {x}, Y {y})")]
+    Invalid2D { x: ViewDir, y: ViewDir },
+
     /// A textual description did not have exactly three letters.
     #[error("Expected three letters, got: {0:?}")]
     WrongLength(String),

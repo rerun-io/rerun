@@ -2,6 +2,7 @@
 
 mod annotation_context_update;
 mod annotations;
+mod axes_direction_2d;
 mod axes_property;
 mod bayer_images;
 mod bgr_images;

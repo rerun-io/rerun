@@ -5,13 +5,15 @@ use re_log_types::EntityPath;
 use re_sdk_types::blueprint::archetypes::{
     Background, NearClipPlane, Rulers, SpatialInformation, VisualBounds2D,
 };
-use re_sdk_types::{View as _, ViewClassIdentifier};
+use re_sdk_types::components::{TransformFrameId, ViewCoordinates};
+use re_sdk_types::{View as _, ViewClassIdentifier, archetypes};
 use re_ui::{Help, UiExt as _};
-use re_view::{view_property_ui, view_property_ui_with_hidden_components};
+use re_view::view_property_ui;
 use re_viewer_context::{
-    RecommendedView, ViewClass, ViewClassRegistryError, ViewQuery, ViewSpawnHeuristics, ViewState,
-    ViewStateExt as _, ViewSystemExecutionError, ViewerContext,
+    QueryContext, RecommendedView, ViewClass, ViewClassRegistryError, ViewQuery,
+    ViewSpawnHeuristics, ViewState, ViewStateExt as _, ViewSystemExecutionError, ViewerContext,
 };
+use re_viewport_blueprint::ViewProperty;
 
 use crate::SpaceKind;
 use crate::contexts::register_spatial_contexts;
@@ -22,6 +24,7 @@ use crate::spatial_topology::{SpatialTopology, SubSpaceConnectionFlags};
 use crate::ui::SpatialViewState;
 #[cfg(debug_assertions)]
 use crate::ui::bbox_debug_ui;
+use crate::ui_2d::is_valid_view_coordinates_2d;
 use crate::visualizers::register_2d_spatial_visualizers;
 
 #[derive(Default)]
@@ -65,6 +68,11 @@ impl ViewClass for SpatialView2D {
         system_registry.register_fallback_provider::<re_sdk_types::components::Name>(
             Rulers::descriptor_name_y().component,
             |_| "".into(),
+        );
+
+        system_registry.register_fallback_provider(
+            SpatialInformation::descriptor_axes().component,
+            axes_fallback_2d,
         );
 
         fn valid_bound(rect: &egui::Rect) -> bool {
@@ -280,10 +288,11 @@ impl ViewClass for SpatialView2D {
             });
 
             re_ui::list_item::list_item_scope(ui, "spatial_view2d_selection_ui", |ui| {
-                view_property_ui_with_hidden_components::<SpatialInformation>(
+                crate::ui_2d::spatial_information_ui_2d(ctx, ui);
+                crate::ui::view_coordinates_ui(
                     ctx,
                     ui,
-                    &[SpatialInformation::descriptor_axes().component],
+                    crate::ui_2d::view_coordinates_validator_2d,
                 );
                 view_property_ui::<Rulers>(ctx, ui);
                 view_property_ui::<VisualBounds2D>(ctx, ui);
@@ -311,6 +320,37 @@ impl ViewClass for SpatialView2D {
 
         self.view_2d(ctx, missing_chunk_reporter, ui, state, query, system_output)
     }
+}
+
+/// Returns the [`archetypes::ViewCoordinates`] logged on the entity of the view's target frame,
+/// if X points left or right and Y points up or down.
+/// Otherwise returns image coordinates.
+fn axes_fallback_2d(ctx: &QueryContext<'_>) -> ViewCoordinates {
+    let view_ctx = ctx.view_ctx;
+
+    // The fallback context queries the blueprint, but view coordinates are logged to the recording.
+    let query = view_ctx.current_query();
+
+    let target_entity = ViewProperty::from_archetype::<SpatialInformation>(view_ctx)
+        .component_or_fallback::<TransformFrameId>(
+            view_ctx,
+            SpatialInformation::descriptor_target_frame().component,
+        )
+        .ok()
+        .and_then(|frame| frame.as_entity_path());
+
+    target_entity
+        .and_then(|entity_path| {
+            ctx.recording()
+                .latest_at_component::<ViewCoordinates>(
+                    &entity_path,
+                    &query,
+                    archetypes::ViewCoordinates::descriptor_xyz().component,
+                )
+                .map(|(_index, view_coordinates)| view_coordinates)
+        })
+        .filter(|view_coordinates| is_valid_view_coordinates_2d(*view_coordinates))
+        .unwrap_or_else(re_tf::image_view_coordinates)
 }
 
 #[derive(Default, Copy, Clone, Debug, PartialEq, Eq)]

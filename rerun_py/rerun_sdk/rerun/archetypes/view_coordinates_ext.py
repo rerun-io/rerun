@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, Literal
 
 from ..components import ViewCoordinates as Component
 
 if TYPE_CHECKING:
+    from .. import encodings
     from ..components import ViewCoordinates
 
 
@@ -75,6 +76,28 @@ class ViewCoordinatesExt:
     LEFT_HAND_Z_UP: ClassVar[ViewCoordinates]
     LEFT_HAND_Z_DOWN: ClassVar[ViewCoordinates]
     # <END_GENERATED:declarations>
+
+    @staticmethod
+    def for_2d(
+        x: Literal["left", "right"] | encodings.ViewDir,
+        y: Literal["up", "down"] | encodings.ViewDir,
+    ) -> ViewCoordinates:
+        """
+        Create view coordinates for a 2D view from the directions of X and Y on screen.
+
+        Z is chosen to make the system right-handed. 2D views ignore it.
+
+        Example: `rr.ViewCoordinates.for_2d(x="right", y="up")` shows +Y pointing up, like in a plot.
+
+        Parameters
+        ----------
+        x:
+            Where +X points, either left or right.
+        y:
+            Where +Y points, either up or down.
+
+        """
+        return Component.for_2d(x, y)
 
     @staticmethod
     def deferred_patch_class(cls: type[ViewCoordinatesExt]) -> None:

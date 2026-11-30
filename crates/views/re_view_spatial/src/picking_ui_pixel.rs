@@ -92,6 +92,7 @@ pub fn textured_rect_hover_ui(
             texture.clone(),
             &interaction_id,
             [pixel_coordinates[0] as _, pixel_coordinates[1] as _],
+            re_mirror::Mirror::from_transform(&ui_pan_and_zoom_from_ui),
             &|ui| {
                 pixel_value_ui(
                     render_ctx,
