@@ -38,7 +38,7 @@ Editing is no longer limited to flags: any editable column whose component type 
     <source src="https://static.rerun.io/5f7a1167b2174451397129941509c166b25ef807_table_column_types_v2.mp4" type="video/mp4" />
 </video>
 
-See [Configure table layouts and segment previews](../viewer/blueprints/configure-table-blueprints.md#editing-columns).
+See [Configure table layouts and segment previews](../viewer/browse-datasets/table-layout.md#editing-columns).
 The `rerun.blueprint.table` API is experimental and may change in future releases.
 The new `Bool`, `Flag`, `Url`, `Thumbnail` and `EntryKind` components are unstable, and their data may not stay backwards compatible.
 This changes the table blueprint API: see [the migration guide](#table-blueprints-columncell-is-now-columncolumn_type).
@@ -107,7 +107,7 @@ See the [`viewer_control` example](https://github.com/rerun-io/rerun/tree/main/e
       <source src="https://static.rerun.io/0da2574c1cf47ede4ed35a2c5310fef516865dd1_truncated_value_tooltip.mp4" type="video/mp4" />
   </video>
 - **More scalable text log view**: The text log view now scales to much larger logs. When connected to a store, it loads log data lazily as you navigate instead of loading the entire log up front.
-- **Segment preview time controls in blueprint**: `rrb.table.PreviewsConfig` now has `play_state`, `playback_speed`, and `start_point`, so a table blueprint can start all segment previews playing at a given point and speed. The `rerun.blueprint.table` API is experimental. See [Configure table layouts and segment previews](../viewer/blueprints/configure-table-blueprints.md#configuring-card-and-table-layouts).
+- **Segment preview time controls in blueprint**: `rrb.table.PreviewsConfig` now has `play_state`, `playback_speed`, and `start_point`, so a table blueprint can start all segment previews playing at a given point and speed. The `rerun.blueprint.table` API is experimental. See [Configure table layouts and segment previews](../viewer/browse-datasets/table-layout.md#configuring-card-and-table-layouts).
 - **Dataset schema is fetched once per revision**: `DatasetEntry` and `DatasetSelection` now cache the dataset schema per dataset revision, so repeated `reader()` calls no longer each cost a round trip to the server. A registration or unregistration made from the same process shows up in the next read. A change made by another client shows up once this process sees a newer revision of the dataset.
 - **`Segment.schema()` can include assets**: `Segment.schema(include_assets=True)` adds the columns of the assets that apply to the segment, matching the schema of `DatasetEntry.segment_store(…, include_assets=True)`. The default, `include_assets=False`, returns the segment's own layers only, as before.
 - **C++: configurable gRPC flush timeout**: `RecordingStream::connect_grpc` and `GrpcSink` take a `flush_timeout` (a `std::chrono` duration), which bounds how long a flush waits for the connection to be established. It defaults to 5 seconds, as before. In the C API, `rr_recording_stream_connect_grpc` and `rr_grpc_sink` take the same parameter as `flush_timeout_sec`.

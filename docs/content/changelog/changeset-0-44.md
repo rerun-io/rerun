@@ -65,7 +65,7 @@ Camera-plane annotations stay attached to their geometry, with text facing the v
 
 ### Better preview card layouts
 
-[Table preview cards](../viewer/blueprints/configure-table-blueprints.md) now size their views according to their aspect ratios and fit more cards across the available width.
+[Table preview cards](../viewer/browse-datasets/table-layout.md) now size their views according to their aspect ratios and fit more cards across the available width.
 Landscape and portrait images can share a card with less empty space, and the grid adjusts as you resize the window.
 
 The same mixed-image previews at the same window size:
