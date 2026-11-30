@@ -367,11 +367,10 @@ fn check_server_level_for_store_id(connection: &re_redap_client::Connection) -> 
     if connection.server_protocol_level() >= ProtocolLevel::REGISTER_STORE_ID {
         Ok(())
     } else {
-        // TODO(RR-6283): name the Rerun Hub version once it implements `store_id`.
         Err(ApiError::unimplemented(
             connection.origin(),
             "this server does not support choosing which store of a file to register; \
-             it requires Rerun 0.45 or later, and Rerun Hub does not support it yet",
+             it requires Rerun 0.45 or Rerun Hub 0.21 or later",
         ))
     }
 }
