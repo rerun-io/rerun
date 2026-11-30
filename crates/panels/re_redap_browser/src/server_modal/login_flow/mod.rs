@@ -95,7 +95,10 @@ impl LoginFlow {
     ///
     /// `signed_in_url` is only used on web as the `OAuth` redirect URI.
     /// On native, it is ignored (the callback server handles redirects).
-    pub fn open(egui_ctx: &egui::Context, signed_in_url: Option<&str>) -> Result<Self, LoginError> {
+    pub fn open(
+        egui_ctx: &egui::Context,
+        signed_in_url: Option<&url::Url>,
+    ) -> Result<Self, LoginError> {
         let _ = &signed_in_url; // only used on web
 
         let state = cfg_select! {
@@ -103,7 +106,7 @@ impl LoginFlow {
                 egui_ctx,
                 signed_in_url
                     .ok_or(LoginError::MissingSignedInUrl)?
-                    .to_owned(),
+                    .clone(),
             )?,
             _ => State::open(egui_ctx)?,
         };
@@ -120,7 +123,7 @@ impl LoginFlow {
     /// On native, it is ignored (the callback server handles redirects).
     pub fn open_and_start(
         egui_ctx: &egui::Context,
-        signed_in_url: Option<&str>,
+        signed_in_url: Option<&url::Url>,
     ) -> Result<Self, LoginError> {
         let mut flow = Self::open(egui_ctx, signed_in_url)?;
         flow.state.start()?;

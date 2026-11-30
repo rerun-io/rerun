@@ -5,15 +5,36 @@ use std::sync::LazyLock;
 use base64::Engine as _;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
 use sha2::{Digest as _, Sha256};
+use url::Url;
 
 use super::RefreshToken;
 use crate::{Permission, oauth::OAUTH_CLIENT_ID};
 
-static WORKOS_API: LazyLock<String> = LazyLock::new(|| {
-    std::env::var("RERUN_OAUTH_SERVER_URL")
-        .ok()
-        .unwrap_or_else(|| "https://api.workos.com".into())
+/// Panics on an invalid `RERUN_OAUTH_SERVER_URL`, rather than sending its auth traffic to the
+/// production `WorkOS` API.
+#[expect(clippy::panic)]
+static WORKOS_API: LazyLock<Url> = LazyLock::new(|| {
+    let url = std::env::var("RERUN_OAUTH_SERVER_URL")
+        .unwrap_or_else(|_| "https://api.workos.com".to_owned());
+    match Url::parse(&url) {
+        Ok(parsed) if !parsed.cannot_be_a_base() => parsed,
+        Ok(_) => panic!("RERUN_OAUTH_SERVER_URL={url:?} is not a base URL"),
+        Err(err) => panic!("RERUN_OAUTH_SERVER_URL={url:?} is not a valid URL: {err}"),
+    }
 });
+
+/// The `WorkOS` API endpoint at `path`, relative to [`WORKOS_API`].
+fn workos_url(path: &[&str]) -> Url {
+    join_path(&WORKOS_API, path)
+}
+
+fn join_path(base: &Url, path: &[&str]) -> Url {
+    let mut url = base.clone();
+    if let Ok(mut segments) = url.path_segments_mut() {
+        segments.pop_if_empty().extend(path);
+    }
+    url
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -134,11 +155,8 @@ impl IntoRequest for AuthenticateWithRefresh<'_> {
     type Res = RefreshResponse;
 
     fn into_request(self) -> Result<ehttp::Request, Error> {
-        ehttp::Request::post_json(
-            format_args!("{base}/user_management/authenticate", base = *WORKOS_API),
-            &self,
-        )
-        .map_err(Error::Serialize)
+        ehttp::Request::post_json(workos_url(&["user_management", "authenticate"]), &self)
+            .map_err(Error::Serialize)
     }
 }
 
@@ -169,11 +187,11 @@ impl IntoRequest for JwksRequest {
     type Res = jsonwebtoken::jwk::JwkSet;
 
     fn into_request(self) -> Result<ehttp::Request, Error> {
-        Ok(ehttp::Request::get(format_args!(
-            "{base}/sso/jwks/{client_id}",
-            base = *WORKOS_API,
-            client_id = *OAUTH_CLIENT_ID,
-        )))
+        Ok(ehttp::Request::get(workos_url(&[
+            "sso",
+            "jwks",
+            &OAUTH_CLIENT_ID,
+        ])))
     }
 }
 
@@ -239,35 +257,28 @@ impl Default for Pkce {
 ///
 /// Redirecting the user's browser to this URL will end their `WorkOS` session.
 /// If `return_to` is provided, the user will be redirected there after logout.
-pub fn logout_url(session_id: &str, return_to: Option<&str>) -> String {
-    let mut url = format!(
-        "{base}/user_management/sessions/logout?session_id={session_id}",
-        base = *WORKOS_API,
-    );
-    if let Some(return_to) = return_to {
-        url.push_str("&return_to=");
-        url.push_str(return_to);
+pub fn logout_url(session_id: &str, return_to: Option<&Url>) -> Url {
+    let mut url = workos_url(&["user_management", "sessions", "logout"]);
+    {
+        let mut query = url.query_pairs_mut();
+        query.append_pair("session_id", session_id);
+        if let Some(return_to) = return_to {
+            query.append_pair("return_to", return_to.as_str());
+        }
     }
     url
 }
 
-pub fn authorization_url(redirect_uri: &str, state: &str, pkce: &Pkce) -> String {
-    let url = format!(
-        "\
-        {base}/user_management/authorize\
-        ?response_type=code\
-        &client_id={client_id}\
-        &redirect_uri={redirect_uri}\
-        &state={state}\
-        &provider=authkit\
-        &code_challenge={code_challenge}\
-        &code_challenge_method=S256\
-    ",
-        base = *WORKOS_API,
-        client_id = *OAUTH_CLIENT_ID,
-        code_challenge = pkce.code_challenge,
-    );
-
+pub fn authorization_url(redirect_uri: &Url, state: &str, pkce: &Pkce) -> Url {
+    let mut url = workos_url(&["user_management", "authorize"]);
+    url.query_pairs_mut()
+        .append_pair("response_type", "code")
+        .append_pair("client_id", &OAUTH_CLIENT_ID)
+        .append_pair("redirect_uri", redirect_uri.as_str())
+        .append_pair("state", state)
+        .append_pair("provider", "authkit")
+        .append_pair("code_challenge", &pkce.code_challenge)
+        .append_pair("code_challenge_method", "S256");
     url
 }
 
@@ -294,11 +305,8 @@ impl IntoRequest for AuthenticateWithCode<'_> {
     type Res = AuthenticateWithCodeResponse;
 
     fn into_request(self) -> Result<ehttp::Request, Error> {
-        ehttp::Request::post_json(
-            format_args!("{base}/user_management/authenticate", base = *WORKOS_API),
-            &self,
-        )
-        .map_err(Error::Serialize)
+        ehttp::Request::post_json(workos_url(&["user_management", "authenticate"]), &self)
+            .map_err(Error::Serialize)
     }
 }
 
@@ -356,8 +364,8 @@ pub struct GetDeviceAuthUrlResponse {
     #[serde(rename = "interval")]
     pub interval_seconds: i64,
     pub user_code: String,
-    pub verification_uri: String,
-    pub verification_uri_complete: String,
+    pub verification_uri: Url,
+    pub verification_uri_complete: Url,
 }
 
 impl IntoRequest for GetDeviceAuthUrl<'_> {
@@ -365,10 +373,7 @@ impl IntoRequest for GetDeviceAuthUrl<'_> {
 
     fn into_request(self) -> Result<ehttp::Request, Error> {
         ehttp::Request::post_json(
-            format_args!(
-                "{base}/user_management/authorize/device",
-                base = *WORKOS_API,
-            ),
+            workos_url(&["user_management", "authorize", "device"]),
             &self,
         )
         .map_err(Error::Serialize)
@@ -426,11 +431,8 @@ impl IntoRequest for AuthenticateWithDeviceCode<'_> {
     const ALLOW_4XX: bool = true;
 
     fn into_request(self) -> Result<ehttp::Request, Error> {
-        ehttp::Request::post_json(
-            format_args!("{base}/user_management/authenticate", base = *WORKOS_API),
-            &self,
-        )
-        .map_err(Error::Serialize)
+        ehttp::Request::post_json(workos_url(&["user_management", "authenticate"]), &self)
+            .map_err(Error::Serialize)
     }
 }
 
@@ -473,5 +475,35 @@ impl IntoRequest for GenerateToken<'_> {
         );
 
         Ok(req)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn join_path_appends_segments() {
+        let join =
+            |base: &str| join_path(&Url::parse(base).expect("valid URL"), &["a", "b"]).to_string();
+        assert_eq!(join("http://h:8080"), "http://h:8080/a/b");
+        assert_eq!(join("http://h:8080/"), "http://h:8080/a/b");
+        assert_eq!(join("http://h/prefix"), "http://h/prefix/a/b");
+        assert_eq!(join("http://h/prefix/"), "http://h/prefix/a/b");
+    }
+
+    #[test]
+    fn logout_url_escapes_return_to() {
+        let return_to = Url::parse("https://example.com/out?a=1&b=2#frag").expect("valid URL");
+        let url = logout_url("sid&x=y", Some(&return_to));
+        let pairs: Vec<_> = url.query_pairs().into_owned().collect();
+        assert_eq!(
+            pairs,
+            [
+                ("session_id".to_owned(), "sid&x=y".to_owned()),
+                ("return_to".to_owned(), return_to.to_string()),
+            ]
+        );
+        assert_eq!(url.fragment(), None);
     }
 }

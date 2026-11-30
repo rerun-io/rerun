@@ -397,20 +397,18 @@ impl ViewerAgentPanel {
     ) {
         re_tracing::profile_function!();
 
-        let viewer_endpoint = connection_registry
-            .internal_origin()
-            .map(|origin| origin.as_url());
+        let viewer_origin = connection_registry.internal_origin();
 
         let mut panel = cfg_select! {
             agent_harness_backend => self.harness.new_panel(
                 settings,
                 async_runtime.clone(),
-                viewer_endpoint.as_deref(),
+                viewer_origin.as_ref(),
                 cache_dir,
                 is_in_rerun_workspace,
             ),
             _ => {{
-                let _ = (viewer_endpoint, cache_dir, is_in_rerun_workspace);
+                let _ = (viewer_origin, cache_dir, is_in_rerun_workspace);
                 let mut panel = AgentPanel::new(settings, async_runtime.clone());
                 panel.set_context(re_agent::SessionContext {
                     model_api_preamble: Some(preamble::model_api_text()),

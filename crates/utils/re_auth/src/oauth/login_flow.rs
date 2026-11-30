@@ -70,7 +70,7 @@ impl OauthLoginFlow {
         })))
     }
 
-    pub fn get_login_url(&self) -> &str {
+    pub fn get_login_url(&self) -> &url::Url {
         self.server.get_login_url()
     }
 
@@ -106,7 +106,7 @@ pub enum DeviceCodeFlowState {
 pub struct DeviceCodeFlow {
     device_code: String,
     user_code: String,
-    verification_uri: String,
+    verification_uri: url::Url,
     interval: Duration,
 }
 
@@ -158,7 +158,7 @@ impl DeviceCodeFlow {
     }
 
     /// The URL the user should open in their browser to authenticate.
-    pub fn login_url(&self) -> &str {
+    pub fn login_url(&self) -> &url::Url {
         &self.verification_uri
     }
 

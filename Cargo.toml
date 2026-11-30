@@ -556,7 +556,7 @@ typenum = "1.20"
 unindent = "0.2.4"
 urdf-rs = "0.10.0"
 ureq = { version = "3.3", features = ["json"] }
-url = "2.5"
+url = { version = "2.5", features = ["serde"] }
 uuid = { version = "1.24", features = ["serde", "v4", "js"] }
 vec1 = { version = "1.12", features = ["serde", "smallvec-v1"] }
 walkdir = "2.5"

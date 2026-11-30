@@ -38,7 +38,7 @@ enum LoginStatus {
         next_step: &'static str,
     },
     WaitingForUser {
-        login_url: String,
+        login_url: url::Url,
         next_step: &'static str,
     },
 }
@@ -50,7 +50,7 @@ impl LoginStatus {
         }
     }
 
-    fn waiting(login_url: String) -> Self {
+    fn waiting(login_url: url::Url) -> Self {
         Self::WaitingForUser {
             login_url,
             next_step: "Show the user this link and ask them to open it. Then call \
@@ -69,14 +69,14 @@ impl LoginStatus {
 
 /// A login the user finishes in their browser.
 trait Flow: Send + Sync + 'static {
-    fn login_url(&self) -> &str;
+    fn login_url(&self) -> &url::Url;
 
     /// `Ok(true)` once the user has logged in and the credentials are stored.
     fn poll(&self) -> BoxFuture<'_, Result<bool, Error>>;
 }
 
 impl Flow for OauthLoginFlow {
-    fn login_url(&self) -> &str {
+    fn login_url(&self) -> &url::Url {
         self.get_login_url()
     }
 
@@ -92,7 +92,7 @@ struct Shared {
     num_started: u64,
 
     /// The login the user may be finishing, by number, and its link.
-    pending: Option<(u64, String)>,
+    pending: Option<(u64, url::Url)>,
 
     /// The last login that finished, by number, and how.
     finished: Option<(u64, Result<(), Arc<Error>>)>,
@@ -171,7 +171,7 @@ impl Login {
         }
         shared.num_started += 1;
         let id = shared.num_started;
-        let login_url = flow.login_url().to_owned();
+        let login_url = flow.login_url().clone();
         shared.pending = Some((id, login_url.clone()));
         drop(shared);
 
@@ -188,7 +188,7 @@ impl Login {
     async fn wait(
         &self,
         id: u64,
-        login_url: String,
+        login_url: url::Url,
         wait: Duration,
     ) -> Result<LoginStatus, CatalogToolError> {
         let start = Instant::now();
@@ -293,10 +293,23 @@ mod tests {
     use super::*;
 
     /// A flow that the test finishes or fails by setting its state.
-    #[derive(Default)]
     struct FakeFlow {
         /// 0: waiting for the user, 1: logged in, 2: failed.
         state: AtomicU8,
+        login_url: url::Url,
+    }
+
+    impl Default for FakeFlow {
+        fn default() -> Self {
+            Self {
+                state: AtomicU8::default(),
+                login_url: link(),
+            }
+        }
+    }
+
+    fn link() -> url::Url {
+        url::Url::parse("http://localhost:17340/login").expect("valid URL")
     }
 
     impl FakeFlow {
@@ -310,8 +323,8 @@ mod tests {
     }
 
     impl Flow for FakeFlow {
-        fn login_url(&self) -> &'static str {
-            "http://localhost:17340/login"
+        fn login_url(&self) -> &url::Url {
+            &self.login_url
         }
 
         fn poll(&self) -> BoxFuture<'_, Result<bool, Error>> {
@@ -343,7 +356,7 @@ mod tests {
         login.start_flow(flow.clone(), PENDING_LIFETIME);
         flow.set(FakeFlow::LOGGED_IN);
         let status = login
-            .wait(1, String::new(), Duration::from_secs(5))
+            .wait(1, link(), Duration::from_secs(5))
             .await
             .expect("logged in");
         assert!(matches!(status, LoginStatus::LoggedIn { .. }));
@@ -356,7 +369,7 @@ mod tests {
         let flow = Arc::new(FakeFlow::default());
         login.start_flow(flow.clone(), PENDING_LIFETIME);
         flow.set(FakeFlow::FAILED);
-        let result = login.wait(1, String::new(), Duration::from_secs(5)).await;
+        let result = login.wait(1, link(), Duration::from_secs(5)).await;
         assert!(matches!(result, Err(CatalogToolError::Login { .. })));
         assert_eq!(pending_id(&login), None);
     }
@@ -365,12 +378,9 @@ mod tests {
     async fn the_wait_returns_the_link_while_the_user_is_not_done() {
         let login = login();
         login.start_flow(Arc::new(FakeFlow::default()), PENDING_LIFETIME);
-        let status = login
-            .wait(1, "link".to_owned(), POLL_INTERVAL)
-            .await
-            .expect("waiting");
+        let status = login.wait(1, link(), POLL_INTERVAL).await.expect("waiting");
         assert!(
-            matches!(status, LoginStatus::WaitingForUser { login_url, .. } if login_url == "link")
+            matches!(status, LoginStatus::WaitingForUser { login_url, .. } if login_url == link())
         );
         assert_eq!(pending_id(&login), Some(1));
     }

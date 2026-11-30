@@ -178,10 +178,7 @@ impl AppCore {
             connected_receivers: rx_log,
             auth_context: connections.auth.as_ref(),
             login_enabled: startup_options.login_enabled(),
-            login_signed_in_url: startup_options
-                .login
-                .as_ref()
-                .map(|l| l.signed_in_url.as_str()),
+            login_signed_in_url: startup_options.login.as_ref().map(|l| &l.signed_in_url),
         };
 
         // check state early, before the UI has a chance to close these popups
