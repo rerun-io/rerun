@@ -779,13 +779,19 @@ pub struct DataSource {
     ///
     /// When unset, the first store of the dataset's kind (recording or blueprint) in the source is
     /// registered.
+    /// When set, it must be a store of the dataset's kind, or the request fails with
+    /// INVALID_ARGUMENT.
+    /// It must also be a store that the source holds data for. A server may accept the request
+    /// without reading the source: a source that is missing, cannot be read, or holds no data for
+    /// the store then fails the task that registers it, instead of the request.
     /// Must be unset when `prefix` is true.
     ///
     /// Clients must only set it for a server at protocol level 3, `register_store_id`, or above: see
     /// `WhoAmIResponse.protocol_level`. A server below that level returns UNIMPLEMENTED or, when it
     /// predates this field, ignores it.
     ///
-    /// TODO(RR-6283): Rerun Hub does not implement it yet.
+    /// On Rerun Hub, setting it raises the protocol level that the dataset requires of its clients:
+    /// see `DatasetEntry.required_client_protocol_level`.
     #[prost(message, optional, tag = "8")]
     pub store_id: ::core::option::Option<super::super::common::v1alpha1::StoreId>,
     /// The segment to register this data source as.
@@ -795,6 +801,9 @@ pub struct DataSource {
     ///
     /// Servers that predate this field ignore it, so clients must only set it when the server
     /// advertises the `catalog:write:segment_id_override` capability.
+    ///
+    /// Setting it raises the protocol level that the dataset requires of its clients: see
+    /// `DatasetEntry.required_client_protocol_level`.
     #[prost(message, optional, tag = "9")]
     pub segment_id: ::core::option::Option<super::super::common::v1alpha1::SegmentId>,
 }
@@ -3192,6 +3201,15 @@ pub struct DatasetEntry {
     ///
     /// The server raises it when the dataset comes to hold data that clients below that level
     /// misread, and never lowers it. 0 means every client can read the dataset.
+    ///
+    /// What raises it, even when the registration then fails once its sources are read:
+    ///
+    /// * To 1, `manifest_key_store_id`, on Rerun Hub: a registration that sets `DataSource.store_id`.
+    ///    The store may share its recording id with another store of its source.
+    /// * To 2, `chunk_segment_from_request`: a registration that sets `DataSource.segment_id`. The
+    ///    segment id may differ from the recording id of its store.
+    ///
+    /// Both levels need Rerun 0.44, so either one makes the dataset refuse older SDKs and Viewers.
     #[prost(uint32, tag = "5")]
     pub required_client_protocol_level: u32,
 }

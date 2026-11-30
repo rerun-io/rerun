@@ -54,7 +54,7 @@ pub struct CredentialsClearError(#[from] storage::ClearError);
 /// Result of a successful [`clear_credentials`] call that had stored credentials.
 pub struct LogoutOutcome {
     /// The `WorkOS` logout URL to open in the user's browser.
-    pub logout_url: String,
+    pub logout_url: url::Url,
 
     /// On native, a handle to the background callback server thread.
     ///
@@ -77,7 +77,7 @@ pub struct LogoutOutcome {
 /// not be determined), `Ok(None)` is returned.
 /// `signed_out_url` is only used on web — on native, it is ignored.
 pub fn clear_credentials(
-    signed_out_url: Option<&str>,
+    signed_out_url: Option<&url::Url>,
 ) -> Result<Option<LogoutOutcome>, CredentialsClearError> {
     let _ = &signed_out_url; // only used on web
 

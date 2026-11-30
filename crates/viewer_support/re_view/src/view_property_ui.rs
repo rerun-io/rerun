@@ -15,7 +15,7 @@ pub fn view_properties_ui(ctx: &ViewContext<'_>, ui: &mut egui::Ui) {
         re_ui::list_item::list_item_scope(ui, ctx.view_class_identifier, |ui| {
             for property in &view.property_archetypes {
                 if let Some(view_property) = ViewProperty::from_reflection(ctx, *property) {
-                    view_property_ui_impl(ctx, ui, &view_property, None, &[]);
+                    view_property_ui_impl(ctx, ui, &view_property, None, &[], &[]);
                 } else {
                     re_log::warn_once!("Missing reflection data for view property {property:?}.");
                 }
@@ -32,7 +32,7 @@ pub fn view_property_ui<A: Archetype + ArchetypeReflectionMarker>(
     ui: &mut egui::Ui,
 ) {
     let view_property = ViewProperty::from_archetype::<A>(ctx);
-    view_property_ui_impl(ctx, ui, &view_property, None, &[]);
+    view_property_ui_impl(ctx, ui, &view_property, None, &[], &[]);
 }
 
 /// Display the UI for all components except those listed in `hidden_components`.
@@ -42,7 +42,26 @@ pub fn view_property_ui_with_hidden_components<A: Archetype + ArchetypeReflectio
     hidden_components: &[ComponentIdentifier],
 ) {
     let view_property = ViewProperty::from_archetype::<A>(ctx);
-    view_property_ui_impl(ctx, ui, &view_property, None, hidden_components);
+    view_property_ui_impl(ctx, ui, &view_property, None, hidden_components, &[]);
+}
+
+/// A single-line editor that replaces the default editor of a component in
+/// [`view_property_ui_with_custom_editors`].
+pub struct CustomComponentEditor<'a> {
+    pub component: ComponentIdentifier,
+    pub editor: &'a dyn Fn(&mut egui::Ui),
+}
+
+/// See [`view_property_ui`].
+///
+/// The components in `custom_editors` show their custom editor instead of the default one.
+pub fn view_property_ui_with_custom_editors<A: Archetype + ArchetypeReflectionMarker>(
+    ctx: &ViewContext<'_>,
+    ui: &mut egui::Ui,
+    custom_editors: &[CustomComponentEditor<'_>],
+) {
+    let view_property = ViewProperty::from_archetype::<A>(ctx);
+    view_property_ui_impl(ctx, ui, &view_property, None, &[], custom_editors);
 }
 
 /// See [`view_property_ui`].
@@ -69,6 +88,7 @@ pub fn view_property_ui_with_redirect<A: Archetype + ArchetypeReflectionMarker>(
             ),
         }),
         &[],
+        &[],
     );
 }
 
@@ -84,6 +104,7 @@ fn view_property_ui_impl(
     property: &ViewProperty,
     override_component_view: Option<&RedirectComponentView<'_>>,
     hidden_components: &[ComponentIdentifier],
+    custom_editors: &[CustomComponentEditor<'_>],
 ) {
     let reflection = ctx.viewer_ctx.reflection();
     let Some(archetype) = reflection.archetypes.get(&property.archetype_name) else {
@@ -97,56 +118,53 @@ fn view_property_ui_impl(
 
     let archetype_display_name = archetype.display_name;
 
-    let query_ctx = property.query_context(ctx);
-
-    // Render single-field archetypes directly under the archetype name, without a separate component row.
-    if archetype.fields.len() == 1 {
-        let field = &archetype.fields[0];
+    let field_ui = |ui: &mut egui::Ui, field: &ArchetypeFieldReflection, display_name: &str| {
         let component = field
             .component_descriptor(property.archetype_name)
             .component;
-        if !hidden_components.contains(&component) {
-            let (query_ctx, property) = if let Some(override_component_view) =
-                &override_component_view
-                && component == override_component_view.component
-            {
-                (
-                    &override_component_view
-                        .view_property
-                        .query_context(&override_component_view.ctx),
-                    &override_component_view.view_property,
-                )
-            } else {
-                (&query_ctx, property)
-            };
-
-            view_property_component_ui(query_ctx, ui, property, archetype_display_name, field);
+        if hidden_components.contains(&component) {
+            return;
         }
+
+        let (query_ctx, property) = if let Some(override_component_view) = override_component_view
+            && component == override_component_view.component
+        {
+            (
+                override_component_view
+                    .view_property
+                    .query_context(&override_component_view.ctx),
+                &override_component_view.view_property,
+            )
+        } else {
+            (property.query_context(ctx), property)
+        };
+
+        if let Some(custom_editor) = custom_editors
+            .iter()
+            .find(|custom_editor| custom_editor.component == component)
+        {
+            view_property_component_ui_custom(
+                &query_ctx,
+                ui,
+                property,
+                display_name,
+                field,
+                custom_editor.editor,
+                None,
+            );
+        } else {
+            view_property_component_ui(&query_ctx, ui, property, display_name, field);
+        }
+    };
+
+    // Render single-field archetypes directly under the archetype name,
+    // without a separate component row.
+    if archetype.fields.len() == 1 {
+        field_ui(ui, &archetype.fields[0], archetype_display_name);
     } else {
         let sub_prop_ui = |ui: &mut egui::Ui| {
             for field in &archetype.fields {
-                let component = field
-                    .component_descriptor(property.archetype_name)
-                    .component;
-                if hidden_components.contains(&component) {
-                    continue;
-                }
-
-                let (query_ctx, property) = if let Some(override_component_view) =
-                    &override_component_view
-                    && component == override_component_view.component
-                {
-                    (
-                        &override_component_view
-                            .view_property
-                            .query_context(&override_component_view.ctx),
-                        &override_component_view.view_property,
-                    )
-                } else {
-                    (&query_ctx, property)
-                };
-
-                view_property_component_ui(query_ctx, ui, property, field.display_name, field);
+                field_ui(ui, field, field.display_name);
             }
         };
 

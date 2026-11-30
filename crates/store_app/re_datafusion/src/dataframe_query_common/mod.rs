@@ -606,8 +606,8 @@ enum ChunkRequest {
 }
 
 impl ChunkRequest {
-    /// The RPC this branch calls, used as the retry span name and `ApiError` context.
-    fn retry_label(&self) -> &'static str {
+    /// The RPC this branch calls, used as `ApiError` context.
+    fn rpc_name(&self) -> &'static str {
         match self {
             Self::FindChunks(_) => "find_chunks",
             Self::QueryDataset(_) => "query_dataset",
@@ -617,12 +617,12 @@ impl ChunkRequest {
 
 /// Opens `request`'s RPC, drains its stream, and returns the decoded candidate batches.
 ///
-/// Shared by both dispatch protocols: the permit, retry policy, trace-id capture, timing, and
-/// first-message `observe_meta` are identical either way. Only the RPC call and the per-message
+/// Shared by both dispatch protocols: the permit, trace-id capture, timing, and first-message
+/// `observe_meta` are identical either way. Only the RPC call and the per-message
 /// response shape differ, so a legacy `QueryDatasetResponse` is rebuilt as a `FindChunksResponse`
 /// before the shared drain loop below runs.
 async fn fetch_candidate_batches<T: DataframeClientAPI>(
-    client: T,
+    mut client: T,
     dataset_id: EntryId,
     request: ChunkRequest,
     queries_start: Instant,
@@ -635,7 +635,7 @@ async fn fetch_candidate_batches<T: DataframeClientAPI>(
     DataFusionError,
 > {
     let origin = client.origin().clone();
-    let retry_label = request.retry_label();
+    let rpc_name = request.rpc_name();
 
     // Hold a process-wide permit for the whole open+drain so co-tenant queries share one
     // ceiling on concurrent streams (the fan-out width alone only bounds a single scan).
@@ -646,11 +646,6 @@ async fn fetch_candidate_batches<T: DataframeClientAPI>(
         .await
         .expect("query_dataset semaphore is never closed");
 
-    // Build the proto request once, then clone it per retry attempt (`tonic::Request` isn't
-    // `Clone`). The server rejects a saturated stream-concurrency limiter with
-    // `ResourceExhausted` fail-fast (before any work), so retrying the open is idempotent. Map
-    // tonic → `ApiError` *inside* the retry so the predicate sees `ResourcesExhausted`, and to
-    // `DataFusionError` *outside*.
     let (metadata, mut stream): (
         tonic::metadata::MetadataMap,
         futures::stream::BoxStream<
@@ -659,46 +654,25 @@ async fn fetch_candidate_batches<T: DataframeClientAPI>(
         >,
     ) = match request {
         ChunkRequest::FindChunks(proto_request) => {
-            let response = re_redap_client::with_retry_resource_exhausted(retry_label, || {
-                let mut client = client.clone();
-                let origin = origin.clone();
-                let request = tonic::Request::new(proto_request.clone()).with_entry_id(dataset_id);
-                async move {
-                    client.find_chunks(request).await.map_err(|err| {
-                        if err.code() == tonic::Code::Unimplemented {
-                            ApiError::tonic(
-                                &origin,
-                                err,
-                                "find_chunks: server advertised the dataset:find_chunks \
-                                 capability but rejected the RPC as unimplemented; check the \
-                                 server version",
-                            )
-                        } else {
-                            ApiError::tonic(&origin, err, "find_chunks")
-                        }
-                    })
-                }
-            })
-            .await
-            .map_err(|err| err.into_df_error())?;
+            let request = tonic::Request::new(proto_request).with_entry_id(dataset_id);
+            let response = client.find_chunks(request).await.map_err(|err| {
+                let context = if err.code() == tonic::Code::Unimplemented {
+                    "find_chunks: server advertised the dataset:find_chunks capability but \
+                     rejected the RPC as unimplemented; check the server version"
+                } else {
+                    "find_chunks"
+                };
+                ApiError::tonic(&origin, err, context).into_df_error()
+            })?;
             let (metadata, stream, _extensions) = response.into_parts();
             (metadata, Box::pin(stream))
         }
         ChunkRequest::QueryDataset(proto_request) => {
-            let response = re_redap_client::with_retry_resource_exhausted(retry_label, || {
-                let mut client = client.clone();
-                let origin = origin.clone();
-                let request =
-                    tonic::Request::new(proto_request.as_ref().clone()).with_entry_id(dataset_id);
-                async move {
-                    client
-                        .query_dataset(request)
-                        .await
-                        .map_err(|err| ApiError::tonic(&origin, err, "query_dataset"))
-                }
-            })
-            .await
-            .map_err(|err| err.into_df_error())?;
+            let request = tonic::Request::new(*proto_request).with_entry_id(dataset_id);
+            let response = client
+                .query_dataset(request)
+                .await
+                .map_err(|err| ApiError::tonic(&origin, err, "query_dataset").into_df_error())?;
             let (metadata, stream, _extensions) = response.into_parts();
             let stream = stream.map(|item| {
                 item.map(|response| re_protos::cloud::v1alpha1::FindChunksResponse {
@@ -718,7 +692,7 @@ async fn fetch_candidate_batches<T: DataframeClientAPI>(
 
     while let Some(response) = stream.next().await {
         let response = response.map_err(|err| {
-            ApiError::tonic(&origin, err, format!("{retry_label} response stream"))
+            ApiError::tonic(&origin, err, format!("{rpc_name} response stream"))
                 .with_trace_id(trace_id)
                 .into_df_error()
         })?;
@@ -734,7 +708,7 @@ async fn fetch_candidate_batches<T: DataframeClientAPI>(
                 &origin,
                 trace_id,
                 err,
-                format!("decoding {retry_label} response batch"),
+                format!("decoding {rpc_name} response batch"),
             )
             .into_df_error()
         })?;
@@ -1787,7 +1761,7 @@ mod tests {
         ];
 
         for (entry_id, client, request) in cases {
-            let rpc = request.retry_label();
+            let rpc = request.rpc_name();
             let (batches, _, _) =
                 fetch_candidate_batches(client, entry_id, request, Instant::now())
                     .await
@@ -1838,23 +1812,20 @@ mod tests {
         );
     }
 
-    /// Fails the first `query_dataset`/`find_chunks` open with `ResourceExhausted`, then answers
-    /// every later one with an empty stream.
+    /// Answers every `query_dataset`/`find_chunks` open with an empty stream, after waiting on the
+    /// Tokio timer, as the real client does when it backs off between retries.
     #[derive(Clone, Debug)]
-    struct ThrottledClient {
+    struct TimerClient {
         origin: re_uri::Origin,
         calls: Arc<AtomicUsize>,
     }
 
-    impl ThrottledClient {
-        fn open<T: Send + 'static>(
+    impl TimerClient {
+        async fn open<T: Send + 'static>(
             &self,
         ) -> tonic::Result<tonic::Response<tonic::codec::Streaming<T>>> {
-            if self.calls.fetch_add(1, Ordering::Relaxed) == 0 {
-                return Err(tonic::Status::resource_exhausted(
-                    "injected admission rejection",
-                ));
-            }
+            self.calls.fetch_add(1, Ordering::Relaxed);
+            tokio::time::sleep(Duration::from_millis(1)).await;
             Ok(tonic::Response::new(tonic::codec::Streaming::new_request(
                 EmptyDecoder(std::marker::PhantomData),
                 String::new(),
@@ -1880,7 +1851,7 @@ mod tests {
     }
 
     #[async_trait]
-    impl DataframeClientAPI for ThrottledClient {
+    impl DataframeClientAPI for TimerClient {
         fn origin(&self) -> &re_uri::Origin {
             &self.origin
         }
@@ -1896,7 +1867,7 @@ mod tests {
             &mut self,
             _request: tonic::Request<re_protos::cloud::v1alpha1::QueryDatasetRequest>,
         ) -> tonic::Result<tonic::Response<tonic::codec::Streaming<QueryDatasetResponse>>> {
-            self.open()
+            self.open().await
         }
 
         async fn find_chunks(
@@ -1907,7 +1878,7 @@ mod tests {
                 tonic::codec::Streaming<re_protos::cloud::v1alpha1::FindChunksResponse>,
             >,
         > {
-            self.open()
+            self.open().await
         }
 
         async fn fetch_chunks(
@@ -1923,10 +1894,10 @@ mod tests {
     }
 
     #[test]
-    fn scan_retries_resource_exhausted_outside_tokio_runtime() {
+    fn scan_runs_client_calls_on_the_io_runtime() {
         for supports_find_chunks in [true, false] {
             let calls = Arc::new(AtomicUsize::new(0));
-            let client = ThrottledClient {
+            let client = TimerClient {
                 origin: re_uri::Origin::test(),
                 calls: Arc::clone(&calls),
             };
@@ -1953,10 +1924,10 @@ mod tests {
 
             // Simulates datafusion-python, which polls `scan` through the FFI on its own runtime, not our tokio.
             futures::executor::block_on(provider.scan(&state, None, &[], None))
-                .expect("scan should succeed after retrying ResourceExhausted");
+                .expect("scan should succeed");
             assert_eq!(
                 calls.load(Ordering::Relaxed),
-                2,
+                1,
                 "supports_find_chunks={supports_find_chunks}"
             );
         }

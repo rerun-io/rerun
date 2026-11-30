@@ -1228,6 +1228,67 @@ mod tests {
         (before, after, store_hub.is_opened(&streamed))
     }
 
+    /// After the command queue drains, the background recording's app has an active
+    /// heuristic blueprint with auto-layout and auto-views enabled, but no views.
+    /// The viewport creates views when the recording is shown.
+    #[tokio::test]
+    async fn heuristic_blueprint_is_active_before_its_recording_is_shown() {
+        let mut harness = crate::viewer_test_utils::viewer_harness(&Default::default());
+        let ctx = harness.ctx.clone();
+        let crate::App {
+            store_hub,
+            core: app,
+        } = harness.state_mut();
+
+        let rec = StoreId::random(StoreKind::Recording, "background_generation");
+        let chunk = re_chunk::Chunk::builder("document")
+            .with_archetype_auto_row(
+                re_log_types::TimePoint::STATIC,
+                &re_sdk_types::archetypes::TextDocument::new("test document"),
+            )
+            .build()
+            .unwrap();
+        store_hub
+            .entity_db_entry(&rec)
+            .add_chunk(&std::sync::Arc::new(chunk))
+            .unwrap();
+        store_hub.load_blueprint_and_caches(&rec, &app.registries.view_classes);
+
+        let app_id = rec.application_id().clone();
+        let blueprint_id = StoreId::heuristic_blueprint(app_id.clone());
+
+        app.command_sender
+            .send_system(SystemCommand::ActivateHeuristicBlueprint(app_id.clone()));
+        app.run_pending_system_commands(store_hub, &ctx);
+
+        assert_eq!(
+            store_hub.active_blueprint_id_for_app(&app_id),
+            Some(&blueprint_id)
+        );
+
+        let viewport = re_viewport_blueprint::ViewportBlueprint::from_db(
+            store_hub.entity_db(&blueprint_id).unwrap(),
+            &re_chunk::LatestAtQuery::latest(re_viewer_context::blueprint_timeline()),
+        );
+        assert!(viewport.auto_layout() && viewport.auto_views() && viewport.views.is_empty());
+
+        app.navigation
+            .routes
+            .replace(Route::LocalRecording { recording_id: rec });
+
+        harness.step();
+        harness.run();
+
+        let viewport = re_viewport_blueprint::ViewportBlueprint::from_db(
+            harness.state().store_hub.entity_db(&blueprint_id).unwrap(),
+            &re_chunk::LatestAtQuery::latest(re_viewer_context::blueprint_timeline()),
+        );
+        assert!(
+            !viewport.views.is_empty(),
+            "expected a generated document view"
+        );
+    }
+
     #[tokio::test]
     async fn streamed_recording_stays_in_the_background() {
         let (before, after, opened) = stream_in_without_switching(|shown| Route::LocalRecording {

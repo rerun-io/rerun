@@ -72,6 +72,9 @@ exclude = [
   '\$$', # URL ending in `$`: stripped template variable (e.g. `${{ inputs.X }}`).
   '/GIT_HASH/', # Replacement variable GIT_HASH.
   '^https://app\.rerun\.io/version/$', # `https://app.rerun.io/version/<VERSION>/…`, truncated at the `<`.
+  '^https://build\.rerun\.io/commit/$', # `https://build.rerun.io/commit/<7-char-sha>/…`, truncated at the `<`.
+  '^https://raw\.githubusercontent\.com/rerun-io/rerun/$', # `…/rerun-io/rerun/<version>/docs/` in the agent preamble, truncated at the `<`.
+  '^https://static\.rerun\.io/%7Buploader\.upload_file', # f-string in `scripts/docs_diagrams.py`.
   '\{\}', # Ignore links with string interpolation.
   '\$relpath\^', # Relative paths as used by rerun_cpp's doc header.
   '%7B.+%7D', # Ignore strings that look like ready to use links but contain a replacement strings. The URL escaping is for '{.+}' (this seems to be needed for html embedded urls since lychee assumes they use this encoding).
@@ -161,6 +164,14 @@ exclude = [
   'h2c://example\.com/path',
   '^https://exam/$', # Lychee truncates the test string `https://exam\tple.com` at the tab.
 
+  # Fake URLs in the `parse_url` tests of `re_view_web`.
+  '^https://egui\.rs(:8080)?/path',
+  '^https://localhost:8080/$',
+
+  # URL-matching regexes and test strings of `scripts/zombie_todos.py`.
+  '^https://github\.com/Other/Repo/',
+  '^https://linear/$', # Lychee truncates the regex `https://linear\.app/…` at the backslash.
+
   # Link fragments and data links in examples.
   'https://raw.githubusercontent.com/googlefonts/noto-emoji/', # URL fragment.
   'https://static.rerun.io/rgbd_dataset', # Base data link for rgbd dataset.
@@ -212,6 +223,9 @@ exclude = [
   'https://github.com/rerun-io/internal-test-assets/\.*',
   'https://github.com/google/mediapipe/issues/5188', # For some reason that link has always failed.
   'https://www.figma.com/.*',
+
+  # Deleted GitHub accounts of past contributors, credited in `CHANGELOG.md`.
+  '^https://github\.com/DrMkdaddy$',
 
   'https://stilearning.com/*', # License header URL, site unreachable from CI.
 

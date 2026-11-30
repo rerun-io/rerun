@@ -273,6 +273,7 @@ Nothing Rerun-specific in here.
 | re_agent_ui          | Chat UI for driving a coding agent (Claude Code, Codex, …) over the Agent Client Protocol |
 | re_arrow_ui          | Show arrow data in a tree of rerun list_items and format arrow with syntax highlighting.  |
 | re_gamepad           | Gamepad input handling for the Rerun viewer.                                              |
+| re_mirror            | The axes along which a 2D scene is mirrored when it is shown in the ui                    |
 | re_plot              | Shared utilities for plot-based views.                                                    |
 | re_renderer          | A wgpu based renderer for all your visualization needs.                                   |
 | re_renderer_examples | Examples for the re_renderer crate.                                                       |

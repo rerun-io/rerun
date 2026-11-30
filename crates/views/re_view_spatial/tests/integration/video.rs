@@ -29,11 +29,10 @@ fn workspace_dir() -> std::path::PathBuf {
 }
 
 fn pixi_ffmpeg_path() -> std::path::PathBuf {
-    workspace_dir().join(if cfg!(target_os = "windows") {
-        ".pixi/envs/default/Library/bin/ffmpeg.exe"
-    } else {
-        ".pixi/envs/default/Library/bin/ffmpeg"
-    })
+    workspace_dir().join(format!(
+        ".pixi/envs/default/Library/bin/ffmpeg{}",
+        std::env::consts::EXE_SUFFIX
+    ))
 }
 
 fn video_test_file_mp4(codec: &VideoCodec, need_dts_equal_pts: bool) -> std::path::PathBuf {

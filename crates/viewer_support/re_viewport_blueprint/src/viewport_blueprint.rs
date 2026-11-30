@@ -1162,7 +1162,7 @@ fn apply_viewport_command(
             // TODO(ab): the `rev()` is better preserve ordering when moving a group of items. There
             // remains some ordering (and possibly insertion point error) edge cases when dragging
             // multiple item within the same container. This should be addressed by egui_tiles:
-            // https://github.com/rerun-io/egui_tiles/issues/90
+            // https://github.com/rerun-io/egui_crates/issues/90
             for contents in contents_to_move.iter().rev() {
                 let contents_tile_id = contents.as_tile_id();
                 let target_container_tile_id = blueprint_id_to_tile_id(&target_container);

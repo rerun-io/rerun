@@ -1,0 +1,4 @@
+# The Viewer docs restructure moves pages into `viewer/inspect-recordings/` and `viewer/browse-datasets/`; their new URLs go live with the next docs release.
+^https://(www\.)?rerun\.io/docs/viewer/(inspect-recordings|browse-datasets)(/|#|$)
+# The `WebView` reference page is new.
+^https://(www\.)?rerun\.io/docs/reference/types/views/web_view(#|$)

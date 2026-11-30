@@ -399,7 +399,6 @@ impl<'a> SegmentPreviewRenderer<'a> {
             recording,
             caches,
             time_ctrl: &time_ctrl,
-            should_enable_heuristics: false,
         };
         let mut once_per_frame_cache = self.once_per_frame_cache.borrow_mut();
         let prepared = PreparedViews::new(

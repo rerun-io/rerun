@@ -18,7 +18,7 @@ pub struct State {
     child_window: Option<web_sys::Window>,
     on_storage_event: Option<Closure<StorageEventCallback>>,
 
-    signed_in_url: String,
+    signed_in_url: url::Url,
     pkce: Rc<Pkce>,
     state: String,
 
@@ -63,7 +63,11 @@ impl State {
         let login_url = authorization_url(&self.signed_in_url, &self.state, &self.pkce);
 
         let Some(child_window) = parent_window
-            .open_with_url_and_target_and_features(&login_url, "auth", "width=480,height=640")
+            .open_with_url_and_target_and_features(
+                login_url.as_str(),
+                "auth",
+                "width=480,height=640",
+            )
             .map_err(|err| LoginError::OpenPopup {
                 source: re_web::Error::from(err),
             })?
@@ -108,7 +112,7 @@ impl State {
     }
 
     #[expect(clippy::unnecessary_wraps)]
-    pub fn open(egui_ctx: &egui::Context, signed_in_url: String) -> Result<Self, LoginError> {
+    pub fn open(egui_ctx: &egui::Context, signed_in_url: url::Url) -> Result<Self, LoginError> {
         let parent_window = web_sys::window().expect("no window available");
         let pkce = Rc::new(Pkce::new());
         let state = Uuid::new_v4().to_string();

@@ -1,4 +1,5 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::ops::ControlFlow;
 
 use re_async::AsyncReadAt;
 use re_log_msg::LogMsg;
@@ -121,13 +122,13 @@ pub async fn enumerate_rrd_stores<R: AsyncReadAt>(reader: &R) -> Result<Vec<Stor
 
     enumerate_legacy_metadata(reader)
         .await
-        .map(|metadata| metadata.store_ids)
+        .map(|metadata| metadata.store_ids.into_iter().collect())
 }
 
 /// Metadata collected from RRD message frames without decoding chunk data.
 pub struct RrdMetadata {
-    /// All store ids announced by `SetStoreInfo` messages, sorted and deduplicated.
-    pub store_ids: Vec<StoreId>,
+    /// All store ids announced by `SetStoreInfo` messages.
+    pub store_ids: BTreeSet<StoreId>,
 
     /// The last default-blueprint activation for each application id.
     pub default_blueprint_by_app_id: BTreeMap<ApplicationId, StoreId>,
@@ -140,11 +141,74 @@ pub struct RrdMetadata {
 /// happens.
 ///
 /// This does not inspect the footer. Store ids therefore come only from `SetStoreInfo` messages and
-/// may be incomplete for footer-backed RRDs. The same `StoreId` can appear in multiple
-/// `SetStoreInfo` messages, so the returned list is sorted and deduplicated.
+/// may be incomplete for footer-backed RRDs.
 pub async fn enumerate_legacy_metadata<R: AsyncReadAt>(
     reader: &R,
 ) -> Result<RrdMetadata, CodecError> {
+    let mut store_ids = BTreeSet::new();
+    let mut default_blueprint_by_app_id = BTreeMap::new();
+
+    visit_control_messages(reader, |msg| {
+        match msg {
+            LogMsg::SetStoreInfo(set_store_info) => {
+                store_ids.insert(set_store_info.info.store_id);
+            }
+            LogMsg::BlueprintActivationCommand(command) if command.make_default => {
+                default_blueprint_by_app_id.insert(
+                    command.blueprint_id.application_id().clone(),
+                    command.blueprint_id,
+                );
+            }
+            LogMsg::BlueprintActivationCommand(_) | LogMsg::ArrowMsg(..) => {}
+        }
+        ControlFlow::Continue(())
+    })
+    .await?;
+
+    // From a server-perspective, it does not make sense to keep
+    // former blueprint activation commands, if they are not part
+    // of this RRD.
+    default_blueprint_by_app_id.retain(|_, store_id| store_ids.contains(store_id));
+
+    Ok(RrdMetadata {
+        store_ids,
+        default_blueprint_by_app_id,
+    })
+}
+
+/// The first store that a `SetStoreInfo` message announces and that `is_match` accepts, in
+/// stream order.
+///
+/// Walks the message frames from the start and stops at the first match, without decoding chunk
+/// data. An RRD usually announces a store before its data, so a match costs a few small reads.
+/// Without a match, every message header of the file is read.
+pub async fn find_first_rrd_store<R: AsyncReadAt>(
+    reader: &R,
+    mut is_match: impl FnMut(&StoreId) -> bool,
+) -> Result<Option<StoreId>, CodecError> {
+    let mut first = None;
+
+    visit_control_messages(reader, |msg| {
+        if let LogMsg::SetStoreInfo(set_store_info) = msg
+            && is_match(&set_store_info.info.store_id)
+        {
+            first = Some(set_store_info.info.store_id);
+            ControlFlow::Break(())
+        } else {
+            ControlFlow::Continue(())
+        }
+    })
+    .await?;
+
+    Ok(first)
+}
+
+/// Calls `visit` with each `SetStoreInfo` and `BlueprintActivationCommand` message of an RRD, in
+/// stream order, until it breaks or the stream ends.
+async fn visit_control_messages<R: AsyncReadAt>(
+    reader: &R,
+    mut visit: impl FnMut(LogMsg) -> ControlFlow<()>,
+) -> Result<(), CodecError> {
     // TODO(grtlr): Profile this scan without holding a Puffin scope across `.await` points.
     // `ProfilerScope` must end on its starting thread and therefore makes the future non-`Send`.
 
@@ -160,8 +224,6 @@ pub async fn enumerate_legacy_metadata<R: AsyncReadAt>(
     let (version, _options) = stream_header.to_version_and_options()?;
 
     let file_len = reader.size().await?;
-    let mut store_ids = Vec::new();
-    let mut default_blueprint_by_app_id = BTreeMap::new();
     let mut app_id_cache = CachingApplicationIdInjector::default();
 
     let mut offset = StreamHeader::ENCODED_SIZE_BYTES as u64;
@@ -198,23 +260,15 @@ pub async fn enumerate_legacy_metadata<R: AsyncReadAt>(
                     .await?;
                 offset += header.len;
                 let byte_span = re_chunk::Span::from_start_len(0, header.len);
-                match LogMsg::decode(
+                if let Some(msg) = LogMsg::decode(
                     payload,
                     byte_span,
                     header.kind,
                     &mut app_id_cache,
                     Some(version),
-                )? {
-                    Some(LogMsg::SetStoreInfo(set_store_info)) => {
-                        store_ids.push(set_store_info.info.store_id);
-                    }
-                    Some(LogMsg::BlueprintActivationCommand(command)) if command.make_default => {
-                        default_blueprint_by_app_id.insert(
-                            command.blueprint_id.application_id().clone(),
-                            command.blueprint_id,
-                        );
-                    }
-                    _ => {}
+                )? && visit(msg).is_break()
+                {
+                    break;
                 }
             }
 
@@ -224,18 +278,7 @@ pub async fn enumerate_legacy_metadata<R: AsyncReadAt>(
         }
     }
 
-    store_ids.sort();
-    store_ids.dedup();
-
-    // From a server-perspective, it does not make sense to keep
-    // former blueprint activation commands, if they are not part
-    // of this RRD.
-    default_blueprint_by_app_id.retain(|_, store_id| store_ids.contains(store_id));
-
-    Ok(RrdMetadata {
-        store_ids,
-        default_blueprint_by_app_id,
-    })
+    Ok(())
 }
 
 #[cfg(test)]
@@ -679,5 +722,45 @@ mod tests {
             Err(CodecError::CrcMismatch { .. }),
             "Expected CRC mismatch, got: {result:?}"
         );
+    }
+
+    /// The first store is the first one announced in the stream, not the first in store id
+    /// order, and stores that the predicate refuses are passed over.
+    #[test]
+    fn test_find_first_rrd_store_follows_stream_order() {
+        use re_log_types::{StoreId, StoreKind};
+
+        let blueprint = StoreId::new(StoreKind::Blueprint, "app", "blueprint");
+        let recording_z = StoreId::recording("app", "z");
+        let recording_a = StoreId::recording("app", "a");
+        assert!(recording_a < recording_z);
+
+        let file = tempfile::NamedTempFile::new().unwrap();
+        {
+            let mut out = std::fs::File::create(file.path()).unwrap();
+            let mut encoder = crate::Encoder::new_eager(
+                re_build_info::CrateVersion::LOCAL,
+                crate::EncodingOptions::PROTOBUF_COMPRESSED,
+                &mut out,
+            )
+            .unwrap();
+            for store_id in [&blueprint, &recording_z, &recording_a] {
+                encoder.append(&set_store_info(store_id.clone())).unwrap();
+            }
+            encoder.finish().unwrap();
+        }
+        let file = File::open(file.path()).unwrap();
+
+        let first = |kind| {
+            futures::executor::block_on(find_first_rrd_store(&file, |store_id| {
+                store_id.kind() == kind
+            }))
+            .unwrap()
+        };
+        assert_eq!(first(StoreKind::Recording), Some(recording_z));
+        assert_eq!(first(StoreKind::Blueprint), Some(blueprint));
+
+        let none = futures::executor::block_on(find_first_rrd_store(&file, |_| false)).unwrap();
+        assert_eq!(none, None);
     }
 }

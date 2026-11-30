@@ -10175,6 +10175,7 @@ dependencies = [
  "re_sdk_types",
  "re_span",
  "re_tracing",
+ "re_video",
  "re_workspace_hack",
  "serde",
  "strum 0.26.3",
@@ -10538,6 +10539,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "re_mirror"
+version = "0.45.0-alpha.1+dev"
+dependencies = [
+ "emath",
+ "re_workspace_hack",
+]
+
+[[package]]
 name = "re_mp4"
 version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10648,6 +10657,7 @@ dependencies = [
  "egui_plot",
  "indexmap 2.14.0",
  "re_format",
+ "re_mirror",
  "re_ui",
  "re_workspace_hack",
 ]
@@ -10984,6 +10994,7 @@ dependencies = [
  "re_error",
  "re_log",
  "re_math",
+ "re_mirror",
  "re_mutex",
  "re_quota_channel",
  "re_span",
@@ -11401,6 +11412,7 @@ dependencies = [
  "tokio",
  "tokio-stream",
  "tonic",
+ "url",
 ]
 
 [[package]]
@@ -11753,6 +11765,7 @@ dependencies = [
  "re_lenses_core",
  "re_log",
  "re_log_types",
+ "re_mirror",
  "re_query",
  "re_renderer",
  "re_sdk_types",
@@ -11797,7 +11810,6 @@ dependencies = [
 name = "re_view_bar_chart"
 version = "0.45.0-alpha.1+dev"
 dependencies = [
- "ahash",
  "arrow",
  "egui",
  "egui_plot",
@@ -11891,6 +11903,7 @@ dependencies = [
  "re_log",
  "re_log_types",
  "re_math",
+ "re_mirror",
  "re_query",
  "re_renderer",
  "re_sdk_types",
@@ -11964,6 +11977,7 @@ dependencies = [
  "re_log",
  "re_log_types",
  "re_math",
+ "re_mirror",
  "re_mp4",
  "re_plot",
  "re_query",
@@ -12023,6 +12037,7 @@ dependencies = [
  "re_data_ui",
  "re_format",
  "re_log_types",
+ "re_mirror",
  "re_query",
  "re_renderer",
  "re_sdk_types",
@@ -12321,6 +12336,7 @@ dependencies = [
  "re_log_types",
  "re_math",
  "re_memory",
+ "re_mirror",
  "re_mutex",
  "re_query",
  "re_quota_channel",
@@ -12348,6 +12364,7 @@ dependencies = [
  "thiserror 2.0.19",
  "tiff",
  "tokio",
+ "url",
  "uuid",
  "vec1",
  "web-time",

@@ -140,6 +140,36 @@ impl<'a> ViewContext<'a> {
         self.viewer_ctx.selection_state()
     }
 
+    /// Runs `add_tooltip` if the view shows tooltips for the data under the pointer.
+    ///
+    /// Each call queries the blueprint, so only call it when something is hovered.
+    /// For a tooltip attached to a single [`egui::Response`], use [`Self::show_view_tooltip_for`].
+    pub fn show_view_tooltip<R>(&self, add_tooltip: impl FnOnce() -> R) -> Option<R> {
+        use re_sdk_types::blueprint::{archetypes::ViewBlueprint, components::Enabled};
+
+        let component = ViewBlueprint::descriptor_tooltips().component;
+        self.blueprint_db()
+            .latest_at(
+                self.blueprint_query(),
+                &self.view_id.as_entity_path(),
+                [component],
+            )
+            .component_mono::<Enabled>(component)
+            .is_none_or(bool::from)
+            .then(add_tooltip)
+    }
+
+    /// Runs `add_tooltip` if `response` is hovered or its tooltip is open,
+    /// and the view shows tooltips.
+    ///
+    /// Use this for tooltips like [`egui::Response::on_hover_ui`] on one widget.
+    /// The tooltip may be interactive, so it stays open while the pointer is over it.
+    pub fn show_view_tooltip_for(&self, response: &egui::Response, add_tooltip: impl FnOnce()) {
+        if response.hovered() || response.is_tooltip_open() {
+            self.show_view_tooltip(add_tooltip);
+        }
+    }
+
     /// The current time query, based on the current time control.
     #[inline]
     pub fn current_query(&self) -> LatestAtQuery {

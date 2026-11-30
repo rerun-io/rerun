@@ -10,7 +10,7 @@ use re_sdk_types::blueprint::archetypes::{
     Background, EyeControls3D, LineGrid3D, SpatialInformation,
 };
 use re_sdk_types::blueprint::components::Eye3DKind;
-use re_sdk_types::components::{LinearSpeed, Plane3D, Position3D, Vector3D, ViewCoordinates};
+use re_sdk_types::components::{LinearSpeed, Plane3D, Position3D, Vector3D};
 use re_sdk_types::encodings::Vec3D;
 use re_sdk_types::view_coordinates::SignedAxis3;
 use re_sdk_types::{Archetype as _, Component as _, View as _, ViewClassIdentifier, archetypes};
@@ -517,7 +517,11 @@ impl ViewClass for SpatialView3D {
 
             re_ui::list_item::list_item_scope(ui, "spatial_view3d_selection_ui", |ui| {
                 view_property_ui::<SpatialInformation>(ctx, ui);
-                view_coordinates_ui(ctx, ui);
+                crate::ui::view_coordinates_ui(
+                    ctx,
+                    ui,
+                    crate::ui_3d::view_coordinates_validator_3d,
+                );
 
                 view_property_ui::<EyeControls3D>(ctx, ui);
                 view_property_ui::<Background>(ctx, ui);
@@ -543,40 +547,6 @@ impl ViewClass for SpatialView3D {
         state.update_frame_statistics(ui, &system_output, SpaceKind::ThreeD);
 
         self.view_3d(ctx, missing_chunk_reporter, ui, state, query, system_output)
-    }
-}
-
-/// Shows a warning for left-handed and an error for invalid (degenerate) view coordinates.
-///
-/// Reuses the exact same reports that are surfaced in the view's warning/error button (see
-/// [`crate::ui_3d::validate_view_coordinates`]), rendered here as inline labels.
-fn view_coordinates_ui(ctx: &ViewContext<'_>, ui: &mut egui::Ui) {
-    let property = ViewProperty::from_archetype::<SpatialInformation>(ctx);
-    let Ok(mut coordinates) = property.component_or_fallback::<ViewCoordinates>(
-        ctx,
-        SpatialInformation::descriptor_axes().component,
-    ) else {
-        return;
-    };
-
-    if let Some(report) = crate::ui_3d::validate_view_coordinates(&mut coordinates) {
-        let text = match &report.details {
-            Some(details) => re_error::format_with_details(report.summary.clone(), details.clone()),
-            None => report.summary.clone(),
-        };
-        // Wrap in a list item so the label aligns with the property rows above instead of
-        // being drawn at the very left edge of the list item scope.
-        ui.list_item().interactive(false).show_flat(
-            ui,
-            re_ui::list_item::CustomContent::new(|ui, _| match report.severity {
-                re_viewer_context::ViewerReportSeverity::Warning => {
-                    ui.warning_label(text);
-                }
-                _ => {
-                    ui.error_label(text);
-                }
-            }),
-        );
     }
 }
 

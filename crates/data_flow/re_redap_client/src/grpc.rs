@@ -431,26 +431,22 @@ pub type RedapClientStack = re_auth::client::AuthService<
     >,
 >;
 
-/// Apply the standard SDK-side layer stack on top of an already-built channel
-/// and return the generated [`RawRedapClient`] plus the layered service backing it.
+/// Apply the standard SDK-side layer stack on top of an already-built channel.
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn assemble_grpc_client(
     channel: tonic_web_wasm_client::Client,
     credentials: Option<Arc<dyn re_auth::credentials::CredentialsProvider + Send + Sync + 'static>>,
     client_name: Option<String>,
-) -> (RawRedapClient, RedapClientStack) {
+) -> RedapClientStack {
     let middlewares = tower::ServiceBuilder::new()
         .layer(AuthDecorator::new(credentials))
         .layer(re_protos::headers::new_rerun_client_headers_layer(
             client_name,
         ));
 
-    let client_stack: RedapClientStack = tower::ServiceBuilder::new()
+    tower::ServiceBuilder::new()
         .layer(middlewares.into_inner())
-        .service(channel);
-
-    let client = redap_grpc_client(client_stack.clone());
-    (client, client_stack)
+        .service(channel)
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -458,7 +454,7 @@ pub(crate) async fn connect_grpc_client(
     origin: Origin,
     credentials: Option<Arc<dyn re_auth::credentials::CredentialsProvider + Send + Sync + 'static>>,
     client_name: Option<String>,
-) -> ApiResult<(RawRedapClient, RedapClientStack)> {
+) -> ApiResult<RedapClientStack> {
     let channel = crate::with_retry("redap_connection", || async {
         channel(origin.clone()).await
     })
@@ -495,12 +491,6 @@ pub type RedapClientStack = re_auth::client::AuthService<
     >,
 >;
 
-pub(crate) type RawRedapClient = RerunCloudServiceClient<RedapClientStack>;
-
-fn redap_grpc_client(client_stack: RedapClientStack) -> RawRedapClient {
-    RerunCloudServiceClient::new(client_stack).max_decoding_message_size(MAX_DECODING_MESSAGE_SIZE)
-}
-
 pub fn boxed_redap_grpc_client<S, B>(service: S) -> RerunCloudServiceClient<BoxedRedapClientStack>
 where
     S: tower::Service<
@@ -517,24 +507,23 @@ where
 {
     use tower::ServiceExt as _;
 
-    let client_stack = tower::util::BoxCloneSyncService::new(
+    let client_stack = tower::util::BoxCloneSyncService::new(crate::rpc_retry::RpcRetry::new(
         tonic::service::interceptor::InterceptedService::new(service, |request| {
             Ok(crate::dataset_revisions().stamp(request))
         })
         .map_response(|response| response.map(tonic::body::Body::new)),
-    );
+    ));
 
     RerunCloudServiceClient::new(client_stack).max_decoding_message_size(MAX_DECODING_MESSAGE_SIZE)
 }
 
-/// Apply the standard SDK-side layer stack on top of an already-built channel
-/// and return the generated [`RawRedapClient`] plus the layered service backing it.
+/// Apply the standard SDK-side layer stack on top of an already-built channel.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn assemble_grpc_client(
     channel: PoolChannel,
     credentials: Option<Arc<dyn re_auth::credentials::CredentialsProvider + Send + Sync + 'static>>,
     client_name: Option<String>,
-) -> (RawRedapClient, RedapClientStack) {
+) -> RedapClientStack {
     let middlewares = tower::ServiceBuilder::new()
         .layer(AuthDecorator::new(credentials))
         .layer(re_protos::headers::new_rerun_client_headers_layer(
@@ -544,12 +533,9 @@ pub(crate) fn assemble_grpc_client(
     #[cfg(feature = "perf_telemetry")]
     let middlewares = middlewares.layer(re_perf_telemetry::new_client_telemetry_layer());
 
-    let client_stack: RedapClientStack = tower::ServiceBuilder::new()
+    tower::ServiceBuilder::new()
         .layer(middlewares.into_inner())
-        .service(channel);
-
-    let client = redap_grpc_client(client_stack.clone());
-    (client, client_stack)
+        .service(channel)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -557,7 +543,7 @@ pub(crate) async fn connect_grpc_client(
     origin: Origin,
     credentials: Option<Arc<dyn re_auth::credentials::CredentialsProvider + Send + Sync + 'static>>,
     client_name: Option<String>,
-) -> ApiResult<(RawRedapClient, RedapClientStack)> {
+) -> ApiResult<RedapClientStack> {
     let channel = crate::with_retry("redap_connection", || async {
         channel(origin.clone()).await
     })

@@ -101,6 +101,7 @@ ureq = { workspace = true, optional = true }
 [dev-dependencies]
 re_chunk_store.workspace = true
 re_log_encoding = { workspace = true, features = ["decoder", "encoder"] }
+re_video = { workspace = true, features = ["ffmpeg"] }
 
 insta = { workspace = true, features = ["filters", "glob"] }
 tempfile.workspace = true

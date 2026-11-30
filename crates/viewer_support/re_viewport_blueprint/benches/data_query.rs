@@ -83,7 +83,6 @@ fn query_tree_many_entities(c: &mut Criterion) {
         recording: &recording,
         caches: &StoreCache::new(&view_class_registry, &recording),
         time_ctrl: &time_ctrl,
-        should_enable_heuristics: false,
     };
     let blueprint_query = LatestAtQuery::latest(blueprint_timeline());
     let active_timeline = Timeline::new_sequence("frame");

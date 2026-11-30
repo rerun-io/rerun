@@ -1242,11 +1242,8 @@ mod tests {
     /// from the core count, so a number that holds on one machine can be too low on a bigger one.
     #[test]
     fn min_samples_ahead_is_enough_for_a_frame() {
-        if !matches!(
-            FFmpegVersion::for_executable_blocking(None),
-            Ok(version) if version.is_compatible()
-        ) {
-            // Nothing to assert without a usable ffmpeg on this machine.
+        if crate::ffmpeg_on_path().is_none() {
+            // Nothing to assert without ffmpeg on this machine.
             return;
         }
 
@@ -1313,21 +1310,9 @@ mod tests {
     /// must still hand out frames.
     #[test]
     fn decodes_while_version_is_pending() {
-        let Ok(version) = FFmpegVersion::for_executable_blocking(None) else {
-            // Nothing to assert without ffmpeg on this machine.
-            return;
-        };
-        if !version.is_compatible() {
-            return;
-        }
-
         // A different cache key than the `None` that other tests use, for the same executable.
-        let file_name = format!("ffmpeg{}", std::env::consts::EXE_SUFFIX);
-        let Some(ffmpeg_path) = std::env::var_os("PATH").and_then(|paths| {
-            std::env::split_paths(&paths)
-                .map(|dir| dir.join(&file_name))
-                .find(|path| path.is_file())
-        }) else {
+        let Some(ffmpeg_path) = crate::ffmpeg_on_path() else {
+            // Nothing to assert without ffmpeg on this machine.
             return;
         };
 
@@ -1375,7 +1360,7 @@ mod tests {
 
         // Resolve the version before asserting, so that nothing is left waiting for it.
         pending_version
-            .set(Ok(version))
+            .set(Ok(FFmpegVersion::parse("7.1").unwrap()))
             .expect("cached FFmpeg version should still be pending");
 
         assert!(
@@ -1389,11 +1374,8 @@ mod tests {
     /// so every sample must come back as a decoded frame.
     #[test]
     fn hevc_end_of_video_decodes_every_sample() {
-        if !matches!(
-            FFmpegVersion::for_executable_blocking(None),
-            Ok(version) if version.is_compatible()
-        ) {
-            // Nothing to assert without a usable ffmpeg on this machine.
+        if crate::ffmpeg_on_path().is_none() {
+            // Nothing to assert without ffmpeg on this machine.
             return;
         }
 

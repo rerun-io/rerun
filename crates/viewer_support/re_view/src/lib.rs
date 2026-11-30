@@ -69,8 +69,9 @@ pub use time_axis::{
 pub use view_highlights::highlights_for_view;
 pub use view_loading_indicator::paint_view_loading_indicator;
 pub use view_property_ui::{
-    view_properties_ui, view_property_component_ui, view_property_component_ui_custom,
-    view_property_ui, view_property_ui_with_hidden_components, view_property_ui_with_redirect,
+    CustomComponentEditor, view_properties_ui, view_property_component_ui,
+    view_property_component_ui_custom, view_property_ui, view_property_ui_with_custom_editors,
+    view_property_ui_with_hidden_components, view_property_ui_with_redirect,
 };
 pub use visualizer_query::VisualizerInstructionQueryResults;
 pub use zoomed_texture_region::{

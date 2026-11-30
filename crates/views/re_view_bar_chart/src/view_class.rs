@@ -1,4 +1,3 @@
-use ahash::HashMap;
 use egui::NumExt as _;
 use egui_plot::ItemId;
 use itertools::izip;
@@ -189,8 +188,6 @@ impl ViewClass for BarChartView {
             // Suppress egui_plot's built-in tooltip so we can render our own.
             let plot = plot.show_x(false).show_y(false);
 
-            let mut plot_item_id_to_entity_path = HashMap::default();
-
             let mut resolved_bars: Vec<ResolvedBarData> = Vec::new();
 
             for (
@@ -238,8 +235,6 @@ impl ViewClass for BarChartView {
                         (center_x, *width as f64, *value)
                     })
                     .collect();
-
-                plot_item_id_to_entity_path.insert(ItemId::new(ent_path.hash()), ent_path.clone());
 
                 resolved_bars.push(ResolvedBarData {
                     entity_path: ent_path.clone(),
@@ -308,29 +303,27 @@ impl ViewClass for BarChartView {
                 {
                     let (_center_x, _width, value) = resolved.bars[bar_idx];
                     let entity_path = &resolved.entity_path;
-
-                    re_plot::tooltip::show_plot_tooltip(
-                        ui,
-                        &response,
-                        (entity_hash, bar_idx),
-                        &format!("#{bar_idx}"),
-                        &entity_path.to_string(),
-                        &re_format::format_f64(value),
-                        resolved.color,
+                    let item = re_viewer_context::Item::DataResult(
+                        re_viewer_context::DataResultInteractionAddress::from_entity_path(
+                            query.view_id,
+                            entity_path.clone(),
+                        ),
                     );
 
-                    if let Some(ep) = plot_item_id_to_entity_path.get(&ItemId::new(entity_hash)) {
-                        ctx.viewer_ctx.handle_select_hover_drag_interactions(
+                    ctx.show_view_tooltip(|| {
+                        re_plot::tooltip::show_plot_tooltip(
+                            ui,
                             &response,
-                            re_viewer_context::Item::DataResult(
-                                re_viewer_context::DataResultInteractionAddress::from_entity_path(
-                                    query.view_id,
-                                    ep.clone(),
-                                ),
-                            ),
-                            false,
+                            (entity_hash, bar_idx),
+                            &format!("#{bar_idx}"),
+                            &entity_path.to_string(),
+                            &re_format::format_f64(value),
+                            resolved.color,
                         );
-                    }
+                    });
+
+                    ctx.viewer_ctx
+                        .handle_select_hover_drag_interactions(&response, item, false);
                 }
             } else if response.hovered() {
                 ctx.viewer_ctx.handle_select_hover_drag_interactions(

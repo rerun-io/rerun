@@ -420,7 +420,11 @@ async fn assert_property_visible(
     );
 }
 
-async fn scan_segment_table(service: &impl RerunCloudService, dataset_name: &str) -> RecordBatch {
+/// The whole segment table of a dataset, as a single batch.
+pub async fn scan_segment_table(
+    service: &impl RerunCloudService,
+    dataset_name: &str,
+) -> RecordBatch {
     let responses: Vec<_> = service
         .scan_segment_table(
             tonic::Request::new(ScanSegmentTableRequest::all())

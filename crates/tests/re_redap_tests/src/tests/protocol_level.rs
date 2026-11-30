@@ -15,7 +15,7 @@ use super::common::{
 };
 
 /// A server advertises its protocol level on `/WhoAmI`. Both servers implement the server part of
-/// every level up to [`ProtocolLevel::CHUNK_SEGMENT_FROM_REQUEST`], and a server that advertises
+/// every level up to [`ProtocolLevel::REGISTER_STORE_ID`], and a server that advertises
 /// nothing reads as [`ProtocolLevel::BASELINE`].
 pub async fn who_am_i_advertises_protocol_level(service: impl RerunCloudService) {
     let response = service
@@ -26,7 +26,7 @@ pub async fn who_am_i_advertises_protocol_level(service: impl RerunCloudService)
 
     let level = ProtocolLevel::from(response.protocol_level);
     assert!(
-        level >= ProtocolLevel::CHUNK_SEGMENT_FROM_REQUEST,
+        level >= ProtocolLevel::REGISTER_STORE_ID,
         "the server advertises protocol level {level}"
     );
 }

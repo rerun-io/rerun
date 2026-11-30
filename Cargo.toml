@@ -161,6 +161,7 @@ re_uri = { path = "crates/store/re_uri", version = "=0.45.0-alpha.1", default-fe
 re_agent_ui = { path = "crates/ui_tools/re_agent_ui", version = "=0.45.0-alpha.1", default-features = false }
 re_arrow_ui = { path = "crates/ui_tools/re_arrow_ui", version = "=0.45.0-alpha.1", default-features = false }
 re_gamepad = { path = "crates/ui_tools/re_gamepad", version = "=0.45.0-alpha.1", default-features = false }
+re_mirror = { path = "crates/ui_tools/re_mirror", version = "=0.45.0-alpha.1", default-features = false }
 re_plot = { path = "crates/ui_tools/re_plot", version = "=0.45.0-alpha.1", default-features = false }
 re_renderer = { path = "crates/ui_tools/re_renderer", version = "=0.45.0-alpha.1", default-features = false }
 re_renderer_examples = { path = "crates/ui_tools/re_renderer_examples", version = "=0.45.0-alpha.1", default-features = false }
@@ -555,7 +556,7 @@ typenum = "1.20"
 unindent = "0.2.4"
 urdf-rs = "0.10.0"
 ureq = { version = "3.3", features = ["json"] }
-url = "2.5"
+url = { version = "2.5", features = ["serde"] }
 uuid = { version = "1.24", features = ["serde", "v4", "js"] }
 vec1 = { version = "1.12", features = ["serde", "smallvec-v1"] }
 walkdir = "2.5"
@@ -677,6 +678,7 @@ debug = false
 "re_mcap".debug = true
 "re_memory".debug = true
 "re_memory_view".debug = true
+"re_mirror".debug = true
 "re_mp4_reader".debug = true
 "re_mutex".debug = true
 "re_parquet".debug = true

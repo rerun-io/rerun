@@ -33,7 +33,7 @@ impl State {
                     .show(ui, &mut self.show_open_feedback)
                     .clicked()
                 {
-                    webbrowser::open(self.callback_server.get_login_url()).ok();
+                    webbrowser::open(self.callback_server.get_login_url().as_str()).ok();
                 }
 
                 // Hide the button during tests, so that the native and wasm builds match visually.
@@ -42,7 +42,7 @@ impl State {
                         .show(ui, &mut self.show_copy_feedback)
                         .clicked()
                 {
-                    ui.copy_text(self.callback_server.get_login_url().to_owned());
+                    ui.copy_text(self.callback_server.get_login_url().to_string());
                 }
             });
         }
@@ -98,7 +98,7 @@ impl State {
 
     #[expect(clippy::needless_pass_by_ref_mut)] // compat with web api
     pub fn start(&mut self) -> Result<(), LoginError> {
-        webbrowser::open(self.callback_server.get_login_url())
+        webbrowser::open(self.callback_server.get_login_url().as_str())
             .map_err(|source| LoginError::OpenBrowser { source })
     }
 

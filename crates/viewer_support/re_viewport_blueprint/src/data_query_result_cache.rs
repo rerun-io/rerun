@@ -487,7 +487,6 @@ mod tests {
                 recording,
                 caches: &caches,
                 time_ctrl: &time_ctrl,
-                should_enable_heuristics: false,
             };
             let mut results = query_results_for_views(
                 &store_context,

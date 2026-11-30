@@ -50,18 +50,18 @@ impl Harness {
     /// A new agent panel that can also run agent harnesses, which drive this viewer through
     /// `rerun mcp` and read the skills we unpack for them.
     ///
-    /// `viewer_endpoint` is the gRPC address of this viewer, which `rerun mcp` connects to.
+    /// `viewer_origin` is the gRPC address of this viewer, which `rerun mcp` connects to.
     /// `cache_dir` is where the skills are unpacked for the agent to read.
     /// `is_in_rerun_workspace` marks one of our own development builds; see [`Self::user_like_cwd`].
     pub fn new_panel(
         &mut self,
         settings: AgentSettings,
         async_runtime: AsyncRuntimeHandle,
-        viewer_endpoint: Option<&str>,
+        viewer_origin: Option<&re_uri::Origin>,
         cache_dir: Option<&Path>,
         is_in_rerun_workspace: bool,
     ) -> AgentPanel {
-        self.rerun_mcp_server = rerun_mcp_server(viewer_endpoint);
+        self.rerun_mcp_server = rerun_mcp_server(viewer_origin);
         if self.rerun_mcp_server.is_none() {
             re_log::warn_once!(
                 "Could not find the `rerun` executable, so the agent cannot connect to the viewer"
@@ -98,7 +98,7 @@ impl Harness {
         panel.set_context(SessionContext {
             agent_harness_preamble: Some(
                 preamble::Preamble {
-                    viewer_endpoint,
+                    viewer_origin,
                     agent_dir: agent_dir.as_deref(),
                     off_limits_directories: &off_limits_directories,
                 }
@@ -239,7 +239,7 @@ pub fn record_mcp_startup_failures(reports: &[re_agent::McpStartupReport]) {
 /// The name check keeps this honest: `re_viewer` is a library, so the running executable may be a
 /// custom viewer or one of our examples, and only the `rerun` binary has an `mcp` subcommand.
 /// It is case-insensitive because the macOS bundle names the executable `Rerun`.
-fn rerun_mcp_server(viewer_endpoint: Option<&str>) -> Option<McpStdioServer> {
+fn rerun_mcp_server(viewer_origin: Option<&re_uri::Origin>) -> Option<McpStdioServer> {
     let current_exe = std::env::current_exe();
     let mut args = vec!["mcp".to_owned()];
     let rerun = match &current_exe {
@@ -266,9 +266,9 @@ fn rerun_mcp_server(viewer_endpoint: Option<&str>) -> Option<McpStdioServer> {
         }
     };
 
-    if let Some(endpoint) = viewer_endpoint {
+    if let Some(origin) = viewer_origin {
         args.push("--endpoint".to_owned());
-        args.push(endpoint.to_owned());
+        args.push(origin.as_url());
     }
     Some(McpStdioServer {
         name: MCP_SERVER_NAME.to_owned(),

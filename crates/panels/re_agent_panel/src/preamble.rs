@@ -48,7 +48,7 @@ const OUTRO: &str = "- Before answering how Rerun works, read the documentation 
 pub struct Preamble<'a> {
     /// The gRPC address of this viewer, so the agent can reconnect if its MCP server is not
     /// already attached. Unset when the viewer serves no endpoint to connect to.
-    pub viewer_endpoint: Option<&'a str>,
+    pub viewer_origin: Option<&'a re_uri::Origin>,
 
     /// Where the skills were unpacked for the agent to read.
     /// Unset when there was nowhere to unpack them, in which case they go unmentioned.
@@ -70,7 +70,7 @@ impl Preamble<'_> {
     /// Build the instructions for the viewer agent.
     pub fn text(&self) -> String {
         let Self {
-            viewer_endpoint,
+            viewer_origin,
             agent_dir,
             off_limits_directories,
         } = self;
@@ -79,7 +79,8 @@ impl Preamble<'_> {
 
         // The MCP server only dials the viewer on startup when it was given an endpoint, so without
         // one the agent must be told to connect rather than told not to.
-        if let Some(endpoint) = viewer_endpoint {
+        if let Some(origin) = viewer_origin {
+            let endpoint = origin.as_url();
             write!(
                 text,
                 "- The `rerun` MCP server is already connected to this very viewer: do not call `viewer_connect`. \

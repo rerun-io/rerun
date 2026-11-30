@@ -273,9 +273,17 @@ pub async fn register_and_wait(
         .try_into()
         .expect("record batch expected");
 
+    wait_for_registration_tasks(service, &resp).await
+}
+
+/// Wait for the tasks of a `RegisterWithDataset` response, returning the task result batches.
+pub async fn wait_for_registration_tasks(
+    service: &impl re_protos::cloud::v1alpha1::rerun_cloud_service_server::RerunCloudService,
+    response: &RecordBatch,
+) -> Vec<RecordBatch> {
     // extract task ids from the response
     let task_ids: Vec<TaskId> = cloud_ext::RegisterWithDatasetDataframe::COLUMN_RERUN_TASK_ID
-        .extract(&resp)
+        .extract(response)
         .expect("valid task id column")
         .into_iter_owned()
         .unique() // dups are possible because of batching partitions per task

@@ -3086,6 +3086,9 @@ pub struct DataSource {
     /// Servers below [`crate::protocol_level::ProtocolLevel::REGISTER_STORE_ID`] reject it or
     /// ignore it.
     ///
+    /// On Rerun Hub, a dataset refuses SDKs and Viewers older than 0.44 once a registration sets
+    /// it, as it does on every server once one sets [`Self::segment_id_override`].
+    ///
     /// Deserializes as `None` when absent, so serialized sources that predate it still load.
     #[serde(default)]
     pub store_id: Option<re_log_types::StoreId>,
@@ -3096,6 +3099,8 @@ pub struct DataSource {
     ///
     /// Servers without the [`crate::capabilities::CATALOG_WRITE_SEGMENT_ID_OVERRIDE`] capability
     /// ignore it.
+    ///
+    /// A dataset refuses SDKs and Viewers older than 0.44 once a registration sets it.
     ///
     /// Deserializes as `None` when absent, so serialized sources that predate it still load.
     #[serde(default)]

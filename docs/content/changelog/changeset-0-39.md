@@ -168,7 +168,7 @@ client.get_table("my_table").register_blueprint(path.as_uri())
   <source media="(max-width: 1200px)" srcset="https://static.rerun.io/table_blueprint_cards/c4375be1b19f3e5ed6a440aa0fceaca50cbf0a6d/1200w.png">
 </picture>
 
-There's also a new doc page: [Configure table layouts and segment previews](../viewer/blueprints/configure-table-blueprints.md) for the full workflow, including dataset and remote storage.
+There's also a new doc page: [Configure table layouts and segment previews](../viewer/browse-datasets/table-layout.md) for the full workflow, including dataset and remote storage.
 The existing [table blueprints example](https://github.com/rerun-io/rerun/blob/latest/examples/python/table_blueprints) has of course been updated as well.
 
 ### Improved table column settings, with search, display mode and bulk hide/show
@@ -188,7 +188,7 @@ Previews in the table and card views now have a new UI, which comes with more ti
     <source src="https://static.rerun.io/631ab9ba8c128590d45532693db3f32d7f2510b3_new-preview-controls.mp4" type="video/mp4" />
 </video>
 
-[Configure table layouts and previews](../viewer/blueprints/configure-table-blueprints.md)
+[Configure table layouts and previews](../viewer/browse-datasets/table-layout.md)
 
 ### Assets can specify what segments they apply to
 

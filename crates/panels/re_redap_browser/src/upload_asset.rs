@@ -104,8 +104,7 @@ async fn wait_for_uploaded_asset(
     })?;
 
     // TODO(RR-6283): Read the store ids from the file before uploading and pass the chosen one as
-    // the `store_id` of the source. The OSS server registers every recording of the file, and only
-    // the first one gets the coverage.
+    // the `store_id` of the source. Only the first recording of the file is registered.
     let asset_id = handle.segment_ids().next().cloned().ok_or_else(|| {
         AssetRegistrationError::without_asset(ApiError::internal(
             origin,

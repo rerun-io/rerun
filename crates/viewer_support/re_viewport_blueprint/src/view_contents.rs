@@ -817,7 +817,6 @@ mod tests {
             recording: &recording,
             caches: &StoreCache::new(&view_class_registry, &recording),
             time_ctrl: &time_ctrl,
-            should_enable_heuristics: false,
         };
 
         struct Scenario {

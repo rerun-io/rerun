@@ -2768,7 +2768,7 @@ struct PyDeviceCodeFlow {
 impl PyDeviceCodeFlow {
     /// Get the URL for the OAuth login flow.
     fn login_url(&self) -> String {
-        self.login_flow.login_url().to_owned()
+        self.login_flow.login_url().to_string()
     }
 
     /// Get the user code.
@@ -2886,7 +2886,7 @@ fn get_credentials(py: Python<'_>) -> PyResult<Option<PyCredentials>> {
 ///     The logout URL to end the session, or `None` if already logged out.
 fn logout() -> PyResult<Option<String>> {
     match re_auth::oauth::clear_credentials(None) {
-        Ok(Some(outcome)) => Ok(Some(outcome.logout_url)),
+        Ok(Some(outcome)) => Ok(Some(outcome.logout_url.into())),
         Ok(None) => Ok(None),
         Err(err) => Err(PyRuntimeError::new_err(err.to_string())),
     }
