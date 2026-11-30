@@ -947,10 +947,15 @@ impl EntityDb {
     }
 
     /// Free up some RAM by forgetting the older parts of all timelines.
+    ///
+    /// The collection stops early once `time_budget` is spent, so it may evict less than
+    /// `target` asks for.
+    /// See [`GarbageCollectionOptions::time_budget`].
     pub fn gc_with_target(
         &mut self,
         target: GarbageCollectionTarget,
         time_cursor: Option<TimelinePoint>,
+        time_budget: std::time::Duration,
     ) -> Vec<ChunkStoreEvent> {
         re_tracing::profile_function!();
 
@@ -963,7 +968,7 @@ impl EntityDb {
 
         let store_events = self.gc(&GarbageCollectionOptions {
             target,
-            time_budget: DEFAULT_GC_TIME_BUDGET,
+            time_budget,
 
             #[expect(clippy::bool_to_int_with_if)]
             protect_latest: if self.can_fetch_chunks_from_redap() {

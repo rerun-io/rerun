@@ -858,7 +858,8 @@ impl StoreHub {
         };
 
         let store_size_before = entity_db.total_size_bytes();
-        let store_events = entity_db.gc_with_target(target, time_cursor);
+        let store_events =
+            entity_db.gc_with_target(target, time_cursor, re_entity_db::DEFAULT_GC_TIME_BUDGET);
         let store_size_after = entity_db.total_size_bytes();
 
         if let Some(cache) = self.store_caches.get_mut(store_id) {
