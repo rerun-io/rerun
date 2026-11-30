@@ -118,6 +118,8 @@ pixi run py-test
 
 Creating or updating snapshots is done by adding `--snapshot-update` to the pytest command.
 
+`pixi run py-test-numpy1 --dir <wheel directory>` runs the unit tests against a built wheel with the oldest supported NumPy, in a fresh venv with only the core dependencies and the `numpy1` extra.
+
 
 ## Redap tests
 

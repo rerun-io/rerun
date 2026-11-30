@@ -43,7 +43,9 @@ Check these, in order:
 > [!NOTE]
 > Depending on your system configuration this may upgrade the pip installation aliased by `pip3` instead of `pip`.
 
-If `import rerun` fails after a successful install, make sure that you have NumPy 2 or newer installed, and that you run the same Python environment that you installed into.
+If `import rerun` fails after a successful install, make sure that you have NumPy 1.26 or newer installed, and that you run the same Python environment that you installed into.
+With NumPy 1, install `rerun-sdk[numpy1]`, since pyarrow 26 and newer require NumPy 2.
+Rerun's error message names both fixes: installing that extra, or upgrading to NumPy 2.
 
 ## Running on Linux
 

@@ -22,6 +22,7 @@ if sys.version_info < (3, 11):  # noqa: UP036
 import rerun_bindings as bindings
 
 from . import (
+    _numpy_compatibility,  # Must come before anything that imports pyarrow.
     blueprint as blueprint,
     catalog as catalog,
     chunk as chunk,

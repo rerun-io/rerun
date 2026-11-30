@@ -554,6 +554,10 @@ py-build-perf-release = { cmd = "uv run maturin develop --uv --release --manifes
 
 py-test = { cmd = "uvpy -m pytest -vv rerun_py/tests", depends-on = ["py-build"] }
 py-test-no-build = { cmd = "uvpy -m pytest -vv rerun_py/tests" }
+# Tests a built wheel with the oldest supported numpy. Pass the wheel directory with `--dir`.
+# Runs under pixi's Python, not `uvpy`: the script only orchestrates, and installs the wheel into its own fresh
+# Python 3.12 venv so the workspace's numpy 2 environment can't leak in.
+py-test-numpy1 = { cmd = "python scripts/ci/test_numpy1.py" }
 py-test-notebook = { cmd = "uvpy -m pytest -vv rerun_notebook/tests", depends-on = [
   "py-build-notebook-fast",
 ] }
