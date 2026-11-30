@@ -1146,6 +1146,12 @@ message GetStateResponse {
   // Users name a server by its host or a nickname ("the EU stack"), so this is how a client maps
   // that name to a URL it can pass to `Open`.
   repeated ViewerServer servers = 8;
+
+  // Identifies this running viewer: unique, and new on every start.
+  //
+  // A client started for one viewer compares it with the id it was given, so that it never
+  // drives another viewer that happens to listen on the address it dials.
+  optional string viewer_id = 9;
 }
 
 // A Redap server the viewer is connected to.

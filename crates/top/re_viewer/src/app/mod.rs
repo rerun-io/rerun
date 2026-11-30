@@ -13,6 +13,7 @@ use re_entity_db::entity_db::EntityDb;
 use re_log_channel::{LogReceiverSet, RecordingOpenBehavior};
 use re_log_msg::FileSource;
 use re_log_types::{ApplicationId, RecordingId, StoreId};
+use re_protos::viewer_control::v1alpha1::ViewerId;
 use re_redap_client::ConnectionRegistryHandle;
 use re_sdk_types::blueprint::components::PlayState;
 use re_types_core::reflection::ComponentReflectionMap;
@@ -146,6 +147,9 @@ struct Startup {
     app_env: crate::AppEnvironment,
     options: StartupOptions,
     start_time: web_time::Instant,
+
+    /// Tells this viewer apart from every other running viewer.
+    viewer_id: ViewerId,
 
     /// How many times the viewer has been launched, including this launch.
     ///
@@ -669,6 +673,7 @@ impl App {
                 app_env,
                 options: startup_options,
                 start_time: web_time::Instant::now(),
+                viewer_id: ViewerId::new_unique(),
                 launch_count,
                 adapter_backend,
             },

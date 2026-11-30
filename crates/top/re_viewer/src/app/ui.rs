@@ -272,6 +272,7 @@ impl AppCore {
             &mut state.agent_settings,
             async_runtime,
             &connections.registry,
+            &startup.viewer_id,
             cache_dir.as_deref(),
             startup.build_info.is_in_rerun_workspace,
             shown_content,

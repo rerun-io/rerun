@@ -596,6 +596,11 @@ See <https://rerun.io/docs/viewer/extend/mcp> for details.
 >
 > Without it, the server starts unconnected and the agent picks a viewer with its `viewer_connect` tool.
 
+* `--viewer-id <VIEWER_ID>`
+> The id of the only viewer to drive, as its `viewer_get_state` reports it.
+>
+> The server refuses to connect to any other viewer, whatever the endpoint. A viewer gets a new id every time it starts.
+
 * `--catalog-url <CATALOG_URL>`
 > URL of the catalog server for the catalog tools, e.g. `rerun+http://127.0.0.1:51234`.
 >

@@ -1676,6 +1676,12 @@ pub struct GetStateResponse {
     /// that name to a URL it can pass to `Open`.
     #[prost(message, repeated, tag = "8")]
     pub servers: ::prost::alloc::vec::Vec<ViewerServer>,
+    /// Identifies this running viewer: unique, and new on every start.
+    ///
+    /// A client started for one viewer compares it with the id it was given, so that it never
+    /// drives another viewer that happens to listen on the address it dials.
+    #[prost(string, optional, tag = "9")]
+    pub viewer_id: ::core::option::Option<::prost::alloc::string::String>,
 }
 impl ::prost::Name for GetStateResponse {
     const NAME: &'static str = "GetStateResponse";

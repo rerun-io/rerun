@@ -1060,6 +1060,7 @@ impl AppCore {
                 .map(|origin| origin.to_string()),
             viewer_version: Some(self.startup.build_info.version.to_string()),
             servers: self.collect_servers(),
+            viewer_id: Some(self.startup.viewer_id.to_string()),
         }
     }
 

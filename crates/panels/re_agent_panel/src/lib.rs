@@ -16,6 +16,7 @@ use re_agent::AgentSettings;
 use re_agent_tools::{AgentToolbox, CombinedToolbox};
 use re_agent_ui::AgentPanel;
 use re_async::AsyncRuntimeHandle;
+use re_protos::viewer_control::v1alpha1::ViewerId;
 use re_redap_client::ConnectionRegistryHandle;
 use re_ui::{ContextExt as _, UiExt as _};
 
@@ -268,6 +269,7 @@ impl ViewerAgentPanel {
         settings: &mut AgentSettings,
         async_runtime: &AsyncRuntimeHandle,
         connection_registry: &ConnectionRegistryHandle,
+        viewer_id: &ViewerId,
         cache_dir: Option<&Path>,
         is_in_rerun_workspace: bool,
         shown_content: ShownContent,
@@ -280,6 +282,7 @@ impl ViewerAgentPanel {
                 settings.clone(),
                 async_runtime,
                 connection_registry,
+                viewer_id,
                 cache_dir,
                 is_in_rerun_workspace,
             );
@@ -384,14 +387,16 @@ impl ViewerAgentPanel {
     ///
     /// `async_runtime` runs model-API agents, and `egui_ctx` is woken for their tool calls.
     /// `connection_registry` reaches the catalogs for the catalog tools, and its internal catalog
-    /// is the viewer an agent harness connects to. `cache_dir` and `is_in_rerun_workspace` only
-    /// matter to agent harnesses; see [`harness::Harness::new_panel`].
+    /// is the viewer an agent harness connects to, which it recognizes by `viewer_id`.
+    /// `cache_dir` and `is_in_rerun_workspace` only matter to agent harnesses; see
+    /// [`harness::Harness::new_panel`].
     fn initialize(
         &mut self,
         egui_ctx: &egui::Context,
         settings: AgentSettings,
         async_runtime: &AsyncRuntimeHandle,
         connection_registry: &ConnectionRegistryHandle,
+        viewer_id: &ViewerId,
         cache_dir: Option<&Path>,
         is_in_rerun_workspace: bool,
     ) {
@@ -404,11 +409,12 @@ impl ViewerAgentPanel {
                 settings,
                 async_runtime.clone(),
                 viewer_origin.as_ref(),
+                viewer_id,
                 cache_dir,
                 is_in_rerun_workspace,
             ),
             _ => {{
-                let _ = (viewer_origin, cache_dir, is_in_rerun_workspace);
+                let _ = (viewer_origin, viewer_id, cache_dir, is_in_rerun_workspace);
                 let mut panel = AgentPanel::new(settings, async_runtime.clone());
                 panel.set_context(re_agent::SessionContext {
                     model_api_preamble: Some(preamble::model_api_text()),

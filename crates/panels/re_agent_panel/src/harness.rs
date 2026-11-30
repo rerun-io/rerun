@@ -7,6 +7,7 @@ use std::path::Path;
 use re_agent::{AgentSettings, McpStdioServer, SessionContext};
 use re_agent_ui::AgentPanel;
 use re_async::AsyncRuntimeHandle;
+use re_protos::viewer_control::v1alpha1::ViewerId;
 
 use super::{MCP_SERVER_NAME, embedded, preamble, self_improve};
 
@@ -50,7 +51,8 @@ impl Harness {
     /// A new agent panel that can also run agent harnesses, which drive this viewer through
     /// `rerun mcp` and read the skills we unpack for them.
     ///
-    /// `viewer_origin` is the gRPC address of this viewer, which `rerun mcp` connects to.
+    /// `viewer_origin` is the gRPC address of this viewer, which `rerun mcp` connects to, and
+    /// `viewer_id` is how it tells this viewer from any other.
     /// `cache_dir` is where the skills are unpacked for the agent to read.
     /// `is_in_rerun_workspace` marks one of our own development builds; see [`Self::user_like_cwd`].
     pub fn new_panel(
@@ -58,10 +60,11 @@ impl Harness {
         settings: AgentSettings,
         async_runtime: AsyncRuntimeHandle,
         viewer_origin: Option<&re_uri::Origin>,
+        viewer_id: &ViewerId,
         cache_dir: Option<&Path>,
         is_in_rerun_workspace: bool,
     ) -> AgentPanel {
-        self.rerun_mcp_server = rerun_mcp_server(viewer_origin);
+        self.rerun_mcp_server = rerun_mcp_server(viewer_origin, viewer_id);
         if self.rerun_mcp_server.is_none() {
             re_log::warn_once!(
                 "Could not find the `rerun` executable, so the agent cannot connect to the viewer"
@@ -239,7 +242,13 @@ pub fn record_mcp_startup_failures(reports: &[re_agent::McpStartupReport]) {
 /// The name check keeps this honest: `re_viewer` is a library, so the running executable may be a
 /// custom viewer or one of our examples, and only the `rerun` binary has an `mcp` subcommand.
 /// It is case-insensitive because the macOS bundle names the executable `Rerun`.
-fn rerun_mcp_server(viewer_origin: Option<&re_uri::Origin>) -> Option<McpStdioServer> {
+///
+/// Only the running executable is told to drive no viewer but `viewer_id`: a `rerun` from PATH
+/// may be too old to know `--viewer-id`.
+fn rerun_mcp_server(
+    viewer_origin: Option<&re_uri::Origin>,
+    viewer_id: &ViewerId,
+) -> Option<McpStdioServer> {
     let current_exe = std::env::current_exe();
     let mut args = vec!["mcp".to_owned()];
     let rerun = match &current_exe {
@@ -249,6 +258,8 @@ fn rerun_mcp_server(viewer_origin: Option<&re_uri::Origin>) -> Option<McpStdioSe
                 .is_some_and(|stem| stem.to_string_lossy().to_lowercase().starts_with("rerun")) =>
         {
             args.push("--from-agent-panel".to_owned());
+            args.push("--viewer-id".to_owned());
+            args.push(viewer_id.to_string());
             exe.clone()
         }
         _ => {

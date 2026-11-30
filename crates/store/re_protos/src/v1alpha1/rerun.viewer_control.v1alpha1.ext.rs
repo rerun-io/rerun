@@ -32,6 +32,38 @@ pub struct UnexpectedResponseKind {
     pub actual: &'static str,
 }
 
+/// Identifies one running viewer: unique, and new on every start.
+///
+/// A client started for one viewer compares the id it was given with
+/// [`GetStateResponse::viewer_id`], so that it never drives another viewer that happens to
+/// listen on the address it dials.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ViewerId(String);
+
+impl ViewerId {
+    /// A new id, different from that of every other viewer.
+    pub fn new_unique() -> Self {
+        Self(re_tuid::Tuid::new().to_string())
+    }
+
+    /// The id as the viewer reports it.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<String> for ViewerId {
+    fn from(id: String) -> Self {
+        Self(id)
+    }
+}
+
+impl std::fmt::Display for ViewerId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
 /// One operation of `ViewerControlService`, pairing a request message with its response message.
 ///
 /// Implemented for each request type, so a caller can go from a typed request into the

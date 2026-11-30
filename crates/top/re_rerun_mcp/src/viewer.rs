@@ -32,7 +32,7 @@ use egui_inspection::protocol::{self, PROTOCOL_VERSION, Request, Response};
 use egui_inspection_tools::{BoxFuture, Transport};
 use re_protos::viewer_control::v1alpha1::{
     EguiInspectRequest, GetLogsRequest, GetStateRequest, ListCommandsRequest, RunCommandRequest,
-    UnexpectedResponseKind, ViewerControlOp, ViewerLogEntry,
+    UnexpectedResponseKind, ViewerControlOp, ViewerId, ViewerLogEntry,
     viewer_control_service_client::ViewerControlServiceClient,
 };
 use re_viewer_control_tools::ScreenshotDelivery;
@@ -49,6 +49,15 @@ const SCREENSHOT_DELIVERY: ScreenshotDelivery = ScreenshotDelivery::File;
 
 /// Appended to the description of every viewer-control tool, since they share one connection.
 const REQUIRES_CONNECT: &str = "\n\nRequires `viewer_connect`.";
+
+/// Name of the hand-written connection tool, before [`VIEWER_PREFIX`] is added.
+const CONNECT_TOOL: &str = "connect";
+
+/// What `viewer_connect` says of itself in a server started for one viewer, where it takes no
+/// endpoint. See [`ViewerToolset::is_started_for_one_viewer`].
+const CONNECT_TO_OWN_VIEWER_DESCRIPTION: &str = "Connect to the Rerun viewer this server was started for.\n\n\
+     The other tools will be available once the connection is established. \
+     Connecting again is a no-op. Call `viewer_disconnect` to drop the connection.";
 
 /// Deadline for one viewer-control operation.
 ///
@@ -164,8 +173,27 @@ enum ConnectError {
     #[error("{message}")]
     Peer { message: String },
 
+    #[error("Failed to ask the viewer which viewer it is: {source}")]
+    ReadViewerId { source: ExecuteError },
+
     #[error("unexpected response to GetInfo")]
     UnexpectedResponse,
+
+    #[error("{}", wrong_viewer_message(endpoint, *fix))]
+    WrongViewer { endpoint: Url, fix: WrongViewerFix },
+}
+
+/// What to do after dialing a viewer other than the one the server was started for.
+#[derive(Clone, Copy, Debug)]
+enum WrongViewerFix {
+    /// The server knows where its own viewer listens, and that is not the endpoint dialed.
+    ConnectWithoutEndpoint,
+
+    /// The server does not know where its own viewer listens.
+    ConnectWithRightEndpoint,
+
+    /// The other viewer answers where the server's own viewer should.
+    TellUser,
 }
 
 fn unreachable_message(endpoint: &Url, err: &tonic::transport::Error) -> re_error::StructuredError {
@@ -175,6 +203,52 @@ fn unreachable_message(endpoint: &Url, err: &tonic::transport::Error) -> re_erro
     )
     .with_detail(re_error::format_ref(err))
     .with_detail(format!("Endpoint: {endpoint}"))
+}
+
+fn wrong_viewer_message(endpoint: &Url, fix: WrongViewerFix) -> re_error::StructuredError {
+    let fix = match fix {
+        WrongViewerFix::ConnectWithoutEndpoint => {
+            "Call `viewer_connect` without an `endpoint` to connect to the right one."
+        }
+        WrongViewerFix::ConnectWithRightEndpoint => {
+            "Call `viewer_connect` with the endpoint of the right one."
+        }
+        WrongViewerFix::TellUser => {
+            "Tell the user that this agent cannot reach the viewer it belongs to."
+        }
+    };
+    re_error::StructuredError::from_summary(format!(
+        "Another Rerun viewer answers at this endpoint, not the one this server was started for, \
+         so it was left alone. {fix}"
+    ))
+    .with_detail(format!("Endpoint: {endpoint}"))
+}
+
+/// Fails unless the viewer behind `client`, dialed at `endpoint`, is the viewer `expected`.
+async fn verify_viewer_id(
+    client: &mut ViewerControlServiceClient<Channel>,
+    endpoint: &Url,
+    own_endpoint: Option<&Url>,
+    expected: &ViewerId,
+) -> Result<(), ConnectError> {
+    let state = execute(client, GetStateRequest {})
+        .await
+        .map_err(|source| ConnectError::ReadViewerId { source })?;
+    if state.viewer_id.as_deref() == Some(expected.as_str()) {
+        Ok(())
+    } else {
+        let fix = match own_endpoint {
+            Some(own_endpoint) if own_endpoint != endpoint => {
+                WrongViewerFix::ConnectWithoutEndpoint
+            }
+            Some(_) => WrongViewerFix::TellUser,
+            None => WrongViewerFix::ConnectWithRightEndpoint,
+        };
+        Err(ConnectError::WrongViewer {
+            endpoint: endpoint.clone(),
+            fix,
+        })
+    }
 }
 
 /// Identity of the connected viewer, captured at connect time.
@@ -267,6 +341,9 @@ pub struct ViewerToolset {
 
     /// Set when the server was started for one specific viewer, which it connects to on startup.
     viewer_endpoint: Option<Url>,
+
+    /// The only viewer this server may drive, if it was started for one.
+    viewer_id: Option<ViewerId>,
 }
 
 /// Arguments for the `viewer_connect` tool.
@@ -285,12 +362,19 @@ struct EmptyArgs {}
 
 #[tool_router]
 impl ViewerToolset {
-    pub fn new(viewer_endpoint: Option<Url>) -> Self {
+    pub fn new(viewer_endpoint: Option<Url>, viewer_id: Option<ViewerId>) -> Self {
         Self {
             conn: Arc::new(Mutex::new(None)),
             tool_router: Self::tool_router(),
             viewer_endpoint,
+            viewer_id,
         }
+    }
+
+    /// Whether the server knows both which viewer to drive and where it listens, so the agent
+    /// has no endpoint to choose.
+    fn is_started_for_one_viewer(&self) -> bool {
+        self.viewer_endpoint.is_some() && self.viewer_id.is_some()
     }
 
     /// What the egui toolset drives the connected viewer's widgets over, `None` while
@@ -303,17 +387,37 @@ impl ViewerToolset {
         })
     }
 
+    /// Dial `endpoint`, and fail if a viewer other than [`Self::viewer_id`] answers there.
+    async fn dial(
+        &self,
+        endpoint: &Url,
+    ) -> Result<(PeerInfo, ViewerControlServiceClient<Channel>), ConnectError> {
+        let (peer, mut client) = connect_grpc(endpoint).await?;
+        if let Some(viewer_id) = &self.viewer_id {
+            verify_viewer_id(
+                &mut client,
+                endpoint,
+                self.viewer_endpoint.as_ref(),
+                viewer_id,
+            )
+            .await?;
+        }
+        Ok((peer, client))
+    }
+
     /// Dial `endpoint` and install the connection.
     ///
     /// Connecting again to the endpoint already connected is a no-op. Connecting to a different
-    /// endpoint replaces the old connection after the new one succeeds.
+    /// endpoint replaces the old connection after the new one succeeds. A viewer other than
+    /// [`Self::viewer_id`] is refused.
     async fn connect_to(&self, endpoint: &Url) -> ToolResult<PeerInfo> {
         if let Some(conn) = self.conn.lock().as_ref()
             && conn.viewer_endpoint == *endpoint
         {
             return Ok(conn.peer.clone());
         }
-        let (peer, mut client) = connect_grpc(endpoint)
+        let (peer, mut client) = self
+            .dial(endpoint)
             .await
             .map_err(|err| format!("connect failed: {err}"))?;
         let newest_log = execute(
@@ -513,6 +617,12 @@ impl ViewerToolset {
     pub fn tools(&self) -> Vec<Tool> {
         let command_ids = self.command_ids();
         let mut tools = self.tool_router.list_all();
+        if self.is_started_for_one_viewer()
+            && let Some(connect) = tools.iter_mut().find(|tool| tool.name == CONNECT_TOOL)
+        {
+            connect.input_schema = rmcp::handler::server::common::schema_for_empty_input();
+            connect.description = Some(CONNECT_TO_OWN_VIEWER_DESCRIPTION.into());
+        }
         tools.extend(
             re_viewer_control_tools::tools(SCREENSHOT_DELIVERY, command_ids.as_deref())
                 .into_iter()
@@ -686,17 +796,143 @@ fn format_log_entries(entries: &[ViewerLogEntry]) -> String {
 
 #[cfg(test)]
 mod tests {
+    use re_protos::viewer_control::v1alpha1::{
+        EguiInspectResponse, GetStateResponse, ViewerControlRequest, ViewerControlResponse,
+        viewer_control_request, viewer_control_response,
+        viewer_control_service_server::{ViewerControlService, ViewerControlServiceServer},
+    };
+
     use super::*;
+
+    /// A stand-in for a running viewer, which answers just enough to be connected to.
+    struct FakeViewer {
+        viewer_id: Option<String>,
+    }
+
+    impl FakeViewer {
+        /// Serves a viewer that reports `viewer_id`, and returns its endpoint.
+        async fn serve(viewer_id: Option<&str>) -> Url {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+                .await
+                .expect("a free port");
+            let addr = listener.local_addr().expect("a local address");
+            let viewer = Self {
+                viewer_id: viewer_id.map(str::to_owned),
+            };
+            tokio::spawn(
+                tonic::transport::Server::builder()
+                    .add_service(ViewerControlServiceServer::new(viewer))
+                    .serve_with_incoming(tonic::transport::server::TcpIncoming::from(listener)),
+            );
+            Url::parse(&format!("http://{addr}")).expect("a valid URL")
+        }
+    }
+
+    #[tonic::async_trait]
+    impl ViewerControlService for FakeViewer {
+        async fn viewer_control(
+            &self,
+            request: tonic::Request<ViewerControlRequest>,
+        ) -> tonic::Result<tonic::Response<ViewerControlResponse>> {
+            let kind = match request.into_inner().kind {
+                Some(viewer_control_request::Kind::GetLogs(_)) => {
+                    viewer_control_response::Kind::GetLogs(Default::default())
+                }
+                Some(viewer_control_request::Kind::GetState(_)) => {
+                    viewer_control_response::Kind::GetState(GetStateResponse {
+                        viewer_id: self.viewer_id.clone(),
+                        ..Default::default()
+                    })
+                }
+                Some(viewer_control_request::Kind::ListCommands(_)) => {
+                    viewer_control_response::Kind::ListCommands(Default::default())
+                }
+                _ => return Err(tonic::Status::unimplemented("not part of the fake")),
+            };
+            Ok(tonic::Response::new(ViewerControlResponse {
+                kind: Some(kind),
+            }))
+        }
+
+        async fn egui_inspect(
+            &self,
+            _request: tonic::Request<EguiInspectRequest>,
+        ) -> tonic::Result<tonic::Response<EguiInspectResponse>> {
+            let info = Response::Info {
+                label: None,
+                egui_version: String::new(),
+            };
+            let response = protocol::encode_body(&info)
+                .map_err(|err| tonic::Status::internal(err.to_string()))?;
+            Ok(tonic::Response::new(EguiInspectResponse { response }))
+        }
+    }
+
+    #[tokio::test]
+    async fn only_the_viewer_the_server_was_started_for_is_connected_to() {
+        let own_id = || Some(ViewerId::from("own".to_owned()));
+        let own = FakeViewer::serve(Some("own")).await;
+        let other = FakeViewer::serve(Some("other")).await;
+        let without_id = FakeViewer::serve(None).await;
+
+        // What the refusal tells the agent to do depends on what the server knows.
+        let refusals = [
+            (Some(&own), &other, "without an `endpoint`"),
+            (Some(&own), &without_id, "without an `endpoint`"),
+            (Some(&other), &other, "Tell the user"),
+            (None, &other, "with the endpoint of the right one"),
+        ];
+        for (own_endpoint, dialed, fix) in refusals {
+            let toolset = ViewerToolset::new(own_endpoint.cloned(), own_id());
+            let err = toolset
+                .connect_to(dialed)
+                .await
+                .expect_err("not the viewer the server was started for");
+            assert!(err.contains(fix), "Expected {fix:?} in: {err}");
+            assert!(toolset.client().is_err(), "No connection is kept: {err}");
+        }
+
+        ViewerToolset::new(Some(own.clone()), own_id())
+            .connect_to(&own)
+            .await
+            .expect("its own viewer");
+
+        // Without an id to check, any viewer is fine.
+        ViewerToolset::new(None, None)
+            .connect_to(&other)
+            .await
+            .expect("any viewer");
+    }
+
+    #[test]
+    fn a_server_started_for_one_viewer_offers_no_endpoint_to_choose() {
+        let endpoint = Url::parse("http://127.0.0.1:1234").ok();
+        let takes_endpoint = |toolset: ViewerToolset| {
+            let tools = toolset.tools();
+            let connect = tools
+                .iter()
+                .find(|tool| tool.name == "viewer_connect")
+                .expect("the connect tool");
+            serde_json::Value::Object((*connect.input_schema).clone())
+                .pointer("/properties/endpoint")
+                .is_some()
+        };
+        assert!(takes_endpoint(ViewerToolset::new(None, None)));
+        assert!(takes_endpoint(ViewerToolset::new(endpoint.clone(), None)));
+        let own_id = || Some(ViewerId::from("own".to_owned()));
+        assert!(takes_endpoint(ViewerToolset::new(None, own_id())));
+        assert!(!takes_endpoint(ViewerToolset::new(endpoint, own_id())));
+    }
 
     #[test]
     fn instructions_mention_the_viewer() {
-        let viewer = ViewerToolset::new(Url::parse("http://127.0.0.1:1234").ok());
+        let viewer = ViewerToolset::new(Url::parse("http://127.0.0.1:1234").ok(), None);
         let instructions = viewer.instructions();
         assert!(instructions.starts_with(
             "This server was started for the Rerun viewer at `http://127.0.0.1:1234/`, but it is not connected yet"
         ));
         assert!(instructions.ends_with(INSTRUCTIONS));
-        assert_eq!(ViewerToolset::new(None).instructions(), INSTRUCTIONS);
+        assert_eq!(ViewerToolset::new(None, None).instructions(), INSTRUCTIONS);
     }
 
     #[tokio::test]
@@ -707,7 +943,7 @@ mod tests {
             .expect("a free port");
         let endpoint = Url::parse(&format!("http://127.0.0.1:{port}")).expect("a valid URL");
 
-        let err = ViewerToolset::new(None)
+        let err = ViewerToolset::new(None, None)
             .connect_to(&endpoint)
             .await
             .expect_err("nothing listens on the port");
@@ -727,7 +963,7 @@ mod tests {
 
     #[test]
     fn instructions_name_available_tools() {
-        let tools = ViewerToolset::new(None).tools();
+        let tools = ViewerToolset::new(None, None).tools();
         let names = crate::tests::backticked_names(INSTRUCTIONS)
             .filter(|name| name.starts_with(VIEWER_PREFIX));
         for name in names {

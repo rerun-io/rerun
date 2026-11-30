@@ -44,6 +44,7 @@ use url::Url;
 pub use re_agent_tools::CatalogAccess;
 use re_agent_tools::ToolEffect;
 use re_catalog_tools::CatalogTool;
+pub use re_protos::viewer_control::v1alpha1::ViewerId;
 
 use self::catalog::CatalogToolset;
 use self::egui::{EguiToolbox, EguiToolset};
@@ -90,6 +91,14 @@ pub struct ViewerConfig {
     /// `http://127.0.0.1:9876`.
     pub endpoint: Option<Url>,
 
+    /// The only viewer the server may drive, if it was started for one.
+    ///
+    /// Connecting to a viewer that reports another id fails, so the agent cannot end up driving
+    /// a second viewer that runs on the same machine.
+    /// With [`Self::endpoint`] also set, the `viewer_connect` lists no `endpoint` argument,
+    /// since none is needed (the agent is only allowed to connect to this one viewer).
+    pub viewer_id: Option<ViewerId>,
+
     /// Whether to also offer the egui toolset, which drives the widgets of the connected viewer
     /// over the viewer toolset's connection.
     pub egui: bool,
@@ -99,6 +108,7 @@ impl Default for ViewerConfig {
     fn default() -> Self {
         Self {
             endpoint: None,
+            viewer_id: None,
             egui: true,
         }
     }
@@ -156,8 +166,12 @@ impl RerunMcpServer {
     fn new(config: Config) -> Result<Self, ServeError> {
         let Config { viewer, catalog } = config;
         let (viewer, egui) = match viewer {
-            Some(ViewerConfig { endpoint, egui }) => {
-                let viewer = Arc::new(ViewerToolset::new(endpoint));
+            Some(ViewerConfig {
+                endpoint,
+                viewer_id,
+                egui,
+            }) => {
+                let viewer = Arc::new(ViewerToolset::new(endpoint, viewer_id));
                 let egui = egui.then(|| {
                     let viewer = Arc::clone(&viewer);
                     Arc::new(EguiToolset::new(Arc::new(move || viewer.ui_transport())))
@@ -443,6 +457,7 @@ mod tests {
         let without_egui = server(
             Some(ViewerConfig {
                 endpoint: None,
+                viewer_id: None,
                 egui: false,
             }),
             None,
