@@ -1181,6 +1181,31 @@ pub fn create_recording_with_shared_recording_id_in(
     application_ids: &[&str],
     in_dir: &std::path::Path,
 ) -> anyhow::Result<(PathBuf, Vec<re_log_types::StoreId>)> {
+    let store_ids = application_ids
+        .iter()
+        .map(|application_id| {
+            Ok(re_log_types::StoreId::recording(
+                re_log_types::ApplicationId::try_new(*application_id)?,
+                segment_id,
+            ))
+        })
+        .collect::<anyhow::Result<Vec<_>>>()?;
+
+    let path = create_multi_store_recording_in(tuid_prefix, segment_id, &store_ids, in_dir)?;
+
+    Ok((path, store_ids))
+}
+
+/// Creates an RRD holding the stores `store_ids`, and saves it to `in_dir` as `{file_stem}.rrd`.
+///
+/// Each store logs a single point at the entity `/{application_id}`, so its data tells which store
+/// a manifest or chunk came from. The `SetStoreInfo`s appear in `store_ids` order.
+pub fn create_multi_store_recording_in(
+    tuid_prefix: TuidPrefix,
+    file_stem: &str,
+    store_ids: &[re_log_types::StoreId],
+    in_dir: &std::path::Path,
+) -> anyhow::Result<PathBuf> {
     use re_chunk::Chunk;
     use re_log_types::TimeInt;
     use re_log_types::example_components::{MyPoint, MyPoints};
@@ -1193,13 +1218,9 @@ pub fn create_recording_with_shared_recording_id_in(
     let mut next_chunk_id = next_chunk_id_generator(tuid_prefix);
     let mut next_row_id = next_row_id_generator(tuid_prefix);
 
-    let mut store_ids = Vec::with_capacity(application_ids.len());
     let mut messages = Vec::new();
-    for application_id in application_ids {
-        let store_id = re_log_types::StoreId::recording(
-            re_log_types::ApplicationId::try_new(*application_id)?,
-            segment_id,
-        );
+    for store_id in store_ids {
+        let application_id = store_id.application_id();
 
         messages.push(re_log_msg::LogMsg::SetStoreInfo(re_log_msg::SetStoreInfo {
             row_id: *next_row_id(),
@@ -1221,15 +1242,13 @@ pub fn create_recording_with_shared_recording_id_in(
             store_id.clone(),
             chunk.to_arrow_msg()?,
         ));
-
-        store_ids.push(store_id);
     }
 
     let bytes = re_log_encoding::Encoder::encode(messages.into_iter().map(Ok))?;
-    let path = in_dir.join(format!("{segment_id}.rrd"));
+    let path = in_dir.join(format!("{file_stem}.rrd"));
     std::fs::write(&path, bytes)?;
 
-    Ok((path, store_ids))
+    Ok(path)
 }
 
 /// Creates a recording that can be split into multiple chunks.

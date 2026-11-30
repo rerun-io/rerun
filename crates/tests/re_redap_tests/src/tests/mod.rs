@@ -248,6 +248,9 @@ define_redap_tests! {
     write_table::write_table,
     write_table::write_table_rejects_bad_batches,
     ; // Tests that return `anyhow::Result<()>`:
+    multi_store::register_file_with_shared_recording_id,
+    multi_store::register_file_without_store_of_dataset_kind,
+    multi_store::register_multi_store_file,
     register_asset::asset_dataset_enforces_segment_limit,
     register_asset::asset_dataset_segment_limit_counts_layers,
     register_segment::register_with_dataset_if_duplicate_behavior_error,
@@ -256,8 +259,6 @@ define_redap_tests! {
     // TODO(RR-6283): the cloud server returns `Unimplemented` for a data source with a store id.
     multi_store::register_store_by_id,
     multi_store::register_store_by_id_rejects_unusable_store,
-    // The cloud server registers only the first store of a file, so it accepts this.
-    segment_id_override::register_multi_store_file_with_segment_id_override,
     // TODO(RR-4859): the cloud server returns `Unimplemented` for `WatchEvents`.
     watch_events::watch_events_entry_created,
     watch_events::watch_events_entry_deleted,

@@ -2,10 +2,12 @@
 
 #![cfg(not(target_arch = "wasm32"))]
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Duration;
 
 use re_catalog_client::CatalogClient;
+use re_log_types::EntityPath;
 use re_protos::EntryName;
 use re_protos::cloud::v1alpha1::ext::DataSource;
 use re_protos::cloud::v1alpha1::rerun_cloud_service_server::RerunCloudServiceServer;
@@ -115,4 +117,27 @@ async fn client_names_a_store_to_a_remote_server() {
         .await
         .expect("registration succeeds");
     assert_eq!(segment_ids, [SegmentId::from("shared_recording")]);
+
+    // Both stores of the file share that segment id, and each logs to the entity named after its
+    // application id.
+    let schema = catalog
+        .get_segment_schema(dataset_id, SegmentId::from("shared_recording"), None)
+        .await
+        .expect("segment schema is fetched");
+    let entity_paths: BTreeSet<EntityPath> = schema
+        .fields()
+        .iter()
+        .filter_map(|field| {
+            // Fails for the row id column, which belongs to no entity.
+            re_sorbet::ColumnDescriptor::try_from_arrow_field(None, field)
+                .ok()?
+                .entity_path()
+                .cloned()
+        })
+        .collect();
+    assert_eq!(
+        entity_paths,
+        BTreeSet::from([EntityPath::from("/app_two")]),
+        "the segment must hold the store that was named"
+    );
 }

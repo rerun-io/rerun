@@ -3,17 +3,20 @@ use re_entity_db::LogSource;
 use re_log_channel::{LogReceiver, RecordingOpenBehavior};
 use re_log_encoding::RrdMetadata;
 use re_log_msg::FileSource;
-use re_log_types::{EntryId, StoreId};
+use re_log_types::{EntryId, RecordingId, StoreId, StoreKind};
 use re_uri::DatasetUri;
 use re_viewer_context::{Route, StoreHub, SystemCommand, SystemCommandSender as _};
 
 use super::AppCore;
 
+use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Context as _;
+use itertools::Itertools as _;
 use re_catalog_client::CatalogClient;
 use re_protos::cloud::v1alpha1::ext::DataSource;
 use re_protos::common::v1alpha1::ext::{IfDuplicateBehavior, SegmentId};
@@ -839,20 +842,33 @@ async fn register_file(
 
 /// Makes use of the fact that we don't need to scan for `default_blueprint_by_app_id`,
 /// if we don't have blueprints in the RRD.
+///
+/// For an RRD with a footer, only the stores that have a manifest are listed: these are the ones
+/// the server can register.
 async fn read_rrd_metadata(reader: &impl re_async::AsyncReadAt) -> anyhow::Result<RrdMetadata> {
-    if let Some(footer) = re_log_encoding::read_rrd_footer(reader).await?
-        && footer
-            .manifests
-            .keys()
-            .all(|store_id| !store_id.is_blueprint())
+    let Some(footer) = re_log_encoding::read_rrd_footer(reader).await? else {
+        return Ok(re_log_encoding::enumerate_legacy_metadata(reader).await?);
+    };
+
+    if footer
+        .manifests
+        .keys()
+        .all(|store_id| !store_id.is_blueprint())
     {
-        Ok(RrdMetadata {
+        return Ok(RrdMetadata {
             store_ids: footer.manifests.into_keys().collect(),
             default_blueprint_by_app_id: Default::default(),
-        })
-    } else {
-        Ok(re_log_encoding::enumerate_legacy_metadata(reader).await?)
+        });
     }
+
+    let mut metadata = re_log_encoding::enumerate_legacy_metadata(reader).await?;
+    metadata
+        .store_ids
+        .retain(|store_id| footer.manifests.contains_key(store_id));
+    metadata
+        .default_blueprint_by_app_id
+        .retain(|_, store_id| footer.manifests.contains_key(store_id));
+    Ok(metadata)
 }
 
 /// A blueprint registered for a catalog dataset, and the store it streams into.
@@ -900,20 +916,27 @@ async fn register_rrd_file_url(
     }
 
     let origin = catalog_client.origin().clone();
+    let recording_data_sources =
+        store_data_sources(&file_url, &rrd_metadata, StoreKind::Recording, &layer);
     // The hidden blueprint dataset keeps its base layer; only recordings get per-file layers.
-    let blueprint_data_source = DataSource::new_rrd_url(file_url.clone(), None);
-    let mut data_source = DataSource::new_rrd_url(file_url, None);
-    data_source.layer = layer;
+    let blueprint_data_sources = store_data_sources(
+        &file_url,
+        &rrd_metadata,
+        StoreKind::Blueprint,
+        &LayerName::base(),
+    );
     let dataset_name = re_log_types::EntryName::from(application_id.clone());
 
     // If there are recordings in the file, register them with the dataset.
     // Otherwise, create the dataset so it can hold the blueprints.
     let dataset_id = catalog_client.find_or_create_dataset(&dataset_name).await?;
-    let segment_id = if rrd_metadata.store_ids.iter().any(StoreId::is_recording) {
+    let segment_id = if recording_data_sources.is_empty() {
+        None
+    } else {
         catalog_client
             .register_with_dataset(
                 dataset_id,
-                vec![data_source.clone()],
+                recording_data_sources,
                 IfDuplicateBehavior::Overwrite,
             )
             .await?
@@ -923,14 +946,12 @@ async fn register_rrd_file_url(
             .next()
             .context("server did not successfully register any recording segments")?
             .into()
-    } else {
-        None
     };
 
     if let Err(err) = register_blueprints(
         catalog_client,
         dataset_id,
-        blueprint_data_source,
+        blueprint_data_sources,
         &rrd_metadata,
         application_id,
     )
@@ -953,18 +974,60 @@ async fn register_rrd_file_url(
     }
 }
 
+/// One data source per store of kind `store_kind` in the RRD at `file_url`, in store id order,
+/// all under `layer`.
+///
+/// A data source registers a single store, as the segment named by its recording id. Of the
+/// stores sharing a recording id, only the first in store id order gets a data source.
+fn store_data_sources(
+    file_url: &url::Url,
+    rrd_metadata: &RrdMetadata,
+    store_kind: StoreKind,
+    layer: &LayerName,
+) -> Vec<DataSource> {
+    let mut registered: BTreeMap<&RecordingId, &StoreId> = BTreeMap::new();
+    for store_id in rrd_metadata
+        .store_ids
+        .iter()
+        .filter(|store_id| store_id.kind() == store_kind)
+    {
+        match registered.entry(store_id.recording_id()) {
+            Entry::Vacant(entry) => {
+                entry.insert(store_id);
+            }
+            Entry::Occupied(entry) => {
+                re_log::warn!(
+                    "Not loading store {store_id:?}: store {:?} of the same RRD has the same recording id and is loaded instead",
+                    entry.get(),
+                );
+            }
+        }
+    }
+
+    registered
+        .into_values()
+        .sorted()
+        .map(|store_id| {
+            let mut data_source =
+                DataSource::new_rrd_url(file_url.clone(), None).with_store_id(store_id.clone());
+            data_source.layer = layer.clone();
+            data_source
+        })
+        .collect()
+}
+
 /// Registers all embedded blueprints into the dataset's hidden blueprint dataset.
 ///
 /// The blueprint stores live in the same RRD, so the server can select and serve them lazily from
-/// the same data source.
+/// the same file.
 async fn register_blueprints(
     catalog_client: &CatalogClient,
     dataset_id: EntryId,
-    data_source: DataSource,
+    data_sources: Vec<DataSource>,
     rrd_metadata: &RrdMetadata,
     application_id: &re_log_types::ApplicationId,
 ) -> anyhow::Result<()> {
-    if !rrd_metadata.store_ids.iter().any(StoreId::is_blueprint) {
+    if data_sources.is_empty() {
         return Ok(());
     }
 
@@ -978,7 +1041,7 @@ async fn register_blueprints(
     let registration = catalog_client
         .register_with_dataset(
             blueprint_dataset_id,
-            vec![data_source],
+            data_sources,
             IfDuplicateBehavior::Overwrite,
         )
         .await?;
@@ -1084,6 +1147,239 @@ mod tests {
         assert_eq!(
             segment_download(&store_hub, &second, RecordingOpenBehavior::OpenAndSelect),
             SegmentDownload::SEGMENT
+        );
+    }
+
+    /// Writes an RRD that holds `store_ids`, each with one chunk, and announces
+    /// `empty_store_ids`, which get no chunk.
+    fn write_rrd(path: &Path, store_ids: &[StoreId], empty_store_ids: &[StoreId]) {
+        use re_log_msg::{LogMsg, SetStoreInfo, StoreInfo, StoreSource};
+
+        let set_store_info = |store_id: &StoreId| {
+            LogMsg::SetStoreInfo(SetStoreInfo {
+                row_id: *RowId::ZERO,
+                info: StoreInfo::new(store_id.clone(), StoreSource::Unknown),
+            })
+        };
+
+        let empty_stores = empty_store_ids.iter().map(set_store_info);
+        let stores = store_ids.iter().flat_map(|store_id| {
+            let chunk = Chunk::builder("points")
+                .with_archetype(
+                    RowId::new(),
+                    TimePoint::STATIC,
+                    &Points2D::new([(0.0, 0.0)]),
+                )
+                .build()
+                .expect("chunk builds");
+            [
+                set_store_info(store_id),
+                LogMsg::ArrowMsg(
+                    store_id.clone(),
+                    chunk.to_arrow_msg().expect("chunk encodes"),
+                ),
+            ]
+        });
+        let bytes =
+            re_log_encoding::Encoder::encode(std::iter::chain(empty_stores, stores).map(Ok))
+                .expect("RRD encodes");
+        std::fs::write(path, bytes).expect("RRD is written");
+    }
+
+    /// A catalog client for an in-process server that reads files under `dir`.
+    fn in_process_catalog(dir: &Path) -> CatalogClient {
+        let handler = re_server::RerunCloudHandlerBuilder::new(re_build_info::cargo_build_info!())
+            .build()
+            .expect("handler builds");
+        let origin = re_uri::Origin::http_local_host(1);
+        let registry = re_redap_client::ConnectionRegistry::new_without_stored_credentials()
+            .with_internal(
+                re_redap_client::Connection::from_service(
+                    origin.clone(),
+                    Arc::new(handler),
+                    re_server::capabilities(),
+                    re_server::PROTOCOL_LEVEL,
+                ),
+                dir.to_path_buf(),
+            );
+        CatalogClient::new(
+            registry.connection_handle(origin),
+            re_async::AsyncRuntimeHandle::from_current_tokio_runtime_or_wasmbindgen()
+                .expect("test runtime is running"),
+        )
+    }
+
+    async fn sorted_segment_ids(catalog: &CatalogClient, dataset_id: EntryId) -> Vec<String> {
+        catalog
+            .get_dataset_segment_ids(dataset_id)
+            .await
+            .expect("segments are listed")
+            .into_iter()
+            .map(|segment_id| segment_id.to_string())
+            .sorted()
+            .collect()
+    }
+
+    /// The server registers a single store per data source, so loading a file must name each of
+    /// its recordings and blueprints for all of them to reach the catalog.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn every_store_of_a_file_is_registered() {
+        let application_id = re_log_types::ApplicationId::from("multi_store_app");
+        let store_ids = [
+            StoreId::recording(application_id.clone(), "recording_b"),
+            StoreId::recording(application_id.clone(), "recording_a"),
+            StoreId::new(StoreKind::Blueprint, application_id.clone(), "blueprint_b"),
+            StoreId::new(StoreKind::Blueprint, application_id.clone(), "blueprint_a"),
+        ];
+        let dir = tempfile::tempdir().expect("temp dir");
+        let path = dir.path().join("multi_store.rrd");
+        write_rrd(&path, &store_ids, &[]);
+        let catalog = in_process_catalog(dir.path());
+
+        let file = std::fs::File::open(&path).expect("RRD opens");
+        let rrd_metadata = read_rrd_metadata(&file).await.expect("metadata is read");
+        let file_url = url::Url::from_file_path(&path).expect("absolute path");
+        register_rrd_file_url(&catalog, file_url, rrd_metadata, LayerName::base())
+            .await
+            .expect("file registers");
+
+        let dataset_id = catalog
+            .find_or_create_dataset(&re_log_types::EntryName::from(application_id))
+            .await
+            .expect("dataset exists");
+        assert_eq!(
+            sorted_segment_ids(&catalog, dataset_id).await,
+            ["recording_a", "recording_b"]
+        );
+
+        let blueprint_dataset_id = catalog
+            .client()
+            .await
+            .expect("client connects")
+            .read_dataset_entry(dataset_id)
+            .await
+            .expect("dataset is read")
+            .dataset_details
+            .blueprint_dataset
+            .expect("dataset has a blueprint dataset");
+        assert_eq!(
+            sorted_segment_ids(&catalog, blueprint_dataset_id).await,
+            ["blueprint_a", "blueprint_b"]
+        );
+    }
+
+    /// A store that is announced but holds no data has no manifest, so the server cannot register
+    /// it. Naming it would fail the registration of the whole file.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_store_without_data_is_not_registered() {
+        let application_id = re_log_types::ApplicationId::from("empty_store_app");
+        let store_ids = [
+            StoreId::recording(application_id.clone(), "recording"),
+            StoreId::new(StoreKind::Blueprint, application_id.clone(), "blueprint"),
+        ];
+        let empty_store_ids = [StoreId::recording(
+            application_id.clone(),
+            "empty_recording",
+        )];
+        let dir = tempfile::tempdir().expect("temp dir");
+        let path = dir.path().join("empty_store.rrd");
+        write_rrd(&path, &store_ids, &empty_store_ids);
+        let catalog = in_process_catalog(dir.path());
+
+        let file = std::fs::File::open(&path).expect("RRD opens");
+        let rrd_metadata = read_rrd_metadata(&file).await.expect("metadata is read");
+        let file_url = url::Url::from_file_path(&path).expect("absolute path");
+        register_rrd_file_url(&catalog, file_url, rrd_metadata, LayerName::base())
+            .await
+            .expect("file registers");
+
+        let dataset_id = catalog
+            .find_or_create_dataset(&re_log_types::EntryName::from(application_id))
+            .await
+            .expect("dataset exists");
+        assert_eq!(
+            sorted_segment_ids(&catalog, dataset_id).await,
+            ["recording"]
+        );
+    }
+
+    /// The dataset is named after the first application id in store id order, whatever the order
+    /// in which the file lists its stores.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn dataset_is_named_after_the_first_application_id_in_store_id_order() {
+        let store_ids = [
+            "app_7", "app_6", "app_5", "app_4", "app_3", "app_2", "app_1", "app_0",
+        ]
+        .map(|application_id| {
+            StoreId::recording(
+                re_log_types::ApplicationId::from(application_id),
+                format!("recording_of_{application_id}"),
+            )
+        });
+        let dir = tempfile::tempdir().expect("temp dir");
+        let path = dir.path().join("multi_app.rrd");
+        write_rrd(&path, &store_ids, &[]);
+        let catalog = in_process_catalog(dir.path());
+
+        let file = std::fs::File::open(&path).expect("RRD opens");
+        let rrd_metadata = read_rrd_metadata(&file).await.expect("metadata is read");
+        let file_url = url::Url::from_file_path(&path).expect("absolute path");
+        let target = register_rrd_file_url(&catalog, file_url, rrd_metadata, LayerName::base())
+            .await
+            .expect("file registers");
+
+        let RegistrationTarget::DatasetSegment(uri) = target else {
+            panic!("a file with recordings registers a segment");
+        };
+        let dataset = catalog
+            .read_dataset(EntryId::from(uri.dataset_id))
+            .await
+            .expect("dataset is read");
+        assert_eq!(dataset.details.name.to_string(), "app_0");
+    }
+
+    /// Stores that share a recording id would be the same segment, so only the first one in store
+    /// id order gets a data source.
+    #[test]
+    fn stores_sharing_a_recording_id_get_one_data_source() {
+        let recording = |application_id: &'static str, recording_id: &'static str| {
+            StoreId::recording(
+                re_log_types::ApplicationId::from(application_id),
+                recording_id,
+            )
+        };
+        let rrd_metadata = RrdMetadata {
+            store_ids: [
+                recording("app_b", "shared"),
+                recording("app_a", "shared"),
+                recording("app_a", "other"),
+                StoreId::new(
+                    StoreKind::Blueprint,
+                    re_log_types::ApplicationId::from("app_a"),
+                    "shared",
+                ),
+            ]
+            .into(),
+            default_blueprint_by_app_id: Default::default(),
+        };
+        let file_url = url::Url::parse("file:///does/not/exist.rrd").expect("valid url");
+
+        let store_ids: Vec<Option<StoreId>> = store_data_sources(
+            &file_url,
+            &rrd_metadata,
+            StoreKind::Recording,
+            &LayerName::base(),
+        )
+        .into_iter()
+        .map(|data_source| data_source.store_id)
+        .collect();
+
+        assert_eq!(
+            store_ids,
+            [
+                Some(recording("app_a", "other")),
+                Some(recording("app_a", "shared")),
+            ]
         );
     }
 }

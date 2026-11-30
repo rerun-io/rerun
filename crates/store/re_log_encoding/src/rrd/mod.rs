@@ -67,7 +67,8 @@ pub use self::fingerprint::RrdFingerprint;
 pub use self::footer::{HubRrdManifest, RrdFooter, read_raw_rrd_manifests};
 #[cfg(feature = "decoder")]
 pub use self::footer_reader::{
-    RrdMetadata, enumerate_legacy_metadata, enumerate_rrd_stores, read_rrd_footer,
+    RrdMetadata, enumerate_legacy_metadata, enumerate_rrd_stores, find_first_rrd_store,
+    read_rrd_footer,
 };
 pub use self::frames::{
     Compression, CrateVersion, EncodingOptions, MessageHeader, MessageKind, Serializer,

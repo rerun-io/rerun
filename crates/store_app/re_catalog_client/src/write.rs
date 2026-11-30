@@ -42,7 +42,7 @@ impl WriteHandle {
             .map(|descriptor| &descriptor.segment_id)
     }
 
-    /// Wait for all recordings in the uploaded RRD to be registered.
+    /// Wait for the uploaded RRD to be registered.
     pub async fn wait(&self, timeout: Duration) -> Result<Vec<SegmentId>, RegistrationError> {
         self.registration.wait(timeout).await
     }
