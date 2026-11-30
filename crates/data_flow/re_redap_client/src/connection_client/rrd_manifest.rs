@@ -400,33 +400,18 @@ where
         segment_id: SegmentId,
         generate_direct_urls: bool,
     ) -> ApiResult<ApiResponseStream<RawRrdManifest>> {
-        let request_segment_id = segment_id.clone();
-        let client = self.inner().clone();
-        let response = crate::rpc_retry::retry(|| {
-            let mut client = client.clone();
-            let request_segment_id = request_segment_id.clone();
-            async move {
-                crate::rpc_retry::open_stream(
-                    client
-                        .get_rrd_manifest(
-                            tonic::Request::new(
-                                re_protos::cloud::v1alpha1::GetRrdManifestRequest {
-                                    segment_id: Some(request_segment_id.clone().into()),
-                                    generate_direct_urls,
-                                    client_meta: Some(
-                                        re_protos::cloud::v1alpha1::ClientMeta::current(),
-                                    ),
-                                },
-                            )
-                            .with_entry_id(dataset_id),
-                        )
-                        .await?,
-                )
-                .await
-            }
-        })
-        .await
-        .map_err(|err| ApiError::tonic(&self.origin, err, "/GetRrdManifest"))?;
+        let response = self
+            .inner()
+            .get_rrd_manifest(
+                tonic::Request::new(re_protos::cloud::v1alpha1::GetRrdManifestRequest {
+                    segment_id: Some(segment_id.clone().into()),
+                    generate_direct_urls,
+                    client_meta: Some(re_protos::cloud::v1alpha1::ClientMeta::current()),
+                })
+                .with_entry_id(dataset_id),
+            )
+            .await
+            .map_err(|err| ApiError::tonic(&self.origin, err, "/GetRrdManifest"))?;
 
         let stream = ApiResponseStream::from_tonic_response(
             self.origin.clone(),

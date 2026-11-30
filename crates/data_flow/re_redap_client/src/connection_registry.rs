@@ -622,14 +622,14 @@ impl ConnectionRegistryHandle {
                 None => None,
             };
 
-        let (mut grpc_client, client_stack) = match crate::grpc::connect_grpc_client(
+        let client_stack = match crate::grpc::connect_grpc_client(
             origin.clone(),
             provider,
             client_name.map(ToOwned::to_owned),
         )
         .await
         {
-            Ok(pair) => pair,
+            Ok(client_stack) => client_stack,
             Err(grpc_err) => {
                 // It's a common mistake to connect to `asdf.rerun.io` instead of `api.asdf.rerun.io`,
                 // so if what we're trying to connect to is not a valid Rerun server, then cut out
@@ -639,6 +639,11 @@ impl ConnectionRegistryHandle {
                 return Err(grpc_err);
             }
         };
+
+        let mut grpc_client = crate::grpc::boxed_redap_grpc_client(tower::ServiceExt::map_err(
+            client_stack.clone(),
+            tonic::Status::from_error,
+        ));
 
         // Call the WhoAmI endpoint to check that authentication is successful. It's ok to do
         // this since we're caching the client, so we're not spamming such a request unnecessarily.

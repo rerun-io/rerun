@@ -62,6 +62,7 @@ bitflags.workspace = true
 ehttp.workspace = true
 futures.workspace = true
 http.workspace = true
+http-body-util.workspace = true
 itertools.workspace = true
 jiff.workspace = true
 opentelemetry.workspace = true
@@ -81,7 +82,6 @@ web-time.workspace = true
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 re_perf_telemetry = { workspace = true, optional = true }
 http-body.workspace = true
-http-body-util.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["fs", "rt", "rt-multi-thread", "time"] }
 tokio-util = { workspace = true, features = ["codec", "io"] }
