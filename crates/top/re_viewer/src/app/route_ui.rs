@@ -321,13 +321,6 @@ impl AppCore {
                     blueprint_query: &blueprint_query,
                 };
 
-                // enable the heuristics if we must this frame
-                if store_context.should_enable_heuristics {
-                    viewport_ui.blueprint.set_auto_layout(true, &ctx);
-                    viewport_ui.blueprint.set_auto_views(true, &ctx);
-                    egui_ctx.request_repaint();
-                }
-
                 // Update the viewport. May spawn new views and handle queued requests (like screenshots).
                 viewport_ui.on_frame_start(&ctx);
 

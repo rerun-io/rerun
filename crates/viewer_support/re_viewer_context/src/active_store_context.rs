@@ -25,9 +25,6 @@ pub struct ActiveStoreContext<'a> {
     ///
     /// If none was created yet (or none is active), this points to a default time control.
     pub time_ctrl: &'a TimeControl,
-
-    /// Should we enable the heuristics during this frame?
-    pub should_enable_heuristics: bool,
 }
 
 impl ActiveStoreContext<'_> {

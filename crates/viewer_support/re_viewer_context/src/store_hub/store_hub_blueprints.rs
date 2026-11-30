@@ -47,9 +47,6 @@ pub struct StoreHubBlueprints {
 
     /// Apps whose blueprint from [`BlueprintPersistence::legacy_path_blueprint_loader`] is loaded.
     loaded_legacy_path_blueprint_apps: HashSet<ApplicationId>,
-
-    /// These applications should enable the heuristics early next frame.
-    should_enable_heuristics_by_app_id: HashSet<ApplicationId>,
 }
 
 impl StoreHubBlueprints {
@@ -61,7 +58,6 @@ impl StoreHubBlueprints {
             states: Default::default(),
             local_entry_blueprint_by_app_id: Default::default(),
             loaded_legacy_path_blueprint_apps: Default::default(),
-            should_enable_heuristics_by_app_id: Default::default(),
         }
     }
 
@@ -125,24 +121,6 @@ impl StoreHubBlueprints {
                 blueprint_by_app_id.remove(app_id);
             }
         }
-    }
-
-    // ---------------------
-    // Heuristics
-
-    /// Makes `app_id` enable the heuristics early next frame.
-    pub fn set_should_enable_heuristics(&mut self, app_id: ApplicationId) {
-        self.should_enable_heuristics_by_app_id.insert(app_id);
-    }
-
-    /// Whether `app_id` enables the heuristics early next frame.
-    pub fn should_enable_heuristics(&self, app_id: &ApplicationId) -> bool {
-        self.should_enable_heuristics_by_app_id.contains(app_id)
-    }
-
-    /// Whether `app_id` enables the heuristics this frame. Returns true only once per request.
-    pub fn take_should_enable_heuristics(&mut self, app_id: &ApplicationId) -> bool {
-        self.should_enable_heuristics_by_app_id.remove(app_id)
     }
 
     // ---------------------

@@ -876,10 +876,6 @@ mod tests {
             None,
             "the heuristic blueprint should be empty"
         );
-        assert!(
-            hub.blueprints.should_enable_heuristics(&app_id),
-            "the heuristics should generate the heuristic blueprint"
-        );
         assert_eq!(
             persisted_keys(&persisted),
             HashSet::from([local_key(&app_id)]),
@@ -982,9 +978,6 @@ mod tests {
         let edited_row_id = {
             let mut hub = hub_with_persistence(&persisted);
             hub.clear_active_blueprint_and_generate(&route);
-            hub.ensure_active_blueprint_for_app(&app_id);
-            // `read_context` takes this flag on the next frame.
-            hub.blueprints.take_should_enable_heuristics(&app_id);
             assert_eq!(
                 hub.active_blueprint_id_for_app(&app_id),
                 Some(&heuristic_id),
@@ -1364,8 +1357,6 @@ mod tests {
         hub.ensure_active_blueprint_for_app(&app_id);
 
         hub.clear_active_blueprint_and_generate(&route);
-        hub.ensure_active_blueprint_for_app(&app_id);
-        hub.blueprints.take_should_enable_heuristics(&app_id);
         assert_eq!(
             hub.active_blueprint_id_for_app(&app_id),
             Some(&StoreId::heuristic_blueprint(app_id.clone())),
@@ -1547,14 +1538,8 @@ mod tests {
         hub.set_cloned_blueprint_active_for_app(&source_id).unwrap();
         hub.remove_store(&source_id);
 
+        let id = StoreId::heuristic_blueprint(app_id.clone());
         hub.reset_active_blueprint(&recording_route(&app_id));
-        assert!(
-            hub.active_blueprint_id_for_app(&app_id).is_none(),
-            "no blueprint should be active before the heuristics run"
-        );
-        assert!(
-            hub.blueprints.should_enable_heuristics(&app_id),
-            "the heuristics should generate a new blueprint"
-        );
+        assert_eq!(hub.active_blueprint_id_for_app(&app_id), Some(&id));
     }
 }

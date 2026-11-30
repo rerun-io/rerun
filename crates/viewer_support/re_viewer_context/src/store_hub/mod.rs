@@ -350,7 +350,6 @@ impl StoreHub {
             }
 
             self.ensure_active_blueprint_for_app(app_id);
-            let should_enable_heuristics = self.blueprints.take_should_enable_heuristics(app_id);
 
             let active_blueprint = {
                 let Some(active_blueprint) = self.active_blueprint_for_app(app_id) else {
@@ -384,7 +383,6 @@ impl StoreHub {
                 recording: recording.unwrap_or(&EMPTY_RECORDING),
                 caches,
                 time_ctrl: active_time_ctrl,
-                should_enable_heuristics,
             })
         };
 
