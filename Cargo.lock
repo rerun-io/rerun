@@ -10176,6 +10176,7 @@ dependencies = [
  "re_sdk_types",
  "re_span",
  "re_tracing",
+ "re_video",
  "re_workspace_hack",
  "serde",
  "strum 0.26.3",
