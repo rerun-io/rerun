@@ -141,6 +141,10 @@ fn environment_variables_and_examples() -> String {
 
 const DEFAULT_VIEWER_SERVER_PORT: u16 = 9876;
 
+/// Diagnostic for callers still using the retired MCP subcommand.
+#[cfg(feature = "native_viewer")]
+const VIEWER_MCP_MIGRATION: &str = "`rerun viewer-mcp` has moved to `rerun mcp`";
+
 /// Port argument that accepts either a port number or `auto`.
 ///
 /// `auto` will use the default port, but find a free one if it's already in use.
@@ -815,6 +819,14 @@ enum Command {
     /// Manage the catalog servers that the Viewer, the CLI, and `rerun mcp` remember.
     #[command(subcommand)]
     Servers(ServersCommands),
+
+    /// Catch stale MCP launch commands that would otherwise be parsed as data sources.
+    #[cfg(feature = "native_viewer")]
+    #[command(about = VIEWER_MCP_MIGRATION, hide = true)]
+    ViewerMcp {
+        #[arg(hide = true, trailing_var_arg = true, allow_hyphen_values = true)]
+        _args: Vec<std::ffi::OsString>,
+    },
 }
 
 /// Run the Rerun application and return an exit code.
@@ -974,6 +986,9 @@ where
             Command::Server(server) => tokio_runtime.block_on(server.run_async(build_info)),
 
             Command::Servers(servers) => servers.run(),
+
+            #[cfg(feature = "native_viewer")]
+            Command::ViewerMcp { .. } => anyhow::bail!(VIEWER_MCP_MIGRATION),
         }
     } else {
         #[cfg(all(not(target_arch = "wasm32"), feature = "perf_telemetry"))]
@@ -2336,6 +2351,9 @@ fn record_cli_command_analytics(args: &Args, build_info: re_build_info::BuildInf
             ("servers", Some(subcommand))
         }
 
+        #[cfg(feature = "native_viewer")]
+        Some(Command::ViewerMcp { .. }) => ("viewer-mcp", None),
+
         None => ("viewer", None),
     };
 
@@ -2485,6 +2503,32 @@ mod tests {
     use super::*;
 
     use clap::Parser as _;
+
+    #[test]
+    fn retired_viewer_mcp_is_a_subcommand() {
+        for cli_args in [
+            &["rerun", "viewer-mcp"][..],
+            &[
+                "rerun",
+                "--detach-process",
+                "viewer-mcp",
+                "--from-agent-panel",
+            ],
+        ] {
+            let args = Args::try_parse_from(cli_args).expect("retired subcommand");
+            assert!(matches!(args.command, Some(Command::ViewerMcp { .. })));
+            assert!(!should_relaunch_detached(&args));
+        }
+    }
+
+    #[test]
+    fn viewer_mcp_is_a_path_after_end_of_options() {
+        let args =
+            Args::try_parse_from(["rerun", "--", "viewer-mcp"]).expect("explicit viewer path");
+
+        assert!(args.command.is_none());
+        assert_eq!(args.url_or_paths, ["viewer-mcp"]);
+    }
 
     #[test]
     fn detach_relaunches_a_native_viewer_exactly_once() {
