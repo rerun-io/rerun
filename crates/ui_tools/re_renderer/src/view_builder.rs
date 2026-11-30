@@ -25,6 +25,9 @@ pub enum ViewBuilderError {
 
     #[error(transparent)]
     Renderer(#[from] crate::RendererRegistrationError),
+
+    #[error("Invalid initial depth: {0}")]
+    InvalidInitialDepth(String),
 }
 
 /// The highest level rendering block in `re_renderer`.
@@ -38,6 +41,9 @@ pub struct ViewBuilder {
     screenshot_processor: Option<ScreenshotProcessor>,
     picking_processor: Option<PickingLayerProcessor>,
     depth_resolve_processor: DepthResolveProcessor,
+
+    /// If set, the depth buffer is initialized with a copy of this instead of being cleared.
+    initial_depth: Option<wgpu::Texture>,
 }
 
 /// Stable identity of a rendered view.
@@ -512,6 +518,7 @@ impl ViewBuilder {
                 dimension: wgpu::TextureDimension::D2,
                 format: Self::MAIN_TARGET_DEPTH_FORMAT,
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                    | wgpu::TextureUsages::COPY_DST // For `set_initial_depth`.
                     | if can_sample_main_depth {
                         wgpu::TextureUsages::TEXTURE_BINDING
                     } else {
@@ -705,6 +712,7 @@ impl ViewBuilder {
             screenshot_processor: Default::default(),
             picking_processor,
             depth_resolve_processor,
+            initial_depth: None,
         };
 
         view_builder.queue_draw(
@@ -731,6 +739,36 @@ impl ViewBuilder {
     /// Resolution in pixels as configured on view builder creation.
     pub fn resolution_in_pixel(&self) -> [u32; 2] {
         self.setup.resolution_in_pixel
+    }
+
+    /// Initializes the depth buffer with a copy of `depth` when drawing, instead of clearing it.
+    ///
+    /// This lets primitives drawn by `re_renderer` be occluded by geometry drawn by another
+    /// renderer, e.g. when embedding `re_renderer` in a game engine.
+    ///
+    /// `depth` must have [`wgpu::TextureUsages::COPY_SRC`] usage, the same format
+    /// ([`Self::MAIN_TARGET_DEPTH_FORMAT`]), size and sample count as this view's depth buffer,
+    /// and use the same reverse-z convention (`0.0` is far).
+    pub fn set_initial_depth(&mut self, depth: &wgpu::Texture) -> Result<(), ViewBuilderError> {
+        let desc = &self.setup.depth_buffer.creation_desc;
+        if depth.format() != desc.format
+            || depth.size() != desc.size
+            || depth.sample_count() != desc.sample_count
+            || !depth.usage().contains(wgpu::TextureUsages::COPY_SRC)
+        {
+            return Err(ViewBuilderError::InvalidInitialDepth(format!(
+                "expected format {:?}, size {:?}, sample count {} and COPY_SRC usage, got {:?}, {:?}, {} and {:?}",
+                desc.format,
+                desc.size,
+                desc.sample_count,
+                depth.format(),
+                depth.size(),
+                depth.sample_count(),
+                depth.usage(),
+            )));
+        }
+        self.initial_depth = Some(depth.clone());
+        Ok(())
     }
 
     pub fn queue_draw(
@@ -775,6 +813,14 @@ impl ViewBuilder {
                 label: Some(setup.name.clone().get()),
             });
 
+        if let Some(initial_depth) = &self.initial_depth {
+            encoder.copy_texture_to_texture(
+                initial_depth.as_image_copy(),
+                setup.depth_buffer.texture.as_image_copy(),
+                setup.depth_buffer.creation_desc.size,
+            );
+        }
+
         {
             re_tracing::profile_scope!("main target pass");
 
@@ -806,7 +852,11 @@ impl ViewBuilder {
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &setup.depth_buffer.default_view,
                     depth_ops: Some(wgpu::Operations {
-                        load: Self::DEFAULT_DEPTH_CLEAR,
+                        load: if self.initial_depth.is_some() {
+                            wgpu::LoadOp::Load
+                        } else {
+                            Self::DEFAULT_DEPTH_CLEAR
+                        },
                         store: if reads_mainphase_depth_buffer {
                             wgpu::StoreOp::Store
                         } else {
