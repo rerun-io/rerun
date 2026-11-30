@@ -1088,3 +1088,150 @@ impl ViewBuilder {
         )
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Color32, PointCloudBuilder, Size};
+
+    const SIZE: u32 = 64;
+
+    /// Fills a depth texture with `initial_depth`, uses it as initial depth for drawing a red
+    /// point in the middle of the view, and returns the resulting color in the middle.
+    fn center_color_after_drawing_point(initial_depth: f32) -> [u8; 4] {
+        let mut ctx = RenderContext::new_test();
+        let texture = |format, sample_count, usage| {
+            ctx.device.create_texture(&wgpu::TextureDescriptor {
+                label: None,
+                size: wgpu::Extent3d {
+                    width: SIZE,
+                    height: SIZE,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count,
+                dimension: wgpu::TextureDimension::D2,
+                format,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT | usage,
+                view_formats: &[],
+            })
+        };
+        let depth_texture = texture(
+            ViewBuilder::MAIN_TARGET_DEPTH_FORMAT,
+            ctx.render_config().msaa_mode.sample_count(),
+            wgpu::TextureUsages::COPY_SRC,
+        );
+        let output_texture = texture(ctx.output_format_color(), 1, wgpu::TextureUsages::COPY_SRC);
+        // `SIZE * 4` bytes per row is a multiple of `COPY_BYTES_PER_ROW_ALIGNMENT`.
+        let readback_buffer = ctx.device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size: (SIZE * SIZE * 4) as u64,
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+
+        ctx.execute_test_frame(|ctx| {
+            let mut encoder = ctx.device.create_command_encoder(&Default::default());
+            // Stand-in for another renderer filling the depth buffer.
+            encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: None,
+                color_attachments: &[],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &depth_texture.create_view(&Default::default()),
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(initial_depth),
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+
+            let mut view_builder = ViewBuilder::new(
+                ctx,
+                TargetConfiguration {
+                    resolution_in_pixel: [SIZE, SIZE],
+                    ..Default::default()
+                },
+                ViewBuilderId::new(0),
+            )
+            .expect("Failed to create view builder");
+            view_builder
+                .set_initial_depth(&depth_texture)
+                .expect("Failed to set initial depth");
+            let mut points = PointCloudBuilder::new(ctx);
+            points.batch("point").add_points_slow(
+                &[glam::vec3(0.0, 0.0, -5.0)],
+                &[Size::new_scene_units(1.0)],
+                &[Color32::RED],
+                &[],
+            );
+            view_builder
+                .queue_draw(
+                    ctx,
+                    points.into_draw_data().expect("Failed to build points"),
+                )
+                .expect("Failed to queue points");
+            let draw_commands = view_builder.draw(ctx, Rgba::BLACK).expect("Failed to draw");
+
+            let mut composite_encoder = ctx.device.create_command_encoder(&Default::default());
+            {
+                let mut pass = composite_encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: None,
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &output_texture.create_view(&Default::default()),
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    depth_stencil_attachment: None,
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                });
+                view_builder.composite(ctx, &mut pass);
+            }
+            composite_encoder.copy_texture_to_buffer(
+                output_texture.as_image_copy(),
+                wgpu::TexelCopyBufferInfo {
+                    buffer: &readback_buffer,
+                    layout: wgpu::TexelCopyBufferLayout {
+                        offset: 0,
+                        bytes_per_row: Some(SIZE * 4),
+                        rows_per_image: None,
+                    },
+                },
+                output_texture.size(),
+            );
+            [encoder.finish(), draw_commands, composite_encoder.finish()]
+        });
+
+        readback_buffer
+            .slice(..)
+            .map_async(wgpu::MapMode::Read, |_| {});
+        ctx.device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .expect("Failed to wait for readback");
+        let color: Vec<[u8; 4]> = bytemuck::pod_collect_to_vec(
+            &readback_buffer
+                .slice(..)
+                .get_mapped_range()
+                .expect("Failed to map readback buffer"),
+        );
+        color[(SIZE / 2 * SIZE + SIZE / 2) as usize]
+    }
+
+    #[test]
+    fn initial_depth_occludes() {
+        // Reverse-z: 0.0 is infinitely far away, 1.0 is the near plane.
+        let [r, _, _, _] = center_color_after_drawing_point(0.0);
+        assert!(r > 100, "point should be visible in front of far depth");
+        let [r, _, _, _] = center_color_after_drawing_point(1.0);
+        assert_eq!(r, 0, "point should be occluded by near depth");
+    }
+}
