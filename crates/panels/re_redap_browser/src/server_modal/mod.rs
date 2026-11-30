@@ -71,7 +71,7 @@ impl Authentication {
     }
 
     /// `signed_in_url` is only used on web as the `OAuth` redirect URI.
-    fn start_login_flow(&mut self, ui: &egui::Ui, signed_in_url: Option<&str>) {
+    fn start_login_flow(&mut self, ui: &egui::Ui, signed_in_url: Option<&url::Url>) {
         let result = LoginFlow::open(ui.ctx(), signed_in_url);
         match result {
             Ok(flow) => {

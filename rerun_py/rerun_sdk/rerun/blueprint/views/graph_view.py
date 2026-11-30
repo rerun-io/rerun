@@ -83,6 +83,7 @@ class GraphView(View):
         name: Utf8Like | None = None,
         visible: encodings.BoolLike | None = None,
         titlebar: encodings.BoolLike | None = None,
+        tooltips: encodings.BoolLike | None = None,
         defaults: Iterable[AsComponents | Iterable[DescribedComponentBatch]] | None = None,
         overrides: Mapping[EntityPathLike, VisualizerLike | Iterable[VisualizerLike]] | None = None,
         background: blueprint_archetypes.GraphBackground | None = None,
@@ -115,6 +116,12 @@ class GraphView(View):
             Whether this view shows its title bar.
 
             The title bar is always shown when the view shares a tab container with other views.
+
+            Defaults to true if not specified.
+        tooltips:
+            Whether this view shows tooltips for the data under the pointer.
+
+            Hovering still highlights the data in this view and in the rest of the viewer.
 
             Defaults to true if not specified.
         defaults:
@@ -198,6 +205,7 @@ class GraphView(View):
             name=name,
             visible=visible,
             titlebar=titlebar,
+            tooltips=tooltips,
             properties=properties,
             defaults=defaults,
             overrides=overrides,

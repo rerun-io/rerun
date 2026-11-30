@@ -23,7 +23,7 @@ namespace rerun::archetypes {
     ///
     /// Only MP4 containers are currently supported.
     ///
-    /// See <https://rerun.io/docs/logging-and-ingestion/media/video> for codec support and more general information.
+    /// See <https://rerun.io/docs/log/media/video> for codec support and more general information.
     ///
     /// In order to display a video, you also need to log a `archetypes::VideoFrameReference` for each frame.
     ///
@@ -183,13 +183,6 @@ namespace rerun::archetypes {
         ///
         /// Returned timestamps are in nanoseconds since start and are guaranteed to be monotonically increasing.
         Result<std::vector<std::chrono::nanoseconds>> read_frame_timestamps_nanos() const;
-
-        /// DEPRECATED: Use `read_frame_timestamps_nanos` instead.
-        [[deprecated("Renamed to `read_frame_timestamps_nanos`"
-        )]] Result<std::vector<std::chrono::nanoseconds>>
-            read_frame_timestamps_ns() const {
-            return read_frame_timestamps_nanos();
-        }
 
         // END of extensions from asset_video_ext.cpp, start of generated code:
 

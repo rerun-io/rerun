@@ -27,6 +27,7 @@
 #include "blueprint/archetypes/previews_config.hpp"
 #include "blueprint/archetypes/raw_data_rows.hpp"
 #include "blueprint/archetypes/raw_data_view_format.hpp"
+#include "blueprint/archetypes/rulers.hpp"
 #include "blueprint/archetypes/scalar_axis.hpp"
 #include "blueprint/archetypes/spatial_information.hpp"
 #include "blueprint/archetypes/table_blueprint.hpp"
@@ -48,3 +49,4 @@
 #include "blueprint/archetypes/visible_time_ranges.hpp"
 #include "blueprint/archetypes/visual_bounds2d.hpp"
 #include "blueprint/archetypes/visualizer_instruction.hpp"
+#include "blueprint/archetypes/web_view_content.hpp"

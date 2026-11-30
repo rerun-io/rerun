@@ -27,6 +27,7 @@ from .plot_legend import PlotLegend
 from .previews_config import PreviewsConfig
 from .raw_data_rows import RawDataRows
 from .raw_data_view_format import RawDataViewFormat
+from .rulers import Rulers
 from .scalar_axis import ScalarAxis
 from .spatial_information import SpatialInformation
 from .table_blueprint import TableBlueprint
@@ -48,6 +49,7 @@ from .viewport_blueprint import ViewportBlueprint
 from .visible_time_ranges import VisibleTimeRanges
 from .visual_bounds2d import VisualBounds2D
 from .visualizer_instruction import VisualizerInstruction
+from .web_view_content import WebViewContent
 
 __all__ = [
     "ActiveVisualizers",
@@ -75,6 +77,7 @@ __all__ = [
     "PreviewsConfig",
     "RawDataRows",
     "RawDataViewFormat",
+    "Rulers",
     "ScalarAxis",
     "SpatialInformation",
     "TableBlueprint",
@@ -96,4 +99,5 @@ __all__ = [
     "VisibleTimeRanges",
     "VisualBounds2D",
     "VisualizerInstruction",
+    "WebViewContent",
 ]

@@ -41,18 +41,16 @@ targets = ["x86_64-unknown-linux-gnu", "wasm32-unknown-unknown"]
 ignored-paths = ["data/quick_start_guides/*.rs"]
 
 [features]
-default = ["agent_context", "analytics", "default_web"]
+default = ["analytics", "default_web"]
 
 ## The default features of web builds, apart from `analytics`, which each web build opts into separately.
 ##
 ## `scripts/build_web_viewer.py` builds with `--no-default-features --features analytics,default_web`,
 ## so a feature that should be on for the web must be added here.
-default_web = ["audio", "map_view"]
+default_web = ["agent_skills", "audio", "map_view"]
 
 ## Embed the Rerun skills for the agent panel to hand its agent.
-##
-## Does nothing on the web.
-agent_context = ["re_agent_panel/agent_context"]
+agent_skills = ["re_agent_panel/agent_skills"]
 
 ## Enable anonymized telemetry using our analytics SDK.
 analytics = []
@@ -62,6 +60,12 @@ audio = ["re_audio/output", "dep:re_view_audio"]
 
 ## Enable the map view
 map_view = ["dep:re_view_map"]
+
+## Enable the web view, which shows web pages.
+##
+## Only the web can show pages so far.
+## The app must create a `re_viewer::WebViewRuntime` early in `main`.
+webview = ["dep:re_view_web"]
 
 ## Enables integration with `re_perf_telemetry` (OpenTelemetry, Jaeger).
 ##
@@ -150,6 +154,7 @@ re_viewport.workspace = true
 # Internal (optional):
 re_view_audio = { workspace = true, optional = true }
 re_view_map = { workspace = true, optional = true }
+re_view_web = { workspace = true, optional = true }
 
 # Test dependencies (optional):
 tokio = { workspace = true, optional = true }
@@ -219,15 +224,7 @@ re_web.workspace = true
 js-sys.workspace = true
 poll-promise = { workspace = true, features = ["web"] }
 wasm-bindgen-futures.workspace = true
-# TODO(#8766): `rerun_js/web-viewer/build-wasm.mjs` is HIGHLY sensitive to changes in `wasm-bindgen`.
-#     Whenever updating `wasm-bindgen`, update all three dependency specifications in
-#     `Cargo.toml`, `crates/panels/re_redap_browser/Cargo.toml`, and
-#     `crates/top/re_viewer/Cargo.toml`, and make sure that notebooks still work:
-#         See `rerun_notebook/README.md` for how to run notebooks.
-#         Try running a cell which starts a viewer, and then running it again.
-#         There should be no errors in the browser console.
-#     For details see https://github.com/rerun-io/rerun/issues/8766
-wasm-bindgen = "=0.2.129" # ⚠️ read above notice before touching this!
+wasm-bindgen.workspace = true
 web-sys = { workspace = true, features = [
   "Crypto",
   "File",

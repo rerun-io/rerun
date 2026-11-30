@@ -504,6 +504,7 @@ impl TensorView {
                 ViewFit::FillKeepAspectRatio | ViewFit::Original => VisualBoundsFit::Letterbox,
             },
             Some(slice_rect.size()),
+            re_mirror::Mirror::NONE,
         );
         let image_rect = ui_from_scene.transform_rect(slice_rect);
         let texture_options = egui::TextureOptions {

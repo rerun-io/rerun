@@ -208,6 +208,8 @@ impl StoreHub {
         setup_welcome_screen_blueprint: &dyn Fn(&mut EntityDb),
     ) -> Self {
         re_tracing::profile_function!();
+        // Chunk subscribers do not receive events for chunks added before registration.
+        crate::annotations::AnnotationContextStoreSubscriber::subscription_handle();
         let mut blueprints = StoreHubBlueprints::new(persistence);
         let mut store_bundle = StoreBundle::default();
 
@@ -348,7 +350,6 @@ impl StoreHub {
             }
 
             self.ensure_active_blueprint_for_app(app_id);
-            let should_enable_heuristics = self.blueprints.take_should_enable_heuristics(app_id);
 
             let active_blueprint = {
                 let Some(active_blueprint) = self.active_blueprint_for_app(app_id) else {
@@ -382,7 +383,6 @@ impl StoreHub {
                 recording: recording.unwrap_or(&EMPTY_RECORDING),
                 caches,
                 time_ctrl: active_time_ctrl,
-                should_enable_heuristics,
             })
         };
 
@@ -858,7 +858,8 @@ impl StoreHub {
         };
 
         let store_size_before = entity_db.total_size_bytes();
-        let store_events = entity_db.gc_with_target(target, time_cursor);
+        let store_events =
+            entity_db.gc_with_target(target, time_cursor, re_entity_db::DEFAULT_GC_TIME_BUDGET);
         let store_size_after = entity_db.total_size_bytes();
 
         if let Some(cache) = self.store_caches.get_mut(store_id) {

@@ -177,6 +177,14 @@ rerun-cli = "cargo run --package rerun-cli --no-default-features --"
 # You can also give an argument for what to view (e.g. an .rrd file).
 rerun-perf-debug = "cargo run --package rerun-cli --no-default-features --features release_no_web_viewer,rerun/perf_telemetry_tracy --"
 
+# Compile and run the rerun viewer, with a web view that shows pages natively with CEF.
+#
+# The first build downloads CEF (about 1 GB), and on macOS and Windows needs CMake and Ninja.
+# This adds CEF to `Cargo.lock`. Don't commit that.
+#
+# You can also give an argument for what to view (e.g. an .rrd file).
+rerun-webview-cef = "cargo build --package rerun-cli --package re_view_web --no-default-features --features base,webview,egui_webview/cef && ./target/debug/rerun"
+
 # Compile `rerun-cli` without the web-viewer.
 rerun-build = "cargo build --package rerun-cli --no-default-features --features release_no_web_viewer"
 
@@ -273,6 +281,10 @@ link-check-pr = { cmd = "python scripts/ci/pr_link_checker.py --base-ref {{ ref 
 ] }
 # Generated files are skipped: their links are checked on `docs-latest` in the nightly.
 link-check = { cmd = "git ls-files -- '*.cpp' '*.hpp' '*.html' '*.md' '*.proto' '*.py' '*.rs' '*.toml' '*.txt' '*.yml' ':(exclude,attr:linguist-generated=true)' | lychee --cache --max-cache-age 1d --root-dir \"$PIXI_PROJECT_ROOT\" --files-from -", depends-on = [
+  "speculative-links",
+] }
+# Offline and fast: checks that local links and their `#fragments` resolve, in all files.
+link-check-local = { cmd = "git ls-files -- '*.cpp' '*.hpp' '*.html' '*.md' '*.proto' '*.py' '*.rs' '*.toml' '*.txt' '*.yml' ':(exclude,attr:linguist-generated=true)' | python -m scripts.ci.local_lychee --offline --include-fragments --no-progress --root-dir \"$PIXI_PROJECT_ROOT\" --files-from -", depends-on = [
   "speculative-links",
 ] }
 
@@ -716,7 +728,7 @@ tqdm = ">=4.66.2,<4.67" # For displaying progress in various utility scripts.
 ty = "==0.0.84" # Keep in sync with `dataplatform/pixi.toml`.
 typing_extensions = ">4.5"
 typos = ">=1.45.1"
-wasm-bindgen-cli = "==0.2.129"
+wasm-bindgen-cli = "==0.2.130"
 wasm-pack = "0.15.*"
 urllib3 = ">=2.8" # Pinned only to hold a security floor.
 gh = ">=2.79.0,<3"

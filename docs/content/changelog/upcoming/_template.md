@@ -1,6 +1,5 @@
 ---
 title: Changeset entry (template)
-hidden: true
 type: feature # highlight | misc | breaking | feature
 ---
 
@@ -16,7 +15,6 @@ type: feature # highlight | misc | breaking | feature
  Frontmatter:
    title  — your entry's heading (the docs build requires every page under
             docs/content/ to have one).
-   hidden — keep `true`; it keeps the in-flight entry out of the navigation.
    type   — which section the entry belongs in. One of:
               highlight  — a flagship change worth selling at the top of the notes
               misc       — concise user-facing information, rendered as one list item
@@ -33,6 +31,7 @@ type: feature # highlight | misc | breaking | feature
  Stick to facts, not sales copy, and reserve `highlight` for flagship changes.
  Features that only work against Rerun Hub, and not against the OSS server, don't get an entry.
  If the feature is partial (e.g. data types without viewer support yet), say what doesn't work yet.
+ If the feature is experimental and may change ensure your changelog entry says so.
  A `breaking` entry is the migration guide for its change; never edit the migration guides of past releases.
 
  For each entry, consider:

@@ -46,6 +46,8 @@ mod previews_config;
 mod raw_data_rows;
 #[path = "raw_data_view_format.def.rs"]
 mod raw_data_view_format;
+#[path = "rulers.def.rs"]
+mod rulers;
 #[path = "scalar_axis.def.rs"]
 mod scalar_axis;
 #[path = "spatial_information.def.rs"]
@@ -86,6 +88,8 @@ mod visible_time_ranges;
 mod visual_bounds2d;
 #[path = "visualizer_instruction.def.rs"]
 mod visualizer_instruction;
+#[path = "web_view_content.def.rs"]
+mod web_view_content;
 
 pub use self::active_visualizers::*;
 pub use self::audio_playback::*;
@@ -110,6 +114,7 @@ pub use self::plot_legend::*;
 pub use self::previews_config::*;
 pub use self::raw_data_rows::*;
 pub use self::raw_data_view_format::*;
+pub use self::rulers::*;
 pub use self::scalar_axis::*;
 pub use self::spatial_information::*;
 pub use self::table_blueprint::*;
@@ -130,3 +135,4 @@ pub use self::viewport_blueprint::*;
 pub use self::visible_time_ranges::*;
 pub use self::visual_bounds2d::*;
 pub use self::visualizer_instruction::*;
+pub use self::web_view_content::*;

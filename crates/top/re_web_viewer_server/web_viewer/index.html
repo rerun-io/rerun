@@ -552,10 +552,15 @@
           analytics:
             document.querySelector('meta[name="rerun-analytics"]')?.content ??
             query.get("analytics"),
-          login: {
-            signedInUrl: location.origin + "/signed-in",
-            signedOutUrl: location.origin + "/signed-out",
-          },
+          // An opaque origin (`file://`, sandboxed iframe) is the string "null",
+          // which has no absolute URL to redirect to after login.
+          login:
+            location.origin === "null"
+              ? undefined
+              : {
+                  signedInUrl: location.origin + "/signed-in",
+                  signedOutUrl: location.origin + "/signed-out",
+                },
         };
 
         let handle = new wasm_bindgen.WebHandle(options);

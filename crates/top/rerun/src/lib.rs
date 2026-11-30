@@ -24,7 +24,7 @@
 //! trying to achieve and whether the viewer is running in the same process as your code, in
 //! another process, or even as a separate web application.
 //!
-//! Checkout [SDK Operating Modes](https://www.rerun.io/docs/logging-and-ingestion/sinks-and-modes/operating-modes) for an
+//! Checkout [SDK Operating Modes](https://www.rerun.io/docs/log/sinks-and-modes/operating-modes) for an
 //! overview of what's possible and how.
 //!
 //! If you get stuck on anything, open an issue at <https://github.com/rerun-io/rerun/issues>.
@@ -169,18 +169,6 @@ pub const EXTERNAL_IMPORTER_PREFIX: &str = "rerun-importer-";
 // NOTE: Always keep in sync with other languages.
 // NOTE: this constant is duplicated in `re_data_source` to avoid an extra dependency here.
 pub const EXTERNAL_IMPORTER_INCOMPATIBLE_EXIT_CODE: i32 = 66;
-
-/// Deprecated alias for [`EXTERNAL_IMPORTER_PREFIX`].
-#[deprecated(since = "0.32.0", note = "Use `EXTERNAL_IMPORTER_PREFIX` instead.")]
-pub const EXTERNAL_DATA_LOADER_PREFIX: &str = EXTERNAL_IMPORTER_PREFIX;
-
-/// Deprecated alias for [`EXTERNAL_IMPORTER_INCOMPATIBLE_EXIT_CODE`].
-#[deprecated(
-    since = "0.32.0",
-    note = "Use `EXTERNAL_IMPORTER_INCOMPATIBLE_EXIT_CODE` instead."
-)]
-pub const EXTERNAL_DATA_LOADER_INCOMPATIBLE_EXIT_CODE: i32 =
-    EXTERNAL_IMPORTER_INCOMPATIBLE_EXIT_CODE;
 
 /// Re-exports of other crates.
 pub mod external {

@@ -8,9 +8,9 @@ use re_sdk_types::blueprint::components::{MapProvider, ZoomLevel};
 use re_sdk_types::{View as _, ViewClassIdentifier};
 use re_ui::{Help, IconText, icons, list_item};
 use re_viewer_context::{
-    DataResultInteractionAddress, IdentifiedViewSystem as _, Item, StoreViewContext, SystemCommand,
+    DataResultInteractionAddress, IdentifiedViewSystem as _, Item, SystemCommand,
     SystemCommandSender as _, SystemExecutionOutput, UiLayout, ViewClass, ViewClassExt as _,
-    ViewClassRegistryError, ViewHighlights, ViewQuery, ViewSpawnHeuristics, ViewState,
+    ViewClassRegistryError, ViewContext, ViewHighlights, ViewQuery, ViewSpawnHeuristics, ViewState,
     ViewStateExt as _, ViewSystemExecutionError, ViewSystemRegistrator, ViewerContext, gpu_bridge,
 };
 use re_viewport_blueprint::ViewProperty;
@@ -150,8 +150,6 @@ impl ViewClass for MapView {
         system_registry.register_visualizer::<GeoPointsVisualizer>()?;
         system_registry.register_visualizer::<GeoLineStringsVisualizer>()?;
 
-        re_viewer_context::AnnotationContextStoreSubscriber::subscription_handle();
-
         Ok(())
     }
 
@@ -243,11 +241,36 @@ impl ViewClass for MapView {
         let blueprint_zoom_level = map_zoom
             .component_or_empty::<ZoomLevel>(MapZoom::descriptor_zoom().component)?
             .map(|zoom| **zoom);
+
         let default_zoom_level = span.and_then(|span| {
-            span.zoom_for_screen_size(
-                (ui.available_size() - egui::vec2(15.0, 15.0)).at_least(egui::Vec2::ZERO),
-            )
-            .map(|zoom| zoom.min(16.0))
+            // We only want to pad our zoom by the largest point,
+            // and we can't easily convert scene <-> screen,
+            // so we compute the zoom twice for each space and use the smallest one.
+
+            let ui_point_radius = geo_points_visualizer.max_radii.ui_points();
+            // Scene radii are treated as meters in map views
+            let point_radius_meters = geo_points_visualizer
+                .max_radii
+                .scene_units()
+                .map(|s| s as f64);
+
+            let screen = ui.available_size() - egui::vec2(15.0, 15.0);
+
+            let ui_zoom = ui_point_radius.and_then(|radius| {
+                span.zoom_for_screen_size(
+                    (screen - egui::Vec2::splat(2.0 * radius)).at_least(egui::Vec2::ZERO),
+                )
+            });
+            let scene_zoom = point_radius_meters.and_then(|radius| {
+                span.extend_meters(radius)
+                    .zoom_for_screen_size(screen.at_least(egui::Vec2::ZERO))
+            });
+
+            [ui_zoom, scene_zoom]
+                .into_iter()
+                .flatten()
+                .reduce(f64::min)
+                .map(|zoom| zoom.min(16.0))
         });
         let zoom_level = blueprint_zoom_level.or(default_zoom_level).unwrap_or(16.0);
 
@@ -300,11 +323,11 @@ impl ViewClass for MapView {
         //
 
         let picking_config = handle_picking_and_ui_interactions(
-            &ctx.active_recording_store_view_context(),
+            ctx,
             ui.ctx(),
             query,
             state,
-            map_response,
+            &map_response,
             map_rect,
         );
 
@@ -383,6 +406,7 @@ fn create_view_builder(
             },
             // No transform after view/projection needed.
             viewport_transformation: re_renderer::RectTransform::IDENTITY,
+            mirror: re_mirror::Mirror::NONE,
             pixels_per_point,
             outline_config: highlights
                 .any_outlines()
@@ -399,11 +423,11 @@ fn create_view_builder(
 
 /// Handle picking and related ui interactions.
 fn handle_picking_and_ui_interactions(
-    ctx: &StoreViewContext<'_>,
+    ctx: &ViewerContext<'_>,
     egui_ctx: &egui::Context,
     query: &ViewQuery<'_>,
     state: &mut MapViewState,
-    map_response: Response,
+    map_response: &Response,
     map_rect: Rect,
 ) -> Option<ViewPickingConfiguration> {
     let picking_readback_identifier = query.view_id.hash();
@@ -421,7 +445,8 @@ fn handle_picking_and_ui_interactions(
             &mut state.last_gpu_picking_result,
         );
 
-        handle_ui_interactions(ctx, query, map_response, picking_result);
+        let view_ctx = MapView.view_context(ctx, query.view_id, state, query.space_origin);
+        handle_ui_interactions(&view_ctx, query, map_response, picking_result);
 
         // TODO(ab, andreas): this part is copy-pasted-modified from spatial view and should be factored as an utility
 
@@ -457,21 +482,30 @@ fn handle_picking_and_ui_interactions(
 
 /// Handle all UI interactions based on the currently picked instance (if any).
 fn handle_ui_interactions(
-    ctx: &StoreViewContext<'_>,
+    view_ctx: &ViewContext<'_>,
     query: &ViewQuery<'_>,
-    mut map_response: Response,
+    map_response: &Response,
     picked_instance: Option<InstancePathHash>,
 ) {
-    if let Some(instance_path) = picked_instance.and_then(|hash| hash.resolve(ctx.db)) {
+    let ctx = view_ctx.viewer_ctx;
+    if let Some(instance_path) = picked_instance.and_then(|hash| hash.resolve(ctx.recording())) {
         // TODO(andreas): GPU picking doesn't tell us which visualizer produced the result.
         // We need to add the ability to look up the visualizer id when using GPU-based picking.
         let visualizer = None;
 
-        map_response = map_response.on_hover_ui_at_pointer(|ui| {
-            list_item::list_item_scope(ui, "map_hover", |ui| {
-                item_ui::instance_path_button(ctx, ui, Some(query.view_id), &instance_path);
+        view_ctx.show_view_tooltip(|| {
+            map_response.clone().on_hover_ui_at_pointer(|ui| {
+                let store_ctx = ctx.active_recording_store_view_context();
+                list_item::list_item_scope(ui, "map_hover", |ui| {
+                    item_ui::instance_path_button(
+                        &store_ctx,
+                        ui,
+                        Some(query.view_id),
+                        &instance_path,
+                    );
 
-                instance_path.data_ui(ctx, ui, UiLayout::Tooltip);
+                    instance_path.data_ui(&store_ctx, ui, UiLayout::Tooltip);
+                });
             });
         });
 
@@ -482,7 +516,7 @@ fn handle_ui_interactions(
         };
 
         ctx.handle_select_hover_drag_interactions(
-            &map_response,
+            map_response,
             Item::DataResult(address.clone()),
             false,
         );

@@ -181,9 +181,6 @@ typedef struct rr_importer_settings {
     bool static_;
 } rr_importer_settings;
 
-/* Deprecated since 0.32.0: use rr_importer_settings instead. */
-typedef rr_importer_settings rr_data_loader_settings;
-
 typedef struct rr_store_info {
     /// The user-chosen name of the application doing the logging.
     rr_string application_id;
@@ -698,7 +695,7 @@ extern void rr_recording_stream_log(
 /// This method blocks until either at least one `Importer` starts streaming data in
 /// or all of them fail.
 ///
-/// See <https://www.rerun.io/docs/logging-and-ingestion/import/importers/overview> for more information.
+/// See <https://www.rerun.io/docs/ingest/importers/overview> for more information.
 extern void rr_recording_stream_log_file_from_path(
     rr_recording_stream stream, rr_string path, rr_string entity_path_prefix, bool static_,
     rr_error* error
@@ -711,7 +708,7 @@ extern void rr_recording_stream_log_file_from_path(
 /// This method blocks until either at least one `Importer` starts streaming data in
 /// or all of them fail.
 ///
-/// See <https://www.rerun.io/docs/logging-and-ingestion/import/importers/overview> for more information.
+/// See <https://www.rerun.io/docs/ingest/importers/overview> for more information.
 extern void rr_recording_stream_log_file_from_contents(
     rr_recording_stream stream, rr_string path, rr_bytes contents, rr_string entity_path_prefix,
     bool static_, rr_error* error

@@ -3,15 +3,17 @@ use re_chunk_store::MissingChunkReporter;
 use re_entity_db::{EntityDb, EntityTree};
 use re_log_types::EntityPath;
 use re_sdk_types::blueprint::archetypes::{
-    Background, NearClipPlane, SpatialInformation, VisualBounds2D,
+    Background, NearClipPlane, Rulers, SpatialInformation, VisualBounds2D,
 };
-use re_sdk_types::{View as _, ViewClassIdentifier};
+use re_sdk_types::components::{TransformFrameId, ViewCoordinates};
+use re_sdk_types::{View as _, ViewClassIdentifier, archetypes};
 use re_ui::{Help, UiExt as _};
-use re_view::{view_property_ui, view_property_ui_with_hidden_components};
+use re_view::view_property_ui;
 use re_viewer_context::{
-    RecommendedView, ViewClass, ViewClassRegistryError, ViewQuery, ViewSpawnHeuristics, ViewState,
-    ViewStateExt as _, ViewSystemExecutionError, ViewerContext,
+    QueryContext, RecommendedView, ViewClass, ViewClassRegistryError, ViewQuery,
+    ViewSpawnHeuristics, ViewState, ViewStateExt as _, ViewSystemExecutionError, ViewerContext,
 };
+use re_viewport_blueprint::ViewProperty;
 
 use crate::SpaceKind;
 use crate::contexts::register_spatial_contexts;
@@ -22,6 +24,7 @@ use crate::spatial_topology::{SpatialTopology, SubSpaceConnectionFlags};
 use crate::ui::SpatialViewState;
 #[cfg(debug_assertions)]
 use crate::ui::bbox_debug_ui;
+use crate::ui_2d::is_valid_view_coordinates_2d;
 use crate::visualizers::register_2d_spatial_visualizers;
 
 #[derive(Default)]
@@ -54,6 +57,24 @@ impl ViewClass for SpatialView2D {
             re_sdk_types::blueprint::components::BackgroundKind::SolidColor
         });
 
+        system_registry.register_fallback_provider::<re_sdk_types::components::Visible>(
+            Rulers::descriptor_visible().component,
+            |_| false.into(),
+        );
+        system_registry.register_fallback_provider::<re_sdk_types::components::Name>(
+            Rulers::descriptor_name_x().component,
+            |_| "".into(),
+        );
+        system_registry.register_fallback_provider::<re_sdk_types::components::Name>(
+            Rulers::descriptor_name_y().component,
+            |_| "".into(),
+        );
+
+        system_registry.register_fallback_provider(
+            SpatialInformation::descriptor_axes().component,
+            axes_fallback_2d,
+        );
+
         fn valid_bound(rect: &egui::Rect) -> bool {
             rect.is_finite() && rect.is_positive()
         }
@@ -73,12 +94,34 @@ impl ViewClass for SpatialView2D {
                     .map(|pinhole| pinhole.resolution_rect())
                     .unwrap_or_else(|| {
                         // TODO(emilk): if there is a single image in this view, use that as the default bounds
-                        let scene_rect_smoothed =
-                            view_state.bounding_boxes.region_of_interest_smoothed;
-                        egui::Rect::from_min_max(
-                            scene_rect_smoothed.min.truncate().to_array().into(),
-                            scene_rect_smoothed.max.truncate().to_array().into(),
-                        )
+                        let max_radii = view_state.bounding_boxes.max_point_radii;
+                        let scene_radius = max_radii.scene_units().unwrap_or_default();
+                        let ui_radius = max_radii.ui_points().unwrap_or_default();
+
+                        let roi = view_state.bounding_boxes.region_of_interest_smoothed;
+                        let mut roi = egui::Rect::from_min_max(
+                            roi.min.truncate().to_array().into(),
+                            roi.max.truncate().to_array().into(),
+                        );
+
+                        let ui_radius_in_scene = view_state
+                            .screen_space_2d
+                            .map(|screen_space| screen_space.viewport_size)
+                            .filter(|size| size.x > 0.0 && size.y > 0.0)
+                            .map(|viewport_size| {
+                                let roi = roi.size();
+                                let scale = (viewport_size.x / roi.x).min(viewport_size.y / roi.y);
+                                if scale.is_finite() && scale > 0.0 {
+                                    ui_radius / scale
+                                } else {
+                                    // half the default VisualBounds2D size
+                                    50.0
+                                }
+                            })
+                            .unwrap_or(0.0);
+
+                        roi = roi.expand(scene_radius.max(ui_radius_in_scene));
+                        roi
                     });
 
                 if valid_bound(&default_scene_rect) {
@@ -245,11 +288,13 @@ impl ViewClass for SpatialView2D {
             });
 
             re_ui::list_item::list_item_scope(ui, "spatial_view2d_selection_ui", |ui| {
-                view_property_ui_with_hidden_components::<SpatialInformation>(
+                crate::ui_2d::spatial_information_ui_2d(ctx, ui);
+                crate::ui::view_coordinates_ui(
                     ctx,
                     ui,
-                    &[SpatialInformation::descriptor_axes().component],
+                    crate::ui_2d::view_coordinates_validator_2d,
                 );
+                view_property_ui::<Rulers>(ctx, ui);
                 view_property_ui::<VisualBounds2D>(ctx, ui);
                 view_property_ui::<NearClipPlane>(ctx, ui);
                 view_property_ui::<Background>(ctx, ui);
@@ -275,6 +320,37 @@ impl ViewClass for SpatialView2D {
 
         self.view_2d(ctx, missing_chunk_reporter, ui, state, query, system_output)
     }
+}
+
+/// Returns the [`archetypes::ViewCoordinates`] logged on the entity of the view's target frame,
+/// if X points left or right and Y points up or down.
+/// Otherwise returns image coordinates.
+fn axes_fallback_2d(ctx: &QueryContext<'_>) -> ViewCoordinates {
+    let view_ctx = ctx.view_ctx;
+
+    // The fallback context queries the blueprint, but view coordinates are logged to the recording.
+    let query = view_ctx.current_query();
+
+    let target_entity = ViewProperty::from_archetype::<SpatialInformation>(view_ctx)
+        .component_or_fallback::<TransformFrameId>(
+            view_ctx,
+            SpatialInformation::descriptor_target_frame().component,
+        )
+        .ok()
+        .and_then(|frame| frame.as_entity_path());
+
+    target_entity
+        .and_then(|entity_path| {
+            ctx.recording()
+                .latest_at_component::<ViewCoordinates>(
+                    &entity_path,
+                    &query,
+                    archetypes::ViewCoordinates::descriptor_xyz().component,
+                )
+                .map(|(_index, view_coordinates)| view_coordinates)
+        })
+        .filter(|view_coordinates| is_valid_view_coordinates_2d(*view_coordinates))
+        .unwrap_or_else(re_tf::image_view_coordinates)
 }
 
 #[derive(Default, Copy, Clone, Debug, PartialEq, Eq)]

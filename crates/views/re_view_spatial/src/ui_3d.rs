@@ -162,15 +162,11 @@ impl SpatialView3D {
                 &view_context,
                 SpatialInformation::descriptor_show_bounding_box().component,
             )?;
-            let mut view_coordinates = spatial_info_property
-                .component_or_fallback::<ViewCoordinates>(
-                    &view_context,
-                    SpatialInformation::descriptor_axes().component,
-                )?;
-
             // Validate the view coordinates: gracefully fall back to the default for invalid
             // (degenerate) ones, and surface warnings/errors to the view's report button.
-            if let Some(report) = validate_view_coordinates(&mut view_coordinates) {
+            let (view_coordinates, report) =
+                crate::ui::validate_view_coordinates(&view_context, view_coordinates_validator_3d)?;
+            if let Some(report) = report {
                 view_ui_output = view_ui_output.with_report(report);
             }
 
@@ -277,6 +273,7 @@ impl SpatialView3D {
                 aspect_ratio: resolution_in_pixel[0] as f32 / resolution_in_pixel[1] as f32,
             },
             viewport_transformation: re_renderer::RectTransform::IDENTITY,
+            mirror: re_mirror::Mirror::NONE,
 
             pixels_per_point: ui.pixels_per_point(),
 
@@ -486,7 +483,9 @@ impl SpatialView3D {
 }
 
 /// Validates the view coordinates of a 3D view, overwrites it if not valid at all.
-pub fn validate_view_coordinates(coordinates: &mut ViewCoordinates) -> Option<ViewerDiagnostic> {
+pub fn view_coordinates_validator_3d(
+    coordinates: &mut ViewCoordinates,
+) -> Option<ViewerDiagnostic> {
     match coordinates.handedness() {
         Ok(re_sdk_types::view_coordinates::Handedness::Right) => None,
 

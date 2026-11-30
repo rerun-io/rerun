@@ -48,7 +48,7 @@ const OUTRO: &str = "- Before answering how Rerun works, read the documentation 
 pub struct Preamble<'a> {
     /// The gRPC address of this viewer, so the agent can reconnect if its MCP server is not
     /// already attached. Unset when the viewer serves no endpoint to connect to.
-    pub viewer_endpoint: Option<&'a str>,
+    pub viewer_origin: Option<&'a re_uri::Origin>,
 
     /// Where the skills were unpacked for the agent to read.
     /// Unset when there was nowhere to unpack them, in which case they go unmentioned.
@@ -70,7 +70,7 @@ impl Preamble<'_> {
     /// Build the instructions for the viewer agent.
     pub fn text(&self) -> String {
         let Self {
-            viewer_endpoint,
+            viewer_origin,
             agent_dir,
             off_limits_directories,
         } = self;
@@ -79,7 +79,8 @@ impl Preamble<'_> {
 
         // The MCP server only dials the viewer on startup when it was given an endpoint, so without
         // one the agent must be told to connect rather than told not to.
-        if let Some(endpoint) = viewer_endpoint {
+        if let Some(origin) = viewer_origin {
+            let endpoint = origin.as_url();
             write!(
                 text,
                 "- The `rerun` MCP server is already connected to this very viewer: do not call `viewer_connect`. \
@@ -96,7 +97,7 @@ impl Preamble<'_> {
             " Use its tools to see what the user sees and to drive the viewer, instead of guessing. \
              Prefer the high-level `viewer_*` tools (`viewer_get_state`, `viewer_set_time_cursor`, …), \
              and `viewer_run_command` for anything the command palette can do (its `id` lists every command); \
-             drop to the low-level widget tools (`widget_tree`, `click`, `screenshot`, …) only for what they do not cover. \
+             drop to the low-level `ui_*` widget tools (`ui_widget_tree`, `ui_click`, `ui_screenshot`, …) only for what they do not cover. \
              The panel hands the `rerun` server to this session directly, so it never shows up in your own MCP \
              configuration, with tools as `viewer_*`.\n",
         );
@@ -159,9 +160,9 @@ impl Preamble<'_> {
         );
 
         text.push_str(
-            "- When a recording has joint angles but no robot model, suggest adding a URDF: \
+            "- When a recording has joint angles but no robot model, suggest adding a robot model (URDF or MJCF): \
              fetch one for that robot, solve forward kinematics from the joint states, \
-             and layer the transforms onto the recording. The `rerun-urdf` skill has the sources and the pipeline.\n",
+             and layer the transforms onto the recording. The `rerun-robot-model` skill has the sources and the pipeline.\n",
         );
 
         text.push_str(
@@ -223,6 +224,12 @@ pub fn model_api_text() -> String {
         "\n- Ask for clarification in chat when needed. Provide code for the user to run when a \
          task needs their local files or Python environment.\n",
     );
+    if crate::skills_toolbox::SkillsToolbox::embedded().is_some() {
+        text.push_str(
+            "- Rerun skills are listed in the description of `skill_read`. \
+             Read the relevant one with it before starting the task.\n",
+        );
+    }
     text.push_str(OUTRO);
     text
 }
@@ -244,6 +251,8 @@ mod tests {
                     re_viewer_control_tools::is_operation(operation),
                     "unknown tool: {name}"
                 );
+            } else if name.starts_with("skill_") {
+                assert_eq!(name, crate::skills_toolbox::SKILL_READ, "unknown tool");
             } else if name.starts_with("catalog_") && name != "catalog_url" {
                 assert!(
                     re_catalog_tools::CatalogTool::from_name(name).is_some(),

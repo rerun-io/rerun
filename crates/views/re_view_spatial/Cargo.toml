@@ -36,6 +36,8 @@ re_int.workspace = true
 re_log.workspace = true
 re_log_types.workspace = true
 re_math = { workspace = true, features = ["serde"] }
+re_mirror.workspace = true
+re_plot.workspace = true
 re_query.workspace = true
 re_renderer = { workspace = true, features = [
   "import-gltf",
@@ -79,6 +81,7 @@ vec1.workspace = true
 
 [dev-dependencies]
 re_component_ui.workspace = true
+re_importer = { workspace = true, features = ["mjcf"] }
 re_test_context.workspace = true
 re_test_viewport.workspace = true
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import uuid
 from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING
@@ -23,7 +24,10 @@ from .archetypes import (
     VisibleTimeRanges,
     VisualizerInstruction,
 )
-from .components import PanelState, PanelStateLike
+from .components import (
+    PanelState as PanelState,
+    PanelStateLike as PanelStateLike,  # noqa: TC001 - public runtime export
+)
 from .visualizers import VisualizableArchetype, Visualizer
 
 if TYPE_CHECKING:
@@ -35,7 +39,6 @@ if TYPE_CHECKING:
     from .components.absolute_time_range import AbsoluteTimeRange
     from .components.container_kind import ContainerKindLike
     from .components.loop_mode import LoopModeLike
-    from .components.play_state import PlayStateLike
 
 ViewContentsLike = Utf8ArrayLike | ViewContents
 
@@ -68,6 +71,7 @@ class View:
         name: Utf8Like | None,
         visible: BoolLike | None = None,
         titlebar: BoolLike | None = None,
+        tooltips: BoolLike | None = None,
         properties: dict[str, AsComponents] | None = None,
         defaults: Iterable[AsComponents | Iterable[DescribedComponentBatch]] | None = None,
         overrides: Mapping[EntityPathLike, VisualizerLike | Iterable[VisualizerLike]] | None = None,
@@ -96,6 +100,12 @@ class View:
             Whether this view shows its title bar.
 
             The title bar is always shown when the view shares a tab container with other views.
+
+            Defaults to true if not specified.
+        tooltips:
+            Whether this view shows tooltips for the data under the pointer.
+
+            Hovering still highlights the data in this view and in the rest of the viewer.
 
             Defaults to true if not specified.
         properties
@@ -129,9 +139,20 @@ class View:
         self.contents = contents
         self.visible = visible
         self.titlebar = titlebar
+        self.tooltips = tooltips
         self.properties = properties if properties is not None else {}
         self.defaults = list(defaults) if defaults is not None else []
         self.visualizer_overrides = dict(overrides.items()) if overrides is not None else {}
+
+        for path in self.visualizer_overrides:
+            # An unescaped `*` is a glob, not part of an entity path part's name.
+            if re.search(r"(?<!\\)(?:\\\\)*\*", str(path)):
+                _send_warning_or_raise(
+                    f"Override path '{path}' contains a wildcard, so this override has no effect: "
+                    "override paths do not support glob expressions (see https://github.com/rerun-io/rerun/issues/6673). "
+                    "Use the full path of each entity instead.",
+                    depth_to_user_code=3,
+                )
 
     def blueprint_path(self) -> str:
         """
@@ -179,6 +200,7 @@ class View:
             space_origin=self.origin,
             visible=self.visible,
             titlebar=self.titlebar,
+            tooltips=self.tooltips,
         )
 
         stream.log(self.blueprint_path(), arch)
@@ -397,18 +419,6 @@ class Container:
         return Viewer(blueprint=self)
 
 
-def _to_state(expanded: bool | None, state: PanelStateLike | None) -> PanelStateLike | None:
-    """Handle the case where `expanded` is used over `state`."""
-
-    if expanded is not None and state is not None:
-        raise ValueError("Cannot set both 'expanded' and 'state'")
-    if state is not None:
-        return state
-    if expanded is not None:
-        return PanelState.Expanded if expanded else PanelState.Collapsed
-    return None
-
-
 class Panel:
     """
     Base class for the panel types.
@@ -427,7 +437,6 @@ class Panel:
         self,
         *,
         blueprint_path: str,
-        expanded: bool | None = None,
         state: PanelStateLike | None = None,
     ) -> None:
         """
@@ -437,14 +446,12 @@ class Panel:
         ----------
         blueprint_path:
             The blueprint path of the panel.
-        expanded:
-            Deprecated. Use `state` instead.
         state:
             Whether the panel is expanded, collapsed, or hidden.
 
         """
         self._blueprint_path = blueprint_path
-        self.state = _to_state(expanded, state)
+        self.state = state
 
     def blueprint_path(self) -> str:
         """
@@ -467,61 +474,55 @@ class Panel:
 class TopPanel(Panel):
     """The state of the top panel."""
 
-    def __init__(self, *, expanded: bool | None = None, state: PanelStateLike | None = None) -> None:
+    def __init__(self, *, state: PanelStateLike | None = None) -> None:
         """
         Construct a new top panel.
 
         Parameters
         ----------
-        expanded:
-            Deprecated. Use `state` instead.
         state:
             Whether the panel is expanded, collapsed, or hidden.
 
             Collapsed and hidden both fully hide the top panel.
 
         """
-        super().__init__(blueprint_path="top_panel", expanded=expanded, state=state)
+        super().__init__(blueprint_path="top_panel", state=state)
 
 
 class BlueprintPanel(Panel):
     """The state of the blueprint panel."""
 
-    def __init__(self, *, expanded: bool | None = None, state: PanelStateLike | None = None) -> None:
+    def __init__(self, *, state: PanelStateLike | None = None) -> None:
         """
         Construct a new blueprint panel.
 
         Parameters
         ----------
-        expanded:
-            Deprecated. Use `state` instead.
         state:
             Whether the panel is expanded, collapsed, or hidden.
 
             Collapsed and hidden both fully hide the blueprint panel.
 
         """
-        super().__init__(blueprint_path="blueprint_panel", expanded=expanded, state=state)
+        super().__init__(blueprint_path="blueprint_panel", state=state)
 
 
 class SelectionPanel(Panel):
     """The state of the selection panel."""
 
-    def __init__(self, *, expanded: bool | None = None, state: PanelStateLike | None = None) -> None:
+    def __init__(self, *, state: PanelStateLike | None = None) -> None:
         """
         Construct a new selection panel.
 
         Parameters
         ----------
-        expanded:
-            Deprecated. Use `state` instead.
         state:
             Whether the panel is expanded, collapsed, or hidden.
 
             Collapsed and hidden both fully hide the selection panel.
 
         """
-        super().__init__(blueprint_path="selection_panel", expanded=expanded, state=state)
+        super().__init__(blueprint_path="selection_panel", state=state)
 
 
 class TimePanel(Panel):
@@ -530,12 +531,10 @@ class TimePanel(Panel):
     def __init__(
         self,
         *,
-        expanded: bool | None = None,
         state: PanelStateLike | None = None,
         timeline: Utf8Like | None = None,
         playback_speed: float | None = None,
         fps: float | None = None,
-        play_state: PlayStateLike | None = None,
         loop_mode: LoopModeLike | None = None,
         time_selection: AbsoluteTimeRange | None = None,
     ) -> None:
@@ -544,8 +543,6 @@ class TimePanel(Panel):
 
         Parameters
         ----------
-        expanded:
-            Deprecated. Use `state` instead.
         state:
             Whether the panel is expanded, collapsed, or hidden.
 
@@ -560,9 +557,6 @@ class TimePanel(Panel):
         fps:
             Frames per second. Only applicable for sequence timelines.
 
-        play_state:
-            If the time is currently paused, playing, or following.
-
         loop_mode:
             How the time should loop.
 
@@ -573,12 +567,11 @@ class TimePanel(Panel):
             Selects a range of time on the time panel.
 
         """
-        super().__init__(blueprint_path="time_panel", expanded=expanded, state=state)
+        super().__init__(blueprint_path="time_panel", state=state)
 
         self.timeline = timeline
         self.playback_speed = playback_speed
         self.fps = fps
-        self.play_state = play_state
         self.loop_mode = loop_mode
         self.time_selection = time_selection
 
@@ -594,13 +587,6 @@ class TimePanel(Panel):
         )
 
         stream.log(self.blueprint_path(), arch)  # type: ignore[attr-defined]
-
-        if self.play_state is not None:
-            static_arch = TimePanelBlueprint(
-                play_state=self.play_state,
-            )
-
-            stream.log(self.blueprint_path(), static_arch, static=True)
 
 
 ContainerLike = Container | View

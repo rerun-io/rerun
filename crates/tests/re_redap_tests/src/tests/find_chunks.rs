@@ -329,7 +329,7 @@ fn resolve_like_full_store(
          over all chunks"
     );
 
-    actual.get(component).map(|chunk| {
+    actual.get_if_loaded(component).map(|chunk| {
         chunk
             .component_mono::<MyPoint>(component)
             .expect("resolved chunk must hold one row")
@@ -1130,6 +1130,7 @@ pub async fn find_chunks_dispatch_follows_advertised_capabilities<T: RerunCloudS
                     re_uri::Origin::test(),
                     Arc::clone(&service),
                     capabilities,
+                    re_protos::protocol_level::ProtocolLevel::BASELINE,
                 ),
                 tempdir.path().to_path_buf(),
             )

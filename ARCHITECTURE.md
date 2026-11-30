@@ -172,6 +172,7 @@ A sibling of `crates/panels`: neither depends on the other.
 | re_view_text_document  | A simple view that shows a single text box.                                 |
 | re_view_text_log       | A view that shows text entries in a table and scrolls with the active time. |
 | re_view_time_series    | A view that shows plots over Rerun timelines.                               |
+| re_view_web            | A view that shows a web page.                                               |
 
 ### Panels
 
@@ -272,6 +273,7 @@ Nothing Rerun-specific in here.
 | re_agent_ui          | Chat UI for driving a coding agent (Claude Code, Codex, …) over the Agent Client Protocol |
 | re_arrow_ui          | Show arrow data in a tree of rerun list_items and format arrow with syntax highlighting.  |
 | re_gamepad           | Gamepad input handling for the Rerun viewer.                                              |
+| re_mirror            | The axes along which a 2D scene is mirrored when it is shown in the ui                    |
 | re_plot              | Shared utilities for plot-based views.                                                    |
 | re_renderer          | A wgpu based renderer for all your visualization needs.                                   |
 | re_renderer_examples | Examples for the re_renderer crate.                                                       |

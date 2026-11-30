@@ -107,7 +107,7 @@ pub struct AppContext<'a> {
     /// The signed-in redirect URL for `OAuth` login.
     ///
     /// Only used on web. On native, this is always `None`.
-    pub login_signed_in_url: Option<&'a str>,
+    pub login_signed_in_url: Option<&'a url::Url>,
 }
 
 pub struct AuthContext {

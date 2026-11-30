@@ -287,7 +287,7 @@ checksum = "4b46cbb362ab8752921c97e041f5e366ee6297bd428a31275b9fcf1e380f7299"
 
 [[package]]
 name = "animated_urdf"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "clap",
@@ -475,9 +475,9 @@ dependencies = [
 
 [[package]]
 name = "arrow-array"
-version = "58.4.1"
+version = "58.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7b11eb61b95868592ad6edbd537465a6940eb3c81a875addecec24283301b267"
+checksum = "74304824ded12782d8977cf2bd6069644657e4af32ce27b91137cc3ec32be7e4"
 dependencies = [
  "ahash",
  "arrow-buffer",
@@ -494,9 +494,9 @@ dependencies = [
 
 [[package]]
 name = "arrow-buffer"
-version = "58.4.1"
+version = "58.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "53ee609a07eb721c2e4a7669d7bb88e2106c560e7dec1219096fecf5eae356d1"
+checksum = "db1e172d319d6c06c36f6738c448c477202e88d2ee02bf9778391507060aa7f5"
 dependencies = [
  "bytes",
  "half",
@@ -543,9 +543,9 @@ dependencies = [
 
 [[package]]
 name = "arrow-data"
-version = "58.4.1"
+version = "58.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "10791765e6927cdd8ace5bf0e51a69f38a1c3aded2db93561b003c332d02ee2a"
+checksum = "46e5e6926e8f3926795e49792034909be9e38cf16daf06e0754a598ddb65edf9"
 dependencies = [
  "arrow-buffer",
  "arrow-schema",
@@ -556,9 +556,9 @@ dependencies = [
 
 [[package]]
 name = "arrow-ipc"
-version = "58.4.1"
+version = "58.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "165051f1f996f19b50c4d2cdb7ed02ddd400d8d984b422bf6848507eee099c3d"
+checksum = "5f92a5b194d0d0d263e4f72f7ce3aed3749578a943efd954d7a1e2400987347b"
 dependencies = [
  "arrow-array",
  "arrow-buffer",
@@ -635,9 +635,9 @@ dependencies = [
 
 [[package]]
 name = "arrow-schema"
-version = "58.4.1"
+version = "58.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8506ad465ebb9483bb6efa1e2e78a313549122c6dd67dc2f7087297b762eaede"
+checksum = "cd1edbca9214bc91c150c064aeb19f1600f807bdf6a1f90202fc8ef2bff452a5"
 dependencies = [
  "bitflags 2.13.1",
  "serde_core",
@@ -646,9 +646,9 @@ dependencies = [
 
 [[package]]
 name = "arrow-select"
-version = "58.4.1"
+version = "58.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fd0f0a0d641356ae2df829af5d635ed9fb93fbeb0d39f3239487cb5fdb37a6ef"
+checksum = "7b8ec5029d5172a40e5a165f0d1bae144dcd68ce40807b29c80cc5216890049b"
 dependencies = [
  "ahash",
  "arrow-array",
@@ -1282,7 +1282,7 @@ dependencies = [
 
 [[package]]
 name = "blueprint"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "clap",
  "re_workspace_hack",
@@ -1291,7 +1291,7 @@ dependencies = [
 
 [[package]]
 name = "blueprint_stocks"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1683,7 +1683,7 @@ dependencies = [
 
 [[package]]
 name = "clock"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "clap",
@@ -1930,9 +1930,9 @@ dependencies = [
 
 [[package]]
 name = "cookie"
-version = "0.18.1"
+version = "0.18.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4ddef33a339a91ea89fb53151bd0a4689cfce27055c291dfa69945475d22c747"
+checksum = "d55f2d6c30eeec7d5c6f98bd4395d4abb1895629eab97ee6522d340623615f8a"
 dependencies = [
  "percent-encoding",
  "time",
@@ -2230,7 +2230,7 @@ checksum = "f27ae1dd37df86211c42e150270f82743308803d90a6f6e6651cd730d5e1732f"
 
 [[package]]
 name = "custom_callback"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "axum",
  "futures-util",
@@ -2247,7 +2247,7 @@ dependencies = [
 
 [[package]]
 name = "custom_importer"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "crossbeam",
  "re_build_tools",
@@ -2258,7 +2258,7 @@ dependencies = [
 
 [[package]]
 name = "custom_store_subscriber"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "re_build_tools",
  "re_workspace_hack",
@@ -2267,7 +2267,7 @@ dependencies = [
 
 [[package]]
 name = "custom_view"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "mimalloc",
  "re_build_tools",
@@ -2277,7 +2277,7 @@ dependencies = [
 
 [[package]]
 name = "custom_visualizer"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "bytemuck",
  "mimalloc",
@@ -2463,7 +2463,7 @@ checksum = "5c297a1c74b71ae29df00c3e22dd9534821d60eb9af5a0192823fa2acea70c2a"
 
 [[package]]
 name = "dataframe_query"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "itertools 0.15.0",
  "re_workspace_hack",
@@ -3381,7 +3381,7 @@ dependencies = [
 
 [[package]]
 name = "dna"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "itertools 0.15.0",
  "rand 0.9.5",
@@ -3425,7 +3425,7 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 [[package]]
 name = "ecolor"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#9c20804709fcfd834ef1a4a674fb39017c195c5b"
+source = "git+https://github.com/emilk/egui.git?branch=main#90431d979ab1faae2de6d9f736e9d33ca0d31956"
 dependencies = [
  "bytemuck",
  "color-hex",
@@ -3442,7 +3442,7 @@ checksum = "18aade80d5e09429040243ce1143ddc08a92d7a22820ac512610410a4dd5214f"
 [[package]]
 name = "eframe"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#9c20804709fcfd834ef1a4a674fb39017c195c5b"
+source = "git+https://github.com/emilk/egui.git?branch=main#90431d979ab1faae2de6d9f736e9d33ca0d31956"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -3481,7 +3481,7 @@ dependencies = [
 [[package]]
 name = "egui"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#9c20804709fcfd834ef1a4a674fb39017c195c5b"
+source = "git+https://github.com/emilk/egui.git?branch=main#90431d979ab1faae2de6d9f736e9d33ca0d31956"
 dependencies = [
  "accesskit",
  "ahash",
@@ -3503,7 +3503,7 @@ dependencies = [
 [[package]]
 name = "egui-wgpu"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#9c20804709fcfd834ef1a4a674fb39017c195c5b"
+source = "git+https://github.com/emilk/egui.git?branch=main#90431d979ab1faae2de6d9f736e9d33ca0d31956"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -3522,7 +3522,7 @@ dependencies = [
 [[package]]
 name = "egui-winit"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#9c20804709fcfd834ef1a4a674fb39017c195c5b"
+source = "git+https://github.com/emilk/egui.git?branch=main#90431d979ab1faae2de6d9f736e9d33ca0d31956"
 dependencies = [
  "accesskit_winit",
  "arboard",
@@ -3593,7 +3593,7 @@ dependencies = [
 [[package]]
 name = "egui_extras"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#9c20804709fcfd834ef1a4a674fb39017c195c5b"
+source = "git+https://github.com/emilk/egui.git?branch=main#90431d979ab1faae2de6d9f736e9d33ca0d31956"
 dependencies = [
  "ahash",
  "egui",
@@ -3611,7 +3611,7 @@ dependencies = [
 [[package]]
 name = "egui_glow"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#9c20804709fcfd834ef1a4a674fb39017c195c5b"
+source = "git+https://github.com/emilk/egui.git?branch=main#90431d979ab1faae2de6d9f736e9d33ca0d31956"
 dependencies = [
  "bytemuck",
  "egui",
@@ -3624,7 +3624,7 @@ dependencies = [
 [[package]]
 name = "egui_inspection"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#9c20804709fcfd834ef1a4a674fb39017c195c5b"
+source = "git+https://github.com/emilk/egui.git?branch=main#90431d979ab1faae2de6d9f736e9d33ca0d31956"
 dependencies = [
  "egui",
  "image",
@@ -3637,7 +3637,7 @@ dependencies = [
 [[package]]
 name = "egui_inspection_tools"
 version = "0.1.0"
-source = "git+https://github.com/rerun-io/egui_crates.git?branch=main#8fe3f6f4afa59f334ca1a932fd4e08d717a331fe"
+source = "git+https://github.com/rerun-io/egui_crates.git?branch=main#54b452e2b09e748511132d7be179c5d5b2ae566d"
 dependencies = [
  "accesskit",
  "accesskit_consumer",
@@ -3651,7 +3651,7 @@ dependencies = [
 [[package]]
 name = "egui_kittest"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#9c20804709fcfd834ef1a4a674fb39017c195c5b"
+source = "git+https://github.com/emilk/egui.git?branch=main#90431d979ab1faae2de6d9f736e9d33ca0d31956"
 dependencies = [
  "dify",
  "eframe",
@@ -3669,23 +3669,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "egui_mcp"
-version = "0.3.0"
-source = "git+https://github.com/rerun-io/egui_crates.git?branch=main#8fe3f6f4afa59f334ca1a932fd4e08d717a331fe"
-dependencies = [
- "base64 0.23.1",
- "egui",
- "egui_inspection",
- "egui_inspection_tools",
- "rmcp",
- "schemars 1.2.2",
- "serde",
- "serde_json",
- "tokio",
- "tracing-subscriber",
-]
-
-[[package]]
 name = "egui_plot"
 version = "0.38.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3700,7 +3683,7 @@ dependencies = [
 [[package]]
 name = "egui_system_font_provider"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#9c20804709fcfd834ef1a4a674fb39017c195c5b"
+source = "git+https://github.com/emilk/egui.git?branch=main#90431d979ab1faae2de6d9f736e9d33ca0d31956"
 dependencies = [
  "epaint",
  "fontique",
@@ -3714,7 +3697,7 @@ dependencies = [
 [[package]]
 name = "egui_table"
 version = "0.11.0"
-source = "git+https://github.com/rerun-io/egui_crates.git?branch=main#8fe3f6f4afa59f334ca1a932fd4e08d717a331fe"
+source = "git+https://github.com/rerun-io/egui_crates.git?branch=main#54b452e2b09e748511132d7be179c5d5b2ae566d"
 dependencies = [
  "egui",
  "serde",
@@ -3724,13 +3707,28 @@ dependencies = [
 [[package]]
 name = "egui_tiles"
 version = "0.18.0"
-source = "git+https://github.com/rerun-io/egui_crates.git?branch=main#8fe3f6f4afa59f334ca1a932fd4e08d717a331fe"
+source = "git+https://github.com/rerun-io/egui_crates.git?branch=main#54b452e2b09e748511132d7be179c5d5b2ae566d"
 dependencies = [
  "ahash",
  "egui",
  "itertools 0.15.0",
  "log",
  "serde",
+]
+
+[[package]]
+name = "egui_webview"
+version = "0.1.0"
+source = "git+https://github.com/rerun-io/egui_crates.git?branch=main#ccf2d419662450feac383195554703e061b0e18e"
+dependencies = [
+ "cfg_aliases",
+ "eframe",
+ "egui",
+ "js-sys",
+ "log",
+ "url",
+ "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]
@@ -3761,7 +3759,7 @@ checksum = "9e5e8f6c15a24b9a3ee5efec809ccd006d3b30e8b3bb63c39af737c7f87daa1d"
 [[package]]
 name = "emath"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#9c20804709fcfd834ef1a4a674fb39017c195c5b"
+source = "git+https://github.com/emilk/egui.git?branch=main#90431d979ab1faae2de6d9f736e9d33ca0d31956"
 dependencies = [
  "bytemuck",
  "serde",
@@ -3886,7 +3884,7 @@ dependencies = [
 [[package]]
 name = "epaint"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#9c20804709fcfd834ef1a4a674fb39017c195c5b"
+source = "git+https://github.com/emilk/egui.git?branch=main#90431d979ab1faae2de6d9f736e9d33ca0d31956"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -3913,7 +3911,7 @@ dependencies = [
 [[package]]
 name = "epaint_default_fonts"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#9c20804709fcfd834ef1a4a674fb39017c195c5b"
+source = "git+https://github.com/emilk/egui.git?branch=main#90431d979ab1faae2de6d9f736e9d33ca0d31956"
 
 [[package]]
 name = "equivalent"
@@ -3974,7 +3972,7 @@ dependencies = [
 
 [[package]]
 name = "extend_viewer_ui"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "mimalloc",
  "re_build_tools",
@@ -4142,7 +4140,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "parlance",
  "read-fonts",
- "roxmltree",
+ "roxmltree 0.21.1",
  "smallvec",
  "windows",
  "windows-core",
@@ -4178,9 +4176,9 @@ checksum = "aa9a19cbb55df58761df49b23516a86d432839add4af60fc256da840f66ed35b"
 
 [[package]]
 name = "form_urlencoded"
-version = "1.2.2"
+version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cb4cb245038516f5f85277875cdaa4f7d2c9a0fa0468de06ed190163b1581fcf"
+checksum = "afa489199eaffb1211795df1c6236ce1ad0d41a6fa45250add73e3b02420f06e"
 dependencies = [
  "percent-encoding",
 ]
@@ -4508,6 +4506,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "glamx"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "28d74079318e3a077bd3d15faa90fde24fa37bb9f157f92f853e6019a15fd413"
+dependencies = [
+ "approx",
+ "glam",
+ "num-traits",
+ "simba",
+]
+
+[[package]]
 name = "glifo"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4688,7 +4698,7 @@ dependencies = [
 
 [[package]]
 name = "graph_lattice"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "itertools 0.15.0",
@@ -5302,7 +5312,7 @@ checksum = "65b27460c2c92b037f3f94c538ed9a3342f3fdf923606781629ccb35f82d042a"
 
 [[package]]
 name = "incremental_logging"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "clap",
@@ -5610,9 +5620,9 @@ dependencies = [
 
 [[package]]
 name = "js-sys"
-version = "0.3.106"
+version = "0.3.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7883d941dae510fb2d978fc3fe018c71c9e2892fd38854de3e8b92c2e5ad9cc5"
+checksum = "8dc09d2154098bbf4ef54eab6b117a3c24cbbffe94046b16ee6d6d4510584d3a"
 dependencies = [
  "cfg-if",
  "futures-util",
@@ -6286,7 +6296,7 @@ checksum = "bbd2bcb4c963f2ddae06a2efc7e9f3591312473c50c6685e1f298068316e66fe"
 
 [[package]]
 name = "lenses"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "arrow",
@@ -6477,7 +6487,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "log_benchmark"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "clap",
@@ -6492,7 +6502,7 @@ dependencies = [
 
 [[package]]
 name = "log_file"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "clap",
@@ -6770,7 +6780,7 @@ dependencies = [
 
 [[package]]
 name = "minimal"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "re_workspace_hack",
  "rerun",
@@ -6784,7 +6794,7 @@ checksum = "68354c5c6bd36d73ff3feceb05efa59b6acb7626617f4962be322a825e61f79a"
 
 [[package]]
 name = "minimal_options"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "clap",
@@ -6795,7 +6805,7 @@ dependencies = [
 
 [[package]]
 name = "minimal_serve"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "re_workspace_hack",
  "rerun",
@@ -6827,6 +6837,18 @@ dependencies = [
  "log",
  "wasi",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "mjcf-rs"
+version = "0.36.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4e26d1e19777ca9f66788fa22b2385ec5a0daeaa4e9165099b4e17b0822a1e15"
+dependencies = [
+ "glamx",
+ "log",
+ "roxmltree 0.20.0",
+ "thiserror 2.0.19",
 ]
 
 [[package]]
@@ -7580,7 +7602,7 @@ dependencies = [
 
 [[package]]
 name = "objectron"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "clap",
@@ -7833,9 +7855,9 @@ checksum = "73072a9470554c8e794778acece2312661218aaabb635600957d952cf01c716e"
 
 [[package]]
 name = "parquet"
-version = "58.4.1"
+version = "58.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b967e8aa77dbc32719087ff91f0f100948a0a7e4c88609bd91b0ccf47e594d7e"
+checksum = "22a6d70bbb0492cb52202f786ef0435d763dbaa577d7658db929321cec7930b3"
 dependencies = [
  "ahash",
  "arrow-array",
@@ -8160,7 +8182,7 @@ checksum = "19f132c84eca552bf34cab8ec81f1c1dcc229b811638f9d283dceabe58c5569e"
 
 [[package]]
 name = "plot_dashboard_stress"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "clap",
@@ -8212,7 +8234,7 @@ dependencies = [
 
 [[package]]
 name = "ply_stl_tetrahedrons"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "clap",
@@ -8963,7 +8985,7 @@ dependencies = [
 
 [[package]]
 name = "raw_mesh"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "bytes",
@@ -9001,7 +9023,7 @@ dependencies = [
 
 [[package]]
 name = "re_agent"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "agent-client-protocol",
  "agent-client-protocol-schema",
@@ -9030,7 +9052,7 @@ dependencies = [
 
 [[package]]
 name = "re_agent_panel"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "cfg_aliases",
  "crossbeam",
@@ -9053,6 +9075,7 @@ dependencies = [
  "re_sdk_types",
  "re_tracing",
  "re_ui",
+ "re_uri",
  "re_viewer_context",
  "re_viewer_control_tools",
  "re_workspace_hack",
@@ -9066,19 +9089,20 @@ dependencies = [
 
 [[package]]
 name = "re_agent_tools"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "futures",
  "pollster 1.0.1",
  "re_log",
  "re_workspace_hack",
+ "serde",
  "serde_json",
 ]
 
 [[package]]
 name = "re_agent_ui"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "base64 0.23.1",
  "cfg_aliases",
@@ -9107,7 +9131,7 @@ dependencies = [
 
 [[package]]
 name = "re_analytics"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "crossbeam",
  "directories",
@@ -9131,7 +9155,7 @@ dependencies = [
 
 [[package]]
 name = "re_arrow_json"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "arrow",
  "insta",
@@ -9151,7 +9175,7 @@ dependencies = [
 
 [[package]]
 name = "re_arrow_ui"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "arrow",
  "egui",
@@ -9170,7 +9194,7 @@ dependencies = [
 
 [[package]]
 name = "re_arrow_util"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "arrow",
@@ -9190,7 +9214,7 @@ dependencies = [
 
 [[package]]
 name = "re_async"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "async-trait",
  "bytes",
@@ -9209,7 +9233,7 @@ dependencies = [
 
 [[package]]
 name = "re_audio"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "emath",
  "libloading 0.8.9",
@@ -9230,7 +9254,7 @@ dependencies = [
 
 [[package]]
 name = "re_auth"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -9270,7 +9294,7 @@ dependencies = [
 
 [[package]]
 name = "re_backoff"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "getrandom 0.3.4",
  "rand 0.9.5",
@@ -9281,7 +9305,7 @@ dependencies = [
 
 [[package]]
 name = "re_blueprint_tree"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "egui",
  "egui_kittest",
@@ -9309,7 +9333,7 @@ dependencies = [
 
 [[package]]
 name = "re_build_info"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "re_byte_size",
  "re_workspace_hack",
@@ -9319,7 +9343,7 @@ dependencies = [
 
 [[package]]
 name = "re_build_tools"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "cargo_metadata",
@@ -9334,7 +9358,7 @@ dependencies = [
 
 [[package]]
 name = "re_byte_size"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "arrow",
  "ecolor",
@@ -9354,7 +9378,7 @@ dependencies = [
 
 [[package]]
 name = "re_byte_size_derive"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -9365,7 +9389,7 @@ dependencies = [
 
 [[package]]
 name = "re_capabilities"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "document-features",
  "egui",
@@ -9376,7 +9400,7 @@ dependencies = [
 
 [[package]]
 name = "re_case"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "convert_case 0.11.0",
  "re_workspace_hack",
@@ -9384,7 +9408,7 @@ dependencies = [
 
 [[package]]
 name = "re_catalog_client"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "arrow",
@@ -9420,7 +9444,7 @@ dependencies = [
 
 [[package]]
 name = "re_catalog_tools"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "arrow",
  "datafusion",
@@ -9474,7 +9498,7 @@ dependencies = [
 
 [[package]]
 name = "re_chunk"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "anyhow",
@@ -9508,7 +9532,7 @@ dependencies = [
 
 [[package]]
 name = "re_chunk_index"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "arrow",
@@ -9532,7 +9556,7 @@ dependencies = [
 
 [[package]]
 name = "re_chunk_optimizer"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "arrow",
@@ -9566,7 +9590,7 @@ dependencies = [
 
 [[package]]
 name = "re_chunk_store"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "anyhow",
@@ -9605,7 +9629,7 @@ dependencies = [
 
 [[package]]
 name = "re_chunk_store_ui"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "arrow",
  "egui",
@@ -9626,7 +9650,7 @@ dependencies = [
 
 [[package]]
 name = "re_component_fallbacks"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "re_log_types",
  "re_rvl",
@@ -9638,7 +9662,7 @@ dependencies = [
 
 [[package]]
 name = "re_component_ui"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "arrow",
  "egui",
@@ -9666,7 +9690,7 @@ dependencies = [
 
 [[package]]
 name = "re_context_menu"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "egui",
  "egui_tiles",
@@ -9690,7 +9714,7 @@ dependencies = [
 
 [[package]]
 name = "re_crash_handler"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "backtrace",
  "econtext",
@@ -9705,7 +9729,7 @@ dependencies = [
 
 [[package]]
 name = "re_data_source"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "ehttp",
@@ -9730,7 +9754,7 @@ dependencies = [
 
 [[package]]
 name = "re_data_ui"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "anyhow",
@@ -9767,7 +9791,7 @@ dependencies = [
 
 [[package]]
 name = "re_dataframe"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "arrow",
@@ -9797,7 +9821,7 @@ dependencies = [
 
 [[package]]
 name = "re_dataframe_ui"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "anyhow",
@@ -9816,6 +9840,7 @@ dependencies = [
  "jiff",
  "nohash-hasher",
  "ordered-float 5.3.0",
+ "re_agent_tools",
  "re_analytics",
  "re_arrow_ui",
  "re_arrow_util",
@@ -9852,7 +9877,7 @@ dependencies = [
 
 [[package]]
 name = "re_datafusion"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "arrow",
@@ -9893,6 +9918,7 @@ dependencies = [
  "re_uri",
  "re_workspace_hack",
  "reqwest 0.12.28",
+ "thiserror 2.0.19",
  "tokio",
  "tokio-stream",
  "tokio-util",
@@ -9903,7 +9929,7 @@ dependencies = [
 
 [[package]]
 name = "re_dev_tools"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "argh",
@@ -9916,7 +9942,7 @@ dependencies = [
  "re_build_tools",
  "re_format",
  "re_workspace_hack",
- "roxmltree",
+ "roxmltree 0.21.1",
  "serde",
  "serde_json",
  "tempfile",
@@ -9927,7 +9953,7 @@ dependencies = [
 
 [[package]]
 name = "re_dump_puffin"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "puffin",
@@ -9939,7 +9965,7 @@ dependencies = [
 
 [[package]]
 name = "re_entity_db"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "anyhow",
@@ -9982,7 +10008,7 @@ dependencies = [
 
 [[package]]
 name = "re_error"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "re_workspace_hack",
@@ -9990,7 +10016,7 @@ dependencies = [
 
 [[package]]
 name = "re_format"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "half",
  "itertools 0.15.0",
@@ -10005,7 +10031,7 @@ dependencies = [
 
 [[package]]
 name = "re_gamepad"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "gilrs",
  "glam",
@@ -10017,7 +10043,7 @@ dependencies = [
 
 [[package]]
 name = "re_grpc_client"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "async-stream",
  "crossbeam",
@@ -10045,7 +10071,7 @@ dependencies = [
 
 [[package]]
 name = "re_grpc_headers"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "http",
  "pin-project-lite",
@@ -10057,7 +10083,7 @@ dependencies = [
 
 [[package]]
 name = "re_grpc_server"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -10094,7 +10120,7 @@ dependencies = [
 
 [[package]]
 name = "re_hdf5"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "arrow",
  "hdf5-pure",
@@ -10113,7 +10139,7 @@ dependencies = [
 
 [[package]]
 name = "re_importer"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "anyhow",
@@ -10126,6 +10152,7 @@ dependencies = [
  "itertools 0.15.0",
  "mcap",
  "memmap2 0.9.11",
+ "mjcf-rs",
  "parking_lot",
  "parquet",
  "puffin",
@@ -10149,6 +10176,7 @@ dependencies = [
  "re_sdk_types",
  "re_span",
  "re_tracing",
+ "re_video",
  "re_workspace_hack",
  "serde",
  "strum 0.26.3",
@@ -10161,14 +10189,14 @@ dependencies = [
 
 [[package]]
 name = "re_int"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "re_workspace_hack",
 ]
 
 [[package]]
 name = "re_integration_test"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "arrow",
  "base64 0.23.1",
@@ -10228,7 +10256,7 @@ dependencies = [
 
 [[package]]
 name = "re_lenses"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "arrow",
  "document-features",
@@ -10248,7 +10276,7 @@ dependencies = [
 
 [[package]]
 name = "re_lenses_core"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "arrow",
@@ -10269,7 +10297,7 @@ dependencies = [
 
 [[package]]
 name = "re_lerobot"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "arrow",
@@ -10294,7 +10322,7 @@ dependencies = [
 
 [[package]]
 name = "re_log"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "crossbeam",
  "log",
@@ -10309,7 +10337,7 @@ dependencies = [
 
 [[package]]
 name = "re_log_channel"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "crossbeam",
  "parking_lot",
@@ -10331,7 +10359,7 @@ dependencies = [
 
 [[package]]
 name = "re_log_encoding"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "arrow",
  "async-trait",
@@ -10379,7 +10407,7 @@ dependencies = [
 
 [[package]]
 name = "re_log_msg"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "arrow",
  "re_build_info",
@@ -10393,7 +10421,7 @@ dependencies = [
 
 [[package]]
 name = "re_log_types"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "arrow",
@@ -10444,7 +10472,7 @@ dependencies = [
 
 [[package]]
 name = "re_mcap"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "anyhow",
@@ -10477,7 +10505,7 @@ dependencies = [
 
 [[package]]
 name = "re_memory"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "backtrace",
@@ -10501,7 +10529,7 @@ dependencies = [
 
 [[package]]
 name = "re_memory_view"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "eframe",
  "egui",
@@ -10512,9 +10540,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "re_mirror"
+version = "0.45.0-alpha.1+dev"
+dependencies = [
+ "emath",
+ "re_workspace_hack",
+]
+
+[[package]]
 name = "re_mp4"
-version = "0.5.1"
-source = "git+https://github.com/rerun-io/re_mp4.git?branch=main#dd10225b0bcd192e0acaa4efa7d6e41682481d72"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "53ef25007ba23c2d16bd49d891e2c25d893d14af28e2861b50a80411fe8424da"
 dependencies = [
  "byteorder",
  "num-rational",
@@ -10525,10 +10562,11 @@ dependencies = [
 
 [[package]]
 name = "re_mp4_reader"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "arrow",
  "itertools 0.15.0",
+ "quiver",
  "re_chunk",
  "re_log",
  "re_log_types",
@@ -10543,7 +10581,7 @@ dependencies = [
 
 [[package]]
 name = "re_mutex"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "parking_lot",
  "re_byte_size",
@@ -10553,7 +10591,7 @@ dependencies = [
 
 [[package]]
 name = "re_parquet"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "arrow",
  "bytes",
@@ -10576,7 +10614,7 @@ dependencies = [
 
 [[package]]
 name = "re_perf_telemetry"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "anyhow",
@@ -10613,19 +10651,21 @@ dependencies = [
 
 [[package]]
 name = "re_plot"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "egui",
  "egui_plot",
  "indexmap 2.14.0",
+ "re_format",
+ "re_mirror",
  "re_ui",
  "re_workspace_hack",
 ]
 
 [[package]]
 name = "re_protos"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "arrow",
  "http",
@@ -10668,7 +10708,7 @@ dependencies = [
 
 [[package]]
 name = "re_protos_builder"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "camino",
  "re_log",
@@ -10678,7 +10718,7 @@ dependencies = [
 
 [[package]]
 name = "re_query"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "anyhow",
@@ -10712,7 +10752,7 @@ dependencies = [
 
 [[package]]
 name = "re_quota_channel"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "crossbeam",
  "parking_lot",
@@ -10748,7 +10788,7 @@ dependencies = [
 
 [[package]]
 name = "re_recording_panel"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "egui",
@@ -10775,7 +10815,7 @@ dependencies = [
 
 [[package]]
 name = "re_redap_browser"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "arrow",
@@ -10826,7 +10866,7 @@ dependencies = [
 
 [[package]]
 name = "re_redap_client"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "arrow",
@@ -10836,6 +10876,7 @@ dependencies = [
  "futures",
  "http",
  "http-body",
+ "http-body-util",
  "itertools 0.15.0",
  "jiff",
  "opentelemetry",
@@ -10845,6 +10886,7 @@ dependencies = [
  "re_async",
  "re_auth",
  "re_backoff",
+ "re_build_info",
  "re_byte_size",
  "re_chunk",
  "re_chunk_index",
@@ -10871,8 +10913,10 @@ dependencies = [
  "tiny_http",
  "tokio",
  "tokio-stream",
+ "tokio-util",
  "tonic",
  "tonic-prost",
+ "tonic-web",
  "tower",
  "tracing",
  "url",
@@ -10883,7 +10927,7 @@ dependencies = [
 
 [[package]]
 name = "re_redap_tests"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "arrow",
@@ -10919,7 +10963,7 @@ dependencies = [
 
 [[package]]
 name = "re_renderer"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "anyhow",
@@ -10951,6 +10995,7 @@ dependencies = [
  "re_error",
  "re_log",
  "re_math",
+ "re_mirror",
  "re_mutex",
  "re_quota_channel",
  "re_span",
@@ -10974,7 +11019,7 @@ dependencies = [
 
 [[package]]
 name = "re_renderer_examples"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "anyhow",
@@ -11000,7 +11045,7 @@ dependencies = [
 
 [[package]]
 name = "re_renderer_tests"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "egui",
  "glam",
@@ -11013,12 +11058,14 @@ dependencies = [
 
 [[package]]
 name = "re_rerun_mcp"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "base64 0.23.1",
  "egui_inspection",
- "egui_mcp",
+ "egui_inspection_tools",
+ "futures",
  "insta",
+ "itertools 0.15.0",
  "parking_lot",
  "re_agent_tools",
  "re_analytics",
@@ -11044,7 +11091,7 @@ dependencies = [
 
 [[package]]
 name = "re_ros_msg"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "arrow",
@@ -11061,7 +11108,7 @@ dependencies = [
 
 [[package]]
 name = "re_rvl"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "byteorder",
  "re_workspace_hack",
@@ -11070,7 +11117,7 @@ dependencies = [
 
 [[package]]
 name = "re_sdk"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "arrow",
@@ -11119,7 +11166,7 @@ dependencies = [
 
 [[package]]
 name = "re_sdk_types"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "array-init",
  "arrow",
@@ -11163,7 +11210,7 @@ dependencies = [
 
 [[package]]
 name = "re_selection_panel"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "arrow",
  "egui",
@@ -11200,7 +11247,7 @@ dependencies = [
 
 [[package]]
 name = "re_server"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "anyhow",
@@ -11270,7 +11317,7 @@ dependencies = [
 
 [[package]]
 name = "re_sorbet"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "arrow",
@@ -11296,7 +11343,7 @@ dependencies = [
 
 [[package]]
 name = "re_span"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "num-traits",
  "re_workspace_hack",
@@ -11304,7 +11351,7 @@ dependencies = [
 
 [[package]]
 name = "re_string_interner"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "nohash-hasher",
@@ -11318,7 +11365,7 @@ dependencies = [
 
 [[package]]
 name = "re_test_context"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "anyhow",
@@ -11355,7 +11402,7 @@ dependencies = [
 
 [[package]]
 name = "re_test_mocks"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "axum",
  "opentelemetry-proto",
@@ -11366,11 +11413,12 @@ dependencies = [
  "tokio",
  "tokio-stream",
  "tonic",
+ "url",
 ]
 
 [[package]]
 name = "re_test_viewport"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "egui",
@@ -11389,7 +11437,7 @@ dependencies = [
 
 [[package]]
 name = "re_tf"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "arrow",
@@ -11418,7 +11466,7 @@ dependencies = [
 
 [[package]]
 name = "re_time_panel"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "anyhow",
@@ -11454,7 +11502,7 @@ dependencies = [
 
 [[package]]
 name = "re_time_ruler"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "egui",
  "itertools 0.15.0",
@@ -11470,7 +11518,7 @@ dependencies = [
 
 [[package]]
 name = "re_tracing"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "parking_lot",
  "puffin",
@@ -11483,7 +11531,7 @@ dependencies = [
 
 [[package]]
 name = "re_tuid"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "bytemuck",
  "criterion",
@@ -11500,7 +11548,7 @@ dependencies = [
 
 [[package]]
 name = "re_type_definitions"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "re_types_builder_prelude",
  "re_workspace_hack",
@@ -11508,7 +11556,7 @@ dependencies = [
 
 [[package]]
 name = "re_types_builder"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "camino",
@@ -11541,7 +11589,7 @@ dependencies = [
 
 [[package]]
 name = "re_types_builder_macros"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -11551,7 +11599,7 @@ dependencies = [
 
 [[package]]
 name = "re_types_builder_prelude"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "half",
  "re_types_builder_macros",
@@ -11560,7 +11608,7 @@ dependencies = [
 
 [[package]]
 name = "re_types_core"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "arrow",
@@ -11589,7 +11637,7 @@ dependencies = [
 
 [[package]]
 name = "re_ui"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "anyhow",
@@ -11637,7 +11685,7 @@ dependencies = [
 
 [[package]]
 name = "re_uri"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "percent-encoding",
  "re_byte_size",
@@ -11654,7 +11702,7 @@ dependencies = [
 
 [[package]]
 name = "re_video"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "bit-vec",
@@ -11670,7 +11718,6 @@ dependencies = [
  "indicatif",
  "itertools 0.15.0",
  "js-sys",
- "poll-promise",
  "re_async",
  "re_byte_size",
  "re_int",
@@ -11698,7 +11745,7 @@ dependencies = [
 
 [[package]]
 name = "re_view"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "arrow",
@@ -11709,6 +11756,7 @@ dependencies = [
  "nohash-hasher",
  "rayon",
  "re_arrow_util",
+ "re_byte_size",
  "re_chunk",
  "re_chunk_store",
  "re_entity_db",
@@ -11717,6 +11765,7 @@ dependencies = [
  "re_lenses_core",
  "re_log",
  "re_log_types",
+ "re_mirror",
  "re_query",
  "re_renderer",
  "re_sdk_types",
@@ -11732,7 +11781,7 @@ dependencies = [
 
 [[package]]
 name = "re_view_audio"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "arrow",
  "egui",
@@ -11759,9 +11808,8 @@ dependencies = [
 
 [[package]]
 name = "re_view_bar_chart"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
- "ahash",
  "arrow",
  "egui",
  "egui_plot",
@@ -11783,7 +11831,7 @@ dependencies = [
 
 [[package]]
 name = "re_view_dataframe"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "arrow",
@@ -11814,7 +11862,7 @@ dependencies = [
 
 [[package]]
 name = "re_view_graph"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "egui",
@@ -11843,7 +11891,7 @@ dependencies = [
 
 [[package]]
 name = "re_view_map"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "bytemuck",
  "egui",
@@ -11855,6 +11903,7 @@ dependencies = [
  "re_log",
  "re_log_types",
  "re_math",
+ "re_mirror",
  "re_query",
  "re_renderer",
  "re_sdk_types",
@@ -11871,7 +11920,7 @@ dependencies = [
 
 [[package]]
 name = "re_view_raw_data"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "arrow",
  "egui",
@@ -11897,7 +11946,7 @@ dependencies = [
 
 [[package]]
 name = "re_view_spatial"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "anyhow",
@@ -11923,11 +11972,14 @@ dependencies = [
  "re_error",
  "re_format",
  "re_gamepad",
+ "re_importer",
  "re_int",
  "re_log",
  "re_log_types",
  "re_math",
+ "re_mirror",
  "re_mp4",
+ "re_plot",
  "re_query",
  "re_renderer",
  "re_rvl",
@@ -11952,7 +12004,7 @@ dependencies = [
 
 [[package]]
 name = "re_view_state_timeline"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "egui",
  "nohash-hasher",
@@ -11973,7 +12025,7 @@ dependencies = [
 
 [[package]]
 name = "re_view_tensor"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -11985,6 +12037,7 @@ dependencies = [
  "re_data_ui",
  "re_format",
  "re_log_types",
+ "re_mirror",
  "re_query",
  "re_renderer",
  "re_sdk_types",
@@ -12002,7 +12055,7 @@ dependencies = [
 
 [[package]]
 name = "re_view_text_document"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "egui",
  "egui_commonmark",
@@ -12022,7 +12075,7 @@ dependencies = [
 
 [[package]]
 name = "re_view_text_log"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "egui",
  "egui_table",
@@ -12050,7 +12103,7 @@ dependencies = [
 
 [[package]]
 name = "re_view_time_series"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "arrayvec",
@@ -12085,8 +12138,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "re_view_web"
+version = "0.45.0-alpha.1+dev"
+dependencies = [
+ "egui",
+ "egui_webview",
+ "re_sdk_types",
+ "re_tracing",
+ "re_ui",
+ "re_viewer_context",
+ "re_viewport_blueprint",
+ "re_workspace_hack",
+ "thiserror 2.0.19",
+]
+
+[[package]]
 name = "re_viewer"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "anyhow",
@@ -12188,6 +12256,7 @@ dependencies = [
  "re_view_text_document",
  "re_view_text_log",
  "re_view_time_series",
+ "re_view_web",
  "re_viewer_context",
  "re_viewport",
  "re_viewport_blueprint",
@@ -12218,7 +12287,7 @@ dependencies = [
 
 [[package]]
 name = "re_viewer_context"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "anyhow",
@@ -12267,6 +12336,7 @@ dependencies = [
  "re_log_types",
  "re_math",
  "re_memory",
+ "re_mirror",
  "re_mutex",
  "re_query",
  "re_quota_channel",
@@ -12294,6 +12364,7 @@ dependencies = [
  "thiserror 2.0.19",
  "tiff",
  "tokio",
+ "url",
  "uuid",
  "vec1",
  "web-time",
@@ -12302,7 +12373,7 @@ dependencies = [
 
 [[package]]
 name = "re_viewer_control_tools"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "prost",
  "prost-reflect",
@@ -12311,12 +12382,13 @@ dependencies = [
  "re_protos",
  "re_workspace_hack",
  "serde_json",
+ "strum 0.26.3",
  "thiserror 2.0.19",
 ]
 
 [[package]]
 name = "re_viewport"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "egui",
@@ -12337,13 +12409,14 @@ dependencies = [
 
 [[package]]
 name = "re_viewport_blueprint"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "arrow",
  "criterion",
  "egui",
  "egui_tiles",
+ "insta",
  "itertools 0.15.0",
  "mimalloc",
  "nohash-hasher",
@@ -12397,7 +12470,7 @@ dependencies = [
 
 [[package]]
 name = "re_web"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "async-trait",
  "bytes",
@@ -12414,7 +12487,7 @@ dependencies = [
 
 [[package]]
 name = "re_web_tests"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "argh",
@@ -12428,7 +12501,7 @@ dependencies = [
 
 [[package]]
 name = "re_web_viewer_server"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "document-features",
  "re_analytics",
@@ -12566,7 +12639,6 @@ dependencies = [
  "prost-reflect",
  "prost-types",
  "puffin",
- "quiver",
  "quote",
  "rand 0.9.5",
  "rand_distr",
@@ -12881,7 +12953,7 @@ dependencies = [
 
 [[package]]
 name = "rerun"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "anyhow",
@@ -12959,7 +13031,7 @@ dependencies = [
 
 [[package]]
 name = "rerun-cli"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "document-features",
  "mimalloc",
@@ -12975,7 +13047,7 @@ dependencies = [
 
 [[package]]
 name = "rerun-importer-rust-file"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "argh",
@@ -13010,7 +13082,7 @@ dependencies = [
 
 [[package]]
 name = "rerun_c"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "ahash",
  "arrow",
@@ -13031,7 +13103,7 @@ dependencies = [
 
 [[package]]
 name = "rerun_py"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "arrow",
@@ -13335,6 +13407,12 @@ dependencies = [
 
 [[package]]
 name = "roxmltree"
+version = "0.20.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6c20b6793b5c2fa6553b250154b78d6d0db37e72700ae35fad9387a46f487c97"
+
+[[package]]
+name = "roxmltree"
 version = "0.21.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f1964b10c76125c36f8afe190065a4bf9a87bf324842c05701330bba9f1cacbb"
@@ -13491,6 +13569,15 @@ name = "ryu"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
+
+[[package]]
+name = "safe_arch"
+version = "1.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "42c6efa15875e6ecb39ca61fb0b0c1a40b84fac5a5ffe71eef7d1000c8eb3f5f"
+dependencies = [
+ "bytemuck",
+]
 
 [[package]]
 name = "same-file"
@@ -13875,7 +13962,7 @@ dependencies = [
 
 [[package]]
 name = "shared_recording"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "re_workspace_hack",
  "rerun",
@@ -13916,6 +14003,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77549399552de45a898a580c1b41d445bf730df867cc44e6c0233bbc4b8329de"
 dependencies = [
  "rand_core 0.6.4",
+]
+
+[[package]]
+name = "simba"
+version = "0.10.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f1a7200d82ff1c7b4235efd12f11e2537a402c91cf83a5cb97ce80eef787fde7"
+dependencies = [
+ "approx",
+ "num-complex",
+ "num-traits",
+ "wide",
 ]
 
 [[package]]
@@ -14093,7 +14192,7 @@ checksum = "1b6b67fb9a61334225b5b790716f609cd58395f895b3fe8b328786812a40bc3b"
 
 [[package]]
 name = "snippets"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "crossbeam",
  "half",
@@ -14130,7 +14229,7 @@ dependencies = [
 
 [[package]]
 name = "spawn_viewer"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "re_workspace_hack",
  "rerun",
@@ -14225,7 +14324,7 @@ checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
 
 [[package]]
 name = "state_timeline_example"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "arrow",
@@ -14247,7 +14346,7 @@ checksum = "8207e78455ffdf55661170876f88daf85356e4edd54e0a3dbc79586ca1e50cbe"
 
 [[package]]
 name = "stdio"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "itertools 0.15.0",
  "re_workspace_hack",
@@ -14637,7 +14736,7 @@ dependencies = [
 
 [[package]]
 name = "template"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "re_workspace_hack",
  "rerun",
@@ -14654,7 +14753,7 @@ dependencies = [
 
 [[package]]
 name = "test_data_density_graph"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "rand 0.9.5",
@@ -14665,7 +14764,7 @@ dependencies = [
 
 [[package]]
 name = "test_gaussian_compare"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "clap",
@@ -14682,7 +14781,7 @@ dependencies = [
 
 [[package]]
 name = "test_image_memory"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "mimalloc",
  "re_format",
@@ -14693,7 +14792,7 @@ dependencies = [
 
 [[package]]
 name = "test_label_compaction"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "clap",
@@ -14704,7 +14803,7 @@ dependencies = [
 
 [[package]]
 name = "test_out_of_order_transforms"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "clap",
@@ -14716,7 +14815,7 @@ dependencies = [
 
 [[package]]
 name = "test_ui_wakeup"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
  "clap",
@@ -15605,9 +15704,9 @@ dependencies = [
 
 [[package]]
 name = "url"
-version = "2.5.8"
+version = "2.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ff67a8a4397373c3ef660812acab3268222035010ab8680ec4215f38ba3d0eed"
+checksum = "f00cd2407bb42c0ef17be88d4cf020f5cceffd121665bac9b8b9493a369b3b1a"
 dependencies = [
  "form_urlencoded",
  "idna",
@@ -15633,7 +15732,7 @@ dependencies = [
  "kurbo",
  "log",
  "pico-args",
- "roxmltree",
+ "roxmltree 0.21.1",
  "simplecss",
  "siphasher",
  "strict-num",
@@ -15739,7 +15838,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "viewer_callbacks"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 dependencies = [
  "mimalloc",
  "re_build_tools",
@@ -15792,12 +15891,11 @@ dependencies = [
 
 [[package]]
 name = "wasm-bindgen"
-version = "0.2.129"
+version = "0.2.130"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9bb54f33acc68fd454578d9820b0bde1a1a3d17aa17bb7b6595806d02886d409"
+checksum = "a0181c14ddd6c7b8b0b0132a5f1ea2f32be0d893cd3ea97b6e3b28886b8a3d1c"
 dependencies = [
  "cfg-if",
- "once_cell",
  "rustversion",
  "wasm-bindgen-macro",
  "wasm-bindgen-shared",
@@ -15805,9 +15903,9 @@ dependencies = [
 
 [[package]]
 name = "wasm-bindgen-futures"
-version = "0.4.79"
+version = "0.4.80"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3cbab34de2d982e9b48e18d216d04c4a6f641066ff19ffb699980f591ee3610e"
+checksum = "5e14e0327cb5368ad60ccb22d04a9827a693c95a926d8d125e9fa39e0baec501"
 dependencies = [
  "js-sys",
  "tokio",
@@ -15816,9 +15914,9 @@ dependencies = [
 
 [[package]]
 name = "wasm-bindgen-macro"
-version = "0.2.129"
+version = "0.2.130"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2e29d0c35b16e224a7eeb5cd2d25e3e1968fbd65604117b44d3b789d00ee8535"
+checksum = "6e931a02a39abdbf66966fc35902b5ed58344750a70885bed4ebb3d8eaf28ed9"
 dependencies = [
  "quote",
  "wasm-bindgen-macro-support",
@@ -15826,9 +15924,9 @@ dependencies = [
 
 [[package]]
 name = "wasm-bindgen-macro-support"
-version = "0.2.129"
+version = "0.2.130"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6f501a8bc3719dba86ef8ae4728879c08001bea749eb1333ac5b91e040e2a6b7"
+checksum = "2ca4b54280e455bd831e33a6b8e734baf432fe63fbc35c42ac14ce67a043a53a"
 dependencies = [
  "bumpalo",
  "proc-macro2",
@@ -15839,20 +15937,19 @@ dependencies = [
 
 [[package]]
 name = "wasm-bindgen-shared"
-version = "0.2.129"
+version = "0.2.130"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "23f0c9c52aa7cd7d77769a4cfe2a9adb1b331f489a41d912ce14513d5ab995c6"
+checksum = "3b1f9c3798725016c6ee5f2f57869ec0831e8bbc0ab0310a86e787e97f41389e"
 dependencies = [
  "unicode-ident",
 ]
 
 [[package]]
 name = "wasm-bindgen-test"
-version = "0.3.79"
+version = "0.3.80"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ae7499dfd45780a0a91d7ee6bb9ac51970a4479a41a89da443fdda5a39547d42"
+checksum = "5b4913c0ade07e01ab574b20d2741538f070efa12cb7a1a1e2d5df6ea41cf522"
 dependencies = [
- "async-trait",
  "cast",
  "js-sys",
  "libm",
@@ -15870,9 +15967,9 @@ dependencies = [
 
 [[package]]
 name = "wasm-bindgen-test-macro"
-version = "0.3.79"
+version = "0.3.80"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3b84b5ac638bfb168196a1a461fcc8f46a294a18b1b6be52133b4e0db122cc9f"
+checksum = "238071aa4c5b268e57d21018621a2e2403c29dd11c55dbdf790ed47fdb9241c0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -15881,9 +15978,9 @@ dependencies = [
 
 [[package]]
 name = "wasm-bindgen-test-shared"
-version = "0.2.129"
+version = "0.2.130"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4f692aa943ccd88363733b77063f32cfed5bc6cbea8e6e8b251b302f881606fe"
+checksum = "9ab365ce29ba0232367502b2894556ae77a9c214d33dbf453fdba7f586905918"
 
 [[package]]
 name = "wasm-streams"
@@ -16022,9 +16119,9 @@ dependencies = [
 
 [[package]]
 name = "web-sys"
-version = "0.3.106"
+version = "0.3.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "88261b9deccee56594c11a3460c462c41f58d148598fe70ad77070126a68aba4"
+checksum = "d7d179596ff5ec0f6de4db64d54011bde6289cc49603d3a6e4ce3f329207ab88"
 dependencies = [
  "js-sys",
  "wasm-bindgen",
@@ -16270,6 +16367,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8f3ef584124b911bcc3875c2f1472e80f24361ceb789bd1c62b3e9a3df9ff43c"
 dependencies = [
  "libc",
+]
+
+[[package]]
+name = "wide"
+version = "1.7.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d920ac99c3c8edce110cb8d07dbb324d6d026011dce85b1e9355b70f0adacc4f"
+dependencies = [
+ "bytemuck",
+ "safe_arch",
 ]
 
 [[package]]

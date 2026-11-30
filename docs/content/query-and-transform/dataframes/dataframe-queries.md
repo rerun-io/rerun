@@ -10,7 +10,7 @@ Robotic and sensor data is inherently messy:
 - Multiple timelines coexist: wall clock time, frame numbers, sensor ticks, etc.
 
 > [!NOTE]
-> The examples on this page use a local open-source server and also run on [Rerun Hub](../../hub.md) ([how to switch](../../hub.md#run-the-examples-on-hub)).
+> The examples on this page use a local open-source server and also run on [Rerun Hub](../../catalog/hub.md) ([how to switch](../../catalog/hub.md#run-the-examples-on-hub)).
 
 Machine learning workloads, on the other hand, rely on aligned rows where each row represents one sample, with a consistent schema and a single index.
 
@@ -22,7 +22,7 @@ Dataframe queries can be used in three contexts:
 
 - **Interactively in the Viewer**: The [dataframe view](../../reference/types/views/dataframe_view.md) displays query results as a table, useful for inspecting raw values and debugging.
 - **Programmatically using the Catalog SDK**: The [`DatasetEntry`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry) object provides API to filter and query datasets and turn them into dataframes.
-- **On a single recording, without a server**: [`ChunkStore.reader()`](../../logging-and-ingestion/import/chunk-processing-api.md) runs the same query over a recording loaded from an `.rrd` file.
+- **On a single recording, without a server**: [`ChunkStore.reader()`](../../ingest/chunk-processing-api.md) runs the same query over a recording loaded from an `.rrd` file.
 
 
 ## Understanding dataframe queries
@@ -75,8 +75,8 @@ Let's unpack what happened here:
 - **Execution**: The `print(df)` implicitly executes the dataframe's query plan and returns the final result. The same would happen when converting to dataframe for other frameworks (Pandas, Polars, PyArrow, etc.).
 
 <div class="d2-diagram">
-  <img class="d2-dark" src="https://static.rerun.io/da79987875a81bbabf1ab9f25c869dc7bdc6dc52_d2.svg" alt="Diagram of a dataframe query: a Dataset, optionally filtered into a Dataset view, read into a DataFusion DataFrame, then collected into rows">
-  <img class="d2-light" src="https://static.rerun.io/eb4c2e89434a4a61da75d4bdc0de2d2f08c9d873_d2-light.svg" alt="Diagram of a dataframe query: a Dataset, optionally filtered into a Dataset view, read into a DataFusion DataFrame, then collected into rows">
+  <img class="d2-dark" src="https://static.rerun.io/3a9b017da01ce4fd2b100b1c08aa8aacda1fd967_diagram-dataframe-query-dark.svg" alt="Diagram of a dataframe query: a Dataset, optionally filtered into a Dataset view, read into a DataFusion DataFrame, then collected into rows">
+  <img class="d2-light" src="https://static.rerun.io/44f69e72b9973cda21f25542bd90d970c8cee8d9_diagram-dataframe-query-light.svg" alt="Diagram of a dataframe query: a Dataset, optionally filtered into a Dataset view, read into a DataFusion DataFrame, then collected into rows">
 </div>
 
 
@@ -91,7 +91,7 @@ For example, if you filter for entities `/camera` and `/lidar`, and `/camera` ha
 
 ### Why are component columns lists?
 
-Component columns always have a list datatype, even when a single value was logged per row, because each row contains a [component batch](../../logging-and-ingestion/data-model/batches.md#storage).
+Component columns always have a list datatype, even when a single value was logged per row, because each row contains a [component batch](../../log/data-model/batches.md#storage).
 For example, `rr.Scalars(0.96)` appears as `[0.96]`, while `rr.Points3D` positions contain one entry per point.
 An empty list means the entity was [cleared](../../reference/types/archetypes/clear.md).
 
@@ -123,7 +123,7 @@ dataset.filter_contents(["/camera", "/lidar"]).reader(index="timestamp", fill_la
 
 ### How are segments handled by dataframe queries?
 
-When querying a dataset with multiple [segments](../catalog/catalog-object-model.md#datasets), the query is applied on a segment-by-segment basis. This means:
+When querying a dataset with multiple [segments](../../catalog/catalog-object-model.md#datasets), the query is applied on a segment-by-segment basis. This means:
 
 - Latest-at semantics do not cross segment boundaries. Each segment is queried independently.
 - The output includes a `rerun_segment_id` column identifying which segment each row comes from.
@@ -131,7 +131,7 @@ When querying a dataset with multiple [segments](../catalog/catalog-object-model
 
 ### How is static data queried?
 
-[Static data](../../logging-and-ingestion/data-model/timelines.md#static-data) has no associated timeline and represents values that don't change over time.
+[Static data](../../log/data-model/timelines.md#static-data) has no associated timeline and represents values that don't change over time.
 When data is logged as static to a column, it is considered valid for all timelines and for all times, overriding any temporal data otherwise logged to the same column.
 
 The consequence of this is that static data cannot, by itself, generate rows. However, for rows that are generated by other (temporal) data, static data will show up in their respective columns provided they are part of the filtered content.
@@ -183,4 +183,4 @@ For a complete example, see the [Time-align data](time_alignment.md) how-to.
   - [`filter_contents()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.filter_contents)
   - [`filter_segments()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.filter_segments)
 - [Dataframe view](../../reference/types/views/dataframe_view.md) for visualizing query results in the Viewer
-- [Query semantics & partial updates](../../logging-and-ingestion/data-model/latest-at.md) for understanding latest-at and range queries
+- [Query semantics & partial updates](../../log/data-model/latest-at.md) for understanding latest-at and range queries

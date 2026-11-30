@@ -8,17 +8,17 @@ use crate::event::ViewerEventCallback;
 ///
 /// Both URLs must be absolute (e.g. `https://example.com/signed-in`).
 /// The JS layer resolves relative URLs before passing them here.
-#[derive(Clone, Default, serde::Deserialize)]
+#[derive(Clone, serde::Deserialize)]
 // The web viewer's JavaScript callers pass camelCase or snake_case keys, like for the web `AppOptions`.
 #[serde(rename_all = "camelCase")]
 pub struct LoginOptions {
     /// Absolute URL to redirect to after successful `OAuth` login.
     #[serde(alias = "signed_in_url")]
-    pub signed_in_url: String,
+    pub signed_in_url: url::Url,
 
     /// Absolute URL to redirect to after logout.
     #[serde(alias = "signed_out_url")]
-    pub signed_out_url: String,
+    pub signed_out_url: url::Url,
 }
 
 /// Settings set once at startup (e.g. via command-line options) and not serialized.
@@ -219,22 +219,29 @@ mod tests {
 
     #[test]
     fn login_options_accept_one_spelling_per_key() {
-        let parse = |json| serde_json::from_str::<LoginOptions>(json).map(|l| l.signed_in_url);
+        let parse =
+            |json| serde_json::from_str::<LoginOptions>(json).map(|l| l.signed_in_url.to_string());
 
         assert_eq!(
-            parse(r#"{"signedInUrl": "a", "signedOutUrl": "b"}"#)
+            parse(r#"{"signedInUrl": "https://a.com/in", "signedOutUrl": "https://a.com/out"}"#)
                 .ok()
                 .as_deref(),
-            Some("a")
+            Some("https://a.com/in")
         );
         assert_eq!(
-            parse(r#"{"signed_in_url": "a", "signed_out_url": "b"}"#)
-                .ok()
-                .as_deref(),
-            Some("a")
+            parse(
+                r#"{"signed_in_url": "https://a.com/in", "signed_out_url": "https://a.com/out"}"#
+            )
+            .ok()
+            .as_deref(),
+            Some("https://a.com/in")
         );
         assert!(
-            parse(r#"{"signedInUrl": "a", "signed_in_url": "a", "signedOutUrl": "b"}"#).is_err()
+            parse(
+                r#"{"signedInUrl": "https://a.com/in", "signed_in_url": "https://a.com/in", "signedOutUrl": "https://a.com/out"}"#
+            )
+            .is_err()
         );
+        assert!(parse(r#"{"signedInUrl": "/in", "signedOutUrl": "/out"}"#).is_err());
     }
 }

@@ -66,13 +66,13 @@ impl IntroItem {
             Self::DocItem {
                 icon: &SEND_DATA_ICON,
                 title: "Send data in",
-                url: "https://rerun.io/docs/logging-and-ingestion/tutorial",
+                url: "https://rerun.io/docs/log/tutorial",
                 body: "Ingest multi-rate, multimodal data from robot logs, sensors, simulation, or video.",
             },
             Self::DocItem {
                 icon: &EXPLORE_DATA_ICON,
                 title: "Explore data",
-                url: "https://rerun.io/docs/viewer/ui/overview",
+                url: "https://rerun.io/docs/viewer/inspect-recordings/configure-layout",
                 body: "Visualize and explore multi-rate, multimodal data across every stage of the pipeline.",
             },
             Self::DocItem {

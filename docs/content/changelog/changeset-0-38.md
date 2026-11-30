@@ -81,7 +81,7 @@ Passing `--asset` without any local `.rrd` recording produces an error.
 
 `--asset` can be passed several times and needs **Load files via Viewer catalog** under **Settings** → **Viewer catalog** to be enabled, so it automatically enables the setting if it is off.
 
-See [assets](../query-and-transform/catalog/catalog-object-model.md#assets) for what an asset is, and the [CLI manual](../reference/cli.md) for the full list of arguments.
+See [assets](../catalog/catalog-object-model.md#assets) for what an asset is, and the [CLI manual](../reference/cli.md) for the full list of arguments.
 
 ### Drive a running Viewer from Python
 
@@ -246,8 +246,8 @@ view = rrb.Spatial2DView(
     }
 )
 ```
-For a general overview of component mappings see [component mappings](../viewer/blueprints-and-views/component-mappings.md).
-For a guide about annotation context see [annotation context](../viewer/blueprints-and-views/annotation-context.md).
+For a general overview of component mappings see [component mappings](../viewer/view-concepts/component-mappings.md).
+For a guide about annotation context see [annotation context](../viewer/view-concepts/annotation-context.md).
 
 Under the hood we now resolve annotation context more rigoriously & consistently,
 which led to some subtle changes in behavior, see [Recorded labels no longer mix with annotation labels](#recorded-labels-no-longer-mix-with-annotation-labels).
@@ -375,7 +375,7 @@ rr.log(
 Previously, the third point was labeled `car`; now it is unlabeled.
 Log `labels=["first", "second", "car"]` to preserve the previous result, or omit recorded labels to use annotations for all points.
 
-See the [annotation context documentation](../viewer/blueprints-and-views/annotation-context.md).
+See the [annotation context documentation](../viewer/view-concepts/annotation-context.md).
 
 ### Custom views must now provide reflection metadata
 

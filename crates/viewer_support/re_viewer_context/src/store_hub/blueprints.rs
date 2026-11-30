@@ -72,7 +72,6 @@ impl StoreHub {
     ///
     /// First cleans up stale references, then:
     /// - If there is already an active blueprint, does nothing.
-    /// - If heuristics are about to be enabled, creates a new empty blueprint.
     /// - If the default blueprint is a dataset blueprint, makes its cached copy active if there
     ///   is one, and otherwise clones it and makes the clone active.
     /// - Otherwise, makes the blueprint with the [`CachedBlueprintSource::Local`] cache entry
@@ -87,14 +86,6 @@ impl StoreHub {
             .remove_missing_blueprints(app_id, |blueprint_id| store_bundle.contains(blueprint_id));
 
         if self.blueprints.active_blueprint_id(app_id).is_some() {
-            return;
-        }
-
-        // If heuristics are about to run, create a new empty blueprint to write into.
-        if self.blueprints.should_enable_heuristics(app_id) {
-            let blueprint_id = StoreId::heuristic_blueprint(app_id.clone());
-            self.store_bundle.blueprint_entry(&blueprint_id);
-            self.replace_active_blueprint(&blueprint_id);
             return;
         }
 
@@ -117,6 +108,11 @@ impl StoreHub {
             return;
         }
 
+        self.select_heuristic_blueprint(app_id);
+    }
+
+    /// An empty heuristic blueprint enables auto-layout and auto-views by default.
+    fn select_heuristic_blueprint(&mut self, app_id: &ApplicationId) {
         let blueprint_id = StoreId::heuristic_blueprint(app_id.clone());
         self.store_bundle.blueprint_entry(&blueprint_id);
         self.replace_active_blueprint(&blueprint_id);
@@ -313,33 +309,26 @@ impl StoreHub {
         }
     }
 
-    /// Clear the currently active blueprint and enable the heuristics to generate a new one.
+    /// Clear the active blueprint and select the heuristic blueprint for the route's app.
     ///
-    /// This keeps the default blueprint as is, so the user may reset to the default blueprint
-    /// afterward. The cache entry of the active blueprint and the
-    /// [`CachedBlueprintSource::Local`] cache entry are deleted. No blueprint has the
-    /// local cache entry afterward, and the one that had it is removed unless it is the
-    /// default blueprint. If the blueprint at the legacy path of the app is loaded, it is deleted
-    /// too.
+    /// Deletes the previous local cache entry and any loaded legacy blueprint, but keeps the
+    /// default blueprint so the user can restore it later.
     pub fn clear_active_blueprint_and_generate(&mut self, route: &Route) {
-        if let Some(app_id) = route.app_id() {
-            self.clear_active_blueprint_for_app_id(app_id);
-            if let Some(blueprint_id) = self.blueprints.take_local_entry_blueprint(app_id)
-                && self.blueprints.default_blueprint_id(app_id) != Some(&blueprint_id)
-            {
-                self.remove_store(&blueprint_id);
-            }
-            let key =
-                BlueprintPersistenceKey::recording(app_id.clone(), CachedBlueprintSource::Local);
-            if let Err(err) = self.delete_persisted_blueprint(&key) {
-                re_log::warn!("Failed to delete cached blueprint: {err}");
-            }
-
-            // Simply clearing the default blueprint would trigger a reset to default. Instead, we must
-            // actively set the blueprint to use the heuristics, so we store a flag so we do that early
-            // next frame.
-            self.blueprints.set_should_enable_heuristics(app_id.clone());
+        let Some(app_id) = route.app_id() else {
+            return;
+        };
+        self.clear_active_blueprint_for_app_id(app_id);
+        if let Some(blueprint_id) = self.blueprints.take_local_entry_blueprint(app_id)
+            && self.blueprints.default_blueprint_id(app_id) != Some(&blueprint_id)
+        {
+            self.remove_store(&blueprint_id);
         }
+        let key = BlueprintPersistenceKey::recording(app_id.clone(), CachedBlueprintSource::Local);
+        if let Err(err) = self.delete_persisted_blueprint(&key) {
+            re_log::warn!("Failed to delete cached blueprint: {err}");
+        }
+
+        self.select_heuristic_blueprint(app_id);
     }
 
     /// Makes the blueprint with the [`CachedBlueprintSource::Local`] cache entry of `app_id`
@@ -363,9 +352,7 @@ impl StoreHub {
             return;
         }
 
-        self.store_bundle.blueprint_entry(&heuristic_id);
-        self.replace_active_blueprint(&heuristic_id);
-        self.blueprints.set_should_enable_heuristics(app_id.clone());
+        self.select_heuristic_blueprint(app_id);
     }
 
     /// Discard all changes to the active blueprint.

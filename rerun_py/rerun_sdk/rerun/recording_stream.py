@@ -16,6 +16,7 @@ from ._send_dataframe import AUTO_INDEX, _AutoIndex
 if TYPE_CHECKING:
     from collections.abc import Iterable
     from datetime import datetime, timedelta
+    from os import PathLike
     from pathlib import Path
     from types import TracebackType
 
@@ -1017,7 +1018,7 @@ class RecordingStream:
         This is the main entry point for logging data to rerun. It can be used to log anything
         that implements the [`rerun.AsComponents`][] interface, or a collection of [`rerun.ComponentBatchLike`][] objects.
 
-        When logging data, you must always provide an [entity_path](https://www.rerun.io/docs/logging-and-ingestion/data-model/entity-path)
+        When logging data, you must always provide an [entity_path](https://www.rerun.io/docs/log/data-model/entity-path)
         for identifying the data. Note that paths prefixed with "__" are considered reserved for use by the Rerun SDK
         itself and should not be used for logging user data. This is where Rerun will log additional information
         such as properties and warnings.
@@ -1054,7 +1055,7 @@ class RecordingStream:
             This means that logging to `"world/my\ image\!"` is the same as logging
             to ["world", "my image!"].
 
-            See <https://www.rerun.io/docs/logging-and-ingestion/data-model/entity-path> for more on entity paths.
+            See <https://www.rerun.io/docs/log/data-model/entity-path> for more on entity paths.
 
         entity:
             Anything that implements the [`rerun.AsComponents`][] interface, usually an archetype.
@@ -1099,7 +1100,7 @@ class RecordingStream:
         This method blocks until either at least one `Importer` starts
         streaming data in or all of them fail.
 
-        See <https://www.rerun.io/docs/logging-and-ingestion/import/open-any-file> for more information.
+        See <https://www.rerun.io/docs/ingest/open-any-file> for more information.
 
         Parameters
         ----------
@@ -1135,25 +1136,23 @@ class RecordingStream:
 
     def log_file_from_path(
         self,
-        file_path: str | Path,
+        file_path: str | PathLike[str] | Iterable[str | PathLike[str]],
         *,
         entity_path_prefix: str | None = None,
         static: bool = False,
     ) -> None:
         r"""
-        Logs the file at the given `path` using all `Importer`s available.
+        Import one or more local files using the available importers.
 
-        A single `path` might be handled by more than one importer.
+        Pass multiple MCAP paths to import the files into this recording with their original timestamps.
+        For each path, the call waits until an importer starts streaming data or all importers fail.
 
-        This method blocks until either at least one `Importer` starts
-        streaming data in or all of them fail.
-
-        See <https://www.rerun.io/docs/logging-and-ingestion/import/open-any-file> for more information.
+        See <https://www.rerun.io/docs/ingest/open-any-file> for more information.
 
         Parameters
         ----------
         file_path:
-            Path to the file to be logged.
+            A path or an iterable of paths to the files to import.
 
         entity_path_prefix:
             What should the logged entity paths be prefixed with?
@@ -1203,7 +1202,7 @@ class RecordingStream:
         entity_path:
             Path to the entity in the space hierarchy.
 
-            See <https://www.rerun.io/docs/logging-and-ingestion/data-model/entity-path> for more on entity paths.
+            See <https://www.rerun.io/docs/log/data-model/entity-path> for more on entity paths.
         indexes:
             The time values of this batch of data. Each `TimeColumnLike` object represents a single column
             of timestamps. Generally, you should use one of the provided class [`TimeColumn`][rerun.TimeColumn].

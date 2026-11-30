@@ -20,21 +20,13 @@ fn fixture(name: &str) -> std::path::PathBuf {
         .join(name)
 }
 
-/// Is an `ffmpeg` executable available on `PATH`?
-fn ffmpeg_available() -> bool {
-    std::process::Command::new("ffmpeg")
-        .arg("-version")
-        .output()
-        .is_ok_and(|output| output.status.success())
-}
-
 /// Gate for the tests that need ffmpeg (the fixture's H.264 stream has B-frames, which
 /// forces a re-encode — `VideoStream` cannot model decode-order reordering).
 ///
 /// Locally a missing ffmpeg skips the test; on CI it fails instead, so the video
 /// coverage can never silently disappear (CI gets ffmpeg from the pixi environment).
 fn ffmpeg_available_or_fail_on_ci(test_name: &str) -> bool {
-    if ffmpeg_available() {
+    if re_video::ffmpeg_on_path().is_some() {
         return true;
     }
     assert!(
@@ -165,7 +157,7 @@ fn independent_opens_stream_identical_structure() {
 /// Skipped when ffmpeg is available (the transcode then succeeds).
 #[test]
 fn video_without_ffmpeg_yields_actionable_error() {
-    if ffmpeg_available() {
+    if re_video::ffmpeg_on_path().is_some() {
         eprintln!("skipping: ffmpeg is available, the transcode will succeed");
         return;
     }

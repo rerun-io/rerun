@@ -9,6 +9,7 @@ mod fetch_chunks;
 mod find_chunks;
 mod find_entries_filters;
 mod get_schemas;
+mod multi_store;
 mod protocol_level;
 mod query_dataset;
 mod query_filter;
@@ -153,6 +154,7 @@ define_redap_tests! {
     get_schemas::get_schemas_too_many_ids,
     protocol_level::dataset_with_segment_id_override_refuses_older_clients,
     protocol_level::new_dataset_serves_clients_without_protocol_level,
+    protocol_level::who_am_i_advertises_protocol_level,
     query_dataset::query_dataset_unknown_segment_id_returns_empty,
     query_dataset::query_dataset_has_uncompressed_sizes,
     query_dataset::query_dataset_matches_find_chunks,
@@ -246,13 +248,17 @@ define_redap_tests! {
     write_table::write_table,
     write_table::write_table_rejects_bad_batches,
     ; // Tests that return `anyhow::Result<()>`:
+    multi_store::register_blueprint_store_by_id,
+    multi_store::register_file_with_shared_recording_id,
+    multi_store::register_file_without_store_of_dataset_kind,
+    multi_store::register_multi_store_file,
+    multi_store::register_store_by_id,
+    multi_store::register_store_by_id_rejects_unusable_store,
     register_asset::asset_dataset_enforces_segment_limit,
     register_asset::asset_dataset_segment_limit_counts_layers,
     register_segment::register_with_dataset_if_duplicate_behavior_error,
     ; // OSS-only tests:
     find_chunks::find_chunks_dispatch_follows_advertised_capabilities,
-    // The cloud server registers only the first store of a file, so it accepts this.
-    segment_id_override::register_multi_store_file_with_segment_id_override,
     // TODO(RR-4859): the cloud server returns `Unimplemented` for `WatchEvents`.
     watch_events::watch_events_entry_created,
     watch_events::watch_events_entry_deleted,

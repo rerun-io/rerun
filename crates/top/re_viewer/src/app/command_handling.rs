@@ -808,14 +808,14 @@ impl AppCore {
                     .options
                     .login
                     .as_ref()
-                    .map(|l| l.signed_out_url.as_str());
+                    .map(|l| &l.signed_out_url);
                 match re_auth::oauth::clear_credentials(signed_out_url) {
                     Ok(Some(outcome)) => {
                         // Open the WorkOS logout URL to also end the browser session.
                         // This opens in a new tab/window so the viewer state is preserved.
                         // WorkOS clears its session cookies and redirects to /signed-out.
                         egui_ctx.open_url(egui::output::OpenUrl {
-                            url: outcome.logout_url,
+                            url: outcome.logout_url.into(),
                             new_tab: true,
                         });
                     }
@@ -1100,7 +1100,8 @@ impl AppCore {
             }
             UICommand::OpenDocsWebsite => {
                 egui_ctx.open_url(egui::output::OpenUrl {
-                    url: "https://rerun.io/docs/viewer/ui/overview".to_owned(),
+                    url: "https://rerun.io/docs/viewer/inspect-recordings/configure-layout"
+                        .to_owned(),
                     new_tab: true,
                 });
             }

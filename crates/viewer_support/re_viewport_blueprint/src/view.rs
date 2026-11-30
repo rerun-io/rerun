@@ -45,6 +45,9 @@ pub struct ViewBlueprint {
     /// True if this view shows its title bar, unless it shares a tab container with other views.
     pub titlebar: bool,
 
+    /// True if this view shows tooltips for the data under the pointer.
+    pub tooltips: bool,
+
     /// Path where these views defaults can be found.
     pub defaults_path: EntityPath,
 
@@ -115,6 +118,7 @@ impl ViewBlueprint {
             contents: ViewContents::new(id, view_class, query_filter),
             visible: true,
             titlebar: true,
+            tooltips: true,
             defaults_path: Self::defaults_path(id),
             pending_writes: Default::default(),
         }
@@ -187,6 +191,9 @@ impl ViewBlueprint {
         let titlebar = results.component_mono::<blueprint_components::Enabled>(
             blueprint_archetypes::ViewBlueprint::descriptor_titlebar().component,
         );
+        let tooltips = results.component_mono::<blueprint_components::Enabled>(
+            blueprint_archetypes::ViewBlueprint::descriptor_tooltips().component,
+        );
 
         let space_origin = space_origin.map_or_else(EntityPath::root, |origin| origin.0.into());
         let class_identifier = ViewClassIdentifier::try_new(class_identifier.0.as_str()).ok()?;
@@ -198,6 +205,7 @@ impl ViewBlueprint {
             ViewContents::from_db_or_default(id, blueprint_db, query, class_identifier, &space_env);
         let visible = visible.is_none_or(|v| *v.0);
         let titlebar = titlebar.is_none_or(bool::from);
+        let tooltips = tooltips.is_none_or(bool::from);
         let defaults_path = id.as_entity_path().join(&"defaults".into());
 
         Some(Self {
@@ -208,6 +216,7 @@ impl ViewBlueprint {
             contents,
             visible,
             titlebar,
+            tooltips,
             defaults_path,
             pending_writes: Default::default(),
         })
@@ -230,6 +239,7 @@ impl ViewBlueprint {
             contents,
             visible,
             titlebar,
+            tooltips,
             defaults_path: _,
             pending_writes,
         } = self;
@@ -237,7 +247,8 @@ impl ViewBlueprint {
         let mut arch = blueprint_archetypes::ViewBlueprint::new(class_identifier.as_str())
             .with_space_origin(space_origin)
             .with_visible(*visible)
-            .with_titlebar(*titlebar);
+            .with_titlebar(*titlebar)
+            .with_tooltips(*tooltips);
 
         if let Some(display_name) = display_name {
             arch = arch.with_display_name(display_name.clone());
@@ -335,6 +346,7 @@ impl ViewBlueprint {
             contents,
             visible: self.visible,
             titlebar: self.titlebar,
+            tooltips: self.tooltips,
             defaults_path: self.defaults_path.clone(),
             pending_writes,
         }
@@ -493,6 +505,34 @@ mod tests {
     };
 
     use super::*;
+
+    #[test]
+    fn view_defaults_include_components_without_visualizers() {
+        let mut test_ctx = TestContext::new();
+        test_ctx.register_view_class::<ViewClassPlaceholder>();
+        let view = ViewBlueprint::new_with_root_wildcard(ViewClassPlaceholder::identifier());
+        let label = MyLabel("default label".to_owned());
+        let chunk = Chunk::builder(ViewBlueprint::defaults_path(view.id))
+            .with_archetype(
+                RowId::new(),
+                TimePoint::STATIC,
+                &MyPoints::default().with_labels([label.clone()]),
+            )
+            .build()
+            .unwrap();
+        test_ctx
+            .active_blueprint()
+            .add_chunk(&Arc::new(chunk))
+            .unwrap();
+
+        let result = update_overrides(&test_ctx, &view, &PerVisualizerType::default());
+        assert_eq!(
+            result
+                .view_defaults
+                .component_mono::<MyLabel>(MyPoints::descriptor_labels().component),
+            Some(label),
+        );
+    }
 
     #[test]
     fn test_visible_interactive_overrides() {
@@ -724,7 +764,6 @@ mod tests {
                 &query_range,
                 visualizable_entities,
                 ctx.indicated_entities_per_visualizer,
-                ctx.app_options(),
             ));
         });
 

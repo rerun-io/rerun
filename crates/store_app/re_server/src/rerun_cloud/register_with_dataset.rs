@@ -88,7 +88,7 @@ pub async fn do_register_with_dataset(
 /// Phase 1: validate each data source, resolve memory URLs, and check for
 /// intra-request duplicates.
 ///
-/// Decides which stores each file registers and the segment each one becomes.
+/// Decides which store each source registers and the segment it becomes.
 async fn validate_sources(
     store: &InMemoryStore,
     dataset_id: EntryId,
@@ -120,13 +120,6 @@ async fn validate_sources(
             ));
         }
 
-        if store_id.is_some() {
-            return Err(tonic::Status::unimplemented(format!(
-                "registering a single recording from a multi-recording file is not supported yet: \
-                 leave `store_id` unset\nURL: {storage_url}"
-            )));
-        }
-
         match kind {
             ext::DataSourceKind::Rrd => {}
         }
@@ -145,17 +138,19 @@ async fn validate_sources(
                 store_kind,
                 &storage_url,
                 layer_info,
+                store_id,
                 segment_id_override,
                 &mut seen,
             )?);
             continue;
         }
 
-        validated.extend(
+        validated.push(
             validate_file_source(
                 store_kind,
                 &storage_url,
                 layer_info,
+                store_id,
                 segment_id_override,
                 &mut seen,
             )
@@ -173,6 +168,7 @@ fn validate_memory_source(
     expected_store_kind: StoreKind,
     storage_url: &url::Url,
     layer_info: Arc<LayerInfo>,
+    requested_store_id: Option<StoreId>,
     segment_id_override: Option<SegmentId>,
     seen: &mut BTreeMap<(LayerName, SegmentId), Vec<url::Url>>,
 ) -> tonic::Result<ValidatedSource> {
@@ -185,6 +181,14 @@ fn validate_memory_source(
         return Err(tonic::Status::invalid_argument(format!(
             "memory store has kind {:?}, expected {expected_store_kind:?}",
             store_id.kind()
+        )));
+    }
+    if let Some(requested_store_id) = requested_store_id
+        && requested_store_id != store_id
+    {
+        return Err(tonic::Status::invalid_argument(format!(
+            "memory store is {store_id:?}, not the requested {requested_store_id:?}\n\
+             URL: {storage_url}"
         )));
     }
     let segment_id =
@@ -200,17 +204,15 @@ fn validate_memory_source(
     })
 }
 
-/// Returns one source per store of the dataset's kind in the file, in store id order.
-///
-/// A file with no such store is silently skipped. A file registers every store of the dataset's
-/// kind, so a segment id override requires the file to hold exactly one.
+/// Validates a file source, which registers the one store that [`select_store`] picks.
 async fn validate_file_source(
     store_kind: StoreKind,
     storage_url: &url::Url,
     layer_info: Arc<LayerInfo>,
+    requested_store_id: Option<StoreId>,
     segment_id_override: Option<SegmentId>,
     seen: &mut BTreeMap<(LayerName, SegmentId), Vec<url::Url>>,
-) -> tonic::Result<Vec<ValidatedSource>> {
+) -> tonic::Result<ValidatedSource> {
     let rrd_path = rrd_path_from_url(storage_url)?;
     let metadata = fs::metadata(&rrd_path)
         .await
@@ -228,40 +230,21 @@ async fn validate_file_source(
         )));
     }
 
-    let store_ids: Vec<StoreId> = load_store_ids(&rrd_path)
-        .await?
-        .into_iter()
-        .filter(|store_id| store_id.kind() == store_kind)
-        .collect();
+    let store_id = select_store(&rrd_path, storage_url, store_kind, requested_store_id).await?;
 
-    if let Some(segment_id) = &segment_id_override
-        && store_ids.len() > 1
-    {
-        return Err(tonic::Status::invalid_argument(format!(
-            "cannot register {} stores of kind {store_kind} as the single segment {segment_id}\n\
-             URL: {storage_url}",
-            store_ids.len(),
-        )));
-    }
+    let segment_id =
+        segment_id_override.unwrap_or_else(|| SegmentId::from(store_id.recording_id()));
+    seen.entry((layer_info.name.clone(), segment_id.clone()))
+        .or_default()
+        .push(storage_url.clone());
 
-    let mut validated = Vec::with_capacity(store_ids.len());
-    for store_id in store_ids {
-        let segment_id = segment_id_override
-            .clone()
-            .unwrap_or_else(|| SegmentId::from(store_id.recording_id()));
-        seen.entry((layer_info.name.clone(), segment_id.clone()))
-            .or_default()
-            .push(storage_url.clone());
-        validated.push(ValidatedSource::File(ValidatedFileSource {
-            rrd_path: rrd_path.clone(),
-            layer_info: layer_info.clone(),
-            storage_url: storage_url.clone(),
-            store_id,
-            segment_id,
-        }));
-    }
-
-    Ok(validated)
+    Ok(ValidatedSource::File(ValidatedFileSource {
+        rrd_path,
+        layer_info,
+        storage_url: storage_url.clone(),
+        store_id,
+        segment_id,
+    }))
 }
 
 fn rrd_path_from_url(storage_url: &url::Url) -> tonic::Result<PathBuf> {
@@ -509,11 +492,20 @@ fn push_failed_source(
 
 // ---
 
-/// Extracts unique store IDs from an RRD file without loading chunk data.
+/// The store that a data source registers out of the RRD file at `rrd_path`, without loading
+/// chunk data.
 ///
-/// Returns a deduplicated set because a single RRD can contain duplicate
-/// `SetStoreInfo` messages for the same store.
-async fn load_store_ids(rrd_path: &Path) -> tonic::Result<BTreeSet<StoreId>> {
+/// With `requested_store_id`, that is this store, which the file must hold and which must be of
+/// kind `store_kind`.
+///
+/// Without it, that is the first store of kind `store_kind` that the file announces, in stream
+/// order. A file with no such store is refused.
+async fn select_store(
+    rrd_path: &Path,
+    storage_url: &url::Url,
+    store_kind: StoreKind,
+    requested_store_id: Option<StoreId>,
+) -> tonic::Result<StoreId> {
     let file = cfg_select! {
         target_arch = "wasm32" => re_web::fs::File::open(rrd_path).await.map_err(|err| {
             tonic::Status::internal(format!(
@@ -531,26 +523,84 @@ async fn load_store_ids(rrd_path: &Path) -> tonic::Result<BTreeSet<StoreId>> {
         }
     };
 
-    let store_ids = match re_log_encoding::enumerate_rrd_stores(&file).await {
-        Ok(store_ids) => store_ids,
-        Err(re_log_encoding::CodecError::NotAnRrd(err)) => {
-            let file_type = guess_file_type(&file).await;
+    let store_ids: BTreeSet<StoreId> = match re_log_encoding::enumerate_rrd_stores(&file).await {
+        Ok(store_ids) => store_ids.into_iter().collect(),
+        Err(err) => return Err(enumerate_error_status(err, &file, rrd_path).await),
+    };
+
+    if let Some(store_id) = requested_store_id {
+        if store_id.kind() != store_kind {
             return Err(tonic::Status::invalid_argument(format!(
+                "cannot register store {store_id:?} of kind {} in a dataset of kind {store_kind}\n\
+                 URL: {storage_url}",
+                store_id.kind(),
+            )));
+        }
+        if !store_ids.contains(&store_id) {
+            return Err(tonic::Status::invalid_argument(format!(
+                "store {store_id:?} not found in the RRD\nURL: {storage_url}"
+            )));
+        }
+        return Ok(store_id);
+    }
+
+    let no_store = || {
+        tonic::Status::invalid_argument(format!(
+            "no {store_kind} store found in the RRD\nURL: {storage_url}"
+        ))
+    };
+
+    let candidate_count = store_ids
+        .iter()
+        .filter(|store_id| store_id.kind() == store_kind)
+        .count();
+
+    // Checked first, because not finding a store means reading every message header of the file.
+    if candidate_count == 0 {
+        return Err(no_store());
+    }
+
+    let first = re_log_encoding::find_first_rrd_store(&file, |store_id| {
+        store_id.kind() == store_kind && store_ids.contains(store_id)
+    })
+    .await;
+    match first {
+        Ok(Some(store_id)) => {
+            if candidate_count > 1 {
+                re_log::warn!(
+                    "Registering only {store_id:?}, the first of the {candidate_count} {store_kind} stores of the RRD: name a store in the data source to register another one\nURL: {storage_url}"
+                );
+            }
+            Ok(store_id)
+        }
+        Ok(None) => Err(no_store()),
+        Err(err) => Err(enumerate_error_status(err, &file, rrd_path).await),
+    }
+}
+
+/// Classifies a failure to enumerate the stores of the RRD file at `rrd_path`.
+async fn enumerate_error_status(
+    err: re_log_encoding::CodecError,
+    file: &impl re_async::AsyncReadAt,
+    rrd_path: &Path,
+) -> tonic::Status {
+    match err {
+        re_log_encoding::CodecError::NotAnRrd(err) => {
+            let file_type = guess_file_type(file).await;
+            tonic::Status::invalid_argument(format!(
                 "{err} (detected file type: {file_type})\nFile path: {rrd_path:?}"
-            )));
+            ))
         }
-        Err(
-            err @ (re_log_encoding::CodecError::IncompatibleRerunVersion { .. }
-            | re_log_encoding::CodecError::InvalidOptions(
-                re_log_encoding::rrd::OptionsError::RemovedMsgPackSerializer,
-            )
-            | re_log_encoding::CodecError::OldRrdVersion),
-        ) => {
-            return Err(tonic::Status::failed_precondition(format!(
+        err @ (re_log_encoding::CodecError::IncompatibleRerunVersion { .. }
+        | re_log_encoding::CodecError::InvalidOptions(
+            re_log_encoding::rrd::OptionsError::RemovedMsgPackSerializer,
+        )
+        | re_log_encoding::CodecError::OldRrdVersion) => {
+            tonic::Status::failed_precondition(format!(
                 "Failed to enumerate RRD stores: {err:#}: the .rrd was written by an unsupported version of Rerun: re-export it with a supported version"
-            )));
+            ))
         }
-        Err(err) => {
+        err => {
             let code = match &err {
                 re_log_encoding::CodecError::Io(err)
                     if err.kind() != std::io::ErrorKind::UnexpectedEof =>
@@ -560,14 +610,9 @@ async fn load_store_ids(rrd_path: &Path) -> tonic::Result<BTreeSet<StoreId>> {
                 re_log_encoding::CodecError::DecompressionAllocation(_) => tonic::Code::Internal,
                 _ => tonic::Code::InvalidArgument,
             };
-            return Err(tonic::Status::new(
-                code,
-                format!("Failed to enumerate RRD stores: {err:#}"),
-            ));
+            tonic::Status::new(code, format!("Failed to enumerate RRD stores: {err:#}"))
         }
-    };
-
-    Ok(store_ids.into_iter().collect())
+    }
 }
 
 /// Guess what a file is from its magic bytes, e.g. `image/png (.png)`, or `unknown`.
