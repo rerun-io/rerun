@@ -276,9 +276,10 @@ impl TimePanel {
                             &mut time_commands,
                         );
                     } else {
+                        // `horizontal` sizes its row from `interact_size`, so set it first:
+                        ui.spacing_mut().interact_size =
+                            Vec2::splat(tokens.time_panel_toolbar_height());
                         ui.horizontal(|ui| {
-                            ui.spacing_mut().interact_size =
-                                Vec2::splat(tokens.time_panel_toolbar_height());
                             ui.visuals_mut().button_frame = true;
                             self.collapsed_ui(store_ctx, viewer_ctx, ui, &mut time_commands);
                         });
@@ -329,9 +330,10 @@ impl TimePanel {
             top_row_frame.inner_margin.bottom = margin.bottom;
             let top_row_rect = top_row_frame
                 .show(ui, |ui| {
+                    // `horizontal` sizes its row from `interact_size`, so set it first:
+                    ui.spacing_mut().interact_size =
+                        Vec2::splat(tokens.time_panel_toolbar_height());
                     ui.horizontal(|ui| {
-                        ui.spacing_mut().interact_size =
-                            Vec2::splat(tokens.time_panel_toolbar_height());
                         ui.visuals_mut().button_frame = true;
                         self.top_row_ui(store_ctx, ui, time_commands);
                     });
