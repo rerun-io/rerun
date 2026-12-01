@@ -776,11 +776,16 @@ impl Server {
                             egui::Layout::top_down(egui::Align::RIGHT),
                             |ui| {
                                 ui.spacing_mut().item_spacing.y = 3.0;
-                                ui.label(egui::RichText::new("SIZE").monospace().size(10.0).weak());
+                                ui.label(
+                                    egui::RichText::new("SIZE")
+                                        .monospace()
+                                        .size(re_ui::MONOSPACE_LABEL_SIZE)
+                                        .weak(),
+                                );
                                 ui.label(
                                     egui::RichText::new(asset_size_text(ui.ctx(), asset.size as _))
                                         .monospace()
-                                        .size(14.0)
+                                        .size(15.0)
                                         .strong(),
                                 );
                             },
@@ -958,7 +963,7 @@ fn asset_coverage_ui(
                 .label(
                     egui::RichText::new("SEGMENTS")
                         .monospace()
-                        .size(10.0)
+                        .size(re_ui::MONOSPACE_LABEL_SIZE)
                         .weak(),
                 )
                 .rect;
@@ -969,7 +974,7 @@ fn asset_coverage_ui(
                     &format_uint(covered),
                     0.0,
                     egui::TextFormat {
-                        font_id: egui::FontId::monospace(14.0),
+                        font_id: egui::FontId::monospace(15.0),
                         color: ui.visuals().strong_text_color(),
                         ..Default::default()
                     },
@@ -978,7 +983,7 @@ fn asset_coverage_ui(
                     &format!(" / {}", format_uint(total)),
                     0.0,
                     egui::TextFormat {
-                        font_id: egui::FontId::monospace(14.0),
+                        font_id: egui::FontId::monospace(15.0),
                         color: ui.visuals().text_color(),
                         ..Default::default()
                     },

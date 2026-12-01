@@ -922,11 +922,16 @@ impl DesignTokens {
             std::sync::Arc::new(proportional_font),
         );
 
+        // At the same font size, JetBrains Mono looks larger than Inter, mostly because it is
+        // wider. Shrinking the font face here, rather than using a smaller monospace font size,
+        // also shrinks inline code that inherits its size from the surrounding text.
+        let mut monospace_font =
+            egui::FontData::from_static(include_bytes!("../data/JetBrainsMono-Variable.ttf"));
+        let body_size = self.typography.body.font_size;
+        monospace_font.tweak.scale = (body_size - 1.0) / body_size;
         font_definitions.font_data.insert(
             JETBRAINS_MONO_FONT_NAME.into(),
-            std::sync::Arc::new(egui::FontData::from_static(include_bytes!(
-                "../data/JetBrainsMono-Variable.ttf"
-            ))),
+            std::sync::Arc::new(monospace_font),
         );
         font_definitions
             .families
@@ -962,11 +967,9 @@ impl DesignTokens {
             egui::TextStyle::Button,
             egui::FontId::proportional(typography.body.font_size),
         );
-        // JetBrains Mono has a larger x-height than Inter,
-        // so at the same size monospace text looks larger than the text around it.
         egui_style.text_styles.insert(
             egui::TextStyle::Monospace,
-            egui::FontId::monospace(typography.body.font_size - 1.0),
+            egui::FontId::monospace(typography.body.font_size),
         );
 
         // Font size and rendered text height differ, so matching the font size here would make
