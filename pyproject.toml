@@ -41,7 +41,7 @@ dev = [
   "types-psutil>=7.0", # Stubs for `psutil`, used by `rerun.tracing_session()`.
   # Typed packages needed for linting scripts/examples
   "attrs>=23.1.0",
-  "semver>=3.0,<3.1",
+  "semver>=3.1.3,<3.3",
   "tomli>=2.0",
   "tomlkit>=0.12",
   "GitPython>=3.1",
