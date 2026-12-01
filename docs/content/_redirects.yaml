@@ -442,3 +442,6 @@ query-and-transform/catalog/layers: catalog/layers
 query-and-transform/catalog/oss-server: catalog/oss-server
 query-and-transform/catalog/properties-and-segments: catalog/properties-and-segments
 query-and-transform/catalog/sub_dataset: catalog/sub_dataset
+
+# Experimental views have no reference page
+reference/types/views/web_view: reference/types/views

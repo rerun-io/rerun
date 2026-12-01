@@ -55,13 +55,7 @@ impl CodeGenerator for DocsCodeGenerator {
             (Vec::new(), Vec::new(), Vec::new(), Vec::new());
 
         for object in objects.values() {
-            // skip test-only archetypes
-            if object.is_testing() {
-                continue;
-            }
-
-            // Skip blueprint stuff, too early
-            if object.scope() == Some("blueprint".to_owned()) && object.kind != ObjectKind::View {
+            if !object.has_website_page() {
                 continue;
             }
 

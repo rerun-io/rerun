@@ -400,8 +400,7 @@ mod doclink_translation {
             Target::WebDocsMarkdown => {
                 let kind_and_type = format!("{kind}.{type_name}");
 
-                // TODO(andreas): We don't show blueprint components & archetypes in the web docs yet.
-                if scope == "blueprint" && (kind == "components" || kind == "archetypes") {
+                if !object.has_website_page() {
                     return Ok(kind_and_type);
                 }
 

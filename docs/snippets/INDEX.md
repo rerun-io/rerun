@@ -392,7 +392,7 @@ _All snippets, organized by the [`View`](https://rerun.io/docs/reference/types/v
 | **[`TimeSeriesView`](https://rerun.io/docs/reference/types/views/time_series_view)** | `tutorials⁠/⁠visualization⁠/⁠save_blueprint` | Craft an example blueprint with the python API and save it to a file | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/tutorials/visualization/save_blueprint.py) |  |  |
 | **[`TimeSeriesView`](https://rerun.io/docs/reference/types/views/time_series_view)** | `tutorials⁠/⁠visualizer-overrides` | Log a scalar over time and override the visualizer | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/tutorials/visualizer-overrides.py) |  |  |
 | **[`TimeSeriesView`](https://rerun.io/docs/reference/types/views/time_series_view)** | `views⁠/⁠timeseries` | Use a blueprint to customize a TimeSeriesView | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/views/timeseries.py) |  |  |
-| **[`WebView`](https://rerun.io/docs/reference/types/views/web_view)** | `views⁠/⁠web` | Use a blueprint to show a web page | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/views/web.py) |  |  |
+| **`WebView`** | `views⁠/⁠web` | Use a blueprint to show a web page | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/views/web.py) |  |  |
 
 
 ### Archetypes (blueprint)
