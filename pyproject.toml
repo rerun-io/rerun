@@ -118,6 +118,7 @@ examples = [
   "log_file",
   "minimal",
   "minimal_options",
+  "mujoco_policy_eval",
   "multiprocess_logging",
   "multithreading",
   "nuscenes_dataset",
@@ -203,6 +204,7 @@ llm_embedding_ner = { workspace = true }
 log_file = { workspace = true }
 minimal = { workspace = true }
 minimal_options = { workspace = true }
+mujoco_policy_eval = { workspace = true }
 multiprocess_logging = { workspace = true }
 multithreading = { workspace = true }
 nuscenes_dataset = { workspace = true }
@@ -261,6 +263,7 @@ members = [
   "examples/python/log_file",
   "examples/python/minimal",
   "examples/python/minimal_options",
+  "examples/python/mujoco_policy_eval",
   "examples/python/multiprocess_logging",
   "examples/python/multithreading",
   "examples/python/nuscenes_dataset",

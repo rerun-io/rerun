@@ -22,6 +22,7 @@ examples = [
   "annotation_gradio",
   "rerun_export",
   "lerobot",
+  "mujoco_policy_eval",
 ]
 
 # These are examples that we explicitly exclude from our website. You can check that all examples are either included
