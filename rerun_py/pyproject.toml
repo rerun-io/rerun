@@ -41,10 +41,10 @@ tests = [
   "inline-snapshot==0.37.0",
   "opencv-python>4.6",
   "pandas>=2",
-  "polars==2.1.0",
+  "polars==2.2.0",
   "pytest==9.2.0",
-  "semver>=3.0,<3.2",
-  "syrupy==7.0.2",
+  "semver>=3.0,<3.3",
+  "syrupy==7.0.3",
   "tomli==2.5.0",
   "torch>=2.11",
   "torchvision", # Imported at top of `rerun.experimental.dataloader.decoders`, so needed to import the dataloader module at all
