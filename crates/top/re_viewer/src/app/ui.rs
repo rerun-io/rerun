@@ -217,7 +217,6 @@ impl AppCore {
                     gpu_resource_stats,
                     store_stats,
                     store_context,
-                    &self.stores.time_controls,
                     storage_context,
                 );
                 close_requested = response.close_requested;

@@ -481,6 +481,28 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
             },
         ),
         (
+            <GraphLayoutDirection as Component>::name(),
+            ComponentTypeReflection {
+                docstring_md: "In which direction a hierarchical graph grows from its roots.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                deprecation_summary: None,
+                custom_placeholder: Some(GraphLayoutDirection::default().to_arrow()?),
+                datatype: GraphLayoutDirection::arrow_data_type(),
+                encoding: None,
+                enum_variants: Some(&[
+                    EnumVariantReflection {
+                        value: 1,
+                        name: "Horizontal",
+                    },
+                    EnumVariantReflection {
+                        value: 2,
+                        name: "Vertical",
+                    },
+                ]),
+                own_chunk: false,
+                verify_arrow_array: GraphLayoutDirection::verify_arrow_array,
+            },
+        ),
+        (
             <GridColumns as Component>::name(),
             ComponentTypeReflection {
                 docstring_md: "How many columns a grid container should have.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
@@ -925,6 +947,62 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
                 ]),
                 own_chunk: false,
                 verify_arrow_array: TooltipMode::verify_arrow_array,
+            },
+        ),
+        (
+            <TransformEdgeFilter as Component>::name(),
+            ComponentTypeReflection {
+                docstring_md: "Which kinds of transforms to show.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                deprecation_summary: None,
+                custom_placeholder: Some(TransformEdgeFilter::default().to_arrow()?),
+                datatype: TransformEdgeFilter::arrow_data_type(),
+                encoding: None,
+                enum_variants: Some(&[
+                    EnumVariantReflection {
+                        value: 1,
+                        name: "All",
+                    },
+                    EnumVariantReflection {
+                        value: 2,
+                        name: "Static",
+                    },
+                    EnumVariantReflection {
+                        value: 3,
+                        name: "Temporal",
+                    },
+                ]),
+                own_chunk: false,
+                verify_arrow_array: TransformEdgeFilter::verify_arrow_array,
+            },
+        ),
+        (
+            <TransformFrameFilter as Component>::name(),
+            ComponentTypeReflection {
+                docstring_md: "Which kinds of transform frames to show.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                deprecation_summary: None,
+                custom_placeholder: Some(TransformFrameFilter::default().to_arrow()?),
+                datatype: TransformFrameFilter::arrow_data_type(),
+                encoding: None,
+                enum_variants: Some(&[
+                    EnumVariantReflection {
+                        value: 1,
+                        name: "Implicit",
+                    },
+                    EnumVariantReflection {
+                        value: 2,
+                        name: "Named",
+                    },
+                    EnumVariantReflection {
+                        value: 3,
+                        name: "Unlinked",
+                    },
+                    EnumVariantReflection {
+                        value: 4,
+                        name: "All",
+                    },
+                ]),
+                own_chunk: false,
+                verify_arrow_array: TransformFrameFilter::verify_arrow_array,
             },
         ),
         (
@@ -6317,6 +6395,37 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
             },
         ),
         (
+            ArchetypeName::from("rerun.blueprint.archetypes.TransformGraphOptions"),
+            ArchetypeReflection {
+                display_name: "Transform graph options",
+                deprecation_summary: None,
+                scope: Some("blueprint"),
+                fields: vec![
+                    ArchetypeFieldReflection {
+                        name: "frame_filter",
+                        display_name: "Frame filter",
+                        component_type: "rerun.blueprint.components.TransformFrameFilter".into(),
+                        docstring_md: "Which kinds of frames to show.\n\nDefaults to named frames.",
+                        flags: ArchetypeFieldFlags::UI_EDITABLE,
+                    },
+                    ArchetypeFieldReflection {
+                        name: "edge_filter",
+                        display_name: "Edge filter",
+                        component_type: "rerun.blueprint.components.TransformEdgeFilter".into(),
+                        docstring_md: "Whether to show static transforms, temporal transforms, or both.\n\nDefaults to both.",
+                        flags: ArchetypeFieldFlags::UI_EDITABLE,
+                    },
+                    ArchetypeFieldReflection {
+                        name: "layout_direction",
+                        display_name: "Layout direction",
+                        component_type: "rerun.blueprint.components.GraphLayoutDirection".into(),
+                        docstring_md: "In which direction the graph grows from its roots.\n\nDefaults to vertical.",
+                        flags: ArchetypeFieldFlags::UI_EDITABLE,
+                    },
+                ],
+            },
+        ),
+        (
             ArchetypeName::from("rerun.blueprint.archetypes.ViewBlueprint"),
             ArchetypeReflection {
                 display_name: "View blueprint",
@@ -6849,6 +6958,29 @@ fn generate_view_reflection() -> ViewReflectionMap {
                     ArchetypeName::from("rerun.blueprint.archetypes.PlotBackground"),
                     ArchetypeName::from("rerun.blueprint.archetypes.PlotInteraction"),
                     ArchetypeName::from("rerun.blueprint.archetypes.VisibleTimeRanges")
+                ],
+                experimental: false,
+            },
+        ),
+        (
+            ViewClassIdentifier::from_static_str("Transforms"),
+            ViewReflection {
+                description: "A view that shows the transform graph, with transform frames as nodes and transforms as edges."
+                    .to_owned(),
+                keywords: vec![
+                    "transform".to_owned(), "frame".to_owned(), "tf".to_owned(), "tree"
+                    .to_owned(), "forest".to_owned(), "graph".to_owned(), "hierarchy"
+                    .to_owned(), "debug".to_owned()
+                ],
+                applicability: ViewApplicability::Archetypes(
+                    vec![
+                        ArchetypeName::from("rerun.archetypes.CoordinateFrame"),
+                        ArchetypeName::from("rerun.archetypes.Pinhole"),
+                        ArchetypeName::from("rerun.archetypes.Transform3D")
+                    ],
+                ),
+                property_archetypes: vec![
+                    ArchetypeName::from("rerun.blueprint.archetypes.TransformGraphOptions")
                 ],
                 experimental: false,
             },

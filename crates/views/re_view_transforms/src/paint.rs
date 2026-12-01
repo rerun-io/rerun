@@ -1,14 +1,15 @@
 use ahash::HashSet;
-use egui::{FontSelection, TextWrapMode, WidgetText};
+use egui::{FontSelection, WidgetText};
 use re_log_types::TimeInt;
 use re_sdk_types::TransformFrameIdHash;
+use re_sdk_types::blueprint::components::GraphLayoutDirection;
+use re_sdk_types::components::TransformFrameId;
 use re_ui::UiExt as _;
 use re_ui::list_item;
 use re_viewer_context::external::re_tf::transform_cache_snapshot::EdgeSource;
 
-use super::LayoutDirection;
-use super::layout::Layout;
-use super::model::{Edge, Model, Node, SubspaceKind, is_implicit_frame};
+use crate::layout::Layout;
+use crate::model::{Edge, Model, Node, SubspaceKind, is_implicit_frame};
 
 const EDGE_STROKE_WIDTH: f32 = 1.5;
 const EDGE_HIGHLIGHT_STROKE_WIDTH: f32 = EDGE_STROKE_WIDTH * 2.;
@@ -16,6 +17,9 @@ const EDGE_HIT_RADIUS: f32 = EDGE_STROKE_WIDTH * 4.;
 const FRAME_PROPERTY_MIN_WIDTH: f32 = 300.0;
 const LEGEND_FILL_OPACITY: f32 = 0.5;
 const SCENE_ICON_SCALE: f32 = 1.25;
+
+/// Labels wrap onto at most this many lines.
+const LABEL_MAX_ROWS: usize = 2;
 
 /// Thing currently hovered in the transform-cache scene.
 #[derive(Debug, Clone, Copy)]
@@ -35,13 +39,12 @@ struct HighlightedTransformPath {
 /// Orientation-independent coordinates for a shared fork path.
 struct ForkGeometry {
     segments: [[egui::Pos2; 2]; 2],
-    joints: Vec<egui::Pos2>,
 }
 
 /// Orientation-independent coordinates for the shared part of one edge's fork path.
 struct ForkEdgePath {
-    segments: [[egui::Pos2; 2]; 2],
-    joints: [egui::Pos2; 2],
+    /// Parent exit, the fork below the parent, and the fork above the child.
+    points: [egui::Pos2; 3],
 }
 
 impl HighlightedTransformPath {
@@ -87,10 +90,10 @@ impl ForkGeometry {
         layout: &Layout<'_>,
         node_size: egui::Vec2,
     ) -> Option<Self> {
-        let child_edge_indices = model.edge_indices_by_parent.get(&parent)?;
-        if child_edge_indices.len() <= 1 {
+        if model.num_children(parent) <= 1 {
             return None;
         }
+        let child_edge_indices = model.edge_indices_by_parent.get(&parent)?;
 
         let parent_pos = layout.positions.get(&parent).copied()?;
         let child_positions = child_edge_indices
@@ -136,13 +139,8 @@ impl ForkGeometry {
         let bus_start = pos_from_depth_cross(fork_depth, min_child_cross, layout.direction);
         let bus_end = pos_from_depth_cross(fork_depth, max_child_cross, layout.direction);
 
-        let mut joints = Vec::with_capacity(child_forks.len() + 1);
-        joints.push(parent_fork);
-        joints.extend(child_forks);
-
         Some(Self {
             segments: [[parent_exit, parent_fork], [bus_start, bus_end]],
-            joints,
         })
     }
 }
@@ -166,14 +164,13 @@ impl ForkEdgePath {
         );
 
         Some(Self {
-            segments: [[parent_exit, parent_fork], [parent_fork, child_fork]],
-            joints: [parent_fork, child_fork],
+            points: [parent_exit, parent_fork, child_fork],
         })
     }
 }
 
 /// Draws the legend as a fixed overlay over the scene widget.
-pub(super) fn scene_legend_ui(ui: &egui::Ui, scene_ui_rect: egui::Rect) {
+pub fn scene_legend_ui(ui: &egui::Ui, scene_ui_rect: egui::Rect) {
     let tokens = ui.tokens();
     // Hide legend overlay if we don't have enough vertical space.
     let min_scene_height_for_legend = ui.spacing().interact_size.y * 2.0
@@ -183,16 +180,22 @@ pub(super) fn scene_legend_ui(ui: &egui::Ui, scene_ui_rect: egui::Rect) {
         return;
     }
 
+    let clip_rect = scene_ui_rect.intersect(ui.clip_rect());
     let legend_inset = f32::from(tokens.view_padding());
     let anchor_offset = egui::vec2(
         scene_ui_rect.right() - ui.ctx().content_rect().right() - legend_inset,
         scene_ui_rect.top() - ui.ctx().content_rect().top() + legend_inset,
     );
 
+    // `Middle` is above the scene, which is a sublayer of the view's background layer, and below
+    // the `Foreground` popups and menus that can open over the view.
     egui::Area::new(ui.make_persistent_id("transform_cache_legend"))
-        .order(egui::Order::Foreground)
+        .order(egui::Order::Middle)
         .anchor(egui::Align2::RIGHT_TOP, anchor_offset)
         .show(ui.ctx(), |ui| {
+            // Areas are not clipped to their parent, so clip to the view to keep the legend from
+            // spilling into neighboring views.
+            ui.set_clip_rect(clip_rect);
             let tokens = ui.tokens();
             egui::Frame::new()
                 .fill(tokens.panel_bg_color.gamma_multiply(LEGEND_FILL_OPACITY))
@@ -208,7 +211,7 @@ pub(super) fn scene_legend_ui(ui: &egui::Ui, scene_ui_rect: egui::Rect) {
 }
 
 /// Draws transform-cache geometry, hover regions, and hover tooltips inside the scene.
-pub(super) fn draw_transform_cache_contents(
+pub fn draw_transform_cache_contents(
     ui: &mut egui::Ui,
     model: &Model,
     layout: &Layout<'_>,
@@ -274,7 +277,6 @@ pub(super) fn draw_transform_cache_contents(
     let highlighted_path = HighlightedTransformPath::new(hovered_item, model);
 
     let painter = ui.painter();
-    painter.rect_filled(content_rect, 0.0, ui.tokens().faint_bg_color);
 
     // Sibling edges share a neutral fork path so only the terminal segment carries per-transform
     // interaction and time-kind styling.
@@ -333,7 +335,7 @@ pub(super) fn draw_transform_cache_contents(
             if highlighted {
                 tokens.highlight_color
             } else {
-                tokens.panel_bg_color
+                tokens.faint_bg_color
             },
             if highlighted {
                 tokens.focus_outline_stroke
@@ -345,36 +347,20 @@ pub(super) fn draw_transform_cache_contents(
 
         let icon_size = scene_icon_size(ui);
         let icon_inset = tokens.text_to_icon_padding();
-        let mut text_rect = rect.shrink2(egui::vec2(2.5 * icon_inset, 1.25 * icon_inset));
+        let mut text_rect = rect.shrink2(egui::vec2(2.5 * icon_inset, 0.0));
         if !node.has_transform {
-            text_rect.min.x += icon_size.x + icon_inset;
+            // Shrink both sides to keep the label centered next to the warning icon.
+            text_rect = text_rect.shrink2(egui::vec2(icon_size.x + icon_inset, 0.0));
         }
-        text_rect.max.x -= icon_size.x + icon_inset;
-        let galley = WidgetText::from(node.label.as_str()).into_galley(
-            ui,
-            Some(TextWrapMode::Wrap),
-            text_rect.width(),
-            FontSelection::Style(egui::TextStyle::Body),
-        );
+        let galley = label_galley(ui, node, text_rect.width());
+        // The rows are centered around the x coordinate the galley is painted at.
         let text_pos = egui::pos2(
-            text_rect.center().x - galley.size().x.min(text_rect.width()) / 2.0,
+            text_rect.center().x,
             text_rect.center().y - galley.size().y.min(text_rect.height()) / 2.0,
         );
         painter
             .with_clip_rect(text_rect)
             .galley(text_pos, galley, tokens.text_default);
-
-        let icon_rect = egui::Rect::from_min_size(
-            egui::pos2(
-                rect.right() - icon_inset - icon_size.x,
-                rect.top() + icon_inset,
-            ),
-            icon_size,
-        );
-        subspace_icon(node.subspace_kind)
-            .as_image()
-            .tint(tokens.text_subdued)
-            .paint_at(ui, icon_rect);
 
         if !node.has_transform {
             let warning_icon_rect = egui::Rect::from_min_size(
@@ -387,6 +373,64 @@ pub(super) fn draw_transform_cache_contents(
                 .paint_at(ui, warning_icon_rect);
         }
     }
+}
+
+/// Lays out a node label in at most [`LABEL_MAX_ROWS`] centered lines within `max_width`.
+///
+/// Entity-path frames below the root show only their last part, like `tf#/…/lower_arm`, since
+/// the graph already shows their ancestors and the tooltip the full path.
+/// Names that don't fit drop their leading words or path segments, like `…/mesh/lower_arm` or
+/// `…_optical_frame`, since the end of a name tells nodes apart. Anything still too wide is
+/// truncated at the end.
+fn label_galley(ui: &egui::Ui, node: &Node, max_width: f32) -> std::sync::Arc<egui::Galley> {
+    let layout = |text: String| {
+        let mut job = std::sync::Arc::unwrap_or_clone(WidgetText::from(text).into_layout_job(
+            ui.style(),
+            FontSelection::Style(egui::TextStyle::Body),
+            egui::Align::Center,
+        ));
+        job.wrap = egui::text::TextWrapping {
+            max_rows: LABEL_MAX_ROWS,
+            ..egui::text::TextWrapping::wrap_at_width(max_width)
+        };
+        job.halign = egui::Align::Center;
+        ui.fonts_mut(|fonts| fonts.layout_job(job))
+    };
+    let is_separator = |c: char| matches!(c, '/' | '_' | '-' | '.' | ' ');
+    let entity_path = node.label.as_entity_path();
+    let (prefix, tail, elided) = match entity_path.as_ref().and_then(|path| path.last()) {
+        Some(last) => {
+            let elided = entity_path.as_ref().is_some_and(|path| path.len() > 1);
+            (
+                format!("{}/", TransformFrameId::ENTITY_HIERARCHY_PREFIX),
+                if elided {
+                    format!("/{}", last.ui_string())
+                } else {
+                    last.ui_string()
+                },
+                elided,
+            )
+        }
+        None => (String::new(), node.label.as_str().to_owned(), false),
+    };
+    let text = |rest: &str, elided: bool| {
+        if elided {
+            format!("{prefix}…{rest}")
+        } else {
+            format!("{prefix}{rest}")
+        }
+    };
+    let mut rest = tail.as_str();
+    let mut galley = layout(text(rest, elided));
+    // Each step drops the first word, keeping the separator in front of the next one.
+    while galley.elided
+        && let Some((separator, _)) = rest.char_indices().skip(1).find(|&(_, c)| is_separator(c))
+        && separator + 1 < rest.len()
+    {
+        rest = &rest[separator..];
+        galley = layout(text(rest, true));
+    }
+    galley
 }
 
 /// Draws the static/temporal edge-style legend contents.
@@ -415,7 +459,7 @@ fn legend_item_ui(ui: &mut egui::Ui, label: &str, color: egui::Color32, time: Ti
 }
 
 /// Returns the color used for transform edges.
-pub(super) fn edge_color(ui: &egui::Ui, highlighted: bool) -> egui::Color32 {
+pub fn edge_color(ui: &egui::Ui, highlighted: bool) -> egui::Color32 {
     if highlighted {
         // Highlight color has alpha, make it opaque to avoid blending at crossing edges.
         ui.tokens().highlight_color.to_opaque()
@@ -430,7 +474,7 @@ fn scene_icon_size(ui: &egui::Ui) -> egui::Vec2 {
 }
 
 /// Draws one transform edge segment.
-pub(super) fn draw_edge_line(
+pub fn draw_edge_line(
     painter: &egui::Painter,
     start: egui::Pos2,
     end: egui::Pos2,
@@ -472,14 +516,14 @@ fn edge_unique_segment(
 /// Returns the point where outgoing transform edges leave a node.
 fn node_exit(
     node_pos: egui::Pos2,
-    direction: LayoutDirection,
+    direction: GraphLayoutDirection,
     node_size: egui::Vec2,
 ) -> egui::Pos2 {
     match direction {
-        LayoutDirection::Horizontal => {
+        GraphLayoutDirection::Horizontal => {
             egui::pos2(node_pos.x + node_size.x, node_pos.y + node_size.y / 2.0)
         }
-        LayoutDirection::Vertical => {
+        GraphLayoutDirection::Vertical => {
             egui::pos2(node_pos.x + node_size.x / 2.0, node_pos.y + node_size.y)
         }
     }
@@ -488,36 +532,36 @@ fn node_exit(
 /// Returns the point where incoming transform edges enter a node.
 fn node_entry(
     node_pos: egui::Pos2,
-    direction: LayoutDirection,
+    direction: GraphLayoutDirection,
     node_size: egui::Vec2,
 ) -> egui::Pos2 {
     match direction {
-        LayoutDirection::Horizontal => egui::pos2(node_pos.x, node_pos.y + node_size.y / 2.0),
-        LayoutDirection::Vertical => egui::pos2(node_pos.x + node_size.x / 2.0, node_pos.y),
+        GraphLayoutDirection::Horizontal => egui::pos2(node_pos.x, node_pos.y + node_size.y / 2.0),
+        GraphLayoutDirection::Vertical => egui::pos2(node_pos.x + node_size.x / 2.0, node_pos.y),
     }
 }
 
 /// Converts depth and cross-axis coordinates into scene-space coordinates.
-fn pos_from_depth_cross(depth: f32, cross: f32, direction: LayoutDirection) -> egui::Pos2 {
+fn pos_from_depth_cross(depth: f32, cross: f32, direction: GraphLayoutDirection) -> egui::Pos2 {
     match direction {
-        LayoutDirection::Horizontal => egui::pos2(depth, cross),
-        LayoutDirection::Vertical => egui::pos2(cross, depth),
+        GraphLayoutDirection::Horizontal => egui::pos2(depth, cross),
+        GraphLayoutDirection::Vertical => egui::pos2(cross, depth),
     }
 }
 
 /// Extracts the depth-axis coordinate from a scene-space position.
-fn depth_coordinate(pos: egui::Pos2, direction: LayoutDirection) -> f32 {
+fn depth_coordinate(pos: egui::Pos2, direction: GraphLayoutDirection) -> f32 {
     match direction {
-        LayoutDirection::Horizontal => pos.x,
-        LayoutDirection::Vertical => pos.y,
+        GraphLayoutDirection::Horizontal => pos.x,
+        GraphLayoutDirection::Vertical => pos.y,
     }
 }
 
 /// Extracts the cross-axis coordinate from a scene-space position.
-fn cross_coordinate(pos: egui::Pos2, direction: LayoutDirection) -> f32 {
+fn cross_coordinate(pos: egui::Pos2, direction: GraphLayoutDirection) -> f32 {
     match direction {
-        LayoutDirection::Horizontal => pos.y,
-        LayoutDirection::Vertical => pos.x,
+        GraphLayoutDirection::Horizontal => pos.y,
+        GraphLayoutDirection::Vertical => pos.x,
     }
 }
 
@@ -555,8 +599,6 @@ fn draw_shared_fork_segments(
 ) {
     let color = edge_color(ui, false);
     let stroke = egui::Stroke::new(EDGE_STROKE_WIDTH, color);
-    // These tiny disks hide rasterization gaps where perpendicular line caps meet.
-    let intersection_radius = stroke.width / 2.0;
 
     for parent in shared_fork_parents(model) {
         let Some(geometry) = ForkGeometry::new(parent, model, layout, node_size) else {
@@ -564,9 +606,6 @@ fn draw_shared_fork_segments(
         };
         for [start, end] in geometry.segments {
             painter.line_segment([start, end], stroke);
-        }
-        for joint in geometry.joints {
-            painter.circle_filled(joint, intersection_radius, color);
         }
     }
 }
@@ -582,12 +621,8 @@ fn draw_shared_fork_path(
     let Some(path) = ForkEdgePath::new(edge, layout, node_size) else {
         return;
     };
-    for [start, end] in path.segments {
-        draw_edge_line(painter, start, end, stroke);
-    }
-    for joint in path.joints {
-        painter.circle_filled(joint, stroke.width / 2.0, stroke.color);
-    }
+    // One path, so the corner is joined without a gap.
+    painter.line(path.points.to_vec(), stroke);
 }
 
 /// Computes the shortest distance from a point to a line segment.
@@ -668,6 +703,13 @@ fn shared_fork_parents(model: &Model) -> Vec<TransformFrameIdHash> {
         .collect()
 }
 
+/// Shows a frame name in a hover card in full, wrapping it if needed.
+fn wrapped_frame_name(name: &str) -> impl FnOnce(&mut egui::Ui, list_item::ListVisuals) + '_ {
+    move |ui, _| {
+        ui.add(egui::Label::new(name).wrap());
+    }
+}
+
 /// Draws the node hover tooltip.
 fn node_tooltip_ui(ui: &mut egui::Ui, model: &Model, node: &Node) {
     list_item::list_item_scope(ui, "transform_node_hover", |ui| {
@@ -685,7 +727,7 @@ fn node_tooltip_ui(ui: &mut egui::Ui, model: &Model, node: &Node) {
         ui.list_item_flat_noninteractive(
             list_item::PropertyContent::new("Frame")
                 .min_desired_width(FRAME_PROPERTY_MIN_WIDTH)
-                .value_text(node.label.as_str()),
+                .value_fn(wrapped_frame_name(node.label.as_str())),
         );
         ui.list_item_flat_noninteractive(list_item::PropertyContent::new("Kind").value_text(
             if is_implicit_frame(node) {
@@ -733,12 +775,12 @@ fn edge_tooltip_ui(ui: &mut egui::Ui, model: &Model, edge: &Edge) {
         ui.list_item_flat_noninteractive(
             list_item::PropertyContent::new("Parent")
                 .min_desired_width(FRAME_PROPERTY_MIN_WIDTH)
-                .value_text(model.frame_label(edge.parent)),
+                .value_fn(wrapped_frame_name(model.frame_label(edge.parent))),
         );
         ui.list_item_flat_noninteractive(
             list_item::PropertyContent::new("Child")
                 .min_desired_width(FRAME_PROPERTY_MIN_WIDTH)
-                .value_text(model.frame_label(edge.child)),
+                .value_fn(wrapped_frame_name(model.frame_label(edge.child))),
         );
         ui.list_item_flat_noninteractive(list_item::PropertyContent::new("Time").value_fn(
             |ui, _| {
@@ -803,7 +845,7 @@ fn edge_source_tooltip_ui(
 
 /// Draws the hover tooltip for a shared fork path.
 fn shared_fork_tooltip_ui(ui: &mut egui::Ui, model: &Model, parent: TransformFrameIdHash) {
-    let num_transforms = model.num_children(parent);
+    let num_transforms = model.num_child_edges(parent);
     ui.label(format!(
         "{} transform{}",
         num_transforms,

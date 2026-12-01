@@ -18,6 +18,7 @@ To learn more about transforms see [Spaces & Transforms](https://rerun.io/docs/l
 ## Can be shown in
 * [Spatial3DView](../views/spatial3d_view.md)
 * [Spatial2DView](../views/spatial2d_view.md)
+* [TransformsView](../views/transforms_view.md)
 * [DataframeView](../views/dataframe_view.md)
 * [RawDataView](../views/raw_data_view.md)
 

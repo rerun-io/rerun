@@ -275,18 +275,21 @@ You can:
 
 ## Debugging transform trees
 
-The Rerun viewer features a debugging UI for visual introspection of the 3D transform cache.
-This allows to view the tree structure of the transforms, including potentially disconnected trees, and inspect the latest stored values of each frame node or transform edge.
-The UI supports horizontal and vertical tree layout and you can filter by transform type (e.g. static or temporal).
+There are two ways to inspect the transform trees of a recording:
 
-> [!NOTE]
-> This UI is a tab in the dev panel (accessible via "Toggle dev panel" in the menu or ctrl/cmd+shift+m).
+- Visually, with the [`TransformsView`](../../reference/types/views/transforms_view.md) in the Viewer.
+- With an agent, from the built-in [agent panel](../../agents.md#agent-panel) or through the [Viewer's MCP server](../../viewer/extend/mcp.md#inspecting-transforms).
+
+The [`TransformsView`](../../reference/types/views/transforms_view.md) shows the transform graph at the current time and can be used to debug transform-related issues.
+It shows the tree structure of the transforms, including potentially disconnected trees, and lets you inspect the latest stored values of each frame node or transform edge.
+
+Add it with the "+" button in the blueprint panel, or from code with `rrb.TransformsView()`.
+Its properties choose which frames to show (implicit, named, unlinked, or all), whether to show static or temporal transforms, and whether the trees grow horizontally or vertically.
 
 <video width="100%" autoplay loop muted controls>
-    <source src="https://static.rerun.io/cc6c41138eeeabb31fb2ec988eefdcd8da446c86_transform_dev_panel_teaser.mp4" type="video/mp4" />
+    <source src="https://static.rerun.io/cf3c8c652d1d19b3ec17cc62e3d4ee51433d6984_transforms-view.mp4" type="video/mp4" />
 </video>
 
-You can also ask an agent to help debug transform trees, either from the built-in [agent panel](../../agents.md#agent-panel) or through the [Viewer's MCP server](../../viewer/extend/mcp.md#inspecting-transforms).
 Agents inspect the transform graph using `viewer_get_transform_graph`, which returns a machine-readable JSON snapshot of it, including frame connections and optional transform values.
 
 <!--

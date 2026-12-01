@@ -147,6 +147,7 @@ re_view_tensor.workspace = true
 re_view_text_document.workspace = true
 re_view_text_log.workspace = true
 re_view_time_series.workspace = true
+re_view_transforms.workspace = true
 re_viewer_context.workspace = true
 re_viewport_blueprint.workspace = true
 re_viewport.workspace = true

@@ -12,7 +12,7 @@
 /// \example archetypes/transform3d_hierarchy_frames title="Transform hierarchy with explicit frames" !api image="https://static.rerun.io/transform_hierarchy_frames/9ffb0079828f46c22e22ca55737b8a903889b412/full.png" alt="3D view of a yellow sun, a blue planet, and a gray moon, with circular orbit paths drawn around the sun and the planet"
 #[rerun::rerun_type]
 #[docs(category = "Transforms")]
-#[docs(view_types = "Spatial3DView, Spatial2DView")]
+#[docs(view_types = "Spatial3DView, Spatial2DView, TransformsView")]
 #[rerun(state = "stable")]
 #[rerun(visualizer_none)]
 #[rust(derive(PartialEq))]

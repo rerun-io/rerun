@@ -30,6 +30,7 @@ directly without needing a [`archetypes.CoordinateFrame`](https://rerun.io/docs/
 ## Can be shown in
 * [Spatial2DView](../views/spatial2d_view.md)
 * [Spatial3DView](../views/spatial3d_view.md)
+* [TransformsView](../views/transforms_view.md)
 * [DataframeView](../views/dataframe_view.md)
 * [RawDataView](../views/raw_data_view.md)
 

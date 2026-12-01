@@ -43,6 +43,7 @@
 #include "blueprint/archetypes/text_log_rows.hpp"
 #include "blueprint/archetypes/time_axis.hpp"
 #include "blueprint/archetypes/time_panel_blueprint.hpp"
+#include "blueprint/archetypes/transform_graph_options.hpp"
 #include "blueprint/archetypes/view_blueprint.hpp"
 #include "blueprint/archetypes/view_contents.hpp"
 #include "blueprint/archetypes/viewport_blueprint.hpp"

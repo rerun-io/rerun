@@ -81,6 +81,7 @@ from .views import (
     TextDocumentView as TextDocumentView,
     TextLogView as TextLogView,
     TimeSeriesView as TimeSeriesView,
+    TransformsView as TransformsView,
     WebView as WebView,
 )
 from .visualizers import VisualizableArchetype as VisualizableArchetype, Visualizer as Visualizer

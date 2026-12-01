@@ -92,6 +92,7 @@ re_view_tensor = { path = "crates/views/re_view_tensor", version = "=0.45.0-alph
 re_view_text_document = { path = "crates/views/re_view_text_document", version = "=0.45.0-alpha.1", default-features = false }
 re_view_text_log = { path = "crates/views/re_view_text_log", version = "=0.45.0-alpha.1", default-features = false }
 re_view_time_series = { path = "crates/views/re_view_time_series", version = "=0.45.0-alpha.1", default-features = false }
+re_view_transforms = { path = "crates/views/re_view_transforms", version = "=0.45.0-alpha.1", default-features = false }
 re_view_web = { path = "crates/views/re_view_web", version = "=0.45.0-alpha.1", default-features = false }
 
 # crates/panels:

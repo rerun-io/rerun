@@ -1,7 +1,8 @@
 use ahash::{HashMap, HashSet};
 use re_sdk_types::TransformFrameIdHash;
+use re_sdk_types::blueprint::components::GraphLayoutDirection;
 
-use super::{LayoutDirection, Model};
+use crate::model::Model;
 
 /// Simple tidy-tree style layout for the transform-cache graph.
 ///
@@ -18,10 +19,10 @@ use super::{LayoutDirection, Model};
 /// * `depth` is the axis that moves away from the root through child transforms.
 /// * `cross` is the sibling axis, perpendicular to `depth`, used to spread leaves and disjoint
 ///   trees.
-pub(super) struct Layout<'a> {
+pub struct Layout<'a> {
     model: &'a Model,
-    pub(super) direction: LayoutDirection,
-    pub(super) positions: HashMap<TransformFrameIdHash, egui::Pos2>,
+    pub direction: GraphLayoutDirection,
+    pub positions: HashMap<TransformFrameIdHash, egui::Pos2>,
     visited: HashSet<TransformFrameIdHash>,
 
     // Next available coordinate on the `cross` axis for a leaf or disconnected tree.
@@ -30,7 +31,7 @@ pub(super) struct Layout<'a> {
     // Total offset between adjacent node slots, including the node size.
     node_offset: egui::Vec2,
 
-    pub(super) margin: f32,
+    pub margin: f32,
 }
 
 impl<'a> Layout<'a> {
@@ -41,9 +42,9 @@ impl<'a> Layout<'a> {
     ///
     /// The same algorithm is used for horizontal and vertical output; only the final mapping of
     /// depth/cross coordinates to x/y changes.
-    pub(super) fn compute(
+    pub fn compute(
         model: &'a Model,
-        direction: LayoutDirection,
+        direction: GraphLayoutDirection,
         node_size: egui::Vec2,
     ) -> Self {
         let mut layout = Self::new(model, direction, node_size);
@@ -76,7 +77,7 @@ impl<'a> Layout<'a> {
     }
 
     /// Returns the full scene-space bounds needed to contain every laid-out node.
-    pub(super) fn content_rect(&self, node_size: egui::Vec2) -> egui::Rect {
+    pub fn content_rect(&self, node_size: egui::Vec2) -> egui::Rect {
         let max_x = self.positions.values().map(|pos| pos.x).fold(0.0, f32::max)
             + node_size.x
             + self.margin;
@@ -93,27 +94,27 @@ impl<'a> Layout<'a> {
     /// Returns the midpoint between a parent node and child node on the depth axis.
     ///
     /// Shared fork edges use this coordinate for the bus line that fans out to siblings.
-    pub(super) fn fork_depth_coordinate(
+    pub fn fork_depth_coordinate(
         &self,
         parent_pos: egui::Pos2,
         child_pos: egui::Pos2,
         node_size: egui::Vec2,
     ) -> f32 {
         match self.direction {
-            LayoutDirection::Horizontal => (parent_pos.x + node_size.x + child_pos.x) / 2.0,
-            LayoutDirection::Vertical => (parent_pos.y + node_size.y + child_pos.y) / 2.0,
+            GraphLayoutDirection::Horizontal => (parent_pos.x + node_size.x + child_pos.x) / 2.0,
+            GraphLayoutDirection::Vertical => (parent_pos.y + node_size.y + child_pos.y) / 2.0,
         }
     }
 
     /// Creates an empty layout accumulator with spacing tuned for the requested direction.
-    fn new(model: &'a Model, direction: LayoutDirection, node_size: egui::Vec2) -> Self {
+    fn new(model: &'a Model, direction: GraphLayoutDirection, node_size: egui::Vec2) -> Self {
         Self {
             model,
             direction,
             positions: Default::default(),
             visited: Default::default(),
             next_cross: Self::START_CROSS_OFFSET,
-            node_offset: direction.node_offset(node_size),
+            node_offset: node_offset(direction, node_size),
             margin: Self::MARGIN,
         }
     }
@@ -176,40 +177,38 @@ impl<'a> Layout<'a> {
         // The tree algorithm is orientation-independent: `depth` flows away from the root,
         // while `cross` spreads siblings. The final position maps those axes to x/y.
         match self.direction {
-            LayoutDirection::Horizontal => egui::pos2(depth_coordinate, cross),
-            LayoutDirection::Vertical => egui::pos2(cross, depth_coordinate),
+            GraphLayoutDirection::Horizontal => egui::pos2(depth_coordinate, cross),
+            GraphLayoutDirection::Vertical => egui::pos2(cross, depth_coordinate),
         }
     }
 
     /// Extracts the sibling-axis coordinate from a scene-space position.
     fn cross_coordinate(&self, pos: egui::Pos2) -> f32 {
         match self.direction {
-            LayoutDirection::Horizontal => pos.y,
-            LayoutDirection::Vertical => pos.x,
+            GraphLayoutDirection::Horizontal => pos.y,
+            GraphLayoutDirection::Vertical => pos.x,
         }
     }
 
     fn cross_spacing(&self) -> f32 {
         match self.direction {
-            LayoutDirection::Horizontal => self.node_offset.y,
-            LayoutDirection::Vertical => self.node_offset.x,
+            GraphLayoutDirection::Horizontal => self.node_offset.y,
+            GraphLayoutDirection::Vertical => self.node_offset.x,
         }
     }
 
     fn depth_spacing(&self) -> f32 {
         match self.direction {
-            LayoutDirection::Horizontal => self.node_offset.x,
-            LayoutDirection::Vertical => self.node_offset.y,
+            GraphLayoutDirection::Horizontal => self.node_offset.x,
+            GraphLayoutDirection::Vertical => self.node_offset.y,
         }
     }
 }
 
-impl LayoutDirection {
-    /// Total offset between nodes in one tree step, including the node size.
-    fn node_offset(self, node_size: egui::Vec2) -> egui::Vec2 {
-        match self {
-            Self::Horizontal => node_size + egui::vec2(65.0, 20.0),
-            Self::Vertical => node_size + egui::vec2(50.0, 60.0),
-        }
+/// Total offset between nodes in one tree step, including the node size.
+fn node_offset(direction: GraphLayoutDirection, node_size: egui::Vec2) -> egui::Vec2 {
+    match direction {
+        GraphLayoutDirection::Horizontal => node_size + egui::vec2(65.0, 20.0),
+        GraphLayoutDirection::Vertical => node_size + egui::vec2(50.0, 60.0),
     }
 }

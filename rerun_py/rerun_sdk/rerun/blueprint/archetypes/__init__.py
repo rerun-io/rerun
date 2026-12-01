@@ -43,6 +43,7 @@ from .text_log_format import TextLogFormat
 from .text_log_rows import TextLogRows
 from .time_axis import TimeAxis
 from .time_panel_blueprint import TimePanelBlueprint
+from .transform_graph_options import TransformGraphOptions
 from .view_blueprint import ViewBlueprint
 from .view_contents import ViewContents
 from .viewport_blueprint import ViewportBlueprint
@@ -93,6 +94,7 @@ __all__ = [
     "TextLogRows",
     "TimeAxis",
     "TimePanelBlueprint",
+    "TransformGraphOptions",
     "ViewBlueprint",
     "ViewContents",
     "ViewportBlueprint",

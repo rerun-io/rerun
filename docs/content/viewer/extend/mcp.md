@@ -69,6 +69,7 @@ A [blueprint](../inspect-recordings/recording-layout.md) describes how the Viewe
 <a id="inspecting-transforms"></a>
 
 The agent can trace how coordinate frames connect at the current time. Try “Show me how the left camera connects to the robot base”.
+It can also add a [Transforms view](../../reference/types/views/transforms_view.md) so you can see the graph yourself.
 
 <a id="component-defaults-for-a-whole-view"></a>
 

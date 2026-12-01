@@ -23,7 +23,9 @@
 /// \example archetypes/transform3d_partial_updates title="Update specific properties of a transform over time" image="https://static.rerun.io/transform3d_partial_updates/11815bebc69ae400847896372b496cdd3e9b19fb/1200w.png" alt="3D view of a tilted magenta box with red, green and blue axis arrows through it, paused midway on the log_time timeline"
 #[rerun::rerun_type]
 #[docs(category = "Transforms")]
-#[docs(view_types = "Spatial3DView, Spatial2DView: if logged above active projection")]
+#[docs(
+    view_types = "Spatial3DView, Spatial2DView: if logged above active projection, TransformsView"
+)]
 #[rerun(state = "stable")]
 #[rerun(visualizer_none)]
 #[rust(derive(PartialEq))]

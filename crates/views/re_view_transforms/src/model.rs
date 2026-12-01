@@ -1,12 +1,12 @@
 use ahash::{HashMap, HashSet};
 use re_chunk_store::{LatestAtQuery, MissingChunkReporter};
 use re_sdk_types::TransformFrameIdHash;
+use re_sdk_types::blueprint::components::TransformFrameFilter;
 use re_viewer_context::TransformDatabaseStoreCache;
 use re_viewer_context::external::re_entity_db::EntityDb;
 use re_viewer_context::external::re_tf::transform_cache_snapshot;
 
-use super::FrameVisibilityFilter;
-pub(super) use re_viewer_context::external::re_tf::transform_cache_snapshot::{
+pub use re_viewer_context::external::re_tf::transform_cache_snapshot::{
     Edge, Frame as Node, SubspaceKind,
 };
 
@@ -15,43 +15,41 @@ pub(super) use re_viewer_context::external::re_tf::transform_cache_snapshot::{
 /// The wrapper adds only the derived graph lookups needed for layout, hover highlighting, and
 /// tooltip labels.
 #[derive(Debug, Clone)]
-pub(super) struct Model {
+pub struct Model {
     /// Visible transform-cache snapshot.
-    pub(super) snapshot: transform_cache_snapshot::Snapshot,
+    pub snapshot: transform_cache_snapshot::Snapshot,
 
     /// Edge indices grouped by parent frame for layout and shared-fork drawing.
-    pub(super) edge_indices_by_parent: HashMap<TransformFrameIdHash, Vec<usize>>,
+    pub edge_indices_by_parent: HashMap<TransformFrameIdHash, Vec<usize>>,
 
     /// Edge indices grouped by child frame for root detection and ancestor traversal.
-    pub(super) edge_indices_by_child: HashMap<TransformFrameIdHash, Vec<usize>>,
+    pub edge_indices_by_child: HashMap<TransformFrameIdHash, Vec<usize>>,
 
     /// Node indices keyed by frame id for label lookups without duplicating labels.
     node_indices_by_id: HashMap<TransformFrameIdHash, usize>,
 
-    pub(super) any_missing_chunks: bool,
+    pub any_missing_chunks: bool,
 }
 
 /// Returns whether a frame is derived from an entity path.
-pub(super) fn is_implicit_frame(frame: &Node) -> bool {
+pub fn is_implicit_frame(frame: &Node) -> bool {
     frame.kind == transform_cache_snapshot::FrameKind::EntityPath
 }
 
 /// Filters used while building a transform-cache display model.
-#[derive(Debug, Clone, Copy)]
-pub(super) struct ModelFilter {
-    pub(super) frame_filter: FrameVisibilityFilter,
-    pub(super) edge_filter: transform_cache_snapshot::EdgeFilter,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ModelFilter {
+    pub frame_filter: TransformFrameFilter,
+    pub edge_filter: transform_cache_snapshot::EdgeFilter,
 }
 
 impl ModelFilter {
     fn snapshot_filter(self) -> transform_cache_snapshot::SnapshotFilter {
         transform_cache_snapshot::SnapshotFilter {
             frames: match self.frame_filter {
-                FrameVisibilityFilter::All => transform_cache_snapshot::FrameFilter::All,
-                FrameVisibilityFilter::Implicit => {
-                    transform_cache_snapshot::FrameFilter::EntityPath
-                }
-                FrameVisibilityFilter::Named | FrameVisibilityFilter::Unlinked => {
+                TransformFrameFilter::All => transform_cache_snapshot::FrameFilter::All,
+                TransformFrameFilter::Implicit => transform_cache_snapshot::FrameFilter::EntityPath,
+                TransformFrameFilter::Named | TransformFrameFilter::Unlinked => {
                     transform_cache_snapshot::FrameFilter::Named
                 }
             },
@@ -62,16 +60,16 @@ impl ModelFilter {
     fn shows_node(self, node: &Node) -> bool {
         let is_implicit = is_implicit_frame(node);
         match self.frame_filter {
-            FrameVisibilityFilter::All => true,
-            FrameVisibilityFilter::Implicit => is_implicit,
-            FrameVisibilityFilter::Named => !is_implicit && node.has_transform,
-            FrameVisibilityFilter::Unlinked => !is_implicit && !node.has_transform,
+            TransformFrameFilter::All => true,
+            TransformFrameFilter::Implicit => is_implicit,
+            TransformFrameFilter::Named => !is_implicit && node.has_transform,
+            TransformFrameFilter::Unlinked => !is_implicit && !node.has_transform,
         }
     }
 }
 
 /// Builds a display model from the transform cache at one latest-at time.
-pub(super) fn build_transform_cache_model(
+pub fn build_transform_cache_model(
     recording: &EntityDb,
     cache: &mut TransformDatabaseStoreCache,
     query: &LatestAtQuery,
@@ -164,7 +162,7 @@ impl Model {
     }
 
     /// Returns the user-facing label for a frame id.
-    pub(super) fn frame_label(&self, frame: TransformFrameIdHash) -> &str {
+    pub fn frame_label(&self, frame: TransformFrameIdHash) -> &str {
         self.node_indices_by_id
             .get(&frame)
             .and_then(|&node_index| self.snapshot.frames.get(node_index))
@@ -172,7 +170,7 @@ impl Model {
     }
 
     /// Returns a stable sort key for root ordering.
-    pub(super) fn sort_key(&self, frame: TransformFrameIdHash) -> &str {
+    pub fn sort_key(&self, frame: TransformFrameIdHash) -> &str {
         self.node_indices_by_id
             .get(&frame)
             .and_then(|&node_index| self.snapshot.frames.get(node_index))
@@ -180,19 +178,30 @@ impl Model {
     }
 
     /// Returns true when an edge leaves a parent through a shared fork path.
-    pub(super) fn edge_starts_at_shared_fork(&self, edge: &Edge) -> bool {
-        self.edge_indices_by_parent
-            .get(&edge.parent)
-            .is_some_and(|children| children.len() > 1)
+    pub fn edge_starts_at_shared_fork(&self, edge: &Edge) -> bool {
+        self.num_children(edge.parent) > 1
     }
 
-    /// Returns the number of visible child transforms for a frame.
-    pub(super) fn num_children(&self, frame: TransformFrameIdHash) -> usize {
+    /// Returns the number of visible child frames of a frame.
+    ///
+    /// A child can be connected by several edges, e.g. a transform and a pinhole.
+    pub fn num_children(&self, frame: TransformFrameIdHash) -> usize {
+        self.edge_indices_by_parent
+            .get(&frame)
+            .into_iter()
+            .flatten()
+            .map(|&edge_index| self.snapshot.edges[edge_index].child)
+            .collect::<HashSet<_>>()
+            .len()
+    }
+
+    /// Returns the number of visible edges leaving a frame.
+    pub fn num_child_edges(&self, frame: TransformFrameIdHash) -> usize {
         self.edge_indices_by_parent.get(&frame).map_or(0, Vec::len)
     }
 
     /// Collects all visible ancestors of a frame and the edges on the path to them.
-    pub(super) fn path_to_roots(
+    pub fn path_to_roots(
         &self,
         frame: TransformFrameIdHash,
     ) -> (HashSet<TransformFrameIdHash>, HashSet<usize>) {
@@ -200,15 +209,6 @@ impl Model {
         let mut edge_indices = HashSet::default();
         self.collect_path_to_roots(frame, &mut ancestors, &mut edge_indices);
         (ancestors, edge_indices)
-    }
-
-    /// Counts visible root components in the graph.
-    pub(super) fn num_trees(&self) -> usize {
-        self.snapshot
-            .frames
-            .iter()
-            .filter(|node| !self.edge_indices_by_child.contains_key(&node.id))
-            .count()
     }
 
     /// Recursively collects root paths while protecting against cycles.

@@ -302,6 +302,9 @@ pub mod viewer_control_request {
         /// there are multiple disconnected trees with named frames.
         /// Inspect potential roots to use as target frames and use your structured question tool to
         /// clarify with the user if there are ambiguities.
+        ///
+        /// The `Transforms` view shows this graph visually. If the blueprint has none yet,
+        /// recommend that the user adds one for visual debugging.
         #[prost(message, tag = "15")]
         GetTransformGraph(super::GetTransformGraphRequest),
         /// Describe the assets of a dataset on a server: the entities of each asset and the components
