@@ -52,7 +52,7 @@ url.workspace = true
 [dev-dependencies]
 re_build_info.workspace = true
 re_redap_tests.workspace = true
-re_server.workspace = true
+re_db_local.workspace = true
 
 insta = { workspace = true, features = ["json"] }
 tempfile.workspace = true

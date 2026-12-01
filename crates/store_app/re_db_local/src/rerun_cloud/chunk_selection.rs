@@ -224,7 +224,7 @@ pub fn select_chunks(
 /// Encodes one store's `FindChunks` candidates as a [`ChunkCandidatesDataframe`] batch.
 ///
 /// `chunk_timeline_start` is the chunk's minimum on `timeline`, or null if it is static or lacks
-/// that timeline. Both direct-URL columns are always null: the OSS server returns no direct URLs.
+/// that timeline. Both direct-URL columns are always null: Rerun DB Local returns no direct URLs.
 pub fn encode_candidates(
     chunks: &[SelectedChunk],
     timeline: Option<&TimelineName>,
@@ -261,7 +261,7 @@ pub fn encode_candidates(
         chunk_entity_paths.push(meta.entity_path.clone());
         chunk_is_static.push(meta.is_static);
         chunk_byte_lens.push(meta.byte_size);
-        // OSS server stores decoded data, so compressed == uncompressed.
+        // Rerun DB Local stores decoded data, so compressed == uncompressed.
         chunk_byte_sizes_uncompressed.push(Some(meta.byte_size));
 
         let start = if meta.is_static {

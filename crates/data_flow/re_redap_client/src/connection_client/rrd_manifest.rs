@@ -16,8 +16,8 @@ use crate::{ApiError, ApiErrorKind, ApiResponseStream, ApiResult, TraceId};
 
 #[cfg(any(target_arch = "wasm32", test))]
 const BUCKET_CORS_FIX: &str = "Fix: add the Web Viewer's origin to the bucket's allowed CORS origins \
-    (see https://rerun.io/docs/catalog/hub/bucket-configuration#cors). \
-    If you opened the dataset from another site, opening it in the Web Viewer of your Rerun Hub \
+    (see https://rerun.io/docs/catalog/rerun-db/bucket-configuration#cors). \
+    If you opened the dataset from another site, opening it in the Web Viewer of your Rerun DB \
     may also work.";
 
 /// Checks that a `Content-Range` value describes the exact inclusive byte range expected by the
@@ -288,7 +288,7 @@ fn after_direct_read_failed(
 
     let message = re_error::StructuredError::from_summary(format!(
         "Failed to read the RRD manifest directly from the bucket ({}), \
-         and then through Rerun Hub",
+         and then through Rerun DB",
         bucket_cors_question(web_viewer_origin)
     ))
     .with_detail(previous_summary)
@@ -315,7 +315,7 @@ where
     /// The server may answer with manifest keys instead of inline manifests, in which case each
     /// part is fetched directly from the object store. In a browser that direct fetch only works
     /// when the bucket has a CORS configuration that allows it (see
-    /// <https://rerun.io/docs/catalog/hub/bucket-configuration#cors>), so wasm clients fall back to
+    /// <https://rerun.io/docs/catalog/rerun-db/bucket-configuration#cors>), so wasm clients fall back to
     /// server-provided manifests when the first part fails.
     #[tracing::instrument(level = "info", skip_all)]
     pub async fn get_rrd_manifest_stream(
@@ -531,7 +531,7 @@ mod tests {
             Some(
                 "Failed to read the RRD manifest directly from the bucket \
                  (is `https://rerun.io` missing from the bucket's CORS configuration?), \
-                 and then through Rerun Hub: \
+                 and then through Rerun DB: \
                  Error, encoded message length too large: found 15548167 bytes, the limit is: 8388608 bytes (OutOfRange)"
             )
         );

@@ -7,7 +7,7 @@ type: breaking
 ### Registering an RRD with several recordings registers only the first one
 
 An RRD file can hold several recordings.
-When such a file is registered with a dataset, the open-source server (`rerun server`, `rr.server.Server`) now registers only the first recording written to the file, as Rerun Hub already does.
+When such a file is registered with a dataset, Rerun DB Local (`rerun server`, `rr.server.Server`) now registers only the first recording written to the file, as Rerun DB already does.
 It used to register every recording, each as its own segment.
 The server logs a warning when it leaves recordings out.
 For a file written by `rerun rrd merge`, which recording comes first is unspecified.

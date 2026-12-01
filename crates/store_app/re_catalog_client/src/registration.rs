@@ -354,7 +354,7 @@ pub fn check_segment_id_override(connection: &re_redap_client::Connection) -> Ap
         Err(ApiError::unimplemented(
             connection.origin(),
             "this server does not support setting the segment id of a registered recording; \
-             it requires Rerun 0.44 or Rerun Hub 0.21 or later",
+             it requires Rerun 0.44 or Rerun DB 0.21 or later",
         ))
     }
 }
@@ -370,7 +370,7 @@ fn check_server_level_for_store_id(connection: &re_redap_client::Connection) -> 
         Err(ApiError::unimplemented(
             connection.origin(),
             "this server does not support choosing which store of a file to register; \
-             it requires Rerun 0.45 or Rerun Hub 0.21 or later",
+             it requires Rerun 0.45 or Rerun DB 0.21 or later",
         ))
     }
 }

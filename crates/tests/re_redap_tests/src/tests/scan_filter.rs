@@ -1,6 +1,6 @@
 //! End-to-end coverage for segment-ID scan hints on `ScanSegmentTable` and
 //! `ScanDatasetManifest`, and layer-name scan hints on `ScanDatasetManifest`.
-//! Runs against both the OSS server (`re_server`) and the cloud frontend.
+//! Runs against both Rerun DB Local (`re_db_local`) and the cloud frontend.
 
 use std::collections::BTreeSet;
 

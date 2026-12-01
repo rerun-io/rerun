@@ -85,11 +85,12 @@ fn is_relevant(target: &str, level: re_log::Level) -> bool {
         return false;
     }
 
-    // There is often an overlap between the info messages from`re_server`
+    // There is often an overlap between the info messages from`re_db_local`
     // and the viewer. Since the viewer usually has more context it is better
-    // suited to inform the user. We suppress info messages from `re_server`
+    // suited to inform the user. We suppress info messages from `re_db_local`
     // to avoid spamming.
-    if level == re_log::Level::INFO && (target == "re_server" || target.starts_with("re_server::"))
+    if level == re_log::Level::INFO
+        && (target == "re_db_local" || target.starts_with("re_db_local::"))
     {
         return false;
     }

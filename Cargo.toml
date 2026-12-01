@@ -125,7 +125,7 @@ re_dataframe = { path = "crates/store_app/re_dataframe", version = "=0.45.0-alph
 re_datafusion = { path = "crates/store_app/re_datafusion", version = "=0.45.0-alpha.1", default-features = false }
 re_entity_db = { path = "crates/store_app/re_entity_db", version = "=0.45.0-alpha.1", default-features = false }
 re_query = { path = "crates/store_app/re_query", version = "=0.45.0-alpha.1", default-features = false }
-re_server = { path = "crates/store_app/re_server", version = "=0.45.0-alpha.1", default-features = false }
+re_db_local = { path = "crates/store_app/re_db_local", version = "=0.45.0-alpha.1", default-features = false }
 re_tf = { path = "crates/store_app/re_tf", version = "=0.45.0-alpha.1", default-features = false }
 
 # crates/data_flow:
@@ -696,13 +696,13 @@ debug = false
 "re_renderer".debug = true
 "re_renderer_examples".debug = true
 "re_renderer_tests".debug = true
+"re_db_local".debug = true
 "re_rerun_mcp".debug = true
 "re_ros_msg".debug = true
 "re_rvl".debug = true
 "re_sdk".debug = true
 "re_sdk_types".debug = true
 "re_selection_panel".debug = true
-"re_server".debug = true
 "re_sorbet".debug = true
 "re_span".debug = true
 "re_string_interner".debug = true

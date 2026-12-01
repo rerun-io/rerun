@@ -18,7 +18,7 @@ sample_video_path = (
 server = rr.server.Server(datasets={"video_dataset": sample_video_path})
 CATALOG_URL = server.url()
 client = rr.catalog.CatalogClient(CATALOG_URL)
-# On Rerun Hub, connect to your Hub instead:
+# On Rerun DB, connect to your deployment instead:
 # client = rr.catalog.CatalogClient("rerun://api.<stack>.cloud.rerun.io")
 dataset = client.get_dataset(name="video_dataset")
 df = dataset.filter_contents([
@@ -53,7 +53,7 @@ with rr.RecordingStream("rerun_example_layer", recording_id=segment_id) as rec:
     rec.set_time("log_time", timestamp=second_to_last_timestamp)
     rec.log("/events", rr.AnyValues(flag=True))
 
-# On Rerun Hub, register from object storage:
+# On Rerun DB, register from object storage:
 # dataset.register(["s3://bucket/events.rrd"], layer_name="event_layer")
 dataset.register([Path(RRD_PATH).as_uri()], layer_name="event_layer")
 

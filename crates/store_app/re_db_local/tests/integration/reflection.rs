@@ -7,7 +7,7 @@ use tonic_reflection::pb::v1::server_reflection_response::MessageResponse;
 
 #[tokio::test(flavor = "multi_thread")]
 async fn lists_services_through_reflection() {
-    let handle = re_server::Args {
+    let handle = re_db_local::Args {
         host: "127.0.0.1".into(),
         port: 0,
         ..Default::default()

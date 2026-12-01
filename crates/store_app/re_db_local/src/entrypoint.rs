@@ -147,7 +147,7 @@ impl Args {
                     }
                     _ => {
                         _ = table;
-                        anyhow::bail!("re_server was not compiled with the 'lance' feature");
+                        anyhow::bail!("re_db_local was not compiled with the 'lance' feature");
                     }
                 }
             }

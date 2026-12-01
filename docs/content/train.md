@@ -6,9 +6,9 @@ description: Feed catalog recordings into training pipelines via export or PyTor
 
 A Rerun [catalog](catalog/catalog-object-model.md) can feed training pipelines two ways: export recordings to a standard format, or stream them directly into a PyTorch `DataLoader`.
 
-The examples in this section use the local open-source server.
-They also run against [Rerun Hub](catalog/hub.md), our commercial managed offering for production deployments, which offers a higher-performance backend for large-scale training. <!-- TODO(RR-6462): update this Rerun Hub description to the new branding -->
-See [Run the examples on Hub](catalog/hub.md#run-the-examples-on-hub).
+The examples in this section use Rerun DB Local.
+They also run against [Rerun DB](catalog/rerun-db.md), our commercial managed offering for production deployments, which offers a higher-performance backend for large-scale training. <!-- TODO(RR-6462): update this Rerun DB description to the new branding -->
+See [Run the examples on Rerun DB](catalog/rerun-db.md#run-the-examples-on-rerun-db).
 
 ## Export to a training format
 

@@ -8,14 +8,14 @@ When experimenting with new features it's often practical to work with a subset 
 A sub-dataset references the same underlying RRD files so no data is copied.
 
 > [!NOTE]
-> The examples on this page use a local open-source server and also run on [Rerun Hub](hub.md) ([how to switch](hub.md#run-the-examples-on-hub)).
+> The examples on this page use Rerun DB Local and also run on [Rerun DB](rerun-db.md) ([how to switch](rerun-db.md#run-the-examples-on-rerun-db)).
 
 The dependencies in this example are contained in `rerun-sdk[all]`.
 
 ## Setup
 
 Simplified setup to launch the local server for demonstration.
-In practice you'll connect to your catalog server, such as Rerun Hub.
+In practice you'll connect to your catalog server, such as Rerun DB.
 
 snippet: howto/sub_dataset[setup]
 

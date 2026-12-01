@@ -8,14 +8,14 @@ This example summarizes a dataset with a query and stores the result in a [catal
 It then reads the table back in a later session, joins it with the dataset, and updates it.
 
 > [!NOTE]
-> The examples on this page use a local open-source server and also run on [Rerun Hub](hub.md) ([how to switch](hub.md#run-the-examples-on-hub)).
+> The examples on this page use Rerun DB Local and also run on [Rerun DB](rerun-db.md) ([how to switch](rerun-db.md#run-the-examples-on-rerun-db)).
 
 The dependencies in this example are contained in `rerun-sdk[all]`.
 
 ## Connect to a dataset
 
 This example starts a local server with a sample dataset.
-In practice, connect a `CatalogClient` to your Rerun Hub instance or another catalog server.
+In practice, connect a `CatalogClient` to your Rerun DB instance or another catalog server.
 
 snippet: howto/catalog_tables[setup]
 
@@ -37,7 +37,7 @@ This example marks `rerun_segment_id` as the table index only to support the ups
 snippet: howto/catalog_tables[store_result]
 
 The example passes `url` to choose where the local server stores the table.
-See [Create a table](catalog-tables.md#create-a-table) for where a table goes without it, and on Rerun Hub.
+See [Create a table](catalog-tables.md#create-a-table) for where a table goes without it, and on Rerun DB.
 
 ## Access the table later
 

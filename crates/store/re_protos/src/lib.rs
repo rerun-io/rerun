@@ -130,8 +130,8 @@ pub mod cloud {
             pub const PER_SEGMENT_INDEX_VALUES: &str = "per_segment_index_values";
 
             /// Returns the full list of features this build of the server
-            /// natively supports. Used by both OSS `re_server` and the
-            /// Rerun Hub frontend to populate `VersionResponse.features`.
+            /// natively supports. Used by both Rerun DB Local and the
+            /// Rerun DB frontend to populate `VersionResponse.features`.
             pub fn all_supported_features() -> Vec<String> {
                 vec![PER_SEGMENT_INDEX_VALUES.to_owned()]
             }

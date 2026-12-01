@@ -6,7 +6,7 @@ Ask about the user's data and operation in plain words, choose between chunk pro
 
 Ask only what the context doesn't already answer.
 
-1. Where is the dataset: RRD files on this machine, or a catalog such as Rerun Hub?
+1. Where is the dataset: RRD files on this machine, or a catalog such as Rerun DB?
    The answer decides how to open the data and where to save the new layer.
    It does not decide whether to use chunk processing or a dataframe query.
 2. Can each output value be computed from one sample alone?

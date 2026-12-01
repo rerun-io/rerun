@@ -263,7 +263,7 @@ pub enum SystemCommand {
         email: String,
     },
 
-    /// Logout from Rerun Hub
+    /// Logout from Rerun DB
     Logout,
 
     /// Save a screenshot to a file.

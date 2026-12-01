@@ -34,7 +34,7 @@ Experiment trackers such as MLflow or Weights & Biases need nothing special: sto
 ## Give each user a link to a catalog server
 
 If you have many recordings, or want users to browse and query them, put them on a catalog server and link to each recording (segment) there.
-The open-source [`rerun server`](../../catalog/oss-server.md) serves a directory of `.rrd` files; [Rerun Hub](../../catalog/hub.md) is the managed version.
+The open-source [`rerun server`](../../catalog/rerun-db-local.md) serves a directory of `.rrd` files; [Rerun DB](../../catalog/rerun-db.md) is the managed version.
 
 [Generate segment URLs in dataframes](../../query-and-transform/dataframes/segment_url.md) shows how to create a link per segment.
 Put the segment URL, URL-encoded, in the `url` parameter of the web Viewer page.

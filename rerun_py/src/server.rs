@@ -4,11 +4,11 @@ use pyo3::types::{
     PyStringMethods as _,
 };
 use pyo3::{Bound, PyResult, Python, pyclass, pymethods};
-use re_server::{self, Args as ServerArgs, NamedPathCollection};
+use re_db_local::{self, Args as ServerArgs, NamedPathCollection};
 
 #[pyclass(name = "_ServerInternal", module = "rerun_bindings.rerun_bindings")]
 pub struct PyServerInternal {
-    handle: Option<re_server::ServerHandle>,
+    handle: Option<re_db_local::ServerHandle>,
     host: std::net::IpAddr,
     url: String,
 }
@@ -116,13 +116,13 @@ impl PyServerInternal {
     }
 }
 
-fn extract_named_paths(dict: &Bound<'_, PyDict>) -> Vec<re_server::NamedPath> {
+fn extract_named_paths(dict: &Bound<'_, PyDict>) -> Vec<re_db_local::NamedPath> {
     dict.iter()
         .filter_map(|(k, v)| {
             let name = k.cast::<PyString>().ok()?;
             let path = v.extract::<&str>().ok()?;
 
-            Some(re_server::NamedPath {
+            Some(re_db_local::NamedPath {
                 name: Some(name.to_string_lossy().to_string()),
                 path: std::path::PathBuf::from(path),
             })

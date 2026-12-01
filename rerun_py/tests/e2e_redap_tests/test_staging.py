@@ -99,7 +99,7 @@ def test_stage_with_forced_upload_method(
 @pytest.mark.requires_write_access_grants
 @pytest.mark.parametrize(
     "known_size",
-    # S3 rejects chunked PUT bodies; only the OSS server accepts unknown-size single requests.
+    # S3 rejects chunked PUT bodies; only Rerun DB Local accepts unknown-size single requests.
     [True, pytest.param(False, marks=pytest.mark.local_only)],
     ids=["known-size", "unknown-size"],
 )

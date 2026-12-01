@@ -4,23 +4,23 @@ order: 0
 description: Configure your data bucket for direct Web Viewer reads and for uploads
 ---
 
-Rerun Hub reads data directly from your bucket, and clients upload to it.
+Rerun DB reads data directly from your bucket, and clients upload to it.
 This page lists the bucket settings these features need.
 
 ## CORS
 
-When connected to a Rerun Hub deployment, the Viewer can receive presigned URLs that point straight at the data bucket instead of at the server.
+When connected to a Rerun DB deployment, the Viewer can receive presigned URLs that point straight at the data bucket instead of at the server.
 Native clients (the desktop Viewer, SDKs) can always use these URLs.
 The Web Viewer runs in a browser, so the browser's same-origin policy blocks it from reading the bucket directly, unless the bucket opts in through CORS.
 
-Without CORS, the Web Viewer still works: it falls back to reading through Rerun Hub.
-Data then always flows through an extra hop, subject to any size limits Rerun Hub imposes (e.g., a maximum stream-item size).
+Without CORS, the Web Viewer still works: it falls back to reading through Rerun DB.
+Data then always flows through an extra hop, subject to any size limits Rerun DB imposes (e.g., a maximum stream-item size).
 
 ### What to configure
 
 The typical setup: the data lives in a customer-owned S3 bucket, and the Web Viewer runs at one of these origins:
 
-* `https://<stack>.cloud.rerun.io`, the Web Viewer of your Rerun Hub.
+* `https://<stack>.cloud.rerun.io`, the Web Viewer of your Rerun DB.
 * `https://rerun.io`, for `https://rerun.io/viewer?url=rerun://…` links.
 * `https://app.rerun.io`, if you [embed](../../viewer/integrations/embed-web.md) `app.rerun.io` in an `<iframe>`.
 * The origin of any Web Viewer you host yourself.
@@ -66,7 +66,7 @@ Expose `ETag` (`"ExposeHeaders": ["ETag"]` in S3) so the client can read each pa
 Without this, a part can upload successfully while the browser hides the receipt needed for completion.
 For both single-request and multipart uploads, extend the example above with `"AllowedMethods": ["GET", "HEAD", "PUT"]` and `"AllowedHeaders": ["Range", "If-Match", "If-None-Match"]`.
 Keep the existing exposed headers, including `ETag`.
-Upload failures do not fall back through Rerun Hub; the client aborts the multipart session when possible.
+Upload failures do not fall back through Rerun DB; the client aborts the multipart session when possible.
 
 ### Verifying
 

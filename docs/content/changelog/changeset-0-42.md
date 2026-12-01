@@ -54,8 +54,8 @@ The archetype and data type of each component can be shown as extra columns.
 - **Clickable catalog folder breadcrumbs**: Catalog folders can now be navigated with clickable breadcrumbs.
 - **Copy link to catalog folder and table**: Right-click a catalog folder or table in the recording panel to copy a link to it. Folders can also copy their name.
 - **Merge repeated notifications**: Repeats of the same notification merge into one, which shows how many times it happened and keeps the details of each occurrence.
-- **`Layer.schema()`**: `dataset.layer(name).schema()` returns the schema of one layer, merged across the segments that contain it. It requires a server running Rerun 0.41 or Rerun Hub 0.20 or later.
-- **`DatasetSelection.info()`**: `DatasetSelection.info()` summarizes a selection like `DatasetEntry.info()` does for a whole dataset. For a selection with a segment filter, this requires a server running Rerun 0.41 or Rerun Hub 0.20 or later.
+- **`Layer.schema()`**: `dataset.layer(name).schema()` returns the schema of one layer, merged across the segments that contain it. It requires a server running Rerun 0.41 or Rerun DB 0.20 or later.
+- **`DatasetSelection.info()`**: `DatasetSelection.info()` summarizes a selection like `DatasetEntry.info()` does for a whole dataset. For a selection with a segment filter, this requires a server running Rerun 0.41 or Rerun DB 0.20 or later.
 - **CORS allows rerun.io subdomains by default**: The gRPC server and proxy now accept browser connections from all `rerun.io` subdomains by default, so the web viewer on `app.rerun.io` can connect to a local `serve_grpc` without `--cors-allow-origin`.
 
 ## Breaking changes
@@ -64,7 +64,7 @@ The archetype and data type of each component can be shown as extra columns.
 
 The schema of a selection with a segment filter now holds only the columns of the selected segments.
 Previously, it held the columns of every segment of the dataset.
-A segment filter requires a server running Rerun 0.41 or Rerun Hub 0.20 or later, and older servers raise an error.
+A segment filter requires a server running Rerun 0.41 or Rerun DB 0.20 or later, and older servers raise an error.
 
 #### Migration
 

@@ -70,22 +70,22 @@ Registering the URDF layer under `layer_name="base"` silently shadows the base l
 
 ### S3-compatible storage outside AWS
 
-A Rerun Hub can read RRDs from S3-compatible providers other than AWS, such as Cloudflare R2, Hugging Face, or MinIO.
-Each such store is configured on the Hub deployment under a name, which every registration of a file in that store must pass as `object_store_config`:
+A Rerun DB can read RRDs from S3-compatible providers other than AWS, such as Cloudflare R2, Hugging Face, or MinIO.
+Each such store is configured on the Rerun DB deployment under a name, which every registration of a file in that store must pass as `object_store_config`:
 
 ```python
 dataset.register(
     ["s3://my-bucket/episodes/ep_000.rrd"],
     layer_name="base",
     on_duplicate=OnDuplicateSegmentLayer.REPLACE,
-    object_store_config="r2",  # the store's name on the Hub deployment
+    object_store_config="r2",  # the store's name on the Rerun DB deployment
 ).wait()
 ```
 
 - **The URI keeps the `s3://bucket/key` form.** The named config supplies the provider's endpoint and credentials.
   Without `object_store_config`, the server resolves the URI against AWS S3 and fails to read the file.
 - **Every register method takes it.** `register_prefix`, `register_blueprint`, and `register_asset` accept the same keyword; pass it whenever the `.rrd` or `.rbl` lives in that store.
-- **The name comes from the deployment.** The SDK cannot list the configured stores, so ask the user (or whoever set up the Hub) for it rather than guessing.
+- **The name comes from the deployment.** The SDK cannot list the configured stores, so ask the user (or whoever set up Rerun DB) for it rather than guessing.
 - **Staging does not take it yet.** `client.stage` uploads to the server's default staging storage, so register the URI it returns without `object_store_config`.
 
 ### Staging files
@@ -96,7 +96,7 @@ Staging puts a local file in the catalog's storage so the server can register it
   The server must also support staging; otherwise the call raises `RuntimeError`.
 - Earlier versions: copy the file to a bucket the server can read with the storage provider's tools (e.g. `aws s3 cp`) and register its `s3://…` URI.
 
-Use a key that is unique to the segment and layer, since Rerun Hub may overwrite an object that has the same key.
+Use a key that is unique to the segment and layer, since Rerun DB may overwrite an object that has the same key.
 
 ### Registering a prefix
 
@@ -116,7 +116,7 @@ Past about 50,000 files, list the URIs yourself and call `register` in batches o
 
 When distributed workers each write one segment's layer (see `post-processing.md`), each worker can register its own file right after staging it with a single-URI `register` call and `REPLACE`, so a retried worker stays idempotent.
 
-> **Caution:** Concurrent registrations are still improving; too many at once may slow down Rerun Hub.
+> **Caution:** Concurrent registrations are still improving; too many at once may slow down Rerun DB.
 > For a large-scale run, let the workers only write and stage.
 > Once all workers are done, aggregate the staged URIs and register them at once as described in [Registering a prefix](#registering-a-prefix).
 

@@ -515,7 +515,7 @@ def ros() -> Diagram:
     d.node(304, 280, 72, NH, ".RRD", "page", dashed=True)
 
     d.node(496, 72, 184, NH, "Viewer")
-    d.node(496, 144, 184, 56, "Catalog server\n~or Rerun Hub", "cyl")
+    d.node(496, 144, 184, 56, "Rerun DB Local\n~or Rerun DB", "cyl")
     d.node(496, 232, 88, NH, "Queries")
     d.node(592, 232, 88, NH, "Training")
     d.arrow([(384, 92), (496, 92)], "load")
@@ -541,7 +541,7 @@ def lerobot() -> Diagram:
     d.arrow([(152, 148), (256, 148)], "import")
 
     d.node(480, 12, 200, NH, "Viewer")
-    d.node(480, 92, 200, 72, "Catalog server\n~or Rerun Hub", "cyl")
+    d.node(480, 92, 200, 72, "Rerun DB Local\n~or Rerun DB", "cyl")
     d.node(480, 200, 88, NH, "Queries")
     d.node(576, 200, 104, NH, "Dataloader")
     d.node(576, 280, 104, NH, "Training")

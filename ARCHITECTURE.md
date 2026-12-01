@@ -219,9 +219,9 @@ A sibling of `crates/views`: neither depends on the other.
 | re_catalog_tools  | Rerun catalog operations as tools for LLM agents. |
 | re_dataframe      | High-level query APIs                             |
 | re_datafusion     | High-level query APIs                             |
+| re_db_local       | An ephemeral local Rerun catalog server           |
 | re_entity_db      | In-memory storage of Rerun entities               |
 | re_query          | High-level query APIs                             |
-| re_server         | An ephemeral local Rerun catalog server           |
 | re_tf             | Rerun spatial transform processing                |
 
 ### Data flow

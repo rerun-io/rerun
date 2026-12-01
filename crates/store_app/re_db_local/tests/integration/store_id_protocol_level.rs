@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use re_catalog_client::CatalogClient;
+use re_db_local::{RerunCloudHandlerBuilder, ServerBuilder};
 use re_log_types::EntityPath;
 use re_protos::EntryName;
 use re_protos::cloud::v1alpha1::ext::DataSource;
@@ -14,7 +15,6 @@ use re_protos::cloud::v1alpha1::rerun_cloud_service_server::RerunCloudServiceSer
 use re_protos::common::v1alpha1::ext::{IfDuplicateBehavior, SegmentId};
 use re_protos::protocol_level::ProtocolLevel;
 use re_redap_client::{ApiErrorKind, Connection, ConnectionRegistry};
-use re_server::{RerunCloudHandlerBuilder, ServerBuilder};
 
 /// Writes an RRD of two stores that share a recording id to `dir`, and returns a data source that
 /// names the second one.
@@ -50,7 +50,7 @@ async fn client_refuses_to_name_a_store_to_a_server_below_the_level() {
         Connection::from_service(
             origin.clone(),
             Arc::new(handler),
-            re_server::capabilities(),
+            re_db_local::capabilities(),
             ProtocolLevel::CHUNK_SEGMENT_FROM_REQUEST,
         ),
         dir.path().to_path_buf(),

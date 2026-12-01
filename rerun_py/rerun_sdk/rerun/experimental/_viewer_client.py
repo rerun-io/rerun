@@ -824,7 +824,7 @@ class ViewerClient:
 
         """
         # TODO(RR-3481): we should be able to stream multiple record batches instead of having to merge to one. This
-        # requires changing the grpc protocol though, or rolling a OSS server sidecar to the Viewer.
+        # requires changing the grpc protocol though, or rolling a Rerun DB Local sidecar to the Viewer.
         self._internal.send_table(name, to_record_batch(table))
 
     def close(

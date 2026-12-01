@@ -149,7 +149,7 @@ impl IntroItem {
                     }
                 }
                 Self::CloudLoginItem => {
-                    self.header(ui, "Rerun Hub");
+                    self.header(ui, "Rerun DB");
                     ui.add_space(11.0);
                     ui.label(
                         RichText::new(

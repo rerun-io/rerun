@@ -518,7 +518,7 @@ impl Dataset {
     fn enforce_limits(&self, segment_id: &SegmentId, source: &Source) -> Result<(), Error> {
         let limits = self.dataset_kind.limits();
 
-        // Every segment layer takes a slot, as on Rerun Hub, where the limit counts the rows of
+        // Every segment layer takes a slot, as on Rerun DB, where the limit counts the rows of
         // the dataset manifest. Re-registering a layer that already has one is free.
         if let Some(max) = limits.max_segment_count
             && !self
@@ -540,7 +540,7 @@ impl Dataset {
             }
         }
 
-        // The checks here match Rerun Hub, which applies them during the registration task.
+        // The checks here match Rerun DB, which applies them during the registration task.
         // `register_with_dataset` reports each rejection as that segment's failed task.
         if limits.static_chunks_only && source.has_temporal_chunks() {
             return Err(Error::SegmentRejected(format!(

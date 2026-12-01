@@ -10,7 +10,7 @@ Robotic and sensor data is inherently messy:
 - Multiple timelines coexist: wall clock time, frame numbers, sensor ticks, etc.
 
 > [!NOTE]
-> The examples on this page use a local open-source server and also run on [Rerun Hub](../../catalog/hub.md) ([how to switch](../../catalog/hub.md#run-the-examples-on-hub)).
+> The examples on this page use Rerun DB Local and also run on [Rerun DB](../../catalog/rerun-db.md) ([how to switch](../../catalog/rerun-db.md#run-the-examples-on-rerun-db)).
 
 Machine learning workloads, on the other hand, rely on aligned rows where each row represents one sample, with a consistent schema and a single index.
 
@@ -35,7 +35,7 @@ We can create a demo recording and load it into a temporary local catalog using 
 snippet: concepts/query-and-transform/dataframe_query_example[setup]
 
 
-We can then perform a dataframe query (against the local open-source catalog server included in Rerun):
+We can then perform a dataframe query (against Rerun DB Local included in Rerun):
 
 snippet: concepts/query-and-transform/dataframe_query_example[query]
 
@@ -68,7 +68,7 @@ This should produce an output similar to:
 ```
 
 Let's unpack what happened here:
-- **Catalog server**: We use `rr.server.Server()` to spin up a temporary local catalog. In production, you might connect to a Rerun Hub deployment instead. We then obtain the dataset to be queried from the catalog.
+- **Catalog server**: We use `rr.server.Server()` to spin up a temporary local catalog. In production, you might connect to a Rerun DB deployment instead. We then obtain the dataset to be queried from the catalog.
 - **Content filtering**: The `filter_contents()` method restricts the scope of the query to specific entities. This affects which columns are returned, but may also change which rows are returned since rows are only produced where at least one filtered column has data (see [How are rows produced?](#how-are-rows-produced-by-dataframe-queries)).
 - **Reader produces a lazy dataframe**: The `reader(index=…)` method returns a [DataFusion](https://datafusion.apache.org/) dataframe. The `index` parameter specifies which timeline drives row generation: a row is produced for each unique value of this index where data exists. The returned dataframe doesn't execute until it is collected.
 - **Filtering/aggregation/joining/etc.**: The standard suite of dataframe operations is provided by DataFusion. Here we use `filter()` to filter rows based on the data. Again, these are lazy operations that only build a query plan.

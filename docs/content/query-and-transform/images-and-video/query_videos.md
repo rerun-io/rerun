@@ -9,7 +9,7 @@ Decoding a single frame therefore needs the preceding frames back to the last ke
 For more details about the different video types we support see our [video reference](../../log/media/video.md).
 
 > [!NOTE]
-> The examples on this page use a local open-source server and also run on [Rerun Hub](../../catalog/hub.md) ([how to switch](../../catalog/hub.md#run-the-examples-on-hub)).
+> The examples on this page use Rerun DB Local and also run on [Rerun DB](../../catalog/rerun-db.md) ([how to switch](../../catalog/rerun-db.md#run-the-examples-on-rerun-db)).
 
 This guide focuses on querying [`VideoStream`](../../reference/types/archetypes/video_stream.md) data from a catalog server,
 including how to decode individual frames and how to export entire streams to MP4 files.
@@ -19,7 +19,7 @@ The dependencies in this example require `rerun-sdk[all]` and `av` for video dec
 ## Setup
 
 Simplified setup to launch the local server for demonstration.
-In practice you'll connect to your catalog server, such as Rerun Hub.
+In practice you'll connect to your catalog server, such as Rerun DB.
 
 snippet: howto/query_videos[setup]
 

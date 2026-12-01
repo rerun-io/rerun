@@ -71,7 +71,7 @@ The success rate is then computed from the recordings you replay, instead of fro
 
 ### From the recordings to the table
 
-We load the folder of `.rrd` files as a dataset in a local [catalog server](https://rerun.io/docs/catalog/oss-server).
+We load the folder of `.rrd` files as a dataset in [Rerun DB Local](https://rerun.io/docs/catalog/rerun-db-local).
 Every episode becomes a segment of the dataset, which is one row of the segment table, with its properties as columns.
 The table at the top of this page is one group-by over those rows, with a filtered average per push direction:
 
@@ -138,7 +138,7 @@ python -m mujoco_policy_eval --report-only
 ## Going further
 
 Here the dataset lives in a local server that is gone when the script ends.
-Register the recordings to a dataset on Rerun Hub, and every evaluation run stays queryable: you can compare each new policy against the earlier ones, and send a teammate a link to the exact episode where the robot fell.
+Register the recordings to a dataset on hosted Rerun DB, and every evaluation run stays queryable: you can compare each new policy against the earlier ones, and send a teammate a link to the exact episode where the robot fell.
 
 * [Loading MJCF models](https://rerun.io/docs/ingest/mjcf)
 * [Properties and segments](https://rerun.io/docs/catalog/properties-and-segments)

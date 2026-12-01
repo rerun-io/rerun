@@ -15,7 +15,7 @@ This page gives a high-level overview of ongoing and planned work.
 - Performance improvements
 - UX & DX improvements
 - Supporting more data types
-- [Rerun Hub](../catalog/hub.md) features (commercial) <!-- TODO(RR-6462): update this Rerun Hub description to the new branding -->
+- [Rerun DB](../catalog/rerun-db.md) features (commercial) <!-- TODO(RR-6462): update this Rerun DB description to the new branding -->
     - Get in touch on hi@rerun.io if you're interested in becoming a design partner
 
 ## Roadmap of major feature areas

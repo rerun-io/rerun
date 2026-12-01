@@ -366,9 +366,9 @@ impl PyCatalogClientInternal {
                 id: None,
                 name: None,
                 // Passing the deprecated `entry_kind` as None for
-                // compatibility with older Rerun Hub versions.
+                // compatibility with older Rerun DB versions.
                 //
-                // With this setting legacy Rerun Hub versions will return
+                // With this setting legacy Rerun DB versions will return
                 // return all known entry kinds, which we'll need to filter below.
                 // See RR-5186.
                 entry_kind: None,
@@ -408,7 +408,7 @@ impl PyCatalogClientInternal {
         let _span = read_trace_context_from_python(py, "CatalogClient.tables").entered();
         let connection = self_.borrow(py).connection.clone();
 
-        // `with_entry_kind` is deprecated and kept for compatibility with Rerun Hub
+        // `with_entry_kind` is deprecated and kept for compatibility with Rerun DB
         // older than 0.15. Drop when all customers are on 0.15 or newer.
         #[expect(deprecated)]
         let entry_details = connection.find_entries(

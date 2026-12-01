@@ -5,10 +5,10 @@ description: Align multi-rate sensor data and export it as a LeRobot dataset
 ---
 
 Convert Rerun data into the training dataset version of your choice.
-This guide demonstrates how to use the OSS Rerun server to query recordings, align multi-rate sensor data to a common timeline, and export the result as a [LeRobot](https://github.com/huggingface/lerobot) dataset.
+This guide demonstrates how to use Rerun DB Local to query recordings, align multi-rate sensor data to a common timeline, and export the result as a [LeRobot](https://github.com/huggingface/lerobot) dataset.
 
 > [!NOTE]
-> The examples on this page use a local open-source server and also run on [Rerun Hub](../catalog/hub.md) ([how to switch](../catalog/hub.md#run-the-examples-on-hub)).
+> The examples on this page use Rerun DB Local and also run on [Rerun DB](../catalog/rerun-db.md) ([how to switch](../catalog/rerun-db.md#run-the-examples-on-rerun-db)).
 
 ## Prerequisites
 

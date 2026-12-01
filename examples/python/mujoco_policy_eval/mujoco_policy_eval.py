@@ -354,7 +354,7 @@ def report(serve: bool) -> None:
     """Loads the episodes as a dataset, summarizes the evaluation from their properties, and serves the dataset."""
     with rr.server.Server(host="127.0.0.1", datasets={DATASET_NAME: EPISODE_DIR}) as server:
         dataset = server.client().get_dataset(DATASET_NAME)
-        # On Rerun Hub, connect to your Hub instead:
+        # On hosted Rerun DB, connect to it instead:
         # dataset = rr.catalog.CatalogClient("rerun://api.<stack>.cloud.rerun.io").get_dataset(DATASET_NAME)
 
         # The meshes are most of the data and identical in every episode: the Viewer loads this asset with each episode.

@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use re_catalog_client::CatalogClient;
 use re_chunk::{Chunk, RowId, TimePoint, Timeline};
+use re_db_local::RerunCloudHandlerBuilder;
 use re_log_msg::{LogMsg, SetStoreInfo, StoreInfo, StoreSource};
 use re_log_types::example_components::{MyPoint, MyPoints};
 use re_log_types::{EntityPath, EntryName, StoreId, StoreKind};
@@ -16,7 +17,6 @@ use re_protos::cloud::v1alpha1::rerun_cloud_service_server::RerunCloudService;
 use re_protos::cloud::v1alpha1::{DatasetQueryScope, VersionRequest};
 use re_protos::common::v1alpha1::ext::IfDuplicateBehavior;
 use re_redap_client::{Connection, ConnectionRegistry};
-use re_server::RerunCloudHandlerBuilder;
 use wasm_bindgen_test::wasm_bindgen_test;
 
 wasm_bindgen_test::wasm_bindgen_test_configure!(run_in_browser);
@@ -53,8 +53,8 @@ fn in_process_catalog_client<T: RerunCloudService>(service: Arc<T>) -> CatalogCl
         Connection::from_service(
             re_uri::Origin::http_local_host(1),
             service,
-            re_server::capabilities(),
-            re_server::PROTOCOL_LEVEL,
+            re_db_local::capabilities(),
+            re_db_local::PROTOCOL_LEVEL,
         ),
         re_web::fs::root(),
     );

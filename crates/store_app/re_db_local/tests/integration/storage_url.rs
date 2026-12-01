@@ -7,6 +7,7 @@
 use futures::TryStreamExt as _;
 use itertools::Itertools as _;
 
+use re_db_local::{RerunCloudHandler, RerunCloudHandlerBuilder};
 use re_protos::cloud::v1alpha1::ScanDatasetManifestRequest;
 use re_protos::cloud::v1alpha1::ext;
 use re_protos::cloud::v1alpha1::ext::ScanDatasetManifestDataframe;
@@ -15,7 +16,6 @@ use re_protos::headers::RerunHeadersInjectorExt as _;
 use re_redap_tests::{
     DataSourcesDefinition, LayerDefinition, RerunCloudServiceExt as _, entry_name,
 };
-use re_server::{RerunCloudHandler, RerunCloudHandlerBuilder};
 
 /// A layer registered from a file reports the `file://` URI it was registered from, which is what
 /// the viewer shows as an asset's source. A file with a footer is read on demand rather than

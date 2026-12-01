@@ -1,5 +1,5 @@
 //! Datasets for the redap test suite, registered through [`RerunCloudService`], so each one is
-//! set up the same way on every implementation: the OSS server and the Rerun Hub.
+//! set up the same way on every implementation: Rerun DB Local and Rerun DB.
 
 use re_chunk::Chunk;
 use re_log_types::TimeType;
@@ -78,7 +78,7 @@ pub async fn register_mixed_timelines_dataset(
 /// Registers three segments of `my/entity`, starting at 1000, 2000, and 3000 on `time_type`. Each
 /// has four single-frame temporal chunks, at offsets 10, 20, 30, and 40, and one static chunk.
 ///
-/// Hold the returned [`DataSourcesDefinition`] until the last query: the Hub re-reads the RRD files
+/// Hold the returned [`DataSourcesDefinition`] until the last query: Rerun DB re-reads the RRD files
 /// lazily, and dropping them early surfaces as a `NotFound` error.
 pub async fn register_per_segment_dataset(
     service: &impl RerunCloudService,

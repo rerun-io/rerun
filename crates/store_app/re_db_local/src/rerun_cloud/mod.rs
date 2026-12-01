@@ -860,7 +860,7 @@ impl RerunCloudService for RerunCloudHandler {
         // both are set. `ENTRY_KIND_UNSPECIFIED` is rejected outright; unknown *positive* values
         // (kinds newer than this server knows about) are intentionally allowed through and
         // simply match no entry, so a client requesting them degrades gracefully instead of
-        // erroring out (forward compat, mirrors Rerun Hub).
+        // erroring out (forward compat, mirrors Rerun DB).
         if filter
             .entry_kinds
             .contains(&(EntryKind::Unspecified as i32))
@@ -1941,8 +1941,8 @@ impl RerunCloudService for RerunCloudHandler {
 
     type FetchChunksStream = FetchChunksResponseStream;
 
-    // NOTE: OSS server does not detect source drift (a registered rrd file
-    // being mutated after registration) which Rerun Hub implements.
+    // NOTE: Rerun DB Local does not detect source drift (a registered rrd file
+    // being mutated after registration) which Rerun DB implements.
     // Consider if worth having parity (RR-4577).
     async fn fetch_chunks(
         &self,
@@ -2198,7 +2198,7 @@ impl RerunCloudService for RerunCloudHandler {
 
         let num_tasks = ids.len();
         type Df = QueryTasksDataframe;
-        // The OSS server runs every task to completion synchronously, so it has nothing to say
+        // Rerun DB Local runs every task to completion synchronously, so it has nothing to say
         // about kind, payload, leases, or timing: those columns are all-null.
         let rb = Df {
             task_id: Df::COLUMN_TASK_ID.new_from_values(ids),
@@ -2216,7 +2216,7 @@ impl RerunCloudService for RerunCloudHandler {
         .into_record_batch()
         .map_err(|err| tonic::Status::internal(format!("Failed to create dataframe: {err:#}")))?;
 
-        // All tasks finish immediately in the OSS server
+        // All tasks finish immediately in Rerun DB Local
         Ok(tonic::Response::new(QueryTasksResponse {
             data: Some(rb.into()),
         }))
@@ -2230,7 +2230,7 @@ impl RerunCloudService for RerunCloudHandler {
     ) -> tonic::Result<tonic::Response<Self::QueryTasksOnCompletionStream>> {
         let task_ids = request.into_inner().ids;
 
-        // All tasks finish immediately in the OSS server, so we can delegate to `query_tasks
+        // All tasks finish immediately in Rerun DB Local, so we can delegate to `query_tasks
         let response_data = self
             .query_tasks(tonic::Request::new(QueryTasksRequest { ids: task_ids }))
             .await?
@@ -2250,7 +2250,7 @@ impl RerunCloudService for RerunCloudHandler {
         &self,
         _request: tonic::Request<CancelTasksRequest>,
     ) -> tonic::Result<tonic::Response<CancelTasksResponse>> {
-        // Cancelling tasks is a noop in the OSS server
+        // Cancelling tasks is a noop in Rerun DB Local
         Ok(tonic::Response::new(CancelTasksResponse {}))
     }
 

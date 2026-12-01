@@ -40,7 +40,7 @@ docs/content/
   agents.md                       # Using Rerun with coding agents: skills, MCP server, agent panel
   log/                            # Product area: tutorial, data model, sending data, sinks, video and audio, chunks and RRD files
   viewer/                         # Product area: Viewer UI, blueprints, view types, shared view concepts, performance, extending
-  catalog/                        # Product area: catalog object model, Rerun Hub, the open-source server, datasets, layers, tables
+  catalog/                        # Product area: catalog object model, Rerun DB, Rerun DB Local, datasets, layers, tables
   ingest/                         # Product area: importing files, chunk processing, importers, MCAP, LeRobot, URDF, MJCF
   query-and-transform/            # Product area: tutorial, dataframes, images and video, lenses
   train/                          # Product area: tutorial, dataloader, dataset export

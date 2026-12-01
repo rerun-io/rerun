@@ -8,7 +8,7 @@ This page lists ways to keep queries on Rerun datasets fast.
 Since Rerun depends on [DataFusion](https://datafusion.apache.org/), some of these approaches are observations from our own usage.
 
 > [!NOTE]
-> The examples on this page use a local open-source server and also run on [Rerun Hub](../../catalog/hub.md) ([how to switch](../../catalog/hub.md#run-the-examples-on-hub)).
+> The examples on this page use Rerun DB Local and also run on [Rerun DB](../../catalog/rerun-db.md) ([how to switch](../../catalog/rerun-db.md#run-the-examples-on-rerun-db)).
 
 First, generate a DataFrame for comparison:
 
@@ -71,6 +71,6 @@ Use it for per-segment facts such as duration, counts and property values.
 ## Leverage sparsity to minimize scans
 In a write once, read many paradigm adding an additional sparse column can enable cheap access to data of interest via filtering.
 Read the sparse column on its own first, which fetches only its chunks, then query the heavy data at its timestamps with `using_index_values`.
-For example, `Mp4Reader` logs `VideoStream:is_keyframe` with only `true` rows, so on Rerun Hub selecting just that column finds the keyframes without fetching any video samples.
+For example, `Mp4Reader` logs `VideoStream:is_keyframe` with only `true` rows, so on Rerun DB selecting just that column finds the keyframes without fetching any video samples.
 
 snippet: howto/dataframe_performance[sparsity]

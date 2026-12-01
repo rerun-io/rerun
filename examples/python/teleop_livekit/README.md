@@ -32,7 +32,7 @@ The example covers the four parts of collecting an episode:
 1. [Record](#recording-on-the-robot) on the robot, to a file and to the bridge.
 2. [Stream](#streaming-to-the-operator) to the operator's Viewer, optimizing for low latency over fidelity.
 3. [Drive](#driving-the-robot) with commands that go back through the same LiveKit room.
-4. [Register](#both-ends-in-one-segment) both ends as two [layers](https://rerun.io/docs/catalog/layers) of one segment in a [catalog](https://rerun.io/docs/catalog/oss-server).
+4. [Register](#both-ends-in-one-segment) both ends as two [layers](https://rerun.io/docs/catalog/layers) of one segment in a [catalog](https://rerun.io/docs/catalog/rerun-db-local).
 
 ## Recording on the robot
 

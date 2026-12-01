@@ -7,7 +7,7 @@ description: Order, rename, or hide columns and show previews in catalog tables
 Use table blueprints to order, rename, or hide columns, embed segment previews, and display rows as cards in catalog tables and dataset segment tables.
 
 > [!NOTE]
-> The examples on this page use a local open-source server and also run on [Rerun Hub](../../catalog/hub.md) ([how to switch](../../catalog/hub.md#run-the-examples-on-hub)).
+> The examples on this page use Rerun DB Local and also run on [Rerun DB](../../catalog/rerun-db.md) ([how to switch](../../catalog/rerun-db.md#run-the-examples-on-rerun-db)).
 >
 > The `rerun.blueprint.table` API is experimental and may change in future releases.
 

@@ -7,7 +7,7 @@ use re_log_types::StoreId;
 
 use crate::{CodecError, CodecResult};
 
-/// A [`RawRrdManifest`] extended with the columns Rerun Hub attaches when it serves a manifest.
+/// A [`RawRrdManifest`] extended with the columns Rerun DB attaches when it serves a manifest.
 ///
 /// The added chunk keys address whole RRD messages in the backing `.rrd` file, header included,
 /// which is why this type lives with the RRD encoding rather than in `re_chunk_index`.
@@ -131,7 +131,7 @@ impl HubRrdManifest {
 
     /// Byte ranges extended to cover the 16-byte RRD message header preceding each chunk payload.
     ///
-    /// Hub chunk keys and the Segment Manifest address whole messages, headers included; the raw
+    /// Rerun DB chunk keys and the Segment Manifest address whole messages, headers included; the raw
     /// manifest columns describe the payload alone as expected by clients.
     pub fn chunk_byte_offsets_and_sizes_including_header(
         &self,

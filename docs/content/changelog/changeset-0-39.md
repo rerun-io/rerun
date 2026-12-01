@@ -301,7 +301,7 @@ The [JavaScript and React web viewer APIs](https://ref.rerun.io/docs/js/) now ac
 - **Set the memory limit of the web viewer**: The JS `WebViewer` has a new `memory_limit` option, e.g. `"500MB"`.
 - **URDF importer supports quaternions (URDF 1.1)**: Rerun's URDF importer now supports the `quat_xyzw` rotation field that was recently added to the [URDF specification version 1.1](https://github.com/ros/urdfdom#urdf-versioning) as an alternative to the `rpy` field.
 - **HDF5 attributes support more types**: Import HDF5 attributes with 8- and 16-bit integer, 32-bit floating-point, and fixed- or variable-length string types.
-- **OSS server write access grants**: The OSS server can now issue write access grants, which lets clients upload catalog objects through the server.
+- **Rerun DB Local write access grants**: Rerun DB Local can now issue write access grants, which lets clients upload catalog objects through the server.
 
 ## Breaking changes
 

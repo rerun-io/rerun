@@ -20,7 +20,7 @@ The Rerun command-line interface:
 **Commands**
 
 * `analytics`: Configure the behavior of our analytics.
-* `auth`: Log in to Rerun Hub and manage access tokens.
+* `auth`: Log in to Rerun DB and manage access tokens.
 * `download`: Download recordings and save them as .rrd files.
 * `dump-puffin`: Dump a puffin profiler recording (`.puffin` file) as JSON.
 * `man`: Generates the Rerun CLI manual (markdown).
@@ -316,7 +316,7 @@ Associate an email address with the current user.
 
 ## rerun auth
 
-Log in to Rerun Hub and manage access tokens.
+Log in to Rerun DB and manage access tokens.
 
 **Usage**: `rerun auth <COMMAND>`
 
@@ -331,7 +331,7 @@ Log in to Rerun Hub and manage access tokens.
 
 Log into Rerun.
 
-This command opens a page in your default browser, allowing you to log in to Rerun Hub.
+This command opens a page in your default browser, allowing you to log in to Rerun DB.
 
 Once you've logged in, your credentials are stored on your machine.
 
@@ -370,7 +370,7 @@ This command clears the credentials stored on your machine and ends your session
 
 Generate a fresh access token.
 
-You can use this token to authorize requests to Rerun Hub.
+You can use this token to authorize requests to Rerun DB.
 
 It's closer to an API key than an access token, as it can be revoked before it expires.
 
@@ -395,7 +395,7 @@ It's closer to an API key than an access token, as it can be revoked before it e
 
 Download recordings and save them as .rrd files.
 
-Supports downloading from Rerun Hub as well as any other supported URI.
+Supports downloading from Rerun DB as well as any other supported URI.
 
 **Usage**: `rerun download [OPTIONS] <URLS>…`
 

@@ -6,11 +6,11 @@ use std::sync::Arc;
 
 use itertools::Itertools as _;
 use re_catalog_client::CatalogClient;
+use re_db_local::{OnError, RerunCloudHandlerBuilder};
 use re_log_types::{ApplicationId, StoreId};
 use re_protos::EntryName;
 use re_protos::common::v1alpha1::ext::IfDuplicateBehavior;
 use re_redap_client::{Connection, ConnectionRegistry};
-use re_server::{OnError, RerunCloudHandlerBuilder};
 
 /// `RegisterWithDataset` registers a single store per data source, but a file of a startup
 /// dataset becomes one segment per recording it holds.
@@ -46,8 +46,8 @@ async fn startup_dataset_keeps_every_recording_of_a_file() {
         Connection::from_service(
             origin.clone(),
             Arc::new(handler),
-            re_server::capabilities(),
-            re_server::PROTOCOL_LEVEL,
+            re_db_local::capabilities(),
+            re_db_local::PROTOCOL_LEVEL,
         ),
         dir.path().to_path_buf(),
     );

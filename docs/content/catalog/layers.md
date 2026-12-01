@@ -8,7 +8,7 @@ In the [catalog object model](catalog-object-model.md#datasets), a dataset is a 
 Together, layers form one logical segment.
 
 > [!NOTE]
-> The examples on this page use a local open-source server and also run on [Rerun Hub](hub.md) ([how to switch](hub.md#run-the-examples-on-hub)).
+> The examples on this page use Rerun DB Local and also run on [Rerun DB](rerun-db.md) ([how to switch](rerun-db.md#run-the-examples-on-rerun-db)).
 
 See [Recordings on a catalog server](../log/data-model/recordings.md#recordings-on-a-catalog-server) for how segments and layers relate to recordings.
 
@@ -186,7 +186,7 @@ dataset.register(
 
 This adds a layer to existing segments without rewriting the recording ID of the `.rrd` file.
 The same recording can be registered as a layer of several segments, as in the example above.
-Setting `segment_id` requires a server running Rerun 0.44 or Rerun Hub 0.21 or later.
+Setting `segment_id` requires a server running Rerun 0.44 or Rerun DB 0.21 or later.
 Once a dataset has such a segment, the server refuses to serve its data to SDKs and viewers older than 0.44.
 
 ### Can I query a single layer with the dataframe query?

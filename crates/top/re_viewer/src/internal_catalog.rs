@@ -1,6 +1,6 @@
-//! The in-process "internal catalog" [`re_server`].
+//! The in-process "internal catalog" [`re_db_local`].
 //!
-//! The app hosts a single in-process [`re_server`] (the "internal catalog").
+//! The app hosts a single in-process [`re_db_local`] (the "internal catalog").
 //! The viewer then loads local resources by registering them with that catalog and opening the
 //! resulting redap segment URI, instead of importing them directly.
 //!
@@ -13,13 +13,13 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
 
+use re_db_local::RerunCloudHandlerBuilder;
 use re_redap_client::Connection;
-use re_server::RerunCloudHandlerBuilder;
 
 #[cfg(not(target_arch = "wasm32"))]
 use {
+    re_db_local::RerunCloudHandler,
     re_protos::cloud::v1alpha1::rerun_cloud_service_server::RerunCloudServiceServer,
-    re_server::RerunCloudHandler,
 };
 
 /// The in-process internal catalog.
@@ -74,8 +74,8 @@ pub fn build(proxy_addr: SocketAddr, build_info: re_build_info::BuildInfo) -> In
     let connection = Connection::from_service(
         origin,
         handler.clone(),
-        re_server::capabilities(),
-        re_server::PROTOCOL_LEVEL,
+        re_db_local::capabilities(),
+        re_db_local::PROTOCOL_LEVEL,
     );
 
     InternalCatalog {
@@ -98,8 +98,8 @@ pub fn build(build_info: re_build_info::BuildInfo) -> InternalCatalog {
     let connection = Connection::from_service(
         origin,
         handler,
-        re_server::capabilities(),
-        re_server::PROTOCOL_LEVEL,
+        re_db_local::capabilities(),
+        re_db_local::PROTOCOL_LEVEL,
     );
 
     InternalCatalog {

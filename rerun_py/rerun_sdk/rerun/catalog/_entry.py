@@ -84,11 +84,11 @@ class DatasetQueryScope(StrEnum):
     Which data a dataset query reads, relative to the dataset's chunk indexing policy.
 
     Dataset schemas take a scope too.
-    The OSS server ignores the scope.
+    Rerun DB Local ignores the scope.
 
     Attributes:
         FULL: Every entity path and timeline in the dataset, indexed or not.
-            On Rerun Hub, data outside the policy is read from the recordings themselves, which works only for
+            On Rerun DB, data outside the policy is read from the recordings themselves, which works only for
             specific segments: filter the dataset to them first, or the query raises
             [`ChunkNotIndexedError`][rerun.catalog.ChunkNotIndexedError].
         INDEXED: Only the entity paths and timelines the dataset's chunk indexing policy indexes.
@@ -276,7 +276,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         """
         Set which entity paths and timelines the dataset indexes.
 
-        On Rerun Hub, this re-indexes the registered segments in the background and returns
+        On Rerun DB, this re-indexes the registered segments in the background and returns
         before that finishes. Call `wait()` on the returned handle to block until it does.
 
         Parameters
@@ -944,7 +944,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         Experimental API. Only the first recording in the RRD is registered.
         It is registered as `segment_id` when set, and under its recording ID otherwise;
         selecting another recording is not yet supported.
-        Setting `segment_id` requires a server running Rerun 0.44 or Rerun Hub 0.21 or later; with older servers,
+        Setting `segment_id` requires a server running Rerun 0.44 or Rerun DB 0.21 or later; with older servers,
         the call fails before uploading.
         Duplicate handling follows `register()`.
         `storage_prefix` is relative to catalog storage.
@@ -1109,14 +1109,14 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
             Must match the length of `recording_uri`.
             The same recording may be registered under several segment IDs, for example to add one layer to many
             segments.
-            Requires a server running Rerun 0.44 or Rerun Hub 0.21 or later; with older servers, this call fails.
+            Requires a server running Rerun 0.44 or Rerun DB 0.21 or later; with older servers, this call fails.
             Once a dataset has such a segment, the server refuses to serve its data to SDKs and viewers older than 0.44.
 
         on_duplicate:
             How to handle a segment layer that already exists in the dataset.
             Defaults to `OnDuplicateSegmentLayer.ERROR`, which fails that segment's registration; the failure is
             reported by `wait()`, and the other segments in the call still register. Servers older than Rerun 0.41
-            and Rerun Hub 0.20 reject the whole call with `AlreadyExistsError` instead.
+            and Rerun DB 0.20 reject the whole call with `AlreadyExistsError` instead.
 
         storage_location:
             The alias of the storage location that holds the data, as configured in the catalog.
@@ -1301,7 +1301,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
             How to handle a segment layer that already exists in the dataset.
             Defaults to `OnDuplicateSegmentLayer.ERROR`, which fails that segment's registration; the failure is
             reported by `wait()`, and the other segments in the call still register. Servers older than Rerun 0.41
-            and Rerun Hub 0.20 reject the whole call with `AlreadyExistsError` instead.
+            and Rerun DB 0.20 reject the whole call with `AlreadyExistsError` instead.
 
         storage_location:
             The alias of the storage location that holds the data, as configured in the catalog.
@@ -1675,7 +1675,7 @@ class DatasetSelection:
         Return the filtered schema for this selection.
 
         The schema covers only the selected segments, and reflects any content filters applied to the selection.
-        A segment filter requires a server running Rerun 0.41 or Rerun Hub 0.20 or later.
+        A segment filter requires a server running Rerun 0.41 or Rerun DB 0.20 or later.
         Use `selection.dataset.schema()` for the schema of the whole dataset.
 
         Parameters
@@ -1717,7 +1717,7 @@ class DatasetSelection:
 
         This fetches schemas and scans a few columns of the segment table.
         It reads no recording data.
-        A segment filter requires a server running Rerun 0.41 or Rerun Hub 0.20 or later.
+        A segment filter requires a server running Rerun 0.41 or Rerun DB 0.20 or later.
         """
         from ._dataset_info import _dataset_info_from_internal
 

@@ -270,7 +270,7 @@ row-aligned).
   `recording_id`; use this to separate base data, model/URDF data, and layers.
 
 **Always use `OptimizationProfile.OBJECT_STORE`** when the RRD is headed for a
-Rerun catalog or Hub, unless explicitly asked otherwise.
+Rerun catalog or Rerun DB, unless explicitly asked otherwise.
 
 ## Chunk API vs logging API
 

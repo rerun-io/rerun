@@ -480,7 +480,7 @@ impl InMemoryStore {
                 let blueprint_dataset_id = self.create_blueprint_dataset_for_entry(dataset_id)?;
                 let asset_dataset_id = self.create_asset_dataset_for_entry(dataset_id)?;
 
-                // The OSS server has no configurable default: an unset policy indexes everything.
+                // Rerun DB Local has no configurable default: an unset policy indexes everything.
                 let mut policy = policy;
                 policy.resolve_chunk_indexing_policy(ChunkIndexingPolicy::ALL);
 

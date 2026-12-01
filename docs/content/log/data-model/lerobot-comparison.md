@@ -23,8 +23,8 @@ Rerun covers the whole data lifecycle, from logging and recording on the robot, 
 It also integrates well into the ROS ecosystem, see [Comparison with ROS](ros-comparison.md).
 
 <div class="d2-diagram">
-  <img class="d2-dark" src="https://static.rerun.io/8019d21223097c1b18a62b195ea4289e1068fdb2_diagram-lerobot-dark.svg" alt="Robot data and LeRobot datasets become one .rrd recording per episode, registered to a catalog that serves queries and the dataloader, and can be exported back to a LeRobot dataset">
-  <img class="d2-light" src="https://static.rerun.io/bca436abf84e99c41dfd25b1db85bf3c197bd501_diagram-lerobot-light.svg" alt="Robot data and LeRobot datasets become one .rrd recording per episode, registered to a catalog that serves queries and the dataloader, and can be exported back to a LeRobot dataset">
+  <img class="d2-dark" src="https://static.rerun.io/260d3e97b561d2f4c97135b618162fa0b8a6534e_diagram-lerobot-dark.svg" alt="Robot data and LeRobot datasets become one .rrd recording per episode, registered to a catalog that serves queries and the dataloader, and can be exported back to a LeRobot dataset">
+  <img class="d2-light" src="https://static.rerun.io/30c4e9c9be79cd31ef8b8580f77d001796f68363_diagram-lerobot-light.svg" alt="Robot data and LeRobot datasets become one .rrd recording per episode, registered to a catalog that serves queries and the dataloader, and can be exported back to a LeRobot dataset">
 </div>
 
 ## Concept mapping
@@ -33,7 +33,7 @@ Many LeRobot concepts have a counterpart in Rerun, for example:
 
 | LeRobot | Rerun |
 | --- | --- |
-| Dataset, for example on the Hugging Face Hub | [Dataset](../../catalog/catalog-object-model.md#datasets) on the [open-source catalog server](../../catalog/oss-server.md) or [Rerun Hub](../../catalog/hub.md) |
+| Dataset, for example on the Hugging Face Hub | [Dataset](../../catalog/catalog-object-model.md#datasets) on [Rerun DB Local](../../catalog/rerun-db-local.md) or [Rerun DB](../../catalog/rerun-db.md) |
 | Episode | [Recording](recordings.md), registered as a segment of a dataset |
 | `frame_index`, `timestamp` | [Timelines](timelines.md) |
 | Feature, such as `observation.state` | [Entity](entity-component.md) with an [archetype](archetypes.md), such as `Scalars` or `VideoStream` |

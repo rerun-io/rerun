@@ -1,6 +1,6 @@
 #![cfg(feature = "lance")]
 
-use re_server::{RerunCloudHandler, RerunCloudHandlerBuilder};
+use re_db_local::{RerunCloudHandler, RerunCloudHandlerBuilder};
 
 // The lint fires locally but not on CI, so we use `allow` instead of `expect`:
 #[allow(clippy::unused_async, clippy::allow_attributes)] // needed by the macro
@@ -16,7 +16,7 @@ re_redap_tests::generate_oss_only_redap_tests!(build);
 #[tokio::test(flavor = "multi_thread")]
 async fn version() {
     let build_info = re_build_info::cargo_build_info!();
-    let handle = re_server::Args {
+    let handle = re_db_local::Args {
         host: "127.0.0.1".into(),
         port: 0,
         ..Default::default()

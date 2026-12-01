@@ -92,7 +92,7 @@ https://github.com/user-attachments/assets/31f4a598-ee72-43c8-b946-89583d529127
 - Fix spurious FFmpeg NAL warning on H.265 video [7019465](https://github.com/rerun-io/rerun/commit/70194656587b801da40e6fc1e192d45c1de13472)
 - Default to WebGL outside recognized Chromium browsers [689fe95](https://github.com/rerun-io/rerun/commit/689fe95117b3ed105fb351acd5b20aa8fcb288a7)
 - Fix [URDF](https://rerun.io/docs/logging-and-ingestion/import/urdf) joints with a non-unit axis [880ba2c](https://github.com/rerun-io/rerun/commit/880ba2c8f3ec692339f7233b0002e674d73dd5cd)
-- Fix entry rename in OSS server [b071ba1](https://github.com/rerun-io/rerun/commit/b071ba1a90d3868d0cf1156244d8acfb4b24663f)
+- Fix entry rename in Rerun DB Local [b071ba1](https://github.com/rerun-io/rerun/commit/b071ba1a90d3868d0cf1156244d8acfb4b24663f)
 - Fix [table preview card](https://rerun.io/docs/viewer/blueprints/configure-table-blueprints) sizing and aspect ratios [0662984](https://github.com/rerun-io/rerun/commit/0662984b15ddb5eaddff70504d2ef2aaffb7ee85)
 - Show why the agent exited in the [agent panel](https://rerun.io/docs/agents#agent-panel) [ccaa4b3](https://github.com/rerun-io/rerun/commit/ccaa4b3ce648b472f13c21b57ad2a674f4d78d09)
 - Make [`rerun rrd compare`](https://rerun.io/docs/reference/cli#rerun-rrd-compare) treat NaN as equal to NaN [638309f](https://github.com/rerun-io/rerun/commit/638309f77b98e87a92dbbc92808cdccbd93d81bf)
@@ -179,7 +179,7 @@ These may change in future releases, and unstable types may not stay backwards c
 ### 🔎 Details
 
 #### 🐍 Python API
-- Chunk indexing policy and dataset scope in the catalog API (Rerun Hub only) [b15b0a3](https://github.com/rerun-io/rerun/commit/b15b0a3e4d6205f297ed353c3f4160030588b250)
+- Chunk indexing policy and dataset scope in the catalog API (Rerun DB only) [b15b0a3](https://github.com/rerun-io/rerun/commit/b15b0a3e4d6205f297ed353c3f4160030588b250)
 - Rename `object_store_config` to [`StorageLocationAlias`](https://rerun.io/docs/changelog/changeset-0-43#object_store_config-renamed-to-storage_location) [e19b954](https://github.com/rerun-io/rerun/commit/e19b954fb25362cc6779ba6244655ca0395dd120)
 - Make `TimelineKind` a proper enum with `pa.DataType` conversion [e8aa7b9](https://github.com/rerun-io/rerun/commit/e8aa7b96ed3230f49fc55b7d95476d9a41d112f1)
 - Add [`get_selection`](https://rerun.io/docs/howto/visualization/control-the-viewer#drive-a-running-viewer-from-python) to ViewerControl [b51f120](https://github.com/rerun-io/rerun/commit/b51f120eae15ecbc063381062905bca25a7342dd)
@@ -216,7 +216,7 @@ These may change in future releases, and unstable types may not stay backwards c
 
 #### 🤷‍ Other
 - Add a setting to stay on the current recording while new ones stream in [#12978](https://github.com/rerun-io/rerun/pull/12978) (thanks [@frederiksemmel](https://github.com/frederiksemmel)!)
-- Add `DatasetQueryScope` to `FindChunks` and route it in the clients (Rerun Hub only) [a8d5ea2](https://github.com/rerun-io/rerun/commit/a8d5ea286f8d4547d2ba47a1e5605ee16ab0a60a)
+- Add `DatasetQueryScope` to `FindChunks` and route it in the clients (Rerun DB only) [a8d5ea2](https://github.com/rerun-io/rerun/commit/a8d5ea286f8d4547d2ba47a1e5605ee16ab0a60a)
 
 ## [0.42.0](https://github.com/rerun-io/rerun/compare/0.41.0...0.42.0) - 2026-11-04
 
@@ -390,7 +390,7 @@ These may change in future releases, and unstable types may not stay backwards c
 - [Preview time controls](https://rerun.io/docs/howto/visualization/configure-table-blueprints#configuring-card-and-table-layouts) in blueprint [a3e5790](https://github.com/rerun-io/rerun/commit/a3e57906fd6de78e728d73f5b766aadb3aa987b7)
 - Start previews at their midpoint [b9a651e](https://github.com/rerun-io/rerun/commit/b9a651e19a8bd580271882d5e5fe226201b71c4e)
 
-#### 🗄️ OSS server
+#### 🗄️ Rerun DB Local
 - Report duplicate and segment-limit registration failures through the registration task [f9eb37f](https://github.com/rerun-io/rerun/commit/f9eb37f2be2e5910504f3bec8ca908602aee5eea)
 
 #### 🚀 Performance improvements
@@ -629,7 +629,7 @@ These may change in future releases, and unstable types may not stay backwards c
 - Puffin file importer [8805757](https://github.com/rerun-io/rerun/commit/88057579d62ae5998145c536ddb2a856fadcdad6)
 - re_agent: Add model selection UI [845a6ef](https://github.com/rerun-io/rerun/commit/845a6ef45ca76db35f02e8f0be856befc28ccce4)
 
-#### 🗄️ OSS server
+#### 🗄️ Rerun DB Local
 - [Asset](https://rerun.io/docs/concepts/query-and-transform/catalog-object-model#assets) dataset properties to filter what segments an asset should apply to [7d79e5b](https://github.com/rerun-io/rerun/commit/7d79e5bdeef40e7a413e644f0aa653b22862a1ff)
 - Remove legacy `WriteChunks` from Catalog APIs ([migration guide](https://rerun.io/docs/reference/migration/migration-0-39#writechunks-removed)) [a305975](https://github.com/rerun-io/rerun/commit/a3059759fe5b531eecb5282f70ac2960f124b43f)
 
@@ -743,7 +743,7 @@ These may change in future releases, and unstable types may not stay backwards c
 - Add experimental agent panel to the viewer [4ded82a](https://github.com/rerun-io/rerun/commit/4ded82a104fa79a7eb810034d59db3f0af6aa15d)
 - Spawn all viewer services, even for `--connect` (under free port) [785d27c](https://github.com/rerun-io/rerun/commit/785d27c3a13a46ca9fc606f25d4594427cc45837)
 
-#### 🗄️ OSS server
+#### 🗄️ Rerun DB Local
 - Serve gRPC server reflection from all open-source gRPC servers [b9ffa9c](https://github.com/rerun-io/rerun/commit/b9ffa9c1387ce50d1264f9ec4f7a4221d7cda0ce)
 
 #### 🚀 Performance improvements
@@ -1126,7 +1126,7 @@ These may change in future releases, and unstable types may not stay backwards c
 - Add `RrdFingerprint` as a way to uniquely identify recordings [ab5f279](https://github.com/rerun-io/rerun/commit/ab5f279975359b33c1d3a022984f9ae9fb56273c)
 - Give a clear error when a glTF/GLB requires an unsupported extension [#12858](https://github.com/rerun-io/rerun/pull/12858) (thanks [@wuisabel-gif](https://github.com/wuisabel-gif)!)
 
-#### 🗄️ OSS server
+#### 🗄️ Rerun DB Local
 - Add asset datasets, which can be used to store shared data between segments in a dataset [6fbbc8f](https://github.com/rerun-io/rerun/commit/6fbbc8fbdad02f362dd805642ec795d67b5e2c54)
 - Fix FindEntries compatibility with clients that predate asset datasets [2d36803](https://github.com/rerun-io/rerun/commit/2d368037dbaa3fc1920e3ed7494bd45e08fe71fc)
 
@@ -1273,8 +1273,8 @@ These may change in future releases, and unstable types may not stay backwards c
 - Hide screenshot notification on automated screenshots (scripts, mcp) [8924417](https://github.com/rerun-io/rerun/commit/8924417429de45fe52e9c8f073590b82727bb299)
 - State timeline view is now stable [0a26a8b](https://github.com/rerun-io/rerun/commit/0a26a8bfb9b161edee370d34578f415ec3354068)
 
-#### 🗄️ OSS server
-- Fix slow registration calls from OSS Catalog Server [5b74d8f](https://github.com/rerun-io/rerun/commit/5b74d8f078302e01afa0355162f301611d603122)
+#### 🗄️ Rerun DB Local
+- Fix slow registration calls from Rerun DB Local [5b74d8f](https://github.com/rerun-io/rerun/commit/5b74d8f078302e01afa0355162f301611d603122)
 
 #### 🚀 Performance improvements
 - Cache string interning calls [a05a4f8](https://github.com/rerun-io/rerun/commit/a05a4f8bb018063e4a63b62036e447df0801fa28)
@@ -1450,7 +1450,7 @@ The Python optional-dependency extra for catalog/query API tools has been rename
 #### 🐍 Python API
 - Add `trim_metadata_keys` argument to `Chunk.format` [2d6cd8d](https://github.com/rerun-io/rerun/commit/2d6cd8db8064106d9b0a40036a3161d79018f83a)
 - Allow `#when` anchors without `#time_selection` [1c242c8](https://github.com/rerun-io/rerun/commit/1c242c86c7e5c2435d44461680efb805de1c07e3)
-- Optional Hub ingestion of customer SDK traces [5a362a3](https://github.com/rerun-io/rerun/commit/5a362a322131957ce4f874e2f16a053083a08cb7)
+- Optional Rerun DB ingestion of customer SDK traces [5a362a3](https://github.com/rerun-io/rerun/commit/5a362a322131957ce4f874e2f16a053083a08cb7)
 - Remove segment id validation with `dataset.reader(..., using_index_value=...)` [7846d38](https://github.com/rerun-io/rerun/commit/7846d3826e6dfbd578ac68d88889a427b003a8cf)
 - Dedup video stream samples in video decoder [d341ba4](https://github.com/rerun-io/rerun/commit/d341ba465d45aecda5a2ddcedd6b8ad791adadf3)
 - Pushdown `LazyChunkStore.filter()` to `LazyStore` [99a2149](https://github.com/rerun-io/rerun/commit/99a21494776e3ce431e6aa22f397fc989b996b11)
@@ -1459,7 +1459,7 @@ The Python optional-dependency extra for catalog/query API tools has been rename
 
 #### 🦀 Rust API
 - Increase the re_sdk viewer spawn timeout to 4s [230cde6](https://github.com/rerun-io/rerun/commit/230cde680c96cdfb9529b8f8a36370ae786f3f59)
-- Optional Hub ingestion of customer SDK traces [5a362a3](https://github.com/rerun-io/rerun/commit/5a362a322131957ce4f874e2f16a053083a08cb7)
+- Optional Rerun DB ingestion of customer SDK traces [5a362a3](https://github.com/rerun-io/rerun/commit/5a362a322131957ce4f874e2f16a053083a08cb7)
 - Add headless viewer mode [b050087](https://github.com/rerun-io/rerun/commit/b05008774816aab3b18f2b3dbc434ac2b871a72d)
 
 #### 🪳 Bug fixes
@@ -1633,9 +1633,9 @@ Here's a demo video showing a typical ROS 2 MCAP recording with multiple map and
 
 https://github.com/user-attachments/assets/f31b712d-2dd7-4e45-bb6a-0e103e7016b3
 
-#### OSS catalog server now streams from disk
+#### Rerun DB Local now streams from disk
 
-The OSS server (`rerun server` and `rr.server.Server`) no longer eagerly loads RRDs in memory when registering datasets.
+Rerun DB Local (`rerun server` and `rr.server.Server`) no longer eagerly loads RRDs in memory when registering datasets.
 It instead uses the manifest embedded in the RRDs to load chunks on demand when serving requests.
 This greatly extends the amount of data that can be registered and queried for a given memory budget, and makes registration orders of magnitude faster.
 
@@ -1685,12 +1685,12 @@ As a part of our [website](https://rerun.io/) update, we've also added a feedbac
   <source media="(max-width: 768px)" srcset="https://static.rerun.io/feedback-form/e96b0889824e4bc0cf42039bead0612953e54a87/768w.png">
 </picture>
 
-### ☁️ Highlights for Rerun Hub customers
+### ☁️ Highlights for Rerun DB customers
 
-Several improvements in the open-source Rerun SDK are designed specifically to work with Rerun Hub.
- Here are the key updates that are especially relevant if you're a customer of Rerun Hub:
+Several improvements in the open-source Rerun SDK are designed specifically to work with Rerun DB.
+ Here are the key updates that are especially relevant if you're a customer of Rerun DB:
 
-#### Direct fetch from object storage for commercial `Rerun Hub` customers
+#### Direct fetch from object storage for commercial `Rerun DB` customers
 
 The SDK will now fetch chunk data directly from the object store that holds your recordings, without needing to proxy the data through the server.
 This allows for better performance in highly parallel workloads, as well as lower latency when the client is located close to the data store.
@@ -1699,7 +1699,7 @@ The old proxy path is still supported, and can be opted into using the `RERUN_CH
 
 #### Experimental training dataloader
 
-You can now train PyTorch models directly against the Rerun OSS server, with no intermediate export step!
+You can now train PyTorch models directly against Rerun DB Local, with no intermediate export step!
 
 The new highly experimental `rerun.experimental.dataloader` module exposes Rerun recordings as iterable or map-style PyTorch datasets, streaming encoded images, scalars, and compressed video (`h264`/`h265`/`av1`) on the fly. Random access, multi-worker prefetching, and DDP support work out of the box.
 
@@ -1707,7 +1707,7 @@ Each field accepts an optional `window=(start_offset, end_offset)` parameter, an
 
 See the new [LeRobot ACT training example](https://github.com/rerun-io/rerun/tree/main/examples/python/dataloader).
 
-Expect breaking changes between releases while we iterate on the design. For large-scale training, Rerun Hub offers a higher-performance backend.
+Expect breaking changes between releases while we iterate on the design. For large-scale training, Rerun DB offers a higher-performance backend.
 
 ### ⚠️ Breaking changes
 
@@ -1841,9 +1841,9 @@ Expect breaking changes between releases while we iterate on the design. For lar
 - Add Ellipses2D archetype [2cbf5ff](https://github.com/rerun-io/rerun/commit/2cbf5ff4d5c68850e538ef75a1913b71fbecdcf6)
 - Clamp time controls [8af40e2](https://github.com/rerun-io/rerun/commit/8af40e283df04b9d4d26123fc09c201b9751d8df)
 
-#### 🗄️ OSS server
-- Lazy RRD loading in OSS server [4aea4a5](https://github.com/rerun-io/rerun/commit/4aea4a570a245949314f97b282e011c708efce01)
-- No longer cache chunks in OSS server [853591a](https://github.com/rerun-io/rerun/commit/853591a3d143da30e79aea113c35af6435728124)
+#### 🗄️ Rerun DB Local
+- Lazy RRD loading in Rerun DB Local [4aea4a5](https://github.com/rerun-io/rerun/commit/4aea4a570a245949314f97b282e011c708efce01)
+- No longer cache chunks in Rerun DB Local [853591a](https://github.com/rerun-io/rerun/commit/853591a3d143da30e79aea113c35af6435728124)
 
 #### 🚀 Performance improvements
 - Decode encoded images using our video-player system, and use the web video decoder [794a722](https://github.com/rerun-io/rerun/commit/794a722d64c46e8c643af7d43c86aa92c2ea7135)
@@ -2095,8 +2095,8 @@ Our 3D primitives got a new default look!
 - Fixes login in Safari [750f65f](https://github.com/rerun-io/rerun/commit/750f65f3fb97fe5c66f3de79134323f65bc87e5c)
 - Add support for subtasks in LeRobot loader [464ff56](https://github.com/rerun-io/rerun/commit/464ff567d995bdf34945e650026dbf6ccde52a25)
 
-#### 🗄️ OSS server
-- Allow OSS server to register existing segments to new datasets [d0b8f78](https://github.com/rerun-io/rerun/commit/d0b8f780d01447a158b22c16a438acd509e98288)
+#### 🗄️ Rerun DB Local
+- Allow Rerun DB Local to register existing segments to new datasets [d0b8f78](https://github.com/rerun-io/rerun/commit/d0b8f780d01447a158b22c16a438acd509e98288)
 
 #### 🚀 Performance improvements
 - Remove collapsing time gaps for performance reasons [eb0b67a](https://github.com/rerun-io/rerun/commit/eb0b67af333256c9eafebe86f42e56923c077955)
@@ -2336,7 +2336,7 @@ And finally, thanks to a contribution from [@vfilter](https://github.com/vfilter
 </picture>
 
 #### 📡 On-demand streaming / larger-than-RAM
-The Rerun Viewer now supports _on-demand streaming_, when connected to either the OSS server or [Rerun Hub](https://5li7zhj98k8.typeform.com/to/a5XDpBkZ?typeform-source=rerun.io).
+The Rerun Viewer now supports _on-demand streaming_, when connected to either Rerun DB Local or [Rerun DB](https://5li7zhj98k8.typeform.com/to/a5XDpBkZ?typeform-source=rerun.io).
 
 With on-demand streaming, whatever you are currently viewing will be downloaded first.
 This includes time-scrubbing to the end of a very long recording and quickly seeing what is there, or viewing only one camera feed of many.
@@ -2345,8 +2345,8 @@ Of course, your memory limit will be respected, and when you change your view or
 
 This also means that the web viewer can finally view recordings larger than the 4GiB limit enforced by Wasm32, as long as those recordings are served by a Rerun server.
 
-It also means that Rerun Hub users can view huge recordings, larger than what fits into RAM.
-The OSS server, however, still loads everything into RAM before serving it.
+It also means that Rerun DB users can view huge recordings, larger than what fits into RAM.
+Rerun DB Local, however, still loads everything into RAM before serving it.
 
 Usage:
 
@@ -2511,8 +2511,8 @@ For more details, see the [custom visualizer example](https://github.com/rerun-i
 - Fixes performance issue of too many time series plots [a74b382](https://github.com/rerun-io/rerun/commit/a74b382b9ce0b413f14d96d4a2f264e1f4b2abe8)
 - Support `(U)Int16` in time series plots [6bb58e4](https://github.com/rerun-io/rerun/commit/6bb58e489ba76c1744599e222180f9a358720933)
 
-#### 🗄️ OSS server
-- Test handling of schema conflict and make OSS server compliant [c618910](https://github.com/rerun-io/rerun/commit/c6189106664d039a28312f1ac3007de99c979dc5)
+#### 🗄️ Rerun DB Local
+- Test handling of schema conflict and make Rerun DB Local compliant [c618910](https://github.com/rerun-io/rerun/commit/c6189106664d039a28312f1ac3007de99c979dc5)
 - Fix table entry name leaking upon creation failure [af77d4e](https://github.com/rerun-io/rerun/commit/af77d4e0e2e40232b4fc5d3d8fe1dac44e429da7)
 
 #### 🚀 Performance improvements
@@ -2752,7 +2752,7 @@ You can now get some insight on which parts of your recording use how much memor
 - Only do `furthest_from` GC when we can download chunks again [#12363](https://github.com/rerun-io/rerun/pull/12363)
 - URDF loader: use `InstancePoses3D` for geometry scale [#12371](https://github.com/rerun-io/rerun/pull/12371)
 - Fix incorrect handling for cameras and depth images for 3D views that use target frames other than the scene root [#12361](https://github.com/rerun-io/rerun/pull/12361)
-- Fix OSS server locking up when asked for many chunks at once [#12384](https://github.com/rerun-io/rerun/pull/12384)
+- Fix Rerun DB Local locking up when asked for many chunks at once [#12384](https://github.com/rerun-io/rerun/pull/12384)
 - Fix GC sometimes not collecting anything [#12398](https://github.com/rerun-io/rerun/pull/12398)
 - URDF: Bundle pose + mesh scale in single `InstancePoses3D` [#12385](https://github.com/rerun-io/rerun/pull/12385) (thanks [@yujeong1jeong](https://github.com/yujeong1jeong)!)
 - Don't show error for implicit transform axes if we're already showing named transforms [#12419](https://github.com/rerun-io/rerun/pull/12419)
@@ -3014,9 +3014,9 @@ MCAP timelines renamed from `log_time`/`publish_time` to `message_log_time`/`mes
 - Support `png` & `rvl` depth images via new `EncodedDepthImage` archetype + integration with viewer and `re_mcap` [#11877](https://github.com/rerun-io/rerun/pull/11877) (thanks [@makeecat](https://github.com/makeecat)!)
 - Show `TransformAxes3D` for out-of-hierarchy `Transform`s [#12262](https://github.com/rerun-io/rerun/pull/12262)
 
-#### 🗄️ OSS server
-- Add static/temporal chunk query filtering to OSS server [#11984](https://github.com/rerun-io/rerun/pull/11984)
-- Expose `/version` from oss server [#12108](https://github.com/rerun-io/rerun/pull/12108)
+#### 🗄️ Rerun DB Local
+- Add static/temporal chunk query filtering to Rerun DB Local [#11984](https://github.com/rerun-io/rerun/pull/11984)
+- Expose `/version` from Rerun DB Local [#12108](https://github.com/rerun-io/rerun/pull/12108)
 - Add support for creating dataset from list of RRDs to `rerun.server.Server` [#12225](https://github.com/rerun-io/rerun/pull/12225)
 
 #### 🚀 Performance improvements
@@ -3068,7 +3068,7 @@ MCAP timelines renamed from `log_time`/`publish_time` to `message_log_time`/`mes
 - Implement the search service [#11954](https://github.com/rerun-io/rerun/pull/11954)
 - Add `MapProvider::MapboxLight` [#12083](https://github.com/rerun-io/rerun/pull/12083) (thanks [@sectore](https://github.com/sectore)!)
 - Implement streaming for datafusion table [#12162](https://github.com/rerun-io/rerun/pull/12162)
-- Add Rerun Hub section to welcome page [#12051](https://github.com/rerun-io/rerun/pull/12051)
+- Add Rerun DB section to welcome page [#12051](https://github.com/rerun-io/rerun/pull/12051)
 - Add support for server side filtering of DataFusion DataFrames [#12147](https://github.com/rerun-io/rerun/pull/12147)
 - Fix compaction of recordings containing video streams [35810c74187c250925e958a8f095756915313ce7](https://github.com/rerun-io/rerun/commit/35810c74187c250925e958a8f095756915313ce7)
 - Python SDK: Add timeout_sec argument to flush [f69d249e5c6bc5225d8f2f0be384243ab9dacf03](https://github.com/rerun-io/rerun/commit/f69d249e5c6bc5225d8f2f0be384243ab9dacf03)
@@ -3147,7 +3147,7 @@ See the
 - [Python] Improve errors in mesh3d_ext [#11662](https://github.com/rerun-io/rerun/pull/11662) (thanks [@iwanders](https://github.com/iwanders)!)
 - Return optional DebugInfo with `memory_used` as part of CreateIndexResponse [#11691](https://github.com/rerun-io/rerun/pull/11691)
 - Add a new `target_partition_num_rows` API parameter to the CreateIndex API [#11686](https://github.com/rerun-io/rerun/pull/11686)
-- Add Ability to Launch OSS Server From Python [#11689](https://github.com/rerun-io/rerun/pull/11689)
+- Add Ability to Launch Rerun DB Local From Python [#11689](https://github.com/rerun-io/rerun/pull/11689)
 - Our IndexValuesLike type is overly strict. Allow np.datetime64 inputs [#11721](https://github.com/rerun-io/rerun/pull/11721)
 - Add play state, loop mode and loop selection to blueprint [#11664](https://github.com/rerun-io/rerun/pull/11664)
 - Index management APIs: Python bindings, types cleanup, and index statistics [#11729](https://github.com/rerun-io/rerun/pull/11729)
@@ -3177,11 +3177,11 @@ See the
 - Support arbitrary transform frame based hierarchies, fully independent of entity hierarchy [#11790](https://github.com/rerun-io/rerun/pull/11790)
 - Removing time selection with context menu [#11845](https://github.com/rerun-io/rerun/pull/11845)
 
-#### 🗄️ OSS server
-- Add support for layers in OSS server [#11532](https://github.com/rerun-io/rerun/pull/11532)
-- Add support for properties in OSS server [#11630](https://github.com/rerun-io/rerun/pull/11630)
+#### 🗄️ Rerun DB Local
+- Add support for layers in Rerun DB Local [#11532](https://github.com/rerun-io/rerun/pull/11532)
+- Add support for properties in Rerun DB Local [#11630](https://github.com/rerun-io/rerun/pull/11630)
 - Simplify `CreateIndexRequest` [#11636](https://github.com/rerun-io/rerun/pull/11636)
-- Improve column projection specification and implement it for OSS server [#11687](https://github.com/rerun-io/rerun/pull/11687)
+- Improve column projection specification and implement it for Rerun DB Local [#11687](https://github.com/rerun-io/rerun/pull/11687)
 - Index management APIs [#11693](https://github.com/rerun-io/rerun/pull/11693)
 - Add support for blueprint dataset [#11758](https://github.com/rerun-io/rerun/pull/11758)
 - Add support for renaming entries [#11777](https://github.com/rerun-io/rerun/pull/11777)
@@ -3316,8 +3316,8 @@ See the
 - Blueprint plot background [#11494](https://github.com/rerun-io/rerun/pull/11494)
 - Put playback speed and fps in blueprint [#11490](https://github.com/rerun-io/rerun/pull/11490)
 
-#### 🗄️ OSS server
-- Add table support to OSS server [#11356](https://github.com/rerun-io/rerun/pull/11356)
+#### 🗄️ Rerun DB Local
+- Add table support to Rerun DB Local [#11356](https://github.com/rerun-io/rerun/pull/11356)
 
 #### 🚀 Performance improvements
 - Determine per-view overrides in parallel (-> faster many entities + many views on native) [#11439](https://github.com/rerun-io/rerun/pull/11439)

@@ -9,7 +9,7 @@ When you query a [dataset](catalog-object-model.md#datasets), properties appear 
 Common use cases for properties include tagging recordings with capture location, data format version, environmental conditions, or any other custom metadata relevant to your workflow.
 
 > [!NOTE]
-> The examples on this page use a local open-source server and also run on [Rerun Hub](hub.md) ([how to switch](hub.md#run-the-examples-on-hub)).
+> The examples on this page use Rerun DB Local and also run on [Rerun DB](rerun-db.md) ([how to switch](rerun-db.md#run-the-examples-on-rerun-db)).
 
 ## Understanding properties
 
@@ -33,7 +33,7 @@ See [Configure table layouts and segment previews](../viewer/browse-datasets/tab
 ## Querying the segment table
 
 Once recordings are registered to a [dataset](catalog-object-model.md#datasets), their properties become visible and queryable through the segment table.
-Here we use the local open-source catalog server included with Rerun to illustrate this:
+Here we use Rerun DB Local included with Rerun to illustrate this:
 
 snippet: concepts/query-and-transform/segment_properties[segment_table]
 

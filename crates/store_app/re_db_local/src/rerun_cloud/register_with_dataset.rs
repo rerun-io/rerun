@@ -420,7 +420,7 @@ async fn register_sources(
                     });
                 }
 
-                // Per-segment rejections fail just this source's task, matching how Rerun Hub
+                // Per-segment rejections fail just this source's task, matching how Rerun DB
                 // reports them during registration. The other sources in the request are
                 // unaffected.
                 Err(
@@ -465,7 +465,7 @@ async fn register_sources(
 }
 
 /// Records a source whose registration failed: its response row carries a fresh task id, and
-/// that task settles as failed with the same message shape Rerun Hub uses.
+/// that task settles as failed with the same message shape Rerun DB uses.
 fn push_failed_source(
     result: &mut RegisterWithDatasetResult,
     failed_task_results: &mut Vec<(TaskId, TaskResult)>,

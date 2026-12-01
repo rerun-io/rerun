@@ -762,14 +762,14 @@ enum Command {
     #[command(subcommand)]
     Analytics(AnalyticsCommands),
 
-    /// Log in to Rerun Hub and manage access tokens.
+    /// Log in to Rerun DB and manage access tokens.
     #[cfg(feature = "auth")]
     #[command(subcommand)]
     Auth(AuthCommands),
 
     /// Download recordings and save them as .rrd files.
     ///
-    /// Supports downloading from Rerun Hub as well as any other supported URI.
+    /// Supports downloading from Rerun DB as well as any other supported URI.
     Download(DownloadCommand),
 
     /// Dump a puffin profiler recording (`.puffin` file) as JSON.
@@ -814,7 +814,7 @@ enum Command {
     /// Local Rerun catalog server
     #[cfg(feature = "oss_server")]
     #[command(name = "server")]
-    Server(re_server::Args),
+    Server(re_db_local::Args),
 
     /// Manage the catalog servers that the Viewer, the CLI, and `rerun mcp` remember.
     #[command(subcommand)]

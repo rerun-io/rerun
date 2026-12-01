@@ -117,7 +117,7 @@ native_viewer = [
 ]
 
 ## Enable the local Rerun catalog server.
-oss_server = ["dep:re_server"]
+oss_server = ["dep:re_db_local"]
 
 ## Enables integration with `re_perf_telemetry` (OpenTelemetry, Jaeger).
 ##
@@ -236,9 +236,9 @@ re_dump_puffin = { workspace = true, optional = true }
 re_grpc_server = { workspace = true, optional = true }
 re_mcap = { workspace = true, optional = true }
 mcap = { workspace = true, optional = true }
+re_db_local = { workspace = true, optional = true }
 re_rerun_mcp = { workspace = true, optional = true }
 re_sdk = { workspace = true, optional = true }
-re_server = { workspace = true, optional = true }
 re_sdk_types = { workspace = true, optional = true }
 re_ui = { workspace = true, optional = true }
 re_viewer = { workspace = true, optional = true }

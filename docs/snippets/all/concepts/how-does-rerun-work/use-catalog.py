@@ -36,10 +36,10 @@ def use_catalog(catalog_url: str, recording_uris: list[str]) -> None:
     # region: prepare
     import rerun as rr
 
-    # For Rerun Hub, e.g. "rerun://api.example.cloud.rerun.io"
+    # For Rerun DB, e.g. "rerun://api.example.cloud.rerun.io"
     client = rr.catalog.CatalogClient(catalog_url)
     dataset = client.create_dataset("my_data")
-    # For Rerun Hub, e.g. ["s3://my-rrd-files/recording1.rrd", …]
+    # For Rerun DB, e.g. ["s3://my-rrd-files/recording1.rrd", …]
     dataset.register(recording_uris).wait()
     # endregion: prepare
 

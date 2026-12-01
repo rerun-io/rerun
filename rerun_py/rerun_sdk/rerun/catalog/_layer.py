@@ -59,7 +59,7 @@ class Layer:
         Unlike [`DatasetEntry.schema`][rerun.catalog.DatasetEntry.schema], the columns of other layers are left out.
         Raises [`NotFoundError`][rerun.catalog.NotFoundError] if no segment contains the layer, or if the dataset does
         not exist.
-        Requires a server running Rerun 0.41 or Rerun Hub 0.20 or later.
+        Requires a server running Rerun 0.41 or Rerun DB 0.20 or later.
         """
         from ._schema import Schema
 

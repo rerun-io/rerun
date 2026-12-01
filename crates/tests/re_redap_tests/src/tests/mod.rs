@@ -96,7 +96,7 @@ macro_rules! define_redap_tests {
             };
         }
 
-        /// Tests for features only implemented by the OSS server (`re_server`) so far.
+        /// Tests for features only implemented by Rerun DB Local (`re_db_local`) so far.
         #[macro_export]
         macro_rules! generate_oss_only_redap_tests {
             ($builder:ident) => {
@@ -257,7 +257,7 @@ define_redap_tests! {
     register_asset::asset_dataset_enforces_segment_limit,
     register_asset::asset_dataset_segment_limit_counts_layers,
     register_segment::register_with_dataset_if_duplicate_behavior_error,
-    ; // OSS-only tests:
+    ; // Rerun DB Local-only tests:
     find_chunks::find_chunks_dispatch_follows_advertised_capabilities,
     // TODO(RR-4859): the cloud server returns `Unimplemented` for `WatchEvents`.
     watch_events::watch_events_entry_created,

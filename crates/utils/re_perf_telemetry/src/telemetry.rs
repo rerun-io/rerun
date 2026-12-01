@@ -23,12 +23,12 @@ const OTLP_EXPORTER_ENV_VAR: &str = "OTEL_EXPORTER_OTLP_ENDPOINT";
 /// fields are independent — both, either, or neither can be active.
 ///
 /// When both are set, every root span is fanned out through *both*
-/// exporters. Dual-publishing (Hub + a local collector like Jaeger/Tempo)
+/// exporters. Dual-publishing (Rerun DB + a local collector like Jaeger/Tempo)
 /// is the reason this struct exists; if you want a single destination,
 /// set only one env var.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ResolvedTraceEndpoints {
-    /// Rerun-authed exporter routing through the Hub frontend. Set when
+    /// Rerun-authed exporter routing through the Rerun DB frontend. Set when
     /// the SDK-side `RERUN_TELEMETRY_ENDPOINT` env var is non-empty.
     ///
     /// The value is the `http(s)://` transport URL the exporter dials —
@@ -73,7 +73,7 @@ impl ResolvedTraceEndpoints {
     /// `rerun+http`, `rerun+https`, `http`, `https`. Anything else is a
     /// config error returned as `Err` even when `standard_otel_endpoint`
     /// is valid — a typo in the dedicated knob surfaces at init time
-    /// instead of silently dropping the Hub destination.
+    /// instead of silently dropping the Rerun DB destination.
     fn resolve(
         rerun_telemetry_endpoint: &str,
         standard_otel_endpoint: &str,
@@ -184,7 +184,7 @@ where
                 // validity window, the server will accept it.
                 if !self.refresh_failing.swap(true, Ordering::Relaxed) {
                     tracing::warn!(
-                        "Hub auth token refresh failed, continuing with cached token: {err}"
+                        "Rerun DB auth token refresh failed, continuing with cached token: {err}"
                     );
                 }
             }
@@ -308,11 +308,11 @@ where
                 Err(err) => {
                     if !parse_failing.swap(true, Ordering::Relaxed) {
                         tracing::warn!(
-                            "Cached Hub auth token failed to parse as an HTTP header value; aborting send: {err}",
+                            "Cached Rerun DB auth token failed to parse as an HTTP header value; aborting send: {err}",
                         );
                     }
                     return Err(tonic::Status::internal(
-                        "cached Hub auth token is not a valid HTTP header value",
+                        "cached Rerun DB auth token is not a valid HTTP header value",
                     ));
                 }
             }
@@ -558,7 +558,7 @@ impl Telemetry {
         // Decide which OTLP exporters the SDK should build. See
         // [`ResolvedTraceEndpoints`] for the rules — the two endpoints are
         // independent, so it's valid for both to be active at once
-        // (dual-publish to Hub and a local collector). When neither is set,
+        // (dual-publish to Rerun DB and a local collector). When neither is set,
         // spans still flow through the in-process pipeline but nothing
         // leaves the process. Gated on `enabled` so a malformed
         // `RERUN_TELEMETRY_ENDPOINT` doesn't break a `TELEMETRY_ENABLED=false`
@@ -816,7 +816,7 @@ impl Telemetry {
                     // Tag root spans with `rerun_session_id` whenever any
                     // exporter is active, so Tempo can find client-side
                     // traces by `{ .rerun_session_id = "rs_…" }`. When a
-                    // vanilla OTLP destination is configured alongside Hub,
+                    // vanilla OTLP destination is configured alongside Rerun DB,
                     // it also receives the attribute on root spans —
                     // downstream tools that don't know about it ignore it.
                     builder = builder

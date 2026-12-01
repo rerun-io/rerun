@@ -204,7 +204,7 @@ impl Source {
                 .to_chunk_batch()
                 .map_err(|err| super::Error::RrdLoadingError(anyhow::anyhow!(err)))?;
 
-            // There's no compression on the OSS server (no disk), so "compressed size" equals
+            // There's no compression on Rerun DB Local (no disk), so "compressed size" equals
             // uncompressed size. The chunk_key is what's used to actually fetch data.
             let byte_size_uncompressed = chunk.heap_size_bytes();
             let uncompressed_byte_span =

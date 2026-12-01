@@ -163,7 +163,7 @@ Existing table blueprints will be automatically migrated.
 `register()` and `register_prefix()` no longer fail up front when a segment layer already exists (`on_duplicate=OnDuplicateSegmentLayer.ERROR`, the default) or when an asset dataset is at its segment limit.
 The call now succeeds and returns a handle; `wait()` raises for the duplicate or overflowing segment, and the other segments in the same call are registered.
 This matches how schema conflicts and per-segment limits were already reported.
-The asset segment limit now counts segment layers, as Rerun Hub does, so a new layer on an existing asset takes a slot.
+The asset segment limit now counts segment layers, as Rerun DB does, so a new layer on an existing asset takes a slot.
 
 #### Migration
 

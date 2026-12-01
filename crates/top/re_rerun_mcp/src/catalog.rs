@@ -15,7 +15,7 @@ const INSTRUCTIONS: &str = include_str!("catalog_instructions.md");
 
 /// The catalog toolset, connected to at most one catalog server at a time.
 ///
-/// A catalog server (`rerun server`, Rerun Hub, or the viewer's own) has exactly one catalog.
+/// A catalog server (`rerun server`, Rerun DB, or the viewer's own) has exactly one catalog.
 pub struct CatalogToolset {
     tools: CatalogTools,
 

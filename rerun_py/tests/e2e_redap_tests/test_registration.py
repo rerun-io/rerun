@@ -89,7 +89,7 @@ def _dataset_revision(dataset: DatasetEntry) -> int:
     """
     The newest revision of `dataset` this process has observed.
 
-    The reader caches the schema per revision, so a server that reports none (the OSS server) never populates the
+    The reader caches the schema per revision, so a server that reports none (Rerun DB Local) never populates the
     cache and would let every schema-cache test pass without exercising it.
     """
     revision: int | None = dataset._internal._dataset_revision()
@@ -897,7 +897,7 @@ def test_registration_crossregion(catalog_client: CatalogClient) -> None:
 
 @pytest.mark.aws_only
 def test_registration_footerless(catalog_client: CatalogClient) -> None:
-    """Tests whether registration of footerless datasets fails as expected on Rerun Hub."""
+    """Tests whether registration of footerless datasets fails as expected on Rerun DB."""
 
     dataset_url = "s3://rerun-datasets-curated-446437544659-us-west-2-an/test-resources/dataset-footerless/"
     expected_msg = "try running `rerun rrd migrate`"

@@ -8,9 +8,9 @@ This page gives an overview of the API for getting data out of Rerun from code.
 It also has recipes to load the data in packages such as [Pandas](https://pandas.pydata.org), [Polars](https://pola.rs), and [DuckDB](https://duckdb.org).
 
 > [!NOTE]
-> The examples on this page use a local open-source server and also run on [Rerun Hub](hub.md) ([how to switch](hub.md#run-the-examples-on-hub)).
+> The examples on this page use Rerun DB Local and also run on [Rerun DB](rerun-db.md) ([how to switch](rerun-db.md#run-the-examples-on-rerun-db)).
 
-To read an `.rrd` file in Python, you can either load it into a local catalog server (described first on this page), or [read it without a server](#reading-an-rrd-file-without-a-server).
+To read an `.rrd` file in Python, you can either load it into Rerun DB Local (described first on this page), or [read it without a server](#reading-an-rrd-file-without-a-server).
 To read it from Rust, see [Querying from Rust](#querying-from-rust).
 
 ## Starting a server with recordings

@@ -33,7 +33,7 @@ snippet: howto/lerobot_to_rrd[convert]
   H.264 or H.265 with B-frames is re-encoded, and a v3.0 episode that starts mid-GOP has its first GOP re-encoded.
   Both need `ffmpeg` on the `PATH`.
 
-Then load the folder into a local catalog with `rerun server -d my_dataset=rrd`, or register the files to an existing [dataset](../catalog/catalog-object-model.md#datasets), for example on [Rerun Hub](../catalog/hub.md).
+Then load the folder into a local catalog with `rerun server -d my_dataset=rrd`, or register the files to an existing [dataset](../catalog/catalog-object-model.md#datasets), for example on [Rerun DB](../catalog/rerun-db.md).
 
 ## Data model
 

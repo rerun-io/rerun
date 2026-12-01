@@ -198,7 +198,7 @@ This is for gRPC servers. For `.rrd` files that you load over `http`, the file h
 
 The Viewer authenticates to Rerun servers with a bearer token (a JWT).
 In the JavaScript package, pass it as the `fallbackToken` option of `start`, or set it later with `viewer.setCredentials(accessToken, email)`.
-The `login` option enables the OAuth login UI for Rerun Hub.
+The `login` option enables the OAuth login UI for Rerun DB.
 
 You cannot add arbitrary HTTP headers, such as cookies or custom auth headers, to the Viewer's requests (see [missing features](../../development/roadmap.md#missing-features)).
 To show files that need other credentials, give the Viewer presigned URLs instead.

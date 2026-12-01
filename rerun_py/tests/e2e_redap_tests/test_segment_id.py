@@ -29,7 +29,7 @@ def test_segment_ids(entry_factory: EntryFactory, resource_prefix: str, snapshot
 
     # TODO(RR-3172): Whether we have version metadata or not is currently highly nondeterministic, so we need to filter
     # it out for the snapshot test. The existence of the `sort` call above changes whether the metadata shows up or not,
-    # but not for oss server.
+    # but not for Rerun DB Local.
     no_metadata_schema = table.schema.with_metadata(None)
     table_without_schema = table.cast(no_metadata_schema)
 

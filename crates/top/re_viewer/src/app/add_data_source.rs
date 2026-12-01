@@ -1188,17 +1188,18 @@ mod tests {
 
     /// A catalog client for an in-process server that reads files under `dir`.
     fn in_process_catalog(dir: &Path) -> CatalogClient {
-        let handler = re_server::RerunCloudHandlerBuilder::new(re_build_info::cargo_build_info!())
-            .build()
-            .expect("handler builds");
+        let handler =
+            re_db_local::RerunCloudHandlerBuilder::new(re_build_info::cargo_build_info!())
+                .build()
+                .expect("handler builds");
         let origin = re_uri::Origin::http_local_host(1);
         let registry = re_redap_client::ConnectionRegistry::new_without_stored_credentials()
             .with_internal(
                 re_redap_client::Connection::from_service(
                     origin.clone(),
                     Arc::new(handler),
-                    re_server::capabilities(),
-                    re_server::PROTOCOL_LEVEL,
+                    re_db_local::capabilities(),
+                    re_db_local::PROTOCOL_LEVEL,
                 ),
                 dir.to_path_buf(),
             );

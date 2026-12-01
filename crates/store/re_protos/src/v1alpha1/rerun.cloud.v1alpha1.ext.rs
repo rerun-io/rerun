@@ -289,7 +289,7 @@ pub const MAX_BANDWIDTH_TEST_BYTES: u64 = 32 * 1024 * 1024;
 /// Iterator that yields `DoBandwidthTestResponse` chunks of pseudo-random,
 /// incompressible bytes (xorshift64*), summing to exactly `num_bytes`.
 ///
-/// Used by both the local `re_server` and the production `redap_frontend` to
+/// Used by both the local `re_db_local` and the production `redap_frontend` to
 /// implement the `DoBandwidthTest` RPC.
 pub struct BandwidthTestPayloadIter {
     remaining: u64,
@@ -365,7 +365,7 @@ impl crate::cloud::v1alpha1::EntryFilter {
 
     // deprecated: use `with_entry_kinds` instead.
     //
-    // Exception: use this for backwards compatibility with 0.14 Hub or earlier.
+    // Exception: use this for backwards compatibility with 0.14 Rerun DB or earlier.
     #[deprecated]
     pub fn with_entry_kind(mut self, kind: EntryKind) -> Self {
         self.entry_kind = Some(kind as i32);
@@ -3086,7 +3086,7 @@ pub struct DataSource {
     /// Servers below [`crate::protocol_level::ProtocolLevel::REGISTER_STORE_ID`] reject it or
     /// ignore it.
     ///
-    /// On Rerun Hub, a dataset refuses SDKs and Viewers older than 0.44 once a registration sets
+    /// On Rerun DB, a dataset refuses SDKs and Viewers older than 0.44 once a registration sets
     /// it, as it does on every server once one sets [`Self::segment_id_override`].
     ///
     /// Deserializes as `None` when absent, so serialized sources that predate it still load.

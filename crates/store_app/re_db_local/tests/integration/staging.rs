@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use re_catalog_client::{CatalogClient, StagingError};
 use re_chunk::{Chunk, RowId, TimePoint, Timeline};
+use re_db_local::{RerunCloudHandlerBuilder, ServerBuilder};
 use re_log_msg::{LogMsg, SetStoreInfo, StoreInfo, StoreSource};
 use re_log_types::example_components::{MyPoint, MyPoints};
 use re_log_types::{EntityPath, EntryName, StoreId, StoreKind};
@@ -15,7 +16,6 @@ use re_protos::cloud::v1alpha1::ext::{DataSource, ObjectKey};
 use re_protos::cloud::v1alpha1::rerun_cloud_service_server::RerunCloudServiceServer;
 use re_protos::common::v1alpha1::ext::IfDuplicateBehavior;
 use re_redap_client::ConnectionRegistry;
-use re_server::{RerunCloudHandlerBuilder, ServerBuilder};
 
 const REGISTRATION_TIMEOUT: Duration = Duration::from_secs(30);
 

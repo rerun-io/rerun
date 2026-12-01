@@ -179,8 +179,8 @@ reference/types/datatypes/view_coordinates: reference/types/encodings/view_coord
 reference/types/datatypes/view_dir: reference/types/encodings/view_dir
 reference/types/datatypes/visible_time_range: reference/types/encodings/visible_time_range
 
-# Hub section
-hub/bucket-cors: catalog/hub/bucket-configuration
+# Rerun DB section
+hub/bucket-cors: catalog/rerun-db/bucket-configuration
 
 # Docs restructure: product areas replace the concepts/howto/overview split
 concepts: getting-started
@@ -213,7 +213,7 @@ concepts/query-and-transform: query-and-transform
 concepts/query-and-transform/catalog-object-model: catalog/catalog-object-model
 concepts/query-and-transform/dataframe-queries: query-and-transform/dataframes/dataframe-queries
 concepts/query-and-transform/lenses: query-and-transform/lenses
-concepts/query-and-transform/oss-server: catalog/oss-server
+concepts/query-and-transform/oss-server: catalog/rerun-db-local
 concepts/query-and-transform/properties-and-segments: catalog/properties-and-segments
 concepts/train: train
 concepts/visualization: viewer
@@ -375,9 +375,9 @@ viewer/ui/blueprint-panel: viewer/inspect-recordings/configure-layout
 viewer/ui/selection: viewer/inspect-recordings/configure-layout
 viewer/ui/timeline: viewer/inspect-recordings/configure-layout
 
-# Sidebar reorganization: Log and Ingest split, Catalog becomes a top-level section that holds Hub
-hub: catalog/hub
-hub/bucket-configuration: catalog/hub/bucket-configuration
+# Sidebar reorganization: Log and Ingest split, Catalog becomes a top-level section that holds Rerun DB
+hub: catalog/rerun-db
+hub/bucket-configuration: catalog/rerun-db/bucket-configuration
 logging-and-ingestion: log
 logging-and-ingestion/chunks-and-rrd: log/chunks-and-rrd
 logging-and-ingestion/chunks-and-rrd/chunks: log/chunks-and-rrd/chunks
@@ -439,9 +439,14 @@ query-and-transform/catalog/catalog-object-model: catalog/catalog-object-model
 query-and-transform/catalog/catalog-tables: catalog/catalog-tables
 query-and-transform/catalog/get-data-out: catalog/get-data-out
 query-and-transform/catalog/layers: catalog/layers
-query-and-transform/catalog/oss-server: catalog/oss-server
+query-and-transform/catalog/oss-server: catalog/rerun-db-local
 query-and-transform/catalog/properties-and-segments: catalog/properties-and-segments
 query-and-transform/catalog/sub_dataset: catalog/sub_dataset
 
 # Experimental views have no reference page
 reference/types/views/web_view: reference/types/views
+
+# Rerun Hub became Rerun DB, and the open-source server Rerun DB Local
+catalog/hub: catalog/rerun-db
+catalog/hub/bucket-configuration: catalog/rerun-db/bucket-configuration
+catalog/oss-server: catalog/rerun-db-local

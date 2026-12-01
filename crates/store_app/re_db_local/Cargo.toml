@@ -1,5 +1,5 @@
 [package]
-name = "re_server"
+name = "re_db_local"
 authors.workspace = true
 description = "An ephemeral local Rerun catalog server"
 edition.workspace = true

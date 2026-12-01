@@ -10,14 +10,14 @@ DataFusion executes lazily, so processing data in DataFusion is usually faster t
 You can still convert to dataframes for other tools (pandas, polars, pyarrow).
 
 > [!NOTE]
-> The examples on this page use a local open-source server and also run on [Rerun Hub](../../catalog/hub.md) ([how to switch](../../catalog/hub.md#run-the-examples-on-hub)).
+> The examples on this page use Rerun DB Local and also run on [Rerun DB](../../catalog/rerun-db.md) ([how to switch](../../catalog/rerun-db.md#run-the-examples-on-rerun-db)).
 
 The dependencies in this example are contained in `rerun-sdk[all]`.
 
 ## Setup
 
 Perform initial import and spawn local server for demonstration.
-In practice you'll connect to your catalog server, such as Rerun Hub.
+In practice you'll connect to your catalog server, such as Rerun DB.
 
 snippet: howto/dataframe_operations[setup]
 

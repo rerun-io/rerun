@@ -58,7 +58,7 @@ def frame_storage(info: dict) -> str:
 
 
 def repo_bytes(repo_id: str) -> int | None:
-    """Total size of every file in the repo, or None if the Hub does not report it."""
+    """Total size of every file in the repo, or None if the Hugging Face Hub does not report it."""
     try:
         siblings = HfApi().dataset_info(repo_id, files_metadata=True).siblings or []
     except (HfHubHTTPError, OSError):

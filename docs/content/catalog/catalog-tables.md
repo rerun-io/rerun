@@ -23,9 +23,9 @@ If you only want to display an ephemeral table in a running Viewer, see [Send ta
 [`CatalogClient.create_table`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.CatalogClient.create_table) creates an empty table from an Arrow schema and returns its [`TableEntry`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.TableEntry).
 In a later session, retrieve the table by name with `get_table`.
 
-On a local catalog server, you can pass `url` to `create_table` to choose the storage directory.
+On Rerun DB Local, you can pass `url` to `create_table` to choose the storage directory.
 If you omit it, the table goes in a temporary directory that the server deletes when it stops.
-Rerun Hub always uses its configured storage instead, so do not pass `url`.
+Rerun DB always uses its configured storage instead, so do not pass `url`.
 
 ## Read a table
 

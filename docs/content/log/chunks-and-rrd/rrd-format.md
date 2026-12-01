@@ -121,7 +121,7 @@ For each chunk in the RRD, the manifest carries chunk-level metadata (id, byte o
 Like all data in Rerun, the manifest is internally stored as an Arrow `RecordBatch`, with one row per chunk.
 
 With the footer, a reader can enumerate stores in a handful of seeks and pull only the chunks it actually needs — for example, by entity path or by time range — without reading any chunk it does not care about.
-This is what enables [`RrdReader`](../../ingest/chunk-processing-api.md) to be cheap to use on large files, and the open-source server to "load" large datasets quickly and with little memory overhead.
+This is what enables [`RrdReader`](../../ingest/chunk-processing-api.md) to be cheap to use on large files, and Rerun DB Local to "load" large datasets quickly and with little memory overhead.
 
 All tooling included in recent versions of the Rerun SDK emits footers by default.
 An RRD may still miss a footer for a variety of reasons — for example, when a stream is not shut down cleanly, or legacy RRDs written before footers existed.

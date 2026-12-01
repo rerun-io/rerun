@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 @pytest.mark.local_only
 def test_oss_storage_location_discovery_is_unimplemented(request: pytest.FixtureRequest) -> None:
     if request.config.getoption("--redap-url"):
-        pytest.skip("requires the local OSS server")
+        pytest.skip("requires Rerun DB Local")
 
     catalog_client: CatalogClient = request.getfixturevalue("catalog_client")
     with pytest.raises(RuntimeError, match="storage locations are not supported"):
@@ -21,7 +21,7 @@ def test_oss_storage_location_discovery_is_unimplemented(request: pytest.Fixture
 
 def test_storage_location_discovery(request: pytest.FixtureRequest) -> None:
     if not request.config.getoption("--storage-location-fixture"):
-        pytest.skip("requires Hub with the storage-keychain fixture mounted")
+        pytest.skip("requires Rerun DB with the storage-keychain fixture mounted")
 
     catalog_client: CatalogClient = request.getfixturevalue("catalog_client")
     locations = catalog_client._get_storage_locations()

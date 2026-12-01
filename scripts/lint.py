@@ -66,7 +66,13 @@ deprecated_rerun_data_platform = re.compile(r"\bRerun\s+Data\s+Platform\b", re.I
 deprecated_data_platform = re.compile(r"\bData\s+Platform\b", re.IGNORECASE)
 deprecated_cloud_instance = re.compile(r"\byour\s+cloud\s+instances?\b", re.IGNORECASE)
 deprecated_dataplatform = re.compile(r"(?<![/\[,])dataplatform(?![/\],])", re.IGNORECASE)
-rerun_hub = re.compile(r"\bRerun\s+Hub\b", re.IGNORECASE)
+deprecated_rerun_hub = re.compile(r"\bRerun[\s-]+Hub\b", re.IGNORECASE)
+# The Hugging Face Hub and Docker Hub are still called "Hub".
+deprecated_bare_hub = re.compile(r"(?<!Face )(?<!HF )(?<!Docker )(?<![-_./:])\bHub\b")
+deprecated_oss_server = re.compile(
+    r"\b(?:OSS|open[\s-]+source)(?:\s+(?:Rerun|ReDaP|catalog))*\s+servers?\b", re.IGNORECASE
+)
+rerun_db = re.compile(r"\bRerun[\s-]*DB\b(?:[\s-]+local\b)?", re.IGNORECASE)
 recording_stream_app_id = re.compile(r'(RecordingStreamBuilder::new|\.init|RecordingStream)\(\s*"([^"]*)')
 script_setup_app_id = re.compile(r'(rr.script_setup)\(\s*args,\s*"(\w*)')
 
@@ -497,11 +503,14 @@ def lint_line(
             )
 
     # Deprecated brand names. Replacement is context-dependent:
-    #   - 'Rerun Hub'      → commercial managed offering
-    #   - 'catalog server' → generic OSS or managed
+    #   - 'Rerun DB'       - the commercial managed offering
+    #   - 'Rerun DB Local' - the open-source server (`rerun server`), part of the Rerun SDK
+    #   - 'catalog server' - any server that implements the catalog API
     #   - or rephrase to avoid naming the product
     # Matched case-insensitively so that lowercase variants (e.g. 'rerun cloud') are also caught.
-    deprecated_msg = "is a deprecated name. Use 'Rerun Hub' (commercial), 'catalog server' (generic), or rephrase."
+    deprecated_msg = (
+        "is a deprecated name. Use 'Rerun DB', 'Rerun DB Local' (open-source), 'catalog server' (generic), or rephrase."
+    )
     if deprecated_rerun_cloud.search(line):
         return f"'Rerun Cloud' {deprecated_msg}"
     if deprecated_rerun_base.search(line):
@@ -522,10 +531,18 @@ def lint_line(
     if is_in_oss_rerun_repo and deprecated_dataplatform.search(line):
         return f"'dataplatform' {deprecated_msg}"
 
-    # Enforce 'Rerun Hub' capitalization: flag any case variant that isn't exactly 'Rerun Hub'.
-    for m in rerun_hub.finditer(line):
-        if m.group(0) != "Rerun Hub":
-            return "'Rerun Hub' must be properly capitalized."
+    prose = url_pattern.sub("", line)
+    if deprecated_rerun_hub.search(prose):
+        return f"'Rerun Hub' {deprecated_msg}"
+    if deprecated_bare_hub.search(prose):
+        return "'Hub' is a deprecated name. Use 'Rerun DB', or 'Hugging Face Hub' for the model and dataset hub."
+    if m := deprecated_oss_server.search(prose):
+        return f"'{m.group(0)}' {deprecated_msg}"
+
+    for m in rerun_db.finditer(prose):
+        is_slug = m.group(0) in ("rerun-db", "rerun-db-local")
+        if not is_slug and m.group(0) not in ("Rerun DB", "Rerun DB Local"):
+            return f"Write 'Rerun DB' or 'Rerun DB Local', not '{m.group(0)}'."
 
     return None
 
@@ -571,7 +588,15 @@ def test_lint_line() -> None:
         'override-dependencies = ["rerun-sdk[dataplatform]"]',
         'extras = ["dataplatform,extra"]',
         # New approved names.
-        "Connect to Rerun Hub for hosted catalogs.",
+        "Connect to Rerun DB for hosted catalogs.",
+        "Run Rerun DB Local with `rerun server`.",
+        "See [Rerun DB](catalog/rerun-db.md) and [Rerun DB Local](catalog/rerun-db-local.md).",
+        "Download it from the Hugging Face Hub.",
+        "Download it from the HuggingFace Hub.",
+        "Pull the image from Docker Hub.",
+        "See https://example.com/Rerun-Hub-Notes for more.",
+        "Use `hub_rrd_manifest.rs` and `min_hub_version`.",
+        "The `OSS-server` label.",
         "Spin up a catalog server locally.",
         "We use the catalog server in production.",
         # Spaced em dash is the convention.
@@ -625,7 +650,7 @@ def test_lint_line() -> None:
         'rr.log("/", rr.TextLog("Logging things..."))',
         'logging.info("Detection finished...")',
         "I accidentally wrote the same same word twice",
-        # Deprecated brand names — must use 'Rerun Hub' or 'catalog server' instead.
+        # Deprecated brand names — must use 'Rerun DB', 'Rerun DB Local', or 'catalog server' instead.
         # Matched case-insensitively, so lowercase variants must also error.
         "The dataplatform is powerful",
         "Using dataplatform for analytics",
@@ -642,11 +667,25 @@ def test_lint_line() -> None:
         "Rerun Base is the new commercial offering.",
         "rerun base is the new commercial offering.",
         "In practice you'll connect to your cloud instance.",
-        # Wrong 'Rerun Hub' capitalization.
-        "Connect to Rerun hub today.",
-        "Use rerun Hub for catalogs.",
-        "Use rerun hub for catalogs.",
-        "USE RERUN HUB FOR CATALOGS.",
+        "Connect to Rerun Hub today.",
+        "Connect to rerun hub today.",
+        "Connect to Rerun-Hub today.",
+        "Connect to your Hub instead.",
+        "Hub-only test",
+        "Start the OSS server.",
+        "Start an open-source server.",
+        "Start an open source catalog server.",
+        "Start the OSS Rerun server.",
+        "Start the OSS ReDaP server.",
+        "Both OSS servers agree.",
+        # Wrong 'Rerun DB' spelling.
+        "Connect to RerunDB today.",
+        "Connect to Rerun Db today.",
+        "Connect to Rerun-DB today.",
+        "Connect to Rerun  DB today.",
+        "Run Rerun DB-Local with `rerun server`.",
+        "Connect to rerun db today.",
+        "Run Rerun DB local with `rerun server`.",
         # Unspaced em dash (should be spaced).
         "the layout—are computed",
         "components—the viewer no longer",
@@ -826,8 +865,8 @@ allow_capitalized = [
     # Referring to the Rerun Viewer as just "the Viewer" is fine, but not all mentions of "viewer" are capitalized.
     "Arrow",
     # Referring to the Apache Arrow project as just "Arrow" is fine, but not all mentions of "arrow" are capitalized.
-    "Hub",
-    # Referring to Rerun Hub as just "Hub" is fine, but "hub" as a common noun isn't capitalized.
+    "Local",
+    # As in "Rerun DB Local".
 ]
 
 force_capitalized_as_lower = [word.lower() for word in force_capitalized]

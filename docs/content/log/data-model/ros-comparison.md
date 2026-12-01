@@ -9,11 +9,11 @@ It organizes software into nodes that exchange messages through a common middlew
 Built around that core are application stacks such as Nav2 and MoveIt, tools such as rosbag2 and RViz, and a large community ecosystem of packages.
 
 Rerun does not replace the middleware or the stacks: ROS keeps running your robot.
-Use Rerun to visualize, record, and import the data your robot produces, and use the [open-source catalog server](../../catalog/oss-server.md) or [Rerun Hub](../../catalog/hub.md) to organize your datasets, run analytical queries on them, or stream them directly into training jobs.
+Use Rerun to visualize, record, and import the data your robot produces, and use [Rerun DB Local](../../catalog/rerun-db-local.md) or [Rerun DB](../../catalog/rerun-db.md) to organize your datasets, run analytical queries on them, or stream them directly into training jobs.
 
 <div class="d2-diagram">
-  <img class="d2-dark" src="https://static.rerun.io/4e998dcfeb7fac4cae52d74c8ea6437624a1676e_diagram-ros-dark.svg" alt="ROS 2 data reaches .rrd recordings through the Rerun SDK, rosbag2, or MCAP import, which are viewed, or registered to a catalog for queries and training">
-  <img class="d2-light" src="https://static.rerun.io/488476eab416ceef161d8df6669be62ff684fdcf_diagram-ros-light.svg" alt="ROS 2 data reaches .rrd recordings through the Rerun SDK, rosbag2, or MCAP import, which are viewed, or registered to a catalog for queries and training">
+  <img class="d2-dark" src="https://static.rerun.io/0b0eb7f0e971d3b9d756467631e4b025e51f315a_diagram-ros-dark.svg" alt="ROS 2 data reaches .rrd recordings through the Rerun SDK, rosbag2, or MCAP import, which are viewed, or registered to a catalog for queries and training">
+  <img class="d2-light" src="https://static.rerun.io/1be5593ad3daa1a8c546b657b1eef7636b1f9c2c_diagram-ros-light.svg" alt="ROS 2 data reaches .rrd recordings through the Rerun SDK, rosbag2, or MCAP import, which are viewed, or registered to a catalog for queries and training">
 </div>
 
 This page maps the ROS concepts that describe _data_, such as topics, messages, timestamps, and TF, onto the Rerun data model.
@@ -29,7 +29,7 @@ Beyond the data model, once your data is in Rerun, you get:
   Use it natively on various platforms without needing a ROS installation, or in the browser.
 
 Just like ROS, the Rerun SDK, Viewer, local catalog server, and RRD format are open source (MIT or Apache 2.0).
-[Rerun Hub](../../catalog/hub.md) adds a commercial, multi-user cloud catalog for production deployments.
+[Rerun DB](../../catalog/rerun-db.md) adds a commercial, multi-user cloud catalog for production deployments.
 
 > [!TIP]
 > We gave a talk at ROSCon 2026 explaining the Rerun data model.

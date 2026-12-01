@@ -7,7 +7,7 @@ description: Stream Rerun recordings into a PyTorch DataLoader without an export
 Train PyTorch models directly from a Rerun server.
 
 > [!NOTE]
-> The examples on this page use a local open-source server and also run on [Rerun Hub](../catalog/hub.md) ([how to switch](../catalog/hub.md#run-the-examples-on-hub)).
+> The examples on this page use Rerun DB Local and also run on [Rerun DB](../catalog/rerun-db.md) ([how to switch](../catalog/rerun-db.md#run-the-examples-on-rerun-db)).
 
 The experimental [`dataloader`](https://ref.rerun.io/docs/python/stable/experimental_dataloader/) module exposes Rerun recordings as iterable or map-style PyTorch datasets, decoding compressed video (`h264`/`h265`/`av1`), images, and scalars on the fly. Random access, multi-worker prefetching, and [DDP](https://docs.pytorch.org/tutorials/beginner/ddp_series_theory.html) partitioning all work out of the box.
 
@@ -40,7 +40,7 @@ Install `rerun-sdk[dataloader]` to include the dataloader's dependencies, includ
 
 ### Register data with a catalog
 
-The dataloader reads from a Rerun catalog, so you must first register [RRDs](../log/data-model/recordings.md#storage-formats). Start the open-source server in a separate terminal:
+The dataloader reads from a Rerun catalog, so you must first register [RRDs](../log/data-model/recordings.md#storage-formats). Start Rerun DB Local in a separate terminal:
 
 ```bash
 rerun server
@@ -340,7 +340,7 @@ The full [LeRobot ACT example](https://github.com/rerun-io/rerun/tree/main/examp
 
 ## Limitations
 
-For large-scale training (hundreds of recordings, multi-node), consider [Rerun Hub](../catalog/hub.md), which offers a higher-performance backend than the OSS catalog. <!-- TODO(RR-6462): update this Rerun Hub description to the new branding -->
+For large-scale training (hundreds of recordings, multi-node), consider [Rerun DB](../catalog/rerun-db.md), which offers a higher-performance backend than Rerun DB Local. <!-- TODO(RR-6462): update this Rerun DB description to the new branding -->
 
 ## References
 

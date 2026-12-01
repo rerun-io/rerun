@@ -28,7 +28,7 @@ def main() -> None:
             host="127.0.0.1", datasets={"robot_recordings": paths}
         ) as server:
             catalog = server.client()
-            # On Rerun Hub, connect to your Hub instead:
+            # On Rerun DB, connect to your deployment instead:
             # catalog = rr.catalog.CatalogClient("rerun://api.<stack>.cloud.rerun.io")
 
             # region: create
