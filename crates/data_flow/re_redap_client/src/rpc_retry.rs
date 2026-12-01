@@ -152,7 +152,7 @@ where
     loop {
         let request = http::Request::from_parts(
             parts.clone(),
-            tonic::body::Body::new(Full::new(payload.clone())),
+            tonic::body::Body::new(RetriableBody(Full::new(payload.clone()))),
         );
         let current_attempt = async {
             match inner.ready().await {
@@ -278,6 +278,29 @@ fn revision_timeout(rejection: &tonic::Status) -> tonic::Status {
             .insert(crate::GRPC_RESPONSE_TRACEID_HEADER, trace_id.clone());
     }
     timeout
+}
+
+struct RetriableBody(Full<tonic::codegen::Bytes>);
+
+impl http_body::Body for RetriableBody {
+    type Data = tonic::codegen::Bytes;
+    type Error = std::convert::Infallible;
+
+    fn poll_frame(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Option<Result<http_body::Frame<Self::Data>, Self::Error>>> {
+        http_body::Body::poll_frame(std::pin::Pin::new(&mut self.0), cx)
+    }
+
+    fn is_end_stream(&self) -> bool {
+        http_body::Body::is_end_stream(&self.0)
+    }
+
+    fn size_hint(&self) -> http_body::SizeHint {
+        // An exact size makes hyper send `content-length`, which is problematic for proxied requests.
+        http_body::SizeHint::default()
+    }
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
@@ -422,13 +445,45 @@ mod tests {
 
         let (service, bodies) = scripted_service(attempts);
         let request = http::Request::post(rpc)
-            .body(tonic::body::Body::new(Full::new(Bytes::from_static(
-                b"request",
-            ))))
+            .body(tonic::body::Body::new(http_body_util::Full::new(
+                Bytes::from_static(b"request"),
+            )))
             .expect("valid request");
         let result = RpcRetry::new(service).oneshot(request).await;
         let bodies = bodies.lock().clone();
         (result, bodies)
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn retried_requests_have_no_content_length() {
+        use tower::ServiceExt as _;
+
+        let attempts = Arc::new(AtomicUsize::new(0));
+        let service = tower::service_fn({
+            let attempts = attempts.clone();
+            move |request: http::Request<tonic::body::Body>| {
+                let attempt = attempts.fetch_add(1, Ordering::SeqCst);
+                async move {
+                    // hyper sends an exact size as `content-length`.
+                    assert_eq!(request.body().size_hint().exact(), None);
+                    if attempt == 0 {
+                        Err(tonic::Status::unavailable("tcp connect error"))
+                    } else {
+                        Ok(tonic::Status::ok("").into_http())
+                    }
+                }
+            }
+        });
+        let request = http::Request::post(FIND_ENTRIES)
+            .body(tonic::body::Body::new(http_body_util::Full::new(
+                Bytes::from_static(b"request"),
+            )))
+            .expect("valid request");
+        RpcRetry::new(TestService::new(service))
+            .oneshot(request)
+            .await
+            .unwrap();
+        assert_eq!(attempts.load(Ordering::SeqCst), 2);
     }
 
     #[tokio::test(start_paused = true)]
