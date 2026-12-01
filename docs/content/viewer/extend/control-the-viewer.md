@@ -56,10 +56,10 @@ viewer.set_time_ctrl(timeline="frame", sequence=120, play=True)
 
 ## In the web Viewer
 
-The [JavaScript `WebViewer`](../integrations/embed-web.md#reading-and-driving-the-viewer) has `set_time`:
+The [JavaScript `WebViewer`](../integrations/embed-web.md#reading-and-driving-the-viewer) can [control playback](https://ref.rerun.io/docs/js/main/web-viewer/classes/WebViewer.html#control-playback) with `setTime`:
 
 ```ts
-await viewer.set_time({ timeline: "frame", sequence: 42, play_state: "playing" });
+await viewer.setTime({ timeline: "frame", sequence: 42, playState: "playing" });
 ```
 
 ## In the Viewer

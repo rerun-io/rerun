@@ -114,7 +114,7 @@ await viewer.start(null, parentElement);
 
 ### Viewer API
 
-The Viewer API supports adding and removing recordings:
+Use the [data loading and streaming API](https://ref.rerun.io/docs/js/main/web-viewer/classes/WebViewer.html#load-and-save-data) to open and close recordings:
 
 ```js,id=embed-web-viewer-api-js-open-close
 const rrdUrl = "https://app.rerun.io/version/latest/examples/dna.rrd";
