@@ -1330,7 +1330,8 @@ impl DesignTokens {
         24.0 // https://github.com/rerun-io/rerun/issues/5589
     }
 
-    pub fn section_header_top_padding(&self) -> f32 {
+    /// Space above a section header, outside its background.
+    pub fn section_header_top_margin(&self) -> f32 {
         4.0
     }
 
