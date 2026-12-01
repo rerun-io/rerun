@@ -689,14 +689,15 @@ impl AppCore {
             ONCE.call_once(|| {
                 // Tell the user there is a faster native viewer they can use instead of the web viewer:
                 let notification = re_ui::notifications::Notification::new(
-                    re_ui::notifications::NotificationLevel::Tip, "For better performance, try the native Rerun Viewer!").with_link(
-                    re_ui::Link {
-                        text: "Install…".into(),
-                        url: "https://rerun.io/docs/getting-started/install-rerun/viewer#installing-the-viewer".into(),
-                    }
+                    re_ui::notifications::NotificationLevel::Tip,
+                    "For better performance, try the native Rerun Viewer!",
                 )
-                    .no_toast()
-                    .permanent_dismiss_id(egui::Id::unique("install_native_viewer_prompt"));
+                .with_link(re_ui::Link {
+                    text: "Install…".into(),
+                    url: "https://rerun.io/docs/getting-started/install-rerun#viewer".into(),
+                })
+                .no_toast()
+                .permanent_dismiss_id(egui::Id::unique("install_native_viewer_prompt"));
                 self.command_sender
                     .send_system(SystemCommand::ShowNotification(notification));
             });

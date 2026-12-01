@@ -31,21 +31,23 @@ pixi run link-check          # Check for broken links
 
 ## Main docs site (`docs/content/`)
 
-Markdown files with YAML frontmatter, organized hierarchically:
+Markdown files with YAML frontmatter, organized hierarchically.
+The guide sections have two levels: each is a sidebar label (its page has `nav_label: true`, and the site sends its URL to its first page), and every page sits directly under one. Reference, Changelog and Development keep their deeper trees.
 
 ```
 docs/content/
   index.md                        # Entry point, redirects to getting-started
-  getting-started/                # Quick start, install, project setup, how Rerun works
-  agents.md                       # Using Rerun with coding agents: skills, MCP server, agent panel
-  log/                            # Product area: tutorial, data model, sending data, sinks, video and audio, chunks and RRD files
-  viewer/                         # Product area: Viewer UI, blueprints, view types, shared view concepts, performance, extending
-  catalog/                        # Product area: catalog object model, Rerun DB, Rerun DB Local, datasets, layers, tables
-  ingest/                         # Product area: importing files, chunk processing, importers, MCAP, LeRobot, URDF, MJCF
-  query-and-transform/            # Product area: tutorial, dataframes, images and video, lenses
-  train/                          # Product area: tutorial, dataloader, dataset export
-  viewer/integrations/            # Notebooks, web embedding, and sharing recordings
-  log/integrations/               # ROS 2 and native loggers
+  getting-started/                # What is Rerun, quickstart, install, project setup, how Rerun works
+  data-model/                     # Entities, components, archetypes, timelines, transforms, chunks, RRD files
+  rerun-db/                       # Rerun DB: what it is, and running it for a team (storage, access, scale)
+  log/                            # Logging: tutorial, sending data, sinks and operating modes, remote viewing, video and audio
+  convert/                        # Data conversion: importing files and importers, MCAP, LeRobot, URDF, MJCF, chunk processing, lenses
+  visualize/                      # Visualization: the Viewer UI, blueprints, customizing views, view types, performance, extending
+  manage/                         # Data management: catalog object model, Rerun DB Local, datasets, layers, tables
+  process/                        # Data processing: tutorial, dataframe queries, time alignment, images and video
+  train/                          # Training: tutorial, dataloader, curating from time spans, dataset export
+  agents/                         # Using Rerun with coding agents: agent panel, MCP server, skills
+  integrations/                   # ROS 2, native loggers, notebooks, web embedding, sharing recordings
   reference/
     cli.md                        # Auto-generated (pixi run man)
     types/                        # Auto-generated type docs (pixi run codegen)
@@ -53,9 +55,16 @@ docs/content/
       components/                 #   e.g. position3d.md
       encodings/                  #   e.g. vec3d.md
       views/                      #   e.g. spatial3d_view.md
+      _view_guides/               #   Hand-written guide text that codegen inlines into each view page
   development/                    # Contributor docs
   _redirects.yaml                 # URL redirect mappings (old path → new path)
 ```
+
+### Language tabs
+
+Prose that differs per language goes in tabs: wrap `#### Python`, `#### Rust` and `#### C++` sections (in that order) between `<!-- language-tabs -->` and `<!-- /language-tabs -->` lines.
+The site shows one tab per heading and follows the reader's language choice, which code snippets share.
+On GitHub and in the markdown export the sections read as plain headings.
 
 ### Frontmatter
 
@@ -72,12 +81,15 @@ cards: true        # Optional: render a top-level `- [Title](url) — Descriptio
 redirect: <url>    # Optional: redirect to this URL
 hidden: true       # Optional: hide from navigation
 expand: true       # Optional: expand sub-items in nav
+nav_label: true    # Optional: show a top-level page as a non-clickable sidebar label for its pages; its URL redirects to its first page
 ogImageUrl: <url>  # Optional: open-graph thumbnail
 keywords: a, b     # Optional: search terms (comma-separated or a list), not shown on the page
 ---
 ```
 
-On a section landing page, use `index: true` instead of a hand-written list of its child pages, which goes stale as pages are added or removed.
+A guide section page (`nav_label: true`) sits at the top level of `docs/content/` and has frontmatter only: the site sends its URL to its first page, so it never shows a body.
+Put a section's introduction on its first page instead, and link to the page that holds what you mean, not to the section.
+On a landing page with child pages elsewhere, use `index: true` instead of a hand-written list of its child pages, which goes stale as pages are added or removed.
 
 ### Previewing and updating the live site
 

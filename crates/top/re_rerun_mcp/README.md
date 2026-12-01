@@ -5,7 +5,7 @@ Part of the [`rerun`](https://github.com/rerun-io/rerun) family of crates.
 ![MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Apache](https://img.shields.io/badge/license-Apache-blue.svg)
 
-MCP server that lets LLM agents use Rerun. See the [docs](https://rerun.io/docs/viewer/extend/mcp) for more info.
+MCP server that lets LLM agents use Rerun. See the [docs](https://rerun.io/docs/agents/mcp) for more info.
 
 ## Development
 

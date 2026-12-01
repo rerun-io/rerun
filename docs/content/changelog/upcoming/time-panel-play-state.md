@@ -24,5 +24,5 @@ client = ViewerClient.connect()
 client.set_time(play_state="paused")
 ```
 
-See [Control playback and drive the Viewer from code](../viewer/extend/control-the-viewer.md).
+See [Control playback and drive the Viewer from code](../visualize/extend.md#control-playback-and-drive-the-viewer-from-code).
 `PreviewsConfig.play_state` for table previews is unchanged.

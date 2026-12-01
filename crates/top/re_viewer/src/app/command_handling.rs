@@ -1100,7 +1100,7 @@ impl AppCore {
             }
             UICommand::OpenDocsWebsite => {
                 egui_ctx.open_url(egui::output::OpenUrl {
-                    url: "https://rerun.io/docs/viewer/inspect-recordings/configure-layout"
+                    url: "https://rerun.io/docs/visualize/inspect-recordings#navigate-a-recording-layout"
                         .to_owned(),
                     new_tab: true,
                 });

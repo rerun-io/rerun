@@ -26,7 +26,7 @@ Before starting, make sure you've [installed the SDK](../getting-started/install
 
 ## Initializing the SDK
 
-Create a new file (or project), import the relevant utilities from your language's SDK, and initialize a recording. Initialization names the recording with a stable [`ApplicationId`](data-model/recordings.md#application-ids), then spawns a [Rerun Viewer](../viewer/organization.md) and connects the recording to it:
+Create a new file (or project), import the relevant utilities from your language's SDK, and initialize a recording. Initialization names the recording with a stable [`ApplicationId`](../data-model/recordings.md#application-ids), then spawns a [Rerun Viewer](../visualize/organization.md) and connects the recording to it:
 
 snippet: tutorials/dna[imports]
 
@@ -51,7 +51,7 @@ The core structure of our DNA-looking shape can easily be described using two po
 snippet: tutorials/dna[first_points]
 
 Run your program and you should now see this scene in the viewer.
-If the Viewer was still running, Rerun will simply connect to this existing session and replace the data with this new [_recording_](data-model/recordings.md).
+If the Viewer was still running, Rerun will simply connect to this existing session and replace the data with this new [_recording_](../data-model/recordings.md).
 
 <picture>
   <img src="https://static.rerun.io/logging_data3_first_points/95c9c556160159eb2e47fb160ced89c899f2fcef/full.png" alt="Rerun Viewer 3D view showing two rainbow-colored spiral point clouds that form a DNA-like double helix">
@@ -62,7 +62,7 @@ If the Viewer was still running, Rerun will simply connect to this existing sess
 </picture>
 
 _This is a good time to make yourself familiar with the viewer: try interacting with the scene and exploring the different menus._
-_See the [Viewer overview](../viewer/inspect-recordings/configure-layout.md#panels) for a tour of the user interface._
+_See the [Viewer overview](../visualize/inspect-recordings.md#panels) for a tour of the user interface._
 
 ## Under the hood
 
@@ -76,19 +76,19 @@ The easiest way to log geometric primitives is to use the SDK's `log` method wit
 
 Under the hood, the Rerun SDK logs individual _components_ like positions, colors, and radii. Archetypes are just one high-level, convenient way of building such collections of components. For advanced use cases, it's possible to add custom components to archetypes, or even log entirely custom sets of components, bypassing archetypes altogether.
 
-For more information on how the Rerun data model works, refer to our section on [Entities and Components](data-model/entity-component.md). For supplying your own components, see [Use custom data](send-data/custom-data.md).
+For more information on how the Rerun data model works, refer to our section on [Entities and Components](../data-model/entity-component.md). For supplying your own components, see [Use custom data](send-data.md#send-custom-data).
 
 ### Entities & hierarchies
 
 Note the two strings we're passing in: `"dna/structure/left"` & `"dna/structure/right"`.
 
-These are [_entity paths_](data-model/entity-component.md), which uniquely identify each entity in our scene. Every entity is made up of a path and one or more components.
-[Entity paths typically form a hierarchy](data-model/entity-path.md) which plays an important role in how data is visualized and transformed (as we shall soon see).
+These are [_entity paths_](../data-model/entity-component.md), which uniquely identify each entity in our scene. Every entity is made up of a path and one or more components.
+[Entity paths typically form a hierarchy](../data-model/entity-path.md) which plays an important role in how data is visualized and transformed (as we shall soon see).
 
 ### Component batches
 
 One final observation: notice how we're logging a whole batch of points and colors all at once.
-Logging a [component batch](data-model/batches.md) at once is cheaper than logging each element separately, and batches come with dedicated features.
+Logging a [component batch](../data-model/batches.md) at once is cheaper than logging each element separately, and batches come with dedicated features.
 You're looking at one of these dedicated features right now: notice how we're only logging a single radius for all these points, yet somehow it applies to all of them. We call this _clamping_.
 
 ---
@@ -120,9 +120,9 @@ Once again, although we are getting fancier with our array manipulations, there 
 
 ### Introducing time
 
-Up until this point, we've completely set aside one of the core concepts of Rerun: [Time and Timelines](data-model/timelines.md).
+Up until this point, we've completely set aside one of the core concepts of Rerun: [Time and Timelines](../data-model/timelines.md).
 
-Even so, if you look at your [Timeline View](../viewer/inspect-recordings/configure-layout.md#timeline-panel) right now, you'll notice that Rerun has kept track of time on your behalf anyway by memorizing when each log call occurred.
+Even so, if you look at your [Timeline View](../visualize/inspect-recordings.md#timeline-panel) right now, you'll notice that Rerun has kept track of time on your behalf anyway by memorizing when each log call occurred.
 
 <picture>
   <source media="(max-width: 480px)" srcset="https://static.rerun.io/logging_data6_timeline/f22a3c92ae4f9f3a04901ec907a245e03e9dad68/480w.png">
@@ -210,7 +210,7 @@ snippet: tutorials/dna_connect_grpc
 
 Run `rerun --help` for more options.
 
-To view data from a remote machine, a Docker container, or over SSH, see [View data from a remote or headless machine](sinks-and-modes/remote-viewing.md).
+To view data from a remote machine, a Docker container, or over SSH, see [View data from a remote or headless machine](remote-viewing.md).
 
 ### Saving & loading to/from RRD files
 
@@ -225,7 +225,7 @@ You can also save a recording (or a portion of it) as you're visualizing it, dir
 
 RRD files saved with Rerun 0.23 or later can be opened with any newer Rerun version.
 An older Viewer is not guaranteed to open files written by a newer SDK.
-See [RRD format stability](chunks-and-rrd/rrd-format.md#stability) for details.
+See [RRD format stability](../data-model/rrd-format.md#stability) for details.
 
 ### Rust-only: showing the Viewer in-process
 
@@ -233,11 +233,11 @@ The Rust SDK can host the Viewer directly inside your application via [`rerun::n
 
 ### Opening files
 
-You can also open existing files (RRD, MCAP, images, video, point clouds, etc.) directly with the Viewer — see [Importing files](../ingest/open-any-file.md).
+You can also open existing files (RRD, MCAP, images, video, point clouds, etc.) directly with the Viewer — see [Importing files](../convert/open-any-file.md).
 
 ## Closing
 
 This closes our tour of logging with Rerun.
 It covers a small part of what's possible, but gives you pointers to start experimenting.
 
-As a next step, browse through our [example gallery](https://rerun.io/examples) for some more realistic example use-cases, browse the [Types](../reference/types.md) section for more simple examples of how to use the main encodings, or dig deeper into [querying your logged data](../query-and-transform/tutorial.md).
+As a next step, browse through our [example gallery](https://rerun.io/examples) for some more realistic example use-cases, browse the [Types](../reference/types.md) section for more simple examples of how to use the main encodings, or dig deeper into [querying your logged data](../process/tutorial.md).

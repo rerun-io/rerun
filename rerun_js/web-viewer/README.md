@@ -57,7 +57,7 @@ Empty strings are valid if you size the canvas with your own CSS.
 
 `rrd` is a URL that points to one of:
 - A hosted `.rrd` file, such as <https://app.rerun.io/version/0.38.1/examples/dna.rrd>
-- A gRPC server started with the SDK's [`serve_grpc`](https://rerun.io/docs/log/sinks-and-modes/operating-modes#serve_grpc) API, such as `rerun+http://127.0.0.1:9876/proxy`
+- A gRPC server started with the SDK's [`serve_grpc`](https://rerun.io/docs/log/sinks-and-modes#serve_grpc) API, such as `rerun+http://127.0.0.1:9876/proxy`
 
 Without an `rrd`, the Viewer shows the same welcome screen as <https://app.rerun.io>.
 To hide it, set `hideWelcomeScreen: true` in the options of `viewer.start`.
@@ -79,7 +79,7 @@ await viewer.setTime({ timeline: "frame", sequence: 42, playState: "playing" });
 ```
 
 The methods that drive the Viewer are experimental, and may change between releases.
-See the [Viewer API docs](https://rerun.io/docs/viewer/integrations/embed-web#viewer-api) for more.
+See the [Viewer API docs](https://rerun.io/docs/integrations/embed-web#viewer-api) for more.
 
 ## Usage data
 
@@ -108,9 +108,9 @@ For example, Vite needs [`vite-plugin-wasm`](https://www.npmjs.com/package/vite-
 
 ## Resources
 
-- [Embedding guide](https://rerun.io/docs/viewer/integrations/embed-web#using-the-javascript-package)
+- [Embedding guide](https://rerun.io/docs/integrations/embed-web#using-the-javascript-package)
 - [API reference](https://ref.rerun.io/docs/js/0.38.1/web-viewer/index.html)
 - [Example project](https://github.com/rerun-io/web-viewer-example) ([open in CodeSandbox](https://codesandbox.io/s/github/rerun-io/web-viewer-example))
 - [Viewer control example in TypeScript](https://github.com/rerun-io/rerun/tree/main/examples/js/viewer_control)
-- [Troubleshooting](https://rerun.io/docs/getting-started/install-rerun/troubleshooting)
+- [Troubleshooting](https://rerun.io/docs/getting-started/install-rerun#troubleshooting)
 - [Discord](https://discord.gg/Gcm8BbTaAj)

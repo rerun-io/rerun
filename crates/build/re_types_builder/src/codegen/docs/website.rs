@@ -1,9 +1,9 @@
 //! Generate the markdown files shown at <https://rerun.io/docs/reference/types>.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
 
-use camino::Utf8PathBuf;
+use camino::{Utf8Path, Utf8PathBuf};
 use itertools::Itertools as _;
 
 use crate::codegen::common::ExampleInfo;
@@ -19,6 +19,14 @@ macro_rules! putln {
     ($o:ident) => ( { writeln!($o).ok(); } );
     ($o:ident, $($tt:tt)*) => ( { writeln!($o, $($tt)*).unwrap(); } );
 }
+
+/// Hand-written guide pages, one per view, inlined into the generated view page after its description.
+///
+/// Lives next to the generated `views/` folder at the same depth, so relative links in a guide resolve
+/// the same way from the guide file and from the generated page.
+/// File names start with `_`, and each guide must carry `hidden: true` so the sidebar does not list it as a page.
+/// The guide stays reachable at its own URL.
+pub const VIEW_GUIDES_DIR: &str = "_view_guides";
 
 /// How the archetype index marks an archetype that has the `visualizer_none` attribute.
 const NO_VISUALIZER_NOTE: &str = "no visualizer of its own";
@@ -54,6 +62,9 @@ impl CodeGenerator for DocsCodeGenerator {
         let (mut archetypes, mut components, mut encodings, mut views) =
             (Vec::new(), Vec::new(), Vec::new(), Vec::new());
 
+        let view_guides_dir = self.docs_dir.join(VIEW_GUIDES_DIR);
+        let mut unused_view_guides = list_view_guides(reporter, &view_guides_dir);
+
         for object in objects.values() {
             if !object.has_website_page() {
                 continue;
@@ -66,12 +77,21 @@ impl CodeGenerator for DocsCodeGenerator {
                 ObjectKind::View => views.push(object),
             }
 
+            let guide = if object.kind == ObjectKind::View {
+                let guide_path = view_guides_dir.join(format!("_{}.md", object.snake_case_name()));
+                unused_view_guides.remove(&guide_path);
+                read_view_guide(reporter, object, &guide_path)
+            } else {
+                None
+            };
+
             let page = object_page(
                 reporter,
                 objects,
                 object,
                 type_registry,
                 &views_per_archetype,
+                guide.as_deref(),
             );
             let path = self.docs_dir.join(format!(
                 "{}/{}.md",
@@ -85,7 +105,7 @@ impl CodeGenerator for DocsCodeGenerator {
             r"An archetype is a named set of semantically related components.
 `Points3D`, for example, groups positions, colors, and radii into a point cloud.
 The name is stored with the data, and the Viewer uses it to choose how to show that data by default.
-See [Archetypes](../../log/data-model/archetypes.md) for how they work and how to pick one.
+See [Archetypes](../../data-model/archetypes.md) for how they work and how to pick one.
 
 This page lists all built-in archetypes.
 Most of them have a visualizer of their own.
@@ -108,7 +128,7 @@ An entity can only ever contain a single array of any given component type.
 If you log the same component several times on an entity, the last value (or array of values) will overwrite the previous.
 
 For more information on the relationship between **archetypes** and **components**, check out the concept page
-on [Entities and Components](../../log/data-model/entity-component.md).",
+on [Entities and Components](../../data-model/entity-component.md).",
                 &components,
             ),
             (
@@ -131,8 +151,84 @@ on [Entities and Components](../../log/data-model/entity-component.md).",
             files_to_write.insert(path, page);
         }
 
+        for path in unused_view_guides {
+            reporter.error(
+                path.as_str(),
+                "",
+                "View guide has no matching view; name it `_<view>.md` after the generated view page",
+            );
+        }
+
         files_to_write
     }
+}
+
+/// All markdown files in `dir`, or none when it does not exist.
+fn list_view_guides(reporter: &Reporter, dir: &Utf8Path) -> BTreeSet<Utf8PathBuf> {
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return BTreeSet::new(),
+        Err(err) => {
+            reporter.error(dir.as_str(), "", format!("Cannot list view guides: {err}"));
+            return BTreeSet::new();
+        }
+    };
+    let mut guides = BTreeSet::new();
+    for entry in entries {
+        let path = match entry.map(|entry| Utf8PathBuf::try_from(entry.path())) {
+            Ok(Ok(path)) => path,
+            Ok(Err(err)) => {
+                reporter.error(
+                    dir.as_str(),
+                    "",
+                    format!("View guide path is not UTF-8: {err}"),
+                );
+                continue;
+            }
+            Err(err) => {
+                reporter.error(dir.as_str(), "", format!("Cannot list view guides: {err}"));
+                continue;
+            }
+        };
+        if path.extension() == Some("md") {
+            guides.insert(path);
+        }
+    }
+    guides
+}
+
+/// The body of the view guide at `path` without its frontmatter, or `None` when there is no guide.
+fn read_view_guide(reporter: &Reporter, view: &Object, path: &Utf8Path) -> Option<String> {
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return None,
+        Err(err) => {
+            reporter.error(
+                path.as_str(),
+                &view.fqname,
+                format!("Cannot read view guide: {err}"),
+            );
+            return None;
+        }
+    };
+    let Some((frontmatter, body)) = text
+        .strip_prefix("---\n")
+        .and_then(|rest| rest.split_once("\n---\n"))
+    else {
+        reporter.error(path.as_str(), &view.fqname, "View guide has no frontmatter");
+        return None;
+    };
+    if !frontmatter
+        .lines()
+        .any(|line| line.trim() == "hidden: true")
+    {
+        reporter.error(
+            path.as_str(),
+            &view.fqname,
+            "View guide lacks `hidden: true` in its frontmatter: without it the website lists the guide as a page of its own",
+        );
+    }
+    Some(body.trim().to_owned())
 }
 
 fn collect_view_types_per_archetype(objects: &Objects) -> ViewsPerArchetype {
@@ -235,6 +331,7 @@ fn object_page(
     object: &Object,
     type_registry: &crate::TypeRegistry,
     views_per_archetype: &ViewsPerArchetype,
+    guide: Option<&str>,
 ) -> String {
     let top_level_docs = object
         .docs
@@ -267,6 +364,13 @@ fn object_page(
         .filter(|keyword| !keyword.is_empty())
         .collect::<Vec<_>>();
     write_frontmatter(&mut page, &title, None, None, &keywords);
+    if guide.is_some() {
+        putln!(
+            page,
+            "<!-- The guide after the description comes from `{VIEW_GUIDES_DIR}/_{}.md`: edit it there. -->",
+            object.snake_case_name()
+        );
+    }
     putln!(page);
 
     if let Some(docline_summary) = object.state.docline_summary() {
@@ -278,6 +382,11 @@ fn object_page(
         putln!(page, "{line}");
     }
     putln!(page);
+
+    if let Some(guide) = guide {
+        putln!(page, "{guide}");
+        putln!(page);
+    }
 
     match object.kind {
         ObjectKind::Encoding | ObjectKind::Component => {

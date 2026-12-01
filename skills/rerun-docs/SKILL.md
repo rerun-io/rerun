@@ -21,12 +21,12 @@ The source of <https://rerun.io/docs> and every code snippet it shows are plain 
 
 | Path | What |
 |------|------|
-| `docs/content/**/*.md` | The website pages. `docs/content/viewer/<section>/<name>.md` maps to `rerun.io/docs/viewer/<section>/<name>`. |
+| `docs/content/**/*.md` | The website pages. `docs/content/<section>/<name>.md` maps to `rerun.io/docs/<section>/<name>`. |
 | `docs/content/reference/types/` | One page per archetype, component, view, and blueprint type. |
 | `docs/content/reference/cli.md` | CLI reference. |
-| `docs/content/getting-started/` | Install, project setup, and how Rerun works. |
-| `docs/content/agents.md` | Using Rerun with coding agents: the skills, the `mcp` server, and the Viewer's agent panel. |
-| `docs/content/log/`, `viewer/`, `catalog/`, `ingest/`, `query-and-transform/`, `train/` | One folder per product area, some with a `tutorial.md`, and a few topic groups. The Viewer UI and `mcp` server docs are under `viewer/`; SDK operating modes and batching are under `log/sinks-and-modes/`; Rerun DB is `catalog/rerun-db.md`. Integrations are under `viewer/integrations/` and `log/integrations/`. |
+| `docs/content/getting-started/` | What is Rerun, quickstart, install, project setup, and how Rerun works. |
+| `docs/content/agents/` | Using Rerun with coding agents: the skills, the `mcp` server, and the Viewer's agent panel. |
+| `docs/content/rerun-db/`, `data-model/`, `log/`, `convert/`, `visualize/`, `manage/`, `process/`, `train/`, `integrations/` | One folder per section, two levels deep: Rerun DB (what it is, and running it for a team), data model, logging, data conversion, visualization (the Viewer), data management (catalog), data processing (queries), training, integrations. SDK operating modes are in `log/sinks-and-modes.md`, batching in `log/logging-controls.md`, the `mcp` server in `agents/mcp.md`, Rerun DB in `rerun-db/overview.md`, and Rerun DB Local (`rerun server`) in `manage/rerun-db-local.md`. |
 | `docs/content/changelog/` | Release notes, oldest to newest. |
 | `docs/snippets/INDEX.md` | Table of every snippet: feature, name, one-line description, and which languages exist. Start here. |
 | `docs/snippets/all/<category>/<name>.{py,rs,cpp}` | The snippets themselves. `archetypes/`, `views/`, `howto/`, `concepts/`, `tutorials/`, `quick_start/`. Same name in each language means the same example. |

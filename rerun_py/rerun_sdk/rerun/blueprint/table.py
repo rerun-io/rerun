@@ -222,7 +222,7 @@ class TableBlueprint:
     This configures a table, not a Viewer viewport [`Blueprint`][rerun.blueprint.Blueprint].
     Save it as an `.rbl` file and register its server-accessible URI with
     `TableEntry.register_blueprint(uri, name=…)` or `DatasetEntry.register_table_blueprint(uri, name=…)`.
-    See [Configure table layouts and segment previews](https://rerun.io/docs/viewer/browse-datasets/table-layout) for the full workflow.
+    See [Configure table layouts and segment previews](https://rerun.io/docs/visualize/browse-datasets#configure-table-layouts-and-segment-previews) for the full workflow.
 
     Parameters
     ----------

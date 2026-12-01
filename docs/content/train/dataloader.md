@@ -7,7 +7,7 @@ description: Stream Rerun recordings into a PyTorch DataLoader without an export
 Train PyTorch models directly from a Rerun server.
 
 > [!NOTE]
-> The examples on this page use Rerun DB Local and also run on [Rerun DB](../catalog/rerun-db.md) ([how to switch](../catalog/rerun-db.md#run-the-examples-on-rerun-db)).
+> The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
 
 The experimental [`dataloader`](https://ref.rerun.io/docs/python/stable/experimental_dataloader/) module exposes Rerun recordings as iterable or map-style PyTorch datasets, decoding compressed video (`h264`/`h265`/`av1`), images, and scalars on the fly. Random access, multi-worker prefetching, and [DDP](https://docs.pytorch.org/tutorials/beginner/ddp_series_theory.html) partitioning all work out of the box.
 
@@ -32,7 +32,7 @@ A [vision-language-action policy](https://en.wikipedia.org/wiki/Vision-language-
   <img src="https://rerun.io/blog/data-layer-tax/vla.jpg" alt="A single training sample for a VLA model with camera, task, state, and action columns aligned at the current row">
 </picture>
 
-The dataloader assembles those samples on demand from the per-recording [chunks](../log/chunks-and-rrd/chunks.md) in a Rerun [catalog](../catalog/catalog-object-model.md#catalog), while the PyTorch `DataLoader` drives batching, shuffling, and worker parallelism.
+The dataloader assembles those samples on demand from the per-recording [chunks](../data-model/chunks.md) in a Rerun [catalog](../manage/catalog-object-model.md#catalog), while the PyTorch `DataLoader` drives batching, shuffling, and worker parallelism.
 
 ## How to use it
 
@@ -40,7 +40,7 @@ Install `rerun-sdk[dataloader]` to include the dataloader's dependencies, includ
 
 ### Register data with a catalog
 
-The dataloader reads from a Rerun catalog, so you must first register [RRDs](../log/data-model/recordings.md#storage-formats). Start Rerun DB Local in a separate terminal:
+The dataloader reads from a Rerun catalog, so you must first register [RRDs](../data-model/recordings.md#storage-formats). Start Rerun DB Local in a separate terminal:
 
 ```bash
 rerun server
@@ -203,7 +203,7 @@ For example, if segments have an `episode.success` property:
 
 snippet: howto/dataloader[curate_sql]
 
-To combine the segment selection with annotated intervals, pass exported span coordinates or another `Curation` as `spans` to `from_source`; see [Select spans for training](../query-and-transform/dataframes/spans.md#select-spans-for-training).
+To combine the segment selection with annotated intervals, pass exported span coordinates or another `Curation` as `spans` to `from_source`; see [Select spans for training](spans.md#select-spans-for-training).
 The resolved intervals are the intersection of the selected segments' ranges and the selected spans.
 Without `spans`, the curation contains the selected segments' full timeline ranges.
 
@@ -340,7 +340,7 @@ The full [LeRobot ACT example](https://github.com/rerun-io/rerun/tree/main/examp
 
 ## Limitations
 
-For large-scale training (hundreds of recordings, multi-node), consider [Rerun DB](../catalog/rerun-db.md), which offers a higher-performance backend than Rerun DB Local. <!-- TODO(RR-6462): update this Rerun DB description to the new branding -->
+For large-scale training (hundreds of recordings, multi-node), consider [Rerun DB](../rerun-db/overview.md), which offers a higher-performance backend than Rerun DB Local. <!-- TODO(RR-6462): update this Rerun DB description to the new branding -->
 
 ## References
 
@@ -348,4 +348,4 @@ For large-scale training (hundreds of recordings, multi-node), consider [Rerun D
 - [`rerun.experimental.dataloader`](https://ref.rerun.io/docs/python/stable/experimental_dataloader/) API reference
 - [The data layer tax in robot learning](https://rerun.io/blog/data-layer-tax) (figures used in this guide)
 - [Export recordings to LeRobot datasets](lerobot_export.md) (inverse: Rerun → LeRobot dataset)
-- [Comparison with LeRobot](../log/data-model/lerobot-comparison.md) (how LeRobot datasets map onto the Rerun data model)
+- [Comparison with LeRobot](../data-model/lerobot-comparison.md) (how LeRobot datasets map onto the Rerun data model)

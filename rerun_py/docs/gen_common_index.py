@@ -544,13 +544,13 @@ with mkdocs_gen_files.open(index_path, "w") as index_file:
 * [Quick start](https://www.rerun.io/docs/log/tutorial)
 * [Tutorial](https://www.rerun.io/docs/log/tutorial)
 * [Examples on GitHub](https://github.com/rerun-io/rerun/tree/latest/examples/python)
-* [Troubleshooting](https://www.rerun.io/docs/getting-started/install-rerun/troubleshooting)
+* [Troubleshooting](https://www.rerun.io/docs/getting-started/install-rerun#troubleshooting)
 
 There are many different ways of sending data to the Rerun Viewer depending on what you're trying
 to achieve and whether the viewer is running in the same process as your code, in another process,
 or even as a separate web application.
 
-Checkout [SDK Operating Modes](https://www.rerun.io/docs/log/sinks-and-modes/operating-modes) for an
+Checkout [SDK Operating Modes](https://www.rerun.io/docs/log/sinks-and-modes#operating-modes) for an
 overview of what's possible and how.
 
 ## Supported Python Versions

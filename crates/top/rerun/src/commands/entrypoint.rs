@@ -217,7 +217,7 @@ struct Args {
     /// `rerun --asset mesh.rrd robot.rrd other.rrd --asset urdf.rrd` registers both assets with
     /// the datasets of both recordings.
     ///
-    /// See <https://www.rerun.io/docs/catalog/catalog-object-model#assets>
+    /// See <https://www.rerun.io/docs/manage/catalog-object-model#assets>
     ///
     /// The files are then loaded through the Viewer catalog, which turns on the
     /// "Load files via Viewer catalog" setting if it is off.
@@ -367,7 +367,7 @@ When persisted, the state will be stored at the following locations:
 - A path to a Rerun .rrd recording
 - A path to a Rerun .rbl blueprint
 - An HTTP(S) URL to an .rrd or .rbl file to load
-- A path to an image or mesh, or any other file that Rerun can load (see https://www.rerun.io/docs/ingest/importers/overview)
+- A path to an image or mesh, or any other file that Rerun can load (see https://www.rerun.io/docs/convert/open-any-file#importers)
 
 If no arguments are given, a server will be hosted which a Rerun SDK can connect to.")]
     url_or_paths: Vec<String>,
@@ -667,7 +667,7 @@ impl Args {
             // > - A path to a Rerun .rrd recording
             // > - A path to a Rerun .rbl blueprint
             // > - An HTTP(S) URL to an .rrd or .rbl file to load
-            // > - A path to an image or mesh, or any other file that Rerun can load (see https://www.rerun.io/docs/ingest/importers/overview)
+            // > - A path to an image or mesh, or any other file that Rerun can load (see https://www.rerun.io/docs/convert/open-any-file#importers)
             // >
             // > If no arguments are given, a server will be hosted which a Rerun SDK can connect to.
             // """
@@ -794,7 +794,7 @@ enum Command {
     /// `codex mcp add rerun -- rerun mcp`, or add an `mcp.json` entry with
     /// `"command": "rerun"` and `"args": ["mcp"]`.
     ///
-    /// See <https://rerun.io/docs/viewer/extend/mcp> for details.
+    /// See <https://rerun.io/docs/agents/mcp> for details.
     #[cfg(feature = "native_viewer")]
     #[command(name = "mcp")]
     Mcp(McpCommand),

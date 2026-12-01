@@ -10,7 +10,7 @@ npx skills add rerun-io/rerun
 ```
 
 The Rerun Viewer's agent panel embeds this directory into the binary, so its agent gets the same skills with no install.
-See <https://rerun.io/docs/agents> for the other ways to use Rerun with an agent.
+See <https://rerun.io/docs/agents/mcp> for the MCP server, the other way to use Rerun with an agent.
 
 ## The skills
 

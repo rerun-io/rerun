@@ -57,21 +57,21 @@ Combining the two changes seems to do worse than either one alone: `both` is the
 ### Recording each episode
 
 Each episode is one Rerun recording, saved as its own `.rrd` file.
-Rerun's [MJCF importer](https://rerun.io/docs/ingest/mjcf) logs `models/scene.xml`, the file MuJoCo simulates, so the Viewer shows the simulated robot with its meshes, joints, and frames.
-The importer also [turns MuJoCo's joint positions into transforms](https://rerun.io/docs/ingest/mjcf#mjcfjoint), so the motion is logged straight from `qpos`, without writing any forward kinematics.
+Rerun's [MJCF importer](https://rerun.io/docs/convert/mjcf) logs `models/scene.xml`, the file MuJoCo simulates, so the Viewer shows the simulated robot with its meshes, joints, and frames.
+The importer also [turns MuJoCo's joint positions into transforms](https://rerun.io/docs/convert/mjcf#mjcfjoint), so the motion is logged straight from `qpos`, without writing any forward kinematics.
 
 The meshes are most of the data, and they are the same in every episode.
-So we save the model once, in a recording of its own, and register it as an [asset](https://rerun.io/docs/catalog/catalog-object-model#assets) of the dataset.
+So we save the model once, in a recording of its own, and register it as an [asset](https://rerun.io/docs/manage/catalog-object-model#assets) of the dataset.
 The Viewer loads it along with every episode it opens, and each episode only holds what changes.
 
 Next to the motion we log the signals that explain a fall: the commanded and measured forward velocity, how upright the pelvis is, the policy's actions, and the push as an arrow at the torso, where it is applied.
 
-The policy, the push, and the outcome go into the episode's [recording properties](https://rerun.io/docs/catalog/properties-and-segments).
+The policy, the push, and the outcome go into the episode's [recording properties](https://rerun.io/docs/manage/properties-and-segments).
 The success rate is then computed from the recordings you replay, instead of from a separate results file.
 
 ### From the recordings to the table
 
-We load the folder of `.rrd` files as a dataset in [Rerun DB Local](https://rerun.io/docs/catalog/rerun-db-local).
+We load the folder of `.rrd` files as a dataset in [Rerun DB Local](https://rerun.io/docs/manage/rerun-db-local).
 Every episode becomes a segment of the dataset, which is one row of the segment table, with its properties as columns.
 The table at the top of this page is one group-by over those rows, with a filtered average per push direction:
 
@@ -140,8 +140,8 @@ python -m mujoco_policy_eval --report-only
 Here the dataset lives in a local server that is gone when the script ends.
 Register the recordings to a dataset on hosted Rerun DB, and every evaluation run stays queryable: you can compare each new policy against the earlier ones, and send a teammate a link to the exact episode where the robot fell.
 
-* [Loading MJCF models](https://rerun.io/docs/ingest/mjcf)
-* [Properties and segments](https://rerun.io/docs/catalog/properties-and-segments)
-* [Dataframe queries](https://rerun.io/docs/query-and-transform/dataframes/dataframe-queries)
+* [Loading MJCF models](https://rerun.io/docs/convert/mjcf)
+* [Properties and segments](https://rerun.io/docs/manage/properties-and-segments)
+* [Dataframe queries](https://rerun.io/docs/process/dataframe-queries)
 
 The robot model and the policies come from mjlab, see [`models/README.md`](models/README.md).

@@ -10,4 +10,4 @@ The logging and chunk processing APIs of `rerun-sdk` now work with NumPy 1.26 or
 With NumPy 1, run `pip install 'rerun-sdk[numpy1]'`, which also picks a pyarrow that works with NumPy 1.
 A plain `pip install rerun-sdk` no longer upgrades an existing NumPy 1 to NumPy 2, so it can now pair NumPy 1 with an incompatible pyarrow; `import rerun` then explains how to fix it.
 The catalog and dataloader APIs still require NumPy 2 or newer, so the `catalog`, `dataloader` and `all` extras that install them do too.
-See [Python installation](../getting-started/install-rerun/python.md#requirements).
+See [Python installation](../getting-started/install-rerun.md#requirements).

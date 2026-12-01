@@ -234,6 +234,17 @@ def docs_page_frontmatter(content: str) -> dict[str, Any]:
 
 
 @cache
+def nav_label_sections() -> frozenset[str]:
+    """The top-level folders of `docs/content/` whose section page has `nav_label: true`."""
+    content_dir = Path(__file__).resolve().parent.parent / "docs" / "content"
+    return frozenset(
+        page.stem
+        for page in content_dir.glob("*.md")
+        if docs_page_frontmatter(page.read_text(encoding="utf-8")).get("nav_label") is True
+    )
+
+
+@cache
 def documented_frontmatter_keys() -> frozenset[str]:
     """The frontmatter keys listed in the first YAML block of the "Frontmatter" section of `docs/README.md`."""
     readme = (Path(__file__).resolve().parent.parent / "docs" / "README.md").read_text(encoding="utf-8")
@@ -275,7 +286,7 @@ def lint_docs_page(filepath: str, content: str) -> list[tuple[int, str]]:
         return []
     if "docs/content/changelog/changeset-" in filepath or "docs/content/reference/migration/" in filepath:
         return []  # History: it keeps the links and wording of its time.
-    if "docs/content/reference/types/" in filepath:
+    if "docs/content/reference/types/" in filepath and "/_view_guides/" not in filepath:
         return []  # Generated from the type definitions, whose docs also become the SDKs' docstrings.
 
     errors = []
@@ -283,6 +294,21 @@ def lint_docs_page(filepath: str, content: str) -> list[tuple[int, str]]:
     frontmatter = docs_page_frontmatter(content)
     if frontmatter.get("hidden") is True and "redirect" in frontmatter:
         errors.append((0, "A hidden redirect page: move the redirect to `docs/content/_redirects.yaml` instead"))
+    if frontmatter.get("nav_label") is True:
+        if "/" in filepath.split("docs/content/", 1)[1]:
+            errors.append((0, "Only a top-level page of `docs/content/` can be a `nav_label` section"))
+        if content[content.find("\n---", 4) + len("\n---") :].strip():
+            errors.append((
+                0,
+                "A `nav_label` page must have no body: the site sends its URL to its first page, so move the text there",
+            ))
+
+    section, *rest = filepath.split("docs/content/", 1)[1].split("/")
+    if len(rest) > 1 and section in nav_label_sections():
+        errors.append((
+            0,
+            f"Put this page directly in `docs/content/{section}/`: the sidebar shows only a section and its pages",
+        ))
 
     is_upcoming_changelog = "docs/content/changelog/upcoming/" in filepath
 
@@ -932,10 +958,12 @@ def test_lint_docs_page() -> None:
     # Absolute links to docs pages.
     assert num_errors("See [views](https://rerun.io/docs/viewer/views).\n") == 1
     assert num_errors("See [views](../viewer/views.md).\n") == 0
-    assert num_errors("```python\nprint('https://rerun.io/docs/viewer')\n```\n") == 0
-    assert num_errors("See https://rerun.io/docs/viewer.\n", filepath="README.md") == 0
-    assert num_errors("See https://rerun.io/docs/viewer.\n", filepath="docs/content/changelog/changeset-0-42.md") == 0
-    assert num_errors("See https://rerun.io/docs/viewer.\n", filepath="docs/content/changelog/upcoming/x.md") == 1
+    assert num_errors("```python\nprint('https://rerun.io/docs/visualize')\n```\n") == 0
+    assert num_errors("See https://rerun.io/docs/visualize.\n", filepath="README.md") == 0
+    assert (
+        num_errors("See https://rerun.io/docs/visualize.\n", filepath="docs/content/changelog/changeset-0-42.md") == 0
+    )
+    assert num_errors("See https://rerun.io/docs/visualize.\n", filepath="docs/content/changelog/upcoming/x.md") == 1
 
     # Links to the Python SDK source.
     url = "https://github.com/rerun-io/rerun/blob/main/rerun_py/rerun_sdk/rerun/urdf.py"
@@ -962,7 +990,7 @@ def test_lint_docs_page() -> None:
     assert lint_docs_page("docs/content/a.md", "<!-- TODO(a) --> TODO(b)\n")[0][0] == 17
 
     # Readers never see HTML comments.
-    assert num_errors("<!-- See https://rerun.io/docs/viewer. -->\n") == 0
+    assert num_errors("<!-- See https://rerun.io/docs/visualize. -->\n") == 0
     assert num_errors("<!--\nSince Rerun 0.28, this works.\n-->\n") == 0
     assert num_errors("TODO(name): add docs link\n", filepath="docs/content/changelog/upcoming/x.md") == 0
     assert num_errors("```html\n<!-- start of embed\n```\nTODO(#1)\n") == 1
@@ -971,6 +999,15 @@ def test_lint_docs_page() -> None:
     assert num_errors("---\ntitle: Old\nhidden: true\nredirect: viewer/new\n---\n") == 1
     assert num_errors("---\ntitle: Index\nredirect: getting-started\n---\n") == 0
     assert num_errors("---\ntitle: Page\nhidden: true\n---\n") == 0
+
+    # Section labels.
+    assert num_errors("---\ntitle: A\nnav_label: true\n---\n", filepath="docs/content/a.md") == 0
+    assert num_errors("---\ntitle: A\nnav_label: true\n---\n\nIntro.\n", filepath="docs/content/a.md") == 1
+    assert num_errors("---\ntitle: A\nnav_label: true\n---\n") == 1
+    assert num_errors("Text.\n", filepath="docs/content/log/page.md") == 0
+    assert num_errors("Text.\n", filepath="docs/content/log/sub/page.md") == 1
+    assert num_errors("```py\n```\n", filepath="docs/content/reference/types/views/a_view.md") == 0
+    assert num_errors("```py\n```\n", filepath="docs/content/reference/types/_view_guides/_a_view.md") == 1
 
 
 def test_lint_example_app_ids() -> None:
