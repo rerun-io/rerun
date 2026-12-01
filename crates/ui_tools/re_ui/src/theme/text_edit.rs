@@ -3,7 +3,7 @@
 use egui::class::HasClasses as _;
 use egui::theme::StyleProvider;
 use egui::widget_style::{AtomLayoutStyle, StyleArgs, TextEditStyle, TextVisuals, WidgetState};
-use egui::{Align2, CornerRadius, Frame, Margin, Stroke, TextStyle, Vec2};
+use egui::{CornerRadius, Frame, Margin, Stroke, TextStyle, Vec2};
 
 use super::class::StyleArgsExt as _;
 use super::{ReTheme, class};
@@ -70,9 +70,6 @@ impl StyleProvider<TextEditStyle> for ReTheme {
                     ..Default::default()
                 },
                 text_style: TextVisuals::new(style, TextStyle::Body, visuals.text),
-                // Without this the text follows the alignment of the `Ui`, and centers in a
-                // centered layout.
-                align2: Some(Align2::LEFT_TOP),
                 ..Default::default()
             },
             hint_text_color: visuals.text_placeholder,

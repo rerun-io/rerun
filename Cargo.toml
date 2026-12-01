@@ -1011,6 +1011,10 @@ egui_inspection_tools = { git = "https://github.com/rerun-io/egui_crates.git", b
 egui_table = { git = "https://github.com/rerun-io/egui_crates.git", branch = "main" }
 egui_tiles = { git = "https://github.com/rerun-io/egui_crates.git", branch = "main" }
 
+# Remove once released: https://github.com/lampsitter/egui_commonmark/pull/117
+egui_commonmark = { git = "https://github.com/emilk/egui_commonmark.git", branch = "emilk/egui-wrap-indent" }
+egui_commonmark_backend = { git = "https://github.com/emilk/egui_commonmark.git", branch = "emilk/egui-wrap-indent" }
+
 # datafusion = { git = "https://github.com/rerun-io/arrow-datafusion.git", branch = "tsaucer/52.3.0-inner-ffi" }
 # datafusion-catalog = { git = "https://github.com/rerun-io/arrow-datafusion.git", branch = "tsaucer/52.3.0-inner-ffi" }
 # datafusion-catalog-listing = { git = "https://github.com/rerun-io/arrow-datafusion.git", branch = "tsaucer/52.3.0-inner-ffi" }

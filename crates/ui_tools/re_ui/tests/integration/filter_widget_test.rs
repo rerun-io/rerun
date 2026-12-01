@@ -34,3 +34,27 @@ pub fn test_filter_widget() {
 
     harness.snapshot("filter_widget");
 }
+
+/// The query text must be vertically centered with the search icon and the clear button.
+#[test]
+pub fn test_search_field() {
+    let mut snapshot_results = egui_kittest::SnapshotResults::new();
+
+    for (case_name, query) in [("hint", ""), ("query", "WRIST")] {
+        let mut filter_state = FilterState::default();
+        if !query.is_empty() {
+            filter_state.activate(query);
+        }
+
+        let mut harness = egui_kittest::Harness::builder()
+            .with_context_setup(re_ui::apply_style_and_install_loaders)
+            .with_size(Vec2::new(240.0, 40.0))
+            .with_pixels_per_point(2.0)
+            .build_ui(|ui| {
+                filter_state.search_field_ui(ui, "Filter entity paths…");
+            });
+
+        harness.run();
+        snapshot_results.add(harness.try_snapshot(format!("search_field_{case_name}")));
+    }
+}

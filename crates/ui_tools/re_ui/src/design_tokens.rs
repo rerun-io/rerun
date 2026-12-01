@@ -898,6 +898,7 @@ impl DesignTokens {
         self.set_text_styles(style);
         self.set_spacing(style);
         self.set_colors(style);
+        self.set_table_and_grid_styles(style);
         self.check_contrast(&style.visuals);
 
         style.number_formatter = egui::style::NumberFormatter::new(format_with_decimals_in_range);
@@ -1003,8 +1004,6 @@ impl DesignTokens {
         egui_style.spacing.menu_margin = self.view_padding().into();
         egui_style.spacing.menu_spacing = 1.0;
 
-        // Add stripes to grids and tables?
-        egui_style.visuals.striped = false;
         egui_style.visuals.indent_has_left_vline = false;
         // Rerun's own buttons are sized by the theme; this is what is left for the egui widgets
         // that still read it, such as checkboxes and collapsing headers.
@@ -1073,8 +1072,30 @@ impl DesignTokens {
         }
     }
 
+    fn set_table_and_grid_styles(&self, egui_style: &mut egui::Style) {
+        let table = egui::TableStyle {
+            striped: false,
+            stripe_fill: Some(self.faint_bg_color),
+            header_fill: self.table_header_bg_fill,
+            hovered_row_fill: Some(
+                self.table_interaction_row_selection_fill
+                    .gamma_multiply(0.5),
+            ),
+            selected_row_fill: Some(self.table_interaction_row_selection_fill),
+            cell_margin: egui::Margin::symmetric(4, 2),
+            ..Default::default()
+        };
+
+        let grid = egui::GridStyle {
+            striped: table.striped,
+            stripe_fill: table.stripe_fill,
+        };
+
+        egui_style.visuals.table = table;
+        egui_style.visuals.grid = grid;
+    }
+
     fn set_colors(&self, egui_style: &mut egui::Style) {
-        // For table zebra stripes.
         egui_style.visuals.faint_bg_color = self.faint_bg_color;
 
         // Used as the background of scroll bars and others things

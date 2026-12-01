@@ -3425,7 +3425,7 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 [[package]]
 name = "ecolor"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#90431d979ab1faae2de6d9f736e9d33ca0d31956"
+source = "git+https://github.com/emilk/egui.git?branch=main#0e2b39449da5b897f566ac53a14c52121ee34669"
 dependencies = [
  "bytemuck",
  "color-hex",
@@ -3442,7 +3442,7 @@ checksum = "18aade80d5e09429040243ce1143ddc08a92d7a22820ac512610410a4dd5214f"
 [[package]]
 name = "eframe"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#90431d979ab1faae2de6d9f736e9d33ca0d31956"
+source = "git+https://github.com/emilk/egui.git?branch=main#0e2b39449da5b897f566ac53a14c52121ee34669"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -3481,7 +3481,7 @@ dependencies = [
 [[package]]
 name = "egui"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#90431d979ab1faae2de6d9f736e9d33ca0d31956"
+source = "git+https://github.com/emilk/egui.git?branch=main#0e2b39449da5b897f566ac53a14c52121ee34669"
 dependencies = [
  "accesskit",
  "ahash",
@@ -3503,7 +3503,7 @@ dependencies = [
 [[package]]
 name = "egui-wgpu"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#90431d979ab1faae2de6d9f736e9d33ca0d31956"
+source = "git+https://github.com/emilk/egui.git?branch=main#0e2b39449da5b897f566ac53a14c52121ee34669"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -3522,7 +3522,7 @@ dependencies = [
 [[package]]
 name = "egui-winit"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#90431d979ab1faae2de6d9f736e9d33ca0d31956"
+source = "git+https://github.com/emilk/egui.git?branch=main#0e2b39449da5b897f566ac53a14c52121ee34669"
 dependencies = [
  "accesskit_winit",
  "arboard",
@@ -3558,8 +3558,7 @@ dependencies = [
 [[package]]
 name = "egui_commonmark"
 version = "0.26.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "00ca4b3dcc0ad039593452f7fbb46684246bf30d1920f8e7f06ee3b410ec1d9b"
+source = "git+https://github.com/emilk/egui_commonmark.git?branch=emilk%2Fegui-wrap-indent#79f6993b7ff735cf8ad0804a045465fa3c05f7de"
 dependencies = [
  "egui",
  "egui_commonmark_backend",
@@ -3570,8 +3569,7 @@ dependencies = [
 [[package]]
 name = "egui_commonmark_backend"
 version = "0.26.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c7ea83d05053e960b4756c0d550ca9ad23632e3d2e811f7822eb9b6b76dcd02f"
+source = "git+https://github.com/emilk/egui_commonmark.git?branch=emilk%2Fegui-wrap-indent#79f6993b7ff735cf8ad0804a045465fa3c05f7de"
 dependencies = [
  "egui",
  "egui_extras",
@@ -3593,7 +3591,7 @@ dependencies = [
 [[package]]
 name = "egui_extras"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#90431d979ab1faae2de6d9f736e9d33ca0d31956"
+source = "git+https://github.com/emilk/egui.git?branch=main#0e2b39449da5b897f566ac53a14c52121ee34669"
 dependencies = [
  "ahash",
  "egui",
@@ -3611,7 +3609,7 @@ dependencies = [
 [[package]]
 name = "egui_glow"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#90431d979ab1faae2de6d9f736e9d33ca0d31956"
+source = "git+https://github.com/emilk/egui.git?branch=main#0e2b39449da5b897f566ac53a14c52121ee34669"
 dependencies = [
  "bytemuck",
  "egui",
@@ -3624,7 +3622,7 @@ dependencies = [
 [[package]]
 name = "egui_inspection"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#90431d979ab1faae2de6d9f736e9d33ca0d31956"
+source = "git+https://github.com/emilk/egui.git?branch=main#0e2b39449da5b897f566ac53a14c52121ee34669"
 dependencies = [
  "egui",
  "image",
@@ -3637,7 +3635,7 @@ dependencies = [
 [[package]]
 name = "egui_inspection_tools"
 version = "0.1.0"
-source = "git+https://github.com/rerun-io/egui_crates.git?branch=main#54b452e2b09e748511132d7be179c5d5b2ae566d"
+source = "git+https://github.com/rerun-io/egui_crates.git?branch=main#95ec3d44814d34ecee045390036fb2d9439e4810"
 dependencies = [
  "accesskit",
  "accesskit_consumer",
@@ -3651,7 +3649,7 @@ dependencies = [
 [[package]]
 name = "egui_kittest"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#90431d979ab1faae2de6d9f736e9d33ca0d31956"
+source = "git+https://github.com/emilk/egui.git?branch=main#0e2b39449da5b897f566ac53a14c52121ee34669"
 dependencies = [
  "dify",
  "eframe",
@@ -3683,7 +3681,7 @@ dependencies = [
 [[package]]
 name = "egui_system_font_provider"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#90431d979ab1faae2de6d9f736e9d33ca0d31956"
+source = "git+https://github.com/emilk/egui.git?branch=main#0e2b39449da5b897f566ac53a14c52121ee34669"
 dependencies = [
  "epaint",
  "fontique",
@@ -3697,7 +3695,7 @@ dependencies = [
 [[package]]
 name = "egui_table"
 version = "0.11.0"
-source = "git+https://github.com/rerun-io/egui_crates.git?branch=main#54b452e2b09e748511132d7be179c5d5b2ae566d"
+source = "git+https://github.com/rerun-io/egui_crates.git?branch=main#95ec3d44814d34ecee045390036fb2d9439e4810"
 dependencies = [
  "egui",
  "serde",
@@ -3707,7 +3705,7 @@ dependencies = [
 [[package]]
 name = "egui_tiles"
 version = "0.18.0"
-source = "git+https://github.com/rerun-io/egui_crates.git?branch=main#54b452e2b09e748511132d7be179c5d5b2ae566d"
+source = "git+https://github.com/rerun-io/egui_crates.git?branch=main#95ec3d44814d34ecee045390036fb2d9439e4810"
 dependencies = [
  "ahash",
  "egui",
@@ -3719,13 +3717,14 @@ dependencies = [
 [[package]]
 name = "egui_webview"
 version = "0.1.0"
-source = "git+https://github.com/rerun-io/egui_crates.git?branch=main#ccf2d419662450feac383195554703e061b0e18e"
+source = "git+https://github.com/rerun-io/egui_crates.git?branch=main#95ec3d44814d34ecee045390036fb2d9439e4810"
 dependencies = [
  "cfg_aliases",
  "eframe",
  "egui",
  "js-sys",
  "log",
+ "profiling",
  "url",
  "wasm-bindgen",
  "web-sys",
@@ -3759,7 +3758,7 @@ checksum = "9e5e8f6c15a24b9a3ee5efec809ccd006d3b30e8b3bb63c39af737c7f87daa1d"
 [[package]]
 name = "emath"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#90431d979ab1faae2de6d9f736e9d33ca0d31956"
+source = "git+https://github.com/emilk/egui.git?branch=main#0e2b39449da5b897f566ac53a14c52121ee34669"
 dependencies = [
  "bytemuck",
  "serde",
@@ -3884,7 +3883,7 @@ dependencies = [
 [[package]]
 name = "epaint"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#90431d979ab1faae2de6d9f736e9d33ca0d31956"
+source = "git+https://github.com/emilk/egui.git?branch=main#0e2b39449da5b897f566ac53a14c52121ee34669"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -3911,7 +3910,7 @@ dependencies = [
 [[package]]
 name = "epaint_default_fonts"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#90431d979ab1faae2de6d9f736e9d33ca0d31956"
+source = "git+https://github.com/emilk/egui.git?branch=main#0e2b39449da5b897f566ac53a14c52121ee34669"
 
 [[package]]
 name = "equivalent"
@@ -12662,6 +12661,7 @@ dependencies = [
  "semver",
  "serde",
  "serde_core",
+ "serde_derive",
  "serde_json",
  "serde_spanned",
  "serde_with",
