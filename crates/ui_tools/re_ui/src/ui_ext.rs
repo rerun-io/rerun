@@ -6,6 +6,8 @@ use egui::{
 };
 use egui::{CornerRadius, emath::GuiRounding as _};
 
+use re_capabilities::MainThreadToken;
+
 use crate::alert::Alert;
 use crate::button::{ButtonExt as _, with_hover_icon_button};
 use crate::list_item::{self, LabelContent};
@@ -43,6 +45,16 @@ fn set_radio_button_visuals(ui: &mut egui::Ui) {
 pub trait UiExt {
     fn ui(&self) -> &egui::Ui;
     fn ui_mut(&mut self) -> &mut egui::Ui;
+
+    /// Call only on the main thread, unless this context is marked as a test.
+    /// Test harnesses may run egui on a test thread.
+    fn main_thread_token(&self) -> MainThreadToken {
+        if self.ui().ctx().is_test() {
+            MainThreadToken::i_promise_i_am_only_using_this_for_a_test()
+        } else {
+            MainThreadToken::i_promise_i_am_on_the_main_thread()
+        }
+    }
 
     /// A [`re_async::UiWaker`] that requests a repaint of this ui's context.
     fn ui_waker(&self) -> re_async::UiWaker {

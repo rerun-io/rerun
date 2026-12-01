@@ -40,6 +40,7 @@ testing = ["dep:egui_kittest", "re_analytics/testing"]
 [dependencies]
 re_analytics.workspace = true
 re_async.workspace = true # to run the fetch behind a `RequestedObject`
+re_capabilities.workspace = true
 re_error.workspace = true
 re_format.workspace = true
 re_log = { workspace = true, features = ["setup"] }

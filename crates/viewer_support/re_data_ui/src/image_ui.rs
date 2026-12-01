@@ -48,7 +48,7 @@ pub fn image_preview_ui(
     let [w, h] = texture.width_height();
     let preview_size = texture_preview_size(ui, ui_layout, [w, h]);
 
-    let main_thread_token = MainThreadToken::from_egui_ui(ui);
+    let main_thread_token = ui.main_thread_token();
 
     texture_preview_ui(
         app_ctx.render_ctx,

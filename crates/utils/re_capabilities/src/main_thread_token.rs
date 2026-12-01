@@ -14,10 +14,6 @@ use static_assertions::assert_not_impl_any;
 /// Of course, there is nothing stopping you from calling [`MainThreadToken::i_promise_i_am_on_the_main_thread`] from a background thread,
 /// but PLEASE DON'T DO THAT.
 /// In other words, don't use this as a guarantee for unsafe code.
-///
-/// There is also [`MainThreadToken::from_egui_ui`] which uses the implicit guarantee of egui
-/// (which _usually_ is run on the main thread) to construct a [`MainThreadToken`].
-/// Use this only in a code base where you are sure that egui is running only on the main thread.
 #[derive(Clone, Copy)]
 pub struct MainThreadToken {
     /// Prevent from being sent between threads.
@@ -50,18 +46,6 @@ impl MainThreadToken {
         Self {
             _dont_send_me: std::marker::PhantomData,
         }
-    }
-
-    /// We _should_ only create an [`egui::Ui`] on the main thread,
-    /// so having it is good enough to "prove" that we are on the main thread.
-    ///
-    /// Use this only in a code base where you are sure that egui is running only on the main thread.
-    ///
-    /// In theory there is nothing preventing anyone from creating a [`egui::Ui`] on another thread,
-    /// but practice that is unlikely (or intentionally malicious).
-    #[cfg(feature = "egui")]
-    pub fn from_egui_ui(_ui: &egui::Ui) -> Self {
-        Self::i_promise_i_am_on_the_main_thread()
     }
 }
 
