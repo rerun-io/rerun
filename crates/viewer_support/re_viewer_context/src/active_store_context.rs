@@ -14,8 +14,6 @@ pub struct ActiveStoreContext<'a> {
     pub default_blueprint: Option<&'a EntityDb>,
 
     /// The current active recording.
-    ///
-    /// If none is active, this will point to a dummy empty recording.
     pub recording: &'a EntityDb,
 
     /// Per-recording caches.

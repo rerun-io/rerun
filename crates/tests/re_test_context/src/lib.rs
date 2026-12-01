@@ -693,8 +693,10 @@ impl TestContext {
             recording_id: self.recording_store_id.clone(),
         };
         let active_time_ctrl = self.time_ctrl.read();
-        let (storage_context, store_context) = store_hub.read_context(&route, &active_time_ctrl);
-        let store_context = store_context
+        store_hub.ensure_active_blueprint_for_route(&route);
+        let storage_context = store_hub.storage_context();
+        let store_context = store_hub
+            .active_store_context(&route, &active_time_ctrl)
             .expect("a `Route::LocalRecording` must always have an active store context");
 
         let visualizable_entities_per_visualizer = store_context

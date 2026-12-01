@@ -23,7 +23,7 @@ use re_viewer_context::viewer_url::{OpenUrlOptions, ViewerUrl};
 use re_viewer_context::{
     AppBlueprintCtx, AppOptions, AuthContext, CommandEnvironment, CommandReceiver, CommandSender,
     ComponentUiRegistry, EditRedapServerModalCommand, Item, NeedsRepaint, RecordingCommandKind,
-    Route, SystemCommand, SystemCommandSender as _, TimeControlCommand, ViewClass,
+    Route, SystemCommand, SystemCommandSender as _, TimeControl, TimeControlCommand, ViewClass,
     ViewClassRegistryError, command_channel,
 };
 
@@ -1012,7 +1012,19 @@ impl AppCore {
         self.capture.screenshotter.is_screenshotting()
     }
 
-    /// Update the active [`re_viewer_context::TimeControl`]. And if the blueprint inspection
+    fn route_time_snapshot(&self, hub: &StoreHub, route: &Route) -> Option<TimeControl> {
+        let id = route.recording_id()?;
+        hub.entity_db(id)?;
+        Some(
+            self.stores
+                .time_controls
+                .get(id)
+                .cloned()
+                .unwrap_or_default(),
+        )
+    }
+
+    /// Update the active [`TimeControl`]. And if the blueprint inspection
     /// panel is open, also open that time control.
     fn move_time(&mut self, store_hub: &StoreHub) {
         let stable_dt = self.egui_ctx.input(|i| i.stable_dt);
@@ -1746,8 +1758,6 @@ impl AppCore {
 
         ui::file_saver_progress_ui(ui, &mut self.background_tasks); // toasts for background file saver
 
-        // Make sure some app is active
-        // Must be called before `read_context` below.
         if let Route::Loading(source) = self.navigation.routes.current() {
             if !self.msg_receive_set().contains(source) {
                 // The stream finished and may have produced a recording without triggering
@@ -1824,16 +1834,15 @@ impl AppCore {
                 re_log::error_once!("Failed to ensure an active table blueprint: {err}");
             }
 
-            // Read-only copy of time control state (to avoid borrow checker issues with mutable state access).
-            let active_time_ctrl = active_route
-                .recording_id()
-                .and_then(|id| self.stores.time_controls.get(id).cloned())
-                .unwrap_or_default();
+            store_hub.ensure_active_blueprint_for_route(active_route);
+            let active_time_ctrl = self.route_time_snapshot(store_hub, active_route);
 
-            let (storage_context, store_context) =
-                store_hub.read_context(active_route, &active_time_ctrl);
+            let storage_context = store_hub.storage_context();
+            let store_context = active_time_ctrl
+                .as_ref()
+                .and_then(|time_ctrl| store_hub.active_store_context(active_route, time_ctrl));
 
-            let blueprint = store_context.as_ref().map(|ctx| ctx.blueprint);
+            let blueprint = store_hub.active_blueprint_for_route(active_route);
             let blueprint_query = self
                 .stores
                 .blueprint_query_for_viewer(&self.state.app_options, blueprint);

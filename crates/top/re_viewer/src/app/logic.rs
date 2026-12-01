@@ -63,16 +63,13 @@ impl AppCore {
 
             let route = self.navigation.routes.current().clone();
 
-            // Cloned snapshot of the active recording's time control, so that
-            // handing out references to it doesn't keep `self` borrowed. Defaults to an
-            // empty time control on routes without a recording (where it's ignored anyway).
-            let active_time_ctrl = route
-                .recording_id()
-                .and_then(|id| self.stores.time_controls.get(id).cloned())
-                .unwrap_or_default();
+            store_hub.ensure_active_blueprint_for_route(&route);
+            let active_time_ctrl = self.route_time_snapshot(store_hub, &route);
 
-            let (storage_context, store_context) =
-                store_hub.read_context(&route, &active_time_ctrl);
+            let storage_context = store_hub.storage_context();
+            let store_context = active_time_ctrl
+                .as_ref()
+                .and_then(|time_ctrl| store_hub.active_store_context(&route, time_ctrl));
 
             // The menu might be visible while the viewer is minimized, so we also handle these
             // commands here
@@ -91,7 +88,7 @@ impl AppCore {
                 }
             }
 
-            let blueprint = store_context.as_ref().map(|ctx| ctx.blueprint);
+            let blueprint = store_hub.active_blueprint_for_route(&route);
             let blueprint_query = self
                 .stores
                 .blueprint_query_for_viewer(&self.state.app_options, blueprint);
@@ -1226,6 +1223,66 @@ mod tests {
 
         let after = app.navigation.routes.current().clone();
         (before, after, store_hub.is_opened(&streamed))
+    }
+
+    #[tokio::test]
+    async fn settings_has_an_app_blueprint_but_no_active_store_context() {
+        let mut harness = crate::viewer_test_utils::viewer_harness(&Default::default());
+        let app = harness.state_mut();
+        let recording_id = StoreId::random(StoreKind::Recording, "test_app");
+        app.store_hub.entity_db_entry(&recording_id);
+        app.store_hub
+            .entity_db_and_cache(&recording_id, &app.core.registries.view_classes);
+        let recording = Route::LocalRecording { recording_id };
+        app.store_hub.ensure_active_blueprint_for_route(&recording);
+        let time = app
+            .core
+            .route_time_snapshot(&app.store_hub, &recording)
+            .expect("loaded recording");
+        assert!(
+            app.store_hub
+                .active_store_context(&recording, &time)
+                .is_some()
+        );
+
+        let settings = Route::settings(&recording);
+        assert!(
+            app.store_hub
+                .active_blueprint_for_route(&settings)
+                .is_some()
+        );
+        assert!(
+            app.core
+                .route_time_snapshot(&app.store_hub, &settings)
+                .is_none()
+        );
+    }
+
+    #[tokio::test]
+    async fn reserved_welcome_app_has_no_active_recording_context() {
+        let mut harness = crate::viewer_test_utils::viewer_harness(&Default::default());
+        let app = harness.state_mut();
+        let recording_id = StoreId::random(
+            StoreKind::Recording,
+            StoreHub::welcome_screen_app_id().clone(),
+        );
+        app.store_hub.entity_db_entry(&recording_id);
+        app.store_hub
+            .entity_db_and_cache(&recording_id, &app.core.registries.view_classes)
+            .expect("loaded recording and cache");
+        app.store_hub
+            .ensure_active_blueprint_for_app(recording_id.application_id());
+        let route = Route::LocalRecording { recording_id };
+        let time = app
+            .core
+            .route_time_snapshot(&app.store_hub, &route)
+            .expect("loaded recording");
+        assert!(
+            app.store_hub
+                .active_blueprint_for_app(StoreHub::welcome_screen_app_id())
+                .is_some()
+        );
+        assert!(app.store_hub.active_store_context(&route, &time).is_none());
     }
 
     /// After the command queue drains, the background recording's app has an active
