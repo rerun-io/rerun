@@ -348,3 +348,4 @@ For large-scale training (hundreds of recordings, multi-node), consider [Rerun H
 - [`rerun.experimental.dataloader`](https://ref.rerun.io/docs/python/stable/experimental_dataloader/) API reference
 - [The data layer tax in robot learning](https://rerun.io/blog/data-layer-tax) (figures used in this guide)
 - [Export recordings to LeRobot datasets](lerobot_export.md) (inverse: Rerun → LeRobot dataset)
+- [Comparison with LeRobot](../log/data-model/lerobot-comparison.md) (how LeRobot datasets map onto the Rerun data model)

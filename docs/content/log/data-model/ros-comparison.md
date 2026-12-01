@@ -174,3 +174,4 @@ View coordinates only change how the Viewer orients its camera, not your data or
 - [CLI reference for MCAP](../../ingest/mcap/cli-reference.md)
 - [Loading URDF models](../../ingest/urdf.md)
 - [Use Rerun with ROS 2](../integrations/ros2-nav-turtlebot.md)
+- [Comparison with LeRobot](lerobot-comparison.md)

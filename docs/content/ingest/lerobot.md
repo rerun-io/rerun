@@ -6,6 +6,7 @@ description: View LeRobot robot-learning datasets in Rerun and convert them to R
 
 Rerun reads [LeRobot](https://huggingface.co/docs/lerobot/index) datasets, the directory-based format used for robot-learning datasets.
 Both the v2.1 and v3.0 dataset layouts are supported.
+For how LeRobot differs from the Rerun data model, see [Comparison with LeRobot](../log/data-model/lerobot-comparison.md).
 
 ## Viewing a LeRobot dataset
 
@@ -59,3 +60,4 @@ To convert `frame_index` to seconds, divide by `fps` from the dataset's `meta/in
 ## Related
 
 To go the other way — querying recordings and exporting them as a LeRobot dataset — see [Export recordings to LeRobot datasets](../train/lerobot_export.md).
+For how LeRobot concepts map onto the Rerun data model, see [Comparison with LeRobot](../log/data-model/lerobot-comparison.md).

@@ -12,7 +12,7 @@ Style rules:
     `backticks` is code: emerald, original case, no tracking.
   - Shapes carry meaning: rectangle = component or step, cylinder = store,
     page = file, parallelogram = input/output. Groups are unfilled frames.
-    A dashed outline marks a node as optional.
+    A dashed outline or line marks a node or arrow as optional.
   - Arrows are 1 px orthogonal lines with rounded corners and one arrowhead
     size. Labels sit in a gap in the line, so nothing depends on the page
     background color.
@@ -228,9 +228,13 @@ class Diagram:
         label: str | None = None,
         seg: int = 0,
         t: float = 0.5,
+        *,
+        dashed: bool = False,
     ) -> None:
         """Orthogonal polyline through `pts` with an arrowhead at the end.
-        `label` sits in a gap on segment `seg`, at fraction `t` along it."""
+        `label` sits in a gap on segment `seg`, at fraction `t` along it.
+        A dashed line marks the path as optional."""
+        self.has_dashed |= dashed
         last = len(pts) - 2
         d: list[str] = []
         for i in range(len(pts) - 1):
@@ -265,7 +269,7 @@ class Diagram:
                 self.mid.append(
                     f'<path class="h" d="M{n(bx)} {n(by)}L{n(ex + px)} {n(ey + py)}L{n(ex - px)} {n(ey - py)}Z"/>'
                 )
-        self.mid.insert(0, f'<path class="e" d="{"".join(d)}"/>')
+        self.mid.insert(0, f'<path class="{"e d" if dashed else "e"}" d="{"".join(d)}"/>')
         for x, y in pts:
             self._extend(x, y)
 
@@ -523,6 +527,36 @@ def ros() -> Diagram:
     return d
 
 
+def lerobot() -> Diagram:
+    d = Diagram(
+        "lerobot",
+        "Robot data and LeRobot datasets become one .rrd recording per episode, registered to a catalog "
+        "that serves queries and the dataloader, and can be exported back to a LeRobot dataset",
+    )
+    d.node(0, 16, 152, 56, "Raw robot data")
+    d.node(0, 120, 152, 56, "LeRobot dataset", "page")
+    d.node(256, 16, 112, 160, ".RRD\n~per episode", "page")
+    d.node(272, 200, 80, NH, ".RRD", "page", dashed=True)
+    d.arrow([(152, 44), (256, 44)], "log SDK")
+    d.arrow([(152, 148), (256, 148)], "import")
+
+    d.node(480, 12, 200, NH, "Viewer")
+    d.node(480, 92, 200, 72, "Catalog server\n~or Rerun Hub", "cyl")
+    d.node(480, 200, 88, NH, "Queries")
+    d.node(576, 200, 104, NH, "Dataloader")
+    d.node(576, 280, 104, NH, "Training")
+    d.arrow([(368, 32), (480, 32)], "stream /\nload")
+    d.arrow([(368, 128), (480, 128)], "register")
+    d.arrow([(352, 220), (440, 220), (440, 148), (480, 148)], "extra\nlayers", seg=1)
+    d.arrow([(580, 92), (580, 52)])
+    d.arrow([(524, 164), (524, 200)])
+    d.arrow([(628, 164), (628, 200)])
+    d.arrow([(628, 240), (628, 280)])
+    d.arrow([(524, 240), (524, 336), (120, 336), (120, 176)], "export", seg=1, dashed=True)
+    d.arrow([(76, 176), (76, 360), (628, 360), (628, 320)], dashed=True)
+    return d
+
+
 DIAGRAMS = [
     overview,
     log_and_ingest,
@@ -537,6 +571,7 @@ DIAGRAMS = [
     schema_stack,
     dataframe_query,
     ros,
+    lerobot,
 ]
 
 
