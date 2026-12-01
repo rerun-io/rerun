@@ -113,6 +113,7 @@ For another example of computing derived data, see the [Query video streams](../
 
 In addition to regular Rerun data, layers can be used to add [properties](properties-and-segments.md) to segments.
 This is useful for tagging segments with derived metadata based on their content.
+A [catalog table](catalog-tables.md) keyed by segment ID is the other way to do this, and suits values that change or get edited: see [Adding metadata to registered segments](properties-and-segments.md#adding-metadata-to-registered-segments).
 
 In this example, we query the tracking error computed in the previous section, calculate the mean error per segment, and create a `tracking_good` boolean property based on a threshold:
 

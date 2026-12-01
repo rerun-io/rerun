@@ -7,7 +7,8 @@ description: Persist tabular data such as metrics, annotations, and query result
 Catalog tables let you persist arbitrary tabular data, including results derived from queries on your datasets.
 Examples include per-segment metrics, evaluation results, annotations, and processing status.
 A common use case is to save these results so you can share them with colleagues, then inspect or update them later.
-Use [properties in a layer](layers.md#adding-properties-to-segments-using-layers) instead for values that belong to a specific segment and should appear as columns of its segment table.
+A table with a `rerun_segment_id` column can carry per-segment metadata and be [joined with the segment table](store-query-results.md#join-with-a-dataset) of a dataset.
+See [Adding metadata to registered segments](properties-and-segments.md#adding-metadata-to-registered-segments) for how this compares with properties.
 
 Catalog tables use Arrow schemas, and catalog query APIs return lazy DataFusion dataframes.
 Unlike datasets, tables use _schema-on-write_: you define the table's Arrow schema before writing rows.

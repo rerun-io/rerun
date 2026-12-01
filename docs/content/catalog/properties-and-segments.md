@@ -99,6 +99,21 @@ Output:
 └──────────────────────────────────┴────────────────────────────────────┴─────────────────────────────────────┴───────────────────────────────────┴────────────────────────────────────┴──────────────────────────────────────────────────────────────┘
 ```
 
+## Adding metadata to registered segments
+
+Properties sent with `send_property()` are part of the recording.
+For metadata that only exists once a segment is registered, such as a quality metric, a review flag, or an evaluation result, there are two options:
+
+- **Properties in a layer**: write the properties to a new `.rrd` per segment and [register it as a layer](layers.md#adding-properties-to-segments-using-layers).
+  They become part of the dataset and appear in its segment table for every reader, including in the Viewer.
+  Changing a value means replacing the layer.
+- **A catalog table**: store one row per segment in a [catalog table](catalog-tables.md) with a `rerun_segment_id` column.
+  Rows can be appended, upserted, and [edited in the Viewer](../viewer/browse-datasets/tables.md#flag-segments-and-add-notes), and the dataset is left untouched.
+  Readers have to know the table and join it themselves.
+
+`dataset.segment_table(join_meta=table)` returns the segment table with the table's columns added, and `dataset.filter_segments()` accepts a filtered table to select segments.
+See [Join with a dataset](store-query-results.md#join-with-a-dataset) for an example.
+
 
 ## FAQ
 
