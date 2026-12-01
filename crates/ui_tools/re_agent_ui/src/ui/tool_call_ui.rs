@@ -222,7 +222,7 @@ pub fn tool_fields_ui<'a>(
                     .default_open(false)
                     .show(ui, |ui| {
                         if MARKDOWN_FIELDS.contains(&key.as_str()) {
-                            markdown_ui(ui, text);
+                            ui.markdown_ui_with_id(ui.make_persistent_id("markdown"), text);
                         } else {
                             code_ui(ui, "code", text, None);
                         }
@@ -272,65 +272,11 @@ fn file_url(path: &str) -> String {
     format!("file://{path}")
 }
 
-/// Markdown where each table sits in its own horizontal scroll area, so a wide table scrolls
-/// instead of widening the transcript and re-wrapping everything below it.
-///
-/// TODO(emilk): render plainly once we ship an `egui_commonmark` with
-/// <https://github.com/lampsitter/egui_commonmark/pull/103>, which does the same internally.
-pub fn markdown_ui(ui: &mut egui::Ui, markdown: &str) {
-    for (index, segment) in split_at_tables(markdown).into_iter().enumerate() {
-        match segment {
-            MarkdownSegment::Text(text) => ui.markdown_ui(text),
-            MarkdownSegment::Table(table) => {
-                egui::ScrollArea::horizontal()
-                    .id_salt(("markdown_table", index))
-                    .auto_shrink([false, true])
-                    .show(ui, |ui| ui.markdown_ui(table));
-            }
-        }
-    }
-}
-
-/// A run of Markdown that is either one table or everything between tables.
-#[derive(Debug, PartialEq, Eq)]
-enum MarkdownSegment<'a> {
-    Text(&'a str),
-    Table(&'a str),
-}
-
-/// Splits `markdown` so that every table is its own segment.
-fn split_at_tables(markdown: &str) -> Vec<MarkdownSegment<'_>> {
-    use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
-
-    let mut segments = Vec::new();
-    let mut cursor = 0;
-    let mut table_start = None;
-    for (event, range) in Parser::new_ext(markdown, Options::ENABLE_TABLES).into_offset_iter() {
-        match event {
-            Event::Start(Tag::Table(_)) => table_start = Some(range.start),
-            Event::End(TagEnd::Table) => {
-                if let Some(start) = table_start.take() {
-                    if cursor < start && !markdown[cursor..start].trim().is_empty() {
-                        segments.push(MarkdownSegment::Text(&markdown[cursor..start]));
-                    }
-                    segments.push(MarkdownSegment::Table(&markdown[start..range.end]));
-                    cursor = range.end;
-                }
-            }
-            _ => {}
-        }
-    }
-    if cursor < markdown.len() && !markdown[cursor..].trim().is_empty() {
-        segments.push(MarkdownSegment::Text(&markdown[cursor..]));
-    }
-    segments
-}
-
 /// Renders a content block coming from a tool result or an agent message.
 pub fn content_block_ui(ui: &mut egui::Ui, block: &ContentBlock, id: egui::Id) {
     match block {
         ContentBlock::Text(text) => {
-            markdown_ui(ui, &super::linkify::linkify_bare_urls(&text.text));
+            ui.markdown_ui_with_id(id, &super::linkify::linkify_bare_urls(&text.text));
         }
         ContentBlock::Image(image) => {
             use base64::Engine as _;
@@ -431,37 +377,5 @@ fn kind_name(kind: ToolKind) -> &'static str {
         ToolKind::Fetch => "Fetch",
         ToolKind::SwitchMode => "Switch mode",
         _ => "Tool call",
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{MarkdownSegment, split_at_tables};
-
-    #[test]
-    fn tables_get_their_own_segment() {
-        assert_eq!(split_at_tables(""), vec![]);
-        assert_eq!(
-            split_at_tables("just text"),
-            vec![MarkdownSegment::Text("just text")]
-        );
-
-        let markdown =
-            "Intro\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nMiddle\n\n| c |\n|---|\n| 3 |\n";
-        assert_eq!(
-            split_at_tables(markdown),
-            vec![
-                MarkdownSegment::Text("Intro\n\n"),
-                MarkdownSegment::Table("| a | b |\n|---|---|\n| 1 | 2 |\n"),
-                MarkdownSegment::Text("\nMiddle\n\n"),
-                MarkdownSegment::Table("| c |\n|---|\n| 3 |\n"),
-            ]
-        );
-
-        // A pipe in prose is not a table.
-        assert_eq!(
-            split_at_tables("a | b\n"),
-            vec![MarkdownSegment::Text("a | b\n")]
-        );
     }
 }

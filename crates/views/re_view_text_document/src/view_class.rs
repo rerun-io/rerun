@@ -14,18 +14,15 @@ use crate::visualizer_system::{TextDocumentEntry, TextDocumentSystem};
 
 #[derive(Default)]
 pub struct TextDocumentViewState {
-    commonmark_cache: egui_commonmark::CommonMarkCache,
     only_showing_markdown: bool,
 }
 
 impl re_byte_size::SizeBytes for TextDocumentViewState {
     fn heap_size_bytes(&self) -> u64 {
         let Self {
-            commonmark_cache,
             only_showing_markdown: _,
         } = self;
-        // Most of the memory not tracked unfortunately.
-        commonmark_cache.link_hooks().heap_size_bytes()
+        0
     }
 }
 
@@ -178,7 +175,7 @@ fn text_document_ui(
     ctx: &ViewerContext<'_>,
     query: &ViewQuery<'_>,
     ui: &mut egui::Ui,
-    state: &mut TextDocumentViewState,
+    state: &TextDocumentViewState,
     text_entries: &[TextDocumentEntry],
 ) -> Result<(), ViewSystemExecutionError> {
     let view_ctx = TextDocumentView.view_context(ctx, query.view_id, state, query.space_origin);
@@ -199,20 +196,12 @@ fn text_document_ui(
         let TextDocumentEntry { body, media_type } = &text_entries[0];
 
         if media_type == &re_sdk_types::components::MediaType::markdown() {
-            re_tracing::profile_scope!("egui_commonmark");
+            re_tracing::profile_scope!("egui_markdown");
 
-            // Make sure headers are big:
-            ui.style_mut()
-                .text_styles
-                .entry(egui::TextStyle::Heading)
-                .or_insert(egui::FontId::proportional(32.0))
-                .size = 24.0;
-
-            ui.uncontrolled_external_ui(|ui| {
-                egui_commonmark::CommonMarkViewer::new()
-                    .max_image_width(Some(ui.available_width().floor() as _))
-                    .show(ui, &mut state.commonmark_cache, body);
-            });
+            let mut style = egui_markdown::global_style(ui.ctx()).as_ref().clone();
+            style.heading.scales = [1.85, 1.5, 1.3, 1.15, 1.05, 1.0];
+            let label = re_ui::markdown_label(egui::Id::unique(query.view_id), body).style(&style);
+            re_ui::show_markdown_label(ui, label);
         } else {
             let mut text = egui::RichText::new(body.as_str());
 

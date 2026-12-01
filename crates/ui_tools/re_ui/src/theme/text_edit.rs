@@ -48,12 +48,6 @@ impl StyleProvider<TextEditStyle> for ReTheme {
             fill
         };
 
-        // `egui_commonmark` outlines its read-only code blocks itself, so a second outline here
-        // would show as a double border.
-        if read_only && args.has_class(class::UNCONTROLLED_EXTERNAL_UI) {
-            stroke = Stroke::NONE;
-        }
-
         TextEditStyle {
             atom_layout: AtomLayoutStyle {
                 // The same height a button of this size gets, so the two line up on a row.

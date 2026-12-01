@@ -203,10 +203,11 @@ unknown-git = "deny"
 allow-git = []
 
 # `Cargo.toml` tracks the `main` branch of `emilk/egui`, `emilk/egui_plot` and
-# `rerun-io/egui_tiles` until the next egui release. Between such stretches there are no
-# git dependencies and `cargo deny` reports the two organizations below as unmatched.
+# `rerun-io/egui_tiles` until the next egui release, and the `main` branch of
+# `membrane-io/egui_markdown` until its next release. Between such stretches there are no
+# git dependencies and `cargo deny` reports the organizations below as unmatched.
 # They are kept anyway, and the warning accepted, so that uncommenting the git block in
 # `Cargo.toml` stays a one-file change instead of failing CI with an unrelated
 # `unknown-git` error.
 [sources.allow-org]
-github = ["emilk", "rerun-io"]
+github = ["emilk", "membrane-io", "rerun-io"]

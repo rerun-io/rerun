@@ -255,9 +255,9 @@ egui-wgpu = "0.37.0"
 emath = "0.37.0"
 
 # other egui crates:
-egui_commonmark = { version = "0.26.0", default-features = false }
 egui_dnd = { version = "0.18.0" }
 egui_inspection_tools = "0.1.0" # https://github.com/rerun-io/egui_crates
+egui_markdown = { version = "0.1.0", default-features = false, features = ["images"] }
 egui_plot = "0.38.0" # https://github.com/emilk/egui_plot
 egui_table = "0.11.0" # https://github.com/rerun-io/egui_crates
 egui_tiles = "0.18.0" # https://github.com/rerun-io/egui_crates
@@ -446,7 +446,6 @@ prost-types = "0.14.4"
 protoc-bin-vendored = "=3.2.0"
 puffin = "0.20.0"
 puffin_http = "0.17.0"
-pulldown-cmark = { version = "0.13.5", default-features = false }
 pyo3 = "0.28.3"
 pyo3-build-config = "0.28.3"
 quote = "1.0"
@@ -1012,9 +1011,10 @@ egui_inspection_tools = { git = "https://github.com/rerun-io/egui_crates.git", b
 egui_table = { git = "https://github.com/rerun-io/egui_crates.git", branch = "main" }
 egui_tiles = { git = "https://github.com/rerun-io/egui_crates.git", branch = "main" }
 
-# Remove once released: https://github.com/lampsitter/egui_commonmark/pull/117
-egui_commonmark = { git = "https://github.com/emilk/egui_commonmark.git", branch = "emilk/egui-wrap-indent" }
-egui_commonmark_backend = { git = "https://github.com/emilk/egui_commonmark.git", branch = "emilk/egui-wrap-indent" }
+# egui_markdown needs egui main.
+# Patched to https://github.com/membrane-io/egui_markdown/pull/53 to show the copy button only on hover:
+egui_markdown = { git = "https://github.com/emilk/egui_markdown.git", branch = "emilk/code-block-buttons-on-hover" }
+egui_markdown_style = { git = "https://github.com/emilk/egui_markdown.git", branch = "emilk/code-block-buttons-on-hover" }
 
 # datafusion = { git = "https://github.com/rerun-io/arrow-datafusion.git", branch = "tsaucer/52.3.0-inner-ffi" }
 # datafusion-catalog = { git = "https://github.com/rerun-io/arrow-datafusion.git", branch = "tsaucer/52.3.0-inner-ffi" }
@@ -1062,9 +1062,6 @@ egui_commonmark_backend = { git = "https://github.com/emilk/egui_commonmark.git"
 # egui_table = { path = "../egui_table" }
 
 # egui_dnd = { git = "https://github.com/lucasmerlin/hello_egui.git", branch = "malmal/main" }
-
-# egui_commonmark = { git = "https://github.com/rerun-io/egui_commonmark.git", branch = "lucas/update-egui-0.35" }
-# egui_commonmark = { path = "../../forks/egui_commonmark/egui_commonmark" }
 
 # walkers = { git = "https://github.com/lucasmerlin/walkers", branch = "update-egui-0.36.0" }
 

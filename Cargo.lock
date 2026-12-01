@@ -3425,7 +3425,7 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 [[package]]
 name = "ecolor"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#0e2b39449da5b897f566ac53a14c52121ee34669"
+source = "git+https://github.com/emilk/egui.git?branch=main#3e7d25e017a90f2e8c7625e47388a2233ee8e5f5"
 dependencies = [
  "bytemuck",
  "color-hex",
@@ -3442,7 +3442,7 @@ checksum = "18aade80d5e09429040243ce1143ddc08a92d7a22820ac512610410a4dd5214f"
 [[package]]
 name = "eframe"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#0e2b39449da5b897f566ac53a14c52121ee34669"
+source = "git+https://github.com/emilk/egui.git?branch=main#3e7d25e017a90f2e8c7625e47388a2233ee8e5f5"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -3481,7 +3481,7 @@ dependencies = [
 [[package]]
 name = "egui"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#0e2b39449da5b897f566ac53a14c52121ee34669"
+source = "git+https://github.com/emilk/egui.git?branch=main#3e7d25e017a90f2e8c7625e47388a2233ee8e5f5"
 dependencies = [
  "accesskit",
  "ahash",
@@ -3503,7 +3503,7 @@ dependencies = [
 [[package]]
 name = "egui-wgpu"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#0e2b39449da5b897f566ac53a14c52121ee34669"
+source = "git+https://github.com/emilk/egui.git?branch=main#3e7d25e017a90f2e8c7625e47388a2233ee8e5f5"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -3522,7 +3522,7 @@ dependencies = [
 [[package]]
 name = "egui-winit"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#0e2b39449da5b897f566ac53a14c52121ee34669"
+source = "git+https://github.com/emilk/egui.git?branch=main#3e7d25e017a90f2e8c7625e47388a2233ee8e5f5"
 dependencies = [
  "accesskit_winit",
  "arboard",
@@ -3556,27 +3556,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "egui_commonmark"
-version = "0.26.0"
-source = "git+https://github.com/emilk/egui_commonmark.git?branch=emilk%2Fegui-wrap-indent#79f6993b7ff735cf8ad0804a045465fa3c05f7de"
-dependencies = [
- "egui",
- "egui_commonmark_backend",
- "egui_extras",
- "pulldown-cmark",
-]
-
-[[package]]
-name = "egui_commonmark_backend"
-version = "0.26.0"
-source = "git+https://github.com/emilk/egui_commonmark.git?branch=emilk%2Fegui-wrap-indent#79f6993b7ff735cf8ad0804a045465fa3c05f7de"
-dependencies = [
- "egui",
- "egui_extras",
- "pulldown-cmark",
-]
-
-[[package]]
 name = "egui_dnd"
 version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3591,7 +3570,7 @@ dependencies = [
 [[package]]
 name = "egui_extras"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#0e2b39449da5b897f566ac53a14c52121ee34669"
+source = "git+https://github.com/emilk/egui.git?branch=main#3e7d25e017a90f2e8c7625e47388a2233ee8e5f5"
 dependencies = [
  "ahash",
  "egui",
@@ -3609,7 +3588,7 @@ dependencies = [
 [[package]]
 name = "egui_glow"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#0e2b39449da5b897f566ac53a14c52121ee34669"
+source = "git+https://github.com/emilk/egui.git?branch=main#3e7d25e017a90f2e8c7625e47388a2233ee8e5f5"
 dependencies = [
  "bytemuck",
  "egui",
@@ -3622,7 +3601,7 @@ dependencies = [
 [[package]]
 name = "egui_inspection"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#0e2b39449da5b897f566ac53a14c52121ee34669"
+source = "git+https://github.com/emilk/egui.git?branch=main#3e7d25e017a90f2e8c7625e47388a2233ee8e5f5"
 dependencies = [
  "egui",
  "image",
@@ -3649,7 +3628,7 @@ dependencies = [
 [[package]]
 name = "egui_kittest"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#0e2b39449da5b897f566ac53a14c52121ee34669"
+source = "git+https://github.com/emilk/egui.git?branch=main#3e7d25e017a90f2e8c7625e47388a2233ee8e5f5"
 dependencies = [
  "dify",
  "eframe",
@@ -3667,6 +3646,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "egui_markdown"
+version = "0.1.0"
+source = "git+https://github.com/emilk/egui_markdown.git?branch=emilk%2Fcode-block-buttons-on-hover#b8266f54d1dc11eb661c0d5936b4ac15fef05d9e"
+dependencies = [
+ "egui",
+ "egui_extras",
+ "egui_markdown_style",
+ "pulldown-cmark",
+]
+
+[[package]]
+name = "egui_markdown_style"
+version = "0.1.0"
+source = "git+https://github.com/emilk/egui_markdown.git?branch=emilk%2Fcode-block-buttons-on-hover#b8266f54d1dc11eb661c0d5936b4ac15fef05d9e"
+dependencies = [
+ "egui",
+]
+
+[[package]]
 name = "egui_plot"
 version = "0.38.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3681,7 +3679,7 @@ dependencies = [
 [[package]]
 name = "egui_system_font_provider"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#0e2b39449da5b897f566ac53a14c52121ee34669"
+source = "git+https://github.com/emilk/egui.git?branch=main#3e7d25e017a90f2e8c7625e47388a2233ee8e5f5"
 dependencies = [
  "epaint",
  "fontique",
@@ -3758,7 +3756,7 @@ checksum = "9e5e8f6c15a24b9a3ee5efec809ccd006d3b30e8b3bb63c39af737c7f87daa1d"
 [[package]]
 name = "emath"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#0e2b39449da5b897f566ac53a14c52121ee34669"
+source = "git+https://github.com/emilk/egui.git?branch=main#3e7d25e017a90f2e8c7625e47388a2233ee8e5f5"
 dependencies = [
  "bytemuck",
  "serde",
@@ -3883,7 +3881,7 @@ dependencies = [
 [[package]]
 name = "epaint"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#0e2b39449da5b897f566ac53a14c52121ee34669"
+source = "git+https://github.com/emilk/egui.git?branch=main#3e7d25e017a90f2e8c7625e47388a2233ee8e5f5"
 dependencies = [
  "ahash",
  "bytemuck",
@@ -3910,7 +3908,7 @@ dependencies = [
 [[package]]
 name = "epaint_default_fonts"
 version = "0.37.0"
-source = "git+https://github.com/emilk/egui.git?branch=main#0e2b39449da5b897f566ac53a14c52121ee34669"
+source = "git+https://github.com/emilk/egui.git?branch=main#3e7d25e017a90f2e8c7625e47388a2233ee8e5f5"
 
 [[package]]
 name = "equivalent"
@@ -8610,9 +8608,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3db2be46835f013dd3f4fa7f5f7402c537787b54ebb6fe2b94bbdd7e2669bb7b"
 dependencies = [
  "bitflags 2.13.1",
+ "getopts",
  "memchr",
+ "pulldown-cmark-escape",
  "unicase",
 ]
+
+[[package]]
+name = "pulldown-cmark-escape"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "007d8adb5ddab6f8e3f491ac63566a7d5002cc7ed73901f72057943fa71ae1ae"
 
 [[package]]
 name = "pxfm"
@@ -9112,7 +9118,6 @@ dependencies = [
  "egui_kittest",
  "image",
  "jiff",
- "pulldown-cmark",
  "re_agent",
  "re_agent_tools",
  "re_async",
@@ -11642,9 +11647,9 @@ dependencies = [
  "crossbeam",
  "eframe",
  "egui",
- "egui_commonmark",
  "egui_extras",
  "egui_kittest",
+ "egui_markdown",
  "egui_tiles",
  "getrandom 0.3.4",
  "itertools 0.15.0",
@@ -11662,7 +11667,6 @@ dependencies = [
  "re_error",
  "re_format",
  "re_log",
- "re_mutex",
  "re_quota_channel",
  "re_redap_client",
  "re_span",
@@ -12058,7 +12062,7 @@ name = "re_view_text_document"
 version = "0.45.0-alpha.1+dev"
 dependencies = [
  "egui",
- "egui_commonmark",
+ "egui_markdown",
  "re_byte_size",
  "re_chunk_store",
  "re_log_types",
