@@ -84,7 +84,7 @@ impl Preamble<'_> {
             write!(
                 text,
                 "- The `rerun` MCP server is already connected to this very viewer: do not call `viewer_connect`. \
-                 Only if a tool reports that it is not connected, call `viewer_connect` with the endpoint `{endpoint}`."
+                 Only if a tool reports that it is not connected, call `viewer_connect`, with the endpoint `{endpoint}` if it asks for one."
             )
             .ok();
         } else {

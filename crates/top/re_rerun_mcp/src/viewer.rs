@@ -13,7 +13,7 @@
 //! carries the comments.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
 use parking_lot::Mutex;
@@ -48,10 +48,13 @@ const REFRESH_SERVER_COMMAND: &str = "server.refresh";
 const SCREENSHOT_DELIVERY: ScreenshotDelivery = ScreenshotDelivery::File;
 
 /// Appended to the description of every viewer-control tool, since they share one connection.
-const REQUIRES_CONNECT: &str = "\n\nRequires `viewer_connect`.";
+const REQUIRES_CONNECT: &str = "\n\nNeeds a connected viewer, see `viewer_connect`.";
 
 /// Name of the hand-written connection tool, before [`VIEWER_PREFIX`] is added.
 const CONNECT_TOOL: &str = "connect";
+
+/// Name of the hand-written disconnection tool, before [`VIEWER_PREFIX`] is added.
+const DISCONNECT_TOOL: &str = "disconnect";
 
 /// What `viewer_connect` says of itself in a server started for one viewer, where it takes no
 /// endpoint. See [`ViewerToolset::is_started_for_one_viewer`].
@@ -329,6 +332,17 @@ const VIEWER_PREFIX: &str = re_viewer_control_tools::TOOL_NAME_PREFIX;
 /// Tools whose results cannot include viewer log entries.
 const TOOLS_WITHOUT_LOG: &[&str] = &["viewer_disconnect"];
 
+/// What retrying the viewer connection before a tool call did, see
+/// [`ViewerToolset::reconnect_before_call`].
+#[derive(Debug, Default)]
+pub struct Reconnect {
+    /// Why the retry failed, to show the agent if the call then fails too.
+    pub failure: Option<String>,
+
+    /// Whether the tool list changed, since `run_command` lists the connected viewer's commands.
+    pub tools_changed: bool,
+}
+
 /// The viewer toolset: the connection tools and the viewer-control operations.
 pub struct ViewerToolset {
     /// The active connection, `Some` while connected and `None` otherwise. Tool handlers clone
@@ -344,6 +358,10 @@ pub struct ViewerToolset {
 
     /// The only viewer this server may drive, if it was started for one.
     viewer_id: Option<ViewerId>,
+
+    /// Set by `viewer_disconnect`, so that a tool call does not silently reconnect to
+    /// `viewer_endpoint` behind the agent's back.
+    disconnected_by_agent: AtomicBool,
 }
 
 /// Arguments for the `viewer_connect` tool.
@@ -368,6 +386,7 @@ impl ViewerToolset {
             tool_router: Self::tool_router(),
             viewer_endpoint,
             viewer_id,
+            disconnected_by_agent: AtomicBool::new(false),
         }
     }
 
@@ -479,6 +498,40 @@ impl ViewerToolset {
         match self.connect_to(endpoint).await {
             Ok(_) => re_log::info!("Connected to viewer at {endpoint}"),
             Err(err) => re_log::warn!("Failed to connect to the viewer: {err}"),
+        }
+    }
+
+    /// Retry the connection to the endpoint the toolset was started for, if startup failed.
+    ///
+    /// The viewer may not have served requests yet when the server started, so without this the
+    /// agent would have to call `viewer_connect` by hand.
+    ///
+    /// Returns why the retry failed, if it was tried and failed.
+    async fn reconnect_if_needed(&self) -> Option<String> {
+        let endpoint = self.viewer_endpoint.as_ref()?;
+        if self.conn.lock().is_some() || self.disconnected_by_agent.load(Ordering::Relaxed) {
+            return None;
+        }
+        let err = self.connect_to(endpoint).await.err()?;
+        re_log::warn!("Failed to connect to the viewer: {err}");
+        Some(err)
+    }
+
+    /// Retry the connection to the viewer this toolset was started for before the tool `name`
+    /// runs, if it is not connected. Any tool of the server may need the viewer, so this is for
+    /// all of them, except the ones that manage the connection themselves.
+    pub async fn reconnect_before_call(&self, name: &str) -> Reconnect {
+        let manages_the_connection = [CONNECT_TOOL, DISCONNECT_TOOL]
+            .iter()
+            .any(|tool| name.strip_prefix(VIEWER_PREFIX) == Some(tool));
+        if manages_the_connection {
+            return Reconnect::default();
+        }
+        let command_ids_before = self.command_ids();
+        let failure = self.reconnect_if_needed().await;
+        Reconnect {
+            failure,
+            tools_changed: self.command_ids() != command_ids_before,
         }
     }
 
@@ -685,7 +738,7 @@ impl ViewerToolset {
             ),
             Some(endpoint) => format!(
                 "This server was started for the Rerun viewer at `{endpoint}`, but it is not connected yet. \
-                 Call `viewer_connect` before using the other tools.\n\n{INSTRUCTIONS}"
+                 The other tools retry the connection when called; if they still fail, call `viewer_connect`.\n\n{INSTRUCTIONS}"
             ),
             None => INSTRUCTIONS.to_owned(),
         }
@@ -731,6 +784,7 @@ impl ViewerToolset {
             )?;
         let command_ids_before = self.command_ids();
         let peer = self.connect_to(&endpoint).await?;
+        self.disconnected_by_agent.store(false, Ordering::Relaxed);
         if self.command_ids() != command_ids_before {
             notify_tool_list_changed(&client).await;
         }
@@ -754,6 +808,7 @@ impl ViewerToolset {
         Parameters(_args): Parameters<EmptyArgs>,
         client: Peer<RoleServer>,
     ) -> ToolResult<CallToolResult> {
+        self.disconnected_by_agent.store(true, Ordering::Relaxed);
         let conn = self.conn.lock().take();
         if let Some(conn) = conn {
             if conn.command_ids.is_some() {
@@ -769,7 +824,7 @@ impl ViewerToolset {
 }
 
 /// Tell the agent to list the tools again, since `run_command` now lists other command ids.
-async fn notify_tool_list_changed(client: &Peer<RoleServer>) {
+pub async fn notify_tool_list_changed(client: &Peer<RoleServer>) {
     client
         .notify_tool_list_changed()
         .await
@@ -796,84 +851,15 @@ fn format_log_entries(entries: &[ViewerLogEntry]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use re_protos::viewer_control::v1alpha1::{
-        EguiInspectResponse, GetStateResponse, ViewerControlRequest, ViewerControlResponse,
-        viewer_control_request, viewer_control_response,
-        viewer_control_service_server::{ViewerControlService, ViewerControlServiceServer},
-    };
-
     use super::*;
-
-    /// A stand-in for a running viewer, which answers just enough to be connected to.
-    struct FakeViewer {
-        viewer_id: Option<String>,
-    }
-
-    impl FakeViewer {
-        /// Serves a viewer that reports `viewer_id`, and returns its endpoint.
-        async fn serve(viewer_id: Option<&str>) -> Url {
-            let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-                .await
-                .expect("a free port");
-            let addr = listener.local_addr().expect("a local address");
-            let viewer = Self {
-                viewer_id: viewer_id.map(str::to_owned),
-            };
-            tokio::spawn(
-                tonic::transport::Server::builder()
-                    .add_service(ViewerControlServiceServer::new(viewer))
-                    .serve_with_incoming(tonic::transport::server::TcpIncoming::from(listener)),
-            );
-            Url::parse(&format!("http://{addr}")).expect("a valid URL")
-        }
-    }
-
-    #[tonic::async_trait]
-    impl ViewerControlService for FakeViewer {
-        async fn viewer_control(
-            &self,
-            request: tonic::Request<ViewerControlRequest>,
-        ) -> tonic::Result<tonic::Response<ViewerControlResponse>> {
-            let kind = match request.into_inner().kind {
-                Some(viewer_control_request::Kind::GetLogs(_)) => {
-                    viewer_control_response::Kind::GetLogs(Default::default())
-                }
-                Some(viewer_control_request::Kind::GetState(_)) => {
-                    viewer_control_response::Kind::GetState(GetStateResponse {
-                        viewer_id: self.viewer_id.clone(),
-                        ..Default::default()
-                    })
-                }
-                Some(viewer_control_request::Kind::ListCommands(_)) => {
-                    viewer_control_response::Kind::ListCommands(Default::default())
-                }
-                _ => return Err(tonic::Status::unimplemented("not part of the fake")),
-            };
-            Ok(tonic::Response::new(ViewerControlResponse {
-                kind: Some(kind),
-            }))
-        }
-
-        async fn egui_inspect(
-            &self,
-            _request: tonic::Request<EguiInspectRequest>,
-        ) -> tonic::Result<tonic::Response<EguiInspectResponse>> {
-            let info = Response::Info {
-                label: None,
-                egui_version: String::new(),
-            };
-            let response = protocol::encode_body(&info)
-                .map_err(|err| tonic::Status::internal(err.to_string()))?;
-            Ok(tonic::Response::new(EguiInspectResponse { response }))
-        }
-    }
+    use crate::fake_viewer::FakeViewer;
 
     #[tokio::test]
     async fn only_the_viewer_the_server_was_started_for_is_connected_to() {
         let own_id = || Some(ViewerId::from("own".to_owned()));
-        let own = FakeViewer::serve(Some("own")).await;
-        let other = FakeViewer::serve(Some("other")).await;
-        let without_id = FakeViewer::serve(None).await;
+        let own = FakeViewer::serve_on_free_port(Some("own")).await;
+        let other = FakeViewer::serve_on_free_port(Some("other")).await;
+        let without_id = FakeViewer::serve_on_free_port(None).await;
 
         // What the refusal tells the agent to do depends on what the server knows.
         let refusals = [
@@ -933,6 +919,67 @@ mod tests {
         ));
         assert!(instructions.ends_with(INSTRUCTIONS));
         assert_eq!(ViewerToolset::new(None, None).instructions(), INSTRUCTIONS);
+    }
+
+    /// The viewer's gRPC server is not up when the toolset starts, and comes up later.
+    #[tokio::test]
+    async fn a_tool_call_connects_to_a_viewer_that_started_late() {
+        let addr = std::net::TcpListener::bind("127.0.0.1:0")
+            .and_then(|listener| listener.local_addr())
+            .expect("a free port");
+        let endpoint = Url::parse(&format!("http://{addr}")).expect("a valid URL");
+        let viewer = ViewerToolset::new(Some(endpoint), Some(ViewerId::from("own".to_owned())));
+
+        viewer.connect_on_startup().await;
+        assert!(viewer.client().is_err(), "Nothing listens yet");
+
+        FakeViewer::serve(addr, Some("own"));
+
+        // The server task needs a moment to bind.
+        let mut tools_changed = false;
+        for _ in 0..50 {
+            tools_changed |= viewer
+                .reconnect_before_call("viewer_get_state")
+                .await
+                .tools_changed;
+            if viewer.client().is_ok() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        assert!(
+            tools_changed,
+            "`run_command` now lists the viewer's commands"
+        );
+        viewer
+            .call_operation("get_state", None)
+            .await
+            .expect("get_state works without `viewer_connect`");
+    }
+
+    #[tokio::test]
+    async fn a_failed_reconnect_says_why() {
+        let other = FakeViewer::serve_on_free_port(Some("other")).await;
+        let viewer = ViewerToolset::new(Some(other), Some(ViewerId::from("own".to_owned())));
+
+        let reconnect = viewer.reconnect_before_call("ui_screenshot").await;
+        let failure = reconnect.failure.expect("another viewer answers");
+        assert!(failure.contains("Tell the user"), "{failure}");
+        assert!(!reconnect.tools_changed);
+
+        for tool in ["viewer_connect", "viewer_disconnect"] {
+            let reconnect = viewer.reconnect_before_call(tool).await;
+            assert!(reconnect.failure.is_none(), "`{tool}` connects by itself");
+        }
+    }
+
+    #[tokio::test]
+    async fn reconnect_respects_an_explicit_disconnect() {
+        let endpoint = FakeViewer::serve_on_free_port(None).await;
+        let viewer = ViewerToolset::new(Some(endpoint), None);
+        viewer.disconnected_by_agent.store(true, Ordering::Relaxed);
+        viewer.reconnect_if_needed().await;
+        assert!(viewer.conn.lock().is_none());
     }
 
     #[tokio::test]

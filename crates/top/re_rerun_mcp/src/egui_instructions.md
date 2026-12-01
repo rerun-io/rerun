@@ -1,6 +1,6 @@
 The UI tools (`ui_widget_tree`, `ui_get_widget`, `ui_click`, `ui_type_text`, `ui_hover`, `ui_scroll`, `ui_screenshot`, …) drive the widgets of the connected viewer one input event at a time, the way a person would: they read the viewer's accessibility tree and synthesize real input events. Work in an observe → act → verify loop.
 
-- They run over the viewer's connection, so call `viewer_connect` first.
+- They run over the viewer's connection, the same one the `viewer_*` tools use.
 - A `viewer_*` tool is high level: it names a viewer action and carries it out in one call. Prefer one whenever it fits, and `viewer_run_command` over clicking through menus: clicking through the UI costs several calls and a lot of context, and breaks whenever the layout moves.
 
 Targeting widgets:

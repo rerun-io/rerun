@@ -4,7 +4,7 @@ Before calling any tool, read its description and the descriptions of its input 
 Do not call a tool based only on its name.
 
 Getting oriented:
-- Call `viewer_connect` first (it dials the viewer's gRPC server); every other tool errors until then. A server started for a specific viewer is already connected and says so above.
+- Call `viewer_connect` before the other tools (it dials the viewer's gRPC server). A server started for a specific viewer says so above: it connects by itself, and every tool retries that connection when called.
 - Start most tasks with `viewer_get_state`: it names the recordings, timelines, views and Redap servers that are loaded. Confirm a load with it too, not with a screenshot; a full-window screenshot costs far more and answers less. Screenshot when the question is about looks.
 - Your training data likely predates this viewer, whose version `viewer_get_state` reports. Use it for concepts, but take version numbers, URLs, file paths, API names and signatures from the tools, the Rerun docs or the installed SDK, not from memory.
 - Use `viewer_get_transform_graph` when debugging 3D transforms (TF). Read its tool description for guidance on inspecting and interpreting transform trees.

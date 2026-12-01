@@ -23,6 +23,9 @@
 
 mod catalog;
 mod egui;
+#[cfg(any(test, feature = "testing"))]
+#[doc(hidden)]
+pub mod fake_viewer;
 mod toolbox;
 mod viewer;
 
@@ -48,7 +51,7 @@ pub use re_protos::viewer_control::v1alpha1::ViewerId;
 
 use self::catalog::CatalogToolset;
 use self::egui::{EguiToolbox, EguiToolset};
-use self::viewer::ViewerToolset;
+use self::viewer::{Reconnect, ViewerToolset};
 
 /// How long a client may treat the tool list as fresh.
 ///
@@ -260,6 +263,17 @@ impl RerunMcpServer {
         catalog.call(request).await
     }
 
+    /// Whether the tool `name` acts on the viewer, so that a call to it should first retry a
+    /// failed viewer connection.
+    fn needs_the_viewer(&self, name: &str) -> bool {
+        match &self.catalog {
+            Some(catalog) if CatalogToolset::owns(name) => {
+                asks_the_viewer_for_its_catalog(name, catalog)
+            }
+            _ => true,
+        }
+    }
+
     /// `name` must be the tool name from the request.
     fn tool_name_for_analytics(&self, name: &str) -> String {
         if self.all_tools().iter().any(|tool| tool.name == name) {
@@ -348,7 +362,17 @@ impl ServerHandler for RerunMcpServer {
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, McpError> {
         let name = request.name.clone();
-        let result = match (&self.viewer, &self.egui, &self.catalog) {
+        let reconnect = match &self.viewer {
+            Some(viewer) if self.needs_the_viewer(&name) => {
+                viewer.reconnect_before_call(&name).await
+            }
+            _ => Reconnect::default(),
+        };
+        if reconnect.tools_changed {
+            viewer::notify_tool_list_changed(&context.peer).await;
+        }
+
+        let mut result = match (&self.viewer, &self.egui, &self.catalog) {
             (_, _, Some(catalog)) if CatalogToolset::owns(&name) => {
                 self.call_catalog(catalog, request).await
             }
@@ -360,6 +384,14 @@ impl ServerHandler for RerunMcpServer {
             (Some(viewer), _, _) => viewer.call(request, context).await?,
             (None, _, _) => text_error(format!("unknown tool `{name}`")),
         };
+        if let Some(failure) = reconnect.failure
+            && result.is_error == Some(true)
+        {
+            result.content.insert(
+                0,
+                ContentBlock::text(format!("Retried the viewer connection first: {failure}")),
+            );
+        }
 
         let is_error = result.is_error == Some(true);
         re_analytics::record(|| re_analytics::event::McpToolCalled {
@@ -583,6 +615,16 @@ mod tests {
             catalog.origin().map(|origin| origin.to_string()),
             Some("rerun+http://127.0.0.1:51234".to_owned())
         );
+    }
+
+    #[tokio::test]
+    async fn only_tools_that_use_the_viewer_retry_its_connection() {
+        let server = default_server();
+        for name in ["viewer_get_state", "ui_click", "catalog_list_entries"] {
+            assert!(server.needs_the_viewer(name), "{name}");
+        }
+        assert!(!server.needs_the_viewer("catalog_connect"));
+        assert!(!server.needs_the_viewer("catalog_list_servers"));
     }
 
     #[tokio::test]

@@ -11065,6 +11065,7 @@ dependencies = [
  "insta",
  "itertools 0.15.0",
  "parking_lot",
+ "re_agent",
  "re_agent_tools",
  "re_analytics",
  "re_async",
