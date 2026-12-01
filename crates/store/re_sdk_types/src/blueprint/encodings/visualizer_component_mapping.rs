@@ -31,20 +31,10 @@ pub struct VisualizerComponentMapping {
     /// This represents a "slot" on the visualizer.
     pub target: crate::encodings::Utf8,
 
-    /// What kind of source to pick.
-    pub source_kind: crate::blueprint::encodings::ComponentSourceKind,
-
-    /// Component selector for mapping.
+    /// Where the values of the target come from.
     ///
-    /// Defaults to `target` if not specified.
-    pub source_component: Option<::re_types_core::ArrowString>,
-
-    /// Optional selector string using jq-like syntax to pick a specific field on `source_component`.
-    ///
-    /// Example: ".x" picks a field called "x" from the `source_component` if present.
-    ///
-    /// Defaults to empty string if not specified.
-    pub selector: Option<::re_types_core::ArrowString>,
+    /// The viewer currently supports exactly one source per mapping.
+    pub sources: Vec<crate::blueprint::encodings::ComponentMappingSource>,
 }
 
 ::re_types_core::macros::impl_into_cow!(VisualizerComponentMapping);
@@ -56,12 +46,14 @@ impl ::re_types_core::ArrowDataType for VisualizerComponentMapping {
         DataType::Struct(Fields::from(vec![
             Field::new("target", <crate::encodings::Utf8>::arrow_data_type(), false),
             Field::new(
-                "source_kind",
-                <crate::blueprint::encodings::ComponentSourceKind>::arrow_data_type(),
+                "sources",
+                DataType::List(std::sync::Arc::new(Field::new(
+                    "item",
+                    <crate::blueprint::encodings::ComponentMappingSource>::arrow_data_type(),
+                    false,
+                ))),
                 false,
             ),
-            Field::new("source_component", DataType::Utf8, true),
-            Field::new("selector", DataType::Utf8, true),
         ]))
     }
 }
@@ -83,12 +75,14 @@ impl ::re_types_core::ToArrow for VisualizerComponentMapping {
             let fields = Fields::from(vec![
                 Field::new("target", <crate::encodings::Utf8>::arrow_data_type(), false),
                 Field::new(
-                    "source_kind",
-                    <crate::blueprint::encodings::ComponentSourceKind>::arrow_data_type(),
+                    "sources",
+                    DataType::List(std::sync::Arc::new(Field::new(
+                        "item",
+                        <crate::blueprint::encodings::ComponentMappingSource>::arrow_data_type(),
+                        false,
+                    ))),
                     false,
                 ),
-                Field::new("source_component", DataType::Utf8, true),
-                Field::new("selector", DataType::Utf8, true),
             ]);
             let data: Vec<_> = data
                 .into_iter()
@@ -120,55 +114,29 @@ impl ::re_types_core::ToArrow for VisualizerComponentMapping {
                         }
                     },
                     {
-                        let (somes, source_kind): (Vec<_>, Vec<_>) = data
+                        let (somes, sources): (Vec<_>, Vec<_>) = data
                             .iter()
                             .map(|datum| {
-                                let datum = Some(datum.source_kind.clone());
+                                let datum = Some(datum.sources.clone());
                                 (datum.is_some(), datum)
                             })
                             .unzip();
-                        let source_kind_validity = validity_from_bools(somes);
+                        let sources_validity = validity_from_bools(somes);
                         {
-                            let _ = source_kind_validity;
-                            crate::blueprint::encodings::ComponentSourceKind::to_arrow_opt(
-                                source_kind,
-                            )?
-                        }
-                    },
-                    {
-                        let (somes, source_component): (Vec<_>, Vec<_>) = data
-                            .iter()
-                            .map(|datum| {
-                                let datum = Some(datum.source_component.clone()).flatten();
-                                (datum.is_some(), datum)
-                            })
-                            .unzip();
-                        let source_component_validity = validity_from_bools(somes);
-                        {
-                            serialize_optional_strings(
-                                source_component
+                            let offsets = arrow::buffer::OffsetBuffer::<i32>::from_lengths(
+                                sources
                                     .iter()
-                                    .map(|value| value.as_ref().map(|value| value.as_str())),
-                                source_component_validity,
-                            )?
-                        }
-                    },
-                    {
-                        let (somes, selector): (Vec<_>, Vec<_>) = data
-                            .iter()
-                            .map(|datum| {
-                                let datum = Some(datum.selector.clone()).flatten();
-                                (datum.is_some(), datum)
-                            })
-                            .unzip();
-                        let selector_validity = validity_from_bools(somes);
-                        {
-                            serialize_optional_strings(
-                                selector
-                                    .iter()
-                                    .map(|value| value.as_ref().map(|value| value.as_str())),
-                                selector_validity,
-                            )?
+                                    .map(|opt| opt.as_ref().map_or(0, |datum| datum.len())),
+                            );
+                            let sources_inner_data: Vec<_> =
+                                sources.into_iter().flatten().flatten().collect();
+                            let sources_inner_validity = None;
+                            as_array_ref(ListArray::try_new(std::sync::Arc::new(Field::new("item",
+                        < crate ::blueprint::encodings::ComponentMappingSource >
+                        ::arrow_data_type(), false)), offsets, { let _ : Option <
+                        arrow::buffer::NullBuffer > = sources_inner_validity; crate
+                        ::blueprint::encodings::ComponentMappingSource::to_arrow(sources_inner_data)
+                        ? }, sources_validity,) ?)
                         }
                     },
                 ],
@@ -224,69 +192,92 @@ impl ::re_types_core::FromArrow for VisualizerComponentMapping {
                                     .map(|res_or_opt| res_or_opt.map(crate::encodings::Utf8))
                             }
                         };
-                        let source_kind = {
-                            let arrow_data = fields.required("source_kind")?;
-                            crate::blueprint::encodings::ComponentSourceKind::from_arrow_opt(
-                                    arrow_data,
-                                )
-                                .with_context(
-                                    "rerun.blueprint.encodings.VisualizerComponentMapping#source_kind",
-                                )?
-                                .into_iter()
-                        };
-                        let source_component = {
-                            let arrow_data = fields.required("source_component")?;
+                        let sources = {
+                            let arrow_data = fields.required("sources")?;
                             {
-                                deserialize_strings(
-                                        arrow_data
-                                            .try_cast::<StringArray>(|| DataType::Utf8)
-                                            .with_context(
-                                                "rerun.blueprint.encodings.VisualizerComponentMapping#source_component",
-                                            )?,
-                                    )
+                                let arrow_data = arrow_data
+                                    .try_cast::<
+                                        arrow::array::ListArray,
+                                    >(|| DataType::List(
+                                        std::sync::Arc::new(
+                                            Field::new(
+                                                "item",
+                                                <crate::blueprint::encodings::ComponentMappingSource>::arrow_data_type(),
+                                                false,
+                                            ),
+                                        ),
+                                    ))
                                     .with_context(
-                                        "rerun.blueprint.encodings.VisualizerComponentMapping#source_component",
-                                    )?
-                                    .into_iter()
-                            }
-                        };
-                        let selector = {
-                            let arrow_data = fields.required("selector")?;
-                            {
-                                deserialize_strings(
-                                        arrow_data
-                                            .try_cast::<StringArray>(|| DataType::Utf8)
+                                        "rerun.blueprint.encodings.VisualizerComponentMapping#sources",
+                                    )?;
+                                if arrow_data.is_empty() {
+                                    Vec::new()
+                                } else {
+                                    let arrow_data_inner = {
+                                        let arrow_data_inner = &**arrow_data.values();
+                                        crate::blueprint::encodings::ComponentMappingSource::from_arrow_opt(
+                                                arrow_data_inner,
+                                            )
                                             .with_context(
-                                                "rerun.blueprint.encodings.VisualizerComponentMapping#selector",
-                                            )?,
-                                    )
-                                    .with_context(
-                                        "rerun.blueprint.encodings.VisualizerComponentMapping#selector",
-                                    )?
+                                                "rerun.blueprint.encodings.VisualizerComponentMapping#sources",
+                                            )?
+                                            .into_iter()
+                                            .collect::<Vec<_>>()
+                                    };
+                                    let offsets = arrow_data.offsets();
+                                    ZipValidity::new_with_validity(
+                                            offsets.array_windows(),
+                                            arrow_data.nulls(),
+                                        )
+                                        .map(|elem| {
+                                            elem
+                                                .map(|&[start, end]| {
+                                                    let start = start as usize;
+                                                    let end = end as usize;
+                                                    if arrow_data_inner.len() < end {
+                                                        return Err(
+                                                            DeserializationError::offset_slice_oob(
+                                                                (start, end),
+                                                                arrow_data_inner.len(),
+                                                            ),
+                                                        );
+                                                    }
+
+                                                    #[expect(unsafe_code, clippy::undocumented_unsafe_blocks)]
+                                                    let data = unsafe {
+                                                        arrow_data_inner.get_unchecked(start..end)
+                                                    };
+                                                    let data = data
+                                                        .iter()
+                                                        .cloned()
+                                                        .map(Option::unwrap_or_default)
+                                                        .collect();
+                                                    Ok(data)
+                                                })
+                                                .transpose()
+                                        })
+                                        .collect::<DeserializationResult<Vec<Option<_>>>>()?
+                                }
                                     .into_iter()
                             }
                         };
                         ZipValidity::new_with_validity(
-                                ::itertools::izip!(
-                                    target, source_kind, source_component, selector
-                                ),
+                                ::itertools::izip!(target, sources),
                                 arrow_data.nulls(),
                             )
                             .map(|opt| {
                                 opt
-                                    .map(|(target, source_kind, source_component, selector)| Ok(Self {
+                                    .map(|(target, sources)| Ok(Self {
                                         target: target
                                             .ok_or_else(DeserializationError::missing_data)
                                             .with_context(
                                                 "rerun.blueprint.encodings.VisualizerComponentMapping#target",
                                             )?,
-                                        source_kind: source_kind
+                                        sources: sources
                                             .ok_or_else(DeserializationError::missing_data)
                                             .with_context(
-                                                "rerun.blueprint.encodings.VisualizerComponentMapping#source_kind",
+                                                "rerun.blueprint.encodings.VisualizerComponentMapping#sources",
                                             )?,
-                                        source_component,
-                                        selector,
                                     }))
                                     .transpose()
                             })

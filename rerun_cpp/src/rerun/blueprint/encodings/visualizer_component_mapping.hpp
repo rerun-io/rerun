@@ -3,14 +3,13 @@
 
 #pragma once
 
+#include "../../collection.hpp"
 #include "../../encodings/utf8.hpp"
 #include "../../result.hpp"
-#include "component_source_kind.hpp"
+#include "component_mapping_source.hpp"
 
 #include <cstdint>
 #include <memory>
-#include <optional>
-#include <string>
 
 namespace arrow {
     class Array;
@@ -29,20 +28,10 @@ namespace rerun::blueprint::encodings {
         /// This represents a "slot" on the visualizer.
         rerun::encodings::Utf8 target;
 
-        /// What kind of source to pick.
-        rerun::blueprint::encodings::ComponentSourceKind source_kind;
-
-        /// Component selector for mapping.
+        /// Where the values of the target come from.
         ///
-        /// Defaults to `target` if not specified.
-        std::optional<std::string> source_component;
-
-        /// Optional selector string using jq-like syntax to pick a specific field on `source_component`.
-        ///
-        /// Example: ".x" picks a field called "x" from the `source_component` if present.
-        ///
-        /// Defaults to empty string if not specified.
-        std::optional<std::string> selector;
+        /// The viewer currently supports exactly one source per mapping.
+        rerun::Collection<rerun::blueprint::encodings::ComponentMappingSource> sources;
 
       public:
         VisualizerComponentMapping() = default;

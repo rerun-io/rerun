@@ -673,17 +673,27 @@ impl DataQueryPropertyResolver<'_> {
                     component_map_component,
                 )
             {
-                instruction
-                    .component_mappings
-                    .extend(mappings_from_store.into_iter().filter_map(|mapping| {
-                        let target = mapping.0.target_component().ok_or_log_error_once()?;
-                        let source =
-                            re_viewer_context::VisualizerComponentSource::from_blueprint_mapping(
-                                &mapping.0,
-                            )
-                            .ok_or_log_error()?;
-                        Some((target, source))
-                    }));
+                for blueprint_components::VisualizerComponentMapping(mapping) in mappings_from_store
+                {
+                    let target = mapping
+                        .target_component()
+                        .warn_on_err_once("Ignoring component mapping");
+                    let source =
+                        re_viewer_context::VisualizerComponentSource::from_blueprint_mapping(
+                            &mapping,
+                        )
+                        .warn_on_err_once("Ignoring component mapping");
+
+                    if let (Some(target), Some(source)) = (target, source) {
+                        instruction.component_mappings.insert(target, source);
+                    } else {
+                        // The stored mapping replaces any heuristic mapping for the same target.
+                        if let Some(target) = target {
+                            instruction.component_mappings.remove(&target);
+                        }
+                        instruction.unsupported_component_mappings.push(mapping);
+                    }
+                }
             }
         }
 

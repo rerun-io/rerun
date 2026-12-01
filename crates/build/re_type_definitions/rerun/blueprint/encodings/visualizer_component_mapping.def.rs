@@ -8,11 +8,12 @@
 #[rerun(state = "stable")]
 #[rust(arrow_opt)]
 pub enum ComponentSourceKind {
-    /// Use an explicit selection defined by `source_component`.
+    /// Use the component of the entity defined by `source`.
     ///
     /// May or may not make use of a selector string.
     ///
     /// Selecting a source component that is not found on the entity is an error.
+    #[default]
     SourceComponent = 1,
 
     /// Use a timeless override value that is defined in the blueprint.
@@ -39,6 +40,41 @@ pub enum ComponentSourceKind {
     AnnotationContext = 4,
 }
 
+/// One source of a visualizer component mapping.
+#[rerun::rerun_type]
+#[rerun(scope = "blueprint")]
+#[rust(derive(Default, PartialEq, Eq))]
+#[rust(arrow_opt)]
+#[rerun(state = "unstable")]
+pub struct ComponentMappingSource {
+    /// What kind of source to pick.
+    pub kind: rerun::blueprint::encodings::ComponentSourceKind,
+
+    /// The component to read.
+    ///
+    /// For a source component it defaults to the `target` of the mapping if not specified.
+    /// The other kinds don't use it.
+    // Uses `String` instead of `Utf8` to allow nulls.
+    pub source: Option<String>,
+
+    /// Optional selector string using jq-like syntax to pick a specific field on `source`.
+    ///
+    /// Example: ".x" picks a field called "x" from the `source` if present.
+    ///
+    /// Defaults to empty string if not specified.
+    /// Only sources of the source component kind use it.
+    // Uses `String` instead of `Utf8` to allow nulls.
+    pub selector: Option<String>,
+    // Motivation for separating `source` and `selector`:
+    // Component names may have dots in them, making parsing hard.
+    // Example:
+    // * component name: "andreas.position"  (where the selector is empty!)
+    // * component query: "andreas.position.x" (where "x" is the selector)
+    //
+    // Counter argument:
+    // May cause some UI complexity because we have now to make the distinction there on the fly.
+}
+
 /// Associate components of an entity to components of a visualizer.
 /// \py
 /// \py ⚠ TODO(#12600): The API for component mappings is still evolving, so this may change in the future.
@@ -52,28 +88,8 @@ pub struct VisualizerComponentMapping {
     /// This represents a "slot" on the visualizer.
     pub target: rerun::encodings::Utf8,
 
-    /// What kind of source to pick.
-    pub source_kind: rerun::blueprint::encodings::ComponentSourceKind,
-
-    /// Component selector for mapping.
+    /// Where the values of the target come from.
     ///
-    /// Defaults to `target` if not specified.
-    // Uses `String` instead of `Utf8` to allow nulls.
-    pub source_component: Option<String>,
-
-    /// Optional selector string using jq-like syntax to pick a specific field on `source_component`.
-    ///
-    /// Example: ".x" picks a field called "x" from the `source_component` if present.
-    ///
-    /// Defaults to empty string if not specified.
-    // Uses `String` instead of `Utf8` to allow nulls.
-    pub selector: Option<String>,
-    // Motivation for separating `source_component` and `selector`:
-    // Component names may have dots in them, making parsing hard.
-    // Example:
-    // * component name: "andreas.position"  (where the selector is empty!)
-    // * component query: "andreas.position.x" (where "x" is the selector)
-    //
-    // Counter argument:
-    // May cause some UI complexity because we have now to make the distinction there on the fly.
+    /// The viewer currently supports exactly one source per mapping.
+    pub sources: Vec<rerun::blueprint::encodings::ComponentMappingSource>,
 }

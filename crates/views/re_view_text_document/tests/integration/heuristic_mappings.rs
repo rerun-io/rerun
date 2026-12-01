@@ -9,7 +9,7 @@ use re_chunk_store::LatestAtQuery;
 use re_log_types::external::arrow::array::{ArrayRef, StringArray, StructArray};
 use re_log_types::{EntityPath, Timeline, TimelineName};
 use re_sdk_types::archetypes::{TextDocument, TextLog};
-use re_sdk_types::blueprint::encodings::{ComponentSourceKind, VisualizerComponentMapping};
+use re_sdk_types::blueprint::encodings::VisualizerComponentMapping;
 use re_sdk_types::components::Text;
 use re_sdk_types::{ComponentDescriptor, RowId, VisualizableArchetype as _};
 use re_test_context::{TestContext, VisualizerBlueprintContext as _};
@@ -97,12 +97,11 @@ fn persisted_mapping_survives_heuristic_recomputation() {
             &entity,
             view_id,
             [TextDocument::update_fields().visualizer().with_mappings([
-                VisualizerComponentMapping {
-                    target: target.as_str().into(),
-                    source_kind: ComponentSourceKind::SourceComponent,
-                    source_component: Some(ROS_STRING_MESSAGE_COMPONENT.into()),
-                    selector: Some(".alternate".into()),
-                }
+                VisualizerComponentMapping::new_source_component_with_selector(
+                    target.as_str(),
+                    ROS_STRING_MESSAGE_COMPONENT,
+                    ".alternate",
+                )
                 .into(),
             ])],
         );

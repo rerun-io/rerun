@@ -31,7 +31,7 @@ Editing blueprints:
 
 Changing visualizer inputs:
 - For component overrides like colors or colormaps, read <https://rerun.io/docs/viewer/extend/mcp#component-overrides>. Values belong beside a `VisualizerInstruction` under `/view/<view UUID>/ViewContents/overrides/<entity path>/visualizers/<instruction UUID>`, not directly under `overrides/<entity path>`.
-- Set the instruction's `component_map` entry for the target to `source_kind: 2` (Override). Send the changed fields with `mode: "partial"`, preserving existing instruction IDs, other mappings, and active visualizers. Readback only proves storage: verify the effective value in the entity's Visualizers section and check the visual result.
+- Set the instruction's `component_map` entry for the target to `sources: [{"kind": 2}]` (Override). Send the changed fields with `mode: "partial"`, preserving existing instruction IDs, other mappings, and active visualizers. Readback only proves storage: verify the effective value in the entity's Visualizers section and check the visual result.
 
 Changing how a table looks:
 - `viewer_get_blueprint` and `viewer_set_blueprint` handle both regular blueprints (per-recording or per-segment views and layouts) and table blueprints (tables, card layouts, and preview cells).

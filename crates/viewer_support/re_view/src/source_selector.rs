@@ -233,7 +233,11 @@ pub fn source_selector_ui(
     ui.push_id("source_component", |ui| {
         ui.list_item_flat_noninteractive(list_item::PropertyContent::new(label).value_fn(
             |ui, _| {
-                let summary = mapping_ctx.source.summary();
+                let summary = if mapping_ctx.is_combined() {
+                    "Combined".to_owned()
+                } else {
+                    mapping_ctx.source.summary()
+                };
                 let selected_text = if current_selection_error.is_some() {
                     egui::RichText::new(&summary).color(ui.tokens().error_fg_color)
                 } else {
@@ -250,7 +254,6 @@ pub fn source_selector_ui(
                             entity_components_with_datatype,
                             query_info,
                             show_default_and_override,
-                            mapping_ctx.source,
                             current_selection_error.as_deref(),
                         );
                     });
@@ -290,6 +293,34 @@ impl<'a> SourceMappingContext<'a> {
     fn target_component(&self) -> ComponentIdentifier {
         self.target_component_descr.component
     }
+
+    /// True if the blueprint maps the target from several sources.
+    fn is_combined(&self) -> bool {
+        self.instruction
+            .combined_mapping(self.target_component())
+            .is_some()
+    }
+
+    /// The selected source in the combo box, or `None` if the mapping combines several sources.
+    fn current(&self) -> Option<&VisualizerComponentSource> {
+        (!self.is_combined()).then_some(self.source)
+    }
+}
+
+/// The selected combo box item for a mapping with several sources.
+///
+/// Clicking it keeps the mapping as it is.
+fn combined_item_ui(ui: &mut egui::Ui, current_selection_error: Option<&str>) {
+    let item = ComboItem::new("Combined")
+        .selected(true)
+        .error(current_selection_error.map(ToOwned::to_owned));
+    if ui
+        .add(item)
+        .on_hover_text("This mapping combines several sources. Pick a source to replace it.")
+        .clicked()
+    {
+        ui.close();
+    }
 }
 
 fn source_component_items_ui(
@@ -298,12 +329,25 @@ fn source_component_items_ui(
     entity_components_with_datatype: &[(ComponentIdentifier, DataType)],
     query_info: &VisualizerQueryInfo,
     show_default_and_override: bool,
-    current: &VisualizerComponentSource,
     current_selection_error: Option<&str>,
 ) {
+    let current = mapping_ctx.current();
+
+    if current.is_none() {
+        combined_item_ui(ui, current_selection_error);
+    }
+
     if !mapping_ctx.is_ui_editable {
         // Keep the current source visible so users can see where the data comes from.
-        source_component_item_ui(ui, mapping_ctx, current, current_selection_error, current);
+        if let Some(current) = current {
+            source_component_item_ui(
+                ui,
+                mapping_ctx,
+                Some(current),
+                current_selection_error,
+                current,
+            );
+        }
         return;
     }
 
@@ -333,7 +377,9 @@ fn source_component_items_ui(
 
     // If the current source is not in the options list (e.g. because the selector is invalid
     // or the source component doesn't exist), add it so it still shows up as selected.
-    if !options.contains(current) {
+    if let Some(current) = current
+        && !options.contains(current)
+    {
         options.insert(0, current.clone());
     }
 
@@ -556,11 +602,11 @@ fn extract_recommended_source_options(
 fn source_component_item_ui(
     ui: &mut egui::Ui,
     mapping_ctx: &SourceMappingContext<'_>,
-    current: &VisualizerComponentSource,
+    current: Option<&VisualizerComponentSource>,
     current_selection_error: Option<&str>,
     source: &VisualizerComponentSource,
 ) {
-    let selected = source == current;
+    let selected = Some(source) == current;
 
     let raw_value = raw_value_for_mapping(mapping_ctx, source);
 
