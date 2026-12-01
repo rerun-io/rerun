@@ -102,6 +102,8 @@ To map MCAP messages to Rerun entities we make the following assumptions:
 * The contents of an MCAP message will be extracted to Rerun components and grouped under a corresponding Rerun archetype.
 * `message_log_time` and `message_publish_time` of an MCAP message will be carried over to Rerun as two distinct [timelines](../../log/data-model/timelines.md).
 
+For how other ROS concepts, such as latched topics and TF, map onto Rerun, see [Comparison with ROS](../../log/data-model/ros-comparison.md).
+
 ### Decoder architecture
 
 Rerun uses _decoders_ to process MCAP files at different levels of abstraction, from keeping only the raw message bytes up to a full semantic conversion to Rerun archetypes.

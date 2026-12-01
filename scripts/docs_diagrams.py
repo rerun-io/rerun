@@ -12,6 +12,7 @@ Style rules:
     `backticks` is code: emerald, original case, no tracking.
   - Shapes carry meaning: rectangle = component or step, cylinder = store,
     page = file, parallelogram = input/output. Groups are unfilled frames.
+    A dashed outline marks a node as optional.
   - Arrows are 1 px orthogonal lines with rounded corners and one arrowhead
     size. Labels sit in a gap in the line, so nothing depends on the page
     background color.
@@ -126,6 +127,7 @@ class Diagram:
         self.w = 0.0
         self.h = 0.0
         self.warnings: list[str] = []
+        self.has_dashed = False
 
     # -- bookkeeping ------------------------------------------------------
 
@@ -179,10 +181,13 @@ class Diagram:
             )
         raise ValueError(shape)
 
-    def node(self, x: float, y: float, w: float, h: float, label: str, shape: str = "rect") -> None:
-        """A leaf node: filled shape with a centered label."""
+    def node(
+        self, x: float, y: float, w: float, h: float, label: str, shape: str = "rect", *, dashed: bool = False
+    ) -> None:
+        """A leaf node: filled shape with a centered label. A dashed outline marks it as optional."""
         ry = 6
-        self.front.append(self._shape(shape, x, y, w, h, "n", ry))
+        self.has_dashed |= dashed
+        self.front.append(self._shape(shape, x, y, w, h, "n d" if dashed else "n", ry))
         cy = y + h / 2 + (ry if shape == "cyl" else 0)
         self.front.append(self.text(x + w / 2, cy, label))
         self._extend(x + w, y + h)
@@ -268,17 +273,24 @@ class Diagram:
         """Free-standing muted label, for example under a loop arrow."""
         self.mid.append(self.text(cx, cy, label, "m"))
 
+    def junction(self, x: float, y: float) -> None:
+        """A dot where an arrow branches off another one, so the branch does not read as a crossing."""
+        self.mid.append(f'<circle class="h" cx="{n(x)}" cy="{n(y)}" r="3"/>')
+
     # -- output -----------------------------------------------------------
 
     def render(self, theme: str) -> str:
         c = THEMES[theme]
         w, h = round(self.w) + 1, round(self.h) + 1
+        # Only emitted when used, so that adding it does not change the content hash (and URL) of other diagrams.
+        dashed = ".d{stroke-dasharray:4 3}" if self.has_dashed else ""
         css = (
             f".n{{fill:{c['fill']};stroke:{c['stroke']}}}"
             f".g{{fill:none;stroke:{c['frame']}}}"
             f".f{{fill:none;stroke:{c['frame']}}}"
             f".e{{fill:none;stroke:{c['stroke']};stroke-linecap:round;stroke-linejoin:round}}"
             f".h{{fill:{c['stroke']}}}"
+            f"{dashed}"
             f"text{{font-family:{FONT};font-size:{FS}px;letter-spacing:{TRACK}em;"
             f"text-anchor:middle;fill:{c['text']}}}"
             f".m{{fill:{c['muted']}}}"
@@ -476,6 +488,41 @@ def dataframe_query() -> Diagram:
     return d
 
 
+def ros() -> Diagram:
+    d = Diagram(
+        "ros",
+        "ROS 2 data reaches .rrd recordings through the Rerun SDK, rosbag2, or MCAP import, "
+        "which are viewed, or registered to a catalog for queries and training",
+    )
+    d.group(0, 32, 184, 232, "ROS 2")
+    d.node(16, 72, NW, NH, "Nodes")
+    d.node(16, 144, NW, NH, "rosbag2")
+    d.node(16, 208, NW, NH, "MCAP", "page")
+    d.arrow([(92, 112), (92, 144)])
+    d.arrow([(92, 184), (92, 208)])
+
+    d.node(296, 72, 88, 176, ".RRD", "page")
+    d.arrow([(168, 92), (296, 92)], "log SDK", t=0.4)
+    d.arrow([(168, 164), (296, 164)], "`-s rrd`", t=0.4)
+    d.arrow([(168, 228), (296, 228)], "import")
+    d.arrow([(272, 164), (272, 16), (588, 16), (588, 72)], "stream", seg=1)
+    d.junction(272, 92)
+    d.junction(272, 164)
+    d.node(304, 280, 72, NH, ".RRD", "page", dashed=True)
+
+    d.node(496, 72, 184, NH, "Viewer")
+    d.node(496, 144, 184, 56, "Catalog server\n~or Rerun Hub", "cyl")
+    d.node(496, 232, 88, NH, "Queries")
+    d.node(592, 232, 88, NH, "Training")
+    d.arrow([(384, 92), (496, 92)], "load")
+    d.arrow([(384, 172), (496, 172)], "register")
+    d.arrow([(376, 300), (440, 300), (440, 188), (496, 188)], "extra\nlayers", seg=1)
+    d.arrow([(588, 144), (588, 112)])
+    d.arrow([(540, 200), (540, 232)])
+    d.arrow([(636, 200), (636, 232)])
+    return d
+
+
 DIAGRAMS = [
     overview,
     log_and_ingest,
@@ -489,6 +536,7 @@ DIAGRAMS = [
     catalog_object_model,
     schema_stack,
     dataframe_query,
+    ros,
 ]
 
 

@@ -32,6 +32,7 @@ All of the code for this guide can be found on GitHub in
 Other relevant tutorials:
 
 -   [Log Tutorial](../tutorial.md)
+-   [Comparison with ROS](../data-model/ros-comparison.md)
 -   [How the Viewer is organized](../../viewer/organization.md)
 -   [Transforms & Coordinate Frames](../data-model/transforms.md)
 -   [Loading URDF models](../../ingest/urdf.md)
