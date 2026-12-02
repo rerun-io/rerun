@@ -1,3 +1,0 @@
-# The Transforms view's reference page and its crate's docs.rs page go live with the next release.
-^https://(www\.)?rerun\.io/docs/reference/types/views/transforms_view
-^https://docs\.rs/re_view_transforms
