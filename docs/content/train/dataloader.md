@@ -225,18 +225,57 @@ Reproducing them requires unchanged source data, loader version, sampling and sh
 Use `set_epoch()` to change the shuffle between epochs.
 Keep `DataLoader(persistent_workers=False)` so workers receive the updated epoch when iteration restarts.
 
-### Iterable vs. Map-style
+### Choosing a dataset style
 
-The dataloader provides both PyTorch dataset styles:
+The dataloader provides both PyTorch dataset styles, `RerunIterableDataset` and `RerunMapDataset`.
+They take the same `DataSource`, `index`, and `fields`, and produce the same sample dictionaries, apart from how they handle [missing values](#missing-values).
 
-- `RerunIterableDataset`: streaming iteration with internal shuffling (on by default) and cross-worker partitioning. Good default. Call `ds.set_epoch(epoch)` to reseed the shuffle between epochs.
-- `RerunMapDataset`: random access by global index, plugs into PyTorch's sampler ecosystem (`DistributedSampler`, `WeightedRandomSampler`, `SubsetRandomSampler`, …).
+Which one to use depends on the server:
 
-Wrap either in `torch.utils.data.DataLoader`:
+- **[Rerun DB](../rerun-db/overview.md):** use `RerunIterableDataset`.
+- **[Rerun DB Local](../manage/rerun-db-local.md):** use `RerunIterableDataset` for faster loading, in particular with [`BlockShuffle`](#shuffling-and-fetch-locality), or `RerunMapDataset` when your `DataLoader` or sampler requires a map-style dataset.
+
+The two differ in who decides which samples are read, and in what order:
+
+- `RerunIterableDataset` decides itself, through its `shuffle_strategy`.
+  Because it knows the whole epoch's order in advance, it can fetch in large blocks, fetch ahead of decoding, and keep reads contiguous.
+- `RerunMapDataset` is told by the `DataLoader`'s sampler, one batch at a time, and fetches each batch when it is asked for.
+
+To choose which segments and time ranges are sampled, pass a `DataSource` built from a filtered dataset, or a [curation](#train-on-selected-spans) to either dataset.
+To change the order, subclass `ShuffleStrategy` and implement `epoch_order()`; the iterable dataset shards that order across workers and DDP ranks as it does for the built-in strategies.
+
+On either server, `RerunMapDataset` also gives you individual samples outside a `DataLoader` (`dataset[i]`), for inspection, debugging, or spot checks.
+
+#### How they differ
+
+|                | `RerunIterableDataset`                                                | `RerunMapDataset`                                |
+| -------------- | --------------------------------------------------------------------- | ------------------------------------------------ |
+| Sample order   | Chosen by the dataset's `shuffle_strategy`                            | Chosen by the `DataLoader`'s sampler             |
+| Fetching       | Blocks of `fetch_block_size` samples, fetched ahead in the background | One batch at a time, when the batch is requested |
+| Missing values | The sample is skipped                                                 | The field is `None` in the returned sample       |
+| DDP            | Shards across ranks itself; needs `join()` when run to exhaustion     | Uses `DistributedSampler`                        |
+
+#### Why the iterable dataset is usually faster
+
+- **It fetches ahead, in blocks.**
+  A block of `fetch_block_size` samples (128 by default) is fetched with one set of queries, while the previous block is still being decoded.
+  The map-style dataset issues those queries for every batch, and its worker waits for them before it can decode.
+- **It can keep reads contiguous.**
+  With [`BlockShuffle`](#shuffling-and-fetch-locality), each fetch typically reads one contiguous span of a segment, so stored data is read about once per epoch and each video GOP is decoded about once.
+  A shuffled map-style batch scatters across all segments, so the same data is fetched again batch after batch, and almost every video frame is decoded from its own preceding keyframe.
+
+This matters most on Rerun DB, where every query goes to a remote service and the data is read from object storage.
+Consider `BlockShuffle(buffer_size=…)` for video-heavy datasets there.
+
+#### Use either with a `DataLoader`
+
+Wrap either dataset in `torch.utils.data.DataLoader`:
 
 snippet: howto/dataloader[dataloader]
 
-For DDP, the iterable dataset partitions the index list across ranks automatically. With the map dataset, swap in `sampler=DistributedSampler(ds)` and call `sampler.set_epoch(epoch)` each epoch.
+Call `ds.set_epoch(epoch)` on the iterable dataset to reseed its shuffle between epochs.
+For DDP, the iterable dataset partitions the index list across ranks automatically.
+With the map dataset, swap in `sampler=DistributedSampler(ds)` and call `sampler.set_epoch(epoch)` each epoch.
 
 > [!WARNING]
 > When a finite `RerunIterableDataset` is consumed to exhaustion under DDP, wrap the training loop in [`DistributedDataParallel.join()`](https://docs.pytorch.org/docs/stable/generated/torch.nn.parallel.DistributedDataParallel.html#torch.nn.parallel.DistributedDataParallel.join):

@@ -40,15 +40,26 @@ if TYPE_CHECKING:
 
 class RerunMapDataset(torch.utils.data.Dataset[DecodedSample]):
     """
-    Map-style dataset backed by a catalog server.
+    Map-style dataset backed by a catalog server, driven by the `DataLoader`'s sampler.
 
-    Supports random access by global index, so it works with PyTorch's
-    sampler ecosystem (`DistributedSampler`, `WeightedRandomSampler`,
-    `SubsetRandomSampler`, ...). Shuffling and cross-worker partitioning
-    are driven by the `DataLoader`'s sampler.
+    !!! note "Use `RerunIterableDataset` on Rerun DB"
+        On Rerun DB, use
+        [`RerunIterableDataset`][rerun.experimental.dataloader.RerunIterableDataset]
+        instead.
+        On Rerun DB Local, choose `RerunMapDataset` when your
+        `DataLoader` or sampler requires a map-style dataset.
 
-    For streaming iteration with internal shuffling, use
-    [`RerunIterableDataset`][rerun.experimental.dataloader.RerunIterableDataset] instead.
+        See [the training guide](https://rerun.io/docs/train/dataloader#choosing-a-dataset-style)
+        for a comparison.
+
+    Each batch is fetched when it is requested, and the worker waits for it
+    before decoding.
+    With a shuffling sampler, every batch scatters across all segments.
+
+    A sample with a field that cannot be resolved is still returned, with that
+    field set to `None`, so use a `collate_fn` that handles `None` if your data
+    has gaps.
+    Under DDP, pass a `DistributedSampler`.
 
     Parameters
     ----------
