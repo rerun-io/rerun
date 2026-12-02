@@ -4,16 +4,16 @@
 
 ### ✨ Overview & highlights
 
-- [Transforms view](https://rerun.io/docs/changelog/changeset-0-45#transforms-view): browse the tree of transform frames at the current time in a dedicated [view](https://rerun.io/docs/reference/types/views/transforms_view)
+- [Transforms view](https://rerun.io/docs/changelog/changeset-0-45#transforms-view): see how your coordinate frames connect as a tree in a dedicated [view](https://rerun.io/docs/reference/types/views/transforms_view), linked to the other views by hover and selection
   <picture>
-    <img width="640" src="https://static.rerun.io/transforms-view/6185cf9a154ccccc79771e6b5c1fa0635cb8ddee/full.png" alt="Transforms view showing the tree of a humanoid robot's transform frames below a 3D view of the robot">
-    <source media="(max-width: 480px)" srcset="https://static.rerun.io/transforms-view/6185cf9a154ccccc79771e6b5c1fa0635cb8ddee/480w.png">
-    <source media="(max-width: 768px)" srcset="https://static.rerun.io/transforms-view/6185cf9a154ccccc79771e6b5c1fa0635cb8ddee/768w.png">
-    <source media="(max-width: 1024px)" srcset="https://static.rerun.io/transforms-view/6185cf9a154ccccc79771e6b5c1fa0635cb8ddee/1024w.png">
-    <source media="(max-width: 1200px)" srcset="https://static.rerun.io/transforms-view/6185cf9a154ccccc79771e6b5c1fa0635cb8ddee/1200w.png">
+    <img width="640" src="https://static.rerun.io/transforms-view-linked/5e9b082d18e75898f3e2e7749d48a7eca893bd69/full.png" alt="Selecting the robot's head frame highlights the head mesh in the 3D view and its path in the Transforms view">
+    <source media="(max-width: 480px)" srcset="https://static.rerun.io/transforms-view-linked/5e9b082d18e75898f3e2e7749d48a7eca893bd69/480w.png">
+    <source media="(max-width: 768px)" srcset="https://static.rerun.io/transforms-view-linked/5e9b082d18e75898f3e2e7749d48a7eca893bd69/768w.png">
+    <source media="(max-width: 1024px)" srcset="https://static.rerun.io/transforms-view-linked/5e9b082d18e75898f3e2e7749d48a7eca893bd69/1024w.png">
+    <source media="(max-width: 1200px)" srcset="https://static.rerun.io/transforms-view-linked/5e9b082d18e75898f3e2e7749d48a7eca893bd69/1200w.png">
   </picture>
 
-  [▶️ Watch the video](https://static.rerun.io/cf3c8c652d1d19b3ec17cc62e3d4ee51433d6984_transforms-view.mp4)
+  [▶️ Watch the video](https://static.rerun.io/487536d0ce55dd3eef86f96ad7328db7de47e458_transforms-view.mp4)
 - [Rulers in the 2D view](https://rerun.io/docs/changelog/changeset-0-45#rulers-in-the-2d-view) with tick values and axis names, configured on the [`Spatial2DView`](https://rerun.io/docs/reference/types/views/spatial2d_view)
   <img width="480" src="https://static.rerun.io/axis-lines-2d/6fd9ef7d7455e575fd792e4dfe67959223bfb8ef/full.png" alt="2D view with rulers, tick values and axis names along its top and left edge">
 - [`ViewCoordinates` in the 2D view](https://rerun.io/docs/changelog/changeset-0-45#viewcoordinates-in-the-2d-view): choose whether X points left or right and Y up or down
@@ -21,6 +21,7 @@
 - [MuJoCo push recovery example](https://rerun.io/docs/changelog/changeset-0-45#mujoco-push-recovery-example): [evaluate humanoid locomotion policies](https://github.com/rerun-io/rerun/tree/main/examples/python/mujoco_policy_eval) and query the recordings to find out why the robot falls
   <img width="480" src="https://static.rerun.io/mujoco_policy_eval_thumbnail/c07d53a394a3cb5b9df220f5f7638dac8061a443/full.png" alt="MuJoCo push recovery example">
 
+- [Persistent local storage for the OSS catalog](https://rerun.io/docs/changelog/changeset-0-45#persistent-local-storage-for-the-oss-catalog): [Rerun DB Local](https://rerun.io/docs/manage/rerun-db-local) keeps uploaded and staged files on disk across restarts
 #### 🧪 Experimental and unstable
 
 These may change in future releases.
@@ -35,6 +36,7 @@ These may change in future releases.
 - [Component mappings have a list of sources](https://rerun.io/docs/changelog/changeset-0-45#component-mappings-have-a-list-of-sources)
 - [A blueprint's `TimePanel` no longer contains `play_state`](https://rerun.io/docs/changelog/changeset-0-45#a-blueprints-timepanel-no-longer-contains-play_state)
 - [Registering an RRD with several recordings registers only the first one](https://rerun.io/docs/changelog/changeset-0-45#registering-an-rrd-with-several-recordings-registers-only-the-first-one)
+- [Staging returns the storage location](https://rerun.io/docs/changelog/changeset-0-45#staging-returns-the-storage-location)
 - [The dataloader requires PyTorch 2.11 or newer](https://rerun.io/docs/changelog/changeset-0-45#the-dataloader-requires-pytorch-211-or-newer)
 - [Removed deprecated SDK APIs](https://rerun.io/docs/changelog/changeset-0-45#removed-deprecated-sdk-apis)
 
@@ -83,17 +85,26 @@ These may change in future releases.
 
 #### 🌁 Viewer improvements
 - Move TF UI out of dev panel into a dedicated [`TransformsView`](https://rerun.io/docs/reference/types/views/transforms_view) [7e12223](https://github.com/rerun-io/rerun/commit/7e12223cfd83c1030eb1bc76bb651d116fc8516d)
+- Highlight and select entities from the Transforms view [23153a4](https://github.com/rerun-io/rerun/commit/23153a473446c74652d470968fe590b1fc22dc9d)
 - Rulers in the [2D view](https://rerun.io/docs/reference/types/views/spatial2d_view) [ce438ac](https://github.com/rerun-io/rerun/commit/ce438acff5daaeaddfb0fba916aa10039213a80a)
 - Axis directions in the [2D view](https://rerun.io/docs/reference/types/views/spatial2d_view) [f35c24e](https://github.com/rerun-io/rerun/commit/f35c24ee6387d3ce5c541ae8da0cfcfa9e0b8132)
 - Let views hide their hover UI [78044e2](https://github.com/rerun-io/rerun/commit/78044e2322e075b463ff8a3b5f47bf06f0cd4528)
 - Rerun DB Local: register only the first recording of an RRD [31a9e2d](https://github.com/rerun-io/rerun/commit/31a9e2d4d9c40f59610b8539704b3d3690aa1160)
 - Add `re_view_web` [8362757](https://github.com/rerun-io/rerun/commit/8362757a8baaa84f2ae7db8da3e89151fd8fe38d)
 
+#### 🗄️ Rerun DB Local
+- Add [persistent local storage](https://rerun.io/docs/manage/rerun-db-local) to Rerun DB Local [8ee77b7](https://github.com/rerun-io/rerun/commit/8ee77b7bb2275ae2f3211c368639f1ca79791901)
+
+#### 🚀 Performance improvements
+- Python SDK: copy small logged arrays in rust so we don't need to wait for the GIL [#13023](https://github.com/rerun-io/rerun/pull/13023) (thanks [@michele-xilo](https://github.com/michele-xilo)!)
+
 #### 🧑‍🏫 Examples
 - Add a [MuJoCo policy evaluation example](https://github.com/rerun-io/rerun/tree/main/examples/python/mujoco_policy_eval) [c117fa5](https://github.com/rerun-io/rerun/commit/c117fa5507f5746860f23e2f1b1afc35284f1188)
 
 #### 📚 Docs
 - Rename Rerun Hub → [Rerun DB](https://rerun.io/docs/rerun-db), OSS server → [Rerun DB Local](https://rerun.io/docs/manage/rerun-db-local) [14e7782](https://github.com/rerun-io/rerun/commit/14e778203993393ab724ebc352d291b3fb6eb4ca) <!-- NOLINT -->
+- Mark blueprint types stable by default [cfec758](https://github.com/rerun-io/rerun/commit/cfec7588333c08575e514d636d49a7f154eb659d)
+- Agent panel: replace Gemini CLI with [Antigravity CLI](https://rerun.io/docs/agents/agent-panel) [3d8f00c](https://github.com/rerun-io/rerun/commit/3d8f00ce26d2e6b13d0a71789b31718b1f7a7312)
 - Make the [WebViewer API reference](https://ref.rerun.io/docs/js/stable/web-viewer/) prettier & easier to navigate [cdf1180](https://github.com/rerun-io/rerun/commit/cdf1180de0eeb3e0b79dc6d8aabd308a06fc1ec8)
 
 #### 🖼 UI improvements
@@ -102,8 +113,10 @@ These may change in future releases.
 - Replace egui_commonmark with egui_markdown [c21c6a3](https://github.com/rerun-io/rerun/commit/c21c6a3f69224ff77f5dd20aae7aa29507d10871)
 
 #### 🤷‍ Other
+- Use storage locations for recording reads and uploads [94ec3d3](https://github.com/rerun-io/rerun/commit/94ec3d3cf60459be98610b7f5387c9c57a2cffd4)
+- Fix "Save current time selection" saving data outside the selection [28e7792](https://github.com/rerun-io/rerun/commit/28e77925be9c826ef64657961decd033540f87a7)
 - Fix `rr.set_time(timestamp=...)` ignoring the unit of a `pyarrow.TimestampScalar` [#13038](https://github.com/rerun-io/rerun/pull/13038) (thanks [@Faisal-repo](https://github.com/Faisal-repo)!)
-
+- Fix `rr.set_time(duration=...)` dropping the nanoseconds of a `pandas.Timedelta` [#13043](https://github.com/rerun-io/rerun/pull/13043) (thanks [@Faisal-repo](https://github.com/Faisal-repo)!)
 
 ## [0.44.0](https://github.com/rerun-io/rerun/compare/0.43.2...0.44.0) - 2026-11-25
 

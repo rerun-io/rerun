@@ -7,12 +7,17 @@ order: 920
 
 ### Transforms view
 
-The transform-cache debugging UI moved from the dev panel into a dedicated [Transforms view](../reference/types/views/transforms_view.md).
-It shows the tree of transform frames at the current time, and you can add it to any blueprint from the "+" menu or with `rrb.TransformsView()`.
-It can be configured to filter which frames and transforms it shows, and in which direction the tree grows.
+The transform debugging UI moved from the dev panel into a dedicated [Transforms view](../reference/types/views/transforms_view.md), allowing you to add and arrange it freely in the Viewer's blueprint.
+
+It shows how your coordinate frames are connected as a tree, with frames as nodes and transforms as edges.
+The layout direction and which types of transforms it shows can be changed in the selection panel.
+
+Compared to the previous dev panel, this view is now linked to the rest of the Viewer.
+Hovering or selecting a frame or transform highlights the entities it relates to in the other views (e.g. a robot mesh), and hovering or selecting an entity elsewhere highlights its frame and transforms.
+See the video for an example:
 
 <video width="100%" autoplay loop muted controls>
-    <source src="https://static.rerun.io/cf3c8c652d1d19b3ec17cc62e3d4ee51433d6984_transforms-view.mp4" type="video/mp4" />
+    <source src="https://static.rerun.io/487536d0ce55dd3eef86f96ad7328db7de47e458_transforms-view.mp4" type="video/mp4" />
 </video>
 
 ### Rulers in the 2D view
@@ -34,7 +39,7 @@ The rulers follow the axes and lie along the edges where X and Y are lowest.
 ### Rerun Hub is now Rerun DB, and the open-source server is Rerun DB Local <!-- NOLINT -->
 
 Rerun Hub, our managed offering, is now called [Rerun DB](../rerun-db.md). <!-- NOLINT -->
-The open-source catalog server that you start with `rerun server` or `rr.server.Server` is now called [Rerun DB Local](../manage/rerun-db-local.md). <!-- NOLINT -->
+The open-source Rerun DB server that you start with `rerun server` or `rr.server.Server` is now called [Rerun DB Local](../manage/rerun-db-local.md). <!-- NOLINT -->
 
 ## New features
 
@@ -44,11 +49,27 @@ The new [MuJoCo push recovery example](https://github.com/rerun-io/rerun/tree/ma
 
 <img src="https://static.rerun.io/mujoco_policy_eval_thumbnail/c07d53a394a3cb5b9df220f5f7638dac8061a443/full.png" alt="MuJoCo push recovery example" width="768">
 
+### Persistent local storage for the OSS catalog
+
+Rerun DB Local now keeps uploaded and staged files on disk across restarts.
+By default, it stores files in:
+
+- Linux: `$XDG_DATA_HOME/rerun/default_storage` (normally `~/.local/share/rerun/default_storage`)
+- macOS: `~/Library/Application Support/rerun/default_storage`
+- Windows: `%APPDATA%\rerun\data\default_storage`
+
+Use `--default-storage PATH` to override this directory.
+Use `--storage ALIAS=PATH` to configure named directories and select a destination when staging files.
+For throwaway sessions, use `rerun server --temporary` or `rr.server.Server(temporary=True)`.
+Temporary servers use a private temporary directory removed on shutdown and reject configured storage locations.
+The catalog itself remains in memory.
+
 ### Experimental web view
 
 The new web view shows a web page in the viewer, either from a URL or from raw HTML in the blueprint.
 It is experimental and may change, and is only built with the `webview` feature.
-So far, only the web viewer can show pages, in an `<iframe>`.
+The web viewer shows pages in an `<iframe>`.
+To show pages in the native viewer, build it with Chromium support using `pixi run rerun-webview-cef`.
 
 ## Other
 
@@ -56,7 +77,9 @@ So far, only the web viewer can show pages, in an `<iframe>`.
 - **Catalog requests retry transient failures**: The Viewer and SDKs now retry catalog requests for up to 10 seconds on network failures, or when the server is restarting or overloaded. Only requests that are safe to repeat are retried.
 - **gRPC-Web for catalog connections**: Set `RERUN_FORCE_GRPC_WEB=1` to connect the desktop Viewer or Python SDK to catalogs [through proxies that do not support native gRPC](../reference/grpc.md#catalog-connections-through-http-proxies).
 - **Set up cards for a segment table**: The cards toggle of a dataset's segment table now always shows. Without a card layout, the cards view explains what cards are, and offers to set them up with the [agent panel](../agents/agent-panel.md) or to [write the layout in Python](../visualize/browse-datasets.md#configure-table-layouts-and-segment-previews).
+- **Antigravity CLI in the agent panel**: The agent panel now supports Google's Antigravity CLI (`agy`) instead of the retired Gemini CLI. See [Agent panel](../agents/agent-panel.md).
 - **Views can hide their tooltips**: Views take a new `tooltips` blueprint option, for example `rrb.Spatial2DView(tooltips=False)`, which hides the tooltips that the view shows for the data under the pointer. Hovering still highlights the data.
+- **Blueprint type stability**: The SDK and view reference no longer label ordinary blueprint types as unstable. This does not change the saved blueprint format or the experimental status of the Python table blueprint API.
 - **New markdown renderer**: The Viewer renders markdown with `egui_markdown` instead of `egui_commonmark`. You can now select text across paragraphs, and wide tables scroll horizontally on their own.
 - **Compact "Add view or container" dialog**: The "Add view or container" dialog now shows its entries as a grid of cards, so all of them fit on screen without scrolling.
 - **Web Viewer API reference**: Browse `WebViewer` methods by task and TypeScript types by subject in the improved [Web Viewer API reference](https://ref.rerun.io/docs/js/stable/web-viewer/).
@@ -146,6 +169,26 @@ for recording in reader.recordings():
     uris.append(f"file://{path}")
 
 dataset.register(uris).wait()
+```
+
+### Staging returns the storage location
+
+The experimental [`CatalogClient.stage()`](https://ref.rerun.io/docs/python/stable/common/catalog/#rerun.catalog.CatalogClient.stage) now returns the uploaded object's URL and its storage location alias instead of just the URL.
+Omit `storage_location` to use the server default.
+The Rust catalog client's `stage` and `stage_opt` methods have the same change.
+
+Before:
+
+```python
+uri = client.stage("recording.rrd", key="runs/recording.rrd")
+dataset.register([uri]).wait()
+```
+
+After:
+
+```python
+uri, alias = client.stage("recording.rrd", key="runs/recording.rrd")
+dataset.register([uri], storage_location=alias).wait()
 ```
 
 ### The dataloader requires PyTorch 2.11 or newer
