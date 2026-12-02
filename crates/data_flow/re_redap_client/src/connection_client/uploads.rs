@@ -60,13 +60,7 @@ where
         &mut self,
         request: cloud_ext::GetWriteAccessGrantRequest,
     ) -> ApiResult<GetWriteAccessGrantResponse> {
-        // TODO(RR-6055): Negotiate explicit-location support; older servers ignore the selector.
-        if request.storage_location.is_some() {
-            return Err(ApiError::unimplemented(
-                &self.origin,
-                "explicit storage locations are not supported for uploads",
-            ));
-        }
+        let requested_location = request.storage_location.clone();
 
         let supported_upload_methods = request.supported_upload_methods.clone();
         let signing = request.signing;
@@ -94,7 +88,16 @@ where
                 re_protos::cloud::v1alpha1::UploadMethod::Multipart
             }
         };
-        let err = if !supported_upload_methods.contains(&method) {
+        let err = if let Some(requested) = requested_location
+            && response.storage_location.as_ref() != Some(&requested)
+        {
+            ApiError::failed_precondition(
+                &self.origin,
+                format!(
+                    "/GetWriteAccessGrant did not confirm requested storage location '{requested}'"
+                ),
+            )
+        } else if !supported_upload_methods.contains(&method) {
             ApiError::failed_precondition(
                 &self.origin,
                 format!(

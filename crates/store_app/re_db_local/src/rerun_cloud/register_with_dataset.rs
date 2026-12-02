@@ -108,6 +108,7 @@ async fn validate_sources(
             layer,
             kind,
             storage_location: _,
+            object_store_config: _,
             store_id,
             segment_id_override,
         } = source;

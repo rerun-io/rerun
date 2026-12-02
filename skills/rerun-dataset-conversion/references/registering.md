@@ -70,38 +70,38 @@ Registering the URDF layer under `layer_name="base"` silently shadows the base l
 
 ### S3-compatible storage outside AWS
 
-A Rerun DB can read RRDs from S3-compatible providers other than AWS, such as Cloudflare R2, Hugging Face, or MinIO.
-Each such store is configured on the Rerun DB deployment under a name, which every registration of a file in that store must pass as `object_store_config`:
+Rerun DB can read RRDs from S3-compatible providers other than AWS, such as Cloudflare R2, Hugging Face, or MinIO.
+Register files using the storage location name configured on the Rerun DB deployment:
 
 ```python
 dataset.register(
     ["s3://my-bucket/episodes/ep_000.rrd"],
     layer_name="base",
     on_duplicate=OnDuplicateSegmentLayer.REPLACE,
-    object_store_config="r2",  # the store's name on the Rerun DB deployment
+    storage_location="r2",  # called object_store_config in older SDKs
 ).wait()
 ```
 
 - **The URI keeps the `s3://bucket/key` form.** The named config supplies the provider's endpoint and credentials.
-  Without `object_store_config`, the server resolves the URI against AWS S3 and fails to read the file.
+  Rerun DB deployments with configured storage locations can also infer the location from the URI; older deployments need an explicit name for non-AWS stores.
 - **Every register method takes it.** `register_prefix`, `register_blueprint`, and `register_asset` accept the same keyword; pass it whenever the `.rrd` or `.rbl` lives in that store.
 - **The name comes from the deployment.** The SDK cannot list the configured stores, so ask the user (or whoever set up Rerun DB) for it rather than guessing.
-- **Staging does not take it yet.** `client.stage` uploads to the server's default staging storage, so register the URI it returns without `object_store_config`.
+- **Staging uses the default location.** See [Staging files](#staging-files) for how to register the result.
 
 ### Staging files
 
 Staging puts a local file in the catalog's storage so the server can register it.
 
-- rerun-sdk 0.39 or later: `client.stage(path, key=…)` uploads the file and returns the URI to register.
-  The server must also support staging; otherwise the call raises `RuntimeError`.
+- rerun-sdk 0.45 or later: unpack `uri, alias = client.stage(path, key=…)`, then use `dataset.register([uri], storage_location=alias)`.
+- rerun-sdk 0.39–0.44: `client.stage(path, key=…)` returns just the URI.
 - Earlier versions: copy the file to a bucket the server can read with the storage provider's tools (e.g. `aws s3 cp`) and register its `s3://…` URI.
 
-Use a key that is unique to the segment and layer, since Rerun DB may overwrite an object that has the same key.
+Use a unique key for each staged object; staging fails if the key already exists.
 
 ### Registering a prefix
 
 For up to about 50,000 RRDs already in object storage, `dataset.register_prefix(prefix, layer_name, on_duplicate=…)` sends the whole prefix to the server in one request.
-For a prefix in a bucket outside AWS, also pass `object_store_config` (see [S3-compatible storage outside AWS](#s3-compatible-storage-outside-aws)).
+For a prefix in a bucket outside AWS, also pass its storage location (see [S3-compatible storage outside AWS](#s3-compatible-storage-outside-aws)).
 This only supports one layer name per call, so prefer to organize each layer under its own prefix.
 
 A `register_prefix` call over too many files fails with `encoded message length too large`.

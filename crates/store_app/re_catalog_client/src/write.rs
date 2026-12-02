@@ -395,13 +395,15 @@ impl CatalogClient {
                 .map_err(|err| WriteError::SegmentIdOverride(Box::new(err)))?;
         }
 
-        let staged_url = self.stage(key, source).await.map_err(WriteError::Upload)?;
+        let (staged_url, storage_location) =
+            self.stage(key, source).await.map_err(WriteError::Upload)?;
         let source = DataSource {
             storage_url: staged_url.clone(),
             is_prefix: false,
             layer,
             kind: DataSourceKind::Rrd,
-            storage_location: None,
+            storage_location,
+            object_store_config: None,
             store_id: None,
             segment_id_override: segment_id,
         };

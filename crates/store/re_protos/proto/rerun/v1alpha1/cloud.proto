@@ -728,8 +728,7 @@ message GetWriteAccessGrantRequest {
   // Required signing mode for the grant's HTTP requests. UNSPECIFIED means SIGNED.
   UrlSigning signing = 5;
 
-  // The requested alias, or the server's default if absent.
-  // TODO(RR-6055): Explicit selection requires support negotiation before sending to older servers.
+  // Requested storage alias. If omitted, the server selects the default.
   optional string storage_location = 6;
 }
 
@@ -791,6 +790,10 @@ message GetWriteAccessGrantResponse {
 
   // Authorization for the write operation.
   AccessGrant grant = 2;
+
+  // Alias of the upload destination. Must match the requested alias, if specified.
+  // TODO(RR-6379): Require the alias once all servers support named storage.
+  optional string storage_location = 3;
 }
 
 // Authorization to create one object.

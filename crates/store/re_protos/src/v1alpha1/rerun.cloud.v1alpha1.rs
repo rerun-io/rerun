@@ -404,8 +404,7 @@ pub struct GetWriteAccessGrantRequest {
     /// Required signing mode for the grant's HTTP requests. UNSPECIFIED means SIGNED.
     #[prost(enumeration = "UrlSigning", tag = "5")]
     pub signing: i32,
-    /// The requested alias, or the server's default if absent.
-    /// TODO(RR-6055): Explicit selection requires support negotiation before sending to older servers.
+    /// Requested storage alias. If omitted, the server selects the default.
     #[prost(string, optional, tag = "6")]
     pub storage_location: ::core::option::Option<::prost::alloc::string::String>,
 }
@@ -493,6 +492,10 @@ pub struct GetWriteAccessGrantResponse {
     /// Authorization for the write operation.
     #[prost(message, optional, tag = "2")]
     pub grant: ::core::option::Option<AccessGrant>,
+    /// Alias of the upload destination. Must match the requested alias, if specified.
+    /// TODO(RR-6379): Require the alias once all servers support named storage.
+    #[prost(string, optional, tag = "3")]
+    pub storage_location: ::core::option::Option<::prost::alloc::string::String>,
 }
 impl ::prost::Name for GetWriteAccessGrantResponse {
     const NAME: &'static str = "GetWriteAccessGrantResponse";

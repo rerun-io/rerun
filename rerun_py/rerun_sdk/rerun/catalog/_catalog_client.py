@@ -247,9 +247,9 @@ class CatalogClient:
     # - Bound read-ahead/retry buffers; hold the GIL only for Python reads.
     # - Keep multipart handling in Rust and return only after completion.
     @with_tracing("CatalogClient.stage")
-    def stage(self, source: str | os.PathLike[str] | bytes, *, key: str) -> str:
+    def stage(self, source: str | os.PathLike[str] | bytes, *, key: str) -> tuple[str, str | None]:
         """
-        Upload one object to the catalog's storage and return its storage URL.
+        Upload one object to the catalog's storage and return its storage URL and resolved location alias.
 
         !!! note
             ⚠️ This API is experimental and may change in future versions! ⚠️
@@ -272,8 +272,8 @@ class CatalogClient:
 
         Returns
         -------
-        str
-            The credential-free storage URL of the uploaded object.
+        tuple[str, str | None]
+            The credential-free storage URL and the alias used for the upload, or `None` if the server reports no alias.
 
         Raises
         ------
@@ -287,8 +287,8 @@ class CatalogClient:
         Examples
         --------
         ```python
-        uri = client.stage("recording.rrd", key="project/run-001/recording.rrd")
-        dataset.register([uri]).wait()
+        uri, alias = client.stage("recording.rrd", key="project/run-001/recording.rrd")
+        dataset.register([uri], storage_location=alias).wait()
         ```
 
         """

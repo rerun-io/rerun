@@ -89,6 +89,7 @@ impl WriteAccessGrants {
             .map_err(|()| tonic::Status::internal("failed to build storage URL"))?;
 
         Ok(GetWriteAccessGrantResponse {
+            storage_location: None,
             storage_url,
             grant: AccessGrant {
                 expires_at,

@@ -72,7 +72,7 @@ impl PyConnectionHandle {
         path: std::path::PathBuf,
         key: String,
         upload_method: &str,
-    ) -> PyResult<String> {
+    ) -> PyResult<(String, Option<String>)> {
         let key = ObjectKey::try_new(key).map_err(|err| PyValueError::new_err(err.to_string()))?;
         let opt = stage_options(upload_method)?;
 
@@ -83,10 +83,10 @@ impl PyConnectionHandle {
                     path.display()
                 ))
             })?;
-            let url = Box::pin(self.inner.stage_opt(key, file, opt))
+            let (url, alias) = Box::pin(self.inner.stage_opt(key, file, opt))
                 .await
                 .map_err(to_py_err)?;
-            Ok(url.to_string())
+            Ok((url.to_string(), alias.map(Into::into)))
         })
     }
 
@@ -97,16 +97,16 @@ impl PyConnectionHandle {
         bytes: &[u8],
         key: String,
         upload_method: &str,
-    ) -> PyResult<String> {
+    ) -> PyResult<(String, Option<String>)> {
         let key = ObjectKey::try_new(key).map_err(|err| PyValueError::new_err(err.to_string()))?;
         let opt = stage_options(upload_method)?;
         let bytes = bytes::Bytes::copy_from_slice(bytes);
 
         wait_for_future(py, async move {
-            let url = Box::pin(self.inner.stage_opt(key, bytes, opt))
+            let (url, alias) = Box::pin(self.inner.stage_opt(key, bytes, opt))
                 .await
                 .map_err(to_py_err)?;
-            Ok(url.to_string())
+            Ok((url.to_string(), alias.map(Into::into)))
         })
     }
 

@@ -49,14 +49,14 @@ def test_stage_and_register(
 
     dataset = entry_factory.create_dataset("staging")
     key = f"staging/{uuid4().hex}/{source_kind}/recording.rrd"
-    uri = catalog_client.stage(source, key=key)
+    uri, alias = catalog_client.stage(source, key=key)
     assert dataset.segment_ids() == []
 
     with pytest.raises(AlreadyExistsError, match="object already exists"):
         catalog_client.stage(source, key=key)
 
     path.unlink()
-    result = dataset.register([uri]).wait(timeout_secs=30)
+    result = dataset.register([uri], storage_location=alias).wait(timeout_secs=30)
     assert result.segment_ids == [recording_id]
     assert dataset.segment_ids() == [recording_id]
     values = pa.Table.from_batches(dataset.reader(index="step").select("/value:Scalars:scalars").collect())
@@ -88,9 +88,9 @@ def test_stage_with_forced_upload_method(
         payload, key=f"staging/{uuid4().hex}/recording.rrd", upload_method=upload_method
     )
     path.unlink()
-    for storage_url in (uri, bytes_uri):
+    for storage_url, alias in (uri, bytes_uri):
         dataset = entry_factory.create_dataset(f"forced_upload_{uuid4().hex}")
-        result = dataset.register([storage_url]).wait(timeout_secs=30)
+        result = dataset.register([storage_url], storage_location=alias).wait(timeout_secs=30)
         assert result.segment_ids == [recording_id]
         values = pa.Table.from_batches(dataset.reader(index="step").select("/value:Scalars:scalars").collect())
         assert values.column(0).to_pylist() == [[42.0]]

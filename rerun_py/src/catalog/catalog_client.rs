@@ -331,7 +331,7 @@ impl PyCatalogClientInternal {
         path: String,
         key: String,
         upload_method: &str,
-    ) -> PyResult<String> {
+    ) -> PyResult<(String, Option<String>)> {
         let _span = read_trace_context_from_python(py, "CatalogClient.stage").entered();
         let connection = self_.borrow(py).connection.clone();
         connection.stage_file(py, path.into(), key, upload_method)
@@ -345,7 +345,7 @@ impl PyCatalogClientInternal {
         data: Vec<u8>,
         key: String,
         upload_method: &str,
-    ) -> PyResult<String> {
+    ) -> PyResult<(String, Option<String>)> {
         let _span = read_trace_context_from_python(py, "CatalogClient.stage").entered();
         let connection = self_.borrow(py).connection.clone();
         connection.stage_bytes(py, &data, key, upload_method)

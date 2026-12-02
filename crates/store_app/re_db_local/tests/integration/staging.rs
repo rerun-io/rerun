@@ -46,7 +46,8 @@ async fn stage_and_register_roundtrip() -> anyhow::Result<()> {
     let dataset_id = catalog_client.find_or_create_dataset(&dataset_name).await?;
 
     let key = ObjectKey::try_new("user/project/recording.rrd")?;
-    let storage_url = catalog_client.stage(key.clone(), rrd.clone()).await?;
+    let (storage_url, alias) = catalog_client.stage(key.clone(), rrd.clone()).await?;
+    assert_eq!(alias, None);
     assert!(
         catalog_client
             .get_dataset_segment_ids(dataset_id)
