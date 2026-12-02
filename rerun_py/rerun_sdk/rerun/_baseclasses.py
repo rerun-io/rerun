@@ -12,7 +12,7 @@ from attrs import define, fields
 from rerun_bindings import ComponentDescriptor
 
 from ._send_dataframe import SORBET_COMPONENT_TYPE, SORBET_IS_EDITABLE
-from .error_utils import catch_and_log_exceptions
+from .error_utils import _send_warning_or_raise, catch_and_log_exceptions
 
 T = TypeVar("T")
 
@@ -370,9 +370,11 @@ class ComponentColumn:
             if np.any(lengths < 0):
                 raise ValueError("Lengths must be non-negative.")
             total = len(component_batch.as_arrow_array())
-            if int(lengths.sum(dtype=np.int64)) != total:
-                raise ValueError(
-                    f"Lengths must sum to the length of the component batch: got {int(lengths.sum(dtype=np.int64))}, expected {total}.",
+            lengths_sum = int(lengths.sum())
+            if lengths_sum != total:
+                _send_warning_or_raise(
+                    f"Lengths must sum to the length of the component batch: got {lengths_sum}, expected {total}.",
+                    depth_to_user_code=2,
                 )
             self._offsets = np.concatenate((np.array([0], dtype=np.int32), np.cumsum(lengths, dtype=np.int32)))
         else:
