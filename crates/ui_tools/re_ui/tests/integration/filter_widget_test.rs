@@ -16,6 +16,14 @@ pub fn test_filter_widget() {
             ui.small_icon_button(&re_ui::icons::MORE, "More options");
         });
 
+        ui.scope(|ui| {
+            ui.set_max_width(80.0);
+            FilterState::default().section_title_ui_with_buttons(ui, "Truncated title", |ui| {
+                ui.small_icon_button(&re_ui::icons::RESET, "Reset");
+                ui.small_icon_button(&re_ui::icons::ADD, "Add");
+            });
+        });
+
         ui.set_width(600.0);
         ui.set_max_width(600.0);
         FilterState::default().section_title_ui(ui, "Lots of space");
@@ -23,7 +31,7 @@ pub fn test_filter_widget() {
 
     let mut harness = egui_kittest::Harness::builder()
         .with_context_setup(re_ui::apply_style_and_install_loaders)
-        .with_size(Vec2::new(700.0, 190.0))
+        .with_size(Vec2::new(700.0, 230.0))
         .build_ui(|ui| {
             egui::Panel::right("right_panel").show(ui, |ui| {
                 test_code(ui);

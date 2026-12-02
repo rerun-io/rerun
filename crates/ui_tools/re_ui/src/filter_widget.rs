@@ -141,7 +141,7 @@ impl FilterState {
             .tokens()
             .eyebrow_text(ui.style(), section_title.text())
             .into();
-        let galley = section_title.into_galley(
+        let galley = section_title.clone().into_galley(
             ui,
             Some(egui::TextWrapMode::Extend),
             f32::INFINITY,
@@ -172,7 +172,7 @@ impl FilterState {
                         response.request_focus();
                     }
                 } else {
-                    title_response = Some(ui.label(galley));
+                    title_response = Some(ui.add(egui::Label::new(section_title).truncate()));
                 }
             })
             .with_content_width(text_width);
