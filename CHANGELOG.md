@@ -16,10 +16,10 @@
   [▶️ Watch the video](https://static.rerun.io/cf3c8c652d1d19b3ec17cc62e3d4ee51433d6984_transforms-view.mp4)
 - [Rulers in the 2D view](https://rerun.io/docs/changelog/changeset-0-45#rulers-in-the-2d-view) with tick values and axis names, configured on the [`Spatial2DView`](https://rerun.io/docs/reference/types/views/spatial2d_view)
   <img width="480" src="https://static.rerun.io/axis-lines-2d/6fd9ef7d7455e575fd792e4dfe67959223bfb8ef/full.png" alt="2D view with rulers, tick values and axis names along its top and left edge">
+- [`ViewCoordinates` in the 2D view](https://rerun.io/docs/changelog/changeset-0-45#viewcoordinates-in-the-2d-view): choose whether X points left or right and Y up or down
 - [Rerun Hub is now Rerun DB](https://rerun.io/docs/changelog/changeset-0-45#rerun-hub-is-now-rerun-db-and-the-open-source-server-is-rerun-db-local), and the open-source server is [Rerun DB Local](https://rerun.io/docs/manage/rerun-db-local) <!-- NOLINT -->
 - [MuJoCo push recovery example](https://rerun.io/docs/changelog/changeset-0-45#mujoco-push-recovery-example): [evaluate humanoid locomotion policies](https://github.com/rerun-io/rerun/tree/main/examples/python/mujoco_policy_eval) and query the recordings to find out why the robot falls
   <img width="480" src="https://static.rerun.io/mujoco_policy_eval_thumbnail/c07d53a394a3cb5b9df220f5f7638dac8061a443/full.png" alt="MuJoCo push recovery example">
-- [`ViewCoordinates` in the 2D view](https://rerun.io/docs/changelog/changeset-0-45#viewcoordinates-in-the-2d-view): choose whether X points left or right and Y up or down
 
 #### 🧪 Experimental and unstable
 

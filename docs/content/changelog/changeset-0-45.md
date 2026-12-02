@@ -23,6 +23,14 @@ The 2D view can show rulers with tick values and axis names along its top and le
 Turn them on in the selection panel, or with `rrb.Spatial2DView(rulers=rrb.Rulers(visible=True, name_x="x", name_y="y"))`.
 See the [Spatial2DView reference](../reference/types/views/spatial2d_view.md).
 
+### `ViewCoordinates` in the 2D view
+
+The `axes` of `SpatialInformation` now also work in the 2D view, where they set whether X points left or right and whether Y points up or down.
+
+For example, `rrb.Spatial2DView(spatial_information=rrb.SpatialInformation(axes=rr.ViewCoordinates.for_2d(x="right", y="up")))` shows +Y pointing up, like in a plot. See the [Spatial2DView reference](../reference/types/views/spatial2d_view.md).
+
+The rulers follow the axes and lie along the edges where X and Y are lowest.
+
 ### Rerun Hub is now Rerun DB, and the open-source server is Rerun DB Local <!-- NOLINT -->
 
 Rerun Hub, our managed offering, is now called [Rerun DB](../rerun-db.md). <!-- NOLINT -->
@@ -35,14 +43,6 @@ The open-source catalog server that you start with `rerun server` or `rr.server.
 The new [MuJoCo push recovery example](https://github.com/rerun-io/rerun/tree/main/examples/python/mujoco_policy_eval) evaluates humanoid locomotion policies in MuJoCo, saves every episode as a Rerun recording, and queries those recordings to find out when and why the robot falls.
 
 <img src="https://static.rerun.io/mujoco_policy_eval_thumbnail/c07d53a394a3cb5b9df220f5f7638dac8061a443/full.png" alt="MuJoCo push recovery example" width="768">
-
-### `ViewCoordinates` in the 2D view
-
-The `axes` of `SpatialInformation` now also work in the 2D view, where they set whether X points left or right and whether Y points up or down.
-
-For example, `rrb.Spatial2DView(spatial_information=rrb.SpatialInformation(axes=rr.ViewCoordinates.for_2d(x="right", y="up")))` shows +Y pointing up, like in a plot. See the [Spatial2DView reference](../reference/types/views/spatial2d_view.md).
-
-The rulers follow the axes and lie along the edges where X and Y are lowest.
 
 ### Experimental web view
 
