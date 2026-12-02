@@ -1031,7 +1031,7 @@ class ViewerClient:
         Parameters
         ----------
         timeline:
-            The timeline to seek on, which becomes the active one.
+            The timeline to seek on, which becomes active even if its data has not arrived.
             If omitted, the viewer uses its active timeline.
         sequence:
             A sequence index.
@@ -1044,7 +1044,7 @@ class ViewerClient:
             If omitted, the play state is left as it is.
             Following cannot be combined with a time.
         recording:
-            The recording to seek, as reported by `get_state()`.
+            The recording or blueprint store to seek.
             If omitted, the viewer uses its active recording.
 
         """

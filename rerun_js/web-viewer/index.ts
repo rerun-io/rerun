@@ -2521,8 +2521,8 @@ export class WebViewer {
    * await viewer.setTime({ timeline: "frame", sequence: 42, playState: "playing" });
    * ```
    *
-   * Rejects with a {@link ViewerControlError} with the code `INVALID_ARGUMENT` if the recording or
-   * timeline doesn't exist, or if `playState` is following and a time is set.
+   * A named timeline can be selected and sought before its data arrives.
+   * Rejects with `INVALID_ARGUMENT` if the target is not open or following is combined with a time.
    *
    * This API is experimental, and may change between releases.
    *

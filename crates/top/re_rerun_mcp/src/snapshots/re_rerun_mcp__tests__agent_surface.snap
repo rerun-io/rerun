@@ -46,7 +46,7 @@ Changing how a table looks:
 
 Acting and verifying:
 - Confirm a load with `viewer_get_state`, not a screenshot. It names the recordings, timelines and views that appeared, which is what "did it load?" actually asks; a full-window screenshot costs far more and answers less. Screenshot when the question is about looks — framing, layout, colors. `viewer_save_screenshot` scales to 1024 pixels unless you pass `max_size`; pass a `view_id` to capture one view rather than the whole window.
-- To move through time, call `viewer_get_state` for the recordings/timelines and their valid ranges, then `viewer_set_time_cursor`.
+- Use `viewer_get_state` to find timelines and their recorded ranges. Use `viewer_set_time_cursor` to seek.
 - `viewer_close` clears recordings away. Iterating on a file you keep regenerating leaves a pile of stale recordings behind, which makes `viewer_get_state` and the UI hard to read — close them.
 
 Reading the data itself:
@@ -2040,7 +2040,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun DB server (does not 
 
 {
   "name": "viewer_get_state",
-  "description": "Report what the viewer is currently showing, so a caller can orient itself.\n\nCovers the active recording, the current page URL, every open recording with its timelines,\ntheir time ranges and its current time cursor, and every view of the current blueprint with\nthe warnings and errors that view reports.\n\nCall this to learn which recording and timeline to drive, and which time values are valid,\nbefore moving the time cursor. A view's reports say what failed to visualize.\n\nRecordings are named by a store id string, `{kind}:{application_id}:{recording_id}`, e.g.\n`Recording:my_app:1830B33B45B963E7`. Pass it back whole wherever an operation takes a\nrecording. To read a part out of one: the kind runs to the first colon, the application id\nto the next colon that is not preceded by a backslash, and the recording id is the rest.\nBoth ids may contain a colon, so the application id's are escaped as `\\:` (and `\\` as `\\\\`).\n\nNeeds a connected viewer, see `viewer_connect`.",
+  "description": "Report what the viewer is currently showing, so a caller can orient itself.\n\nCovers the active recording, the current page URL, every open recording with its timelines,\ntheir time ranges and its current time cursor, and every view of the current blueprint with\nthe warnings and errors that view reports.\n\nCall this to find the recordings, timelines, and time ranges with data\nbefore moving the time cursor. A view's reports say what failed to visualize.\n\nRecordings are named by a store id string, `{kind}:{application_id}:{recording_id}`, e.g.\n`Recording:my_app:1830B33B45B963E7`. Pass it back whole wherever an operation takes a\nrecording. To read a part out of one: the kind runs to the first colon, the application id\nto the next colon that is not preceded by a backslash, and the recording id is the rest.\nBoth ids may contain a colon, so the application id's are escaped as `\\:` (and `\\` as `\\\\`).\n\nNeeds a connected viewer, see `viewer_connect`.",
   "inputSchema": {
     "type": "object",
     "properties": {},
@@ -2448,7 +2448,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun DB server (does not 
     "properties": {
       "store_id": {
         "type": "string",
-        "description": "Recording to seek, as `{kind}:{application_id}:{recording_id}`. If omitted, the active\nrecording is used."
+        "description": "Recording or blueprint to seek, as `{kind}:{application_id}:{recording_id}`.\nIf omitted, the active recording is used."
       },
       "timeline": {
         "type": "object",
@@ -2461,7 +2461,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun DB server (does not 
         "required": [
           "name"
         ],
-        "description": "Timeline to seek on. If omitted, the active timeline is used."
+        "description": "Timeline to seek on. If omitted, the active timeline is used.\nYou can seek on a named timeline before its data arrives."
       },
       "time": {
         "type": "object",

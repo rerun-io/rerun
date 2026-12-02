@@ -1,7 +1,7 @@
 use itertools::Itertools as _;
 use re_chunk::TimelineName;
 use re_entity_db::{EntityDb, LogSource};
-use re_log_channel::{RecordingOpenBehavior, SaveScreenshotError};
+use re_log_channel::{RecordingOpenBehavior, SaveScreenshotError, ViewerControlError};
 use re_log_types::{ApplicationId, RecordingId, StoreId, StoreKind};
 use re_sdk_types::blueprint::components::PlayState;
 use re_ui::UICommand;
@@ -13,7 +13,8 @@ use re_viewer_context::{
     viewer_url::combine_with_base_url,
 };
 use re_viewer_context::{
-    RecordingOrLocalTable, SystemCommandSender as _, TimeControlCommand, sanitize_file_name,
+    RecordingOrLocalTable, SystemCommandSender as _, TimeControl, TimeControlCommand,
+    sanitize_file_name,
 };
 use std::sync::Arc;
 
@@ -118,6 +119,116 @@ impl AppCore {
         }
     }
 
+    /// Returns the existing cursor without loading a blueprint or creating a cursor, unlike [`Self::time_control_mut`].
+    fn time_control(&self, store_hub: &StoreHub, store_id: &StoreId) -> Option<&TimeControl> {
+        match store_id.kind() {
+            StoreKind::Blueprint => Some(&self.stores.blueprint_time_control),
+            StoreKind::Recording => self
+                .view_states
+                .preview_time_control(store_hub, store_id)
+                .or_else(|| self.stores.time_control(store_id)),
+        }
+    }
+
+    /// Returns the cursor, its store, and the blueprint context to use when applying time commands.
+    ///
+    /// Blueprint and active preview cursors need no setup and return no blueprint context.
+    /// For a regular recording, this can load caches and load or create the application's active
+    /// blueprint, even if the cursor already exists. If the recording has no cursor, this creates
+    /// one from the blueprint and initializes playback before the caller applies any commands.
+    fn time_control_mut<'a, 'db: 'a>(
+        &'a mut self,
+        sent_from: &std::panic::Location<'_>,
+        store_hub: &'db mut StoreHub,
+        store_id: &StoreId,
+    ) -> Result<
+        (
+            &'a mut TimeControl,
+            &'db EntityDb,
+            Option<AppBlueprintCtx<'a>>,
+        ),
+        ViewerControlError,
+    > {
+        let not_open =
+            || ViewerControlError::invalid_argument(format!("store {store_id} is not open"));
+        let without_blueprint = |time_ctrl, hub: &'db StoreHub| {
+            Ok((
+                time_ctrl,
+                hub.entity_db(store_id).ok_or_else(not_open)?,
+                None,
+            ))
+        };
+        match store_id.kind() {
+            StoreKind::Blueprint => {
+                return without_blueprint(&mut self.stores.blueprint_time_control, store_hub);
+            }
+            StoreKind::Recording => {
+                if let Some(cursor) = self
+                    .view_states
+                    .preview_time_control_mut(store_hub, store_id)
+                {
+                    return without_blueprint(cursor, store_hub);
+                }
+            }
+        }
+
+        if store_hub.entity_db(store_id).is_none() {
+            return Err(not_open());
+        }
+
+        let app_id = store_id.application_id();
+        store_hub.load_blueprint_and_caches(store_id, &self.registries.view_classes);
+        store_hub.ensure_active_blueprint_for_app(app_id);
+
+        let unavailable =
+            || ViewerControlError::invalid_argument(format!("store {store_id} is not available"));
+        let Some(target_blueprint) = store_hub.active_blueprint_for_app(app_id) else {
+            re_log::debug_panic!(
+                "No active blueprint found for recording {store_id:?} when handling time control commands sent from {sent_from}. This should never happen for local recording routes.",
+            );
+            re_log::error_once!(
+                "Can't change time for recording {store_id:?} because it is not active."
+            );
+            return Err(unavailable());
+        };
+        let blueprint_ctx = AppBlueprintCtx {
+            command_sender: &self.command_sender,
+            current_blueprint: target_blueprint,
+            default_blueprint: store_hub.default_blueprint_for_app(app_id),
+            blueprint_query: self
+                .stores
+                .blueprint_query_for_viewer(&self.state.app_options, Some(target_blueprint)),
+        };
+        let Some(recording) = store_hub.entity_db(store_id) else {
+            re_log::error_once!(
+                "Can't change time for recording {store_id:?} because it is not loaded."
+            );
+            return Err(unavailable());
+        };
+        let time_ctrl = self.stores.time_control_mut(recording, &blueprint_ctx);
+        Ok((time_ctrl, recording, Some(blueprint_ctx)))
+    }
+
+    fn apply_time_commands(
+        &mut self,
+        sent_from: &std::panic::Location<'_>,
+        store_hub: &mut StoreHub,
+        store_id: &StoreId,
+        commands: &[TimeControlCommand],
+    ) -> Result<(), ViewerControlError> {
+        let (time_ctrl, db, blueprint_ctx) =
+            self.time_control_mut(sent_from, store_hub, store_id)?;
+        let is_recording_cursor = blueprint_ctx.is_some();
+        let response = time_ctrl.handle_time_commands(blueprint_ctx.as_ref(), db, commands);
+        if response.needs_repaint == NeedsRepaint::Yes {
+            self.egui_ctx.request_repaint();
+        }
+        if is_recording_cursor {
+            handle_time_ctrl_event(db, self.event_dispatcher.as_ref(), &response);
+        }
+        Ok(())
+    }
+
     fn run_system_command(
         &mut self,
         sent_from: &std::panic::Location<'_>, // Who sent this command? Useful for debugging!
@@ -131,97 +242,57 @@ impl AppCore {
             SystemCommand::TimeControlCommands {
                 store_id,
                 time_commands,
+                reply,
             } => {
-                match store_id.kind() {
-                    StoreKind::Recording => {
-                        let usage = store_hub.usage(&store_id);
-
-                        if usage.was_preview()
-                            && let Some(preview_state) = &mut self.view_states.preview_state
-                            && let Some(preview) = preview_state.active_preview_mut(&store_id)
-                            && let Some(db) = store_hub.entity_db(&store_id)
-                        {
-                            let response = preview.time_control.handle_time_commands(
-                                None::<&AppBlueprintCtx<'_>>,
-                                db,
+                let result = store_id
+                    .or_else(|| self.active_recording_id().cloned())
+                    .ok_or_else(|| {
+                        ViewerControlError::invalid_argument(
+                            "no active recording to set the time for",
+                        )
+                    })
+                    .and_then(|store_id| {
+                        if !time_commands.is_empty() {
+                            self.apply_time_commands(
+                                sent_from,
+                                store_hub,
+                                &store_id,
                                 &time_commands,
-                            );
-
-                            if response.needs_repaint == NeedsRepaint::Yes {
-                                self.egui_ctx.request_repaint();
-                            }
-
-                            return;
+                            )?;
                         }
-
-                        store_hub
-                            .load_blueprint_and_caches(&store_id, &self.registries.view_classes); // Ensure caches and blueprints
-                        store_hub.ensure_active_blueprint_for_app(store_id.application_id()); // Materialize the target blueprint on-demand
-
-                        let Some(target_blueprint) =
-                            store_hub.active_blueprint_for_app(store_id.application_id())
-                        else {
-                            re_log::debug_panic!(
-                                "No active blueprint found for recording {store_id:?} when handling time control commands sent from {sent_from}. This should never happen for local recording routes.",
+                        Ok(store_id)
+                    });
+                if let Some(reply) = reply {
+                    let response = result.and_then(|store_id| {
+                        let db = store_hub.entity_db(&store_id).ok_or_else(|| {
+                            ViewerControlError::invalid_argument(format!(
+                                "store {store_id} is not open"
+                            ))
+                        })?;
+                        let time_ctrl = self.time_control(store_hub, &store_id);
+                        let (timeline, time) = if let Some(cursor) = time_ctrl {
+                            (*cursor.timeline_name(), cursor.time_i64())
+                        } else {
+                            let timeline = re_log_types::Timeline::pick_best_timeline(
+                                db.timelines().values(),
+                                |timeline| db.num_temporal_rows_on_timeline(timeline.name()),
                             );
-                            re_log::error_once!(
-                                "Can't change time for recording {store_id:?} because it is not active."
-                            );
-                            return;
+                            (*timeline.name(), None)
                         };
-
-                        let blueprint_query = self.stores.blueprint_query_for_viewer(
-                            &self.state.app_options,
-                            Some(target_blueprint),
-                        );
-
-                        let blueprint_ctx = AppBlueprintCtx {
-                            command_sender: &self.command_sender,
-                            current_blueprint: target_blueprint,
-                            default_blueprint: store_hub
-                                .default_blueprint_for_app(store_id.application_id()),
-                            blueprint_query,
-                        };
-
-                        let Some(recording) = store_hub.entity_db(&store_id) else {
-                            re_log::error_once!(
-                                "Can't change time for recording {store_id:?} because it is not loaded."
-                            );
-                            return;
-                        };
-
-                        let time_ctrl = self.stores.time_control_mut(recording, &blueprint_ctx);
-
-                        let response = time_ctrl.handle_time_commands(
-                            Some(&blueprint_ctx),
-                            recording,
-                            &time_commands,
-                        );
-
-                        if response.needs_repaint == NeedsRepaint::Yes {
-                            self.egui_ctx.request_repaint();
+                        Ok(re_protos::viewer_control::v1alpha1::SetTimeCursorResponse {
+                            store_id: store_id.to_string(),
+                            timeline: Some(timeline.into()),
+                            time: time.map(Into::into),
+                            time_type: db
+                                .storage_engine()
+                                .schema()
+                                .time_column_type(&timeline)
+                                .map(re_protos::common::v1alpha1::TimeType::from)
+                                .unwrap_or_default() as i32,
                         }
-
-                        handle_time_ctrl_event(
-                            recording,
-                            self.event_dispatcher.as_ref(),
-                            &response,
-                        );
-                    }
-                    StoreKind::Blueprint => {
-                        if let Some(target_store) = store_hub.store_bundle().get(&store_id) {
-                            let blueprint_ctx: Option<&AppBlueprintCtx<'_>> = None;
-                            let response = self.stores.blueprint_time_control.handle_time_commands(
-                                blueprint_ctx,
-                                target_store,
-                                &time_commands,
-                            );
-
-                            if response.needs_repaint == NeedsRepaint::Yes {
-                                self.egui_ctx.request_repaint();
-                            }
-                        }
-                    }
+                        .into())
+                    });
+                    self.reply_after_commands(reply, response, egui_ctx);
                 }
             }
             SystemCommand::SetUrlFragment { store_id, fragment } => {
@@ -648,10 +719,11 @@ impl AppCore {
                     if self.app_options().inspect_blueprint_timeline {
                         self.command_sender
                             .send_system(SystemCommand::TimeControlCommands {
-                                store_id,
+                                store_id: Some(store_id),
                                 time_commands: vec![TimeControlCommand::SetPlayState(
                                     PlayState::Following,
                                 )],
+                                reply: None,
                             });
                     }
                 }
@@ -682,19 +754,21 @@ impl AppCore {
                     if let Some(redo_time) = undo_state.redo_time() {
                         self.command_sender
                             .send_system(SystemCommand::TimeControlCommands {
-                                store_id: blueprint_id,
+                                store_id: Some(blueprint_id),
                                 time_commands: vec![
                                     TimeControlCommand::SetPlayState(PlayState::Paused),
                                     TimeControlCommand::SetTime(redo_time.into()),
                                 ],
+                                reply: None,
                             });
                     } else {
                         self.command_sender
                             .send_system(SystemCommand::TimeControlCommands {
-                                store_id: blueprint_id,
+                                store_id: Some(blueprint_id),
                                 time_commands: vec![TimeControlCommand::SetPlayState(
                                     PlayState::Following,
                                 )],
+                                reply: None,
                             });
                     }
                 }
@@ -714,19 +788,21 @@ impl AppCore {
                     if let Some(redo_time) = undo_state.redo_time() {
                         self.command_sender
                             .send_system(SystemCommand::TimeControlCommands {
-                                store_id: blueprint_id,
+                                store_id: Some(blueprint_id),
                                 time_commands: vec![
                                     TimeControlCommand::SetPlayState(PlayState::Paused),
                                     TimeControlCommand::SetTime(redo_time.into()),
                                 ],
+                                reply: None,
                             });
                     } else {
                         self.command_sender
                             .send_system(SystemCommand::TimeControlCommands {
-                                store_id: blueprint_id,
+                                store_id: Some(blueprint_id),
                                 time_commands: vec![TimeControlCommand::SetPlayState(
                                     PlayState::Following,
                                 )],
+                                reply: None,
                             });
                     }
                 }
@@ -1493,8 +1569,9 @@ impl AppCore {
                 if let Some(time_command) = TimeControlCommand::from_recording_command(kind) {
                     self.command_sender
                         .send_system(SystemCommand::TimeControlCommands {
-                            store_id: recording_id,
+                            store_id: Some(recording_id),
                             time_commands: vec![time_command],
+                            reply: None,
                         });
                 }
             }

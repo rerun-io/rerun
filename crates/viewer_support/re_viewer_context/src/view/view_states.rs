@@ -8,6 +8,7 @@ use ahash::HashMap;
 use re_byte_size::SizeBytes as _;
 use re_log_types::StoreId;
 
+use crate::store_hub::StoreHub;
 use crate::view::system_execution_output::VisualizerViewReport;
 use crate::{
     AppBlueprintCtx, NeedsRepaint, SystemExecutionOutput, TimeControl, TimeControlUpdateParams,
@@ -330,6 +331,39 @@ impl re_byte_size::MemUsageTreeCapture for ViewStates {
 }
 
 impl ViewStates {
+    /// Returns the preview's own cursor if the preview is registered and the viewer rendered
+    /// the store as a preview in the previous frame. Otherwise returns `None`.
+    pub fn preview_time_control(&self, hub: &StoreHub, store_id: &StoreId) -> Option<&TimeControl> {
+        if !hub.was_preview(store_id) {
+            return None;
+        }
+        Some(
+            &self
+                .preview_state
+                .as_ref()?
+                .active_preview(store_id)?
+                .time_control,
+        )
+    }
+
+    /// The mutable counterpart of [`Self::preview_time_control`].
+    pub fn preview_time_control_mut(
+        &mut self,
+        hub: &StoreHub,
+        store_id: &StoreId,
+    ) -> Option<&mut TimeControl> {
+        if !hub.was_preview(store_id) {
+            return None;
+        }
+        Some(
+            &mut self
+                .preview_state
+                .as_mut()?
+                .active_preview_mut(store_id)?
+                .time_control,
+        )
+    }
+
     pub fn get(&self, store_id: &StoreId, view_id: ViewId) -> Option<&dyn ViewState> {
         self.states
             .get(&(store_id.clone(), view_id))

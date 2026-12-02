@@ -634,8 +634,9 @@ fn show_video_frame(
     if let Some(reason) = loading_indicator_reason {
         ctx.viewer_ctx.command_sender().send_system(
             re_viewer_context::SystemCommand::TimeControlCommands {
-                store_id: ctx.store_id().clone(),
+                store_id: Some(ctx.store_id().clone()),
                 time_commands: vec![re_viewer_context::TimeControlCommand::Buffer],
+                reply: None,
             },
         );
 

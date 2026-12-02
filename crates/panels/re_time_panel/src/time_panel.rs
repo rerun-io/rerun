@@ -306,8 +306,9 @@ impl TimePanel {
             viewer_ctx
                 .command_sender()
                 .send_system(SystemCommand::TimeControlCommands {
-                    store_id: store_ctx.db.store_id().clone(),
+                    store_id: Some(store_ctx.db.store_id().clone()),
                     time_commands,
+                    reply: None,
                 });
         }
     }

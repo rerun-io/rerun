@@ -40,7 +40,7 @@ Changing how a table looks:
 
 Acting and verifying:
 - Confirm a load with `viewer_get_state`, not a screenshot. It names the recordings, timelines and views that appeared, which is what "did it load?" actually asks; a full-window screenshot costs far more and answers less. Screenshot when the question is about looks — framing, layout, colors. `viewer_save_screenshot` scales to 1024 pixels unless you pass `max_size`; pass a `view_id` to capture one view rather than the whole window.
-- To move through time, call `viewer_get_state` for the recordings/timelines and their valid ranges, then `viewer_set_time_cursor`.
+- Use `viewer_get_state` to find timelines and their recorded ranges. Use `viewer_set_time_cursor` to seek.
 - `viewer_close` clears recordings away. Iterating on a file you keep regenerating leaves a pile of stale recordings behind, which makes `viewer_get_state` and the UI hard to read — close them.
 
 Reading the data itself:

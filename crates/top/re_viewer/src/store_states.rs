@@ -42,7 +42,7 @@ impl StoreStates {
     /// The time control of a recording, created if it has none yet.
     pub fn time_control_mut<'a>(
         &'a mut self,
-        entity_db: &'a EntityDb,
+        entity_db: &EntityDb,
         blueprint_ctx: &impl BlueprintContext,
     ) -> &'a mut TimeControl {
         create_time_control_for(&mut self.time_controls, entity_db, blueprint_ctx)

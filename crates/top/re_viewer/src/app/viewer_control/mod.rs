@@ -16,7 +16,7 @@ use re_entity_db::LogSource;
 use re_log_channel::{
     CloseRecordingTarget, InspectError, SaveScreenshotError, UiCallback, ViewerControlError,
 };
-use re_log_types::{EntityPath, StoreId, StoreKind, TimeReal, TimeType};
+use re_log_types::{EntityPath, StoreId, StoreKind, TimeReal};
 use re_protos::common::v1alpha1::TimeType as ProtoTimeType;
 use re_protos::viewer_control::v1alpha1::PlayState as ProtoPlayState;
 use re_protos::viewer_control::v1alpha1::{
@@ -29,10 +29,10 @@ use re_protos::viewer_control::v1alpha1::{
     OpenRequest, OpenResponse, RecordingComponentSchema, RecordingEntitySchema,
     SaveScreenshotRequest, SaveScreenshotResponse, ScreenRect, SetBlueprintRequest,
     SetBlueprintResponse, SetLocationRequest, SetLocationResponse, SetTimeCursorRequest,
-    SetTimeCursorResponse, TableColumnSchema, TimeCursor, ViewerControlRequest,
-    ViewerControlResponse, ViewerLoadingSource, ViewerRecording, ViewerReport, ViewerServer,
-    ViewerServerEntry, ViewerSourceUrls, ViewerTimeline, ViewerView, get_blueprint_request,
-    set_blueprint_request, viewer_control_request,
+    TableColumnSchema, TimeCursor, ViewerControlRequest, ViewerControlResponse,
+    ViewerLoadingSource, ViewerRecording, ViewerReport, ViewerServer, ViewerServerEntry,
+    ViewerSourceUrls, ViewerTimeline, ViewerView, get_blueprint_request, set_blueprint_request,
+    viewer_control_request,
 };
 #[cfg(feature = "analytics")]
 use re_protos::viewer_control::v1alpha1::{SubmitFeedbackRequest, SubmitFeedbackResponse};
@@ -212,7 +212,7 @@ impl BlueprintTarget {
 
 impl AppCore {
     /// Answer `on_done` with `result` once every command queued so far has run.
-    fn reply_after_commands(
+    pub(super) fn reply_after_commands(
         &mut self,
         on_done: UiCallback<Result<ViewerControlResponse, ViewerControlError>>,
         result: Result<ViewerControlResponse, ViewerControlError>,
@@ -639,38 +639,21 @@ impl AppCore {
                 }
             }
 
-            Kind::SetTimeCursor(request) => {
-                let SetTimeCursorRequest {
-                    store_id,
-                    timeline,
-                    time,
-                    play_state,
-                } = request;
-                let store_id = store_id
-                    .map(|store_id| store_id.parse::<StoreId>())
-                    .transpose()
-                    .map_err(|err| {
-                        ViewerControlError::invalid_argument(format!("invalid store_id: {err}"))
-                    });
-                let play_state = play_state
-                    .map(play_state_from_proto)
-                    .transpose()
-                    .map(Option::flatten);
-                let result = store_id
-                    .and_then(|store_id| Ok((store_id, play_state?)))
-                    .and_then(|(store_id, play_state)| {
-                        self.apply_set_time_cursor(
-                            store_hub,
+            Kind::SetTimeCursor(request) => match parse_time_cursor_request(request) {
+                Ok((store_id, time_commands)) => {
+                    if !time_commands.is_empty() {
+                        re_viewer_context::on_external_blueprint_edit(egui_ctx);
+                    }
+                    self.command_sender
+                        .send_system(SystemCommand::TimeControlCommands {
                             store_id,
-                            timeline.map(|timeline| timeline.name).as_deref(),
-                            time.map(|time| time.time),
-                            play_state,
-                            egui_ctx,
-                        )
-                    })
-                    .map(ViewerControlResponse::from);
-                self.reply_after_commands(on_done, result, egui_ctx);
-            }
+                            time_commands,
+                            reply: Some(on_done),
+                        });
+                    egui_ctx.request_repaint();
+                }
+                Err(err) => on_done.call(Err(err)),
+            },
         }
     }
 
@@ -1944,109 +1927,45 @@ impl AppCore {
             })
             .collect()
     }
+}
 
-    /// Resolve and apply a time-cursor move for `re_rerun_mcp`'s `SetTimeCursor`.
-    ///
-    /// Returns what was applied, or an error if the recording or timeline could not be resolved.
-    pub(super) fn apply_set_time_cursor(
-        &self,
-        store_hub: &StoreHub,
-        store_id: Option<StoreId>,
-        timeline: Option<&str>,
-        time: Option<i64>,
-        play_state: Option<PlayState>,
-        egui_ctx: &egui::Context,
-    ) -> Result<SetTimeCursorResponse, ViewerControlError> {
-        let store_id = store_id
-            .or_else(|| self.active_recording_id().cloned())
-            .ok_or_else(|| {
-                ViewerControlError::invalid_argument("no active recording to set the time for")
-            })?;
+fn parse_time_cursor_request(
+    request: SetTimeCursorRequest,
+) -> Result<(Option<StoreId>, Vec<TimeControlCommand>), ViewerControlError> {
+    let SetTimeCursorRequest {
+        store_id,
+        timeline,
+        time,
+        play_state,
+    } = request;
+    let store_id = store_id
+        .map(|id| id.parse::<StoreId>())
+        .transpose()
+        .map_err(|err| ViewerControlError::invalid_argument(format!("invalid store_id: {err}")))?;
+    let play_state = play_state.map(play_state_from_proto).transpose()?.flatten();
+    let time = time.map(|t| t.time);
 
-        let db = store_hub.entity_db(&store_id).ok_or_else(|| {
-            ViewerControlError::invalid_argument(format!(
-                "recording {} is not open",
-                store_id.recording_id().as_str()
-            ))
-        })?;
-
-        let timelines = db.timelines();
-        if timelines.is_empty() {
-            return Err(ViewerControlError::invalid_argument(format!(
-                "recording {} has no timelines yet",
-                store_id.recording_id().as_str()
-            )));
-        }
-
-        // Resolve the target timeline: explicit, else the active one, else the first.
-        let timeline_name = if let Some(tl) = timeline {
-            let name = TimelineName::try_new(tl)
-                .map_err(|err| ViewerControlError::invalid_argument(err.to_string()))?;
-            if !timelines.contains_key(&name) {
-                let available: Vec<&str> = timelines.keys().map(|n| n.as_str()).collect();
-                return Err(ViewerControlError::invalid_argument(format!(
-                    "recording {} has no timeline {tl:?}; available: {available:?}",
-                    store_id.recording_id().as_str()
-                )));
-            }
-            name
-        } else {
-            let active = self
-                .stores
-                .time_control(&store_id)
-                .map(|tc| *tc.timeline_name());
-            match active {
-                Some(name) if timelines.contains_key(&name) => name,
-                _ => *timelines.keys().next().expect("non-empty checked above"),
-            }
-        };
-
-        let time_type = timelines
-            .get(&timeline_name)
-            .map_or(TimeType::Sequence, |t| t.typ());
-
-        if time.is_some() && play_state == Some(PlayState::Following) {
-            return Err(ViewerControlError::invalid_argument(
-                "`play_state` following moves the cursor to the latest data, so it cannot be combined with a `time`",
-            ));
-        }
-
-        // Only what the request names is sent: a `SetTime` would leave follow mode, and an
-        // implied `SetActiveTimeline` would undo a switch still queued by an earlier request.
-        // The order of these commands matters.
-        let mut time_commands = Vec::new();
-        if timeline.is_some() {
-            time_commands.push(TimeControlCommand::SetActiveTimeline(timeline_name));
-        }
-        if let Some(play_state) = play_state {
-            time_commands.push(TimeControlCommand::SetPlayState(play_state));
-        }
-        if let Some(time) = time {
-            time_commands.push(TimeControlCommand::SetTime(TimeReal::from(time)));
-        }
-        if !time_commands.is_empty() {
-            self.command_sender
-                .send_system(SystemCommand::TimeControlCommands {
-                    store_id: store_id.clone(),
-                    time_commands,
-                });
-            re_viewer_context::on_external_blueprint_edit(egui_ctx);
-            egui_ctx.request_repaint();
-        }
-
-        let time = time.or_else(|| {
-            self.stores
-                .time_control(&store_id)
-                .and_then(|time_ctrl| time_ctrl.time_for_timeline(timeline_name))
-                .map(|time| time.floor().as_i64())
-        });
-        Ok(SetTimeCursorResponse {
-            store_id: store_id.to_string(),
-            timeline: Some(timeline_name.into()),
-            time_type: ProtoTimeType::from(time_type) as i32,
-            time: time.map(Into::into),
-        })
+    let mut time_commands = Vec::new();
+    if let Some(timeline) = timeline {
+        let tl = timeline.name;
+        let name = TimelineName::try_new(&tl)
+            .map_err(|err| ViewerControlError::invalid_argument(err.to_string()))?;
+        time_commands.push(TimeControlCommand::SetActiveTimeline(name));
     }
+    if time.is_some() && play_state == Some(PlayState::Following) {
+        return Err(ViewerControlError::invalid_argument(
+            "`play_state` following moves the cursor to the latest data, so it cannot be combined with a `time`",
+        ));
+    }
+
+    // Apply the seek last: changing the play state can also move the cursor.
+    if let Some(play_state) = play_state {
+        time_commands.push(TimeControlCommand::SetPlayState(play_state));
+    }
+    if let Some(time) = time {
+        time_commands.push(TimeControlCommand::SetTime(TimeReal::from(time)));
+    }
+    Ok((store_id, time_commands))
 }
 
 /// A recording's timelines with their time ranges, as both `get_state` and
@@ -3008,6 +2927,7 @@ mod tests {
     #[cfg(feature = "testing")]
     mod set_time_cursor {
         use re_chunk::{Chunk, RowId, TimePoint, Timeline};
+        use re_protos::viewer_control::v1alpha1::viewer_control_response::Kind as ResponseKind;
 
         use super::locations::{error_code, serve};
         use super::*;
@@ -3020,7 +2940,9 @@ mod tests {
                 let chunk = Chunk::builder("points")
                     .with_archetype(
                         RowId::new(),
-                        TimePoint::STATIC.with(Timeline::new_sequence("frame"), frame),
+                        TimePoint::STATIC
+                            .with(Timeline::log_tick(), frame)
+                            .with(Timeline::new_sequence("frame"), frame),
                         &re_sdk_types::archetypes::Points3D::new([(0.0, 0.0, 0.0)]),
                     )
                     .build()
@@ -3041,6 +2963,149 @@ mod tests {
                 time: time.map(Into::into),
                 play_state: play_state.map(|play_state| play_state as i32),
             })
+        }
+
+        fn response(
+            answer: &super::locations::Answer,
+        ) -> re_protos::viewer_control::v1alpha1::SetTimeCursorResponse {
+            let result = answer
+                .lock()
+                .take()
+                .expect("request answered")
+                .expect("valid cursor request");
+            let Some(ResponseKind::SetTimeCursor(cursor)) = result.kind else {
+                panic!("expected a cursor response");
+            };
+            cursor
+        }
+
+        #[tokio::test]
+        async fn reading_a_recording_without_a_cursor_does_not_create_one() {
+            let mut harness = crate::viewer_test_utils::viewer_harness(&Default::default());
+            let ctx = harness.ctx.clone();
+            let crate::App {
+                store_hub,
+                core: app,
+            } = harness.state_mut();
+            let id = recording(store_hub);
+
+            let read = serve(app, store_hub, &ctx, set_time_cursor(&id, None, None));
+            app.run_pending_system_commands(store_hub, &ctx);
+
+            let cursor = response(&read);
+            assert_eq!(cursor.timeline.unwrap().name, "frame");
+            assert!(cursor.time.is_none());
+            assert!(app.stores.time_control(&id).is_none());
+        }
+
+        /// Before timeline data arrives, a seek sets the position but cannot report a time type.
+        #[tokio::test]
+        async fn pending_seeks_apply_with_or_without_a_reply() {
+            let mut harness = crate::viewer_test_utils::viewer_harness(&Default::default());
+            let ctx = harness.ctx.clone();
+            let crate::App {
+                store_hub,
+                core: app,
+            } = harness.state_mut();
+
+            let id = StoreId::random(StoreKind::Recording, "pending_seek");
+            store_hub.entity_db_entry(&id);
+            let timeline = TimelineName::from("not_loaded");
+
+            let assert_cursor = |answer: &super::locations::Answer, time: i64| {
+                let cursor = response(answer);
+                assert_eq!(cursor.store_id, id.to_string());
+                assert_eq!(cursor.timeline.unwrap().name, timeline.as_str());
+                assert_eq!(cursor.time.unwrap().time, time);
+                assert_eq!(cursor.time_type, ProtoTimeType::Unspecified as i32);
+            };
+
+            let seek = serve(
+                app,
+                store_hub,
+                &ctx,
+                viewer_control_request::Kind::SetTimeCursor(SetTimeCursorRequest {
+                    store_id: Some(id.to_string()),
+                    timeline: Some(timeline.into()),
+                    time: Some(5.into()),
+                    ..Default::default()
+                }),
+            );
+            let read = serve(app, store_hub, &ctx, set_time_cursor(&id, None, None));
+            app.run_pending_system_commands(store_hub, &ctx);
+            assert_cursor(&seek, 5);
+            assert_cursor(&read, 5);
+
+            app.command_sender
+                .send_system(SystemCommand::TimeControlCommands {
+                    store_id: Some(id.clone()),
+                    time_commands: vec![
+                        TimeControlCommand::SetActiveTimeline(timeline),
+                        TimeControlCommand::SetTime(TimeReal::from(8_i64)),
+                    ],
+                    reply: None,
+                });
+            let read = serve(app, store_hub, &ctx, set_time_cursor(&id, None, None));
+            app.run_pending_system_commands(store_hub, &ctx);
+            assert_cursor(&read, 8);
+        }
+
+        /// Each seek sees earlier selections, but later timeline changes must not alter its reply.
+        #[tokio::test]
+        async fn cursor_response_uses_the_selection_at_its_position_in_the_queue() {
+            let mut harness = crate::viewer_test_utils::viewer_harness(&Default::default());
+            let ctx = harness.ctx.clone();
+            let crate::App {
+                store_hub,
+                core: app,
+            } = harness.state_mut();
+            let id = recording(store_hub);
+            let location = ViewerUrl::LocalRecording(id.clone())
+                .sharable_url(None)
+                .unwrap();
+
+            let navigation = serve(
+                app,
+                store_hub,
+                &ctx,
+                viewer_control_request::Kind::SetLocation(SetLocationRequest { location }),
+            );
+            let first = serve(
+                app,
+                store_hub,
+                &ctx,
+                viewer_control_request::Kind::SetTimeCursor(SetTimeCursorRequest {
+                    timeline: Some((*Timeline::new_sequence("frame").name()).into()),
+                    time: Some(2.into()),
+                    ..Default::default()
+                }),
+            );
+            app.command_sender
+                .send_system(SystemCommand::TimeControlCommands {
+                    store_id: Some(id.clone()),
+                    time_commands: vec![TimeControlCommand::SetActiveTimeline(
+                        *Timeline::log_tick().name(),
+                    )],
+                    reply: None,
+                });
+            let second = serve(app, store_hub, &ctx, set_time_cursor(&id, Some(10), None));
+
+            app.run_pending_system_commands(store_hub, &ctx);
+
+            assert!(navigation.lock().take().unwrap().is_ok());
+            let ctrl = app
+                .stores
+                .time_control(&id)
+                .expect("seek created a time control for the selected recording");
+            for (answer, name, time) in [(first, "frame", 2), (second, "log_tick", 10)] {
+                let cursor = response(&answer);
+                assert_eq!(cursor.timeline.unwrap().name, name);
+                assert_eq!(cursor.time.unwrap().time, time);
+                assert_eq!(
+                    ctrl.time_for_timeline(name.into()),
+                    Some(TimeReal::from(time))
+                );
+            }
         }
 
         #[tokio::test]
@@ -3085,6 +3150,7 @@ mod tests {
                 &egui_ctx,
                 set_time_cursor(&store_id, Some(3), Some(ProtoPlayState::Following)),
             );
+            app.run_pending_system_commands(store_hub, &egui_ctx);
             assert_eq!(error_code(&answer), ViewerControlErrorCode::InvalidArgument);
         }
     }

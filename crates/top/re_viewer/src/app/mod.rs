@@ -1377,8 +1377,9 @@ impl AppCore {
         if !time_commands.is_empty() {
             self.command_sender
                 .send_system(SystemCommand::TimeControlCommands {
-                    store_id,
+                    store_id: Some(store_id),
                     time_commands,
+                    reply: None,
                 });
         }
     }

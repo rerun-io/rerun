@@ -1148,10 +1148,8 @@ impl AppCore {
                 RecordingOpenKind::Active => self.stores.time_cursor_for(recording.store_id()),
                 RecordingOpenKind::Preview => self
                     .view_states
-                    .preview_state
-                    .as_ref()
-                    .and_then(|previews| previews.active_preview(recording.store_id()))
-                    .and_then(|preview| preview.time_control.time_cursor()),
+                    .preview_time_control(store_hub, recording.store_id())
+                    .and_then(|cursor| cursor.time_cursor()),
                 RecordingOpenKind::Inactive => None,
             };
             if let Some(redap_uri) = recording.redap_uri() {

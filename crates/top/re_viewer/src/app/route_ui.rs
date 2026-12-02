@@ -341,19 +341,21 @@ impl AppCore {
                         if let Some(redo_time) = redo_time {
                             ctx.command_sender()
                                 .send_system(SystemCommand::TimeControlCommands {
-                                    store_id: blueprint_db.store_id().clone(),
+                                    store_id: Some(blueprint_db.store_id().clone()),
                                     time_commands: vec![
                                         TimeControlCommand::SetPlayState(PlayState::Paused),
                                         TimeControlCommand::SetTime(redo_time.into()),
                                     ],
+                                    reply: None,
                                 });
                         } else {
                             ctx.command_sender()
                                 .send_system(SystemCommand::TimeControlCommands {
-                                    store_id: blueprint_db.store_id().clone(),
+                                    store_id: Some(blueprint_db.store_id().clone()),
                                     time_commands: vec![TimeControlCommand::SetPlayState(
                                         PlayState::Following,
                                     )],
+                                    reply: None,
                                 });
                         }
                     }

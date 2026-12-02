@@ -37,7 +37,7 @@ pub mod viewer_control_request {
         /// their time ranges and its current time cursor, and every view of the current blueprint with
         /// the warnings and errors that view reports.
         ///
-        /// Call this to learn which recording and timeline to drive, and which time values are valid,
+        /// Call this to find the recordings, timelines, and time ranges with data
         /// before moving the time cursor. A view's reports say what failed to visualize.
         ///
         /// Recordings are named by a store id string, `{kind}:{application_id}:{recording_id}`, e.g.
@@ -2321,11 +2321,12 @@ impl ::prost::Name for SetBlueprintResponse {
 /// Request for `SetTimeCursor`.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SetTimeCursorRequest {
-    /// Recording to seek, as `{kind}:{application_id}:{recording_id}`. If omitted, the active
-    /// recording is used.
+    /// Recording or blueprint to seek, as `{kind}:{application_id}:{recording_id}`.
+    /// If omitted, the active recording is used.
     #[prost(string, optional, tag = "1")]
     pub store_id: ::core::option::Option<::prost::alloc::string::String>,
     /// Timeline to seek on. If omitted, the active timeline is used.
+    /// You can seek on a named timeline before its data arrives.
     #[prost(message, optional, tag = "2")]
     pub timeline: ::core::option::Option<super::super::common::v1alpha1::Timeline>,
     /// Time value to seek to: a sequence index for sequence timelines, or nanoseconds for
@@ -2351,14 +2352,14 @@ impl ::prost::Name for SetTimeCursorRequest {
 /// Response for `SetTimeCursor`, echoing back what the request resolved to.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SetTimeCursorResponse {
-    /// The recording the cursor was moved in (resolved from the request, or the active recording),
+    /// The store whose cursor was read or changed,
     /// as `{kind}:{application_id}:{recording_id}`.
     #[prost(string, tag = "1")]
     pub store_id: ::prost::alloc::string::String,
-    /// The timeline the cursor was moved on (resolved from the request, or the active/first timeline).
+    /// The selected timeline after this request, even if data for it has not arrived.
     #[prost(message, optional, tag = "2")]
     pub timeline: ::core::option::Option<super::super::common::v1alpha1::Timeline>,
-    /// Timeline type, e.g. `"timestamp"`, `"duration"`, or `"sequence"`.
+    /// Timeline type, or unspecified if the selected timeline is pending.
     #[prost(enumeration = "super::super::common::v1alpha1::TimeType", tag = "3")]
     pub time_type: i32,
     /// Where the cursor is on the timeline: the requested time, or else its current time.

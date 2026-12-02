@@ -510,8 +510,9 @@ impl TestContext {
         if !commands.is_empty() {
             self.command_sender
                 .send_system(SystemCommand::TimeControlCommands {
-                    store_id,
+                    store_id: Some(store_id),
                     time_commands: commands,
+                    reply: None,
                 });
         }
     }
@@ -887,8 +888,9 @@ impl TestContext {
         if !time_commands.is_empty() {
             self.command_sender
                 .send_system(SystemCommand::TimeControlCommands {
-                    store_id,
+                    store_id: Some(store_id),
                     time_commands,
+                    reply: None,
                 });
         }
     }
@@ -964,7 +966,9 @@ impl TestContext {
                 SystemCommand::TimeControlCommands {
                     store_id,
                     time_commands,
+                    reply: None,
                 } => {
+                    let store_id = store_id.unwrap_or_else(|| self.recording_store_id.clone());
                     self.with_blueprint_ctx(|blueprint_ctx, hub| {
                         let mut time_ctrl = self.time_ctrl.write();
                         let entity_db = hub
@@ -992,6 +996,7 @@ impl TestContext {
                 | SystemCommand::CloseApp(_)
                 | SystemCommand::CloseRecordingOrTable(_)
                 | SystemCommand::AddReceiver { .. }
+                | SystemCommand::TimeControlCommands { reply: Some(_), .. }
                 | SystemCommand::ResetViewer
                 | SystemCommand::SetRoute(_)
                 | SystemCommand::OpenSettings
