@@ -172,9 +172,8 @@ impl CatalogClient {
     /// its data, and keeps the name stored for it. Logs a warning once per process when the
     /// registered blueprint has no name.
     ///
-    /// On a server that doesn't store blueprint names, `name` and `kind` are ignored with a
-    /// warning, and the returned blueprint has no name or kind, the same as in
-    /// [`Self::get_blueprints`].
+    /// On a server without segment properties, registration without a name fails after registering
+    /// the blueprint. Registration with a name ignores the name and kind with a warning.
     #[tracing::instrument(level = "info", skip_all)]
     pub async fn register_blueprint(
         &self,
@@ -205,38 +204,15 @@ impl CatalogClient {
                     timeout,
                 )
                 .await?;
-            let mut properties = self
-                .blueprint_properties(blueprint_dataset, vec![segment_id.clone()])
-                .await?;
-            let stored = properties.remove(&segment_id);
-
-            // Segment properties outlive unregistering, so a new blueprint can come with the name
-            // of an earlier registration of the same segment.
-            let clear_name = !existing.contains(&segment_id);
-
-            let properties = match self
-                .write_unnamed_blueprint_properties(
+            // Segment properties outlive unregistering, so clear a previous registration's name.
+            let properties = self
+                .set_unnamed_blueprint_kind(
                     blueprint_dataset,
                     segment_id.clone(),
-                    stored.as_ref(),
-                    clear_name,
+                    !existing.contains(&segment_id),
                     kind,
                 )
-                .await
-            {
-                Ok(properties) => Some(properties),
-
-                Err(err) if err.kind == ApiErrorKind::Unimplemented => {
-                    if kind != BlueprintKind::default() {
-                        re_log::warn!(
-                            "The server doesn't store blueprint properties, so the blueprint kind is ignored"
-                        );
-                    }
-                    stored.map(|(properties, _)| properties)
-                }
-
-                Err(err) => return Err(err),
-            };
+                .await?;
 
             let manifest = self
                 .scan_manifest(
@@ -245,7 +221,7 @@ impl CatalogClient {
                 )
                 .await?;
             let blueprint =
-                RegisteredBlueprint::from_properties(segment_id, properties.as_ref(), &manifest);
+                RegisteredBlueprint::from_properties(segment_id, Some(&properties), &manifest);
 
             if blueprint.name.is_none() {
                 warn_unnamed_blueprint();
@@ -489,6 +465,34 @@ impl CatalogClient {
         ))
     }
 
+    /// Mark a registered blueprint as a recording blueprint, and name it if `name` is `Some`.
+    /// Without a `name`, the blueprint keeps its stored name.
+    pub async fn mark_recording_blueprint(
+        &self,
+        blueprint_dataset: EntryId,
+        segment_id: SegmentId,
+        name: Option<&BlueprintName>,
+    ) -> ApiResult {
+        if let Some(name) = name {
+            self.write_blueprint_properties(
+                blueprint_dataset,
+                segment_id,
+                name,
+                Some(BlueprintKind::Recording),
+            )
+            .await?;
+        } else {
+            self.set_unnamed_blueprint_kind(
+                blueprint_dataset,
+                segment_id,
+                false,
+                BlueprintKind::Recording,
+            )
+            .await?;
+        }
+        Ok(())
+    }
+
     /// Name a blueprint like [`Self::set_blueprint_name`], and set its kind if `kind` is `Some`.
     /// The other stored properties of the blueprint stay the same.
     ///
@@ -555,23 +559,21 @@ impl CatalogClient {
         Ok(properties)
     }
 
-    /// Set the kind of a blueprint without naming it, and clear its stored name if `clear_name`.
-    /// The other stored properties of the blueprint stay the same.
-    ///
-    /// `stored` are the blueprint's stored properties and their revision, if it has any. Fails
-    /// with `FailedPrecondition` if the stored properties changed since they were read.
-    ///
-    /// Returns the properties written for the blueprint.
-    async fn write_unnamed_blueprint_properties(
+    /// Set the kind and optionally clear a previous registration's name. Other properties are preserved.
+    async fn set_unnamed_blueprint_kind(
         &self,
         blueprint_dataset: EntryId,
         segment_id: SegmentId,
-        stored: Option<&(RecordBatch, u64)>,
         clear_name: bool,
         kind: BlueprintKind,
     ) -> ApiResult<RecordBatch> {
-        let revision = stored.map_or(0, |(_, revision)| *revision);
-        let properties = with_blueprint_kind(stored.map(|(batch, _)| batch), kind)
+        let mut properties = self
+            .blueprint_properties(blueprint_dataset, vec![segment_id.clone()])
+            .await?;
+        let stored = properties.remove(&segment_id);
+
+        let revision = stored.as_ref().map_or(0, |(_, revision)| *revision);
+        let properties = with_blueprint_kind(stored.as_ref().map(|(batch, _)| batch), kind)
             .and_then(|properties| {
                 if clear_name {
                     without_blueprint_name(&properties)
@@ -590,7 +592,6 @@ impl CatalogClient {
         self.set_segment_properties(blueprint_dataset, segment_id, &properties, Some(revision))
             .await
             .map_err(|err| names_unsupported_error(self.origin(), err))?;
-
         Ok(properties)
     }
 

@@ -32,7 +32,7 @@ def test_storage_location_descriptors() -> None:
     }
     client = CatalogClient._from_internal(internal)
 
-    locations = client._get_storage_locations()
+    locations = client.get_storage_locations()
     assert locations == StorageLocations(
         locations=[
             StorageLocation("robot-storage-eu", "Read-only storage", "eu-west-1", "eu-bucket", "recordings", True),
@@ -60,7 +60,7 @@ def test_local_storage_path_is_preserved(path: str) -> None:
         ],
         "default_alias": "default",
     }
-    locations = CatalogClient._from_internal(internal)._get_storage_locations()
+    locations = CatalogClient._from_internal(internal).get_storage_locations()
     assert locations.locations[0].bucket_name == path
 
 

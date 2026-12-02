@@ -28,6 +28,7 @@ def recording_file(tmp_path: Path) -> tuple[Path, str]:
         recording.save(path)
         recording.set_time("step", sequence=0)
         recording.log("value", rr.Scalars(42.0))
+        recording.send_property("episode", rr.AnyValues(split="train"))
     return path, recording_id
 
 
@@ -41,7 +42,7 @@ def test_named_storage_location(
         pytest.skip("requires a writable non-default --write-storage-location")
 
     client = entry_factory.client
-    default = client._get_storage_locations().default_alias
+    default = client.get_storage_locations().default_alias
     assert default != alias
     path, recording_id = recording_file
     key = f"staging/{uuid4().hex}/staged.rrd"
@@ -54,10 +55,13 @@ def test_named_storage_location(
 
     dataset = entry_factory.create_dataset("written")
     prefix = f"writes/{uuid4().hex}"
-    result = dataset._write_segments(path.read_bytes(), storage_prefix=prefix, storage_location=alias).wait(
+    result = dataset.write_segments(path.read_bytes(), storage_prefix=prefix, storage_location=alias).wait(
         timeout_secs=30
     )
     assert result.segment_ids == [recording_id]
+    assert result.storage_location == alias
+    splits = dataset.segment_table().select("property:episode:split").to_arrow_table().column(0)
+    assert splits.to_pylist() == [["train"]]
     if local:
         storage = request.getfixturevalue("local_storage")
         assert uri == (storage[alias] / key).as_uri()
@@ -65,6 +69,9 @@ def test_named_storage_location(
         assert result.storage_url == written.as_uri()
         assert written.read_bytes() == path.read_bytes()
         assert not (storage[default] / prefix).exists()
+
+    default_result = entry_factory.create_dataset("default-write").write_segments(path).wait(timeout_secs=30)
+    assert default_result.storage_location == default
 
 
 @pytest.mark.requires_write_access_grants

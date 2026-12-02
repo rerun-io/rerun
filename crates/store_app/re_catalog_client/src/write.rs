@@ -28,6 +28,10 @@ pub struct WriteHandle {
     /// The uploaded object's URL, retained even if no new segments are registered.
     pub storage_url: url::Url,
 
+    /// Alias confirmed by the upload grant, if the server reports one.
+    // TODO(RR-6379): Require an alias once deployments without keychains are retired.
+    pub storage_location: Option<StorageLocationAlias>,
+
     registration: RegistrationHandle,
 }
 
@@ -437,8 +441,8 @@ impl CatalogClient {
             is_prefix: false,
             layer,
             kind: DataSourceKind::Rrd,
-            storage_location,
             object_store_config: None,
+            storage_location: storage_location.clone(),
             store_id: None,
             segment_id_override: segment_id,
         };
@@ -449,6 +453,7 @@ impl CatalogClient {
         Ok(WriteHandle {
             dataset_id,
             storage_url: staged_url,
+            storage_location,
             registration,
         })
     }

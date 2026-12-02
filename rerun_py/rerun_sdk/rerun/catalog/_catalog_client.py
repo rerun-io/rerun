@@ -193,8 +193,8 @@ class CatalogClient:
         return self._internal.url
 
     @with_tracing("CatalogClient.get_storage_locations")
-    def _get_storage_locations(self) -> StorageLocations:
-        """List storage locations, sorted by alias."""
+    def get_storage_locations(self) -> StorageLocations:
+        """List storage locations by alias, including the default and which locations are read-only."""
         raw = self._internal.get_storage_locations()
         return StorageLocations(
             locations=[StorageLocation(**location) for location in raw["locations"]],
@@ -246,21 +246,17 @@ class CatalogClient:
     # - Upload sources of unknown length with multipart; S3 rejects chunked PUT bodies.
     # - Bound read-ahead/retry buffers; hold the GIL only for Python reads.
     # - Keep multipart handling in Rust and return only after completion.
+    # TODO(RR-6379): Remove the optional return alias once all supported servers name their default location.
     @with_tracing("CatalogClient.stage")
     def stage(
         self, source: str | os.PathLike[str] | bytes, *, key: str, storage_location: str | None = None
     ) -> tuple[str, str | None]:
         """
-        Upload one object to the catalog's storage and return its storage URL and resolved location alias.
+        Upload a file without registering it in a dataset.
 
-        !!! note
-            ⚠️ This API is experimental and may change in future versions! ⚠️
-
-        This call blocks until the upload succeeds.
-        It does not validate recording contents, create a dataset, or register the object.
-        Pass the returned URL to [`DatasetEntry.register`][rerun.catalog.DatasetEntry.register] to register it separately.
-        Registration does not move or consume the object, and a failed registration does not remove it.
-        Staging does not provide automatic cleanup.
+        This call waits for the upload but does not validate the file's contents.
+        To register the file later, pass the returned URL and alias to [`DatasetEntry.register`][rerun.catalog.DatasetEntry.register].
+        The uploaded file stays in storage even if registration fails.
 
         Parameters
         ----------
@@ -272,13 +268,12 @@ class CatalogClient:
             Existing objects cannot be overwritten.
             Use a unique key for each upload.
         storage_location:
-            Destination alias. If omitted, the server uses its default storage location.
+            Alias of the writable location to upload to. Omit it to use the server default.
 
         Returns
         -------
         tuple[str, str | None]
-            The credential-free storage URL and the alias used for the upload.
-            If you omit `storage_location`, this is the alias of the server default.
+            The storage URL (without credentials) and the alias used for the upload.
 
         Raises
         ------

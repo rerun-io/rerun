@@ -56,7 +56,7 @@ def test_server_storage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
 def test_default_storage_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     with Server(host="127.0.0.1") as server:
-        locations = server.client()._get_storage_locations()
+        locations = server.client().get_storage_locations()
         default = next(location for location in locations.locations if location.alias == locations.default_alias)
         assert Path(default.bucket_name) == tmp_path.resolve() / "data" / "rerun" / "default_storage"
 

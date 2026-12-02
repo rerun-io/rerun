@@ -98,8 +98,7 @@ impl CatalogClient {
     /// and resolved storage alias after upload.
     ///
     /// An explicit alias selects the destination; staging never falls back to another location.
-    /// If omitted, staging uses the server default and returns its alias when reported.
-    /// Rerun DB requires a keychain and a writable selected location.
+    /// If omitted, staging uses the server's default location.
     // TODO(RR-6379): Require the alias once deployments without keychains are retired.
     #[tracing::instrument(level = "info", skip_all)]
     pub async fn stage(

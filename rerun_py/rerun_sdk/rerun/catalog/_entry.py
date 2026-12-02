@@ -38,6 +38,7 @@ _BatchesType: TypeAlias = (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from datetime import datetime, timedelta
     from typing import BinaryIO
 
@@ -307,7 +308,6 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         """Return the Arrow schema of the data contained in the dataset."""
         return self.schema().to_arrow()
 
-    # TODO(RR-5888): Upload and register a local blueprint in one call through a public `write_blueprint`.
     @overload
     def register_blueprint(
         self,
@@ -353,7 +353,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         Registering the same .rbl again replaces it, renames it to `name` if `name` is given and differs, and makes it a recording blueprint.
         See [`RegisteredBlueprint.name`][rerun.catalog.RegisteredBlueprint.name] for how names work.
 
-        The URI is read by the server; this method does not upload a local file.
+        The server reads the URI. To upload a local file instead, use [`write_blueprint()`][rerun.catalog.DatasetEntry.write_blueprint].
 
         The associated blueprint dataset is owned by this dataset for lifecycle purposes.
         Deleting this dataset also deletes the associated blueprint dataset and its storage.
@@ -534,6 +534,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         """
         Register an existing .rrd visible to the server as an asset.
 
+        To upload a local file instead, use [`write_asset()`][rerun.catalog.DatasetEntry.write_asset].
         Asset datasets hold a small set of static blobs shared across a dataset's segments,
         so they are kept deliberately small. The server enforces a few limits on the .rrd you register:
 
@@ -577,14 +578,8 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         """
         storage_location = _resolve_storage_location(storage_location, object_store_config)
 
+        self._internal._ensure_asset_dataset()
         asset_dataset = self.asset_dataset()
-
-        if asset_dataset is None:
-            # Datasets created before asset datasets were introduced don't have one until their
-            # entry is next updated, so ask the server to create it.
-            self._internal._ensure_asset_dataset()
-            asset_dataset = self.asset_dataset()
-
         if asset_dataset is None:
             raise LookupError("an asset dataset is not configured for this dataset")
 
@@ -927,33 +922,49 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
 
         return self._internal.segment_url(segment_id, timeline, start, end)
 
-    # TODO(RR-6283): Allow selecting an arbitrary recording from the RRD.
-    @with_tracing("DatasetEntry._write_segments")
-    def _write_segments(
+    # TODO(RR-6468): Revisit the one-recording-per-file advice when both servers use the first recording.
+    # TODO(RR-6283): Document how to select a recording once the SDK supports it.
+    @with_tracing("DatasetEntry.write_segments")
+    def write_segments(
         self,
         source: str | Path | bytes | bytearray | memoryview | BinaryIO | Iterable[bytes],
-        storage_prefix: str | None = None,
         *,
+        storage_prefix: str | None = None,
         storage_location: str | None = None,
         layer_name: str = "base",
         segment_id: str | None = None,
         on_duplicate: OnDuplicateSegmentLayer = OnDuplicateSegmentLayer.ERROR,
     ) -> WriteOperation:
         """
-        Upload a complete RRD and register its first recording.
+        Upload an RRD and register its first recording as a dataset segment.
 
-        Experimental API. Only the first recording in the RRD is registered.
-        It is registered as `segment_id` when set, and under its recording ID otherwise;
-        selecting another recording is not yet supported.
-        Setting `segment_id` requires a server running Rerun 0.44 or Rerun DB 0.21 or later; with older servers,
-        the call fails before uploading.
-        Duplicate handling follows `register()`.
-        `storage_prefix` is relative to `storage_location`, or to the server default if omitted.
-        An invalid `storage_prefix` raises `ValueError` immediately.
+        [`register()`][rerun.catalog.DatasetEntry.register] explains how each server handles multi-recording files.
 
-        Keep files unchanged until the operation finishes.
-        Readers are consumed synchronously from their current position and are not closed.
-        Call `wait()` on the returned operation to confirm registration or raise the failure.
+        Parameters
+        ----------
+        source:
+            A local path, file contents, a binary reader, or an iterable of byte chunks.
+            Keep a file passed by path unchanged until the write finishes. Readers and iterables are read
+            into memory before this call returns. Readers start at their current position and are not closed.
+
+        storage_prefix:
+            Optional prefix for the generated file name, such as `"robot-01/runs"`, relative to the storage location.
+
+        storage_location:
+            Alias of the writable location to upload to. Omit it to use the server default.
+
+        layer_name:
+            Layer to register the recording in. Defaults to `"base"`.
+
+        segment_id:
+            Use this segment ID instead of the recording ID. If the server does not support this option,
+            the write fails before upload. See [`register()`][rerun.catalog.DatasetEntry.register] for file
+            requirements and which SDKs and Viewers can read a dataset that uses this option.
+
+        on_duplicate:
+            What to do if the segment already has this layer. As in [`register()`][rerun.catalog.DatasetEntry.register],
+            the default is `OnDuplicateSegmentLayer.ERROR`. Call `wait()` to see whether registration succeeded.
+
         """
         return self._write_recording(
             source,
@@ -965,29 +976,64 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
             segment_id=segment_id,
         )
 
-    @with_tracing("DatasetEntry._write_blueprint")
-    def _write_blueprint(
+    @with_tracing("DatasetEntry.write_blueprint")
+    def write_blueprint(
         self,
         source: str | Path | bytes | bytearray | memoryview | BinaryIO | Iterable[bytes],
-        storage_prefix: str | None = None,
         *,
+        storage_prefix: str | None = None,
+        name: str | None = None,
+        set_default: bool = False,
         storage_location: str | None = None,
         layer_name: str = "base",
         on_duplicate: OnDuplicateSegmentLayer = OnDuplicateSegmentLayer.ERROR,
     ) -> WriteOperation:
         """
-        Upload a complete RBL and register its first recording in the associated blueprint dataset.
+        Upload an RBL to the associated blueprint dataset.
 
-        Experimental API. The recording ID becomes the blueprint's segment ID.
-        This does not change the dataset's default blueprints.
-        `storage_prefix` is relative to `storage_location`, or to the server default if omitted.
-        An invalid `storage_prefix` raises `ValueError` immediately.
-        Duplicate handling follows `register()`.
+        Use one blueprint per file. Its recording ID becomes its segment ID.
+        Call `wait()` to mark the blueprint as a recording blueprint and apply the name or default.
 
-        Keep files unchanged until the operation finishes.
-        Readers are consumed synchronously from their current position and are not closed.
-        Call `wait()` on the returned operation to confirm registration or raise the failure.
+        Parameters
+        ----------
+        source:
+            A local path, file contents, a binary reader, or an iterable of byte chunks.
+            Keep a file passed by path unchanged until the write finishes. Readers and iterables are read
+            into memory before this call returns. Readers start at their current position and are not closed.
+
+        storage_prefix:
+            Optional prefix for the generated file name, such as `"robot-01/runs"`, relative to the storage location.
+
+        name:
+            Name to assign after registration. Requires exactly one registered blueprint.
+
+        set_default:
+            Make this the default layout for recordings. Requires exactly one registered blueprint.
+            Unlike [`register_blueprint()`][rerun.catalog.DatasetEntry.register_blueprint], this leaves the default
+            unchanged unless you pass `set_default=True`.
+
+        storage_location:
+            Alias of the writable location to upload to. Omit it to use the server default.
+
+        layer_name:
+            Layer to register the blueprint in. Defaults to `"base"`.
+
+        on_duplicate:
+            What to do if the segment already has this layer. As in [`register()`][rerun.catalog.DatasetEntry.register],
+            the default is `OnDuplicateSegmentLayer.ERROR`. Call `wait()` to see whether registration succeeded.
+
         """
+
+        # TODO(RR-6578): Set the kind, name and default as part of the write instead of in `wait()`.
+        def configure(segment_ids: list[str]) -> None:
+            if (name is not None or set_default) and len(segment_ids) != 1:
+                raise ValueError("Naming or selecting a default requires exactly one registered blueprint")
+            blueprint_dataset = self._require_blueprint_dataset()
+            for blueprint_id in segment_ids:
+                blueprint_dataset._internal.mark_recording_blueprint(blueprint_id, name)
+            if set_default:
+                self._internal.set_default_blueprint(segment_ids[0], kind="recording")
+
         return self._write_recording(
             source,
             storage_prefix,
@@ -995,32 +1041,75 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
             storage_location=storage_location,
             layer_name=layer_name,
             on_duplicate=on_duplicate,
+            configure=configure,
         )
 
-    @with_tracing("DatasetEntry._write_asset")
-    def _write_asset(
+    @with_tracing("DatasetEntry.write_asset")
+    def write_asset(
         self,
         source: str | Path | bytes | bytearray | memoryview | BinaryIO | Iterable[bytes],
-        storage_prefix: str | None = None,
         *,
+        storage_prefix: str | None = None,
+        mode: Literal["opt_out", "opt_in"] | None = None,
+        segments: Sequence[str] | None = None,
         storage_location: str | None = None,
         layer_name: str = "base",
         on_duplicate: OnDuplicateSegmentLayer = OnDuplicateSegmentLayer.ERROR,
     ) -> WriteOperation:
         """
-        Upload a complete RRD and register its first recording in the associated asset dataset.
+        Upload an RRD to the associated asset dataset.
 
-        Experimental API. The recording ID becomes the asset's segment ID.
-        This preserves existing asset coverage; new assets apply to every segment.
-        The server enforces the same static-data and size limits as `register_asset()`.
-        `storage_prefix` is relative to `storage_location`, or to the server default if omitted.
-        An invalid `storage_prefix` raises `ValueError` immediately.
-        Duplicate handling follows `register()`.
+        Use one asset recording per file. Its recording ID becomes its segment ID.
+        Call `wait()` to apply the requested coverage after registration. Until then, a new asset applies to all segments.
+        See [`register_asset()`][rerun.catalog.DatasetEntry.register_asset] for the static-data and size limits.
 
-        Keep files unchanged until the operation finishes.
-        Readers are consumed synchronously from their current position and are not closed.
-        Call `wait()` on the returned operation to confirm registration or raise the failure.
+        Parameters
+        ----------
+        source:
+            A local path, file contents, a binary reader, or an iterable of byte chunks.
+            Keep a file passed by path unchanged until the write finishes. Readers and iterables are read
+            into memory before this call returns. Readers start at their current position and are not closed.
+
+        storage_prefix:
+            Optional prefix for the generated file name, such as `"robot-01/runs"`, relative to the storage location.
+
+        mode:
+            `"opt_out"` applies the asset to every segment except those in `segments`.
+            `"opt_in"` applies it only to the segments in `segments`.
+            If both `mode` and `segments` are omitted, existing coverage is preserved; new assets apply to every segment.
+
+        segments:
+            Segment IDs to include or exclude. With `mode` but no `segments`, the list is empty.
+            With `segments` but no `mode`, the listed segments are excluded.
+
+        storage_location:
+            Alias of the writable location to upload to. Omit it to use the server default.
+
+        layer_name:
+            Layer to register the asset in. Defaults to `"base"`.
+
+        on_duplicate:
+            What to do if the segment already has this layer. As in [`register()`][rerun.catalog.DatasetEntry.register],
+            the default is `OnDuplicateSegmentLayer.ERROR`. Call `wait()` to see whether registration succeeded.
+
         """
+        if mode is not None and mode not in _ASSET_MODE_STR:
+            raise ValueError(f"Invalid asset coverage mode: {mode!r}")
+        if isinstance(segments, str):
+            raise TypeError("segments must be a sequence of segment IDs, not a string")
+        coverage_segments = list(segments) if segments is not None else []
+        self._internal._ensure_asset_dataset()
+
+        # TODO(RR-6578): Set the coverage as part of the write instead of in `wait()`.
+        def configure(segment_ids: list[str]) -> None:
+            asset_dataset = self.asset_dataset()
+            if asset_dataset is None:
+                raise LookupError("an asset dataset is not configured for this dataset")
+            for asset_id in segment_ids:
+                asset_dataset._write_asset_property(
+                    asset_id, mode=_ASSET_MODE_STR[mode or "opt_out"], segments=coverage_segments
+                )
+
         return self._write_recording(
             source,
             storage_prefix,
@@ -1028,6 +1117,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
             storage_location=storage_location,
             layer_name=layer_name,
             on_duplicate=on_duplicate,
+            configure=configure if mode is not None or segments is not None else None,
         )
 
     def _write_recording(
@@ -1040,6 +1130,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         layer_name: str,
         on_duplicate: OnDuplicateSegmentLayer,
         segment_id: str | None = None,
+        configure: Callable[[list[str]], None] | None = None,
     ) -> WriteOperation:
         from ._write_operation import WriteOperation
 
@@ -1047,7 +1138,8 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
             return WriteOperation(
                 self._internal.write_path(
                     str(source), storage_prefix, kind, layer_name, on_duplicate, segment_id, storage_location
-                )
+                ),
+                configure,
             )
         elif isinstance(source, (bytes, bytearray, memoryview)):
             data = bytes(source)
@@ -1061,10 +1153,10 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         return WriteOperation(
             self._internal.write_bytes(
                 data, storage_prefix, kind, layer_name, on_duplicate, segment_id, storage_location
-            )
+            ),
+            configure,
         )
 
-    # TODO(RR-6283): Allow selecting an arbitrary recording from each RRD.
     @overload
     def register(
         self,
@@ -1089,6 +1181,8 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         object_store_config: str | None,
     ) -> RegistrationOperation: ...
 
+    # TODO(RR-6468): Update the multi-recording and segment_id docs when both servers register the first recording.
+    # TODO(RR-6283): Document how to select a recording once the SDK supports it.
     @with_tracing("DatasetEntry.register")
     def register(
         self,
@@ -1102,14 +1196,13 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         object_store_config: str | None = None,
     ) -> RegistrationOperation:
         """
-        Register RRD URIs to the dataset and return a handle to track progress.
+        Register recordings from URIs the server can read.
 
-        This method initiates the registration of recordings to the dataset, and returns
-        a handle that can be used to wait for completion or iterate over results.
+        To upload a local file instead, use [`write_segments()`][rerun.catalog.DatasetEntry.write_segments].
 
-        Only the first recording store in each RRD is registered.
-        Selecting another recording store is not yet supported.
-        Its recording ID becomes the segment ID, unless `segment_id` names another one.
+        A recording's ID becomes its segment ID unless you pass `segment_id`.
+        If a file contains several recordings, the server registers the first.
+        You cannot choose a recording within the file by passing `segment_id`.
 
         Prefer batching many URIs into a single `register` call rather than calling
         `register` repeatedly in a loop, which is much slower.
@@ -1126,12 +1219,11 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
             Defaults to `"base"`.
 
         segment_id:
-            The segment ID each recording is registered as, instead of its recording ID.
-            Must match the length of `recording_uri`.
+            One segment ID per URI, in the same order.
             The same recording may be registered under several segment IDs, for example to add one layer to many
             segments.
-            Requires a server running Rerun 0.44 or Rerun DB 0.21 or later; with older servers, this call fails.
-            Once a dataset has such a segment, the server refuses to serve its data to SDKs and viewers older than 0.44.
+            Requires Rerun server 0.44 or Rerun DB 0.21 or later. If you use this option, SDKs and Viewers
+            older than 0.44 can no longer read the dataset.
 
         on_duplicate:
             How to handle a segment layer that already exists in the dataset.
@@ -2207,7 +2299,7 @@ class TableEntry(Entry[TableEntryInternal]):
 
         return self.reader().schema()
 
-    # TODO(RR-5888): Upload and register a local blueprint in one call through a public `write_blueprint`.
+    # TODO(RR-6587): Upload and register a local table blueprint in one call.
     @overload
     def register_blueprint(
         self,

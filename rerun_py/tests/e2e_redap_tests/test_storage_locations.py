@@ -15,7 +15,7 @@ def test_storage_location_discovery(request: pytest.FixtureRequest) -> None:
         pytest.skip("requires Rerun DB with the storage-keychain fixture mounted")
 
     catalog_client: CatalogClient = request.getfixturevalue("catalog_client")
-    locations = catalog_client._get_storage_locations()
+    locations = catalog_client.get_storage_locations()
     aliases = [location.alias for location in locations.locations]
     assert aliases == sorted(set(aliases))
     assert locations.default_alias in aliases

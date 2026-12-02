@@ -450,6 +450,29 @@ impl PyDatasetEntryInternal {
         Ok(blueprint_fields(blueprint))
     }
 
+    /// Mark a registered blueprint as a recording blueprint, and name it if `name` is `Some`.
+    fn mark_recording_blueprint(
+        &self,
+        py: Python<'_>,
+        segment_id: String,
+        name: Option<String>,
+    ) -> PyResult<()> {
+        let name = name
+            .map(BlueprintName::try_new)
+            .transpose()
+            .map_err(to_py_err)?;
+        let connection = self.client.borrow(py).connection().clone();
+        wait_for_future(
+            py,
+            connection.inner().mark_recording_blueprint(
+                self.entry_details.id,
+                SegmentId::from(segment_id),
+                name.as_ref(),
+            ),
+        )
+        .map_err(to_py_err)
+    }
+
     /// Register a blueprint, with this dataset as the blueprint dataset, and return the
     /// registered blueprint.
     ///
