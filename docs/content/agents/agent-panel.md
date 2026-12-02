@@ -2,7 +2,7 @@
 title: Agent panel
 order: 200
 description: Chat with a recording in the Rerun Viewer using a coding agent or a model provider
-keywords: agent, AI, LLM, Claude, Codex, agent panel
+keywords: agent, AI, LLM, Claude, Codex, Gemini, Antigravity, agent panel
 ---
 
 You can work with a recording by chatting in the Rerun Viewer.
@@ -20,7 +20,10 @@ Click the agent button in the top right of the Viewer to open the experimental c
 
 [Watch the agent investigate the recordings](https://static.rerun.io/f28ec42d7e0f6423ee585b343fcf9b0d9321567a_agent_panel_find_anomalies.mp4).
 
-The native Viewer can run an installed coding agent. It supports Claude Code, Codex, Gemini CLI, GitHub Copilot CLI, OpenCode, Goose, and Cursor CLI. Claude Code and Codex also need Node.js installed, because the panel starts their [Agent Client Protocol](https://agentclientprotocol.com) adapters with `npx`.
+The native Viewer can run an installed coding agent.
+It supports Claude Code, Codex, Antigravity CLI, GitHub Copilot CLI, OpenCode, Goose, and Cursor CLI.
+Claude Code and Codex also need Node.js installed, because the panel starts their [Agent Client Protocol](https://agentclientprotocol.com) adapters with `npx`.
+Install and sign in to your agent in a terminal before you use it in the panel; if you already use the agent, you probably did this already.
 
 The panel connects your agent to Rerun’s tools and [skills](skills.md). The agent can edit files and run code. The panel defaults to auto mode for Claude Code and agent mode for Codex. You can change the mode in the panel.
 

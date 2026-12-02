@@ -40,7 +40,7 @@ const WINDOW_SIZE: [f32; 2] = [700.0, 900.0];
 #[derive(Parser)]
 #[command(about = "Chat with a coding agent from an egui window")]
 struct Args {
-    /// Which agent to use: a profile id (claude, codex, gemini, copilot, opencode, goose, cursor),
+    /// Which agent to use: a profile id (claude, codex, antigravity, copilot, opencode, goose, cursor),
     /// `anthropic-api` or `openai-api` to call that API directly with the key from the
     /// environment, or a custom command line such as `my-agent --acp`.
     #[arg(long)]
