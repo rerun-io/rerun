@@ -63,7 +63,7 @@ catalog = [
 # Caps only pyarrow, so it never conflicts with the extras that require numpy 2.
 numpy1 = ["pyarrow>=18.0.0,<26"]
 
-# PyTorch `Dataset` for a catalog server.
+# PyTorch `Dataset` for a Rerun DB server.
 dataloader = [
   "numpy>=2", # Only the core SDK supports numpy 1.
   "torch>=2.11",

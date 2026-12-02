@@ -37,7 +37,7 @@ https://github.com/user-attachments/assets/31f4a598-ee72-43c8-b946-89583d529127
   - [Catalog tools in the MCP server](https://rerun.io/docs/changelog/changeset-0-44#catalog-tools-in-the-mcp-server): [`rerun mcp`](https://rerun.io/docs/viewer/extend/mcp#reading-a-catalog) can list and query datasets with SQL, with or without a Viewer
   - [Catalog write tools in the MCP server](https://rerun.io/docs/changelog/changeset-0-44#catalog-write-tools-in-the-mcp-server): agents can [create datasets and upload or register recordings](https://rerun.io/docs/viewer/extend/mcp#changing-a-catalog), asking you before each change
   - [Discover available view types via MCP](https://rerun.io/docs/changelog/changeset-0-44#discover-available-view-types-via-mcp) with `viewer_list_view_types`
-- [Shared list of catalog servers](https://rerun.io/docs/changelog/changeset-0-44#shared-list-of-catalog-servers) for the Viewer, the CLI ([`rerun servers`](https://rerun.io/docs/reference/cli#rerun-servers)), and `rerun mcp`
+- [Shared list of Rerun DB servers](https://rerun.io/docs/changelog/changeset-0-44#shared-list-of-rerun-db-servers) for the Viewer, the CLI ([`rerun servers`](https://rerun.io/docs/reference/cli#rerun-servers)), and `rerun mcp`
 - [Import MuJoCo (MJCF) models](https://rerun.io/docs/changelog/changeset-0-44#import-mujoco-mjcf-models) from `.mjcf` and `.xml` files, animated with [`MjcfTree`](https://rerun.io/docs/logging-and-ingestion/import/mjcf)
 - [Register a recording under any segment ID](https://rerun.io/docs/changelog/changeset-0-44#register-a-recording-under-any-segment-id) with [`DatasetEntry.register(…, segment_id=…)`](https://rerun.io/docs/query-and-transform/catalog/layers#how-can-i-register-a-recording-under-another-segment-id)
 - [Stream dataset selections as Arrow batches](https://rerun.io/docs/changelog/changeset-0-44#stream-dataset-selections-as-arrow-batches) with [`DatasetSelection.read_arrow()`](https://rerun.io/docs/query-and-transform/catalog/get-data-out#streaming-arrow-batches)
@@ -124,7 +124,7 @@ https://github.com/user-attachments/assets/31f4a598-ee72-43c8-b946-89583d529127
 - Serve agent toolboxes over [MCP](https://rerun.io/docs/viewer/extend/mcp), starting with the catalog tools [c1289b4](https://github.com/rerun-io/rerun/commit/c1289b42089bf37809347fdf6e4220a81aa13d01)
 - Add SQL and dataset queries to the [MCP catalog tools](https://rerun.io/docs/viewer/extend/mcp#reading-a-catalog) [3e648b6](https://github.com/rerun-io/rerun/commit/3e648b6353efd98e31148c98563e169bb2793eb6)
 - Add [catalog write tools](https://rerun.io/docs/viewer/extend/mcp#changing-a-catalog) to the MCP server [d65b3b4](https://github.com/rerun-io/rerun/commit/d65b3b431df1fb9ac371b8289e271e4e492f96c9)
-- Share the catalog server list with the CLI and [rerun mcp](https://rerun.io/docs/reference/cli#rerun-mcp) [1cd96b3](https://github.com/rerun-io/rerun/commit/1cd96b3dacd18f260260dfe6aa5448bf3acd9215)
+- Share the Rerun DB server list with the CLI and [rerun mcp](https://rerun.io/docs/reference/cli#rerun-mcp) [1cd96b3](https://github.com/rerun-io/rerun/commit/1cd96b3dacd18f260260dfe6aa5448bf3acd9215)
 
 #### 📈 Analytics
 - Try to make [web viewer](https://rerun.io/docs/changelog/changeset-0-44#the-rerun-ioweb-viewer-npm-package-sends-usage-data-by-default) more similar to native viewer around analytics support [d35ff00](https://github.com/rerun-io/rerun/commit/d35ff009a018a4523b9e454d680c0aa1d44c5ad5)
@@ -1108,7 +1108,7 @@ These may change in future releases, and unstable types may not stay backwards c
 - Fix missing button hover effect in light mode [fe43242](https://github.com/rerun-io/rerun/commit/fe432428780665bb8a91d8f44679abac7a9bed41)
 
 #### 🌁 Viewer improvements
-- Add experimental Viewer catalog server [d945e0e](https://github.com/rerun-io/rerun/commit/d945e0e88770b81a988b8060b106f9acaa1f4ee6)
+- Add experimental Viewer Rerun DB server [d945e0e](https://github.com/rerun-io/rerun/commit/d945e0e88770b81a988b8060b106f9acaa1f4ee6)
 - Add `:<port>` suffix to remote servers (except for HTTPS on 443) [823af63](https://github.com/rerun-io/rerun/commit/823af633c1ce1e5ed1206a85ea67167b4c87919e)
 - State timeline supports link-to-global time range [e1c89e7](https://github.com/rerun-io/rerun/commit/e1c89e7fdad6419d8ec8a3776d7444e6258f35fa)
 - Automatically spawn time series views when semantic type matches [fcdd48a](https://github.com/rerun-io/rerun/commit/fcdd48a122ddc3c47fe1e44c548ff10af5c4ce5a)
@@ -1264,7 +1264,7 @@ These may change in future releases, and unstable types may not stay backwards c
 - Add sparse VoxelGridMap archetype [fa40ec1](https://github.com/rerun-io/rerun/commit/fa40ec12509b73ec9cce3a808c95f2d9db3c335a) (thanks [@makeecat](https://github.com/makeecat)!)
 - Expose `App::current_query()` for external viewer [#12811](https://github.com/rerun-io/rerun/pull/12811) (thanks [@adsick](https://github.com/adsick)!)
 - Don't play time forward when video is buffering [c4c6832](https://github.com/rerun-io/rerun/commit/c4c6832bb0b7399f12eebf644b6bbe0027791855)
-- Local catalog server [3c6b02e](https://github.com/rerun-io/rerun/commit/3c6b02e91d489ea2ab125ac5c40d1cf82af5c81e)
+- Rerun DB Local [3c6b02e](https://github.com/rerun-io/rerun/commit/3c6b02e91d489ea2ab125ac5c40d1cf82af5c81e)
 - Drag & drop scalars into time series view [ae4a157](https://github.com/rerun-io/rerun/commit/ae4a15776f75b385a2a79598254b041e4e68bafd)
 - Always buffer time [81384a4](https://github.com/rerun-io/rerun/commit/81384a43489d9273aef52cbc44484426a8e47f6a)
 - Visualize transform trees in dev panel [a534ac6](https://github.com/rerun-io/rerun/commit/a534ac61ea388f33699940fb93981060e96fbf92)
@@ -1464,7 +1464,7 @@ The Python optional-dependency extra for catalog/query API tools has been rename
 
 #### 🪳 Bug fixes
 - Create spatial topology from schema instead of from chunk data (fixing to sometimes never pull data) [3fffd8b](https://github.com/rerun-io/rerun/commit/3fffd8b91de671adace05000075aecc7861703b1)
-- Respect play state from blueprint with Catalog Server [35613c9](https://github.com/rerun-io/rerun/commit/35613c988d83a2fe646392f96cea043f136e2e69)
+- Respect play state from blueprint with Rerun DB server [35613c9](https://github.com/rerun-io/rerun/commit/35613c988d83a2fe646392f96cea043f136e2e69)
 - Fix orbital zoom clamp panic on tiny scenes [6f1bcde](https://github.com/rerun-io/rerun/commit/6f1bcde8e963c748878c5ad6309f83ec84f3cf43)
 - Fix notification id collision [a453f9a](https://github.com/rerun-io/rerun/commit/a453f9af9596a5642f344d2d223385053a29f17a)
 - Fix previews repeatedly opening log sources [4e03a27](https://github.com/rerun-io/rerun/commit/4e03a27433bcd5c62e7b2d6331cd3dfadb24bfb1)
@@ -1542,7 +1542,7 @@ The Python optional-dependency extra for catalog/query API tools has been rename
 
 #### 🪳 Bug fixes
 - Create spatial topology from schema instead of from chunk data (fixing to sometimes never pull data) [6c015b9](https://github.com/rerun-io/rerun/commit/6c015b99335b91b974be6ab2fb524b4381e38a02)
-- Respect play state from blueprint with Catalog Server [58aa9c5](https://github.com/rerun-io/rerun/commit/58aa9c55f88b3ef1b2848d1e64422ef5e17303b6)
+- Respect play state from blueprint with Rerun DB server [58aa9c5](https://github.com/rerun-io/rerun/commit/58aa9c55f88b3ef1b2848d1e64422ef5e17303b6)
 - Fix orbital zoom clamp panic on tiny scenes [d039a5f](https://github.com/rerun-io/rerun/commit/d039a5f2c92ddecf723624b29291792c136c6593)
 - Fix video issues after GC at start of recording [e230962](https://github.com/rerun-io/rerun/commit/e230962e3dbaa9a8400eca8616f9174b8964c654)
 
@@ -1578,7 +1578,7 @@ It includes:
 - A composable `LazyChunkStream` class to define memory-bounded chunk-based filtering and transformation pipelines.
 - Lenses: an expressive and performant API to manipulate component data in chunks.
 - A multithreaded, GIL-free, native engine for pipeline execution that is designed for distributed execution in the future.
-- Interoperability with a catalog server and the Rerun SDK logging API.
+- Interoperability with a Rerun DB server and the Rerun SDK logging API.
 
 In addition to enabling powerful data wrangling pipelines, the chunk processing API is significant for offering read/write chunk-level control of RRD files down to the raw Arrow data.
 
@@ -2711,7 +2711,7 @@ You can now get some insight on which parts of your recording use how much memor
 - **Python**: Internal submodules moved to underscore-prefixed names (e.g., `rr.color_conversion` → `rr._color_conversion`)
 - **CLI**: `rerun server --addr` renamed to `rerun server --host`
 - **Blueprint**: Component overrides from `.rbl` files created in previous versions cannot be loaded in 0.29
-- **Catalog server**: Datasets need re-registration to populate `name` and `start_time` in segment table
+- **Rerun DB**: Datasets need re-registration to populate `name` and `start_time` in segment table
 
 🧳 Check the migration guide for details: https://rerun.io/docs/reference/migration/migration-0-29
 
@@ -3468,7 +3468,7 @@ See the
 -   Allow opening web viewer links directly [#10928](https://github.com/rerun-io/rerun/pull/10928)
 -   Add keyboard shortcut to copy entity hierarchy [#10938](https://github.com/rerun-io/rerun/pull/10938)
 -   Add H.265 support for native & `VideoStream` [#10994](https://github.com/rerun-io/rerun/pull/10994)
--   Support sharing URLs for catalog server datasets & tables [#11038](https://github.com/rerun-io/rerun/pull/11038)
+-   Support sharing URLs for Rerun DB server datasets & tables [#11038](https://github.com/rerun-io/rerun/pull/11038)
 -   New open from URL dialog & main menu entry [#11040](https://github.com/rerun-io/rerun/pull/11040)
 -   Add archetypes for MCAP metadata [#11062](https://github.com/rerun-io/rerun/pull/11062)
 -   Add `opacity` setting for `VideoStream` & `VideoAsset` [#11113](https://github.com/rerun-io/rerun/pull/11113)
@@ -3500,7 +3500,7 @@ See the
 -   Add share link button to time panel context menu [#11186](https://github.com/rerun-io/rerun/pull/11186)
 
 #### 🕸️ Web
--   Improve browser navigation for http & catalog server links [#10863](https://github.com/rerun-io/rerun/pull/10863)
+-   Improve browser navigation for http & Rerun DB server links [#10863](https://github.com/rerun-io/rerun/pull/10863)
 -   pixi: Use llvm-ar from PATH on macOS, avoid unexpanded ${PIXI_PROJECT… [#10910](https://github.com/rerun-io/rerun/pull/10910) (thanks [@matildasmeds](https://github.com/matildasmeds)!)
 
 #### 🧑‍💻 Dev-experience

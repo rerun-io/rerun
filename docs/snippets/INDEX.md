@@ -20,22 +20,22 @@ Use it to quickly find copy-pastable snippets of code for any Rerun feature you'
 
 | Feature | Example | Description | Python | Rust | C+⁠+ |
 | ------- | ------- | ----------- | :----: | :--: | :-------: |
-| **Catalog server** | `use-catalog` | Register recordings in a catalog and query them | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/concepts/how-does-rerun-work/use-catalog.py) |  |  |
-| **Catalog server** | `catalog_object_model` | Inspect segment layers, schemas, and assets of a catalog dataset | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/concepts/query-and-transform/catalog_object_model.py) |  |  |
-| **Catalog server** | `catalog_tables` | Store the result of a catalog dataset query in a table | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/catalog_tables.py) |  |  |
-| **Catalog server** | `dataframe_operations` | Demonstrate common dataframe operations with a catalog server | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/dataframe_operations.py) |  |  |
-| **Catalog server** | `dataframe_performance` | Sample snippets highlighting common performance-related improvements | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/dataframe_performance.py) |  |  |
-| **Catalog server** | `dataset_resampling` |  | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/dataset_resampling.py) |  |  |
-| **Catalog server** | `get_data_out` | Query recordings on a catalog server and convert the results | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/get_data_out.py) |  |  |
-| **Catalog server** | `lerobot_export` | Demonstrate converting Rerun recording to LeRobot dataset | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/lerobot_export.py) |  |  |
-| **Catalog server** | `query_images` | Query various image representations | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/query_images.py) |  |  |
-| **Catalog server** | `query_videos` | Query video streams | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/query_videos.py) |  |  |
-| **Catalog server** | `query_video_keyframes` | Query video streams efficiently using keyframe information | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/query_video_keyframes.py) |  |  |
-| **Catalog server** | `spans` | Create, edit, and query annotated time spans | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/spans.py) |  |  |
-| **Catalog server** | `sub_dataset` | Create a new dataset from a subset of segments of an existing dataset | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/sub_dataset.py) |  |  |
-| **Catalog server** | `time_alignment` | Efficiently time align multirate columns | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/time_alignment.py) |  |  |
-| **Catalog server** | `view_operations` | Leverage filters to more efficiently perform downstream queries | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/view_operations.py) |  |  |
-| **Catalog server** | `configure_table_blueprints` | Configure table layouts and segment previews with Python blueprints | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/visualization/configure_table_blueprints.py) |  |  |
+| **Rerun DB** | `use-catalog` | Register recordings in a catalog and query them | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/concepts/how-does-rerun-work/use-catalog.py) |  |  |
+| **Rerun DB** | `catalog_object_model` | Inspect segment layers, schemas, and assets of a catalog dataset | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/concepts/query-and-transform/catalog_object_model.py) |  |  |
+| **Rerun DB** | `catalog_tables` | Store the result of a catalog dataset query in a table | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/catalog_tables.py) |  |  |
+| **Rerun DB** | `dataframe_operations` | Demonstrate common dataframe operations with a Rerun DB server | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/dataframe_operations.py) |  |  |
+| **Rerun DB** | `dataframe_performance` | Sample snippets highlighting common performance-related improvements | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/dataframe_performance.py) |  |  |
+| **Rerun DB** | `dataset_resampling` |  | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/dataset_resampling.py) |  |  |
+| **Rerun DB** | `get_data_out` | Query recordings on a Rerun DB server and convert the results | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/get_data_out.py) |  |  |
+| **Rerun DB** | `lerobot_export` | Demonstrate converting Rerun recording to LeRobot dataset | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/lerobot_export.py) |  |  |
+| **Rerun DB** | `query_images` | Query various image representations | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/query_images.py) |  |  |
+| **Rerun DB** | `query_videos` | Query video streams | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/query_videos.py) |  |  |
+| **Rerun DB** | `query_video_keyframes` | Query video streams efficiently using keyframe information | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/query_video_keyframes.py) |  |  |
+| **Rerun DB** | `spans` | Create, edit, and query annotated time spans | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/spans.py) |  |  |
+| **Rerun DB** | `sub_dataset` | Create a new dataset from a subset of segments of an existing dataset | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/sub_dataset.py) |  |  |
+| **Rerun DB** | `time_alignment` | Efficiently time align multirate columns | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/time_alignment.py) |  |  |
+| **Rerun DB** | `view_operations` | Leverage filters to more efficiently perform downstream queries | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/view_operations.py) |  |  |
+| **Rerun DB** | `configure_table_blueprints` | Configure table layouts and segment previews with Python blueprints | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/visualization/configure_table_blueprints.py) |  |  |
 | **Setting recording properties** | `recording_properties` | Sets the recording properties | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/concepts/recording_properties.py) | [🦀](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/concepts/recording_properties.rs) | [🌊](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/concepts/recording_properties.cpp) |
 | **Setting recording properties** | `segment_properties` | Query and display the first 10 rows of a recording | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/concepts/query-and-transform/segment_properties.py) |  |  |
 | **Setting recording properties** | `layers` |  | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/layers.py) |  |  |

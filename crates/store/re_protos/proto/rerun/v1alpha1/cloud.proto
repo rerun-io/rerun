@@ -1,4 +1,4 @@
-// The catalog server public API.
+// The Rerun DB server public API.
 //
 // This is the entire public gRPC surface a client (SDK, viewer, or CLI) uses to talk to a catalog
 // server. It covers the catalog itself (datasets and tables), reading and writing the manifest
@@ -19,11 +19,11 @@ import "google/protobuf/timestamp.proto";
 import "rerun/v1alpha1/common.proto";
 import "rerun/v1alpha1/log_msg.proto";
 
-// The catalog server public API.
+// The Rerun DB server public API.
 //
 // ## Headers
 //
-// Most endpoints in the catalog server service require specific gRPC headers to be set.
+// Most endpoints in the Rerun DB server service require specific gRPC headers to be set.
 //
 // The so-called "standard dataset headers" correspond to at least one of the following headers:
 // * x-rerun-entry-id: ID of the entry of interest, e.g. `1860390B087BC65F602d68eb646c385c`.
@@ -395,7 +395,7 @@ service RerunCloudService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // Fetch specific chunks from the catalog server. In a 2-step query process, result of 1st phase,
+  // Fetch specific chunks from the Rerun DB server. In a 2-step query process, result of 1st phase,
   // that is, the result of `FindChunks` should include all the necessary information to send
   // the actual chunk requests, which is the 2nd step of the query process.
   //

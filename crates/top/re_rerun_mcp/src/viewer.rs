@@ -41,7 +41,7 @@ use crate::{ToolResult, annotations, complete, text_error};
 
 const DEFAULT_VIEWER_ENDPOINT: &str = "http://127.0.0.1:9876";
 
-/// The viewer command that re-reads a catalog server's entries ("Refresh server").
+/// The viewer command that re-reads a Rerun DB server's entries ("Refresh server").
 const REFRESH_SERVER_COMMAND: &str = "server.refresh";
 
 /// Agents on MCP are coding agents that can read files. See [`ScreenshotDelivery::File`].
@@ -81,7 +81,7 @@ const UI_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 /// `viewer_connect` first — that an agent otherwise has to infer.
 const INSTRUCTIONS: &str = include_str!("viewer_instructions.md");
 
-/// Why the catalog server of the connected viewer is unknown.
+/// Why the Rerun DB server of the connected viewer is unknown.
 #[derive(Debug, thiserror::Error)]
 pub enum ViewerCatalogError {
     #[error("Not connected to a viewer")]
@@ -573,7 +573,7 @@ impl ViewerToolset {
         Ok(result)
     }
 
-    /// The catalog server the connected viewer serves, if it serves one.
+    /// The Rerun DB server the connected viewer serves, if it serves one.
     pub async fn catalog_url(&self) -> Result<Option<re_uri::Origin>, ViewerCatalogError> {
         let conn = self
             .conn
@@ -593,8 +593,8 @@ impl ViewerToolset {
             .transpose()
     }
 
-    // TODO(RR-4859, RR-4853): remove once the catalog server sends an event for every change.
-    /// Has the connected viewer refresh the catalog server at `origin`, so that the user sees a
+    // TODO(RR-4859, RR-4853): remove once the Rerun DB server sends an event for every change.
+    /// Has the connected viewer refresh the Rerun DB server at `origin`, so that the user sees a
     /// change the agent made. Does nothing if the viewer is not connected to that server.
     pub async fn show_catalog_changes(&self, origin: &re_uri::Origin) {
         let Some(conn) = self.conn.lock().clone() else {

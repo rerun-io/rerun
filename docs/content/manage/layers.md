@@ -10,7 +10,7 @@ Together, layers form one logical segment.
 > [!NOTE]
 > The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
 
-See [Recordings on a catalog server](../data-model/recordings.md#recordings-on-a-catalog-server) for how segments and layers relate to recordings.
+See [Recordings on a Rerun DB server](../data-model/recordings.md#recordings-on-a-rerun-db-server) for how segments and layers relate to recordings.
 
 ## Why use layers?
 

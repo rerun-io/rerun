@@ -17,7 +17,7 @@ The dependencies in this example are contained in `rerun-sdk[all]`.
 ## Setup
 
 Perform initial import and spawn local server for demonstration.
-In practice you'll connect to your catalog server, such as Rerun DB.
+In practice you'll connect to your Rerun DB server, such as Rerun DB.
 
 snippet: howto/dataframe_operations[setup]
 

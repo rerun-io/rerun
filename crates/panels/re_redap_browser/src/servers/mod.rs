@@ -607,7 +607,7 @@ fn warning_with_edit_button(
 pub struct RedapServers {
     servers: BTreeMap<re_uri::Origin, Server>,
 
-    /// Whether the built-in internal catalog server is shown in the UI.
+    /// Whether the built-in internal Rerun DB server is shown in the UI.
     ///
     /// It starts hidden and is revealed for the rest of the session once the user enables the
     /// internal catalog or a catalog event arrives. Remote servers are always shown.
@@ -868,7 +868,7 @@ impl RedapServers {
         self.servers.contains_key(origin) || self.pending_servers.contains(origin)
     }
 
-    /// Is this the viewer's built-in catalog server?
+    /// Is this the viewer's built-in Rerun DB server?
     pub fn is_internal_server(&self, origin: &re_uri::Origin) -> bool {
         self.servers
             .get(origin)

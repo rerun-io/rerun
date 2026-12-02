@@ -1041,7 +1041,7 @@ fn catalog_source() -> Arc<LogSource> {
 }
 
 /// Adds the blueprint in `segment` of a dataset's blueprint dataset with one chunk, the way
-/// the viewer gets it from a catalog server, and makes it the default of `app_id`.
+/// the viewer gets it from a Rerun DB server, and makes it the default of `app_id`.
 #[cfg(test)]
 fn add_dataset_blueprint(hub: &mut StoreHub, app_id: &ApplicationId, segment: &str) -> StoreId {
     let segment = re_types_core::SegmentId::from(segment);

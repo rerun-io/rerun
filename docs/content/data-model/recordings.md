@@ -31,9 +31,9 @@ For recordings opened directly, the Viewer presents (logical) recordings sharing
 Catalog datasets can instead provide a default recording blueprint.
 
 
-### Recordings on a catalog server
+### Recordings on a Rerun DB server
 
-A catalog server has a slightly different object model, so the terminology changes once recordings are registered into a Rerun catalog.
+A Rerun DB server has a slightly different object model, so the terminology changes once recordings are registered into a Rerun catalog.
 You can read more about it in [Catalog object model](../manage/catalog-object-model.md).
 
 Datasets are top-level objects that group semantically related episodes of data, which we call _segments_.
@@ -68,9 +68,9 @@ See [How-To: Using layers](../manage/layers.md) for how to append data to existi
 
 ### Distributed recordings
 
-Both the Viewer's implicit merging semantics and the catalog server's layer system enable distributed logging workflows. Multiple processes or machines can produce separate `.rrd` files that share the same recording ID and application ID.
+Both the Viewer's implicit merging semantics and the Rerun DB server's layer system enable distributed logging workflows. Multiple processes or machines can produce separate `.rrd` files that share the same recording ID and application ID.
 
-When these files are loaded into the Viewer, they are treated as a single logical recording. Alternatively, when using a catalog server, these files can be registered to separate layers. This enables workflows where data collection is distributed across multiple sources but visualized as a unified set of data.
+When these files are loaded into the Viewer, they are treated as a single logical recording. Alternatively, when using a Rerun DB server, these files can be registered to separate layers. This enables workflows where data collection is distributed across multiple sources but visualized as a unified set of data.
 
 You can learn more about this in the [shared recordings guide](../log/shared-recordings.md).
 
@@ -113,7 +113,7 @@ For live streams and directly imported recordings, application IDs are used by t
 
 By default, an opened `.rrd` is registered in the built-in Viewer catalog, which uses its application ID to name a dataset.
 Embedded blueprints can be registered on that dataset.
-For catalog datasets, see [Recordings on a catalog server](#recordings-on-a-catalog-server).
+For catalog datasets, see [Recordings on a Rerun DB server](#recordings-on-a-rerun-db-server).
 
 Check out the API to learn more about SDK initialization:
 - [🐍 Python](https://ref.rerun.io/docs/python/stable/rerun/#rerun.init)

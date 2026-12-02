@@ -54,7 +54,7 @@ RERUN_ALLOW_MISSING_BIN=1 uv sync
 uv pip install ../../../rerun_py/rerun_dev_fixup
 ```
 
-### 3. Start a catalog server
+### 3. Start Rerun DB Local
 
 In a separate terminal:
 

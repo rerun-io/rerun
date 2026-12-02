@@ -1,4 +1,4 @@
-"""Map-style Dataset backed by a catalog server."""
+"""Map-style Dataset backed by a Rerun DB server."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ if TYPE_CHECKING:
 
 class RerunMapDataset(torch.utils.data.Dataset[DecodedSample]):
     """
-    Map-style dataset backed by a catalog server, driven by the `DataLoader`'s sampler.
+    Map-style dataset backed by a Rerun DB server, driven by the `DataLoader`'s sampler.
 
     !!! note "Use `RerunIterableDataset` on Rerun DB"
         On Rerun DB, use

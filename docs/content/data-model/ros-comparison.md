@@ -28,7 +28,7 @@ Beyond the data model, once your data is in Rerun, you get:
 - **A Viewer** with multiple timelines, time travel through live and recorded data, and dataset browsing, see [Viewer](../visualize.md).
   Use it natively on various platforms without needing a ROS installation, or in the browser.
 
-Just like ROS, the Rerun SDK, Viewer, local catalog server, and RRD format are open source (MIT or Apache 2.0).
+Just like ROS, the Rerun SDK, Viewer, Rerun DB Local, and RRD format are open source (MIT or Apache 2.0).
 [Rerun DB](../rerun-db/overview.md) adds a commercial, multi-user cloud catalog for production deployments.
 
 > [!TIP]
@@ -69,7 +69,7 @@ There are three ways to get ROS data into a recording:
 - **Record straight to RRD** with [`rosbag2_storage_rrd`](https://github.com/rerun-io/rosbag2_storage_rrd), an experimental rosbag2 storage plugin (`ros2 bag record -s rrd`).
   The recording can stream live to a Viewer and is replayed with `ros2 bag play`.
 
-On a [catalog server](../manage/catalog-object-model.md#datasets), each recording becomes a _segment_ of a dataset, so a collection of bags from one robot can be queried as one dataset.
+On a [Rerun DB server](../manage/catalog-object-model.md#datasets), each recording becomes a _segment_ of a dataset, so a collection of bags from one robot can be queried as one dataset.
 
 A segment can be made of several [layers](../manage/layers.md): separate RRD files registered under the same segment ID, which are viewed and queried together as one recording.
 This lets you add data to a recorded session later, such as annotations, model predictions, or reprocessed sensor data, without touching the original recording.

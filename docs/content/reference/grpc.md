@@ -13,7 +13,7 @@ The protocol is defined by the `.proto` files in [`crates/store/re_protos/proto`
 | -------------------------------- | ----------------- | ------------------------------------------------------------------ |
 | Viewer (`rerun`)                 | `127.0.0.1:9876`  | `MessageProxyService`, `ViewerControlService`, `RerunCloudService` |
 | SDK proxy (`rerun --serve-grpc`) | `127.0.0.1:9876`  | `MessageProxyService`                                              |
-| Catalog server (`rerun server`)  | `127.0.0.1:51234` | `RerunCloudService`                                                |
+| Rerun DB Local (`rerun server`)  | `127.0.0.1:51234` | `RerunCloudService`                                                |
 
 `MessageProxyService` carries logged data between SDKs and Viewers.
 `ViewerControlService` drives a running Viewer, and is what the [MCP server](../agents/mcp.md) uses.

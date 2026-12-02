@@ -6,7 +6,7 @@ use serde::Deserialize;
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ConnectArgs {
-    /// URL of the catalog server, e.g. `rerun+http://127.0.0.1:51234`. `http(s)://` works too.
+    /// URL of the Rerun DB server, e.g. `rerun+http://127.0.0.1:51234`. `http(s)://` works too.
     pub url: String,
 }
 

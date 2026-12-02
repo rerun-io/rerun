@@ -293,7 +293,7 @@ fn blueprint_store_id(test_context: &TestContext, segment: &str) -> StoreId {
     )
 }
 
-/// Adds an empty blueprint store with `source_id`, streamed from a catalog server the way a
+/// Adds an empty blueprint store with `source_id`, streamed from a Rerun DB server the way a
 /// dataset blueprint is, and activates a clone of it.
 fn activate_clone_of(test_context: &TestContext, source_id: &StoreId) {
     let mut store_hub = test_context.store_hub.lock();

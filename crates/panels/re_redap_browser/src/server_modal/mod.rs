@@ -31,7 +31,7 @@ pub enum ServerModalMode {
 }
 
 impl ServerModalMode {
-    /// Should we show a warning about the catalog server being experimental?
+    /// Should we show a warning about the Rerun DB server being experimental?
     pub fn should_show_experimental_warning(&self) -> bool {
         matches!(self, Self::Add)
     }

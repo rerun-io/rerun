@@ -72,6 +72,7 @@ deprecated_bare_hub = re.compile(r"(?<!Face )(?<!HF )(?<!Docker )(?<![-_./:])\bH
 deprecated_oss_server = re.compile(
     r"\b(?:OSS|open[\s-]+source)(?:\s+(?:Rerun|ReDaP|catalog))*\s+servers?\b", re.IGNORECASE
 )
+deprecated_catalog_server = re.compile(r"\bcatalog[\s-]+servers?\b", re.IGNORECASE)
 rerun_db = re.compile(r"\bRerun[\s-]*DB\b(?:[\s-]+local\b)?", re.IGNORECASE)
 recording_stream_app_id = re.compile(r'(RecordingStreamBuilder::new|\.init|RecordingStream)\(\s*"([^"]*)')
 script_setup_app_id = re.compile(r'(rr.script_setup)\(\s*args,\s*"(\w*)')
@@ -529,14 +530,12 @@ def lint_line(
             )
 
     # Deprecated brand names. Replacement is context-dependent:
-    #   - 'Rerun DB'       - the commercial managed offering
-    #   - 'Rerun DB Local' - the open-source server (`rerun server`), part of the Rerun SDK
-    #   - 'catalog server' - any server that implements the catalog API
+    #   - 'Rerun DB'        - any server that implements the Rerun DB API
+    #   - 'hosted Rerun DB' - only the commercial managed offering
+    #   - 'Rerun DB Local'  - the open-source server (`rerun server`), part of the Rerun SDK
     #   - or rephrase to avoid naming the product
     # Matched case-insensitively so that lowercase variants (e.g. 'rerun cloud') are also caught.
-    deprecated_msg = (
-        "is a deprecated name. Use 'Rerun DB', 'Rerun DB Local' (open-source), 'catalog server' (generic), or rephrase."
-    )
+    deprecated_msg = "is a deprecated name. Use 'Rerun DB', 'hosted Rerun DB', 'Rerun DB Local', or rephrase."
     if deprecated_rerun_cloud.search(line):
         return f"'Rerun Cloud' {deprecated_msg}"
     if deprecated_rerun_base.search(line):
@@ -563,6 +562,8 @@ def lint_line(
     if deprecated_bare_hub.search(prose):
         return "'Hub' is a deprecated name. Use 'Rerun DB', or 'Hugging Face Hub' for the model and dataset hub."
     if m := deprecated_oss_server.search(prose):
+        return f"'{m.group(0)}' {deprecated_msg}"
+    if m := deprecated_catalog_server.search(prose):
         return f"'{m.group(0)}' {deprecated_msg}"
 
     for m in rerun_db.finditer(prose):
@@ -623,8 +624,9 @@ def test_lint_line() -> None:
         "See https://example.com/Rerun-Hub-Notes for more.",
         "Use `hub_rrd_manifest.rs` and `min_hub_version`.",
         "The `OSS-server` label.",
-        "Spin up a catalog server locally.",
-        "We use the catalog server in production.",
+        "Connect to a Rerun DB server.",
+        "This only works on hosted Rerun DB.",
+        "Call `catalog_server_url()` first.",
         # Spaced em dash is the convention.
         "Use a spaced em dash (` — `) for parenthetical breaks.",
         "foo — bar — baz",
@@ -676,7 +678,7 @@ def test_lint_line() -> None:
         'rr.log("/", rr.TextLog("Logging things..."))',
         'logging.info("Detection finished...")',
         "I accidentally wrote the same same word twice",
-        # Deprecated brand names — must use 'Rerun DB', 'Rerun DB Local', or 'catalog server' instead.
+        # Deprecated brand names — must use 'Rerun DB' or 'Rerun DB Local' instead.
         # Matched case-insensitively, so lowercase variants must also error.
         "The dataplatform is powerful",
         "Using dataplatform for analytics",
@@ -704,6 +706,9 @@ def test_lint_line() -> None:
         "Start the OSS Rerun server.",
         "Start the OSS ReDaP server.",
         "Both OSS servers agree.",
+        "Spin up a catalog server locally.",
+        "Both catalog servers agree.",
+        "A catalog-server-backed dataset.",
         # Wrong 'Rerun DB' spelling.
         "Connect to RerunDB today.",
         "Connect to Rerun Db today.",

@@ -1200,7 +1200,7 @@ fn escape_sig_str(s: &str) -> String {
 /// Underlying provider variant of a table entry.
 ///
 /// Bounded so the analytics dimension cardinality stays low. Add a variant if
-/// the catalog server exposes a new system or storage backend.
+/// the Rerun DB server exposes a new system or storage backend.
 #[derive(Clone, Copy, Debug)]
 pub enum TableKind {
     /// User-registered Lance-backed table.

@@ -104,7 +104,7 @@ export interface ViewerState {
   /** The servers in the viewer's left panel. */
   servers: ViewerServer[];
 
-  /** The origin of the catalog server the viewer hosts, if any. */
+  /** The origin of the Rerun DB server the viewer hosts, if any. */
   catalogUrl?: string;
   /** @deprecated Since 0.43.0. Use `catalogUrl` instead. */
   "catalog_url"?: string;

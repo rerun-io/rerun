@@ -368,7 +368,7 @@ When a query stage is slower than expected:
 
 ## Refresh the server in the viewer after catalog writes
 
-<!-- TODO(RR-4859, RR-4853): remove this section once the catalog server sends `WatchEvents` for every change, so the viewer refreshes by itself. -->
+<!-- TODO(RR-4859, RR-4853): remove this section once the Rerun DB server sends `WatchEvents` for every change, so the viewer refreshes by itself. -->
 
 The viewer caches the contents of each server.
 After any change to the catalog (rename, create, register, upload, delete), the viewer's sidebar and open dataset or table pages stay stale until refreshed.

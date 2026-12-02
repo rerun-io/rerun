@@ -113,7 +113,7 @@ def _format_bandwidth(bps: float | None) -> str:
 
 class CatalogClient:
     """
-    Client for a remote Rerun catalog server.
+    Client for a remote Rerun DB server.
 
     Note: the `datafusion` package is required to use this client. Initialization will fail with an error if the package
     is not installed.
@@ -129,12 +129,12 @@ class CatalogClient:
         object_store_auth: ObjectStoreAuth | None = None,
     ) -> None:
         """
-        Connect to a remote Rerun catalog server.
+        Connect to a remote Rerun DB server.
 
         Parameters
         ----------
         url:
-            The URL of the catalog server to connect to.
+            The URL of the Rerun DB server to connect to.
         token:
             An optional authentication token to use when connecting to the server.
         object_store_auth:

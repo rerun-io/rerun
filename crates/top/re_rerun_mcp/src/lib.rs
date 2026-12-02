@@ -15,7 +15,7 @@
 //!   connections.
 //! - The egui toolset drives the widgets of the viewer the viewer toolset is connected to,
 //!   through the tools of `egui_inspection_tools`.
-//! - The catalog toolset describes the datasets of a Rerun catalog server through
+//! - The catalog toolset describes the datasets of a Rerun DB server through
 //!   `re_catalog_tools`, with or without a viewer.
 //!
 //! The server is exposed two ways — the standalone `rerun-mcp` binary and the
@@ -120,7 +120,7 @@ impl Default for ViewerConfig {
 /// How the catalog toolset starts.
 #[derive(Clone, Debug, Default)]
 pub struct CatalogConfig {
-    /// The catalog server the tools act on until the agent calls `catalog_connect`.
+    /// The Rerun DB server the tools act on until the agent calls `catalog_connect`.
     ///
     /// When `None`, the tools act on the catalog of the connected viewer, if it runs on this
     /// machine, until the agent calls `catalog_connect`.
@@ -188,7 +188,7 @@ impl RerunMcpServer {
                 CatalogToolset::new(origin, access).map(Arc::new)
             })
             .transpose()?;
-        // TODO(RR-4859, RR-4853): remove once the catalog server sends an event for every change.
+        // TODO(RR-4859, RR-4853): remove once the Rerun DB server sends an event for every change.
         if let (Some(viewer), Some(catalog)) = (&viewer, &catalog) {
             let viewer = Arc::clone(viewer);
             catalog.on_catalog_change(move |origin| {
@@ -235,7 +235,7 @@ impl RerunMcpServer {
             .join("\n\n")
     }
 
-    /// Run a catalog tool, first connecting to the connected viewer's catalog server, if the
+    /// Run a catalog tool, first connecting to the connected viewer's Rerun DB server, if the
     /// catalog tools default to it (see [`CatalogToolset::defaults_to_viewer_catalog`]).
     async fn call_catalog(
         &self,
@@ -284,7 +284,7 @@ impl RerunMcpServer {
     }
 }
 
-/// Whether calling the catalog tool `name` first asks the viewer for its catalog server.
+/// Whether calling the catalog tool `name` first asks the viewer for its Rerun DB server.
 ///
 /// Only for tools that act on a catalog: the others must work without a viewer.
 fn asks_the_viewer_for_its_catalog(name: &str, catalog: &CatalogToolset) -> bool {

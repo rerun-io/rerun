@@ -122,7 +122,7 @@ With Docker Desktop, that is `rr.connect_grpc("rerun+http://host.docker.internal
 On Linux, add `--add-host=host.docker.internal:host-gateway` to `docker run` for the same name to work.
 
 The `rerun` CLI uses `--bind` to choose the listening address (default `0.0.0.0`).
-`rr.server.Server`, the catalog server, uses its `host` argument (default `0.0.0.0`).
+`rr.server.Server`, which runs Rerun DB Local, uses its `host` argument (default `0.0.0.0`).
 
 ## Behind TLS or a reverse proxy
 

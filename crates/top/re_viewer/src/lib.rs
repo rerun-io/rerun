@@ -357,7 +357,7 @@ pub fn reset_viewer_persistence() -> anyhow::Result<()> {
 
 /// Entries in the viewer’s data directory that a reset keeps.
 ///
-/// `analytics.json` identifies users over time. `servers.json` is the catalog server list that the
+/// `analytics.json` identifies users over time. `servers.json` is the Rerun DB server list that the
 /// `rerun` CLI and `rerun mcp` share, which on macOS is in this same directory. The catalog’s
 /// default storage contains user recordings, not viewer state.
 #[cfg(not(target_arch = "wasm32"))]

@@ -16,7 +16,7 @@
 //!
 //! ```
 //! for uri in [
-//!     // Access the catalog server.
+//!     // Access the Rerun DB server.
 //!     "rerun://rerun.io",
 //!     "rerun://rerun.io:51234/catalog",
 //!     "rerun+http://localhost:51234/catalog",
@@ -25,7 +25,7 @@
 //!     // Proxy to send messages to another viewer.
 //!     "rerun+http://localhost:51234/proxy",
 //!
-//!     // Links to a dataset on the catalog server.
+//!     // Links to a dataset on the Rerun DB server.
 //!     "rerun://127.0.0.1:1234/dataset/1830B33B45B963E7774455beb91701ae",
 //!
 //!     // Links to the assets of a dataset.

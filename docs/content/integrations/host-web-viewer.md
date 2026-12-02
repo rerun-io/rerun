@@ -31,9 +31,9 @@ See [Open a file by URL](../visualize/extend.md#open-a-file-by-url) for the deta
 
 Experiment trackers such as MLflow or Weights & Biases need nothing special: store the Viewer link with the run, for example as a link or an HTML artifact.
 
-## Give each user a link to a catalog server
+## Give each user a link to a Rerun DB server
 
-If you have many recordings, or want users to browse and query them, put them on a catalog server and link to each recording (segment) there.
+If you have many recordings, or want users to browse and query them, put them on a Rerun DB server and link to each recording (segment) there.
 The open-source [`rerun server`](../manage/rerun-db-local.md) serves a directory of `.rrd` files; [Rerun DB](../rerun-db/overview.md) is the managed version.
 
 [Generate segment URLs in dataframes](../process/segment_url.md) shows how to create a link per segment.

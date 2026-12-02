@@ -1,4 +1,4 @@
-"""Query recordings on a catalog server and convert the results."""
+"""Query recordings on a Rerun DB server and convert the results."""
 
 from __future__ import annotations
 

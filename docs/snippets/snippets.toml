@@ -83,7 +83,7 @@
 [snippets_ref]
 features = [
   [
-    "Catalog server",
+    "Rerun DB",
     [
       "concepts/how-does-rerun-work/use-catalog",
       "concepts/query-and-transform/catalog_object_model",
@@ -202,7 +202,7 @@ backwards_check = [
   "concepts/chunk_processing_query", # Python-only experimental API; queries in-process, generates no rrd
   "concepts/rrd_format", # Python-only experimental API; output rrd may shift across versions
   "howto/optimize_chunks", # Compacts a video-bearing MCAP; chunk layout may shift across optimizer versions
-  # Catalog server examples don't generate rrds
+  # Rerun DB server examples don't generate rrds
   "concepts/how-does-rerun-work/use-catalog",
   "concepts/query-and-transform/catalog_object_model",
   "concepts/query-and-transform/dataframe_query_example",
@@ -793,7 +793,7 @@ quick_start = [ # These examples don't have exactly the same implementation.
   "py",
   "rust",
 ]
-"howto/catalog_tables" = [ # Catalog server examples don't generate rrds
+"howto/catalog_tables" = [ # Rerun DB server examples don't generate rrds
   "cpp",
   "py",
   "rust",
@@ -849,7 +849,7 @@ quick_start = [ # These examples don't have exactly the same implementation.
   "py",
   "rust",
 ]
-"howto/spans" = [ # Catalog server examples don't generate rrds
+"howto/spans" = [ # Rerun DB server examples don't generate rrds
   "cpp",
   "py",
   "rust",

@@ -131,7 +131,7 @@ pub struct ChunkIndexView {
 
     /// The number of columns of the chunk index itself.
     ///
-    /// Recordings whose chunk index exceeds the catalog server's column limit fail registration.
+    /// Recordings whose chunk index exceeds the Rerun DB server's column limit fail registration.
     pub num_columns: usize,
 }
 

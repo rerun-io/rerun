@@ -15,7 +15,7 @@ The dependencies in this example require `rerun-sdk[all]`, and `pandas` because 
 ## Setup
 
 Simplified setup to launch the local server for demonstration.
-In practice you'll connect to your catalog server, such as Rerun DB.
+In practice you'll connect to your Rerun DB server, such as Rerun DB.
 
 snippet: howto/time_alignment[setup]
 

@@ -278,7 +278,7 @@ To control component types or spread columns across several entities, see [Chunk
 
 This section shows how to send tabular data (dataframes encoded as Arrow record batches) to the Rerun Viewer, where you can view and interact with it.
 These tables are listed in the Sources panel, next to your recordings.
-To persist a table on a catalog server instead, see [Catalog tables](../manage/catalog-tables.md).
+To persist a table on a Rerun DB server instead, see [Catalog tables](../manage/catalog-tables.md).
 To log a table as part of a recording, use [`rr.send_dataframe`](#send-dataframes-to-a-recording).
 
 ### Overview

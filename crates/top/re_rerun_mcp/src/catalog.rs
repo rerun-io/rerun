@@ -13,9 +13,9 @@ use crate::{ServeError, toolbox};
 /// Operating guidance for the catalog tools, part of the MCP `instructions`.
 const INSTRUCTIONS: &str = include_str!("catalog_instructions.md");
 
-/// The catalog toolset, connected to at most one catalog server at a time.
+/// The catalog toolset, connected to at most one Rerun DB server at a time.
 ///
-/// A catalog server (`rerun server`, Rerun DB, or the viewer's own) has exactly one catalog.
+/// A Rerun DB server (Rerun DB Local, hosted Rerun DB, or the viewer's own) has exactly one catalog.
 pub struct CatalogToolset {
     tools: CatalogTools,
 
@@ -88,14 +88,14 @@ impl CatalogToolset {
         instructions
     }
 
-    /// Whether the catalog tools act on the catalog server of the connected viewer.
+    /// Whether the catalog tools act on the Rerun DB server of the connected viewer.
     ///
-    /// Why: every Rerun viewer hosts its own catalog server, holding the `.rrd` files it opened.
+    /// Why: every Rerun viewer hosts its own Rerun DB server, holding the `.rrd` files it opened.
     /// An agent driving a viewer usually asks about that data, and without this default it would
     /// first have to find the server's URL in `viewer_get_state` and pass it to `catalog_connect`.
     ///
     /// This is only a default: `rerun-mcp` also runs without a viewer, and then the agent picks a
-    /// catalog server with `catalog_connect`. It is off when a catalog server was configured in
+    /// Rerun DB server with `catalog_connect`. It is off when a Rerun DB server was configured in
     /// [`crate::CatalogConfig::origin`] (`--catalog-url`), and once the agent connected to one
     /// itself, so an explicit choice always wins.
     pub fn defaults_to_viewer_catalog(&self) -> bool {
@@ -112,10 +112,10 @@ impl CatalogToolset {
         self.tools.origin()
     }
 
-    /// Connect to the catalog server at `origin` that a viewer on this machine reported, unless
+    /// Connect to the Rerun DB server at `origin` that a viewer on this machine reported, unless
     /// the agent picked another one.
     ///
-    /// Only a catalog server on this machine is used. Why: this connection is made without
+    /// Only a Rerun DB server on this machine is used. Why: this connection is made without
     /// asking the user, unlike `catalog_connect`, and it sends the user's stored login. The
     /// callers check that the viewer itself runs on this machine, since every viewer reports its
     /// catalog as a loopback URL, which for a remote viewer would mean a server here.

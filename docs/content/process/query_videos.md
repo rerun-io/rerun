@@ -1,17 +1,17 @@
 ---
 title: Query video streams
 order: 1300
-description: Query video streams from a catalog server and decode individual frames
+description: Query video streams from a Rerun DB server and decode individual frames
 ---
 
 Video streams use inter-frame encoding: most frames store only the changes from earlier frames.
-Decoding a single frame therefore needs the preceding frames back to the last keyframe, which takes special handling when querying data back from a catalog server.
+Decoding a single frame therefore needs the preceding frames back to the last keyframe, which takes special handling when querying data back from a Rerun DB server.
 For more details about the different video types we support see our [video reference](../log/media.md#video).
 
 > [!NOTE]
 > The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
 
-This guide focuses on querying [`VideoStream`](../reference/types/archetypes/video_stream.md) data from a catalog server,
+This guide focuses on querying [`VideoStream`](../reference/types/archetypes/video_stream.md) data from a Rerun DB server,
 including how to decode individual frames and how to export entire streams to MP4 files.
 
 The dependencies in this example require `rerun-sdk[all]` and `av` for video decoding.
@@ -19,7 +19,7 @@ The dependencies in this example require `rerun-sdk[all]` and `av` for video dec
 ## Setup
 
 Simplified setup to launch the local server for demonstration.
-In practice you'll connect to your catalog server, such as Rerun DB.
+In practice you'll connect to your Rerun DB server, such as Rerun DB.
 
 snippet: howto/query_videos[setup]
 

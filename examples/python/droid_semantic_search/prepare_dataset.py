@@ -125,7 +125,7 @@ def optimize_episodes(rrd_paths: list[Path], dest_dir: Path) -> list[Path]:
 
 
 def register_to_catalog(rrd_paths: list[Path], *, catalog_url: str, dataset_name: str) -> None:
-    """Register per-episode RRDs to a catalog server instance.
+    """Register per-episode RRDs to a Rerun DB server instance.
 
     Uses absolute `file://` URIs so the catalog can read the RRDs directly from the local filesystem.
     Streams `iter_results()` so a progress bar advances as each segment finishes, rather than blocking

@@ -811,12 +811,12 @@ enum Command {
     #[command(subcommand)]
     Rrd(RrdCommands),
 
-    /// Local Rerun catalog server
+    /// Rerun DB Local
     #[cfg(feature = "oss_server")]
     #[command(name = "server")]
     Server(re_db_local::Args),
 
-    /// Manage the catalog servers that the Viewer, the CLI, and `rerun mcp` remember.
+    /// Manage the Rerun DB servers that the Viewer, the CLI, and `rerun mcp` remember.
     #[command(subcommand)]
     Servers(ServersCommands),
 

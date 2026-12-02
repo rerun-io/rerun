@@ -35,7 +35,7 @@ Each recording becomes a segment in the dataset, and each unique segment id beco
 
 snippet: howto/lerobot_export[setup]
 
-See [Catalog object model](../manage/catalog-object-model.md) for how recordings are represented on a catalog server.
+See [Catalog object model](../manage/catalog-object-model.md) for how recordings are represented on a Rerun DB server.
 
 ### Filter data for training
 

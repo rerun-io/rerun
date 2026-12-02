@@ -21,7 +21,7 @@ The built-in Viewer catalog groups files with the same [application ID](../data-
 Select it under **Viewer catalog** in the Sources panel.
 See [Importing files](../convert/open-any-file.md) for the available options and formats.
 
-For recordings on a catalog server, connect the Viewer to the server and select a dataset in Sources.
+For recordings on a Rerun DB server, connect the Viewer to the server and select a dataset in Sources.
 The dataset contains recordings registered as segments; see [Connect to a catalog](../process/get-data-out.md#viewing-datasets) and [register recordings](../manage/catalog-object-model.md#datasets).
 
 ### Find and compare segments
@@ -92,7 +92,7 @@ Use [`send_table`](../log/send-data.md) to send a table from code directly to a 
 It appears in Sources alongside recordings and is useful for exploring data in that session.
 
 To store query results or review data for later use, create or register a [catalog table](../manage/catalog-tables.md).
-Connect the Viewer to its catalog server and select the table in Sources.
+Connect the Viewer to its Rerun DB server and select the table in Sources.
 
 ### Link rows to recordings
 
@@ -128,11 +128,11 @@ Use table blueprints to order, rename, or hide columns, embed segment previews, 
 
 Table blueprints are separate from [blueprints for individual recordings](inspect-recordings.md#configure-a-recording-layout-from-code), though both are saved as `.rbl` files, and segment previews use the same view classes, such as `Spatial3DView`.
 
-The [runnable Python example](https://github.com/rerun-io/rerun/blob/latest/docs/snippets/all/howto/visualization/configure_table_blueprints.py) downloads 20 recordings from the public [DROID sample dataset](https://huggingface.co/datasets/rerun/droid_sample/tree/main), starts a local catalog server, and opens the Viewer.
+The [runnable Python example](https://github.com/rerun-io/rerun/blob/latest/docs/snippets/all/howto/visualization/configure_table_blueprints.py) downloads 20 recordings from the public [DROID sample dataset](https://huggingface.co/datasets/rerun/droid_sample/tree/main), starts Rerun DB Local, and opens the Viewer.
 
 ### Prerequisites
 
-You'll need the Rerun Python SDK and a running catalog server with an existing table or dataset.
+You'll need the Rerun Python SDK and a running Rerun DB server with an existing table or dataset.
 For an introduction to catalog tables, see [Table entries](../manage/catalog-object-model.md#table-entries).
 For creating and populating tables from query results, follow [Storing query results in a catalog table](../manage/store-query-results.md).
 

@@ -173,5 +173,5 @@ Documentation links for further reading:
 
 In a real-world setting, this kind of processing would be only the first step of data curation, to finalize multiple raw recordings before ingesting them to central storage.
 
-With Rerun, this would mean registering a dataset to a [catalog server](https://rerun.io/docs/getting-started/how-does-rerun-work#catalog-server) (either via Rerun DB for enterprise scalability, or using the open-source `rerun server` for small-scale local development).
+With Rerun, this would mean registering a dataset to a [Rerun DB server](https://rerun.io/docs/getting-started/how-does-rerun-work#rerun-db) (either via hosted Rerun DB for enterprise scalability, or using the open-source `rerun server` for small-scale local development).
 This enables e.g. to perform [queries across recordings](https://rerun.io/docs/process/dataframe-queries) for analytics or to export training data.

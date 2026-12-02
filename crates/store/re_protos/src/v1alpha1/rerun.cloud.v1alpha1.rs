@@ -3821,11 +3821,11 @@ pub mod rerun_cloud_service_client {
     )]
     use tonic::codegen::http::Uri;
     use tonic::codegen::*;
-    /// The catalog server public API.
+    /// The Rerun DB server public API.
     ///
     /// ## Headers
     ///
-    /// Most endpoints in the catalog server service require specific gRPC headers to be set.
+    /// Most endpoints in the Rerun DB server service require specific gRPC headers to be set.
     ///
     /// The so-called "standard dataset headers" correspond to at least one of the following headers:
     /// * x-rerun-entry-id: ID of the entry of interest, e.g. `1860390B087BC65F602d68eb646c385c`.
@@ -4765,7 +4765,7 @@ pub mod rerun_cloud_service_client {
             ));
             self.inner.server_streaming(req, path, codec).await
         }
-        /// Fetch specific chunks from the catalog server. In a 2-step query process, result of 1st phase,
+        /// Fetch specific chunks from the Rerun DB server. In a 2-step query process, result of 1st phase,
         /// that is, the result of `FindChunks` should include all the necessary information to send
         /// the actual chunk requests, which is the 2nd step of the query process.
         ///
@@ -5434,7 +5434,7 @@ pub mod rerun_cloud_service_server {
                 Item = std::result::Result<super::FetchChunksResponse, tonic::Status>,
             > + std::marker::Send
             + 'static;
-        /// Fetch specific chunks from the catalog server. In a 2-step query process, result of 1st phase,
+        /// Fetch specific chunks from the Rerun DB server. In a 2-step query process, result of 1st phase,
         /// that is, the result of `FindChunks` should include all the necessary information to send
         /// the actual chunk requests, which is the 2nd step of the query process.
         ///
@@ -5531,11 +5531,11 @@ pub mod rerun_cloud_service_server {
             request: tonic::Request<super::DoGlobalMaintenanceRequest>,
         ) -> std::result::Result<tonic::Response<super::DoGlobalMaintenanceResponse>, tonic::Status>;
     }
-    /// The catalog server public API.
+    /// The Rerun DB server public API.
     ///
     /// ## Headers
     ///
-    /// Most endpoints in the catalog server service require specific gRPC headers to be set.
+    /// Most endpoints in the Rerun DB server service require specific gRPC headers to be set.
     ///
     /// The so-called "standard dataset headers" correspond to at least one of the following headers:
     /// * x-rerun-entry-id: ID of the entry of interest, e.g. `1860390B087BC65F602d68eb646c385c`.

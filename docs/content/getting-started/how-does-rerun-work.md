@@ -34,28 +34,28 @@ It also runs single-threaded, making it generally slower than native.
 
 Both viewers can be extended: the Native Viewer through its [Rust API](../visualize/extend.md#implement-custom-visualizations-rust-only), and the Web Viewer can be [embedded in web applications](../integrations/embed-web.md) or [Jupyter notebooks](../integrations/embed-notebooks.md).
 
-### Catalog server
+### Rerun DB
 
-The catalog server provides storage and indexing for data.
+The Rerun DB server provides storage and indexing for data.
 Rerun DB provides managed persistent storage, while Rerun DB Local indexes RRD files on disk and keeps catalog metadata in memory.
 It organizes data into:
 
 - **Datasets**: Named collections of related recordings
 - **Segments**: Individual `.rrd` files registered to a dataset
 
-The catalog server is available as:
+The Rerun DB server is available as:
 - Rerun DB Local for local development (`rerun server`)
 - **[Rerun DB](../rerun-db/overview.md)**, our commercial managed offering for production deployments <!-- TODO(RR-6462): update this Rerun DB description to the new branding -->
 
 ### Catalog SDK
 
-The Catalog SDK (`rerun.catalog`) is a Python library for querying and manipulating the data stored on a catalog server. Combined with Rerun DB, it allows building complex data transformation pipelines.
+The Catalog SDK (`rerun.catalog`) is a Python library for querying and manipulating the data stored on a Rerun DB server. Combined with Rerun DB, it allows building complex data transformation pipelines.
 
 ## How they connect
 
 <div class="d2-diagram">
-  <img class="d2-dark" src="https://static.rerun.io/0dd52f7dd14c89ab0c7c1188202ffc423b10a527_diagram-overview-dark.svg" alt="Diagram of how Rerun connects: the Logging SDK streams to the Viewer or saves .rrd files, which load into the Viewer or a catalog server">
-  <img class="d2-light" src="https://static.rerun.io/0c07f9a05b29dfb52cd2d3c8f02a242adeb723f8_diagram-overview-light.svg" alt="Diagram of how Rerun connects: the Logging SDK streams to the Viewer or saves .rrd files, which load into the Viewer or a catalog server">
+  <img class="d2-dark" src="https://static.rerun.io/04078ca3101b2737cbc5415446d27f99c9b04703_diagram-overview-dark.svg" alt="Diagram of how Rerun connects: the Logging SDK streams to the Viewer or saves .rrd files, which load into the Viewer or a Rerun DB server">
+  <img class="d2-light" src="https://static.rerun.io/1fde559fb6220d5d3b21b7b597f05b027491c5fa_diagram-overview-light.svg" alt="Diagram of how Rerun connects: the Logging SDK streams to the Viewer or saves .rrd files, which load into the Viewer or a Rerun DB server">
 </div>
 
 ## Log and ingest
@@ -125,7 +125,7 @@ We also offer **[Rerun DB](../rerun-db/overview.md)** for teams that need collab
 The two are API compatible, so to run our examples on **Rerun DB** you connect to your deployment instead of launching a server, and register recordings from object storage instead of local paths (see [Run the examples on Rerun DB](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
 
 ### Prepare catalog
-Before querying or viewing recordings on a catalog server, register them.
+Before querying or viewing recordings on a Rerun DB server, register them.
 The Viewer can also open an `.rrd` in its built-in catalog without a separate server.
 We group recordings as [datasets](../manage/catalog-object-model.md#datasets).
 Since Rerun indexes existing data in place, registration needs paths to RRDs to index: in object store for **Rerun DB** or on disk for **Rerun DB Local**.
@@ -151,7 +151,7 @@ Queries can be specified with SQL or dataframe APIs allowing the flexibility to 
   <img class="d2-light" src="https://static.rerun.io/bb93e7dc4a3c42db7a1d3cfa4499f9f0c4bb7825_diagram-query-catalog-light.svg" alt="Diagram of querying the Rerun Catalog: a dataset handle returns a DataFrame, and a select and where query on it returns the query result">
 </div>
 
-Use the Catalog SDK to query data from a catalog server, process it, and write results back. Visualization is available at any time.
+Use the Catalog SDK to query data from a Rerun DB server, process it, and write results back. Visualization is available at any time.
 
 Minimal example of querying a dataset:
 

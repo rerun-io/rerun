@@ -89,7 +89,7 @@ pub enum LogSource {
     /// The data is streaming in from standard input.
     Stdin,
 
-    /// The data is streaming in directly from a catalog server,
+    /// The data is streaming in directly from a Rerun DB server,
     /// over `rerun://` gRPC interface.
     RedapGrpcStream {
         uri: re_uri::DatasetUri,

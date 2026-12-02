@@ -569,7 +569,7 @@ mod tests {
         }
     }
 
-    /// Adds a blueprint with data to the hub, as a blueprint that didn't come from a catalog server.
+    /// Adds a blueprint with data to the hub, as a blueprint that didn't come from a Rerun DB server.
     fn add_blueprint_with_data(hub: &mut StoreHub, app_id: &ApplicationId) -> StoreId {
         let blueprint_id = StoreId::random(StoreKind::Blueprint, app_id.clone());
         hub.store_bundle.blueprint_entry(&blueprint_id);
@@ -1399,7 +1399,7 @@ mod tests {
         );
     }
 
-    /// Removing the catalog server of an app's recording deletes the blueprint at the app's legacy
+    /// Removing the Rerun DB server of an app's recording deletes the blueprint at the app's legacy
     /// path.
     #[test]
     fn removing_server_deletes_legacy_path_blueprint() {

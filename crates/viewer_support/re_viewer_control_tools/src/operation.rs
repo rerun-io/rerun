@@ -100,7 +100,7 @@ impl Operation {
     /// [`re_agent_tools::ToolDefinition::open_world`].
     pub fn may_be_open_world(self) -> bool {
         match self {
-            // The schema operations read from a catalog server, `open` loads data from any URL,
+            // The schema operations read from a Rerun DB server, `open` loads data from any URL,
             // `run_command` runs any UI command, and `submit_feedback` sends text to Rerun.
             Self::GetDatasetAssetsSchema
             | Self::GetDatasetSchema

@@ -1,7 +1,7 @@
 #![allow(clippy::iter_over_hash_type)]
 #![recursion_limit = "512"] // `#[instrument]` on lance futures nests deeply (matches redap_manifest_registry / redap_tables)
 
-//! An ephemeral local Rerun catalog server.
+//! An ephemeral Rerun DB Local.
 
 #[cfg(not(target_arch = "wasm32"))]
 mod entrypoint;

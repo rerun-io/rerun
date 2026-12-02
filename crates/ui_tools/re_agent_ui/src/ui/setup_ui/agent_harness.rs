@@ -322,7 +322,7 @@ fn mcp_servers_ui(
             ui.add(egui::Label::new(short_command).truncate())
                 .on_hover_text(format!(
                     "`rerun mcp` is what lets the agent panel connect to this viewer and your \
-                     catalog servers.\n\n{}",
+                     Rerun DB servers.\n\n{}",
                     server.command_line()
                 ));
         });

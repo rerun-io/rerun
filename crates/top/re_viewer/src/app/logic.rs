@@ -47,7 +47,7 @@ impl AppCore {
             {
                 self.serve_viewer_control(request, on_done, store_hub, egui_ctx);
             }
-            // TODO(RR-4859, RR-4853): remove once the catalog server sends an event for every change.
+            // TODO(RR-4859, RR-4853): remove once the Rerun DB server sends an event for every change.
             for origin in self.agent_panel.take_changed_catalogs() {
                 self.command_sender
                     .send_system(SystemCommand::RefreshRedapServer(origin));
@@ -281,11 +281,11 @@ impl AppCore {
         self.run_pending_system_commands(store_hub, egui_ctx);
     }
 
-    /// Returns false for a blueprint message from a catalog server stream when a later stream of
+    /// Returns false for a blueprint message from a Rerun DB server stream when a later stream of
     /// the same blueprint has started.
     ///
     /// Each stream of a blueprint starts with a [`LogMsg::SetStoreInfo`], which makes that stream
-    /// the latest one. A catalog server sends a [`LogMsg::BlueprintActivationCommand`] or a
+    /// the latest one. A Rerun DB server sends a [`LogMsg::BlueprintActivationCommand`] or a
     /// [`DefaultBlueprintRegistration`] once it has sent all of a blueprint, which makes the
     /// latest stream of that blueprint complete.
     fn is_from_latest_blueprint_stream(
@@ -393,7 +393,7 @@ impl AppCore {
             );
         }
 
-        // A blueprint from a catalog server has the same store id every time it is streamed, and
+        // A blueprint from a Rerun DB server has the same store id every time it is streamed, and
         // each stream holds all of its data, so a new stream replaces what the store had.
         if matches!(msg, LogMsg::SetStoreInfo(_))
             && store_id.is_blueprint()
@@ -476,7 +476,7 @@ impl AppCore {
                             self.activate_received_blueprint(store_hub, channel_source, store_id);
                         }
 
-                        // A blueprint streamed from a catalog server becomes active without a
+                        // A blueprint streamed from a Rerun DB server becomes active without a
                         // change of route.
                         if cmd.make_active
                             && !matches!(channel_source, LogSource::RedapGrpcStream { .. })

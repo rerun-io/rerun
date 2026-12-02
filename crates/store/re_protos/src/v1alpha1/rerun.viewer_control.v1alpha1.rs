@@ -101,7 +101,7 @@ pub mod viewer_control_request {
         /// there just comes back empty.
         ///
         /// This is the schema, not the data: a component listed here has been logged at some point,
-        /// which says nothing about the current time cursor. Read values through the catalog server
+        /// which says nothing about the current time cursor. Read values through the Rerun DB server
         /// `GetState` reports as `catalog_url`.
         ///
         /// `NOT_FOUND` if the requested recording is not open.
@@ -1645,7 +1645,7 @@ pub struct GetStateResponse {
     /// Every open recording.
     #[prost(message, repeated, tag = "3")]
     pub recordings: ::prost::alloc::vec::Vec<ViewerRecording>,
-    /// Origin of the catalog server the viewer hosts, e.g. `rerun+<http://127.0.0.1:9876`.>
+    /// Origin of the Rerun DB server the viewer hosts, e.g. `rerun+<http://127.0.0.1:9876`.>
     ///
     /// Clients read the data behind the open recordings from it, e.g. `re_rerun_mcp`'s catalog
     /// tools or the Python `CatalogClient`, since this service deliberately does not serve it.

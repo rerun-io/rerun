@@ -17,7 +17,7 @@ pub struct McpCommand {
     #[arg(long)]
     viewer_id: Option<re_rerun_mcp::ViewerId>,
 
-    /// URL of the catalog server for the catalog tools, e.g. `rerun+http://127.0.0.1:51234`.
+    /// URL of the Rerun DB server for the catalog tools, e.g. `rerun+http://127.0.0.1:51234`.
     ///
     /// Without it, they act on the catalog of the connected viewer if it runs on this
     /// machine, until the agent picks another one with its `catalog_connect` tool.
@@ -49,7 +49,7 @@ enum McpToolset {
     /// Click, type, and look at the widgets of the Viewer the viewer toolset connects to.
     Egui,
 
-    /// Read and add to a Rerun catalog server. Every change asks the user first.
+    /// Read and add to a Rerun DB server. Every change asks the user first.
     Catalog,
 }
 

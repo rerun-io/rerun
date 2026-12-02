@@ -1,4 +1,4 @@
-//! The catalog tools against an in-process catalog server.
+//! The catalog tools against an in-process Rerun DB server.
 
 use std::sync::Arc;
 
@@ -308,7 +308,7 @@ async fn connect_switches_catalogs_only_once_reached() {
     assert_eq!(tools.origin(), Some(origin));
 }
 
-/// A catalog server on a local TCP port, holding one dataset named `dataset`, answering every
+/// A Rerun DB server on a local TCP port, holding one dataset named `dataset`, answering every
 /// request after `latency`.
 async fn tcp_catalog(
     dataset: &str,
@@ -1051,7 +1051,7 @@ async fn rerun_s_own_entries_are_left_alone() {
     );
 }
 
-/// Tools with writes, on an empty catalog server that accepts uploads, on a local TCP port.
+/// Tools with writes, on an empty Rerun DB server that accepts uploads, on a local TCP port.
 async fn writable_catalog() -> (CatalogTools, re_db_local::ServerHandle) {
     use re_protos::cloud::v1alpha1::rerun_cloud_service_server::RerunCloudServiceServer;
 
@@ -1451,7 +1451,7 @@ async fn a_server_without_uploads_points_at_register() {
             json!({ "dataset": DATASET, "paths": [recording.as_path()] }),
         )
         .await,
-        "This catalog server does not accept uploads. If it can read the file from storage, e.g. \
+        "This Rerun DB server does not accept uploads. If it can read the file from storage, e.g. \
          S3, use `catalog_register_recordings` with its URL."
     );
 }

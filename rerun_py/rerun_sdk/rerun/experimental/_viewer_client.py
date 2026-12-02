@@ -159,7 +159,7 @@ class ViewerState:
 
     catalog_url: str | None
     """
-    Origin of the catalog server the viewer hosts.
+    Origin of the Rerun DB server the viewer hosts.
 
     Hand this to [`CatalogClient`][rerun.catalog.CatalogClient] to read the data behind the open
     recordings; this API drives the viewer and deliberately does not serve data itself.

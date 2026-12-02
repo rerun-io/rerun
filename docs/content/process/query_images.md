@@ -1,10 +1,10 @@
 ---
 title: Query images
 order: 1200
-description: Query image columns from a catalog server and decode the image frames
+description: Query image columns from a Rerun DB server and decode the image frames
 ---
 
-This example shows how to query image frames from a catalog server.
+This example shows how to query image frames from a Rerun DB server.
 
 > [!NOTE]
 > The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
@@ -14,7 +14,7 @@ The dependencies in this example require `rerun-sdk[all]`.
 ## Setup
 
 Simplified setup to launch the local server for demonstration.
-In practice you'll connect to your catalog server, such as Rerun DB.
+In practice you'll connect to your Rerun DB server, such as Rerun DB.
 
 snippet: howto/query_images[setup]
 

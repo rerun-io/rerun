@@ -47,7 +47,7 @@ Use the catalog tools to find and query data across recordings. You can connect 
 
 Ask “Which recordings contain lidar data?” to explore datasets and segment properties, or “What was the peak speed in each run?” to query recorded values with SQL.
 
-The agent can also list the catalog servers you added in the Viewer or with `rerun servers add <url>`, and pick one to connect to.
+The agent can also list the Rerun DB servers you added in the Viewer or with `rerun servers add <url>`, and pick one to connect to.
 The web Viewer cannot offer that list, since it keeps its servers in the browser rather than in Rerun's config directory.
 
 <a id="changing-a-catalog"></a>
@@ -55,7 +55,7 @@ The web Viewer cannot offer that list, since it keeps its servers in the browser
 The agent can also create and rename datasets, upload or register `.rrd` recordings into them, and register a table blueprint for a dataset's segment table, optionally as its default.
 Ask “Upload `/data/run_42.rrd` into a new dataset called `runs`”.
 These tools never delete or replace data, and the agent asks you before every change, since changes are shared with everyone using the catalog.
-To keep the agent read-only, start the server with `rerun mcp --catalog-read-only`, or set "Catalog servers" to "Read only" in the agent panel's settings.
+To keep the agent read-only, start the server with `rerun mcp --catalog-read-only`, or set "Rerun DB servers" to "Read only" in the agent panel's settings.
 
 <a id="what-the-agent-sees"></a>
 

@@ -1,7 +1,7 @@
 ---
 title: Catalog tables
 order: 600
-description: Persist tabular data such as metrics, annotations, and query results on a catalog server
+description: Persist tabular data such as metrics, annotations, and query results on a Rerun DB server
 ---
 
 Catalog tables let you persist arbitrary tabular data, including results derived from queries on your datasets.
@@ -81,7 +81,7 @@ external_table = client.register_table("external_metrics", existing_table_url)
 ```
 
 The URL must identify the Lance table itself rather than its parent directory.
-The catalog server must have the permissions needed to access it.
+The Rerun DB server must have the permissions needed to access it.
 
 ## Remove a table
 

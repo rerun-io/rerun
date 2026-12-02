@@ -116,7 +116,7 @@ native_viewer = [
   "re_viewer?/agent_skills",
 ]
 
-## Enable the local Rerun catalog server.
+## Enable Rerun DB Local.
 oss_server = ["dep:re_db_local"]
 
 ## Enables integration with `re_perf_telemetry` (OpenTelemetry, Jaeger).

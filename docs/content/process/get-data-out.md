@@ -15,7 +15,7 @@ To read it from Rust, see [Querying from Rust](#querying-from-rust).
 
 ## Starting a server with recordings
 
-The first step to query data is to start a catalog server and load it with a dataset containing your recording.
+The first step to query data is to start Rerun DB Local and load it with a dataset containing your recording.
 
 See the [catalog object model](../manage/catalog-object-model.md) docs for more details on how datasets are organized in Rerun.
 

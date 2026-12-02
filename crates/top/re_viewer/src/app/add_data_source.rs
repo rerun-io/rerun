@@ -355,7 +355,7 @@ impl AppCore {
     /// Makes `blueprint_id` the active blueprint of its app, for a
     /// [`re_log_msg::BlueprintActivationCommand`] received from `channel_source`.
     ///
-    /// A blueprint streamed from a catalog server only becomes active if it is the one in
+    /// A blueprint streamed from a Rerun DB server only becomes active if it is the one in
     /// [`Self::blueprints_to_activate`] for its app. Otherwise the active blueprint stays the
     /// same. The command is the last message of such a stream, and the viewer stops receiving
     /// from `channel_source`.
@@ -746,7 +746,7 @@ fn segment_download(
     }
 }
 
-/// Whether `app_id` has a default blueprint that a catalog server streamed.
+/// Whether `app_id` has a default blueprint that a Rerun DB server streamed.
 ///
 /// A default blueprint is only registered once its stream completes.
 fn has_dataset_default_blueprint(

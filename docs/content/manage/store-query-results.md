@@ -15,7 +15,7 @@ The dependencies in this example are contained in `rerun-sdk[all]`.
 ## Connect to a dataset
 
 This example starts a local server with a sample dataset.
-In practice, connect a `CatalogClient` to your Rerun DB instance or another catalog server.
+In practice, connect a `CatalogClient` to your Rerun DB instance or another Rerun DB server.
 
 snippet: howto/catalog_tables[setup]
 

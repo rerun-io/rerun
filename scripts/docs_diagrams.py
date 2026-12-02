@@ -316,10 +316,10 @@ NW, NH = 152, 40  # default node size
 
 
 def overview() -> Diagram:
-    d = Diagram("overview", "How the Logging SDK, .rrd files, Viewer, catalog server and Catalog SDK connect")
+    d = Diagram("overview", "How the Logging SDK, .rrd files, Viewer, Rerun DB server and Catalog SDK connect")
     d.node(16, 32, NW, NH, "Logging SDK")
     d.node(16, 120, NW, NH, ".rrd files", "page")
-    d.group(0, 208, 184, 88, "Catalog server")
+    d.group(0, 208, 184, 88, "Rerun DB server")
     d.node(16, 240, NW, NH, "Datasets")
 
     d.group(280, 0, 400, 176, "Viewer")

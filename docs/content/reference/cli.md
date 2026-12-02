@@ -28,8 +28,8 @@ The Rerun command-line interface:
 * `mcp`: Run an MCP server that lets an agent drive a running Rerun Viewer and read a catalog.
 * `reset`: Reset the memory of the Rerun Viewer.
 * `rrd`: Manipulate the contents of .rrd and .rbl files.
-* `server`: Local Rerun catalog server.
-* `servers`: Manage the catalog servers that the Viewer, the CLI, and `rerun mcp` remember.
+* `server`: Rerun DB Local.
+* `servers`: Manage the Rerun DB servers that the Viewer, the CLI, and `rerun mcp` remember.
 
 **Arguments**
 
@@ -602,7 +602,7 @@ See <https://rerun.io/docs/agents/mcp> for details.
 > The server refuses to connect to any other viewer, whatever the endpoint. A viewer gets a new id every time it starts.
 
 * `--catalog-url <CATALOG_URL>`
-> URL of the catalog server for the catalog tools, e.g. `rerun+http://127.0.0.1:51234`.
+> URL of the Rerun DB server for the catalog tools, e.g. `rerun+http://127.0.0.1:51234`.
 >
 > Without it, they act on the catalog of the connected viewer if it runs on this machine, until the agent picks another one with its `catalog_connect` tool.
 
@@ -613,7 +613,7 @@ See <https://rerun.io/docs/agents/mcp> for details.
 >
 > * `viewer`: Drive a running Rerun Viewer
 > * `egui`: Click, type, and look at the widgets of the Viewer the viewer toolset connects to
-> * `catalog`: Read and add to a Rerun catalog server. Every change asks the user first
+> * `catalog`: Read and add to a Rerun DB server. Every change asks the user first
 >
 > [Default: `viewer`, `egui`, `catalog`]
 
@@ -1085,7 +1085,7 @@ Can be used to ensure that the current Rerun version can load the data.
 
 ## rerun server
 
-Local Rerun catalog server.
+Rerun DB Local.
 
 **Usage**: `rerun server [OPTIONS]`
 
@@ -1136,19 +1136,19 @@ Local Rerun catalog server.
 
 ## rerun servers
 
-Manage the catalog servers that the Viewer, the CLI, and `rerun mcp` remember.
+Manage the Rerun DB servers that the Viewer, the CLI, and `rerun mcp` remember.
 
 **Usage**: `rerun servers <COMMAND>`
 
 **Commands**
 
-* `list`: List the catalog servers Rerun remembers.
-* `add`: Remember a catalog server, so `rerun mcp` offers it to agents, and the Viewer shows it the next time it starts.
-* `remove`: Forget a catalog server.
+* `list`: List the Rerun DB servers Rerun remembers.
+* `add`: Remember a Rerun DB server, so `rerun mcp` offers it to agents, and the Viewer shows it the next time it starts.
+* `remove`: Forget a Rerun DB server.
 
 ## rerun servers add
 
-Remember a catalog server, so `rerun mcp` offers it to agents, and the Viewer shows it the next time it starts.
+Remember a Rerun DB server, so `rerun mcp` offers it to agents, and the Viewer shows it the next time it starts.
 
 **Usage**: `rerun servers add <URL>`
 
@@ -1159,7 +1159,7 @@ Remember a catalog server, so `rerun mcp` offers it to agents, and the Viewer sh
 
 ## rerun servers remove
 
-Forget a catalog server.
+Forget a Rerun DB server.
 
 A running Viewer keeps showing it until it restarts. A login the Viewer saved for it stays in the Viewer's settings; remove the server in the Viewer instead to drop that too.
 

@@ -45,7 +45,7 @@ Acting and verifying:
 
 Reading the data itself:
 - `viewer_get_recording_schema` names every entity of an open recording, the components logged on each, and their Arrow datatypes, whatever the recording was loaded from. Read it before you write a query, a blueprint, or a sentence describing the data.
-- That is the schema, not the values: it says what was logged at some point, not what is there at the current time. These tools do not read values — the viewer hosts a catalog server, so read the real values from it.
+- That is the schema, not the values: it says what was logged at some point, not what is there at the current time. These tools do not read values — the viewer hosts a Rerun DB server, so read the real values from it.
 - `viewer_get_state` reports that server as `catalog_url`; for Python, hand it straight to `CatalogClient`. Do not hardcode a port, since a viewer may serve on any of them.
 - A recording's `store_id` is the string `{kind}:{application_id}:{recording_id}`. The kind runs to the first colon, the application id to the next colon not preceded by a backslash, and the recording id is the rest; a colon inside the application id is escaped as `\:` (and a backslash as `\\`). The application id is the catalog dataset's **id** (not its name) and the recording id is the segment id. In Python, use
   `CatalogClient(catalog_url).get_dataset(id=application_id)`, then `.schema().entity_paths()` for the schema and `.segment_store(recording_id)` for the data.

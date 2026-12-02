@@ -1,4 +1,4 @@
-"""Demonstrate common dataframe operations with a catalog server."""
+"""Demonstrate common dataframe operations with a Rerun DB server."""
 
 # region: setup
 from __future__ import annotations

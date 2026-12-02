@@ -5,7 +5,7 @@ expression: definitions
 [
   {
     "name": "catalog_list_servers",
-    "description": "List the catalog servers the user has added, in the Rerun viewer or with `rerun servers add`, and the one the catalog tools act on now. Pass one to `catalog_connect`.",
+    "description": "List the Rerun DB servers the user has added, in the Rerun viewer or with `rerun servers add`, and the one the catalog tools act on now. Pass one to `catalog_connect`.",
     "input_schema": {
       "type": "object",
       "additionalProperties": false,
@@ -15,14 +15,14 @@ expression: definitions
   },
   {
     "name": "catalog_connect",
-    "description": "Connect to a Rerun catalog server, replacing any previous catalog connection. The other catalog tools act on this catalog. Returns the server's version.",
+    "description": "Connect to a Rerun DB server, replacing any previous catalog connection. The other catalog tools act on this catalog. Returns the server's version.",
     "input_schema": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "url": {
           "type": "string",
-          "description": "URL of the catalog server, e.g. `rerun+http://127.0.0.1:51234`. `http(s)://` works too."
+          "description": "URL of the Rerun DB server, e.g. `rerun+http://127.0.0.1:51234`. `http(s)://` works too."
         }
       },
       "required": [
@@ -33,7 +33,7 @@ expression: definitions
   },
   {
     "name": "catalog_login",
-    "description": "Log the user in on this machine, for a catalog server that needs a login. The first call returns a link: show it to the user and ask them to open it. Call again to wait until they are done, then call `catalog_connect` again. Returns `logged_in` at once if the user is already logged in.",
+    "description": "Log the user in on this machine, for a Rerun DB server that needs a login. The first call returns a link: show it to the user and ask them to open it. Call again to wait until they are done, then call `catalog_connect` again. Returns `logged_in` at once if the user is already logged in.",
     "input_schema": {
       "type": "object",
       "additionalProperties": false,
@@ -373,7 +373,7 @@ expression: definitions
   },
   {
     "name": "catalog_register_recordings",
-    "description": "Register `.rrd` files that the catalog server can read, e.g. on S3, into a dataset, without copying them. Waits for the server to register their recordings as segments, and returns the segment ids, with `skip` also those already there. For files on this machine, use `catalog_upload_recordings`.",
+    "description": "Register `.rrd` files that the Rerun DB server can read, e.g. on S3, into a dataset, without copying them. Waits for the server to register their recordings as segments, and returns the segment ids, with `skip` also those already there. For files on this machine, use `catalog_upload_recordings`.",
     "input_schema": {
       "type": "object",
       "additionalProperties": false,
@@ -415,7 +415,7 @@ expression: definitions
   },
   {
     "name": "catalog_register_table_blueprint",
-    "description": "Register an `.rbl` table blueprint that the catalog server can read, e.g. on S3, for a dataset's segment table, under a new name. With `set_default`, it also becomes the table's default for everyone who opens the dataset; the previous default stays registered. Never replaces a registered blueprint.",
+    "description": "Register an `.rbl` table blueprint that the Rerun DB server can read, e.g. on S3, for a dataset's segment table, under a new name. With `set_default`, it also becomes the table's default for everyone who opens the dataset; the previous default stays registered. Never replaces a registered blueprint.",
     "input_schema": {
       "type": "object",
       "additionalProperties": false,

@@ -78,7 +78,7 @@ The same mixed-image previews at the same window size:
 
 #### Catalog tools in the MCP server
 
-`rerun mcp` now has `catalog_*` tools that connect to a Rerun catalog server directly. They can list and query datasets, their segments, schemas, segment properties, and data, with SQL over tables and query results.
+`rerun mcp` now has `catalog_*` tools that connect to a Rerun DB server directly. They can list and query datasets, their segments, schemas, segment properties, and data, with SQL over tables and query results.
 By default they act on the catalog of the connected Viewer (if any); pass `--catalog-url <url>` for another server, and `--toolsets catalog` to run them without a Viewer.
 The Viewer's agent panel has the same tools when it uses a model API, on native and on the web.
 See the [MCP server documentation](../agents/mcp.md#reading-a-catalog).
@@ -87,7 +87,7 @@ See the [MCP server documentation](../agents/mcp.md#reading-a-catalog).
 
 The catalog tools of `rerun mcp` and of the Viewer's agent panel can now create datasets, rename datasets and tables, upload or register `.rrd` recordings into datasets, and register `.rbl` table blueprints as a dataset's default.
 Each change asks you first, and none deletes or replaces data.
-To keep an agent read-only, set "Catalog servers" to "Read only" in the agent panel's settings, or start `rerun mcp --catalog-read-only`.
+To keep an agent read-only, set "Rerun DB servers" to "Read only" in the agent panel's settings, or start `rerun mcp --catalog-read-only`.
 See the [MCP server documentation](../agents/mcp.md#changing-a-catalog).
 
 #### Discover available view types via MCP
@@ -97,9 +97,9 @@ Short descriptions and tag keywords help find suitable views for visualization t
 The same information is available through `ViewerClient.list_view_types()` in Python and `WebViewer.listViewTypes()` in JavaScript.
 See the [Viewer MCP documentation](../agents/mcp.md).
 
-### Shared list of catalog servers
+### Shared list of Rerun DB servers
 
-The catalog servers you add in the Viewer are now also known to the CLI and to `rerun mcp`.
+The Rerun DB servers you add in the Viewer are now also known to the CLI and to `rerun mcp`.
 `rerun servers list`, `rerun servers add <url>`, and `rerun servers remove <url>` manage the list, and the `catalog_list_servers` MCP tool offers it to agents.
 The native Viewer now only remembers servers you add or log in to, not those it merely opened from a URL.
 On first start it moves the servers it remembered into the list, leaving out local ones.

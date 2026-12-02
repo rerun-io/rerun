@@ -4,7 +4,7 @@ order: 100
 description: How the catalog organizes datasets, segments, and entries
 ---
 
-This page covers the catalog server's object model, which Rerun DB Local and [Rerun DB](../rerun-db/overview.md) share; the page notes where they differ.
+This page covers the Rerun DB server's object model, which Rerun DB Local and [Rerun DB](../rerun-db/overview.md) share; the page notes where they differ.
 The rest of this section also applies to both servers, apart from the [Rerun DB Local](rerun-db-local.md) page.
 For logging and recording basics, see [Recordings](../data-model/recordings.md).
 For API details, see the [Catalog SDK reference](https://ref.rerun.io/docs/python/stable/catalog/).
@@ -12,7 +12,7 @@ For API details, see the [Catalog SDK reference](https://ref.rerun.io/docs/pytho
 
 ## Catalog
 
-We refer to the contents stored in a given catalog server as the _catalog_.
+We refer to the contents stored in a given Rerun DB server as the _catalog_.
 The catalog contains top-level objects called _entries_.
 
 There are currently two types of entries: **tables** and **datasets**.
@@ -24,7 +24,7 @@ Entries share a few common properties:
 ### Renaming a catalog entry
 
 The id of a catalog entry is immutable, but the name can be changed provided it remains unique.
-In Python, call `set_name()` on an entry to rename it on the catalog server, for example:
+In Python, call `set_name()` on an entry to rename it on the Rerun DB server, for example:
 
 ```python
 client = rr.catalog.CatalogClient(…)

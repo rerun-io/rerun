@@ -146,7 +146,7 @@ pub struct AgentSettings {
     /// The tools a model-API agent's provider runs for it on its own servers.
     pub model_api_hosted_tools: HostedTools,
 
-    /// What the agent may do with a catalog server.
+    /// What the agent may do with a Rerun DB server.
     ///
     /// An agent harness reads this when its session starts, a model-API agent on every call.
     pub catalog_access: re_agent_tools::CatalogAccess,

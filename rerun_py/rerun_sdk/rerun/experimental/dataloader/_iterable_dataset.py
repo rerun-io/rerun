@@ -1,4 +1,4 @@
-"""IterableDataset backed by a catalog server."""
+"""IterableDataset backed by a Rerun DB server."""
 
 from __future__ import annotations
 
@@ -140,7 +140,7 @@ def _live_ddp_topology() -> tuple[int, int] | None:
 
 class RerunIterableDataset(torch.utils.data.IterableDataset[DecodedSample]):
     """
-    Iterable dataset backed by a catalog server.
+    Iterable dataset backed by a Rerun DB server.
 
     Fetches samples in blocks and yields them individually. The `DataLoader`
     controls the training batch size independently.

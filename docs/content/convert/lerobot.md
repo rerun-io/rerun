@@ -22,7 +22,7 @@ snippet: howto/load_lerobot
 
 ## Converting a LeRobot dataset to RRD
 
-To query a LeRobot dataset on a [catalog server](../process/get-data-out.md) or train on it with the Rerun [dataloader](../train/dataloader.md), convert each episode to its own `.rrd` file with [`LeRobotReader`](https://ref.rerun.io/docs/python/stable/experimental/#rerun.experimental.LeRobotReader):
+To query a LeRobot dataset on a [Rerun DB server](../process/get-data-out.md) or train on it with the Rerun [dataloader](../train/dataloader.md), convert each episode to its own `.rrd` file with [`LeRobotReader`](https://ref.rerun.io/docs/python/stable/experimental/#rerun.experimental.LeRobotReader):
 
 snippet: howto/lerobot_to_rrd[convert]
 

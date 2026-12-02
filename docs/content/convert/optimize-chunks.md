@@ -168,7 +168,7 @@ Because it runs offline, the CLI compactor has full access to the dataset and no
 
 `rerun rrd optimize` ships two preset profiles, selected with `--profile`:
 
-* `object-store` *(default)* — large chunks, tuned for object-store-backed datasets stored on catalog servers, where query throughput and network streaming matter most.
+* `object-store` *(default)* — large chunks, tuned for object-store-backed datasets stored on Rerun DB servers, where query throughput and network streaming matter most.
 * `live` — small chunks, tuned for the live-Viewer workflow where the time panel benefits from finer-grained resolution.
 
 The [CLI reference](../reference/cli.md#rerun-rrd-optimize) lists the row and size limits of each profile.

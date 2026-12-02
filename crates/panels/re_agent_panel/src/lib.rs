@@ -157,7 +157,7 @@ pub struct ViewerAgentPanel {
     /// Set up with the panel.
     viewer_control_calls: Option<crossbeam::channel::Receiver<viewer_toolbox::QueuedCall>>,
 
-    /// The catalog servers the catalog tools list, as set by [`Self::set_known_servers`].
+    /// The Rerun DB servers the catalog tools list, as set by [`Self::set_known_servers`].
     #[cfg(not(target_arch = "wasm32"))]
     known_servers: Option<re_redap_client::KnownServers>,
 
@@ -165,13 +165,13 @@ pub struct ViewerAgentPanel {
     /// as it changes. Set up with the panel.
     catalog_tools: Option<re_catalog_tools::CatalogTools>,
 
-    // TODO(RR-4859, RR-4853): remove once the catalog server sends an event for every change.
+    // TODO(RR-4859, RR-4853): remove once the Rerun DB server sends an event for every change.
     /// Catalogs that a model-API agent changed, for the viewer to refresh.
     changed_catalogs: Arc<parking_lot::Mutex<BTreeSet<re_uri::Origin>>>,
 }
 
 impl ViewerAgentPanel {
-    /// The catalog servers that a model-API agent's catalog tools list, if any.
+    /// The Rerun DB servers that a model-API agent's catalog tools list, if any.
     ///
     /// Only read when the panel is created, so cheap to call every frame.
     #[cfg(not(target_arch = "wasm32"))]

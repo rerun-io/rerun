@@ -7,7 +7,7 @@ Part of the [`rerun`](https://github.com/rerun-io/rerun) family of crates.
 ![MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Apache](https://img.shields.io/badge/license-Apache-blue.svg)
 
-Rerun DB Local: the open-source implementation of the Rerun catalog server.
+Rerun DB Local: the open-source implementation of the Rerun DB server.
 
 The goal for this crate is to support most of the same gRPC endpoints that our commercial Rerun DB service supports.
 Catalog metadata is kept in memory.

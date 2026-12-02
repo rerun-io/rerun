@@ -267,7 +267,7 @@ impl StoreHub {
 
     /// The segment of `blueprint_id`, if it is a dataset blueprint.
     ///
-    /// A dataset blueprint is a blueprint store streamed from a catalog server, and has its
+    /// A dataset blueprint is a blueprint store streamed from a Rerun DB server, and has its
     /// segment id as recording id.
     fn dataset_blueprint_segment(&self, blueprint_id: &StoreId) -> Option<SegmentId> {
         let blueprint = self.store_bundle.get(blueprint_id)?;

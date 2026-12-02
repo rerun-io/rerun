@@ -22,7 +22,7 @@ The Chunk Processing API is built from three kinds of primitives — readers, st
 
 ### Readers
 
-Readers produce [`Chunk`](../data-model/chunks.md)s from external sources such as files, or datasets hosted on a catalog server.
+Readers produce [`Chunk`](../data-model/chunks.md)s from external sources such as files, or datasets hosted on a Rerun DB server.
 
 In some cases, readers are classes provided by the Chunk Processing API, such as [`RrdReader`](https://ref.rerun.io/docs/python/stable/chunk#rerun.chunk.RrdReader) and [`McapReader`](https://ref.rerun.io/docs/python/stable/chunk#rerun.chunk.McapReader).
 The reader functionality can also be provided by classes from other parts of the Rerun SDK.
@@ -36,7 +36,7 @@ Internally, such readers typically parse the source file, convert data to chunks
 Some readers, called [`IndexedReader`](https://ref.rerun.io/docs/python/stable/chunk#rerun.chunk.IndexedReader), can also provide indexed, random access to chunks via a [`LazyStore`](https://ref.rerun.io/docs/python/stable/chunk#rerun.chunk.LazyStore).
 This is typically implemented on top of an existing chunk index, and is currently available for the following readers:
 - `RrdReader` (relies on the RRD footer index) <!-- TODO(ab) link doc page about that when we have it -->
-- `DatasetEntry.segment_store()` (relies on the chunk index maintained by the catalog server)
+- `DatasetEntry.segment_store()` (relies on the chunk index maintained by the Rerun DB server)
 
 Processing chunks through a `LazyStore` is beneficial for pipelines where only a subset of chunks is needed, avoiding the I/O cost of loading unnecessary ones.
 
@@ -67,7 +67,7 @@ Both kinds of stores share a common API surface, including:
 
 One common reason to materialize a `ChunkStore` is to run chunk optimization; see [Optimize chunk count](optimize-chunks.md#compacting-chunks-with-the-chunk-processing-api) for details.
 
-A materialized `ChunkStore` can also be queried directly as a dataframe with [`ChunkStore.reader`](https://ref.rerun.io/docs/python/stable/chunk#rerun.chunk.ChunkStore.reader), without spinning up a catalog server.
+A materialized `ChunkStore` can also be queried directly as a dataframe with [`ChunkStore.reader`](https://ref.rerun.io/docs/python/stable/chunk#rerun.chunk.ChunkStore.reader), without spinning up a Rerun DB server.
 The returned [DataFusion](https://datafusion.apache.org/) dataframe is data-equivalent to loading the same chunks into a dataset and calling its `reader()`, so the full [dataframe query API](../process/dataframe-queries.md) applies — modulo the `rerun_segment_id` column (see the [catalog object model](../manage/catalog-object-model.md) for more information about datasets and segments).
 
 For example, first materialize a store (here built from a single chunk, for illustration):

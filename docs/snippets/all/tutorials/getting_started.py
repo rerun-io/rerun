@@ -32,7 +32,7 @@ with rr.RecordingStream(
         _rec.log("/arm/shoulder", rr.Scalars(math.sin(_t * 0.5)))
         _rec.log("/arm/elbow", rr.Scalars(math.cos(_t * 0.5)))
 
-# Start an in-process catalog server on a random port so this snippet runs
+# Start an in-process Rerun DB Local on a random port so this snippet runs
 # end-to-end. In a real workflow you'd run `rerun server` in a separate
 # terminal, which is what the docs show.
 _server = rr.server.Server(temporary=True)

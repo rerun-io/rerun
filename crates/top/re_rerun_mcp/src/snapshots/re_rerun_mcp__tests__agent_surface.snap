@@ -51,7 +51,7 @@ Acting and verifying:
 
 Reading the data itself:
 - `viewer_get_recording_schema` names every entity of an open recording, the components logged on each, and their Arrow datatypes, whatever the recording was loaded from. Read it before you write a query, a blueprint, or a sentence describing the data.
-- That is the schema, not the values: it says what was logged at some point, not what is there at the current time. These tools do not read values — the viewer hosts a catalog server, so read the real values from it.
+- That is the schema, not the values: it says what was logged at some point, not what is there at the current time. These tools do not read values — the viewer hosts a Rerun DB server, so read the real values from it.
 - `viewer_get_state` reports that server as `catalog_url`; for Python, hand it straight to `CatalogClient`. Do not hardcode a port, since a viewer may serve on any of them.
 - A recording's `store_id` is the string `{kind}:{application_id}:{recording_id}`. The kind runs to the first colon, the application id to the next colon not preceded by a backslash, and the recording id is the rest; a colon inside the application id is escaped as `\:` (and a backslash as `\\`). The application id is the catalog dataset's **id** (not its name) and the recording id is the segment id. In Python, use
   `CatalogClient(catalog_url).get_dataset(id=application_id)`, then `.schema().entity_paths()` for the schema and `.segment_store(recording_id)` for the data.
@@ -81,13 +81,13 @@ Acting and verifying:
 Conventions:
 - Everything is in logical points, one shared coordinate frame: raw `pos`, `ui_resize` dimensions, the `bounds` from `ui_get_widget`, and a default (`pixels_per_point: 1.0`) `ui_screenshot`. So a node's `bounds` center is exactly where to `ui_click`, and a pixel in the screenshot is a logical point. There is no fixed screen size; use `ui_resize` to set the viewport.
 
-Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does not need nor affect a viewer): its datasets, their segments (one per recording), schemas, segment properties, and data.
+Catalog tools (`catalog_*`) work on the contents of a Rerun DB server (does not need nor affect a viewer): its datasets, their segments (one per recording), schemas, segment properties, and data.
 
 - Start with `catalog_list_entries` for the dataset names, then `catalog_get_dataset_info` for an overview. Name a dataset by its name or its id.
 - Never guess an entity path or a component name: read them with `catalog_get_dataset_schema`.
 - Read values with `catalog_query_dataset`: pick the `index` timeline, the `segments`, and the `entity_paths` you need, and aggregate in its `sql` rather than reading many rows. Large values such as images come back cut short or left out.
 - Narrow queries to the segments, entities, and time range you need. Ask the user before scanning a whole large dataset if the scope is unclear.
-- `catalog_list_servers` lists the catalog servers the user has added. If none matches what the user names, ask for the URL rather than guessing one.
+- `catalog_list_servers` lists the Rerun DB servers the user has added. If none matches what the user names, ask for the URL rather than guessing one.
 - If `catalog_connect` says the server needs a login, call `catalog_login`, show the user its link, call `catalog_login` again to wait until they are done, then retry `catalog_connect`.
 - Until you call `catalog_connect`, the catalog tools act on the catalog of the connected viewer (its `catalog_url`) when that viewer runs on this machine. It holds the recordings the viewer loaded from files: read their values with `catalog_query_dataset` rather than the Python API. Call `catalog_connect` to read another server, e.g. one from the `servers` that `viewer_get_state` lists.
 - A recording's `store_id` in `viewer_get_state` names its dataset id and segment id: pass them as `dataset` and `segment_id`.
@@ -99,14 +99,14 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "catalog_connect",
-  "description": "Connect to a Rerun catalog server, replacing any previous catalog connection. The other catalog tools act on this catalog. Returns the server's version.",
+  "description": "Connect to a Rerun DB server, replacing any previous catalog connection. The other catalog tools act on this catalog. Returns the server's version.",
   "inputSchema": {
     "type": "object",
     "additionalProperties": false,
     "properties": {
       "url": {
         "type": "string",
-        "description": "URL of the catalog server, e.g. `rerun+http://127.0.0.1:51234`. `http(s)://` works too."
+        "description": "URL of the Rerun DB server, e.g. `rerun+http://127.0.0.1:51234`. `http(s)://` works too."
       }
     },
     "required": [
@@ -337,7 +337,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "catalog_list_servers",
-  "description": "List the catalog servers the user has added, in the Rerun viewer or with `rerun servers add`, and the one the catalog tools act on now. Pass one to `catalog_connect`.",
+  "description": "List the Rerun DB servers the user has added, in the Rerun viewer or with `rerun servers add`, and the one the catalog tools act on now. Pass one to `catalog_connect`.",
   "inputSchema": {
     "type": "object",
     "additionalProperties": false,
@@ -355,7 +355,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "catalog_login",
-  "description": "Log the user in on this machine, for a catalog server that needs a login. The first call returns a link: show it to the user and ask them to open it. Call again to wait until they are done, then call `catalog_connect` again. Returns `logged_in` at once if the user is already logged in.",
+  "description": "Log the user in on this machine, for a Rerun DB server that needs a login. The first call returns a link: show it to the user and ask them to open it. Call again to wait until they are done, then call `catalog_connect` again. Returns `logged_in` at once if the user is already logged in.",
   "inputSchema": {
     "type": "object",
     "additionalProperties": false,
@@ -477,7 +477,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "catalog_register_recordings",
-  "description": "Register `.rrd` files that the catalog server can read, e.g. on S3, into a dataset, without copying them. Waits for the server to register their recordings as segments, and returns the segment ids, with `skip` also those already there. For files on this machine, use `catalog_upload_recordings`.",
+  "description": "Register `.rrd` files that the Rerun DB server can read, e.g. on S3, into a dataset, without copying them. Waits for the server to register their recordings as segments, and returns the segment ids, with `skip` also those already there. For files on this machine, use `catalog_upload_recordings`.",
   "inputSchema": {
     "type": "object",
     "additionalProperties": false,
@@ -527,7 +527,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "catalog_register_table_blueprint",
-  "description": "Register an `.rbl` table blueprint that the catalog server can read, e.g. on S3, for a dataset's segment table, under a new name. With `set_default`, it also becomes the table's default for everyone who opens the dataset; the previous default stays registered. Never replaces a registered blueprint.",
+  "description": "Register an `.rbl` table blueprint that the Rerun DB server can read, e.g. on S3, for a dataset's segment table, under a new name. With `set_default`, it also becomes the table's default for everyone who opens the dataset; the previous default stays registered. Never replaces a registered blueprint.",
   "inputSchema": {
     "type": "object",
     "additionalProperties": false,
@@ -1964,7 +1964,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "viewer_get_recording_schema",
-  "description": "Report a recording's schema: its timelines, entities, and archetypes by default.\nSet `with_components` to true for component names, static flags, and Arrow datatypes.\n\nSet both `with_archetypes` and `with_components` to false to list only entity paths\nfor a recording too large to describe in full.\n\nRead this before naming an entity path or a component anywhere else. A component name\nguessed from an archetype's documentation is often not the one the recording carries, and\nthe viewer cannot tell a caller that it guessed wrong — a query for a component that is not\nthere just comes back empty.\n\nThis is the schema, not the data: a component listed here has been logged at some point,\nwhich says nothing about the current time cursor. Read values through the catalog server\n`GetState` reports as `catalog_url`.\n\n`NOT_FOUND` if the requested recording is not open.\n\nNeeds a connected viewer, see `viewer_connect`.",
+  "description": "Report a recording's schema: its timelines, entities, and archetypes by default.\nSet `with_components` to true for component names, static flags, and Arrow datatypes.\n\nSet both `with_archetypes` and `with_components` to false to list only entity paths\nfor a recording too large to describe in full.\n\nRead this before naming an entity path or a component anywhere else. A component name\nguessed from an archetype's documentation is often not the one the recording carries, and\nthe viewer cannot tell a caller that it guessed wrong — a query for a component that is not\nthere just comes back empty.\n\nThis is the schema, not the data: a component listed here has been logged at some point,\nwhich says nothing about the current time cursor. Read values through the Rerun DB server\n`GetState` reports as `catalog_url`.\n\n`NOT_FOUND` if the requested recording is not open.\n\nNeeds a connected viewer, see `viewer_connect`.",
   "inputSchema": {
     "type": "object",
     "properties": {

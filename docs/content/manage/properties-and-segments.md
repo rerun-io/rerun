@@ -13,7 +13,7 @@ Common use cases for properties include tagging recordings with capture location
 
 ## Understanding properties
 
-Let's use an example to illustrate how properties work and how they can be retrieved and queried using a catalog server.
+Let's use an example to illustrate how properties work and how they can be retrieved and queried using a Rerun DB server.
 
 First, we create a few recordings with some properties:
 

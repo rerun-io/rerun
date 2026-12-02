@@ -42,7 +42,7 @@ struct StorageLocationsDict {
 /// (storage URL, expiry, method, request URL, headers).
 type WriteAccessGrantTuple = (String, String, String, String, Vec<(String, Py<PyBytes>)>);
 
-/// Client for a remote Rerun catalog server.
+/// Client for a remote Rerun DB server.
 #[pyclass(
     name = "CatalogClientInternal",
     module = "rerun_bindings.rerun_bindings"

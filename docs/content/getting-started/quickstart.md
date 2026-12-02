@@ -26,7 +26,7 @@ Also available in-browser at [rerun.io/viewer](https://rerun.io/viewer).
 
 ## Scale across many recordings
 
-To query across recordings, log (or convert) data to an `.rrd`, start a local catalog server (or connect to [Rerun DB](../rerun-db/overview.md)), register the `.rrd` as a [segment](../manage/catalog-object-model.md), then visualize and query across recordings.
+To query across recordings, log (or convert) data to an `.rrd`, start Rerun DB Local (or connect to [hosted Rerun DB](../rerun-db/overview.md)), register the `.rrd` as a [segment](../manage/catalog-object-model.md), then visualize and query across recordings.
 See [What is Rerun](what-is-rerun.md#the-parts-of-rerun) for how the pieces fit together.
 
 ### Log
@@ -35,10 +35,10 @@ Save data to an `.rrd`, see the [logging tutorial](../log/tutorial.md) for more 
 If you already have data in another format see [Data conversion](../convert/open-any-file.md) for various examples converting to `.rrd`.
 
 snippet: tutorials/getting_started_log
-### Start a catalog server
+### Start Rerun DB Local
 
-Start a local catalog on port `51234`, then connect from your code.
-If you use [Rerun DB](../rerun-db/overview.md), connect to it instead (see [Run the examples on Rerun DB](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
+Start Rerun DB Local on port `51234`, then connect from your code.
+If you use [hosted Rerun DB](../rerun-db/overview.md), connect to it instead (see [Run the examples on Rerun DB](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
 
 ```bash
 rerun server --temporary
