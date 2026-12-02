@@ -461,10 +461,6 @@ impl ChunkStore {
                 }
 
                 let end_idx = end_idx_excl.saturating_sub(1);
-                let first_kept_row_id = chunk.row_ids_slice()[start_idx..end_idx_excl]
-                    .iter()
-                    .min()
-                    .copied();
 
                 re_log::debug_assert!(
                     start_inclusive.as_i64() <= times[start_idx]
@@ -497,6 +493,7 @@ impl ChunkStore {
                 // Unsorted chunks were sorted by time for slicing, which can leave their rows out of
                 // `RowId` order: put them back, a recording with such a chunk doesn't load.
                 chunk.sort_by_row_ids_if_needed();
+                let first_kept_row_id = first_row_id(&chunk);
 
                 let already_exists = chunks
                     .insert(original_chunk_id, (first_kept_row_id, chunk))
