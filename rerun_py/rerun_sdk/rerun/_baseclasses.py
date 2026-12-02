@@ -367,6 +367,13 @@ class ComponentColumn:
             if lengths.ndim != 1:
                 raise ValueError("Lengths must be a 1D array.")
             lengths = lengths.flatten().astype(np.int32)
+            if np.any(lengths < 0):
+                raise ValueError("Lengths must be non-negative.")
+            total = len(component_batch.as_arrow_array())
+            if int(lengths.sum(dtype=np.int64)) != total:
+                raise ValueError(
+                    f"Lengths must sum to the length of the component batch: got {int(lengths.sum(dtype=np.int64))}, expected {total}.",
+                )
             self._offsets = np.concatenate((np.array([0], dtype=np.int32), np.cumsum(lengths, dtype=np.int32)))
         else:
             # Default: unit-sized batches
