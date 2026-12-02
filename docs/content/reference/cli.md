@@ -1101,6 +1101,17 @@ Local Rerun catalog server.
 >
 > [Default: `51234`]
 
+* `--storage <ALIAS=PATH>`
+> Configure a persistent local directory (repeatable). Relative paths use the server's working directory at startup.
+
+* `--default-storage <PATH>`
+> Override the `default_storage` directory in the viewer's data directory. Equivalent to `--storage default=<PATH>`.
+
+* `--temporary <TEMPORARY>`
+> Use a private temporary directory removed on shutdown. Cannot be combined with --storage or --default-storage.
+>
+> [Default: `false`]
+
 * `-d, --dataset <[NAME=]DIR_PATH>`
 > Load a directory of RRD as dataset (can be specified multiple times). You can specify only a path or provide a name such as `-d my_dataset=./path/to/files`.
 

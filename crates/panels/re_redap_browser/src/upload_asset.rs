@@ -51,6 +51,7 @@ impl UploadAssetExt for CatalogClient {
                 dataset_id,
                 path,
                 None,
+                None,
                 LayerName::base(),
                 None,
                 IfDuplicateBehavior::Overwrite,
@@ -73,6 +74,7 @@ impl UploadAssetExt for CatalogClient {
             .write_asset(
                 dataset_id,
                 source,
+                None,
                 None,
                 LayerName::base(),
                 None,

@@ -43,7 +43,7 @@ Install `rerun-sdk[dataloader]` to include the dataloader's dependencies, includ
 The dataloader reads from a Rerun catalog, so you must first register [RRDs](../data-model/recordings.md#storage-formats). Start Rerun DB Local in a separate terminal:
 
 ```bash
-rerun server
+rerun server --temporary
 ```
 
 Then register your recordings. Each registered RRD becomes a *segment* in the dataset, typically one episode or trajectory per RRD:

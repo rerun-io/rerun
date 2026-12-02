@@ -779,7 +779,6 @@ impl PyDatasetEntryInternal {
         Ok(PyRegistrationHandleInternal::new(registration))
     }
 
-    #[pyo3(signature = (data, storage_prefix, kind, layer, on_duplicate, segment_id = None))]
     fn write_bytes(
         self_: PyRef<'_, Self>,
         data: Vec<u8>,
@@ -788,6 +787,7 @@ impl PyDatasetEntryInternal {
         layer: String,
         on_duplicate: &str,
         segment_id: Option<String>,
+        storage_location: Option<String>,
     ) -> PyResult<PyWriteOperationInternal> {
         let py = self_.py();
         let _span = read_trace_context_from_python(py, "DatasetEntry.write_bytes").entered();
@@ -798,8 +798,8 @@ impl PyDatasetEntryInternal {
         let connection = self_.client.borrow(py).connection().clone();
         let dataset_id = self_.entry_id();
         let storage_prefix = storage_prefix.map(parse_storage_prefix).transpose()?;
+        let location = parse_storage_location(storage_location)?;
         let operation = connection.inner().start_write(async move |client| {
-            let storage_prefix = storage_prefix.as_ref();
             let data = bytes::Bytes::from(data);
             match kind {
                 WriteKind::Asset => {
@@ -807,7 +807,8 @@ impl PyDatasetEntryInternal {
                         .write_asset_bytes(
                             dataset_id,
                             data,
-                            storage_prefix,
+                            storage_prefix.as_ref(),
+                            location,
                             layer,
                             None,
                             on_duplicate,
@@ -819,7 +820,8 @@ impl PyDatasetEntryInternal {
                         .write_blueprint_bytes(
                             dataset_id,
                             data,
-                            storage_prefix,
+                            storage_prefix.as_ref(),
+                            location,
                             layer,
                             None,
                             on_duplicate,
@@ -831,7 +833,8 @@ impl PyDatasetEntryInternal {
                         .write_segment_bytes(
                             dataset_id,
                             data,
-                            storage_prefix,
+                            storage_prefix.as_ref(),
+                            location,
                             layer,
                             segment_id,
                             on_duplicate,
@@ -843,7 +846,6 @@ impl PyDatasetEntryInternal {
         Ok(PyWriteOperationInternal::new(operation))
     }
 
-    #[pyo3(signature = (path, storage_prefix, kind, layer, on_duplicate, segment_id = None))]
     fn write_path(
         self_: PyRef<'_, Self>,
         path: PathBuf,
@@ -852,6 +854,7 @@ impl PyDatasetEntryInternal {
         layer: String,
         on_duplicate: &str,
         segment_id: Option<String>,
+        storage_location: Option<String>,
     ) -> PyResult<PyWriteOperationInternal> {
         let py = self_.py();
         let _span = read_trace_context_from_python(py, "DatasetEntry.write_path").entered();
@@ -862,15 +865,17 @@ impl PyDatasetEntryInternal {
         let connection = self_.client.borrow(py).connection().clone();
         let dataset_id = self_.entry_id();
         let storage_prefix = storage_prefix.map(parse_storage_prefix).transpose()?;
-        let operation = connection.inner().start_write(async move |client| {
-            let storage_prefix = storage_prefix.as_ref();
-            match kind {
+        let location = parse_storage_location(storage_location)?;
+        let operation = connection
+            .inner()
+            .start_write(async move |client| match kind {
                 WriteKind::Asset => {
                     client
                         .write_asset_path(
                             dataset_id,
                             path,
-                            storage_prefix,
+                            storage_prefix.as_ref(),
+                            location,
                             layer,
                             None,
                             on_duplicate,
@@ -882,7 +887,8 @@ impl PyDatasetEntryInternal {
                         .write_blueprint_path(
                             dataset_id,
                             path,
-                            storage_prefix,
+                            storage_prefix.as_ref(),
+                            location,
                             layer,
                             None,
                             on_duplicate,
@@ -894,15 +900,15 @@ impl PyDatasetEntryInternal {
                         .write_segment_path(
                             dataset_id,
                             path,
-                            storage_prefix,
+                            storage_prefix.as_ref(),
+                            location,
                             layer,
                             segment_id,
                             on_duplicate,
                         )
                         .await
                 }
-            }
-        });
+            });
         Ok(PyWriteOperationInternal::new(operation))
     }
 
@@ -1321,7 +1327,7 @@ fn py_object_to_time_cell(py: Python<'_>, obj: &Bound<'_, PyAny>) -> PyResult<re
     Ok(re_sdk::TimeCell::new(TimeType::TimestampNs, nanos))
 }
 
-fn parse_storage_location(
+pub fn parse_storage_location(
     storage_location: Option<String>,
 ) -> PyResult<Option<StorageLocationAlias>> {
     storage_location

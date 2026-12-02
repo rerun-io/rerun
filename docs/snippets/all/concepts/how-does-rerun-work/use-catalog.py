@@ -21,7 +21,7 @@ def write_recording(path: Path, recording_id: str) -> str:
 def main() -> None:
     with (
         tempfile.TemporaryDirectory() as directory,
-        rr.server.Server() as server,
+        rr.server.Server(temporary=True) as server,
     ):
         catalog_url = server.url()
         recording_uris = [

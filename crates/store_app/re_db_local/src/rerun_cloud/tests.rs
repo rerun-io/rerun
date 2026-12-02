@@ -5,31 +5,130 @@ use re_protos::cloud::v1alpha1::GetAssetsForSegmentRequest;
 use re_protos::headers::RerunHeadersInjectorExt as _;
 
 fn build_handler() -> RerunCloudHandler {
-    let builder = RerunCloudHandlerBuilder::new(re_build_info::cargo_build_info!());
+    let build_info = re_build_info::cargo_build_info!();
     cfg_select! {
-        target_arch = "wasm32" => builder.build(),
-        _ => builder.build().expect("failed to build handler"),
+        target_arch = "wasm32" => RerunCloudHandlerBuilder::new(build_info).build(),
+        _ => RerunCloudHandlerBuilder::new_temporary(build_info).build().expect("failed to build handler"),
     }
 }
 
-/// The storage directory is created by `build`, is unique to this process, and is removed
-/// together with the handler.
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
-fn storage_dir_lives_as_long_as_the_handler() {
-    let handler = build_handler();
-    let storage_dir = handler.storage_dir().to_owned();
-    assert!(storage_dir.is_dir());
-
-    let dir_name = storage_dir.file_name().unwrap().to_string_lossy();
-    let expected_prefix = format!("rerun-data-{}-", std::process::id());
-    assert!(
-        dir_name.starts_with(&expected_prefix),
-        "{dir_name:?} should start with {expected_prefix:?}"
-    );
-
+fn default_storage_survives_handler_shutdown() {
+    let fixture = tempfile::tempdir().unwrap();
+    let root = fixture.path().join("inbox");
+    let handler = RerunCloudHandlerBuilder::new_with_storage(
+        re_build_info::cargo_build_info!(),
+        vec![crate::LocalStorageLocation::new("default".parse().unwrap(), root.clone()).unwrap()],
+    )
+    .build()
+    .unwrap();
+    assert_eq!(handler.default_storage_dir(), root.canonicalize().unwrap());
+    let marker = root.join("existing");
+    std::fs::write(&marker, b"keep").unwrap();
     drop(handler);
-    assert!(!storage_dir.exists());
+    assert_eq!(std::fs::read(marker).unwrap(), b"keep");
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[tokio::test]
+async fn registration_selectors_validate_before_expanding_prefixes() {
+    let fixture = tempfile::tempdir().unwrap();
+    let root = fixture.path().join("inbox");
+    let sibling = fixture.path().join("inbox-other");
+    std::fs::create_dir_all(&sibling).unwrap();
+    let handler = RerunCloudHandlerBuilder::new_with_storage(
+        re_build_info::cargo_build_info!(),
+        vec![crate::LocalStorageLocation::new("default".parse().unwrap(), root.clone()).unwrap()],
+    )
+    .build()
+    .unwrap();
+    let default = Some("default".parse().unwrap());
+    let missing = Some("missing".parse().unwrap());
+    let file_url = |path: &std::path::Path| url::Url::from_file_path(path).unwrap();
+
+    let inside = DataSource::new_rrd_url(file_url(&root.join("missing.rrd")), default.clone());
+    assert!(handler.resolve_data_sources(&[inside]).await.is_ok());
+    let recording = root.join("run%20one.rrd");
+    std::fs::write(&recording, b"content").unwrap();
+    let mut valid_prefix = DataSource::new_rrd_url(
+        url::Url::from_directory_path(&root).unwrap(),
+        default.clone(),
+    );
+    valid_prefix.is_prefix = true;
+    let resolved = handler.resolve_data_sources(&[valid_prefix]).await.unwrap();
+    assert_eq!(resolved.len(), 1);
+    assert_eq!(resolved[0].storage_url.to_file_path().unwrap(), recording);
+    let outside = DataSource::new_rrd_url(file_url(&sibling.join("a.rrd")), default.clone());
+    assert_eq!(
+        handler
+            .resolve_data_sources(&[outside])
+            .await
+            .unwrap_err()
+            .code(),
+        tonic::Code::InvalidArgument
+    );
+    let unscoped = DataSource::new_rrd_url(file_url(&sibling.join("a.rrd")), None);
+    assert!(handler.resolve_data_sources(&[unscoped]).await.is_ok());
+    let unknown = DataSource::new_rrd_url(file_url(&root.join("a.rrd")), missing);
+    let mut prefix =
+        DataSource::new_rrd_url(file_url(&root.join("does-not-exist")), default.clone());
+    prefix.is_prefix = true;
+    let err = handler
+        .resolve_data_sources(&[prefix, unknown])
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), tonic::Code::InvalidArgument);
+    assert!(err.message().contains("unknown storage location"));
+    let memory = DataSource::new_rrd_url("memory:///store/123".parse().unwrap(), default);
+    assert_eq!(
+        handler
+            .resolve_data_sources(&[memory])
+            .await
+            .unwrap_err()
+            .code(),
+        tonic::Code::InvalidArgument
+    );
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn registration_rejects_symlinks_outside_selected_root() {
+    let fixture = tempfile::tempdir().unwrap();
+    let root = fixture.path().join("root");
+    let outside = fixture.path().join("outside");
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::write(outside.join("a.rrd"), b"content").unwrap();
+    let handler = RerunCloudHandlerBuilder::new_with_storage(
+        re_build_info::cargo_build_info!(),
+        vec![crate::LocalStorageLocation::new("default".parse().unwrap(), root.clone()).unwrap()],
+    )
+    .build()
+    .unwrap();
+    std::os::unix::fs::symlink(outside.join("a.rrd"), root.join("link.rrd")).unwrap();
+    let alias = Some("default".parse().unwrap());
+    let file = DataSource::new_rrd_url(
+        url::Url::from_file_path(root.join("link.rrd")).unwrap(),
+        alias.clone(),
+    );
+    assert_eq!(
+        handler
+            .resolve_data_sources(&[file])
+            .await
+            .unwrap_err()
+            .code(),
+        tonic::Code::InvalidArgument
+    );
+    let mut prefix = DataSource::new_rrd_url(url::Url::from_directory_path(&root).unwrap(), alias);
+    prefix.is_prefix = true;
+    assert_eq!(
+        handler
+            .resolve_data_sources(&[prefix])
+            .await
+            .unwrap_err()
+            .code(),
+        tonic::Code::InvalidArgument
+    );
 }
 
 /// Datasets created before asset datasets were introduced don't have one. Querying assets on

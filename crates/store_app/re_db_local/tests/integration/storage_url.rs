@@ -22,7 +22,7 @@ use re_redap_tests::{
 /// loaded into memory, so the URI is also where the layer's chunks still live.
 #[tokio::test]
 async fn file_registration_reports_its_file_url() {
-    let service = RerunCloudHandlerBuilder::new(re_build_info::cargo_build_info!())
+    let service = RerunCloudHandlerBuilder::new_temporary(re_build_info::cargo_build_info!())
         .build()
         .expect("failed to build handler");
 
@@ -52,10 +52,42 @@ async fn file_registration_reports_its_file_url() {
     assert_eq!(urls.value_owned(0), registered_url);
 }
 
+#[tokio::test]
+async fn explicit_location_registers_file_and_reports_original_url() {
+    let root = tempfile::tempdir().unwrap();
+    let service = RerunCloudHandlerBuilder::new_with_storage(
+        re_build_info::cargo_build_info!(),
+        vec![
+            re_db_local::LocalStorageLocation::new("default".parse().unwrap(), root.path().into())
+                .unwrap(),
+        ],
+    )
+    .build()
+    .unwrap();
+    let sources = DataSourcesDefinition::new_with_tuid_prefix(
+        1,
+        [LayerDefinition::simple("segment1", &["my/entity"])],
+    );
+    let original = &sources.to_data_sources_ext()[0].storage_url;
+    let path = root.path().join("recording.rrd");
+    std::fs::copy(original.to_file_path().unwrap(), &path).unwrap();
+    let url = url::Url::from_file_path(&path).unwrap();
+    let source = ext::DataSource::new_rrd_url(url.clone(), Some("default".parse().unwrap()));
+    service.create_dataset_entry_with_name("scoped").await;
+    service
+        .register_with_dataset_name_blocking("scoped", vec![source.into()])
+        .await;
+    let manifest = scan_manifest(&service, "scoped").await;
+    let urls = ScanDatasetManifestDataframe::COLUMN_RERUN_STORAGE_URL
+        .extract(&manifest)
+        .unwrap();
+    assert_eq!(urls.value_owned(0), url.to_string());
+}
+
 /// Registering a `memory://` URL that was never registered returns `NOT_FOUND`.
 #[tokio::test]
 async fn register_memory_url_not_found() {
-    let service = RerunCloudHandlerBuilder::new(re_build_info::cargo_build_info!())
+    let service = RerunCloudHandlerBuilder::new_temporary(re_build_info::cargo_build_info!())
         .build()
         .expect("failed to build handler");
 

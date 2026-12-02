@@ -91,6 +91,7 @@ where
         let err = if let Some(requested) = requested_location
             && response.storage_location.as_ref() != Some(&requested)
         {
+            // Older servers may ignore the requested location.
             ApiError::failed_precondition(
                 &self.origin,
                 format!(

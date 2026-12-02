@@ -107,7 +107,7 @@ def store_and_dataset(
     rrd_dir = tmp_path_factory.mktemp("rt_dir")
     rrd = rrd_dir / "rt.rrd"
     store.write_rrd(rrd, application_id="rerun_example_test", recording_id="rt-rec")
-    with rr.server.Server(datasets={"rt": rrd_dir}) as server:
+    with rr.server.Server(temporary=True, datasets={"rt": rrd_dir}) as server:
         client = server.client()
         yield store, client.get_dataset("rt")
 

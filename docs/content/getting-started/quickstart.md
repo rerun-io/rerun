@@ -37,12 +37,14 @@ If you already have data in another format see [Data conversion](../convert/open
 snippet: tutorials/getting_started_log
 ### Start a catalog server
 
-Start a local catalog on port `51234` with `rerun server`, then connect from your code.
+Start a local catalog on port `51234`, then connect from your code.
 If you use [Rerun DB](../rerun-db/overview.md), connect to it instead (see [Run the examples on Rerun DB](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
 
 ```bash
-rerun server
+rerun server --temporary
 ```
+
+Temporary storage is removed when the server stops; registered local files are not removed.
 
 snippet: tutorials/getting_started[setup]
 

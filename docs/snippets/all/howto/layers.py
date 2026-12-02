@@ -20,7 +20,9 @@ sample_5_path = (
     Path(__file__).parents[4] / "tests" / "assets" / "rrd" / "sample_5"
 )
 
-server = rr.server.Server(datasets={"sample_dataset": sample_5_path})
+server = rr.server.Server(
+    temporary=True, datasets={"sample_dataset": sample_5_path}
+)
 client = server.client()
 # On Rerun DB, connect to your deployment instead:
 # client = rr.catalog.CatalogClient("rerun://api.<stack>.cloud.rerun.io")

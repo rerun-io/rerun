@@ -95,25 +95,31 @@ pub enum StagingError {
 
 impl CatalogClient {
     /// Stages `source` in the catalog's storage under `key` and returns its credential-free URL
-    /// and resolved storage alias after upload. Servers without named storage may omit the alias.
+    /// and resolved storage alias after upload.
+    ///
+    /// An explicit alias selects the destination; staging never falls back to another location.
+    /// If omitted, staging uses the server default and returns its alias when reported.
+    /// Rerun DB requires a keychain and a writable selected location.
     // TODO(RR-6379): Require the alias once deployments without keychains are retired.
     #[tracing::instrument(level = "info", skip_all)]
     pub async fn stage(
         &self,
         key: ObjectKey,
         source: impl AsyncReadAt,
+        storage_location: Option<StorageLocationAlias>,
     ) -> Result<(url::Url, Option<StorageLocationAlias>), StagingError> {
         // Keep the upload state machine out of callers' future layouts.
-        Box::pin(self.stage_opt(key, source, StageOpt::default())).await
+        Box::pin(self.stage_opt(key, source, storage_location, StageOpt::default())).await
     }
 
-    /// Stages an object using only the accepted upload methods.
-    /// An unsupported method results in an error from the server.
+    /// Stages an object at the selected location using only the accepted upload methods.
+    /// Storage selection follows the same rules as [`Self::stage`].
     #[tracing::instrument(level = "info", skip_all)]
     pub async fn stage_opt(
         &self,
         key: ObjectKey,
         source: impl AsyncReadAt,
+        storage_location: Option<StorageLocationAlias>,
         opt: StageOpt,
     ) -> Result<(url::Url, Option<StorageLocationAlias>), StagingError> {
         let StageOpt { upload_methods } = opt;
@@ -121,8 +127,7 @@ impl CatalogClient {
         let source_size_bytes = source.size().await?;
         let request = GetWriteAccessGrantRequest {
             key,
-            // TODO(RR-6055): Let callers select the storage location.
-            storage_location: None,
+            storage_location,
             size_bytes: Some(source_size_bytes),
             supported_upload_methods: upload_methods,
             signing: UrlSigning::Signed,

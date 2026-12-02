@@ -1,6 +1,8 @@
 //! The regular HTTP routes that we serve next to the gRPC interface.
 
-use std::path::PathBuf;
+use std::sync::Arc;
+
+use crate::storage::LocalStorageLocations;
 
 use axum::{
     body::Body,
@@ -11,7 +13,7 @@ use base64::prelude::BASE64_URL_SAFE_NO_PAD;
 use futures::StreamExt as _;
 use hmac::{Hmac, Mac as _};
 use http::{HeaderMap, HeaderValue, StatusCode, header::IF_NONE_MATCH};
-use re_protos::cloud::v1alpha1::ext::ObjectKey;
+use re_protos::cloud::v1alpha1::ext::{ObjectKey, StorageLocationAlias};
 use sha2::Sha256;
 use tokio::io::AsyncWriteExt as _;
 
@@ -20,6 +22,7 @@ type Grant = String;
 
 #[derive(serde::Deserialize, serde::Serialize)]
 struct UploadClaims {
+    storage_location: StorageLocationAlias,
     object_key: String,
     expires_at: jiff::Timestamp,
 }
@@ -31,11 +34,11 @@ const GRANT_VALIDITY: jiff::SignedDuration = jiff::SignedDuration::from_mins(15)
 #[derive(Clone)]
 pub(crate) struct WriteAccessGrants {
     verifier: HmacSha256,
-    storage_dir: PathBuf,
+    storage_locations: Arc<LocalStorageLocations>,
 }
 
 impl WriteAccessGrants {
-    pub fn new(storage_dir: PathBuf) -> anyhow::Result<Self> {
+    pub fn new(storage_locations: Arc<LocalStorageLocations>) -> anyhow::Result<Self> {
         let mut key = hmac::digest::Key::<HmacSha256>::default();
         getrandom::fill(&mut key)
             .map_err(|err| anyhow::anyhow!("failed to generate upload HMAC key: {err}"))?;
@@ -43,19 +46,25 @@ impl WriteAccessGrants {
 
         Ok(Self {
             verifier,
-            storage_dir,
+            storage_locations,
         })
     }
 
     pub async fn issue(
         &self,
         object_key: &ObjectKey,
+        storage_location: Option<&StorageLocationAlias>,
     ) -> tonic::Result<re_protos::cloud::v1alpha1::ext::GetWriteAccessGrantResponse> {
         use re_protos::cloud::v1alpha1::ext::{
             AccessGrant, GetWriteAccessGrantResponse, HttpRequest, Redemption, UrlSigning,
         };
 
-        let destination = self.storage_dir.join(object_key.to_string());
+        let (alias, root) = self
+            .storage_locations
+            .get(storage_location)
+            .ok_or_else(|| tonic::Status::invalid_argument("unknown storage location"))?;
+        // Storage locations are trusted: symlinks within them can redirect writes outside the root.
+        let destination = root.join(object_key.to_string());
         if tokio::fs::try_exists(&destination).await.map_err(|err| {
             tonic::Status::internal(format!("failed to check upload destination: {err}"))
         })? {
@@ -68,6 +77,7 @@ impl WriteAccessGrants {
             .checked_add(GRANT_VALIDITY)
             .map_err(|err| tonic::Status::internal(format!("failed to set grant expiry: {err}")))?;
         let claims = bincode::serialize(&UploadClaims {
+            storage_location: alias.clone(),
             object_key: object_key.to_string(),
             expires_at,
         })
@@ -85,11 +95,11 @@ impl WriteAccessGrants {
         let path_and_query = format!("/upload/{grant}").parse().map_err(|err| {
             tonic::Status::internal(format!("failed to build upload path: {err}"))
         })?;
-        let storage_url = url::Url::from_file_path(self.storage_dir.join(object_key.to_string()))
+        let storage_url = url::Url::from_file_path(destination)
             .map_err(|()| tonic::Status::internal("failed to build storage URL"))?;
 
         Ok(GetWriteAccessGrantResponse {
-            storage_location: None,
+            storage_location: Some(alias.clone()),
             storage_url,
             grant: AccessGrant {
                 expires_at,
@@ -273,6 +283,7 @@ async fn put_upload(
     })?;
 
     let UploadClaims {
+        storage_location,
         object_key,
         expires_at,
     } = bincode::deserialize(&decoded_claims).map_err(|err| {
@@ -300,12 +311,19 @@ async fn put_upload(
         ));
     }
 
-    write_upload(&state.storage_dir, &object_key, body)
-        .await
-        .map_err(|err| {
-            re_log::warn!(%object_key, status = %err.0, "Upload failed: {}", err.1);
-            upload_error_response(err)
+    let (_, root) = state
+        .storage_locations
+        .get(Some(&storage_location))
+        .ok_or_else(|| {
+            (
+                StatusCode::FORBIDDEN,
+                "Unknown upload storage location".to_owned(),
+            )
         })?;
+    write_upload(root, &object_key, body).await.map_err(|err| {
+        re_log::warn!(%object_key, status = %err.0, "Upload failed: {}", err.1);
+        upload_error_response(err)
+    })?;
     Ok(StatusCode::OK)
 }
 
@@ -315,14 +333,20 @@ mod tests {
 
     use super::*;
 
+    fn grants_for(root: &std::path::Path) -> anyhow::Result<WriteAccessGrants> {
+        let location = crate::LocalStorageLocation::new("default".parse()?, root.to_owned())
+            .map_err(anyhow::Error::msg)?;
+        WriteAccessGrants::new(Arc::new(LocalStorageLocations::new(vec![location])?))
+    }
+
     #[tokio::test]
     async fn writes_upload_to_object_key() {
         let storage_dir = tempfile::tempdir().expect("failed to create storage directory");
         let object_key = ObjectKey::try_new("project/recording.rrd").expect("valid object key");
 
-        let grants = WriteAccessGrants::new(storage_dir.path().to_owned()).expect("valid grants");
-        let first = grants.issue(&object_key).await.expect("first grant");
-        let second = grants.issue(&object_key).await.expect("second grant");
+        let grants = grants_for(storage_dir.path()).expect("valid grants");
+        let first = grants.issue(&object_key, None).await.expect("first grant");
+        let second = grants.issue(&object_key, None).await.expect("second grant");
         let mut requests = Vec::new();
         for response in [first, second] {
             let Redemption::HttpRequest(HttpRequest::SameOrigin {
@@ -384,20 +408,129 @@ mod tests {
             .expect("failed to read uploaded object");
         assert_eq!(contents, b"content");
         let err = grants
-            .issue(&object_key)
+            .issue(&object_key, None)
             .await
             .expect_err("existing object must reject grant");
         assert_eq!(err.code(), tonic::Code::AlreadyExists);
+        let default_alias = "default".parse().unwrap();
+        assert_eq!(
+            grants
+                .issue(&object_key, Some(&default_alias))
+                .await
+                .unwrap_err()
+                .code(),
+            tonic::Code::AlreadyExists
+        );
+    }
+
+    #[tokio::test]
+    async fn named_grant_writes_to_selected_root() {
+        let default = tempfile::tempdir().unwrap();
+        let archive = tempfile::tempdir().unwrap();
+        let locations = LocalStorageLocations::new(vec![
+            crate::LocalStorageLocation::new("default".parse().unwrap(), default.path().into())
+                .unwrap(),
+            crate::LocalStorageLocation::new("archive".parse().unwrap(), archive.path().into())
+                .unwrap(),
+        ])
+        .unwrap();
+        let grants = WriteAccessGrants::new(Arc::new(locations)).unwrap();
+        let key = ObjectKey::try_new("runs/a.rrd").unwrap();
+        let alias = "archive".parse().unwrap();
+        let response = grants.issue(&key, Some(&alias)).await.unwrap();
+        let storage_path = response.storage_url.to_file_path().unwrap();
+        let Redemption::HttpRequest(HttpRequest::SameOrigin {
+            path_and_query,
+            headers,
+            ..
+        }) = response.grant.redemption
+        else {
+            panic!("expected same-origin grant");
+        };
+        let grant = path_and_query.path().strip_prefix("/upload/").unwrap();
+        put_upload(
+            State(grants),
+            Path(grant.to_owned()),
+            headers,
+            Body::from("archive content"),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            storage_path.canonicalize().unwrap(),
+            archive.path().join("runs/a.rrd").canonicalize().unwrap()
+        );
+        assert_eq!(
+            tokio::fs::read(archive.path().join("runs/a.rrd"))
+                .await
+                .unwrap(),
+            b"archive content"
+        );
+        assert!(!default.path().join("runs/a.rrd").exists());
+    }
+
+    #[tokio::test]
+    async fn unknown_alias_is_rejected() {
+        let root = tempfile::tempdir().unwrap();
+        let grants = grants_for(root.path()).unwrap();
+        let key = ObjectKey::try_new("a.rrd").unwrap();
+        let alias = "missing".parse().unwrap();
+        assert_eq!(
+            grants.issue(&key, Some(&alias)).await.unwrap_err().code(),
+            tonic::Code::InvalidArgument
+        );
+        assert!(!root.path().join("a.rrd").exists());
+    }
+
+    #[tokio::test]
+    async fn changing_signed_alias_is_rejected() {
+        let root = tempfile::tempdir().unwrap();
+        let archive = tempfile::tempdir().unwrap();
+        let locations = LocalStorageLocations::new(vec![
+            crate::LocalStorageLocation::new("default".parse().unwrap(), root.path().into())
+                .unwrap(),
+            crate::LocalStorageLocation::new("archive".parse().unwrap(), archive.path().into())
+                .unwrap(),
+        ])
+        .unwrap();
+        let grants = WriteAccessGrants::new(Arc::new(locations)).unwrap();
+        let key = ObjectKey::try_new("a.rrd").unwrap();
+        let response = grants.issue(&key, None).await.unwrap();
+        let Redemption::HttpRequest(HttpRequest::SameOrigin {
+            path_and_query,
+            headers,
+            ..
+        }) = response.grant.redemption
+        else {
+            panic!("expected same-origin grant");
+        };
+        let grant = path_and_query.path().strip_prefix("/upload/").unwrap();
+        let (encoded, signature) = grant.split_once('.').unwrap();
+        let mut claims: UploadClaims =
+            bincode::deserialize(&BASE64_URL_SAFE_NO_PAD.decode(encoded).unwrap()).unwrap();
+        claims.storage_location = "archive".parse().unwrap();
+        let forged = format!(
+            "{}.{signature}",
+            BASE64_URL_SAFE_NO_PAD.encode(bincode::serialize(&claims).unwrap())
+        );
+        let (status, _) = put_upload(State(grants), Path(forged), headers, Body::from("forged"))
+            .await
+            .unwrap_err();
+        assert_eq!(status, StatusCode::FORBIDDEN);
+        assert!(!root.path().join("a.rrd").exists());
+        assert!(!archive.path().join("a.rrd").exists());
     }
 
     #[tokio::test]
     async fn does_not_expose_upload_io_errors() {
         let storage_dir = tempfile::tempdir().expect("failed to create storage directory");
         let parent = storage_dir.path().join("project");
-        let grants =
-            WriteAccessGrants::new(storage_dir.path().to_owned()).expect("failed to create grants");
+        let grants = grants_for(storage_dir.path()).expect("failed to create grants");
         let grant = grants
-            .issue(&ObjectKey::try_new("project/recording.rrd").expect("valid object key"))
+            .issue(
+                &ObjectKey::try_new("project/recording.rrd").expect("valid object key"),
+                None,
+            )
             .await
             .expect("failed to issue grant");
         let Redemption::HttpRequest(HttpRequest::SameOrigin { path_and_query, .. }) =
@@ -453,11 +586,10 @@ mod tests {
     #[tokio::test]
     async fn rejects_invalid_and_expired_grants() {
         let storage_dir = tempfile::tempdir().expect("failed to create storage directory");
-        let grants =
-            WriteAccessGrants::new(storage_dir.path().to_owned()).expect("failed to create grants");
+        let grants = grants_for(storage_dir.path()).expect("failed to create grants");
         let object_key = ObjectKey::try_new("recording.rrd").expect("valid object key");
         let grant = grants
-            .issue(&object_key)
+            .issue(&object_key, None)
             .await
             .expect("failed to issue grant");
         let Redemption::HttpRequest(HttpRequest::SameOrigin { path_and_query, .. }) =
@@ -497,6 +629,7 @@ mod tests {
         assert_eq!(status, StatusCode::BAD_REQUEST);
 
         let claims = UploadClaims {
+            storage_location: "default".parse().expect("valid alias"),
             object_key: object_key.to_string(),
             expires_at: jiff::Timestamp::now()
                 .checked_sub(GRANT_VALIDITY)

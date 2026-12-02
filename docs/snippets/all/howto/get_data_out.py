@@ -68,19 +68,22 @@ def run_queries() -> None:
     import rerun as rr
 
     # Start a server with one or more .rrd files
-    with rr.server.Server(datasets={"my_dataset": ["recording.rrd"]}) as server:
+    with rr.server.Server(
+        temporary=True, datasets={"my_dataset": ["recording.rrd"]}
+    ) as server:
         client = server.client()
         dataset = client.get_dataset("my_dataset")
     # endregion: start_server
 
     # region: multiple_datasets
     with rr.server.Server(
+        temporary=True,
         datasets={
             # Explicit list of RRD files
             "dataset1": ["recording1.rrd", "recording2.rrd"],
             # Directory containing RRD files
             "dataset2": "recordings_dir",
-        }
+        },
     ) as server:
         client = server.client()
         # Access each dataset by name
@@ -189,7 +192,9 @@ def convert_to_arrow() -> None:
     # region: to_arrow
     import rerun as rr
 
-    with rr.server.Server(datasets={"my_dataset": ["recording.rrd"]}) as server:
+    with rr.server.Server(
+        temporary=True, datasets={"my_dataset": ["recording.rrd"]}
+    ) as server:
         dataset = server.client().get_dataset("my_dataset")
         table = dataset.reader(index="frame_nr").to_arrow_table()
     # endregion: to_arrow
@@ -201,7 +206,9 @@ def convert_to_pandas() -> None:
     # region: to_pandas
     import rerun as rr
 
-    with rr.server.Server(datasets={"my_dataset": ["recording.rrd"]}) as server:
+    with rr.server.Server(
+        temporary=True, datasets={"my_dataset": ["recording.rrd"]}
+    ) as server:
         dataset = server.client().get_dataset("my_dataset")
         df = dataset.reader(index="frame_nr").to_pandas()
     # endregion: to_pandas
@@ -215,7 +222,9 @@ def convert_to_polars() -> None:
 
     import rerun as rr
 
-    with rr.server.Server(datasets={"my_dataset": ["recording.rrd"]}) as server:
+    with rr.server.Server(
+        temporary=True, datasets={"my_dataset": ["recording.rrd"]}
+    ) as server:
         dataset = server.client().get_dataset("my_dataset")
         df = pl.from_arrow(dataset.reader(index="frame_nr").to_arrow_table())
     # endregion: to_polars

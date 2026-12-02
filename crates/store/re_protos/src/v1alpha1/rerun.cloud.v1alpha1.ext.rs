@@ -2455,7 +2455,7 @@ pub struct GetWriteAccessGrantRequest {
     pub key: ObjectKey,
 
     /// The requested storage location, or the server's default.
-    /// TODO(RR-6055): Negotiate server support before sending an explicit alias.
+    /// If set, the response must confirm this alias.
     pub storage_location: Option<StorageLocationAlias>,
 
     /// Exact object size, if known.
@@ -2590,6 +2590,8 @@ impl From<UrlSigning> for i32 {
 pub struct GetWriteAccessGrantResponse {
     /// Stable, credential-free URL naming the object.
     pub storage_url: url::Url,
+
+    /// Alias of the selected destination. May be absent only if no alias was requested.
     pub storage_location: Option<StorageLocationAlias>,
     pub grant: AccessGrant,
 }

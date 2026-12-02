@@ -18,7 +18,9 @@ sample_5_path = (
 
 temp_dir = tempfile.TemporaryDirectory()
 storage_dir = Path(temp_dir.name)
-server = rr.server.Server(datasets={"sample_dataset": sample_5_path})
+server = rr.server.Server(
+    temporary=True, datasets={"sample_dataset": sample_5_path}
+)
 CATALOG_URL = server.url()
 client = rr.catalog.CatalogClient(CATALOG_URL)
 # On Rerun DB, connect to your deployment instead:

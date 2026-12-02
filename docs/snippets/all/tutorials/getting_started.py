@@ -35,7 +35,7 @@ with rr.RecordingStream(
 # Start an in-process catalog server on a random port so this snippet runs
 # end-to-end. In a real workflow you'd run `rerun server` in a separate
 # terminal, which is what the docs show.
-_server = rr.server.Server()
+_server = rr.server.Server(temporary=True)
 server_url = _server.url()
 
 

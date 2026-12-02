@@ -6,7 +6,7 @@ use std::time::Duration;
 use re_async::AsyncReadAt;
 use re_log_types::EntryId;
 use re_protos::cloud::v1alpha1::ext::{
-    DataSource, DataSourceKind, InvalidObjectKeyError, ObjectKey,
+    DataSource, DataSourceKind, InvalidObjectKeyError, ObjectKey, StorageLocationAlias,
 };
 use re_protos::common::v1alpha1::ext::{IfDuplicateBehavior, SegmentId};
 use re_redap_client::ApiError;
@@ -127,6 +127,7 @@ impl CatalogClient {
         dataset_id: EntryId,
         data: bytes::Bytes,
         storage_prefix: Option<&ObjectKey>,
+        storage_location: Option<StorageLocationAlias>,
         layer: LayerName,
         segment_id: Option<SegmentId>,
         on_duplicate: IfDuplicateBehavior,
@@ -135,6 +136,7 @@ impl CatalogClient {
             dataset_id,
             data,
             storage_prefix,
+            storage_location,
             layer,
             segment_id,
             on_duplicate,
@@ -154,6 +156,7 @@ impl CatalogClient {
         dataset_id: EntryId,
         path: PathBuf,
         storage_prefix: Option<&ObjectKey>,
+        storage_location: Option<StorageLocationAlias>,
         layer: LayerName,
         segment_id: Option<SegmentId>,
         on_duplicate: IfDuplicateBehavior,
@@ -164,6 +167,7 @@ impl CatalogClient {
             dataset_id,
             file,
             storage_prefix,
+            storage_location,
             layer,
             segment_id,
             on_duplicate,
@@ -186,13 +190,22 @@ impl CatalogClient {
         dataset_id: EntryId,
         source: impl AsyncReadAt,
         storage_prefix: Option<&ObjectKey>,
+        storage_location: Option<StorageLocationAlias>,
         layer: LayerName,
         segment_id: Option<SegmentId>,
         on_duplicate: IfDuplicateBehavior,
     ) -> Result<WriteHandle, WriteError> {
         let key = new_write_key(storage_prefix, "rrd")?;
-        self.upload_and_register(dataset_id, source, key, layer, segment_id, on_duplicate)
-            .await
+        self.upload_and_register(
+            dataset_id,
+            source,
+            key,
+            storage_location,
+            layer,
+            segment_id,
+            on_duplicate,
+        )
+        .await
     }
 
     /// Upload complete RBL bytes to the dataset's blueprint dataset.
@@ -205,6 +218,7 @@ impl CatalogClient {
         dataset_id: EntryId,
         data: bytes::Bytes,
         storage_prefix: Option<&ObjectKey>,
+        storage_location: Option<StorageLocationAlias>,
         layer: LayerName,
         segment_id: Option<SegmentId>,
         on_duplicate: IfDuplicateBehavior,
@@ -213,6 +227,7 @@ impl CatalogClient {
             dataset_id,
             data,
             storage_prefix,
+            storage_location,
             layer,
             segment_id,
             on_duplicate,
@@ -233,6 +248,7 @@ impl CatalogClient {
         dataset_id: EntryId,
         path: PathBuf,
         storage_prefix: Option<&ObjectKey>,
+        storage_location: Option<StorageLocationAlias>,
         layer: LayerName,
         segment_id: Option<SegmentId>,
         on_duplicate: IfDuplicateBehavior,
@@ -243,6 +259,7 @@ impl CatalogClient {
             dataset_id,
             file,
             storage_prefix,
+            storage_location,
             layer,
             segment_id,
             on_duplicate,
@@ -262,6 +279,7 @@ impl CatalogClient {
         dataset_id: EntryId,
         source: impl AsyncReadAt,
         storage_prefix: Option<&ObjectKey>,
+        storage_location: Option<StorageLocationAlias>,
         layer: LayerName,
         segment_id: Option<SegmentId>,
         on_duplicate: IfDuplicateBehavior,
@@ -287,6 +305,7 @@ impl CatalogClient {
             blueprint_dataset,
             source,
             key,
+            storage_location,
             layer,
             segment_id,
             on_duplicate,
@@ -304,6 +323,7 @@ impl CatalogClient {
         dataset_id: EntryId,
         data: bytes::Bytes,
         storage_prefix: Option<&ObjectKey>,
+        storage_location: Option<StorageLocationAlias>,
         layer: LayerName,
         segment_id: Option<SegmentId>,
         on_duplicate: IfDuplicateBehavior,
@@ -312,6 +332,7 @@ impl CatalogClient {
             dataset_id,
             data,
             storage_prefix,
+            storage_location,
             layer,
             segment_id,
             on_duplicate,
@@ -332,6 +353,7 @@ impl CatalogClient {
         dataset_id: EntryId,
         path: PathBuf,
         storage_prefix: Option<&ObjectKey>,
+        storage_location: Option<StorageLocationAlias>,
         layer: LayerName,
         segment_id: Option<SegmentId>,
         on_duplicate: IfDuplicateBehavior,
@@ -342,6 +364,7 @@ impl CatalogClient {
             dataset_id,
             file,
             storage_prefix,
+            storage_location,
             layer,
             segment_id,
             on_duplicate,
@@ -361,6 +384,7 @@ impl CatalogClient {
         dataset_id: EntryId,
         source: impl AsyncReadAt,
         storage_prefix: Option<&ObjectKey>,
+        storage_location: Option<StorageLocationAlias>,
         layer: LayerName,
         segment_id: Option<SegmentId>,
         on_duplicate: IfDuplicateBehavior,
@@ -374,8 +398,16 @@ impl CatalogClient {
                 kind: "asset",
                 source: Box::new(source),
             })?;
-        self.upload_and_register(asset_dataset, source, key, layer, segment_id, on_duplicate)
-            .await
+        self.upload_and_register(
+            asset_dataset,
+            source,
+            key,
+            storage_location,
+            layer,
+            segment_id,
+            on_duplicate,
+        )
+        .await
     }
 
     async fn upload_and_register(
@@ -383,6 +415,7 @@ impl CatalogClient {
         dataset_id: EntryId,
         source: impl AsyncReadAt,
         key: ObjectKey,
+        storage_location: Option<StorageLocationAlias>,
         layer: LayerName,
         segment_id: Option<SegmentId>,
         on_duplicate: IfDuplicateBehavior,
@@ -395,8 +428,10 @@ impl CatalogClient {
                 .map_err(|err| WriteError::SegmentIdOverride(Box::new(err)))?;
         }
 
-        let (staged_url, storage_location) =
-            self.stage(key, source).await.map_err(WriteError::Upload)?;
+        let (staged_url, storage_location) = self
+            .stage(key, source, storage_location)
+            .await
+            .map_err(WriteError::Upload)?;
         let source = DataSource {
             storage_url: staged_url.clone(),
             is_prefix: false,

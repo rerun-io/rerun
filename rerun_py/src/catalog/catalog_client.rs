@@ -323,32 +323,30 @@ impl PyCatalogClientInternal {
         connection.bandwidth_bytes_per_sec(py, num_bytes, rtt)
     }
 
-    // TODO(RR-6055): Negotiate server support before exposing storage_location for staging.
-    #[pyo3(signature = (path, *, key, upload_method))]
     fn stage_file(
         self_: Py<Self>,
         py: Python<'_>,
         path: String,
         key: String,
         upload_method: &str,
+        storage_location: Option<String>,
     ) -> PyResult<(String, Option<String>)> {
         let _span = read_trace_context_from_python(py, "CatalogClient.stage").entered();
         let connection = self_.borrow(py).connection.clone();
-        connection.stage_file(py, path.into(), key, upload_method)
+        connection.stage_file(py, path.into(), key, upload_method, storage_location)
     }
 
-    // TODO(RR-6055): Negotiate server support before exposing storage_location for staging.
-    #[pyo3(signature = (data, *, key, upload_method))]
     fn stage_bytes(
         self_: Py<Self>,
         py: Python<'_>,
         data: Vec<u8>,
         key: String,
         upload_method: &str,
+        storage_location: Option<String>,
     ) -> PyResult<(String, Option<String>)> {
         let _span = read_trace_context_from_python(py, "CatalogClient.stage").entered();
         let connection = self_.borrow(py).connection.clone();
-        connection.stage_bytes(py, &data, key, upload_method)
+        connection.stage_bytes(py, &data, key, upload_method, storage_location)
     }
 
     /// Get a list of all dataset entries in the catalog.

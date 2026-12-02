@@ -69,28 +69,27 @@ use crate::store::{ChunkKey, Dataset, InMemoryStore, SegmentProperties, Table, T
 #[cfg_attr(target_arch = "wasm32", derive(Clone, Copy, Default))]
 pub struct RerunCloudHandlerSettings {
     #[cfg(not(target_arch = "wasm32"))]
-    storage_dir: tempfile::TempDir,
+    storage_locations: Arc<crate::storage::LocalStorageLocations>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+enum Storage {
+    Persistent(Vec<crate::LocalStorageLocation>),
+    Temporary,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 impl RerunCloudHandlerSettings {
-    fn new() -> Result<Self, crate::store::Error> {
+    fn new(storage: Storage) -> Result<Self, crate::store::Error> {
         Ok(Self {
-            storage_dir: create_data_dir()?,
+            storage_locations: Arc::new(match storage {
+                Storage::Temporary => crate::storage::LocalStorageLocations::temp()?,
+                Storage::Persistent(locations) => {
+                    crate::storage::LocalStorageLocations::new(locations)?
+                }
+            }),
         })
     }
-}
-
-/// Create the directory for the handler's on-disk state.
-///
-/// The name includes the process id: `tempfile` seeds its random suffix from the current time
-/// and thread id, so processes started in the same instant can pick the same suffix, and a
-/// collision with a directory another process is still removing fails on Windows with
-/// `PermissionDenied`, which `tempfile` does not retry.
-#[cfg(not(target_arch = "wasm32"))]
-fn create_data_dir() -> Result<tempfile::TempDir, crate::store::Error> {
-    let prefix = format!("rerun-data-{}-", std::process::id());
-    Ok(tempfile::Builder::new().prefix(&prefix).tempdir()?)
 }
 
 fn apply_segment_id_filter(
@@ -161,6 +160,8 @@ fn membership_mask<'a>(
 /// Touches the filesystem only in [`Self::build`] and [`Self::build_with_write_access`], which
 /// create the handler's storage directory.
 pub struct RerunCloudHandlerBuilder {
+    #[cfg(not(target_arch = "wasm32"))]
+    storage: Storage,
     build_info: re_build_info::BuildInfo,
     store: InMemoryStore,
 }
@@ -172,6 +173,28 @@ impl RerunCloudHandlerBuilder {
         Self {
             build_info,
             store: InMemoryStore::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            storage: Storage::Persistent(Vec::new()),
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn new_with_storage(
+        build_info: re_build_info::BuildInfo,
+        locations: Vec<crate::LocalStorageLocation>,
+    ) -> Self {
+        Self {
+            storage: Storage::Persistent(locations),
+            ..Self::new(build_info)
+        }
+    }
+
+    /// Use a private temporary directory removed on shutdown.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn new_temporary(build_info: re_build_info::BuildInfo) -> Self {
+        Self {
+            storage: Storage::Temporary,
+            ..Self::new(build_info)
         }
     }
 
@@ -243,8 +266,12 @@ impl RerunCloudHandlerBuilder {
 
     #[cfg(not(target_arch = "wasm32"))]
     pub fn build(self) -> Result<RerunCloudHandler, crate::store::Error> {
-        let Self { build_info, store } = self;
-        let settings = RerunCloudHandlerSettings::new()?;
+        let Self {
+            build_info,
+            store,
+            storage,
+        } = self;
+        let settings = RerunCloudHandlerSettings::new(storage)?;
         Ok(RerunCloudHandler::new(settings, build_info, store, None))
     }
 
@@ -258,10 +285,14 @@ impl RerunCloudHandlerBuilder {
     pub fn build_with_write_access(
         self,
     ) -> anyhow::Result<(RerunCloudHandler, axum::routing::MethodRouter)> {
-        let Self { build_info, store } = self;
-        let settings = RerunCloudHandlerSettings::new()?;
+        let Self {
+            build_info,
+            store,
+            storage,
+        } = self;
+        let settings = RerunCloudHandlerSettings::new(storage)?;
         let write_access_grants =
-            crate::routes::WriteAccessGrants::new(settings.storage_dir.path().to_owned())?;
+            crate::routes::WriteAccessGrants::new(settings.storage_locations.clone())?;
         let write_upload_route = crate::routes::write_upload_route(write_access_grants.clone());
         let handler =
             RerunCloudHandler::new(settings, build_info, store, Some(write_access_grants));
@@ -305,12 +336,10 @@ impl RerunCloudHandler {
         }
     }
 
-    /// The directory holding this handler's on-disk state, such as staged uploads.
-    ///
-    /// Removed together with the handler.
+    /// The persistent directory selected when no storage alias is supplied.
     #[cfg(not(target_arch = "wasm32"))]
-    pub fn storage_dir(&self) -> &std::path::Path {
-        self.settings.storage_dir.path()
+    pub fn default_storage_dir(&self) -> &std::path::Path {
+        self.settings.storage_locations.default_storage_dir()
     }
 
     /// Broadcast a catalog event to all `WatchEvents` subscribers.
@@ -438,7 +467,29 @@ impl RerunCloudHandler {
     }
 
     #[cfg_attr(target_arch = "wasm32", expect(clippy::unused_async))]
-    async fn resolve_data_sources(data_sources: &[DataSource]) -> tonic::Result<Vec<DataSource>> {
+    async fn resolve_data_sources(
+        &self,
+        data_sources: &[DataSource],
+    ) -> tonic::Result<Vec<DataSource>> {
+        for source in data_sources {
+            if let Some(alias) = &source.storage_location {
+                cfg_select! {
+                    target_arch = "wasm32" => {
+                        return Err(tonic::Status::invalid_argument(format!("unknown storage location '{alias}'")));
+                    }
+                    _ => {
+                        let (_, root) = self.settings.storage_locations.get(Some(alias)).ok_or_else(|| {
+                            tonic::Status::invalid_argument(format!("unknown storage location '{alias}'"))
+                        })?;
+                        if source.storage_url.scheme() != "file" || source.storage_url.host().is_some() {
+                            return Err(tonic::Status::invalid_argument("explicit storage locations require a hostless file URL"));
+                        }
+                        let path = source.storage_url.to_file_path().map_err(|()| tonic::Status::invalid_argument("invalid file URL"))?;
+                        validate_storage_path(root, &path).await?;
+                    }
+                }
+            }
+        }
         let mut resolved = Vec::<DataSource>::with_capacity(data_sources.len());
         for source in data_sources {
             if !source.is_prefix {
@@ -500,6 +551,10 @@ impl RerunCloudHandler {
                             ))
                         })? {
                             let entry_path = entry.path();
+                            if let Some(alias) = &source.storage_location {
+                                let (_, root) = self.settings.storage_locations.get(Some(alias)).ok_or_else(|| tonic::Status::invalid_argument("unknown storage location"))?;
+                                validate_storage_path(root, &entry_path).await?;
+                            }
                             let file_type = entry.file_type().await.map_err(|err| {
                                 tonic::Status::internal(format!(
                                     "Failed to read directory entry metadata: {err:#}"
@@ -524,8 +579,9 @@ impl RerunCloudHandler {
                     }
 
                     for file_path in files {
-                        let mut file_url = source.storage_url.clone();
-                        file_url.set_path(&file_path.to_string_lossy());
+                        let file_url = url::Url::from_file_path(&file_path).map_err(|()| {
+                            tonic::Status::internal(format!("Failed to build file URL: {}", file_path.display()))
+                        })?;
                         resolved.push(DataSource {
                             storage_url: file_url,
                             is_prefix: false,
@@ -538,6 +594,40 @@ impl RerunCloudHandler {
 
         Ok(resolved)
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+async fn validate_storage_path(
+    root: &std::path::Path,
+    path: &std::path::Path,
+) -> tonic::Result<()> {
+    let mut existing = path;
+    // A registration may name a file that does not exist yet. Check its nearest existing ancestor.
+    let resolved = loop {
+        match tokio::fs::canonicalize(existing).await {
+            Ok(path) => break path,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                if existing.file_name().is_none() {
+                    return Err(tonic::Status::invalid_argument("invalid storage path"));
+                }
+                existing = existing
+                    .parent()
+                    .ok_or_else(|| tonic::Status::invalid_argument("invalid storage path"))?;
+            }
+            Err(err) => {
+                return Err(tonic::Status::invalid_argument(format!(
+                    "failed to resolve storage path: {err}"
+                )));
+            }
+        }
+    };
+    // Storage roots are trusted: concurrent filesystem changes can invalidate this check.
+    if !resolved.starts_with(root) {
+        return Err(tonic::Status::invalid_argument(
+            "file URL is outside the selected storage location",
+        ));
+    }
+    Ok(())
 }
 
 impl std::fmt::Debug for RerunCloudHandler {
@@ -838,9 +928,29 @@ impl RerunCloudService for RerunCloudHandler {
         _request: tonic::Request<re_protos::cloud::v1alpha1::GetStorageLocationsRequest>,
     ) -> tonic::Result<tonic::Response<re_protos::cloud::v1alpha1::GetStorageLocationsResponse>>
     {
-        Err(tonic::Status::unimplemented(
-            "storage locations are not supported",
-        ))
+        cfg_select! {
+            target_arch = "wasm32" => {
+                Err(tonic::Status::unimplemented("storage locations are not supported"))
+            }
+            _ => {
+                let locations = &self.settings.storage_locations;
+                let storage_locations = locations.iter().map(|(alias, path)| {
+                    let bucket_name = path.to_str().ok_or_else(|| tonic::Status::internal("storage directory is not UTF-8"))?;
+                    Ok(re_protos::cloud::v1alpha1::StorageLocation {
+                        alias: alias.to_string(),
+                        display_name: None,
+                        region: "local".to_owned(),
+                        bucket_name: bucket_name.to_owned(),
+                        prefix: None,
+                        read_only: false,
+                    })
+                }).collect::<tonic::Result<_>>()?;
+                Ok(tonic::Response::new(re_protos::cloud::v1alpha1::GetStorageLocationsResponse {
+                    storage_locations,
+                    default_alias: locations.default_alias().to_string(),
+                }))
+            }
+        }
     }
 
     async fn find_entries(
@@ -1215,11 +1325,6 @@ impl RerunCloudService for RerunCloudHandler {
     ) -> tonic::Result<tonic::Response<re_protos::cloud::v1alpha1::GetWriteAccessGrantResponse>>
     {
         let request: ext::GetWriteAccessGrantRequest = request.into_inner().try_into()?;
-        if request.storage_location.is_some() {
-            return Err(tonic::Status::invalid_argument(
-                "explicit storage locations are not supported",
-            ));
-        }
         if request.signing == ext::UrlSigning::Unsigned {
             return Err(tonic::Status::unimplemented(
                 "unsigned upload requests are not implemented",
@@ -1233,7 +1338,9 @@ impl RerunCloudService for RerunCloudHandler {
         let write_access_grants = self.write_access_grants.as_ref().ok_or_else(|| {
             tonic::Status::unimplemented("write access grants are not configured")
         })?;
-        let response = write_access_grants.issue(&request.key).await?;
+        let response = write_access_grants
+            .issue(&request.key, request.storage_location.as_ref())
+            .await?;
         Ok(tonic::Response::new(response.try_into()?))
     }
 
@@ -1284,7 +1391,7 @@ impl RerunCloudService for RerunCloudHandler {
             on_duplicate,
         } = request.into_inner().try_into()?;
 
-        let data_sources = Self::resolve_data_sources(&data_sources).await?;
+        let data_sources = self.resolve_data_sources(&data_sources).await?;
         if data_sources.is_empty() {
             return Err(tonic::Status::invalid_argument(
                 "no data sources to register",
@@ -2296,16 +2403,13 @@ impl RerunCloudService for RerunCloudHandler {
                 } else {
                     // Create a directory in the storage directory. We use a tuid to avoid collisions
                     // and avoid any sanitization issue with the provided table name.
-                    let table_path = self
-                        .settings
-                        .storage_dir
-                        .path()
+                    let table_path = self.default_storage_dir()
                         .join(format!("lance-{}", Tuid::new()));
                     ProviderDetails::LanceTable(ext::LanceTable {
                         table_url: url::Url::from_directory_path(table_path).map_err(|_err| {
                             Status::internal(format!(
                                 "Failed to create table directory in {:?}",
-                                self.settings.storage_dir.path()
+                                self.default_storage_dir()
                             ))
                         })?,
                     })

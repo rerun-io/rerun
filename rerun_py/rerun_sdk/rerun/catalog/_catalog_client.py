@@ -247,7 +247,9 @@ class CatalogClient:
     # - Bound read-ahead/retry buffers; hold the GIL only for Python reads.
     # - Keep multipart handling in Rust and return only after completion.
     @with_tracing("CatalogClient.stage")
-    def stage(self, source: str | os.PathLike[str] | bytes, *, key: str) -> tuple[str, str | None]:
+    def stage(
+        self, source: str | os.PathLike[str] | bytes, *, key: str, storage_location: str | None = None
+    ) -> tuple[str, str | None]:
         """
         Upload one object to the catalog's storage and return its storage URL and resolved location alias.
 
@@ -269,11 +271,14 @@ class CatalogClient:
             The object's key within catalog storage, for example `project/run-001/recording.rrd`.
             Existing objects cannot be overwritten.
             Use a unique key for each upload.
+        storage_location:
+            Destination alias. If omitted, the server uses its default storage location.
 
         Returns
         -------
         tuple[str, str | None]
-            The credential-free storage URL and the alias used for the upload, or `None` if the server reports no alias.
+            The credential-free storage URL and the alias used for the upload.
+            If you omit `storage_location`, this is the alias of the server default.
 
         Raises
         ------
@@ -282,7 +287,7 @@ class CatalogClient:
         OSError
             If the source cannot be opened or read.
         RuntimeError
-            If the upload fails or staging is unavailable on the server.
+            If staging is unavailable or the upload fails.
 
         Examples
         --------
@@ -293,8 +298,10 @@ class CatalogClient:
 
         """
         if isinstance(source, bytes):
-            return self._internal.stage_bytes(source, key=key, upload_method="auto")
-        return self._internal.stage_file(os.fspath(source), key=key, upload_method="auto")
+            return self._internal.stage_bytes(source, key=key, upload_method="auto", storage_location=storage_location)
+        return self._internal.stage_file(
+            os.fspath(source), key=key, upload_method="auto", storage_location=storage_location
+        )
 
     def entries(self, *, include_hidden: bool = False) -> list[DatasetEntry | TableEntry]:
         """

@@ -32,7 +32,7 @@ torch.multiprocessing.set_start_method("spawn", force=True)
 sample_5_path = (
     Path(__file__).parents[4] / "tests" / "assets" / "rrd" / "sample_5"
 )
-server = rr.server.Server()
+server = rr.server.Server(temporary=True)
 rrd_paths = list(sample_5_path.glob("*.rrd"))
 
 # region: register

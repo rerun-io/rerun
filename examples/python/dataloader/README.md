@@ -30,7 +30,7 @@ Then either `source .venv/bin/activate` or prefix subsequent commands with `uv r
 In a separate terminal:
 
 ```bash
-rerun server
+rerun server --temporary
 ```
 
 This serves a Rerun server at `rerun+http://127.0.0.1:51234` (the default used by the scripts).

@@ -1133,7 +1133,8 @@ class DatasetEntryInternal:
         kind: Literal["segment", "blueprint", "asset"],
         layer: str,
         on_duplicate: str,
-        segment_id: str | None = None,
+        segment_id: str | None,
+        storage_location: str | None,
     ) -> WriteOperationInternal: ...
     def write_path(
         self,
@@ -1142,7 +1143,8 @@ class DatasetEntryInternal:
         kind: Literal["segment", "blueprint", "asset"],
         layer: str,
         on_duplicate: str,
-        segment_id: str | None = None,
+        segment_id: str | None,
+        storage_location: str | None,
     ) -> WriteOperationInternal: ...
     def register(
         self,
@@ -1554,12 +1556,19 @@ class CatalogClientInternal:
     def version_info(self) -> tuple[str, str | None, str | None, list[str]]: ...
     def rtt_seconds(self, num_pings: int) -> float: ...
     def bandwidth_bytes_per_sec(self, num_bytes: int, rtt_seconds: float) -> float | None: ...
-    # TODO(RR-6055): Let callers select the storage location.
     def stage_file(
-        self, path: str, *, key: str, upload_method: Literal["auto", "single", "multipart"]
+        self,
+        path: str,
+        key: str,
+        upload_method: Literal["auto", "single", "multipart"],
+        storage_location: str | None,
     ) -> tuple[str, str | None]: ...
     def stage_bytes(
-        self, data: bytes, *, key: str, upload_method: Literal["auto", "single", "multipart"]
+        self,
+        data: bytes,
+        key: str,
+        upload_method: Literal["auto", "single", "multipart"],
+        storage_location: str | None,
     ) -> tuple[str, str | None]: ...
     def datasets(self, include_hidden: bool) -> list[DatasetEntryInternal]: ...
     def tables(self, include_hidden: bool) -> list[TableEntryInternal]: ...
@@ -1672,12 +1681,13 @@ LensInternal = DeriveLensInternal | MutateLensInternal
 class _ServerInternal:
     def __init__(
         self,
-        *,
         host: str,
         port: int,
         datasets: dict[str, list[str]],
         dataset_prefixes: dict[str, str],
         tables: dict[str, str],
+        storage: dict[str, str],
+        temporary: bool,
     ) -> None:
         """
         Create and start a Rerun server.
@@ -1695,6 +1705,10 @@ class _ServerInternal:
         tables:
             Optional dictionary mapping table names to lance file paths,
             which will be loaded and made available when the server starts.
+        storage:
+            Maps storage aliases to local directories on the server.
+        temporary:
+            Use a private temporary directory removed on shutdown. Requires an empty storage mapping.
 
         """
 

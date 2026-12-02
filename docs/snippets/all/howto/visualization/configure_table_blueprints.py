@@ -199,7 +199,9 @@ def run(
 
     from rerun.experimental import ViewerClient
 
-    with rr.server.Server(datasets={"my_dataset": rrd_paths}) as server:
+    with rr.server.Server(
+        temporary=True, datasets={"my_dataset": rrd_paths}
+    ) as server:
         client = server.client()
         dataset = client.get_dataset("my_dataset")
         segments = pa.Table.from_batches(dataset.segment_table().collect())

@@ -756,12 +756,12 @@ enum UrlSigning {
   URL_SIGNING_UNSIGNED = 2;
 }
 
-// Requests a snapshot of the currently loaded keychain entries.
+// Requests a snapshot of the configured storage locations.
 message GetStorageLocationsRequest {}
 
 // Configuration descriptors only; no credentials or reachability guarantees.
 message GetStorageLocationsResponse {
-  // One descriptor per keychain entry, sorted by alias.
+  // One descriptor per storage location, sorted by alias.
   repeated StorageLocation storage_locations = 1;
   // Alias used when no storage location is specified.
   string default_alias = 2;
@@ -773,9 +773,9 @@ message StorageLocation {
   string alias = 1;
   // Optional human-readable label; use alias to identify the location in requests.
   optional string display_name = 2;
-  // Object-store region configured for this location.
+  // Region configured for this storage location.
   string region = 3;
-  // Bucket name, without a URI scheme or object path.
+  // Cloud bucket name or absolute local directory path on the server, without a URI scheme.
   string bucket_name = 4;
   // Object keys are relative to this prefix.
   optional string prefix = 5;

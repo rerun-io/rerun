@@ -244,7 +244,7 @@ See [Optimize chunk count](../convert/optimize-chunks.md).
 To browse a directory of large recordings, serve it with a local Rerun server and open it from the Viewer:
 
 ```sh
-rerun server -d my_dataset=/path/to/recordings
+rerun server --temporary -d my_dataset=/path/to/recordings
 rerun rerun+http://localhost:51234
 ```
 

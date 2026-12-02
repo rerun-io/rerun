@@ -44,7 +44,7 @@ def main() -> None:
         base_b = write_rrd(tmp / "b_base.rrd", "segment_b", "/robot/joint")
         robot_mesh_uri = write_static_rrd(tmp / "robot_mesh.rrd")
 
-        with rr.server.Server() as server:
+        with rr.server.Server(temporary=True) as server:
             client = rr.catalog.CatalogClient(server.url())
             dataset = client.create_dataset("my_dataset")
             dataset.register(

@@ -32,7 +32,9 @@ with rr.RecordingStream("rerun_example_dataframe_query") as rec:
 
 # region: query
 # load the demo recording in a temporary catalog
-with rr.server.Server(datasets={"dataset": [RRD_PATH]}) as server:
+with rr.server.Server(
+    temporary=True, datasets={"dataset": [RRD_PATH]}
+) as server:
     # obtain a dataset from the catalog
     dataset = server.client().get_dataset("dataset")
     # On Rerun DB, connect to your deployment instead:

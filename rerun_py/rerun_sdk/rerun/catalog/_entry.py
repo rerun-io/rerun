@@ -934,6 +934,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         source: str | Path | bytes | bytearray | memoryview | BinaryIO | Iterable[bytes],
         storage_prefix: str | None = None,
         *,
+        storage_location: str | None = None,
         layer_name: str = "base",
         segment_id: str | None = None,
         on_duplicate: OnDuplicateSegmentLayer = OnDuplicateSegmentLayer.ERROR,
@@ -947,7 +948,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         Setting `segment_id` requires a server running Rerun 0.44 or Rerun DB 0.21 or later; with older servers,
         the call fails before uploading.
         Duplicate handling follows `register()`.
-        `storage_prefix` is relative to catalog storage.
+        `storage_prefix` is relative to `storage_location`, or to the server default if omitted.
         An invalid `storage_prefix` raises `ValueError` immediately.
 
         Keep files unchanged until the operation finishes.
@@ -958,6 +959,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
             source,
             storage_prefix,
             "segment",
+            storage_location=storage_location,
             layer_name=layer_name,
             on_duplicate=on_duplicate,
             segment_id=segment_id,
@@ -969,6 +971,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         source: str | Path | bytes | bytearray | memoryview | BinaryIO | Iterable[bytes],
         storage_prefix: str | None = None,
         *,
+        storage_location: str | None = None,
         layer_name: str = "base",
         on_duplicate: OnDuplicateSegmentLayer = OnDuplicateSegmentLayer.ERROR,
     ) -> WriteOperation:
@@ -977,7 +980,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
 
         Experimental API. The recording ID becomes the blueprint's segment ID.
         This does not change the dataset's default blueprints.
-        `storage_prefix` is relative to catalog storage.
+        `storage_prefix` is relative to `storage_location`, or to the server default if omitted.
         An invalid `storage_prefix` raises `ValueError` immediately.
         Duplicate handling follows `register()`.
 
@@ -986,7 +989,12 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         Call `wait()` on the returned operation to confirm registration or raise the failure.
         """
         return self._write_recording(
-            source, storage_prefix, "blueprint", layer_name=layer_name, on_duplicate=on_duplicate
+            source,
+            storage_prefix,
+            "blueprint",
+            storage_location=storage_location,
+            layer_name=layer_name,
+            on_duplicate=on_duplicate,
         )
 
     @with_tracing("DatasetEntry._write_asset")
@@ -995,6 +1003,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         source: str | Path | bytes | bytearray | memoryview | BinaryIO | Iterable[bytes],
         storage_prefix: str | None = None,
         *,
+        storage_location: str | None = None,
         layer_name: str = "base",
         on_duplicate: OnDuplicateSegmentLayer = OnDuplicateSegmentLayer.ERROR,
     ) -> WriteOperation:
@@ -1004,7 +1013,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         Experimental API. The recording ID becomes the asset's segment ID.
         This preserves existing asset coverage; new assets apply to every segment.
         The server enforces the same static-data and size limits as `register_asset()`.
-        `storage_prefix` is relative to catalog storage.
+        `storage_prefix` is relative to `storage_location`, or to the server default if omitted.
         An invalid `storage_prefix` raises `ValueError` immediately.
         Duplicate handling follows `register()`.
 
@@ -1012,7 +1021,14 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         Readers are consumed synchronously from their current position and are not closed.
         Call `wait()` on the returned operation to confirm registration or raise the failure.
         """
-        return self._write_recording(source, storage_prefix, "asset", layer_name=layer_name, on_duplicate=on_duplicate)
+        return self._write_recording(
+            source,
+            storage_prefix,
+            "asset",
+            storage_location=storage_location,
+            layer_name=layer_name,
+            on_duplicate=on_duplicate,
+        )
 
     def _write_recording(
         self,
@@ -1020,6 +1036,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         storage_prefix: str | None,
         kind: Literal["segment", "blueprint", "asset"],
         *,
+        storage_location: str | None = None,
         layer_name: str,
         on_duplicate: OnDuplicateSegmentLayer,
         segment_id: str | None = None,
@@ -1028,7 +1045,9 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
 
         if isinstance(source, (str, Path)):
             return WriteOperation(
-                self._internal.write_path(str(source), storage_prefix, kind, layer_name, on_duplicate, segment_id)
+                self._internal.write_path(
+                    str(source), storage_prefix, kind, layer_name, on_duplicate, segment_id, storage_location
+                )
             )
         elif isinstance(source, (bytes, bytearray, memoryview)):
             data = bytes(source)
@@ -1040,7 +1059,9 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
             # TODO(RR-6198): Pass sequential sources through the bounded streaming upload path.
             data = b"".join(source)
         return WriteOperation(
-            self._internal.write_bytes(data, storage_prefix, kind, layer_name, on_duplicate, segment_id)
+            self._internal.write_bytes(
+                data, storage_prefix, kind, layer_name, on_duplicate, segment_id, storage_location
+            )
         )
 
     # TODO(RR-6283): Allow selecting an arbitrary recording from each RRD.

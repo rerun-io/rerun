@@ -418,7 +418,7 @@ impl ::prost::Name for GetWriteAccessGrantRequest {
         "/rerun.cloud.v1alpha1.GetWriteAccessGrantRequest".into()
     }
 }
-/// Requests a snapshot of the currently loaded keychain entries.
+/// Requests a snapshot of the configured storage locations.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct GetStorageLocationsRequest {}
 impl ::prost::Name for GetStorageLocationsRequest {
@@ -434,7 +434,7 @@ impl ::prost::Name for GetStorageLocationsRequest {
 /// Configuration descriptors only; no credentials or reachability guarantees.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct GetStorageLocationsResponse {
-    /// One descriptor per keychain entry, sorted by alias.
+    /// One descriptor per storage location, sorted by alias.
     #[prost(message, repeated, tag = "1")]
     pub storage_locations: ::prost::alloc::vec::Vec<StorageLocation>,
     /// Alias used when no storage location is specified.
@@ -460,10 +460,10 @@ pub struct StorageLocation {
     /// Optional human-readable label; use alias to identify the location in requests.
     #[prost(string, optional, tag = "2")]
     pub display_name: ::core::option::Option<::prost::alloc::string::String>,
-    /// Object-store region configured for this location.
+    /// Region configured for this storage location.
     #[prost(string, tag = "3")]
     pub region: ::prost::alloc::string::String,
-    /// Bucket name, without a URI scheme or object path.
+    /// Cloud bucket name or absolute local directory path on the server, without a URI scheme.
     #[prost(string, tag = "4")]
     pub bucket_name: ::prost::alloc::string::String,
     /// Object keys are relative to this prefix.

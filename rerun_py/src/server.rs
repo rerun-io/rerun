@@ -16,8 +16,9 @@ pub struct PyServerInternal {
 #[pymethods]
 impl PyServerInternal {
     #[new]
-    #[pyo3(signature = (*, host, port, datasets, dataset_prefixes, tables))]
-    #[pyo3(text_signature = "(self, *, host, port, datasets, dataset_prefixes, tables)")]
+    #[pyo3(
+        text_signature = "(self, host, port, datasets, dataset_prefixes, tables, storage, temporary)"
+    )]
     pub fn new(
         py: Python<'_>,
         host: &str,
@@ -25,6 +26,8 @@ impl PyServerInternal {
         datasets: &Bound<'_, PyDict>,
         dataset_prefixes: &Bound<'_, PyDict>,
         tables: &Bound<'_, PyDict>,
+        storage: std::collections::BTreeMap<String, std::path::PathBuf>,
+        temporary: bool,
     ) -> PyResult<Self> {
         let datasets = extract_named_collections(datasets);
         let dataset_prefixes = extract_named_paths(dataset_prefixes);
@@ -37,6 +40,18 @@ impl PyServerInternal {
             datasets,
             dataset_prefixes,
             tables,
+            default_storage: None,
+            temporary,
+            storage: storage
+                .into_iter()
+                .map(|(alias, path)| {
+                    re_db_local::LocalStorageLocation::new(
+                        re_protos::cloud::v1alpha1::ext::StorageLocationAlias::try_new(alias)?,
+                        path,
+                    )
+                })
+                .collect::<Result<_, _>>()
+                .map_err(|err| PyValueError::new_err(err.to_string()))?,
             latency_ms: 0, // no artificial latency
             bandwidth_limit: None,
             cors_allow_origin: vec![],

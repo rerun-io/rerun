@@ -13,6 +13,8 @@ mod rerun_cloud;
 mod routes;
 #[cfg(not(target_arch = "wasm32"))]
 mod server;
+#[cfg(not(target_arch = "wasm32"))]
+mod storage;
 mod store;
 
 pub use self::named_path::{NamedPath, NamedPathCollection};
@@ -22,6 +24,7 @@ pub use self::{
     entrypoint::Args,
     layers::InjectedErrors,
     server::{Server, ServerBuilder, ServerError, ServerHandle},
+    storage::{LocalStorageLocation, LocalStoragePath, StorageConfigError},
 };
 
 /// The protocol level this build of the server implements.

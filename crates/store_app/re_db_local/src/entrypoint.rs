@@ -23,6 +23,19 @@ pub struct Args {
     #[clap(long, short = 'p', default_value_t = 51234)]
     pub port: u16,
 
+    /// Configure a persistent local directory (repeatable). Relative paths use the server's working directory at startup.
+    #[clap(long, value_name = "ALIAS=PATH")]
+    pub storage: Vec<crate::LocalStorageLocation>,
+
+    /// Override the `default_storage` directory in the viewer's data directory.
+    /// Equivalent to `--storage default=<PATH>`.
+    #[clap(long, value_name = "PATH")]
+    pub default_storage: Option<crate::LocalStoragePath>,
+
+    /// Use a private temporary directory removed on shutdown. Cannot be combined with --storage or --default-storage.
+    #[clap(long, conflicts_with_all = ["storage", "default_storage"])]
+    pub temporary: bool,
+
     // TODO(ab): expose this to the CLI
     /// Load a set of RRDs as a dataset (can be specified multiple times).
     ///
@@ -77,6 +90,9 @@ impl Default for Args {
         Self {
             host: "0.0.0.0".into(),
             port: 51234,
+            storage: vec![],
+            default_storage: None,
+            temporary: false,
             datasets: vec![],
             dataset_prefixes: vec![],
             tables: vec![],
@@ -101,6 +117,9 @@ impl Args {
         let Self {
             host: ip,
             port,
+            mut storage,
+            temporary,
+            default_storage,
             datasets,
             dataset_prefixes,
             tables,
@@ -109,12 +128,25 @@ impl Args {
             cors_allow_origin,
         } = self;
 
+        if let Some(path) = default_storage {
+            storage.push(crate::LocalStorageLocation::default_at(path)?);
+        }
+
+        anyhow::ensure!(
+            !temporary || storage.is_empty(),
+            "temporary mode cannot be combined with configured storage locations"
+        );
+
         let ip = ip.parse().with_context(|| format!("IP: {ip:?}"))?;
         let ip_port = SocketAddr::new(ip, port);
         let server_builder = ServerBuilder::bind(ip_port)?;
 
         let (handler, write_upload_route) = {
-            let mut builder = crate::RerunCloudHandlerBuilder::new(build_info.clone());
+            let mut builder = if temporary {
+                crate::RerunCloudHandlerBuilder::new_temporary(build_info.clone())
+            } else {
+                crate::RerunCloudHandlerBuilder::new_with_storage(build_info.clone(), storage)
+            };
 
             for NamedPathCollection { name, paths } in datasets {
                 builder = builder

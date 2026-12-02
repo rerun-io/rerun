@@ -37,6 +37,7 @@ impl TestServer {
         let port = get_free_port();
 
         let args = re_db_local::Args {
+            temporary: true,
             host: "127.0.0.1".to_owned(),
             port,
             ..Default::default()

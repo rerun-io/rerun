@@ -11,6 +11,7 @@ import logging
 import pathlib
 import platform
 import re
+from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
 import pyarrow as pa
@@ -73,6 +74,10 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         action="store_true",
         default=False,
         help="Test discovery against the services/e2e-tests/storage-keychain fixture mounted on the Rerun DB server.",
+    )
+    parser.addoption(
+        "--write-storage-location",
+        help="Writable non-default alias for named-location tests on an external server.",
     )
     parser.addoption(
         "--cloud",
@@ -217,6 +222,13 @@ def readonly_table_uri(resource_prefix: str) -> str:
 
 
 @pytest.fixture(scope="session")
+def local_storage() -> Generator[dict[str, Path], None, None]:
+    with TemporaryDirectory() as storage:
+        root = pathlib.Path(storage).resolve()
+        yield {"default": root / "my inbox", "archive": root / "archive"}
+
+
+@pytest.fixture(scope="session")
 def catalog_client(request: pytest.FixtureRequest) -> Generator[CatalogClient, None, None]:
     """
     Return a `CatalogClient` instance connected to a test server.
@@ -240,10 +252,8 @@ def catalog_client(request: pytest.FixtureRequest) -> Generator[CatalogClient, N
         yield client
         # No cleanup needed for external server
     else:
-        # Create Rerun DB Local
-        server = Server(host="127.0.0.1")
-        yield server.client()
-        server.shutdown()
+        with Server(host="127.0.0.1", storage=request.getfixturevalue("local_storage")) as server:
+            yield server.client()
 
 
 def _major_minor_patch(version: str) -> tuple[int, int, int]:

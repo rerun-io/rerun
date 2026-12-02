@@ -59,7 +59,7 @@ uv pip install ../../../rerun_py/rerun_dev_fixup
 In a separate terminal:
 
 ```bash
-rerun server
+rerun server --temporary
 ```
 
 ### 4. Prepare and register the dataset

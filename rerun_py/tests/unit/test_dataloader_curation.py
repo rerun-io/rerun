@@ -217,7 +217,7 @@ def test_span_table_to_curation_loads_images_and_skips_missing_values(
         "image": Field("/image:EncodedImage:blob", decode=ImageDecoder()),
     }
     sampling = FixedRateSampling(rate_hz=1)
-    with rr.server.Server(host="127.0.0.1", datasets={"training": [rrd]}) as server:
+    with rr.server.Server(temporary=True, host="127.0.0.1", datasets={"training": [rrd]}) as server:
         entry = server.client().get_dataset("training")
         annotations = SpanTable.create(entry, index="time", schema=pa.schema([("score", pa.float32())]))
         annotations.append(

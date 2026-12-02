@@ -220,7 +220,7 @@ def _decode_targets(
 ) -> dict[int, dict[str, torch.Tensor | None]]:
     """Serve *rrd_dir* in-memory and decode each target index, returning `{target: sample}`."""
     results: dict[int, dict[str, torch.Tensor | None]] = {}
-    with rr.server.Server(datasets={"video": rrd_dir}) as server:
+    with rr.server.Server(temporary=True, datasets={"video": rrd_dir}) as server:
         ds = server.client().get_dataset("video")
         source = DataSource(ds)
         dataset = RerunMapDataset(
@@ -410,7 +410,7 @@ def test_fixed_rate_sampling_sparse_frames_decode_correctly(tmp_path: Path, time
     ground_truth = _decode_window(decoder, clean_samples, target_slot)
     assert ground_truth is not None
 
-    with rr.server.Server(datasets={"video": rrd_dir}) as server:
+    with rr.server.Server(temporary=True, datasets={"video": rrd_dir}) as server:
         ds = server.client().get_dataset("video")
         dataset = RerunMapDataset(
             DataSource(ds),
@@ -489,7 +489,7 @@ def test_off_grid_capture_rate_decodes_correctly(tmp_path: Path) -> None:
         assert decoded is not None, f"clean decode returned None for slot {slot}"
         ground_truth.append(decoded)
 
-    with rr.server.Server(datasets={"video": rrd_dir}) as server:
+    with rr.server.Server(temporary=True, datasets={"video": rrd_dir}) as server:
         ds = server.client().get_dataset("video")
         dataset = RerunMapDataset(
             DataSource(ds),

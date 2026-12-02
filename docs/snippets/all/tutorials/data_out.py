@@ -18,7 +18,7 @@ example_rrd = (
 )
 assert example_rrd.exists(), f"Example RRD not found at {example_rrd}"
 # region: launch_server
-server = rr.server.Server(datasets={"tutorial": [example_rrd]})
+server = rr.server.Server(temporary=True, datasets={"tutorial": [example_rrd]})
 
 client = rr.catalog.CatalogClient(server.url())
 # On Rerun DB, connect to your deployment instead:

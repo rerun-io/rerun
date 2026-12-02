@@ -7,7 +7,7 @@ type: breaking
 ### Staging returns the storage location
 
 The experimental [`CatalogClient.stage()`](https://ref.rerun.io/docs/python/stable/common/catalog/#rerun.catalog.CatalogClient.stage) now returns the uploaded object's URL and its storage location alias instead of just the URL.
-The alias is `None` when the server does not report one.
+Omit `storage_location` to use the server default.
 The Rust catalog client's `stage` and `stage_opt` methods have the same change.
 
 Before:

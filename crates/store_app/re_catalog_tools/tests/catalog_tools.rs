@@ -40,17 +40,18 @@ async fn catalog_server() -> (
         create_simple_recording(2, "segment_b", &["/points"], 0, TimeType::Sequence)
             .expect("recording"),
     ];
-    let handler = re_db_local::RerunCloudHandlerBuilder::new(re_build_info::cargo_build_info!())
-        .with_rrds_as_dataset(
-            EntryName::new(DATASET).expect("valid name"),
-            recordings.iter().map(|path| path.to_path_buf()).collect(),
-            IfDuplicateBehavior::Error,
-            re_db_local::OnError::Abort,
-        )
-        .await
-        .expect("dataset")
-        .build()
-        .expect("handler");
+    let handler =
+        re_db_local::RerunCloudHandlerBuilder::new_temporary(re_build_info::cargo_build_info!())
+            .with_rrds_as_dataset(
+                EntryName::new(DATASET).expect("valid name"),
+                recordings.iter().map(|path| path.to_path_buf()).collect(),
+                IfDuplicateBehavior::Error,
+                re_db_local::OnError::Abort,
+            )
+            .await
+            .expect("dataset")
+            .build()
+            .expect("handler");
 
     let storage = tempfile::tempdir().expect("temp dir");
     let origin = re_uri::Origin::http_local_host(1);
@@ -317,17 +318,18 @@ async fn tcp_catalog(
 
     let recording = create_simple_recording(3, "segment_c", &["/points"], 0, TimeType::Sequence)
         .expect("recording");
-    let handler = re_db_local::RerunCloudHandlerBuilder::new(re_build_info::cargo_build_info!())
-        .with_rrds_as_dataset(
-            EntryName::new(dataset).expect("valid name"),
-            vec![recording.to_path_buf()],
-            IfDuplicateBehavior::Error,
-            re_db_local::OnError::Abort,
-        )
-        .await
-        .expect("dataset")
-        .build()
-        .expect("handler");
+    let handler =
+        re_db_local::RerunCloudHandlerBuilder::new_temporary(re_build_info::cargo_build_info!())
+            .with_rrds_as_dataset(
+                EntryName::new(dataset).expect("valid name"),
+                vec![recording.to_path_buf()],
+                IfDuplicateBehavior::Error,
+                re_db_local::OnError::Abort,
+            )
+            .await
+            .expect("dataset")
+            .build()
+            .expect("handler");
     let server = re_db_local::ServerBuilder::bind((std::net::Ipv4Addr::LOCALHOST, 0).into())
         .expect("bind")
         .with_service(RerunCloudServiceServer::new(handler))
@@ -1054,7 +1056,7 @@ async fn writable_catalog() -> (CatalogTools, re_db_local::ServerHandle) {
     use re_protos::cloud::v1alpha1::rerun_cloud_service_server::RerunCloudServiceServer;
 
     let (handler, write_upload_route) =
-        re_db_local::RerunCloudHandlerBuilder::new(re_build_info::cargo_build_info!())
+        re_db_local::RerunCloudHandlerBuilder::new_temporary(re_build_info::cargo_build_info!())
             .build_with_write_access()
             .expect("handler");
     let server = re_db_local::ServerBuilder::bind((std::net::Ipv4Addr::LOCALHOST, 0).into())

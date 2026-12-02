@@ -24,7 +24,9 @@ If you only want to display an ephemeral table in a running Viewer, see [Send ta
 In a later session, retrieve the table by name with `get_table`.
 
 On Rerun DB Local, you can pass `url` to `create_table` to choose the storage directory.
-If you omit it, the table goes in a temporary directory that the server deletes when it stops.
+If you omit `url`, the server writes the table to its default storage directory.
+The files remain on disk after shutdown, but the local catalog entry does not.
+<!-- TODO(RR-6376): Update this note when local catalog entries survive restarts. https://linear.app/rerun/issue/RR-6376/persist-oss-server-catalog-state-across-restarts -->
 Rerun DB always uses its configured storage instead, so do not pass `url`.
 
 ## Read a table

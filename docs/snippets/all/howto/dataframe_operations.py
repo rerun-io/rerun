@@ -17,7 +17,9 @@ sample_5_path = (
     Path(__file__).parents[4] / "tests" / "assets" / "rrd" / "sample_5"
 )
 
-server = rr.server.Server(datasets={"sample_dataset": sample_5_path})
+server = rr.server.Server(
+    temporary=True, datasets={"sample_dataset": sample_5_path}
+)
 CATALOG_URL = server.url()
 client = rr.catalog.CatalogClient(CATALOG_URL)
 # On Rerun DB, connect to your deployment instead:
@@ -128,8 +130,6 @@ light_slice = all_data.select(
     "real_time",
     "/observation/gripper_position:Scalars:scalars",
 )
-
-# Define criteria for sub-episode start/end
 THRESHOLD = 0.1
 light_slice = light_slice.with_column(
     "gripper_open",

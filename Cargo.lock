@@ -9943,6 +9943,7 @@ dependencies = [
  "chrono",
  "clap",
  "datafusion",
+ "directories",
  "ehttp",
  "futures",
  "getrandom 0.3.4",
