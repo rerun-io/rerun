@@ -283,12 +283,15 @@ There are two ways to inspect the transform trees of a recording:
 The [`TransformsView`](../reference/types/views/transforms_view.md) shows the transform graph at the current time and can be used to debug transform-related issues.
 It shows the tree structure of the transforms, including potentially disconnected trees, and lets you inspect the latest stored values of each frame node or transform edge.
 
-Add it with the "+" button in the blueprint panel, or from code with `rrb.TransformsView()`.
-Its properties choose which frames to show (implicit, named, unlinked, or all), whether to show static or temporal transforms, and whether the trees grow horizontally or vertically.
+Hovering or selecting a frame or transform highlights the entities it relates to in the other views (e.g. a robot mesh), and hovering or selecting an entity elsewhere highlights its frame and transforms.
+See the video for an example:
 
 <video width="100%" autoplay loop muted controls>
-    <source src="https://static.rerun.io/cf3c8c652d1d19b3ec17cc62e3d4ee51433d6984_transforms-view.mp4" type="video/mp4" />
+    <source src="https://static.rerun.io/487536d0ce55dd3eef86f96ad7328db7de47e458_transforms-view.mp4" type="video/mp4" />
 </video>
+
+Add the Transforms view with the "+" button in the blueprint panel, or from code with `rrb.TransformsView()`.
+Its properties choose which frames to show (implicit, named, unlinked, or all), whether to show static or temporal transforms, and whether the trees grow horizontally or vertically.
 
 Agents inspect the transform graph using `viewer_get_transform_graph`, which returns a machine-readable JSON snapshot of it, including frame connections and optional transform values.
 

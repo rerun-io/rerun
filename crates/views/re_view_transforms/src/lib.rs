@@ -5,6 +5,7 @@
 mod layout;
 mod model;
 mod paint;
+mod picking;
 mod view_class;
 
 pub use view_class::TransformsView;

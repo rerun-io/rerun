@@ -8,16 +8,16 @@ use re_ui::{Help, IconText, MouseButtonText, UiExt as _, icons};
 use re_view::controls::DRAG_PAN2D_BUTTON;
 use re_viewer_context::external::re_tf::transform_cache_snapshot;
 use re_viewer_context::{
-    Item, SystemCommand, SystemCommandSender as _, TransformDatabaseStoreCache, ViewClass,
-    ViewClassExt as _, ViewClassRegistryError, ViewQuery, ViewSpawnHeuristics, ViewState,
-    ViewStateExt as _, ViewSystemExecutionError, ViewerContext, ViewerDiagnostic,
-    ViewerReportSeverity,
+    Item, ItemCollection, TransformDatabaseStoreCache, ViewClass, ViewClassExt as _,
+    ViewClassRegistryError, ViewQuery, ViewSpawnHeuristics, ViewState, ViewStateExt as _,
+    ViewSystemExecutionError, ViewerContext, ViewerDiagnostic, ViewerReportSeverity,
 };
 use re_viewport_blueprint::ViewProperty;
 
 use crate::layout::Layout;
 use crate::model::{Model, ModelFilter, build_transform_cache_model};
-use crate::paint::{draw_transform_cache_contents, scene_legend_ui};
+use crate::paint::{PickedTransformItem, draw_transform_cache_contents, scene_legend_ui};
+use crate::picking::{LocalPick, highlighted_items, picked_items};
 
 /// Fits two lines of label text.
 const NODE_SIZE: egui::Vec2 = egui::Vec2 { x: 180.0, y: 40.0 };
@@ -37,6 +37,16 @@ pub struct TransformsViewState {
 
     /// Settings of the previous frame, to re-fit the scene whenever they change.
     previous_settings: Option<(ModelFilter, GraphLayoutDirection)>,
+
+    /// The last hover and selection made in this view, see [`LocalPick`].
+    ///
+    /// The viewer's hover and selection only store entities, not which frame or transform was
+    /// picked. These fields remember that.
+    ///
+    /// Clicks also use `local_hover`: while a mouse button is down, egui doesn't report what is
+    /// under the pointer.
+    local_hover: Option<LocalPick>,
+    local_selection: Option<LocalPick>,
 }
 
 impl ViewState for TransformsViewState {
@@ -81,7 +91,11 @@ impl ViewClass for TransformsView {
                 "Zoom",
                 IconText::from_modifiers_and(os, zoom_modifier, icons::SCROLL),
             )
-            .control("Reset view", ("double", icons::LEFT_MOUSE_CLICK))
+            .control("Focus", ("double", icons::LEFT_MOUSE_CLICK, "(object)"))
+            .control(
+                "Reset view",
+                ("double", icons::LEFT_MOUSE_CLICK, "(background)"),
+            )
     }
 
     fn on_register(
@@ -186,14 +200,49 @@ impl ViewClass for TransformsView {
             });
         }
 
-        let response = draw_transform_cache(ui, &model, layout_direction, state, settings_changed);
+        let highlighted = highlighted_items(
+            ctx,
+            &latest_at,
+            &model,
+            state.local_hover.as_ref(),
+            state.local_selection.as_ref(),
+        );
+        let (response, picked) = draw_transform_cache(
+            ui,
+            &model,
+            layout_direction,
+            state,
+            settings_changed,
+            &highlighted,
+        );
 
-        if response.hovered() {
-            ctx.selection_state().set_hovered(Item::View(query.view_id));
-        }
-        if response.clicked() {
-            ctx.command_sender()
-                .send_system(SystemCommand::set_selection(Item::View(query.view_id)));
+        if response.hovered() || response.clicked() {
+            // Picked frames and transforms map to their data, so other views highlight them and
+            // the selection panel shows them.
+            let picked = picked
+                .map(|picked| {
+                    let items = picked_items(recording, &latest_at, &model, picked)
+                        // The viewer stores hover and selection in this form, which `LocalPick`
+                        // compares against.
+                        .into_mono_instance_path_items(recording, &latest_at);
+                    (picked, items)
+                })
+                .filter(|(_, items)| !items.is_empty());
+            let items = picked.as_ref().map_or_else(
+                || ItemCollection::from(Item::View(query.view_id)),
+                |(_, items)| items.clone(),
+            );
+
+            if response.hovered() {
+                state.local_hover = picked.as_ref().map(|(picked, items)| LocalPick {
+                    picked: *picked,
+                    items: items.clone(),
+                });
+            }
+            if response.clicked() {
+                state.local_selection = picked.map(|(picked, items)| LocalPick { picked, items });
+            }
+            ctx.handle_select_hover_drag_interactions(&response, items, false);
         }
 
         Ok(output)
@@ -201,13 +250,16 @@ impl ViewClass for TransformsView {
 }
 
 /// Draws the zoomable transform-cache scene and its fixed overlay legend.
+///
+/// Returns the scene response and the frame or transform under the pointer, if any.
 fn draw_transform_cache(
     ui: &mut egui::Ui,
     model: &Model,
     layout_direction: GraphLayoutDirection,
     state: &mut TransformsViewState,
     settings_changed: bool,
-) -> egui::Response {
+    highlighted: &[PickedTransformItem],
+) -> (egui::Response, Option<PickedTransformItem>) {
     let node_size = NODE_SIZE;
     let layout = (!model.snapshot.frames.is_empty())
         .then(|| Layout::compute(model, layout_direction, node_size));
@@ -219,7 +271,8 @@ fn draw_transform_cache(
     };
 
     // The frame has no margin, so the scene gets all of the remaining space.
-    let default_rect = default_scene_rect(content_rect, ui.available_rect_before_wrap().size());
+    let view_size = ui.available_rect_before_wrap().size();
+    let default_rect = fit_scene_rect(content_rect, view_size, DEFAULT_MIN_ZOOM);
 
     // Auto-adapt the rect to the content, unless the user has panned/zoomed.
     // Always redraw if the settings changed.
@@ -233,37 +286,92 @@ fn draw_transform_cache(
             egui::Scene::new()
                 .zoom_range(SCENE_MIN_ZOOM..=SCENE_MAX_ZOOM)
                 .show(ui, scene_rect, |ui| {
-                    if let Some(layout) = &layout {
-                        draw_transform_cache_contents(ui, model, layout, node_size, content_rect);
-                    }
+                    let layout = layout.as_ref()?;
+                    draw_transform_cache_contents(
+                        ui,
+                        model,
+                        layout,
+                        node_size,
+                        content_rect,
+                        highlighted,
+                    )
                 })
-                .response
         });
-    let response = frame_output.inner;
+    let egui::InnerResponse {
+        inner: hovered_item,
+        response,
+    } = frame_output.inner;
     scene_legend_ui(ui, frame_output.response.rect);
 
     if response.changed() {
         state.user_interacted = true;
     }
 
-    // Reset scene rect on double-click.
+    // While a mouse button is down, egui reports only the pressed widget (the scene) as hovered,
+    // so clicks use what was hovered before the press.
+    let pressed = ui.input(|input| input.pointer.any_down()) || response.clicked();
+    let picked = hovered_item.or_else(|| {
+        state
+            .local_hover
+            .as_ref()
+            .filter(|_| pressed)
+            .map(|local| local.picked)
+    });
+
+    // Double-clicking a frame or transform focuses it, double-clicking the background resets.
     if response.double_clicked() {
-        state.scene_rect = Some(default_rect);
-        state.user_interacted = false;
+        let focus_rect = Option::zip(picked, layout.as_ref())
+            .and_then(|(picked, layout)| focus_bounds(model, layout, picked, node_size));
+        if let Some(focus_rect) = focus_rect {
+            state.scene_rect = Some(fit_scene_rect(focus_rect, view_size, SCENE_MIN_ZOOM));
+            state.user_interacted = true;
+        } else {
+            state.scene_rect = Some(default_rect);
+            state.user_interacted = false;
+        }
     }
 
-    response
+    (response, picked)
 }
 
-/// Centers the content in a view of `view_size`, zoomed to fit within
-/// [`DEFAULT_MIN_ZOOM`]`..=`[`SCENE_MAX_ZOOM`].
-fn default_scene_rect(content_rect: egui::Rect, view_size: egui::Vec2) -> egui::Rect {
+/// Returns the bounds of the frames that `picked` connects, with the layout margin around them.
+fn focus_bounds(
+    model: &Model,
+    layout: &Layout<'_>,
+    picked: PickedTransformItem,
+    node_size: egui::Vec2,
+) -> Option<egui::Rect> {
+    let frames = match picked {
+        PickedTransformItem::Node(frame) => vec![frame],
+        PickedTransformItem::Edge { parent, child } => vec![parent, child],
+        PickedTransformItem::SharedFork(parent) => std::iter::chain(
+            [parent],
+            model
+                .edge_indices_by_parent
+                .get(&parent)
+                .into_iter()
+                .flatten()
+                .map(|&edge_index| model.snapshot.edges[edge_index].child),
+        )
+        .collect(),
+    };
+    frames
+        .iter()
+        .filter_map(|frame| layout.positions.get(frame))
+        .map(|pos| egui::Rect::from_min_size(*pos, node_size))
+        .reduce(egui::Rect::union)
+        .map(|rect| rect.expand(layout.margin))
+}
+
+/// Centers `content_rect` in a view of `view_size`, zoomed to fit within
+/// `min_zoom..=`[`SCENE_MAX_ZOOM`].
+fn fit_scene_rect(content_rect: egui::Rect, view_size: egui::Vec2, min_zoom: f32) -> egui::Rect {
     if view_size.min_elem() <= 0.0 || !content_rect.is_positive() {
         return content_rect;
     }
     let zoom = (view_size / content_rect.size())
         .min_elem()
-        .clamp(DEFAULT_MIN_ZOOM, SCENE_MAX_ZOOM);
+        .clamp(min_zoom, SCENE_MAX_ZOOM);
     egui::Rect::from_center_size(content_rect.center(), view_size / zoom)
 }
 

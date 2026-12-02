@@ -7,7 +7,7 @@ use re_viewer_context::external::re_entity_db::EntityDb;
 use re_viewer_context::external::re_tf::transform_cache_snapshot;
 
 pub use re_viewer_context::external::re_tf::transform_cache_snapshot::{
-    Edge, Frame as Node, SubspaceKind,
+    Edge, EdgeSource, Frame as Node, SubspaceKind,
 };
 
 /// Thin UI wrapper around a filtered transform-cache snapshot.
@@ -167,6 +167,27 @@ impl Model {
             .get(&frame)
             .and_then(|&node_index| self.snapshot.frames.get(node_index))
             .map_or("<unknown>", |node| node.label.as_str())
+    }
+
+    /// Returns the frame with the given id, if it is visible.
+    pub fn node(&self, frame: TransformFrameIdHash) -> Option<&Node> {
+        self.snapshot
+            .frames
+            .get(*self.node_indices_by_id.get(&frame)?)
+    }
+
+    /// Returns the indices of the visible edges from `parent` to `child`.
+    pub fn edge_indices(
+        &self,
+        parent: TransformFrameIdHash,
+        child: TransformFrameIdHash,
+    ) -> impl Iterator<Item = usize> + '_ {
+        self.edge_indices_by_child
+            .get(&child)
+            .into_iter()
+            .flatten()
+            .copied()
+            .filter(move |&edge_index| self.snapshot.edges[edge_index].parent == parent)
     }
 
     /// Returns a stable sort key for root ordering.

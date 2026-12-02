@@ -21,11 +21,16 @@ const SCENE_ICON_SCALE: f32 = 1.25;
 /// Labels wrap onto at most this many lines.
 const LABEL_MAX_ROWS: usize = 2;
 
-/// Thing currently hovered in the transform-cache scene.
-#[derive(Debug, Clone, Copy)]
-enum HoveredTransformItem {
+/// Frame, transform or shared fork picked in the transform graph, here or in another view.
+///
+/// Identified by frame ids, not snapshot indices, so it stays valid when the time cursor moves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PickedTransformItem {
     Node(TransformFrameIdHash),
-    Edge(usize),
+    Edge {
+        parent: TransformFrameIdHash,
+        child: TransformFrameIdHash,
+    },
     SharedFork(TransformFrameIdHash),
 }
 
@@ -48,35 +53,37 @@ struct ForkEdgePath {
 }
 
 impl HighlightedTransformPath {
-    fn new(hovered_item: Option<HoveredTransformItem>, model: &Model) -> Self {
+    fn new(items: impl IntoIterator<Item = PickedTransformItem>, model: &Model) -> Self {
         let mut highlighted_path = Self::default();
 
-        match hovered_item {
-            Some(HoveredTransformItem::Node(frame)) => {
-                highlighted_path.nodes.insert(frame);
-                let (ancestors, edge_indices) = model.path_to_roots(frame);
-                highlighted_path.nodes.extend(ancestors);
-                highlighted_path.edges = edge_indices;
-            }
-            Some(HoveredTransformItem::Edge(edge_index)) => {
-                if let Some(edge) = model.snapshot.edges.get(edge_index) {
-                    highlighted_path.nodes.insert(edge.parent);
-                    highlighted_path.nodes.insert(edge.child);
-                    highlighted_path.edges.insert(edge_index);
+        for item in items {
+            match item {
+                PickedTransformItem::Node(frame) => {
+                    highlighted_path.nodes.insert(frame);
+                    let (ancestors, edge_indices) = model.path_to_roots(frame);
+                    highlighted_path.nodes.extend(ancestors);
+                    highlighted_path.edges.extend(edge_indices);
+                }
+                PickedTransformItem::Edge { parent, child } => {
+                    let edge_indices = model.edge_indices(parent, child).collect::<Vec<_>>();
+                    if !edge_indices.is_empty() {
+                        highlighted_path.nodes.insert(parent);
+                        highlighted_path.nodes.insert(child);
+                        highlighted_path.edges.extend(edge_indices);
+                    }
+                }
+                PickedTransformItem::SharedFork(parent) => {
+                    highlighted_path.nodes.insert(parent);
+                    highlighted_path.edges.extend(
+                        model
+                            .edge_indices_by_parent
+                            .get(&parent)
+                            .into_iter()
+                            .flatten()
+                            .copied(),
+                    );
                 }
             }
-            Some(HoveredTransformItem::SharedFork(parent)) => {
-                highlighted_path.nodes.insert(parent);
-                highlighted_path.edges.extend(
-                    model
-                        .edge_indices_by_parent
-                        .get(&parent)
-                        .into_iter()
-                        .flatten()
-                        .copied(),
-                );
-            }
-            None => {}
         }
 
         highlighted_path
@@ -211,13 +218,18 @@ pub fn scene_legend_ui(ui: &egui::Ui, scene_ui_rect: egui::Rect) {
 }
 
 /// Draws transform-cache geometry, hover regions, and hover tooltips inside the scene.
+///
+/// The frames and transforms in `highlighted` are highlighted while nothing in this view is hovered.
+///
+/// Returns the hovered frame or transform, if any.
 pub fn draw_transform_cache_contents(
     ui: &mut egui::Ui,
     model: &Model,
     layout: &Layout<'_>,
     node_size: egui::Vec2,
     content_rect: egui::Rect,
-) {
+    highlighted: &[PickedTransformItem],
+) -> Option<PickedTransformItem> {
     let mut hovered_item = None;
     let scene_response = ui.allocate_rect(content_rect, egui::Sense::hover());
 
@@ -231,7 +243,7 @@ pub fn draw_transform_cache_contents(
             egui::Sense::hover(),
         );
         if response.hovered() {
-            hovered_item = Some(HoveredTransformItem::Node(node.id));
+            hovered_item = Some(PickedTransformItem::Node(node.id));
         }
         response.on_hover_ui(|ui| node_tooltip_ui(ui, model, node));
     }
@@ -248,7 +260,11 @@ pub fn draw_transform_cache_contents(
             )
         })
     {
-        hovered_item = Some(HoveredTransformItem::Edge(hovered_edge_index));
+        let edge = &model.snapshot.edges[hovered_edge_index];
+        hovered_item = Some(PickedTransformItem::Edge {
+            parent: edge.parent,
+            child: edge.child,
+        });
         egui::Tooltip::always_open(
             ui.ctx().clone(),
             ui.layer_id(),
@@ -264,7 +280,7 @@ pub fn draw_transform_cache_contents(
             .hover_pos()
             .and_then(|pos| nearest_shared_fork(pos, model, layout, node_size, EDGE_HIT_RADIUS))
     {
-        hovered_item = Some(HoveredTransformItem::SharedFork(hovered_parent));
+        hovered_item = Some(PickedTransformItem::SharedFork(hovered_parent));
         egui::Tooltip::always_open(
             ui.ctx().clone(),
             ui.layer_id(),
@@ -274,7 +290,11 @@ pub fn draw_transform_cache_contents(
         .at_pointer()
         .show(|ui| shared_fork_tooltip_ui(ui, model, hovered_parent));
     }
-    let highlighted_path = HighlightedTransformPath::new(hovered_item, model);
+    let highlighted_path = if let Some(hovered_item) = hovered_item {
+        HighlightedTransformPath::new([hovered_item], model)
+    } else {
+        HighlightedTransformPath::new(highlighted.iter().copied(), model)
+    };
 
     let painter = ui.painter();
 
@@ -373,6 +393,8 @@ pub fn draw_transform_cache_contents(
                 .paint_at(ui, warning_icon_rect);
         }
     }
+
+    hovered_item
 }
 
 /// Lays out a node label in at most [`LABEL_MAX_ROWS`] centered lines within `max_width`.
