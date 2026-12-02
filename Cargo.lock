@@ -3622,7 +3622,8 @@ dependencies = [
 [[package]]
 name = "egui_inspection_tools"
 version = "0.1.0"
-source = "git+https://github.com/rerun-io/egui_crates.git?branch=main#b99ad64e64470880adcb51efbc46970799af65cd"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7a316dc01e83ea20c2eb5863eddaac86d48048b7d1b1fbbeaa30966205ca424a"
 dependencies = [
  "accesskit",
  "accesskit_consumer",
@@ -3704,8 +3705,9 @@ dependencies = [
 
 [[package]]
 name = "egui_table"
-version = "0.11.0"
-source = "git+https://github.com/rerun-io/egui_crates.git?branch=main#b99ad64e64470880adcb51efbc46970799af65cd"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "49b7dd049ad0a51c15e9f8e4deedccef95a0b7a8326a7f07a56c37ed752161c5"
 dependencies = [
  "egui",
  "serde",
@@ -3714,8 +3716,9 @@ dependencies = [
 
 [[package]]
 name = "egui_tiles"
-version = "0.18.0"
-source = "git+https://github.com/rerun-io/egui_crates.git?branch=main#b99ad64e64470880adcb51efbc46970799af65cd"
+version = "0.19.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ad6c2b2093a44ff741890b8ca68a9d989c7d2eaf65ddebf5b9698901a60d7888"
 dependencies = [
  "ahash",
  "egui",
@@ -3727,7 +3730,8 @@ dependencies = [
 [[package]]
 name = "egui_webview"
 version = "0.1.0"
-source = "git+https://github.com/rerun-io/egui_crates.git?branch=main#b99ad64e64470880adcb51efbc46970799af65cd"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fe35b5b6ea4846ff69c51f6cd3bf3b81ba6fab607dd5f243e49edebf5105cf02"
 dependencies = [
  "cfg_aliases",
  "eframe",
@@ -11945,8 +11949,8 @@ dependencies = [
  "re_view",
  "re_viewer_context",
  "re_viewport_blueprint",
+ "re_walkers",
  "re_workspace_hack",
- "walkers",
 ]
 
 [[package]]
@@ -12495,6 +12499,31 @@ dependencies = [
  "slotmap",
  "smallvec",
  "thiserror 2.0.19",
+]
+
+[[package]]
+name = "re_walkers"
+version = "0.66.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f4a4fa89cdb8cbfc8305bc7d1541a392165f4200ab41375c5a21cfcea8080184"
+dependencies = [
+ "bytes",
+ "ecolor",
+ "egui",
+ "egui_extras",
+ "emath",
+ "futures",
+ "geo-types",
+ "http-cache-reqwest",
+ "image",
+ "log",
+ "lru",
+ "reqwest 0.13.5",
+ "reqwest-middleware",
+ "rustls",
+ "thiserror 2.0.19",
+ "tokio",
+ "wasm-bindgen-futures",
 ]
 
 [[package]]
@@ -15893,30 +15922,6 @@ checksum = "29790946404f91d9c5d06f9874efddea1dc06c5efe94541a7d6863108e3a5e4b"
 dependencies = [
  "same-file",
  "winapi-util",
-]
-
-[[package]]
-name = "walkers"
-version = "0.66.0"
-source = "git+https://github.com/rerun-io/re_walkers.git?branch=emilk%2Fcherry-pick-711-712#86d4565ae94c3fc80ebf32abef239e9b0ddc45b1"
-dependencies = [
- "bytes",
- "ecolor",
- "egui",
- "egui_extras",
- "emath",
- "futures",
- "geo-types",
- "http-cache-reqwest",
- "image",
- "log",
- "lru",
- "reqwest 0.13.5",
- "reqwest-middleware",
- "rustls",
- "thiserror 2.0.19",
- "tokio",
- "wasm-bindgen-futures",
 ]
 
 [[package]]
