@@ -13,7 +13,6 @@
 #[rerun(scope = "blueprint")]
 #[rust(derive(PartialEq, Eq, Hash))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct SqlFilterExpression {
     pub value: rerun::encodings::Utf8,
 }

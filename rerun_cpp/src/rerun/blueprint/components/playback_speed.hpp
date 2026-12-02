@@ -11,9 +11,6 @@
 
 namespace rerun::blueprint::components {
     /// **Component**: A playback speed which determines how fast time progresses.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct PlaybackSpeed {
         /// 1.0 is default speed.
         rerun::encodings::Float64 speed;

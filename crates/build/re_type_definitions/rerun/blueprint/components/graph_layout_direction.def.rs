@@ -6,7 +6,6 @@
 #[repr(u8)]
 #[rerun(scope = "blueprint")]
 #[rust(derive(Copy, PartialEq, Eq))]
-#[rerun(state = "unstable")]
 pub enum GraphLayoutDirection {
     /// Children are placed to the right of their parents.
     Horizontal = 1,

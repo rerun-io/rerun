@@ -15,11 +15,7 @@ __all__ = ["AbsoluteTimeRange", "AbsoluteTimeRangeBatch"]
 
 
 class AbsoluteTimeRange(encodings.AbsoluteTimeRange, ComponentMixin):
-    """
-    **Component**: A reference to a range of time.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Component**: A reference to a range of time."""
 
     _BATCH_TYPE = None
     # You can define your own __init__ function as a member of AbsoluteTimeRangeExt in absolute_time_range_ext.py

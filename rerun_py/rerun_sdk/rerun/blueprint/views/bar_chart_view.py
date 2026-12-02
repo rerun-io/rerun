@@ -28,8 +28,6 @@ class BarChartView(View):
     """
     **View**: A bar chart view.
 
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-
     Example
     -------
     ### Use a blueprint to create a BarChartView.:

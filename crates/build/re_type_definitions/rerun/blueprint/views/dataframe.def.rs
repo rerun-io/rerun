@@ -12,7 +12,6 @@
 #[docs(keywords = "table, tabular, dataframe, rows, columns, time range")]
 #[docs(archetype_agnostic)]
 #[rerun(view_identifier = "Dataframe")]
-#[rerun(state = "unstable")]
 pub struct DataframeView {
     /// Query of the dataframe.
     pub query: rerun::blueprint::archetypes::DataframeQuery,

@@ -15,11 +15,7 @@ __all__ = ["AngularSpeed", "AngularSpeedBatch"]
 
 
 class AngularSpeed(encodings.Float64, ComponentMixin):
-    """
-    **Component**: Angular speed, used for rotation speed for example.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Component**: Angular speed, used for rotation speed for example."""
 
     _BATCH_TYPE = None
     # You can define your own __init__ function as a member of AngularSpeedExt in angular_speed_ext.py

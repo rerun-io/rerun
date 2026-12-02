@@ -16,9 +16,6 @@ namespace rerun::blueprint::components {
     ///
     /// This is the physical column name: it is what the column is looked up by, and it is also
     /// what the user reads whenever the column has no separate, human-facing label.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct ColumnName {
         rerun::encodings::Utf8 value;
 

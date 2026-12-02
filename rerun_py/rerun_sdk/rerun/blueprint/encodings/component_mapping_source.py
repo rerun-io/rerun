@@ -31,11 +31,7 @@ __all__ = [
 
 @define(init=False)
 class ComponentMappingSource:
-    """
-    **Encoding**: One source of a visualizer component mapping.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Encoding**: One source of a visualizer component mapping."""
 
     def __init__(
         self: Any,

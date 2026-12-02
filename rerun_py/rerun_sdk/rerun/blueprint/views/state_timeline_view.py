@@ -27,8 +27,6 @@ class StateTimelineView(View):
     """
     **View**: A view for displaying state transitions over time, for use with [`archetypes.StateChange`][rerun.archetypes.StateChange].
 
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-
     Example
     -------
     ### Use a blueprint to show a StateTimelineView.:

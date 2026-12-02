@@ -18,9 +18,6 @@
 
 namespace rerun::blueprint::archetypes {
     /// **Archetype**: A visualizer instruction for an entity.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct VisualizerInstruction {
         /// The type of the visualizer.
         std::optional<ComponentBatch> visualizer_type;

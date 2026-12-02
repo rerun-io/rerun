@@ -6,7 +6,6 @@
 #[repr(u8)]
 #[rerun(scope = "blueprint")]
 #[rust(derive(Copy, PartialEq, Eq))]
-#[rerun(state = "unstable")]
 pub enum ColumnDisplayMode {
     /// Humanized field name, e.g. `Start time`, with `rerun_` prefixes removed.
     ///

@@ -430,7 +430,7 @@ fn object_page(
                     // actual public archetypes: hard error
                     reporter.error(&object.virtpath, &object.fqname, "No examples");
                 } else {
-                    // everything else (including experimental blueprint stuff): simple warning
+                    // Everything else: warn about missing examples without failing codegen.
                     reporter.warn(&object.virtpath, &object.fqname, "No examples");
                 }
             }

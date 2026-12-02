@@ -27,11 +27,7 @@ from enum import Enum
 
 
 class TransformFrameFilter(Enum):
-    """
-    **Component**: Which kinds of transform frames to show.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Component**: Which kinds of transform frames to show."""
 
     Implicit = 1
     """Only the implicit `tf#` frames derived from entity paths."""

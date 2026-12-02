@@ -24,8 +24,6 @@ use ::std::borrow::Cow;
 /// **View**: A view that shows the waveform of an [`archetypes::AssetAudio`][crate::archetypes::AssetAudio] and plays it back.
 ///
 /// Audio plays while time is playing on a temporal timeline, starting from the time the asset was logged.
-///
-/// ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
 #[derive(Clone, Debug, ::re_byte_size::SizeBytes)]
 pub struct AudioView {
     /// Playback settings, such as volume and muting.

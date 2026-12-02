@@ -29,11 +29,7 @@ def _filter_is_not_null__active__special_field_converter_override(x: encodings.B
 
 @define(init=False)
 class FilterIsNotNull(FilterIsNotNullExt):
-    """
-    **Encoding**: Configuration for the filter is not null feature of the dataframe view.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Encoding**: Configuration for the filter is not null feature of the dataframe view."""
 
     def __init__(
         self: Any, active: encodings.BoolLike, column: blueprint_encodings.ComponentColumnSelectorLike

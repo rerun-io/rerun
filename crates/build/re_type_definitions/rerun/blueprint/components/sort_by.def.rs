@@ -6,7 +6,6 @@
 #[rerun(scope = "blueprint")]
 #[rust(derive(PartialEq, Eq, Hash))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct SortBy {
     pub sort_by: rerun::blueprint::encodings::SortBy,
 }

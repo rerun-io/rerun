@@ -4,7 +4,6 @@
 /// Which frames and transforms a [`rerun::blueprint::views::TransformsView`] shows, and how it lays them out.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct TransformGraphOptions {
     /// Which kinds of frames to show.
     ///

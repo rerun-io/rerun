@@ -19,9 +19,6 @@
 
 namespace rerun::blueprint::archetypes {
     /// **Archetype**: Which frames and transforms a `views::TransformsView` shows, and how it lays them out.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct TransformGraphOptions {
         /// Which kinds of frames to show.
         ///

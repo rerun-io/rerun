@@ -21,9 +21,6 @@ namespace arrow {
 
 namespace rerun::blueprint::components {
     /// **Component**: Which kinds of transform frames to show.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     enum class TransformFrameFilter : uint8_t {
 
         /// Only the implicit `tf#` frames derived from entity paths.

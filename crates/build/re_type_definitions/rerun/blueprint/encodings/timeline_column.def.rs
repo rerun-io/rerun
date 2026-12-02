@@ -6,7 +6,6 @@
 #[python(aliases = "encodings.Utf8Like")]
 #[rerun(scope = "blueprint")]
 #[rust(derive(PartialEq, Eq, Hash))]
-#[rerun(state = "unstable")]
 pub struct TimelineColumn {
     /// Is this column visible?
     ///

@@ -4,7 +4,6 @@
 /// The description of a single view.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct ViewBlueprint {
     /// The class of the view.
     #[rerun(required)]

@@ -12,7 +12,6 @@
 #[rerun::rerun_type]
 #[python(aliases = "str | Sequence[str]")]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct ActiveVisualizers {
     /// Id's of the visualizers that should be active.
     #[rerun(required)]

@@ -7,7 +7,6 @@
 #[rerun::rerun_type]
 #[docs(keywords = "time series, plot, scalar, signal, curve")]
 #[rerun(view_identifier = "TimeSeries")]
-#[rerun(state = "unstable")]
 pub struct TimeSeriesView {
     /// Configures the horizontal axis of the plot.
     pub axis_x: rerun::blueprint::archetypes::TimeAxis,

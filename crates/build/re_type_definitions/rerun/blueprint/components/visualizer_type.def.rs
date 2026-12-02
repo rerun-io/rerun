@@ -5,7 +5,6 @@
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
 #[rust(derive(PartialEq, Eq, PartialOrd, Ord, Default))]
-#[rerun(state = "unstable")]
 pub struct VisualizerType {
     /// The type of the visualizer.
     pub visualizer_type: rerun::encodings::Utf8,

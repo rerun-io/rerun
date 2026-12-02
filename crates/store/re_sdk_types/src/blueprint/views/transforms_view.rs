@@ -25,8 +25,6 @@ use ::std::borrow::Cow;
 ///
 /// The graph reflects the transforms known at the current time cursor.
 /// It always shows the whole recording's transform graph; the view's origin and contents have no effect.
-///
-/// ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
 #[derive(Clone, Debug, ::re_byte_size::SizeBytes)]
 pub struct TransformsView {
     /// Which frames and transforms to show, and how to lay them out.

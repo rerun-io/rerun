@@ -41,8 +41,6 @@ class VisualizerComponentMapping(VisualizerComponentMappingExt):
     **Encoding**: Associate components of an entity to components of a visualizer.
 
     ⚠ TODO(#12600): The API for component mappings is still evolving, so this may change in the future.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
     """
 
     # __init__ can be found in visualizer_component_mapping_ext.py

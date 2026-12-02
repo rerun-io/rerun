@@ -15,11 +15,7 @@ __all__ = ["AutoScroll", "AutoScrollBatch"]
 
 
 class AutoScroll(encodings.Bool, ComponentMixin):
-    """
-    **Component**: Whether the view should auto-scroll to follow the time cursor.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Component**: Whether the view should auto-scroll to follow the time cursor."""
 
     _BATCH_TYPE = None
     # You can define your own __init__ function as a member of AutoScrollExt in auto_scroll_ext.py

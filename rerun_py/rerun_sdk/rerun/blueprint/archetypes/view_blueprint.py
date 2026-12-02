@@ -22,11 +22,7 @@ __all__ = ["ViewBlueprint"]
 
 @define(str=False, repr=False, init=False)
 class ViewBlueprint(Archetype):
-    """
-    **Archetype**: The description of a single view.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Archetype**: The description of a single view."""
 
     NAME: ClassVar[str] = "rerun.blueprint.archetypes.ViewBlueprint"
 

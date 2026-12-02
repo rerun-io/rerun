@@ -5,7 +5,6 @@
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
 #[rust(derive(Default, PartialEq, Eq, Hash))]
-#[rerun(state = "unstable")]
 pub struct ColumnType {
     /// The component identifier, e.g. `GridMap:colormap`.
     ///

@@ -24,11 +24,7 @@ __all__ = ["RawDataRows"]
 
 @define(str=False, repr=False, init=False)
 class RawDataRows(Archetype):
-    """
-    **Archetype**: Configuration of the rows shown by a raw data view.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Archetype**: Configuration of the rows shown by a raw data view."""
 
     NAME: ClassVar[str] = "rerun.blueprint.archetypes.RawDataRows"
 

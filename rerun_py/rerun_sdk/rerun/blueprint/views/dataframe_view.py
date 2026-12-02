@@ -31,8 +31,6 @@ class DataframeView(View):
 
     See [Dataframe queries](https://rerun.io/docs/process/dataframe-queries) to learn more about the query model.
 
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-
     Example
     -------
     ### Use a blueprint to customize a DataframeView.:

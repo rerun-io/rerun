@@ -45,7 +45,6 @@ pub enum ComponentSourceKind {
 #[rerun(scope = "blueprint")]
 #[rust(derive(Default, PartialEq, Eq))]
 #[rust(arrow_opt)]
-#[rerun(state = "unstable")]
 pub struct ComponentMappingSource {
     /// What kind of source to pick.
     pub kind: rerun::blueprint::encodings::ComponentSourceKind,
@@ -81,7 +80,6 @@ pub struct ComponentMappingSource {
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
 #[rust(derive(PartialEq, Eq))]
-#[rerun(state = "unstable")]
 pub struct VisualizerComponentMapping {
     /// Target component name which is being mapped to.
     ///

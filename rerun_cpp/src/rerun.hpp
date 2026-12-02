@@ -87,6 +87,6 @@ namespace rerun {
     /// All built-in encodings. See [Types](https://www.rerun.io/docs/reference/types) in the Rerun manual.
     namespace encodings {}
 
-    /// All blueprint types. This is still experimental and subject to change!
+    /// All blueprint types.
     namespace blueprint {}
 } // namespace rerun

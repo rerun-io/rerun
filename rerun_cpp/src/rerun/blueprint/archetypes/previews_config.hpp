@@ -22,9 +22,6 @@ namespace rerun::blueprint::archetypes {
     /// **Archetype**: Shared configuration for every preview cell in a table blueprint.
     ///
     /// This archetype is stored at the entity `/table` alongside `archetypes::TableBlueprint`.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct PreviewsConfig {
         /// The timeline used by every preview cell.
         ///

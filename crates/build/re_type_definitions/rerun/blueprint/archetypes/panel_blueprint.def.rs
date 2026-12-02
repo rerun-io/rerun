@@ -5,7 +5,6 @@
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
 #[rust(derive(Default))]
-#[rerun(state = "unstable")]
 pub struct PanelBlueprint {
     /// Current state of the panel.
     #[rerun(optional)]
@@ -17,7 +16,6 @@ pub struct PanelBlueprint {
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
 #[rust(derive(Default))]
-#[rerun(state = "unstable")]
 pub struct TimePanelBlueprint {
     /// Current state of the panel.
     #[rerun(optional)]

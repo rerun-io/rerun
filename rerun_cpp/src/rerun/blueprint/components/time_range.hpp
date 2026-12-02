@@ -11,9 +11,6 @@
 
 namespace rerun::blueprint::components {
     /// **Component**: A time range on an unspecified timeline using either relative or absolute boundaries.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct TimeRange {
         rerun::encodings::TimeRange time_range;
 

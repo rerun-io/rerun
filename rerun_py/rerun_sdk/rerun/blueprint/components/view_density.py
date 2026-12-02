@@ -22,11 +22,7 @@ from enum import Enum
 
 
 class ViewDensity(Enum):
-    """
-    **Component**: How densely a view presents its content.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Component**: How densely a view presents its content."""
 
     Spacious = 1
     """Present content with more spacing and visual structure."""

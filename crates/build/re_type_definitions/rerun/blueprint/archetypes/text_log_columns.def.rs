@@ -4,7 +4,6 @@
 /// Configuration of the text log columns.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct TextLogColumns {
     /// What timeline columns to show.
     ///

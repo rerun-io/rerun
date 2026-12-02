@@ -11,7 +11,6 @@
 #[rerun::rerun_type]
 #[python(aliases = "encodings.BoolLike")]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct Rulers {
     /// Whether the rulers are visible.
     ///

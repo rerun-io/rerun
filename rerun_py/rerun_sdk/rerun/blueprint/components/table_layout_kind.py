@@ -22,11 +22,7 @@ from enum import Enum
 
 
 class TableLayoutKind(Enum):
-    """
-    **Component**: How table records are presented.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Component**: How table records are presented."""
 
     Table = 1
     """Display records using [`archetypes.TableLayout`][rerun.blueprint.archetypes.TableLayout]."""

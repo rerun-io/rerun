@@ -21,9 +21,6 @@ namespace arrow {
 
 namespace rerun::blueprint::components {
     /// **Component**: Which kinds of transforms to show.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     enum class TransformEdgeFilter : uint8_t {
 
         /// Static and temporal transforms.

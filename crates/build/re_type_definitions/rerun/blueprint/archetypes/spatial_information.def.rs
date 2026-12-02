@@ -4,7 +4,6 @@
 /// Configures spatial view properties.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct SpatialInformation {
     /// The target reference frame for all transformations.
     ///

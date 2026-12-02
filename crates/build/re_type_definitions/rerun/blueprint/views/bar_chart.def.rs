@@ -7,7 +7,6 @@
 #[rerun::rerun_type]
 #[docs(keywords = "bar chart, histogram, comparison")]
 #[rerun(view_identifier = "BarChart")]
-#[rerun(state = "unstable")]
 pub struct BarChartView {
     /// Configures the legend of the plot.
     pub plot_legend: rerun::blueprint::archetypes::PlotLegend,

@@ -21,11 +21,7 @@ __all__ = ["TransformGraphOptions"]
 
 @define(str=False, repr=False, init=False)
 class TransformGraphOptions(Archetype):
-    """
-    **Archetype**: Which frames and transforms a [`views.TransformsView`][rerun.blueprint.views.TransformsView] shows, and how it lays them out.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Archetype**: Which frames and transforms a [`views.TransformsView`][rerun.blueprint.views.TransformsView] shows, and how it lays them out."""
 
     NAME: ClassVar[str] = "rerun.blueprint.archetypes.TransformGraphOptions"
 

@@ -6,7 +6,6 @@
 #[repr(u8)]
 #[rerun(scope = "blueprint")]
 #[rust(derive(Copy, PartialEq, Eq))]
-#[rerun(state = "unstable")]
 pub enum TransformEdgeFilter {
     /// Static and temporal transforms.
     #[default]

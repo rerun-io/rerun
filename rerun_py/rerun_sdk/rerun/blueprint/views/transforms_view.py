@@ -29,8 +29,6 @@ class TransformsView(View):
 
     The graph reflects the transforms known at the current time cursor.
     It always shows the whole recording's transform graph; the view's origin and contents have no effect.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
     """
 
     def __init__(

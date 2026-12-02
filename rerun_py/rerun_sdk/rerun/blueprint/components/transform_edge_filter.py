@@ -22,11 +22,7 @@ from enum import Enum
 
 
 class TransformEdgeFilter(Enum):
-    """
-    **Component**: Which kinds of transforms to show.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Component**: Which kinds of transforms to show."""
 
     All = 1
     """Static and temporal transforms."""

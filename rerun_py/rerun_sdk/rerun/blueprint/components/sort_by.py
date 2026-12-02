@@ -15,11 +15,7 @@ __all__ = ["SortBy", "SortByBatch"]
 
 
 class SortBy(blueprint_encodings.SortBy, ComponentMixin):
-    """
-    **Component**: The column and direction a table's rows are sorted by.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Component**: The column and direction a table's rows are sorted by."""
 
     _BATCH_TYPE = None
     # You can define your own __init__ function as a member of SortByExt in sort_by_ext.py

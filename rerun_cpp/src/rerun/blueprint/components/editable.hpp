@@ -11,9 +11,6 @@
 
 namespace rerun::blueprint::components {
     /// **Component**: Whether a table column's values can be edited.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct Editable {
         rerun::encodings::Bool editable;
 

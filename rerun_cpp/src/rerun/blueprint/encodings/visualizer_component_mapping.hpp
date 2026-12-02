@@ -19,9 +19,6 @@ namespace arrow {
 
 namespace rerun::blueprint::encodings {
     /// **Encoding**: Associate components of an entity to components of a visualizer.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct VisualizerComponentMapping {
         /// Target component name which is being mapped to.
         ///

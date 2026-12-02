@@ -8,7 +8,6 @@
 #[rerun::rerun_type]
 #[docs(keywords = "transform, frame, tf, tree, forest, graph, hierarchy, debug")]
 #[rerun(view_identifier = "Transforms")]
-#[rerun(state = "unstable")]
 pub struct TransformsView {
     /// Which frames and transforms to show, and how to lay them out.
     pub graph_options: rerun::blueprint::archetypes::TransformGraphOptions,

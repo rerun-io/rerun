@@ -27,11 +27,7 @@ from enum import Enum
 
 
 class GraphLayoutDirection(Enum):
-    """
-    **Component**: In which direction a hierarchical graph grows from its roots.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Component**: In which direction a hierarchical graph grows from its roots."""
 
     Horizontal = 1
     """Children are placed to the right of their parents."""
