@@ -324,7 +324,7 @@ def check_linear_issue_closed_api(issue_id: str) -> tuple[bool, str]:
         is_closed = state_name in ["done", "canceled"] or state_type == "completed"
 
         # Get author information
-        creator = issue_data.get("creator", {})
+        creator = issue_data.get("creator") or {}
         author = creator.get("name") or creator.get("email") or "unknown"
 
         return is_closed, author
@@ -531,7 +531,7 @@ def discover() -> None:
     files_to_process = []
     print("Collecting files to process…")
     for root, dirs, files in os.walk(".", topdown=True):
-        dirs[:] = [d for d in dirs if not should_ignore(d)]
+        dirs[:] = [d for d in dirs if not should_ignore(os.path.join(root, d))]
 
         for filename in files:
             extension = filename.split(".")[-1]
