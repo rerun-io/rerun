@@ -30,12 +30,18 @@ def _position_rows(path: Path) -> list[list[float]]:
 
 
 def _log_to_file(path: Path, archetype: Any, *, mutate_after_log: Any = None) -> None:
-    rr.init("rerun_example_small_array_ownership", recording_id=path.stem)
-    rr.save(path)
-    rr.log("e", archetype)
+    # Never flush on its own, so the batcher cannot pick the row up before `mutate_after_log` runs:
+    # the row is only flushed by `disconnect`.
+    rec = rr.RecordingStream(
+        "rerun_example_small_array_ownership",
+        recording_id=path.stem,
+        batcher_config=rr.ChunkBatcherConfig.NEVER(),
+    )
+    rec.save(path)
+    rec.log("e", archetype)
     if mutate_after_log is not None:
         mutate_after_log()
-    rr.disconnect()
+    rec.disconnect()
 
 
 def test_numpy_memory_is_released_when_log_returns() -> None:
