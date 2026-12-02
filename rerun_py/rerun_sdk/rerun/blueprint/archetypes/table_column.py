@@ -27,8 +27,6 @@ class TableColumn(Archetype):
 
     This archetype is stored at the layout-specific path for its source column.
     The source is the final [`components.ColumnName`][rerun.blueprint.components.ColumnName] part of that path.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
     """
 
     NAME: ClassVar[str] = "rerun.blueprint.archetypes.TableColumn"

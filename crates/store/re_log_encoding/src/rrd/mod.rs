@@ -67,12 +67,14 @@ pub use self::fingerprint::RrdFingerprint;
 pub use self::footer::{HubRrdManifest, RrdFooter, read_raw_rrd_manifests};
 #[cfg(feature = "decoder")]
 pub use self::footer_reader::{
-    RrdMetadata, enumerate_legacy_metadata, enumerate_rrd_stores, read_rrd_footer,
+    RrdMetadata, enumerate_legacy_metadata, enumerate_rrd_stores, find_first_rrd_store,
+    read_rrd_footer,
 };
 pub use self::frames::{
     Compression, CrateVersion, EncodingOptions, MessageHeader, MessageKind, Serializer,
     StreamFooter, StreamFooterEntry, StreamHeader,
 };
+pub use self::log_msg::decode_transport_msg;
 #[cfg(feature = "decoder")]
 pub use self::rrd_chunk_provider::RrdChunkProvider;
 
@@ -83,6 +85,11 @@ pub const RRD_FOURCC: [u8; 4] = *b"RRF2";
 
 /// Previously used `FourCC`s for Rerun RRD files.
 pub const OLD_RRD_FOURCC: &[[u8; 4]] = &[*b"RRF0", *b"RRF1"];
+
+/// Whether `fourcc`, the first four bytes of a file, mark it as an RRD file of any version.
+pub fn is_rrd_fourcc(fourcc: [u8; 4]) -> bool {
+    fourcc == RRD_FOURCC || OLD_RRD_FOURCC.contains(&fourcc)
+}
 
 // ---
 
@@ -133,9 +140,15 @@ pub trait Encodable {
 ///
 /// The only way this can fail is due to invalid data.
 ///
+/// `data` must hold exactly one encoded value, with nothing before or after it.
+///
+/// Passing a [`bytes::Bytes`] makes the `Bytes`-typed fields of the result (e.g. an `ArrowMsg`'s
+/// payload) refcounted slices of it instead of copies; passing a `&[u8]` copies them.
+/// See [`re_protos::common::v1alpha1::ext::record_batch_from_ipc_bytes`] for what decoded Arrow data then keeps alive.
+///
 /// [`ToApplication`]: crate::ToApplication
 //
 // TODO(cmc): technically this should be a sealed trait, but things are complicated enough as is.
 pub trait Decodable: Sized {
-    fn from_rrd_bytes(data: &[u8]) -> Result<Self, CodecError>;
+    fn from_rrd_bytes(data: impl bytes::Buf) -> Result<Self, CodecError>;
 }

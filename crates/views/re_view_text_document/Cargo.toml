@@ -32,7 +32,7 @@ re_viewer_context.workspace = true
 re_viewport_blueprint.workspace = true
 
 egui.workspace = true
-egui_commonmark.workspace = true
+egui_markdown.workspace = true
 
 [dev-dependencies]
 re_log_types.workspace = true

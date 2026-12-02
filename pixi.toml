@@ -177,6 +177,14 @@ rerun-cli = "cargo run --package rerun-cli --no-default-features --"
 # You can also give an argument for what to view (e.g. an .rrd file).
 rerun-perf-debug = "cargo run --package rerun-cli --no-default-features --features release_no_web_viewer,rerun/perf_telemetry_tracy --"
 
+# Compile and run the rerun viewer, with a web view that shows pages natively with CEF.
+#
+# The first build downloads CEF (about 1 GB), and on macOS and Windows needs CMake and Ninja.
+# This adds CEF to `Cargo.lock`. Don't commit that.
+#
+# You can also give an argument for what to view (e.g. an .rrd file).
+rerun-webview-cef = "cargo build --package rerun-cli --package re_view_web --no-default-features --features base,webview,egui_webview/cef && ./target/debug/rerun"
+
 # Compile `rerun-cli` without the web-viewer.
 rerun-build = "cargo build --package rerun-cli --no-default-features --features release_no_web_viewer"
 
@@ -273,6 +281,10 @@ link-check-pr = { cmd = "python scripts/ci/pr_link_checker.py --base-ref {{ ref 
 ] }
 # Generated files are skipped: their links are checked on `docs-latest` in the nightly.
 link-check = { cmd = "git ls-files -- '*.cpp' '*.hpp' '*.html' '*.md' '*.proto' '*.py' '*.rs' '*.toml' '*.txt' '*.yml' ':(exclude,attr:linguist-generated=true)' | lychee --cache --max-cache-age 1d --root-dir \"$PIXI_PROJECT_ROOT\" --files-from -", depends-on = [
+  "speculative-links",
+] }
+# Offline and fast: checks that local links and their `#fragments` resolve, in all files.
+link-check-local = { cmd = "git ls-files -- '*.cpp' '*.hpp' '*.html' '*.md' '*.proto' '*.py' '*.rs' '*.toml' '*.txt' '*.yml' ':(exclude,attr:linguist-generated=true)' | python -m scripts.ci.local_lychee --offline --include-fragments --no-progress --root-dir \"$PIXI_PROJECT_ROOT\" --files-from -", depends-on = [
   "speculative-links",
 ] }
 
@@ -542,6 +554,10 @@ py-build-perf-release = { cmd = "uv run maturin develop --uv --release --manifes
 
 py-test = { cmd = "uvpy -m pytest -vv rerun_py/tests", depends-on = ["py-build"] }
 py-test-no-build = { cmd = "uvpy -m pytest -vv rerun_py/tests" }
+# Tests a built wheel with the oldest supported numpy. Pass the wheel directory with `--dir`.
+# Runs under pixi's Python, not `uvpy`: the script only orchestrates, and installs the wheel into its own fresh
+# Python 3.12 venv so the workspace's numpy 2 environment can't leak in.
+py-test-numpy1 = { cmd = "python scripts/ci/test_numpy1.py" }
 py-test-notebook = { cmd = "uvpy -m pytest -vv rerun_notebook/tests", depends-on = [
   "py-build-notebook-fast",
 ] }
@@ -708,7 +724,7 @@ prettier = ">=3.6"
 python = "=3.11" # We use the latest Python version here, so we get the latest mypy etc, EXCEPT 3.12 is too new for some of our examples. We run our CI tests on ALL supported versions though.
 ruff = "0.16.9.*"
 rich = "==14.2.0"
-semver = ">=3.0,<3.1"
+semver = ">=3.1.3,<3.3"
 taplo = "=0.9.1"
 tomli = "=2.3.0"
 tomlkit = "0.12.3.*"
@@ -716,7 +732,7 @@ tqdm = ">=4.66.2,<4.67" # For displaying progress in various utility scripts.
 ty = "==0.0.84" # Keep in sync with `dataplatform/pixi.toml`.
 typing_extensions = ">4.5"
 typos = ">=1.45.1"
-wasm-bindgen-cli = "==0.2.129"
+wasm-bindgen-cli = "==0.2.130"
 wasm-pack = "0.15.*"
 urllib3 = ">=2.8" # Pinned only to hold a security floor.
 gh = ">=2.79.0,<3"

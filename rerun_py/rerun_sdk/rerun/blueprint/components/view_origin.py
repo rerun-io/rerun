@@ -15,11 +15,7 @@ __all__ = ["ViewOrigin", "ViewOriginBatch"]
 
 
 class ViewOrigin(encodings.EntityPath, ComponentMixin):
-    """
-    **Component**: The origin of a view.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Component**: The origin of a view."""
 
     _BATCH_TYPE = None
     # You can define your own __init__ function as a member of ViewOriginExt in view_origin_ext.py

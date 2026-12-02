@@ -824,7 +824,7 @@ class ViewerClient:
 
         """
         # TODO(RR-3481): we should be able to stream multiple record batches instead of having to merge to one. This
-        # requires changing the grpc protocol though, or rolling a OSS server sidecar to the Viewer.
+        # requires changing the grpc protocol though, or rolling a Rerun DB Local sidecar to the Viewer.
         self._internal.send_table(name, to_record_batch(table))
 
     def close(
@@ -1142,6 +1142,42 @@ class ViewerClient:
         """
         return _selection_from_json(self._viewer_control("get_selection", {}))
 
+    def get_settings(self) -> dict[str, Any]:
+        """
+        Read the viewer's app settings, e.g. memory limit and video decoding.
+
+        Secrets, such as access tokens, are left out.
+
+        !!! warning
+            This API is experimental and may change or be removed in future versions.
+
+        """
+        response = self._viewer_control("get_settings", {})
+        settings: dict[str, Any] = json.loads(response["settings_json"])
+        return settings
+
+    def set_settings(self, settings: dict[str, Any]) -> dict[str, Any]:
+        """
+        Change some of the viewer's app settings, and return all of them after the change.
+
+        Keys that are left out keep their value, also in nested dicts.
+        The viewer saves the settings, so they outlive this session.
+
+        !!! warning
+            This API is experimental and may change or be removed in future versions.
+
+        Parameters
+        ----------
+        settings:
+            The settings to change, shaped like the result of [`get_settings`][rerun.experimental.ViewerClient.get_settings].
+            Unknown keys, values of the wrong type, secrets, changes to the FFmpeg path or the cache
+            directory, and lowering the memory limit below 128 MiB raise an error, and then nothing changes.
+
+        """
+        response = self._viewer_control("set_settings", {"settings_json": json.dumps(settings)})
+        new_settings: dict[str, Any] = json.loads(response["settings_json"])
+        return new_settings
+
     def take_screenshot(self, view_id: str | UUID | None = None, *, max_size: int | None = None) -> bytes:
         """
         Take a screenshot of the viewer, or of one of its views, and return it as a PNG.
@@ -1316,7 +1352,7 @@ class ViewerClient:
         A recording's blueprint has its layout, views, their properties, and overrides.
         A table's blueprint has its row filters, layout, and column settings.
         Without any arguments, reads the blueprint of what is on screen.
-        See [Blueprints](https://rerun.io/docs/viewer/blueprints).
+        See [Blueprints](https://rerun.io/docs/visualize/inspect-recordings#recording-layout-and-blueprints).
 
         Parameters
         ----------
@@ -1354,7 +1390,7 @@ class ViewerClient:
         ----------
         blueprint:
             The blueprint, keyed by blueprint entity path, then archetype, then field.
-            See [Blueprints](https://rerun.io/docs/viewer/blueprints).
+            See [Blueprints](https://rerun.io/docs/visualize/inspect-recordings#recording-layout-and-blueprints).
         of:
             Whether to write a recording's or a table's blueprint.
             Implied by `store_id` or `table_url`.
@@ -1385,7 +1421,7 @@ class ViewerClient:
         """
         A recording's transform graph at its time cursor: its frames, and the edges between them.
 
-        See [Transforms & Coordinate Frames](https://rerun.io/docs/logging-and-ingestion/data-model/transforms).
+        See [Transforms & Coordinate Frames](https://rerun.io/docs/data-model/transforms).
 
         Parameters
         ----------

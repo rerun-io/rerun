@@ -19,9 +19,6 @@ namespace rerun::blueprint::archetypes {
     /// **Archetype**: Blueprint for displaying table records as rows and columns.
     ///
     /// This archetype is stored at the entity `/table/layouts/table`.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct TableLayout {
         /// Source columns visible by default and shown first, in display order.
         ///

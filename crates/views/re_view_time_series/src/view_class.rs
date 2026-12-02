@@ -700,7 +700,7 @@ impl ViewClass for TimeSeriesView {
                 .custom_y_axes(vec![
                     egui_plot::AxisHints::new_y()
                         .min_thickness(min_axis_thickness)
-                        .formatter(move |mark, _| format_y_axis(mark)),
+                        .formatter(|mark, _| re_plot::format_axis_tick(mark.value, mark.step_size)),
                 ])
                 // Suppress egui_plot's built-in tooltip so we can render our own.
                 .show_x(false)
@@ -810,9 +810,11 @@ impl ViewClass for TimeSeriesView {
             )?;
 
             // Render the configured tooltip and use its closest series for interaction.
+            let view_ctx = self.view_context(ctx, query.view_id, state, query.space_origin);
             let hovered_data_result = (!legend_hovered)
                 .then(|| {
                     show_time_series_tooltip(
+                        &view_ctx,
                         ui,
                         &response,
                         &transform,
@@ -1246,6 +1248,7 @@ fn all_scalar_mappings(
 /// no data point is close enough.
 #[expect(clippy::too_many_arguments)]
 fn show_time_series_tooltip(
+    ctx: &ViewContext<'_>,
     ui: &egui::Ui,
     response: &egui::Response,
     transform: &egui_plot::PlotTransform,
@@ -1258,6 +1261,7 @@ fn show_time_series_tooltip(
 ) -> Option<re_viewer_context::Item> {
     match tooltip_mode {
         TooltipMode::Nearest => nearest_data_point_tooltip(
+            ctx,
             ui,
             response,
             transform,
@@ -1268,6 +1272,7 @@ fn show_time_series_tooltip(
             plot_item_id_to_data_result_address,
         ),
         TooltipMode::All => all_series_tooltip(
+            ctx,
             ui,
             response,
             transform,
@@ -1282,6 +1287,7 @@ fn show_time_series_tooltip(
 
 #[expect(clippy::too_many_arguments)]
 fn nearest_data_point_tooltip(
+    ctx: &ViewContext<'_>,
     ui: &egui::Ui,
     response: &egui::Response,
     transform: &egui_plot::PlotTransform,
@@ -1350,31 +1356,33 @@ fn nearest_data_point_tooltip(
     let series_color = series.color;
     painter.circle_filled(point_screen_pos, 3.0, series_color);
 
-    // Strip the date to keep the tooltip compact — most recordings don't span midnight.
-    // Formatting still auto-trims trailing zeros (ms → 3 digits, µs → 6, etc.).
-    let time_label = {
-        let tooltip_format = if time_type == TimeType::TimestampNs {
-            timestamp_format.with_date_visibility(re_log_types::DateVisibility::HideDate)
-        } else {
-            timestamp_format
+    ctx.show_view_tooltip(|| {
+        // Strip the date to keep the tooltip compact, since most recordings don't span midnight.
+        // Formatting still auto-trims trailing zeros (ms → 3 digits, µs → 6, etc.).
+        let time_label = {
+            let tooltip_format = if time_type == TimeType::TimestampNs {
+                timestamp_format.with_date_visibility(re_log_types::DateVisibility::HideDate)
+            } else {
+                timestamp_format
+            };
+            time_type.format(
+                re_log_types::TimeInt::new_temporal(closest_time),
+                tooltip_format,
+            )
         };
-        time_type.format(
-            re_log_types::TimeInt::new_temporal(closest_time),
-            tooltip_format,
-        )
-    };
-    let y_value_text = tooltip_series_value(series, closest_value);
-    let display_label = tooltip_series_label(series);
+        let y_value_text = tooltip_series_value(series, closest_value);
+        let display_label = tooltip_series_label(series);
 
-    re_plot::tooltip::show_plot_tooltip(
-        ui,
-        response,
-        series.id(),
-        &time_label,
-        &display_label,
-        &y_value_text,
-        series_color,
-    );
+        re_plot::tooltip::show_plot_tooltip(
+            ui,
+            response,
+            series.id(),
+            &time_label,
+            &display_label,
+            &y_value_text,
+            series_color,
+        );
+    });
 
     // Map the hovered series to a data result for selection/highlighting.
     plot_item_id_to_data_result_address
@@ -1553,6 +1561,7 @@ fn tooltip_series_value(series: &crate::PlotSeries, value: f64) -> String {
 
 #[expect(clippy::too_many_arguments)]
 fn all_series_tooltip(
+    ctx: &ViewContext<'_>,
     ui: &egui::Ui,
     response: &egui::Response,
     transform: &egui_plot::PlotTransform,
@@ -1617,17 +1626,19 @@ fn all_series_tooltip(
         return None;
     }
 
-    let time_label = format_time_for_tooltip(hover_time, time_type, timestamp_format);
-    let num_omitted_rows = num_displayed_series.saturating_sub(rows.len());
-    re_plot::tooltip::show_plot_tooltip_rows(
-        ui,
-        response,
-        response.id.with("all_series"),
-        &time_label,
-        rows.iter()
-            .map(|(label, value, color)| (label.as_str(), value.as_str(), *color)),
-        num_omitted_rows,
-    );
+    ctx.show_view_tooltip(|| {
+        let time_label = format_time_for_tooltip(hover_time, time_type, timestamp_format);
+        let num_omitted_rows = num_displayed_series.saturating_sub(rows.len());
+        re_plot::tooltip::show_plot_tooltip_rows(
+            ui,
+            response,
+            response.id.with("all_series"),
+            &time_label,
+            rows.iter()
+                .map(|(label, value, color)| (label.as_str(), value.as_str(), *color)),
+            num_omitted_rows,
+        );
+    });
 
     const LINE_PROXIMITY_RADIUS_SQ: f32 = 48.0 * 48.0;
     let (_, series_idx) =
@@ -1897,15 +1908,6 @@ pub(crate) fn to_stepped_points(points: &[[f64; 2]], mode: crate::StepMode) -> V
         stepped.push(*last);
     }
     stepped
-}
-
-fn format_y_axis(mark: egui_plot::GridMark) -> String {
-    // Example: If the step to the next tick is `0.01`, we should use 2 decimals of precision:
-    let num_decimals = -mark.step_size.log10().round() as usize;
-
-    re_format::FloatFormatOptions::DEFAULT_f64
-        .with_decimals(num_decimals)
-        .format(mark.value)
 }
 
 fn nanos_grid_spacer(

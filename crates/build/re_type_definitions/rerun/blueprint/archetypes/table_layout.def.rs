@@ -6,7 +6,6 @@
 /// This archetype is stored at the entity `/table/layouts/table`.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct TableLayout {
     /// Source columns visible by default and shown first, in display order.
     ///

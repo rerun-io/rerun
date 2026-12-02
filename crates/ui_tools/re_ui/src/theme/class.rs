@@ -35,17 +35,16 @@ pub const ON_SELECTED: &str = "rerun::on_selected";
 /// That background is the same shade as a button's hover fill, so the buttons step one shade past it.
 pub const ON_HOVERED: &str = "rerun::on_hovered";
 
+/// Tell the widgets inside to fit a background filled with the fill of [`crate::Variant::Opened`].
+///
+/// The buttons take the hovered and pressed fills of that variant, which are translucent and
+/// tint the background further.
+pub const ON_OPENED: &str = "rerun::on_opened";
+
 /// Make the buttons inside gray rather than blue while selected.
 ///
 /// Used by the `selectable_toggle`.
 pub const SELECTED_NEUTRAL: &str = "rerun::selected_neutral";
-
-/// Mark UI built by a crate we don't control, such as `egui_commonmark`.
-///
-/// That code styles its widgets with egui's own setters (e.g. `Button::small`), which the theme
-/// otherwise rejects in favor of a [`crate::Variant`] and a [`crate::Size`]. Inside this class the
-/// theme maps them as best it can instead.
-pub const UNCONTROLLED_EXTERNAL_UI: &str = "rerun::uncontrolled_external_ui";
 
 // --- Lookups ---
 //

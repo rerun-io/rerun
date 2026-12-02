@@ -2,6 +2,7 @@
 
 mod annotation_context_update;
 mod annotations;
+mod axes_direction_2d;
 mod axes_property;
 mod bayer_images;
 mod bgr_images;
@@ -20,13 +21,16 @@ mod latest_at_partial_updates;
 mod magnification_filter;
 mod mesh;
 mod mesh_face_rendering;
+mod mjcf_model;
 mod opacity_2d;
 mod partial_view_visibility;
 mod pinhole_camera;
 mod pinhole_draw_order;
 mod point_shading;
+mod points2d_default_framing;
 mod points2d_ui_radius;
 mod project_2d_and_3d;
+mod rulers;
 mod segmentation_image;
 mod select_box_instances;
 mod spatial_information_2d;

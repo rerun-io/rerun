@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from os import PathLike
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -32,7 +33,7 @@ def log(
     that implements the [`rerun.AsComponents`][] interface, or a collection of `ComponentBatchLike`
     objects.
 
-    When logging data, you must always provide an [entity_path](https://www.rerun.io/docs/logging-and-ingestion/data-model/entity-path)
+    When logging data, you must always provide an [entity_path](https://www.rerun.io/docs/data-model/entity-path)
     for identifying the data. Note that paths prefixed with "__" are considered reserved for use by the Rerun SDK
     itself and should not be used for logging user data. This is where Rerun will log additional information
     such as properties and warnings.
@@ -69,7 +70,7 @@ def log(
         This means that logging to `"world/my\ image\!"` is the same as logging
         to ["world", "my image!"].
 
-        See <https://www.rerun.io/docs/logging-and-ingestion/data-model/entity-path> for more on entity paths.
+        See <https://www.rerun.io/docs/data-model/entity-path> for more on entity paths.
 
     entity:
         Anything that implements the [`rerun.AsComponents`][] interface, usually an archetype,
@@ -159,7 +160,7 @@ def _log_components(
         This means that logging to `"world/my\ image\!"` is the same as logging
         to ["world", "my image!"].
 
-        See <https://www.rerun.io/docs/logging-and-ingestion/data-model/entity-path> for more on entity paths.
+        See <https://www.rerun.io/docs/data-model/entity-path> for more on entity paths.
 
     components:
         A collection of `ComponentBatchLike` objects.
@@ -220,26 +221,24 @@ def _log_components(
 # TODO(#3841): expose timepoint settings once we implement stateless APIs
 @catch_and_log_exceptions()
 def log_file_from_path(
-    file_path: str | Path,
+    file_path: str | PathLike[str] | Iterable[str | PathLike[str]],
     *,
     entity_path_prefix: str | None = None,
     static: bool = False,
     recording: RecordingStream | None = None,
 ) -> None:
     r"""
-    Logs the file at the given `path` using all `Importer`s available.
+    Import one or more local files using the available importers.
 
-    A single `path` might be handled by more than one importer.
+    Pass multiple MCAP paths to import the files into one recording with their original timestamps.
+    For each path, the call waits until an importer starts streaming data or all importers fail.
 
-    This method blocks until either at least one `Importer` starts
-    streaming data in or all of them fail.
-
-    See <https://www.rerun.io/docs/logging-and-ingestion/import/open-any-file> for more information.
+    See <https://www.rerun.io/docs/convert/open-any-file> for more information.
 
     Parameters
     ----------
     file_path:
-        Path to the file to be logged.
+        A path or an iterable of paths to the files to import.
 
     entity_path_prefix:
         What should the logged entity paths be prefixed with?
@@ -259,12 +258,15 @@ def log_file_from_path(
         also: [`rerun.init`][], [`rerun.set_global_data_recording`][].
 
     """
-    bindings.log_file_from_path(
-        Path(file_path),
-        entity_path_prefix=entity_path_prefix,
-        static_=static,
-        recording=recording.to_native() if recording is not None else None,
-    )
+    native_recording = recording.to_native() if recording is not None else None
+    paths = (file_path,) if isinstance(file_path, (str, PathLike)) else file_path
+    for path in paths:
+        bindings.log_file_from_path(
+            Path(path),
+            entity_path_prefix=entity_path_prefix,
+            static_=static,
+            recording=native_recording,
+        )
 
 
 # TODO(cmc): expose timepoint settings once we implement stateless APIs
@@ -285,7 +287,7 @@ def log_file_from_contents(
     This method blocks until either at least one `Importer` starts
     streaming data in or all of them fail.
 
-    See <https://www.rerun.io/docs/logging-and-ingestion/import/open-any-file> for more information.
+    See <https://www.rerun.io/docs/convert/open-any-file> for more information.
 
     Parameters
     ----------
@@ -329,7 +331,7 @@ def escape_entity_path_part(part: str) -> str:
 
     For instance, `escape_entity_path_path("my image!")` will return `"my\ image\!"`.
 
-    See <https://www.rerun.io/docs/logging-and-ingestion/data-model/entity-path> for more on entity paths.
+    See <https://www.rerun.io/docs/data-model/entity-path> for more on entity paths.
 
     Parameters
     ----------
@@ -353,7 +355,7 @@ def new_entity_path(entity_path: list[Any]) -> str:
 
     For instance, `new_entity_path(["world", 42, "my image!"])` will return `"world/42/my\ image\!"`.
 
-    See <https://www.rerun.io/docs/logging-and-ingestion/data-model/entity-path> for more on entity paths.
+    See <https://www.rerun.io/docs/data-model/entity-path> for more on entity paths.
 
     Parameters
     ----------

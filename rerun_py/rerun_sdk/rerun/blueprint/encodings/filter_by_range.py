@@ -24,11 +24,7 @@ __all__ = ["FilterByRange", "FilterByRangeArrayLike", "FilterByRangeBatch", "Fil
 
 @define(init=False)
 class FilterByRange(FilterByRangeExt):
-    """
-    **Encoding**: Configuration for the filter-by-range feature of the dataframe view.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Encoding**: Configuration for the filter-by-range feature of the dataframe view."""
 
     def __init__(self: Any, start: encodings.TimeIntLike, end: encodings.TimeIntLike) -> None:
         """

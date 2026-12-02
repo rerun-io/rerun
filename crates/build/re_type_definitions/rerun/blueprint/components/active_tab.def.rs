@@ -5,7 +5,6 @@
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
 #[rust(derive(Default))]
-#[rerun(state = "unstable")]
 pub struct ActiveTab {
     /// Which tab is currently active.
     ///

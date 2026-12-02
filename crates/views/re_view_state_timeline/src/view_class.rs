@@ -438,6 +438,7 @@ impl ViewClass for StateTimelineView {
                     ui.spacing_mut().item_spacing.y = 0.0;
                     for group in &all_groups {
                         let result = show_group(
+                            &view_ctx,
                             ui,
                             group,
                             &time_ranges_ui,
@@ -951,7 +952,9 @@ struct ShowGroupResult {
 
 /// Render a lane group as a self-contained widget: label space at the top, then one
 /// band per instance lane, stacked vertically.
+#[expect(clippy::too_many_arguments)]
 fn show_group(
+    ctx: &ViewContext<'_>,
     ui: &mut egui::Ui,
     group: &StateLaneGroup,
     time_ranges_ui: &TimeRangesUi,
@@ -1065,7 +1068,9 @@ fn show_group(
 
             if hovered {
                 let instance = (num_lanes > 1).then_some(instance);
-                show_item_tooltip(ui, item, instance, time_type, timestamp_format);
+                ctx.show_view_tooltip(|| {
+                    show_item_tooltip(ui, item, instance, time_type, timestamp_format);
+                });
             }
         }
     }

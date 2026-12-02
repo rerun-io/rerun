@@ -34,8 +34,6 @@ class TableBlueprint(Archetype):
     * `/table/layouts/cards` for [`archetypes.CardLayout`][rerun.blueprint.archetypes.CardLayout].
     * `/table/layouts/cards/fields/{column_name}` for card [`archetypes.TableColumn`][rerun.blueprint.archetypes.TableColumn] archetypes and per-field options such as [`archetypes.TableColumnPreview`][rerun.blueprint.archetypes.TableColumnPreview].
     * `/view/{view_id}` for preview [`archetypes.ViewBlueprint`][rerun.blueprint.archetypes.ViewBlueprint] definitions.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
     """
 
     NAME: ClassVar[str] = "rerun.blueprint.archetypes.TableBlueprint"

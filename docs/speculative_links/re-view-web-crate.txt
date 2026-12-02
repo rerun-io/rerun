@@ -1,0 +1,2 @@
+# `re_view_web` is a new crate; its docs.rs page goes live with the next release.
+^https://docs\.rs/re_view_web$

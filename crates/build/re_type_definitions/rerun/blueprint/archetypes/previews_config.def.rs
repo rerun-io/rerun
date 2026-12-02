@@ -6,7 +6,6 @@
 /// This archetype is stored at the entity `/table` alongside [`rerun::blueprint::archetypes::TableBlueprint`].
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct PreviewsConfig {
     /// The timeline used by every preview cell.
     ///

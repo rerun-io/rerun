@@ -49,10 +49,13 @@ pub use view_context_system::{
     ViewContextCollection, ViewContextSystem, ViewContextSystemOncePerFrameResult, ViewSystemState,
 };
 pub use view_query::{
-    DataResult, RecommendedMappings, ViewQuery, VisualizerComponentMappings,
-    VisualizerComponentSource, VisualizerInstruction, VisualizerInstructionsPerType,
+    DataResult, InvalidComponentMappingError, RecommendedMappings, ViewQuery,
+    VisualizerComponentMappings, VisualizerComponentSource, VisualizerInstruction,
+    VisualizerInstructionsPerType,
 };
-pub use view_states::{ActivePreview, PreviewState, ViewStates};
+pub use view_states::{
+    ALL_PREVIEWS_MODIFIER, ActivePreview, PreviewState, ScrubAllState, ViewStates,
+};
 pub use visualizability_constraints::{
     BufferAndFormatConstraint, SingleRequiredComponentConstraint, VisualizabilityConstraints,
 };
@@ -86,6 +89,12 @@ pub enum ViewSystemExecutionError {
 
     #[error("Error accessing map view tiles.")]
     MapTilesError,
+
+    #[error("Invalid URL: {err}\nURL: {url:?}")]
+    InvalidUrl {
+        err: Arc<dyn std::error::Error + Send + Sync>,
+        url: String,
+    },
 
     #[error(transparent)]
     GpuTransferError(#[from] re_renderer::CpuWriteGpuReadError),

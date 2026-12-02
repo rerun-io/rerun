@@ -21,7 +21,7 @@ use re_types_core::SegmentId;
 use re_uri::Origin;
 use tokio_stream::StreamExt as _;
 
-use crate::asset::{AssetSegments, asset_manifest, asset_segments};
+use crate::asset::{asset_manifest, asset_segments};
 use crate::{
     ApiError, ApiResult, BoxedRedapClientStack, ConnectionClient, MAX_DECODING_MESSAGE_SIZE,
 };
@@ -182,6 +182,24 @@ fn build_pool(
     PoolChannel::new(connections)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Clone, Copy, Debug)]
+pub enum GrpcTransport {
+    Native,
+    Web,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl GrpcTransport {
+    /// Returns the transport's HTTP media type without a message format suffix such as `+proto`.
+    pub fn content_type(self) -> &'static str {
+        match self {
+            Self::Native => "application/grpc",
+            Self::Web => "application/grpc-web",
+        }
+    }
+}
+
 /// A pool of HTTP/2 connections to a single origin, dispatching each request to the least-loaded
 /// connection.
 ///
@@ -193,11 +211,21 @@ pub struct PoolChannel {
 
     /// Number of requests on each connection whose response body has not yet finished streaming.
     in_flight: Arc<[std::sync::atomic::AtomicU64]>,
+    transport: GrpcTransport,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 impl PoolChannel {
     fn new(connections: Vec<tonic::transport::Channel>) -> Self {
+        let transport = if re_log::env_var_is_truthy("RERUN_FORCE_GRPC_WEB") {
+            re_log::warn_once!(
+                "RERUN_FORCE_GRPC_WEB enables gRPC-Web for catalog requests. \
+                 The client buffers each request in memory before sending it, so large writes can use more memory."
+            );
+            GrpcTransport::Web
+        } else {
+            GrpcTransport::Native
+        };
         let in_flight = connections
             .iter()
             .map(|_| std::sync::atomic::AtomicU64::new(0))
@@ -205,6 +233,7 @@ impl PoolChannel {
         Self {
             connections: connections.into(),
             in_flight: in_flight.into(),
+            transport,
         }
     }
 
@@ -265,9 +294,96 @@ impl http_body::Body for TrackedBody {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+pub async fn send_request<S>(
+    transport: GrpcTransport,
+    connection: S,
+    request: tonic::codegen::http::Request<tonic::body::Body>,
+) -> tonic::Result<tonic::codegen::http::Response<tonic::body::Body>>
+where
+    S: tower::Service<
+            tonic::codegen::http::Request<tonic::body::Body>,
+            Response = tonic::codegen::http::Response<tonic::body::Body>,
+        > + Clone
+        + Send
+        + 'static,
+    S::Error: Into<tonic::codegen::StdError>,
+    S::Future: Send,
+{
+    use tower::ServiceExt as _;
+
+    use crate::grpc_web_on_native;
+
+    match transport {
+        GrpcTransport::Web => grpc_web_on_native::send(connection, request).await,
+        GrpcTransport::Native => {
+            let response = connection
+                .oneshot(request)
+                .await
+                .map_err(|err| tonic::Status::from_error(err.into()))?;
+            check_response(response, transport)
+        }
+    }
+}
+
+/// Whether `response` has the given gRPC content type, with or without a `+proto`-style suffix.
+#[cfg(not(target_arch = "wasm32"))]
+fn is_grpc_response(
+    response: &tonic::codegen::http::Response<tonic::body::Body>,
+    content_type: &str,
+) -> bool {
+    response
+        .headers()
+        .get(http::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| {
+            value == content_type
+                || value
+                    .strip_prefix(content_type)
+                    .is_some_and(|suffix| suffix.starts_with('+'))
+        })
+}
+
+/// Turns a reply that is not a gRPC response into a [`tonic::Status`] that names the HTTP status.
+///
+/// Call this before tonic reads the body.
+/// tonic decodes any body as gRPC frames, so an HTML or plain-text error page from a proxy becomes
+/// a decoding error, such as `invalid compression flag: 109`, with code `Internal` whatever the
+/// HTTP status was.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn check_response(
+    response: tonic::codegen::http::Response<tonic::body::Body>,
+    transport: GrpcTransport,
+) -> tonic::Result<tonic::codegen::http::Response<tonic::body::Body>> {
+    let content_type = transport.content_type();
+    if is_grpc_response(&response, content_type) || response.headers().contains_key("grpc-status") {
+        return Ok(response);
+    }
+    // The mapping from the gRPC spec, which tonic also uses once a body ends without a status:
+    // https://github.com/grpc/grpc/blob/9c3f79deb70460750421f3dd75c2ed6a9af91ca3/doc/http-grpc-status-mapping.md
+    let code = match response.status() {
+        http::StatusCode::BAD_REQUEST => tonic::Code::Internal,
+        http::StatusCode::UNAUTHORIZED => tonic::Code::Unauthenticated,
+        http::StatusCode::FORBIDDEN => tonic::Code::PermissionDenied,
+        http::StatusCode::NOT_FOUND => tonic::Code::Unimplemented,
+        http::StatusCode::TOO_MANY_REQUESTS
+        | http::StatusCode::BAD_GATEWAY
+        | http::StatusCode::SERVICE_UNAVAILABLE
+        | http::StatusCode::GATEWAY_TIMEOUT => tonic::Code::Unavailable,
+        _ => tonic::Code::Unknown,
+    };
+    Err(tonic::Status::new(
+        code,
+        format!(
+            "server returned HTTP {} without an expected {content_type} response; check the server or proxy configuration",
+            response.status(),
+        ),
+    ))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 impl tower::Service<tonic::codegen::http::Request<tonic::body::Body>> for PoolChannel {
     type Response = tonic::codegen::http::Response<tonic::body::Body>;
-    type Error = tonic::transport::Error;
+    type Error = tonic::Status;
     type Future = std::pin::Pin<
         Box<dyn std::future::Future<Output = Result<Self::Response, Self::Error>> + Send>,
     >;
@@ -288,11 +404,11 @@ impl tower::Service<tonic::codegen::http::Request<tonic::body::Body>> for PoolCh
             in_flight: self.in_flight.clone(),
             idx,
         };
-        let mut connection = self.connections[idx].clone();
+        let connection = self.connections[idx].clone();
+        let transport = self.transport;
 
         Box::pin(async move {
-            std::future::poll_fn(|cx| connection.poll_ready(cx)).await?;
-            let response = connection.call(req).await?;
+            let response = send_request(transport, connection, req).await?;
             // Hand the in-flight guard to the response body so the request stays counted until the
             // body is fully streamed (or dropped), not just until the headers arrive. This keeps the
             // load metric tracking the bandwidth-bound download work, which is what actually needs
@@ -315,26 +431,22 @@ pub type RedapClientStack = re_auth::client::AuthService<
     >,
 >;
 
-/// Apply the standard SDK-side layer stack on top of an already-built channel
-/// and return the generated [`RawRedapClient`] plus the layered service backing it.
+/// Apply the standard SDK-side layer stack on top of an already-built channel.
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn assemble_grpc_client(
     channel: tonic_web_wasm_client::Client,
     credentials: Option<Arc<dyn re_auth::credentials::CredentialsProvider + Send + Sync + 'static>>,
     client_name: Option<String>,
-) -> (RawRedapClient, RedapClientStack) {
+) -> RedapClientStack {
     let middlewares = tower::ServiceBuilder::new()
         .layer(AuthDecorator::new(credentials))
         .layer(re_protos::headers::new_rerun_client_headers_layer(
             client_name,
         ));
 
-    let client_stack: RedapClientStack = tower::ServiceBuilder::new()
+    tower::ServiceBuilder::new()
         .layer(middlewares.into_inner())
-        .service(channel);
-
-    let client = redap_grpc_client(client_stack.clone());
-    (client, client_stack)
+        .service(channel)
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -342,7 +454,7 @@ pub(crate) async fn connect_grpc_client(
     origin: Origin,
     credentials: Option<Arc<dyn re_auth::credentials::CredentialsProvider + Send + Sync + 'static>>,
     client_name: Option<String>,
-) -> ApiResult<(RawRedapClient, RedapClientStack)> {
+) -> ApiResult<RedapClientStack> {
     let channel = crate::with_retry("redap_connection", || async {
         channel(origin.clone()).await
     })
@@ -379,12 +491,6 @@ pub type RedapClientStack = re_auth::client::AuthService<
     >,
 >;
 
-pub(crate) type RawRedapClient = RerunCloudServiceClient<RedapClientStack>;
-
-fn redap_grpc_client(client_stack: RedapClientStack) -> RawRedapClient {
-    RerunCloudServiceClient::new(client_stack).max_decoding_message_size(MAX_DECODING_MESSAGE_SIZE)
-}
-
 pub fn boxed_redap_grpc_client<S, B>(service: S) -> RerunCloudServiceClient<BoxedRedapClientStack>
 where
     S: tower::Service<
@@ -401,24 +507,23 @@ where
 {
     use tower::ServiceExt as _;
 
-    let client_stack = tower::util::BoxCloneSyncService::new(
+    let client_stack = tower::util::BoxCloneSyncService::new(crate::rpc_retry::RpcRetry::new(
         tonic::service::interceptor::InterceptedService::new(service, |request| {
             Ok(crate::dataset_revisions().stamp(request))
         })
         .map_response(|response| response.map(tonic::body::Body::new)),
-    );
+    ));
 
     RerunCloudServiceClient::new(client_stack).max_decoding_message_size(MAX_DECODING_MESSAGE_SIZE)
 }
 
-/// Apply the standard SDK-side layer stack on top of an already-built channel
-/// and return the generated [`RawRedapClient`] plus the layered service backing it.
+/// Apply the standard SDK-side layer stack on top of an already-built channel.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn assemble_grpc_client(
     channel: PoolChannel,
     credentials: Option<Arc<dyn re_auth::credentials::CredentialsProvider + Send + Sync + 'static>>,
     client_name: Option<String>,
-) -> (RawRedapClient, RedapClientStack) {
+) -> RedapClientStack {
     let middlewares = tower::ServiceBuilder::new()
         .layer(AuthDecorator::new(credentials))
         .layer(re_protos::headers::new_rerun_client_headers_layer(
@@ -428,12 +533,9 @@ pub(crate) fn assemble_grpc_client(
     #[cfg(feature = "perf_telemetry")]
     let middlewares = middlewares.layer(re_perf_telemetry::new_client_telemetry_layer());
 
-    let client_stack: RedapClientStack = tower::ServiceBuilder::new()
+    tower::ServiceBuilder::new()
         .layer(middlewares.into_inner())
-        .service(channel);
-
-    let client = redap_grpc_client(client_stack.clone());
-    (client, client_stack)
+        .service(channel)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -441,12 +543,72 @@ pub(crate) async fn connect_grpc_client(
     origin: Origin,
     credentials: Option<Arc<dyn re_auth::credentials::CredentialsProvider + Send + Sync + 'static>>,
     client_name: Option<String>,
-) -> ApiResult<(RawRedapClient, RedapClientStack)> {
+) -> ApiResult<RedapClientStack> {
     let channel = crate::with_retry("redap_connection", || async {
         channel(origin.clone()).await
     })
     .await?;
     Ok(assemble_grpc_client(channel, credentials, client_name))
+}
+
+/// Decodes an [`ArrowMsg`](re_protos::log_msg::v1alpha1::ArrowMsg) into a chunk.
+fn decode_chunk(
+    arrow_msg: &re_protos::log_msg::v1alpha1::ArrowMsg,
+    origin: &Origin,
+    trace_id: Option<opentelemetry::TraceId>,
+) -> Result<Chunk, ApiError> {
+    re_tracing::profile_function!();
+
+    use re_log_encoding::ToApplication as _;
+    let arrow_msg = arrow_msg.to_application(()).map_err(|err| {
+        ApiError::deserialization_with_source(
+            origin,
+            trace_id,
+            err,
+            "failed to decode ArrowMsg payload",
+        )
+    })?;
+
+    Chunk::from_arrow_msg(&arrow_msg).map_err(|err| {
+        ApiError::deserialization_with_source(
+            origin,
+            trace_id,
+            err,
+            "failed to parse chunk from ArrowMsg",
+        )
+    })
+}
+
+/// What the chunks decoded from a `/FetchChunks` response may keep alive.
+///
+/// An uncompressed chunk is decoded without copying, so its arrays alias the gRPC receive buffer,
+/// which holds the whole response and can also hold neighboring responses.
+/// Size estimates of a chunk (`heap_size_bytes`) do not include the rest of that buffer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FetchedPayloads {
+    /// Chunks alias the receive buffer, which stays alive until every chunk sliced from it is dropped.
+    ///
+    /// Dropping only some of those chunks frees none of their bytes, so a memory budget that
+    /// refunds the `heap_size_bytes` of dropped chunks overstates what was freed.
+    Shared,
+
+    /// Each uncompressed payload is copied out before decoding, so a chunk keeps alive only its
+    /// own bytes (see [`re_protos::log_msg::v1alpha1::ArrowMsg::unshare_payload`]).
+    ///
+    /// For callers that retain chunks in a store whose garbage collection is sized by
+    /// `heap_size_bytes`.
+    Copied,
+}
+
+impl FetchedPayloads {
+    fn detach(self, response: &mut [re_protos::log_msg::v1alpha1::ArrowMsg]) {
+        if self == Self::Copied {
+            re_tracing::profile_function!();
+            for arrow_msg in response {
+                arrow_msg.unshare_payload();
+            }
+        }
+    }
 }
 
 /// Converts a `FetchChunksStream` stream into a stream of `Chunk`s.
@@ -460,6 +622,7 @@ pub(crate) async fn connect_grpc_client(
 #[cfg(not(target_arch = "wasm32"))]
 pub fn fetch_chunks_response_to_chunks(
     response: crate::FetchChunksResponseStream,
+    payloads: FetchedPayloads,
     decode_time_us: Option<Arc<AtomicU64>>,
 ) -> crate::ApiResponseStream<Vec<Chunk>> {
     let origin = response.origin().clone();
@@ -484,7 +647,7 @@ pub fn fetch_chunks_response_to_chunks(
                 // the Tokio runtime (which would slow down every other futures currently scheduled!).
                 tokio::task::spawn_blocking(move || {
                     let _parent_guard = parent_span.enter();
-                    let r = resp?;
+                    let mut r = resp?;
                     let _span = tracing::trace_span!(
                         parent: &parent_span,
                         "fetch_chunks::batch_decode",
@@ -495,31 +658,11 @@ pub fn fetch_chunks_response_to_chunks(
                     // Time the decode loop from inside the blocking task so we
                     // capture true CPU time, not scheduling wait.
                     let decode_start = web_time::Instant::now();
+                    payloads.detach(&mut r.chunks);
                     let result: Result<Vec<Chunk>, ApiError> = r
                         .chunks
                         .into_iter()
-                        .map(|arrow_msg| {
-                            re_tracing::profile_scope!("fetch_chunks_response_to_chunks");
-
-                            use re_log_encoding::ToApplication as _;
-                            let arrow_msg = arrow_msg.to_application(()).map_err(|err| {
-                            ApiError::deserialization_with_source(
-                                &origin,
-                                trace_id,
-                                err,
-                                "failed to get arrow data for item in /FetchChunks response stream",
-                            )
-                        })?;
-
-                            re_chunk::Chunk::from_arrow_msg(&arrow_msg).map_err(|err| {
-                                ApiError::deserialization_with_source(
-                                    &origin,
-                                    trace_id,
-                                    err,
-                                    "failed to parse item in /FetchChunks response stream",
-                                )
-                            })
-                        })
+                        .map(|arrow_msg| decode_chunk(&arrow_msg, &origin, trace_id))
                         .try_collect();
                     if let Some(acc) = &decode_time_us {
                         acc.fetch_add(decode_start.elapsed().as_micros() as u64, Ordering::Relaxed);
@@ -549,6 +692,7 @@ pub fn fetch_chunks_response_to_chunks(
 #[cfg(target_arch = "wasm32")]
 pub fn fetch_chunks_response_to_chunks(
     response: crate::FetchChunksResponseStream,
+    payloads: FetchedPayloads,
     decode_time_us: Option<Arc<std::sync::atomic::AtomicU64>>,
 ) -> crate::ApiResponseStream<Vec<Chunk>> {
     let origin = response.origin().clone();
@@ -557,36 +701,18 @@ pub fn fetch_chunks_response_to_chunks(
         let origin = origin.clone();
         move |resp| {
             let origin = origin.clone();
-            let resp = resp?;
+            let mut resp = resp?;
 
             let _span =
                 tracing::trace_span!("fetch_chunks::batch_decode", num_chunks = resp.chunks.len())
                     .entered();
 
             let decode_start = web_time::Instant::now();
+            payloads.detach(&mut resp.chunks);
             let result: Result<Vec<Chunk>, ApiError> = resp
                 .chunks
                 .into_iter()
-                .map(|arrow_msg| {
-                    use re_log_encoding::ToApplication as _;
-                    let arrow_msg = arrow_msg.to_application(()).map_err(|err| {
-                        ApiError::deserialization_with_source(
-                            &origin,
-                            trace_id,
-                            err,
-                            "failed to get arrow data for item in /FetchChunks response stream",
-                        )
-                    })?;
-
-                    re_chunk::Chunk::from_arrow_msg(&arrow_msg).map_err(|err| {
-                        ApiError::deserialization_with_source(
-                            &origin,
-                            trace_id,
-                            err,
-                            "failed to parse item in /FetchChunks response stream",
-                        )
-                    })
-                })
+                .map(|arrow_msg| decode_chunk(&arrow_msg, &origin, trace_id))
                 .try_collect();
             if let Some(acc) = &decode_time_us {
                 acc.fetch_add(
@@ -687,7 +813,7 @@ async fn stream_blueprint_segment(
         blueprint_store_info,
         tx,
         blueprint_dataset,
-        DatasetKind::Blueprint,
+        None,
         blueprint_segment,
         re_uri::Fragment::default(),
         &StreamingOptions::default(),
@@ -721,8 +847,8 @@ fn warn_blueprint_skipped(
     );
 }
 
-/// Create a log channel for streaming a table blueprint from a catalog server.
-pub fn table_blueprint_log_channel(
+/// Create a log channel for streaming a blueprint from a catalog server.
+pub fn blueprint_log_channel(
     origin: re_uri::Origin,
     blueprint_dataset: EntryId,
     blueprint_segment: &SegmentId,
@@ -753,17 +879,75 @@ pub fn table_blueprint_log_channel(
 /// stays in the viewer. It returns early without the quit marker only when the receiver
 /// disconnects.
 pub async fn stream_table_blueprint_segment_from_server(
-    mut client: ConnectionClient,
+    client: ConnectionClient,
     tx: re_log_channel::LogSender,
     blueprint_store_id: StoreId,
     table_ref: re_uri::TableReference,
     blueprint_dataset: EntryId,
     blueprint_segment: SegmentId,
 ) -> ApiResult {
+    let registration = DefaultBlueprintRegistration {
+        blueprint_id: blueprint_store_id.clone(),
+        target: BlueprintTarget::Table(table_ref),
+    };
+
+    stream_blueprint_segment_then_send(
+        client,
+        tx,
+        blueprint_store_id,
+        blueprint_dataset,
+        blueprint_segment,
+        registration.into(),
+    )
+    .await
+}
+
+/// Stream a registered `.rbl` blueprint segment into an existing log channel, and make it the
+/// active blueprint of its application.
+///
+/// The application's default blueprint stays the same.
+///
+/// Loading is best effort, the same way as for [`stream_table_blueprint_segment_from_server`].
+pub async fn stream_active_blueprint_segment_from_server(
+    client: ConnectionClient,
+    tx: re_log_channel::LogSender,
+    blueprint_store_id: StoreId,
+    blueprint_dataset: EntryId,
+    blueprint_segment: SegmentId,
+) -> ApiResult {
+    let activation = LogMsg::BlueprintActivationCommand(BlueprintActivationCommand {
+        blueprint_id: blueprint_store_id.clone(),
+        make_active: true,
+        make_default: false,
+    });
+
+    stream_blueprint_segment_then_send(
+        client,
+        tx,
+        blueprint_store_id,
+        blueprint_dataset,
+        blueprint_segment,
+        activation.into(),
+    )
+    .await
+}
+
+/// Streams a blueprint segment, sends `on_loaded` once all of it is streamed, and then sends a
+/// successful quit marker.
+///
+/// If the blueprint fails to load, this logs a warning and skips `on_loaded`.
+async fn stream_blueprint_segment_then_send(
+    mut client: ConnectionClient,
+    tx: re_log_channel::LogSender,
+    blueprint_store_id: StoreId,
+    blueprint_dataset: EntryId,
+    blueprint_segment: SegmentId,
+    on_loaded: DataSourceMessage,
+) -> ApiResult {
     match stream_blueprint_segment(
         &mut client,
         &tx,
-        blueprint_store_id.clone(),
+        blueprint_store_id,
         blueprint_dataset,
         blueprint_segment.clone(),
     )
@@ -772,16 +956,7 @@ pub async fn stream_table_blueprint_segment_from_server(
         Ok(ControlFlow::Break(())) => return Ok(()),
 
         Ok(ControlFlow::Continue(())) => {
-            if tx
-                .send(
-                    DefaultBlueprintRegistration {
-                        blueprint_id: blueprint_store_id,
-                        target: BlueprintTarget::Table(table_ref),
-                    }
-                    .into(),
-                )
-                .is_err()
-            {
+            if tx.send(on_loaded).is_err() {
                 re_log::debug!("Receiver disconnected");
                 return Ok(());
             }
@@ -924,12 +1099,19 @@ pub async fn stream_blueprint_and_segment_from_server(
             store_version: None,
         };
 
+        // Only recording datasets have assets, so a blueprint or asset dataset has none to look up.
+        let asset_dataset = if dataset_kind == DatasetKind::Recording {
+            dataset_entry.dataset_details.asset_dataset
+        } else {
+            None
+        };
+
         if stream_segment_from_server(
             &mut client,
             store_info,
             &tx,
             dataset_id,
-            dataset_kind,
+            asset_dataset,
             segment_id,
             fragment,
             &options,
@@ -950,7 +1132,7 @@ async fn stream_segment_from_server(
     store_info: StoreInfo,
     tx: &re_log_channel::LogSender,
     dataset_id: EntryId,
-    dataset_kind: DatasetKind,
+    asset_dataset: Option<EntryId>,
     segment_id: SegmentId,
     fragment: re_uri::Fragment,
     options: &StreamingOptions,
@@ -991,19 +1173,13 @@ async fn stream_segment_from_server(
         }
     }
 
-    // Only recording datasets have assets, so a blueprint or asset dataset has none to look up.
-    if dataset_kind == DatasetKind::Recording
-        && let Some(AssetSegments {
-            dataset_id: asset_dataset_id,
-            segment_ids: asset_segment_ids,
-        }) = asset_segments(client, dataset_id, &segment_id).await
-    {
+    if let Some(asset_dataset) = asset_dataset {
         // Only assets that apply to the opened segment are streamed.
-        for asset_segment_id in asset_segment_ids {
+        for asset_segment_id in asset_segments(client, asset_dataset, &segment_id).await {
             // TODO(RR-5399): Cache asset manifests?
             // We don't support assets without manifests.
             let streamed = match client
-                .get_rrd_manifest_stream(asset_dataset_id, asset_segment_id.clone())
+                .get_rrd_manifest_stream(asset_dataset, asset_segment_id.clone())
                 .await
             {
                 Ok(manifest_stream) => {
@@ -1318,7 +1494,8 @@ async fn load_small_chunk_batch(
 ) -> ApiResult<(ControlFlow<()>, u64)> {
     // TODO(RR-3323): FetchChunks should expose a proper bidirectional streaming path on native.
     let chunk_stream = client.fetch_segment_chunks_by_id(batch).await?;
-    let mut chunk_stream = fetch_chunks_response_to_chunks(chunk_stream, None);
+    let mut chunk_stream =
+        fetch_chunks_response_to_chunks(chunk_stream, FetchedPayloads::Copied, None);
     let trace_id = chunk_stream.trace_id();
 
     let mut batch_bytes: u64 = 0;
@@ -1339,7 +1516,7 @@ async fn load_small_chunk_batch(
                                 client.origin(),
                                 trace_id,
                                 err,
-                                "failed to parse chunk in /FetchChunks response stream",
+                                "failed to re-encode chunk from /FetchChunks response stream as ArrowMsg",
                             )
                         })?,
                     )
@@ -1391,4 +1568,93 @@ fn sort_batch(batch: &RecordBatch) -> Result<RecordBatch, ArrowError> {
     let sorted = arrow::compute::take_record_batch(batch, &indices)?;
 
     Ok(sorted)
+}
+
+#[cfg(test)]
+mod tests {
+    use re_protos::external::prost::bytes::Bytes;
+    use re_protos::log_msg::v1alpha1::ArrowMsg;
+
+    use super::FetchedPayloads;
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[tokio::test]
+    async fn connection_check_uses_only_the_selected_transport() {
+        use std::convert::Infallible;
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        use http::{Request, Response, StatusCode, header};
+        use re_protos::cloud::v1alpha1::rerun_cloud_service_server::SERVICE_NAME;
+        use tonic::body::Body;
+
+        use super::{GrpcTransport, send_request};
+
+        for transport in [GrpcTransport::Native, GrpcTransport::Web] {
+            let calls = Arc::new(AtomicUsize::new(0));
+            let connection = tower::service_fn({
+                let calls = calls.clone();
+                move |request: Request<Body>| {
+                    assert_eq!(
+                        request.headers()[header::CONTENT_TYPE],
+                        transport.content_type()
+                    );
+                    calls.fetch_add(1, Ordering::Relaxed);
+                    async {
+                        Ok::<_, Infallible>(
+                            Response::builder()
+                                .status(StatusCode::BAD_GATEWAY)
+                                .body(Body::empty())
+                                .unwrap(),
+                        )
+                    }
+                }
+            });
+            let request = Request::post(format!("/{SERVICE_NAME}/WhoAmI"))
+                .header(header::CONTENT_TYPE, "application/grpc")
+                .body(Body::new(http_body_util::Full::new(Bytes::from_static(
+                    &[0; 5],
+                ))))
+                .unwrap();
+            let err = send_request(transport, connection, request)
+                .await
+                .unwrap_err();
+            assert_eq!(err.code(), tonic::Code::Unavailable);
+            assert_eq!(calls.load(Ordering::Relaxed), 1);
+        }
+    }
+
+    /// Two payloads sliced out of one shared receive buffer.
+    fn response() -> (Bytes, Vec<ArrowMsg>) {
+        let buffer = Bytes::from(vec![7_u8; 64]);
+        let msgs = [0..32, 32..64]
+            .into_iter()
+            .map(|range| ArrowMsg {
+                payload: buffer.slice(range),
+                ..Default::default()
+            })
+            .collect();
+        (buffer, msgs)
+    }
+
+    fn aliases(buffer: &Bytes, msg: &ArrowMsg) -> bool {
+        buffer.as_ptr_range().contains(&msg.payload.as_ptr())
+    }
+
+    #[test]
+    fn copied_payloads_stop_aliasing_the_receive_buffer() {
+        let (buffer, mut msgs) = response();
+        FetchedPayloads::Copied.detach(&mut msgs);
+        for msg in &msgs {
+            assert!(!aliases(&buffer, msg));
+            assert_eq!(&msg.payload[..], &[7_u8; 32]);
+        }
+    }
+
+    #[test]
+    fn shared_payloads_keep_aliasing() {
+        let (buffer, mut msgs) = response();
+        FetchedPayloads::Shared.detach(&mut msgs);
+        assert!(msgs.iter().all(|msg| aliases(&buffer, msg)));
+    }
 }

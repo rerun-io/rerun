@@ -534,8 +534,8 @@ pub fn default_backends() -> wgpu::Backends {
         wgpu::Backends::GL
     } else if browser::is_webkit() {
         // TODO(#12788): Safari WebGPU broken on 26.4 (3D content fails to render) and 27.2
-        // As per https://github.com/rerun-io/reality/pull/5094 we have a workaround in, but we haven't done sufficient testing yet,
-        // also we'd need to lint against this workaround being applies to all usages of `mat4x3`
+        // We have a workaround in (see `view_from_world` in `global_bindings.wgsl`), but we haven't done sufficient testing yet,
+        // also we'd need to lint against this workaround being applied to all usages of `mat4x3`
         // At least [the bug in question above](https://bugs.webkit.org/show_bug.cgi?id=320443) has been fixed in the 626 WebKit line (starting with 626.1.1).
         // However, Safari 27.2 (which is recent as of writing) is on 625.2.8.11.9, a different release branch.
         wgpu::Backends::GL

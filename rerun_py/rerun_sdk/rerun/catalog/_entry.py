@@ -84,11 +84,11 @@ class DatasetQueryScope(StrEnum):
     Which data a dataset query reads, relative to the dataset's chunk indexing policy.
 
     Dataset schemas take a scope too.
-    The OSS server ignores the scope.
+    Rerun DB Local ignores the scope.
 
     Attributes:
         FULL: Every entity path and timeline in the dataset, indexed or not.
-            On Rerun Hub, data outside the policy is read from the recordings themselves, which works only for
+            On Rerun DB, data outside the policy is read from the recordings themselves, which works only for
             specific segments: filter the dataset to them first, or the query raises
             [`ChunkNotIndexedError`][rerun.catalog.ChunkNotIndexedError].
         INDEXED: Only the entity paths and timelines the dataset's chunk indexing policy indexes.
@@ -225,21 +225,6 @@ class Entry(ABC, Generic[InternalEntryT]):
         """
         self._internal.set_name(name)
 
-    @deprecated("Entry.update() is deprecated. Use Entry.set_name() instead.")
-    def update(self, *, name: str | None = None) -> None:
-        """
-        Update this entry's properties.
-
-        Parameters
-        ----------
-        name:
-            New name for the entry
-
-        """
-
-        if name is not None:
-            self._internal.set_name(name)
-
     def __eq__(self, other: object) -> bool:
         """
         Compare this entry to another object.
@@ -291,7 +276,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         """
         Set which entity paths and timelines the dataset indexes.
 
-        On Rerun Hub, this re-indexes the registered segments in the background and returns
+        On Rerun DB, this re-indexes the registered segments in the background and returns
         before that finishes. Call `wait()` on the returned handle to block until it does.
 
         Parameters
@@ -416,7 +401,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         See [`RegisteredBlueprint.name`][rerun.catalog.RegisteredBlueprint.name] for how names work.
 
         The URI is read by the server; this method does not upload a local file.
-        See [Configure table layouts and segment previews](https://rerun.io/docs/viewer/blueprints/configure-table-blueprints)
+        See [Configure table layouts and segment previews](https://rerun.io/docs/visualize/browse-datasets#configure-table-layouts-and-segment-previews)
         for examples of saving and registering table blueprints with local or remote storage.
 
         The associated blueprint dataset is owned by this dataset for lifecycle purposes.
@@ -437,7 +422,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         return blueprint
 
     def blueprints(self) -> list[RegisteredBlueprint]:
-        """Lists all blueprints currently registered with this dataset."""
+        """Lists all blueprints currently registered with this dataset, oldest registration first."""
 
         blueprint_dataset = self._internal.blueprint_dataset()
         if blueprint_dataset is None:
@@ -884,28 +869,6 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
 
         return segment_table_df
 
-    @deprecated(
-        "DatasetEntry.manifest() is deprecated and will be removed in a future release. "
-        "It was intended for internal and debugging use only."
-    )
-    def manifest(self, include_diagnostic_data: bool = False) -> datafusion.DataFrame:
-        """
-        Return the dataset manifest as a DataFusion DataFrame.
-
-        Parameters
-        ----------
-        include_diagnostic_data:
-            Include diagnostic data in the manifest. That may include rows that correspond to layers which failed
-            registration or otherwise normally invisible internal state.
-
-            !!! note
-
-                Diagnostic data is subject to change in any release and should not be relied on for production.
-
-        """
-
-        return self._manifest(include_diagnostic_data=include_diagnostic_data)
-
     def _manifest(self, include_diagnostic_data: bool = False) -> datafusion.DataFrame:
         """Return the dataset manifest as a DataFusion DataFrame. Intended for internal and debugging use only."""
 
@@ -981,7 +944,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         Experimental API. Only the first recording in the RRD is registered.
         It is registered as `segment_id` when set, and under its recording ID otherwise;
         selecting another recording is not yet supported.
-        Setting `segment_id` requires a server running Rerun 0.44 or Rerun Hub 0.21 or later; with older servers,
+        Setting `segment_id` requires a server running Rerun 0.44 or Rerun DB 0.21 or later; with older servers,
         the call fails before uploading.
         Duplicate handling follows `register()`.
         `storage_prefix` is relative to catalog storage.
@@ -1146,14 +1109,14 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
             Must match the length of `recording_uri`.
             The same recording may be registered under several segment IDs, for example to add one layer to many
             segments.
-            Requires a server running Rerun 0.44 or Rerun Hub 0.21 or later; with older servers, this call fails.
+            Requires a server running Rerun 0.44 or Rerun DB 0.21 or later; with older servers, this call fails.
             Once a dataset has such a segment, the server refuses to serve its data to SDKs and viewers older than 0.44.
 
         on_duplicate:
             How to handle a segment layer that already exists in the dataset.
             Defaults to `OnDuplicateSegmentLayer.ERROR`, which fails that segment's registration; the failure is
             reported by `wait()`, and the other segments in the call still register. Servers older than Rerun 0.41
-            and Rerun Hub 0.20 reject the whole call with `AlreadyExistsError` instead.
+            and Rerun DB 0.20 reject the whole call with `AlreadyExistsError` instead.
 
         storage_location:
             The alias of the storage location that holds the data, as configured in the catalog.
@@ -1176,7 +1139,6 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         ```
 
         """
-        from rerun.error_utils import _send_warning_or_raise
 
         from ._registration_handle import RegistrationOperation
 
@@ -1184,16 +1146,8 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         storage_location = _resolve_storage_location(storage_location, object_store_config, stacklevel=4)
 
         if isinstance(recording_uri, str):
-            _send_warning_or_raise(
-                "`DatasetEntry.register` was called with a single string for `recording_uri`. "
-                "This is deprecated: pass a sequence of URIs instead, and prefer batching "
-                "many URIs into a single call rather than calling `register` in a loop.",
-                depth_to_user_code=2,
-                warning_type=DeprecationWarning,
-            )
-            recording_uris = [recording_uri]
-        else:
-            recording_uris = list(recording_uri)
+            raise TypeError("recording_uri must be a sequence of URIs, not a single string")
+        recording_uris = list(recording_uri)
 
         if isinstance(layer_name, str):
             layer_names = [layer_name] * len(recording_uris)
@@ -1347,7 +1301,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
             How to handle a segment layer that already exists in the dataset.
             Defaults to `OnDuplicateSegmentLayer.ERROR`, which fails that segment's registration; the failure is
             reported by `wait()`, and the other segments in the call still register. Servers older than Rerun 0.41
-            and Rerun Hub 0.20 reject the whole call with `AlreadyExistsError` instead.
+            and Rerun DB 0.20 reject the whole call with `AlreadyExistsError` instead.
 
         storage_location:
             The alias of the storage location that holds the data, as configured in the catalog.
@@ -1480,7 +1434,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         - `"/points/**"` matches all entities under /points
         - `"-/text/**"` excludes all entities under /text
 
-        See [entity path filters](https://rerun.io/docs/logging-and-ingestion/data-model/entity-path#entity-path-filters) for the full syntax.
+        See [entity path filters](https://rerun.io/docs/data-model/entity-path#entity-path-filters) for the full syntax.
 
         Calling `filter_contents()` again on the result narrows it further: an entity is kept only if every
         call's expressions select it. To combine includes and excludes, pass them in a single call.
@@ -1721,7 +1675,7 @@ class DatasetSelection:
         Return the filtered schema for this selection.
 
         The schema covers only the selected segments, and reflects any content filters applied to the selection.
-        A segment filter requires a server running Rerun 0.41 or Rerun Hub 0.20 or later.
+        A segment filter requires a server running Rerun 0.41 or Rerun DB 0.20 or later.
         Use `selection.dataset.schema()` for the schema of the whole dataset.
 
         Parameters
@@ -1763,7 +1717,7 @@ class DatasetSelection:
 
         This fetches schemas and scans a few columns of the segment table.
         It reads no recording data.
-        A segment filter requires a server running Rerun 0.41 or Rerun Hub 0.20 or later.
+        A segment filter requires a server running Rerun 0.41 or Rerun DB 0.20 or later.
         """
         from ._dataset_info import _dataset_info_from_internal
 
@@ -1927,7 +1881,7 @@ class DatasetSelection:
             scope=scope,
         )
 
-    def _read_arrow(
+    def read_arrow(
         self,
         index: str | None,
         *,
@@ -2069,7 +2023,7 @@ class DatasetSelection:
         - `"/points/**"` matches all entities under /points
         - `"-/text/**"` excludes all entities under /text
 
-        See [entity path filters](https://rerun.io/docs/logging-and-ingestion/data-model/entity-path#entity-path-filters) for the full syntax.
+        See [entity path filters](https://rerun.io/docs/data-model/entity-path#entity-path-filters) for the full syntax.
 
         Calling `filter_contents()` again on the result narrows it further: an entity is kept only if every
         call's expressions select it. To combine includes and excludes, pass them in a single call.
@@ -2276,7 +2230,7 @@ class TableEntry(Entry[TableEntryInternal]):
         See [`RegisteredBlueprint.name`][rerun.catalog.RegisteredBlueprint.name] for how names work.
 
         The URI is read by the server; this method does not upload a local file.
-        See [Configure table layouts and segment previews](https://rerun.io/docs/viewer/blueprints/configure-table-blueprints)
+        See [Configure table layouts and segment previews](https://rerun.io/docs/visualize/browse-datasets#configure-table-layouts-and-segment-previews)
         for examples of configuring columns, cards, and previews, then saving and registering the result.
 
         The associated blueprint dataset is owned by this table for lifecycle purposes.
@@ -2301,7 +2255,7 @@ class TableEntry(Entry[TableEntryInternal]):
         return blueprint
 
     def blueprints(self) -> list[RegisteredBlueprint]:
-        """Lists all blueprints currently registered with this table."""
+        """Lists all blueprints currently registered with this table, oldest registration first."""
 
         return [
             _registered_blueprint_from_internal(self._internal, blueprint)

@@ -12,6 +12,7 @@ use re_datafusion::{NoOpObjectStoreAuthenticator, ObjectStoreAuthenticator};
 
 use crate::catalog::chunk_indexing_policy::{PyNameSelection, to_policy};
 use crate::catalog::datafusion_catalog::PyDataFusionCatalogProviderList;
+use crate::catalog::errors::NotFoundError;
 use crate::catalog::{
     AnyObjectStoreAuthenticator, PyConnectionHandle, PyDatasetEntryInternal, PyEntryId,
     PyRerunHtmlTable, PyTableEntryInternal, to_py_err,
@@ -365,9 +366,9 @@ impl PyCatalogClientInternal {
                 id: None,
                 name: None,
                 // Passing the deprecated `entry_kind` as None for
-                // compatibility with older Rerun Hub versions.
+                // compatibility with older Rerun DB versions.
                 //
-                // With this setting legacy Rerun Hub versions will return
+                // With this setting legacy Rerun DB versions will return
                 // return all known entry kinds, which we'll need to filter below.
                 // See RR-5186.
                 entry_kind: None,
@@ -387,12 +388,13 @@ impl PyCatalogClientInternal {
                     EntryKind::Dataset | EntryKind::BlueprintDataset | EntryKind::AssetDataset
                 ) && (include_hidden || !details.name.is_hidden())
             })
-            .map(|details| {
-                let dataset_entry = connection.read_dataset(py, details.id)?;
-                Py::new(
+            .filter_map(|details| match connection.read_dataset(py, details.id) {
+                Ok(dataset_entry) => Some(Py::new(
                     py,
                     PyDatasetEntryInternal::new(self_.clone_ref(py), dataset_entry),
-                )
+                )),
+                Err(err) if err.is_instance_of::<NotFoundError>(py) => None,
+                Err(err) => Some(Err(err)),
             })
             .collect()
     }
@@ -406,7 +408,7 @@ impl PyCatalogClientInternal {
         let _span = read_trace_context_from_python(py, "CatalogClient.tables").entered();
         let connection = self_.borrow(py).connection.clone();
 
-        // `with_entry_kind` is deprecated and kept for compatibility with Rerun Hub
+        // `with_entry_kind` is deprecated and kept for compatibility with Rerun DB
         // older than 0.15. Drop when all customers are on 0.15 or newer.
         #[expect(deprecated)]
         let entry_details = connection.find_entries(
@@ -419,11 +421,13 @@ impl PyCatalogClientInternal {
         entry_details
             .into_iter()
             .filter(|details| include_hidden || !details.name.is_hidden())
-            .map(|details| {
-                let table_entry = connection.read_table(py, details.id)?;
-                let table = PyTableEntryInternal::new(self_.clone_ref(py), table_entry);
-
-                Py::new(py, table)
+            .filter_map(|details| match connection.read_table(py, details.id) {
+                Ok(table_entry) => Some(Py::new(
+                    py,
+                    PyTableEntryInternal::new(self_.clone_ref(py), table_entry),
+                )),
+                Err(err) if err.is_instance_of::<NotFoundError>(py) => None,
+                Err(err) => Some(Err(err)),
             })
             .collect()
     }

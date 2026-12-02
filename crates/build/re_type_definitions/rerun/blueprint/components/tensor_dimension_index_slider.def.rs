@@ -6,7 +6,6 @@
 #[rerun(scope = "blueprint")]
 #[rust(derive(Hash, PartialEq, Eq, Default))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct TensorDimensionIndexSlider {
     pub selection: rerun::blueprint::encodings::TensorDimensionIndexSlider,
 }

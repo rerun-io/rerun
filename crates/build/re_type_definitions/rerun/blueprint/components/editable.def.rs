@@ -7,7 +7,6 @@
 #[rerun(scope = "blueprint")]
 #[rust(derive(Copy, PartialEq, Eq, PartialOrd, Ord))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct Editable {
     pub editable: rerun::encodings::Bool,
 }

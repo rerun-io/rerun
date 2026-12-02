@@ -158,20 +158,22 @@ Pass `--edges all` to `scripts/generate_crate_graph.py` for a version with every
 [`crates/views`](./crates/views) — the visualizations a user can put in the viewport.
 A sibling of `crates/panels`: neither depends on the other.
 
-| Crate                  | Description                                                                 |
-| ---------------------- | --------------------------------------------------------------------------- |
-| re_view_audio          | A view that shows the waveform of an audio asset and plays it back.         |
-| re_view_bar_chart      | A view that shows a single bar chart.                                       |
-| re_view_dataframe      | A view that shows the data contained in entities in a table.                |
-| re_view_graph          | A view that shows a graph (node-link diagram).                              |
-| re_view_map            | A view that shows a map.                                                    |
-| re_view_raw_data       | A view that shows the raw component data of a single entity.                |
-| re_view_spatial        | Views that show entities in a 2D or 3D spatial relationship.                |
-| re_view_state_timeline | A view that shows state transitions as horizontal lanes over time.          |
-| re_view_tensor         | A view dedicated to visualizing tensors with arbitrary dimensionality.      |
-| re_view_text_document  | A simple view that shows a single text box.                                 |
-| re_view_text_log       | A view that shows text entries in a table and scrolls with the active time. |
-| re_view_time_series    | A view that shows plots over Rerun timelines.                               |
+| Crate                  | Description                                                                                    |
+| ---------------------- | ---------------------------------------------------------------------------------------------- |
+| re_view_audio          | A view that shows the waveform of an audio asset and plays it back.                            |
+| re_view_bar_chart      | A view that shows a single bar chart.                                                          |
+| re_view_dataframe      | A view that shows the data contained in entities in a table.                                   |
+| re_view_graph          | A view that shows a graph (node-link diagram).                                                 |
+| re_view_map            | A view that shows a map.                                                                       |
+| re_view_raw_data       | A view that shows the raw component data of a single entity.                                   |
+| re_view_spatial        | Views that show entities in a 2D or 3D spatial relationship.                                   |
+| re_view_state_timeline | A view that shows state transitions as horizontal lanes over time.                             |
+| re_view_tensor         | A view dedicated to visualizing tensors with arbitrary dimensionality.                         |
+| re_view_text_document  | A simple view that shows a single text box.                                                    |
+| re_view_text_log       | A view that shows text entries in a table and scrolls with the active time.                    |
+| re_view_time_series    | A view that shows plots over Rerun timelines.                                                  |
+| re_view_transforms     | A view that shows the transform graph, with transform frames as nodes and transforms as edges. |
+| re_view_web            | A view that shows a web page.                                                                  |
 
 ### Panels
 
@@ -217,9 +219,9 @@ A sibling of `crates/views`: neither depends on the other.
 | re_catalog_tools  | Rerun catalog operations as tools for LLM agents. |
 | re_dataframe      | High-level query APIs                             |
 | re_datafusion     | High-level query APIs                             |
+| re_db_local       | An ephemeral local Rerun catalog server           |
 | re_entity_db      | In-memory storage of Rerun entities               |
 | re_query          | High-level query APIs                             |
-| re_server         | An ephemeral local Rerun catalog server           |
 | re_tf             | Rerun spatial transform processing                |
 
 ### Data flow
@@ -272,6 +274,7 @@ Nothing Rerun-specific in here.
 | re_agent_ui          | Chat UI for driving a coding agent (Claude Code, Codex, …) over the Agent Client Protocol |
 | re_arrow_ui          | Show arrow data in a tree of rerun list_items and format arrow with syntax highlighting.  |
 | re_gamepad           | Gamepad input handling for the Rerun viewer.                                              |
+| re_mirror            | The axes along which a 2D scene is mirrored when it is shown in the ui                    |
 | re_plot              | Shared utilities for plot-based views.                                                    |
 | re_renderer          | A wgpu based renderer for all your visualization needs.                                   |
 | re_renderer_examples | Examples for the re_renderer crate.                                                       |

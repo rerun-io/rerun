@@ -16,7 +16,7 @@ use crate::app_blueprint::AppBlueprint;
 
 use super::viewer_control::serve_egui_inspect_request;
 
-use super::{AppCore, WindowDecorationsRequest};
+use super::{AppCore, BlueprintStream, WindowDecorationsRequest};
 
 impl AppCore {
     /// Called before each call to `ui`, but ALSO when the app is
@@ -47,6 +47,11 @@ impl AppCore {
             {
                 self.serve_viewer_control(request, on_done, store_hub, egui_ctx);
             }
+            // TODO(RR-4859, RR-4853): remove once the catalog server sends an event for every change.
+            for origin in self.agent_panel.take_changed_catalogs() {
+                self.command_sender
+                    .send_system(SystemCommand::RefreshRedapServer(origin));
+            }
             self.receive_fetched_chunks(store_hub);
             self.prefetch_chunks(store_hub);
         }
@@ -58,16 +63,13 @@ impl AppCore {
 
             let route = self.navigation.routes.current().clone();
 
-            // Cloned snapshot of the active recording's time control, so that
-            // handing out references to it doesn't keep `self` borrowed. Defaults to an
-            // empty time control on routes without a recording (where it's ignored anyway).
-            let active_time_ctrl = route
-                .recording_id()
-                .and_then(|id| self.stores.time_controls.get(id).cloned())
-                .unwrap_or_default();
+            store_hub.ensure_active_blueprint_for_route(&route);
+            let active_time_ctrl = self.route_time_snapshot(store_hub, &route);
 
-            let (storage_context, store_context) =
-                store_hub.read_context(&route, &active_time_ctrl);
+            let storage_context = store_hub.storage_context();
+            let store_context = active_time_ctrl
+                .as_ref()
+                .and_then(|time_ctrl| store_hub.active_store_context(&route, time_ctrl));
 
             // The menu might be visible while the viewer is minimized, so we also handle these
             // commands here
@@ -86,7 +88,7 @@ impl AppCore {
                 }
             }
 
-            let blueprint = store_context.as_ref().map(|ctx| ctx.blueprint);
+            let blueprint = store_hub.active_blueprint_for_route(&route);
             let blueprint_query = self
                 .stores
                 .blueprint_query_for_viewer(&self.state.app_options, blueprint);
@@ -190,6 +192,7 @@ impl AppCore {
                     } else {
                         re_log::debug!("Data source {} has finished", msg.source);
                     }
+                    self.remove_blueprint_to_activate_for_ended_stream(&channel_source);
                     continue;
                 }
             };
@@ -282,7 +285,9 @@ impl AppCore {
     /// the same blueprint has started.
     ///
     /// Each stream of a blueprint starts with a [`LogMsg::SetStoreInfo`], which makes that stream
-    /// the latest one.
+    /// the latest one. A catalog server sends a [`LogMsg::BlueprintActivationCommand`] or a
+    /// [`DefaultBlueprintRegistration`] once it has sent all of a blueprint, which makes the
+    /// latest stream of that blueprint complete.
     fn is_from_latest_blueprint_stream(
         &mut self,
         msg: &DataSourceMessage,
@@ -306,14 +311,31 @@ impl AppCore {
         }
 
         if matches!(msg, DataSourceMessage::LogMsg(LogMsg::SetStoreInfo(_))) {
-            self.latest_blueprint_streams
-                .insert(blueprint_id.clone(), channel_source.clone());
+            self.latest_blueprint_streams.insert(
+                blueprint_id.clone(),
+                BlueprintStream {
+                    source: channel_source.clone(),
+                    is_complete: false,
+                },
+            );
             return true;
         }
 
-        self.latest_blueprint_streams
-            .get(blueprint_id)
-            .is_none_or(|latest| latest == channel_source)
+        let Some(latest) = self.latest_blueprint_streams.get_mut(blueprint_id) else {
+            return true;
+        };
+        if latest.source != *channel_source {
+            return false;
+        }
+
+        if matches!(
+            msg,
+            DataSourceMessage::LogMsg(LogMsg::BlueprintActivationCommand(_))
+                | DataSourceMessage::DefaultBlueprintRegistration(_)
+        ) {
+            latest.is_complete = true;
+        }
+        true
     }
 
     fn receive_default_blueprint_registration(
@@ -451,12 +473,14 @@ impl AppCore {
                                 });
                         }
                         if cmd.make_active {
-                            store_hub
-                                .set_cloned_blueprint_active_for_app(store_id)
-                                .unwrap_or_else(|err| {
-                                    re_log::warn!("Failed to make blueprint active: {err}");
-                                });
+                            self.activate_received_blueprint(store_hub, channel_source, store_id);
+                        }
 
+                        // A blueprint streamed from a catalog server becomes active without a
+                        // change of route.
+                        if cmd.make_active
+                            && !matches!(channel_source, LogSource::RedapGrpcStream { .. })
+                        {
                             // Switch to this app, e.g. on drag-and-drop of a blueprint file
 
                             if self.navigation.routes.current().app_id() != Some(&app_id) {
@@ -665,14 +689,15 @@ impl AppCore {
             ONCE.call_once(|| {
                 // Tell the user there is a faster native viewer they can use instead of the web viewer:
                 let notification = re_ui::notifications::Notification::new(
-                    re_ui::notifications::NotificationLevel::Tip, "For better performance, try the native Rerun Viewer!").with_link(
-                    re_ui::Link {
-                        text: "Install…".into(),
-                        url: "https://rerun.io/docs/getting-started/install-rerun/viewer#installing-the-viewer".into(),
-                    }
+                    re_ui::notifications::NotificationLevel::Tip,
+                    "For better performance, try the native Rerun Viewer!",
                 )
-                    .no_toast()
-                    .permanent_dismiss_id(egui::Id::unique("install_native_viewer_prompt"));
+                .with_link(re_ui::Link {
+                    text: "Install…".into(),
+                    url: "https://rerun.io/docs/getting-started/install-rerun#viewer".into(),
+                })
+                .no_toast()
+                .permanent_dismiss_id(egui::Id::unique("install_native_viewer_prompt"));
                 self.command_sender
                     .send_system(SystemCommand::ShowNotification(notification));
             });
@@ -1199,6 +1224,127 @@ mod tests {
 
         let after = app.navigation.routes.current().clone();
         (before, after, store_hub.is_opened(&streamed))
+    }
+
+    #[tokio::test]
+    async fn settings_has_an_app_blueprint_but_no_active_store_context() {
+        let mut harness = crate::viewer_test_utils::viewer_harness(&Default::default());
+        let app = harness.state_mut();
+        let recording_id = StoreId::random(StoreKind::Recording, "test_app");
+        app.store_hub.entity_db_entry(&recording_id);
+        app.store_hub
+            .entity_db_and_cache(&recording_id, &app.core.registries.view_classes);
+        let recording = Route::LocalRecording { recording_id };
+        app.store_hub.ensure_active_blueprint_for_route(&recording);
+        let time = app
+            .core
+            .route_time_snapshot(&app.store_hub, &recording)
+            .expect("loaded recording");
+        assert!(
+            app.store_hub
+                .active_store_context(&recording, &time)
+                .is_some()
+        );
+
+        let settings = Route::settings(&recording);
+        assert!(
+            app.store_hub
+                .active_blueprint_for_route(&settings)
+                .is_some()
+        );
+        assert!(
+            app.core
+                .route_time_snapshot(&app.store_hub, &settings)
+                .is_none()
+        );
+    }
+
+    #[tokio::test]
+    async fn reserved_welcome_app_has_no_active_recording_context() {
+        let mut harness = crate::viewer_test_utils::viewer_harness(&Default::default());
+        let app = harness.state_mut();
+        let recording_id = StoreId::random(
+            StoreKind::Recording,
+            StoreHub::welcome_screen_app_id().clone(),
+        );
+        app.store_hub.entity_db_entry(&recording_id);
+        app.store_hub
+            .entity_db_and_cache(&recording_id, &app.core.registries.view_classes)
+            .expect("loaded recording and cache");
+        app.store_hub
+            .ensure_active_blueprint_for_app(recording_id.application_id());
+        let route = Route::LocalRecording { recording_id };
+        let time = app
+            .core
+            .route_time_snapshot(&app.store_hub, &route)
+            .expect("loaded recording");
+        assert!(
+            app.store_hub
+                .active_blueprint_for_app(StoreHub::welcome_screen_app_id())
+                .is_some()
+        );
+        assert!(app.store_hub.active_store_context(&route, &time).is_none());
+    }
+
+    /// After the command queue drains, the background recording's app has an active
+    /// heuristic blueprint with auto-layout and auto-views enabled, but no views.
+    /// The viewport creates views when the recording is shown.
+    #[tokio::test]
+    async fn heuristic_blueprint_is_active_before_its_recording_is_shown() {
+        let mut harness = crate::viewer_test_utils::viewer_harness(&Default::default());
+        let ctx = harness.ctx.clone();
+        let crate::App {
+            store_hub,
+            core: app,
+        } = harness.state_mut();
+
+        let rec = StoreId::random(StoreKind::Recording, "background_generation");
+        let chunk = re_chunk::Chunk::builder("document")
+            .with_archetype_auto_row(
+                re_log_types::TimePoint::STATIC,
+                &re_sdk_types::archetypes::TextDocument::new("test document"),
+            )
+            .build()
+            .unwrap();
+        store_hub
+            .entity_db_entry(&rec)
+            .add_chunk(&std::sync::Arc::new(chunk))
+            .unwrap();
+        store_hub.load_blueprint_and_caches(&rec, &app.registries.view_classes);
+
+        let app_id = rec.application_id().clone();
+        let blueprint_id = StoreId::heuristic_blueprint(app_id.clone());
+
+        app.command_sender
+            .send_system(SystemCommand::ActivateHeuristicBlueprint(app_id.clone()));
+        app.run_pending_system_commands(store_hub, &ctx);
+
+        assert_eq!(
+            store_hub.active_blueprint_id_for_app(&app_id),
+            Some(&blueprint_id)
+        );
+
+        let viewport = re_viewport_blueprint::ViewportBlueprint::from_db(
+            store_hub.entity_db(&blueprint_id).unwrap(),
+            &re_chunk::LatestAtQuery::latest(re_viewer_context::blueprint_timeline()),
+        );
+        assert!(viewport.auto_layout() && viewport.auto_views() && viewport.views.is_empty());
+
+        app.navigation
+            .routes
+            .replace(Route::LocalRecording { recording_id: rec });
+
+        harness.step();
+        harness.run();
+
+        let viewport = re_viewport_blueprint::ViewportBlueprint::from_db(
+            harness.state().store_hub.entity_db(&blueprint_id).unwrap(),
+            &re_chunk::LatestAtQuery::latest(re_viewer_context::blueprint_timeline()),
+        );
+        assert!(
+            !viewport.views.is_empty(),
+            "expected a generated document view"
+        );
     }
 
     #[tokio::test]

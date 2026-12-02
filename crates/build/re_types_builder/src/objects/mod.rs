@@ -39,6 +39,20 @@ impl Objects {
                     "`#[docs(archetype_agnostic)]` is only valid on views",
                 );
             }
+            if obj.is_attr_set(RerunAttr::Experimental) && obj.kind != ObjectKind::View {
+                reporter.error(
+                    &obj.virtpath,
+                    &obj.fqname,
+                    "`#[rerun(experimental)]` is only valid on views",
+                );
+            }
+            if obj.is_attr_set(DocsAttr::NoData) && obj.kind != ObjectKind::View {
+                reporter.error(
+                    &obj.virtpath,
+                    &obj.fqname,
+                    "`#[docs(no_data)]` is only valid on views",
+                );
+            }
 
             for field in &obj.fields {
                 let virtpath = &field.virtpath;
@@ -525,6 +539,20 @@ impl Object {
         is_testing_fqname(&self.fqname)
     }
 
+    /// Does this object get a page at <https://rerun.io/docs/reference/types>?
+    ///
+    /// False for testing types, blueprint types other than views, and experimental views.
+    pub fn has_website_page(&self) -> bool {
+        if self.is_testing() {
+            return false;
+        }
+        if self.kind == ObjectKind::View {
+            !self.is_attr_set(RerunAttr::Experimental)
+        } else {
+            self.scope().as_deref() != Some("blueprint")
+        }
+    }
+
     /// e.g. `blueprint`
     pub fn scope(&self) -> Option<String> {
         self.try_get_attr::<String>(crate::RerunAttr::Scope)
@@ -778,7 +806,7 @@ impl std::fmt::Display for FieldKind {
 /// The type of an [`ObjectField`], as the definition wrote it.
 ///
 /// This is the definition half of the type system, so the variants are the things a definition may
-/// spell: `f32`, `String`, `Vec<f32>`, `[f32; 3]`, `rerun::datatypes::Vec3D`. They are named after
+/// spell: `f32`, `String`, `Vec<f32>`, `[f32; 3]`, `rerun::encodings::Vec3D`. They are named after
 /// their arrow counterparts because that is what they become —
 /// [`TypeRegistry`](crate::TypeRegistry) derives a [`DataType`](crate::data_type::DataType) from
 /// each one — but they are not the same thing: a `Type` says what the author asked for, a
@@ -808,7 +836,7 @@ pub enum Type {
     /// the frontend rejects both.
     List { elem_type: Box<Self> },
 
-    /// Another definition, referred to by fully-qualified name, e.g. `rerun::datatypes::Vec3D`.
+    /// Another definition, referred to by fully-qualified name, e.g. `rerun::encodings::Vec3D`.
     Object { fqname: String },
 }
 

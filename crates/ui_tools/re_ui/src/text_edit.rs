@@ -2,7 +2,7 @@ use crate::theme::class;
 use crate::theme::class::ClassesExt as _;
 use crate::{DesignTokens, Size, TextEditVisuals, UiExt as _, Variant};
 use egui::class::{Classes, HasClasses as _};
-use egui::{Align2, Atoms, IntoAtoms, Response, TextBuffer, TextEdit, Ui, Vec2, Widget};
+use egui::{Atoms, IntoAtoms, Response, TextBuffer, TextEdit, Ui, Vec2, Widget};
 
 /// Wrapper around eguis [`TextEdit`] that applies reruns styling
 pub struct ReTextEdit<'a> {
@@ -71,7 +71,7 @@ impl TextEditVariant {
 impl ReTextEdit<'_> {
     pub fn singleline(text: &mut dyn TextBuffer) -> ReTextEdit<'_> {
         ReTextEdit {
-            text_edit: TextEdit::singleline(text).align(Align2::LEFT_CENTER),
+            text_edit: TextEdit::singleline(text),
             size: Size::Small,
             variant: TextEditVariant::Outlined,
             prefix: Atoms::default(),

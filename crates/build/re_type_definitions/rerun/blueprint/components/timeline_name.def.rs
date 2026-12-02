@@ -11,7 +11,6 @@
 #[rerun(scope = "blueprint")]
 #[rust(derive(PartialEq, Eq, PartialOrd, Ord, Hash))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct TimelineName {
     pub value: rerun::encodings::Utf8,
 }

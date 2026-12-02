@@ -4,6 +4,7 @@
 
 mod analytics;
 mod batch_coalescer;
+#[cfg(not(target_arch = "wasm32"))]
 mod catalog_provider;
 #[cfg(not(target_arch = "wasm32"))]
 mod chunk_fetcher;
@@ -11,7 +12,8 @@ mod cpu_count;
 mod dataframe_query_common;
 #[cfg(not(target_arch = "wasm32"))]
 mod dataframe_query_provider;
-#[cfg(target_arch = "wasm32")]
+// Native tests drive the wasm stream with a mock client that can pause a segment fetch.
+#[cfg(any(test, target_arch = "wasm32"))]
 mod dataframe_query_provider_wasm;
 mod dataset_manifest;
 mod errors;
@@ -35,6 +37,7 @@ pub(crate) use analytics::{
     ConnectionAnalytics, PendingQueryAnalytics, PendingTableQueryAnalytics,
 };
 pub use analytics::{TableKind, TableQueryCaller};
+#[cfg(not(target_arch = "wasm32"))]
 pub use catalog_provider::RedapCatalogProviderList;
 #[cfg(not(target_arch = "wasm32"))]
 pub use chunk_fetcher::{NoOpObjectStoreAuthenticator, ObjectStoreAuthenticator};

@@ -1,11 +1,10 @@
 use egui::RichText;
 use itertools::Itertools as _;
-use re_capabilities::MainThreadToken;
-use re_chunk_store::{ChunkTrackingMode, UnitChunkShared};
+use re_chunk_store::ChunkTrackingMode;
 use re_entity_db::InstancePath;
 use re_format::format_plural_s;
 use re_log_types::ComponentPath;
-use re_query::{LatestAllComponentResults, LatestAllResults};
+use re_query::{ComponentState, LatestAllComponentResults, LatestAllResults};
 use re_sdk_types::reflection::ComponentDescriptorExt as _;
 use re_sdk_types::{ArchetypeName, Component as _, ComponentDescriptor, components};
 use re_ui::list_item::{ListItemContentButtonsExt as _, PropertyContent};
@@ -91,7 +90,7 @@ impl DataUi for InstancePath {
             unordered_components.iter().copied(),
         );
 
-        let any_missing_chunks = !query_results.missing_virtual.is_empty();
+        let any_missing_chunks = query_results.any_missing_chunks();
 
         instance_path_ui(
             ctx,
@@ -329,37 +328,32 @@ fn component_list_ui(
                 archetype_label_list_item_ui(ui, archetype.as_ref());
             }
 
-            let mut missing_units = false;
+            let mut any_absent = false;
+            let mut any_not_loaded = false;
 
             for component_descr in archetype_components {
-                if let Some(hits) = query_results.components.get(&component_descr.component) {
-                    component_ui(
+                match query_results.get(component_descr.component) {
+                    ComponentState::Loaded(hits) => component_ui(
                         ctx,
                         ui,
                         ui_layout,
                         instance_path,
-                        archetype_components,
                         component_descr,
                         hits,
-                        query_results,
                         ComponentUiOptions::default(),
-                    );
-                } else {
-                    missing_units = true;
+                    ),
+                    // Maybe there is no data this early on the timeline.
+                    // Maybe there _were_ data, but it has been GCed.
+                    // Maybe it was cleared.
+                    ComponentState::Absent => any_absent = true,
+                    ComponentState::NotLoaded => any_not_loaded = true,
                 }
             }
 
-            if missing_units {
-                // No data found at the moment.
-                // Maybe there is no data this early on the timeline.
-                // Maybe there _were_ data, but it has been GCed.
-                // Maybe there _will be_ data, once we have loaded it.
-                let any_missing_chunks = !query_results.missing_virtual.is_empty();
-                if any_missing_chunks && ctx.db.can_fetch_chunks_from_redap() {
-                    ui.loading_indicator("Fetching chunks from redap");
-                } else {
-                    ui.weak("-"); // TODO(RR-3670): figure out how to handle missing chunks
-                }
+            if any_not_loaded && ctx.db.can_fetch_chunks_from_redap() {
+                ui.loading_indicator("Fetching chunks from redap");
+            } else if any_absent || any_not_loaded {
+                ui.weak("-"); // TODO(RR-3670): figure out how to handle missing chunks
             }
         }
     });
@@ -367,17 +361,16 @@ fn component_list_ui(
 
 /// Render a component row with optional expansion and custom value UI.
 ///
-/// `archetype_components` and `query_results` supply sibling values for inline previews.
+/// Inline copy and save actions may query sibling components of the same archetype,
+/// even when those components have no visible row.
 /// Must be called inside a [`re_ui::list_item::list_item_scope`].
 pub fn component_ui(
     ctx: &StoreViewContext<'_>,
     ui: &mut egui::Ui,
     ui_layout: UiLayout,
     instance_path: &InstancePath,
-    archetype_components: &[ComponentDescriptor],
     component_descr: &ComponentDescriptor,
     hits: &LatestAllComponentResults,
-    query_results: &LatestAllResults,
     options: ComponentUiOptions<'_>,
 ) {
     let InstancePath {
@@ -412,36 +405,19 @@ pub fn component_ui(
         list_item = list_item.force_hovered(is_hovered);
     }
 
-    let extra_data_ui = hits.try_as_unit().and_then(|unit| {
-        // We show an extra
-
-        let archetype_component_units: Vec<(ComponentDescriptor, UnitChunkShared)> =
-            archetype_components
-                .iter()
-                .filter_map(|descr| {
-                    let unit = query_results
-                        .components
-                        .get(&descr.component)?
-                        .latest_row()?;
-                    Some((descr.clone(), unit.clone()))
-                })
-                .collect();
-
-        ExtraDataUi::from_components(
-            ctx,
-            entity_path,
-            component_descr,
-            &unit,
-            &archetype_component_units,
-        )
-    });
-
     let is_static = hits.time().is_static();
 
     let name = if show_archetype {
         component_descr.display_name()
     } else {
         component_descr.archetype_field_name()
+    };
+
+    // Only selection-panel layouts show inline copy and save buttons. Other layouts don't need their metadata.
+    let extra_data_ui = if ui_layout == UiLayout::SelectionPanel {
+        inline_component_actions(ctx, entity_path, component_descr, hits)
+    } else {
+        None
     };
 
     let mut content = PropertyContent::new(name);
@@ -469,16 +445,10 @@ pub fn component_ui(
     };
     let mut content = content.value_fn(|ui, _| value_ui(ui, UiLayout::List));
 
-    if let Some(extra_data_ui) = &extra_data_ui
-        && ui_layout == UiLayout::SelectionPanel
-    {
+    if let Some(extra_data_ui) = &extra_data_ui {
+        let main_thread_token = ui.main_thread_token();
         content = extra_data_ui
-            .add_inline_buttons(
-                ctx.app_ctx,
-                MainThreadToken::from_egui_ui(ui),
-                entity_path,
-                content,
-            )
+            .add_inline_buttons(ctx.app_ctx, main_thread_token, entity_path, content)
             .with_always_show_buttons(true);
     }
 
@@ -521,6 +491,66 @@ pub fn component_ui(
         ctx.app_ctx
             .handle_select_hover_drag_interactions(&response, item, false);
     }
+}
+
+/// Builds copy and save actions for a single value, querying sibling metadata as needed.
+fn inline_component_actions(
+    ctx: &StoreViewContext<'_>,
+    entity_path: &re_log_types::EntityPath,
+    component_descr: &ComponentDescriptor,
+    hits: &LatestAllComponentResults,
+) -> Option<ExtraDataUi> {
+    let unit = hits.try_as_unit()?;
+    let metadata_types: &[_] =
+        if component_descr.component_type == Some(components::ImageBuffer::name()) {
+            &[
+                components::ImageFormat::name(),
+                components::ValueRange::name(),
+                components::Colormap::name(),
+            ]
+        } else if component_descr.component_type == Some(components::Blob::name()) {
+            &[components::MediaType::name()]
+        } else {
+            return None;
+        };
+
+    let engine = ctx.db.storage_engine();
+    let mut metadata = engine
+        .store()
+        .schema()
+        .per_column_metadata_for_entity(entity_path)?
+        .values()
+        .map(|entry| &entry.descriptor)
+        .filter(|descr| {
+            descr.archetype == component_descr.archetype
+                && descr
+                    .component_type
+                    .is_some_and(|ty| metadata_types.contains(&ty))
+        })
+        .collect_vec();
+    metadata.sort_unstable(); // Ordering for tie breaking, we'll end up using the first loaded match.
+
+    let results = engine.cache().latest_at(
+        ChunkTrackingMode::ReportTransient,
+        &ctx.query(),
+        entity_path,
+        metadata.iter().map(|descr| descr.component),
+    );
+    let archetype_component_units: Vec<_> = metadata
+        .into_iter()
+        .filter_map(|descr| {
+            let unit = results.get_if_loaded(descr.component)?.clone();
+            Some((descr.clone(), unit))
+        })
+        .collect();
+
+    ExtraDataUi::from_components(
+        ctx,
+        entity_path,
+        component_descr,
+        &unit,
+        &archetype_component_units,
+    )
 }
 
 pub fn archetype_label_list_item_ui(ui: &mut egui::Ui, archetype: Option<&ArchetypeName>) {

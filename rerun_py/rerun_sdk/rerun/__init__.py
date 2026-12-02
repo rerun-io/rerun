@@ -3,13 +3,12 @@ from __future__ import annotations
 import functools
 import random
 import sys
-import warnings
-from typing import TYPE_CHECKING, Any, ParamSpec, TypeVar, cast
+from typing import TYPE_CHECKING, ParamSpec, TypeVar, cast
 
 import numpy as np
 
-__version__ = "0.44.0-alpha.1+dev"
-__version_info__ = (0, 44, 0, "alpha.1")
+__version__ = "0.45.0-alpha.1+dev"
+__version_info__ = (0, 45, 0, "alpha.1")
 
 if sys.version_info < (3, 11):  # noqa: UP036
     raise RuntimeError("Rerun SDK requires Python 3.11 or later.")
@@ -23,10 +22,12 @@ if sys.version_info < (3, 11):  # noqa: UP036
 import rerun_bindings as bindings
 
 from . import (
+    _numpy_compatibility,  # Must come before anything that imports pyarrow.
     blueprint as blueprint,
     catalog as catalog,
     chunk as chunk,
     experimental as experimental,
+    mjcf as mjcf,
     server as server,
     urdf as urdf,
 )
@@ -255,26 +256,6 @@ should exit with this exit code.
 """
 
 
-# Type checkers give every forwarded name this return type, so it must be `Any` (PEP 562).
-def __getattr__(name: str) -> Any:  # noqa: ANN401
-    """Lazy module-level attribute lookup for deprecated aliases (see PEP 562)."""
-    if name == "EXTERNAL_DATA_LOADER_INCOMPATIBLE_EXIT_CODE":
-        import warnings
-
-        warnings.warn(
-            "EXTERNAL_DATA_LOADER_INCOMPATIBLE_EXIT_CODE is deprecated since 0.32.0. "
-            "Use EXTERNAL_IMPORTER_INCOMPATIBLE_EXIT_CODE instead.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        return EXTERNAL_IMPORTER_INCOMPATIBLE_EXIT_CODE
-    if name == "datatypes":
-        from . import datatypes  # The module itself warns.
-
-        return datatypes
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-
-
 # TODO(#3793): defaulting recording_id to authkey should be opt-in
 def init(
     application_id: str,
@@ -360,9 +341,9 @@ def init(
         If unset, this can alternatively be overridden using the RERUN_STRICT environment variable.
         If not otherwise specified, the default behavior will be equivalent to `False`.
     default_blueprint
-        Optionally set a default blueprint to use for this application. If the application
-        already has an active blueprint, the new blueprint won't become active until the user
-        clicks the "reset blueprint" button. If you want to activate the new blueprint
+        Optionally set a default blueprint to use for this application. If the user has edited
+        the active blueprint of the application, the new blueprint won't become active until
+        the user resets to the default blueprint. If you want to activate the new blueprint
         immediately, instead use the [`rerun.send_blueprint`][] API.
     send_properties
             Immediately send the recording properties to the viewer (default: True)

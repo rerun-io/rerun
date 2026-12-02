@@ -61,8 +61,9 @@ service ViewerControlService {
 
   // One `egui_inspection` request/response exchange, driving the viewer's widgets directly.
   //
-  // The bodies are opaque to this service: `egui_mcp`'s UI tools (`click`, `widget_tree`,
-  // `screenshot`, …) encode them, and the viewer's `egui_inspection` plugin services them.
+  // The bodies are opaque to this service: the UI tools of `egui_inspection_tools` (`ui_click`,
+  // `ui_widget_tree`, `ui_screenshot`, …) encode them, and the viewer's `egui_inspection` plugin
+  // services them.
   rpc EguiInspect(EguiInspectRequest) returns (EguiInspectResponse) {}
 }
 
@@ -195,7 +196,7 @@ message ViewerControlRequest {
     // A recording's blueprint has the layout, views, their properties and overrides. A table's
     // blueprint only has what it sets, such as row filters, the layout, and column settings.
     // `GetTableSchema` names all columns of a table.
-    // See https://rerun.io/docs/viewer/blueprints.
+    // See https://rerun.io/docs/visualize/inspect-recordings#recording-layout-and-blueprints.
     //
     // Set at most one of `recording` and `table`, such as `{"recording": {}}` or
     // `{"table": {"table_url": "…"}}`. With neither it reads the blueprint of what is on screen:
@@ -330,7 +331,7 @@ message ViewerControlRequest {
     // a frame, and Transform3D connects child and parent frames independently of entity paths.
     // Parents can change over time; pinholes connect 3D and 2D spaces. This graph excludes
     // per-instance poses and view-specific blueprint overrides; it is not the rendering result.
-    // See https://rerun.io/docs/logging-and-ingestion/data-model/transforms.
+    // See https://rerun.io/docs/data-model/transforms.
     //
     // Choose the representation before diagnosing connectivity:
     // 1. First query with frame_filter = FRAME_FILTER_NAMED and edge_filter = EDGE_FILTER_ALL.
@@ -358,6 +359,9 @@ message ViewerControlRequest {
     // there are multiple disconnected trees with named frames.
     // Inspect potential roots to use as target frames and use your structured question tool to
     // clarify with the user if there are ambiguities.
+    //
+    // The `Transforms` view shows this graph visually. If the blueprint has none yet,
+    // recommend that the user adds one for visual debugging.
     GetTransformGraphRequest get_transform_graph = 15;
 
     // Describe the assets of a dataset on a server: the entities of each asset and the components
@@ -366,7 +370,7 @@ message ViewerControlRequest {
     // An asset holds static data shared by the dataset's segments, such as a robot's meshes. The
     // viewer shows it as part of every segment it applies to, so an entity missing from
     // `GetDatasetSchema` may be in an asset. See
-    // <https://rerun.io/docs/query-and-transform/catalog/catalog-object-model#assets>.
+    // <https://rerun.io/docs/manage/catalog-object-model#assets>.
     //
     // Only assets the server is done registering are described.
     //
@@ -391,8 +395,20 @@ message ViewerControlRequest {
     // already on screen (`GetState`). No recording needs to be open.
     ListViewTypesRequest list_view_types = 24;
 
-    // When adding an operation, decide whether agents may run it without asking the user:
-    // see `OPERATIONS_WITHOUT_APPROVAL` in `crates/viewer_support/re_viewer_control_tools/src/lib.rs`.
+    // Read the viewer's app settings as a JSON object, e.g. memory limit and video decoding.
+    //
+    // Pass parts of it to `set_settings` to change them.
+    GetSettingsRequest get_settings = 25;
+
+    // Change some of the viewer's app settings.
+    //
+    // The viewer saves them, so they outlive this session.
+    // Call `get_settings` first to see the names and current values.
+    // The FFmpeg path and the cache directory are read-only.
+    SetSettingsRequest set_settings = 26;
+
+    // When adding an operation, add it to `Operation` in
+    // `crates/viewer_support/re_viewer_control_tools/src/operation.rs` too.
   }
 }
 
@@ -466,6 +482,12 @@ message ViewerControlResponse {
     GetSelectionResponse get_selection = 23;
     // Result of `list_view_types`.
     ListViewTypesResponse list_view_types = 24;
+
+    // Result of `get_settings`.
+    GetSettingsResponse get_settings = 25;
+
+    // Result of `set_settings`.
+    SetSettingsResponse set_settings = 26;
   }
 }
 
@@ -969,6 +991,36 @@ message Uuid {
 }
 
 // ----------------------------------------------------------------------------
+// GetSettings / SetSettings
+
+// Request for `GetSettings`.
+message GetSettingsRequest {}
+
+// Response for `GetSettings`.
+message GetSettingsResponse {
+  // All settings, as a JSON object.
+  //
+  // Secrets, such as access tokens, are left out.
+  string settings_json = 1;
+}
+
+// Request for `SetSettings`.
+message SetSettingsRequest {
+  // The settings to change, as a JSON object with the same shape as `GetSettingsResponse`.
+  //
+  // Keys that are left out keep their value, also in nested objects.
+  // Unknown keys, values of the wrong type, secrets, changes to read-only settings, and lowering
+  // the memory limit below 128 MiB are `INVALID_ARGUMENT`, and then nothing changes.
+  string settings_json = 1;
+}
+
+// Response for `SetSettings`.
+message SetSettingsResponse {
+  // All settings after the change, as `GetSettingsResponse` reports them.
+  string settings_json = 1;
+}
+
+// ----------------------------------------------------------------------------
 // GetSelection
 
 // Request for `GetSelection`.
@@ -1055,7 +1107,7 @@ message GetStateRequest {}
 // Response for `GetState`: a snapshot of what the viewer is currently showing.
 message GetStateResponse {
   // What the viewer is showing, as `get_location` reports it. Empty if that has no location.
-  // See <https://rerun.io/docs/viewer/extend/urls> for the syntax.
+  // See <https://rerun.io/docs/visualize/extend#viewer-urls> for the syntax.
   string location = 1;
 
   // The active recording, if any, as `{kind}:{application_id}:{recording_id}`.
@@ -1066,8 +1118,8 @@ message GetStateResponse {
 
   // Origin of the catalog server the viewer hosts, e.g. `rerun+http://127.0.0.1:9876`.
   //
-  // Clients (notably `re_rerun_mcp`) hand this to the Python `CatalogClient` to read the data
-  // behind the open recordings, which this service deliberately does not serve itself.
+  // Clients read the data behind the open recordings from it, e.g. `re_rerun_mcp`'s catalog
+  // tools or the Python `CatalogClient`, since this service deliberately does not serve it.
   // Unset if the viewer has no catalog, which on native is only the case before it starts up.
   optional string catalog_url = 4;
 
@@ -1097,6 +1149,12 @@ message GetStateResponse {
   // Users name a server by its host or a nickname ("the EU stack"), so this is how a client maps
   // that name to a URL it can pass to `Open`.
   repeated ViewerServer servers = 8;
+
+  // Identifies this running viewer: unique, and new on every start.
+  //
+  // A client started for one viewer compares it with the id it was given, so that it never
+  // drives another viewer that happens to listen on the address it dials.
+  optional string viewer_id = 9;
 }
 
 // A Redap server the viewer is connected to.
@@ -1182,7 +1240,7 @@ message ViewerRecording {
   // The recording's current time cursor.
   TimeCursor current_time = 3;
 
-  // The location that shows this recording, for `set_location`. See <https://rerun.io/docs/viewer/extend/urls> for the syntax.
+  // The location that shows this recording, for `set_location`. See <https://rerun.io/docs/visualize/extend#viewer-urls> for the syntax.
   string location = 4;
 
   // Whether the time cursor is paused, playing, or following the latest data.
@@ -1211,7 +1269,7 @@ message ViewerTimeline {
 // Request for `HighlightRect`.
 message HighlightRectRequest {
   // The rectangle to outline, in logical points from the top-left corner of the viewer — the
-  // same coordinate frame `get_widget` reports a widget's `bounds` in, so those bounds can be
+  // same coordinate frame `ui_get_widget` reports a widget's `bounds` in, so those bounds can be
   // passed straight through.
   //
   // Omit it to dismiss the current highlight instead.
@@ -1224,7 +1282,7 @@ message HighlightRectRequest {
 // A rectangle on the viewer's screen.
 //
 // In logical points from the top-left corner of the viewer window — the same coordinate frame
-// `get_widget` reports a widget's `bounds` in, so those can be passed straight through.
+// `ui_get_widget` reports a widget's `bounds` in, so those can be passed straight through.
 message ScreenRect {
   // Distance from the left edge of the viewer to the left edge of the rectangle.
   float x = 1;
@@ -1423,11 +1481,12 @@ message SetBlueprintRequest {
     //
     // The entity paths and archetypes of a table blueprint are described by
     // `rerun.blueprint.archetypes.TableBlueprint` in the Python SDK and in
-    // <https://rerun.io/docs/viewer/blueprints/configure-table-blueprints>.
+    // <https://rerun.io/docs/visualize/browse-datasets#configure-table-layouts-and-segment-previews>.
     //
     // `TableBlueprint` at `/table` has these fields:
     // * `layout`: `Table` or `Cards`. When unset, cards show if `/table/layouts/cards` has a
-    //   `CardLayout`, and the table shows otherwise. `Cards` without a `CardLayout` shows the table.
+    //   `CardLayout`, and the table shows otherwise. `Cards` without a `CardLayout` shows the table,
+    //   except in a dataset's segment table, where it shows a screen to set up the cards.
     // * `column_display_mode`: how column names show, `Compact`, `Component` or `Full`.
     //   Defaults to `Compact`.
     // * `filters`: SQL row filters, described below.
@@ -1575,7 +1634,7 @@ message GetLocationRequest {}
 
 // Response for `GetLocation`.
 message GetLocationResponse {
-  // What the viewer is showing. See <https://rerun.io/docs/viewer/extend/urls> for the syntax.
+  // What the viewer is showing. See <https://rerun.io/docs/visualize/extend#viewer-urls> for the syntax.
   string location = 1;
 }
 
@@ -1603,7 +1662,8 @@ message SubmitFeedbackRequest {
   FeedbackCategory category = 2;
 
   // The tool, command, or API that let you down, e.g. `viewer_set_blueprint` or `rr.log`.
-  optional string surface = 3;
+  // 1 to 64 characters: letters, digits, `_`, `.`, `:`, and `-`.
+  string surface = 3;
 
   // More detail: the error message, what you expected instead, and how you worked around it.
   optional string summary = 4;
@@ -1613,6 +1673,15 @@ message SubmitFeedbackRequest {
 
   // How much the problem got in your way.
   FeedbackSeverity severity = 6;
+
+  // How often the problem happens when you try again.
+  optional FeedbackReproducibility reproducibility = 7;
+
+  // What kind of thing `surface` names.
+  optional FeedbackSurfaceKind kind = 8;
+
+  // How sure you are of this report, from 0 to 1.
+  optional double confidence = 9;
 }
 
 // What kind of problem a `SubmitFeedback` reports.
@@ -1655,6 +1724,46 @@ enum FeedbackSeverity {
 
   // A small annoyance.
   FEEDBACK_SEVERITY_LOW = 4;
+}
+
+// How often the problem of a `SubmitFeedback` happens.
+enum FeedbackReproducibility {
+  // Not said.
+  FEEDBACK_REPRODUCIBILITY_UNSPECIFIED = 0;
+
+  // It happens every time you try.
+  FEEDBACK_REPRODUCIBILITY_ALWAYS = 1;
+
+  // It happens on some tries, and you know what makes it happen.
+  FEEDBACK_REPRODUCIBILITY_SOMETIMES = 2;
+
+  // It happens on some tries, and you do not know why.
+  FEEDBACK_REPRODUCIBILITY_INTERMITTENT = 3;
+
+  // It happened once, or you did not try again.
+  FEEDBACK_REPRODUCIBILITY_ONCE = 4;
+}
+
+// What kind of thing the `surface` of a `SubmitFeedback` names.
+enum FeedbackSurfaceKind {
+  // Not said.
+  FEEDBACK_SURFACE_KIND_UNSPECIFIED = 0;
+
+  // A gRPC or HTTP endpoint, or an MCP tool, e.g. `viewer_set_blueprint`.
+  FEEDBACK_SURFACE_KIND_API_ENDPOINT = 1;
+
+  // An example or a skill, e.g. `rerun-catalog-queries`.
+  // For wrong docs about an API, name the API instead.
+  FEEDBACK_SURFACE_KIND_DOCS_PAGE = 2;
+
+  // A command of the `rerun` CLI, e.g. `rerun rrd split`.
+  FEEDBACK_SURFACE_KIND_CLI_COMMAND = 3;
+
+  // A function or method of a Rerun SDK, e.g. `rr.log`.
+  FEEDBACK_SURFACE_KIND_SDK_METHOD = 4;
+
+  // Anything else.
+  FEEDBACK_SURFACE_KIND_OTHER = 5;
 }
 
 // Response for `SubmitFeedback`.

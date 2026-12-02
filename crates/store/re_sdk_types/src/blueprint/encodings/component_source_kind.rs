@@ -23,14 +23,15 @@ use ::re_types_core::{DeserializationError, DeserializationResult};
 use ::std::borrow::Cow;
 
 /// **Encoding**: What kind of source to use for a visualizer component mapping.
-#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, ::re_byte_size::SizeBytes)]
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, Default, ::re_byte_size::SizeBytes)]
 #[repr(u8)]
 pub enum ComponentSourceKind {
-    /// Use an explicit selection defined by `source_component`.
+    /// Use the component of the entity defined by `source`.
     ///
     /// May or may not make use of a selector string.
     ///
     /// Selecting a source component that is not found on the entity is an error.
+    #[default]
     SourceComponent = 1,
 
     /// Use a timeless override value that is defined in the blueprint.
@@ -158,7 +159,7 @@ impl ::re_types_core::reflection::Enum for ComponentSourceKind {
     fn docstring_md(self) -> &'static str {
         match self {
             Self::SourceComponent => {
-                "Use an explicit selection defined by `source_component`.\n\nMay or may not make use of a selector string.\n\nSelecting a source component that is not found on the entity is an error."
+                "Use the component of the entity defined by `source`.\n\nMay or may not make use of a selector string.\n\nSelecting a source component that is not found on the entity is an error."
             }
             Self::Override => {
                 "Use a timeless override value that is defined in the blueprint.\n\nThe override value is stored on the same entity as the visualizer instruction\nand uses the `target` as its component name.\n\nSelecting this source without an override value for the target component is an error."

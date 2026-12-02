@@ -27,7 +27,8 @@ def path_to_file_url(path: Path) -> str:
     return urljoin("file:", pathname2url(str(path.absolute())))
 
 
-def run_uv_install(dir: str, pkg: str, platform_independent: bool = False) -> None:
+def find_wheel(dir: str, pkg: str, platform_independent: bool = False) -> Path:
+    """Return the single wheel of `pkg` in `dir` for this platform, exiting if there is not exactly one."""
     # Find our current platform: linux, macosx, or win
     plat = platform.system()
     if plat == "Linux":
@@ -75,7 +76,11 @@ def run_uv_install(dir: str, pkg: str, platform_independent: bool = False) -> No
             print(f"Multiple wheels found for package {pkg} on platform {plat} and architecture {arch}: {wheels}")
         sys.exit(1)
 
-    wheel = Path(dir) / wheels[0]
+    return Path(dir) / wheels[0]
+
+
+def run_uv_install(dir: str, pkg: str, platform_independent: bool = False) -> None:
+    wheel = find_wheel(dir, pkg, platform_independent)
 
     # Bootstrap the uv environment if it's missing
     cmd = ["uv", "sync", "--inexact"]

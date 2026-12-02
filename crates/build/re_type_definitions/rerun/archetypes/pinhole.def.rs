@@ -14,7 +14,7 @@
 /// \example archetypes/pinhole_projections title="Projection setup with blueprints" !api image="https://static.rerun.io/pinhole-projections/ceb1b4124e111b5d0a786dd48909a1cbb52eca4c/1200w.png" alt="3D view of colored spheres, a red wireframe box and a checkerboard pinhole camera, beside the 2D camera view of their projection"
 #[rerun::rerun_type]
 #[docs(category = "Transforms")]
-#[docs(view_types = "Spatial2DView, Spatial3DView")]
+#[docs(view_types = "Spatial2DView, Spatial3DView, TransformsView")]
 #[rerun(state = "stable")]
 #[rerun(visualizer = "Cameras")]
 #[rust(derive(PartialEq))]

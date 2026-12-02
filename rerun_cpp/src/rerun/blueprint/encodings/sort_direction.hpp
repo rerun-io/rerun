@@ -21,9 +21,6 @@ namespace arrow {
 
 namespace rerun::blueprint::encodings {
     /// **Encoding**: The order rows are sorted in.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     enum class SortDirection : uint8_t {
 
         /// Smallest values first.

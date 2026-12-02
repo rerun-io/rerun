@@ -23,6 +23,7 @@ pub mod loading_indicator;
 mod markdown_utils;
 pub mod menu;
 pub mod modal;
+mod modifiers;
 mod motion;
 pub mod notifications;
 mod panel_title_bar;
@@ -72,6 +73,9 @@ pub use self::icon_text::*;
 pub use self::icons::Icon;
 pub use self::link_button::LinkButton;
 pub use self::markdown_utils::*;
+pub use self::modifiers::{
+    SELECTION_RANGE_MODIFIER, SELECTION_TOGGLE_MODIFIER, SHOW_EXTRAS_MODIFIER, SOLO_MODIFIER,
+};
 pub use self::notifications::Link;
 pub use self::panel_title_bar::PanelTitleBar;
 pub use self::progress_ring::ProgressRing;
@@ -90,6 +94,9 @@ use re_log::debug_assert;
 
 /// Width of the flag button, and the height it takes where the row has room for it.
 pub const FLAG_BUTTON_SIZE: f32 = 30.0;
+
+/// Font size of the small all-caps monospace labels, such as table headers and the names above fields.
+pub const MONOSPACE_LABEL_SIZE: f32 = 11.0;
 
 /// If true, we fill the entire window, except for the close/maximize/minimize buttons in the top-left.
 /// See <https://github.com/emilk/egui/pull/2049>
@@ -271,45 +278,8 @@ pub fn apply_style_and_install_loaders(egui_ctx: &egui::Context) {
     egui_ctx.add_plugin(EguiMemoryGarbageCollector::default());
 }
 
-/// Draw the characters a dependency writes as text, but that no bundled font covers, from our own SVG icons.
-///
-/// Without this they fall back to whatever the system (or the browser) has, which differs
-/// between platforms and is absent on font-less CI machines.
-/// Our own SVG renders the same everywhere, so snapshots and UI stay predictable.
-// TODO(lucasmerlin): paint these in `egui_commonmark` itself, and drop this.
-fn set_svg_glyphs(egui_ctx: &egui::Context) {
-    // `add_glyph_rasterizer` appends and requests a repaint every time, so calling this each
-    // frame (as tests do) would never let the UI settle. Install the glyphs only once.
-    let installed_id = egui::Id::unique("re_ui_svg_glyphs_installed");
-    let already_installed = egui_ctx.data_mut(|data| {
-        std::mem::replace(data.get_temp_mut_or_default::<bool>(installed_id), true)
-    });
-    if already_installed {
-        return;
-    }
-
-    // The code-block copy button in `egui_commonmark_backend`, in its two states.
-    for (cluster, icon) in [("\u{1f5d0}", &icons::COPY), ("\u{2714}", &icons::CHECKED)] {
-        match egui_extras::SvgGlyph::from_bytes(icon.image_bytes()) {
-            Ok(glyph) => {
-                egui_ctx.add_glyph_rasterizer(glyph.into_rasterizer(cluster));
-            }
-            Err(err) => {
-                re_log::warn_once!(
-                    "Failed to read icon as a glyph: {err}\nIcon: {}",
-                    icon.uri()
-                );
-            }
-        }
-    }
-}
-
 fn set_themes(egui_ctx: &egui::Context) {
     ReTheme::install(egui_ctx);
-
-    // Before the fonts: when no font is loaded yet, egui applies the new fonts right away,
-    // and the fonts pick up the rasterizers registered so far.
-    set_svg_glyphs(egui_ctx);
 
     // It's the same fonts in dark/light mode:
     design_tokens_of(egui::Theme::Dark).set_fonts(egui_ctx);
@@ -327,6 +297,27 @@ fn set_themes(egui_ctx: &egui::Context) {
 
         egui_ctx.set_style_of(theme, style);
     }
+
+    set_markdown_style(egui_ctx);
+}
+
+/// Style `egui_markdown` after our design tokens, for both themes at once.
+fn set_markdown_style(egui_ctx: &egui::Context) {
+    let dark = design_tokens_of(egui::Theme::Dark);
+    let light = design_tokens_of(egui::Theme::Light);
+
+    let mut style = egui_markdown::MarkdownStyle::default();
+
+    let inline_code = &mut style.inline_code;
+    inline_code.color_dark = dark.text_default;
+    inline_code.color_light = light.text_default;
+    inline_code.background_dark = dark.code_bg_color;
+    inline_code.background_light = light.code_bg_color;
+    inline_code.expand_bg = 0.0;
+
+    style.blockquote.stroke_width = 2.0;
+
+    egui_markdown::set_style(egui_ctx, style);
 }
 
 fn format_with_decimals_in_range(

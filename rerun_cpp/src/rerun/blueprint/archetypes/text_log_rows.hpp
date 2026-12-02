@@ -17,9 +17,6 @@
 
 namespace rerun::blueprint::archetypes {
     /// **Archetype**: Configuration of the text log rows.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct TextLogRows {
         /// Log levels to display.
         ///

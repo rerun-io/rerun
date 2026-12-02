@@ -13,9 +13,6 @@ namespace rerun::blueprint::components {
     /// **Component**: A position on a timeline, as a fraction of its time range.
     ///
     /// 0.0 is the start and 1.0 the end.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct TimelineFraction {
         rerun::encodings::Float64 fraction;
 

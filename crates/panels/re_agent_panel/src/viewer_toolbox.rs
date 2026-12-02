@@ -13,7 +13,7 @@ use re_protos::viewer_control::v1alpha1::{
     ViewerControlRequest, ViewerControlResponse, viewer_control_response,
 };
 use re_viewer_context::CommandKind;
-use re_viewer_control_tools::{ScreenshotDelivery, TOOL_NAME_PREFIX};
+use re_viewer_control_tools::{Operation, ScreenshotDelivery, TOOL_NAME_PREFIX};
 use serde_json::{Map, Value};
 
 /// A model-API agent sees images directly. See [`ScreenshotDelivery::Inline`].
@@ -23,10 +23,6 @@ const SCREENSHOT_DELIVERY: ScreenshotDelivery = ScreenshotDelivery::Inline;
 /// time, so more than one waiting means the viewer has stopped serving them.
 #[cfg(not(target_arch = "wasm32"))]
 const MAX_WAITING_CALLS: usize = 4;
-
-/// The operation that runs a UI command, which needs approval only for commands the user cannot
-/// easily undo. See [`CommandKind::is_easily_undone`].
-const RUN_COMMAND_OPERATION: &str = "run_command";
 
 /// Why a viewer-control tool call failed. The message is sent back to the model.
 #[derive(Debug, thiserror::Error)]
@@ -127,7 +123,10 @@ impl ViewerToolbox {
         Arc::new(Self {
             calls_tx,
             waker,
-            tools: re_viewer_control_tools::tools(SCREENSHOT_DELIVERY),
+            tools: re_viewer_control_tools::tools(
+                SCREENSHOT_DELIVERY,
+                Some(&CommandKind::all().map(CommandKind::id).collect::<Vec<_>>()),
+            ),
         })
     }
 
@@ -161,14 +160,23 @@ impl AgentToolbox for ViewerToolbox {
                 description: tool.description.clone(),
                 input_schema: tool.input_schema.clone(),
                 effect: tool.effect,
+                open_world: tool.open_world,
             })
             .collect()
     }
 
     fn requires_approval(&self, name: &str, arguments: &Map<String, Value>) -> bool {
-        let operation = name.strip_prefix(TOOL_NAME_PREFIX);
-        if operation == Some(RUN_COMMAND_OPERATION) {
-            // An unknown command fails in the viewer anyway, but asking costs nothing.
+        // An agent harness's `rerun mcp` serves the catalog tools too, and asks the panel about
+        // them.
+        if let Some(tool) = re_catalog_tools::CatalogTool::from_name(name) {
+            return tool.requires_approval();
+        }
+        let operation = name
+            .strip_prefix(TOOL_NAME_PREFIX)
+            .and_then(Operation::from_name);
+        if operation == Some(Operation::RunCommand) {
+            // A command needs approval only if the user cannot easily undo it. An unknown command
+            // fails in the viewer anyway, but asking costs nothing.
             return arguments
                 .get("id")
                 .and_then(Value::as_str)
@@ -246,7 +254,7 @@ mod tests {
         let needs_approval = |id: String| {
             let arguments = Map::from_iter([("id".to_owned(), Value::from(id))]);
             toolbox.requires_approval(
-                &format!("{TOOL_NAME_PREFIX}{RUN_COMMAND_OPERATION}"),
+                &format!("{TOOL_NAME_PREFIX}{}", Operation::RunCommand.name()),
                 &arguments,
             )
         };
@@ -268,6 +276,15 @@ mod tests {
     }
 
     #[test]
+    fn read_only_catalog_tools_need_no_approval() {
+        let (calls_tx, _calls_rx) = crossbeam::channel::bounded(MAX_WAITING_CALLS);
+        let toolbox = ViewerToolbox::new(calls_tx, UiWaker::noop());
+        assert!(!toolbox.requires_approval("catalog_list_entries", &Map::new()));
+        assert!(toolbox.requires_approval("catalog_connect", &Map::new()));
+        assert!(toolbox.requires_approval("some_other_tool", &Map::new()));
+    }
+
+    #[test]
     fn calls_the_agent_stopped_waiting_for_do_not_run() {
         let (calls_tx, calls_rx) = calls_channel();
         let toolbox = ViewerToolbox::new(calls_tx, UiWaker::noop());
@@ -281,6 +298,42 @@ mod tests {
             .filter_map(QueuedCall::into_call)
             .count();
         assert_eq!(calls, 1);
+    }
+
+    #[test]
+    fn run_command_tool() {
+        let (calls_tx, _calls_rx) = calls_channel();
+        let toolbox = ViewerToolbox::new(calls_tx, UiWaker::noop());
+
+        let ToolDefinition {
+            name: _,
+            description,
+            mut input_schema,
+            effect: _,
+            open_world: _,
+        } = toolbox
+            .definitions()
+            .into_iter()
+            .find(|tool| tool.name == format!("{TOOL_NAME_PREFIX}{}", Operation::RunCommand.name()))
+            .expect("the run_command tool");
+
+        // The same snapshot for debug and release builds.
+        cfg_select! {
+            debug_assertions => {
+                let ids = input_schema["properties"]["id"]["enum"]
+                    .as_array_mut()
+                    .expect("the listed command ids");
+                ids.retain(|id| {
+                    id.as_str()
+                        .and_then(CommandKind::from_id)
+                        .is_some_and(|kind| !kind.is_debug_only())
+                });
+            }
+            _ => {}
+        }
+
+        let schema = serde_json::to_string_pretty(&input_schema).expect("a JSON object");
+        insta::assert_snapshot!(format!("{description}\n\n{schema}"));
     }
 
     #[test]

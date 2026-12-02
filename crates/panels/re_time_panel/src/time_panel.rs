@@ -242,6 +242,9 @@ impl TimePanel {
 
             // Similarly, let the data get close to the right edge:
             panel_frame.inner_margin.right = 0;
+
+            // Added back inside, so that the separator below the top row spans the whole panel:
+            panel_frame.inner_margin.left = 0;
         }
 
         let window_height = ui.content_rect().height();
@@ -276,9 +279,10 @@ impl TimePanel {
                             &mut time_commands,
                         );
                     } else {
+                        // `horizontal` sizes its row from `interact_size`, so set it first:
+                        ui.spacing_mut().interact_size =
+                            Vec2::splat(tokens.time_panel_toolbar_height());
                         ui.horizontal(|ui| {
-                            ui.spacing_mut().interact_size =
-                                Vec2::splat(tokens.time_panel_toolbar_height());
                             ui.visuals_mut().button_frame = true;
                             self.collapsed_ui(store_ctx, viewer_ctx, ui, &mut time_commands);
                         });
@@ -321,17 +325,21 @@ impl TimePanel {
         ui.name_panel(self.source.panel_name());
 
         ui.vertical(|ui| {
-            ui.spacing_mut().item_spacing.y = 0.5;
+            ui.spacing_mut().item_spacing.y = 0.0;
             // Add back the margin we removed from the panel:
             let mut top_row_frame = egui::Frame::default();
             let margin = tokens.bottom_panel_margin();
+            top_row_frame.inner_margin.left = margin.left;
             top_row_frame.inner_margin.right = margin.right;
             top_row_frame.inner_margin.bottom = margin.bottom;
-            let top_row_rect = top_row_frame
+            let top_row_rect = egui::Panel::top("top_row")
+                .resizable(false)
+                .frame(top_row_frame)
                 .show(ui, |ui| {
+                    // `horizontal` sizes its row from `interact_size`, so set it first:
+                    ui.spacing_mut().interact_size =
+                        Vec2::splat(tokens.time_panel_toolbar_height());
                     ui.horizontal(|ui| {
-                        ui.spacing_mut().interact_size =
-                            Vec2::splat(tokens.time_panel_toolbar_height());
                         ui.visuals_mut().button_frame = true;
                         self.top_row_ui(store_ctx, ui, time_commands);
                     });
@@ -339,23 +347,23 @@ impl TimePanel {
                 .response
                 .rect;
 
-            // Draw separator between top bar and the rest:
-            ui.painter().hline(
-                0.0..=top_row_rect.right(),
-                top_row_rect.bottom(),
-                ui.visuals().widgets.noninteractive.bg_stroke,
-            );
-
             ui.spacing_mut().scroll.bar_outer_margin = 4.0; // needed, because we have no panel margin on the right side.
 
-            self.expanded_ui(
-                store_ctx,
-                viewer_ctx,
-                viewport_blueprint,
-                ui,
-                time_commands,
-                top_row_rect.bottom(),
-            );
+            egui::Frame::new()
+                .inner_margin(egui::Margin {
+                    left: margin.left,
+                    ..Default::default()
+                })
+                .show(ui, |ui| {
+                    self.expanded_ui(
+                        store_ctx,
+                        viewer_ctx,
+                        viewport_blueprint,
+                        ui,
+                        time_commands,
+                        top_row_rect.bottom(),
+                    );
+                });
         });
     }
 
@@ -1298,7 +1306,7 @@ impl TimePanel {
 
         let modifiers = ctx.egui_ctx().input(|i| i.modifiers);
 
-        if modifiers.shift {
+        if modifiers.contains(re_ui::SELECTION_RANGE_MODIFIER) {
             if let Some(anchor_item) = &self.range_selection_anchor_item {
                 let items_in_range = Self::items_in_range(
                     ctx,
@@ -1325,7 +1333,7 @@ impl TimePanel {
                         }),
                     );
 
-                    if modifiers.command {
+                    if modifiers.matches_logically(re_ui::SELECTION_TOGGLE_MODIFIER) {
                         // We extend into the current selection to append new items at the end.
                         let mut selection = ctx.selection().clone();
                         selection.extend(items);

@@ -7,7 +7,6 @@ from datetime import timedelta
 from typing import TYPE_CHECKING, overload
 
 from rerun._tracing import with_tracing
-from rerun.error_utils import _send_warning_or_raise
 from rerun_bindings import (
     CatalogClientInternal,
     format_bytes,
@@ -34,7 +33,7 @@ def _are_datafusion_versions_compatible(v1: int, v2: int) -> bool:
     """
     Determine compatibility between two DataFusion versions.
 
-    In some rare cases, we may need to have a mismatch, e.g. in some deployed Rerun Hub docker images. So we have a
+    In some rare cases, we may need to have a mismatch, e.g. in some deployed Rerun DB docker images. So we have a
     carefully crafted compatibility allowlist for known-to-be-ffi-compatible DataFusion releases.
     """
 
@@ -128,7 +127,6 @@ class CatalogClient:
         *,
         token: str | None = None,
         object_store_auth: ObjectStoreAuth | None = None,
-        addr: str | None = None,
     ) -> None:
         """
         Connect to a remote Rerun catalog server.
@@ -142,18 +140,8 @@ class CatalogClient:
         object_store_auth:
             Authentication for fetching chunks directly from object storage, see
             [`ObjectStoreAuth`][rerun.experimental.ObjectStoreAuth].
-        addr:
-            Deprecated: Renamed to `url`
 
         """
-
-        if addr is not None:
-            url = addr
-            _send_warning_or_raise(
-                "The `addr` parameter is deprecated in Rerun 0.29, and has been renamed to `url`.",
-                depth_to_user_code=1,
-                warning_type=DeprecationWarning,
-            )
 
         from importlib.metadata import version
         from importlib.util import find_spec
@@ -458,7 +446,7 @@ class CatalogClient:
             Entity path rules such as `/world/**` raise `ValueError`.
             A new dataset has no schema to match them against.
             `None` indexes everything.
-            Only Rerun Hub applies the policy. The OSS server stores it and ignores it.
+            Only Rerun DB applies the policy. Rerun DB Local stores it and ignores it.
             With `exist_ok=True`, an existing dataset keeps its policy.
 
         Raises
@@ -522,7 +510,7 @@ class CatalogClient:
         url
             The URL of the directory for where to store the Lance table. If provided, the table will be stored in a
             globally unique subdirectory. If not provided, the server will use an automatically generated URL based on
-            its configured writable storage. On Rerun Hub, custom table URLs are currently not supported: the request
+            its configured writable storage. On Rerun DB, custom table URLs are currently not supported: the request
             will be rejected unless this parameter is None.
 
         """

@@ -6,10 +6,13 @@ description: Stream Rerun recordings into a PyTorch DataLoader without an export
 
 Train PyTorch models directly from a Rerun server.
 
-The experimental [`dataloader`](https://github.com/rerun-io/rerun/tree/main/rerun_py/rerun_sdk/rerun/experimental/dataloader) module exposes Rerun recordings as iterable or map-style PyTorch datasets, decoding compressed video (`h264`/`h265`/`av1`), images, and scalars on the fly. Random access, multi-worker prefetching, and [DDP](https://docs.pytorch.org/tutorials/beginner/ddp_series_theory.html) partitioning all work out of the box.
+> [!NOTE]
+> The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
 
-> [!WARNING]
-> **Experimental.** The API is provisional and will change between releases. For large-scale training, [Rerun Hub](https://rerun.io) offers a higher-performance backend than the OSS catalog.
+The experimental [`dataloader`](https://ref.rerun.io/docs/python/stable/experimental_dataloader/) module exposes Rerun recordings as iterable or map-style PyTorch datasets, decoding compressed video (`h264`/`h265`/`av1`), images, and scalars on the fly. Random access, multi-worker prefetching, and [DDP](https://docs.pytorch.org/tutorials/beginner/ddp_series_theory.html) partitioning all work out of the box.
+
+> [!NOTE]
+> **Experimental.** The API is provisional and will change between releases.
 
 The full code for this guide lives in [`examples/python/dataloader/`](https://github.com/rerun-io/rerun/tree/main/examples/python/dataloader), which trains a [LeRobot ACT](https://tonyzhaozh.github.io/aloha/) policy from a HuggingFace dataset.
 
@@ -29,13 +32,15 @@ A [vision-language-action policy](https://en.wikipedia.org/wiki/Vision-language-
   <img src="https://rerun.io/blog/data-layer-tax/vla.jpg" alt="A single training sample for a VLA model with camera, task, state, and action columns aligned at the current row">
 </picture>
 
-The dataloader assembles those samples on demand from the per-recording [chunks](../logging-and-ingestion/chunks-and-rrd/chunks.md) in a Rerun [catalog](../query-and-transform/catalog/catalog-object-model.md#catalog), while the PyTorch `DataLoader` drives batching, shuffling, and worker parallelism.
+The dataloader assembles those samples on demand from the per-recording [chunks](../data-model/chunks.md) in a Rerun [catalog](../manage/catalog-object-model.md#catalog), while the PyTorch `DataLoader` drives batching, shuffling, and worker parallelism.
 
 ## How to use it
 
+Install `rerun-sdk[dataloader]` to include the dataloader's dependencies, including PyTorch 2.11 or newer.
+
 ### Register data with a catalog
 
-The dataloader reads from a Rerun catalog, so you must first register [RRDs](../logging-and-ingestion/data-model/recordings.md#storage-formats). Start the OSS server in a separate terminal:
+The dataloader reads from a Rerun catalog, so you must first register [RRDs](../data-model/recordings.md#storage-formats). Start Rerun DB Local in a separate terminal:
 
 ```bash
 rerun server
@@ -59,17 +64,12 @@ snippet: howto/dataloader[describe_sample]
 
 `DataSource` accepts a dataset or a `DatasetSelection` created by filtering it.
 Plain loading uses either directly; a curation is optional.
-For a whole dataset, a filtered view, or a resolved curation created below:
+For a whole dataset, a filtered view, or a curation resolved from that view:
 
-```python
-whole_source = DataSource(dataset)
-view = dataset.filter_segments(source.segments).filter_contents(["/observation/**", "/action/**"])
-view_source = DataSource(view)
-curated_source = DataSource(dataset, curation=curation)
-```
+snippet: howto/dataloader[data_source]
 
-Resolve recording and interval selections with `Curation.from_source` before saving a training manifest.
-Content filters restrict visible fields without narrowing recording-wide ranges and remain loader configuration, alongside `fields`.
+Resolve segment and interval selections with `Curation.from_source` before saving a training manifest.
+Content filters restrict visible fields without narrowing segment-wide ranges and remain loader configuration, alongside `fields`.
 An empty curation produces an empty loader.
 The loader rejects a curation whose dataset, timeline, or timeline type does not match its source and `index`.
 
@@ -82,14 +82,15 @@ The decoder turns that column into a training value:
 
 The dict keys (`"state"`, `"action"`, …) in `fields` become the keys of each sample dict that the dataset yields.
 For timestamp or duration timelines, pass `timeline_sampling=FixedRateSampling(rate_hz=…)` to define the sampling grid.
+Each grid point takes the latest value recorded at or before it.
 For integer timelines, omit `timeline_sampling`.
 The sampling choice must match the timeline type; `shuffle_strategy` controls the order of the resulting samples.
-Dataset construction checks the timeline and requested columns against the source's content-filtered schema without reading recording data.
+Dataset construction checks the timeline and requested columns against the source's content-filtered schema without reading segment data.
 
 #### Action chunks and history via `window`
 
 `Field(window=(offset, …))` returns one value per explicit offset relative to the current index, instead of a single value.
-Integer timelines use integral index-step offsets. Timestamp and duration timelines use seconds, which the dataloader converts to nanoseconds internally; callers never need to match the Arrow timestamp storage unit.
+Integer timelines use integral index-step offsets. Timestamp and duration timelines use seconds.
 
 <picture>
   <img src="https://rerun.io/blog/data-layer-tax/vla-with-history.jpg" alt="Sample with non-uniform history showing the current row plus a windowed slice of preceding rows">
@@ -100,8 +101,6 @@ snippet: howto/dataloader[window]
 The example uses this to feed 50-step action chunks into the ACT policy.
 With `VideoFrameDecoder`, a window returns one decoded frame per explicit offset as a `[T, 3, H, W]` tensor.
 `VideoFrameDecoder(window_storage="view")` collects decoded RGB frames in a common frame buffer and returns views for contiguous windows.
-The decoder fills that buffer as frames are converted to RGB, avoiding a separate stacking allocation for the shared buffer.
-RGB conversion contexts are reused within each thread.
 Overlapping windows share storage, so treat them as read-only until collation.
 For GPU training, `VideoFrameDecoder(output_format="yuv420p", window_storage="view")` instead returns compact YUV planes, shares decoded storage across overlapping windows, and defers RGB conversion until after device transfer.
 With `NumericDecoder`, every resolved numeric-list row in a window must have the same width, producing a `[T, D]` tensor (including `[T, 1]` for a scalar component).
@@ -119,6 +118,33 @@ Buffers are allocated on demand and returned to the pool after the consumer rele
 Pool limits bound cached buffers per worker; retained batches and uncached fallback allocations can use additional memory.
 It works with either dataset style; see the [pooled-batch example](https://github.com/rerun-io/rerun/tree/main/examples/python/dataloader_pooled_batches) for usage and ownership constraints.
 
+Set `packed=True` to combine tensor fields into one shared buffer and use one parent-side pinning copy.
+With worker processes, unpinned batches are `PackedBatch` dictionaries: a `dict` subclass containing the usual tensor fields and nested values.
+When DataLoader performs accelerator pinning, it returns an ordinary dictionary with pinned tensor views.
+PyTorch can disable pinning when no supported accelerator is available, even if `pin_memory=True`.
+With `num_workers=0`, the collator returns an ordinary dictionary without pooling.
+The training loop consumes batches directly in every case:
+
+```python
+from torch.utils.data import DataLoader
+
+from rerun.experimental.dataloader import PooledBatchCollator
+
+loader = DataLoader(
+    dataset,
+    batch_size=32,
+    num_workers=4,
+    multiprocessing_context="spawn",
+    pin_memory=True,
+    collate_fn=PooledBatchCollator(packed=True),
+)
+
+for batch in loader:
+    train_step(batch)
+```
+
+Keep source tensors alive until non-blocking device transfers finish.
+
 #### Video decoding is GOP-aware
 
 A `VideoFrameDecoder` looks like a regular field from the outside, but decoding any one frame of compressed video requires running the codec from the previous keyframe forward through the target frame. The chain of frames the codec has to walk through is bounded by the [GOP](https://en.wikipedia.org/wiki/Group_of_pictures) length:
@@ -132,8 +158,7 @@ snippet: howto/dataloader[video_decoder]
 The dataloader handles this transparently by looking up the prior keyframe, fetching the encoded samples from that keyframe through the requested outputs, and decoding them in order.
 The video stream must include the sibling `VideoStream:is_keyframe` component.
 If your recordings do not have it, run [`rerun rrd optimize`](../reference/cli.md#rerun-rrd-optimize) on them before registering, which derives it from the stream.
-During live loading, keyframe discovery starts near each requested window and expands backward only until it finds the nearest preceding keyframe or reaches the recording's start.
-This supports variable GOP lengths without requiring a scan of each recording's entire history for every fetch.
+Variable GOP lengths are supported.
 If no preceding keyframe exists, the video field is unresolved and live iterable loading applies the same `max_consecutive_skipped_samples` policy as other missing values.
 
 For aligned data with known video keyframes, pass `timeline_sampling=TimeAlignedSampling(keyframe_interval=10)` to the dataset.
@@ -144,7 +169,7 @@ The data must satisfy:
 2. **Dense, zero-based indices.** Every selected field (scalars, state, actions, video) has one value or frame at each index `0, 1, 2, …`, with no gaps or null values.
 3. **Known video keyframes.** Frames `0, K, 2K, …` are valid decode starting points; for `K=10`, frame 27 decodes from frame 20.
 4. **A shared frame-number reference.** The same index refers to the same physical instant across fields.
-   Every selected video and recording uses the same keyframe interval and origin.
+   Every selected video and segment uses the same keyframe interval and origin.
 5. **Integer field-window offsets.** Windows use whole-frame steps, such as `(-2, -1, 0)`.
 
 Validate these properties when preparing the data; the loader does not scan the dataset to check them.
@@ -152,90 +177,42 @@ It checks each computed decode start's `is_keyframe` marker alongside the reques
 A missing or false marker makes that video field unresolved, so live iterable loading skips the sample under the same `max_consecutive_skipped_samples` policy as other missing values.
 The default `timeline_sampling=None` preserves each field's filling behavior and discovers keyframes from the data.
 
+To validate the keyframes of video imported from MP4 with `rerun.experimental.Mp4Reader` and not transcoded, `Mp4Reader.info()` gives the keyframe frame numbers and GOP sizes from the file's metadata, without decoding it.
+
 To avoid CPU RGB conversion and reduce the size of decoded samples, keep video in YUV420 through collation.
 `Yuv420Collator` is an optional convenience for applications whose other fields can use PyTorch's default collation:
 
-```python
-from torch.utils.data import DataLoader
-
-from rerun.experimental.dataloader import Yuv420Collator
-
-loader = DataLoader(dataset, collate_fn=Yuv420Collator(), pin_memory=True)
-
-for batch in loader:
-    batch["video"] = batch["video"].to_rgb("cuda", non_blocking=True)
-```
+snippet: howto/dataloader_performance[yuv_collator]
 
 Applications can instead compose YUV handling into their own collator with `Yuv420Frame.stack`:
 
-```python
-from rerun.experimental.dataloader import Yuv420Frame
-
-
-def collate(samples):
-    return {
-        "video": Yuv420Frame.stack([sample["video"] for sample in samples]),
-        "state": custom_state_collation(samples),
-    }
-
-
-loader = DataLoader(dataset, collate_fn=collate, pin_memory=True)
-
-for batch in loader:
-    batch["video"] = batch["video"].to_rgb("cuda", non_blocking=True)
-```
+snippet: howto/dataloader_performance[custom_collate]
 
 Call `to_rgb` in the training process rather than inside a `DataLoader` worker when converting on CUDA.
 
 ### Train on selected spans
 
-Dataset-level curation chooses recordings; span-level curation chooses intervals within them.
+Dataset-level curation chooses segments; span-level curation chooses intervals within them.
 Resolve either selection into a `Curation` before sampling, then save its Arrow coordinates as the training manifest.
-To curate whole recordings, pass a dataset selection without an annotation table:
+To curate whole segments, pass a dataset selection without an annotation table:
 
-```python
-from rerun.experimental.dataloader import BlockShuffle, DataSource, FixedRateSampling, RerunIterableDataset
-from rerun.experimental.spans import Curation
+snippet: howto/dataloader[curate_recordings]
 
-dataset_entry = source.dataset
-recording_view = dataset_entry.filter_segments(source.segments)
-curation = Curation.from_source(recording_view, index="real_time")
-```
+SQL can select segments through the catalog's DataFusion context.
+For example, if segments have an `episode.success` property:
 
-SQL can select recordings through the catalog's DataFusion context.
-For example, if recordings have an `episode.success` property:
+snippet: howto/dataloader[curate_sql]
 
-```python
-ctx = dataset_entry.catalog.ctx
-ctx.register_view("recordings", dataset_entry.segment_table())
-selected_recordings = ctx.sql('SELECT rerun_segment_id FROM recordings WHERE "property:episode:success"[1] = true')
-recording_view = dataset_entry.filter_segments(selected_recordings)
-curation = Curation.from_source(recording_view, index="real_time")
-```
-
-To combine the recording selection with annotated intervals, pass exported span coordinates or another `Curation` as `spans` to `from_source`; see [Select spans for training](../query-and-transform/dataframes/spans.md#select-spans-for-training).
-The resolved intervals are the intersection of the selected recordings' ranges and the selected spans.
-Without `spans`, the curation contains the selected recordings' full timeline ranges.
+To combine the segment selection with annotated intervals, pass exported span coordinates or another `Curation` as `spans` to `from_source`; see [Select spans for training](spans.md#select-spans-for-training).
+The resolved intervals are the intersection of the selected segments' ranges and the selected spans.
+Without `spans`, the curation contains the selected segments' full timeline ranges.
 
 Save the resolved output, then reload it against the full same dataset without reconstructing the recording-selection view:
 
-```python
-Curation.save(dataset_entry, curation.to_arrow(), tag="training-v1")
-curation = Curation.open(dataset_entry, tag="training-v1")
-source = DataSource(dataset_entry, curation=curation)
+snippet: howto/dataloader[save_curation]
 
-dataset = RerunIterableDataset(
-    source=source,
-    index="real_time",
-    fields=fields,
-    timeline_sampling=FixedRateSampling(rate_hz=30),
-    shuffle_strategy=BlockShuffle(),
-    seed=0,
-)
-```
-
-Resolving a curation reads recording metadata, without fetching or validating training fields.
-Intervals select sample anchor times; field windows may read earlier or later data in the same recording.
+Resolving a curation reads segment metadata, without fetching or validating training fields.
+Intervals select sample anchor times; field windows may read earlier or later data in the same segment.
 Content filters remain loader configuration and are not stored in the manifest.
 Overlapping selections do not duplicate anchors, and video decoding may also read an earlier keyframe.
 For local persistence, use `curation.write_parquet("training.parquet")` and `Curation.from_parquet(dataset_entry, "training.parquet")`.
@@ -298,28 +275,7 @@ Use the DDP `join()` pattern above when consuming the dataset to exhaustion.
 Each Rerun dataset automatically collects cumulative fetch and decode metrics across its `DataLoader` workers.
 Use the standard PyTorch `DataLoader` and read the report from the dataset when needed.
 
-```python
-from rerun.experimental.dataloader import RerunIterableDataset
-
-
-dataset = RerunIterableDataset(
-    source=source,
-    index="frame_index",
-    fields=fields,
-)
-loader = DataLoader(
-    dataset,
-    batch_size=8,
-    num_workers=4,
-    multiprocessing_context="spawn",
-)
-
-for batch in loader:
-    train_step(batch)
-
-if report_metrics:
-    print(dataset.metrics.summary())
-```
+snippet: howto/dataloader_performance[metrics]
 
 `summary()` returns a flat dictionary containing the available cumulative metrics.
 It is an aggregate of completed worker measurements.
@@ -372,14 +328,7 @@ Only `BlockShuffle` accepts a buffer, because it is the only strategy whose fetc
 With `SampleShuffle` the fetch order is already fully random, so re-shuffling it on emission would cost memory without any benefit.
 With `NoShuffle` the buffer would only jumble nearby samples, which typically means reordering within a single segment, nowhere near the cross-segment mixing training needs.
 
-```python
-ds = RerunIterableDataset(
-    source=source,
-    index="frame_index",
-    fields=fields,
-    shuffle_strategy=BlockShuffle(buffer_size=4096),
-)
-```
+snippet: howto/dataloader_performance[block_shuffle]
 
 ### Train
 
@@ -391,13 +340,12 @@ The full [LeRobot ACT example](https://github.com/rerun-io/rerun/tree/main/examp
 
 ## Limitations
 
-The module is **experimental**: expect breaking changes between releases as we iterate on the design.
-
-For large-scale training (hundreds of recordings, multi-node), consider [Rerun Hub](https://rerun.io), which offers a higher-performance backend than the OSS catalog.
+For large-scale training (hundreds of recordings, multi-node), consider [Rerun DB](../rerun-db/overview.md), which offers a higher-performance backend than Rerun DB Local. <!-- TODO(RR-6462): update this Rerun DB description to the new branding -->
 
 ## References
 
 - [LeRobot ACT training example](https://github.com/rerun-io/rerun/tree/main/examples/python/dataloader)
-- [`rerun.experimental.dataloader`](https://github.com/rerun-io/rerun/tree/main/rerun_py/rerun_sdk/rerun/experimental/dataloader) module source
+- [`rerun.experimental.dataloader`](https://ref.rerun.io/docs/python/stable/experimental_dataloader/) API reference
 - [The data layer tax in robot learning](https://rerun.io/blog/data-layer-tax) (figures used in this guide)
 - [Export recordings to LeRobot datasets](lerobot_export.md) (inverse: Rerun → LeRobot dataset)
+- [Comparison with LeRobot](../data-model/lerobot-comparison.md) (how LeRobot datasets map onto the Rerun data model)

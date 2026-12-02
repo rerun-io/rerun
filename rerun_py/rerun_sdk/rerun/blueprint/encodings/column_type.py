@@ -23,11 +23,7 @@ __all__ = ["ColumnType", "ColumnTypeArrayLike", "ColumnTypeBatch", "ColumnTypeLi
 
 @define(init=False)
 class ColumnType:
-    """
-    **Encoding**: Overrides the component a table column's values are shown as.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Encoding**: Overrides the component a table column's values are shown as."""
 
     def __init__(self: Any, *, component: str | None = None, component_type_name: str | None = None) -> None:
         """

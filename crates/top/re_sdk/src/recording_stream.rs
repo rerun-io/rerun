@@ -690,10 +690,7 @@ impl RecordingStreamBuilder {
             application_id,
             recording_id.unwrap_or_else(RecordingId::random),
         );
-        let store_source = store_source.unwrap_or_else(|| StoreSource::RustSdk {
-            rustc_version: env!("RE_BUILD_RUSTC_VERSION").into(),
-            llvm_version: env!("RE_BUILD_LLVM_VERSION").into(),
-        });
+        let store_source = store_source.unwrap_or(StoreSource::RustSdk);
 
         let store_info = StoreInfo::new(store_id, store_source);
 
@@ -1240,7 +1237,7 @@ impl RecordingStream {
     /// The entity path can either be a string
     /// (with special characters escaped, split on unescaped slashes)
     /// or an [`EntityPath`] constructed with [`crate::entity_path`].
-    /// See <https://www.rerun.io/docs/logging-and-ingestion/data-model/entity-path> for more on entity paths.
+    /// See <https://www.rerun.io/docs/data-model/entity-path> for more on entity paths.
     ///
     /// See also: [`Self::log_static`] for logging static data.
     ///
@@ -1281,7 +1278,7 @@ impl RecordingStream {
     /// stream.log("data", &rerun::Points3D::new(points))?;
     /// ```
     ///
-    /// [SDK Micro Batching]: https://www.rerun.io/docs/logging-and-ingestion/sinks-and-modes/micro-batching
+    /// [SDK Micro Batching]: https://www.rerun.io/docs/log/logging-controls#micro-batching
     /// [component bundle]: [`AsComponents`]
     #[inline]
     pub fn log<AS: ?Sized + AsComponents>(
@@ -1346,7 +1343,7 @@ impl RecordingStream {
     ///
     /// See also [`Self::log`].
     ///
-    /// [SDK Micro Batching]: https://www.rerun.io/docs/logging-and-ingestion/sinks-and-modes/micro-batching
+    /// [SDK Micro Batching]: https://www.rerun.io/docs/log/logging-controls#micro-batching
     /// [component bundle]: [`AsComponents`]
     #[inline]
     pub fn log_static<AS: ?Sized + AsComponents>(
@@ -1371,13 +1368,13 @@ impl RecordingStream {
     /// The entity path can either be a string
     /// (with special characters escaped, split on unescaped slashes)
     /// or an [`EntityPath`] constructed with [`crate::entity_path`].
-    /// See <https://www.rerun.io/docs/logging-and-ingestion/data-model/entity-path> for more on entity paths.
+    /// See <https://www.rerun.io/docs/data-model/entity-path> for more on entity paths.
     ///
     /// Internally, the stream will automatically micro-batch multiple log calls to optimize
     /// transport.
     /// See [SDK Micro Batching] for more information.
     ///
-    /// [SDK Micro Batching]: https://www.rerun.io/docs/logging-and-ingestion/sinks-and-modes/micro-batching
+    /// [SDK Micro Batching]: https://www.rerun.io/docs/log/logging-controls#micro-batching
     /// [component bundle]: [`AsComponents`]
     #[inline]
     pub fn log_with_static<AS: ?Sized + AsComponents>(
@@ -1411,13 +1408,13 @@ impl RecordingStream {
     /// The entity path can either be a string
     /// (with special characters escaped, split on unescaped slashes)
     /// or an [`EntityPath`] constructed with [`crate::entity_path`].
-    /// See <https://www.rerun.io/docs/logging-and-ingestion/data-model/entity-path> for more on entity paths.
+    /// See <https://www.rerun.io/docs/data-model/entity-path> for more on entity paths.
     ///
     /// Internally, the stream will automatically micro-batch multiple log calls to optimize
     /// transport.
     /// See [SDK Micro Batching] for more information.
     ///
-    /// [SDK Micro Batching]: https://www.rerun.io/docs/logging-and-ingestion/sinks-and-modes/micro-batching
+    /// [SDK Micro Batching]: https://www.rerun.io/docs/log/logging-controls#micro-batching
     ///
     /// [`SerializedComponentBatch`]: [re_types_core::SerializedComponentBatch]
     pub fn log_serialized_batches(
@@ -1502,7 +1499,7 @@ impl RecordingStream {
     /// This method blocks until either at least one [`re_importer::Importer`] starts
     /// streaming data in or all of them fail.
     ///
-    /// See <https://www.rerun.io/docs/logging-and-ingestion/import/importers/overview> for more information.
+    /// See <https://www.rerun.io/docs/convert/open-any-file#importers> for more information.
     #[cfg(feature = "importers")]
     pub fn log_file_from_path(
         &self,
@@ -1520,7 +1517,7 @@ impl RecordingStream {
     /// This method blocks until either at least one [`re_importer::Importer`] starts
     /// streaming data in or all of them fail.
     ///
-    /// See <https://www.rerun.io/docs/logging-and-ingestion/import/importers/overview> for more information.
+    /// See <https://www.rerun.io/docs/convert/open-any-file#importers> for more information.
     #[cfg(feature = "importers")]
     pub fn log_file_from_contents(
         &self,
@@ -2402,7 +2399,6 @@ impl RecordingStream {
     /// See [`Self::set_sink`] for more information.
     ///
     /// If a blueprint was provided, it will be stored first in the file.
-    /// Blueprints are currently an experimental part of the Rust SDK.
     pub fn save_opts(
         &self,
         path: impl Into<std::path::PathBuf>,
@@ -2441,7 +2437,6 @@ impl RecordingStream {
     /// See [`Self::set_sink`] for more information.
     ///
     /// If a blueprint was provided, it will be stored first in the file.
-    /// Blueprints are currently an experimental part of the Rust SDK.
     pub fn stdout_opts(&self) -> Result<(), crate::sink::FileSinkError> {
         if forced_sink_path().is_some() {
             re_log::debug!("Ignored setting new file since {ENV_FORCE_SAVE} is set");

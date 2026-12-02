@@ -5,7 +5,7 @@ pub struct ViewerControlRequest {
     /// Which operation to perform. A request with no `kind` set is `INVALID_ARGUMENT`.
     #[prost(
         oneof = "viewer_control_request::Kind",
-        tags = "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, 18, 19, 20, 15, 21, 22, 23, 24"
+        tags = "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, 18, 19, 20, 15, 21, 22, 23, 24, 25, 26"
     )]
     pub kind: ::core::option::Option<viewer_control_request::Kind>,
 }
@@ -139,7 +139,7 @@ pub mod viewer_control_request {
         /// A recording's blueprint has the layout, views, their properties and overrides. A table's
         /// blueprint only has what it sets, such as row filters, the layout, and column settings.
         /// `GetTableSchema` names all columns of a table.
-        /// See <https://rerun.io/docs/viewer/blueprints.>
+        /// See <https://rerun.io/docs/visualize/inspect-recordings#recording-layout-and-blueprints.>
         ///
         /// Set at most one of `recording` and `table`, such as `{"recording": {}}` or
         /// `{"table": {"table_url": "…"}}`. With neither it reads the blueprint of what is on screen:
@@ -274,7 +274,7 @@ pub mod viewer_control_request {
         /// a frame, and Transform3D connects child and parent frames independently of entity paths.
         /// Parents can change over time; pinholes connect 3D and 2D spaces. This graph excludes
         /// per-instance poses and view-specific blueprint overrides; it is not the rendering result.
-        /// See <https://rerun.io/docs/logging-and-ingestion/data-model/transforms.>
+        /// See <https://rerun.io/docs/data-model/transforms.>
         ///
         /// Choose the representation before diagnosing connectivity:
         /// 1. First query with frame_filter = FRAME_FILTER_NAMED and edge_filter = EDGE_FILTER_ALL.
@@ -302,6 +302,9 @@ pub mod viewer_control_request {
         /// there are multiple disconnected trees with named frames.
         /// Inspect potential roots to use as target frames and use your structured question tool to
         /// clarify with the user if there are ambiguities.
+        ///
+        /// The `Transforms` view shows this graph visually. If the blueprint has none yet,
+        /// recommend that the user adds one for visual debugging.
         #[prost(message, tag = "15")]
         GetTransformGraph(super::GetTransformGraphRequest),
         /// Describe the assets of a dataset on a server: the entities of each asset and the components
@@ -310,7 +313,7 @@ pub mod viewer_control_request {
         /// An asset holds static data shared by the dataset's segments, such as a robot's meshes. The
         /// viewer shows it as part of every segment it applies to, so an entity missing from
         /// `GetDatasetSchema` may be in an asset. See
-        /// <<https://rerun.io/docs/query-and-transform/catalog/catalog-object-model#assets>.>
+        /// <<https://rerun.io/docs/manage/catalog-object-model#assets>.>
         ///
         /// Only assets the server is done registering are described.
         ///
@@ -336,6 +339,18 @@ pub mod viewer_control_request {
         /// already on screen (`GetState`). No recording needs to be open.
         #[prost(message, tag = "24")]
         ListViewTypes(super::ListViewTypesRequest),
+        /// Read the viewer's app settings as a JSON object, e.g. memory limit and video decoding.
+        ///
+        /// Pass parts of it to `set_settings` to change them.
+        #[prost(message, tag = "25")]
+        GetSettings(super::GetSettingsRequest),
+        /// Change some of the viewer's app settings.
+        ///
+        /// The viewer saves them, so they outlive this session.
+        /// Call `get_settings` first to see the names and current values.
+        /// The FFmpeg path and the cache directory are read-only.
+        #[prost(message, tag = "26")]
+        SetSettings(super::SetSettingsRequest),
     }
 }
 impl ::prost::Name for ViewerControlRequest {
@@ -354,7 +369,7 @@ pub struct ViewerControlResponse {
     /// Always the same variant as the request's `kind`.
     #[prost(
         oneof = "viewer_control_response::Kind",
-        tags = "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, 18, 19, 20, 15, 21, 22, 23, 24"
+        tags = "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, 18, 19, 20, 15, 21, 22, 23, 24, 25, 26"
     )]
     pub kind: ::core::option::Option<viewer_control_response::Kind>,
 }
@@ -432,6 +447,12 @@ pub mod viewer_control_response {
         /// Result of `list_view_types`.
         #[prost(message, tag = "24")]
         ListViewTypes(super::ListViewTypesResponse),
+        /// Result of `get_settings`.
+        #[prost(message, tag = "25")]
+        GetSettings(super::GetSettingsResponse),
+        /// Result of `set_settings`.
+        #[prost(message, tag = "26")]
+        SetSettings(super::SetSettingsResponse),
     }
 }
 impl ::prost::Name for ViewerControlResponse {
@@ -1359,6 +1380,76 @@ impl ::prost::Name for Uuid {
         "/rerun.viewer_control.v1alpha1.Uuid".into()
     }
 }
+/// Request for `GetSettings`.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetSettingsRequest {}
+impl ::prost::Name for GetSettingsRequest {
+    const NAME: &'static str = "GetSettingsRequest";
+    const PACKAGE: &'static str = "rerun.viewer_control.v1alpha1";
+    fn full_name() -> ::prost::alloc::string::String {
+        "rerun.viewer_control.v1alpha1.GetSettingsRequest".into()
+    }
+    fn type_url() -> ::prost::alloc::string::String {
+        "/rerun.viewer_control.v1alpha1.GetSettingsRequest".into()
+    }
+}
+/// Response for `GetSettings`.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetSettingsResponse {
+    /// All settings, as a JSON object.
+    ///
+    /// Secrets, such as access tokens, are left out.
+    #[prost(string, tag = "1")]
+    pub settings_json: ::prost::alloc::string::String,
+}
+impl ::prost::Name for GetSettingsResponse {
+    const NAME: &'static str = "GetSettingsResponse";
+    const PACKAGE: &'static str = "rerun.viewer_control.v1alpha1";
+    fn full_name() -> ::prost::alloc::string::String {
+        "rerun.viewer_control.v1alpha1.GetSettingsResponse".into()
+    }
+    fn type_url() -> ::prost::alloc::string::String {
+        "/rerun.viewer_control.v1alpha1.GetSettingsResponse".into()
+    }
+}
+/// Request for `SetSettings`.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetSettingsRequest {
+    /// The settings to change, as a JSON object with the same shape as `GetSettingsResponse`.
+    ///
+    /// Keys that are left out keep their value, also in nested objects.
+    /// Unknown keys, values of the wrong type, secrets, changes to read-only settings, and lowering
+    /// the memory limit below 128 MiB are `INVALID_ARGUMENT`, and then nothing changes.
+    #[prost(string, tag = "1")]
+    pub settings_json: ::prost::alloc::string::String,
+}
+impl ::prost::Name for SetSettingsRequest {
+    const NAME: &'static str = "SetSettingsRequest";
+    const PACKAGE: &'static str = "rerun.viewer_control.v1alpha1";
+    fn full_name() -> ::prost::alloc::string::String {
+        "rerun.viewer_control.v1alpha1.SetSettingsRequest".into()
+    }
+    fn type_url() -> ::prost::alloc::string::String {
+        "/rerun.viewer_control.v1alpha1.SetSettingsRequest".into()
+    }
+}
+/// Response for `SetSettings`.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct SetSettingsResponse {
+    /// All settings after the change, as `GetSettingsResponse` reports them.
+    #[prost(string, tag = "1")]
+    pub settings_json: ::prost::alloc::string::String,
+}
+impl ::prost::Name for SetSettingsResponse {
+    const NAME: &'static str = "SetSettingsResponse";
+    const PACKAGE: &'static str = "rerun.viewer_control.v1alpha1";
+    fn full_name() -> ::prost::alloc::string::String {
+        "rerun.viewer_control.v1alpha1.SetSettingsResponse".into()
+    }
+    fn type_url() -> ::prost::alloc::string::String {
+        "/rerun.viewer_control.v1alpha1.SetSettingsResponse".into()
+    }
+}
 /// Request for `GetSelection`.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct GetSelectionRequest {}
@@ -1545,7 +1636,7 @@ impl ::prost::Name for GetStateRequest {
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct GetStateResponse {
     /// What the viewer is showing, as `get_location` reports it. Empty if that has no location.
-    /// See <<https://rerun.io/docs/viewer/extend/urls>> for the syntax.
+    /// See <<https://rerun.io/docs/visualize/extend#viewer-urls>> for the syntax.
     #[prost(string, tag = "1")]
     pub location: ::prost::alloc::string::String,
     /// The active recording, if any, as `{kind}:{application_id}:{recording_id}`.
@@ -1556,8 +1647,8 @@ pub struct GetStateResponse {
     pub recordings: ::prost::alloc::vec::Vec<ViewerRecording>,
     /// Origin of the catalog server the viewer hosts, e.g. `rerun+<http://127.0.0.1:9876`.>
     ///
-    /// Clients (notably `re_rerun_mcp`) hand this to the Python `CatalogClient` to read the data
-    /// behind the open recordings, which this service deliberately does not serve itself.
+    /// Clients read the data behind the open recordings from it, e.g. `re_rerun_mcp`'s catalog
+    /// tools or the Python `CatalogClient`, since this service deliberately does not serve it.
     /// Unset if the viewer has no catalog, which on native is only the case before it starts up.
     #[prost(string, optional, tag = "4")]
     pub catalog_url: ::core::option::Option<::prost::alloc::string::String>,
@@ -1588,6 +1679,12 @@ pub struct GetStateResponse {
     /// that name to a URL it can pass to `Open`.
     #[prost(message, repeated, tag = "8")]
     pub servers: ::prost::alloc::vec::Vec<ViewerServer>,
+    /// Identifies this running viewer: unique, and new on every start.
+    ///
+    /// A client started for one viewer compares it with the id it was given, so that it never
+    /// drives another viewer that happens to listen on the address it dials.
+    #[prost(string, optional, tag = "9")]
+    pub viewer_id: ::core::option::Option<::prost::alloc::string::String>,
 }
 impl ::prost::Name for GetStateResponse {
     const NAME: &'static str = "GetStateResponse";
@@ -1738,7 +1835,7 @@ pub struct ViewerRecording {
     /// The recording's current time cursor.
     #[prost(message, optional, tag = "3")]
     pub current_time: ::core::option::Option<TimeCursor>,
-    /// The location that shows this recording, for `set_location`. See <<https://rerun.io/docs/viewer/extend/urls>> for the syntax.
+    /// The location that shows this recording, for `set_location`. See <<https://rerun.io/docs/visualize/extend#viewer-urls>> for the syntax.
     #[prost(string, tag = "4")]
     pub location: ::prost::alloc::string::String,
     /// Whether the time cursor is paused, playing, or following the latest data.
@@ -1786,7 +1883,7 @@ impl ::prost::Name for ViewerTimeline {
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct HighlightRectRequest {
     /// The rectangle to outline, in logical points from the top-left corner of the viewer — the
-    /// same coordinate frame `get_widget` reports a widget's `bounds` in, so those bounds can be
+    /// same coordinate frame `ui_get_widget` reports a widget's `bounds` in, so those bounds can be
     /// passed straight through.
     ///
     /// Omit it to dismiss the current highlight instead.
@@ -1809,7 +1906,7 @@ impl ::prost::Name for HighlightRectRequest {
 /// A rectangle on the viewer's screen.
 ///
 /// In logical points from the top-left corner of the viewer window — the same coordinate frame
-/// `get_widget` reports a widget's `bounds` in, so those can be passed straight through.
+/// `ui_get_widget` reports a widget's `bounds` in, so those can be passed straight through.
 #[derive(Clone, Copy, PartialEq, ::prost::Message)]
 pub struct ScreenRect {
     /// Distance from the left edge of the viewer to the left edge of the rectangle.
@@ -2124,11 +2221,12 @@ pub mod set_blueprint_request {
         ///
         /// The entity paths and archetypes of a table blueprint are described by
         /// `rerun.blueprint.archetypes.TableBlueprint` in the Python SDK and in
-        /// <<https://rerun.io/docs/viewer/blueprints/configure-table-blueprints>.>
+        /// <<https://rerun.io/docs/visualize/browse-datasets#configure-table-layouts-and-segment-previews>.>
         ///
         /// `TableBlueprint` at `/table` has these fields:
         /// * `layout`: `Table` or `Cards`. When unset, cards show if `/table/layouts/cards` has a
-        ///    `CardLayout`, and the table shows otherwise. `Cards` without a `CardLayout` shows the table.
+        ///    `CardLayout`, and the table shows otherwise. `Cards` without a `CardLayout` shows the table,
+        ///    except in a dataset's segment table, where it shows a screen to set up the cards.
         /// * `column_display_mode`: how column names show, `Compact`, `Component` or `Full`.
         ///    Defaults to `Compact`.
         /// * `filters`: SQL row filters, described below.
@@ -2321,7 +2419,7 @@ impl ::prost::Name for GetLocationRequest {
 /// Response for `GetLocation`.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct GetLocationResponse {
-    /// What the viewer is showing. See <<https://rerun.io/docs/viewer/extend/urls>> for the syntax.
+    /// What the viewer is showing. See <<https://rerun.io/docs/visualize/extend#viewer-urls>> for the syntax.
     #[prost(string, tag = "1")]
     pub location: ::prost::alloc::string::String,
 }
@@ -2366,7 +2464,7 @@ impl ::prost::Name for SetLocationResponse {
     }
 }
 /// Request for `SubmitFeedback`.
-#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, ::prost::Message)]
 pub struct SubmitFeedbackRequest {
     /// One or two sentences: what you tried to do, and what the tool, doc, or API did wrong or lacked.
     #[prost(string, tag = "1")]
@@ -2375,8 +2473,9 @@ pub struct SubmitFeedbackRequest {
     #[prost(enumeration = "FeedbackCategory", tag = "2")]
     pub category: i32,
     /// The tool, command, or API that let you down, e.g. `viewer_set_blueprint` or `rr.log`.
-    #[prost(string, optional, tag = "3")]
-    pub surface: ::core::option::Option<::prost::alloc::string::String>,
+    /// 1 to 64 characters: letters, digits, `_`, `.`, `:`, and `-`.
+    #[prost(string, tag = "3")]
+    pub surface: ::prost::alloc::string::String,
     /// More detail: the error message, what you expected instead, and how you worked around it.
     #[prost(string, optional, tag = "4")]
     pub summary: ::core::option::Option<::prost::alloc::string::String>,
@@ -2386,6 +2485,15 @@ pub struct SubmitFeedbackRequest {
     /// How much the problem got in your way.
     #[prost(enumeration = "FeedbackSeverity", tag = "6")]
     pub severity: i32,
+    /// How often the problem happens when you try again.
+    #[prost(enumeration = "FeedbackReproducibility", optional, tag = "7")]
+    pub reproducibility: ::core::option::Option<i32>,
+    /// What kind of thing `surface` names.
+    #[prost(enumeration = "FeedbackSurfaceKind", optional, tag = "8")]
+    pub kind: ::core::option::Option<i32>,
+    /// How sure you are of this report, from 0 to 1.
+    #[prost(double, optional, tag = "9")]
+    pub confidence: ::core::option::Option<f64>,
 }
 impl ::prost::Name for SubmitFeedbackRequest {
     const NAME: &'static str = "SubmitFeedbackRequest";
@@ -2570,6 +2678,93 @@ impl FeedbackSeverity {
         }
     }
 }
+/// How often the problem of a `SubmitFeedback` happens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum FeedbackReproducibility {
+    /// Not said.
+    Unspecified = 0,
+    /// It happens every time you try.
+    Always = 1,
+    /// It happens on some tries, and you know what makes it happen.
+    Sometimes = 2,
+    /// It happens on some tries, and you do not know why.
+    Intermittent = 3,
+    /// It happened once, or you did not try again.
+    Once = 4,
+}
+impl FeedbackReproducibility {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "FEEDBACK_REPRODUCIBILITY_UNSPECIFIED",
+            Self::Always => "FEEDBACK_REPRODUCIBILITY_ALWAYS",
+            Self::Sometimes => "FEEDBACK_REPRODUCIBILITY_SOMETIMES",
+            Self::Intermittent => "FEEDBACK_REPRODUCIBILITY_INTERMITTENT",
+            Self::Once => "FEEDBACK_REPRODUCIBILITY_ONCE",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "FEEDBACK_REPRODUCIBILITY_UNSPECIFIED" => Some(Self::Unspecified),
+            "FEEDBACK_REPRODUCIBILITY_ALWAYS" => Some(Self::Always),
+            "FEEDBACK_REPRODUCIBILITY_SOMETIMES" => Some(Self::Sometimes),
+            "FEEDBACK_REPRODUCIBILITY_INTERMITTENT" => Some(Self::Intermittent),
+            "FEEDBACK_REPRODUCIBILITY_ONCE" => Some(Self::Once),
+            _ => None,
+        }
+    }
+}
+/// What kind of thing the `surface` of a `SubmitFeedback` names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum FeedbackSurfaceKind {
+    /// Not said.
+    Unspecified = 0,
+    /// A gRPC or HTTP endpoint, or an MCP tool, e.g. `viewer_set_blueprint`.
+    ApiEndpoint = 1,
+    /// An example or a skill, e.g. `rerun-catalog-queries`.
+    /// For wrong docs about an API, name the API instead.
+    DocsPage = 2,
+    /// A command of the `rerun` CLI, e.g. `rerun rrd split`.
+    CliCommand = 3,
+    /// A function or method of a Rerun SDK, e.g. `rr.log`.
+    SdkMethod = 4,
+    /// Anything else.
+    Other = 5,
+}
+impl FeedbackSurfaceKind {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "FEEDBACK_SURFACE_KIND_UNSPECIFIED",
+            Self::ApiEndpoint => "FEEDBACK_SURFACE_KIND_API_ENDPOINT",
+            Self::DocsPage => "FEEDBACK_SURFACE_KIND_DOCS_PAGE",
+            Self::CliCommand => "FEEDBACK_SURFACE_KIND_CLI_COMMAND",
+            Self::SdkMethod => "FEEDBACK_SURFACE_KIND_SDK_METHOD",
+            Self::Other => "FEEDBACK_SURFACE_KIND_OTHER",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "FEEDBACK_SURFACE_KIND_UNSPECIFIED" => Some(Self::Unspecified),
+            "FEEDBACK_SURFACE_KIND_API_ENDPOINT" => Some(Self::ApiEndpoint),
+            "FEEDBACK_SURFACE_KIND_DOCS_PAGE" => Some(Self::DocsPage),
+            "FEEDBACK_SURFACE_KIND_CLI_COMMAND" => Some(Self::CliCommand),
+            "FEEDBACK_SURFACE_KIND_SDK_METHOD" => Some(Self::SdkMethod),
+            "FEEDBACK_SURFACE_KIND_OTHER" => Some(Self::Other),
+            _ => None,
+        }
+    }
+}
 /// Generated client implementations.
 pub mod viewer_control_service_client {
     #![allow(
@@ -2689,8 +2884,9 @@ pub mod viewer_control_service_client {
         }
         /// One `egui_inspection` request/response exchange, driving the viewer's widgets directly.
         ///
-        /// The bodies are opaque to this service: `egui_mcp`'s UI tools (`click`, `widget_tree`,
-        /// `screenshot`, …) encode them, and the viewer's `egui_inspection` plugin services them.
+        /// The bodies are opaque to this service: the UI tools of `egui_inspection_tools` (`ui_click`,
+        /// `ui_widget_tree`, `ui_screenshot`, …) encode them, and the viewer's `egui_inspection` plugin
+        /// services them.
         pub async fn egui_inspect(
             &mut self,
             request: impl tonic::IntoRequest<super::EguiInspectRequest>,
@@ -2735,8 +2931,9 @@ pub mod viewer_control_service_server {
         ) -> std::result::Result<tonic::Response<super::ViewerControlResponse>, tonic::Status>;
         /// One `egui_inspection` request/response exchange, driving the viewer's widgets directly.
         ///
-        /// The bodies are opaque to this service: `egui_mcp`'s UI tools (`click`, `widget_tree`,
-        /// `screenshot`, …) encode them, and the viewer's `egui_inspection` plugin services them.
+        /// The bodies are opaque to this service: the UI tools of `egui_inspection_tools` (`ui_click`,
+        /// `ui_widget_tree`, `ui_screenshot`, …) encode them, and the viewer's `egui_inspection` plugin
+        /// services them.
         async fn egui_inspect(
             &self,
             request: tonic::Request<super::EguiInspectRequest>,

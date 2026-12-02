@@ -12,9 +12,6 @@
 
 namespace rerun::blueprint::components {
     /// **Component**: The column and direction a table's rows are sorted by.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct SortBy {
         rerun::blueprint::encodings::SortBy sort_by;
 

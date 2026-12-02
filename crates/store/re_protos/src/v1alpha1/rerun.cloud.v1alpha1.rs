@@ -110,6 +110,7 @@ pub struct ClientMeta {
     /// * 0, `baseline`: also when `ClientMeta` is unset.
     /// * 1, `manifest_key_store_id`.
     /// * 2, `chunk_segment_from_request`.
+    /// * 3, `register_store_id`.
     #[prost(uint32, tag = "1")]
     pub protocol_level: u32,
 }
@@ -156,6 +157,19 @@ pub struct WhoAmIResponse {
     /// anyway rather than treat everything as unsupported.
     #[prost(message, optional, tag = "4")]
     pub capabilities: ::core::option::Option<ServerCapabilities>,
+    /// Set when the server still serves the calling client's version, but will stop doing so.
+    ///
+    /// Unset when the client is not deprecated, and by a server that deprecates no version.
+    /// The server decides from the version the client reports: a client only has to tell its
+    /// user when the field is set.
+    #[prost(message, optional, tag = "5")]
+    pub client_deprecation: ::core::option::Option<ClientDeprecation>,
+    /// The protocol level this server implements: see `ClientMeta.protocol_level`.
+    ///
+    /// 0 from a server that predates this field. A client must not rely on the server part of a
+    /// level above the one advertised here.
+    #[prost(uint32, tag = "6")]
+    pub protocol_level: u32,
 }
 impl ::prost::Name for WhoAmIResponse {
     const NAME: &'static str = "WhoAmIResponse";
@@ -165,6 +179,26 @@ impl ::prost::Name for WhoAmIResponse {
     }
     fn type_url() -> ::prost::alloc::string::String {
         "/rerun.cloud.v1alpha1.WhoAmIResponse".into()
+    }
+}
+/// Tells a client that the server will stop serving its version.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ClientDeprecation {
+    /// The oldest client version that is not deprecated.
+    ///
+    /// Unset when the server names none: the client is deprecated all the same.
+    #[prost(message, optional, tag = "1")]
+    pub min_non_deprecated_version:
+        ::core::option::Option<super::super::common::v1alpha1::SemanticVersion>,
+}
+impl ::prost::Name for ClientDeprecation {
+    const NAME: &'static str = "ClientDeprecation";
+    const PACKAGE: &'static str = "rerun.cloud.v1alpha1";
+    fn full_name() -> ::prost::alloc::string::String {
+        "rerun.cloud.v1alpha1.ClientDeprecation".into()
+    }
+    fn type_url() -> ::prost::alloc::string::String {
+        "/rerun.cloud.v1alpha1.ClientDeprecation".into()
     }
 }
 /// Request for `DoBandwidthTest`.
@@ -745,9 +779,19 @@ pub struct DataSource {
     ///
     /// When unset, the first store of the dataset's kind (recording or blueprint) in the source is
     /// registered.
+    /// When set, it must be a store of the dataset's kind, or the request fails with
+    /// INVALID_ARGUMENT.
+    /// It must also be a store that the source holds data for. A server may accept the request
+    /// without reading the source: a source that is missing, cannot be read, or holds no data for
+    /// the store then fails the task that registers it, instead of the request.
     /// Must be unset when `prefix` is true.
     ///
-    /// TODO(RR-6283): not yet implemented, returns UNIMPLEMENTED when set.
+    /// Clients must only set it for a server at protocol level 3, `register_store_id`, or above: see
+    /// `WhoAmIResponse.protocol_level`. A server below that level returns UNIMPLEMENTED or, when it
+    /// predates this field, ignores it.
+    ///
+    /// On Rerun DB, setting it raises the protocol level that the dataset requires of its clients:
+    /// see `DatasetEntry.required_client_protocol_level`.
     #[prost(message, optional, tag = "8")]
     pub store_id: ::core::option::Option<super::super::common::v1alpha1::StoreId>,
     /// The segment to register this data source as.
@@ -757,6 +801,9 @@ pub struct DataSource {
     ///
     /// Servers that predate this field ignore it, so clients must only set it when the server
     /// advertises the `catalog:write:segment_id_override` capability.
+    ///
+    /// Setting it raises the protocol level that the dataset requires of its clients: see
+    /// `DatasetEntry.required_client_protocol_level`.
     #[prost(message, optional, tag = "9")]
     pub segment_id: ::core::option::Option<super::super::common::v1alpha1::SegmentId>,
 }
@@ -1167,7 +1214,7 @@ pub struct ScanDatasetManifestResponse {
     /// [`ScanDatasetManifestDataframe`](crate::cloud::v1alpha1::ext::ScanDatasetManifestDataframe).
     ///
     /// Per-timeline `{timeline}:start` / `{timeline}:end` columns hold the index range of each row's layer.
-    /// Servers older than Rerun 0.42 / Rerun Hub 0.20 don't send them.
+    /// Servers older than Rerun 0.42 / Rerun DB 0.20 don't send them.
     /// A null means the layer has no data on that timeline.
     #[prost(message, optional, tag = "1")]
     pub data: ::core::option::Option<super::super::common::v1alpha1::DataframePart>,
@@ -3154,6 +3201,15 @@ pub struct DatasetEntry {
     ///
     /// The server raises it when the dataset comes to hold data that clients below that level
     /// misread, and never lowers it. 0 means every client can read the dataset.
+    ///
+    /// What raises it, even when the registration then fails once its sources are read:
+    ///
+    /// * To 1, `manifest_key_store_id`, on Rerun DB: a registration that sets `DataSource.store_id`.
+    ///    The store may share its recording id with another store of its source.
+    /// * To 2, `chunk_segment_from_request`: a registration that sets `DataSource.segment_id`. The
+    ///    segment id may differ from the recording id of its store.
+    ///
+    /// Both levels need Rerun 0.44, so either one makes the dataset refuse older SDKs and Viewers.
     #[prost(uint32, tag = "5")]
     pub required_client_protocol_level: u32,
 }
@@ -3780,7 +3836,9 @@ pub mod rerun_cloud_service_client {
     /// old clients, and both unset fails with `INVALID_ARGUMENT` (a gRPC status code). If both are set
     /// but disagree, the call fails with `INVALID_ARGUMENT` naming the two ids, rather than silently
     /// picking one. `x-rerun-entry-name-bin` is never resolved on these endpoints.
-    /// OSS servers older than 0.37 ignore the header on these endpoints and only read the body field.
+    /// Rerun DB Local versions older than 0.37 ignore the header on these endpoints and only read the body field.
+    ///
+    /// Every RPC sets `idempotency_level`, which tells clients whether it is safe to call more than once.
     #[derive(Debug, Clone)]
     pub struct RerunCloudServiceClient<T> {
         inner: tonic::client::Grpc<T>,
@@ -3952,7 +4010,7 @@ pub mod rerun_cloud_service_client {
         ///
         /// Servers may not support this at all: a server without event support returns
         /// `UNIMPLEMENTED`, and clients must treat that as permanent rather than retrying.
-        /// Rerun Hub currently returns `UNIMPLEMENTED` (RR-4859).
+        /// Rerun DB currently returns `UNIMPLEMENTED` (RR-4859).
         pub async fn watch_events(
             &mut self,
             request: impl tonic::IntoRequest<super::WatchEventsRequest>,
@@ -3998,8 +4056,8 @@ pub mod rerun_cloud_service_client {
         ///
         /// Deleting a dataset or table also deletes the blueprint and asset datasets it owns, and
         /// frees its name for immediate reuse. Whether the underlying data is removed right away is
-        /// server-defined: Rerun Hub soft-deletes and reclaims storage in a later
-        /// garbage-collection pass, while the OSS server deletes synchronously.
+        /// server-defined: Rerun DB soft-deletes and reclaims storage in a later
+        /// garbage-collection pass, while Rerun DB Local deletes synchronously.
         ///
         /// The entry is identified by the `x-rerun-entry-id` header, falling back to the deprecated
         /// body `id` field (see the `Headers` section at the top of this file).
@@ -4078,8 +4136,8 @@ pub mod rerun_cloud_service_client {
         /// Create a new table entry with the given schema.
         ///
         /// Backed by a fresh Lance table at a server-chosen URL. Naming your own storage URL via
-        /// `provider_details` is not supported on Rerun Hub (`UNIMPLEMENTED`); the OSS
-        /// server honors it. Fails with `FAILED_PRECONDITION` if the server has no table storage
+        /// `provider_details` is not supported on Rerun DB (`UNIMPLEMENTED`); Rerun DB
+        /// Local honors it. Fails with `FAILED_PRECONDITION` if the server has no table storage
         /// configured, and with `ALREADY_EXISTS` if an entry with the same name already exists.
         ///
         /// Use `RegisterTable` instead to adopt a table that already exists.
@@ -5026,7 +5084,7 @@ pub mod rerun_cloud_service_server {
         ///
         /// Servers may not support this at all: a server without event support returns
         /// `UNIMPLEMENTED`, and clients must treat that as permanent rather than retrying.
-        /// Rerun Hub currently returns `UNIMPLEMENTED` (RR-4859).
+        /// Rerun DB currently returns `UNIMPLEMENTED` (RR-4859).
         async fn watch_events(
             &self,
             request: tonic::Request<super::WatchEventsRequest>,
@@ -5040,8 +5098,8 @@ pub mod rerun_cloud_service_server {
         ///
         /// Deleting a dataset or table also deletes the blueprint and asset datasets it owns, and
         /// frees its name for immediate reuse. Whether the underlying data is removed right away is
-        /// server-defined: Rerun Hub soft-deletes and reclaims storage in a later
-        /// garbage-collection pass, while the OSS server deletes synchronously.
+        /// server-defined: Rerun DB soft-deletes and reclaims storage in a later
+        /// garbage-collection pass, while Rerun DB Local deletes synchronously.
         ///
         /// The entry is identified by the `x-rerun-entry-id` header, falling back to the deprecated
         /// body `id` field (see the `Headers` section at the top of this file).
@@ -5075,8 +5133,8 @@ pub mod rerun_cloud_service_server {
         /// Create a new table entry with the given schema.
         ///
         /// Backed by a fresh Lance table at a server-chosen URL. Naming your own storage URL via
-        /// `provider_details` is not supported on Rerun Hub (`UNIMPLEMENTED`); the OSS
-        /// server honors it. Fails with `FAILED_PRECONDITION` if the server has no table storage
+        /// `provider_details` is not supported on Rerun DB (`UNIMPLEMENTED`); Rerun DB
+        /// Local honors it. Fails with `FAILED_PRECONDITION` if the server has no table storage
         /// configured, and with `ALREADY_EXISTS` if an entry with the same name already exists.
         ///
         /// Use `RegisterTable` instead to adopt a table that already exists.
@@ -5488,7 +5546,9 @@ pub mod rerun_cloud_service_server {
     /// old clients, and both unset fails with `INVALID_ARGUMENT` (a gRPC status code). If both are set
     /// but disagree, the call fails with `INVALID_ARGUMENT` naming the two ids, rather than silently
     /// picking one. `x-rerun-entry-name-bin` is never resolved on these endpoints.
-    /// OSS servers older than 0.37 ignore the header on these endpoints and only read the body field.
+    /// Rerun DB Local versions older than 0.37 ignore the header on these endpoints and only read the body field.
+    ///
+    /// Every RPC sets `idempotency_level`, which tells clients whether it is safe to call more than once.
     #[derive(Debug)]
     pub struct RerunCloudServiceServer<T> {
         inner: Arc<T>,

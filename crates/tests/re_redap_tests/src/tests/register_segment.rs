@@ -246,8 +246,8 @@ pub async fn register_and_scan_simple_dataset_with_properties(service: impl Reru
 /// properties.
 ///
 /// Note: this is not great. We should probably use the "regular" Rerun way for that (aka row id
-/// timestamp). But this is not how Rerun Hub is currently working, and consistency is better than
-/// correctness for the OSS server.
+/// timestamp). But this is not how Rerun DB is currently working, and consistency is better than
+/// correctness for Rerun DB Local.
 pub async fn register_and_scan_simple_dataset_with_properties_out_of_order(
     service: impl RerunCloudService,
 ) {

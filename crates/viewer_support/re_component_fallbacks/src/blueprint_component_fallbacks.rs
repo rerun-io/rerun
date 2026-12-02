@@ -29,6 +29,10 @@ pub fn archetype_field_fallbacks(registry: &mut FallbackProviderRegistry) {
         blueprint::archetypes::ViewBlueprint::descriptor_titlebar().component,
         |_| blueprint::components::Enabled::from(true),
     );
+    registry.register_component_fallback_provider(
+        blueprint::archetypes::ViewBlueprint::descriptor_tooltips().component,
+        |_| blueprint::components::Enabled::from(true),
+    );
 
     // GraphBackground
     registry.register_component_fallback_provider(

@@ -3,8 +3,9 @@ use egui::{NumExt as _, WidgetText};
 use egui::{emath::OrderedFloat, epaint::text::ByteRangeExt as _, text::ByteRange};
 use re_format::format_f32;
 use re_math::BoundingBox;
+use re_sdk_types::blueprint::archetypes::SpatialInformation;
 use re_sdk_types::blueprint::components::VisualBounds2D;
-use re_sdk_types::components::Radius;
+use re_sdk_types::components::{Radius, ViewCoordinates};
 use re_sdk_types::image::ImageKind;
 use re_ui::UiExt as _;
 use re_viewer_context::{HoverHighlight, ImageInfo, SelectionHighlight, ViewHighlights, ViewState};
@@ -80,6 +81,9 @@ pub struct SpatialViewState {
 pub struct ScreenSpace2D {
     /// Physical pixels per scene unit.
     pub pixels_per_scene_unit: f32,
+
+    /// Size of the view in ui points.
+    pub viewport_size: egui::Vec2,
 
     /// The part of the scene that was visible.
     pub visible_scene_rect: egui::Rect,
@@ -259,11 +263,10 @@ pub fn create_labels(
             let format = egui::TextFormat::simple(font_id, text_color);
             parent_ui.fonts_mut(|fonts| {
                 fonts.layout_job(egui::text::LayoutJob {
-                    sections: vec![egui::text::LayoutSection {
-                        leading_space: 0.0,
-                        byte_range: ByteRange::full(text),
-                        format: format.clone(),
-                    }],
+                    sections: vec![egui::text::LayoutSection::new(
+                        ByteRange::full(text),
+                        format.clone(),
+                    )],
                     text: text.to_owned(),
                     wrap: TextWrapping {
                         max_width: *wrap_width,
@@ -366,7 +369,7 @@ pub fn create_labels(
         }
 
         ui_rects.push(PickableUiRect {
-            rect: ui_from_scene.inverse().transform_rect(bg_rect),
+            rect: transform_rect_unmirrored(&ui_from_scene.inverse(), bg_rect),
             instance_hash: label.labeled_instance,
         });
     }
@@ -393,7 +396,7 @@ fn resolve_label_positions(
                 if spatial_kind == SpaceKind::ThreeD {
                     continue;
                 }
-                let rect_in_ui = ui_from_scene.transform_rect(rect);
+                let rect_in_ui = transform_rect_unmirrored(ui_from_scene, rect);
                 (
                     (rect_in_ui.width() - 4.0).at_least(60.0),
                     rect_in_ui.center_bottom(),
@@ -507,7 +510,7 @@ pub fn paint_loading_indicators(
 
             radius_in_scene *= 0.75; // Shrink a bit
 
-            let max_radius = 0.5 * ui_from_scene.from().size().min_elem();
+            let max_radius = 0.5 * ui_from_scene.from().size().abs().min_elem();
             radius_in_scene = radius_in_scene.min(max_radius);
 
             let rect = egui::Rect::from_center_size(
@@ -515,7 +518,7 @@ pub fn paint_loading_indicators(
                 egui::Vec2::splat(2.0 * radius_in_scene),
             );
 
-            let rect = ui_from_scene.transform_rect(rect);
+            let rect = transform_rect_unmirrored(&ui_from_scene, rect);
 
             re_ui::loading_indicator::paint_loading_indicator_inside(
                 ui,
@@ -555,6 +558,65 @@ pub fn bbox_debug_ui(ui: &mut egui::Ui, state: &SpatialViewState) {
     }
 
     ui.debug_only_badge();
+}
+
+/// Checks the view coordinates of a view and replaces them with a default if they are not valid.
+type ViewCoordinatesValidator =
+    fn(&mut ViewCoordinates) -> Option<re_viewer_context::ViewerDiagnostic>;
+
+/// Returns the `axes` of the view's [`SpatialInformation`] after `validator`, together with the
+/// report of `validator` if there is one.
+pub fn validate_view_coordinates(
+    ctx: &re_viewer_context::ViewContext<'_>,
+    validator: ViewCoordinatesValidator,
+) -> Result<
+    (ViewCoordinates, Option<re_viewer_context::ViewerDiagnostic>),
+    re_viewport_blueprint::ViewPropertyQueryError,
+> {
+    let property = re_viewport_blueprint::ViewProperty::from_archetype::<SpatialInformation>(ctx);
+    let mut coordinates = property.component_or_fallback::<ViewCoordinates>(
+        ctx,
+        SpatialInformation::descriptor_axes().component,
+    )?;
+    let report = validator(&mut coordinates);
+    Ok((coordinates, report))
+}
+
+/// Shows the report of `validator` for the view coordinates of the view as an inline label, if
+/// there is one. The view's warning and error button shows the same report.
+pub fn view_coordinates_ui(
+    ctx: &re_viewer_context::ViewContext<'_>,
+    ui: &mut egui::Ui,
+    validator: ViewCoordinatesValidator,
+) {
+    if let Ok((_, Some(report))) = validate_view_coordinates(ctx, validator) {
+        let text = match &report.details {
+            Some(details) => re_error::format_with_details(report.summary.clone(), details.clone()),
+            None => report.summary.clone(),
+        };
+        // Wrap in a list item so the label aligns with the property rows above instead of
+        // being drawn at the very left edge of the list item scope.
+        ui.list_item().interactive(false).show_flat(
+            ui,
+            re_ui::list_item::CustomContent::new(|ui, _| match report.severity {
+                re_viewer_context::ViewerReportSeverity::Warning => {
+                    ui.warning_label(text);
+                }
+                _ => {
+                    ui.error_label(text);
+                }
+            }),
+        );
+    }
+}
+
+/// Transforms `rect` and returns it with a positive size, also when `transform` mirrors an axis.
+pub fn transform_rect_unmirrored(
+    transform: &egui::emath::RectTransform,
+    rect: egui::Rect,
+) -> egui::Rect {
+    let rect = transform.transform_rect(rect);
+    egui::Rect::from_two_pos(rect.min, rect.max)
 }
 
 /// Draws the origin axes gizmo of a spatial view.

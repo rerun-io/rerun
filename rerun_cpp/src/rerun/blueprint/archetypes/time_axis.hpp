@@ -19,9 +19,6 @@
 
 namespace rerun::blueprint::archetypes {
     /// **Archetype**: Configuration for the horizontal time axis of time series and state timeline views.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct TimeAxis {
         /// How should the horizontal time axis be linked across multiple views?
         ///

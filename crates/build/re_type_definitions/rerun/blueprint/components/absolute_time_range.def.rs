@@ -6,7 +6,6 @@
 #[rerun(scope = "blueprint")]
 #[rust(derive(Copy, PartialEq, Eq, PartialOrd, Ord))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct AbsoluteTimeRange {
     pub range: rerun::encodings::AbsoluteTimeRange,
 }

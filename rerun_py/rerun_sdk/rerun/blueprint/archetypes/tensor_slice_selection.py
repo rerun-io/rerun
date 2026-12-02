@@ -22,11 +22,7 @@ __all__ = ["TensorSliceSelection"]
 
 @define(str=False, repr=False, init=False)
 class TensorSliceSelection(Archetype):
-    """
-    **Archetype**: Specifies a 2D slice of a tensor.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Archetype**: Specifies a 2D slice of a tensor."""
 
     NAME: ClassVar[str] = "rerun.blueprint.archetypes.TensorSliceSelection"
 

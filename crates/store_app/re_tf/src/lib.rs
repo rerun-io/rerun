@@ -163,7 +163,7 @@ pub use self::transform_resolution_cache::{
 /// Returns the fixed RDF orientation convention used by image pixel space.
 ///
 /// This is independent of the axes configured for a spatial view.
-/// TODO(#1387): Image coordinate space should be configurable.
+/// A 2D view shows this space with the X and Y directions from its own `axes` property.
 pub fn image_view_coordinates() -> re_sdk_types::components::ViewCoordinates {
     re_sdk_types::archetypes::Pinhole::DEFAULT_CAMERA_XYZ
 }

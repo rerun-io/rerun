@@ -7,7 +7,6 @@
 #[rerun::rerun_type]
 #[docs(keywords = "map, geospatial, geographic, latitude, longitude")]
 #[rerun(view_identifier = "Map")]
-#[rerun(state = "unstable")]
 pub struct MapView {
     /// Configures the zoom level of the map view.
     pub zoom: rerun::blueprint::archetypes::MapZoom,

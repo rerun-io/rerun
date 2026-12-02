@@ -75,6 +75,9 @@ pub fn get_or_create_texture<'a>(
 }
 
 /// Render the given image, respecting the clip rectangle of the given painter.
+///
+/// The `min` of `image_rect_on_screen` is where the texel origin is painted.
+/// Along axes on which `image_rect_on_screen` has a negative size, the image is painted mirrored.
 pub fn render_image(
     render_ctx: &re_renderer::RenderContext,
     egui_painter: &egui::Painter,
@@ -88,6 +91,9 @@ pub fn render_image(
 
     use re_renderer::renderer::{TextureFilterMag, TextureFilterMin};
 
+    let mirror = re_mirror::Mirror::from_rect_size(image_rect_on_screen);
+    let image_rect_on_screen = mirror.flip_rect(image_rect_on_screen);
+
     let viewport = egui_painter.clip_rect().intersect(image_rect_on_screen);
     if !viewport.is_positive() {
         return Ok(());
@@ -96,11 +102,12 @@ pub fn render_image(
     // Where in "world space" to paint the image.
     // This is an arbitrary selection.
     let space_rect = egui::Rect::from_min_size(egui::Pos2::ZERO, image_rect_on_screen.size());
+    let mirrored_rect = mirror.flip_rect(space_rect);
 
     let textured_rectangle = re_renderer::renderer::TexturedRect {
-        top_left_corner_position: glam::vec3(space_rect.min.x, space_rect.min.y, 0.0),
-        extent_u: glam::Vec3::X * space_rect.width(),
-        extent_v: glam::Vec3::Y * space_rect.height(),
+        top_left_corner_position: glam::vec3(mirrored_rect.min.x, mirrored_rect.min.y, 0.0),
+        extent_u: glam::Vec3::X * mirrored_rect.width(),
+        extent_v: glam::Vec3::Y * mirrored_rect.height(),
         colormapped_texture,
         options: RectangleOptions {
             texture_filter_magnification: match texture_options.magnification {

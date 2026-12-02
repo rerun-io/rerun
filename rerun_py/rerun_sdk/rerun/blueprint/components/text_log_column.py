@@ -15,11 +15,7 @@ __all__ = ["TextLogColumn", "TextLogColumnBatch"]
 
 
 class TextLogColumn(blueprint_encodings.TextLogColumn, ComponentMixin):
-    """
-    **Component**: A text log column.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Component**: A text log column."""
 
     _BATCH_TYPE = None
     # You can define your own __init__ function as a member of TextLogColumnExt in text_log_column_ext.py

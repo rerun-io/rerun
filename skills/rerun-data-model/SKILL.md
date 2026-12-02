@@ -1,6 +1,6 @@
 ---
 name: rerun-data-model
-description: "How raw multimodal robot data maps onto the Rerun data model. Read FIRST, before modeling or converting a dataset — and whenever you are about to convert/ingest/preprocess robot data into an .rrd or build a Rerun recording, even if not asked for the data model. Resolves the entity-vs-component, property-vs-component-vs-layer, and static-vs-temporal decisions and routes to the mechanism (do it with readers and lenses, not hand-built chunks or per-message rr.log): rerun-chunk-processing and the importer skills rerun-mcap, rerun-urdf, rerun-parquet, rerun-mp4, rerun-lerobot."
+description: "How raw multimodal robot data maps onto the Rerun data model. Read FIRST, before modeling or converting a dataset — and whenever you are about to convert/ingest/preprocess robot data into an .rrd or build a Rerun recording, even if not asked for the data model. Resolves the entity-vs-component, property-vs-component-vs-layer, and static-vs-temporal decisions and routes to the mechanism (do it with readers and lenses, not hand-built chunks or per-message rr.log): rerun-chunk-processing and the importer skills rerun-mcap, rerun-robot-model, rerun-parquet, rerun-mp4, rerun-lerobot."
 user_invocable: true
 allowed-tools: Read, Grep, Bash, WebFetch
 ---
@@ -10,8 +10,8 @@ allowed-tools: Read, Grep, Bash, WebFetch
 The hard part of ingesting a dataset is the **modeling decision**, not the API call.
 Get the model right and any mechanism works; get it wrong and queries, views, and training all break.
 This skill is just the decisions.
-For mechanism details see `rerun-chunk-processing` (pipeline mechanics) and the importer skills it routes to: `rerun-mcap`,`rerun-urdf`,`rerun-parquet`, `rerun-mp4`, `rerun-lerobot`.
-For exact signatures, the docs at `rerun.io/docs/logging-and-ingestion`.
+For mechanism details see `rerun-chunk-processing` (pipeline mechanics) and the importer skills it routes to: `rerun-mcap`, `rerun-robot-model`, `rerun-parquet`, `rerun-mp4`, `rerun-lerobot`.
+For exact signatures, see the docs at `rerun.io/docs/log/send-data` and `rerun.io/docs/convert/open-any-file`.
 
 **Before writing conversion code, fill in the mapping table below.** It is the design, and a human can review it in seconds.
 
@@ -35,7 +35,7 @@ Dataset → Segment → Layer → Recording → Entity → Component → Chunk
 - **Component** = one typed field on it (positions, image, a scalar).
 - **Archetype** = a standard bundle of components that log and render together (`Points3D`, `Image`, `Transform3D`).
 - Every value you log sits on two axes: **where** (entity path + component) and **when** (which timeline, or _static_ = all time).
-- **Segment** = one episode; on registration its `recording_id` becomes the `segment_id`, unless `register(…, segment_id=[…])` names another one (needs Rerun 0.44 or Rerun Hub 0.21, and SDKs and viewers older than 0.44 can then no longer read the dataset).
+- **Segment** = one episode; on registration its `recording_id` becomes the `segment_id`, unless `register(…, segment_id=[…])` names another one (needs Rerun 0.44 or Rerun DB 0.21, and SDKs and viewers older than 0.44 can then no longer read the dataset).
 - **Layer** = an extra `.rrd` on top of a segment. It attaches by registering under the segment's `segment_id` and nothing else: that shared id is the whole layering mechanism.
 
 ## The decisions

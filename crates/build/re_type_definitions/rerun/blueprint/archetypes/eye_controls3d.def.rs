@@ -6,7 +6,6 @@
 /// This configures the camera through which the 3D scene is viewed.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct EyeControls3D {
     /// The kind of the eye for the spatial 3D view.
     ///

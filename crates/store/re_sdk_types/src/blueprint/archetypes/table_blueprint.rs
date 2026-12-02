@@ -33,8 +33,6 @@ use ::std::borrow::Cow;
 /// * `/table/layouts/cards` for [`archetypes::CardLayout`][crate::blueprint::archetypes::CardLayout].
 /// * `/table/layouts/cards/fields/{column_name}` for card [`archetypes::TableColumn`][crate::blueprint::archetypes::TableColumn] archetypes and per-field options such as [`archetypes::TableColumnPreview`][crate::blueprint::archetypes::TableColumnPreview].
 /// * `/view/{view_id}` for preview [`archetypes::ViewBlueprint`][crate::blueprint::archetypes::ViewBlueprint] definitions.
-///
-/// ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
 #[derive(Clone, Debug, Default, ::re_byte_size::SizeBytes)]
 pub struct TableBlueprint {
     /// The currently selected layout.

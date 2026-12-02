@@ -15,11 +15,7 @@ __all__ = ["PlaybackSpeed", "PlaybackSpeedBatch"]
 
 
 class PlaybackSpeed(encodings.Float64, ComponentMixin):
-    """
-    **Component**: A playback speed which determines how fast time progresses.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Component**: A playback speed which determines how fast time progresses."""
 
     _BATCH_TYPE = None
     # You can define your own __init__ function as a member of PlaybackSpeedExt in playback_speed_ext.py

@@ -20,6 +20,7 @@ all-features = true
 
 
 [dependencies]
+re_agent_tools.workspace = true
 re_arrow_ui.workspace = true
 re_async.workspace = true
 re_auth.workspace = true
@@ -48,7 +49,6 @@ egui_extras.workspace = true
 egui_table.workspace = true
 egui.workspace = true
 futures.workspace = true
-itertools.workspace = true
 rfd = { workspace = true, features = ["file-handle-inner"] }
 serde_json.workspace = true
 serde.workspace = true
@@ -57,22 +57,19 @@ url.workspace = true
 webbrowser.workspace = true
 
 [dev-dependencies]
+re_entity_db.workspace = true
+re_log_channel.workspace = true
+re_test_context.workspace = true
 re_ui = { workspace = true, features = ["testing"] }
-tokio = { workspace = true, features = ["macros", "rt"] }
+tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread"] }
 
 egui_kittest.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 re_web.workspace = true
-# TODO(#8766): `rerun_js/web-viewer/build-wasm.mjs` is HIGHLY sensitive to changes in `wasm-bindgen`.
-#     Whenever updating `wasm-bindgen`, update all three dependency specifications in
-#     `Cargo.toml`, `crates/panels/re_redap_browser/Cargo.toml`, and
-#     `crates/top/re_viewer/Cargo.toml`, and make sure that notebooks still work:
-#         See `rerun_notebook/README.md` for how to run notebooks.
-#         Try running a cell which starts a viewer, and then running it again.
-#         There should be no errors in the browser console.
-#     For details see https://github.com/rerun-io/rerun/issues/8766
-wasm-bindgen = "=0.2.129" # ⚠️ read above notice before touching this!
+wasm-bindgen.workspace = true
 web-sys = { workspace = true, features = ["File", "Storage", "Window"] }
 uuid.workspace = true
 

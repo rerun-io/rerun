@@ -178,10 +178,7 @@ impl AppCore {
             connected_receivers: rx_log,
             auth_context: connections.auth.as_ref(),
             login_enabled: startup_options.login_enabled(),
-            login_signed_in_url: startup_options
-                .login
-                .as_ref()
-                .map(|l| l.signed_in_url.as_str()),
+            login_signed_in_url: startup_options.login.as_ref().map(|l| &l.signed_in_url),
         };
 
         // check state early, before the UI has a chance to close these popups
@@ -307,7 +304,6 @@ impl AppCore {
                         view_states,
                         &visualizable_entities_per_visualizer,
                         &indicated_entities_per_visualizer,
-                        app_ctx.app_options,
                     )
                 };
 
@@ -321,13 +317,6 @@ impl AppCore {
                     blueprint_time_ctrl: blueprint_time_control,
                     blueprint_query: &blueprint_query,
                 };
-
-                // enable the heuristics if we must this frame
-                if store_context.should_enable_heuristics {
-                    viewport_ui.blueprint.set_auto_layout(true, &ctx);
-                    viewport_ui.blueprint.set_auto_views(true, &ctx);
-                    egui_ctx.request_repaint();
-                }
 
                 // Update the viewport. May spawn new views and handle queued requests (like screenshots).
                 viewport_ui.on_frame_start(&ctx);

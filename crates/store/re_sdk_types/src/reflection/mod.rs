@@ -76,7 +76,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <AbsoluteTimeRange as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "A reference to a range of time.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "A reference to a range of time.",
                 deprecation_summary: None,
                 custom_placeholder: None,
                 datatype: AbsoluteTimeRange::arrow_data_type(),
@@ -89,7 +89,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <ActiveTab as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "The active tab in a tabbed container.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "The active tab in a tabbed container.",
                 deprecation_summary: None,
                 custom_placeholder: Some(ActiveTab::default().to_arrow()?),
                 datatype: ActiveTab::arrow_data_type(),
@@ -102,7 +102,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <AngularSpeed as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Angular speed, used for rotation speed for example.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "Angular speed, used for rotation speed for example.",
                 deprecation_summary: None,
                 custom_placeholder: Some(AngularSpeed::default().to_arrow()?),
                 datatype: AngularSpeed::arrow_data_type(),
@@ -115,7 +115,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <ApplyLatestAt as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Whether empty cells in a dataframe should be filled with a latest-at query.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "Whether empty cells in a dataframe should be filled with a latest-at query.",
                 deprecation_summary: None,
                 custom_placeholder: Some(ApplyLatestAt::default().to_arrow()?),
                 datatype: ApplyLatestAt::arrow_data_type(),
@@ -128,7 +128,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <AutoLayout as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Whether the viewport layout is determined automatically.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "Whether the viewport layout is determined automatically.",
                 deprecation_summary: None,
                 custom_placeholder: Some(AutoLayout::default().to_arrow()?),
                 datatype: AutoLayout::arrow_data_type(),
@@ -141,7 +141,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <AutoScroll as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Whether the view should auto-scroll to follow the time cursor.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "Whether the view should auto-scroll to follow the time cursor.",
                 deprecation_summary: None,
                 custom_placeholder: Some(AutoScroll::default().to_arrow()?),
                 datatype: AutoScroll::arrow_data_type(),
@@ -154,7 +154,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <AutoViews as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Whether or not views should be created automatically.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "Whether or not views should be created automatically.",
                 deprecation_summary: None,
                 custom_placeholder: Some(AutoViews::default().to_arrow()?),
                 datatype: AutoViews::arrow_data_type(),
@@ -193,7 +193,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <ColumnDisplayMode as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "How table column names are displayed when no explicit display name is configured.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "How table column names are displayed when no explicit display name is configured.",
                 deprecation_summary: None,
                 custom_placeholder: Some(ColumnDisplayMode::default().to_arrow()?),
                 datatype: ColumnDisplayMode::arrow_data_type(),
@@ -219,7 +219,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <ColumnName as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "The name of a column in a table.\n\nThis is the physical column name: it is what the column is looked up by, and it is also\nwhat the user reads whenever the column has no separate, human-facing label.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "The name of a column in a table.\n\nThis is the physical column name: it is what the column is looked up by, and it is also\nwhat the user reads whenever the column has no separate, human-facing label.",
                 deprecation_summary: None,
                 custom_placeholder: None,
                 datatype: ColumnName::arrow_data_type(),
@@ -232,7 +232,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <ColumnOrder as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "The order of component columns (which remain always grouped by entity path) in the dataframe view.\n\nEntities not in this list are appended at the end in their default order.\nEntities in this list that are not present in the view are ignored.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "The order of component columns (which remain always grouped by entity path) in the dataframe view.\n\nEntities not in this list are appended at the end in their default order.\nEntities in this list that are not present in the view are ignored.",
                 deprecation_summary: None,
                 custom_placeholder: Some(ColumnOrder::default().to_arrow()?),
                 datatype: ColumnOrder::arrow_data_type(),
@@ -245,7 +245,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <ColumnShare as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "The layout share of a column in the container.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "The layout share of a column in the container.",
                 deprecation_summary: None,
                 custom_placeholder: Some(ColumnShare::default().to_arrow()?),
                 datatype: ColumnShare::arrow_data_type(),
@@ -258,7 +258,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <ColumnType as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Overrides the component a table column's values are shown as.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "Overrides the component a table column's values are shown as.",
                 deprecation_summary: None,
                 custom_placeholder: Some(ColumnType::default().to_arrow()?),
                 datatype: ColumnType::arrow_data_type(),
@@ -271,7 +271,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <ComponentColumnSelector as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Describe a component column to be selected in the dataframe view.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "Describe a component column to be selected in the dataframe view.",
                 deprecation_summary: None,
                 custom_placeholder: Some(ComponentColumnSelector::default().to_arrow()?),
                 datatype: ComponentColumnSelector::arrow_data_type(),
@@ -284,7 +284,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <ComponentIdentifier as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Identifies a component by fully qualified name.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "Identifies a component by fully qualified name.",
                 deprecation_summary: None,
                 custom_placeholder: Some(ComponentIdentifier::default().to_arrow()?),
                 datatype: ComponentIdentifier::arrow_data_type(),
@@ -357,7 +357,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <Editable as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Whether a table column's values can be edited.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "Whether a table column's values can be edited.",
                 deprecation_summary: None,
                 custom_placeholder: None,
                 datatype: Editable::arrow_data_type(),
@@ -370,7 +370,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <Enabled as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Whether a procedure is enabled.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "Whether a procedure is enabled.",
                 deprecation_summary: None,
                 custom_placeholder: Some(Enabled::default().to_arrow()?),
                 datatype: Enabled::arrow_data_type(),
@@ -405,7 +405,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <FilterByRange as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Configuration for a filter-by-range feature of the dataframe view.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "Configuration for a filter-by-range feature of the dataframe view.",
                 deprecation_summary: None,
                 custom_placeholder: Some(FilterByRange::default().to_arrow()?),
                 datatype: FilterByRange::arrow_data_type(),
@@ -418,7 +418,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <FilterIsNotNull as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Configuration for the filter is not null feature of the dataframe view.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "Configuration for the filter is not null feature of the dataframe view.",
                 deprecation_summary: None,
                 custom_placeholder: Some(FilterIsNotNull::default().to_arrow()?),
                 datatype: FilterIsNotNull::arrow_data_type(),
@@ -431,7 +431,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <ForceDistance as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "The target distance between two nodes.\n\nThis is helpful to scale the layout, for example if long labels are involved.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "The target distance between two nodes.\n\nThis is helpful to scale the layout, for example if long labels are involved.",
                 deprecation_summary: None,
                 custom_placeholder: Some(ForceDistance::default().to_arrow()?),
                 datatype: ForceDistance::arrow_data_type(),
@@ -444,7 +444,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <ForceIterations as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Specifies how often this force should be applied per iteration.\n\nIncreasing this parameter can lead to better results at the cost of longer computation time.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "Specifies how often this force should be applied per iteration.\n\nIncreasing this parameter can lead to better results at the cost of longer computation time.",
                 deprecation_summary: None,
                 custom_placeholder: Some(ForceIterations::default().to_arrow()?),
                 datatype: ForceIterations::arrow_data_type(),
@@ -457,7 +457,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <ForceStrength as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "The strength of a given force.\n\nAllows to assign different weights to the individual forces, prioritizing one over the other.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "The strength of a given force.\n\nAllows to assign different weights to the individual forces, prioritizing one over the other.",
                 deprecation_summary: None,
                 custom_placeholder: Some(ForceStrength::default().to_arrow()?),
                 datatype: ForceStrength::arrow_data_type(),
@@ -470,7 +470,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <Fps as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Frames per second for a sequence timeline.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "Frames per second for a sequence timeline.",
                 deprecation_summary: None,
                 custom_placeholder: None,
                 datatype: Fps::arrow_data_type(),
@@ -481,9 +481,31 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
             },
         ),
         (
+            <GraphLayoutDirection as Component>::name(),
+            ComponentTypeReflection {
+                docstring_md: "In which direction a hierarchical graph grows from its roots.",
+                deprecation_summary: None,
+                custom_placeholder: Some(GraphLayoutDirection::default().to_arrow()?),
+                datatype: GraphLayoutDirection::arrow_data_type(),
+                encoding: None,
+                enum_variants: Some(&[
+                    EnumVariantReflection {
+                        value: 1,
+                        name: "Horizontal",
+                    },
+                    EnumVariantReflection {
+                        value: 2,
+                        name: "Vertical",
+                    },
+                ]),
+                own_chunk: false,
+                verify_arrow_array: GraphLayoutDirection::verify_arrow_array,
+            },
+        ),
+        (
             <GridColumns as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "How many columns a grid container should have.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "How many columns a grid container should have.",
                 deprecation_summary: None,
                 custom_placeholder: Some(GridColumns::default().to_arrow()?),
                 datatype: GridColumns::arrow_data_type(),
@@ -496,7 +518,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <GridSpacing as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Space between grid lines of one line to the next in scene units.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "Space between grid lines of one line to the next in scene units.",
                 deprecation_summary: None,
                 custom_placeholder: Some(GridSpacing::default().to_arrow()?),
                 datatype: GridSpacing::arrow_data_type(),
@@ -509,7 +531,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <IncludedContent as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "All the contents in the container.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "All the contents in the container.",
                 deprecation_summary: None,
                 custom_placeholder: Some(IncludedContent::default().to_arrow()?),
                 datatype: IncludedContent::arrow_data_type(),
@@ -544,7 +566,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <LockRangeDuringZoom as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Indicate whether the range should be locked when zooming in on the data.\n\nDefault is `false`, i.e. zoom will change the visualized range.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "Indicate whether the range should be locked when zooming in on the data.\n\nDefault is `false`, i.e. zoom will change the visualized range.",
                 deprecation_summary: None,
                 custom_placeholder: Some(LockRangeDuringZoom::default().to_arrow()?),
                 datatype: LockRangeDuringZoom::arrow_data_type(),
@@ -617,7 +639,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <NearClipPlane as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Distance to the near clip plane used for `Spatial2DView`.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "Distance to the near clip plane used for `Spatial2DView`.",
                 deprecation_summary: None,
                 custom_placeholder: Some(NearClipPlane::default().to_arrow()?),
                 datatype: NearClipPlane::arrow_data_type(),
@@ -682,7 +704,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <PlaybackSpeed as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "A playback speed which determines how fast time progresses.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "A playback speed which determines how fast time progresses.",
                 deprecation_summary: None,
                 custom_placeholder: None,
                 datatype: PlaybackSpeed::arrow_data_type(),
@@ -695,7 +717,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <PointsDisplay as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Controls when data point markers are displayed on line series.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "Controls when data point markers are displayed on line series.",
                 deprecation_summary: None,
                 custom_placeholder: Some(PointsDisplay::default().to_arrow()?),
                 datatype: PointsDisplay::arrow_data_type(),
@@ -717,7 +739,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <QueryExpression as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "An individual query expression used to filter a set of [`encodings.EntityPath`](https://rerun.io/docs/reference/types/encodings/entity_path)s.\n\nEach expression is either an inclusion or an exclusion expression.\nInclusions start with an optional `+` and exclusions must start with a `-`.\n\nMultiple expressions are combined together as part of archetypes.ViewContents.\n\nThe `/**` suffix matches the whole subtree, i.e. self and any child, recursively\n(`/world/**` matches both `/world` and `/world/car/driver`).\nOther uses of `*` are not (yet) supported.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "An individual query expression used to filter a set of [`encodings.EntityPath`](https://rerun.io/docs/reference/types/encodings/entity_path)s.\n\nEach expression is either an inclusion or an exclusion expression.\nInclusions start with an optional `+` and exclusions must start with a `-`.\n\nMultiple expressions are combined together as part of archetypes.ViewContents.\n\nThe `/**` suffix matches the whole subtree, i.e. self and any child, recursively\n(`/world/**` matches both `/world` and `/world/car/driver`).\nOther uses of `*` are not (yet) supported.",
                 deprecation_summary: None,
                 custom_placeholder: Some(QueryExpression::default().to_arrow()?),
                 datatype: QueryExpression::arrow_data_type(),
@@ -730,7 +752,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <RootContainer as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "The container that sits at the root of a viewport.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "The container that sits at the root of a viewport.",
                 deprecation_summary: None,
                 custom_placeholder: Some(RootContainer::default().to_arrow()?),
                 datatype: RootContainer::arrow_data_type(),
@@ -743,7 +765,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <RowShare as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "The layout share of a row in the container.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "The layout share of a row in the container.",
                 deprecation_summary: None,
                 custom_placeholder: Some(RowShare::default().to_arrow()?),
                 datatype: RowShare::arrow_data_type(),
@@ -756,7 +778,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <SelectedColumns as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Describe a component column to be selected in the dataframe view.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "Describe a component column to be selected in the dataframe view.",
                 deprecation_summary: None,
                 custom_placeholder: Some(SelectedColumns::default().to_arrow()?),
                 datatype: SelectedColumns::arrow_data_type(),
@@ -769,7 +791,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <SortBy as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "The column and direction a table's rows are sorted by.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "The column and direction a table's rows are sorted by.",
                 deprecation_summary: None,
                 custom_placeholder: None,
                 datatype: SortBy::arrow_data_type(),
@@ -782,7 +804,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <SqlFilterExpression as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "A SQL expression that selects the rows of a table.\n\nThe expression evaluates to a boolean.\nIt is written in the generic SQL dialect of DataFusion, with lambdas such as `x -> x > 1` for list columns.\n\nColumn names are double-quoted, e.g. `\"task\" ILIKE '%pick%'`.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "A SQL expression that selects the rows of a table.\n\nThe expression evaluates to a boolean.\nIt is written in the generic SQL dialect of DataFusion, with lambdas such as `x -> x > 1` for list columns.\n\nColumn names are double-quoted, e.g. `\"task\" ILIKE '%pick%'`.",
                 deprecation_summary: None,
                 custom_placeholder: None,
                 datatype: SqlFilterExpression::arrow_data_type(),
@@ -795,7 +817,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <TableLayoutKind as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "How table records are presented.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "How table records are presented.",
                 deprecation_summary: None,
                 custom_placeholder: Some(TableLayoutKind::default().to_arrow()?),
                 datatype: TableLayoutKind::arrow_data_type(),
@@ -817,7 +839,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <TensorDimensionIndexSlider as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Show a slider for the index of some dimension of a slider.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "Show a slider for the index of some dimension of a slider.",
                 deprecation_summary: None,
                 custom_placeholder: Some(TensorDimensionIndexSlider::default().to_arrow()?),
                 datatype: TensorDimensionIndexSlider::arrow_data_type(),
@@ -830,7 +852,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <TextLogColumn as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "A text log column\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "A text log column",
                 deprecation_summary: None,
                 custom_placeholder: Some(TextLogColumn::default().to_arrow()?),
                 datatype: TextLogColumn::arrow_data_type(),
@@ -843,7 +865,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <TimeInt as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "A reference to a time.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "A reference to a time.",
                 deprecation_summary: None,
                 custom_placeholder: None,
                 datatype: TimeInt::arrow_data_type(),
@@ -856,7 +878,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <TimeRange as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "A time range on an unspecified timeline using either relative or absolute boundaries.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "A time range on an unspecified timeline using either relative or absolute boundaries.",
                 deprecation_summary: None,
                 custom_placeholder: None,
                 datatype: TimeRange::arrow_data_type(),
@@ -869,7 +891,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <TimelineColumn as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "A timeline column in a text log table.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "A timeline column in a text log table.",
                 deprecation_summary: None,
                 custom_placeholder: Some(TimelineColumn::default().to_arrow()?),
                 datatype: TimelineColumn::arrow_data_type(),
@@ -882,7 +904,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <TimelineFraction as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "A position on a timeline, as a fraction of its time range.\n\n0.0 is the start and 1.0 the end.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "A position on a timeline, as a fraction of its time range.\n\n0.0 is the start and 1.0 the end.",
                 deprecation_summary: None,
                 custom_placeholder: Some(TimelineFraction::default().to_arrow()?),
                 datatype: TimelineFraction::arrow_data_type(),
@@ -895,7 +917,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <TimelineName as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "A timeline identified by its name.\n\nThe name is used both as an identifier and as a display label: it is what timelines are\nkeyed on, and also what the user reads.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "A timeline identified by its name.\n\nThe name is used both as an identifier and as a display label: it is what timelines are\nkeyed on, and also what the user reads.",
                 deprecation_summary: None,
                 custom_placeholder: Some(TimelineName::default().to_arrow()?),
                 datatype: TimelineName::arrow_data_type(),
@@ -908,7 +930,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <TooltipMode as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Controls how the plot tooltip behaves when hovering over data.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "Controls how the plot tooltip behaves when hovering over data.",
                 deprecation_summary: None,
                 custom_placeholder: Some(TooltipMode::default().to_arrow()?),
                 datatype: TooltipMode::arrow_data_type(),
@@ -928,9 +950,65 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
             },
         ),
         (
+            <TransformEdgeFilter as Component>::name(),
+            ComponentTypeReflection {
+                docstring_md: "Which kinds of transforms to show.",
+                deprecation_summary: None,
+                custom_placeholder: Some(TransformEdgeFilter::default().to_arrow()?),
+                datatype: TransformEdgeFilter::arrow_data_type(),
+                encoding: None,
+                enum_variants: Some(&[
+                    EnumVariantReflection {
+                        value: 1,
+                        name: "All",
+                    },
+                    EnumVariantReflection {
+                        value: 2,
+                        name: "Static",
+                    },
+                    EnumVariantReflection {
+                        value: 3,
+                        name: "Temporal",
+                    },
+                ]),
+                own_chunk: false,
+                verify_arrow_array: TransformEdgeFilter::verify_arrow_array,
+            },
+        ),
+        (
+            <TransformFrameFilter as Component>::name(),
+            ComponentTypeReflection {
+                docstring_md: "Which kinds of transform frames to show.",
+                deprecation_summary: None,
+                custom_placeholder: Some(TransformFrameFilter::default().to_arrow()?),
+                datatype: TransformFrameFilter::arrow_data_type(),
+                encoding: None,
+                enum_variants: Some(&[
+                    EnumVariantReflection {
+                        value: 1,
+                        name: "Implicit",
+                    },
+                    EnumVariantReflection {
+                        value: 2,
+                        name: "Named",
+                    },
+                    EnumVariantReflection {
+                        value: 3,
+                        name: "Unlinked",
+                    },
+                    EnumVariantReflection {
+                        value: 4,
+                        name: "All",
+                    },
+                ]),
+                own_chunk: false,
+                verify_arrow_array: TransformFrameFilter::verify_arrow_array,
+            },
+        ),
+        (
             <ViewClass as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "The class identifier of view, e.g. `\"2D\"`, `\"TextLog\"`, ….\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "The class identifier of view, e.g. `\"2D\"`, `\"TextLog\"`, ….",
                 deprecation_summary: None,
                 custom_placeholder: Some(ViewClass::default().to_arrow()?),
                 datatype: ViewClass::arrow_data_type(),
@@ -943,7 +1021,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <ViewDensity as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "How densely a view presents its content.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "How densely a view presents its content.",
                 deprecation_summary: None,
                 custom_placeholder: Some(ViewDensity::default().to_arrow()?),
                 datatype: ViewDensity::arrow_data_type(),
@@ -991,7 +1069,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <ViewMaximized as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Whether a view is maximized.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "Whether a view is maximized.",
                 deprecation_summary: None,
                 custom_placeholder: Some(ViewMaximized::default().to_arrow()?),
                 datatype: ViewMaximized::arrow_data_type(),
@@ -1004,7 +1082,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <ViewOrigin as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "The origin of a view.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "The origin of a view.",
                 deprecation_summary: None,
                 custom_placeholder: Some(ViewOrigin::default().to_arrow()?),
                 datatype: ViewOrigin::arrow_data_type(),
@@ -1017,7 +1095,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <ViewerRecommendationHash as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Hash of a viewer recommendation.\n\nThe formation of this hash is considered an internal implementation detail of the viewer.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "Hash of a viewer recommendation.\n\nThe formation of this hash is considered an internal implementation detail of the viewer.",
                 deprecation_summary: None,
                 custom_placeholder: Some(ViewerRecommendationHash::default().to_arrow()?),
                 datatype: ViewerRecommendationHash::arrow_data_type(),
@@ -1030,7 +1108,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <VisibleTimeRange as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "The range of values on a given timeline that will be included in a view's query.\n\nRefer to `VisibleTimeRanges` archetype for more information.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "The range of values on a given timeline that will be included in a view's query.\n\nRefer to `VisibleTimeRanges` archetype for more information.",
                 deprecation_summary: None,
                 custom_placeholder: Some(VisibleTimeRange::default().to_arrow()?),
                 datatype: VisibleTimeRange::arrow_data_type(),
@@ -1043,7 +1121,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <VisualBounds2D as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Visual bounds in 2D space used for `Spatial2DView`.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "Visual bounds in 2D space used for `Spatial2DView`.",
                 deprecation_summary: None,
                 custom_placeholder: Some(VisualBounds2D::default().to_arrow()?),
                 datatype: VisualBounds2D::arrow_data_type(),
@@ -1056,7 +1134,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <VisualizerComponentMapping as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Associates components of an entity to components of a visualizer.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "Associates components of an entity to components of a visualizer.",
                 deprecation_summary: None,
                 custom_placeholder: None,
                 datatype: VisualizerComponentMapping::arrow_data_type(),
@@ -1069,7 +1147,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <VisualizerInstructionId as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "ID for a visualizer instruction.\n\nIDs are only guaranteed to be unique in the scope of a view.\nFor details see archetypes.ActiveVisualizers.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "ID for a visualizer instruction.\n\nIDs are only guaranteed to be unique in the scope of a view.\nFor details see archetypes.ActiveVisualizers.",
                 deprecation_summary: None,
                 custom_placeholder: Some(VisualizerInstructionId::default().to_arrow()?),
                 datatype: VisualizerInstructionId::arrow_data_type(),
@@ -1082,7 +1160,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <VisualizerType as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "The type of the visualizer.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "The type of the visualizer.",
                 deprecation_summary: None,
                 custom_placeholder: Some(VisualizerType::default().to_arrow()?),
                 datatype: VisualizerType::arrow_data_type(),
@@ -1095,7 +1173,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <Volume as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Playback volume, as a multiplier applied to the audio samples.\n\n0.0 is silent and 1.0 leaves the samples unchanged.\nThe scale is linear in amplitude, not in perceived loudness.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "Playback volume, as a multiplier applied to the audio samples.\n\n0.0 is silent and 1.0 leaves the samples unchanged.\nThe scale is linear in amplitude, not in perceived loudness.",
                 deprecation_summary: None,
                 custom_placeholder: Some(Volume::default().to_arrow()?),
                 datatype: Volume::arrow_data_type(),
@@ -1108,7 +1186,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <ZoomLevel as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "A zoom level determines how much of the world is visible on a map.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "A zoom level determines how much of the world is visible on a map.",
                 deprecation_summary: None,
                 custom_placeholder: Some(ZoomLevel::default().to_arrow()?),
                 datatype: ZoomLevel::arrow_data_type(),
@@ -2479,7 +2557,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <VideoCodec as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "The codec used to encode video stored in [`components.VideoSample`](https://rerun.io/docs/reference/types/components/video_sample).\n\nSupport of these codecs by the Rerun Viewer is platform dependent.\nFor more details see check the [video reference](https://rerun.io/docs/logging-and-ingestion/media/video).\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "The codec used to encode video stored in [`components.VideoSample`](https://rerun.io/docs/reference/types/components/video_sample).\n\nSupport of these codecs by the Rerun Viewer is platform dependent.\nFor more details see check the [video reference](https://rerun.io/docs/log/media#video).\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
                 deprecation_summary: None,
                 custom_placeholder: None,
                 datatype: VideoCodec::arrow_data_type(),
@@ -5872,6 +5950,37 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
             },
         ),
         (
+            ArchetypeName::from("rerun.blueprint.archetypes.Rulers"),
+            ArchetypeReflection {
+                display_name: "Rulers",
+                deprecation_summary: None,
+                scope: Some("blueprint"),
+                fields: vec![
+                    ArchetypeFieldReflection {
+                        name: "visible",
+                        display_name: "Visible",
+                        component_type: "rerun.components.Visible".into(),
+                        docstring_md: "Whether the rulers are visible.\n\nDefaults to false.",
+                        flags: ArchetypeFieldFlags::UI_EDITABLE,
+                    },
+                    ArchetypeFieldReflection {
+                        name: "name_x",
+                        display_name: "Name x",
+                        component_type: "rerun.components.Name".into(),
+                        docstring_md: "Name shown at the end of the horizontal ruler where X is highest.\n\nEmpty by default. An empty name is not shown.",
+                        flags: ArchetypeFieldFlags::UI_EDITABLE,
+                    },
+                    ArchetypeFieldReflection {
+                        name: "name_y",
+                        display_name: "Name y",
+                        component_type: "rerun.components.Name".into(),
+                        docstring_md: "Name shown at the end of the vertical ruler where Y is highest.\n\nEmpty by default. An empty name is not shown.",
+                        flags: ArchetypeFieldFlags::UI_EDITABLE,
+                    },
+                ],
+            },
+        ),
+        (
             ArchetypeName::from("rerun.blueprint.archetypes.ScalarAxis"),
             ArchetypeReflection {
                 display_name: "Scalar axis",
@@ -5927,7 +6036,7 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         name: "axes",
                         display_name: "Axes",
                         component_type: "rerun.components.ViewCoordinates".into(),
-                        docstring_md: "Controls the orientation of the axes in a 3D view; it has no effect in a 2D view.\n\nThis determines the 3D eye orientation, navigation, and default grid plane.\n\nThe three directions are always ordered as [x, y, z] and specify where each positive axis points.\nFor example, [Right, Down, Forward] means that +X points right, +Y points down, and +Z points forward.\n\nWhen this property is unset, a 3D view first uses [`archetypes.ViewCoordinates`](https://rerun.io/docs/reference/types/archetypes/view_coordinates) logged at its origin entity or the closest ancestor.\nIf none is found, it uses the camera orientation from the closest ancestor [`archetypes.Pinhole`](https://rerun.io/docs/reference/types/archetypes/pinhole).\nIf neither is found, the fallback is RFU.\n\nThis property is hidden from the selection panel for 2D views.\n\n⚠ [Rerun does not yet support left-handed coordinate systems](https://github.com/rerun-io/rerun/issues/5032).",
+                        docstring_md: "Controls the orientation of the axes.\n\nThe three directions are always ordered as [x, y, z]\nand specify where each positive axis points.\nFor example, [Right, Down, Forward] means that\n+X points right, +Y points down, and +Z points forward.\n\nIn a 3D view, this determines the eye orientation, navigation, and default grid plane.\nWhen this property is unset, a 3D view first uses [`archetypes.ViewCoordinates`](https://rerun.io/docs/reference/types/archetypes/view_coordinates)\nlogged at its origin entity or the closest ancestor.\nIf none is found, it uses the camera orientation\nfrom the closest ancestor [`archetypes.Pinhole`](https://rerun.io/docs/reference/types/archetypes/pinhole).\nIf neither is found, the fallback is RFU.\n\nIn a 2D view, only the directions of X and Y are used,\nwhich determine where the axes point on screen.\nX points either left or right, and Y points either up or down.\nFor example, [Right, Up, Back] shows +Y pointing up, like in a plot.\nWhen this property is unset, a 2D view uses [`archetypes.ViewCoordinates`](https://rerun.io/docs/reference/types/archetypes/view_coordinates)\nlogged on the entity of its target frame,\nif X points left or right and Y points up or down.\nOtherwise it uses [Right, Down, Forward], like image coordinates.\n\n⚠ Rerun does not yet support left-handed coordinate systems in 3D views,\nsee [#5032](https://github.com/rerun-io/rerun/issues/5032).",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                 ],
@@ -6269,13 +6378,6 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                     ArchetypeFieldReflection {
-                        name: "play_state",
-                        display_name: "Play state",
-                        component_type: "rerun.blueprint.components.PlayState".into(),
-                        docstring_md: "If the time is currently paused, playing, or following.\n\nDefaults to either playing or following, depending on the data source.",
-                        flags: ArchetypeFieldFlags::UI_EDITABLE,
-                    },
-                    ArchetypeFieldReflection {
                         name: "loop_mode",
                         display_name: "Loop mode",
                         component_type: "rerun.blueprint.components.LoopMode".into(),
@@ -6287,6 +6389,37 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         display_name: "Time selection",
                         component_type: "rerun.blueprint.components.AbsoluteTimeRange".into(),
                         docstring_md: "Selects a range of time on the time panel.",
+                        flags: ArchetypeFieldFlags::UI_EDITABLE,
+                    },
+                ],
+            },
+        ),
+        (
+            ArchetypeName::from("rerun.blueprint.archetypes.TransformGraphOptions"),
+            ArchetypeReflection {
+                display_name: "Transform graph options",
+                deprecation_summary: None,
+                scope: Some("blueprint"),
+                fields: vec![
+                    ArchetypeFieldReflection {
+                        name: "frame_filter",
+                        display_name: "Frame filter",
+                        component_type: "rerun.blueprint.components.TransformFrameFilter".into(),
+                        docstring_md: "Which kinds of frames to show.\n\nDefaults to named frames.",
+                        flags: ArchetypeFieldFlags::UI_EDITABLE,
+                    },
+                    ArchetypeFieldReflection {
+                        name: "edge_filter",
+                        display_name: "Edge filter",
+                        component_type: "rerun.blueprint.components.TransformEdgeFilter".into(),
+                        docstring_md: "Whether to show static transforms, temporal transforms, or both.\n\nDefaults to both.",
+                        flags: ArchetypeFieldFlags::UI_EDITABLE,
+                    },
+                    ArchetypeFieldReflection {
+                        name: "layout_direction",
+                        display_name: "Layout direction",
+                        component_type: "rerun.blueprint.components.GraphLayoutDirection".into(),
+                        docstring_md: "In which direction the graph grows from its roots.\n\nDefaults to vertical.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                 ],
@@ -6332,6 +6465,13 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         display_name: "Titlebar",
                         component_type: "rerun.blueprint.components.Enabled".into(),
                         docstring_md: "Whether this view shows its title bar.\n\nThe title bar is always shown when the view shares a tab container with other views.\n\nDefaults to true if not specified.",
+                        flags: ArchetypeFieldFlags::UI_EDITABLE,
+                    },
+                    ArchetypeFieldReflection {
+                        name: "tooltips",
+                        display_name: "Tooltips",
+                        component_type: "rerun.blueprint.components.Enabled".into(),
+                        docstring_md: "Whether this view shows tooltips for the data under the pointer.\n\nHovering still highlights the data in this view and in the rest of the viewer.\n\nDefaults to true if not specified.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                 ],
@@ -6453,6 +6593,30 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                 ],
             },
         ),
+        (
+            ArchetypeName::from("rerun.blueprint.archetypes.WebViewContent"),
+            ArchetypeReflection {
+                display_name: "Web view content",
+                deprecation_summary: None,
+                scope: Some("blueprint"),
+                fields: vec![
+                    ArchetypeFieldReflection {
+                        name: "url",
+                        display_name: "Url",
+                        component_type: "rerun.components.Text".into(),
+                        docstring_md: "The URL of the page to load.\n\nTakes precedence over `html`.",
+                        flags: ArchetypeFieldFlags::UI_EDITABLE,
+                    },
+                    ArchetypeFieldReflection {
+                        name: "html",
+                        display_name: "Html",
+                        component_type: "rerun.components.Text".into(),
+                        docstring_md: "The page, as raw HTML.\n\nOn the web, the page runs in a sandboxed `<iframe>` with an opaque origin,\nand so does every page it navigates to.",
+                        flags: ArchetypeFieldFlags::UI_EDITABLE,
+                    },
+                ],
+            },
+        ),
     ];
     ArchetypeReflectionMap::from_iter(array)
 }
@@ -6478,6 +6642,7 @@ fn generate_view_reflection() -> ViewReflectionMap {
                 property_archetypes: vec![
                     ArchetypeName::from("rerun.blueprint.archetypes.AudioPlayback")
                 ],
+                experimental: false,
             },
         ),
         (
@@ -6498,6 +6663,7 @@ fn generate_view_reflection() -> ViewReflectionMap {
                     ArchetypeName::from("rerun.blueprint.archetypes.PlotLegend"),
                     ArchetypeName::from("rerun.blueprint.archetypes.PlotBackground")
                 ],
+                experimental: false,
             },
         ),
         (
@@ -6512,6 +6678,7 @@ fn generate_view_reflection() -> ViewReflectionMap {
                 property_archetypes: vec![
                     ArchetypeName::from("rerun.blueprint.archetypes.DataframeQuery")
                 ],
+                experimental: false,
             },
         ),
         (
@@ -6538,6 +6705,7 @@ fn generate_view_reflection() -> ViewReflectionMap {
                     ArchetypeName::from("rerun.blueprint.archetypes.ForceCollisionRadius"),
                     ArchetypeName::from("rerun.blueprint.archetypes.ForceCenter")
                 ],
+                experimental: false,
             },
         ),
         (
@@ -6559,6 +6727,7 @@ fn generate_view_reflection() -> ViewReflectionMap {
                     ArchetypeName::from("rerun.blueprint.archetypes.MapZoom"),
                     ArchetypeName::from("rerun.blueprint.archetypes.MapBackground")
                 ],
+                experimental: false,
             },
         ),
         (
@@ -6575,6 +6744,7 @@ fn generate_view_reflection() -> ViewReflectionMap {
                     ArchetypeName::from("rerun.blueprint.archetypes.RawDataRows"),
                     ArchetypeName::from("rerun.blueprint.archetypes.RawDataViewFormat")
                 ],
+                experimental: false,
             },
         ),
         (
@@ -6622,8 +6792,10 @@ fn generate_view_reflection() -> ViewReflectionMap {
                     ArchetypeName::from("rerun.blueprint.archetypes.Background"),
                     ArchetypeName::from("rerun.blueprint.archetypes.VisualBounds2D"),
                     ArchetypeName::from("rerun.blueprint.archetypes.SpatialInformation"),
+                    ArchetypeName::from("rerun.blueprint.archetypes.Rulers"),
                     ArchetypeName::from("rerun.blueprint.archetypes.VisibleTimeRanges")
                 ],
+                experimental: false,
             },
         ),
         (
@@ -6679,6 +6851,7 @@ fn generate_view_reflection() -> ViewReflectionMap {
                     ArchetypeName::from("rerun.blueprint.archetypes.EyeControls3D"),
                     ArchetypeName::from("rerun.blueprint.archetypes.VisibleTimeRanges")
                 ],
+                experimental: false,
             },
         ),
         (
@@ -6700,6 +6873,7 @@ fn generate_view_reflection() -> ViewReflectionMap {
                     ArchetypeName::from("rerun.blueprint.archetypes.TimeAxis"),
                     ArchetypeName::from("rerun.blueprint.archetypes.VisibleTimeRanges")
                 ],
+                experimental: false,
             },
         ),
         (
@@ -6719,6 +6893,7 @@ fn generate_view_reflection() -> ViewReflectionMap {
                     ArchetypeName::from("rerun.blueprint.archetypes.TensorViewFit"),
                     ArchetypeName::from("rerun.blueprint.archetypes.VisualBounds2D")
                 ],
+                experimental: false,
             },
         ),
         (
@@ -6735,6 +6910,7 @@ fn generate_view_reflection() -> ViewReflectionMap {
                 property_archetypes: vec![
                     ArchetypeName::from("rerun.blueprint.archetypes.TextDocumentFormat")
                 ],
+                experimental: false,
             },
         ),
         (
@@ -6754,6 +6930,7 @@ fn generate_view_reflection() -> ViewReflectionMap {
                     ArchetypeName::from("rerun.blueprint.archetypes.TextLogRows"),
                     ArchetypeName::from("rerun.blueprint.archetypes.TextLogFormat")
                 ],
+                experimental: false,
             },
         ),
         (
@@ -6782,6 +6959,45 @@ fn generate_view_reflection() -> ViewReflectionMap {
                     ArchetypeName::from("rerun.blueprint.archetypes.PlotInteraction"),
                     ArchetypeName::from("rerun.blueprint.archetypes.VisibleTimeRanges")
                 ],
+                experimental: false,
+            },
+        ),
+        (
+            ViewClassIdentifier::from_static_str("Transforms"),
+            ViewReflection {
+                description: "A view that shows the transform graph, with transform frames as nodes and transforms as edges."
+                    .to_owned(),
+                keywords: vec![
+                    "transform".to_owned(), "frame".to_owned(), "tf".to_owned(), "tree"
+                    .to_owned(), "forest".to_owned(), "graph".to_owned(), "hierarchy"
+                    .to_owned(), "debug".to_owned()
+                ],
+                applicability: ViewApplicability::Archetypes(
+                    vec![
+                        ArchetypeName::from("rerun.archetypes.CoordinateFrame"),
+                        ArchetypeName::from("rerun.archetypes.Pinhole"),
+                        ArchetypeName::from("rerun.archetypes.Transform3D")
+                    ],
+                ),
+                property_archetypes: vec![
+                    ArchetypeName::from("rerun.blueprint.archetypes.TransformGraphOptions")
+                ],
+                experimental: false,
+            },
+        ),
+        (
+            ViewClassIdentifier::from_static_str("Web"),
+            ViewReflection {
+                description: "A view that shows a web page.".to_owned(),
+                keywords: vec![
+                    "web".to_owned(), "browser".to_owned(), "page".to_owned(), "url"
+                    .to_owned(), "html".to_owned(), "iframe".to_owned()
+                ],
+                applicability: ViewApplicability::Archetypes(vec![]),
+                property_archetypes: vec![
+                    ArchetypeName::from("rerun.blueprint.archetypes.WebViewContent")
+                ],
+                experimental: true,
             },
         ),
     ];

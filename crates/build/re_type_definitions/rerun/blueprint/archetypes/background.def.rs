@@ -5,7 +5,6 @@
 #[rerun::rerun_type]
 #[python(aliases = "encodings.Rgba32Like | blueprint_components.BackgroundKindLike")]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct Background {
     /// The type of the background.
     #[rerun(required)]
@@ -20,7 +19,6 @@ pub struct Background {
 /// Configuration of a background in a graph view.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct GraphBackground {
     /// Color used for the background.
     #[rerun(optional)]
@@ -30,7 +28,6 @@ pub struct GraphBackground {
 /// Configuration of a background in a plot view.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct PlotBackground {
     /// Color used for the background.
     #[rerun(optional)]

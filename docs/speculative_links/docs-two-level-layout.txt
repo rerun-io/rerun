@@ -1,0 +1,2 @@
+# The two-level docs layout moves pages into new top-level sections; their new URLs go live with the next docs release.
+^https://(www\.)?rerun\.io/docs/(getting-started|agents|data-model|log|convert|visualize|manage|process|train|rerun-db|integrations)(/|#|$)

@@ -312,10 +312,7 @@ mod tests {
             // by ffmpeg), so `/observation.image` only appears when ffmpeg is available;
             // the importer warn-and-skips the feature otherwise.
             let expect_video = expected_version == LeRobotDatasetVersion::V2
-                || std::process::Command::new("ffmpeg")
-                    .arg("-version")
-                    .output()
-                    .is_ok_and(|output| output.status.success());
+                || re_video::ffmpeg_on_path().is_some();
             let mut expected_paths = vec!["/action", "/observation.state", "/task"];
             if expect_video {
                 expected_paths.push("/observation.image");

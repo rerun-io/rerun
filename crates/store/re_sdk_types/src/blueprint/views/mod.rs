@@ -13,6 +13,8 @@ mod tensor_view;
 mod text_document_view;
 mod text_log_view;
 mod time_series_view;
+mod transforms_view;
+mod web_view;
 
 pub use self::audio_view::AudioView;
 pub use self::bar_chart_view::BarChartView;
@@ -27,3 +29,5 @@ pub use self::tensor_view::TensorView;
 pub use self::text_document_view::TextDocumentView;
 pub use self::text_log_view::TextLogView;
 pub use self::time_series_view::TimeSeriesView;
+pub use self::transforms_view::TransformsView;
+pub use self::web_view::WebView;

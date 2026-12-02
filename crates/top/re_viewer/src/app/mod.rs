@@ -13,6 +13,7 @@ use re_entity_db::entity_db::EntityDb;
 use re_log_channel::{LogReceiverSet, RecordingOpenBehavior};
 use re_log_msg::FileSource;
 use re_log_types::{ApplicationId, RecordingId, StoreId};
+use re_protos::viewer_control::v1alpha1::ViewerId;
 use re_redap_client::ConnectionRegistryHandle;
 use re_sdk_types::blueprint::components::PlayState;
 use re_types_core::reflection::ComponentReflectionMap;
@@ -22,7 +23,7 @@ use re_viewer_context::viewer_url::{OpenUrlOptions, ViewerUrl};
 use re_viewer_context::{
     AppBlueprintCtx, AppOptions, AuthContext, CommandEnvironment, CommandReceiver, CommandSender,
     ComponentUiRegistry, EditRedapServerModalCommand, Item, NeedsRepaint, RecordingCommandKind,
-    Route, SystemCommand, SystemCommandSender as _, TimeControlCommand, ViewClass,
+    Route, SystemCommand, SystemCommandSender as _, TimeControl, TimeControlCommand, ViewClass,
     ViewClassRegistryError, command_channel,
 };
 
@@ -118,6 +119,16 @@ enum WindowDecorationsRequest {
     Custom,
 }
 
+/// The latest stream of a blueprint from a catalog server.
+struct BlueprintStream {
+    source: re_log_channel::LogSource,
+
+    /// Whether the stream has sent all of the blueprint.
+    ///
+    /// A stream that fails part-way ends without this being set.
+    is_complete: bool,
+}
+
 /// The Rerun Viewer as an [`eframe`] application.
 ///
 /// The [`StoreHub`] lives beside [`AppCore`] rather than inside it,
@@ -136,6 +147,9 @@ struct Startup {
     app_env: crate::AppEnvironment,
     options: StartupOptions,
     start_time: web_time::Instant,
+
+    /// Tells this viewer apart from every other running viewer.
+    viewer_id: ViewerId,
 
     /// How many times the viewer has been launched, including this launch.
     ///
@@ -229,6 +243,10 @@ pub struct AppCore {
     /// [`re_viewport::ViewportUi`] and [`re_selection_panel::SelectionPanel`].
     pub(crate) view_states: re_viewer_context::ViewStates,
 
+    /// The pages of the web views.
+    #[cfg(feature = "webview")]
+    webviews: re_view_web::WebViews,
+
     /// Where the user is, and where they have been.
     pub(crate) navigation: crate::navigation::NavigationState,
 
@@ -257,10 +275,18 @@ pub struct AppCore {
 
     pub(crate) table_blueprints: re_dataframe_ui::TableBlueprints,
 
-    /// For each blueprint streamed from a catalog server, the source of its latest stream.
+    /// For each blueprint streamed from a catalog server, its latest stream.
     ///
     /// Only that stream writes to the blueprint's store.
-    latest_blueprint_streams: ahash::HashMap<StoreId, re_log_channel::LogSource>,
+    latest_blueprint_streams: ahash::HashMap<StoreId, BlueprintStream>,
+
+    /// For each app, the dataset blueprint that becomes its active blueprint once the stream of
+    /// that blueprint ends.
+    ///
+    /// The entry of an app is the blueprint that the user picked last, if the viewer is still
+    /// streaming it. The stream of any other blueprint from a catalog server ends without a
+    /// change to the active blueprint.
+    pub(crate) blueprints_to_activate: ahash::HashMap<ApplicationId, StoreId>,
 
     /// Notification panel.
     pub(crate) notifications: notifications::NotificationUi,
@@ -410,6 +436,16 @@ impl App {
         } else {
             AppState::default()
         };
+
+        // Not in tests: the list is shared by every Rerun program on the machine.
+        #[cfg(not(target_arch = "wasm32"))]
+        if startup_options.persist_state
+            && !is_test
+            && let Some(known) = re_redap_client::KnownServers::in_config_dir()
+            && let Err(err) = state.redap_servers.set_known_servers(known)
+        {
+            re_log::warn!("{err}");
+        }
 
         if startup_options.persist_state {
             // Check if the user has recently upgraded Rerun.
@@ -637,6 +673,7 @@ impl App {
                 app_env,
                 options: startup_options,
                 start_time: web_time::Instant::now(),
+                viewer_id: ViewerId::new_unique(),
                 launch_count,
                 adapter_backend,
             },
@@ -663,6 +700,11 @@ impl App {
             state,
             stores: Default::default(),
             view_states: Default::default(),
+            #[cfg(feature = "webview")]
+            webviews: re_view_web::WebViews::new(
+                &creation_context.egui_ctx,
+                creation_context.embedded_views(),
+            ),
             navigation: Default::default(),
             selection_state: Default::default(),
             focused_item: None,
@@ -673,6 +715,7 @@ impl App {
             background_tasks: Default::default(),
             table_blueprints: Default::default(),
             latest_blueprint_streams: Default::default(),
+            blueprints_to_activate: Default::default(),
             notifications: notifications::NotificationUi::new(creation_context.egui_ctx.clone()),
             viewer_control: Default::default(),
 
@@ -833,6 +876,24 @@ impl AppCore {
         self.state.agent_panel_ever_opened
     }
 
+    /// Open the agent panel and submit `prompt` to its agent.
+    fn ask_agent(&mut self, prompt: impl Into<String>) {
+        self.state.agent_panel_open = true;
+        self.agent_panel.submit_prompt(prompt.into());
+    }
+
+    /// Open the agent panel and send `prompt` in a new conversation that preselects
+    /// `model_preselect`.
+    fn ask_agent_in_new_conversation(
+        &mut self,
+        model_preselect: re_agent::ModelPreselect,
+        prompt: impl Into<re_agent::Prompt>,
+    ) {
+        self.state.agent_panel_open = true;
+        self.agent_panel
+            .start_conversation_with_model(model_preselect, prompt);
+    }
+
     pub fn toggle_agent_panel(&mut self) {
         self.state.agent_panel_open ^= true;
         if self.state.agent_panel_open {
@@ -951,7 +1012,19 @@ impl AppCore {
         self.capture.screenshotter.is_screenshotting()
     }
 
-    /// Update the active [`re_viewer_context::TimeControl`]. And if the blueprint inspection
+    fn route_time_snapshot(&self, hub: &StoreHub, route: &Route) -> Option<TimeControl> {
+        let id = route.recording_id()?;
+        hub.entity_db(id)?;
+        Some(
+            self.stores
+                .time_controls
+                .get(id)
+                .cloned()
+                .unwrap_or_default(),
+        )
+    }
+
+    /// Update the active [`TimeControl`]. And if the blueprint inspection
     /// panel is open, also open that time control.
     fn move_time(&mut self, store_hub: &StoreHub) {
         let stable_dt = self.egui_ctx.input(|i| i.stable_dt);
@@ -1354,8 +1427,10 @@ impl AppCore {
         let mut force_store_info = false;
 
         for file in dropped_files {
-            // TODO(rust-windowing/winit#1550): pick the target from where the file is dropped
-            // instead of from its type, once winit tells us the cursor position during a drag.
+            // Dropped files carry no position, so routing uses the file type.
+            // On native platforms, position-based routing needs egui to expose winit 0.31's drag-position API.
+            // See https://github.com/rust-windowing/winit/issues/1550 and
+            // https://github.com/rust-windowing/winit/pull/4571.
             if let Some(agent_drop_target) = agent_drop_target
                 && ui::is_agent_image_path(file.path())
             {
@@ -1516,6 +1591,17 @@ impl eframe::App for App {
         core.logic_impl(ctx, frame, store_hub);
     }
 
+    fn output_hook(&mut self, ctx: &egui::Context, output: &mut egui::FullOutput) {
+        cfg_select! {
+            feature = "webview" => {
+                self.core.webviews.update(ctx, output);
+            }
+            _ => {
+                _ = (ctx, output);
+            }
+        }
+    }
+
     /// Called when application need to be repainted
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         // NOTE: Memory stats can be very costly to compute, so only do so if the dev panel is opened.
@@ -1672,8 +1758,6 @@ impl AppCore {
 
         ui::file_saver_progress_ui(ui, &mut self.background_tasks); // toasts for background file saver
 
-        // Make sure some app is active
-        // Must be called before `read_context` below.
         if let Route::Loading(source) = self.navigation.routes.current() {
             if !self.msg_receive_set().contains(source) {
                 // The stream finished and may have produced a recording without triggering
@@ -1750,16 +1834,15 @@ impl AppCore {
                 re_log::error_once!("Failed to ensure an active table blueprint: {err}");
             }
 
-            // Read-only copy of time control state (to avoid borrow checker issues with mutable state access).
-            let active_time_ctrl = active_route
-                .recording_id()
-                .and_then(|id| self.stores.time_controls.get(id).cloned())
-                .unwrap_or_default();
+            store_hub.ensure_active_blueprint_for_route(active_route);
+            let active_time_ctrl = self.route_time_snapshot(store_hub, active_route);
 
-            let (storage_context, store_context) =
-                store_hub.read_context(active_route, &active_time_ctrl);
+            let storage_context = store_hub.storage_context();
+            let store_context = active_time_ctrl
+                .as_ref()
+                .and_then(|time_ctrl| store_hub.active_store_context(active_route, time_ctrl));
 
-            let blueprint = store_context.as_ref().map(|ctx| ctx.blueprint);
+            let blueprint = store_hub.active_blueprint_for_route(active_route);
             let blueprint_query = self
                 .stores
                 .blueprint_query_for_viewer(&self.state.app_options, blueprint);
@@ -1835,10 +1918,7 @@ impl AppCore {
             };
             if let Some(cmd) = self.cmd_palette.show(ui.ctx(), &mut cmd_palette_provider) {
                 match cmd {
-                    CommandPaletteAction::AskAgent(prompt) => {
-                        self.state.agent_panel_open = true;
-                        self.agent_panel.submit_prompt(prompt);
-                    }
+                    CommandPaletteAction::AskAgent(prompt) => self.ask_agent(prompt),
                     CommandPaletteAction::SetUpAgent => {
                         self.state.agent_panel_open = true;
                     }

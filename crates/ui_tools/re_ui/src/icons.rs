@@ -258,6 +258,7 @@ pub const VIEW_TENSOR: Icon = icon_from_path!("../data/icons/view_tensor.svg");
 pub const VIEW_TEXT: Icon = icon_from_path!("../data/icons/view_text.svg");
 pub const VIEW_TIMESERIES: Icon = icon_from_path!("../data/icons/view_timeseries.svg");
 pub const VIEW_UNKNOWN: Icon = icon_from_path!("../data/icons/view_unknown.svg");
+pub const VIEW_WEB: Icon = icon_from_path!("../data/icons/view_web.svg");
 pub const TERMINAL: Icon = icon_from_path!("../data/icons/terminal.svg");
 
 //pub const GROUP: Icon = icon_from_path!("../data/icons/group.svg");
@@ -280,6 +281,8 @@ pub const DATASET: Icon = icon_from_path!("../data/icons/dataset.svg");
 pub const RECORDING: Icon = icon_from_path!("../data/icons/recording.svg");
 pub const OPEN_RECORDING: Icon = icon_from_path!("../data/icons/open_recording.svg");
 pub const BLUEPRINT: Icon = icon_from_path!("../data/icons/blueprint.svg");
+pub const LAYOUT: Icon = icon_from_path!("../data/icons/layout.svg");
+pub const STAR: Icon = icon_from_path!("../data/icons/star.svg");
 pub const ASSET: Icon = icon_from_path!("../data/icons/asset.svg");
 
 // These link icons have a blue arrow that wouldn't work with the usual tint we do for light/dark,

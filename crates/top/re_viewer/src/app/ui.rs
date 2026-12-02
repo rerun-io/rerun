@@ -217,7 +217,6 @@ impl AppCore {
                     gpu_resource_stats,
                     store_stats,
                     store_context,
-                    &self.stores.time_controls,
                     storage_context,
                 );
                 close_requested = response.close_requested;
@@ -235,11 +234,6 @@ impl AppCore {
         ui: &mut egui::Ui,
         active_store_context: Option<&ActiveStoreContext<'_>>,
     ) {
-        let viewer_endpoint = self
-            .connections
-            .registry
-            .internal_origin()
-            .map(|origin| origin.as_url());
         let cache_dir = cfg_select! {
             target_arch = "wasm32" => None::<std::path::PathBuf>,
             _ => self.app_options().cache_directory.clone(),
@@ -265,15 +259,19 @@ impl AppCore {
             state,
             startup,
             async_runtime,
+            connections,
             ..
         } = self;
 
+        #[cfg(not(target_arch = "wasm32"))]
+        agent_panel.set_known_servers(state.redap_servers.known_servers());
         agent_panel.show(
             ui,
             &mut state.agent_panel_open,
             &mut state.agent_settings,
             async_runtime,
-            viewer_endpoint.as_deref(),
+            &connections.registry,
+            &startup.viewer_id,
             cache_dir.as_deref(),
             startup.build_info.is_in_rerun_workspace,
             shown_content,

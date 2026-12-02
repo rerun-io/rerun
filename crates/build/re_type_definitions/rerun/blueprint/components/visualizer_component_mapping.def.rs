@@ -5,7 +5,6 @@
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
 #[rust(derive(PartialEq, Eq))]
-#[rerun(state = "unstable")]
 pub struct VisualizerComponentMapping {
     /// The component mapping pairs.
     pub mapping: rerun::blueprint::encodings::VisualizerComponentMapping,

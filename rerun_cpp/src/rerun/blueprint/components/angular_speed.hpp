@@ -11,9 +11,6 @@
 
 namespace rerun::blueprint::components {
     /// **Component**: Angular speed, used for rotation speed for example.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct AngularSpeed {
         /// Speed value in radians per second.
         rerun::encodings::Float64 speed;

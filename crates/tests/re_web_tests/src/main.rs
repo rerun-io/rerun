@@ -104,7 +104,7 @@ async fn run_package(args: &Args, package: &WebTestPackage) -> anyhow::Result<()
 
     let server = if package.redap_server {
         Some(
-            re_server::Args {
+            re_db_local::Args {
                 host: "127.0.0.1".to_owned(),
                 port: 0,
                 cors_allow_origin: vec!["http://127.0.0.2:*".to_owned()],

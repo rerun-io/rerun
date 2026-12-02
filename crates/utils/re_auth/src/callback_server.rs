@@ -1,5 +1,6 @@
 use std::borrow::Cow;
 
+use url::Url;
 use uuid::Uuid;
 
 use crate::oauth::CredentialsStoreError;
@@ -10,7 +11,7 @@ pub struct OauthCallbackServer {
     server: tiny_http::Server,
 
     state: String,
-    auth_url: String,
+    auth_url: Url,
 }
 
 /// This is a range of ports that's allowlisted on the authentication provider side.
@@ -21,9 +22,7 @@ const PORT_RANGE: std::ops::RangeInclusive<u16> = 17340..=17349;
 ///
 /// The server is moved into a background thread that serves exactly one request
 /// and then shuts down.
-pub fn start_logout_server(
-    session_id: &str,
-) -> Result<(String, std::thread::JoinHandle<()>), Error> {
+pub fn start_logout_server(session_id: &str) -> Result<(Url, std::thread::JoinHandle<()>), Error> {
     let server = PORT_RANGE
         .map(|port| tiny_http::Server::http(format!("127.0.0.1:{port}")))
         .find_map(Result::ok)
@@ -34,10 +33,7 @@ pub fn start_logout_server(
             ))
         })?;
 
-    let return_to = format!(
-        "http://{server_addr}/logged-out",
-        server_addr = server.server_addr()
-    );
+    let return_to = local_url(&server, "logged-out")?;
     let logout_url = crate::oauth::api::logout_url(session_id, Some(&return_to));
 
     // Serve a single request in a background thread, then drop the server.
@@ -79,10 +75,7 @@ impl OauthCallbackServer {
 
         let state: String = Uuid::new_v4().to_string();
 
-        let redirect_uri = format!(
-            "http://{server_addr}/logged-in",
-            server_addr = server.server_addr()
-        );
+        let redirect_uri = local_url(&server, "logged-in")?;
         let auth_url = authorization_url(&redirect_uri, &state, pkce);
 
         Ok(Self {
@@ -107,9 +100,15 @@ impl OauthCallbackServer {
         handle_auth_request(&self.server, req, &self.state)
     }
 
-    pub fn get_login_url(&self) -> &str {
+    pub fn get_login_url(&self) -> &Url {
         &self.auth_url
     }
+}
+
+/// The URL of `path` on the local `server`.
+fn local_url(server: &tiny_http::Server, path: &str) -> Result<Url, Error> {
+    let addr = server.server_addr();
+    Url::parse(&format!("http://{addr}/{path}")).map_err(|err| Error::Generic(err.into()))
 }
 
 trait ResponseCorsExt<R> {

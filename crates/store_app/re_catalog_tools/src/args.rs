@@ -11,6 +11,14 @@ pub struct ConnectArgs {
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListServersArgs {}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LoginArgs {}
+
+#[derive(Debug, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum EntryKindArg {
     Dataset,
@@ -113,4 +121,146 @@ pub struct SegmentPropertiesArgs {
 
     /// The segment's id, from `catalog_list_segments`.
     pub segment_id: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct QueryTablesArgs {
+    /// A DataFusion SQL query over the catalog's table entries, by their names from
+    /// `catalog_list_entries`, e.g. `SELECT * FROM my_table WHERE score > 0.5`.
+    pub sql: String,
+
+    /// The most rows to return: 50 by default, at most 1000.
+    #[serde(default = "default_max_rows")]
+    pub max_rows: usize,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct QueryDatasetArgs {
+    /// The dataset's name or id, from `catalog_list_entries`.
+    pub dataset: String,
+
+    /// The timeline to index rows by, from `catalog_get_dataset_info`. May be left out when the
+    /// dataset has a single timeline. A dataset without timelines returns its static data.
+    #[serde(default)]
+    pub index: Option<String>,
+
+    /// The segments to query, from `catalog_list_segments`. All of them when left out.
+    #[serde(default)]
+    pub segments: Option<Vec<String>>,
+
+    /// The entities whose components become columns, from `catalog_get_dataset_schema`. All
+    /// entities when left out.
+    #[serde(default)]
+    pub entity_paths: Option<Vec<String>>,
+
+    /// A DataFusion SQL query over the result, as a table named `dataset`, e.g.
+    /// `SELECT rerun_segment_id, count(*) FROM dataset GROUP BY rerun_segment_id`.
+    /// Defaults to `SELECT * FROM dataset`.
+    #[serde(default)]
+    pub sql: Option<String>,
+
+    /// The most rows to return: 50 by default, at most 1000.
+    #[serde(default = "default_max_rows")]
+    pub max_rows: usize,
+}
+
+fn default_max_rows() -> usize {
+    crate::query::DEFAULT_MAX_ROWS
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CreateDatasetsArgs {
+    /// The new datasets' names, created in order, at most 1000.
+    pub names: Vec<String>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RenameEntriesArgs {
+    /// What to rename, done in order, at most 1000.
+    pub renames: Vec<EntryRename>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct EntryRename {
+    /// The dataset's or table's name or id, from `catalog_list_entries`.
+    pub entry: String,
+
+    /// The name to give it.
+    pub new_name: String,
+}
+
+/// What to do with a recording whose segment is already in the dataset.
+#[derive(Clone, Copy, Debug, Default, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum OnDuplicateArg {
+    #[default]
+    Error,
+    Skip,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(
+    target_arch = "wasm32",
+    expect(dead_code, reason = "the browser cannot read a local file")
+)]
+pub struct UploadRecordingsArgs {
+    /// The dataset's name or id, from `catalog_list_entries`.
+    pub dataset: String,
+
+    /// Absolute paths of `.rrd` files on this machine, uploaded in order, at most 1000. Each
+    /// recording in them becomes a segment, named by its recording id.
+    pub paths: Vec<std::path::PathBuf>,
+
+    /// The layer to register the recordings as, e.g. `labels`. Left out, the base layer.
+    #[serde(default)]
+    pub layer: Option<String>,
+
+    /// What to do when a segment already has this layer: `error` (the default), or `skip` to
+    /// leave it as it is.
+    #[serde(default)]
+    pub on_duplicate: OnDuplicateArg,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RegisterRecordingsArgs {
+    /// The dataset's name or id, from `catalog_list_entries`.
+    pub dataset: String,
+
+    /// URLs of `.rrd` files the server can read, e.g. `s3://bucket/run.rrd`, at most 1000. Each
+    /// recording in them becomes a segment, named by its recording id.
+    pub urls: Vec<String>,
+
+    /// The layer to register the recordings as, e.g. `labels`. Left out, the base layer.
+    #[serde(default)]
+    pub layer: Option<String>,
+
+    /// What to do when a segment already has this layer: `error` (the default), or `skip` to
+    /// leave it as it is.
+    #[serde(default)]
+    pub on_duplicate: OnDuplicateArg,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RegisterTableBlueprintArgs {
+    /// The dataset's name or id, from `catalog_list_entries`.
+    pub dataset: String,
+
+    /// URL of an `.rbl` table blueprint the server can read, e.g. `s3://bucket/segments.rbl`.
+    pub url: String,
+
+    /// The name to register the blueprint under. It must be new in this dataset.
+    pub name: String,
+
+    /// Make it the default blueprint of the dataset's segment table, so it opens for everyone
+    /// who opens the dataset. `false` (the default) only registers it.
+    #[serde(default)]
+    pub set_default: bool,
 }

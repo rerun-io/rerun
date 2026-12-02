@@ -1,0 +1,96 @@
+---
+title: 2D view guide
+description: Inspect images and 2D geometry
+hidden: true
+---
+
+Use a 2D view to inspect images alongside points, bounding boxes, and lines.
+It is useful for checking detections, segmentation results, and keypoints against the source image.
+
+## Data for this view
+
+Use images and 2D geometry such as points, boxes, line strips, and segmentation images.
+
+## Configure the view
+
+### Background and visible bounds
+
+Set `background` to change the background color and `visual_bounds` to choose the visible region.
+
+See the [example](../views/spatial2d_view.md#example) below for a configuration example.
+
+### Show history
+
+See [Show history in 2D and 3D](../../../visualize/customize-views.md#show-history-in-2d-and-3d).
+
+## Common tasks
+
+### XY plots (Y against something other than time)
+
+The X axis of a time series view is always a timeline.
+To plot Y against another value, for example a trajectory or a phase plot, log the points as [`Points2D`](../archetypes/points2d.md) or [`LineStrips2D`](../archetypes/line_strips2d.md) and show them in a 2D view:
+
+snippet: views/spatial2d_xy_plot
+
+The 2D view has its Y axis pointing down, like images, so flip the sign of Y.
+
+### Covariance ellipses in 2D
+
+[`Ellipses2D`](../archetypes/ellipses2d.md) draws ellipses aligned with the X and Y axes.
+It has no rotation, so for a 2×2 covariance with correlation, draw the outline as a [`LineStrips2D`](../archetypes/line_strips2d.md):
+
+snippet: views/spatial2d_covariance
+
+### Segmentation images
+
+Segmentation images are single channel integer images/tensors where each pixel represents a class id.
+By default, Rerun assigns colors to each class id.
+Define an annotation context to set the color of each class.
+
+* Python: [`rr.SegmentationImage`](https://ref.rerun.io/docs/python/stable/common/archetypes/#rerun.archetypes.SegmentationImage)
+* Rust: Log a [`rerun::SegmentationImage`](https://docs.rs/rerun/latest/rerun/archetypes/struct.SegmentationImage.html)
+
+<picture>
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/segmentation_image/f48e7db9a1253f35b55205acd55d4b84ab1d8434/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/segmentation_image/f48e7db9a1253f35b55205acd55d4b84ab1d8434/768w.png">
+  <img src="https://static.rerun.io/segmentation_image/f48e7db9a1253f35b55205acd55d4b84ab1d8434/full.png" alt="screenshot of a segmentation image">
+</picture>
+
+### Overlaying annotations on images
+
+To draw boxes, labels, points, or masks on top of an image, log them under the same parent entity as the image, and show that parent in one 2D view:
+
+```python
+rr.log("camera/image", rr.Image(rgb))
+rr.log("camera/detections", rr.Boxes2D(mins=mins, sizes=sizes, labels=labels, class_ids=class_ids))
+rr.log("camera/mask", rr.SegmentationImage(mask, opacity=0.5))
+```
+
+Everything under `camera` is drawn in the same 2D coordinate space as the image, in pixel coordinates.
+If the image is part of a 3D scene under a [`Pinhole`](../archetypes/pinhole.md), log the 2D annotations under the pinhole entity too.
+
+- `opacity` on [`Image`](../archetypes/image.md) and [`SegmentationImage`](../archetypes/segmentation_image.md) makes them translucent.
+  A segmentation image defaults to an opacity of 0.5 when there are other images in the view.
+- `draw_order` on images, boxes, points, and lines sets what is drawn on top.
+  Higher values are drawn on top of lower values.
+
+The class IDs of the boxes and of the segmentation image use the same [annotation context](../../../visualize/customize-views.md#annotation-context), so they get the same colors and labels.
+
+### Pixel centers
+
+The 2D view draws each image pixel as a 1×1 square, with the image’s top-left corner at `(0, 0)` unless you position the image elsewhere.
+In that default position, the center of the top-left pixel is at `(0.5, 0.5)`.
+To place a point at the center of a pixel with zero-based indices `(column, row)`, use `(column + 0.5, row + 0.5)`.
+
+This example places a red point at the center of the top-left pixel in a 2×2 image.
+
+snippet: views/spatial2d_pixel_centers
+
+## Limitations
+
+The Y axis points down, as in image coordinates.
+
+## Related
+
+For label placement, visibility, and limitations, see [Text labels](../../../visualize/customize-views.md#text-labels-in-2d-and-3d).
+For skeleton annotations shared by 2D and 3D points, see [Keypoints and connections](../../../visualize/customize-views.md#keypoints--keypoint-connections).

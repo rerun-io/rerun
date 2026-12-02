@@ -7,7 +7,6 @@
 #[rerun::rerun_type]
 #[docs(keywords = "graph, nodes, edges, network, tree")]
 #[rerun(view_identifier = "Graph")]
-#[rerun(state = "unstable")]
 pub struct GraphView {
     /// Configures the background of the graph.
     pub background: rerun::blueprint::archetypes::GraphBackground,

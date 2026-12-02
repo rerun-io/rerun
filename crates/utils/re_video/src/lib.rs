@@ -53,7 +53,7 @@ pub use self::transcode_options::{HwAccel, Mp4TranscodeOptions};
 #[cfg(with_ffmpeg)]
 pub use self::decode::{
     FFmpegError, FFmpegVersion, FFmpegVersionParseError, TranscodedMp4, ffmpeg_download_url,
-    transcode_mp4,
+    ffmpeg_on_path, transcode_mp4,
 };
 
 pub fn enabled_features() -> &'static [&'static str] {

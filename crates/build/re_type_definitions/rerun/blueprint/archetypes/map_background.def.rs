@@ -5,7 +5,6 @@
 #[rerun::rerun_type]
 #[python(aliases = "blueprint_components.MapProviderLike")]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct MapBackground {
     /// Map provider and style to use.
     ///

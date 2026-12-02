@@ -25,20 +25,20 @@ As such, it is implemented to be as close as possible to the actual API boundary
 ## Non-goals
 
 - Test layers outside the redap boundary, including `re_redap_client::ConnectionClient` or the Python SDK.
-- Test anything about the internals of the redap implementors (OSS server, Rerun Hub, etc.)
+- Test anything about the internals of the redap implementors (Rerun DB Local, Rerun DB, etc.)
 
 ## Usage
 
 This crate provides the test suite, but it requires an actual implementation
-of the server in order to run these tests. To use the OSS rerun server to
+of the server in order to run these tests. To use Rerun DB Local to
 perform these tests use the following command
 
 ```shell
-cargo test -p re_server --all-features
+cargo test -p re_db_local --all-features
 ```
 
 ## CI
 
-The test suite is run against both the OSS server (`re_server`) and the Rerun Hub, both in-process (not against a deployed binary).
+The test suite is run against both Rerun DB Local (`re_db_local`) and Rerun DB, both in-process (not against a deployed binary).
 
 There are more e2e tests in [`e2e_redap_tests`](../../../rerun_py/tests/e2e_redap_tests/README.md), but in Python.

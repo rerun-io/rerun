@@ -201,6 +201,12 @@ pub enum FetchBehavior {
     /// For fixtures whose calls can arrive in any order.
     Requested(Vec<(Chunk, String)>),
 
+    /// Wait for the signal before returning these chunks.
+    Gated {
+        gate: futures::channel::oneshot::Receiver<()>,
+        chunks: Vec<(Chunk, String)>,
+    },
+
     /// Fail the RPC.
     Fail(Status),
 }
@@ -221,6 +227,7 @@ impl std::fmt::Debug for FetchBehavior {
         match self {
             Self::Chunks(chunks) => write!(f, "Chunks({})", chunks.len()),
             Self::Requested(chunks) => write!(f, "Requested({})", chunks.len()),
+            Self::Gated { chunks, .. } => write!(f, "Gated({})", chunks.len()),
             Self::Fail(err) => write!(f, "Fail({err})"),
         }
     }
@@ -352,6 +359,10 @@ impl DataframeClientAPI for MockFetchClient {
         let chunks = match behavior {
             Some(FetchBehavior::Fail(err)) => return Err(err),
             Some(FetchBehavior::Chunks(chunks)) => chunks,
+            Some(FetchBehavior::Gated { gate, chunks }) => {
+                gate.await.expect("test must release the fetch");
+                chunks
+            }
             Some(FetchBehavior::Requested(mut chunks)) => {
                 let requested = requested_chunk_ids(request.into_inner());
                 chunks.retain(|(chunk, _segment_id)| requested.contains(&chunk.id()));

@@ -22,9 +22,8 @@ use crate::{
 /// On construction, the `ChunkStore`'s virtual index is populated via `insert_rrd_manifest()`.
 /// Physical chunks are **never retained** in the inner store — [`Self::load_chunks`] forwards to
 /// the provider and returns the `Vec<Arc<Chunk>>` to the caller, who is responsible for the
-/// resulting memory. This is deliberately cache-free to keep the OSS server from `OOMing` on
+/// resulting memory. This is deliberately cache-free to keep Rerun DB Local from `OOMing` on
 /// large RRDs.
-//TODO(RR-4503): caching support.
 pub struct LazyStore {
     store: ChunkStoreHandle,
     provider: Arc<dyn ChunkProvider>,

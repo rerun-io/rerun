@@ -13,7 +13,7 @@ use re_viewer_context::{
 };
 
 use crate::context::Context;
-use crate::servers::{AddServerCommand, Command};
+use crate::servers::{AddServerCommand, Command, ServerLifetime};
 
 mod login_flow;
 pub use login_flow::{LoginError, LoginFlow, LoginFlowResult};
@@ -71,7 +71,7 @@ impl Authentication {
     }
 
     /// `signed_in_url` is only used on web as the `OAuth` redirect URI.
-    fn start_login_flow(&mut self, ui: &egui::Ui, signed_in_url: Option<&str>) {
+    fn start_login_flow(&mut self, ui: &egui::Ui, signed_in_url: Option<&url::Url>) {
         let result = LoginFlow::open(ui.ctx(), signed_in_url);
         match result {
             Ok(flow) => {
@@ -186,7 +186,7 @@ impl ServerModal {
             |ui| {
                 if self.mode.should_show_experimental_warning() {
                     ui.warning_label(
-                        "Rerun Hub is experimental and not generally \
+                        "Rerun DB is experimental and not generally \
                 available yet. Proceed with caution!",
                     );
                 }
@@ -385,6 +385,7 @@ impl ServerModal {
                             Command::AddServer(AddServerCommand {
                                 origin: origin.clone(),
                                 credentials,
+                                lifetime: ServerLifetime::Remembered,
                                 on_add: Some(on_add),
                             }),
                         )

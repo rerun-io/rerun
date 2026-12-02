@@ -12,7 +12,6 @@
 /// Each cell shows the recording reference as a link above the preview views.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct TableColumnPreview {
     /// The views rendered for the preview, in display order.
     ///

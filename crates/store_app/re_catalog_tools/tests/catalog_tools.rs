@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use serde_json::{Map, Value, json};
-use strum::VariantArray as _;
 
+use re_agent_tools::CatalogAccess;
 use re_catalog_tools::{CatalogTool, CatalogTools};
 use re_log_types::{EntryName, TimeType};
 use re_protos::common::v1alpha1::ext::IfDuplicateBehavior;
@@ -40,12 +40,12 @@ async fn catalog_server() -> (
         create_simple_recording(2, "segment_b", &["/points"], 0, TimeType::Sequence)
             .expect("recording"),
     ];
-    let handler = re_server::RerunCloudHandlerBuilder::new(re_build_info::cargo_build_info!())
+    let handler = re_db_local::RerunCloudHandlerBuilder::new(re_build_info::cargo_build_info!())
         .with_rrds_as_dataset(
             EntryName::new(DATASET).expect("valid name"),
             recordings.iter().map(|path| path.to_path_buf()).collect(),
             IfDuplicateBehavior::Error,
-            re_server::OnError::Abort,
+            re_db_local::OnError::Abort,
         )
         .await
         .expect("dataset")
@@ -55,7 +55,12 @@ async fn catalog_server() -> (
     let storage = tempfile::tempdir().expect("temp dir");
     let origin = re_uri::Origin::http_local_host(1);
     let registry = ConnectionRegistry::new_without_stored_credentials().with_internal(
-        Connection::from_service(origin.clone(), Arc::new(handler), re_server::capabilities()),
+        Connection::from_service(
+            origin.clone(),
+            Arc::new(handler),
+            re_db_local::capabilities(),
+            re_db_local::PROTOCOL_LEVEL,
+        ),
         storage.path().to_path_buf(),
     );
     let tools = CatalogTools::new(registry.clone(), runtime(), Some(origin));
@@ -307,23 +312,23 @@ async fn connect_switches_catalogs_only_once_reached() {
 async fn tcp_catalog(
     dataset: &str,
     latency: std::time::Duration,
-) -> (re_uri::Origin, re_server::ServerHandle, TempPath) {
+) -> (re_uri::Origin, re_db_local::ServerHandle, TempPath) {
     use re_protos::cloud::v1alpha1::rerun_cloud_service_server::RerunCloudServiceServer;
 
     let recording = create_simple_recording(3, "segment_c", &["/points"], 0, TimeType::Sequence)
         .expect("recording");
-    let handler = re_server::RerunCloudHandlerBuilder::new(re_build_info::cargo_build_info!())
+    let handler = re_db_local::RerunCloudHandlerBuilder::new(re_build_info::cargo_build_info!())
         .with_rrds_as_dataset(
             EntryName::new(dataset).expect("valid name"),
             vec![recording.to_path_buf()],
             IfDuplicateBehavior::Error,
-            re_server::OnError::Abort,
+            re_db_local::OnError::Abort,
         )
         .await
         .expect("dataset")
         .build()
         .expect("handler");
-    let server = re_server::ServerBuilder::bind((std::net::Ipv4Addr::LOCALHOST, 0).into())
+    let server = re_db_local::ServerBuilder::bind((std::net::Ipv4Addr::LOCALHOST, 0).into())
         .expect("bind")
         .with_service(RerunCloudServiceServer::new(handler))
         .with_artificial_latency(latency)
@@ -531,8 +536,7 @@ async fn works_as_an_agent_toolbox() {
         .collect();
     assert_eq!(
         names,
-        CatalogTool::VARIANTS
-            .iter()
+        CatalogTool::available()
             .map(|tool| tool.name().to_owned())
             .collect::<Vec<_>>()
     );
@@ -553,4 +557,935 @@ async fn works_as_an_agent_toolbox() {
         .await
         .expect_err("unknown tool");
     assert!(err.to_string().contains("catalog_nope"), "{err}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn queries_a_dataset() {
+    let (tools, _recordings, _storage) = connected_tools().await;
+
+    let info = tools
+        .run(
+            CatalogTool::GetDatasetInfo,
+            args(json!({ "dataset": DATASET })),
+        )
+        .await
+        .expect("info");
+    let timeline = info["timelines"][0]["name"].as_str().expect("a timeline");
+
+    let rows = tools
+        .run(
+            CatalogTool::QueryDataset,
+            args(json!({
+                "dataset": DATASET,
+                "index": timeline,
+                "entity_paths": ["/points"],
+                "max_rows": 2,
+            })),
+        )
+        .await
+        .expect("rows");
+    assert_eq!(rows["rows"].as_array().expect("rows").len(), 2, "{rows}");
+    assert!(rows["truncated"].is_string(), "{rows}");
+    assert!(
+        rows["columns"]
+            .as_array()
+            .expect("columns")
+            .contains(&json!("rerun_segment_id")),
+        "{rows}"
+    );
+
+    let per_segment = tools
+        .run(
+            CatalogTool::QueryDataset,
+            args(json!({
+                "dataset": DATASET,
+                "index": timeline,
+                "sql": "SELECT rerun_segment_id, count(*) AS n FROM dataset GROUP BY rerun_segment_id",
+            })),
+        )
+        .await
+        .expect("rows");
+    assert_eq!(
+        per_segment["rows"].as_array().expect("rows").len(),
+        2,
+        "{per_segment}"
+    );
+    assert!(per_segment.get("truncated").is_none(), "{per_segment}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn dataset_queries_apply_their_filters() {
+    let (tools, _recordings, _storage) = connected_tools().await;
+
+    // Without `index`: the dataset has one timeline, which becomes the index.
+    let one_segment = tools
+        .run(
+            CatalogTool::QueryDataset,
+            args(json!({
+                "dataset": DATASET,
+                "segments": ["segment_a"],
+                "sql": "SELECT DISTINCT rerun_segment_id FROM dataset",
+            })),
+        )
+        .await
+        .expect("rows");
+    assert_eq!(one_segment["rows"], json!([["segment_a"]]), "{one_segment}");
+
+    let points_only = tools
+        .run(
+            CatalogTool::QueryDataset,
+            args(json!({ "dataset": DATASET, "entity_paths": ["/points"], "max_rows": 1 })),
+        )
+        .await
+        .expect("rows");
+    let columns: Vec<&str> = points_only["columns"]
+        .as_array()
+        .expect("columns")
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    assert!(
+        columns.iter().any(|column| column.starts_with("/points")),
+        "{columns:?}"
+    );
+    assert!(
+        !columns.iter().any(|column| column.starts_with("/camera")),
+        "{columns:?}"
+    );
+
+    let err = tools
+        .run(
+            CatalogTool::QueryDataset,
+            args(json!({ "dataset": DATASET, "segments": ["segment_a", "nope"] })),
+        )
+        .await
+        .expect_err("unknown segment");
+    assert!(err.to_string().contains("\"nope\""), "{err}");
+
+    let err = tools
+        .run(
+            CatalogTool::QueryDataset,
+            args(json!({ "dataset": DATASET, "entity_paths": [] })),
+        )
+        .await
+        .expect_err("no entities");
+    assert!(err.to_string().contains("`entity_paths` is empty"), "{err}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn runs_sql_over_tables() {
+    let (tools, _recordings, _storage) = connected_tools().await;
+
+    let entries = tools
+        .run(
+            CatalogTool::QueryTables,
+            args(json!({ "sql": "SELECT * FROM __entries" })),
+        )
+        .await
+        .expect("rows");
+    assert!(
+        !entries["rows"].as_array().expect("rows").is_empty(),
+        "{entries}"
+    );
+
+    let err = tools
+        .run(
+            CatalogTool::QueryTables,
+            args(json!({ "sql": "SELECT 1 +" })),
+        )
+        .await
+        .expect_err("invalid SQL");
+    assert!(err.to_string().starts_with("Invalid query"), "{err}");
+
+    let err = tools
+        .run(
+            CatalogTool::QueryTables,
+            args(json!({ "sql": "SELECT * FROM nope" })),
+        )
+        .await
+        .expect_err("no such table");
+    assert!(err.to_string().contains("`nope`"), "{err}");
+
+    let series = tools
+        .run(
+            CatalogTool::QueryTables,
+            args(json!({ "sql": "SELECT * FROM generate_series(1, 3)" })),
+        )
+        .await
+        .expect("table functions need no catalog table");
+    assert_eq!(series["rows"].as_array().map(Vec::len), Some(3), "{series}");
+
+    let err = tools
+        .run(
+            CatalogTool::QueryTables,
+            args(json!({ "sql": "SELECT * FROM a.b" })),
+        )
+        .await
+        .expect_err("an unquoted dotted name");
+    assert!(err.to_string().contains("`\"a.b\"`"), "{err}");
+
+    let tables: Vec<String> = (0..17).map(|i| format!("t{i}")).collect();
+    let err = tools
+        .run(
+            CatalogTool::QueryTables,
+            args(json!({ "sql": format!("SELECT * FROM {}", tables.join(", ")) })),
+        )
+        .await
+        .expect_err("too many tables");
+    assert!(err.to_string().contains("17 tables"), "{err}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn dataset_queries_name_only_what_exists() {
+    let (tools, _recordings, _storage) = connected_tools().await;
+
+    let err = tools
+        .run(
+            CatalogTool::QueryDataset,
+            args(json!({ "dataset": DATASET, "index": "nope" })),
+        )
+        .await
+        .expect_err("no such timeline");
+    assert!(err.to_string().contains("no timeline `nope`"), "{err}");
+
+    let err = tools
+        .run(
+            CatalogTool::QueryDataset,
+            args(json!({ "dataset": DATASET, "entity_paths": ["/points", "/nope"] })),
+        )
+        .await
+        .expect_err("no such entity");
+    assert!(err.to_string().contains("`/nope`"), "{err}");
+}
+
+/// The names of the catalog's datasets.
+async fn dataset_names(tools: &CatalogTools) -> Vec<String> {
+    let entries = tools
+        .run(CatalogTool::ListEntries, args(json!({ "kind": "dataset" })))
+        .await
+        .expect("entries");
+    entries["entries"]
+        .as_array()
+        .expect("entries")
+        .iter()
+        .map(|entry| entry["name"].as_str().expect("name").to_owned())
+        .collect()
+}
+
+async fn run_err(tools: &CatalogTools, tool: CatalogTool, arguments: Value) -> String {
+    tools
+        .run(tool, args(arguments))
+        .await
+        .expect_err("should fail")
+        .to_string()
+}
+
+/// The `file://` URL of a new recording with one segment, `segment_id`.
+fn recording_url(segment_id: &str) -> (String, TempPath) {
+    let recording =
+        create_simple_recording(4, segment_id, &["/points"], 0, TimeType::Sequence).expect("rrd");
+    let url = url::Url::from_file_path(recording.as_path())
+        .expect("file URL")
+        .to_string();
+    (url, recording)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn creates_a_dataset_once() {
+    let (tools, _recordings, _storage) = connected_tools().await;
+    tools
+        .run(
+            CatalogTool::CreateDatasets,
+            args(json!({ "names": ["fresh"] })),
+        )
+        .await
+        .expect("create");
+    assert!(dataset_names(&tools).await.contains(&"fresh".to_owned()));
+    assert_eq!(
+        run_err(
+            &tools,
+            CatalogTool::CreateDatasets,
+            json!({ "names": ["fresh"] })
+        )
+        .await,
+        "A dataset or table named \"fresh\" already exists. Pick another name."
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn every_write_reports_the_catalog_it_changed() {
+    let (tools, _recordings, _storage) = connected_tools().await;
+    let changed = Arc::new(parking_lot::Mutex::new(Vec::new()));
+    tools.on_catalog_change({
+        let changed = Arc::clone(&changed);
+        move |origin| changed.lock().push(origin.clone())
+    });
+
+    tools
+        .run(CatalogTool::ListEntries, args(json!({})))
+        .await
+        .expect("list");
+    assert!(changed.lock().is_empty());
+
+    tools
+        .run(
+            CatalogTool::CreateDatasets,
+            args(json!({ "names": ["fresh"] })),
+        )
+        .await
+        .expect("create");
+    assert_eq!(*changed.lock(), [tools.origin().expect("connected")]);
+
+    tools
+        .run(
+            CatalogTool::CreateDatasets,
+            args(json!({ "names": ["fresh"] })),
+        )
+        .await
+        .expect_err("already exists");
+    assert_eq!(changed.lock().len(), 2);
+
+    tools.set_access(CatalogAccess::ReadOnly);
+    run_err(
+        &tools,
+        CatalogTool::CreateDatasets,
+        json!({ "names": ["other"] }),
+    )
+    .await;
+    assert_eq!(changed.lock().len(), 2);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn without_write_access_the_writes_are_hidden_and_refused() {
+    use re_agent_tools::AgentToolbox as _;
+
+    let (tools, _recordings, _storage) = connected_tools().await;
+    let clone = tools.clone();
+    tools.set_access(CatalogAccess::ReadOnly);
+
+    let names: Vec<String> = clone
+        .definitions()
+        .into_iter()
+        .map(|definition| definition.name)
+        .collect();
+    for tool in CatalogTool::available() {
+        assert_eq!(
+            names.iter().any(|name| name == tool.name()),
+            !tool.writes(),
+            "{tool:?}"
+        );
+    }
+    assert!(
+        run_err(
+            &tools,
+            CatalogTool::CreateDatasets,
+            json!({ "names": ["fresh"] })
+        )
+        .await
+        .starts_with("Write access to the catalog is off")
+    );
+    assert!(!dataset_names(&tools).await.contains(&"fresh".to_owned()));
+    assert!(!tools.requires_approval(CatalogTool::CreateDatasets.name(), &Map::new()));
+    assert!(tools.requires_approval(CatalogTool::Connect.name(), &Map::new()));
+
+    tools.set_access(CatalogAccess::ReadWrite);
+    tools
+        .run(
+            CatalogTool::CreateDatasets,
+            args(json!({ "names": ["fresh"] })),
+        )
+        .await
+        .expect("create");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn creates_several_datasets_in_one_call() {
+    let (tools, _recordings, _storage) = connected_tools().await;
+    let result = tools
+        .run(
+            CatalogTool::CreateDatasets,
+            args(json!({ "names": ["first", "second"] })),
+        )
+        .await
+        .expect("create");
+    assert_eq!(
+        result["created"].as_array().map(Vec::len),
+        Some(2),
+        "{result}"
+    );
+    let names = dataset_names(&tools).await;
+    assert!(names.contains(&"first".to_owned()), "{names:?}");
+    assert!(names.contains(&"second".to_owned()), "{names:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn dataset_names_are_all_checked_before_any_is_created() {
+    let (tools, _recordings, _storage) = connected_tools().await;
+    assert_eq!(
+        run_err(
+            &tools,
+            CatalogTool::CreateDatasets,
+            json!({ "names": ["fine", ""] }),
+        )
+        .await,
+        "Invalid name \"\": name '' must not be empty"
+    );
+    assert!(!dataset_names(&tools).await.contains(&"fine".to_owned()));
+
+    assert_eq!(
+        run_err(
+            &tools,
+            CatalogTool::CreateDatasets,
+            json!({ "names": ["fine", DATASET, "never"] }),
+        )
+        .await,
+        format!(
+            "A dataset or table named {DATASET:?} already exists. Pick another name. These were \
+             done before it: \"fine\". The ones after it were not."
+        )
+    );
+    let names = dataset_names(&tools).await;
+    assert!(names.contains(&"fine".to_owned()), "{names:?}");
+    assert!(!names.contains(&"never".to_owned()), "{names:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn renames_several_entries_in_one_call() {
+    let (tools, _recordings, _storage) = connected_tools().await;
+    let created = tools
+        .run(
+            CatalogTool::CreateDatasets,
+            args(json!({ "names": ["fresh"] })),
+        )
+        .await
+        .expect("create");
+    tools
+        .run(
+            CatalogTool::RenameEntries,
+            args(json!({ "renames": [
+                { "entry": created["created"][0]["id"], "new_name": "renamed" },
+                { "entry": DATASET, "new_name": "also_renamed" },
+            ] })),
+        )
+        .await
+        .expect("rename");
+    let names = dataset_names(&tools).await;
+    assert!(names.contains(&"renamed".to_owned()), "{names:?}");
+    assert!(names.contains(&"also_renamed".to_owned()), "{names:?}");
+    assert!(!names.contains(&"fresh".to_owned()), "{names:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn renames_are_all_checked_before_any_is_made() {
+    let (tools, _recordings, _storage) = connected_tools().await;
+    assert_eq!(
+        run_err(
+            &tools,
+            CatalogTool::RenameEntries,
+            json!({ "renames": [
+                { "entry": DATASET, "new_name": "renamed" },
+                { "entry": "nope", "new_name": "other" },
+            ] }),
+        )
+        .await,
+        "No dataset or table named \"nope\". Call `catalog_list_entries` for the names."
+    );
+    assert!(dataset_names(&tools).await.contains(&DATASET.to_owned()));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refused_rename_says_which_were_done() {
+    let (tools, _recordings, _storage) = connected_tools().await;
+    for name in ["fresh", "third"] {
+        tools
+            .run(
+                CatalogTool::CreateDatasets,
+                args(json!({ "names": [name] })),
+            )
+            .await
+            .expect("create");
+    }
+    assert_eq!(
+        run_err(
+            &tools,
+            CatalogTool::RenameEntries,
+            json!({ "renames": [
+                { "entry": "fresh", "new_name": "renamed" },
+                { "entry": DATASET, "new_name": "renamed" },
+                { "entry": "third", "new_name": "never" },
+            ] }),
+        )
+        .await,
+        "A dataset or table named \"renamed\" already exists. Pick another name. These were \
+         done before it: \"fresh\" to \"renamed\". The ones after it were not."
+    );
+    let names = dataset_names(&tools).await;
+    assert!(names.contains(&"renamed".to_owned()), "{names:?}");
+    assert!(!names.contains(&"never".to_owned()), "{names:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn rerun_s_own_entries_are_left_alone() {
+    let (tools, _recordings, _storage) = connected_tools().await;
+    let hidden = "\"__entries\" is one of Rerun's own entries, which start with `__`. Leave it as \
+                  it is.";
+    assert_eq!(
+        run_err(
+            &tools,
+            CatalogTool::RenameEntries,
+            json!({ "renames": [{ "entry": "__entries", "new_name": "mine" }] }),
+        )
+        .await,
+        hidden
+    );
+    assert_eq!(
+        run_err(
+            &tools,
+            CatalogTool::CreateDatasets,
+            json!({ "names": ["__entries"] })
+        )
+        .await,
+        hidden
+    );
+}
+
+/// Tools with writes, on an empty catalog server that accepts uploads, on a local TCP port.
+async fn writable_catalog() -> (CatalogTools, re_db_local::ServerHandle) {
+    use re_protos::cloud::v1alpha1::rerun_cloud_service_server::RerunCloudServiceServer;
+
+    let (handler, write_upload_route) =
+        re_db_local::RerunCloudHandlerBuilder::new(re_build_info::cargo_build_info!())
+            .build_with_write_access()
+            .expect("handler");
+    let server = re_db_local::ServerBuilder::bind((std::net::Ipv4Addr::LOCALHOST, 0).into())
+        .expect("bind")
+        .with_service(RerunCloudServiceServer::new(handler))
+        .with_http_route("/upload/{grant}", write_upload_route)
+        .build()
+        .start(&runtime())
+        .await
+        .expect("server");
+    let origin = format!("rerun+http://{}", server.connect_addr())
+        .parse()
+        .expect("origin");
+    let tools = CatalogTools::new(
+        ConnectionRegistry::new_without_stored_credentials(),
+        runtime(),
+        Some(origin),
+    );
+    (tools, server)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn uploads_a_recording_into_a_new_dataset() {
+    let (tools, _server) = writable_catalog().await;
+    let recording =
+        create_simple_recording(3, "uploaded", &["/points"], 0, TimeType::Sequence).expect("rrd");
+
+    tools
+        .run(
+            CatalogTool::CreateDatasets,
+            args(json!({ "names": ["uploads"] })),
+        )
+        .await
+        .expect("create");
+    let result = tools
+        .run(
+            CatalogTool::UploadRecordings,
+            args(json!({ "dataset": "uploads", "paths": [recording.as_path()] })),
+        )
+        .await
+        .expect("upload");
+    assert_eq!(result["segment_ids"], json!(["uploaded"]));
+    let page = segment_page(&tools, json!({ "dataset": "uploads" })).await;
+    assert_eq!(page["segment_ids"], json!(["uploaded"]), "{page}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn uploads_several_recordings_in_one_call() {
+    let (tools, _server) = writable_catalog().await;
+    let first =
+        create_simple_recording(3, "first", &["/points"], 0, TimeType::Sequence).expect("rrd");
+    let second =
+        create_simple_recording(3, "second", &["/points"], 0, TimeType::Sequence).expect("rrd");
+    tools
+        .run(
+            CatalogTool::CreateDatasets,
+            args(json!({ "names": ["uploads"] })),
+        )
+        .await
+        .expect("create");
+
+    let missing = first.as_path().with_file_name("missing.rrd");
+    let err = run_err(
+        &tools,
+        CatalogTool::UploadRecordings,
+        json!({ "dataset": "uploads", "paths": [first.as_path(), missing] }),
+    )
+    .await;
+    assert!(err.starts_with("Failed to read "), "{err}");
+    let page = segment_page(&tools, json!({ "dataset": "uploads" })).await;
+    assert_eq!(
+        page["segment_ids"],
+        json!([]),
+        "checked before uploading: {page}"
+    );
+
+    let result = tools
+        .run(
+            CatalogTool::UploadRecordings,
+            args(json!({ "dataset": "uploads", "paths": [first.as_path(), second.as_path()] })),
+        )
+        .await
+        .expect("upload");
+    assert_eq!(result["segment_ids"], json!(["first", "second"]));
+
+    let third =
+        create_simple_recording(3, "third", &["/points"], 0, TimeType::Sequence).expect("rrd");
+    let err = run_err(
+        &tools,
+        CatalogTool::UploadRecordings,
+        json!({ "dataset": "uploads", "paths": [third.as_path(), first.as_path()] }),
+    )
+    .await;
+    assert!(
+        err.contains(&format!(
+            "These were done before it: {:?}.",
+            third.as_path()
+        )),
+        "{err}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn uploads_only_absolute_rrd_paths() {
+    let (tools, _recordings, _storage) = connected_tools().await;
+    for path in ["recording.rrd", "/home/me/.ssh/id_rsa"] {
+        assert_eq!(
+            run_err(
+                &tools,
+                CatalogTool::UploadRecordings,
+                json!({ "dataset": DATASET, "paths": [path] }),
+            )
+            .await,
+            format!("{path:?} is not the absolute path of an `.rrd` file.")
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn registers_a_recording_by_url() {
+    let (tools, _recordings, _storage) = connected_tools().await;
+    let (url, _recording) = recording_url("by_url");
+    let result = tools
+        .run(
+            CatalogTool::RegisterRecordings,
+            args(json!({ "dataset": DATASET, "urls": [url] })),
+        )
+        .await
+        .expect("register");
+    assert_eq!(
+        result,
+        json!({ "segment_ids": ["by_url"], "layer": "base", "on_duplicate": "error" })
+    );
+}
+
+/// The `file://` URL of a new table blueprint.
+fn blueprint_url(segment_id: &str) -> (String, TempPath) {
+    let blueprint = re_redap_tests::create_simple_blueprint(5, segment_id).expect("rbl");
+    let url = url::Url::from_file_path(blueprint.as_path())
+        .expect("file URL")
+        .to_string();
+    (url, blueprint)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn registers_a_table_blueprint_as_default() {
+    let (tools, _recordings, _storage) = connected_tools().await;
+    let (url, _blueprint) = blueprint_url("cards");
+    let result = tools
+        .run(
+            CatalogTool::RegisterTableBlueprint,
+            args(json!({ "dataset": DATASET, "url": url, "name": "cards", "set_default": true })),
+        )
+        .await
+        .expect("register");
+    assert_eq!(result["blueprint"], "cards");
+    assert_eq!(result["default"], true);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_table_blueprint_name_is_never_reused() {
+    let (tools, _recordings, _storage) = connected_tools().await;
+    let (url, _blueprint) = blueprint_url("cards");
+    let (other_url, _other) = blueprint_url("other");
+    let register = |url: String| {
+        run_err_or_ok(
+            &tools,
+            json!({ "dataset": DATASET, "url": url, "name": "cards" }),
+        )
+    };
+    register(url).await.expect("first");
+    assert_eq!(
+        register(other_url).await.expect_err("second"),
+        "A blueprint named \"cards\" is already registered in this dataset. Pick another name."
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_table_blueprint_needs_a_name_and_a_dataset() {
+    let (tools, _recordings, _storage) = connected_tools().await;
+    let (url, _blueprint) = blueprint_url("cards");
+    let err = run_err(
+        &tools,
+        CatalogTool::RegisterTableBlueprint,
+        json!({ "dataset": DATASET, "url": url, "name": "" }),
+    )
+    .await;
+    assert!(err.starts_with("Invalid blueprint name"), "{err}");
+    assert_eq!(
+        run_err(
+            &tools,
+            CatalogTool::RegisterTableBlueprint,
+            json!({ "dataset": "nope", "url": url, "name": "cards" }),
+        )
+        .await,
+        "No dataset named \"nope\". Call `catalog_list_entries` for the names."
+    );
+}
+
+async fn run_err_or_ok(tools: &CatalogTools, arguments: Value) -> Result<Value, String> {
+    tools
+        .run(CatalogTool::RegisterTableBlueprint, args(arguments))
+        .await
+        .map_err(|err| err.to_string())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn registers_a_layer() {
+    let (tools, _recordings, _storage) = connected_tools().await;
+    let (url, _recording) = recording_url("segment_a");
+    let result = tools
+        .run(
+            CatalogTool::RegisterRecordings,
+            args(json!({ "dataset": DATASET, "urls": [url], "layer": "labels" })),
+        )
+        .await
+        .expect("register");
+    assert_eq!(result["layer"], json!("labels"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_duplicate_fails_unless_skipped() {
+    let (tools, _recordings, _storage) = connected_tools().await;
+    let (url, _recording) = recording_url("segment_a");
+    let err = run_err(
+        &tools,
+        CatalogTool::RegisterRecordings,
+        json!({ "dataset": DATASET, "urls": [url] }),
+    )
+    .await;
+    assert!(
+        err.ends_with("pass `on_duplicate` as `skip` to leave it as it is."),
+        "{err}"
+    );
+    let result = tools
+        .run(
+            CatalogTool::RegisterRecordings,
+            args(json!({ "dataset": DATASET, "urls": [url], "on_duplicate": "skip" })),
+        )
+        .await
+        .expect("register");
+    assert_eq!(result["on_duplicate"], json!("skip"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_local_path_is_not_a_storage_url() {
+    let (tools, _recordings, _storage) = connected_tools().await;
+    let err = run_err(
+        &tools,
+        CatalogTool::RegisterRecordings,
+        json!({ "dataset": DATASET, "urls": ["/tmp/run.rrd"] }),
+    )
+    .await;
+    assert!(
+        err.starts_with("Invalid storage URL \"/tmp/run.rrd\": "),
+        "{err}"
+    );
+    assert!(
+        err.ends_with("For a file on this machine, use `catalog_upload_recordings`."),
+        "{err}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn registering_needs_urls() {
+    let (tools, _recordings, _storage) = connected_tools().await;
+    assert_eq!(
+        run_err(
+            &tools,
+            CatalogTool::RegisterRecordings,
+            json!({ "dataset": DATASET, "urls": [] }),
+        )
+        .await,
+        "`urls` is empty."
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn names_and_layers_are_checked() {
+    let (tools, _recordings, _storage) = connected_tools().await;
+    assert_eq!(
+        run_err(
+            &tools,
+            CatalogTool::CreateDatasets,
+            json!({ "names": [""] })
+        )
+        .await,
+        "Invalid name \"\": name '' must not be empty"
+    );
+    assert_eq!(
+        run_err(&tools, CatalogTool::RenameEntries, json!({ "renames": [] }),).await,
+        "`renames` is empty."
+    );
+    let (url, _recording) = recording_url("layered");
+    assert_eq!(
+        run_err(
+            &tools,
+            CatalogTool::RegisterRecordings,
+            json!({ "dataset": DATASET, "urls": [url], "layer": "" }),
+        )
+        .await,
+        "Invalid `LayerName`: must not be empty, got \"\""
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn writes_need_an_existing_dataset() {
+    let (tools, _recordings, _storage) = connected_tools().await;
+    let (url, _recording) = recording_url("orphan");
+    assert_eq!(
+        run_err(
+            &tools,
+            CatalogTool::RegisterRecordings,
+            json!({ "dataset": "nope", "urls": [url] }),
+        )
+        .await,
+        "No dataset named \"nope\". Call `catalog_list_entries` for the names."
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn on_duplicate_cannot_overwrite() {
+    let (tools, _recordings, _storage) = connected_tools().await;
+    let (url, _recording) = recording_url("segment_a");
+    let err = run_err(
+        &tools,
+        CatalogTool::RegisterRecordings,
+        json!({ "dataset": DATASET, "urls": [url], "on_duplicate": "overwrite" }),
+    )
+    .await;
+    assert!(
+        err.contains("unknown variant `overwrite`, expected `error` or `skip`"),
+        "{err}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn registering_takes_at_most_1000_urls() {
+    let (tools, _recordings, _storage) = connected_tools().await;
+    let urls: Vec<String> = (0..1001)
+        .map(|i| format!("s3://bucket/run_{i}.rrd"))
+        .collect();
+    assert_eq!(
+        run_err(
+            &tools,
+            CatalogTool::RegisterRecordings,
+            json!({ "dataset": DATASET, "urls": urls }),
+        )
+        .await,
+        "`urls` has 1001 items, but may have at most 1000. Split them over several calls."
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn uploads_only_rrd_files() {
+    let (tools, _recordings, _storage) = connected_tools().await;
+    let dir = tempfile::tempdir().expect("temp dir");
+    let fake = dir.path().join("secret.rrd");
+    std::fs::write(&fake, "not a recording").expect("write");
+    assert_eq!(
+        run_err(
+            &tools,
+            CatalogTool::UploadRecordings,
+            json!({ "dataset": DATASET, "paths": [fake] }),
+        )
+        .await,
+        format!("{fake:?} is not the absolute path of an `.rrd` file.")
+    );
+    let missing = dir.path().join("missing.rrd");
+    let err = run_err(
+        &tools,
+        CatalogTool::UploadRecordings,
+        json!({ "dataset": DATASET, "paths": [missing] }),
+    )
+    .await;
+    assert!(
+        err.starts_with(&format!("Failed to read {missing:?}: ")),
+        "{err}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_without_uploads_points_at_register() {
+    // This in-process server issues no write access grants.
+    let (tools, _recordings, _storage) = connected_tools().await;
+    let recording =
+        create_simple_recording(5, "uploaded", &["/points"], 0, TimeType::Sequence).expect("rrd");
+    assert_eq!(
+        run_err(
+            &tools,
+            CatalogTool::UploadRecordings,
+            json!({ "dataset": DATASET, "paths": [recording.as_path()] }),
+        )
+        .await,
+        "This catalog server does not accept uploads. If it can read the file from storage, e.g. \
+         S3, use `catalog_register_recordings` with its URL."
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn uploads_a_layer_and_skips_duplicates() {
+    let (tools, _server) = writable_catalog().await;
+    let recording =
+        create_simple_recording(6, "twice", &["/points"], 0, TimeType::Sequence).expect("rrd");
+    tools
+        .run(
+            CatalogTool::CreateDatasets,
+            args(json!({ "names": ["uploads"] })),
+        )
+        .await
+        .expect("create");
+    let upload = |extra: Value| {
+        let mut arguments = json!({ "dataset": "uploads", "paths": [recording.as_path()] });
+        if let (Value::Object(arguments), Value::Object(extra)) = (&mut arguments, extra) {
+            arguments.extend(extra);
+        }
+        tools.run(CatalogTool::UploadRecordings, args(arguments))
+    };
+
+    let labels = upload(json!({ "layer": "labels" })).await.expect("upload");
+    assert_eq!(labels["layer"], json!("labels"));
+    let err = upload(json!({ "layer": "labels" }))
+        .await
+        .expect_err("duplicate")
+        .to_string();
+    assert!(
+        err.ends_with("pass `on_duplicate` as `skip` to leave it as it is."),
+        "{err}"
+    );
+    let skipped = upload(json!({ "layer": "labels", "on_duplicate": "skip" }))
+        .await
+        .expect("skip");
+    assert_eq!(skipped["segment_ids"], json!(["twice"]));
 }

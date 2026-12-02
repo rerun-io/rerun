@@ -19,7 +19,6 @@
     ::serde::Deserialize
 ))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct ColumnName {
     pub value: rerun::encodings::Utf8,
 }

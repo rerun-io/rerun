@@ -6,7 +6,6 @@
 #[rerun(scope = "blueprint")]
 #[rust(derive(Default, PartialEq, Eq, Hash))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct ColumnType {
     pub column_type: rerun::blueprint::encodings::ColumnType,
 }

@@ -18,7 +18,7 @@ The download step needs `huggingface_hub`.
 
 Both scripts below live in `scripts/` next to this file, and run standalone through `uv` — they declare `huggingface_hub` inline, so there is no environment to set up.
 
-Two facts decide what a dataset costs to fetch, and the Hub search results show neither.
+Two facts decide what a dataset costs to fetch, and the Hugging Face Hub search results show neither.
 Get both, for every candidate, in one call:
 
 ```bash
@@ -41,7 +41,7 @@ The `frames` and `MB/ep` columns report it:
 Both scripts report the actual size for the dataset in hand, so use that number rather than guessing.
 Tell the user the size before you start the download, and prefer `mp4` unless they asked for something only the other set has.
 
-`HF_TOKEN` is not required for public datasets, but without it the Hub rate-limits and throttles downloads.
+`HF_TOKEN` is not required for public datasets, but without it the Hugging Face Hub rate-limits and throttles downloads.
 If it is unset, say so and point the user at <https://huggingface.co/settings/tokens> to create a read token, then `export HF_TOKEN=hf_…` (or `hf auth login`).
 Do not block on it — carry on unauthenticated and let the user decide.
 
@@ -147,14 +147,14 @@ Computed layers and per-episode properties then follow the standard patterns in 
 
 A LeRobot dataset ships joint values, never a robot.
 Without a URDF you get camera views and joint plots but no 3D arm, which is usually not what the user pictured when they asked to look at the data.
-Adding one is a forward-kinematics layer — `rerun-urdf` owns that; this section is only the LeRobot-specific wiring.
+Adding one is a forward-kinematics layer — `rerun-robot-model` owns that; this section is only the LeRobot-specific wiring.
 
-- **The URDF.** `meta/info.json` `robot_type` names it (`so100`, `so101`, `aloha`, …); `rerun-urdf` has the source table.
+- **The URDF.** `meta/info.json` `robot_type` names it (`so100`, `so101`, `aloha`, …); `rerun-robot-model` has the source table.
 - **The joint names.** `meta/info.json` `features.observation.state.names` lists them in column order.
   Map each source name explicitly to the corresponding URDF joint name; do not assume that removing a prefix produces a valid URDF name.
 - **The values.** `observation.state` is the measured pose and the one to run FK on; `action` is the commanded pose and belongs on the plots, not the robot.
 - **The units and calibration.** Confirm the units, sign, and offset against the dataset and robot documentation.
-  Run `rerun-urdf`'s `check_joint_mapping.py` against the episode parquets before trusting a pose.
+  Run `rerun-robot-model`'s `check_joint_mapping.py` against the episode parquets before trusting a pose.
 
 The FK source is the per-episode parquet, read directly rather than out of the imported RRD:
 
@@ -166,8 +166,8 @@ ParquetReader(str(episode_parquet)).stream(
 ```
 
 `frame_index` is the index the importer uses too, so the FK transforms line up with the video and plots.
-Merge the URDF model stream plus the FK stream into each episode's RRD, keeping the episode's `recording_id` (see `rerun-urdf`'s "Minimal shape").
-For a whole dataset, the model belongs in a shared asset rather than in every segment — also `rerun-urdf`.
+Merge the URDF model stream plus the FK stream into each episode's RRD, keeping the episode's `recording_id` (see `rerun-robot-model`'s "Minimal shape").
+For a whole dataset, the model belongs in a shared asset rather than in every segment — also `rerun-robot-model`.
 
 ## Gotchas
 
@@ -182,5 +182,5 @@ For a whole dataset, the model belongs in a shared asset rather than in every se
 ## References
 
 - `rerun-chunk-processing` (`LazyChunkStream`, lenses, `RrdReader`)
-- `rerun-urdf` (adding the robot model and the joint-value mapping)
+- `rerun-robot-model` (adding the robot model and the joint-value mapping)
 - `https://github.com/rerun-io/rerun/tree/main/examples/python/dataloader` `prepare_dataset.py` (download → import → split → register, complete and runnable) and `train.py` (training-side consumption via `rerun.experimental.dataloader`)

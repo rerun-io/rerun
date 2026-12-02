@@ -35,6 +35,23 @@ impl ViewCoordinates {
         }
     }
 
+    /// Creates view coordinates for a 2D view from the directions of X and Y on screen.
+    ///
+    /// `x` must be [`ViewDir::Left`] or [`ViewDir::Right`],
+    /// and `y` must be [`ViewDir::Up`] or [`ViewDir::Down`].
+    /// Z is chosen to make the system right-handed. 2D views ignore it.
+    ///
+    /// For example, `ViewCoordinates::for_2d(ViewDir::Right, ViewDir::Up)`
+    /// shows +Y pointing up, like in a plot.
+    pub fn for_2d(x: ViewDir, y: ViewDir) -> Result<Self, ViewCoordinatesError> {
+        use ViewDir::{Back, Down, Forward, Left, Right, Up};
+        match (x, y) {
+            (Right, Down) | (Left, Up) => Ok(Self::new(x, y, Forward)),
+            (Right, Up) | (Left, Down) => Ok(Self::new(x, y, Back)),
+            _ => Err(ViewCoordinatesError::Invalid2D { x, y }),
+        }
+    }
+
     /// Returns an error if this does not span all three dimensions.
     #[track_caller]
     pub fn sanity_check(&self) -> Result<(), ViewCoordinatesError> {

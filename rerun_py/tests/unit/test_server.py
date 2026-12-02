@@ -157,7 +157,7 @@ def test_server_dataset_files_must_be_files() -> None:
 
 
 def test_server_version_info() -> None:
-    """Test that version_info() returns valid info for a local OSS server."""
+    """Test that version_info() returns valid info for Rerun DB Local."""
     with Server(host="127.0.0.1") as server:
         client = server.client()
         info = client.version_info()

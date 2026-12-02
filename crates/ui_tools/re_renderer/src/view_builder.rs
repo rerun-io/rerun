@@ -263,6 +263,12 @@ pub struct TargetConfiguration {
     /// This transform is applied to the projection matrix.
     pub viewport_transformation: RectTransform,
 
+    /// Flips the image along these axes when it is composited, and in screenshots.
+    ///
+    /// All render phases draw the image unflipped, so triangle winding and pixel sizes stay
+    /// the same. Picking rects address the unflipped image.
+    pub mirror: re_mirror::Mirror,
+
     /// How many pixels are there per point.
     ///
     /// I.e. the UI zoom factor.
@@ -295,6 +301,7 @@ impl Default for TargetConfiguration {
                 aspect_ratio: 1.0,
             },
             viewport_transformation: RectTransform::IDENTITY,
+            mirror: re_mirror::Mirror::NONE,
             pixels_per_point: 1.0,
             outline_config: None,
             blend_with_background: BlendWithBackground::No,
@@ -718,6 +725,7 @@ impl ViewBuilder {
                     .map(|p| p.final_voronoi_texture()),
                 config.outline_config.as_ref(),
                 config.blend_with_background,
+                config.mirror,
             )?,
         )?;
 

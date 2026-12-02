@@ -8,7 +8,6 @@
 #[rerun::rerun_type]
 #[docs(keywords = "state, timeline, transitions, events")]
 #[rerun(view_identifier = "StateTimeline")]
-#[rerun(state = "unstable")]
 pub struct StateTimelineView {
     /// Configures the horizontal time axis of the state timeline.
     pub time_view: rerun::blueprint::archetypes::TimeAxis,

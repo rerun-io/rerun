@@ -28,8 +28,6 @@ class CardLayout(Archetype):
     **Archetype**: Blueprint for displaying table records as cards.
 
     This archetype is stored at the entity `/table/layouts/cards`.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
     """
 
     NAME: ClassVar[str] = "rerun.blueprint.archetypes.CardLayout"

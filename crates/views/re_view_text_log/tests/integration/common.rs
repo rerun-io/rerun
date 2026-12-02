@@ -180,7 +180,12 @@ impl TextLogTestHarness {
         let events = store_hub
             .entity_db_mut(store_id)
             .expect("recording exists")
-            .gc_with_target(re_chunk_store::GarbageCollectionTarget::Everything, None);
+            .gc_with_target(
+                re_chunk_store::GarbageCollectionTarget::Everything,
+                None,
+                // A wall-clock budget can run out before every chunk is evicted.
+                std::time::Duration::MAX,
+            );
         assert!(!events.is_empty(), "the fixture must evict recording data");
         let (entity_db, cache) = store_hub
             .entity_db_and_cache(store_id, &state.context.view_class_registry)

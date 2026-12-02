@@ -10,7 +10,6 @@
 #[rerun(scope = "blueprint")]
 #[rust(derive(Copy, PartialEq, PartialOrd))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct TimelineFraction {
     pub fraction: rerun::encodings::Float64,
 }

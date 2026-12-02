@@ -23,7 +23,7 @@ use re_viewer_context::{
     VisualizerComponentSource, VisualizerInstruction, VisualizerQueryInfo, VisualizerSystem,
 };
 
-use crate::{AnnotationMapCache, ComponentMappingError, latest_at_with_blueprint_resolved_data};
+use crate::{ComponentMappingError, latest_at_with_blueprint_resolved_data};
 
 /// Helper struct to render component source selector UI from `VisualizerSystem::selection_ui`.
 ///
@@ -49,13 +49,10 @@ impl<'a> SourceSelectorContext<'a> {
     ) -> Self {
         let query_info = visualizer.visualizer_query_info(ctx.viewer_ctx.app_options());
         let store_query = ctx.current_query();
-        let annotation_map = AnnotationMapCache::for_query(ctx.viewer_ctx, &store_query);
-        let annotations = annotation_map.find(&data_result.entity_path);
 
         // Query fully resolved data.
         let query_result = latest_at_with_blueprint_resolved_data(
             ctx,
-            annotations,
             &store_query,
             data_result,
             query_info.queried_components(),
@@ -139,11 +136,6 @@ impl<'a> SourceSelectorContext<'a> {
             .flat_map(|r| r.reports_for_component(&self.instruction.id, target_component))
             .collect();
 
-        let annotation_map = AnnotationMapCache::for_query(
-            self.ctx.viewer_ctx,
-            &self.query_result.query_context().query,
-        );
-        let annotations = annotation_map.find(&self.data_result.entity_path);
         let mapping_ctx = SourceMappingContext {
             data_result: self.data_result,
             query_ctx: self.query_result.query_context(),
@@ -152,7 +144,6 @@ impl<'a> SourceSelectorContext<'a> {
             instruction: self.instruction,
             source,
             raw_default: &raw_default,
-            annotations,
         };
 
         ui.push_id(target_component, |ui| {
@@ -208,7 +199,7 @@ pub fn raw_default_without_fallback(
 ) -> Option<Arc<dyn re_chunk::ArrowArray>> {
     let target_component = target_component_descr.component;
 
-    let result_default = query_result.view_defaults.get(target_component)?;
+    let result_default = query_result.view_defaults.get_if_loaded(target_component)?;
     result_default
         .non_empty_component_batch_raw(target_component)
         .map(|(_, arr)| arr)
@@ -242,7 +233,11 @@ pub fn source_selector_ui(
     ui.push_id("source_component", |ui| {
         ui.list_item_flat_noninteractive(list_item::PropertyContent::new(label).value_fn(
             |ui, _| {
-                let summary = mapping_ctx.source.summary();
+                let summary = if mapping_ctx.is_combined() {
+                    "Combined".to_owned()
+                } else {
+                    mapping_ctx.source.summary()
+                };
                 let selected_text = if current_selection_error.is_some() {
                     egui::RichText::new(&summary).color(ui.tokens().error_fg_color)
                 } else {
@@ -259,7 +254,6 @@ pub fn source_selector_ui(
                             entity_components_with_datatype,
                             query_info,
                             show_default_and_override,
-                            mapping_ctx.source,
                             current_selection_error.as_deref(),
                         );
                     });
@@ -285,7 +279,6 @@ pub struct SourceMappingContext<'a> {
     pub instruction: &'a VisualizerInstruction,
     pub source: &'a VisualizerComponentSource,
     pub raw_default: &'a ArrayRef,
-    pub annotations: Option<&'a re_viewer_context::Annotations>,
 }
 
 impl<'a> SourceMappingContext<'a> {
@@ -300,6 +293,34 @@ impl<'a> SourceMappingContext<'a> {
     fn target_component(&self) -> ComponentIdentifier {
         self.target_component_descr.component
     }
+
+    /// True if the blueprint maps the target from several sources.
+    fn is_combined(&self) -> bool {
+        self.instruction
+            .combined_mapping(self.target_component())
+            .is_some()
+    }
+
+    /// The selected source in the combo box, or `None` if the mapping combines several sources.
+    fn current(&self) -> Option<&VisualizerComponentSource> {
+        (!self.is_combined()).then_some(self.source)
+    }
+}
+
+/// The selected combo box item for a mapping with several sources.
+///
+/// Clicking it keeps the mapping as it is.
+fn combined_item_ui(ui: &mut egui::Ui, current_selection_error: Option<&str>) {
+    let item = ComboItem::new("Combined")
+        .selected(true)
+        .error(current_selection_error.map(ToOwned::to_owned));
+    if ui
+        .add(item)
+        .on_hover_text("This mapping combines several sources. Pick a source to replace it.")
+        .clicked()
+    {
+        ui.close();
+    }
 }
 
 fn source_component_items_ui(
@@ -308,24 +329,33 @@ fn source_component_items_ui(
     entity_components_with_datatype: &[(ComponentIdentifier, DataType)],
     query_info: &VisualizerQueryInfo,
     show_default_and_override: bool,
-    current: &VisualizerComponentSource,
     current_selection_error: Option<&str>,
 ) {
+    let current = mapping_ctx.current();
+
+    if current.is_none() {
+        combined_item_ui(ui, current_selection_error);
+    }
+
     if !mapping_ctx.is_ui_editable {
         // Keep the current source visible so users can see where the data comes from.
-        source_component_item_ui(ui, mapping_ctx, current, current_selection_error, current);
+        if let Some(current) = current {
+            source_component_item_ui(
+                ui,
+                mapping_ctx,
+                Some(current),
+                current_selection_error,
+                current,
+            );
+        }
         return;
     }
 
     let mut options =
         collect_source_component_options(mapping_ctx, entity_components_with_datatype, query_info);
 
-    if raw_value_for_mapping(
-        mapping_ctx,
-        mapping_ctx.annotations,
-        &VisualizerComponentSource::AnnotationContext,
-    )
-    .is_some_and(|(_, value)| !value.is_empty())
+    if raw_value_for_mapping(mapping_ctx, &VisualizerComponentSource::AnnotationContext)
+        .is_some_and(|(_, value)| !value.is_empty())
     {
         options.push(VisualizerComponentSource::AnnotationContext);
     }
@@ -347,7 +377,9 @@ fn source_component_items_ui(
 
     // If the current source is not in the options list (e.g. because the selector is invalid
     // or the source component doesn't exist), add it so it still shows up as selected.
-    if !options.contains(current) {
+    if let Some(current) = current
+        && !options.contains(current)
+    {
         options.insert(0, current.clone());
     }
 
@@ -570,13 +602,13 @@ fn extract_recommended_source_options(
 fn source_component_item_ui(
     ui: &mut egui::Ui,
     mapping_ctx: &SourceMappingContext<'_>,
-    current: &VisualizerComponentSource,
+    current: Option<&VisualizerComponentSource>,
     current_selection_error: Option<&str>,
     source: &VisualizerComponentSource,
 ) {
-    let selected = source == current;
+    let selected = Some(source) == current;
 
-    let raw_value = raw_value_for_mapping(mapping_ctx, mapping_ctx.annotations, source);
+    let raw_value = raw_value_for_mapping(mapping_ctx, source);
 
     let mut item = ComboItem::new(source.summary()).selected(selected);
 
@@ -654,7 +686,6 @@ pub fn visualizers_for_entity<'a>(
 
 pub fn raw_value_for_mapping(
     mapping_ctx: &SourceMappingContext<'_>,
-    annotations: Option<&re_viewer_context::Annotations>,
     new_source: &VisualizerComponentSource,
 ) -> Option<(Option<RowId>, Arc<dyn re_chunk::ArrowArray>)> {
     let target_component = mapping_ctx.target_component();
@@ -671,7 +702,6 @@ pub fn raw_value_for_mapping(
         };
         let query_result = latest_at_with_blueprint_resolved_data(
             mapping_ctx.view_ctx(),
-            annotations,
             &mapping_ctx.query_ctx.query,
             mapping_ctx.data_result,
             [target_component],

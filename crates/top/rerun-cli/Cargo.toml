@@ -25,8 +25,8 @@ targets = ["x86_64-unknown-linux-gnu", "wasm32-unknown-unknown"]
 
 
 [package.metadata.cargo-shear]
-# TODO(lancedb/lance#3073): remove `lance` feature flag
-ignored = ["re_server"]
+# Used to forward the optional Lance feature.
+ignored = ["re_db_local"]
 
 
 [[bin]]
@@ -83,6 +83,12 @@ audio = ["rerun/audio"]
 ## This adds a lot of extra dependencies.
 map_view = ["rerun/map_view"]
 
+## Support the web view, which shows web pages.
+##
+## Native builds need the `egui_webview/cef` feature to show pages.
+## The app must create a `re_viewer::WebViewRuntime` early in `main`.
+webview = ["rerun/webview"]
+
 ## Enable faster native video decoding with assembly.
 ## You need to install [nasm](https://github.com/netwide-assembler/nasm) to compile with this feature.
 nasm = ["rerun/nasm"]
@@ -94,10 +100,10 @@ native_viewer = ["rerun/native_viewer"]
 ## Enable the local Rerun catalog server, useful for testing.
 oss_server = ["rerun/oss_server"]
 
-## Add support for Lance tables in the local OSS Rerun Server (`oss_server` feature flag).
-## This is opt-in because of <https://github.com/lance-format/lance/issues/3073>.
-# TODO(lancedb/lance#3073): remove feature flag
-lance = ["re_server/lance"]
+## Add support for Lance tables in Rerun DB Local (`oss_server` feature flag).
+## This is opt-in because Lance 10 requires protoc at build time.
+## Fixed for default Rust builds in Lance 15.0.0-beta.10: <https://github.com/lance-format/lance/issues/3073>.
+lance = ["re_db_local/lance"]
 
 ## Enables integration with `re_perf_telemetry` (OpenTelemetry, Jaeger).
 ##
@@ -129,7 +135,7 @@ rerun = { workspace = true, default-features = false, features = [
   "video",
 ] }
 
-re_server = { workspace = true, optional = true }
+re_db_local = { workspace = true, optional = true }
 
 document-features.workspace = true
 mimalloc.workspace = true

@@ -273,6 +273,19 @@ fn open_panel(harness: &mut Harness<'_>) {
 }
 
 #[test]
+fn test_single_line_toast_is_vertically_centered() {
+    let message = "Failed to parse URL: viewer-mcp";
+    let mut harness = notification_harness(Notification::new(NotificationLevel::Error, message));
+    harness.set_size(Vec2::new(400.0, 96.0));
+    harness.run();
+
+    let close_y = harness.get_by_label("Close").rect().center().y;
+    let message_y = harness.get_by_label(message).rect().center().y;
+    assert_eq!(message_y, close_y);
+    harness.snapshot("notification_single_line_toast");
+}
+
+#[test]
 fn test_one_time_notice_toast() {
     let mut harness = notification_harness(OneTimeNotice::default().notification());
     harness.run();

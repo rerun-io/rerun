@@ -13,9 +13,9 @@ use std::net::TcpListener;
 pub use inspection::{HarnessConfig, InspectionHarness, TargetViewer};
 pub use kittest_harness_ext::HarnessExt;
 use re_catalog_client::CatalogClient;
+use re_db_local::ServerHandle;
 use re_redap_client::{ApiResult, ConnectionClient, ConnectionRegistry};
 use re_sdk_types::SegmentId;
-use re_server::ServerHandle;
 use re_uri::external::url::Host;
 pub use test_data::{
     TEST_DATASET_ID, asset_rrd, file_url, register_asset, register_blueprint_segment,
@@ -36,7 +36,7 @@ impl TestServer {
         // Get a random free port
         let port = get_free_port();
 
-        let args = re_server::Args {
+        let args = re_db_local::Args {
             host: "127.0.0.1".to_owned(),
             port,
             ..Default::default()
@@ -47,10 +47,10 @@ impl TestServer {
             .expect("Can't create server");
 
         Self {
+            port,
             server_handle: Some(server_handle),
             runtime: re_viewer::AsyncRuntimeHandle::from_current_tokio_runtime_or_wasmbindgen()
                 .expect("test runtime is running"),
-            port,
         }
     }
 
@@ -113,7 +113,7 @@ impl TestServer {
 
     /// For testing: get a reference to the injected errors, which can be used to make specific
     /// gRPC endpoints fail.
-    pub fn injected_errors(&self) -> &re_server::InjectedErrors {
+    pub fn injected_errors(&self) -> &re_db_local::InjectedErrors {
         self.server_handle
             .as_ref()
             .expect("Server handle not initialized")

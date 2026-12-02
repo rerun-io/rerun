@@ -5,7 +5,7 @@ pub enum AuthCommands {
     /// Log into Rerun.
     ///
     /// This command opens a page in your default browser, allowing you
-    /// to log in to Rerun Hub.
+    /// to log in to Rerun DB.
     ///
     /// Once you've logged in, your credentials are stored on your machine.
     ///
@@ -21,12 +21,12 @@ pub enum AuthCommands {
     /// Retrieve the stored access token.
     ///
     /// The access token is part of the credentials produced by `rerun auth login`,
-    /// and is used to authorize requests to Rerun Hub.
+    /// and is used to authorize requests to Rerun DB.
     Token(TokenCommand),
 
     /// Generate a fresh access token.
     ///
-    /// You can use this token to authorize requests to Rerun Hub.
+    /// You can use this token to authorize requests to Rerun DB.
     ///
     /// It's closer to an API key than an access token, as it can be revoked before
     /// it expires.

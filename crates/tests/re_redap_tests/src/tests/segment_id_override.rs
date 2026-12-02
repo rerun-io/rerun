@@ -6,13 +6,10 @@ use itertools::{Itertools as _, izip};
 use re_chunk_index::RawRrdManifest;
 use re_log_types::{TimeInt, TimeType};
 use re_protos::cloud::v1alpha1::ext::{
-    ChunkCandidatesDataframe, DataSource, DatasetEntry, FillMode, FindChunksRequest,
-    SegmentSelection,
+    ChunkCandidatesDataframe, DatasetEntry, FillMode, FindChunksRequest, SegmentSelection,
 };
 use re_protos::cloud::v1alpha1::rerun_cloud_service_server::RerunCloudService;
-use re_protos::cloud::v1alpha1::{
-    ClientMeta, GetRrdManifestRequest, ReadDatasetEntryRequest, RegisterWithDatasetRequest,
-};
+use re_protos::cloud::v1alpha1::{ClientMeta, GetRrdManifestRequest, ReadDatasetEntryRequest};
 use re_protos::headers::RerunHeadersInjectorExt as _;
 use re_protos::protocol_level::ProtocolLevel;
 use re_sdk::external::re_log_encoding::ToApplication as _;
@@ -310,7 +307,8 @@ async fn find_chunks_per_segment_layer(
     per_segment_layer
 }
 
-async fn rrd_manifest(
+/// The manifest of `segment_id`, merged over its layers.
+pub async fn rrd_manifest(
     service: &impl RerunCloudService,
     dataset_name: &str,
     segment_id: &SegmentId,
@@ -345,39 +343,4 @@ async fn rrd_manifest(
         .store_id
         .clone();
     RawRrdManifest::merge(store_id, parts).expect("mergeable manifest parts")
-}
-
-/// The OSS server registers every store of the dataset's kind in a file, so it refuses to put
-/// several of them under one segment id.
-pub async fn register_multi_store_file_with_segment_id_override(
-    service: impl RerunCloudService,
-) -> anyhow::Result<()> {
-    let dataset_name = "dataset_multi_store_segment_id_override";
-    let dir = tempfile::tempdir()?;
-    let (path, _) = crate::create_recording_with_shared_recording_id_in(
-        710,
-        "shared_recording",
-        &["app_one", "app_two"],
-        dir.path(),
-    )?;
-    let url = url::Url::from_file_path(&path)
-        .map_err(|()| anyhow::anyhow!("invalid file path: {}", path.display()))?;
-
-    service.create_dataset_entry_with_name(dataset_name).await;
-
-    let data_source =
-        DataSource::new_rrd_url(url, None).with_segment_id_override("my_segment".into());
-    let status = service
-        .register_with_dataset(
-            tonic::Request::new(RegisterWithDatasetRequest {
-                data_sources: vec![data_source.into()],
-                on_duplicate: re_protos::common::v1alpha1::IfDuplicateBehavior::Error as i32,
-            })
-            .with_entry_name(entry_name(dataset_name)),
-        )
-        .await
-        .expect_err("several stores cannot share one segment id");
-    assert_eq!(status.code(), tonic::Code::InvalidArgument, "{status}");
-
-    Ok(())
 }

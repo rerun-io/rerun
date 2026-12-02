@@ -18,9 +18,6 @@ namespace arrow {
 
 namespace rerun::blueprint::encodings {
     /// **Encoding**: Overrides the component a table column's values are shown as.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct ColumnType {
         /// The component identifier, e.g. `GridMap:colormap`.
         ///
