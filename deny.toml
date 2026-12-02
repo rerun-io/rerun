@@ -56,7 +56,7 @@ ignore = [
   # The advisory is scoped to `advise_range`/`unchecked_advise_range`/`flush_range`/`flush_async_range`.
   # cacache (content/write.rs) only calls `MmapMut::map_mut` and the whole-map `flush_async()`, whose
   # range is always the map itself, so none of the affected functions run.
-  { id = "RUSTSEC-2026-0186", reason = "memmap2 0.5.10 via cacache 13.1.0 <- http-cache 1.0.0-alpha.8 <- http-cache-reqwest 1.0.0-alpha.9 <- re_walkers 0.63.1 <- re_view_map. Not exercised because cacache never calls the affected range functions (see comment above). Blocked by cacache 13.1.0 (latest) requiring memmap2 ^0.5.8; walkers 0.65.0 (latest) still uses cacache, so updating walkers does not lift this. Remove when cacache allows memmap2 0.9.11+ or walkers drops cacache. No ticket yet." },
+  { id = "RUSTSEC-2026-0186", reason = "memmap2 0.5.10 via cacache 13.1.0 <- http-cache 1.0.0-alpha.8 <- http-cache-reqwest 1.0.0-alpha.9 <- walkers 0.66.0 <- re_view_map. Not exercised because cacache never calls the affected range functions (see comment above). Blocked by cacache 13.1.0 (latest) requiring memmap2 ^0.5.8; walkers 0.66.0 (latest) still uses cacache, so updating walkers does not lift this. Remove when cacache allows memmap2 0.9.11+ or walkers drops cacache. No ticket yet." },
   # zbus 6 absorbed these crates, so the zbus 5 versions are marked unmaintained.
   { id = "RUSTSEC-2026-0370", reason = "zvariant 5.15.0 via zbus 5.19.0, atspi-common 0.13.0 and accesskit_atspi_common 0.21.0 <- accesskit_unix 0.24.0 <- accesskit_winit 0.34.1 <- egui-winit (Linux/BSD only), and via zbus_xml 5.2.1 <- zbus-lockstep 0.5.1 at build time. Exercised for AT-SPI D-Bus messages; unmaintained, not a vulnerability. Blocked by accesskit_unix 0.24.1 (latest) requiring zbus ^5.19. Remove when egui-winit uses an accesskit on zbus 6. RR-6010" },
   { id = "RUSTSEC-2026-0371", reason = "zbus_names 4.3.4 via zbus 5.19.0 and atspi-common 0.13.0 <- accesskit_unix 0.24.0 <- accesskit_winit 0.34.1 <- egui-winit (Linux/BSD only), and via zbus_xml 5.2.1 <- zbus-lockstep 0.5.1 at build time. Exercised for D-Bus name validation; unmaintained, not a vulnerability. Blocked by accesskit_unix 0.24.1 (latest) requiring zbus ^5.19. Remove when egui-winit uses an accesskit on zbus 6. RR-6010" },
@@ -202,9 +202,8 @@ unknown-git = "deny"
 # "remove once upstream releases an egui 0.36 version", and #3076 met it.
 allow-git = []
 
-# `Cargo.toml` tracks the `main` branch of `emilk/egui`, `emilk/egui_plot` and
-# `rerun-io/egui_tiles` until the next egui release, and the `main` branch of
-# `membrane-io/egui_markdown` until its next release. Between such stretches there are no
+# Around egui releases, `Cargo.toml` patches egui crates to git branches in these
+# organizations, until they are released on crates.io. Between such stretches there are no
 # git dependencies and `cargo deny` reports the organizations below as unmatched.
 # They are kept anyway, and the warning accepted, so that uncommenting the git block in
 # `Cargo.toml` stays a one-file change instead of failing CI with an unrelated

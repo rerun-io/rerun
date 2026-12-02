@@ -147,7 +147,7 @@ impl GeoLineStringsOutput {
         &self,
         render_ctx: &re_renderer::RenderContext,
         view_builder: &mut re_renderer::ViewBuilder,
-        projector: &walkers::Projector,
+        projector: &walkers::Projector<'_>,
         highlight: &ViewHighlights,
     ) -> Result<(), LineDrawDataError> {
         let mut lines = re_renderer::LineDrawableBuilder::new(render_ctx);
