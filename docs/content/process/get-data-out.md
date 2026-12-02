@@ -60,7 +60,7 @@ Either specify the network location with the CLI at launch:
 rerun rerun+http://localhost:51234
 ```
 
-or open the command palette in the viewer (`cmd/ctrl + K` or via the menu) and pick "Connect to a server…".
+or open the command palette in the viewer (`cmd/ctrl + K` or via the menu) and pick "Connect to Rerun DB…".
 Set the scheme to `http` and enter the hostname and port in the dialog.
 
 ## Getting an overview

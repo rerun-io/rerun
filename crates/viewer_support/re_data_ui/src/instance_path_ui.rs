@@ -127,7 +127,7 @@ impl DataUi for InstancePath {
 
         if any_missing_chunks && ctx.db.can_fetch_chunks_from_redap() {
             // TODO(RR-3670): figure out how to handle missing chunks
-            ui.loading_indicator("Fetching chunks from redap");
+            ui.loading_indicator("Fetching chunks from Rerun DB");
         }
     }
 }
@@ -351,7 +351,7 @@ fn component_list_ui(
             }
 
             if any_not_loaded && ctx.db.can_fetch_chunks_from_redap() {
-                ui.loading_indicator("Fetching chunks from redap");
+                ui.loading_indicator("Fetching chunks from Rerun DB");
             } else if any_absent || any_not_loaded {
                 ui.weak("-"); // TODO(RR-3670): figure out how to handle missing chunks
             }

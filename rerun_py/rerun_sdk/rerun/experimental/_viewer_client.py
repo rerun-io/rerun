@@ -882,7 +882,7 @@ class ViewerClient:
         Parameters
         ----------
         urls:
-            Recording or blueprint files, `rerun://` dataset URIs, redap server or catalog URLs,
+            Recording or blueprint files, `rerun://` dataset URIs, Rerun DB server or catalog URLs,
             or intra-recording links.
         navigate:
             Also show what it opens, making a recording the active one.

@@ -269,8 +269,8 @@ impl UICommand {
             ),
 
             Self::OpenAddServerDialog => (
-                "Connect to a server…",
-                "Connect to a Redap server (experimental)",
+                "Connect to Rerun DB…",
+                "Connect to hosted Rerun DB or Rerun DB Local",
             ),
         }
     }

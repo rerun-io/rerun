@@ -30,7 +30,7 @@ async fn menu_hides_commands_without_a_target() {
     assert!(harness.query_by_label("Playback").is_none());
     harness.get_by_label("Data").hover();
     harness.run_ok();
-    harness.get_by_label("Connect to a server…");
+    harness.get_by_label("Connect to Rerun DB…");
     for label in [
         "Edit server…",
         "Copy server URL",

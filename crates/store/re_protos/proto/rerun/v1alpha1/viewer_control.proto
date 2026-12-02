@@ -104,7 +104,7 @@ message ViewerControlRequest {
     // Both ids may contain a colon, so the application id's are escaped as `\:` (and `\` as `\\`).
     GetStateRequest get_state = 3;
 
-    // Open a URL in the viewer (a recording/blueprint file, a `rerun://` dataset URI, a redap
+    // Open a URL in the viewer (a recording/blueprint file, a `rerun://` dataset URI, a Rerun DB
     // server/catalog URL, or an intra-recording link). A recording it opens, such as a dataset
     // segment, becomes the active recording and is shown.
     //
@@ -1144,7 +1144,7 @@ message GetStateResponse {
   // — are not listed: they never finish, and the viewer is idle while they wait.
   repeated ViewerLoadingSource loading = 7;
 
-  // The Redap servers listed in the viewer's left panel, with their catalog entries.
+  // The Rerun DB servers listed in the viewer's left panel, with their catalog entries.
   //
   // Users name a server by its host or a nickname ("the EU stack"), so this is how a client maps
   // that name to a URL it can pass to `Open`.
@@ -1157,7 +1157,7 @@ message GetStateResponse {
   optional string viewer_id = 9;
 }
 
-// A Redap server the viewer is connected to.
+// A Rerun DB server the viewer is connected to.
 message ViewerServer {
   // The server's origin, as `rerun+https://<host>:<port>`.
   string origin = 1;
@@ -1169,7 +1169,7 @@ message ViewerServer {
   optional string error = 3;
 }
 
-// One catalog entry on a Redap server.
+// One catalog entry on a Rerun DB server.
 message ViewerServerEntry {
   // The entry's name, as shown in the left panel.
   string name = 1;
@@ -1339,7 +1339,7 @@ message CommandSummary {
 // Request for `Open`.
 message OpenRequest {
   // The URL to open in the viewer. This can be a recording/blueprint file URL, a `rerun://`
-  // dataset URI, a redap server/catalog URL, or an intra-recording link.
+  // dataset URI, a Rerun DB server/catalog URL, or an intra-recording link.
   string url = 1;
 
   // Whether to also show what it opens, making a recording the active one. Defaults to true.

@@ -47,7 +47,7 @@ pub mod viewer_control_request {
         /// Both ids may contain a colon, so the application id's are escaped as `\:` (and `\` as `\\`).
         #[prost(message, tag = "3")]
         GetState(super::GetStateRequest),
-        /// Open a URL in the viewer (a recording/blueprint file, a `rerun://` dataset URI, a redap
+        /// Open a URL in the viewer (a recording/blueprint file, a `rerun://` dataset URI, a Rerun DB
         /// server/catalog URL, or an intra-recording link). A recording it opens, such as a dataset
         /// segment, becomes the active recording and is shown.
         ///
@@ -1673,7 +1673,7 @@ pub struct GetStateResponse {
     /// — are not listed: they never finish, and the viewer is idle while they wait.
     #[prost(message, repeated, tag = "7")]
     pub loading: ::prost::alloc::vec::Vec<ViewerLoadingSource>,
-    /// The Redap servers listed in the viewer's left panel, with their catalog entries.
+    /// The Rerun DB servers listed in the viewer's left panel, with their catalog entries.
     ///
     /// Users name a server by its host or a nickname ("the EU stack"), so this is how a client maps
     /// that name to a URL it can pass to `Open`.
@@ -1696,7 +1696,7 @@ impl ::prost::Name for GetStateResponse {
         "/rerun.viewer_control.v1alpha1.GetStateResponse".into()
     }
 }
-/// A Redap server the viewer is connected to.
+/// A Rerun DB server the viewer is connected to.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ViewerServer {
     /// The server's origin, as `rerun+<https://<host>:<port>`.>
@@ -1719,7 +1719,7 @@ impl ::prost::Name for ViewerServer {
         "/rerun.viewer_control.v1alpha1.ViewerServer".into()
     }
 }
-/// One catalog entry on a Redap server.
+/// One catalog entry on a Rerun DB server.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ViewerServerEntry {
     /// The entry's name, as shown in the left panel.
@@ -2012,7 +2012,7 @@ impl ::prost::Name for CommandSummary {
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct OpenRequest {
     /// The URL to open in the viewer. This can be a recording/blueprint file URL, a `rerun://`
-    /// dataset URI, a redap server/catalog URL, or an intra-recording link.
+    /// dataset URI, a Rerun DB server/catalog URL, or an intra-recording link.
     #[prost(string, tag = "1")]
     pub url: ::prost::alloc::string::String,
     /// Whether to also show what it opens, making a recording the active one. Defaults to true.

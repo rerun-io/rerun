@@ -131,7 +131,7 @@ pub fn component_list_ui(
         }
     });
     if query_results.any_missing_chunks() && can_fetch {
-        ui.loading_indicator("Fetching chunks from redap");
+        ui.loading_indicator("Fetching chunks from Rerun DB");
     }
 }
 

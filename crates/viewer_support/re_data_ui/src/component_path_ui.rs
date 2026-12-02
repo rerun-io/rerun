@@ -43,7 +43,7 @@ impl DataUi for ComponentPath {
         if engine.store().entity_tree().subtree(&entity_path).is_some() {
             // TODO(RR-3670): figure out how to handle missing chunks
             if is_not_loaded && ctx.db.can_fetch_chunks_from_redap() {
-                ui.loading_indicator("Fetching chunks from redap");
+                ui.loading_indicator("Fetching chunks from Rerun DB");
             } else if engine.store().entity_has_component_on_timeline(
                 Some(&ctx.timeline_name()),
                 &entity_path,

@@ -1324,7 +1324,7 @@ pub struct WelcomeScreenNavigation {
     /// Empty string if the click was on a CTA that opened a modal instead.
     pub destination: String,
 
-    /// Whether this was a click on a cloud modal CTA (e.g. "Add server", "Login").
+    /// Whether this was a click on a cloud modal CTA (e.g. "Connect", "Login").
     pub cta_cloud: bool,
 
     /// Whether the user is logged in.

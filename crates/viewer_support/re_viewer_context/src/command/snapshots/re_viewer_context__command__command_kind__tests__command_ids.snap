@@ -45,7 +45,7 @@ ui.expand_selection_panel: Expand the right panel
 ui.import_file_into_current_recording: Import any supported files (.rrd, images, meshes, …) in the current recording
 ui.navigate_back_in_history: Go back in history
 ui.navigate_forward_in_history: Go forward in history
-ui.open_add_server_dialog: Connect to a Redap server (experimental)
+ui.open_add_server_dialog: Connect to hosted Rerun DB or Rerun DB Local
 ui.open_discord_website: Visit the Rerun Discord server, where you can ask questions and get help
 ui.open_docs_website: Visit the docs on our website, with troubleshooting tips and more
 ui.open_file: Open any supported files (.rrd, images, meshes, …) in a new recording
