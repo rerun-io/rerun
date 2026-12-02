@@ -21,7 +21,7 @@
 - [MuJoCo push recovery example](https://rerun.io/docs/changelog/changeset-0-45#mujoco-push-recovery-example): [evaluate humanoid locomotion policies](https://github.com/rerun-io/rerun/tree/main/examples/python/mujoco_policy_eval) and query the recordings to find out why the robot falls
   <img width="480" src="https://static.rerun.io/mujoco_policy_eval_thumbnail/c07d53a394a3cb5b9df220f5f7638dac8061a443/full.png" alt="MuJoCo push recovery example">
 
-- [Persistent local storage for the OSS catalog](https://rerun.io/docs/changelog/changeset-0-45#persistent-local-storage-for-the-oss-catalog): [Rerun DB Local](https://rerun.io/docs/manage/rerun-db-local) keeps uploaded and staged files on disk across restarts
+- [Persistent local storage for Rerun DB Local](https://rerun.io/docs/changelog/changeset-0-45#persistent-local-storage-for-rerun-db-local): [Rerun DB Local](https://rerun.io/docs/manage/rerun-db-local) keeps uploaded and staged files on disk across restarts
 #### 🧪 Experimental and unstable
 
 These may change in future releases.

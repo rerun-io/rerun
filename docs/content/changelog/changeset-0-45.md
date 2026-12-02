@@ -49,7 +49,7 @@ The new [MuJoCo push recovery example](https://github.com/rerun-io/rerun/tree/ma
 
 <img src="https://static.rerun.io/mujoco_policy_eval_thumbnail/c07d53a394a3cb5b9df220f5f7638dac8061a443/full.png" alt="MuJoCo push recovery example" width="768">
 
-### Persistent local storage for the OSS catalog
+### Persistent local storage for Rerun DB Local
 
 Rerun DB Local now keeps uploaded and staged files on disk across restarts.
 By default, it stores files in:
