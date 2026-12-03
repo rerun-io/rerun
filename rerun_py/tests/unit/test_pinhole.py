@@ -47,5 +47,16 @@ def test_pinhole() -> None:
         )
 
 
+def test_pinhole_numpy_scalar_focal_length() -> None:
+    # Scalar focal lengths must be accepted whether they are python or numpy scalars,
+    # e.g. an entry of a camera matrix `K[0, 0]` is an `np.float64`.
+    expected = [[500.0, 0.0, 0.0, 0.0, 500.0, 0.0, 320.0, 240.0, 1.0]]
+
+    for focal_length in [500, 500.0, np.int64(500), np.float32(500), np.float64(500)]:
+        arch = rr.Pinhole(focal_length=focal_length, width=640, height=480)
+        assert arch.image_from_camera is not None, f"focal_length={focal_length!r} ({type(focal_length)})"
+        assert arch.image_from_camera.as_arrow_array().to_pylist() == expected, f"{focal_length!r}"
+
+
 if __name__ == "__main__":
     test_pinhole()

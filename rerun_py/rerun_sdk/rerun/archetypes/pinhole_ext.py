@@ -3,6 +3,8 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING, Any, cast
 
+import numpy as np
+
 from ..encodings import Float32Like, Mat3x3Like, Rgba32Like, Utf8Like, Vec2D, Vec2DLike, ViewCoordinatesLike
 from ..error_utils import _send_warning_or_raise, catch_and_log_exceptions
 
@@ -149,7 +151,7 @@ class PinholeExt:
                     else:
                         raise ValueError("Must provide one of principal_point, resolution, or width/height")
 
-                if type(focal_length) in (int, float):
+                if isinstance(focal_length, (int, float, np.integer, np.floating)):
                     fl_x = focal_length
                     fl_y = focal_length
                 else:
