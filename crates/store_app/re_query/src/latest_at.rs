@@ -1076,6 +1076,7 @@ mod tests {
     // Make sure virtual clears, recursive or not, affect the cache appropriately.
     #[test]
     #[expect(clippy::bool_assert_comparison)] // I like it that way, sue me
+    #[expect(deprecated)]
     fn partial_data_clears() {
         let store_id =
             re_log_types::StoreId::random(re_log_types::StoreKind::Recording, "test_app");
@@ -1461,6 +1462,7 @@ mod tests {
 
     /// A `Clear` that is not loaded leaves alone what a loaded `Clear` shadows, and static data.
     #[test]
+    #[expect(deprecated)]
     fn partial_clear_is_per_component() {
         let entity_parent: EntityPath = "/parent".into();
         let entity_child: EntityPath = "/parent/child".into();

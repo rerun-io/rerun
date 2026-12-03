@@ -66,7 +66,6 @@ A few also reach the entities below it in the [entity path hierarchy](entity-pat
   See [Entity path transforms](transforms.md#entity-path-transforms).
 - [`AnnotationContext`](../reference/types/archetypes/annotation_context.md) applies to an entity and its children, unless a child has its own.
   See [Affected entities](../visualize/customize-views.md#affected-entities).
-- A recursive [`Clear`](../reference/types/archetypes/clear.md) clears an entity and its children.
 
 ## Choosing an archetype for your data
 

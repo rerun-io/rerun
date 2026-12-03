@@ -38,6 +38,10 @@ class Clear(ClearExt, Archetype):
     Scalar plots are an exception: they track clears and use them to represent holes in the
     data (i.e. discontinuous lines).
 
+    Recursive clears, which also clear all the entities below the one they are logged to, are
+    deprecated and will be removed in a future release.
+    Log a flat clear on each entity instead.
+
     Example
     -------
     ### Flat:
@@ -65,7 +69,7 @@ class Clear(ClearExt, Archetype):
 
     # Now clear them, one by one on each tick.
     for i in range(len(vectors)):
-        rr.log(f"arrows/{i}", rr.Clear(recursive=False))  # or `rr.Clear.flat()`
+        rr.log(f"arrows/{i}", rr.Clear())
     ```
     <center>
     <picture>

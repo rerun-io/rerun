@@ -352,6 +352,7 @@ impl ViewBlueprint {
         }
     }
 
+    #[expect(deprecated)]
     pub fn clear(&self, ctx: &ViewerContext<'_>) {
         // We can't delete the entity, because we need to support undo.
         // TODO(#8249): configure blueprint GC to remove this entity if all that remains is the recursive clear.

@@ -58,6 +58,7 @@ fn query_latest_component_clear(
 
 /// Complete test suite for the clear & pending clear paths.
 #[test]
+#[expect(deprecated)]
 fn clears() -> anyhow::Result<()> {
     re_log::setup_logging();
 
@@ -528,6 +529,7 @@ fn clears() -> anyhow::Result<()> {
 }
 
 #[test]
+#[expect(deprecated)]
 fn clears_respect_index_order() -> anyhow::Result<()> {
     re_log::setup_logging();
 
