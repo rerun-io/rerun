@@ -21,7 +21,6 @@ examples = [
   "droid_semantic_search",
   "annotation_gradio",
   "rerun_export",
-  "lerobot",
   "abc_dit_dataloader",
   "mujoco_policy_eval",
 ]
