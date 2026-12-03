@@ -68,6 +68,7 @@ These may change in future releases.
 - Fix agent catalog query crashes in the web viewer [a820beb](https://github.com/rerun-io/rerun/commit/a820beb8ba21a82229a3dca2fbfb77c42038a196)
 - Stop the [agent panel](https://rerun.io/docs/agents/agent-panel) from driving another viewer [5477dd4](https://github.com/rerun-io/rerun/commit/5477dd45fc2880e88245bb15e18d63110bfa5869)
 - Apply imported blueprints to the open recording [204687e](https://github.com/rerun-io/rerun/commit/204687e9cb88fcb6cb5bebc919db3c678e00b3c2)
+- Unify how the viewer applies time commands [7bdeb20](https://github.com/rerun-io/rerun/commit/7bdeb2009cda81aa07622b6bf0ab28f64f8e717d)
 - Apply `Clear` when reading a blueprint as JSON [f77d055](https://github.com/rerun-io/rerun/commit/f77d0556dffc29bfc28d1d62842e738efb518530)
 - Stop viewport reads from consuming (& ignoring) blueprint heuristic requests [e29feb8](https://github.com/rerun-io/rerun/commit/e29feb81bb551d71fa02f65c99de255367207b65)
 - Resolve annotation colors and labels at the query time [1b5477a](https://github.com/rerun-io/rerun/commit/1b5477ad55ed4b1088827684609a829b4f0f5b28)
@@ -111,6 +112,7 @@ These may change in future releases.
 - Suggest creating card blueprint with agent [03015fe](https://github.com/rerun-io/rerun/commit/03015feaee477ae453f46143b552d701d7b98779)
 - Show "Add view or container" as a compact grid [ae3a6b5](https://github.com/rerun-io/rerun/commit/ae3a6b542e3f6ab98b276d4dba8ca0eeea8d43d9)
 - Replace egui_commonmark with egui_markdown [c21c6a3](https://github.com/rerun-io/rerun/commit/c21c6a3f69224ff77f5dd20aae7aa29507d10871)
+- Rename the server dialog to 'Connect to Rerun DB' [ba51b67](https://github.com/rerun-io/rerun/commit/ba51b67690f02b0f3d10d760be38cf789a581741)
 
 #### 🤷‍ Other
 - Use storage locations for recording reads and uploads [94ec3d3](https://github.com/rerun-io/rerun/commit/94ec3d3cf60459be98610b7f5387c9c57a2cffd4)

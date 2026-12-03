@@ -40,6 +40,7 @@ The rulers follow the axes and lie along the edges where X and Y are lowest.
 
 Rerun Hub, our managed offering, is now called [Rerun DB](../rerun-db.md). <!-- NOLINT -->
 The open-source Rerun DB server that you start with `rerun server` or `rr.server.Server` is now called [Rerun DB Local](../manage/rerun-db-local.md). <!-- NOLINT -->
+In the Viewer, "Connect to a server…" is now "Connect to Rerun DB…".
 
 ## New features
 
