@@ -335,7 +335,7 @@ This command opens a page in your default browser, allowing you to log in to Rer
 
 Once you've logged in, your credentials are stored on your machine.
 
-To sign up, contact us through the form linked at <https://rerun.io/#open-source-vs-commercial>.
+To sign up, contact us through the form at <https://rerun.io/contact/demo>.
 
 **Usage**: `rerun auth login [OPTIONS]`
 
