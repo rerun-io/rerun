@@ -1,6 +1,6 @@
 # Rerun changelog
 
-## [0.45.0](https://github.com/rerun-io/rerun/compare/0.44.0...0.45.0) - 2026-12-02
+## [0.45.0](https://github.com/rerun-io/rerun/compare/0.44.0...0.45.0) - 2026-12-03
 
 ### ✨ Overview & highlights
 
