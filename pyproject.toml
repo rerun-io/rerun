@@ -510,6 +510,10 @@ exclude = [
 # Not in the shared `.venv`: optional dependencies of individual examples and tools,
 # and hardware or ROS SDKs that need a system install.
 allowed-unresolved-imports = [
+  # The ABC-DiT example imports the upstream training checkout.
+  "abc_minimal.config",
+  "abc_minimal.dit",
+  "abc_minimal.preprocess",
   "cv_bridge",
   "frontmatter",
   "gitignore_parser",
