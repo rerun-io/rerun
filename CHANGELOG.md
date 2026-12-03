@@ -32,6 +32,7 @@ These may change in future releases.
 
 ### ⚠️ Breaking changes
 
+- [Recursive clears are deprecated](https://rerun.io/docs/changelog/changeset-0-45#recursive-clears-are-deprecated)
 - [`re_server` is now `re_db_local`](https://rerun.io/docs/changelog/changeset-0-45#re_server-is-now-re_db_local)
 - [Component mappings have a list of sources](https://rerun.io/docs/changelog/changeset-0-45#component-mappings-have-a-list-of-sources)
 - [A blueprint's `TimePanel` no longer contains `play_state`](https://rerun.io/docs/changelog/changeset-0-45#a-blueprints-timepanel-no-longer-contains-play_state)
@@ -43,6 +44,9 @@ These may change in future releases.
 🧳 Migration guide: https://rerun.io/docs/changelog/changeset-0-45#breaking-changes
 
 ### 🔎 Details
+
+#### 🪵 Log API
+- Deprecate recursive [clears](https://rerun.io/docs/reference/types/archetypes/clear) in the Python, Rust and C++ SDKs [8da3a51](https://github.com/rerun-io/rerun/commit/8da3a51f55909d139180889b82e37afe462fe199)
 
 #### 🌊 C++ API
 - Remove SDK APIs deprecated in 0.37 or earlier [661226d](https://github.com/rerun-io/rerun/commit/661226d0fd1086685900745faa5f69d42dd90d16)
