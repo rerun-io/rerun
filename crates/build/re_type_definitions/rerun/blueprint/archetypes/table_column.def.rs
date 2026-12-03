@@ -7,6 +7,7 @@
 /// The source is the final [`rerun::blueprint::components::ColumnName`] part of that path.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
+#[rerun(state = "unstable")]
 pub struct TableColumn {
     /// The name shown for the column.
     ///

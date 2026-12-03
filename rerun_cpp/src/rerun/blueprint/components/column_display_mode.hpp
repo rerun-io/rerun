@@ -21,6 +21,9 @@ namespace arrow {
 
 namespace rerun::blueprint::components {
     /// **Component**: How table column names are displayed when no explicit display name is configured.
+    ///
+    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
+    ///
     enum class ColumnDisplayMode : uint8_t {
 
         /// Humanized field name, e.g. `Start time`, with `rerun_` prefixes removed.

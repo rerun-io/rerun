@@ -23,6 +23,8 @@ use ::re_types_core::{DeserializationError, DeserializationResult};
 use ::std::borrow::Cow;
 
 /// **Component**: Overrides the component a table column's values are shown as.
+///
+/// ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash, ::re_byte_size::SizeBytes)]
 #[repr(transparent)]
 pub struct ColumnType(pub crate::blueprint::encodings::ColumnType);

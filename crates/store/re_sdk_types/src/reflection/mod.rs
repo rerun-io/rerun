@@ -193,7 +193,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <ColumnDisplayMode as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "How table column names are displayed when no explicit display name is configured.",
+                docstring_md: "How table column names are displayed when no explicit display name is configured.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
                 deprecation_summary: None,
                 custom_placeholder: Some(ColumnDisplayMode::default().to_arrow()?),
                 datatype: ColumnDisplayMode::arrow_data_type(),
@@ -219,7 +219,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <ColumnName as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "The name of a column in a table.\n\nThis is the physical column name: it is what the column is looked up by, and it is also\nwhat the user reads whenever the column has no separate, human-facing label.",
+                docstring_md: "The name of a column in a table.\n\nThis is the physical column name: it is what the column is looked up by, and it is also\nwhat the user reads whenever the column has no separate, human-facing label.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
                 deprecation_summary: None,
                 custom_placeholder: None,
                 datatype: ColumnName::arrow_data_type(),
@@ -258,7 +258,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <ColumnType as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Overrides the component a table column's values are shown as.",
+                docstring_md: "Overrides the component a table column's values are shown as.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
                 deprecation_summary: None,
                 custom_placeholder: Some(ColumnType::default().to_arrow()?),
                 datatype: ColumnType::arrow_data_type(),
@@ -357,7 +357,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <Editable as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Whether a table column's values can be edited.",
+                docstring_md: "Whether a table column's values can be edited.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
                 deprecation_summary: None,
                 custom_placeholder: None,
                 datatype: Editable::arrow_data_type(),
@@ -791,7 +791,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <SortBy as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "The column and direction a table's rows are sorted by.",
+                docstring_md: "The column and direction a table's rows are sorted by.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
                 deprecation_summary: None,
                 custom_placeholder: None,
                 datatype: SortBy::arrow_data_type(),
@@ -804,7 +804,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <SqlFilterExpression as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "A SQL expression that selects the rows of a table.\n\nThe expression evaluates to a boolean.\nIt is written in the generic SQL dialect of DataFusion, with lambdas such as `x -> x > 1` for list columns.\n\nColumn names are double-quoted, e.g. `\"task\" ILIKE '%pick%'`.",
+                docstring_md: "A SQL expression that selects the rows of a table.\n\nThe expression evaluates to a boolean.\nIt is written in the generic SQL dialect of DataFusion, with lambdas such as `x -> x > 1` for list columns.\n\nColumn names are double-quoted, e.g. `\"task\" ILIKE '%pick%'`.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
                 deprecation_summary: None,
                 custom_placeholder: None,
                 datatype: SqlFilterExpression::arrow_data_type(),
@@ -817,7 +817,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <TableLayoutKind as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "How table records are presented.",
+                docstring_md: "How table records are presented.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
                 deprecation_summary: None,
                 custom_placeholder: Some(TableLayoutKind::default().to_arrow()?),
                 datatype: TableLayoutKind::arrow_data_type(),
@@ -904,7 +904,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <TimelineFraction as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "A position on a timeline, as a fraction of its time range.\n\n0.0 is the start and 1.0 the end.",
+                docstring_md: "A position on a timeline, as a fraction of its time range.\n\n0.0 is the start and 1.0 the end.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
                 deprecation_summary: None,
                 custom_placeholder: Some(TimelineFraction::default().to_arrow()?),
                 datatype: TimelineFraction::arrow_data_type(),

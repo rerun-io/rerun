@@ -25,6 +25,8 @@ use ::std::borrow::Cow;
 /// **Component**: A position on a timeline, as a fraction of its time range.
 ///
 /// 0.0 is the start and 1.0 the end.
+///
+/// ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
 #[derive(Clone, Debug, Copy, PartialEq, PartialOrd, ::re_byte_size::SizeBytes)]
 #[repr(transparent)]
 pub struct TimelineFraction(pub crate::encodings::Float64);

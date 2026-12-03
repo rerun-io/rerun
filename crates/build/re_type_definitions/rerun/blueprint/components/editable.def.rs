@@ -5,6 +5,7 @@
 #[rerun::rerun_type]
 #[python(aliases = "bool")]
 #[rerun(scope = "blueprint")]
+#[rerun(state = "unstable")]
 #[rust(derive(Copy, PartialEq, Eq, PartialOrd, Ord))]
 #[rust(repr = "transparent")]
 pub struct Editable {

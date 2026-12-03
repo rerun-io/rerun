@@ -28,6 +28,8 @@ use ::std::borrow::Cow;
 /// It is written in the generic SQL dialect of DataFusion, with lambdas such as `x -> x > 1` for list columns.
 ///
 /// Column names are double-quoted, e.g. `"task" ILIKE '%pick%'`.
+///
+/// ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
 #[derive(Clone, Debug, PartialEq, Eq, Hash, ::re_byte_size::SizeBytes)]
 #[repr(transparent)]
 pub struct SqlFilterExpression(pub crate::encodings::Utf8);

@@ -31,7 +31,11 @@ def _sort_by__column__special_field_converter_override(x: encodings.Utf8Like) ->
 
 @define(init=False)
 class SortBy:
-    """**Encoding**: The column and direction a table's rows are sorted by."""
+    """
+    **Encoding**: The column and direction a table's rows are sorted by.
+
+    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
+    """
 
     def __init__(
         self: Any, column: encodings.Utf8Like, *, direction: blueprint_encodings.SortDirectionLike | None = None

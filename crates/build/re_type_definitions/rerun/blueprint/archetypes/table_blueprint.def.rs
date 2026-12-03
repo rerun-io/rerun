@@ -12,6 +12,7 @@
 /// * `/view/{view_id}` for preview [`rerun::blueprint::archetypes::ViewBlueprint`] definitions.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
+#[rerun(state = "unstable")]
 pub struct TableBlueprint {
     /// The currently selected layout.
     ///

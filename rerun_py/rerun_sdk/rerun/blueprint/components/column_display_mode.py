@@ -22,7 +22,11 @@ from enum import Enum
 
 
 class ColumnDisplayMode(Enum):
-    """**Component**: How table column names are displayed when no explicit display name is configured."""
+    """
+    **Component**: How table column names are displayed when no explicit display name is configured.
+
+    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
+    """
 
     Compact = 1
     """

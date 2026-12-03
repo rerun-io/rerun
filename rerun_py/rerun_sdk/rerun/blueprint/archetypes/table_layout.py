@@ -28,6 +28,8 @@ class TableLayout(Archetype):
     **Archetype**: Blueprint for displaying table records as rows and columns.
 
     This archetype is stored at the entity `/table/layouts/table`.
+
+    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
     """
 
     NAME: ClassVar[str] = "rerun.blueprint.archetypes.TableLayout"

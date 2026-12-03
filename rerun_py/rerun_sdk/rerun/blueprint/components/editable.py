@@ -15,7 +15,11 @@ __all__ = ["Editable", "EditableBatch"]
 
 
 class Editable(encodings.Bool, ComponentMixin):
-    """**Component**: Whether a table column's values can be edited."""
+    """
+    **Component**: Whether a table column's values can be edited.
+
+    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
+    """
 
     _BATCH_TYPE = None
     # You can define your own __init__ function as a member of EditableExt in editable_ext.py

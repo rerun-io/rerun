@@ -27,6 +27,8 @@ use ::std::borrow::Cow;
 /// **Archetype**: Blueprint for displaying table records as cards.
 ///
 /// This archetype is stored at the entity `/table/layouts/cards`.
+///
+/// ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
 #[derive(Clone, Debug, Default, ::re_byte_size::SizeBytes)]
 pub struct CardLayout {
     /// The source column used for card titles.

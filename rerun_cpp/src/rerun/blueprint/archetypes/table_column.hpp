@@ -23,6 +23,9 @@ namespace rerun::blueprint::archetypes {
     ///
     /// This archetype is stored at the layout-specific path for its source column.
     /// The source is the final `components::ColumnName` part of that path.
+    ///
+    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
+    ///
     struct TableColumn {
         /// The name shown for the column.
         ///

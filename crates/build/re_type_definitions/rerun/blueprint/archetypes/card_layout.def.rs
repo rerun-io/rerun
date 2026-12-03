@@ -6,6 +6,7 @@
 /// This archetype is stored at the entity `/table/layouts/cards`.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
+#[rerun(state = "unstable")]
 pub struct CardLayout {
     /// The source column used for card titles.
     ///

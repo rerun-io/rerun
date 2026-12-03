@@ -21,6 +21,9 @@ namespace arrow {
 
 namespace rerun::blueprint::components {
     /// **Component**: How table records are presented.
+    ///
+    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
+    ///
     enum class TableLayoutKind : uint8_t {
 
         /// Display records using `archetypes::TableLayout`.

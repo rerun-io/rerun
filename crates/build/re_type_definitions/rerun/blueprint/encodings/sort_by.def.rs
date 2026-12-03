@@ -4,6 +4,7 @@
 /// The column and direction a table's rows are sorted by.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
+#[rerun(state = "unstable")]
 #[rust(derive(PartialEq, Eq, Hash))]
 pub struct SortBy {
     /// The name of the column the rows are sorted by.
@@ -21,6 +22,7 @@ pub struct SortBy {
 #[rerun::rerun_type]
 #[repr(u8)]
 #[rerun(scope = "blueprint")]
+#[rerun(state = "unstable")]
 #[rust(arrow_opt)]
 pub enum SortDirection {
     /// Smallest values first.

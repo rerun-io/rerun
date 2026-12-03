@@ -25,6 +25,9 @@ namespace rerun::blueprint::archetypes {
     ///
     /// A column with this archetype is a preview column.
     /// Each cell shows the recording reference as a link above the preview views.
+    ///
+    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
+    ///
     struct TableColumnPreview {
         /// The views rendered for the preview, in display order.
         ///

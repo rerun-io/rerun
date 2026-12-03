@@ -8,6 +8,7 @@
 #[python(aliases = "float")]
 #[python(array_aliases = "npt.ArrayLike")]
 #[rerun(scope = "blueprint")]
+#[rerun(state = "unstable")]
 #[rust(derive(Copy, PartialEq, PartialOrd))]
 #[rust(repr = "transparent")]
 pub struct TimelineFraction {

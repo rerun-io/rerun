@@ -28,6 +28,9 @@ namespace rerun::blueprint::archetypes {
     /// * `/table/layouts/cards` for `archetypes::CardLayout`.
     /// * `/table/layouts/cards/fields/{column_name}` for card `archetypes::TableColumn` archetypes and per-field options such as `archetypes::TableColumnPreview`.
     /// * `/view/{view_id}` for preview `archetypes::ViewBlueprint` definitions.
+    ///
+    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
+    ///
     struct TableBlueprint {
         /// The currently selected layout.
         ///

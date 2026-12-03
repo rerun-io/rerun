@@ -5,6 +5,7 @@
 #[rerun::rerun_type]
 #[repr(u8)]
 #[rerun(scope = "blueprint")]
+#[rerun(state = "unstable")]
 #[rust(derive(Copy, PartialEq, Eq))]
 pub enum TableLayoutKind {
     /// Display records using [`rerun::blueprint::archetypes::TableLayout`].
