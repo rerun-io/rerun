@@ -45,8 +45,10 @@ pub struct ViewBlueprint {
     /// True if this view shows its title bar, unless it shares a tab container with other views.
     pub titlebar: bool,
 
-    /// True if this view shows tooltips for the data under the pointer.
-    pub tooltips: bool,
+    /// Whether this view shows tooltips for the data under the pointer.
+    ///
+    /// `None` uses the fallback.
+    pub tooltips: Option<bool>,
 
     /// Path where these views defaults can be found.
     pub defaults_path: EntityPath,
@@ -118,7 +120,7 @@ impl ViewBlueprint {
             contents: ViewContents::new(id, view_class, query_filter),
             visible: true,
             titlebar: true,
-            tooltips: true,
+            tooltips: None,
             defaults_path: Self::defaults_path(id),
             pending_writes: Default::default(),
         }
@@ -205,7 +207,7 @@ impl ViewBlueprint {
             ViewContents::from_db_or_default(id, blueprint_db, query, class_identifier, &space_env);
         let visible = visible.is_none_or(|v| *v.0);
         let titlebar = titlebar.is_none_or(bool::from);
-        let tooltips = tooltips.is_none_or(bool::from);
+        let tooltips = tooltips.map(bool::from);
         let defaults_path = id.as_entity_path().join(&"defaults".into());
 
         Some(Self {
@@ -247,8 +249,11 @@ impl ViewBlueprint {
         let mut arch = blueprint_archetypes::ViewBlueprint::new(class_identifier.as_str())
             .with_space_origin(space_origin)
             .with_visible(*visible)
-            .with_titlebar(*titlebar)
-            .with_tooltips(*tooltips);
+            .with_titlebar(*titlebar);
+
+        if let Some(tooltips) = tooltips {
+            arch = arch.with_tooltips(*tooltips);
+        }
 
         if let Some(display_name) = display_name {
             arch = arch.with_display_name(display_name.clone());
