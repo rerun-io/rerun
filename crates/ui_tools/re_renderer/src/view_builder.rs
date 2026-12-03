@@ -518,9 +518,8 @@ impl ViewBuilder {
                 dimension: wgpu::TextureDimension::D2,
                 format: Self::MAIN_TARGET_DEPTH_FORMAT,
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                    | wgpu::TextureUsages::COPY_DST // For `set_initial_depth`.
                     | if can_sample_main_depth {
-                        wgpu::TextureUsages::TEXTURE_BINDING
+                        wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST
                     } else {
                         wgpu::TextureUsages::empty()
                     },
@@ -749,8 +748,14 @@ impl ViewBuilder {
     /// `depth` must have [`wgpu::TextureUsages::COPY_SRC`] usage, the same format
     /// ([`Self::MAIN_TARGET_DEPTH_FORMAT`]), size and sample count as this view's depth buffer,
     /// and use the same reverse-z convention (`0.0` is far).
+    /// With MSAA enabled, the device must support copying into a multisampled depth texture.
     pub fn set_initial_depth(&mut self, depth: &wgpu::Texture) -> Result<(), ViewBuilderError> {
         let desc = &self.setup.depth_buffer.creation_desc;
+        if !desc.usage.contains(wgpu::TextureUsages::COPY_DST) {
+            return Err(ViewBuilderError::InvalidInitialDepth(
+                "this device cannot copy into a multisampled depth buffer; disable MSAA".to_owned(),
+            ));
+        }
         if depth.format() != desc.format
             || depth.size() != desc.size
             || depth.sample_count() != desc.sample_count
