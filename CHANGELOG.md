@@ -117,6 +117,7 @@ These may change in future releases.
 #### 🤷‍ Other
 - Use storage locations for recording reads and uploads [94ec3d3](https://github.com/rerun-io/rerun/commit/94ec3d3cf60459be98610b7f5387c9c57a2cffd4)
 - Fix "Save current time selection" saving data outside the selection [28e7792](https://github.com/rerun-io/rerun/commit/28e77925be9c826ef64657961decd033540f87a7)
+- Keep table blueprint types unstable [a8a86e7](https://github.com/rerun-io/rerun/commit/a8a86e7b751ab95df9632edaedc8d634dbb7610e)
 - Fix `rr.set_time(timestamp=...)` ignoring the unit of a `pyarrow.TimestampScalar` [#13038](https://github.com/rerun-io/rerun/pull/13038) (thanks [@Faisal-repo](https://github.com/Faisal-repo)!)
 - Fix `rr.set_time(duration=...)` dropping the nanoseconds of a `pandas.Timedelta` [#13043](https://github.com/rerun-io/rerun/pull/13043) (thanks [@Faisal-repo](https://github.com/Faisal-repo)!)
 
