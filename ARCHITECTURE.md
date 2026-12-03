@@ -328,6 +328,7 @@ Nothing Rerun-specific in here.
 | re_rvl              | Support for compressed depth data using the RVL format.                                                                                                                    |
 | re_span             | An integer range that always has a non-negative length                                                                                                                     |
 | re_string_interner  | Yet another string interning library                                                                                                                                       |
+| re_tls              | Installs the default TLS crypto provider for Rerun processes                                                                                                               |
 | re_tracing          | Helpers for tracing/spans/flamegraphs and such.                                                                                                                            |
 | re_tuid             | 128-bit Time-based Unique Identifier                                                                                                                                       |
 | re_video            | Rerun video processing utilities.                                                                                                                                          |

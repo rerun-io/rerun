@@ -354,6 +354,8 @@ async fn message_proxy_client(
     connect_timeout_on_flush: Duration,
     status: Arc<AtomicCell<ClientConnectionState>>,
 ) {
+    re_tls::install_default_crypto_provider();
+
     let endpoint = match Endpoint::from_shared(uri.origin.as_url()) {
         Ok(endpoint) => endpoint,
         Err(err) => {

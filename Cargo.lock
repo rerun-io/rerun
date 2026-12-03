@@ -988,6 +988,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "aws-lc-rs"
+version = "1.19.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "048006790404103c488e6c5616b3e7e702a71292aadda08e8f7698a9e0d2eb53"
+dependencies = [
+ "aws-lc-sys",
+ "untrusted 0.7.1",
+ "zeroize",
+]
+
+[[package]]
+name = "aws-lc-sys"
+version = "0.47.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8bfbe32ac36b3c428696ce315464181bc4029d689fd58e3f2a4e58c252242f52"
+dependencies = [
+ "cc",
+ "cmake",
+ "dunce",
+ "fs_extra",
+ "pkg-config",
+]
+
+[[package]]
 name = "axum"
 version = "0.8.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1689,6 +1713,15 @@ dependencies = [
  "clap",
  "re_workspace_hack",
  "rerun",
+]
+
+[[package]]
+name = "cmake"
+version = "0.1.58"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c0f78a02292a74a88ac736019ab962ece0bc380e3f977bf72e376c5d78ff0678"
+dependencies = [
+ "cc",
 ]
 
 [[package]]
@@ -3417,6 +3450,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d6add3b8cff394282be81f3fc1a0605db594ed69890078ca6e2cab1c408bcf04"
 
 [[package]]
+name = "dunce"
+version = "1.0.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "92773504d58c093f6de2459af4af33faa518c13451eb8f2b5698ed3d36e7c813"
+
+[[package]]
 name = "dyn-clone"
 version = "1.0.20"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3580,7 +3619,7 @@ checksum = "415c7371df0c92b5ec5212afc03cf24fafc9bf1ff018cd8f6313ebef1cc6259d"
 dependencies = [
  "ahash",
  "egui",
- "ehttp",
+ "ehttp 0.7.3",
  "enum-map",
  "image",
  "itertools 0.15.0",
@@ -3751,10 +3790,25 @@ version = "0.7.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4d1c51126a4e8242c5b3bcd4c5b350ed3540f0c13c10e0c3c840a3833fa3474c"
 dependencies = [
+ "document-features",
+ "js-sys",
+ "ureq",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
+name = "ehttp"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8cb73c2ecc635ddc82e3a81ba05abef30cea17635c8bc8efd4dc9831c78a562d"
+dependencies = [
  "async-channel",
  "document-features",
  "futures-util",
  "js-sys",
+ "rustls",
  "serde",
  "serde_json",
  "ureq",
@@ -4205,6 +4259,12 @@ name = "four-cc"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "795cbfc56d419a7ce47ccbb7504dd9a5b7c484c083c356e797de08bd988d9629"
+
+[[package]]
+name = "fs_extra"
+version = "1.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "42703706b716c37f96a77aea830392ad231f44c9e9a67872fa5548707e11b11c"
 
 [[package]]
 name = "fsevent-sys"
@@ -9073,11 +9133,11 @@ dependencies = [
  "re_async",
  "re_error",
  "re_log",
+ "re_tls",
  "re_workspace_hack",
  "reqwest 0.13.5",
  "rig-core",
  "rig-reqwest",
- "rustls",
  "serde",
  "serde_json",
  "shell-words",
@@ -9170,7 +9230,7 @@ version = "0.45.0-alpha.1+dev"
 dependencies = [
  "crossbeam",
  "directories",
- "ehttp",
+ "ehttp 0.8.0",
  "jiff",
  "re_build_info",
  "re_error",
@@ -9292,9 +9352,10 @@ name = "re_auth"
 version = "0.45.0-alpha.1+dev"
 dependencies = [
  "async-trait",
+ "aws-lc-rs",
  "base64 0.23.1",
  "directories",
- "ehttp",
+ "ehttp 0.8.0",
  "getrandom 0.2.17",
  "getrandom 0.3.4",
  "hmac",
@@ -9446,7 +9507,7 @@ dependencies = [
  "ahash",
  "arrow",
  "bytes",
- "ehttp",
+ "ehttp 0.8.0",
  "futures",
  "itertools 0.15.0",
  "jiff",
@@ -9765,7 +9826,7 @@ name = "re_data_source"
 version = "0.45.0-alpha.1+dev"
 dependencies = [
  "anyhow",
- "ehttp",
+ "ehttp 0.8.0",
  "rayon",
  "re_async",
  "re_format",
@@ -9946,6 +10007,7 @@ dependencies = [
  "re_redap_client",
  "re_sorbet",
  "re_span",
+ "re_tls",
  "re_tracing",
  "re_types_core",
  "re_uri",
@@ -9975,7 +10037,7 @@ dependencies = [
  "clap",
  "datafusion",
  "directories",
- "ehttp",
+ "ehttp 0.8.0",
  "futures",
  "getrandom 0.3.4",
  "hmac",
@@ -10045,6 +10107,7 @@ dependencies = [
  "rayon",
  "re_build_tools",
  "re_format",
+ "re_tls",
  "re_workspace_hack",
  "roxmltree 0.21.1",
  "serde",
@@ -10162,6 +10225,7 @@ dependencies = [
  "re_protos",
  "re_quota_channel",
  "re_sorbet",
+ "re_tls",
  "re_tracing",
  "re_uri",
  "re_workspace_hack",
@@ -10279,6 +10343,7 @@ dependencies = [
  "re_quota_channel",
  "re_sdk_types",
  "re_span",
+ "re_tls",
  "re_tracing",
  "re_video",
  "re_workspace_hack",
@@ -10470,7 +10535,7 @@ dependencies = [
  "bytes",
  "criterion",
  "crossbeam",
- "ehttp",
+ "ehttp 0.8.0",
  "futures",
  "insta",
  "itertools 0.15.0",
@@ -10740,6 +10805,7 @@ dependencies = [
  "re_grpc_headers",
  "re_log",
  "re_test_mocks",
+ "re_tls",
  "re_workspace_hack",
  "serde",
  "serde_json",
@@ -10976,7 +11042,7 @@ dependencies = [
  "arrow",
  "async-trait",
  "bitflags 2.13.1",
- "ehttp",
+ "ehttp 0.8.0",
  "futures",
  "http",
  "http-body",
@@ -11005,6 +11071,7 @@ dependencies = [
  "re_perf_telemetry",
  "re_protos",
  "re_sorbet",
+ "re_tls",
  "re_tracing",
  "re_types_core",
  "re_uri",
@@ -11180,11 +11247,11 @@ dependencies = [
  "re_log",
  "re_protos",
  "re_redap_client",
+ "re_tls",
  "re_uri",
  "re_viewer_control_tools",
  "re_workspace_hack",
  "rmcp",
- "rustls",
  "schemars 1.2.2",
  "serde",
  "serde_json",
@@ -11549,6 +11616,14 @@ dependencies = [
  "re_ui",
  "re_viewer_context",
  "re_workspace_hack",
+]
+
+[[package]]
+name = "re_tls"
+version = "0.45.0-alpha.1+dev"
+dependencies = [
+ "re_workspace_hack",
+ "rustls",
 ]
 
 [[package]]
@@ -12228,7 +12303,7 @@ dependencies = [
  "egui_inspection",
  "egui_kittest",
  "egui_plot",
- "ehttp",
+ "ehttp 0.8.0",
  "emath",
  "futures",
  "glam",
@@ -12295,6 +12370,7 @@ dependencies = [
  "re_test_context",
  "re_test_viewport",
  "re_time_panel",
+ "re_tls",
  "re_tracing",
  "re_types_core",
  "re_ui",
@@ -12322,7 +12398,6 @@ dependencies = [
  "re_workspace_hack",
  "rfd",
  "ron",
- "rustls",
  "serde",
  "serde-wasm-bindgen",
  "serde_json",
@@ -12587,6 +12662,7 @@ dependencies = [
  "arrow-cast",
  "arrow-ipc",
  "arrow-schema",
+ "aws-lc-rs",
  "axum",
  "axum-core",
  "base64 0.23.1",
@@ -12616,7 +12692,7 @@ dependencies = [
  "egui-wgpu",
  "egui-winit",
  "egui_extras",
- "ehttp",
+ "ehttp 0.8.0",
  "either",
  "emath",
  "epaint",
@@ -12712,7 +12788,6 @@ dependencies = [
  "rig-http",
  "rustix 1.1.6",
  "rustls",
- "rustls-pki-types",
  "rustls-webpki",
  "schemars 1.2.2",
  "security-framework-sys",
@@ -13072,6 +13147,7 @@ dependencies = [
  "re_sdk_types",
  "re_sorbet",
  "re_span",
+ "re_tls",
  "re_tracing",
  "re_ui",
  "re_uri",
@@ -13221,6 +13297,7 @@ dependencies = [
  "re_sdk_types",
  "re_sorbet",
  "re_span",
+ "re_tls",
  "re_tracing",
  "re_tuid",
  "re_types_core",
@@ -13228,7 +13305,6 @@ dependencies = [
  "re_video",
  "re_web_viewer_server",
  "reqwest 0.12.28",
- "rustls",
  "strum 0.26.3",
  "strum_macros 0.26.4",
  "tempfile",
@@ -13377,7 +13453,7 @@ dependencies = [
  "cfg-if",
  "getrandom 0.2.17",
  "libc",
- "untrusted",
+ "untrusted 0.9.0",
  "windows-sys 0.52.0",
 ]
 
@@ -13548,6 +13624,7 @@ version = "0.23.46"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "48e13bd8c0e9365c43cfa5c9e8f9ad49d3c8444926c9aac819e0e4dc503c8fdf"
 dependencies = [
+ "aws-lc-rs",
  "log",
  "once_cell",
  "ring",
@@ -13612,9 +13689,10 @@ version = "0.103.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4443b1b6d39d7c663139942cc4558262562d2c84123bb6282ef177009ca8b281"
 dependencies = [
+ "aws-lc-rs",
  "ring",
  "rustls-pki-types",
- "untrusted",
+ "untrusted 0.9.0",
 ]
 
 [[package]]
@@ -15706,6 +15784,12 @@ name = "unit-prefix"
 version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "81e544489bf3d8ef66c953931f56617f423cd4b5494be343d9b9d3dda037b9a3"
+
+[[package]]
+name = "untrusted"
+version = "0.7.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a156c684c91ea7d62626509bce3cb4e1d9ed5c4d978f7b4352658f96a4c26b4a"
 
 [[package]]
 name = "untrusted"

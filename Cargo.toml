@@ -205,6 +205,7 @@ re_ros_msg = { path = "crates/utils/re_ros_msg", version = "=0.45.0-alpha.1", de
 re_rvl = { path = "crates/utils/re_rvl", version = "=0.45.0-alpha.1", default-features = false }
 re_span = { path = "crates/utils/re_span", version = "=0.45.0-alpha.1", default-features = false }
 re_string_interner = { path = "crates/utils/re_string_interner", version = "=0.45.0-alpha.1", default-features = false }
+re_tls = { path = "crates/utils/re_tls", version = "=0.45.0-alpha.1", default-features = false }
 re_tracing = { path = "crates/utils/re_tracing", version = "=0.45.0-alpha.1", default-features = false }
 re_tuid = { path = "crates/utils/re_tuid", version = "=0.45.0-alpha.1", default-features = false }
 re_video = { path = "crates/utils/re_video", version = "=0.45.0-alpha.1", default-features = false }
@@ -281,6 +282,7 @@ arrow = { version = "58.4.1", default-features = false, features = [
 ] }
 async-stream = "0.3.6"
 async-trait = "0.1.91"
+aws-lc-rs = { version = "1.19", default-features = false, features = ["aws-lc-sys"] }
 axum = "0.8.9"
 backtrace = "0.3.76"
 base64 = "0.23.0"
@@ -323,7 +325,7 @@ datafusion-ffi = "54.0"
 directories = "6.0"
 document-features = "0.2.12"
 econtext = "0.2.0" # Prints error contexts on crashes
-ehttp = { version = "0.7.3", features = ["platform-verifier"] }
+ehttp = { version = "0.8.0", features = ["platform-verifier"] }
 enumset = "1.1"
 env_filter = { version = "2.0", default-features = false }
 ffmpeg-sidecar = { version = "2.5", default-features = false }
@@ -461,7 +463,7 @@ re_cdr = "0.1.0"
 re_math = "0.33.0"
 regex-lite = "0.1.9"
 reqwest = { version = "0.12.28", default-features = false, features = [
-  "rustls-tls",
+  "rustls-tls-webpki-roots-no-provider",
 ] } # 0.13 blocked: `lance` still depends on reqwest 0.12 (via `lance-namespace-reqwest-client`). Bump once it moves to reqwest 0.13 (also unblocks tower-http 0.7).
 reqwest013 = { package = "reqwest", version = "0.13.5", default-features = false, features = [
   "charset",
@@ -471,7 +473,7 @@ reqwest013 = { package = "reqwest", version = "0.13.5", default-features = false
 rexif = "0.7.5"
 rfd = { version = "0.17.2", default-features = false, features = ["xdg-portal"] }
 rig-core = { version = "0.45.0", default-features = false }
-rig-reqwest = { version = "0.45.0", default-features = false } # No `rustls` feature: it pulls in aws-lc-rs and the banned `cmake`. TLS goes through `reqwest013` with ring.
+rig-reqwest = { version = "0.45.0", default-features = false } # No `rustls` feature: TLS goes through `reqwest013`, which uses the provider installed by `re_tls`.
 rmcp = { version = "3.11", features = ["macros", "schemars", "server", "transport-io"] }
 ron = { version = "0.12.2", features = ["integer128"] }
 roxmltree = "0.21.1"
@@ -555,7 +557,12 @@ tracing-web = "0.1.3"
 typenum = "1.20"
 unindent = "0.2.4"
 urdf-rs = "0.10.0"
-ureq = { version = "3.3", features = ["json"] }
+ureq = { version = "3.3", default-features = false, features = [
+  "gzip",
+  "json",
+  "rustls-no-provider",
+  "rustls-webpki-roots",
+] }
 url = { version = "2.5", features = ["serde"] }
 uuid = { version = "1.24", features = ["serde", "v4", "js"] }
 vec1 = { version = "1.12", features = ["serde", "smallvec-v1"] }

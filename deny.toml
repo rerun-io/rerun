@@ -81,7 +81,12 @@ deny = [
 
   { name = "cef", reason = "Downloads about 1 GB at build time. The plan is to download CEF at run time instead." },
   { name = "cgmath", reason = "We use glam" },
-  { name = "cmake", reason = "Never again" },
+  # `aws-lc-sys` gives `rustls` its post-quantum TLS key exchange (ML-KEM), which `ring` does not have.
+  # It lists the `cmake` crate as a build dependency, but only runs CMake when its `cc` builder cannot build the target,
+  # and `AWS_LC_SYS_CMAKE_BUILDER=0` in `.cargo/config.toml` turns that fallback into a build error.
+  { name = "cmake", wrappers = [
+    "aws-lc-sys",
+  ], reason = "Slow builds that need a CMake install. Only allowed via aws-lc-sys, which we build without running CMake." },
   { name = "derive_more", wrappers = [
     "agent-client-protocol-schema",
   ], reason = "Is very slow to compile; see https://github.com/rerun-io/rerun/issues/1316. Only allowed via the ACP schema crate, which we do not control." },
@@ -108,6 +113,7 @@ skip = [
   { name = "crypto-common" }, # DataFusion 54 uses the sha2 0.11 stack while the rest of the ecosystem uses 0.10.
   { name = "digest" }, # DataFusion 54 uses the sha2 0.11 stack while the rest of the ecosystem uses 0.10.
   { name = "dirs" }, # `wry` (via `egui_webview`) uses 7.0, `lance-index` uses 6.0
+  { name = "ehttp" }, # `egui_extras` 0.38 uses 0.7, we use 0.8
   { name = "getrandom" }, # ring uses 0.2, ahash/arrow/datafusion use 0.3
   { name = "hashbrown" }, # Old version used by polar-rs
   { name = "itertools" }, # Too popular; `datafusion` requires 0.14, we use 0.15
@@ -134,6 +140,7 @@ skip = [
   { name = "rustix" }, # tantivy uses an old version.
   { name = "sha2" }, # DataFusion 54 uses 0.11 while the rest of the ecosystem uses 0.10.
   { name = "unicode-width" }, # walkers depends on 0.1 via http-cache-request / cacache
+  { name = "untrusted" }, # `aws-lc-rs` uses 0.7, `ring` uses 0.9
   { name = "wasm-streams" }, # reqwest 0.12 (used by `lance` and us) uses 0.4, `ehttp`, `tonic-web-wasm-client` and reqwest 0.13 (via `walkers`) use 0.5.
 
   # Duplicated by `headless_chrome`, pulled in only by the `browser` feature of the

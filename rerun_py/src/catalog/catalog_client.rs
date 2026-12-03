@@ -192,13 +192,6 @@ impl PyCatalogClientInternal {
     ) -> PyResult<Self> {
         let _span = read_trace_context_from_python(py, "CatalogClient.__new__").entered();
 
-        // NOTE: The entire TLS stack expects this global variable to be set. It doesn't matter
-        // what we set it to. But we have to set it, or we will crash at runtime, as soon as
-        // anything tries to do anything TLS-related.
-        // This used to be implicitly done by `object_store`, just by virtue of depending on it,
-        // but we removed that unused dependency, so now we must do it ourselves.
-        _ = rustls::crypto::ring::default_provider().install_default();
-
         let origin = url.as_str().parse::<re_uri::Origin>().map_err(to_py_err)?;
 
         let mut connection_registry =

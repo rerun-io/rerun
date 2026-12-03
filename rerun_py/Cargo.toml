@@ -120,7 +120,6 @@ pyo3 = { workspace = true, features = [
   "jiff-02",
 ] }
 rand = { workspace = true, features = ["std", "std_rng"] }
-rustls = { workspace = true, features = ["ring"] }
 strum.workspace = true
 strum_macros.workspace = true
 tracing.workspace = true
@@ -129,6 +128,7 @@ reqwest.workspace = true
 
 # Deps for remote feature
 re_protos = { workspace = true, features = ["py"] }
+re_tls.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "time"] }
 tonic = { workspace = true, default-features = false, features = ["transport"] }
 url.workspace = true

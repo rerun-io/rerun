@@ -47,7 +47,7 @@ parquet = ["dep:parquet", "dep:re_parquet"]
 puffin = ["dep:puffin"]
 
 ## URDF file import.
-urdf = ["dep:urdf-rs", "dep:ureq"]
+urdf = ["dep:re_tls", "dep:urdf-rs", "dep:ureq"]
 
 ## Import of MP4 video as `AssetVideo`.
 video = ["dep:re_mp4_reader", "re_sdk_types/video"]
@@ -95,6 +95,7 @@ walkdir.workspace = true
 parquet = { workspace = true, features = ["arrow", "snap", "zstd"], optional = true }
 re_lerobot = { workspace = true, optional = true }
 re_parquet = { workspace = true, optional = true }
+re_tls = { workspace = true, optional = true }
 # Used by importer_urdf for http(s):// mesh resource references.
 ureq = { workspace = true, optional = true }
 

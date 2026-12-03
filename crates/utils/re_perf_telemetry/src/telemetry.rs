@@ -272,6 +272,7 @@ where
     // Build the tonic Channel by hand so we can attach our auth interceptor
     // and so the TLS config matches `re_redap_client` (rustls + system roots
     // via `tonic/tls-native-roots`).
+    re_tls::install_default_crypto_provider();
     let mut endpoint: tonic::transport::Endpoint = transport_url.parse()?;
     if transport_url.starts_with("https://") {
         endpoint = endpoint.tls_config(

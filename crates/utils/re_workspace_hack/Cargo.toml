@@ -69,7 +69,7 @@ eframe = { version = "0.38", default-features = false, features = ["clipboard", 
 egui = { version = "0.38", default-features = false, features = ["bytemuck", "callstack", "color-hex", "default_fonts", "experimental", "persistence", "rayon"] }
 egui-wgpu = { version = "0.38" }
 egui_extras = { version = "0.38", features = ["http", "image", "serde", "svg"] }
-ehttp = { version = "0.7", features = ["native-async", "platform-verifier", "streaming"] }
+ehttp = { version = "0.8", features = ["native-async", "platform-verifier", "streaming"] }
 either = { version = "1", features = ["use_std"] }
 emath = { version = "0.38", features = ["bytemuck", "serde"] }
 epaint = { version = "0.38", default-features = false, features = ["bytemuck", "color-hex", "default_fonts", "rayon", "serde"] }
@@ -135,13 +135,12 @@ regex = { version = "1" }
 regex-automata = { version = "0.4" }
 regex-syntax = { version = "0.8" }
 reqwest-594e8ee84c453af0 = { package = "reqwest", version = "0.13", default-features = false, features = ["charset", "http2", "json", "multipart", "rustls-no-provider", "stream", "system-proxy"] }
-reqwest-5ef9efb8ec2df382 = { package = "reqwest", version = "0.12", default-features = false, features = ["charset", "gzip", "http2", "json", "multipart", "rustls-tls", "rustls-tls-native-roots", "stream"] }
+reqwest-5ef9efb8ec2df382 = { package = "reqwest", version = "0.12", default-features = false, features = ["charset", "gzip", "http2", "json", "multipart", "rustls-tls-native-roots", "rustls-tls-webpki-roots-no-provider", "stream"] }
 rfd = { version = "0.17", default-features = false, features = ["file-handle-inner", "xdg-portal"] }
 rig-core = { version = "0.45", default-features = false, features = ["test-utils"] }
 rig-http = { version = "0.45", default-features = false, features = ["test-utils"] }
-rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
-rustls-pki-types = { version = "1", features = ["std"] }
-rustls-webpki = { version = "0.103", default-features = false, features = ["ring", "std"] }
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "aws_lc_rs", "logging", "ring", "std", "tls12"] }
+rustls-webpki = { version = "0.103", default-features = false, features = ["aws-lc-rs", "ring", "std"] }
 schemars = { version = "1", features = ["chrono04"] }
 semver = { version = "1", features = ["serde"] }
 serde = { version = "1", features = ["alloc", "derive", "rc"] }
@@ -166,7 +165,7 @@ tokio-util = { version = "0.7", features = ["codec", "compat", "io"] }
 toml = { version = "1", default-features = false, features = ["parse", "preserve_order", "serde"] }
 toml_datetime = { version = "1", features = ["serde"] }
 toml_parser = { version = "1" }
-tonic = { version = "0.14", default-features = false, features = ["codegen", "gzip", "router", "tls-native-roots", "transport"] }
+tonic = { version = "0.14", default-features = false, features = ["codegen", "gzip", "router", "tls-aws-lc", "tls-native-roots", "transport"] }
 tower = { version = "0.5", default-features = false, features = ["balance", "buffer", "limit", "load-shed", "log"] }
 tower-http = { version = "0.6", features = ["cors", "propagate-header", "trace"] }
 tracing = { version = "0.1", features = ["log"] }
@@ -234,7 +233,7 @@ eframe = { version = "0.38", default-features = false, features = ["clipboard", 
 egui = { version = "0.38", default-features = false, features = ["bytemuck", "callstack", "color-hex", "default_fonts", "experimental", "persistence", "rayon"] }
 egui-wgpu = { version = "0.38" }
 egui_extras = { version = "0.38", features = ["http", "image", "serde", "svg"] }
-ehttp = { version = "0.7", features = ["native-async", "platform-verifier", "streaming"] }
+ehttp = { version = "0.8", features = ["native-async", "platform-verifier", "streaming"] }
 either = { version = "1", features = ["use_std"] }
 emath = { version = "0.38", features = ["bytemuck", "serde"] }
 epaint = { version = "0.38", default-features = false, features = ["bytemuck", "color-hex", "default_fonts", "rayon", "serde"] }
@@ -300,13 +299,12 @@ regex = { version = "1" }
 regex-automata = { version = "0.4" }
 regex-syntax = { version = "0.8" }
 reqwest-594e8ee84c453af0 = { package = "reqwest", version = "0.13", default-features = false, features = ["charset", "http2", "json", "multipart", "rustls-no-provider", "stream", "system-proxy"] }
-reqwest-5ef9efb8ec2df382 = { package = "reqwest", version = "0.12", default-features = false, features = ["charset", "gzip", "http2", "json", "multipart", "rustls-tls", "rustls-tls-native-roots", "stream"] }
+reqwest-5ef9efb8ec2df382 = { package = "reqwest", version = "0.12", default-features = false, features = ["charset", "gzip", "http2", "json", "multipart", "rustls-tls-native-roots", "rustls-tls-webpki-roots-no-provider", "stream"] }
 rfd = { version = "0.17", default-features = false, features = ["file-handle-inner", "xdg-portal"] }
 rig-core = { version = "0.45", default-features = false, features = ["test-utils"] }
 rig-http = { version = "0.45", default-features = false, features = ["test-utils"] }
-rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
-rustls-pki-types = { version = "1", features = ["std"] }
-rustls-webpki = { version = "0.103", default-features = false, features = ["ring", "std"] }
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "aws_lc_rs", "logging", "ring", "std", "tls12"] }
+rustls-webpki = { version = "0.103", default-features = false, features = ["aws-lc-rs", "ring", "std"] }
 schemars = { version = "1", features = ["chrono04"] }
 semver = { version = "1", features = ["serde"] }
 serde = { version = "1", features = ["alloc", "derive", "rc"] }
@@ -333,7 +331,7 @@ tokio-util = { version = "0.7", features = ["codec", "compat", "io"] }
 toml = { version = "1", default-features = false, features = ["parse", "preserve_order", "serde"] }
 toml_datetime = { version = "1", features = ["serde"] }
 toml_parser = { version = "1" }
-tonic = { version = "0.14", default-features = false, features = ["codegen", "gzip", "router", "tls-native-roots", "transport"] }
+tonic = { version = "0.14", default-features = false, features = ["codegen", "gzip", "router", "tls-aws-lc", "tls-native-roots", "transport"] }
 tower = { version = "0.5", default-features = false, features = ["balance", "buffer", "limit", "load-shed", "log"] }
 tower-http = { version = "0.6", features = ["cors", "propagate-header", "trace"] }
 tracing = { version = "0.1", features = ["log"] }
@@ -364,11 +362,12 @@ zstd-safe = { version = "7", default-features = false, features = ["arrays", "le
 zstd-sys = { version = "2", default-features = false, features = ["legacy", "std", "zdict_builder"] }
 
 [target.aarch64-apple-darwin.dependencies]
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm", "ring-io"] }
 bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.7", default-features = false, features = ["json"] }
+ehttp = { version = "0.8", default-features = false, features = ["json"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
 errno = { version = "0.3" }
 event-listener = { version = "5" }
@@ -392,9 +391,10 @@ objc2-io-kit = { version = "0.3", default-features = false, features = ["hid", "
 poll-promise = { version = "0.3", default-features = false, features = ["tokio"] }
 rig-http = { version = "0.45", default-features = false, features = ["tokio"] }
 rustix = { version = "1", features = ["event", "fs", "net", "pipe", "process", "stdio", "termios", "time"] }
+rustls = { version = "0.23", default-features = false, features = ["prefer-post-quantum"] }
 security-framework-sys = { version = "2" }
 tokio = { version = "1", default-features = false, features = ["process"] }
-tokio-rustls = { version = "0.26", default-features = false, features = ["logging", "ring", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs", "logging", "ring", "tls12"] }
 tokio-stream = { version = "0.1", default-features = false, features = ["io-util"] }
 tokio-util = { version = "0.7", default-features = false, features = ["rt"] }
 tower = { version = "0.5", default-features = false, features = ["retry", "timeout"] }
@@ -411,11 +411,12 @@ zstd-safe = { version = "7", default-features = false, features = ["zstdmt"] }
 zstd-sys = { version = "2", default-features = false, features = ["zstdmt"] }
 
 [target.aarch64-apple-darwin.build-dependencies]
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm", "ring-io"] }
 bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.7", default-features = false, features = ["json"] }
+ehttp = { version = "0.8", default-features = false, features = ["json"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
 errno = { version = "0.3" }
 event-listener = { version = "5" }
@@ -439,9 +440,10 @@ objc2-io-kit = { version = "0.3", default-features = false, features = ["hid", "
 poll-promise = { version = "0.3", default-features = false, features = ["tokio"] }
 rig-http = { version = "0.45", default-features = false, features = ["tokio"] }
 rustix = { version = "1", features = ["event", "fs", "net", "pipe", "process", "stdio", "termios", "time"] }
+rustls = { version = "0.23", default-features = false, features = ["prefer-post-quantum"] }
 security-framework-sys = { version = "2" }
 tokio = { version = "1", default-features = false, features = ["process"] }
-tokio-rustls = { version = "0.26", default-features = false, features = ["logging", "ring", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs", "logging", "ring", "tls12"] }
 tokio-stream = { version = "0.1", default-features = false, features = ["io-util"] }
 tokio-util = { version = "0.7", default-features = false, features = ["rt"] }
 tower = { version = "0.5", default-features = false, features = ["retry", "timeout"] }
@@ -458,11 +460,12 @@ zstd-safe = { version = "7", default-features = false, features = ["zstdmt"] }
 zstd-sys = { version = "2", default-features = false, features = ["zstdmt"] }
 
 [target.aarch64-unknown-linux-gnu.dependencies]
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm", "ring-io"] }
 bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.7", default-features = false, features = ["json"] }
+ehttp = { version = "0.8", default-features = false, features = ["json"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
 event-listener = { version = "5" }
 event-listener-strategy = { version = "0.5" }
@@ -482,8 +485,9 @@ phf_shared = { version = "0.14", default-features = false, features = ["std"] }
 poll-promise = { version = "0.3", default-features = false, features = ["tokio"] }
 rig-http = { version = "0.45", default-features = false, features = ["tokio"] }
 rustix = { version = "1", features = ["event", "fs", "net", "pipe", "process", "stdio", "system", "termios", "time"] }
+rustls = { version = "0.23", default-features = false, features = ["prefer-post-quantum"] }
 tokio = { version = "1", default-features = false, features = ["process"] }
-tokio-rustls = { version = "0.26", default-features = false, features = ["logging", "ring", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs", "logging", "ring", "tls12"] }
 tokio-stream = { version = "0.1", default-features = false, features = ["io-util"] }
 tokio-util = { version = "0.7", default-features = false, features = ["rt"] }
 tower = { version = "0.5", default-features = false, features = ["retry", "timeout"] }
@@ -501,11 +505,12 @@ zstd-safe = { version = "7", default-features = false, features = ["zstdmt"] }
 zstd-sys = { version = "2", default-features = false, features = ["zstdmt"] }
 
 [target.aarch64-unknown-linux-gnu.build-dependencies]
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm", "ring-io"] }
 bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.7", default-features = false, features = ["json"] }
+ehttp = { version = "0.8", default-features = false, features = ["json"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
 event-listener = { version = "5" }
 event-listener-strategy = { version = "0.5" }
@@ -525,8 +530,9 @@ phf_shared = { version = "0.14", default-features = false, features = ["std"] }
 poll-promise = { version = "0.3", default-features = false, features = ["tokio"] }
 rig-http = { version = "0.45", default-features = false, features = ["tokio"] }
 rustix = { version = "1", features = ["event", "fs", "net", "pipe", "process", "stdio", "system", "termios", "time"] }
+rustls = { version = "0.23", default-features = false, features = ["prefer-post-quantum"] }
 tokio = { version = "1", default-features = false, features = ["process"] }
-tokio-rustls = { version = "0.26", default-features = false, features = ["logging", "ring", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs", "logging", "ring", "tls12"] }
 tokio-stream = { version = "0.1", default-features = false, features = ["io-util"] }
 tokio-util = { version = "0.7", default-features = false, features = ["rt"] }
 tower = { version = "0.5", default-features = false, features = ["retry", "timeout"] }
@@ -544,11 +550,12 @@ zstd-safe = { version = "7", default-features = false, features = ["zstdmt"] }
 zstd-sys = { version = "2", default-features = false, features = ["zstdmt"] }
 
 [target.x86_64-apple-darwin.dependencies]
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm", "ring-io"] }
 bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.7", default-features = false, features = ["json"] }
+ehttp = { version = "0.8", default-features = false, features = ["json"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
 errno = { version = "0.3" }
 event-listener = { version = "5" }
@@ -572,9 +579,10 @@ objc2-io-kit = { version = "0.3", default-features = false, features = ["hid", "
 poll-promise = { version = "0.3", default-features = false, features = ["tokio"] }
 rig-http = { version = "0.45", default-features = false, features = ["tokio"] }
 rustix = { version = "1", features = ["event", "fs", "net", "pipe", "process", "stdio", "termios", "time"] }
+rustls = { version = "0.23", default-features = false, features = ["prefer-post-quantum"] }
 security-framework-sys = { version = "2" }
 tokio = { version = "1", default-features = false, features = ["process"] }
-tokio-rustls = { version = "0.26", default-features = false, features = ["logging", "ring", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs", "logging", "ring", "tls12"] }
 tokio-stream = { version = "0.1", default-features = false, features = ["io-util"] }
 tokio-util = { version = "0.7", default-features = false, features = ["rt"] }
 tower = { version = "0.5", default-features = false, features = ["retry", "timeout"] }
@@ -591,11 +599,12 @@ zstd-safe = { version = "7", default-features = false, features = ["zstdmt"] }
 zstd-sys = { version = "2", default-features = false, features = ["zstdmt"] }
 
 [target.x86_64-apple-darwin.build-dependencies]
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm", "ring-io"] }
 bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.7", default-features = false, features = ["json"] }
+ehttp = { version = "0.8", default-features = false, features = ["json"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
 errno = { version = "0.3" }
 event-listener = { version = "5" }
@@ -619,9 +628,10 @@ objc2-io-kit = { version = "0.3", default-features = false, features = ["hid", "
 poll-promise = { version = "0.3", default-features = false, features = ["tokio"] }
 rig-http = { version = "0.45", default-features = false, features = ["tokio"] }
 rustix = { version = "1", features = ["event", "fs", "net", "pipe", "process", "stdio", "termios", "time"] }
+rustls = { version = "0.23", default-features = false, features = ["prefer-post-quantum"] }
 security-framework-sys = { version = "2" }
 tokio = { version = "1", default-features = false, features = ["process"] }
-tokio-rustls = { version = "0.26", default-features = false, features = ["logging", "ring", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs", "logging", "ring", "tls12"] }
 tokio-stream = { version = "0.1", default-features = false, features = ["io-util"] }
 tokio-util = { version = "0.7", default-features = false, features = ["rt"] }
 tower = { version = "0.5", default-features = false, features = ["retry", "timeout"] }
@@ -638,11 +648,12 @@ zstd-safe = { version = "7", default-features = false, features = ["zstdmt"] }
 zstd-sys = { version = "2", default-features = false, features = ["zstdmt"] }
 
 [target.x86_64-pc-windows-msvc.dependencies]
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm", "ring-io"] }
 bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.7", default-features = false, features = ["json"] }
+ehttp = { version = "0.8", default-features = false, features = ["json"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
 event-listener = { version = "5" }
 futures-task = { version = "0.3", default-features = false, features = ["std"] }
@@ -656,8 +667,9 @@ image = { version = "0.25", default-features = false, features = ["bmp"] }
 naga = { version = "30", features = ["glsl-out", "hlsl-out", "spv-out", "wgsl-in"] }
 poll-promise = { version = "0.3", default-features = false, features = ["tokio"] }
 rig-http = { version = "0.45", default-features = false, features = ["tokio"] }
+rustls = { version = "0.23", default-features = false, features = ["prefer-post-quantum"] }
 tokio = { version = "1", default-features = false, features = ["process"] }
-tokio-rustls = { version = "0.26", default-features = false, features = ["logging", "ring", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs", "logging", "ring", "tls12"] }
 tokio-stream = { version = "0.1", default-features = false, features = ["io-util"] }
 tokio-util = { version = "0.7", default-features = false, features = ["rt"] }
 tower = { version = "0.5", default-features = false, features = ["retry", "timeout"] }
@@ -685,11 +697,12 @@ zstd-safe = { version = "7", default-features = false, features = ["zstdmt"] }
 zstd-sys = { version = "2", default-features = false, features = ["zstdmt"] }
 
 [target.x86_64-pc-windows-msvc.build-dependencies]
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm", "ring-io"] }
 bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.7", default-features = false, features = ["json"] }
+ehttp = { version = "0.8", default-features = false, features = ["json"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
 event-listener = { version = "5" }
 futures-task = { version = "0.3", default-features = false, features = ["std"] }
@@ -703,8 +716,9 @@ image = { version = "0.25", default-features = false, features = ["bmp"] }
 naga = { version = "30", features = ["glsl-out", "hlsl-out", "spv-out", "wgsl-in"] }
 poll-promise = { version = "0.3", default-features = false, features = ["tokio"] }
 rig-http = { version = "0.45", default-features = false, features = ["tokio"] }
+rustls = { version = "0.23", default-features = false, features = ["prefer-post-quantum"] }
 tokio = { version = "1", default-features = false, features = ["process"] }
-tokio-rustls = { version = "0.26", default-features = false, features = ["logging", "ring", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs", "logging", "ring", "tls12"] }
 tokio-stream = { version = "0.1", default-features = false, features = ["io-util"] }
 tokio-util = { version = "0.7", default-features = false, features = ["rt"] }
 tower = { version = "0.5", default-features = false, features = ["retry", "timeout"] }
@@ -732,11 +746,12 @@ zstd-safe = { version = "7", default-features = false, features = ["zstdmt"] }
 zstd-sys = { version = "2", default-features = false, features = ["zstdmt"] }
 
 [target.x86_64-unknown-linux-gnu.dependencies]
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm", "ring-io"] }
 bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.7", default-features = false, features = ["json"] }
+ehttp = { version = "0.8", default-features = false, features = ["json"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
 event-listener = { version = "5" }
 event-listener-strategy = { version = "0.5" }
@@ -756,8 +771,9 @@ phf_shared = { version = "0.14", default-features = false, features = ["std"] }
 poll-promise = { version = "0.3", default-features = false, features = ["tokio"] }
 rig-http = { version = "0.45", default-features = false, features = ["tokio"] }
 rustix = { version = "1", features = ["event", "fs", "net", "pipe", "process", "stdio", "system", "termios", "time"] }
+rustls = { version = "0.23", default-features = false, features = ["prefer-post-quantum"] }
 tokio = { version = "1", default-features = false, features = ["process"] }
-tokio-rustls = { version = "0.26", default-features = false, features = ["logging", "ring", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs", "logging", "ring", "tls12"] }
 tokio-stream = { version = "0.1", default-features = false, features = ["io-util"] }
 tokio-util = { version = "0.7", default-features = false, features = ["rt"] }
 tower = { version = "0.5", default-features = false, features = ["retry", "timeout"] }
@@ -775,11 +791,12 @@ zstd-safe = { version = "7", default-features = false, features = ["zstdmt"] }
 zstd-sys = { version = "2", default-features = false, features = ["zstdmt"] }
 
 [target.x86_64-unknown-linux-gnu.build-dependencies]
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm", "ring-io"] }
 bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.7", default-features = false, features = ["json"] }
+ehttp = { version = "0.8", default-features = false, features = ["json"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
 event-listener = { version = "5" }
 event-listener-strategy = { version = "0.5" }
@@ -799,8 +816,9 @@ phf_shared = { version = "0.14", default-features = false, features = ["std"] }
 poll-promise = { version = "0.3", default-features = false, features = ["tokio"] }
 rig-http = { version = "0.45", default-features = false, features = ["tokio"] }
 rustix = { version = "1", features = ["event", "fs", "net", "pipe", "process", "stdio", "system", "termios", "time"] }
+rustls = { version = "0.23", default-features = false, features = ["prefer-post-quantum"] }
 tokio = { version = "1", default-features = false, features = ["process"] }
-tokio-rustls = { version = "0.26", default-features = false, features = ["logging", "ring", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs", "logging", "ring", "tls12"] }
 tokio-stream = { version = "0.1", default-features = false, features = ["io-util"] }
 tokio-util = { version = "0.7", default-features = false, features = ["rt"] }
 tower = { version = "0.5", default-features = false, features = ["retry", "timeout"] }

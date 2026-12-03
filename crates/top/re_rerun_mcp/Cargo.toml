@@ -47,6 +47,7 @@ re_error.workspace = true
 re_log = { workspace = true, features = ["setup"] }
 re_protos.workspace = true
 re_redap_client.workspace = true
+re_tls.workspace = true
 re_uri.workspace = true
 re_viewer_control_tools.workspace = true
 
@@ -55,7 +56,6 @@ futures.workspace = true
 itertools.workspace = true
 parking_lot.workspace = true
 rmcp.workspace = true
-rustls = { workspace = true, features = ["ring"] }
 schemars.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true

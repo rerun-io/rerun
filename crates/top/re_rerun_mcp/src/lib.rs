@@ -408,9 +408,7 @@ impl ServerHandler for RerunMcpServer {
 /// Both the `rerun mcp` subcommand and the standalone `rerun-mcp` binary call this.
 pub async fn serve(config: Config) -> Result<(), ServeError> {
     // The catalog tools may reach `https` servers.
-    rustls::crypto::ring::default_provider()
-        .install_default()
-        .ok();
+    re_tls::install_default_crypto_provider();
 
     let server = RerunMcpServer::new(config)?;
     if let Some(viewer) = &server.viewer {

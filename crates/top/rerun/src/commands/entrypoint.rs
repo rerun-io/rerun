@@ -873,6 +873,8 @@ where
     I: IntoIterator<Item = T>,
     T: Into<std::ffi::OsString> + Clone,
 {
+    re_tls::install_default_crypto_provider();
+
     if cfg!(feature = "analytics") {
         re_analytics::enable_in_this_process();
     }
