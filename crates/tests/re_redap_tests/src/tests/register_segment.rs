@@ -1666,3 +1666,76 @@ async fn scan_dataset_manifest_and_snapshot(
 
     batch
 }
+
+/// The advertised manifest schema matches the scanned one when property columns are added in
+/// separate registrations, out of name order, and index ranges span three timelines.
+pub async fn register_and_scan_properties_unsorted_multiple_timelines(
+    service: impl RerunCloudService,
+) {
+    let dataset_name = "my_dataset";
+    service.create_dataset_entry_with_name(dataset_name).await;
+
+    let registrations = [
+        DataSourcesDefinition::new_with_tuid_prefix(
+            10,
+            [
+                LayerDefinition::properties(
+                    "segment_c",
+                    [prop("zeta", re_sdk_types::archetypes::TextLog::new("z"))],
+                )
+                .layer_name("props"),
+                LayerDefinition::simple_with_time(
+                    "segment_c",
+                    &["my/entity"],
+                    0,
+                    TimeType::DurationNs,
+                ),
+            ],
+        ),
+        DataSourcesDefinition::new_with_tuid_prefix(
+            20,
+            [
+                LayerDefinition::properties(
+                    "segment_b",
+                    [prop("mid", re_sdk_types::archetypes::TextLog::new("m"))],
+                )
+                .layer_name("props"),
+                LayerDefinition::simple_with_time(
+                    "segment_b",
+                    &["my/entity"],
+                    0,
+                    TimeType::TimestampNs,
+                ),
+            ],
+        ),
+        DataSourcesDefinition::new_with_tuid_prefix(
+            30,
+            [
+                LayerDefinition::properties(
+                    "segment_a",
+                    [prop("alpha", re_sdk_types::archetypes::TextLog::new("a"))],
+                )
+                .layer_name("props"),
+                LayerDefinition::simple_with_time(
+                    "segment_a",
+                    &["my/entity"],
+                    0,
+                    TimeType::Sequence,
+                ),
+            ],
+        ),
+    ];
+
+    for registration in &registrations {
+        service
+            .register_with_dataset_name_blocking(dataset_name, registration.to_data_sources())
+            .await;
+    }
+
+    scan_dataset_manifest_and_snapshot(
+        &service,
+        dataset_name,
+        "properties_unsorted_multiple_timelines",
+    )
+    .await;
+}
