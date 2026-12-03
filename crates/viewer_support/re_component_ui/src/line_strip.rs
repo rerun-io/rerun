@@ -3,8 +3,6 @@ use re_sdk_types::components::{LineStrip2D, LineStrip3D};
 use re_ui::{TableStyle, embedded_table_ui};
 use re_viewer_context::{AppContext, MaybeMutRef, UiLayout};
 
-use crate::DEFAULT_NUMBER_WIDTH;
-
 fn singleline_view_line_strip_3d(
     _ctx: &AppContext<'_>,
     ui: &mut egui::Ui,
@@ -28,11 +26,7 @@ fn multiline_view_line_strip_3d(
         ui,
         "line_strip_3d",
         TableStyle::Dense,
-        &[
-            ("x", DEFAULT_NUMBER_WIDTH),
-            ("y", DEFAULT_NUMBER_WIDTH),
-            ("z", DEFAULT_NUMBER_WIDTH),
-        ],
+        &["x", "y", "z"],
         positions.len(),
         |ui, row, column| {
             if let Some(pos) = positions.get(row)
@@ -70,7 +64,7 @@ fn multiline_view_line_strip_2d(
         ui,
         "line_strip_2d",
         TableStyle::Dense,
-        &[("x", DEFAULT_NUMBER_WIDTH), ("y", DEFAULT_NUMBER_WIDTH)],
+        &["x", "y"],
         positions.len(),
         |ui, row, column| {
             if let Some(pos) = positions.get(row)

@@ -1,17 +1,17 @@
-use egui_table::{AutoSizeMode, CellInfo, Column, HeaderCellInfo, HeaderRow, Table, TableDelegate};
+use egui_table::{CellInfo, Column, HeaderCellInfo, HeaderRow, Table, TableDelegate};
 
 use crate::{TableStyle, UiExt as _};
 
 /// Show a table with resizable columns and a fixed height for each row.
 ///
 /// The table takes its full content height so that it can scroll with its parent.
-/// Each column specifies its title and initial width.
+/// Columns are sized to fit their contents when the table is first shown.
 /// The cell callback receives the zero-based row and column indices.
 pub fn embedded_table_ui(
     ui: &mut egui::Ui,
     id_salt: impl egui::AsIdSalt,
     style: TableStyle,
-    columns: &[(&str, f32)],
+    columns: &[&str],
     num_rows: usize,
     cell_ui: impl FnMut(&mut egui::Ui, usize, usize),
 ) {
@@ -26,13 +26,7 @@ pub fn embedded_table_ui(
     ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
         Table::new()
             .id_salt(id_salt)
-            .columns(
-                columns
-                    .iter()
-                    .map(|&(_, width)| Column::new(width))
-                    .collect::<Vec<_>>(),
-            )
-            .auto_size_mode(AutoSizeMode::Never)
+            .columns(vec![Column::default(); columns.len()])
             .headers(vec![HeaderRow::new(header_height)])
             .num_rows(num_rows as u64)
             .show(
@@ -49,7 +43,7 @@ pub fn embedded_table_ui(
 
 struct EmbeddedTable<'a, F> {
     style: TableStyle,
-    columns: &'a [(&'a str, f32)],
+    columns: &'a [&'a str],
     row_height: f32,
     cell_ui: F,
 }
@@ -60,7 +54,7 @@ impl<F: FnMut(&mut egui::Ui, usize, usize)> TableDelegate for EmbeddedTable<'_, 
     }
 
     fn header_cell_ui(&mut self, ui: &mut egui::Ui, cell: &HeaderCellInfo) {
-        if let Some(&(title, _)) = self.columns.get(cell.col_range.start) {
+        if let Some(&title) = self.columns.get(cell.col_range.start) {
             let tokens = ui.tokens();
             ui.painter()
                 .rect_filled(ui.max_rect(), 0.0, tokens.table_header_bg_fill);
@@ -103,7 +97,7 @@ mod tests {
                         ui,
                         "table",
                         TableStyle::Dense,
-                        &[("Coordinates", 120.0)],
+                        &["Coordinates"],
                         30,
                         |ui, row, _| {
                             ui.label(format!("Row {row}"));

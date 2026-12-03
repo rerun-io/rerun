@@ -26,7 +26,7 @@ fn multiline_view_geo_line_string(
         ui,
         "geo_line_string",
         TableStyle::Dense,
-        &[("Latitude", 100.0), ("Longitude", 100.0)],
+        &["Latitude", "Longitude"],
         positions.len(),
         |ui, row, column| {
             let Some(pos) = positions.get(row) else {
