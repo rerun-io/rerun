@@ -151,7 +151,29 @@ enum ActiveTimeline {
     Pending(TimelineName),
 }
 
+impl Default for ActiveTimeline {
+    fn default() -> Self {
+        Self::Auto(Timeline::log_time())
+    }
+}
+
 impl ActiveTimeline {
+    /// Honor a requested timeline even before its data arrives. Only use automatic
+    /// selection when no timeline was requested.
+    fn for_recording(db: &EntityDb, requested: Option<TimelineName>) -> Self {
+        let timelines = db.timelines();
+        if let Some(name) = requested {
+            timelines
+                .get(&name)
+                .copied()
+                .map_or(Self::Pending(name), Self::UserEdited)
+        } else {
+            Self::Auto(Timeline::pick_best_timeline(timelines.values(), |t| {
+                db.num_temporal_rows_on_timeline(t.name())
+            }))
+        }
+    }
+
     /// The name of the active timeline, regardless of its state.
     pub fn name(&self) -> &TimelineName {
         match self {
@@ -231,10 +253,10 @@ pub struct TimeControl {
     was_buffering: bool,
 }
 
-impl Default for TimeControl {
-    fn default() -> Self {
+impl TimeControl {
+    fn new(timeline: ActiveTimeline) -> Self {
         Self {
-            timeline: ActiveTimeline::Auto(Timeline::pick_best_timeline([], |_| 0)),
+            timeline,
             states: Default::default(),
             playing: true,
             following: true,
@@ -307,6 +329,21 @@ impl TimeControlResponse {
 }
 
 impl TimeControl {
+    /// Playback of the blueprint store itself, not of its recording.
+    pub fn for_blueprint_playback() -> Self {
+        Self::new(ActiveTimeline::UserEdited(Timeline::new_sequence(
+            crate::blueprint_timeline(),
+        )))
+    }
+
+    /// Select a recording timeline without initializing playback or creating a cursor.
+    pub fn for_recording(db: &EntityDb, blueprint: Option<&crate::AppBlueprintCtx<'_>>) -> Self {
+        Self::new(ActiveTimeline::for_recording(
+            db,
+            blueprint.and_then(|ctx| ctx.timeline()),
+        ))
+    }
+
     /// Create a time control that plays in a loop, not backed by any blueprint.
     ///
     /// This will also always wait for data while buffering.
@@ -315,7 +352,7 @@ impl TimeControl {
             playing: false,
             following: false,
             loop_mode: LoopMode::All,
-            ..Self::default()
+            ..Self::new(ActiveTimeline::default())
         }
     }
 
@@ -325,7 +362,7 @@ impl TimeControl {
     }
 
     pub fn from_blueprint(blueprint_ctx: &impl BlueprintContext) -> Self {
-        let mut this = Self::default();
+        let mut this = Self::new(ActiveTimeline::default());
 
         this.update_from_blueprint(blueprint_ctx, None);
 
@@ -728,32 +765,21 @@ impl TimeControl {
         self.states.get(self.timeline_name()).map(|state| state.fps)
     }
 
-    /// Make sure the selected timeline is a valid one
+    /// Refresh the active timeline against the recording, preserving pending requests.
     fn select_valid_timeline(&mut self, db: &EntityDb) {
-        let timelines = db.timelines();
-
-        let reset_timeline = match &self.timeline {
-            // If the timeline is auto refresh it every frame.
-            ActiveTimeline::Auto(_) => true,
-            // If it's user edited, refresh it if it's invalid.
-            ActiveTimeline::UserEdited(selected) => !timelines.contains_key(selected.name()),
-            // If it's pending never automatically refresh it.
-            ActiveTimeline::Pending(timeline_name) => {
-                // If the pending timeline is valid, it shouldn't be pending anymore.
-                if let Some(timeline) = timelines.get(timeline_name) {
-                    self.timeline = ActiveTimeline::UserEdited(*timeline);
-                }
-
-                false
+        let requested = match self.timeline {
+            // Retry the requested name as data arrives instead of switching to another timeline.
+            ActiveTimeline::Pending(name) => Some(name),
+            // A valid user selection takes precedence even if another timeline gains more data.
+            ActiveTimeline::UserEdited(timeline)
+                if db.timelines().contains_key(timeline.name()) =>
+            {
+                return;
             }
+            // Recompute the automatic choice every frame, or when the user selection disappears.
+            ActiveTimeline::Auto(_) | ActiveTimeline::UserEdited(_) => None,
         };
-
-        if reset_timeline || matches!(self.timeline, ActiveTimeline::Auto(_)) {
-            self.timeline =
-                ActiveTimeline::Auto(Timeline::pick_best_timeline(timelines.values(), |t| {
-                    db.num_temporal_rows_on_timeline(t.name())
-                }));
-        }
+        self.timeline = ActiveTimeline::for_recording(db, requested);
     }
 
     /// The currently selected timeline

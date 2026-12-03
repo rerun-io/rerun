@@ -68,14 +68,13 @@ impl AppCore {
             .ok_or_else(|| {
                 ViewerControlError::failed_precondition("no active recording, and no `store_id`")
             })?;
-        let recording = store_hub.entity_db(&store_id).ok_or_else(|| {
-            ViewerControlError::not_found(format!("recording {store_id} is not open"))
-        })?;
-        let time_control = self.stores.time_control(&store_id).ok_or_else(|| {
-            ViewerControlError::failed_precondition(
-                "no time control for this recording; select it in the viewer first",
-            )
-        })?;
+        let recording = store_hub
+            .entity_db(&store_id)
+            .filter(|db| db.store_id().is_recording())
+            .ok_or_else(|| {
+                ViewerControlError::not_found(format!("recording {store_id} is not open"))
+            })?;
+        let time_control = self.cursor_for_request(store_hub, recording);
         let query = time_control.current_query();
         let caches = store_hub.store_caches(&store_id).ok_or_else(|| {
             ViewerControlError::failed_precondition("no transform cache for this recording yet")
@@ -93,9 +92,13 @@ impl AppCore {
             )
         });
         let mut graph = snapshot_json(&snapshot, include_transforms);
+        let time_type = recording
+            .storage_engine()
+            .schema()
+            .time_column_type(time_control.timeline_name());
         graph["query"] = json!({
             "timeline": time_control.timeline_name().to_string(),
-            "time_type": time_control.time_type().map(|kind| match kind {
+            "time_type": time_type.map(|kind| match kind {
                 re_log_types::TimeType::Sequence => "sequence",
                 re_log_types::TimeType::DurationNs => "duration_ns",
                 re_log_types::TimeType::TimestampNs => "timestamp_ns",
@@ -209,6 +212,41 @@ mod tests {
     use re_sdk_types::archetypes::{CoordinateFrame, Pinhole, Transform3D};
 
     use super::*;
+
+    #[cfg(feature = "testing")]
+    #[tokio::test]
+    async fn undisplayed_recording_queries_latest_on_the_blueprint_timeline() {
+        use super::super::test_recording::{recording, set_blueprint_timeline};
+
+        let mut harness = crate::viewer_test_utils::viewer_harness(&Default::default());
+        let crate::App {
+            store_hub,
+            core: app,
+        } = harness.state_mut();
+        let id = recording(store_hub);
+        store_hub.ensure_active_blueprint_for_route(&re_viewer_context::Route::LocalRecording {
+            recording_id: id.clone(),
+        });
+        set_blueprint_timeline(store_hub, &id, "log_tick");
+        store_hub
+            .entity_db_and_cache(&id, &app.registries.view_classes)
+            .expect("loaded recording");
+
+        let graph = app
+            .collect_transform_graph(
+                store_hub,
+                GetTransformGraphRequest {
+                    store_id: Some(id.to_string()),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let graph: Value = serde_json::from_str(&graph.json).unwrap();
+        assert_eq!(graph["query"]["timeline"], "log_tick");
+        assert_eq!(graph["query"]["mode"], "latest");
+        assert!(graph["query"]["time"].is_null());
+        assert!(app.stores.time_control(&id).is_none());
+    }
 
     /// Checks matrix direction and row layout, optional values, isolated frames, and stable JSON ordering.
     #[test]

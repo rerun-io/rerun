@@ -480,7 +480,7 @@ mod tests {
             }
 
             let caches = StoreCache::new(&self.view_class_registry, recording);
-            let time_ctrl = TimeControl::default();
+            let time_ctrl = TimeControl::for_recording(recording, None);
             let store_context = ActiveStoreContext {
                 blueprint: &self.blueprint,
                 default_blueprint: None,
@@ -555,6 +555,8 @@ mod tests {
     fn rebuilds_only_when_inputs_change() {
         let mut setup = Setup::new();
         let mut recording = recording_with(&["first"]);
+        // The active timeline is a cache key. Establish it before testing a row-only change.
+        add_points(&mut recording, &"first".into(), frame_timepoint(0));
 
         let first = setup.run(&recording, &latest());
         assert_eq!(

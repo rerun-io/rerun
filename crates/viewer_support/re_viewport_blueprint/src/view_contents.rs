@@ -820,7 +820,7 @@ mod tests {
                 )
             });
 
-        let time_ctrl = re_viewer_context::TimeControl::default();
+        let time_ctrl = re_viewer_context::TimeControl::for_recording(&recording, None);
         let ctx = ActiveStoreContext {
             blueprint: &blueprint,
             default_blueprint: None,

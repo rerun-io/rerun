@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use egui::{FocusDirection, Key};
@@ -1012,16 +1013,30 @@ impl AppCore {
         self.capture.screenshotter.is_screenshotting()
     }
 
+    /// Borrow the recording's controller if playback has been initialized. Otherwise,
+    /// resolve the blueprint or automatic timeline without creating a cursor or starting playback.
+    /// Use this when the recording is known; use [`Self::route_time_snapshot`] for a UI route.
+    fn recording_time_control(&self, store_hub: &StoreHub, db: &EntityDb) -> Cow<'_, TimeControl> {
+        if let Some(ctrl) = self.stores.time_control(db.store_id()) {
+            return Cow::Borrowed(ctrl);
+        }
+        let blueprint = store_hub
+            .active_blueprint_for_app(db.application_id())
+            .or_else(|| store_hub.default_blueprint_for_app(db.application_id()));
+        let ctx = blueprint.map(|bp| {
+            self.stores.blueprint_ctx_for_viewer(
+                &self.state.app_options,
+                &self.command_sender,
+                store_hub,
+                bp,
+            )
+        });
+        Cow::Owned(TimeControl::for_recording(db, ctx.as_ref()))
+    }
+
     fn route_time_snapshot(&self, hub: &StoreHub, route: &Route) -> Option<TimeControl> {
-        let id = route.recording_id()?;
-        hub.entity_db(id)?;
-        Some(
-            self.stores
-                .time_controls
-                .get(id)
-                .cloned()
-                .unwrap_or_default(),
-        )
+        let db = hub.entity_db(route.recording_id()?)?;
+        Some(self.recording_time_control(hub, db).into_owned())
     }
 
     /// Update the active [`TimeControl`]. And if the blueprint inspection
@@ -1032,21 +1047,12 @@ impl AppCore {
         if let Some(store_id) = self.active_recording_id()
             && let Some(blueprint) = store_hub.active_blueprint_for_app(store_id.application_id())
         {
-            let default_blueprint = store_hub.default_blueprint_for_app(store_id.application_id());
-
-            let blueprint_query = self
-                .stores
-                .get_blueprint_query_for_viewer(&self.state.app_options, blueprint)
-                .unwrap_or_else(|| {
-                    re_chunk::LatestAtQuery::latest(re_viewer_context::blueprint_timeline())
-                });
-
-            let bp_ctx = AppBlueprintCtx {
-                command_sender: &self.command_sender,
-                current_blueprint: blueprint,
-                default_blueprint,
-                blueprint_query,
-            };
+            let bp_ctx = self.stores.blueprint_ctx_for_viewer(
+                &self.state.app_options,
+                &self.command_sender,
+                store_hub,
+                blueprint,
+            );
 
             if let Some(recording) = store_hub.entity_db(store_id) {
                 // Are we still connected to the data source for the current store?

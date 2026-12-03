@@ -762,7 +762,7 @@ impl TestContext {
             indicated_entities_per_visualizer: &indicated_entities_per_visualizer,
             query_results: &self.query_results,
             time_ctrl: &self.time_ctrl.read(),
-            blueprint_time_ctrl: &Default::default(),
+            blueprint_time_ctrl: &TimeControl::for_blueprint_playback(),
             blueprint_query: &self.blueprint_query,
         };
 

@@ -199,7 +199,7 @@ impl<'a> PreparedViews<'a> {
             visualizable_entities_per_visualizer,
             indicated_entities_per_visualizer,
             query_results,
-            blueprint_time_ctrl: TimeControl::default(),
+            blueprint_time_ctrl: TimeControl::for_blueprint_playback(),
             blueprint_query,
             interaction,
             empty_selection_state: ApplicationSelectionState::default(),
