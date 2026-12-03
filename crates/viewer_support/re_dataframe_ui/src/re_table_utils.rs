@@ -116,12 +116,14 @@ pub fn embedded_table_ui(
     let tokens = ui.tokens();
     let header_height = tokens.table_header_height();
     let row_height = tokens.table_row_height(style);
+    let cell_widgets = ui.style().visuals.widgets.clone();
 
     // Bound the child UI to the table's content height. This lets the parent scroll vertically
     // while egui_table still uses the parent's clip rect to render only visible rows.
     let mut rect = ui.available_rect_before_wrap();
     rect.set_height(header_height + row_height * num_rows as f32);
     ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
+        apply_table_style_fixes(ui.style_mut());
         Table::new()
             .id_salt(id_salt)
             .columns(vec![Column::default(); columns.len()])
@@ -133,6 +135,7 @@ pub fn embedded_table_ui(
                     style,
                     columns,
                     row_height,
+                    cell_widgets,
                     cell_ui,
                 },
             );
@@ -143,6 +146,7 @@ struct EmbeddedTable<'a, F> {
     style: TableStyle,
     columns: &'a [&'a str],
     row_height: f32,
+    cell_widgets: egui::style::Widgets,
     cell_ui: F,
 }
 
@@ -153,13 +157,16 @@ impl<F: FnMut(&mut egui::Ui, usize, usize)> TableDelegate for EmbeddedTable<'_, 
 
     fn header_cell_ui(&mut self, ui: &mut egui::Ui, cell: &HeaderCellInfo) {
         if let Some(&title) = self.columns.get(cell.col_range.start) {
-            let tokens = ui.tokens();
-            ui.painter()
-                .rect_filled(ui.max_rect(), 0.0, tokens.table_header_bg_fill);
-            egui::Frame::new()
-                .inner_margin(tokens.header_cell_margin(self.style))
-                .show(ui, |ui| ui.strong(title));
+            let is_last = cell.col_range.end == self.columns.len();
+            header_ui(ui, self.style, is_last, |ui| {
+                ui.style_mut().visuals.widgets = self.cell_widgets.clone();
+                ui.strong(title)
+            });
         }
+    }
+
+    fn row_ui(&mut self, ui: &mut egui::Ui, _row_nr: u64) {
+        ui.style_mut().visuals.widgets = self.cell_widgets.clone();
     }
 
     fn cell_ui(&mut self, ui: &mut egui::Ui, cell: &CellInfo) {
@@ -169,11 +176,10 @@ impl<F: FnMut(&mut egui::Ui, usize, usize)> TableDelegate for EmbeddedTable<'_, 
         }
         ui.spacing_mut().interact_size.y = tokens.table_content_height(self.style);
         ui.spacing_mut().item_spacing.y = 0.0;
-        egui::Frame::new()
-            .inner_margin(tokens.table_cell_margin(self.style))
-            .show(ui, |ui| {
-                (self.cell_ui)(ui, cell.row_nr as usize, cell.col_nr);
-            });
+        let is_last = cell.col_nr + 1 == self.columns.len();
+        cell_ui(ui, self.style, is_last, |ui| {
+            (self.cell_ui)(ui, cell.row_nr as usize, cell.col_nr);
+        });
     }
 }
 
