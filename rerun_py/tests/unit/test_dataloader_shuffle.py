@@ -517,6 +517,25 @@ def test_shuffle_buffer_closes_source() -> None:
     assert closed
 
 
+def test_shuffle_buffer_shares_the_callers_buffer() -> None:
+    # Resuming starts from items the caller already holds, and reads `held` while the generator is suspended.
+    initial = [100, 101, 102]
+    held = list(initial)
+    consumed: list[int] = []
+
+    def source() -> Generator[int, None, None]:
+        for i in range(20):
+            consumed.append(i)
+            yield i
+
+    emitted: list[int] = []
+    for item in ShuffleBuffer(8).shuffle(source(), rng=np.random.default_rng(0), buffer=held):
+        emitted.append(item)
+        assert sorted(emitted + held) == sorted(initial + consumed)
+    assert held == []
+    assert sorted(emitted) == sorted(initial + list(range(20)))
+
+
 def test_shuffle_buffer_rejects_invalid_size() -> None:
     with pytest.raises(ValueError, match="buffer_size"):
         ShuffleBuffer(1)

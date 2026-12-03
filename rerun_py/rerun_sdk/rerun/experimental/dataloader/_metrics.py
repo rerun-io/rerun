@@ -310,12 +310,12 @@ def _cleanup_metrics_resources(shm: shared_memory.SharedMemory) -> None:
             pass
 
 
-class DataloaderMetrics:
+class DataLoaderMetrics:
     """
     Live cumulative metrics for a Rerun dataset.
 
     Access this object through `dataset.metrics`. Calling
-    [`summary`][rerun.experimental.dataloader.DataloaderMetrics.summary] returns
+    [`summary`][rerun.experimental.dataloader.DataLoaderMetrics.summary] returns
     a flat dictionary of available derived metrics, suitable for experiment
     trackers. The values are a best-effort aggregate of completed worker
     measurements, not an atomic boundary with concurrently running workers.

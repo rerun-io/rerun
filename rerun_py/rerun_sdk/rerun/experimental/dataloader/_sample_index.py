@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import functools
+import hashlib
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, TypeAlias
 
@@ -103,6 +105,22 @@ class SampleIndex:
             raise OverflowError("The candidate sample count exceeds int64 capacity")
         seg_sizes = np.array([s.num_samples for s in segments], dtype=np.int64)
         self._cumulative_sizes = np.concatenate([[0], np.cumsum(seg_sizes)])
+
+    @functools.cached_property
+    def _fingerprint(self) -> str:
+        """
+        Digest of which `(segment, index value)` every global index maps to.
+
+        Two indices with equal fingerprints address the same samples in the same order.
+        Cached, so a fingerprint computed before pickling travels to `DataLoader` workers.
+        """
+        digest = hashlib.blake2b(digest_size=16)
+        digest.update(repr((self._ns_per_sample, self._ns_dtype)).encode())
+        digest.update("\0".join(s.segment_id for s in self._segments).encode())
+        starts = np.fromiter((s.index_start for s in self._segments), dtype=np.int64, count=len(self._segments))
+        digest.update(starts.tobytes())
+        digest.update(self._cumulative_sizes.astype(np.int64).tobytes())
+        return digest.hexdigest()
 
     @property
     def segments(self) -> list[SegmentMetadata]:

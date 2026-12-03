@@ -223,7 +223,6 @@ The sampling choice must match the curation's timeline, just as it does for live
 The iterable loader computes sample order and rank/worker assignments deterministically from the curation and run settings.
 Reproducing them requires unchanged source data, loader version, sampling and shuffle settings, seed, epoch, and rank/worker counts.
 Use `set_epoch()` to change the shuffle between epochs.
-Keep `DataLoader(persistent_workers=False)` so workers receive the updated epoch when iteration restarts.
 
 ### Choosing a dataset style
 
@@ -291,7 +290,7 @@ With the map dataset, swap in `sampler=DistributedSampler(ds)` and call `sampler
 >
 > Rank shards can differ slightly in size, and missing samples are skipped after sharding, so one rank may finish before another.
 > Without `join()`, the remaining rank can wait forever in the next DDP collective.
-> This also applies when Ray `TorchTrainer` wraps the model in DDP: call `join()` explicitly inside `train_loop_per_worker`.
+> This also applies when Ray `TorchTrainer` wraps the model in DDP; see [Ray `TorchTrainer`](#ray-torchtrainer) for checkpointing there.
 > `join()` is specific to DDP; FSDP and other distributed strategies need their own uneven-input handling or a training loop that provides the same number of steps to every rank.
 
 ### Missing values
@@ -376,6 +375,202 @@ From there, the training loop is standard PyTorch:
 snippet: howto/dataloader[train]
 
 The full [LeRobot ACT example](https://github.com/rerun-io/rerun/tree/main/examples/python/dataloader) wires this up against three camera streams plus state and action chunks, and trains the policy end-to-end.
+
+### Resume an interrupted epoch
+
+`RerunDataLoader` is a `torch.utils.data.DataLoader` with `state_dict()` and `load_state_dict()`, so an interrupted run can continue the epoch from its last checkpoint.
+It works with both `RerunIterableDataset` and `RerunMapDataset`.
+The resumed run yields exactly the batches the interrupted run had not reached yet, in the same order.
+
+Each `DataLoader` worker runs ahead of the training loop, so only the loader can tell how far training got.
+
+```python
+import torch
+from rerun.experimental.dataloader import RerunDataLoader
+
+loader = RerunDataLoader(ds, batch_size=8, num_workers=4)
+
+start_epoch = 0
+if checkpoint is not None:
+    start_epoch = checkpoint["epoch"]
+    loader.load_state_dict(checkpoint["loader"])
+
+for epoch in range(start_epoch, num_epochs):
+    ds.set_epoch(epoch)
+    for batch in loader:
+        train_step(model, batch)
+        torch.save({"epoch": epoch, "loader": loader.state_dict(), …}, checkpoint_path)
+```
+
+The loader's state does not set the epoch, so save the epoch next to it and call `set_epoch` before resuming.
+Call `load_state_dict` before the loader is first iterated.
+`RerunDataLoader` needs the default `in_order=True`, so that batches reach the training loop in the order they were requested.
+
+Always resume in the epoch the checkpoint was saved in, even if it was taken after that epoch's last batch.
+The resumed loader then yields whatever is left of that epoch, possibly nothing, and the loop moves on to the next one.
+
+Under DDP, every rank's loader has its own state; see [Train across processes](#train-across-processes).
+
+#### With `RerunIterableDataset`
+
+Samples that were waiting in the shuffle buffer when the checkpoint was taken are fetched again.
+
+The resumed run must use the same setup as the interrupted one:
+
+- the same epoch, set with `set_epoch`
+- the same `num_workers` and DDP world size
+- the same `fetch_block_size`, `seed`, and `shuffle_strategy`
+- the same samples: the same recordings, curation, segment selection, and `timeline_sampling`
+
+A mismatched setting raises an error.
+Changes to the recorded data within those samples are not detected and can silently change what the resumed run yields.
+
+A custom `ShuffleStrategy` must be a dataclass or implement `config()` to be resumed; `RerunDataLoader` raises for one that doesn't, so use a plain `DataLoader` for those.
+
+#### With `RerunMapDataset`
+
+The sampler decides the order, so the resumed loader draws the epoch's order from the sampler again and skips the batches the interrupted run had already received, without fetching them.
+
+- A sampler that draws from a `torch.Generator`, such as the `RandomSampler` that `shuffle=True` creates, has that generator's state saved with the loader's.
+  If the sampler has no generator, `RerunDataLoader` gives it one when it first draws, seeded from torch's global RNG.
+- Any other sampler must draw the same order again for the same epoch.
+  For `DistributedSampler`, call `sampler.set_epoch(epoch)` before resuming, as you would before any epoch.
+
+The resumed run must use the same samples, sampler, batch size, and DDP world size; `num_workers` may differ.
+If the sampler doesn't draw the same batches again, or the samples differ, resuming raises an error.
+Changes to the recorded data within those samples are not detected.
+
+### Train across processes
+
+The same rules apply under DDP and the frameworks built on it:
+
+- Each process builds its own dataset and `RerunDataLoader`.
+  Don't hand the loader to the framework's data loader preparation: it would replace the `RerunDataLoader` with a loader that can't resume.
+- `RerunIterableDataset` splits the samples across ranks itself.
+  With `RerunMapDataset`, pass `sampler=DistributedSampler(ds)` to the loader.
+- Each rank's loader is at its own position, so every rank saves and loads its own loader state, next to the framework's checkpoint.
+- Resume with the same number of ranks: a loader state only loads on the rank that saved it.
+
+Either way, the samples are split across all ranks of the default process group.
+That is data parallelism, including FSDP and DeepSpeed ZeRO; under tensor or pipeline parallelism, the ranks of one model-parallel group would need the same batches, which neither dataset provides.
+
+The examples below use `RerunIterableDataset`.
+With `RerunMapDataset`, call `sampler.set_epoch(epoch)` where they call `ds.set_epoch(epoch)`.
+
+A `DistributedSampler` gives every rank the same number of samples, so `RerunMapDataset` needs neither `join()` nor the `in_lockstep` below.
+With `RerunIterableDataset`, rank shards can differ slightly in length.
+Where the framework has no `join()`, or every rank must checkpoint at the same steps, stop all ranks at the same step instead, dropping the few batches by which the longer shards exceed the shortest one:
+
+```python
+import torch
+import torch.distributed as dist
+
+
+def in_lockstep(batches, device):
+    """Yield batches until any rank runs out, so every rank takes the same number of steps."""
+    it = iter(batches)
+    while True:
+        batch = next(it, None)
+        has_batch = torch.tensor(int(batch is not None), device=device)
+        dist.all_reduce(has_batch, op=dist.ReduceOp.MIN)
+        if not has_batch:
+            return
+        yield batch
+```
+
+#### `accelerate`
+
+Pass the model and optimizer to `accelerator.prepare`, but not the loader.
+`accelerator.save_state` doesn't save a loader that skipped `prepare`, and `register_for_checkpointing` only saves the main process's state, so save each process's loader yourself:
+
+```python
+model, optimizer = accelerator.prepare(model, optimizer)
+loader = RerunDataLoader(ds, batch_size=8, num_workers=4)
+loader_file = f"loader_{accelerator.process_index}.pt"
+
+start_epoch = 0
+if resume_dir is not None:
+    accelerator.load_state(resume_dir)
+    checkpoint = torch.load(os.path.join(resume_dir, loader_file))
+    start_epoch = checkpoint["epoch"]
+    loader.load_state_dict(checkpoint["loader"])
+
+for epoch in range(start_epoch, num_epochs):
+    ds.set_epoch(epoch)
+    with accelerator.join_uneven_inputs([model]):
+        for batch in loader:
+            …  # forward, backward, optimizer step
+            if should_checkpoint:
+                accelerator.save_state(checkpoint_dir)
+                torch.save({"epoch": epoch, "loader": loader.state_dict()}, os.path.join(checkpoint_dir, loader_file))
+```
+
+#### DeepSpeed
+
+Don't pass the dataset to `deepspeed.initialize` as `training_data`.
+DeepSpeed has no `join()`, so iterate with `in_lockstep`.
+`engine.save_checkpoint` keeps `client_state` from one rank only, so save each rank's loader to its own file.
+Checkpoint at gradient accumulation boundaries: the loader state covers every micro-batch already received, but the gradients of an unfinished step are not saved.
+
+```python
+engine, *_ = deepspeed.initialize(model=model, …)
+loader = RerunDataLoader(ds, batch_size=8, num_workers=4)
+loader_file = f"loader_{engine.global_rank}.pt"
+
+start_epoch = 0
+if resume_dir is not None:
+    engine.load_checkpoint(resume_dir, tag=tag)
+    checkpoint = torch.load(os.path.join(resume_dir, tag, loader_file))
+    start_epoch = checkpoint["epoch"]
+    loader.load_state_dict(checkpoint["loader"])
+
+for epoch in range(start_epoch, num_epochs):
+    ds.set_epoch(epoch)
+    for batch in in_lockstep(loader, engine.device):
+        …  # forward, engine.backward, engine.step
+        if should_checkpoint:  # at a gradient accumulation boundary
+            engine.save_checkpoint(checkpoint_dir, tag=tag)
+            torch.save({"epoch": epoch, "loader": loader.state_dict()}, os.path.join(checkpoint_dir, tag, loader_file))
+```
+
+#### Ray `TorchTrainer`
+
+`TorchTrainer` runs `train_loop_per_worker` once per GPU, possibly on several machines:
+
+- Build the dataset and loader inside `train_loop_per_worker`, and make sure every machine can reach the catalog: a Rerun DB Local server on `localhost` can't be reached from other machines.
+- Don't pass the loader to `ray.train.torch.prepare_data_loader`.
+- Reserve CPUs for the loader's workers through `ScalingConfig(resources_per_worker=…)`.
+- Keep the number of Ray workers fixed: elastic training can't resume a loader.
+- `ray.train.report` must be called the same number of times on every worker, so iterate with `in_lockstep`.
+
+Every worker writes its loader state to its own file, and Ray merges the workers' directories into one checkpoint:
+
+```python
+def train_loop_per_worker(config: dict) -> None:
+    ds = RerunIterableDataset(…)
+    loader = RerunDataLoader(ds, batch_size=8, num_workers=4)
+    loader_file = f"loader_{ray.train.get_context().get_world_rank()}.pt"
+
+    start_epoch = 0
+    if (checkpoint := ray.train.get_checkpoint()) is not None:
+        with checkpoint.as_directory() as checkpoint_dir:
+            state = torch.load(os.path.join(checkpoint_dir, loader_file))
+        start_epoch = state["epoch"]
+        loader.load_state_dict(state["loader"])
+
+    for epoch in range(start_epoch, num_epochs):
+        ds.set_epoch(epoch)
+        for batch in in_lockstep(loader, ray.train.torch.get_device()):
+            …  # train step
+            if should_checkpoint:
+                with tempfile.TemporaryDirectory() as checkpoint_dir:
+                    torch.save({"epoch": epoch, "loader": loader.state_dict()}, os.path.join(checkpoint_dir, loader_file))
+                    …  # model and optimizer, from rank 0
+                    ray.train.report(metrics, checkpoint=ray.train.Checkpoint.from_directory(checkpoint_dir))
+```
+
+This loads data on the same machines that train.
+Decoding on separate CPU-only machines would need [Ray Data](https://docs.ray.io/en/latest/data/data.html), which `RerunIterableDataset` does not integrate with.
 
 ## Limitations
 

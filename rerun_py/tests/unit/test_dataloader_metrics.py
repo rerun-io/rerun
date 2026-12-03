@@ -12,7 +12,7 @@ import numpy as np
 import pyarrow as pa
 import pytest
 import torch
-from rerun.experimental.dataloader import DataloaderMetrics, NumericDecoder, _utils
+from rerun.experimental.dataloader import DataLoaderMetrics, NumericDecoder, _utils
 from rerun.experimental.dataloader._metrics import (
     _record_video_frames,
     _worker_metrics_scope,
@@ -56,7 +56,7 @@ class _MeasuredIterable(torch.utils.data.IterableDataset[int]):
 
 
 def _publisher_for_worker(
-    metrics: DataloaderMetrics,
+    metrics: DataLoaderMetrics,
     monkeypatch: pytest.MonkeyPatch,
     worker_id: int,
 ) -> _WorkerMetricsPublisher:
@@ -66,11 +66,11 @@ def _publisher_for_worker(
 
 def test_metrics_reject_invalid_worker_limit() -> None:
     with pytest.raises(ValueError, match="max_workers"):
-        DataloaderMetrics(max_workers=0)
+        DataLoaderMetrics(max_workers=0)
 
 
 def test_summary_derives_compact_pipeline_indicators() -> None:
-    metrics = DataloaderMetrics(max_workers=1)
+    metrics = DataLoaderMetrics(max_workers=1)
     try:
         publisher = metrics._worker_publisher()
         publisher.record_fetch(
@@ -107,7 +107,7 @@ def test_summary_derives_compact_pipeline_indicators() -> None:
 
 
 def test_summary_counts_grpc_requests_without_direct_ranges() -> None:
-    metrics = DataloaderMetrics(max_workers=1)
+    metrics = DataLoaderMetrics(max_workers=1)
     try:
         publisher = metrics._worker_publisher()
         publisher.record_fetch(
@@ -128,7 +128,7 @@ def test_summary_counts_grpc_requests_without_direct_ranges() -> None:
 
 
 def test_summary_aggregates_workers_and_restarted_generations(monkeypatch: pytest.MonkeyPatch) -> None:
-    metrics = DataloaderMetrics(max_workers=2)
+    metrics = DataLoaderMetrics(max_workers=2)
     try:
         first = _publisher_for_worker(metrics, monkeypatch, 0)
         first.record_fetch(
@@ -174,7 +174,7 @@ def test_summary_aggregates_workers_and_restarted_generations(monkeypatch: pytes
 
 
 def test_parent_and_worker_zero_publish_to_distinct_slots(monkeypatch: pytest.MonkeyPatch) -> None:
-    metrics = DataloaderMetrics(max_workers=1)
+    metrics = DataLoaderMetrics(max_workers=1)
     try:
         parent = metrics._worker_publisher()
         parent.record_fetch(
@@ -239,7 +239,7 @@ def test_fetch_metrics_accumulator_records_query_metrics() -> None:
 
 
 def test_video_decoder_metrics_use_the_active_worker_publisher() -> None:
-    metrics = DataloaderMetrics(max_workers=1)
+    metrics = DataLoaderMetrics(max_workers=1)
     try:
         publisher = metrics._worker_publisher()
         with _worker_metrics_scope(publisher):
@@ -252,7 +252,7 @@ def test_video_decoder_metrics_use_the_active_worker_publisher() -> None:
 
 
 def test_video_decoder_metrics_support_parallel_updates() -> None:
-    metrics = DataloaderMetrics(max_workers=1)
+    metrics = DataLoaderMetrics(max_workers=1)
     try:
         publisher = metrics._worker_publisher()
         updates = [(index % 5 + 1, 1) for index in range(1000)]
@@ -317,7 +317,7 @@ def test_pipeline_consumes_lazy_blocks_with_one_block_lookahead() -> None:
 
 
 def test_pipeline_records_completed_unconsumed_lookahead() -> None:
-    metrics = DataloaderMetrics(max_workers=1)
+    metrics = DataLoaderMetrics(max_workers=1)
     try:
         publisher = metrics._worker_publisher()
 
@@ -356,7 +356,7 @@ def test_pipeline_records_completed_unconsumed_lookahead() -> None:
 
 
 def test_pipeline_and_decode_record_block_metrics() -> None:
-    metrics = DataloaderMetrics(max_workers=1)
+    metrics = DataLoaderMetrics(max_workers=1)
     try:
         publisher = metrics._worker_publisher()
         blocks = [np.array([1]), np.array([2])]
@@ -414,7 +414,7 @@ def test_pipeline_and_decode_record_block_metrics() -> None:
 
 
 def test_spawned_dataloader_workers_aggregate_into_dataset_metrics() -> None:
-    metrics = DataloaderMetrics(max_workers=2)
+    metrics = DataLoaderMetrics(max_workers=2)
     try:
         dataset = _MeasuredIterable(metrics._worker_publisher())
         loader = torch.utils.data.DataLoader(
