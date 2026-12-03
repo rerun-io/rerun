@@ -1,0 +1,20 @@
+---
+source: crates/store_app/re_dataframe/src/query.rs
+expression: DisplayRB(dataframe)
+---
+┌──────────────────────┬────────────────────────────────────────────────────────────────┬────────────────────────────────────────────────────────────────┐
+│ frame_nr             ┆ /parent/static:example.MyPoints:points                         ┆ /parent/temporal:example.MyPoints:points                       │
+│ ---                  ┆ ---                                                            ┆ ---                                                            │
+│ type: Int64          ┆ type: List(Struct("x": non-null Float32, "y": non-null         ┆ type: List(Struct("x": non-null Float32, "y": non-null         │
+│ index_name: frame_nr ┆ Float32))                                                      ┆ Float32))                                                      │
+│ kind: index          ┆ archetype: example.MyPoints                                    ┆ archetype: example.MyPoints                                    │
+│                      ┆ component: example.MyPoints:points                             ┆ component: example.MyPoints:points                             │
+│                      ┆ component_type: example.MyPoint                                ┆ component_type: example.MyPoint                                │
+│                      ┆ entity_path: /parent/static                                    ┆ entity_path: /parent/temporal                                  │
+│                      ┆ is_static: true                                                ┆ kind: data                                                     │
+│                      ┆ kind: data                                                     ┆                                                                │
+╞══════════════════════╪════════════════════════════════════════════════════════════════╪════════════════════════════════════════════════════════════════╡
+│ 1                    ┆ [{x: 1.0, y: 1.0}]                                             ┆ [{x: 1.0, y: 1.0}]                                             │
+├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+│ 2                    ┆ [{x: 1.0, y: 1.0}]                                             ┆ [{x: 1.0, y: 1.0}]                                             │
+└──────────────────────┴────────────────────────────────────────────────────────────────┴────────────────────────────────────────────────────────────────┘

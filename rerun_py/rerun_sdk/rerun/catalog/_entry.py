@@ -1661,12 +1661,16 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
             ```
 
             This argument accepts the following shapes:
-            - **plain array**: values are applied only to segments whose index
-              range covers them (segments outside the range are excluded).
+            - **plain array**: each value is applied only to the segments whose
+              index range covers it. A segment returns no row for a value before
+              its first or after its last index value, even with
+              `fill_latest_at=True`. A segment that covers none of the values
+              returns no rows at all.
             - **dict**: keys are segment IDs, values are per-segment index values
-              to sample at.
+              to sample at. The values are used as given, including those outside
+              the segment's index range.
             - **DataFrame**: must have `rerun_segment_id` and index columns;
-              treated as a per-segment value list.
+              treated as a per-segment value list, like the dict form.
 
             !!! note
                 The plain array form requires a scan of the segment table to
@@ -1955,12 +1959,16 @@ class DatasetSelection:
             ```
 
             This argument accepts the following shapes:
-            - **plain array**: values are applied only to segments whose index
-              range covers them (segments outside the range are excluded).
+            - **plain array**: each value is applied only to the segments whose
+              index range covers it. A segment returns no row for a value before
+              its first or after its last index value, even with
+              `fill_latest_at=True`. A segment that covers none of the values
+              returns no rows at all.
             - **dict**: keys are segment IDs, values are per-segment index values
-              to sample at.
+              to sample at. The values are used as given, including those outside
+              the segment's index range.
             - **DataFrame**: must have `rerun_segment_id` and index columns;
-              treated as a per-segment value list.
+              treated as a per-segment value list, like the dict form.
 
             !!! note
                 The plain array form requires a scan of the segment table to

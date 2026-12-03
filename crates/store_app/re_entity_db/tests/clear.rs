@@ -636,3 +636,163 @@ fn clears_respect_index_order() -> anyhow::Result<()> {
 
     Ok(())
 }
+
+// ---
+
+const FRAME: &str = "frame";
+
+fn new_recording() -> EntityDb {
+    EntityDb::new(StoreId::random(
+        re_log_types::StoreKind::Recording,
+        "test_app",
+    ))
+}
+
+fn frame(frame: i64) -> TimePoint {
+    TimePoint::from_iter([(Timeline::new_sequence(FRAME), frame)])
+}
+
+fn log(
+    db: &mut EntityDb,
+    entity_path: &EntityPath,
+    timepoint: TimePoint,
+    archetype: &dyn re_types_core::AsComponents,
+) -> anyhow::Result<()> {
+    let chunk = Chunk::builder(entity_path.clone())
+        .with_archetype(RowId::new(), timepoint, archetype)
+        .build()?;
+    db.add_chunk(&Arc::new(chunk))?;
+    Ok(())
+}
+
+fn latest_point(db: &EntityDb, entity_path: &EntityPath, frame: i64) -> Option<MyPoint> {
+    query_latest_component::<MyPoint>(
+        db,
+        entity_path,
+        &LatestAtQuery::new(FRAME.into(), frame),
+        MyPoints::descriptor_points().component,
+    )
+    .map(|(_, _, point)| point)
+}
+
+/// A static recursive clear hides everything below it that is temporal, whenever it was logged,
+/// and the static data that was logged before the clear.
+#[test]
+#[expect(deprecated)]
+fn static_recursive_clear_hides_the_whole_subtree() -> anyhow::Result<()> {
+    re_log::setup_logging();
+
+    let mut db = new_recording();
+
+    let parent: EntityPath = "parent".into();
+    let temporal_child: EntityPath = "parent/temporal".into();
+    let static_child: EntityPath = "parent/static".into();
+    let late_child: EntityPath = "parent/late".into();
+    let late_static_child: EntityPath = "parent/late_static".into();
+    let sibling: EntityPath = "sibling".into();
+
+    let point = MyPoint::new(1.0, 2.0);
+
+    log(&mut db, &temporal_child, frame(10), &MyPoints::new([point]))?;
+    log(
+        &mut db,
+        &static_child,
+        TimePoint::STATIC,
+        &MyPoints::new([point]),
+    )?;
+    log(&mut db, &sibling, frame(10), &MyPoints::new([point]))?;
+
+    log(&mut db, &parent, TimePoint::STATIC, &Clear::recursive())?;
+
+    log(&mut db, &late_child, frame(20), &MyPoints::new([point]))?;
+    log(
+        &mut db,
+        &late_static_child,
+        TimePoint::STATIC,
+        &MyPoints::new([point]),
+    )?;
+
+    assert_eq!(latest_point(&db, &temporal_child, 30), None);
+    assert_eq!(latest_point(&db, &static_child, 30), None);
+    assert_eq!(latest_point(&db, &late_child, 30), None);
+    assert_eq!(latest_point(&db, &late_static_child, 30), Some(point));
+    assert_eq!(latest_point(&db, &sibling, 30), Some(point));
+
+    Ok(())
+}
+
+/// A static flat clear hides the temporal data of its own entity, whenever it was logged, and
+/// leaves the children alone.
+#[test]
+fn static_flat_clear_hides_all_temporal_data_of_its_entity() -> anyhow::Result<()> {
+    re_log::setup_logging();
+
+    let mut db = new_recording();
+
+    let parent: EntityPath = "parent".into();
+    let child: EntityPath = "parent/child".into();
+
+    let point = MyPoint::new(1.0, 2.0);
+
+    log(&mut db, &parent, frame(10), &MyPoints::new([point]))?;
+    log(&mut db, &child, frame(10), &MyPoints::new([point]))?;
+
+    log(&mut db, &parent, TimePoint::STATIC, &Clear::flat())?;
+
+    log(&mut db, &parent, frame(20), &MyPoints::new([point]))?;
+
+    assert_eq!(latest_point(&db, &parent, 15), None);
+    assert_eq!(latest_point(&db, &parent, 30), None);
+    assert_eq!(latest_point(&db, &child, 30), Some(point));
+
+    Ok(())
+}
+
+/// A temporal recursive clear on a parent leaves the static data of its children visible.
+#[test]
+#[expect(deprecated)]
+fn temporal_recursive_clear_keeps_static_data_of_a_child() -> anyhow::Result<()> {
+    re_log::setup_logging();
+
+    let mut db = new_recording();
+
+    let parent: EntityPath = "parent".into();
+    let child: EntityPath = "parent/child".into();
+
+    let point = MyPoint::new(1.0, 2.0);
+
+    log(&mut db, &child, TimePoint::STATIC, &MyPoints::new([point]))?;
+    log(&mut db, &parent, frame(10), &Clear::recursive())?;
+
+    assert_eq!(latest_point(&db, &child, 5), Some(point));
+    assert_eq!(latest_point(&db, &child, 11), Some(point));
+
+    Ok(())
+}
+
+/// A flat clear on a parent cancels an older recursive clear on that same parent, so the data of
+/// a child comes back.
+///
+/// TODO(RR-895): this is wrong. The recursive clear should still apply to the child.
+#[test]
+#[expect(deprecated)]
+fn flat_clear_cancels_an_older_recursive_clear_on_the_same_entity() -> anyhow::Result<()> {
+    re_log::setup_logging();
+
+    let mut db = new_recording();
+
+    let parent: EntityPath = "parent".into();
+    let child: EntityPath = "parent/child".into();
+
+    let point = MyPoint::new(1.0, 2.0);
+
+    log(&mut db, &child, frame(1), &MyPoints::new([point]))?;
+    log(&mut db, &parent, frame(2), &Clear::recursive())?;
+    log(&mut db, &parent, frame(4), &Clear::flat())?;
+
+    assert_eq!(latest_point(&db, &child, 1), Some(point));
+    assert_eq!(latest_point(&db, &child, 3), None);
+    assert_eq!(latest_point(&db, &child, 5), Some(point));
+
+    Ok(())
+}
