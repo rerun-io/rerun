@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use parking_lot::{Mutex, RwLock};
-use re_chunk::ChunkBatcherConfig;
+use re_chunk::{ChunkBatcherConfig, SplitRowsOptions};
 use re_grpc_client::write::{Client as MessageProxyClient, GrpcFlushError, Options};
 use re_log_encoding::{EncodeError, Encoder};
 use re_log_msg::{BlueprintActivationCommand, LogMsg};
@@ -210,6 +210,7 @@ impl LogSink for MultiSink {
 
     fn default_batcher_config(&self) -> ChunkBatcherConfig {
         let ChunkBatcherConfig {
+            chunk_split_options,
             mut flush_tick,
             mut flush_num_bytes,
             mut flush_num_rows,
@@ -231,6 +232,7 @@ impl LogSink for MultiSink {
         }
 
         ChunkBatcherConfig {
+            chunk_split_options,
             flush_tick,
             flush_num_bytes,
             flush_num_rows,
@@ -644,8 +646,17 @@ impl LogSink for GrpcSink {
     }
 
     fn default_batcher_config(&self) -> ChunkBatcherConfig {
-        // The GRPC sink is typically used for live streams.
-        ChunkBatcherConfig::LOW_LATENCY
+        // respect grpc message limits, see re_grpc_client::write::MAX_SEND_MESSAGE_SIZE
+        // set to 1800 Mb-> number of rows in resulting chunk is
+        // deduced and chunks are split. If rows have different size, chunks might be over limit.
+        ChunkBatcherConfig {
+            chunk_split_options: SplitRowsOptions {
+                chunk_max_bytes: 1800 * 1024 * 1024,
+                ..SplitRowsOptions::DEFAULT
+            },
+            // The GRPC sink is typically used for live streams.
+            ..ChunkBatcherConfig::LOW_LATENCY
+        }
     }
 
     fn request_shutdown(&self) {

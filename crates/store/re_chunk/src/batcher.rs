@@ -11,7 +11,7 @@ use re_quota_channel::{Receiver, Sender};
 use re_types_core::{ComponentIdentifier, SerializedComponentBatch, SerializedComponentColumn};
 
 use crate::chunk::ChunkComponents;
-use crate::{Chunk, ChunkId, ChunkResult, RowId, TimeColumn};
+use crate::{Chunk, ChunkId, ChunkResult, RowId, SplitRowsOptions, TimeColumn};
 
 // ---
 
@@ -127,6 +127,9 @@ impl std::fmt::Debug for BatcherHooks {
 /// See [`Self::default`] and [`Self::from_env`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, re_byte_size::SizeBytes)]
 pub struct ChunkBatcherConfig {
+    // batcher does not only accumulates rows in chunks, but also accepts ready made chunks.
+    // sometimes those chunks are too large to be sent further and option to split them is added.
+    pub chunk_split_options: SplitRowsOptions,
     /// Duration of the periodic tick.
     //
     // NOTE: We use `std::time` directly because this library has to deal with `crossbeam` as well
@@ -165,6 +168,7 @@ impl Default for ChunkBatcherConfig {
 impl ChunkBatcherConfig {
     /// Default configuration, applicable to most use cases.
     pub const DEFAULT: Self = Self {
+        chunk_split_options: SplitRowsOptions::DEFAULT,
         flush_tick: Duration::from_millis(200),
         flush_num_bytes: 2 * 1024 * 1024, // 2 MiB
         flush_num_rows: u64::MAX,
@@ -687,17 +691,21 @@ fn batching_thread(
 
                 match msg {
                     Command::AppendChunk(chunk) => {
-                        // NOTE: This can only fail if all receivers have been dropped, which simply cannot happen
-                        // as long the batching thread is alive… which is where we currently are.
+                        for chunk in Chunk::split_rows(Arc::new(chunk), &config.chunk_split_options) {
+                            let chunk = Arc::unwrap_or_clone(chunk);
 
-                        if chunk.components.is_empty() {
-                            re_log::warn_once!(
-                                "Dropping chunk without components. Entity path: {}",
-                                chunk.entity_path()
-                            );
-                        } else {
-                            // make sure the chunk didn't contain *only* indicators!
-                            tx_chunk.send(chunk).ok();
+                            // NOTE: This can only fail if all receivers have been dropped, which simply cannot happen
+                            // as long the batching thread is alive… which is where we currently are.
+
+                              if chunk.components.is_empty() {
+                                re_log::warn_once!(
+                                    "Dropping chunk without components. Entity path: {}",
+                                    chunk.entity_path()
+                                );
+                            } else {
+                                // make sure the chunk didn't contain *only* indicators!
+                                tx_chunk.send(chunk).ok();
+                        }
                         }
                     },
                     Command::AppendRow { entity_path, row } => {
