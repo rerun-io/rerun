@@ -1,2 +1,0 @@
-# The example scripts become public when this change syncs to the Rerun repository.
-^https://github\.com/rerun-io/rerun/blob/main/examples/python/abc_dit_dataloader/(prepare_training_layer|rerun_loader|train)\.py$
