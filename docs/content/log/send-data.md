@@ -9,7 +9,7 @@ This page covers the other ways to send data: whole columns at once, partial upd
 
 ## Send entire columns at once
 
-The [`log` API](tutorial.md#logging-our-first-points) is designed to extract data from your running code as it's being generated. It is, by nature, *row-oriented*.
+The [`log` API](tutorial.md#logging-our-first-data) is designed to extract data from your running code as it's being generated. It is, by nature, *row-oriented*.
 If you already have data stored in something more *column-oriented*, it can be both a lot easier and more efficient to send it to Rerun in that form directly.
 
 This is what the `send_columns` API is for: it lets you efficiently update the state of an entity over time, sending data for multiple index and component columns in a single operation.

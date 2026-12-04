@@ -1,4 +1,4 @@
-//! The example from our Getting Started page.
+//! Simple example of logging point and line primitives to draw a 3D helix.
 
 use std::f32::consts::TAU;
 

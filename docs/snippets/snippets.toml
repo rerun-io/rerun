@@ -661,12 +661,17 @@ backwards_check = [
   "rust",
   "py",
 ]
-"tutorials/dna" = [ # Calls spawn() with non-deterministic RNG output — see tutorials/dna_connect_grpc for a CI-friendly variant
+"tutorials/rerobot" = [ # Needs the live `re`robot page on rerun.com
   "cpp",
   "rust",
   "py",
 ]
-"tutorials/dna_connect_grpc" = [ # Requires a separately-running viewer
+"tutorials/rerobot_start" = [ # Needs the live `re`robot page on rerun.com
+  "cpp",
+  "rust",
+  "py",
+]
+"tutorials/rerobot_connect_grpc" = [ # Requires a separately-running viewer
   "cpp",
   "rust",
   "py",

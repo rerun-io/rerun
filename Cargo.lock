@@ -14340,7 +14340,9 @@ dependencies = [
  "re_build_tools",
  "re_workspace_hack",
  "rerun",
+ "serde_json",
  "similar-asserts",
+ "tungstenite",
 ]
 
 [[package]]

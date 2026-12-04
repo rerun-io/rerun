@@ -66,7 +66,7 @@ You rarely build chunks by hand: each of the logging APIs below builds them for 
 
 ### The row-oriented logging: `log`
 
-The `log` API is [what we show in the getting-started guides](../log/tutorial.md#logging-our-first-points) since it's the easiest to use:
+The `log` API is [what we show in the getting-started guides](../log/tutorial.md#logging-our-first-data) since it's the easiest to use:
 
 snippet: archetypes/scalars_row_updates
 
