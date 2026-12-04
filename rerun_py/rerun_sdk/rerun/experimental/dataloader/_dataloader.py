@@ -346,7 +346,7 @@ class RerunDataLoader(DataLoader[Any], Generic[_DatasetT]):
 
     """
 
-    dataset: _DatasetT
+    dataset: _DatasetT  # ty: ignore[incompatible-mutable-override]
 
     def __init__(self, dataset: _DatasetT, *args: Any, **kwargs: Any) -> None:
         if not isinstance(dataset, (RerunIterableDataset, RerunMapDataset)):
@@ -377,7 +377,7 @@ class RerunDataLoader(DataLoader[Any], Generic[_DatasetT]):
         resume = getattr(self, "_resume", None)
         return resume if isinstance(resume, _ReplayingSampler) else super()._index_sampler
 
-    def __iter__(self) -> Iterator[Any]:  # type: ignore[override]  # ty: ignore[invalid-method-override]
+    def __iter__(self) -> Iterator[Any]:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         return self._resume.iterate(super().__iter__)
 
     def state_dict(self) -> dict[str, Any]:

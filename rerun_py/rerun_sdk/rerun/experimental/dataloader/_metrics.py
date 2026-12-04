@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 import torch
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Generator
 
 # PyTorch worker IDs are dense from zero, so 256 worker slots cover unusually large loaders while keeping the table small.
 _DEFAULT_MAX_WORKERS = 256
@@ -378,7 +378,7 @@ class DataLoaderMetrics:
 
 
 @contextmanager
-def _worker_metrics_scope(metrics: _WorkerMetricsPublisher | None) -> Iterator[None]:
+def _worker_metrics_scope(metrics: _WorkerMetricsPublisher | None) -> Generator[None]:
     """Make a dataset's worker publisher available to decoder internals on this thread."""
     token = _active_worker_metrics.set(metrics)
     try:

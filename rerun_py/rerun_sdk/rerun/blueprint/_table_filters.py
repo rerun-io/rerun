@@ -159,10 +159,10 @@ class _ValueFilters:
         """Select rows where the value is at least `value`. Same as `col(…) >= value`."""
         return self._compare(">=", _number_sql(value))
 
-    def __eq__(self, value: Number) -> Filter:  # type: ignore[override]  # ty: ignore[invalid-method-override]
+    def __eq__(self, value: Number) -> Filter:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         return self.eq(value)
 
-    def __ne__(self, value: Number) -> Filter:  # type: ignore[override]  # ty: ignore[invalid-method-override]
+    def __ne__(self, value: Number) -> Filter:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         return self.ne(value)
 
     def __lt__(self, value: Number) -> Filter:

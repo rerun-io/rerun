@@ -43,7 +43,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     import datetime
-    from collections.abc import Iterator
+    from collections.abc import Generator
 
 logger = logging.getLogger("rerun")
 
@@ -285,7 +285,7 @@ class MetricsCollector:
 
 
 @contextlib.contextmanager
-def query_metrics() -> Iterator[MetricsCollector]:
+def query_metrics() -> Generator[MetricsCollector]:
     """
     Capture DataFusion query metrics for every query that runs inside the `with` block.
 

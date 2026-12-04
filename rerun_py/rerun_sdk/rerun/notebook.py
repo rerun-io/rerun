@@ -14,7 +14,7 @@ from pyarrow import RecordBatch, ipc
 from .time import to_nanos, to_nanos_since_epoch
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable, Generator
     from datetime import datetime, timedelta
 
     import datafusion
@@ -358,7 +358,7 @@ class Viewer:
             self._viewer.send_table(table_as_bytes)
 
     @contextmanager
-    def _loading_indicator(self, table_id: str) -> Iterator[None]:
+    def _loading_indicator(self, table_id: str) -> Generator[None]:
         if _running_in_marimo():
             import marimo as mo
 

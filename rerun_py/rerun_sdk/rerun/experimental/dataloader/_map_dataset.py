@@ -178,9 +178,9 @@ class RerunMapDataset(torch.utils.data.Dataset[DecodedSample]):
         state["_metrics"] = None
         return state
 
-    def __getitem__(self, idx: int) -> DecodedSample:  # ty: ignore[invalid-method-override]
+    def __getitem__(self, index: int) -> DecodedSample:
         """Fetch a single sample by global index."""
-        return self.__getitems__([idx])[0]
+        return self.__getitems__([index])[0]
 
     @with_tracing("RerunMapDataset.__getitems__")
     def __getitems__(self, indices: list[int]) -> list[DecodedSample]:

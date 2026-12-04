@@ -30,7 +30,7 @@
 # POSSIBILITY OF SUCH DAMAGE.
 #
 # Author: Johannes L. Schoenberger (jsch-at-demuc-dot-de)
-#  type: ignore
+# mypy: ignore-errors
 from __future__ import annotations
 
 import argparse

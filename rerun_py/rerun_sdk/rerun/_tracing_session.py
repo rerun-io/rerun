@@ -33,7 +33,7 @@ from typing import TYPE_CHECKING
 import psutil
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Generator
 
 logger = logging.getLogger("rerun")
 
@@ -55,7 +55,7 @@ def _is_valid_session_id(sid: str) -> bool:
 
 
 @contextlib.contextmanager
-def tracing_session() -> Iterator[str]:
+def tracing_session() -> Generator[str]:
     """
     Tag every gRPC request inside the `with` block with a fresh session id.
 

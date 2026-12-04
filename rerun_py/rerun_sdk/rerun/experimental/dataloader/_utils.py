@@ -136,7 +136,7 @@ class FetchMetricsAccumulator:
 
 
 @contextmanager
-def _record_query_metrics(metrics: FetchMetricsAccumulator) -> Iterator[None]:
+def _record_query_metrics(metrics: FetchMetricsAccumulator) -> Generator[None]:
     """Accumulate completed DataFusion query metrics for one dataloader fetch block."""
     with query_metrics() as collector:
         yield
@@ -980,7 +980,7 @@ def _decode_iter(
             assert executor is not None
             # Copy the caller's contextvars so each field's spans nest under this
             # block's span instead of appearing as roots.
-            futures: dict[str, Future[list[DecodedResult]]] = {  # ty: ignore[invalid-assignment]
+            futures: dict[str, Future[list[DecodedResult]]] = {
                 key: executor.submit(contextvars.copy_context().run, decode) for key, decode in decode_field.items()
             }
             per_field = {key: future.result() for key, future in futures.items()}

@@ -24,7 +24,7 @@ import os
 from typing import TYPE_CHECKING, ParamSpec, TypeVar
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable, Generator
     from contextvars import ContextVar, Token
 
     _CarrierAttachment = tuple[ContextVar[dict[str, str]], Token[dict[str, str]]]
@@ -154,7 +154,7 @@ def _pop_carrier_from_rust(attachment: _CarrierAttachment | None) -> None:
 
 
 @contextlib.contextmanager
-def tracing_scope(name: str) -> Iterator[None]:
+def tracing_scope(name: str) -> Generator[None]:
     """
     Open an OpenTelemetry span for the duration of a `with` block and propagate trace context into Rerun's Rust SDK.
 

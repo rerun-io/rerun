@@ -339,7 +339,7 @@ def test_pipeline_records_completed_unconsumed_lookahead() -> None:
                     if time.monotonic() >= deadline:
                         raise AssertionError("lookahead fetch did not publish its completed metrics")
                     time.sleep(0.001)
-            yield cast("_utils.DecodedSample", {"value": torch.tensor(fetched.delivered_bytes)})
+            yield {"value": torch.tensor(fetched.delivered_bytes)}
 
         samples = _utils._pipeline_blocks(
             [np.array([1]), np.array([2])],

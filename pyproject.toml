@@ -33,7 +33,7 @@ dev = [
   "requests>=2.28",
   "types-requests==2.32.4.20250913",
   "tqdm>=4.60",
-  "ty==0.0.84",
+  "ty~=1.1.0",
   "types-tqdm==4.67.0.20250809",
   "colorama>=0.4",
   "types-colorama>=0.4.15",
@@ -539,10 +539,12 @@ allowed-unresolved-imports = [
 [tool.ty.rules]
 # - invalid-argument-type: tests that pass values typed `object`, and numpy and pyarrow stubs that are
 #   narrower than what we pass at runtime.
-# - unresolved-attribute: largely `pyarrow.compute`, whose functions are created at runtime.
+# - missing-attribute: largely `pyarrow.compute`, whose functions are created at runtime.
+# - missing-union-attribute: attributes on unnarrowed unions (mostly `X | None`) in examples, scripts, and tests.
 # TODO(emilk): burn down.
 invalid-argument-type = "ignore"
-unresolved-attribute = "ignore"
+missing-attribute = "ignore"
+missing-union-attribute = "ignore"
 
 [[tool.ty.overrides]]
 include = ["scripts/ci/crates.py", "scripts/ci/update_rerun_notebook_version.py"]
@@ -582,7 +584,7 @@ unresolved-reference = "ignore"
 include = ["rerun_py/tests/**"]
 
 [tool.ty.overrides.rules]
-unresolved-import = "ignore"
+import-not-found = "ignore"
 
 [[tool.ty.overrides]]
 # ty is the only type checker that sees notebooks, so restore the rules ignored workspace-wide above.
@@ -590,7 +592,8 @@ include = ["examples/notebook/**"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "error"
-unresolved-attribute = "error"
+missing-attribute = "error"
+missing-union-attribute = "error"
 
 [[tool.ty.overrides]]
 include = ["rerun_py/rerun_sdk/rerun/encodings/class_description.py"]
