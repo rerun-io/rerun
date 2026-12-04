@@ -23,6 +23,7 @@ FILES_ALLOWED_TO_BE_LARGE = {
     "crates/ui_tools/re_ui/data/JetBrainsMono-Variable.ttf",
     "crates/top/re_viewer/data/app_icon_mac.png",
     "docs/snippets/INDEX.md",
+    "examples/python/robocap/README.md",
     "pixi.lock",
     "rerun_cpp/docs/Doxyfile",
     "rerun_js/web-viewer/index.ts",
