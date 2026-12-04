@@ -93,8 +93,12 @@ deny = [
   { name = "egui_glow", reason = "We use wgpu" },
   { name = "openssl-sys", reason = "We prefer rustls" },
   { name = "openssl", reason = "We prefer rustls" },
-  { name = "protobuf_src", reason = "We don't want to force users to compile protoc" },
-  { name = "protoc-prebuilt", reason = "Downloads protoc at build time without checksum verification; objectron uses protoc-bin-vendored instead" },
+  { name = "protobuf-src", reason = "Compiles protoc from C++ source at build time; use protox instead" },
+  { name = "protoc", reason = "Runs protoc from PATH at build time; use protox instead" },
+  { name = "protoc-bin-vendored", reason = "Runs bundled protoc binaries at build time; use protox instead" },
+  { name = "protoc-fetcher", reason = "Downloads protoc at build time; use protox instead" },
+  { name = "protoc-prebuilt", reason = "Downloads protoc at build time without checksum verification; use protox instead" },
+  { name = "protoc-rust", reason = "Runs protoc from PATH at build time; use protox instead" },
 
   # We have to allow egui_kittest since we use it behind a `testing` feature flag, rather than just as a dev-dependency.
   #{ name = "egui_kittest", reason = "Only allowed as a dev-dependency for testing." },
@@ -121,6 +125,8 @@ skip = [
   { name = "libloading" }, # datafusion-ffi needs an older version than wgpu
   { name = "linux-raw-sys" }, # because of two rustix versions.
   { name = "memmap2" }, # because of walkers
+  { name = "miette" }, # `cacache` (via `walkers`) uses 5, `protox` uses 7
+  { name = "miette-derive" }, # `cacache` (via `walkers`) uses 5, `protox` uses 7
   { name = "nom" }, # `tinyaudio` → `coreaudio-sys` builds with `bindgen 0.72`, which uses an older version than `lance`.
   { name = "objc2-app-kit" }, # `accesskit_macos` uses a different version than `arboard`
   { name = "objc2-foundation" }, # `accesskit_macos` uses a different version than `arboard`

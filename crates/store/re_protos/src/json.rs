@@ -261,6 +261,10 @@ mod tests {
             "imported well-known types must be included"
         );
         for file in pool.files() {
+            // `protox` provides the well-known types without their comments.
+            if !file.name().starts_with("rerun/") {
+                continue;
+            }
             let info = file
                 .file_descriptor_proto()
                 .source_code_info
