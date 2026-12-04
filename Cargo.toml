@@ -443,9 +443,6 @@ prost = "0.14.4"
 prost-build = "0.14.4"
 prost-reflect = "0.16.5"
 prost-types = "0.14.4"
-# NOTE: Executes bundled binaries at build time. Before upgrading, perform due diligence on
-# crate ownership, release changes, and binary provenance per compliance/dependency-reputation/METHODOLOGY.md (repo root).
-protoc-bin-vendored = "=3.2.0"
 protox = "0.10"
 puffin = "0.20.0"
 puffin_http = "0.17.0"
