@@ -40,6 +40,7 @@ Note: When using `--resource-prefix` with remote storage (s3://, gs://, etc.), l
 
 Storage-location tests expect one alias ending in each of `upload`, `scratch`, and `archive`.
 The first two must be writable and `archive` must be read-only; the server default is independent of these roles.
+Cloud CI passes `--storage-stack-id` to also check the stack-prefixed aliases and shared regional fixture stores.
 
 ## CI
 

@@ -69,6 +69,10 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         "'dpf-stack' (skip local_only), 'all' (skip nothing).",
     )
     parser.addoption(
+        "--storage-stack-id",
+        help="Check that the server reports the storage locations stack-ctl provisions for this stack id.",
+    )
+    parser.addoption(
         "--cloud",
         action="store",
         default=None,
