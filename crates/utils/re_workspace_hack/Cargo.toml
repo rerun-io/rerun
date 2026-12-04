@@ -123,8 +123,7 @@ potential_utf = { version = "0.1", default-features = false, features = ["alloc"
 proc-macro2 = { version = "1", features = ["span-locations"] }
 profiling = { version = "1", default-features = false, features = ["profile-with-puffin"] }
 prost = { version = "0.14" }
-prost-reflect = { version = "0.16", default-features = false, features = ["serde", "text-format"] }
-prost-types = { version = "0.14" }
+prost-reflect = { version = "0.16", default-features = false, features = ["miette", "serde", "text-format"] }
 puffin = { version = "0.20", features = ["serialization"] }
 quote = { version = "1" }
 rand = { version = "0.9" }
@@ -287,8 +286,7 @@ potential_utf = { version = "0.1", default-features = false, features = ["alloc"
 proc-macro2 = { version = "1", features = ["span-locations"] }
 profiling = { version = "1", default-features = false, features = ["profile-with-puffin"] }
 prost = { version = "0.14" }
-prost-reflect = { version = "0.16", default-features = false, features = ["serde", "text-format"] }
-prost-types = { version = "0.14" }
+prost-reflect = { version = "0.16", default-features = false, features = ["miette", "serde", "text-format"] }
 puffin = { version = "0.20", features = ["serialization"] }
 quote = { version = "1" }
 rand = { version = "0.9" }
