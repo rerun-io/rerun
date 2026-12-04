@@ -28,9 +28,10 @@ fn multiline_view_line_strip_3d(
         "line_strip_3d",
         TableStyle::Dense,
         &["x", "y", "z"],
-        positions.len(),
+        positions.len() as u64,
         |ui, row, column| {
-            if let Some(pos) = positions.get(row)
+            if let Ok(row) = usize::try_from(row)
+                && let Some(pos) = positions.get(row)
                 && let Some(&coordinate) = [pos.x(), pos.y(), pos.z()].get(column)
             {
                 ui.label(format_f32(coordinate));
@@ -66,9 +67,10 @@ fn multiline_view_line_strip_2d(
         "line_strip_2d",
         TableStyle::Dense,
         &["x", "y"],
-        positions.len(),
+        positions.len() as u64,
         |ui, row, column| {
-            if let Some(pos) = positions.get(row)
+            if let Ok(row) = usize::try_from(row)
+                && let Some(pos) = positions.get(row)
                 && let Some(&coordinate) = [pos.x(), pos.y()].get(column)
             {
                 ui.label(format_f32(coordinate));

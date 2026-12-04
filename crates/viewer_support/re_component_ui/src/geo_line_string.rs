@@ -28,8 +28,11 @@ fn multiline_view_geo_line_string(
         "geo_line_string",
         TableStyle::Dense,
         &["Latitude", "Longitude"],
-        positions.len(),
+        positions.len() as u64,
         |ui, row, column| {
+            let Ok(row) = usize::try_from(row) else {
+                return;
+            };
             let Some(pos) = positions.get(row) else {
                 return;
             };

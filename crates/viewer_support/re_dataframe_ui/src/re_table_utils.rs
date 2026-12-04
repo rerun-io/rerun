@@ -110,8 +110,8 @@ pub fn embedded_table_ui(
     id_salt: impl egui::AsIdSalt,
     style: TableStyle,
     columns: &[&str],
-    num_rows: usize,
-    cell_ui: impl FnMut(&mut egui::Ui, usize, usize),
+    num_rows: u64,
+    cell_ui: impl FnMut(&mut egui::Ui, u64, usize),
 ) {
     let tokens = ui.tokens();
     let header_height = tokens.table_header_height();
@@ -128,7 +128,7 @@ pub fn embedded_table_ui(
             .id_salt(id_salt)
             .columns(vec![Column::default(); columns.len()])
             .headers(vec![HeaderRow::new(header_height)])
-            .num_rows(num_rows as u64)
+            .num_rows(num_rows)
             .show(
                 ui,
                 &mut EmbeddedTable {
@@ -150,7 +150,7 @@ struct EmbeddedTable<'a, F> {
     cell_ui: F,
 }
 
-impl<F: FnMut(&mut egui::Ui, usize, usize)> TableDelegate for EmbeddedTable<'_, F> {
+impl<F: FnMut(&mut egui::Ui, u64, usize)> TableDelegate for EmbeddedTable<'_, F> {
     fn default_row_height(&self) -> f32 {
         self.row_height
     }
@@ -178,7 +178,7 @@ impl<F: FnMut(&mut egui::Ui, usize, usize)> TableDelegate for EmbeddedTable<'_, 
         ui.spacing_mut().item_spacing.y = 0.0;
         let is_last = cell.col_nr + 1 == self.columns.len();
         cell_ui(ui, self.style, is_last, |ui| {
-            (self.cell_ui)(ui, cell.row_nr as usize, cell.col_nr);
+            (self.cell_ui)(ui, cell.row_nr, cell.col_nr);
         });
     }
 }
