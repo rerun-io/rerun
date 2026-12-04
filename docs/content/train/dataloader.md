@@ -103,6 +103,9 @@ With `VideoFrameDecoder`, a window returns one decoded frame per explicit offset
 `VideoFrameDecoder(window_storage="view")` collects decoded RGB frames in a common frame buffer and returns views for contiguous windows.
 Overlapping windows share storage, so treat them as read-only until collation.
 For GPU training, `VideoFrameDecoder(output_format="yuv420p", window_storage="view")` instead returns compact YUV planes, shares decoded storage across overlapping windows, and defers RGB conversion until after device transfer.
+With `ImageDecoder`, a window returns one decoded image per explicit offset as a `[T, C, H, W]` tensor.
+`ImageDecoder` decodes the samples of a fetch block on several threads.
+By default the CPUs available to the process are shared equally between the `DataLoader` workers, up to 8 threads per worker; pass `ImageDecoder(thread_count=…)` to set the number of threads per worker yourself.
 With `NumericDecoder`, every resolved numeric-list row in a window must have the same width, producing a `[T, D]` tensor (including `[T, 1]` for a scalar component).
 Variable-width window rows decode to `None` rather than being flattened and losing their time boundaries; the live iterable dataset treats that sample as missing.
 

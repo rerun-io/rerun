@@ -47,6 +47,7 @@ tests = [
   "syrupy==7.0.3",
   "tomli==2.5.0",
   "torch>=2.11",
+  "torchcodec>=0.16", # Imported at top of `rerun.experimental.dataloader.decoders`, so needed to import the dataloader module at all
   "torchvision", # Imported at top of `rerun.experimental.dataloader.decoders`, so needed to import the dataloader module at all
   "datafusion==54.0.0",
 ]
@@ -67,6 +68,7 @@ numpy1 = ["pyarrow>=18.0.0,<26"]
 dataloader = [
   "numpy>=2", # Only the core SDK supports numpy 1.
   "torch>=2.11",
+  "torchcodec>=0.16",
   "torchvision",
   "av",
   "pillow>=8.0.0",

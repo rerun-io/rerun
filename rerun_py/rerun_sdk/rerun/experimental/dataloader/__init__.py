@@ -60,8 +60,8 @@ __all__ = [
     "with_tracing",
 ]
 
-# These names require the optional `dataloader` extra (torch, av, torchvision,
-# pillow); they are imported lazily (PEP 562) so the package imports without the
+# These names require the optional `dataloader` extra (torch, av, torchcodec,
+# torchvision, pillow); they are imported lazily (PEP 562) so the package imports without the
 # extra, and decoding pulls it in only on first use.
 _LAZY_SUBMODULES = {
     "ColumnDecoder": ".decoders",
