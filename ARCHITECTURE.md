@@ -187,7 +187,7 @@ A sibling of `crates/views`: neither depends on the other.
 | re_chunk_store_ui  | Display the contents of chunk stores.                                                     |
 | re_memory_view     | Flamegraph visualization for memory usage trees                                           |
 | re_recording_panel | The UI for the recording panel.                                                           |
-| re_redap_browser   | The UI and communication to implement the in-viewer redap server browser.                 |
+| re_redap_browser   | The UI and communication to implement the in-viewer Rerun DB browser.                     |
 | re_selection_panel | The UI for the selection panel.                                                           |
 | re_time_panel      | The time panel of the Rerun Viewer, allowing to control the displayed timeline & time.    |
 | re_viewport        | The central viewport panel of the Rerun viewer.                                           |

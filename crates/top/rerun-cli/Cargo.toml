@@ -45,7 +45,7 @@ doc = false
 default = ["web_viewer", "base"]
 
 ## Our base feature set, included in `default` and in `release`, but excludes the web viewer.
-base = ["audio", "native_viewer", "map_view", "oss_server", "perf_telemetry"]
+base = ["audio", "native_viewer", "map_view", "db_local", "perf_telemetry"]
 
 # !!!IMPORTANT!!!
 #
@@ -98,9 +98,9 @@ nasm = ["rerun/nasm"]
 native_viewer = ["rerun/native_viewer"]
 
 ## Enable Rerun DB Local, useful for testing.
-oss_server = ["rerun/oss_server"]
+db_local = ["rerun/db_local"]
 
-## Add support for Lance tables in Rerun DB Local (`oss_server` feature flag).
+## Add support for Lance tables in Rerun DB Local (`db_local` feature flag).
 ## This is opt-in because Lance 10 requires protoc at build time.
 ## Fixed for default Rust builds in Lance 15.0.0-beta.10: <https://github.com/lance-format/lance/issues/3073>.
 lance = ["re_db_local/lance"]

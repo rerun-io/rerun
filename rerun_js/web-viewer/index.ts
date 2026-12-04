@@ -1521,7 +1521,7 @@ export interface WebViewerOptions {
 
   /** The fallback token to use, if any.
    *
-   * The fallback token behaves similarly to the `REDAP_TOKEN` env variable. If set in the
+   * The fallback token behaves similarly to the `RERUN_DB_TOKEN` env variable. If set in the
    * enclosing notebook environment, it should be used to set the fallback token.
    */
   fallbackToken?: string;

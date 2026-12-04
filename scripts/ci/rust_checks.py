@@ -303,7 +303,7 @@ def denied_sdk_deps(results: list[Result]) -> None:
 
         return None
 
-    for features in ["default", "default,auth,oss_server,perf_telemetry,web_viewer"]:
+    for features in ["default", "default,auth,db_local,perf_telemetry,web_viewer"]:
         for target in sdk_dep_targets:
             result = run_cargo(
                 "tree",

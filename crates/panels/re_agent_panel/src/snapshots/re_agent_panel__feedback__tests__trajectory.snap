@@ -13,7 +13,7 @@ expression: "serde_json::to_string_pretty(&trajectory).expect(\"serialize\")"
       "step_id": 1,
       "timestamp": "2027-01-15T08:00:00Z",
       "source": "user",
-      "message": "What redap servers do we have?"
+      "message": "What Rerun DB servers do we have?"
     },
     {
       "step_id": 2,

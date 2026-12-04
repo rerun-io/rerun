@@ -426,7 +426,7 @@ mod tests {
     #[test]
     fn trajectory_snapshot() {
         let mut transcript = Transcript::default();
-        transcript.push_user("What redap servers do we have?".into());
+        transcript.push_user("What Rerun DB servers do we have?".into());
         transcript.apply(SessionUpdate::AgentThoughtChunk(ContentChunk::new(text(
             "The saved state lists them.",
         ))));

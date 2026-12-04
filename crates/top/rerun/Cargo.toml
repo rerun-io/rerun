@@ -117,7 +117,7 @@ native_viewer = [
 ]
 
 ## Enable Rerun DB Local.
-oss_server = ["dep:re_db_local"]
+db_local = ["dep:re_db_local"]
 
 ## Enables integration with `re_perf_telemetry` (OpenTelemetry, Jaeger).
 ##

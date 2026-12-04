@@ -41,7 +41,7 @@ pub use self::connection_client::{
 pub use self::connection_handle::ConnectionHandle;
 pub use self::connection_registry::{
     ClientCredentialsError, ConnectionRegistry, ConnectionRegistryHandle, CredentialSource,
-    Credentials, SourcedCredentials,
+    Credentials, LEGACY_TOKEN_ENV_VAR, SourcedCredentials, TOKEN_ENV_VAR,
 };
 pub use self::dataset_revisions::{DatasetRevisions, dataset_revisions};
 pub use self::grpc::{

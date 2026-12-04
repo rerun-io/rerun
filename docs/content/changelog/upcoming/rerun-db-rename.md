@@ -21,3 +21,8 @@ After:
 ```toml
 re_db_local = "0.45"
 ```
+
+Set your Rerun DB token in `RERUN_DB_TOKEN`.
+The old name `REDAP_TOKEN` still works when `RERUN_DB_TOKEN` is unset.
+
+The cargo feature `oss_server` of the `rerun` and `rerun-cli` crates is renamed to `db_local`.

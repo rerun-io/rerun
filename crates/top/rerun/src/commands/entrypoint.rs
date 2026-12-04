@@ -812,7 +812,7 @@ enum Command {
     Rrd(RrdCommands),
 
     /// Rerun DB Local
-    #[cfg(feature = "oss_server")]
+    #[cfg(feature = "db_local")]
     #[command(name = "server")]
     Server(re_db_local::Args),
 
@@ -984,7 +984,7 @@ where
 
             Command::Rrd(rrd) => rrd.run(),
 
-            #[cfg(feature = "oss_server")]
+            #[cfg(feature = "db_local")]
             Command::Server(server) => tokio_runtime.block_on(server.run_async(build_info)),
 
             Command::Servers(servers) => servers.run(),
@@ -2341,7 +2341,7 @@ fn record_cli_command_analytics(args: &Args, build_info: re_build_info::BuildInf
             ("rrd", Some(subcommand))
         }
 
-        #[cfg(feature = "oss_server")]
+        #[cfg(feature = "db_local")]
         Some(Command::Server(_)) => ("server", None),
 
         Some(Command::Servers(cmd)) => {

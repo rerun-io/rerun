@@ -441,28 +441,35 @@ fn error_ui(
     inline_login_flow: &mut Option<(re_uri::Origin, Box<LoginFlow>)>,
 ) {
     if let Some(conn_err) = err.as_client_credentials_error() {
-        let message = match conn_err {
+        let message: std::borrow::Cow<'static, str> = match conn_err {
             ClientCredentialsError::RefreshError { .. }
             | ClientCredentialsError::UnauthenticatedMissingToken { .. } => {
-                "There was an error refreshing your credentials"
+                "There was an error refreshing your credentials".into()
             }
 
-            ClientCredentialsError::SessionExpired => "Your session has expired",
+            ClientCredentialsError::SessionExpired => "Your session has expired".into(),
 
             ClientCredentialsError::UnauthenticatedBadToken { credentials, .. } => {
                 match credentials.source {
-                    CredentialSource::PerOrigin => "The credentials for this origin are invalid",
-                    CredentialSource::Fallback => "The fallback credentials are invalid",
-                    CredentialSource::EnvVar => {
-                        "The credentials provided via environment variable REDAP_TOKEN are invalid"
+                    CredentialSource::PerOrigin => {
+                        "The credentials for this origin are invalid".into()
                     }
+                    CredentialSource::Fallback => "The fallback credentials are invalid".into(),
+                    CredentialSource::EnvVar => format!(
+                        "The credentials in the {} (or {}) environment variable are invalid",
+                        re_redap_client::TOKEN_ENV_VAR,
+                        re_redap_client::LEGACY_TOKEN_ENV_VAR,
+                    )
+                    .into(),
                 }
             }
 
-            ClientCredentialsError::HostMismatch(_) => "The token is not allowed for this server",
+            ClientCredentialsError::HostMismatch(_) => {
+                "The token is not allowed for this server".into()
+            }
 
             ClientCredentialsError::NotAuthorized => {
-                "This server requires authentication to access its data."
+                "This server requires authentication to access its data.".into()
             }
         };
 
@@ -480,7 +487,7 @@ fn error_ui(
         if show_login {
             Alert::info().show(ui, |ui| {
                 ui.vertical(|ui| {
-                    ui.strong(message);
+                    ui.strong(&*message);
 
                     if let Some(auth) = app_ctx.auth_context {
                         let identity = if let Some(org) = &auth.org_name {
@@ -572,7 +579,7 @@ fn error_ui(
                 });
             });
         } else {
-            warning_with_edit_button(ctx, ui, origin, message, app_ctx.auth_context);
+            warning_with_edit_button(ctx, ui, origin, &message, app_ctx.auth_context);
         }
     } else if matches!(
         &err.kind,

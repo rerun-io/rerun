@@ -186,7 +186,7 @@ class Viewer:
 
         # Get access token from env variable
         credentials = None
-        fallback_token = os.environ.get("REDAP_TOKEN", None)
+        fallback_token = os.environ.get("RERUN_DB_TOKEN") or os.environ.get("REDAP_TOKEN")
         credentials = None
         if fallback_token is None:
             # Get credentials from the SDK and pass the access token to wasm viewer
