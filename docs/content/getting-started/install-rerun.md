@@ -190,6 +190,11 @@ Installing `libxkbcommon-x11-0` also helps on some systems.
 Running with the Wayland window manager sometimes causes Rerun to crash ([#1250](https://github.com/rerun-io/rerun/issues/1250)).
 Try unsetting the Wayland display (`unset WAYLAND_DISPLAY` or `WAYLAND_DISPLAY= `) as a workaround.
 
+To show its icon in the GNOME dock and Alt-Tab, the Viewer creates a hidden `rerun.desktop` entry in `~/.local/share/applications` and an icon in `~/.local/share/icons/hicolor/512x512/apps/rerun.png` (or under `$XDG_DATA_HOME` if set).
+It never overwrites a `rerun.desktop` it did not create itself.
+On the very first launch the dock may show a generic icon for a few seconds before switching; from then on the icon shows immediately.
+Set `RERUN_DESKTOP_ENTRY=0` to disable this, and delete the two files to undo it.
+
 <!--
 Discoverable for scripts/zombie_todos.py:
 TODO(#1250): fix above if ticket is outdated.
