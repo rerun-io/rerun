@@ -93,7 +93,7 @@ deny = [
   { name = "egui_glow", reason = "We use wgpu" },
   { name = "openssl-sys", reason = "We prefer rustls" },
   { name = "openssl", reason = "We prefer rustls" },
-  { name = "protobuf_src", reason = "We don't want to force users to compile protoc" },
+  { name = "protobuf-src", reason = "We don't want to force users to compile protoc" },
   { name = "protoc-prebuilt", reason = "Downloads protoc at build time without checksum verification; we compile protobufs with protox instead" },
 
   # We have to allow egui_kittest since we use it behind a `testing` feature flag, rather than just as a dev-dependency.
