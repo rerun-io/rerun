@@ -261,7 +261,7 @@ For labels on points, boxes, arrows, and lines, see [Text labels](../../../visua
 The same label rules, visibility controls, and limitations apply in 2D and 3D views.
 
 Use an annotation context to connect and label joints in a 3D skeleton.
-See [Keypoints and connections](../../../visualize/customize-views.md#keypoints--keypoint-connections) for the shared 2D and 3D setup.
+See [Keypoints and connections](../archetypes/annotation_context.md) for the shared 2D and 3D setup.
 
 ## Properties
 

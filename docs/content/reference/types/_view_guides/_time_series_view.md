@@ -42,7 +42,16 @@ There is no logarithmic axis yet: plot `log10` of your values instead.
 See [missing features](../../../development/roadmap.md#missing-features).
 
 To set the X (time) axis window, see [Scrolling plots and the time axis](#query-range-and-axis-window).
-To pan and zoom several plots together, see [Link the time axis of several plots](../../../visualize/customize-views.md#link-the-time-axis-of-several-plots).
+
+#### Link the time axis of several plots
+
+To pan and zoom the time axis of several plots together, set `link` on the `TimeAxis` of each view:
+
+snippet: howto/visualization/blueprint_view_options[linked_time_axis]
+
+All views with `link="LinkToGlobal"` share one time axis range.
+This works for `TimeSeriesView` and the `time_view` of `StateTimelineView`.
+The default is `"Independent"`.
 
 #### Error bands and uncertainty
 
@@ -60,7 +69,7 @@ The time series view supports direct manipulation of the visible time range.
 This allows you to create a plot that only shows a fixed window of data.
 
 Visible time ranges also work in 2D and 3D views, for example for trails.
-See [Visible time ranges](../../../visualize/customize-views.md#visible-time-ranges) for the shared settings, [per-entity ranges](../../../visualize/customize-views.md#set-the-time-range-per-entity), and [linked time axes](../../../visualize/customize-views.md#link-the-time-axis-of-several-plots).
+See [Visible time ranges](../../../visualize/customize-views.md#visible-time-ranges) for the shared settings and [per-entity ranges](../../../visualize/customize-views.md#set-the-time-range-per-entity).
 
 Pass a `VisibleTimeRange` to `time_ranges`.
 See [How `VisibleTimeRange` works](../../../visualize/customize-views.md#how-visibletimerange-works) for timelines and boundary types.

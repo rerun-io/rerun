@@ -56,7 +56,7 @@ Some play a supporting role instead:
 |---|---|
 | Placement | [`Transform3D`](../reference/types/archetypes/transform3d.md), [`CoordinateFrame`](../reference/types/archetypes/coordinate_frame.md), [`InstancePoses3D`](../reference/types/archetypes/instance_poses3d.md), [`ViewCoordinates`](../reference/types/archetypes/view_coordinates.md). [`Pinhole`](../reference/types/archetypes/pinhole.md) places data too, and is also drawn as a camera frustum. See [Transforms & Coordinate Frames](transforms.md). |
 | Styling | [`SeriesLines`](../reference/types/archetypes/series_lines.md) and [`SeriesPoints`](../reference/types/archetypes/series_points.md) style the [`Scalars`](../reference/types/archetypes/scalars.md) on the same entity. [`StateConfiguration`](../reference/types/archetypes/state_configuration.md) styles the [`StateChange`](../reference/types/archetypes/state_change.md) on the same entity. |
-| Interpretation | [`AnnotationContext`](../visualize/customize-views.md#annotation-context) holds the labels and colors for class IDs and keypoint IDs. |
+| Interpretation | [`AnnotationContext`](../reference/types/archetypes/annotation_context.md) holds the labels and colors for class IDs and keypoint IDs. |
 | Bookkeeping | [`Clear`](../log/send-data.md#clear-out-data-using-tombstones), [`RecordingInfo`](../manage/properties-and-segments.md), and the [MCAP](../convert/decoders-explained.md) archetypes. |
 
 Most archetypes only affect the entity they are logged to.
@@ -65,7 +65,6 @@ A few also reach the entities below it in the [entity path hierarchy](entity-pat
 - [`Transform3D`](../reference/types/archetypes/transform3d.md) and [`Pinhole`](../reference/types/archetypes/pinhole.md) apply to an entity and its children.
   See [Entity path transforms](transforms.md#entity-path-transforms).
 - [`AnnotationContext`](../reference/types/archetypes/annotation_context.md) applies to an entity and its children, unless a child has its own.
-  See [Affected entities](../visualize/customize-views.md#affected-entities).
 
 ## Choosing an archetype for your data
 

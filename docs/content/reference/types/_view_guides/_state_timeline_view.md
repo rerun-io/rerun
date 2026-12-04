@@ -114,4 +114,4 @@ To add data by dragging a component, see [Remap in the Viewer](../../../visualiz
 ## Related
 
 To pan and zoom with other state timeline or time series views, set `time_view=rrb.TimeAxis(link="LinkToGlobal")`.
-See [Link the time axis of several plots](../../../visualize/customize-views.md#link-the-time-axis-of-several-plots).
+See [Link the time axis of several plots](../views/time_series_view.md#link-the-time-axis-of-several-plots).

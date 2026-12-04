@@ -44,7 +44,7 @@ getting-started/data-in/rust: log/tutorial
 concepts/app-model: getting-started/how-does-rerun-work
 concepts/apps-and-recordings: data-model/recordings
 concepts/logging-and-ingestion/apps-and-recordings: data-model/recordings
-concepts/annotation-context: visualize/customize-views#annotation-context
+concepts/annotation-context: reference/types/archetypes/annotation_context
 concepts/batches: data-model/batches
 concepts/blueprint: visualize/inspect-recordings#recording-layout-and-blueprints
 concepts/blueprints: visualize/inspect-recordings#recording-layout-and-blueprints
@@ -216,7 +216,7 @@ concepts/query-and-transform/oss-server: manage/rerun-db-local
 concepts/query-and-transform/properties-and-segments: manage/properties-and-segments
 concepts/train: train
 concepts/visualization: visualize
-concepts/visualization/annotation-context: visualize/customize-views#annotation-context
+concepts/visualization/annotation-context: reference/types/archetypes/annotation_context
 concepts/visualization/blueprints: visualize/inspect-recordings#recording-layout-and-blueprints
 concepts/visualization/customize-views: visualize/customize-views
 concepts/visualization/entity-queries: visualize/customize-views#entity-path-filter
@@ -325,7 +325,7 @@ viewer/tutorial/navigating-the-viewer: visualize/inspect-recordings#navigate-a-r
 
 # Viewer: blueprints, view concepts, and view types
 viewer/blueprints-and-views: visualize/inspect-recordings#recording-layout-and-blueprints
-viewer/blueprints-and-views/annotation-context: visualize/customize-views#annotation-context
+viewer/blueprints-and-views/annotation-context: reference/types/archetypes/annotation_context
 viewer/blueprints-and-views/blueprints: visualize/inspect-recordings#recording-layout-and-blueprints
 viewer/blueprints-and-views/build-a-blueprint-programmatically: visualize/inspect-recordings#configure-a-recording-layout-from-code
 viewer/blueprints-and-views/component-mappings: visualize/component-mappings
@@ -555,7 +555,7 @@ viewer/performance/limit-ram: visualize/performance#limit-the-viewers-memory-usa
 viewer/performance/missing-data: visualize/performance#some-of-my-data-is-not-shown
 viewer/performance/multiple-viewers: visualize/performance#use-multiple-native-viewers
 viewer/view-concepts: visualize/customize-views
-viewer/view-concepts/annotation-context: visualize/customize-views#annotation-context
+viewer/view-concepts/annotation-context: reference/types/archetypes/annotation_context
 viewer/view-concepts/component-mappings: visualize/component-mappings
 viewer/view-concepts/customize-views: visualize/customize-views
 viewer/view-concepts/entity-path-filter: visualize/customize-views#entity-path-filter

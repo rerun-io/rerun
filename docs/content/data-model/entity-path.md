@@ -58,7 +58,7 @@ Path hierarchy plays an important role in a number of different functions within
 
  * With the [Transform System](transforms.md), a `Transform3D` logged to an entity without explicit `parent_frame`/`child_frame` describes
 the relationship between that entity and its direct parent.
- * When resolving the meaning of [`ClassId`](../reference/types/components/class_id.md) and [`KeypointId`](../reference/types/components/keypoint_id.md) components, Rerun uses the [Annotation Context](../visualize/customize-views.md#annotation-context) from the nearest ancestor in the hierarchy.
+ * When resolving the meaning of [`ClassId`](../reference/types/components/class_id.md) and [`KeypointId`](../reference/types/components/keypoint_id.md) components, Rerun uses the [Annotation Context](../reference/types/archetypes/annotation_context.md) from the nearest ancestor in the hierarchy.
  * When adding data to [Blueprints](../visualize/inspect-recordings.md#blueprint-panel), it is common to add a path and all of its descendants.
 
 ### Entity path filters

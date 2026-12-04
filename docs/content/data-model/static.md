@@ -40,7 +40,7 @@ snippet: concepts/static/log_static
 
 The alternative would be to log that data at the beginning of every relevant timeline, which can be very problematic as the set of timelines might not even be known before runtime.
 
-Similarly, [coordinate systems](transforms.md) or [annotation context](../visualize/customize-views.md#annotation-context) are typically stored as static.
+Similarly, [coordinate systems](transforms.md) or [annotation context](../reference/types/archetypes/annotation_context.md) are typically stored as static.
 
 
 ### Memory savings
