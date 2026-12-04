@@ -6,7 +6,9 @@ use re_chunk::{ComponentIdentifier, TimelineName};
 use re_chunk_store::LatestAtQuery;
 use re_entity_db::{EntityPath, TimeInt};
 use re_sdk_types::blueprint::components::VisualizerInstructionId;
-use re_sdk_types::blueprint::encodings::{ComponentSourceKind, VisualizerComponentMapping};
+use re_sdk_types::blueprint::encodings::{
+    ComponentMappingSource, ComponentSourceKind, VisualizerComponentMapping,
+};
 use re_sdk_types::{
     InvalidComponentIdentifierError,
     blueprint::archetypes::{self as blueprint_archetypes, EntityBehavior},
@@ -17,14 +19,15 @@ use crate::{
     DataResultTree, QueryRange, ViewHighlights, ViewId, ViewSystemIdentifier, ViewerContext,
 };
 
-/// [`VisualizerComponentMapping`] but without the target.
+/// Where the values of a visualizer component come from.
+///
+/// Mirrors [`VisualizerComponentMapping`], without the target.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, re_byte_size::SizeBytes)]
 pub enum VisualizerComponentSource {
     /// See [`ComponentSourceKind::SourceComponent`].
-    SourceComponent {
-        source_component: ComponentIdentifier,
-        selector: String,
-    },
+    ///
+    /// Several source components are combined into one value per row.
+    SourceComponents(vec1::Vec1<SourceComponent>),
 
     /// See [`ComponentSourceKind::Override`].
     Override,
@@ -36,53 +39,153 @@ pub enum VisualizerComponentSource {
     AnnotationContext,
 }
 
-impl VisualizerComponentSource {
-    /// Convert a [`VisualizerComponentMapping`] into a `VisualizerComponentSource`.
-    pub fn from_blueprint_mapping(
-        mapping: &VisualizerComponentMapping,
-    ) -> Result<Self, InvalidComponentIdentifierError> {
-        let VisualizerComponentMapping {
-            target,
-            source_kind,
-            source_component,
-            selector,
-        } = mapping;
+/// A component of the entity that a [`VisualizerComponentSource::SourceComponents`] reads.
+///
+/// Mirrors a [`ComponentMappingSource`] of kind [`ComponentSourceKind::SourceComponent`].
+#[derive(Clone, Debug, PartialEq, Eq, Hash, re_byte_size::SizeBytes)]
+pub struct SourceComponent {
+    pub component: ComponentIdentifier,
 
-        Ok(match source_kind {
-            ComponentSourceKind::SourceComponent => {
-                let source_component = source_component
-                    .as_ref()
-                    .map(|c| c.as_str())
-                    .unwrap_or_else(|| target.as_str());
-                Self::SourceComponent {
-                    source_component: ComponentIdentifier::try_new(source_component)?,
-                    selector: selector.as_ref().map_or(String::new(), |s| s.to_string()),
-                }
-            }
+    /// Selector applied to `component`, empty for none.
+    pub selector: String,
+}
 
-            ComponentSourceKind::Override => Self::Override,
-
-            ComponentSourceKind::Default => Self::Default,
-
-            ComponentSourceKind::AnnotationContext => Self::AnnotationContext,
-        })
+impl SourceComponent {
+    /// Reads `component` of the entity without a selector.
+    pub fn simple_map(component: ComponentIdentifier) -> Self {
+        Self {
+            component,
+            selector: String::new(),
+        }
     }
 
-    pub fn source_kind(&self) -> ComponentSourceKind {
+    /// Returns the [`ComponentMappingSource`] of this source component.
+    fn to_blueprint(&self) -> ComponentMappingSource {
+        ComponentMappingSource::new(
+            ComponentSourceKind::SourceComponent,
+            Some(self.component.as_str()),
+            (!self.selector.is_empty()).then(|| self.selector.clone()),
+        )
+    }
+
+    /// Returns a human-readable description of the source component.
+    pub fn summary(&self) -> String {
+        source_summary(self.component.as_str(), &self.selector)
+    }
+}
+
+impl From<SourceComponent> for VisualizerComponentSource {
+    fn from(source: SourceComponent) -> Self {
+        Self::SourceComponents(vec1::vec1![source])
+    }
+}
+
+/// Why a [`VisualizerComponentMapping`] can't be read.
+#[derive(Debug, thiserror::Error)]
+pub enum InvalidComponentMappingError {
+    #[error(transparent)]
+    InvalidComponentIdentifier(#[from] InvalidComponentIdentifierError),
+
+    #[error("The component mapping for {target:?} has no sources")]
+    NoSources { target: String },
+
+    #[error(
+        "The component mapping for {target:?} has a source of kind {kind}, which must be the only source"
+    )]
+    SourceMustBeOnly {
+        target: String,
+        kind: ComponentSourceKind,
+    },
+}
+
+impl VisualizerComponentSource {
+    /// The number of sources, one for kinds other than [`Self::SourceComponents`].
+    pub fn source_count(&self) -> usize {
         match self {
-            Self::SourceComponent { .. } => ComponentSourceKind::SourceComponent,
-            Self::Override => ComponentSourceKind::Override,
-            Self::Default => ComponentSourceKind::Default,
-            Self::AnnotationContext => ComponentSourceKind::AnnotationContext,
+            Self::SourceComponents(sources) => sources.len(),
+            Self::Override | Self::Default | Self::AnnotationContext => 1,
+        }
+    }
+
+    /// The single source component, if this reads exactly one.
+    pub fn single_source_component(&self) -> Option<&SourceComponent> {
+        match self {
+            Self::SourceComponents(sources) => match sources.as_slice() {
+                [source] => Some(source),
+                _ => None,
+            },
+            Self::Override | Self::Default | Self::AnnotationContext => None,
+        }
+    }
+
+    /// Convert a [`VisualizerComponentMapping`] into a `VisualizerComponentSource`.
+    ///
+    /// Only a list of [`ComponentSourceKind::SourceComponent`] sources may have more than one entry.
+    pub fn from_blueprint_mapping(
+        mapping: &VisualizerComponentMapping,
+    ) -> Result<Self, InvalidComponentMappingError> {
+        let VisualizerComponentMapping { target, sources } = mapping;
+        let target = target.as_str();
+
+        if let [source] = sources.as_slice() {
+            match source.kind {
+                ComponentSourceKind::SourceComponent => {}
+                ComponentSourceKind::Override => return Ok(Self::Override),
+                ComponentSourceKind::Default => return Ok(Self::Default),
+                ComponentSourceKind::AnnotationContext => return Ok(Self::AnnotationContext),
+            }
+        }
+
+        let sources = sources
+            .iter()
+            .map(|source| {
+                let ComponentMappingSource {
+                    kind,
+                    source,
+                    selector,
+                } = source;
+                if *kind != ComponentSourceKind::SourceComponent {
+                    return Err(InvalidComponentMappingError::SourceMustBeOnly {
+                        target: target.to_owned(),
+                        kind: *kind,
+                    });
+                }
+                Ok(SourceComponent {
+                    component: ComponentIdentifier::try_new(
+                        source.as_ref().map_or(target, |s| s.as_str()),
+                    )?,
+                    selector: selector.as_ref().map_or(String::new(), |s| s.to_string()),
+                })
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+
+        let sources = vec1::Vec1::try_from_vec(sources).map_err(|_err| {
+            InvalidComponentMappingError::NoSources {
+                target: target.to_owned(),
+            }
+        })?;
+        Ok(Self::SourceComponents(sources))
+    }
+
+    /// Returns the component map entry of this source for `target`.
+    ///
+    /// [`Self::from_blueprint_mapping`] reads it back.
+    fn to_blueprint_mapping(&self, target: ComponentIdentifier) -> VisualizerComponentMapping {
+        let target = target.as_str();
+        match self {
+            Self::SourceComponents(sources) => VisualizerComponentMapping::new_sources(
+                target,
+                sources.iter().map(SourceComponent::to_blueprint),
+            ),
+            Self::Override => VisualizerComponentMapping::new_override(target),
+            Self::Default => VisualizerComponentMapping::new_default(target),
+            Self::AnnotationContext => VisualizerComponentMapping::new_annotation_context(target),
         }
     }
 
     /// Maps directly from the given source component without a selector.
     pub fn simple_map(source_component: ComponentIdentifier) -> Self {
-        Self::SourceComponent {
-            source_component,
-            selector: String::new(),
-        }
+        SourceComponent::simple_map(source_component).into()
     }
 
     /// The identity mapping for the given target component.
@@ -97,25 +200,28 @@ impl VisualizerComponentSource {
         self == &Self::identity(target)
     }
 
-    /// Returns a human-readable description of the component source.
+    /// Returns a human-readable description of the source.
     pub fn summary(&self) -> String {
         match self {
-            Self::SourceComponent {
-                source_component,
-                selector,
-            } => {
-                if selector.is_empty() {
-                    source_component.as_str().to_owned()
-                } else if selector.starts_with('.') {
-                    format!("{}{}", source_component.as_str(), selector)
-                } else {
-                    format!("{} {}", source_component.as_str(), selector)
-                }
-            }
+            Self::SourceComponents(sources) => sources
+                .iter()
+                .map(SourceComponent::summary)
+                .collect::<Vec<_>>()
+                .join(", "),
             Self::AnnotationContext => "Annotation context".to_owned(),
             Self::Override => "Custom".to_owned(),
             Self::Default => "View default".to_owned(),
         }
+    }
+}
+
+fn source_summary(source: &str, selector: &str) -> String {
+    if selector.is_empty() {
+        source.to_owned()
+    } else if selector.starts_with('.') {
+        format!("{source}{selector}")
+    } else {
+        format!("{source} {selector}")
     }
 }
 
@@ -198,19 +304,17 @@ impl RecommendedMappings {
     pub fn display_name(&self) -> Option<String> {
         self.mandatory_mappings
             .iter()
-            .find_map(|(_target, source)| match source {
-                VisualizerComponentSource::SourceComponent {
-                    source_component,
+            .find_map(|(_target, source)| {
+                let SourceComponent {
+                    component,
                     selector,
-                } => {
-                    let name = source_component.as_str();
-                    let short_name = name
-                        .strip_prefix("rerun.components.")
-                        .or_else(|| name.strip_prefix("rerun."))
-                        .unwrap_or(name);
-                    Some(format!("{short_name}{selector}"))
-                }
-                _ => None,
+                } = source.single_source_component()?;
+                let name = component.as_str();
+                let short_name = name
+                    .strip_prefix("rerun.components.")
+                    .or_else(|| name.strip_prefix("rerun."))
+                    .unwrap_or(name);
+                Some(format!("{short_name}{selector}"))
             })
     }
 
@@ -261,15 +365,15 @@ impl VisualizerInstruction {
         }
     }
 
-    /// Returns the explicitly mapped source component, or the target for other source kinds or no mapping.
+    /// Returns the explicitly mapped source component, or the target for other sources or no
+    /// mapping.
+    ///
     /// Selectors are not included in the returned identifier.
     pub fn source_component(&self, target: ComponentIdentifier) -> ComponentIdentifier {
-        match self.component_mappings.get(&target) {
-            Some(VisualizerComponentSource::SourceComponent {
-                source_component, ..
-            }) => *source_component,
-            _ => target,
-        }
+        self.component_mappings
+            .get(&target)
+            .and_then(VisualizerComponentSource::single_source_component)
+            .map_or(target, |source| source.component)
     }
 
     pub fn override_path_for(
@@ -277,6 +381,14 @@ impl VisualizerInstruction {
         id: &VisualizerInstructionId,
     ) -> EntityPath {
         override_base_path.join(&EntityPath::from_single_string(id.to_string()))
+    }
+
+    /// The component mappings to write to the blueprint.
+    pub fn blueprint_component_map(&self) -> Vec<VisualizerComponentMapping> {
+        self.component_mappings
+            .iter()
+            .map(|(target, source)| source.to_blueprint_mapping(*target))
+            .collect()
     }
 
     /// Writes component mappings and visualizer type to the blueprint store.
@@ -287,43 +399,7 @@ impl VisualizerInstruction {
             )
             // We always have to write the component map because it we may need to clear out old mappings.
             // TODO(andreas): can we avoid writing out needless data here? Often there are no mappings, so we keep writing empty arrays.
-            .with_component_map(self.component_mappings.iter().map(|(target, mapping)| {
-                let target = target.as_str().into();
-
-                match mapping {
-                    VisualizerComponentSource::SourceComponent {
-                        source_component,
-                        selector,
-                    } => VisualizerComponentMapping {
-                        target,
-                        source_kind: ComponentSourceKind::SourceComponent,
-                        source_component: (!source_component.is_empty())
-                            .then(|| source_component.as_str().into()),
-                        selector: (!selector.is_empty()).then(|| selector.as_str().into()),
-                    },
-
-                    VisualizerComponentSource::Override => VisualizerComponentMapping {
-                        target,
-                        source_kind: ComponentSourceKind::Override,
-                        source_component: None,
-                        selector: None,
-                    },
-
-                    VisualizerComponentSource::Default => VisualizerComponentMapping {
-                        target,
-                        source_kind: ComponentSourceKind::Default,
-                        source_component: None,
-                        selector: None,
-                    },
-
-                    VisualizerComponentSource::AnnotationContext => VisualizerComponentMapping {
-                        target,
-                        source_kind: ComponentSourceKind::AnnotationContext,
-                        source_component: None,
-                        selector: None,
-                    },
-                }
-            }));
+            .with_component_map(self.blueprint_component_map());
 
         ctx.save_blueprint_archetype(self.override_path.clone(), &new_visualizer_instruction);
     }
@@ -335,13 +411,12 @@ impl VisualizerInstruction {
         descriptor: &re_sdk_types::ComponentDescriptor,
         new_value: &dyn re_sdk_types::ComponentBatch,
     ) {
-        if self.component_mappings.get(&descriptor.component)
-            != Some(&VisualizerComponentSource::Override)
-        {
+        let override_source = VisualizerComponentSource::Override;
+        if self.component_mappings.get(&descriptor.component) != Some(&override_source) {
             let mut new_instruction = self.clone();
             new_instruction
                 .component_mappings
-                .insert(descriptor.component, VisualizerComponentSource::Override);
+                .insert(descriptor.component, override_source);
             new_instruction.write_instruction_to_blueprint(ctx);
         }
 
@@ -561,5 +636,81 @@ impl<'s> ViewQuery<'s> {
     #[inline]
     pub fn latest_at_query(&self) -> LatestAtQuery {
         LatestAtQuery::new(self.timeline, self.latest_at)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use re_sdk_types::blueprint::encodings::{
+        ComponentMappingSource, ComponentSourceKind, VisualizerComponentMapping,
+    };
+
+    use super::{InvalidComponentMappingError, SourceComponent, VisualizerComponentSource};
+
+    /// Every kind of source gives one component map entry, and reading it gives the same source.
+    /// Several source components keep their order and selectors.
+    #[test]
+    fn sources_round_trip_through_blueprint_mappings() {
+        let target = "target".into();
+        for source in [
+            VisualizerComponentSource::simple_map("s".into()),
+            VisualizerComponentSource::Override,
+            VisualizerComponentSource::Default,
+            VisualizerComponentSource::AnnotationContext,
+            VisualizerComponentSource::SourceComponents(vec1::vec1![
+                SourceComponent::simple_map("x".into()),
+                SourceComponent {
+                    component: "point".into(),
+                    selector: ".y".to_owned(),
+                },
+            ]),
+        ] {
+            let mapping = source.to_blueprint_mapping(target);
+            assert_eq!(
+                VisualizerComponentSource::from_blueprint_mapping(&mapping).unwrap(),
+                source,
+                "{mapping:?}"
+            );
+        }
+    }
+
+    /// A mapping without sources can't be read.
+    /// The error refers to the target of the mapping.
+    #[test]
+    fn mapping_without_sources_is_invalid() {
+        let target = "Points2D:positions";
+        let mapping =
+            VisualizerComponentMapping::new_sources(target, Vec::<ComponentMappingSource>::new());
+
+        let err = VisualizerComponentSource::from_blueprint_mapping(&mapping).unwrap_err();
+        assert!(
+            matches!(&err, InvalidComponentMappingError::NoSources { target: err_target } if err_target == target),
+            "unexpected error: {err:?}"
+        );
+        assert!(err.to_string().contains(target));
+    }
+
+    /// A mapping that lists a source component together with a source of another kind can't be read.
+    #[test]
+    fn mixed_source_kinds_are_invalid() {
+        let mapping = VisualizerComponentMapping::new_sources(
+            "target",
+            [
+                ComponentMappingSource::source_component("x"),
+                ComponentMappingSource::of_kind(ComponentSourceKind::Default),
+            ],
+        );
+
+        let err = VisualizerComponentSource::from_blueprint_mapping(&mapping).unwrap_err();
+        assert!(
+            matches!(
+                &err,
+                InvalidComponentMappingError::SourceMustBeOnly {
+                    kind: ComponentSourceKind::Default,
+                    ..
+                }
+            ),
+            "unexpected error: {err:?}"
+        );
     }
 }

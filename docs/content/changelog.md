@@ -1,5 +1,5 @@
 ---
 title: Changelog
-order: 10
+order: 16
 redirect: changelog/changeset-0-44
 ---

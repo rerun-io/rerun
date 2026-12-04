@@ -6,7 +6,6 @@
 #[rerun::rerun_type]
 #[python(aliases = "encodings.Float64Like")]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct MapZoom {
     /// Zoom level for the map.
     ///

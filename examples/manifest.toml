@@ -21,7 +21,8 @@ examples = [
   "droid_semantic_search",
   "annotation_gradio",
   "rerun_export",
-  "lerobot",
+  "abc_dit_dataloader",
+  "mujoco_policy_eval",
 ]
 
 # These are examples that we explicitly exclude from our website. You can check that all examples are either included
@@ -38,7 +39,7 @@ examples = [
   "custom_view",
   "custom_visualizer",
   "dataframe_query",
-  "query_gcs_auth", # Needs a Rerun Hub dataset backed by GCS and Google credentials
+  "query_gcs_auth", # Needs a Rerun DB dataset backed by GCS and Google credentials
   "dataloader", # Isolated uv project (conflicts with workspace deps via LeRobot), not built by rerun.io
   "dataloader_pooled_batches", # Console-only example with no Viewer output
   "drone_lidar",

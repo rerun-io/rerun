@@ -38,7 +38,8 @@ pub fn execute_systems_for_all_views<'a>(
             match tile {
                 egui_tiles::Tile::Pane(view_id) => {
                     let view = views.get(view_id)?;
-                    let Some(view_state) = view_states.get(store_id, *view_id) else {
+                    let view_class = view.class(ctx.view_class_registry());
+                    let Some(view_state) = view_states.get(store_id, *view_id, view_class) else {
                         re_log::debug_panic!("View state for view {view_id:?} not found. That shouldn't be possible since we just ensured they exist above.");
                         return None;
                     };

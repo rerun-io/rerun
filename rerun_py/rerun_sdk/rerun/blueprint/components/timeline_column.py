@@ -15,11 +15,7 @@ __all__ = ["TimelineColumn", "TimelineColumnBatch"]
 
 
 class TimelineColumn(blueprint_encodings.TimelineColumn, ComponentMixin):
-    """
-    **Component**: A timeline column in a text log table.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Component**: A timeline column in a text log table."""
 
     _BATCH_TYPE = None
     # You can define your own __init__ function as a member of TimelineColumnExt in timeline_column_ext.py

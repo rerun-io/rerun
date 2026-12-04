@@ -8,7 +8,6 @@
 #[rerun(scope = "blueprint")]
 #[rust(derive(Default, Copy, PartialEq))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct ForceStrength {
     pub distance: rerun::encodings::Float64,
 }

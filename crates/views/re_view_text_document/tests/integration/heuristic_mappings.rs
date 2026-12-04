@@ -9,13 +9,15 @@ use re_chunk_store::LatestAtQuery;
 use re_log_types::external::arrow::array::{ArrayRef, StringArray, StructArray};
 use re_log_types::{EntityPath, Timeline, TimelineName};
 use re_sdk_types::archetypes::{TextDocument, TextLog};
-use re_sdk_types::blueprint::encodings::{ComponentSourceKind, VisualizerComponentMapping};
+use re_sdk_types::blueprint::encodings::VisualizerComponentMapping;
 use re_sdk_types::components::Text;
 use re_sdk_types::{ComponentDescriptor, RowId, VisualizableArchetype as _};
 use re_test_context::{TestContext, VisualizerBlueprintContext as _};
 use re_test_viewport::TestContextExt as _;
 use re_view_text_document::TextDocumentView;
-use re_viewer_context::{ViewClass as _, ViewContext, ViewId, VisualizerComponentSource};
+use re_viewer_context::{
+    SourceComponent, ViewClass as _, ViewContext, ViewId, VisualizerComponentSource,
+};
 use re_viewport_blueprint::ViewBlueprint;
 
 const ROS_STRING_MESSAGE_COMPONENT: &str = "std_msgs.msg.String:message";
@@ -53,10 +55,13 @@ fn native_text_sources_take_precedence_over_raw_text() {
         let expected_value = if native.is_some() { "native" } else { "latest" };
         let expected_source = match &native {
             Some(descriptor) => Some(VisualizerComponentSource::simple_map(descriptor.component)),
-            None => Some(VisualizerComponentSource::SourceComponent {
-                source_component: ROS_STRING_MESSAGE_COMPONENT.into(),
-                selector: ".data".into(),
-            }),
+            None => Some(
+                SourceComponent {
+                    component: ROS_STRING_MESSAGE_COMPONENT.into(),
+                    selector: ".data".into(),
+                }
+                .into(),
+            ),
         };
         if let Some(descriptor) = native {
             // `TextLog:text` is a separate component on the same entity, not a descriptor or
@@ -97,12 +102,11 @@ fn persisted_mapping_survives_heuristic_recomputation() {
             &entity,
             view_id,
             [TextDocument::update_fields().visualizer().with_mappings([
-                VisualizerComponentMapping {
-                    target: target.as_str().into(),
-                    source_kind: ComponentSourceKind::SourceComponent,
-                    source_component: Some(ROS_STRING_MESSAGE_COMPONENT.into()),
-                    selector: Some(".alternate".into()),
-                }
+                VisualizerComponentMapping::new_source_component_with_selector(
+                    target.as_str(),
+                    ROS_STRING_MESSAGE_COMPONENT,
+                    ".alternate",
+                )
                 .into(),
             ])],
         );
@@ -112,10 +116,13 @@ fn persisted_mapping_survives_heuristic_recomputation() {
     assert_latest_text(
         &context,
         view_id,
-        Some(VisualizerComponentSource::SourceComponent {
-            source_component: ROS_STRING_MESSAGE_COMPONENT.into(),
-            selector: ".alternate".into(),
-        }),
+        Some(
+            SourceComponent {
+                component: ROS_STRING_MESSAGE_COMPONENT.into(),
+                selector: ".alternate".into(),
+            }
+            .into(),
+        ),
         "explicit",
     );
 }

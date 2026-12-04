@@ -24,7 +24,7 @@ pub async fn dataset_ui_test() {
 
     harness.get_by_label("Add…").click();
     harness.run();
-    harness.get_by_label_contains("Connect to a server").click();
+    harness.get_by_label_contains("Connect to Rerun DB").click();
     harness.run();
 
     snapshot_results.add(harness.try_snapshot("dataset_ui_empty_form"));
@@ -41,11 +41,13 @@ pub async fn dataset_ui_test() {
     harness.get_by_label("No authentication").click();
     harness.run();
 
-    harness.get_by_label("Add").click();
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Connect")
+        .click();
     harness.run_ok();
 
     // Wait for both datasets to appear.
-    harness.step_until("Redap server datasets appear", |harness| {
+    harness.step_until("Rerun DB datasets appear", |harness| {
         harness.query_all_by_label_contains("my_dataset").count() == 2
     });
 

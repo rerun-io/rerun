@@ -83,7 +83,7 @@
 [snippets_ref]
 features = [
   [
-    "Catalog server",
+    "Rerun DB",
     [
       "concepts/how-does-rerun-work/use-catalog",
       "concepts/query-and-transform/catalog_object_model",
@@ -202,7 +202,7 @@ backwards_check = [
   "concepts/chunk_processing_query", # Python-only experimental API; queries in-process, generates no rrd
   "concepts/rrd_format", # Python-only experimental API; output rrd may shift across versions
   "howto/optimize_chunks", # Compacts a video-bearing MCAP; chunk layout may shift across optimizer versions
-  # Catalog server examples don't generate rrds
+  # Rerun DB server examples don't generate rrds
   "concepts/how-does-rerun-work/use-catalog",
   "concepts/query-and-transform/catalog_object_model",
   "concepts/query-and-transform/dataframe_query_example",
@@ -382,6 +382,10 @@ backwards_check = [
   "rust", # Runs indefinitely.
 ]
 "howto/clears" = [
+  "cpp", # Not implemented
+  "rust", # Not implemented
+]
+"howto/combined_component_mapping" = [
   "cpp", # Not implemented
   "rust", # Not implemented
 ]
@@ -661,12 +665,17 @@ backwards_check = [
   "rust",
   "py",
 ]
-"tutorials/dna" = [ # Calls spawn() with non-deterministic RNG output — see tutorials/dna_connect_grpc for a CI-friendly variant
+"tutorials/rerobot" = [ # Needs the live `re`robot page on rerun.com
   "cpp",
   "rust",
   "py",
 ]
-"tutorials/dna_connect_grpc" = [ # Requires a separately-running viewer
+"tutorials/rerobot_start" = [ # Needs the live `re`robot page on rerun.com
+  "cpp",
+  "rust",
+  "py",
+]
+"tutorials/rerobot_connect_grpc" = [ # Requires a separately-running viewer
   "cpp",
   "rust",
   "py",
@@ -793,7 +802,7 @@ quick_start = [ # These examples don't have exactly the same implementation.
   "py",
   "rust",
 ]
-"howto/catalog_tables" = [ # Catalog server examples don't generate rrds
+"howto/catalog_tables" = [ # Rerun DB server examples don't generate rrds
   "cpp",
   "py",
   "rust",
@@ -849,7 +858,7 @@ quick_start = [ # These examples don't have exactly the same implementation.
   "py",
   "rust",
 ]
-"howto/spans" = [ # Catalog server examples don't generate rrds
+"howto/spans" = [ # Rerun DB server examples don't generate rrds
   "cpp",
   "py",
   "rust",

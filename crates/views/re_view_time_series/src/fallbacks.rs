@@ -5,7 +5,7 @@ use re_sdk_types::{
     archetypes::{SeriesLines, SeriesPoints},
     encodings::TimeRangeBoundary,
 };
-use re_viewer_context::{ViewStateExt as _, VisualizerComponentSource};
+use re_viewer_context::{SourceComponent, ViewStateExt as _};
 
 use crate::view_class::{TimeSeriesViewState, add_margin_to_range, make_range_sane};
 
@@ -111,15 +111,14 @@ pub fn register_fallbacks(system_registry: &mut re_viewer_context::ViewSystemReg
                         .visualizer_instructions
                         .iter()
                         .find(|instr| instr.id == id)?;
-                    match instruction.component_mappings.get(&value_component)? {
-                        VisualizerComponentSource::SourceComponent {
-                            source_component,
-                            selector,
-                        } => Some((*source_component, selector.as_str())),
-                        VisualizerComponentSource::Override
-                        | VisualizerComponentSource::Default
-                        | VisualizerComponentSource::AnnotationContext => None,
-                    }
+                    let SourceComponent {
+                        component,
+                        selector,
+                    } = instruction
+                        .component_mappings
+                        .get(&value_component)?
+                        .single_source_component()?;
+                    Some((*component, selector.as_str()))
                 });
 
                 (0..num_series)

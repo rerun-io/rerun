@@ -510,8 +510,9 @@ impl TestContext {
         if !commands.is_empty() {
             self.command_sender
                 .send_system(SystemCommand::TimeControlCommands {
-                    store_id,
+                    store_id: Some(store_id),
                     time_commands: commands,
+                    reply: None,
                 });
         }
     }
@@ -693,8 +694,10 @@ impl TestContext {
             recording_id: self.recording_store_id.clone(),
         };
         let active_time_ctrl = self.time_ctrl.read();
-        let (storage_context, store_context) = store_hub.read_context(&route, &active_time_ctrl);
-        let store_context = store_context
+        store_hub.ensure_active_blueprint_for_route(&route);
+        let storage_context = store_hub.storage_context();
+        let store_context = store_hub
+            .active_store_context(&route, &active_time_ctrl)
             .expect("a `Route::LocalRecording` must always have an active store context");
 
         let visualizable_entities_per_visualizer = store_context
@@ -759,7 +762,7 @@ impl TestContext {
             indicated_entities_per_visualizer: &indicated_entities_per_visualizer,
             query_results: &self.query_results,
             time_ctrl: &self.time_ctrl.read(),
-            blueprint_time_ctrl: &Default::default(),
+            blueprint_time_ctrl: &TimeControl::for_blueprint_playback(),
             blueprint_query: &self.blueprint_query,
         };
 
@@ -885,8 +888,9 @@ impl TestContext {
         if !time_commands.is_empty() {
             self.command_sender
                 .send_system(SystemCommand::TimeControlCommands {
-                    store_id,
+                    store_id: Some(store_id),
                     time_commands,
+                    reply: None,
                 });
         }
     }
@@ -962,7 +966,9 @@ impl TestContext {
                 SystemCommand::TimeControlCommands {
                     store_id,
                     time_commands,
+                    reply: None,
                 } => {
+                    let store_id = store_id.unwrap_or_else(|| self.recording_store_id.clone());
                     self.with_blueprint_ctx(|blueprint_ctx, hub| {
                         let mut time_ctrl = self.time_ctrl.write();
                         let entity_db = hub
@@ -990,6 +996,7 @@ impl TestContext {
                 | SystemCommand::CloseApp(_)
                 | SystemCommand::CloseRecordingOrTable(_)
                 | SystemCommand::AddReceiver { .. }
+                | SystemCommand::TimeControlCommands { reply: Some(_), .. }
                 | SystemCommand::ResetViewer
                 | SystemCommand::SetRoute(_)
                 | SystemCommand::OpenSettings

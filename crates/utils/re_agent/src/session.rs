@@ -2228,7 +2228,8 @@ mod tests {
         assert_eq!(
             text,
             "Codex uses the `rerun` MCP server from `[mcp_servers.rerun]` in your Codex config \
-             instead of the one Rerun provides."
+             instead of the one Rerun provides, so the agent may accidentally drive another viewer than this \
+             one. Remove or rename that entry to fix this."
         );
 
         let failures = session.take_reports().mcp_startup_failures;

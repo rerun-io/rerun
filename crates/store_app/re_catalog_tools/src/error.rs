@@ -157,7 +157,7 @@ pub enum CatalogToolError {
     },
 
     #[error(
-        "This catalog server does not accept uploads. If it can read the file from storage, e.g. \
+        "This Rerun DB server does not accept uploads. If it can read the file from storage, e.g. \
          S3, use `catalog_register_recordings` with its URL."
     )]
     UploadsUnsupported,

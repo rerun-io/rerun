@@ -1602,7 +1602,7 @@ impl RawRrdManifest {
         Self::COLUMN_CHUNK_KEY.name,
     ];
 
-    /// These fields might be returned by some implementations (such as Rerun Hub) that do not
+    /// These fields might be returned by some implementations (such as Rerun DB) that do not
     /// support fetching chunks with only a set of chunk-keys.
     /// We generally want to ignore them during tests and sanity checking, and just blindly forward
     /// them as-is otherwise.

@@ -7,7 +7,6 @@
 #[rerun::rerun_type]
 #[docs(keywords = "text, log, severity, logging")]
 #[rerun(view_identifier = "TextLog")]
-#[rerun(state = "unstable")]
 pub struct TextLogView {
     /// The columns to display in the view.
     pub columns: rerun::blueprint::archetypes::TextLogColumns,

@@ -4,8 +4,8 @@ use re_chunk_store::ChunkTrackingMode;
 use re_data_ui::ComponentUiOptions;
 use re_entity_db::InstancePath;
 use re_query::{ComponentState, LatestAllComponentResults};
+use re_sdk_types::ComponentIdentifier;
 use re_sdk_types::blueprint::components::ViewDensity;
-use re_sdk_types::{ComponentDescriptor, ComponentIdentifier};
 use re_ui::{UiExt as _, list_item};
 use re_viewer_context::{StoreViewContext, UiLayout};
 
@@ -30,24 +30,26 @@ pub fn component_list_ui(
         return;
     };
 
-    let by_archetype = re_data_ui::sorted_component_list_by_archetype_for_ui(
+    let rows = re_data_ui::sorted_component_list_by_archetype_for_ui(
         ctx.app_ctx.reflection,
-        available.iter().filter_map(|&component| {
-            store
-                .schema()
-                .entity_component_descriptor(entity_path, component)
-        }),
-    );
-    let rows: Vec<&ComponentDescriptor> = by_archetype
-        .values()
-        .flatten()
-        .filter(|descr| components.is_none_or(|components| components.contains(&descr.component)))
-        .collect();
+        available
+            .iter()
+            .copied()
+            .filter(|id| components.is_none_or(|shown| shown.contains(id)))
+            .filter_map(|component| {
+                store
+                    .schema()
+                    .entity_component_descriptor(entity_path, component)
+            }),
+    )
+    .into_values()
+    .flatten()
+    .collect_vec();
     let query_results = engine.cache().latest_all(
-        ChunkTrackingMode::ReportTransient,
+        ChunkTrackingMode::Report,
         &ctx.query(),
         entity_path,
-        available.iter().copied(),
+        rows.iter().map(|row| row.component),
     );
     let can_fetch = ctx.db.can_fetch_chunks_from_redap();
     let sole_row = rows.len() == 1;
@@ -101,16 +103,13 @@ pub fn component_list_ui(
                         continue;
                     }
                 };
-                let siblings = by_archetype.get(&archetype).map_or(&[][..], Vec::as_slice);
                 re_data_ui::component_ui(
                     ctx,
                     ui,
                     UiLayout::SelectionPanel,
                     instance_path,
-                    siblings,
                     row,
                     hits,
-                    &query_results,
                     ComponentUiOptions {
                         expandable: has_inner_structure(row.component, hits),
                         default_open: sole_row,
@@ -132,7 +131,7 @@ pub fn component_list_ui(
         }
     });
     if query_results.any_missing_chunks() && can_fetch {
-        ui.loading_indicator("Fetching chunks from redap");
+        ui.loading_indicator("Fetching chunks from Rerun DB");
     }
 }
 

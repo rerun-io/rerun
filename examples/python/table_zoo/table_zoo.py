@@ -360,7 +360,7 @@ def main() -> int:
     args = parser.parse_args()
 
     if args.register_to_server:
-        # Default port for catalog server if not specified
+        # Default port for Rerun DB server if not specified
         port = args.port if args.port is not None else 51234
         try:
             _run_register_mode(args.host, port, args.cache_dir or default_cache_dir)

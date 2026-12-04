@@ -141,6 +141,10 @@ fn environment_variables_and_examples() -> String {
 
 const DEFAULT_VIEWER_SERVER_PORT: u16 = 9876;
 
+/// Diagnostic for callers still using the retired MCP subcommand.
+#[cfg(feature = "native_viewer")]
+const VIEWER_MCP_MIGRATION: &str = "`rerun viewer-mcp` has moved to `rerun mcp`";
+
 /// Port argument that accepts either a port number or `auto`.
 ///
 /// `auto` will use the default port, but find a free one if it's already in use.
@@ -213,7 +217,7 @@ struct Args {
     /// `rerun --asset mesh.rrd robot.rrd other.rrd --asset urdf.rrd` registers both assets with
     /// the datasets of both recordings.
     ///
-    /// See <https://www.rerun.io/docs/catalog/catalog-object-model#assets>
+    /// See <https://www.rerun.io/docs/manage/catalog-object-model#assets>
     ///
     /// The files are then loaded through the Viewer catalog, which turns on the
     /// "Load files via Viewer catalog" setting if it is off.
@@ -363,7 +367,7 @@ When persisted, the state will be stored at the following locations:
 - A path to a Rerun .rrd recording
 - A path to a Rerun .rbl blueprint
 - An HTTP(S) URL to an .rrd or .rbl file to load
-- A path to an image or mesh, or any other file that Rerun can load (see https://www.rerun.io/docs/ingest/importers/overview)
+- A path to an image or mesh, or any other file that Rerun can load (see https://www.rerun.io/docs/convert/open-any-file#importers)
 
 If no arguments are given, a server will be hosted which a Rerun SDK can connect to.")]
     url_or_paths: Vec<String>,
@@ -663,7 +667,7 @@ impl Args {
             // > - A path to a Rerun .rrd recording
             // > - A path to a Rerun .rbl blueprint
             // > - An HTTP(S) URL to an .rrd or .rbl file to load
-            // > - A path to an image or mesh, or any other file that Rerun can load (see https://www.rerun.io/docs/ingest/importers/overview)
+            // > - A path to an image or mesh, or any other file that Rerun can load (see https://www.rerun.io/docs/convert/open-any-file#importers)
             // >
             // > If no arguments are given, a server will be hosted which a Rerun SDK can connect to.
             // """
@@ -758,14 +762,14 @@ enum Command {
     #[command(subcommand)]
     Analytics(AnalyticsCommands),
 
-    /// Log in to Rerun Hub and manage access tokens.
+    /// Log in to Rerun DB and manage access tokens.
     #[cfg(feature = "auth")]
     #[command(subcommand)]
     Auth(AuthCommands),
 
     /// Download recordings and save them as .rrd files.
     ///
-    /// Supports downloading from Rerun Hub as well as any other supported URI.
+    /// Supports downloading from Rerun DB as well as any other supported URI.
     Download(DownloadCommand),
 
     /// Dump a puffin profiler recording (`.puffin` file) as JSON.
@@ -790,7 +794,7 @@ enum Command {
     /// `codex mcp add rerun -- rerun mcp`, or add an `mcp.json` entry with
     /// `"command": "rerun"` and `"args": ["mcp"]`.
     ///
-    /// See <https://rerun.io/docs/viewer/extend/mcp> for details.
+    /// See <https://rerun.io/docs/agents/mcp> for details.
     #[cfg(feature = "native_viewer")]
     #[command(name = "mcp")]
     Mcp(McpCommand),
@@ -807,14 +811,22 @@ enum Command {
     #[command(subcommand)]
     Rrd(RrdCommands),
 
-    /// Local Rerun catalog server
-    #[cfg(feature = "oss_server")]
+    /// Rerun DB Local
+    #[cfg(feature = "db_local")]
     #[command(name = "server")]
-    Server(re_server::Args),
+    Server(re_db_local::Args),
 
-    /// Manage the catalog servers that the Viewer, the CLI, and `rerun mcp` remember.
+    /// Manage the Rerun DB servers that the Viewer, the CLI, and `rerun mcp` remember.
     #[command(subcommand)]
     Servers(ServersCommands),
+
+    /// Catch stale MCP launch commands that would otherwise be parsed as data sources.
+    #[cfg(feature = "native_viewer")]
+    #[command(about = VIEWER_MCP_MIGRATION, hide = true)]
+    ViewerMcp {
+        #[arg(hide = true, trailing_var_arg = true, allow_hyphen_values = true)]
+        _args: Vec<std::ffi::OsString>,
+    },
 }
 
 /// Run the Rerun application and return an exit code.
@@ -861,6 +873,8 @@ where
     I: IntoIterator<Item = T>,
     T: Into<std::ffi::OsString> + Clone,
 {
+    re_tls::install_default_crypto_provider();
+
     if cfg!(feature = "analytics") {
         re_analytics::enable_in_this_process();
     }
@@ -970,10 +984,13 @@ where
 
             Command::Rrd(rrd) => rrd.run(),
 
-            #[cfg(feature = "oss_server")]
+            #[cfg(feature = "db_local")]
             Command::Server(server) => tokio_runtime.block_on(server.run_async(build_info)),
 
             Command::Servers(servers) => servers.run(),
+
+            #[cfg(feature = "native_viewer")]
+            Command::ViewerMcp { .. } => anyhow::bail!(VIEWER_MCP_MIGRATION),
         }
     } else {
         #[cfg(all(not(target_arch = "wasm32"), feature = "perf_telemetry"))]
@@ -2324,7 +2341,7 @@ fn record_cli_command_analytics(args: &Args, build_info: re_build_info::BuildInf
             ("rrd", Some(subcommand))
         }
 
-        #[cfg(feature = "oss_server")]
+        #[cfg(feature = "db_local")]
         Some(Command::Server(_)) => ("server", None),
 
         Some(Command::Servers(cmd)) => {
@@ -2335,6 +2352,9 @@ fn record_cli_command_analytics(args: &Args, build_info: re_build_info::BuildInf
             };
             ("servers", Some(subcommand))
         }
+
+        #[cfg(feature = "native_viewer")]
+        Some(Command::ViewerMcp { .. }) => ("viewer-mcp", None),
 
         None => ("viewer", None),
     };
@@ -2485,6 +2505,32 @@ mod tests {
     use super::*;
 
     use clap::Parser as _;
+
+    #[test]
+    fn retired_viewer_mcp_is_a_subcommand() {
+        for cli_args in [
+            &["rerun", "viewer-mcp"][..],
+            &[
+                "rerun",
+                "--detach-process",
+                "viewer-mcp",
+                "--from-agent-panel",
+            ],
+        ] {
+            let args = Args::try_parse_from(cli_args).expect("retired subcommand");
+            assert!(matches!(args.command, Some(Command::ViewerMcp { .. })));
+            assert!(!should_relaunch_detached(&args));
+        }
+    }
+
+    #[test]
+    fn viewer_mcp_is_a_path_after_end_of_options() {
+        let args =
+            Args::try_parse_from(["rerun", "--", "viewer-mcp"]).expect("explicit viewer path");
+
+        assert!(args.command.is_none());
+        assert_eq!(args.url_or_paths, ["viewer-mcp"]);
+    }
 
     #[test]
     fn detach_relaunches_a_native_viewer_exactly_once() {

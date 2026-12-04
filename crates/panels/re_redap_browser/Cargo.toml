@@ -1,6 +1,6 @@
 [package]
 authors.workspace = true
-description = "The UI and communication to implement the in-viewer redap server browser."
+description = "The UI and communication to implement the in-viewer Rerun DB browser."
 edition.workspace = true
 homepage.workspace = true
 license.workspace = true

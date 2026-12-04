@@ -15,11 +15,7 @@ __all__ = ["ActiveTab", "ActiveTabBatch"]
 
 
 class ActiveTab(encodings.EntityPath, ComponentMixin):
-    """
-    **Component**: The active tab in a tabbed container.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Component**: The active tab in a tabbed container."""
 
     _BATCH_TYPE = None
     # You can define your own __init__ function as a member of ActiveTabExt in active_tab_ext.py

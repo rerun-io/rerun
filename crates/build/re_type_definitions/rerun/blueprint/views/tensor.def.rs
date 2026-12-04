@@ -7,7 +7,6 @@
 #[rerun::rerun_type]
 #[docs(keywords = "tensor, array, multidimensional, slice")]
 #[rerun(view_identifier = "Tensor")]
-#[rerun(state = "unstable")]
 pub struct TensorView {
     /// How to select the slice of the tensor to show.
     pub slice_selection: rerun::blueprint::archetypes::TensorSliceSelection,

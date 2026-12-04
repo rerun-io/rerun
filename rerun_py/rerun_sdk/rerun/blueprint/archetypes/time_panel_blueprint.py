@@ -24,11 +24,7 @@ __all__ = ["TimePanelBlueprint"]
 
 @define(str=False, repr=False, init=False)
 class TimePanelBlueprint(Archetype):
-    """
-    **Archetype**: Time panel specific state.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Archetype**: Time panel specific state."""
 
     NAME: ClassVar[str] = "rerun.blueprint.archetypes.TimePanelBlueprint"
 

@@ -1,4 +1,4 @@
-//! [`KnownServers`]: the catalog servers the user has added, shared by every Rerun program on this
+//! [`KnownServers`]: the Rerun DB servers the user has added, shared by every Rerun program on this
 //! machine.
 
 use std::io::Write as _;
@@ -16,34 +16,34 @@ const LOCK_TIMEOUT: Duration = Duration::from_secs(2);
 /// How often a waiting change checks the lock again.
 const LOCK_RETRY_INTERVAL: Duration = Duration::from_millis(10);
 
-/// Why the list of known catalog servers could not be read or written.
+/// Why the list of known Rerun DB servers could not be read or written.
 #[derive(Debug, thiserror::Error)]
 pub enum KnownServersError {
-    #[error("Failed to read the catalog server list: {source}. Path: {path:?}")]
+    #[error("Failed to read the Rerun DB server list: {source}. Path: {path:?}")]
     Read {
         source: std::io::Error,
         path: PathBuf,
     },
 
     #[error(
-        "The catalog server list is not valid JSON; fix or delete it: {source}. Path: {path:?}"
+        "The Rerun DB server list is not valid JSON; fix or delete it: {source}. Path: {path:?}"
     )]
     Parse {
         source: serde_json::Error,
         path: PathBuf,
     },
 
-    #[error("Failed to encode the catalog server list: {source}")]
+    #[error("Failed to encode the Rerun DB server list: {source}")]
     Encode { source: serde_json::Error },
 
-    #[error("Failed to write the catalog server list: {source}. Path: {path:?}")]
+    #[error("Failed to write the Rerun DB server list: {source}. Path: {path:?}")]
     Write {
         source: std::io::Error,
         path: PathBuf,
     },
 
     #[error(
-        "Another program has been changing the catalog server list for over {} s. Path: {path:?}",
+        "Another program has been changing the Rerun DB server list for over {} s. Path: {path:?}",
         waited.as_secs()
     )]
     Locked { path: PathBuf, waited: Duration },
@@ -84,7 +84,7 @@ impl ServerEntry {
     }
 }
 
-/// The catalog servers the user has added, in a file that the viewer, the `rerun` CLI, and
+/// The Rerun DB servers the user has added, in a file that the viewer, the `rerun` CLI, and
 /// `rerun mcp` all read and update, so a server added in one is known to the others.
 ///
 /// Changes take a file lock and re-read the file first, so programs that change the list at the
@@ -126,7 +126,7 @@ impl KnownServers {
                 let origin = entry.origin();
                 if origin.is_none() {
                     re_log::warn_once!(
-                        "Skipping the catalog server {:?} in {:?}: not a valid URL",
+                        "Skipping the Rerun DB server {:?} in {:?}: not a valid URL",
                         entry.url,
                         self.path
                     );
@@ -340,7 +340,7 @@ mod tests {
         assert_eq!(
             err.to_string(),
             format!(
-                "The catalog server list is not valid JSON; fix or delete it: expected ident at \
+                "The Rerun DB server list is not valid JSON; fix or delete it: expected ident at \
                  line 1 column 2. Path: {path:?}"
             )
         );

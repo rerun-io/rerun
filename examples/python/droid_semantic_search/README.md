@@ -2,7 +2,7 @@
 title = "DROID semantic frame search"
 steps = ["prepare"]
 description = "Find moments in robot demonstrations by describing them in plain language. Embeddings flow from a Rerun dataset into a vector store and deep-link back into the viewer."
-tags = ["Robotics", "Semantic search", "Embeddings", "SigLIP", "LanceDB", "Qdrant", "Rerun Hub"]
+tags = ["Robotics", "Semantic search", "Embeddings", "SigLIP", "LanceDB", "Qdrant", "Rerun DB"]
 thumbnail = "https://static.rerun.io/droid_semantic_search_thumbnail/4d94cdc2c4edfac809555b7fa8f061fb9bc589a8/768w.png"
 thumbnail_dimensions = [768, 576]
 include_in_manifest = true
@@ -73,7 +73,7 @@ Then either `source .venv/bin/activate` or prefix subsequent commands with `uv r
 
 ### 2. Start a local Rerun server
 
-This example reads data from a local open-source Rerun catalog server.
+This example reads data from Rerun DB Local.
 In a separate terminal, start one:
 
 ```bash
@@ -99,7 +99,7 @@ By default it auto-selects the source:
 Useful flags:
 
 - `--source bundled|huggingface` to force a source (default `auto`).
-- `--num-episodes N` to register more (or fewer) episodes; `0` for all (the full Hub dataset is ~3.3 GB).
+- `--num-episodes N` to register more (or fewer) episodes; `0` for all (the full dataset is ~3.3 GB).
 - `--dataset-name` to register under a different name (pass the same name to `ingest.py`/`search.py`).
 - `--no-optimize` to register episodes as-is without subsequently running `ingest.py`.
 - `--catalog-url ""` to skip registration.

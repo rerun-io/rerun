@@ -42,6 +42,8 @@ pub async fn channel(origin: Origin) -> ApiResult<PoolChannel> {
 
     use tonic::transport::Endpoint;
 
+    re_tls::install_default_crypto_provider();
+
     let http_url = origin.as_url();
 
     let tls_config = if let Ok(cert_path) = std::env::var("RERUN_REDAP_LOCAL_CERT_PATH") {
@@ -847,7 +849,7 @@ fn warn_blueprint_skipped(
     );
 }
 
-/// Create a log channel for streaming a blueprint from a catalog server.
+/// Create a log channel for streaming a blueprint from a Rerun DB server.
 pub fn blueprint_log_channel(
     origin: re_uri::Origin,
     blueprint_dataset: EntryId,
@@ -972,7 +974,7 @@ async fn stream_blueprint_segment_then_send(
     Ok(())
 }
 
-/// Stream a recording segment from a catalog server, including its registered default blueprint.
+/// Stream a recording segment from a Rerun DB server, including its registered default blueprint.
 ///
 /// If the dataset has a default blueprint, this first streams that `.rbl` segment and emits a
 /// [`LogMsg::BlueprintActivationCommand`] with `make_default = true` for the recording's

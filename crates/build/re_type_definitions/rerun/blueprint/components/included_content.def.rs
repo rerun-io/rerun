@@ -5,7 +5,6 @@
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
 #[rust(derive(Default))]
-#[rerun(state = "unstable")]
 pub struct IncludedContent {
     /// List of the contents by [`rerun::encodings::EntityPath`].
     ///

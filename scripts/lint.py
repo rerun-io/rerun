@@ -66,7 +66,14 @@ deprecated_rerun_data_platform = re.compile(r"\bRerun\s+Data\s+Platform\b", re.I
 deprecated_data_platform = re.compile(r"\bData\s+Platform\b", re.IGNORECASE)
 deprecated_cloud_instance = re.compile(r"\byour\s+cloud\s+instances?\b", re.IGNORECASE)
 deprecated_dataplatform = re.compile(r"(?<![/\[,])dataplatform(?![/\],])", re.IGNORECASE)
-rerun_hub = re.compile(r"\bRerun\s+Hub\b", re.IGNORECASE)
+deprecated_rerun_hub = re.compile(r"\bRerun[\s-]+Hub\b", re.IGNORECASE)
+# The Hugging Face Hub and Docker Hub are still called "Hub".
+deprecated_bare_hub = re.compile(r"(?<!Face )(?<!HF )(?<!Docker )(?<![-_./:])\bHub\b")
+deprecated_oss_server = re.compile(
+    r"\b(?:OSS|open[\s-]+source)(?:\s+(?:Rerun|ReDaP|catalog))*\s+servers?\b", re.IGNORECASE
+)
+deprecated_catalog_server = re.compile(r"\bcatalog[\s-]+servers?\b", re.IGNORECASE)
+rerun_db = re.compile(r"\bRerun[\s-]*DB\b(?:[\s-]+local\b)?", re.IGNORECASE)
 recording_stream_app_id = re.compile(r'(RecordingStreamBuilder::new|\.init|RecordingStream)\(\s*"([^"]*)')
 script_setup_app_id = re.compile(r'(rr.script_setup)\(\s*args,\s*"(\w*)')
 
@@ -228,6 +235,17 @@ def docs_page_frontmatter(content: str) -> dict[str, Any]:
 
 
 @cache
+def nav_label_sections() -> frozenset[str]:
+    """The top-level folders of `docs/content/` whose section page has `nav_label: true`."""
+    content_dir = Path(__file__).resolve().parent.parent / "docs" / "content"
+    return frozenset(
+        page.stem
+        for page in content_dir.glob("*.md")
+        if docs_page_frontmatter(page.read_text(encoding="utf-8")).get("nav_label") is True
+    )
+
+
+@cache
 def documented_frontmatter_keys() -> frozenset[str]:
     """The frontmatter keys listed in the first YAML block of the "Frontmatter" section of `docs/README.md`."""
     readme = (Path(__file__).resolve().parent.parent / "docs" / "README.md").read_text(encoding="utf-8")
@@ -269,7 +287,7 @@ def lint_docs_page(filepath: str, content: str) -> list[tuple[int, str]]:
         return []
     if "docs/content/changelog/changeset-" in filepath or "docs/content/reference/migration/" in filepath:
         return []  # History: it keeps the links and wording of its time.
-    if "docs/content/reference/types/" in filepath:
+    if "docs/content/reference/types/" in filepath and "/_view_guides/" not in filepath:
         return []  # Generated from the type definitions, whose docs also become the SDKs' docstrings.
 
     errors = []
@@ -277,6 +295,21 @@ def lint_docs_page(filepath: str, content: str) -> list[tuple[int, str]]:
     frontmatter = docs_page_frontmatter(content)
     if frontmatter.get("hidden") is True and "redirect" in frontmatter:
         errors.append((0, "A hidden redirect page: move the redirect to `docs/content/_redirects.yaml` instead"))
+    if frontmatter.get("nav_label") is True:
+        if "/" in filepath.split("docs/content/", 1)[1]:
+            errors.append((0, "Only a top-level page of `docs/content/` can be a `nav_label` section"))
+        if content[content.find("\n---", 4) + len("\n---") :].strip():
+            errors.append((
+                0,
+                "A `nav_label` page must have no body: the site sends its URL to its first page, so move the text there",
+            ))
+
+    section, *rest = filepath.split("docs/content/", 1)[1].split("/")
+    if len(rest) > 1 and section in nav_label_sections():
+        errors.append((
+            0,
+            f"Put this page directly in `docs/content/{section}/`: the sidebar shows only a section and its pages",
+        ))
 
     is_upcoming_changelog = "docs/content/changelog/upcoming/" in filepath
 
@@ -497,11 +530,12 @@ def lint_line(
             )
 
     # Deprecated brand names. Replacement is context-dependent:
-    #   - 'Rerun Hub'      → commercial managed offering
-    #   - 'catalog server' → generic OSS or managed
+    #   - 'Rerun DB'        - any server that implements the Rerun DB API
+    #   - 'hosted Rerun DB' - only the commercial managed offering
+    #   - 'Rerun DB Local'  - the open-source server (`rerun server`), part of the Rerun SDK
     #   - or rephrase to avoid naming the product
     # Matched case-insensitively so that lowercase variants (e.g. 'rerun cloud') are also caught.
-    deprecated_msg = "is a deprecated name. Use 'Rerun Hub' (commercial), 'catalog server' (generic), or rephrase."
+    deprecated_msg = "is a deprecated name. Use 'Rerun DB', 'hosted Rerun DB', 'Rerun DB Local', or rephrase."
     if deprecated_rerun_cloud.search(line):
         return f"'Rerun Cloud' {deprecated_msg}"
     if deprecated_rerun_base.search(line):
@@ -522,10 +556,20 @@ def lint_line(
     if is_in_oss_rerun_repo and deprecated_dataplatform.search(line):
         return f"'dataplatform' {deprecated_msg}"
 
-    # Enforce 'Rerun Hub' capitalization: flag any case variant that isn't exactly 'Rerun Hub'.
-    for m in rerun_hub.finditer(line):
-        if m.group(0) != "Rerun Hub":
-            return "'Rerun Hub' must be properly capitalized."
+    prose = url_pattern.sub("", line)
+    if deprecated_rerun_hub.search(prose):
+        return f"'Rerun Hub' {deprecated_msg}"
+    if deprecated_bare_hub.search(prose):
+        return "'Hub' is a deprecated name. Use 'Rerun DB', or 'Hugging Face Hub' for the model and dataset hub."
+    if m := deprecated_oss_server.search(prose):
+        return f"'{m.group(0)}' {deprecated_msg}"
+    if m := deprecated_catalog_server.search(prose):
+        return f"'{m.group(0)}' {deprecated_msg}"
+
+    for m in rerun_db.finditer(prose):
+        is_slug = m.group(0) in ("rerun-db", "rerun-db-local")
+        if not is_slug and m.group(0) not in ("Rerun DB", "Rerun DB Local"):
+            return f"Write 'Rerun DB' or 'Rerun DB Local', not '{m.group(0)}'."
 
     return None
 
@@ -571,9 +615,18 @@ def test_lint_line() -> None:
         'override-dependencies = ["rerun-sdk[dataplatform]"]',
         'extras = ["dataplatform,extra"]',
         # New approved names.
-        "Connect to Rerun Hub for hosted catalogs.",
-        "Spin up a catalog server locally.",
-        "We use the catalog server in production.",
+        "Connect to Rerun DB for hosted catalogs.",
+        "Run Rerun DB Local with `rerun server`.",
+        "See [Rerun DB](catalog/rerun-db.md) and [Rerun DB Local](catalog/rerun-db-local.md).",
+        "Download it from the Hugging Face Hub.",
+        "Download it from the HuggingFace Hub.",
+        "Pull the image from Docker Hub.",
+        "See https://example.com/Rerun-Hub-Notes for more.",
+        "Use `hub_rrd_manifest.rs` and `min_hub_version`.",
+        "The `OSS-server` label.",
+        "Connect to a Rerun DB server.",
+        "This only works on hosted Rerun DB.",
+        "Call `catalog_server_url()` first.",
         # Spaced em dash is the convention.
         "Use a spaced em dash (` — `) for parenthetical breaks.",
         "foo — bar — baz",
@@ -625,7 +678,7 @@ def test_lint_line() -> None:
         'rr.log("/", rr.TextLog("Logging things..."))',
         'logging.info("Detection finished...")',
         "I accidentally wrote the same same word twice",
-        # Deprecated brand names — must use 'Rerun Hub' or 'catalog server' instead.
+        # Deprecated brand names — must use 'Rerun DB' or 'Rerun DB Local' instead.
         # Matched case-insensitively, so lowercase variants must also error.
         "The dataplatform is powerful",
         "Using dataplatform for analytics",
@@ -642,11 +695,28 @@ def test_lint_line() -> None:
         "Rerun Base is the new commercial offering.",
         "rerun base is the new commercial offering.",
         "In practice you'll connect to your cloud instance.",
-        # Wrong 'Rerun Hub' capitalization.
-        "Connect to Rerun hub today.",
-        "Use rerun Hub for catalogs.",
-        "Use rerun hub for catalogs.",
-        "USE RERUN HUB FOR CATALOGS.",
+        "Connect to Rerun Hub today.",
+        "Connect to rerun hub today.",
+        "Connect to Rerun-Hub today.",
+        "Connect to your Hub instead.",
+        "Hub-only test",
+        "Start the OSS server.",
+        "Start an open-source server.",
+        "Start an open source catalog server.",
+        "Start the OSS Rerun server.",
+        "Start the OSS ReDaP server.",
+        "Both OSS servers agree.",
+        "Spin up a catalog server locally.",
+        "Both catalog servers agree.",
+        "A catalog-server-backed dataset.",
+        # Wrong 'Rerun DB' spelling.
+        "Connect to RerunDB today.",
+        "Connect to Rerun Db today.",
+        "Connect to Rerun-DB today.",
+        "Connect to Rerun  DB today.",
+        "Run Rerun DB-Local with `rerun server`.",
+        "Connect to rerun db today.",
+        "Run Rerun DB local with `rerun server`.",
         # Unspaced em dash (should be spaced).
         "the layout—are computed",
         "components—the viewer no longer",
@@ -826,8 +896,8 @@ allow_capitalized = [
     # Referring to the Rerun Viewer as just "the Viewer" is fine, but not all mentions of "viewer" are capitalized.
     "Arrow",
     # Referring to the Apache Arrow project as just "Arrow" is fine, but not all mentions of "arrow" are capitalized.
-    "Hub",
-    # Referring to Rerun Hub as just "Hub" is fine, but "hub" as a common noun isn't capitalized.
+    "Local",
+    # As in "Rerun DB Local".
 ]
 
 force_capitalized_as_lower = [word.lower() for word in force_capitalized]
@@ -893,10 +963,12 @@ def test_lint_docs_page() -> None:
     # Absolute links to docs pages.
     assert num_errors("See [views](https://rerun.io/docs/viewer/views).\n") == 1
     assert num_errors("See [views](../viewer/views.md).\n") == 0
-    assert num_errors("```python\nprint('https://rerun.io/docs/viewer')\n```\n") == 0
-    assert num_errors("See https://rerun.io/docs/viewer.\n", filepath="README.md") == 0
-    assert num_errors("See https://rerun.io/docs/viewer.\n", filepath="docs/content/changelog/changeset-0-42.md") == 0
-    assert num_errors("See https://rerun.io/docs/viewer.\n", filepath="docs/content/changelog/upcoming/x.md") == 1
+    assert num_errors("```python\nprint('https://rerun.io/docs/visualize')\n```\n") == 0
+    assert num_errors("See https://rerun.io/docs/visualize.\n", filepath="README.md") == 0
+    assert (
+        num_errors("See https://rerun.io/docs/visualize.\n", filepath="docs/content/changelog/changeset-0-42.md") == 0
+    )
+    assert num_errors("See https://rerun.io/docs/visualize.\n", filepath="docs/content/changelog/upcoming/x.md") == 1
 
     # Links to the Python SDK source.
     url = "https://github.com/rerun-io/rerun/blob/main/rerun_py/rerun_sdk/rerun/urdf.py"
@@ -923,7 +995,7 @@ def test_lint_docs_page() -> None:
     assert lint_docs_page("docs/content/a.md", "<!-- TODO(a) --> TODO(b)\n")[0][0] == 17
 
     # Readers never see HTML comments.
-    assert num_errors("<!-- See https://rerun.io/docs/viewer. -->\n") == 0
+    assert num_errors("<!-- See https://rerun.io/docs/visualize. -->\n") == 0
     assert num_errors("<!--\nSince Rerun 0.28, this works.\n-->\n") == 0
     assert num_errors("TODO(name): add docs link\n", filepath="docs/content/changelog/upcoming/x.md") == 0
     assert num_errors("```html\n<!-- start of embed\n```\nTODO(#1)\n") == 1
@@ -932,6 +1004,15 @@ def test_lint_docs_page() -> None:
     assert num_errors("---\ntitle: Old\nhidden: true\nredirect: viewer/new\n---\n") == 1
     assert num_errors("---\ntitle: Index\nredirect: getting-started\n---\n") == 0
     assert num_errors("---\ntitle: Page\nhidden: true\n---\n") == 0
+
+    # Section labels.
+    assert num_errors("---\ntitle: A\nnav_label: true\n---\n", filepath="docs/content/a.md") == 0
+    assert num_errors("---\ntitle: A\nnav_label: true\n---\n\nIntro.\n", filepath="docs/content/a.md") == 1
+    assert num_errors("---\ntitle: A\nnav_label: true\n---\n") == 1
+    assert num_errors("Text.\n", filepath="docs/content/log/page.md") == 0
+    assert num_errors("Text.\n", filepath="docs/content/log/sub/page.md") == 1
+    assert num_errors("```py\n```\n", filepath="docs/content/reference/types/views/a_view.md") == 0
+    assert num_errors("```py\n```\n", filepath="docs/content/reference/types/_view_guides/_a_view.md") == 1
 
 
 def test_lint_example_app_ids() -> None:

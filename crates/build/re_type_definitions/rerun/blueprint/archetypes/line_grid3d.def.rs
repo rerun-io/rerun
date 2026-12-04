@@ -5,7 +5,6 @@
 #[rerun::rerun_type]
 #[python(aliases = "encodings.BoolLike")]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct LineGrid3D {
     /// Whether the grid is visible.
     ///

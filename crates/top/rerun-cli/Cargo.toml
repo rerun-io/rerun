@@ -26,7 +26,7 @@ targets = ["x86_64-unknown-linux-gnu", "wasm32-unknown-unknown"]
 
 [package.metadata.cargo-shear]
 # Used to forward the optional Lance feature.
-ignored = ["re_server"]
+ignored = ["re_db_local"]
 
 
 [[bin]]
@@ -45,7 +45,7 @@ doc = false
 default = ["web_viewer", "base"]
 
 ## Our base feature set, included in `default` and in `release`, but excludes the web viewer.
-base = ["audio", "native_viewer", "map_view", "oss_server", "perf_telemetry"]
+base = ["audio", "native_viewer", "map_view", "db_local", "perf_telemetry"]
 
 # !!!IMPORTANT!!!
 #
@@ -85,7 +85,7 @@ map_view = ["rerun/map_view"]
 
 ## Support the web view, which shows web pages.
 ##
-## Only the web can show pages so far.
+## Native builds need the `egui_webview/cef` feature to show pages.
 ## The app must create a `re_viewer::WebViewRuntime` early in `main`.
 webview = ["rerun/webview"]
 
@@ -97,13 +97,13 @@ nasm = ["rerun/nasm"]
 ## This adds a lot of extra dependencies, so only enable this feature if you need it!
 native_viewer = ["rerun/native_viewer"]
 
-## Enable the local Rerun catalog server, useful for testing.
-oss_server = ["rerun/oss_server"]
+## Enable Rerun DB Local, useful for testing.
+db_local = ["rerun/db_local"]
 
-## Add support for Lance tables in the local OSS Rerun Server (`oss_server` feature flag).
+## Add support for Lance tables in Rerun DB Local (`db_local` feature flag).
 ## This is opt-in because Lance 10 requires protoc at build time.
 ## Fixed for default Rust builds in Lance 15.0.0-beta.10: <https://github.com/lance-format/lance/issues/3073>.
-lance = ["re_server/lance"]
+lance = ["re_db_local/lance"]
 
 ## Enables integration with `re_perf_telemetry` (OpenTelemetry, Jaeger).
 ##
@@ -135,7 +135,7 @@ rerun = { workspace = true, default-features = false, features = [
   "video",
 ] }
 
-re_server = { workspace = true, optional = true }
+re_db_local = { workspace = true, optional = true }
 
 document-features.workspace = true
 mimalloc.workspace = true

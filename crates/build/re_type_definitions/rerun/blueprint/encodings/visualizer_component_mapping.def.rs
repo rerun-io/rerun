@@ -8,11 +8,12 @@
 #[rerun(state = "stable")]
 #[rust(arrow_opt)]
 pub enum ComponentSourceKind {
-    /// Use an explicit selection defined by `source_component`.
+    /// Use the component of the entity defined by `source`.
     ///
     /// May or may not make use of a selector string.
     ///
     /// Selecting a source component that is not found on the entity is an error.
+    #[default]
     SourceComponent = 1,
 
     /// Use a timeless override value that is defined in the blueprint.
@@ -39,36 +40,31 @@ pub enum ComponentSourceKind {
     AnnotationContext = 4,
 }
 
-/// Associate components of an entity to components of a visualizer.
-/// \py
-/// \py ⚠ TODO(#12600): The API for component mappings is still evolving, so this may change in the future.
+/// One source of a visualizer component mapping.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rust(derive(PartialEq, Eq))]
-#[rerun(state = "unstable")]
-pub struct VisualizerComponentMapping {
-    /// Target component name which is being mapped to.
-    ///
-    /// This represents a "slot" on the visualizer.
-    pub target: rerun::encodings::Utf8,
-
+#[rust(derive(Default, PartialEq, Eq))]
+#[rust(arrow_opt)]
+pub struct ComponentMappingSource {
     /// What kind of source to pick.
-    pub source_kind: rerun::blueprint::encodings::ComponentSourceKind,
+    pub kind: rerun::blueprint::encodings::ComponentSourceKind,
 
-    /// Component selector for mapping.
+    /// The component to read.
     ///
-    /// Defaults to `target` if not specified.
+    /// For a source component it defaults to the `target` of the mapping if not specified.
+    /// The other kinds don't use it.
     // Uses `String` instead of `Utf8` to allow nulls.
-    pub source_component: Option<String>,
+    pub source: Option<String>,
 
-    /// Optional selector string using jq-like syntax to pick a specific field on `source_component`.
+    /// Optional selector string using jq-like syntax to pick a specific field on `source`.
     ///
-    /// Example: ".x" picks a field called "x" from the `source_component` if present.
+    /// Example: ".x" picks a field called "x" from the `source` if present.
     ///
     /// Defaults to empty string if not specified.
+    /// Only sources of the source component kind use it.
     // Uses `String` instead of `Utf8` to allow nulls.
     pub selector: Option<String>,
-    // Motivation for separating `source_component` and `selector`:
+    // Motivation for separating `source` and `selector`:
     // Component names may have dots in them, making parsing hard.
     // Example:
     // * component name: "andreas.position"  (where the selector is empty!)
@@ -76,4 +72,51 @@ pub struct VisualizerComponentMapping {
     //
     // Counter argument:
     // May cause some UI complexity because we have now to make the distinction there on the fly.
+}
+
+/// Associate components of an entity to components of a visualizer.
+/// \py
+/// \py ⚠ TODO(#12600): The API for component mappings is still evolving, so this may change in the future.
+#[rerun::rerun_type]
+#[rerun(scope = "blueprint")]
+#[rust(derive(PartialEq, Eq))]
+pub struct VisualizerComponentMapping {
+    /// Target component name which is being mapped to.
+    ///
+    /// This represents a "slot" on the visualizer.
+    pub target: rerun::encodings::Utf8,
+
+    /// Where the values of the target come from.
+    ///
+    /// With one source, the target reads its values.
+    /// Several sources are combined into one value per instance, with one source per element in element order.
+    /// Only source components can be combined.
+    ///
+    /// When combining sources:
+    ///
+    /// - The target datatype must be a fixed size list with as many elements as there are sources.
+    /// - Each source instance is cast to the element type of the target datatype.
+    /// - The sources must have the same number of instances in each row.
+    /// - The source components must have the same rows, with identical row ids or all static data.
+    /// - A source component that is null or not logged in a row does not have that row.
+    /// - If a selector finds nothing in a row, the target row is null.
+    /// - If any source instance is null, the target instance is null.
+    /// - The elements under a null instance are NaN for float element types and zero for integer element types.
+    ///
+    /// Breaking these rules is an error.
+    ///
+    /// For example, this Python mapping builds 2D positions from two scalar components:
+    ///
+    /// ```python
+    /// from rerun.blueprint.encodings import ComponentMappingSource, ComponentSourceKind, VisualizerComponentMapping
+    ///
+    /// mapping = VisualizerComponentMapping(
+    ///     "Points2D:positions",
+    ///     sources=[
+    ///         ComponentMappingSource(ComponentSourceKind.SourceComponent, source="coordinates:x"),
+    ///         ComponentMappingSource(ComponentSourceKind.SourceComponent, source="coordinates:y"),
+    ///     ],
+    /// )
+    /// ```
+    pub sources: Vec<rerun::blueprint::encodings::ComponentMappingSource>,
 }

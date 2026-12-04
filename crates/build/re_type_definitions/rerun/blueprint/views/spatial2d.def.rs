@@ -7,7 +7,6 @@
 #[rerun::rerun_type]
 #[docs(keywords = "2D, spatial, image, video, points, bounding boxes")]
 #[rerun(view_identifier = "2D")]
-#[rerun(state = "unstable")]
 pub struct Spatial2DView {
     /// Configuration for the background of the view.
     pub background: rerun::blueprint::archetypes::Background,

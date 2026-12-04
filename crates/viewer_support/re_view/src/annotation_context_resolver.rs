@@ -8,7 +8,7 @@
 //! Each target then walks that stream, keeping the latest class and keypoint IDs active while emitting resolved component chunks.
 //!
 //! Latest-at resolution retains only the final emitted row as a static unit chunk, while range resolution collects every emitted row on the query timeline.
-//! Only targets explicitly mapped to [`ComponentSourceKind::AnnotationContext`] are materialized.
+//! Only targets explicitly mapped to [`VisualizerComponentSource::AnnotationContext`] are materialized.
 
 use std::hash::{BuildHasher as _, Hash as _, Hasher as _};
 
@@ -18,9 +18,11 @@ use re_log_types::hash::{HASH_RANDOM_STATE, Hash64};
 use re_chunk_store::external::re_chunk::external::arrow::array::ArrayRef;
 use re_chunk_store::external::re_chunk::{self, RowId, TimeInt, TimelineName};
 use re_sdk_types::FromArrow as _;
-use re_sdk_types::blueprint::encodings::ComponentSourceKind;
 use re_sdk_types::components::{ClassId, Color, KeypointId, Text};
-use re_viewer_context::{AnnotationContextTarget, AnnotationContextTargetKind, typed_fallback_for};
+use re_viewer_context::{
+    AnnotationContextTarget, AnnotationContextTargetKind, VisualizerComponentSource,
+    typed_fallback_for,
+};
 
 use crate::blueprint_resolved_results::{CheckedComponentSource, ComponentSourcesMap};
 use crate::{
@@ -247,10 +249,15 @@ fn annotation_targets_to_resolve<'a>(
     let annotation_targets = annotation_query.targets.iter();
     annotation_targets
         .filter(|target| {
-            matches!(
-                component_sources.get(&target.descriptor().component),
-                Some(source) if source.error().is_none() && source.source().source_kind() == ComponentSourceKind::AnnotationContext
-            )
+            component_sources
+                .get(&target.descriptor().component)
+                .is_some_and(|source| {
+                    source.error().is_none()
+                        && matches!(
+                            source.source(),
+                            VisualizerComponentSource::AnnotationContext
+                        )
+                })
         })
         .collect()
 }

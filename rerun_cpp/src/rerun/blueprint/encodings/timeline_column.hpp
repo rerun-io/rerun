@@ -18,9 +18,6 @@ namespace arrow {
 
 namespace rerun::blueprint::encodings {
     /// **Encoding**: A timeline column in a table.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct TimelineColumn {
         /// Is this column visible?
         ///

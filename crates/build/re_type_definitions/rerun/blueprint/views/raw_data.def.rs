@@ -8,7 +8,6 @@
 #[docs(archetype_agnostic)]
 #[docs(keywords = "raw, message, component, inspect, event, single entity")]
 #[rerun(view_identifier = "RawData")]
-#[rerun(state = "unstable")]
 pub struct RawDataView {
     /// The rows to display.
     pub rows: rerun::blueprint::archetypes::RawDataRows,

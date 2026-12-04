@@ -15,7 +15,7 @@
 //!   connections.
 //! - The egui toolset drives the widgets of the viewer the viewer toolset is connected to,
 //!   through the tools of `egui_inspection_tools`.
-//! - The catalog toolset describes the datasets of a Rerun catalog server through
+//! - The catalog toolset describes the datasets of a Rerun DB server through
 //!   `re_catalog_tools`, with or without a viewer.
 //!
 //! The server is exposed two ways — the standalone `rerun-mcp` binary and the
@@ -23,6 +23,9 @@
 
 mod catalog;
 mod egui;
+#[cfg(any(test, feature = "testing"))]
+#[doc(hidden)]
+pub mod fake_viewer;
 mod toolbox;
 mod viewer;
 
@@ -44,10 +47,11 @@ use url::Url;
 pub use re_agent_tools::CatalogAccess;
 use re_agent_tools::ToolEffect;
 use re_catalog_tools::CatalogTool;
+pub use re_protos::viewer_control::v1alpha1::ViewerId;
 
 use self::catalog::CatalogToolset;
 use self::egui::{EguiToolbox, EguiToolset};
-use self::viewer::ViewerToolset;
+use self::viewer::{Reconnect, ViewerToolset};
 
 /// How long a client may treat the tool list as fresh.
 ///
@@ -90,6 +94,14 @@ pub struct ViewerConfig {
     /// `http://127.0.0.1:9876`.
     pub endpoint: Option<Url>,
 
+    /// The only viewer the server may drive, if it was started for one.
+    ///
+    /// Connecting to a viewer that reports another id fails, so the agent cannot end up driving
+    /// a second viewer that runs on the same machine.
+    /// With [`Self::endpoint`] also set, the `viewer_connect` lists no `endpoint` argument,
+    /// since none is needed (the agent is only allowed to connect to this one viewer).
+    pub viewer_id: Option<ViewerId>,
+
     /// Whether to also offer the egui toolset, which drives the widgets of the connected viewer
     /// over the viewer toolset's connection.
     pub egui: bool,
@@ -99,6 +111,7 @@ impl Default for ViewerConfig {
     fn default() -> Self {
         Self {
             endpoint: None,
+            viewer_id: None,
             egui: true,
         }
     }
@@ -107,7 +120,7 @@ impl Default for ViewerConfig {
 /// How the catalog toolset starts.
 #[derive(Clone, Debug, Default)]
 pub struct CatalogConfig {
-    /// The catalog server the tools act on until the agent calls `catalog_connect`.
+    /// The Rerun DB server the tools act on until the agent calls `catalog_connect`.
     ///
     /// When `None`, the tools act on the catalog of the connected viewer, if it runs on this
     /// machine, until the agent calls `catalog_connect`.
@@ -156,8 +169,12 @@ impl RerunMcpServer {
     fn new(config: Config) -> Result<Self, ServeError> {
         let Config { viewer, catalog } = config;
         let (viewer, egui) = match viewer {
-            Some(ViewerConfig { endpoint, egui }) => {
-                let viewer = Arc::new(ViewerToolset::new(endpoint));
+            Some(ViewerConfig {
+                endpoint,
+                viewer_id,
+                egui,
+            }) => {
+                let viewer = Arc::new(ViewerToolset::new(endpoint, viewer_id));
                 let egui = egui.then(|| {
                     let viewer = Arc::clone(&viewer);
                     Arc::new(EguiToolset::new(Arc::new(move || viewer.ui_transport())))
@@ -171,7 +188,7 @@ impl RerunMcpServer {
                 CatalogToolset::new(origin, access).map(Arc::new)
             })
             .transpose()?;
-        // TODO(RR-4859, RR-4853): remove once the catalog server sends an event for every change.
+        // TODO(RR-4859, RR-4853): remove once the Rerun DB server sends an event for every change.
         if let (Some(viewer), Some(catalog)) = (&viewer, &catalog) {
             let viewer = Arc::clone(viewer);
             catalog.on_catalog_change(move |origin| {
@@ -218,7 +235,7 @@ impl RerunMcpServer {
             .join("\n\n")
     }
 
-    /// Run a catalog tool, first connecting to the connected viewer's catalog server, if the
+    /// Run a catalog tool, first connecting to the connected viewer's Rerun DB server, if the
     /// catalog tools default to it (see [`CatalogToolset::defaults_to_viewer_catalog`]).
     async fn call_catalog(
         &self,
@@ -246,6 +263,17 @@ impl RerunMcpServer {
         catalog.call(request).await
     }
 
+    /// Whether the tool `name` acts on the viewer, so that a call to it should first retry a
+    /// failed viewer connection.
+    fn needs_the_viewer(&self, name: &str) -> bool {
+        match &self.catalog {
+            Some(catalog) if CatalogToolset::owns(name) => {
+                asks_the_viewer_for_its_catalog(name, catalog)
+            }
+            _ => true,
+        }
+    }
+
     /// `name` must be the tool name from the request.
     fn tool_name_for_analytics(&self, name: &str) -> String {
         if self.all_tools().iter().any(|tool| tool.name == name) {
@@ -256,7 +284,7 @@ impl RerunMcpServer {
     }
 }
 
-/// Whether calling the catalog tool `name` first asks the viewer for its catalog server.
+/// Whether calling the catalog tool `name` first asks the viewer for its Rerun DB server.
 ///
 /// Only for tools that act on a catalog: the others must work without a viewer.
 fn asks_the_viewer_for_its_catalog(name: &str, catalog: &CatalogToolset) -> bool {
@@ -334,7 +362,17 @@ impl ServerHandler for RerunMcpServer {
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, McpError> {
         let name = request.name.clone();
-        let result = match (&self.viewer, &self.egui, &self.catalog) {
+        let reconnect = match &self.viewer {
+            Some(viewer) if self.needs_the_viewer(&name) => {
+                viewer.reconnect_before_call(&name).await
+            }
+            _ => Reconnect::default(),
+        };
+        if reconnect.tools_changed {
+            viewer::notify_tool_list_changed(&context.peer).await;
+        }
+
+        let mut result = match (&self.viewer, &self.egui, &self.catalog) {
             (_, _, Some(catalog)) if CatalogToolset::owns(&name) => {
                 self.call_catalog(catalog, request).await
             }
@@ -346,6 +384,14 @@ impl ServerHandler for RerunMcpServer {
             (Some(viewer), _, _) => viewer.call(request, context).await?,
             (None, _, _) => text_error(format!("unknown tool `{name}`")),
         };
+        if let Some(failure) = reconnect.failure
+            && result.is_error == Some(true)
+        {
+            result.content.insert(
+                0,
+                ContentBlock::text(format!("Retried the viewer connection first: {failure}")),
+            );
+        }
 
         let is_error = result.is_error == Some(true);
         re_analytics::record(|| re_analytics::event::McpToolCalled {
@@ -362,9 +408,7 @@ impl ServerHandler for RerunMcpServer {
 /// Both the `rerun mcp` subcommand and the standalone `rerun-mcp` binary call this.
 pub async fn serve(config: Config) -> Result<(), ServeError> {
     // The catalog tools may reach `https` servers.
-    rustls::crypto::ring::default_provider()
-        .install_default()
-        .ok();
+    re_tls::install_default_crypto_provider();
 
     let server = RerunMcpServer::new(config)?;
     if let Some(viewer) = &server.viewer {
@@ -443,6 +487,7 @@ mod tests {
         let without_egui = server(
             Some(ViewerConfig {
                 endpoint: None,
+                viewer_id: None,
                 egui: false,
             }),
             None,
@@ -568,6 +613,16 @@ mod tests {
             catalog.origin().map(|origin| origin.to_string()),
             Some("rerun+http://127.0.0.1:51234".to_owned())
         );
+    }
+
+    #[tokio::test]
+    async fn only_tools_that_use_the_viewer_retry_its_connection() {
+        let server = default_server();
+        for name in ["viewer_get_state", "ui_click", "catalog_list_entries"] {
+            assert!(server.needs_the_viewer(name), "{name}");
+        }
+        assert!(!server.needs_the_viewer("catalog_connect"));
+        assert!(!server.needs_the_viewer("catalog_list_servers"));
     }
 
     #[tokio::test]

@@ -455,10 +455,7 @@ fn http_client() -> Result<reqwest::Client, ModelApiError> {
             reqwest::Client::builder().default_headers(headers)
         }}
         _ => {{
-            // Fails harmlessly when the host already installed a provider.
-            rustls::crypto::ring::default_provider()
-                .install_default()
-                .ok();
+            re_tls::install_default_crypto_provider();
             reqwest::Client::builder()
         }}
     };

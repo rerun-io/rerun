@@ -94,7 +94,7 @@ def resolve_episodes(source: str, *, num_episodes: int, repo_id: str, output_dir
             return paths
         if source == "bundled":
             raise SystemExit(f"No bundled episodes found at {BUNDLED_SAMPLE_DIR}; pass `--source huggingface`.")
-        print(f"Bundled episodes not found at {BUNDLED_SAMPLE_DIR}; downloading from the Hub instead.")
+        print(f"Bundled episodes not found at {BUNDLED_SAMPLE_DIR}; downloading from the Hugging Face Hub instead.")
 
     return download_episodes(repo_id, num_episodes, output_dir)
 
@@ -125,7 +125,7 @@ def optimize_episodes(rrd_paths: list[Path], dest_dir: Path) -> list[Path]:
 
 
 def register_to_catalog(rrd_paths: list[Path], *, catalog_url: str, dataset_name: str) -> None:
-    """Register per-episode RRDs to a catalog server instance.
+    """Register per-episode RRDs to a Rerun DB server instance.
 
     Uses absolute `file://` URIs so the catalog can read the RRDs directly from the local filesystem.
     Streams `iter_results()` so a progress bar advances as each segment finishes, rather than blocking
@@ -168,7 +168,7 @@ def main() -> None:
         "--num-episodes",
         type=int,
         default=5,
-        help="Number of episodes to register (0 for all). The full Hub dataset is ~3.3 GB.",
+        help="Number of episodes to register (0 for all). The full dataset is ~3.3 GB.",
     )
     parser.add_argument(
         "--output-dir",

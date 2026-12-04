@@ -7,7 +7,6 @@
 #[rerun::rerun_type]
 #[docs(keywords = "3D, spatial, point cloud, mesh, transform, scene")]
 #[rerun(view_identifier = "3D")]
-#[rerun(state = "unstable")]
 pub struct Spatial3DView {
     /// Configuration for the background of the view.
     pub background: rerun::blueprint::archetypes::Background,

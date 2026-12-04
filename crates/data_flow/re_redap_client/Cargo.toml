@@ -51,6 +51,7 @@ re_log.workspace = true
 re_mutex.workspace = true
 re_protos.workspace = true
 re_sorbet.workspace = true
+re_tls.workspace = true
 re_tracing.workspace = true
 re_types_core.workspace = true
 re_uri.workspace = true
@@ -62,6 +63,7 @@ bitflags.workspace = true
 ehttp.workspace = true
 futures.workspace = true
 http.workspace = true
+http-body.workspace = true
 http-body-util.workspace = true
 itertools.workspace = true
 jiff.workspace = true
@@ -81,11 +83,14 @@ web-time.workspace = true
 # Native dependencies:
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 re_perf_telemetry = { workspace = true, optional = true }
-http-body.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["fs", "rt", "rt-multi-thread", "time"] }
 tokio-util = { workspace = true, features = ["codec", "io"] }
-tonic = { workspace = true, default-features = false, features = ["transport", "tls-native-roots"] }
+tonic = { workspace = true, default-features = false, features = [
+  "transport",
+  "tls-aws-lc",
+  "tls-native-roots",
+] }
 tonic-web.workspace = true
 
 # Web dependencies:

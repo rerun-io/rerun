@@ -22,9 +22,6 @@
 
 namespace rerun::blueprint::archetypes {
     /// **Archetype**: Time panel specific state.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct TimePanelBlueprint {
         /// Current state of the panel.
         std::optional<ComponentBatch> state;

@@ -5,13 +5,15 @@ use re_chunk_store::LatestAtQuery;
 use re_entity_db::EntityDb;
 use re_log_types::StoreId;
 use re_sdk_types::blueprint::components::PlayState;
-use re_viewer_context::{AppOptions, BlueprintContext, BlueprintUndoState, StoreHub, TimeControl};
+use re_viewer_context::{
+    AppBlueprintCtx, AppOptions, BlueprintContext, BlueprintUndoState, CommandSender, StoreHub,
+    TimeControl,
+};
 
 /// The viewer's ephemeral state for each recording and blueprint.
 ///
 /// The per-store maps are filled lazily on first use with a given store.
 /// [`Self::cleanup`] drops the entries of stores that are no longer loaded.
-#[derive(Default)]
 pub struct StoreStates {
     /// The time control for each recording (found in [`EntityDb`]).
     pub time_controls: HashMap<StoreId, TimeControl>,
@@ -28,6 +30,17 @@ pub struct StoreStates {
     pub selection_histories: HashMap<StoreId, re_selection_panel::SelectionHistory>,
 }
 
+impl Default for StoreStates {
+    fn default() -> Self {
+        Self {
+            time_controls: Default::default(),
+            blueprint_time_control: TimeControl::for_blueprint_playback(),
+            blueprint_undo_state: Default::default(),
+            selection_histories: Default::default(),
+        }
+    }
+}
+
 impl StoreStates {
     /// The current time cursor for a recording, if any.
     pub fn time_cursor_for(&self, store_id: &StoreId) -> Option<re_entity_db::PrefetchTimeCursor> {
@@ -42,7 +55,7 @@ impl StoreStates {
     /// The time control of a recording, created if it has none yet.
     pub fn time_control_mut<'a>(
         &'a mut self,
-        entity_db: &'a EntityDb,
+        entity_db: &EntityDb,
         blueprint_ctx: &impl BlueprintContext,
     ) -> &'a mut TimeControl {
         create_time_control_for(&mut self.time_controls, entity_db, blueprint_ctx)
@@ -93,29 +106,30 @@ impl StoreStates {
         }
     }
 
-    /// Returns the blueprint query that should be used for generating the current
-    /// layout of the viewer.
-    ///
-    /// If `inspect_blueprint_timeline` is enabled, we use the time selection from the
-    /// blueprint `time_ctrl`. Otherwise, we use a latest query from the blueprint timeline.
-    pub fn get_blueprint_query_for_viewer(
+    /// Build a blueprint context at the viewer's inspection or undo position without
+    /// creating undo state. If neither position is set, query the latest blueprint.
+    pub fn blueprint_ctx_for_viewer<'a>(
         &self,
         app_options: &AppOptions,
-        blueprint: &EntityDb,
-    ) -> Option<LatestAtQuery> {
-        if app_options.inspect_blueprint_timeline {
-            if self.blueprint_time_control.play_state() == PlayState::Following {
-                // Special-case just to make sure we include stuff added in this frame
-                Some(LatestAtQuery::latest(
-                    re_viewer_context::blueprint_timeline(),
-                ))
-            } else {
-                Some(self.blueprint_time_control.current_query().clone())
-            }
+        command_sender: &'a CommandSender,
+        store_hub: &'a StoreHub,
+        blueprint: &'a EntityDb,
+    ) -> AppBlueprintCtx<'a> {
+        let query = if app_options.inspect_blueprint_timeline {
+            (self.blueprint_time_control.play_state() != PlayState::Following)
+                .then(|| self.blueprint_time_control.current_query())
         } else {
             self.blueprint_undo_state
                 .get(blueprint.store_id())
-                .map(|undo_state| undo_state.blueprint_query())
+                .map(BlueprintUndoState::blueprint_query)
+        };
+
+        AppBlueprintCtx {
+            command_sender,
+            current_blueprint: blueprint,
+            default_blueprint: store_hub.default_blueprint_for_app(blueprint.application_id()),
+            blueprint_query: query
+                .unwrap_or_else(|| LatestAtQuery::latest(re_viewer_context::blueprint_timeline())),
         }
     }
 }
@@ -152,7 +166,7 @@ fn create_time_control_for<'cfgs>(
             PlayState::Playing
         };
 
-        let mut time_control = TimeControl::default();
+        let mut time_control = TimeControl::for_recording(entity_db, None);
         time_control.update_from_blueprint(blueprint_ctx, Some(entity_db));
         time_control.set_play_state(Some(entity_db), play_state);
         time_control

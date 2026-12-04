@@ -72,7 +72,7 @@ def test_large_range_queries_preserve_union_semantics(tmp_path: Path, query_kind
             )
 
     with (
-        rr.server.Server(host="127.0.0.1", datasets={"ranges": paths}) as server,
+        rr.server.Server(temporary=True, host="127.0.0.1", datasets={"ranges": paths}) as server,
         ThreadPoolExecutor(max_workers=1) as executor,
     ):
         dataset = server.client().get_dataset("ranges")
@@ -124,7 +124,7 @@ def test_live_keyframe_discovery_preserves_off_grid_temporal_markers(tmp_path: P
     sample_index = SampleIndex([segment], ns_per_sample=100, ns_dtype=ns_dtype)
     anchor = np.datetime64(5000, "ns") if ns_dtype == "datetime64[ns]" else np.timedelta64(5000, "ns")
     fields = {"video": Field("/video:VideoStream:sample", decode=VideoFrameDecoder(), window=(-0.0000002, 0))}
-    with rr.server.Server(host="127.0.0.1", datasets={"markers": [rrd_path]}) as server:
+    with rr.server.Server(temporary=True, host="127.0.0.1", datasets={"markers": [rrd_path]}) as server:
         dataset = server.client().get_dataset("markers")
         adaptive = _discover_prior_keyframes(
             view=dataset, index="time", fields=fields, located=[(segment, anchor)], sample_index=sample_index
@@ -224,7 +224,7 @@ def test_keyframe_path_decodes_mid_gop_target(rrd_with_keyframes: tuple[Path, li
     target = keyframes[0] + 5
     assert target not in keyframes, "target must sit strictly between keyframes"
 
-    with rr.server.Server(datasets={"video": rrd_dir}) as server:
+    with rr.server.Server(temporary=True, datasets={"video": rrd_dir}) as server:
         ds = server.client().get_dataset("video")
         source = DataSource(ds)
         dataset = RerunMapDataset(
@@ -259,7 +259,7 @@ def test_windowed_video_returns_frame_stack(
     target = keyframes[0] + 5
     window = (-3, -2, -1, 0)
 
-    with rr.server.Server(datasets={"video": rrd_dir}) as server:
+    with rr.server.Server(temporary=True, datasets={"video": rrd_dir}) as server:
         source = DataSource(server.client().get_dataset("video"))
         dataset = RerunMapDataset(
             source,
@@ -297,7 +297,7 @@ def test_windowed_video_can_remain_yuv420(rrd_with_keyframes: tuple[Path, list[i
     target = keyframes[0] + 5
     window = (-3, -2, -1, 0)
 
-    with rr.server.Server(datasets={"video": rrd_dir}) as server:
+    with rr.server.Server(temporary=True, datasets={"video": rrd_dir}) as server:
         source = DataSource(server.client().get_dataset("video"))
         dataset = RerunMapDataset(
             source,
@@ -330,7 +330,7 @@ def test_missing_is_keyframe_column_raises(
     """A video field without its sibling `is_keyframe` column is rejected before fetching samples."""
     rrd_dir, _ = rrd_without_keyframes
 
-    with rr.server.Server(datasets={"video": rrd_dir}) as server:
+    with rr.server.Server(temporary=True, datasets={"video": rrd_dir}) as server:
         ds = server.client().get_dataset("video")
         source = DataSource(ds)
         with pytest.raises(ValueError, match="is_keyframe"):
@@ -356,7 +356,7 @@ def test_aligned_layout_decodes_identical_samples_with_keyframe_markers(
         "image": Field("/video:VideoStream:sample", decode=VideoFrameDecoder(codec="h264"), window=(0, -2)),
         "actions": Field("/state:Scalars:scalars", decode=NumericDecoder(), window=(1, 2)),
     }
-    with rr.server.Server(datasets={"video": rrd_dir}) as server:
+    with rr.server.Server(temporary=True, datasets={"video": rrd_dir}) as server:
         source = DataSource(server.client().get_dataset("video"))
         reference = RerunMapDataset(source, "frame", fields)
         aligned = RerunMapDataset(
@@ -393,7 +393,7 @@ def test_aligned_sampling_marks_unmarked_decode_start_incomplete(
     keyframes = _build_h264_rrd(rrd_path, log_is_keyframe=True, dense_keyframes=dense_keyframes)
     assert keyframes == [0]
 
-    with rr.server.Server(datasets={"video": [rrd_path]}) as server:
+    with rr.server.Server(temporary=True, datasets={"video": [rrd_path]}) as server:
         source = DataSource(server.client().get_dataset("video"))
         fields = {"image": Field("/video:VideoStream:sample", decode=VideoFrameDecoder(codec="h264"))}
         sampling = TimeAlignedSampling(keyframe_interval=10)
@@ -448,7 +448,7 @@ def test_aligned_sampling_does_not_fill_missing_numeric_values(tmp_path: Path) -
         )
 
     fields = {"state": Field("/state:Scalars:scalars", decode=NumericDecoder())}
-    with rr.server.Server(datasets={"sparse": [rrd_path]}) as server:
+    with rr.server.Server(temporary=True, datasets={"sparse": [rrd_path]}) as server:
         source = DataSource(server.client().get_dataset("sparse"))
         default = RerunMapDataset(source, "frame", fields)
         aligned = RerunMapDataset(source, "frame", fields, timeline_sampling=TimeAlignedSampling(keyframe_interval=10))
@@ -483,7 +483,7 @@ def test_curated_curation_matches_live_video_decode(
         "image": Field("/video:VideoStream:sample", decode=VideoFrameDecoder(codec="h264"), window=(-1, 0)),
         "state": Field("/state:Scalars:scalars", decode=NumericDecoder()),
     }
-    with rr.server.Server(host="127.0.0.1", datasets={"curated": [rrd]}) as server:
+    with rr.server.Server(temporary=True, host="127.0.0.1", datasets={"curated": [rrd]}) as server:
         entry = server.client().get_dataset("curated")
         if index == "time":
             annotations = SpanTable.create(entry, index="time")

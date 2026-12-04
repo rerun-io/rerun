@@ -18,9 +18,6 @@ namespace arrow {
 
 namespace rerun::blueprint::encodings {
     /// **Encoding**: Configuration for the filter is not null feature of the dataframe view.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct FilterIsNotNull {
         /// Whether the filter by event feature is active.
         rerun::encodings::Bool active;

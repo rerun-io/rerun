@@ -4,7 +4,6 @@
 /// The query for the dataframe view.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct DataframeQuery {
     /// The timeline for this query.
     ///

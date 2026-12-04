@@ -16,6 +16,10 @@ list(FILTER sources_list EXCLUDE REGEX .*/tutorials/log_line.*)
 list(FILTER sources_list EXCLUDE REGEX .*/tutorials/quick_start.*)
 list(FILTER sources_list EXCLUDE REGEX .*/tutorials/timelines_example.*)
 
+# Need a WebSocket and a JSON library, which this build doesn't provide:
+list(FILTER sources_list EXCLUDE REGEX .*/tutorials/rerobot\\.cpp)
+list(FILTER sources_list EXCLUDE REGEX .*/tutorials/rerobot_start\\.cpp)
+
 set(GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated_snippets")
 file(MAKE_DIRECTORY "${GENERATED_DIR}")
 

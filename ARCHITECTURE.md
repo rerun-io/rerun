@@ -158,21 +158,22 @@ Pass `--edges all` to `scripts/generate_crate_graph.py` for a version with every
 [`crates/views`](./crates/views) — the visualizations a user can put in the viewport.
 A sibling of `crates/panels`: neither depends on the other.
 
-| Crate                  | Description                                                                 |
-| ---------------------- | --------------------------------------------------------------------------- |
-| re_view_audio          | A view that shows the waveform of an audio asset and plays it back.         |
-| re_view_bar_chart      | A view that shows a single bar chart.                                       |
-| re_view_dataframe      | A view that shows the data contained in entities in a table.                |
-| re_view_graph          | A view that shows a graph (node-link diagram).                              |
-| re_view_map            | A view that shows a map.                                                    |
-| re_view_raw_data       | A view that shows the raw component data of a single entity.                |
-| re_view_spatial        | Views that show entities in a 2D or 3D spatial relationship.                |
-| re_view_state_timeline | A view that shows state transitions as horizontal lanes over time.          |
-| re_view_tensor         | A view dedicated to visualizing tensors with arbitrary dimensionality.      |
-| re_view_text_document  | A simple view that shows a single text box.                                 |
-| re_view_text_log       | A view that shows text entries in a table and scrolls with the active time. |
-| re_view_time_series    | A view that shows plots over Rerun timelines.                               |
-| re_view_web            | A view that shows a web page.                                               |
+| Crate                  | Description                                                                                    |
+| ---------------------- | ---------------------------------------------------------------------------------------------- |
+| re_view_audio          | A view that shows the waveform of an audio asset and plays it back.                            |
+| re_view_bar_chart      | A view that shows a single bar chart.                                                          |
+| re_view_dataframe      | A view that shows the data contained in entities in a table.                                   |
+| re_view_graph          | A view that shows a graph (node-link diagram).                                                 |
+| re_view_map            | A view that shows a map.                                                                       |
+| re_view_raw_data       | A view that shows the raw component data of a single entity.                                   |
+| re_view_spatial        | Views that show entities in a 2D or 3D spatial relationship.                                   |
+| re_view_state_timeline | A view that shows state transitions as horizontal lanes over time.                             |
+| re_view_tensor         | A view dedicated to visualizing tensors with arbitrary dimensionality.                         |
+| re_view_text_document  | A simple view that shows a single text box.                                                    |
+| re_view_text_log       | A view that shows text entries in a table and scrolls with the active time.                    |
+| re_view_time_series    | A view that shows plots over Rerun timelines.                                                  |
+| re_view_transforms     | A view that shows the transform graph, with transform frames as nodes and transforms as edges. |
+| re_view_web            | A view that shows a web page.                                                                  |
 
 ### Panels
 
@@ -186,7 +187,7 @@ A sibling of `crates/views`: neither depends on the other.
 | re_chunk_store_ui  | Display the contents of chunk stores.                                                     |
 | re_memory_view     | Flamegraph visualization for memory usage trees                                           |
 | re_recording_panel | The UI for the recording panel.                                                           |
-| re_redap_browser   | The UI and communication to implement the in-viewer redap server browser.                 |
+| re_redap_browser   | The UI and communication to implement the in-viewer Rerun DB browser.                     |
 | re_selection_panel | The UI for the selection panel.                                                           |
 | re_time_panel      | The time panel of the Rerun Viewer, allowing to control the displayed timeline & time.    |
 | re_viewport        | The central viewport panel of the Rerun viewer.                                           |
@@ -218,9 +219,9 @@ A sibling of `crates/views`: neither depends on the other.
 | re_catalog_tools  | Rerun catalog operations as tools for LLM agents. |
 | re_dataframe      | High-level query APIs                             |
 | re_datafusion     | High-level query APIs                             |
+| re_db_local       | An ephemeral Rerun DB Local                       |
 | re_entity_db      | In-memory storage of Rerun entities               |
 | re_query          | High-level query APIs                             |
-| re_server         | An ephemeral local Rerun catalog server           |
 | re_tf             | Rerun spatial transform processing                |
 
 ### Data flow
@@ -327,6 +328,7 @@ Nothing Rerun-specific in here.
 | re_rvl              | Support for compressed depth data using the RVL format.                                                                                                                    |
 | re_span             | An integer range that always has a non-negative length                                                                                                                     |
 | re_string_interner  | Yet another string interning library                                                                                                                                       |
+| re_tls              | Installs the default TLS crypto provider for Rerun processes                                                                                                               |
 | re_tracing          | Helpers for tracing/spans/flamegraphs and such.                                                                                                                            |
 | re_tuid             | 128-bit Time-based Unique Identifier                                                                                                                                       |
 | re_video            | Rerun video processing utilities.                                                                                                                                          |

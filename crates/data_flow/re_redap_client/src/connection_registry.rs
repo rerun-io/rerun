@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use std::error::Error as _;
-use std::fmt::Write as _;
 use std::sync::Arc;
 
 use re_auth::Jwt;
@@ -16,19 +15,57 @@ use tonic::Code;
 
 use crate::connection_client::{Connection, RedapClient};
 use crate::grpc::RedapClientStack;
-use crate::{ApiError, ApiResult, TonicStatusError};
+use crate::{ApiError, ApiErrorKind, ApiResult, TonicStatusError};
 
-/// Returns a suggested host if the user likely forgot the "api." prefix.
+/// The environment variable holding the token for Rerun DB.
+pub const TOKEN_ENV_VAR: &str = "RERUN_DB_TOKEN";
+
+/// The old name of [`TOKEN_ENV_VAR`], still read when [`TOKEN_ENV_VAR`] is unset.
+pub const LEGACY_TOKEN_ENV_VAR: &str = "REDAP_TOKEN";
+
+/// The origin to retry a failed connection with, if the user likely forgot the `api.` prefix.
 ///
-/// This detects the common mistake of connecting to `xxx.cloud.rerun.io` instead of
-/// `api.xxx.cloud.rerun.io`.
-fn suggest_api_prefix(origin: &Origin) -> Option<String> {
-    let host = origin.format_host();
-    if !host.starts_with("api.") && host.ends_with(".cloud.rerun.io") {
-        Some(format!("api.{host}"))
-    } else {
-        None
+/// Hosted Rerun DB instances serve their API at `api.<name>.rerun.io`, while `<name>.rerun.io`
+/// is a web page, so connecting to the latter fails with a non-gRPC response, a 404, or a
+/// refused connection.
+fn api_retry_origin(err: &ApiError) -> Option<Origin> {
+    let wrong_host_kind = match err.kind {
+        ApiErrorKind::Connection
+        | ApiErrorKind::InvalidServer
+        | ApiErrorKind::Timeout
+        | ApiErrorKind::Unimplemented => true,
+
+        ApiErrorKind::AlreadyExists
+        | ApiErrorKind::Deserialization
+        | ApiErrorKind::FailedPrecondition
+        | ApiErrorKind::Internal
+        | ApiErrorKind::InvalidArguments
+        | ApiErrorKind::NotFound
+        | ApiErrorKind::PermissionDenied
+        | ApiErrorKind::ResourcesExhausted
+        | ApiErrorKind::Serialization
+        | ApiErrorKind::Unauthenticated => false,
+    };
+    // A non-gRPC response (e.g. an HTML page) surfaces as `Code::Unknown`, which maps to `Internal`.
+    let non_grpc_response = err
+        .source()
+        .and_then(|source| source.downcast_ref::<TonicStatusError>())
+        .is_some_and(|status| status.as_ref().code() == Code::Unknown);
+    if !wrong_host_kind && !non_grpc_response {
+        return None;
     }
+
+    let url::Host::Domain(host) = &err.origin.host else {
+        return None;
+    };
+    if host.starts_with("api.") || !(host == "rerun.io" || host.ends_with(".rerun.io")) {
+        return None;
+    }
+
+    Some(Origin {
+        host: url::Host::Domain(format!("api.{host}")),
+        ..err.origin.clone()
+    })
 }
 
 /// The warning for the user of a client that the server at `origin` will stop serving.
@@ -56,8 +93,8 @@ pub struct ConnectionRegistry {
     /// These are the tokens explicitly set by the user, e.g. via `--token` or the UI. They may
     /// be persisted.
     ///
-    /// When no saved token is available for a given server, we fall back to the `REDAP_TOKEN`
-    /// envvar if set. See [`crate::ConnectionHandle::client`].
+    /// When no saved token is available for a given server, we fall back to the
+    /// [`TOKEN_ENV_VAR`] envvar if set. See [`crate::ConnectionHandle::client`].
     saved_credentials: HashMap<re_uri::Origin, Credentials>,
 
     /// Fallback token.
@@ -350,8 +387,8 @@ impl ConnectionRegistryHandle {
     /// If a token has already been registered for this origin, it will be used. Otherwise, it will attempt to
     /// use the following token, in this order:
     /// - The fallback token, if set via [`Self::set_fallback_token`].
-    /// - The `REDAP_TOKEN` environment variable is set.
-    /// - Local credentials for Rerun Hub
+    /// - The [`TOKEN_ENV_VAR`] (or legacy [`LEGACY_TOKEN_ENV_VAR`]) environment variable, if set.
+    /// - Local credentials for Rerun DB
     ///
     /// Failing that, no token will be used.
     #[tracing::instrument(level = "info", skip_all)]
@@ -409,6 +446,50 @@ impl ConnectionRegistryHandle {
             add_cred(&mut credentials_to_try, cred);
         }
 
+        let result = Self::try_connect_client_stack(
+            origin.clone(),
+            credentials_to_try.iter().cloned(),
+            self.client_name.as_deref(),
+        )
+        .await;
+
+        let (connected_origin, saved_credentials, validated) = match result {
+            Ok(validated) => (origin.clone(), saved_credentials, validated),
+            Err(err) => {
+                let Some(retry_origin) = api_retry_origin(&err) else {
+                    return Err(err);
+                };
+                re_log::warn!(
+                    "Failed to connect, retrying with the `api.` prefix: {}. Server: {origin}, retrying: {retry_origin}",
+                    re_error::format_ref(&err)
+                );
+                let retry_credentials = self
+                    .inner
+                    .read()
+                    .await
+                    .saved_credentials
+                    .get(&retry_origin)
+                    .cloned();
+                if let Some(credentials) = retry_credentials.clone() {
+                    credentials_to_try.retain(|cred| cred.credentials != credentials);
+                    credentials_to_try.insert(
+                        0,
+                        SourcedCredentials {
+                            source: CredentialSource::PerOrigin,
+                            credentials,
+                        },
+                    );
+                }
+                // Credential host restrictions must be checked again for the new origin.
+                let validated = Self::try_connect_client_stack(
+                    retry_origin.clone(),
+                    credentials_to_try.into_iter(),
+                    self.client_name.as_deref(),
+                )
+                .await?;
+                (retry_origin, retry_credentials, validated)
+            }
+        };
         let (
             ValidatedClientStack {
                 client_stack,
@@ -416,12 +497,7 @@ impl ConnectionRegistryHandle {
                 server_protocol_level,
             },
             successful_credentials,
-        ) = Self::try_connect_client_stack(
-            origin.clone(),
-            credentials_to_try.into_iter(),
-            self.client_name.as_deref(),
-        )
-        .await?;
+        ) = validated;
 
         // We have a successful connection, so we cache it and remember about the successful token.
         //
@@ -439,7 +515,7 @@ impl ConnectionRegistryHandle {
 
             let connection = Connection {
                 client: RedapClient::new(
-                    origin.clone(),
+                    connected_origin.clone(),
                     crate::grpc::boxed_redap_grpc_client(tower::ServiceExt::map_err(
                         client_stack.clone(),
                         tonic::Status::from_error,
@@ -447,7 +523,7 @@ impl ConnectionRegistryHandle {
                     Some(crate::ChunkCacheHandle::default()),
                 ),
                 analytics: Some(crate::ConnectionAnalyticsExporter::from_remote_service(
-                    origin.clone(),
+                    connected_origin.clone(),
                     client_stack,
                 )),
                 capabilities,
@@ -464,9 +540,9 @@ impl ConnectionRegistryHandle {
                 if let Some(successful_token) = successful_credentials {
                     inner
                         .saved_credentials
-                        .insert(origin.clone(), successful_token);
+                        .insert(connected_origin, successful_token);
                 } else {
-                    inner.saved_credentials.remove(&origin);
+                    inner.saved_credentials.remove(&connected_origin);
                 }
             }
 
@@ -528,56 +604,6 @@ impl ConnectionRegistryHandle {
         }
     }
 
-    /// Probe `{origin}/version` to detect non-Rerun endpoints (e.g. user typed
-    /// `asdf.rerun.io` instead of `api.asdf.rerun.io`).
-    ///
-    /// Returns `Ok(())` if the probe is inconclusive (server responded as expected),
-    /// `Err(_)` with a friendly diagnostic if the origin is clearly not a Rerun server.
-    #[tracing::instrument(level = "info", skip_all)]
-    async fn ensure_is_rerun_server(origin: &re_uri::Origin) -> ApiResult<()> {
-        let res = crate::with_retry("http_version_fetch", || async {
-            ehttp::fetch_async(ehttp::Request::get(format!("{}/version", origin.as_url())))
-                .await
-                .map_err(|err| {
-                    let mut msg = format!("failed to connect to server '{origin}': {err}");
-                    if let Some(suggested) = suggest_api_prefix(origin) {
-                        write!(msg, ". Did you mean '{suggested}'?").ok();
-                    }
-                    ApiError::connection(origin, msg)
-                })
-        })
-        .await?;
-
-        if res.ok {
-            // Server responded as expected — probe is inconclusive about why gRPC failed.
-            return Ok(());
-        }
-
-        let hint = suggest_api_prefix(origin).map(|suggested| {
-            format!("Did you mean '{suggested}'? Rerun Hub endpoints require the 'api.' prefix")
-        });
-        // Truncate the body so we don't dump an entire HTML error page into the error.
-        let body_snippet = std::str::from_utf8(&res.bytes)
-            .ok()
-            .map(|s| s.trim())
-            .filter(|s| !s.is_empty())
-            .map(|s| {
-                const MAX: usize = 200;
-                if s.len() > MAX {
-                    format!("{}…", &s[..s.floor_char_boundary(MAX)])
-                } else {
-                    s.to_owned()
-                }
-            });
-        Err(ApiError::invalid_server_with_response(
-            origin,
-            res.status,
-            &res.status_text,
-            body_snippet.as_deref(),
-            hint.as_deref(),
-        ))
-    }
-
     #[tracing::instrument(level = "info", skip_all)]
     async fn connect_and_validate_client_stack(
         origin: re_uri::Origin,
@@ -622,23 +648,12 @@ impl ConnectionRegistryHandle {
                 None => None,
             };
 
-        let client_stack = match crate::grpc::connect_grpc_client(
+        let client_stack = crate::grpc::connect_grpc_client(
             origin.clone(),
             provider,
             client_name.map(ToOwned::to_owned),
         )
-        .await
-        {
-            Ok(client_stack) => client_stack,
-            Err(grpc_err) => {
-                // It's a common mistake to connect to `asdf.rerun.io` instead of `api.asdf.rerun.io`,
-                // so if what we're trying to connect to is not a valid Rerun server, then cut out
-                // a layer of noise:
-                Self::ensure_is_rerun_server(&origin).await?;
-
-                return Err(grpc_err);
-            }
-        };
+        .await?;
 
         let mut grpc_client = crate::grpc::boxed_redap_grpc_client(tower::ServiceExt::map_err(
             client_stack.clone(),
@@ -910,21 +925,38 @@ impl serde::Serialize for SerializedCredentials {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn get_token_from_env() -> Option<Jwt> {
-    std::env::var("REDAP_TOKEN")
-        .map_err(|err| match err {
-            std::env::VarError::NotPresent => {}
-            std::env::VarError::NotUnicode(..) => {
-                re_log::warn_once!("REDAP_TOKEN env var is malformed: {err}");
-            }
-        })
-        .and_then(|t| {
-            re_auth::Jwt::try_from(t).map_err(|err| {
-                re_log::warn_once!(
-                    "REDAP_TOKEN env var is present, but the token is invalid: {err}"
-                );
-            })
+    let (name, value) = token_env_var(|name| std::env::var_os(name))?;
+    re_auth::Jwt::try_from(value)
+        .map_err(|err| {
+            re_log::warn_once!("{name} env var is present, but the token is invalid: {err}");
         })
         .ok()
+}
+
+/// The name and value of the first non-empty token env var, preferring [`TOKEN_ENV_VAR`].
+#[cfg(not(target_arch = "wasm32"))]
+fn token_env_var(
+    get: impl Fn(&str) -> Option<std::ffi::OsString>,
+) -> Option<(&'static str, String)> {
+    let non_empty = |name: &str| {
+        let value = get(name).filter(|value| !value.is_empty())?;
+        let value = value.into_string();
+        if value.is_err() {
+            re_log::warn_once!("{name} env var is not valid UTF-8");
+        }
+        value.ok()
+    };
+
+    let legacy = non_empty(LEGACY_TOKEN_ENV_VAR);
+    let Some(token) = non_empty(TOKEN_ENV_VAR) else {
+        return legacy.map(|token| (LEGACY_TOKEN_ENV_VAR, token));
+    };
+    if legacy.is_some_and(|legacy| legacy != token) {
+        re_log::warn_once!(
+            "Both {TOKEN_ENV_VAR} and {LEGACY_TOKEN_ENV_VAR} are set; using {TOKEN_ENV_VAR}"
+        );
+    }
+    Some((TOKEN_ENV_VAR, token))
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -934,8 +966,49 @@ fn get_token_from_env() -> Option<Jwt> {
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
-    use super::{ConnectionRegistry, Credentials};
+    use super::{
+        ConnectionRegistry, Credentials, LEGACY_TOKEN_ENV_VAR, TOKEN_ENV_VAR, token_env_var,
+    };
     use crate::ApiErrorKind;
+
+    fn env(vars: &[(&str, &str)]) -> impl Fn(&str) -> Option<std::ffi::OsString> {
+        let vars: Vec<(String, String)> = vars
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+            .collect();
+        move |name| {
+            vars.iter()
+                .find(|(var, _)| var == name)
+                .map(|(_, value)| value.into())
+        }
+    }
+
+    #[test]
+    fn token_env_var_prefers_the_new_name() {
+        let get = env(&[(TOKEN_ENV_VAR, "new"), (LEGACY_TOKEN_ENV_VAR, "old")]);
+        assert_eq!(token_env_var(get), Some((TOKEN_ENV_VAR, "new".to_owned())));
+    }
+
+    #[test]
+    fn token_env_var_falls_back_to_the_legacy_name() {
+        let get = env(&[(LEGACY_TOKEN_ENV_VAR, "old")]);
+        assert_eq!(
+            token_env_var(get),
+            Some((LEGACY_TOKEN_ENV_VAR, "old".to_owned()))
+        );
+
+        let get = env(&[(TOKEN_ENV_VAR, ""), (LEGACY_TOKEN_ENV_VAR, "old")]);
+        assert_eq!(
+            token_env_var(get),
+            Some((LEGACY_TOKEN_ENV_VAR, "old".to_owned()))
+        );
+    }
+
+    #[test]
+    fn token_env_var_ignores_empty_values() {
+        assert_eq!(token_env_var(env(&[])), None);
+        assert_eq!(token_env_var(env(&[(TOKEN_ENV_VAR, "")])), None);
+    }
 
     #[tokio::test(flavor = "multi_thread")]
     async fn connection_errors_take_precedence_over_credentials_errors() {
@@ -964,6 +1037,47 @@ mod tests {
                 .await
                 .expect_err("connection should fail");
             assert_eq!(err.kind, ApiErrorKind::Connection, "{credentials:?}: {err}");
+        }
+    }
+
+    /// Only a failure that looks like a wrong host, against a `rerun.io` host without the `api.`
+    /// prefix, is retried with the prefix.
+    #[test]
+    fn api_retry_origin_adds_api_prefix_for_rerun_io_hosts() {
+        use crate::ApiError;
+
+        let origin = |url: &str| -> re_uri::Origin { url.parse().expect("origin should be valid") };
+        let foo = origin("rerun+https://foo.rerun.io");
+        let api_foo = origin("rerun+https://api.foo.rerun.io");
+
+        assert_eq!(
+            super::api_retry_origin(&ApiError::connection(&foo, "test")),
+            Some(api_foo.clone())
+        );
+        assert_eq!(
+            super::api_retry_origin(&ApiError::tonic(&foo, tonic::Status::unknown("x"), "test")),
+            Some(api_foo)
+        );
+        assert_eq!(
+            super::api_retry_origin(&ApiError::tonic(
+                &foo,
+                tonic::Status::not_found("x"),
+                "test"
+            )),
+            None
+        );
+
+        for url in [
+            "rerun+https://api.foo.rerun.io",
+            "rerun+https://foo.example.com",
+            "rerun+https://notrerun.io",
+            "rerun+http://127.0.0.1:51234",
+        ] {
+            assert_eq!(
+                super::api_retry_origin(&ApiError::connection(&origin(url), "test")),
+                None,
+                "{url}"
+            );
         }
     }
 

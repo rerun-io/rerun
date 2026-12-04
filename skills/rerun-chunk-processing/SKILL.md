@@ -270,7 +270,7 @@ row-aligned).
   `recording_id`; use this to separate base data, model/URDF data, and layers.
 
 **Always use `OptimizationProfile.OBJECT_STORE`** when the RRD is headed for a
-Rerun catalog or Hub, unless explicitly asked otherwise.
+Rerun catalog or Rerun DB, unless explicitly asked otherwise.
 
 ## Chunk API vs logging API
 
@@ -302,5 +302,5 @@ Rerun catalog or Hub, unless explicitly asked otherwise.
 
 - End-to-end example (MCAP + URDF + JSON sidecar, lenses, merge, optimize):
   `https://github.com/rerun-io/rerun/tree/main/examples/python/robot_data_preprocessing`
-- Docs: `https://rerun.io/docs/ingest/chunk-processing-api`,
-  `https://rerun.io/docs/query-and-transform/lenses`
+- Docs: `https://rerun.io/docs/convert/chunk-processing-api`,
+  `https://rerun.io/docs/convert/lenses`

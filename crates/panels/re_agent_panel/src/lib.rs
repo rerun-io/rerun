@@ -16,6 +16,7 @@ use re_agent::AgentSettings;
 use re_agent_tools::{AgentToolbox, CombinedToolbox};
 use re_agent_ui::AgentPanel;
 use re_async::AsyncRuntimeHandle;
+use re_protos::viewer_control::v1alpha1::ViewerId;
 use re_redap_client::ConnectionRegistryHandle;
 use re_ui::{ContextExt as _, UiExt as _};
 
@@ -156,7 +157,7 @@ pub struct ViewerAgentPanel {
     /// Set up with the panel.
     viewer_control_calls: Option<crossbeam::channel::Receiver<viewer_toolbox::QueuedCall>>,
 
-    /// The catalog servers the catalog tools list, as set by [`Self::set_known_servers`].
+    /// The Rerun DB servers the catalog tools list, as set by [`Self::set_known_servers`].
     #[cfg(not(target_arch = "wasm32"))]
     known_servers: Option<re_redap_client::KnownServers>,
 
@@ -164,13 +165,13 @@ pub struct ViewerAgentPanel {
     /// as it changes. Set up with the panel.
     catalog_tools: Option<re_catalog_tools::CatalogTools>,
 
-    // TODO(RR-4859, RR-4853): remove once the catalog server sends an event for every change.
+    // TODO(RR-4859, RR-4853): remove once the Rerun DB server sends an event for every change.
     /// Catalogs that a model-API agent changed, for the viewer to refresh.
     changed_catalogs: Arc<parking_lot::Mutex<BTreeSet<re_uri::Origin>>>,
 }
 
 impl ViewerAgentPanel {
-    /// The catalog servers that a model-API agent's catalog tools list, if any.
+    /// The Rerun DB servers that a model-API agent's catalog tools list, if any.
     ///
     /// Only read when the panel is created, so cheap to call every frame.
     #[cfg(not(target_arch = "wasm32"))]
@@ -268,6 +269,7 @@ impl ViewerAgentPanel {
         settings: &mut AgentSettings,
         async_runtime: &AsyncRuntimeHandle,
         connection_registry: &ConnectionRegistryHandle,
+        viewer_id: &ViewerId,
         cache_dir: Option<&Path>,
         is_in_rerun_workspace: bool,
         shown_content: ShownContent,
@@ -280,6 +282,7 @@ impl ViewerAgentPanel {
                 settings.clone(),
                 async_runtime,
                 connection_registry,
+                viewer_id,
                 cache_dir,
                 is_in_rerun_workspace,
             );
@@ -384,14 +387,16 @@ impl ViewerAgentPanel {
     ///
     /// `async_runtime` runs model-API agents, and `egui_ctx` is woken for their tool calls.
     /// `connection_registry` reaches the catalogs for the catalog tools, and its internal catalog
-    /// is the viewer an agent harness connects to. `cache_dir` and `is_in_rerun_workspace` only
-    /// matter to agent harnesses; see [`harness::Harness::new_panel`].
+    /// is the viewer an agent harness connects to, which it recognizes by `viewer_id`.
+    /// `cache_dir` and `is_in_rerun_workspace` only matter to agent harnesses; see
+    /// [`harness::Harness::new_panel`].
     fn initialize(
         &mut self,
         egui_ctx: &egui::Context,
         settings: AgentSettings,
         async_runtime: &AsyncRuntimeHandle,
         connection_registry: &ConnectionRegistryHandle,
+        viewer_id: &ViewerId,
         cache_dir: Option<&Path>,
         is_in_rerun_workspace: bool,
     ) {
@@ -404,11 +409,12 @@ impl ViewerAgentPanel {
                 settings,
                 async_runtime.clone(),
                 viewer_origin.as_ref(),
+                viewer_id,
                 cache_dir,
                 is_in_rerun_workspace,
             ),
             _ => {{
-                let _ = (viewer_origin, cache_dir, is_in_rerun_workspace);
+                let _ = (viewer_origin, viewer_id, cache_dir, is_in_rerun_workspace);
                 let mut panel = AgentPanel::new(settings, async_runtime.clone());
                 panel.set_context(re_agent::SessionContext {
                     model_api_preamble: Some(preamble::model_api_text()),

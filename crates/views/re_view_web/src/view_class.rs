@@ -42,7 +42,6 @@ impl ViewClass for WebView {
 
     fn help(&self, _os: egui::os::OperatingSystem) -> Help {
         Help::new("Web view")
-            .docs_link("https://rerun.io/docs/reference/types/views/web_view")
             .markdown("Shows a web page, loaded from a URL or given as raw HTML in the blueprint.")
     }
 

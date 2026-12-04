@@ -1,4 +1,4 @@
-"""Demonstrate common dataframe operations with a catalog server."""
+"""Demonstrate common dataframe operations with a Rerun DB server."""
 
 # region: setup
 from __future__ import annotations
@@ -17,10 +17,12 @@ sample_5_path = (
     Path(__file__).parents[4] / "tests" / "assets" / "rrd" / "sample_5"
 )
 
-server = rr.server.Server(datasets={"sample_dataset": sample_5_path})
+server = rr.server.Server(
+    temporary=True, datasets={"sample_dataset": sample_5_path}
+)
 CATALOG_URL = server.url()
 client = rr.catalog.CatalogClient(CATALOG_URL)
-# On Rerun Hub, connect to your Hub instead:
+# On Rerun DB, connect to your deployment instead:
 # client = rr.catalog.CatalogClient("rerun://api.<stack>.cloud.rerun.io")
 dataset = client.get_dataset(name="sample_dataset")
 observations = dataset.filter_contents(["/observation/**"]).reader(
@@ -128,8 +130,6 @@ light_slice = all_data.select(
     "real_time",
     "/observation/gripper_position:Scalars:scalars",
 )
-
-# Define criteria for sub-episode start/end
 THRESHOLD = 0.1
 light_slice = light_slice.with_column(
     "gripper_open",

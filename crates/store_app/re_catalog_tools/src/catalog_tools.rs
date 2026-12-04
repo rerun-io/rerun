@@ -53,7 +53,7 @@ pub struct CatalogTools {
     #[cfg(not(target_arch = "wasm32"))]
     login: Arc<Login>,
 
-    /// The catalog servers the user added, which `list_servers` lists. `None` until
+    /// The Rerun DB servers the user added, which `list_servers` lists. `None` until
     /// [`Self::with_known_servers`] sets it.
     #[cfg(not(target_arch = "wasm32"))]
     known_servers: Option<KnownServers>,
@@ -161,7 +161,7 @@ impl CatalogTools {
         })
     }
 
-    // TODO(RR-4859, RR-4853): remove once the catalog server sends an event for every change.
+    // TODO(RR-4859, RR-4853): remove once the Rerun DB server sends an event for every change.
     /// Calls `on_change` after every write tool call, with the origin of the catalog it acted on,
     /// so that a host can show the change. Also after a failed call, which may have changed the
     /// catalog partway.

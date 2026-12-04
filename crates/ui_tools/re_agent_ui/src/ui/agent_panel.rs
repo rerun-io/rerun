@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use re_agent::ModelApiProvider;
 use re_agent::acp::schema::v1::{SessionConfigId, SessionConfigOption, SessionConfigOptionValue};
+use re_agent::{AgentProfileId, ModelApiProvider};
 use re_agent_tools::AgentToolbox;
 use re_async::{AsyncRuntimeHandle, UiWaker};
 use re_error::StructuredError;
@@ -251,6 +251,10 @@ impl AgentPanel {
         agents: Vec<AgentEntry>,
         available_model_apis: Vec<ModelApiProvider>,
     ) -> Self {
+        // Antigravity CLI replaces the Gemini CLI profile, which settings may still name.
+        if settings.profile_id == AgentProfileId::new("gemini") {
+            settings.profile_id = AgentProfileId::new("antigravity");
+        }
         if settings.profile_id.is_empty() {
             settings.profile_id = match AgentEntry::pick_default(&agents) {
                 Some(agent) => agent.profile.id.clone(),
@@ -938,8 +942,6 @@ fn new_conversation_shortcut_pressed(ui: &egui::Ui, panel_rect: egui::Rect) -> b
 
 #[cfg(test)]
 mod tests {
-    use re_agent::AgentProfileId;
-
     use super::*;
 
     #[test]
@@ -968,6 +970,19 @@ mod tests {
         panel.handle_action(&egui::Context::default(), Some(PanelAction::Close(id)));
         panel.poll_events();
         assert!(panel.settings.saved_conversations.is_empty());
+    }
+
+    #[test]
+    fn saved_gemini_profile_becomes_antigravity() {
+        let settings = AgentSettings {
+            profile_id: AgentProfileId::new("gemini"),
+            ..Default::default()
+        };
+        let panel = AgentPanel::with_agents(settings, None, Vec::new(), Vec::new());
+        assert_eq!(
+            panel.settings.profile_id,
+            AgentProfileId::new("antigravity")
+        );
     }
 
     #[test]
@@ -1167,9 +1182,9 @@ mod tests {
         panel.draft.input.prompt = "Half-written".into();
         let first = panel.draft.id;
 
-        panel.settings.profile_id = AgentProfileId::new("gemini");
+        panel.settings.profile_id = AgentProfileId::new("antigravity");
         panel.refresh_draft();
-        assert_eq!(panel.draft.id, first, "gemini is not installed");
+        assert_eq!(panel.draft.id, first, "antigravity is not installed");
 
         panel.settings.profile_id = AgentProfileId::new("codex");
         panel.user_opened_draft_setup = true;

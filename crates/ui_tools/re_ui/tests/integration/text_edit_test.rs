@@ -32,7 +32,7 @@ pub fn test_text_edit_selection() {
                 .with_theme(theme)
                 .with_size(Vec2::new(240.0, 40.0))
                 .build_ui(|ui| {
-                    ui.horizontal(|ui| {
+                    ui.horizontal_centered(|ui| {
                         let label = ui.label("Name");
                         add_field(ui, &mut text).labelled_by(label.id);
                     });

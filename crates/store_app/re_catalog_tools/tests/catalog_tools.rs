@@ -1,4 +1,4 @@
-//! The catalog tools against an in-process catalog server.
+//! The catalog tools against an in-process Rerun DB server.
 
 use std::sync::Arc;
 
@@ -40,17 +40,18 @@ async fn catalog_server() -> (
         create_simple_recording(2, "segment_b", &["/points"], 0, TimeType::Sequence)
             .expect("recording"),
     ];
-    let handler = re_server::RerunCloudHandlerBuilder::new(re_build_info::cargo_build_info!())
-        .with_rrds_as_dataset(
-            EntryName::new(DATASET).expect("valid name"),
-            recordings.iter().map(|path| path.to_path_buf()).collect(),
-            IfDuplicateBehavior::Error,
-            re_server::OnError::Abort,
-        )
-        .await
-        .expect("dataset")
-        .build()
-        .expect("handler");
+    let handler =
+        re_db_local::RerunCloudHandlerBuilder::new_temporary(re_build_info::cargo_build_info!())
+            .with_rrds_as_dataset(
+                EntryName::new(DATASET).expect("valid name"),
+                recordings.iter().map(|path| path.to_path_buf()).collect(),
+                IfDuplicateBehavior::Error,
+                re_db_local::OnError::Abort,
+            )
+            .await
+            .expect("dataset")
+            .build()
+            .expect("handler");
 
     let storage = tempfile::tempdir().expect("temp dir");
     let origin = re_uri::Origin::http_local_host(1);
@@ -58,8 +59,8 @@ async fn catalog_server() -> (
         Connection::from_service(
             origin.clone(),
             Arc::new(handler),
-            re_server::capabilities(),
-            re_server::PROTOCOL_LEVEL,
+            re_db_local::capabilities(),
+            re_db_local::PROTOCOL_LEVEL,
         ),
         storage.path().to_path_buf(),
     );
@@ -307,28 +308,29 @@ async fn connect_switches_catalogs_only_once_reached() {
     assert_eq!(tools.origin(), Some(origin));
 }
 
-/// A catalog server on a local TCP port, holding one dataset named `dataset`, answering every
+/// A Rerun DB server on a local TCP port, holding one dataset named `dataset`, answering every
 /// request after `latency`.
 async fn tcp_catalog(
     dataset: &str,
     latency: std::time::Duration,
-) -> (re_uri::Origin, re_server::ServerHandle, TempPath) {
+) -> (re_uri::Origin, re_db_local::ServerHandle, TempPath) {
     use re_protos::cloud::v1alpha1::rerun_cloud_service_server::RerunCloudServiceServer;
 
     let recording = create_simple_recording(3, "segment_c", &["/points"], 0, TimeType::Sequence)
         .expect("recording");
-    let handler = re_server::RerunCloudHandlerBuilder::new(re_build_info::cargo_build_info!())
-        .with_rrds_as_dataset(
-            EntryName::new(dataset).expect("valid name"),
-            vec![recording.to_path_buf()],
-            IfDuplicateBehavior::Error,
-            re_server::OnError::Abort,
-        )
-        .await
-        .expect("dataset")
-        .build()
-        .expect("handler");
-    let server = re_server::ServerBuilder::bind((std::net::Ipv4Addr::LOCALHOST, 0).into())
+    let handler =
+        re_db_local::RerunCloudHandlerBuilder::new_temporary(re_build_info::cargo_build_info!())
+            .with_rrds_as_dataset(
+                EntryName::new(dataset).expect("valid name"),
+                vec![recording.to_path_buf()],
+                IfDuplicateBehavior::Error,
+                re_db_local::OnError::Abort,
+            )
+            .await
+            .expect("dataset")
+            .build()
+            .expect("handler");
+    let server = re_db_local::ServerBuilder::bind((std::net::Ipv4Addr::LOCALHOST, 0).into())
         .expect("bind")
         .with_service(RerunCloudServiceServer::new(handler))
         .with_artificial_latency(latency)
@@ -1049,15 +1051,15 @@ async fn rerun_s_own_entries_are_left_alone() {
     );
 }
 
-/// Tools with writes, on an empty catalog server that accepts uploads, on a local TCP port.
-async fn writable_catalog() -> (CatalogTools, re_server::ServerHandle) {
+/// Tools with writes, on an empty Rerun DB server that accepts uploads, on a local TCP port.
+async fn writable_catalog() -> (CatalogTools, re_db_local::ServerHandle) {
     use re_protos::cloud::v1alpha1::rerun_cloud_service_server::RerunCloudServiceServer;
 
     let (handler, write_upload_route) =
-        re_server::RerunCloudHandlerBuilder::new(re_build_info::cargo_build_info!())
+        re_db_local::RerunCloudHandlerBuilder::new_temporary(re_build_info::cargo_build_info!())
             .build_with_write_access()
             .expect("handler");
-    let server = re_server::ServerBuilder::bind((std::net::Ipv4Addr::LOCALHOST, 0).into())
+    let server = re_db_local::ServerBuilder::bind((std::net::Ipv4Addr::LOCALHOST, 0).into())
         .expect("bind")
         .with_service(RerunCloudServiceServer::new(handler))
         .with_http_route("/upload/{grant}", write_upload_route)
@@ -1449,7 +1451,7 @@ async fn a_server_without_uploads_points_at_register() {
             json!({ "dataset": DATASET, "paths": [recording.as_path()] }),
         )
         .await,
-        "This catalog server does not accept uploads. If it can read the file from storage, e.g. \
+        "This Rerun DB server does not accept uploads. If it can read the file from storage, e.g. \
          S3, use `catalog_register_recordings` with its URL."
     );
 }

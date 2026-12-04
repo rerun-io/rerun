@@ -19,6 +19,11 @@ rustflags = ["--cfg", "rerun_workspace_hack"]
 # so that we don't run them on cargo publish or on users machines.
 IS_IN_RERUN_WORKSPACE = "yes"
 
+# Build `aws-lc-sys` (TLS crypto, see `re_tls`) with the `cc` crate and never with CMake.
+# Unset, it falls back to CMake when the `cc` build is not possible, which is slow and needs a CMake install.
+# With "0" that case is a build error instead.
+AWS_LC_SYS_CMAKE_BUILDER = "0"
+
 # Use a stable pyo3 config file to prevent cargo cache invalidation when building
 # via different tools (maturin develop vs uv sync). The config file pins the Python
 # executable to .venv/bin/python, ensuring consistent builds regardless of whether

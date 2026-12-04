@@ -173,7 +173,7 @@ impl TransformFramesUi {
 
         if missing_chunk_reporter.any_missing() {
             if db.can_fetch_chunks_from_redap() {
-                ui.loading_indicator("Fetching chunks from redap");
+                ui.loading_indicator("Fetching chunks from Rerun DB");
             } else {
                 // TODO(RR-3670): figure out how to handle missing chunks
             }

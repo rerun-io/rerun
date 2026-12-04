@@ -355,14 +355,15 @@ pub fn reset_viewer_persistence() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The files in the viewer's data directory that a reset keeps.
+/// Entries in the viewer’s data directory that a reset keeps.
 ///
-/// `analytics.json` identifies users over time. `servers.json` is the catalog server list that the
-/// `rerun` CLI and `rerun mcp` share, which on macOS is in this same directory.
+/// `analytics.json` identifies users over time. `servers.json` is the Rerun DB server list that the
+/// `rerun` CLI and `rerun mcp` share, which on macOS is in this same directory. The catalog’s
+/// default storage contains user recordings, not viewer state.
 #[cfg(not(target_arch = "wasm32"))]
-const KEPT_ON_RESET: &[&str] = &["analytics.json", "servers.json"];
+const KEPT_ON_RESET: &[&str] = &["analytics.json", "default_storage", "servers.json"];
 
-/// Remove everything in `dir` except the files named in `keep`.
+/// Remove everything in `dir` except the entries named in `keep`.
 #[cfg(not(target_arch = "wasm32"))]
 fn clear_dir_except(dir: &std::path::Path, keep: &[&str]) -> std::io::Result<()> {
     for entry in std::fs::read_dir(dir)? {

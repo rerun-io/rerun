@@ -63,6 +63,7 @@ re_auth = { workspace = true, features = ["oauth"] }
 re_error.workspace = true
 re_grpc_headers.workspace = true
 re_log.workspace = true
+re_tls.workspace = true
 
 # External
 ahash.workspace = true
@@ -86,7 +87,7 @@ opentelemetry_sdk = { workspace = true, features = [
 parking_lot.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-tonic = { workspace = true, features = ["transport", "tls-native-roots"] }
+tonic = { workspace = true, features = ["transport", "tls-aws-lc", "tls-native-roots"] }
 tower-http = { workspace = true, features = ["propagate-header", "trace"] }
 tower.workspace = true
 tracing.workspace = true

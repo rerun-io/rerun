@@ -24,9 +24,6 @@ namespace rerun::blueprint::archetypes {
     /// The horizontal ruler runs along the edge where Y is lowest,
     /// and the vertical ruler along the edge where X is lowest.
     /// With X pointing right and Y pointing down, these are the top and left edge.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct Rulers {
         /// Whether the rulers are visible.
         ///

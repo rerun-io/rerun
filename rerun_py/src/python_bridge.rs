@@ -184,6 +184,8 @@ fn init_perf_telemetry() -> parking_lot::MutexGuard<'static, re_perf_telemetry::
 #[pymodule]
 #[pyo3(name = "rerun_bindings")]
 fn rerun_bindings(py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
+    re_tls::install_default_crypto_provider();
+
     if cfg!(feature = "perf_telemetry") && re_log::env_var_is_truthy("TELEMETRY_ENABLED") {
         // TODO(tokio-rs/tracing#2499): allow installing multiple tracing sinks.
     } else {
@@ -499,7 +501,7 @@ impl PyChunkBatcherConfig {
     )]
     /// Initialize the chunk batcher configuration.
     ///
-    /// Check out <https://rerun.io/docs/log/sinks-and-modes/micro-batching> for more information.
+    /// Check out <https://rerun.io/docs/log/logging-controls#micro-batching> for more information.
     ///
     /// Parameters
     /// ----------

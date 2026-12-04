@@ -24,6 +24,8 @@ use ::std::borrow::Cow;
 /// **View**: A view that shows a web page.
 ///
 /// The page is either loaded from a URL, or given as raw HTML in the blueprint.
+/// This experimental view requires a custom viewer build with the `webview` Cargo feature.
+/// For the native viewer, run `pixi run rerun-webview-cef` to build with Chromium support.
 /// On the web, the page is shown in an `<iframe>`, so sites that forbid being framed don't load.
 ///
 /// ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**

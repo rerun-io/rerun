@@ -25,24 +25,24 @@ warnings.filterwarnings(
 # first catalog call.
 torch.multiprocessing.set_start_method("spawn", force=True)
 
-# In a real workflow you'd start a long-running OSS server (`rerun server`)
+# In a real workflow you'd start a long-running Rerun DB Local (`rerun server`)
 # and point a `CatalogClient` at it. For this self-contained snippet we use
 # a short-lived in-process server and the DROID sample dataset shipped with
 # the repo.
 sample_5_path = (
     Path(__file__).parents[4] / "tests" / "assets" / "rrd" / "sample_5"
 )
-server = rr.server.Server()
+server = rr.server.Server(temporary=True)
 rrd_paths = list(sample_5_path.glob("*.rrd"))
 
 # region: register
 client = rr.catalog.CatalogClient(server.url())
-# On Rerun Hub, connect to your Hub instead:
+# On Rerun DB, connect to your deployment instead:
 # client = rr.catalog.CatalogClient("rerun://api.<stack>.cloud.rerun.io")
 dataset = client.create_dataset("my_robot_data", exist_ok=True)
 
 uris = [f"file://{p.resolve()}" for p in rrd_paths]
-# On Rerun Hub, register from object storage:
+# On Rerun DB, register from object storage:
 # dataset.register(["s3://bucket/episode_0.rrd"]).wait()
 dataset.register(uris).wait()
 # endregion: register

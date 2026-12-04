@@ -358,10 +358,10 @@ impl Item {
                 }
             }
             Self::RedapEntry { kind, .. } => match kind {
-                RedapEntryKind::Entry(_) => "Redap entry",
-                RedapEntryKind::Folder(_) => "Redap folder",
+                RedapEntryKind::Entry(_) => "Rerun DB entry",
+                RedapEntryKind::Folder(_) => "Rerun DB folder",
             },
-            Self::RedapServer(_) => "Redap server",
+            Self::RedapServer(_) => "Rerun DB server",
         }
     }
 }

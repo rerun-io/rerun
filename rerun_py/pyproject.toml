@@ -16,7 +16,7 @@ classifiers = [
 dependencies = [
   # Must match list in `.github/workflows/reusable_test_wheels.yml`
   "attrs>=23.1.0",
-  "numpy>=2",
+  "numpy>=1.26", # 1.26 is what Ubuntu 24.04 ships, which ROS 2 Jazzy and Kilted build on. CI tests it with `py-test-numpy1`.
   "pillow>=8.0.0", # Used for JPEG encoding. 8.0.0 added the `format` arguments to `Image.open`
   "psutil>=7.0", # Used by `tracing_session()` to capture per-session CPU and network metrics.
   "pyarrow>=18.0.0",
@@ -41,12 +41,13 @@ tests = [
   "inline-snapshot==0.37.0",
   "opencv-python>4.6",
   "pandas>=2",
-  "polars==2.1.0",
+  "polars==2.2.0",
   "pytest==9.2.0",
-  "semver>=3.0,<3.2",
-  "syrupy==7.0.2",
+  "semver>=3.0,<3.3",
+  "syrupy==7.0.3",
   "tomli==2.5.0",
   "torch>=2.11",
+  "torchcodec>=0.16", # Imported at top of `rerun.experimental.dataloader.decoders`, so needed to import the dataloader module at all
   "torchvision", # Imported at top of `rerun.experimental.dataloader.decoders`, so needed to import the dataloader module at all
   "datafusion==54.0.0",
 ]
@@ -54,11 +55,24 @@ notebook = ["rerun-notebook==0.45.0-alpha.1+dev"]
 # TODO(RR-3786): when pyarrow is fixed, we should remove the pandas dependency
 catalog = [
   "datafusion==54.0.0",
+  "numpy>=2", # Only the core SDK supports numpy 1.
   "pandas>=2",
 ] # pandas is needed so pyarrow properly converts nanoseconds (RR-3532)
 
-# PyTorch `Dataset` for a catalog server.
-dataloader = ["torch>=2.11", "torchvision", "av", "pillow>=8.0.0"]
+# For environments pinned to numpy 1, such as ROS 2 Jazzy.
+# pyarrow 26+ refuses to import with numpy 1, and its metadata cannot express that (apache/arrow#53954).
+# Caps only pyarrow, so it never conflicts with the extras that require numpy 2.
+numpy1 = ["pyarrow>=18.0.0,<26"]
+
+# PyTorch `Dataset` for a Rerun DB server.
+dataloader = [
+  "numpy>=2", # Only the core SDK supports numpy 1.
+  "torch>=2.11",
+  "torchcodec>=0.16",
+  "torchvision",
+  "av",
+  "pillow>=8.0.0",
+]
 
 # Client-side OpenTelemetry export, enabled by setting `TELEMETRY_ENABLED=true`
 # along with an OTLP endpoint env var (e.g. `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=...`).
@@ -68,7 +82,7 @@ tracing = ["opentelemetry-api", "opentelemetry-sdk", "opentelemetry-exporter-otl
 # Note: We avoid self-referential extras like "rerun-sdk[notebook]" because they cause
 # uv to fetch rerun-sdk from PyPI when the local package isn't built yet.
 # TODO(RR-3786): when pyarrow is fixed, we should remove the pandas dependency
-all = ["datafusion==54.0.0", "pandas>=2", "rerun-notebook==0.45.0-alpha.1+dev"]
+all = ["datafusion==54.0.0", "numpy>=2", "pandas>=2", "rerun-notebook==0.45.0-alpha.1+dev"]
 
 [project.urls]
 documentation = "https://www.rerun.io/docs"

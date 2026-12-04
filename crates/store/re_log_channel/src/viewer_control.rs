@@ -70,6 +70,9 @@ pub enum CloseRecordingTarget {
     Sources(Vec<crate::LogSource>),
 }
 
+/// The reply to one viewer-control request, delivered after its queued work completes.
+pub type ViewerControlReply = UiCallback<Result<ViewerControlResponse, ViewerControlError>>;
+
 /// Viewer-control commands, issued while streaming in datasets or by a remote client.
 ///
 /// If you're not in a ui context you can safely ignore these.
@@ -110,7 +113,7 @@ pub enum ViewerControlCommand {
         ///
         /// Not necessarily called in the same frame: a screenshot completes only once the image
         /// has been captured and written to disk.
-        on_done: UiCallback<Result<ViewerControlResponse, ViewerControlError>>,
+        on_done: ViewerControlReply,
     },
 }
 

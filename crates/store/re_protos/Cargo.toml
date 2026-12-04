@@ -71,7 +71,7 @@ tonic-reflection.workspace = true
 tonic = { workspace = true, default-features = false, features = ["codegen"] }
 
 [build-dependencies]
-protoc-bin-vendored.workspace = true
+protox.workspace = true
 
 [dev-dependencies]
 insta.workspace = true

@@ -10,6 +10,7 @@ use re_test_context::TestContext;
 use re_test_context::external::egui_kittest;
 use re_test_context::external::egui_kittest::kittest::Queryable as _;
 use re_test_viewport::TestContextExt as _;
+use re_ui::ContextExt as _;
 use re_view_raw_data::RawDataView;
 use re_viewer_context::{RecommendedView, ViewClass as _, ViewClassExt as _, ViewId};
 use re_viewport_blueprint::{ViewBlueprint, ViewProperty};
@@ -137,7 +138,10 @@ fn view_harness_with_size(
 ) -> Harness<'_> {
     let mut harness = test_context
         .setup_kittest_for_rendering_ui(size)
-        .build_ui(move |ui| test_context.run_with_single_view(ui, view_id));
+        .build_ui(move |ui| {
+            ui.ctx().mark_as_test();
+            test_context.run_with_single_view(ui, view_id);
+        });
     harness.run();
     harness
 }
@@ -279,6 +283,99 @@ fn test_configured_rows_hide_the_rest() {
     let harness = view_harness(&test_context, view_id);
 
     assert_eq!(shown_components(&harness), ["colors"]);
+}
+
+/// Raw point coordinates can be displayed without their colors. When only the points row is
+/// configured and its chunk is loaded, requesting the separate color chunk would waste a fetch
+/// and show a loading indicator even though the reader has all the data they asked to see.
+#[test]
+fn points_only_view_does_not_load_colors() {
+    let mut test_context = TestContext::new_with_view_class::<RawDataView>();
+    let chunk = |points| {
+        re_chunk::Chunk::builder(ENTITY)
+            .with_archetype_auto_row([(frame_timeline(), 10)], &points)
+            .build()
+            .unwrap()
+    };
+    let points_chunk = chunk(MyPoints::new([MyPoint::new(1.0, 2.0)]));
+    let colors_chunk = chunk(MyPoints::update_fields().with_colors([MyColor::from_rgb(255, 0, 0)]));
+    test_context.add_rrd_manifest(
+        re_chunk_index::RrdManifest::build_in_memory_from_chunks(
+            test_context.active_store_id(),
+            [&points_chunk, &colors_chunk].into_iter(),
+        )
+        .unwrap(),
+    );
+    let points_id = points_chunk.id();
+    test_context.add_chunks(std::iter::once(points_chunk));
+    test_context.set_active_timeline(*frame_timeline().name());
+    let view_id = setup_view_with_rows(&mut test_context, &[points()]);
+    test_context.set_time(10);
+
+    let harness = view_harness(&test_context, view_id);
+    assert_eq!(shown_components(&harness), ["points"]);
+    assert!(
+        harness
+            .query_by_role(egui::accesskit::Role::ProgressIndicator)
+            .is_none()
+    );
+
+    let hub = test_context.store_hub.lock();
+    let db = hub.entity_db(&test_context.recording_store_id).unwrap();
+    let tracked = db.storage_engine().store().tracked_chunk_ids();
+    assert!(
+        tracked.used_physical.contains(&points_id),
+        "the displayed points are required"
+    );
+    assert!(
+        tracked.missing_virtual.is_empty(),
+        "the points-only view must not request the colors chunk"
+    );
+    assert!(
+        tracked.transient_missing_virtual.is_empty(),
+        "displaying points does not need colors"
+    );
+}
+
+/// Copy and Save must use the logged image format and depth range even when only the buffer row is shown.
+#[test]
+fn image_actions_use_hidden_format_and_depth_range() {
+    use re_sdk_types::archetypes::DepthImage;
+    use re_sdk_types::encodings::ChannelDatatype;
+
+    let mut test_context = TestContext::new_with_view_class::<RawDataView>();
+    let image = DepthImage::from_data_type_and_bytes(
+        50_f32.to_le_bytes().to_vec(),
+        [1, 1],
+        ChannelDatatype::F32,
+    )
+    .with_depth_range([0.0, 100.0]);
+    test_context.log_entity(ENTITY, |builder| {
+        builder.with_archetype_auto_row([(frame_timeline(), 10)], &image)
+    });
+    test_context.set_active_timeline(*frame_timeline().name());
+    let view_id = setup_view_with_rows(
+        &mut test_context,
+        &[DepthImage::descriptor_buffer().component],
+    );
+    test_context.set_time(10);
+
+    let mut harness = view_harness(&test_context, view_id);
+    harness.get_by_label("Save image");
+    harness.get_by_label("Copy image").click();
+    harness.step();
+    let image = harness
+        .output()
+        .platform_output
+        .commands
+        .iter()
+        .find_map(|cmd| match cmd {
+            egui::OutputCommand::CopyImage(image) => Some(image),
+            _ => None,
+        })
+        .expect("copy should export an image");
+    assert_eq!(image.resolution(), [1, 1]);
+    assert_eq!(image.pixels()[0].to_array(), [128, 128, 128, 255]);
 }
 
 /// The sole row of a view is what the reader came for, so a nested one opens by itself.

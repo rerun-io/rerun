@@ -11,7 +11,7 @@ description: Breaking changes in Rerun 0.31 and how to update code written for 0
 
 The `-l` / `--layer` flag for `rerun mcap convert` has been renamed to `-d` / `--decoder`.
 
-This change is motivated by the ambiguity of the term "layer", which is also a core concept of the Rerun catalog server.
+This change is motivated by the ambiguity of the term "layer", which is also a core concept of the Rerun DB server.
 
 Before:
 

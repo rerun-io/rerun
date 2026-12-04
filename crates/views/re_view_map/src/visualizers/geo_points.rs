@@ -158,7 +158,7 @@ impl GeoPointsOutput {
         &self,
         render_ctx: &re_renderer::RenderContext,
         view_builder: &mut re_renderer::ViewBuilder,
-        projector: &walkers::Projector,
+        projector: &walkers::Projector<'_>,
         highlight: &ViewHighlights,
     ) -> Result<(), PointCloudDrawDataError> {
         let mut points = re_renderer::PointCloudBuilder::new(render_ctx);

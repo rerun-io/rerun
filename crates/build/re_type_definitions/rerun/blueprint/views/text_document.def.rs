@@ -7,7 +7,6 @@
 #[rerun::rerun_type]
 #[docs(keywords = "text, document, markdown")]
 #[rerun(view_identifier = "TextDocument")]
-#[rerun(state = "unstable")]
 pub struct TextDocumentView {
     /// Formatting options for the text document view.
     pub format_options: rerun::blueprint::archetypes::TextDocumentFormat,

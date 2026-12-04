@@ -9,22 +9,28 @@ if TYPE_CHECKING:
     from rerun.catalog import CatalogClient
 
 
-@pytest.mark.local_only
-def test_oss_storage_location_discovery_is_unimplemented(request: pytest.FixtureRequest) -> None:
-    if request.config.getoption("--redap-url"):
-        pytest.skip("requires the local OSS server")
-
-    catalog_client: CatalogClient = request.getfixturevalue("catalog_client")
-    with pytest.raises(RuntimeError, match="storage locations are not supported"):
-        catalog_client._get_storage_locations()
-
-
 def test_storage_location_discovery(request: pytest.FixtureRequest) -> None:
-    if not request.config.getoption("--storage-location-fixture"):
-        pytest.skip("requires Hub with the storage-keychain fixture mounted")
+    remote = bool(request.config.getoption("--redap-url"))
+    if remote and not request.config.getoption("--storage-location-fixture"):
+        pytest.skip("requires Rerun DB with the storage-keychain fixture mounted")
 
     catalog_client: CatalogClient = request.getfixturevalue("catalog_client")
-    locations = catalog_client._get_storage_locations()
+    locations = catalog_client.get_storage_locations()
+    aliases = [location.alias for location in locations.locations]
+    assert aliases == sorted(set(aliases))
+    assert locations.default_alias in aliases
+
+    if not remote:
+        assert locations.default_alias == "default"
+        storage = request.getfixturevalue("local_storage")
+        assert aliases == sorted(storage)
+        for location in locations.locations:
+            assert location.display_name is None
+            assert location.region == "local"
+            assert storage[location.alias].samefile(location.bucket_name)
+            assert location.prefix is None
+            assert not location.read_only
+        return
 
     assert asdict(locations) == {
         "locations": [

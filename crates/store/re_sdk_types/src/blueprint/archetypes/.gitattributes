@@ -43,6 +43,7 @@ text_log_format.rs linguist-generated=true
 text_log_rows.rs linguist-generated=true
 time_axis.rs linguist-generated=true
 time_panel_blueprint.rs linguist-generated=true
+transform_graph_options.rs linguist-generated=true
 view_blueprint.rs linguist-generated=true
 view_contents.rs linguist-generated=true
 viewport_blueprint.rs linguist-generated=true

@@ -22,11 +22,7 @@ __all__ = ["RawDataViewFormat"]
 
 @define(str=False, repr=False, init=False)
 class RawDataViewFormat(Archetype):
-    """
-    **Archetype**: Formatting options for a raw data view.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Archetype**: Formatting options for a raw data view."""
 
     NAME: ClassVar[str] = "rerun.blueprint.archetypes.RawDataViewFormat"
 

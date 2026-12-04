@@ -48,6 +48,7 @@ from ._segment import Segment as Segment
 from ._unregistration_handle import (
     UnregistrationHandle as UnregistrationHandle,
 )
+from ._write_operation import WriteOperation as WriteOperation, WriteResult as WriteResult, WriteStatus as WriteStatus
 
 
 # Type checkers give every forwarded name this return type, so it must be `Any` (PEP 562).

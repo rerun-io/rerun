@@ -90,7 +90,7 @@ impl Origin {
         format!("http://{host}:{port}")
     }
 
-    /// Parse a catalog server URL as a user would type it: like [`std::str::FromStr`], but also
+    /// Parse a Rerun DB server URL as a user would type it: like [`std::str::FromStr`], but also
     /// accepting plain `http(s)://` for `rerun+http(s)://`, a scheme in any case, and
     /// surrounding whitespace.
     pub fn from_user_input(input: &str) -> Result<Self, Error> {

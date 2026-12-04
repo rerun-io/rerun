@@ -18,7 +18,7 @@ The download step needs `huggingface_hub`.
 
 Both scripts below live in `scripts/` next to this file, and run standalone through `uv` — they declare `huggingface_hub` inline, so there is no environment to set up.
 
-Two facts decide what a dataset costs to fetch, and the Hub search results show neither.
+Two facts decide what a dataset costs to fetch, and the Hugging Face Hub search results show neither.
 Get both, for every candidate, in one call:
 
 ```bash
@@ -41,7 +41,7 @@ The `frames` and `MB/ep` columns report it:
 Both scripts report the actual size for the dataset in hand, so use that number rather than guessing.
 Tell the user the size before you start the download, and prefer `mp4` unless they asked for something only the other set has.
 
-`HF_TOKEN` is not required for public datasets, but without it the Hub rate-limits and throttles downloads.
+`HF_TOKEN` is not required for public datasets, but without it the Hugging Face Hub rate-limits and throttles downloads.
 If it is unset, say so and point the user at <https://huggingface.co/settings/tokens> to create a read token, then `export HF_TOKEN=hf_…` (or `hf auth login`).
 Do not block on it — carry on unauthenticated and let the user decide.
 

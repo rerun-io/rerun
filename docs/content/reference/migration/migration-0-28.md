@@ -294,7 +294,7 @@ The `Schema` class and column descriptor/selector types have moved from `rerun.d
 
 ## `RecordingView` and local dataframe API deprecated
 
-With the OSS server and the catalog APIs gaining maturity, we want to make this the primary way to query data out of Rerun, including when working locally.
+With Rerun DB Local and the catalog APIs gaining maturity, we want to make this the primary way to query data out of Rerun, including when working locally.
 These APIs will receive ongoing improvements in the future, and offer a smoother migration path to cloud-based workflows.
 As a result, we are deprecating `rerun.dataframe` in this release, and in particular the ability to run dataframe queries on a `Recording` object. See the following sections for more details.
 
@@ -345,7 +345,7 @@ with rr.server.Server(datasets={"my_dataset": ["recording.rrd"]}) as server:
     pandas_df = df.to_pandas()
 ```
 
-For more details on the new API, see the [Query data out of Rerun](../../catalog/get-data-out.md) guide.
+For more details on the new API, see the [Query data out of Rerun](../../process/get-data-out.md) guide.
 
 ### `Recording` moved to `rerun.recording`
 

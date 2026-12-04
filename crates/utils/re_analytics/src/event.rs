@@ -293,7 +293,7 @@ impl Event for ViewerStarted {
 
 /// The only hosts whose page URL is sent, as `rerun_url`.
 ///
-/// Must not match other `*.rerun.io` hosts: Rerun Hub viewers are served from
+/// Must not match other `*.rerun.io` hosts: Rerun DB viewers are served from
 /// `<stack>.cloud.rerun.io`, where the stack name identifies a customer.
 const RERUN_URL_HOSTS: [&str; 3] = ["rerun.io", "www.rerun.io", "app.rerun.io"];
 
@@ -302,7 +302,7 @@ const RERUN_URL_HOSTS: [&str; 3] = ["rerun.io", "www.rerun.io", "app.rerun.io"];
 /// They say where a web viewer runs without identifying who runs it.
 /// A host matches an entry if it is the entry or one of its subdomains.
 const PUBLIC_WEB_HOSTS: [&str; 12] = [
-    "cloud.rerun.io", // Rerun Hub; the subdomain is the stack, which is never sent
+    "cloud.rerun.io", // Rerun DB; the subdomain is the stack, which is never sent
     "cloudfront.net",
     "github.dev",
     "github.io",
@@ -338,7 +338,7 @@ fn web_host(url: &str) -> Option<&'static str> {
         return Some("other");
     };
 
-    // The longest match wins, so that Rerun Hub is not counted as `rerun.io`.
+    // The longest match wins, so that Rerun DB is not counted as `rerun.io`.
     let public = PUBLIC_WEB_HOSTS
         .into_iter()
         .filter(|public| {
@@ -1324,7 +1324,7 @@ pub struct WelcomeScreenNavigation {
     /// Empty string if the click was on a CTA that opened a modal instead.
     pub destination: String,
 
-    /// Whether this was a click on a cloud modal CTA (e.g. "Add server", "Login").
+    /// Whether this was a click on a cloud modal CTA (e.g. "Connect", "Login").
     pub cta_cloud: bool,
 
     /// Whether the user is logged in.
@@ -1584,7 +1584,7 @@ mod tests {
             Some("https://app.rerun.io/version/0.15.1/".to_owned())
         );
 
-        // Hub viewers, other domains and local servers send no page URL.
+        // Rerun DB viewers, other domains and local servers send no page URL.
         assert_eq!(
             sanitized_rerun_url("https://example.cloud.rerun.io/?url=rerun://example"),
             None

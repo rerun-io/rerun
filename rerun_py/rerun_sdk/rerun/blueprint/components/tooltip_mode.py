@@ -22,11 +22,7 @@ from enum import Enum
 
 
 class TooltipMode(Enum):
-    """
-    **Component**: Controls how the plot tooltip behaves when hovering over data.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Component**: Controls how the plot tooltip behaves when hovering over data."""
 
     Nearest = 1
     """Show only the nearest data point to the cursor."""

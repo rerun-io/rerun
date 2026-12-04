@@ -18,13 +18,25 @@
 namespace rerun::archetypes {
     /// **Archetype**: The annotation context provides additional information on how to display entities.
     ///
-    /// Entities can use `components::ClassId`s and `components::KeypointId`s to provide annotations, and
-    /// the labels and colors will be looked up in the appropriate
-    /// annotation context. We use the *first* annotation context we find in the
-    /// path-hierarchy when searching up through the ancestors of a given entity
-    /// path.
+    /// An annotation context associates class IDs with labels and colors
+    /// that can be reused across entities.
+    /// Entities refer to a class with `components::ClassId`s,
+    /// and to keypoints within that class with `components::KeypointId`s.
+    /// Log it on an entity or an ancestor of the entities that use it.
+    /// Each entity uses the nearest annotation context in its entity path hierarchy,
+    /// including its own path.
+    /// Annotation contexts are typically logged as static data, but can also change over time.
     ///
-    /// See also `encodings::ClassDescription`.
+    /// Each `encodings::ClassDescription` can also define keypoint labels,
+    /// colors, and connections.
+    /// Keypoints are supported for 2D and 3D points.
+    /// Keypoint properties override the corresponding class properties.
+    ///
+    /// For fields that support annotation context, the Viewer uses recorded values when available.
+    /// Otherwise it uses the annotation context when class IDs or keypoint IDs are present.
+    /// You can explicitly select annotation context as a visualizer component source.
+    /// When selected explicitly, recorded values for that field are ignored.
+    /// If the context does not define a value, the Viewer uses the view default or visualizer fallback.
     ///
     /// ## Example
     ///

@@ -20,7 +20,7 @@ Configure it in the Viewer or [with a Python blueprint](../reference/types/views
 
 ### Schema tab for datasets
 
-The dataset page in the redap browser has a new "Schema" tab, showing the combined [schema](../catalog/catalog-object-model.md#schema) of all [layers](../catalog/catalog-object-model.md#managing-segment-layers-with-the-python-catalog-api) in the dataset.
+The dataset page in the redap browser has a new "Schema" tab, showing the combined [schema](../manage/catalog-object-model.md#schema) of all [layers](../manage/catalog-object-model.md#managing-segment-layers-with-the-python-catalog-api) in the dataset.
 
 Entities are listed as a searchable tree, and the components at the selected entity are shown next to it.
 The archetype and data type of each component can be shown as extra columns.
@@ -38,7 +38,7 @@ The archetype and data type of each component can be shown as extra columns.
 - **Hovering a tensor shows a zoomed preview and element values**: Hovering a tensor in the [tensor view](../reference/types/views/tensor_view.md) now shows a magnified view of the surrounding elements, along with the index and value of the element under the cursor, like hovering an image in the 2D view does.
 
   <img src="https://static.rerun.io/tensor-view-hover/9e0adf6a485257e0e0721130bd28f3c557e7d005/full.png" alt="Display tooltip hovering over tensor index and showing matching value.">
-- **Give table columns semantic meaning**: `rr.components.Flag.table_field("reviewed", editable=True)` returns a catalog table schema field with a Rerun component type, which gives the column semantic meaning. The Viewer uses it to pick the UI for the column. With `editable=True`, the column can be edited without a table blueprint. See [Give columns semantic meaning](../catalog/catalog-tables.md#give-columns-semantic-meaning).
+- **Give table columns semantic meaning**: `rr.components.Flag.table_field("reviewed", editable=True)` returns a catalog table schema field with a Rerun component type, which gives the column semantic meaning. The Viewer uses it to pick the UI for the column. With `editable=True`, the column can be edited without a table blueprint. See [Give columns semantic meaning](../manage/catalog-tables.md#give-columns-semantic-meaning).
 
   ```python
   schema = pa.schema([
@@ -54,8 +54,8 @@ The archetype and data type of each component can be shown as extra columns.
 - **Clickable catalog folder breadcrumbs**: Catalog folders can now be navigated with clickable breadcrumbs.
 - **Copy link to catalog folder and table**: Right-click a catalog folder or table in the recording panel to copy a link to it. Folders can also copy their name.
 - **Merge repeated notifications**: Repeats of the same notification merge into one, which shows how many times it happened and keeps the details of each occurrence.
-- **`Layer.schema()`**: `dataset.layer(name).schema()` returns the schema of one layer, merged across the segments that contain it. It requires a server running Rerun 0.41 or Rerun Hub 0.20 or later.
-- **`DatasetSelection.info()`**: `DatasetSelection.info()` summarizes a selection like `DatasetEntry.info()` does for a whole dataset. For a selection with a segment filter, this requires a server running Rerun 0.41 or Rerun Hub 0.20 or later.
+- **`Layer.schema()`**: `dataset.layer(name).schema()` returns the schema of one layer, merged across the segments that contain it. It requires a server running Rerun 0.41 or Rerun DB 0.20 or later.
+- **`DatasetSelection.info()`**: `DatasetSelection.info()` summarizes a selection like `DatasetEntry.info()` does for a whole dataset. For a selection with a segment filter, this requires a server running Rerun 0.41 or Rerun DB 0.20 or later.
 - **CORS allows rerun.io subdomains by default**: The gRPC server and proxy now accept browser connections from all `rerun.io` subdomains by default, so the web viewer on `app.rerun.io` can connect to a local `serve_grpc` without `--cors-allow-origin`.
 
 ## Breaking changes
@@ -64,7 +64,7 @@ The archetype and data type of each component can be shown as extra columns.
 
 The schema of a selection with a segment filter now holds only the columns of the selected segments.
 Previously, it held the columns of every segment of the dataset.
-A segment filter requires a server running Rerun 0.41 or Rerun Hub 0.20 or later, and older servers raise an error.
+A segment filter requires a server running Rerun 0.41 or Rerun DB 0.20 or later, and older servers raise an error.
 
 #### Migration
 

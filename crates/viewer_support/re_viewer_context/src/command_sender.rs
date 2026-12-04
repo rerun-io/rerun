@@ -220,7 +220,14 @@ pub enum SystemCommand {
     SetSelection(SetSelection),
 
     TimeControlCommands {
-        store_id: StoreId,
+        /// `None` targets the active recording at the time the command runs (not at the time it is submitted!).
+        store_id: Option<StoreId>,
+
+        /// Reports the cursor state at this batch’s position in the queue, or an error.
+        /// Successful replies wait until queued commands have run.
+        reply: Option<re_log_channel::ViewerControlReply>,
+
+        /// Commands run in order. An empty batch reads the cursor without initializing playback.
         time_commands: Vec<TimeControlCommand>,
     },
 
@@ -263,7 +270,7 @@ pub enum SystemCommand {
         email: String,
     },
 
-    /// Logout from Rerun Hub
+    /// Logout from Rerun DB
     Logout,
 
     /// Save a screenshot to a file.

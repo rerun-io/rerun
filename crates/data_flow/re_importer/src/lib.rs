@@ -317,7 +317,7 @@ pub type ImporterName = String;
 ///
 /// ## Registering custom importers
 ///
-/// Checkout our [guide](https://www.rerun.io/docs/ingest/importers/overview).
+/// Checkout our [guide](https://www.rerun.io/docs/convert/open-any-file#importers).
 ///
 /// ## Execution
 ///

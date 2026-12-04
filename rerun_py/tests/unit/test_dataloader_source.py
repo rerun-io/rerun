@@ -51,7 +51,7 @@ def source_dataset(tmp_path: Path) -> Generator[DatasetEntry, None, None]:
                     columns=rr.Scalars.columns(scalars=[base + index for index in range(count)]),
                 )
         paths.append(path)
-    with rr.server.Server(host="127.0.0.1", datasets={"sources": paths}) as server:
+    with rr.server.Server(temporary=True, host="127.0.0.1", datasets={"sources": paths}) as server:
         yield server.client().get_dataset("sources")
 
 

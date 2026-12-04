@@ -18,7 +18,7 @@ use serde_json::{Map, Value};
 pub use self::combined_toolbox::CombinedToolbox;
 pub use self::model_preselect::{ModelCategory, ModelPreference, ModelPreselect};
 
-/// What the agent may do with a catalog server.
+/// What the agent may do with a Rerun DB server.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum CatalogAccess {
     /// Find and query data, but change nothing.

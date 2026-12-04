@@ -25,8 +25,6 @@ use ::std::borrow::Cow;
 /// **Component**: Specifies how often this force should be applied per iteration.
 ///
 /// Increasing this parameter can lead to better results at the cost of longer computation time.
-///
-/// ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
 #[derive(Clone, Debug, Default, Copy, PartialEq, Eq, ::re_byte_size::SizeBytes)]
 #[repr(transparent)]
 pub struct ForceIterations(pub crate::encodings::UInt64);

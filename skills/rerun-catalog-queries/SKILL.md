@@ -53,7 +53,7 @@ A segment URL such as
 `rerun://host:443/dataset/<dataset-id>?segment_id=<segment-id>` gives
 the server, the dataset id and the segment id.
 
-The client reads the token from `REDAP_TOKEN`, or from the stored
+The client reads the token from `RERUN_DB_TOKEN`, or from the stored
 credentials of `rerun auth login`, so `token=` is usually not needed.
 
 ---
@@ -368,7 +368,7 @@ When a query stage is slower than expected:
 
 ## Refresh the server in the viewer after catalog writes
 
-<!-- TODO(RR-4859, RR-4853): remove this section once the catalog server sends `WatchEvents` for every change, so the viewer refreshes by itself. -->
+<!-- TODO(RR-4859, RR-4853): remove this section once the Rerun DB server sends `WatchEvents` for every change, so the viewer refreshes by itself. -->
 
 The viewer caches the contents of each server.
 After any change to the catalog (rename, create, register, upload, delete), the viewer's sidebar and open dataset or table pages stay stale until refreshed.

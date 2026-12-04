@@ -355,7 +355,7 @@ impl AppCore {
     /// Makes `blueprint_id` the active blueprint of its app, for a
     /// [`re_log_msg::BlueprintActivationCommand`] received from `channel_source`.
     ///
-    /// A blueprint streamed from a catalog server only becomes active if it is the one in
+    /// A blueprint streamed from a Rerun DB server only becomes active if it is the one in
     /// [`Self::blueprints_to_activate`] for its app. Otherwise the active blueprint stays the
     /// same. The command is the last message of such a stream, and the viewer stops receiving
     /// from `channel_source`.
@@ -746,7 +746,7 @@ fn segment_download(
     }
 }
 
-/// Whether `app_id` has a default blueprint that a catalog server streamed.
+/// Whether `app_id` has a default blueprint that a Rerun DB server streamed.
 ///
 /// A default blueprint is only registered once its stream completes.
 fn has_dataset_default_blueprint(
@@ -1188,17 +1188,18 @@ mod tests {
 
     /// A catalog client for an in-process server that reads files under `dir`.
     fn in_process_catalog(dir: &Path) -> CatalogClient {
-        let handler = re_server::RerunCloudHandlerBuilder::new(re_build_info::cargo_build_info!())
-            .build()
-            .expect("handler builds");
+        let handler =
+            re_db_local::RerunCloudHandlerBuilder::new(re_build_info::cargo_build_info!())
+                .build()
+                .expect("handler builds");
         let origin = re_uri::Origin::http_local_host(1);
         let registry = re_redap_client::ConnectionRegistry::new_without_stored_credentials()
             .with_internal(
                 re_redap_client::Connection::from_service(
                     origin.clone(),
                     Arc::new(handler),
-                    re_server::capabilities(),
-                    re_server::PROTOCOL_LEVEL,
+                    re_db_local::capabilities(),
+                    re_db_local::PROTOCOL_LEVEL,
                 ),
                 dir.to_path_buf(),
             );

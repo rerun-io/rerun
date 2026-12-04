@@ -15,11 +15,7 @@ __all__ = ["TimeInt", "TimeIntBatch"]
 
 
 class TimeInt(encodings.TimeInt, ComponentMixin):
-    """
-    **Component**: A reference to a time.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Component**: A reference to a time."""
 
     _BATCH_TYPE = None
     # You can define your own __init__ function as a member of TimeIntExt in time_int_ext.py

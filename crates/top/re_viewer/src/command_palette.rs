@@ -64,7 +64,7 @@ impl CommandPaletteAction {
             Self::Command(command) => command.kind().tooltip(),
             Self::SelectEntityPath(_) => "Select and focus on this entity",
             Self::SelectComponentPath(_) => "Select and focus on this component",
-            Self::SelectRedapServer(_) => "Select and navigate to this Redap server",
+            Self::SelectRedapServer(_) => "Select and navigate to this Rerun DB server",
             Self::SelectRedapEntry { .. } => "Select and navigate to this entry",
             Self::OpenUrl(_) => {
                 "Try to open this URL in the viewer. If the contents are already loaded, this will select them."

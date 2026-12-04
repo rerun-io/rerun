@@ -9,7 +9,6 @@
 #[rerun(scope = "blueprint")]
 #[rust(derive(PartialEq, Eq, PartialOrd, Ord))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct ViewerRecommendationHash {
     pub value: rerun::encodings::UInt64,
 }

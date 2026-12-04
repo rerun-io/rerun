@@ -167,6 +167,7 @@ async fn upload_recording(
             dataset_id,
             path.to_owned(),
             None,
+            None,
             layer.clone(),
             None,
             on_duplicate.into(),

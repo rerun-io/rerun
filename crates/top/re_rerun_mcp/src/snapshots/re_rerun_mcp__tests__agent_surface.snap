@@ -10,13 +10,13 @@ Before calling any tool, read its description and the descriptions of its input 
 Do not call a tool based only on its name.
 
 Getting oriented:
-- Call `viewer_connect` first (it dials the viewer's gRPC server); every other tool errors until then. A server started for a specific viewer is already connected and says so above.
-- Start most tasks with `viewer_get_state`: it names the recordings, timelines, views and Redap servers that are loaded. Confirm a load with it too, not with a screenshot; a full-window screenshot costs far more and answers less. Screenshot when the question is about looks.
+- Call `viewer_connect` before the other tools (it dials the viewer's gRPC server). A server started for a specific viewer says so above: it connects by itself, and every tool retries that connection when called.
+- Start most tasks with `viewer_get_state`: it names the recordings, timelines, views and Rerun DB servers that are loaded. Confirm a load with it too, not with a screenshot; a full-window screenshot costs far more and answers less. Screenshot when the question is about looks.
 - Your training data likely predates this viewer, whose version `viewer_get_state` reports. Use it for concepts, but take version numbers, URLs, file paths, API names and signatures from the tools, the Rerun docs or the installed SDK, not from memory.
 - Use `viewer_get_transform_graph` when debugging 3D transforms (TF). Read its tool description for guidance on inspecting and interpreting transform trees.
-- To open a dataset or table on a Redap server, find it in the `servers` of `viewer_get_state` and pass its `url` to `viewer_open`. Match the user's server name against each `origin` host; if no server matches, ask for the URL rather than guessing one.
+- To open a dataset or table on a Rerun DB server, find it in the `servers` of `viewer_get_state` and pass its `url` to `viewer_open`. Match the user's server name against each `origin` host; if no server matches, ask for the URL rather than guessing one.
 - Never guess an entity path or a component name: `viewer_get_recording_schema` lists entities and their archetypes by default. For blueprint planning, start with this compact summary; check `omitted_entities` and use `entity_path` with `with_components: true` for focused component details.
-  `viewer_get_dataset_schema` does the same for a whole dataset on a Redap server without opening any of it, so read it before deciding which segment to open or what a table's previews show. It lists the reserved `/__properties/…` entities too. They hold recording properties: static, per-segment metadata such as task or language under `/__properties/episode`, which views hide by default. Pass such an `entity_path` for their component names, then read the values from the viewer's catalog (see the `rerun-catalog-queries` skill). Without a `dataset_url` it describes the dataset on screen. It names the dataset's assets by id. An asset is static data such as robot meshes that the viewer shows as part of every segment it applies to, see <https://rerun.io/docs/catalog/catalog-object-model#assets>. `viewer_get_dataset_assets_schema` names the entities in each asset, so read it when an entity is missing from the segments. It names the entities in the segments and assets, not a table's columns: `viewer_get_table_schema` names those.
+  `viewer_get_dataset_schema` does the same for a whole dataset on a Rerun DB server without opening any of it, so read it before deciding which segment to open or what a table's previews show. It lists the reserved `/__properties/…` entities too. They hold recording properties: static, per-segment metadata such as task or language under `/__properties/episode`, which views hide by default. Pass such an `entity_path` for their component names, then read the values from the viewer's catalog (see the `rerun-catalog-queries` skill). Without a `dataset_url` it describes the dataset on screen. It names the dataset's assets by id. An asset is static data such as robot meshes that the viewer shows as part of every segment it applies to, see <https://rerun.io/docs/manage/catalog-object-model#assets>. `viewer_get_dataset_assets_schema` names the entities in each asset, so read it when an entity is missing from the segments. It names the entities in the segments and assets, not a table's columns: `viewer_get_table_schema` names those.
 - The viewer's log messages (INFO and above) since the previous tool call are appended to every tool result. Read them: a warning or error there usually explains what the user is seeing. `viewer_get_logs` fetches older messages.
 - If no viewer is running, launch one. If the user tells you to work in the background, or no desktop is available, use `--headless`.
 - Every Rerun gRPC endpoint serves gRPC server reflection, so where `grpcurl` is installed, `grpcurl -plaintext <host:port> list` shows which services an address speaks (viewer control, SDK proxy, catalog) before you `viewer_connect`, and `describe` shows a service's methods and message types.
@@ -30,8 +30,8 @@ Editing blueprints:
 - When supplying a deliberate recording layout, set `auto_layout` and `auto_views` to false. Full mode with an explicit root defaults omitted automatic options to false; partial mode preserves omitted options.
 
 Changing visualizer inputs:
-- For component overrides like colors or colormaps, read <https://rerun.io/docs/viewer/extend/mcp#component-overrides>. Values belong beside a `VisualizerInstruction` under `/view/<view UUID>/ViewContents/overrides/<entity path>/visualizers/<instruction UUID>`, not directly under `overrides/<entity path>`.
-- Set the instruction's `component_map` entry for the target to `source_kind: 2` (Override). Send the changed fields with `mode: "partial"`, preserving existing instruction IDs, other mappings, and active visualizers. Readback only proves storage: verify the effective value in the entity's Visualizers section and check the visual result.
+- For component overrides like colors or colormaps, read <https://rerun.io/docs/agents/mcp#component-overrides>. Values belong beside a `VisualizerInstruction` under `/view/<view UUID>/ViewContents/overrides/<entity path>/visualizers/<instruction UUID>`, not directly under `overrides/<entity path>`.
+- Set the instruction's `component_map` entry for the target to `sources: [{"kind": 2}]` (Override). Send the changed fields with `mode: "partial"`, preserving existing instruction IDs, other mappings, and active visualizers. Readback only proves storage: verify the effective value in the entity's Visualizers section and check the visual result.
 
 Changing how a table looks:
 - `viewer_get_blueprint` and `viewer_set_blueprint` handle both regular blueprints (per-recording or per-segment views and layouts) and table blueprints (tables, card layouts, and preview cells).
@@ -46,12 +46,12 @@ Changing how a table looks:
 
 Acting and verifying:
 - Confirm a load with `viewer_get_state`, not a screenshot. It names the recordings, timelines and views that appeared, which is what "did it load?" actually asks; a full-window screenshot costs far more and answers less. Screenshot when the question is about looks — framing, layout, colors. `viewer_save_screenshot` scales to 1024 pixels unless you pass `max_size`; pass a `view_id` to capture one view rather than the whole window.
-- To move through time, call `viewer_get_state` for the recordings/timelines and their valid ranges, then `viewer_set_time_cursor`.
+- Use `viewer_get_state` to find timelines and their recorded ranges. Use `viewer_set_time_cursor` to seek.
 - `viewer_close` clears recordings away. Iterating on a file you keep regenerating leaves a pile of stale recordings behind, which makes `viewer_get_state` and the UI hard to read — close them.
 
 Reading the data itself:
 - `viewer_get_recording_schema` names every entity of an open recording, the components logged on each, and their Arrow datatypes, whatever the recording was loaded from. Read it before you write a query, a blueprint, or a sentence describing the data.
-- That is the schema, not the values: it says what was logged at some point, not what is there at the current time. These tools do not read values — the viewer hosts a catalog server, so read the real values from it.
+- That is the schema, not the values: it says what was logged at some point, not what is there at the current time. These tools do not read values — the viewer hosts a Rerun DB server, so read the real values from it.
 - `viewer_get_state` reports that server as `catalog_url`; for Python, hand it straight to `CatalogClient`. Do not hardcode a port, since a viewer may serve on any of them.
 - A recording's `store_id` is the string `{kind}:{application_id}:{recording_id}`. The kind runs to the first colon, the application id to the next colon not preceded by a backslash, and the recording id is the rest; a colon inside the application id is escaped as `\:` (and a backslash as `\\`). The application id is the catalog dataset's **id** (not its name) and the recording id is the segment id. In Python, use
   `CatalogClient(catalog_url).get_dataset(id=application_id)`, then `.schema().entity_paths()` for the schema and `.segment_store(recording_id)` for the data.
@@ -64,7 +64,7 @@ Telling Rerun what let you down:
 
 The UI tools (`ui_widget_tree`, `ui_get_widget`, `ui_click`, `ui_type_text`, `ui_hover`, `ui_scroll`, `ui_screenshot`, …) drive the widgets of the connected viewer one input event at a time, the way a person would: they read the viewer's accessibility tree and synthesize real input events. Work in an observe → act → verify loop.
 
-- They run over the viewer's connection, so call `viewer_connect` first.
+- They run over the viewer's connection, the same one the `viewer_*` tools use.
 - A `viewer_*` tool is high level: it names a viewer action and carries it out in one call. Prefer one whenever it fits, and `viewer_run_command` over clicking through menus: clicking through the UI costs several calls and a lot of context, and breaks whenever the layout moves.
 
 Targeting widgets:
@@ -81,13 +81,13 @@ Acting and verifying:
 Conventions:
 - Everything is in logical points, one shared coordinate frame: raw `pos`, `ui_resize` dimensions, the `bounds` from `ui_get_widget`, and a default (`pixels_per_point: 1.0`) `ui_screenshot`. So a node's `bounds` center is exactly where to `ui_click`, and a pixel in the screenshot is a logical point. There is no fixed screen size; use `ui_resize` to set the viewport.
 
-Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does not need nor affect a viewer): its datasets, their segments (one per recording), schemas, segment properties, and data.
+Catalog tools (`catalog_*`) work on the contents of a Rerun DB server (does not need nor affect a viewer): its datasets, their segments (one per recording), schemas, segment properties, and data.
 
 - Start with `catalog_list_entries` for the dataset names, then `catalog_get_dataset_info` for an overview. Name a dataset by its name or its id.
 - Never guess an entity path or a component name: read them with `catalog_get_dataset_schema`.
 - Read values with `catalog_query_dataset`: pick the `index` timeline, the `segments`, and the `entity_paths` you need, and aggregate in its `sql` rather than reading many rows. Large values such as images come back cut short or left out.
 - Narrow queries to the segments, entities, and time range you need. Ask the user before scanning a whole large dataset if the scope is unclear.
-- `catalog_list_servers` lists the catalog servers the user has added. If none matches what the user names, ask for the URL rather than guessing one.
+- `catalog_list_servers` lists the Rerun DB servers the user has added. If none matches what the user names, ask for the URL rather than guessing one.
 - If `catalog_connect` says the server needs a login, call `catalog_login`, show the user its link, call `catalog_login` again to wait until they are done, then retry `catalog_connect`.
 - Until you call `catalog_connect`, the catalog tools act on the catalog of the connected viewer (its `catalog_url`) when that viewer runs on this machine. It holds the recordings the viewer loaded from files: read their values with `catalog_query_dataset` rather than the Python API. Call `catalog_connect` to read another server, e.g. one from the `servers` that `viewer_get_state` lists.
 - A recording's `store_id` in `viewer_get_state` names its dataset id and segment id: pass them as `dataset` and `segment_id`.
@@ -99,14 +99,14 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "catalog_connect",
-  "description": "Connect to a Rerun catalog server, replacing any previous catalog connection. The other catalog tools act on this catalog. Returns the server's version.",
+  "description": "Connect to a Rerun DB server, replacing any previous catalog connection. The other catalog tools act on this catalog. Returns the server's version.",
   "inputSchema": {
     "type": "object",
     "additionalProperties": false,
     "properties": {
       "url": {
         "type": "string",
-        "description": "URL of the catalog server, e.g. `rerun+http://127.0.0.1:51234`. `http(s)://` works too."
+        "description": "URL of the Rerun DB server, e.g. `rerun+http://127.0.0.1:51234`. `http(s)://` works too."
       }
     },
     "required": [
@@ -337,7 +337,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "catalog_list_servers",
-  "description": "List the catalog servers the user has added, in the Rerun viewer or with `rerun servers add`, and the one the catalog tools act on now. Pass one to `catalog_connect`.",
+  "description": "List the Rerun DB servers the user has added, in the Rerun viewer or with `rerun servers add`, and the one the catalog tools act on now. Pass one to `catalog_connect`.",
   "inputSchema": {
     "type": "object",
     "additionalProperties": false,
@@ -355,7 +355,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "catalog_login",
-  "description": "Log the user in on this machine, for a catalog server that needs a login. The first call returns a link: show it to the user and ask them to open it. Call again to wait until they are done, then call `catalog_connect` again. Returns `logged_in` at once if the user is already logged in.",
+  "description": "Log the user in on this machine, for a Rerun DB server that needs a login. The first call returns a link: show it to the user and ask them to open it. Call again to wait until they are done, then call `catalog_connect` again. Returns `logged_in` at once if the user is already logged in.",
   "inputSchema": {
     "type": "object",
     "additionalProperties": false,
@@ -477,7 +477,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "catalog_register_recordings",
-  "description": "Register `.rrd` files that the catalog server can read, e.g. on S3, into a dataset, without copying them. Waits for the server to register their recordings as segments, and returns the segment ids, with `skip` also those already there. For files on this machine, use `catalog_upload_recordings`.",
+  "description": "Register `.rrd` files that the Rerun DB server can read, e.g. on S3, into a dataset, without copying them. Waits for the server to register their recordings as segments, and returns the segment ids, with `skip` also those already there. For files on this machine, use `catalog_upload_recordings`.",
   "inputSchema": {
     "type": "object",
     "additionalProperties": false,
@@ -527,7 +527,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "catalog_register_table_blueprint",
-  "description": "Register an `.rbl` table blueprint that the catalog server can read, e.g. on S3, for a dataset's segment table, under a new name. With `set_default`, it also becomes the table's default for everyone who opens the dataset; the previous default stays registered. Never replaces a registered blueprint.",
+  "description": "Register an `.rbl` table blueprint that the Rerun DB server can read, e.g. on S3, for a dataset's segment table, under a new name. With `set_default`, it also becomes the table's default for everyone who opens the dataset; the previous default stays registered. Never replaces a registered blueprint.",
   "inputSchema": {
     "type": "object",
     "additionalProperties": false,
@@ -1643,7 +1643,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "viewer_capture_profile_trace",
-  "description": "Record a puffin profile of the next frames the viewer paints, and write it to disk as a\n`.puffin` file.\n\nThis is for profiling the viewer's own performance: where its time goes in each frame.\nOpen the file in puffin_viewer, see https://github.com/EmbarkStudios/puffin.\n\nThe viewer keeps repainting while it records, so this finishes even when nothing changes on\nscreen. It answers when the file is written. Use the `investigate-puffin` skill\nto analyze the trace.\n\nFails with `INVALID_ARGUMENT` if `num_frames` is out of range, `FAILED_PRECONDITION` if\nanother profile capture is still running or on the web viewer, and `INTERNAL` if the write\nto disk failed.\n\nRequires `viewer_connect`.",
+  "description": "Record a puffin profile of the next frames the viewer paints, and write it to disk as a\n`.puffin` file.\n\nThis is for profiling the viewer's own performance: where its time goes in each frame.\nOpen the file in puffin_viewer, see https://github.com/EmbarkStudios/puffin.\n\nThe viewer keeps repainting while it records, so this finishes even when nothing changes on\nscreen. It answers when the file is written. Use the `investigate-puffin` skill\nto analyze the trace.\n\nFails with `INVALID_ARGUMENT` if `num_frames` is out of range, `FAILED_PRECONDITION` if\nanother profile capture is still running or on the web viewer, and `INTERNAL` if the write\nto disk failed.\n\nNeeds a connected viewer, see `viewer_connect`.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -1674,7 +1674,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "viewer_close",
-  "description": "Close recordings in the viewer, to clear away what is no longer needed.\n\nThis only removes them from the viewer. Files on disk are untouched, and registered\nrecordings stay in the catalog and can be reopened, but unsaved blueprint edits are lost.\n\nIterating on a file you keep regenerating leaves a pile of stale recordings behind, which\nmakes the viewer state and the UI hard to read.\n\n`NOT_FOUND` if the requested recording is not open.\n\nRequires `viewer_connect`.",
+  "description": "Close recordings in the viewer, to clear away what is no longer needed.\n\nThis only removes them from the viewer. Files on disk are untouched, and registered\nrecordings stay in the catalog and can be reopened, but unsaved blueprint edits are lost.\n\nIterating on a file you keep regenerating leaves a pile of stale recordings behind, which\nmakes the viewer state and the UI hard to read.\n\n`NOT_FOUND` if the requested recording is not open.\n\nNeeds a connected viewer, see `viewer_connect`.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -1760,7 +1760,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "viewer_describe_commands",
-  "description": "Describe commands by id. `NOT_FOUND` if any id is unknown.\n\nRequires `viewer_connect`.",
+  "description": "Describe commands by id. `NOT_FOUND` if any id is unknown.\n\nNeeds a connected viewer, see `viewer_connect`.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -1811,7 +1811,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "viewer_get_blueprint",
-  "description": "Read regular blueprints (per-recording or per-segment views and layouts) or table blueprints\n(tables, card layouts, and preview cells) as JSON, keyed by blueprint entity path, then\narchetype, then field. Use `recording` for a regular blueprint and `table` for a table blueprint.\n\nA recording's blueprint has the layout, views, their properties and overrides. A table's\nblueprint only has what it sets, such as row filters, the layout, and column settings.\n`GetTableSchema` names all columns of a table.\nSee https://rerun.io/docs/viewer/inspect-recordings/recording-layout.\n\nSet at most one of `recording` and `table`, such as `{\"recording\": {}}` or\n`{\"table\": {\"table_url\": \"…\"}}`. With neither it reads the blueprint of what is on screen:\nthe table if one is shown, else the active recording. Without a `store_id` it reads the\nactive recording's blueprint, and without a `table_url` the blueprint of the table on\nscreen. The response names the recording or table it read.\n\nA recording or table without a blueprint gets a default one. For a recording on screen,\nthis is the heuristic blueprint unless the user did manual changes to it. A table shows\na set of columns by default, with potential sorting and filtering done by the user.\n\n`FAILED_PRECONDITION` if the default recording or table is not there. `NOT_FOUND` if the\nrecording is not open or the viewer does not know the table.\n\nRequires `viewer_connect`.",
+  "description": "Read regular blueprints (per-recording or per-segment views and layouts) or table blueprints\n(tables, card layouts, and preview cells) as JSON, keyed by blueprint entity path, then\narchetype, then field. Use `recording` for a regular blueprint and `table` for a table blueprint.\n\nA recording's blueprint has the layout, views, their properties and overrides. A table's\nblueprint only has what it sets, such as row filters, the layout, and column settings.\n`GetTableSchema` names all columns of a table.\nSee https://rerun.io/docs/visualize/inspect-recordings#recording-layout-and-blueprints.\n\nSet at most one of `recording` and `table`, such as `{\"recording\": {}}` or\n`{\"table\": {\"table_url\": \"…\"}}`. With neither it reads the blueprint of what is on screen:\nthe table if one is shown, else the active recording. Without a `store_id` it reads the\nactive recording's blueprint, and without a `table_url` the blueprint of the table on\nscreen. The response names the recording or table it read.\n\nA recording or table without a blueprint gets a default one. For a recording on screen,\nthis is the heuristic blueprint unless the user did manual changes to it. A table shows\na set of columns by default, with potential sorting and filtering done by the user.\n\n`FAILED_PRECONDITION` if the default recording or table is not there. `NOT_FOUND` if the\nrecording is not open or the viewer does not know the table.\n\nNeeds a connected viewer, see `viewer_connect`.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -1850,7 +1850,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "viewer_get_dataset_assets_schema",
-  "description": "Describe the assets of a dataset on a server: the entities of each asset and the components\nlogged on each, in the form `GetDatasetSchema` describes the segments.\n\nAn asset holds static data shared by the dataset's segments, such as a robot's meshes. The\nviewer shows it as part of every segment it applies to, so an entity missing from\n`GetDatasetSchema` may be in an asset. See\n<https://rerun.io/docs/catalog/catalog-object-model#assets>.\n\nOnly assets the server is done registering are described.\n\n`FAILED_PRECONDITION`, `INVALID_ARGUMENT` and `NOT_FOUND` as for `GetDatasetSchema`, where\n`NOT_FOUND` means no asset has anything at or below `entity_path`.\n\nRequires `viewer_connect`.",
+  "description": "Describe the assets of a dataset on a server: the entities of each asset and the components\nlogged on each, in the form `GetDatasetSchema` describes the segments.\n\nAn asset holds static data shared by the dataset's segments, such as a robot's meshes. The\nviewer shows it as part of every segment it applies to, so an entity missing from\n`GetDatasetSchema` may be in an asset. See\n<https://rerun.io/docs/manage/catalog-object-model#assets>.\n\nOnly assets the server is done registering are described.\n\n`FAILED_PRECONDITION`, `INVALID_ARGUMENT` and `NOT_FOUND` as for `GetDatasetSchema`, where\n`NOT_FOUND` means no asset has anything at or below `entity_path`.\n\nNeeds a connected viewer, see `viewer_connect`.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -1886,7 +1886,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "viewer_get_dataset_schema",
-  "description": "Describe a dataset on a server: the entities of all its segments and the components logged\non each, in the form `GetRecordingSchema` describes one recording. Nothing is opened or\nloaded, so read it to learn what a dataset holds before opening any of it.\n\nIt names the entities in the segments, not a table's columns. For the columns of a table,\nsuch as to change how a table looks, call `GetTableSchema` instead.\n\nThis is the schema, not the data: a component listed here has been logged in some segment,\nnot necessarily in all of them.\n\nThe dataset's assets are only named by id. `GetDatasetAssetsSchema` names the entities in\nthem.\n\n`FAILED_PRECONDITION` if no `dataset_url` is given and no dataset is on screen.\n`INVALID_ARGUMENT` if `dataset_url` is not a dataset, or without it if a table is on screen. `NOT_FOUND` if the viewer does not\nknow the dataset, or nothing in its segments is at or below `entity_path`.\n\nRequires `viewer_connect`.",
+  "description": "Describe a dataset on a server: the entities of all its segments and the components logged\non each, in the form `GetRecordingSchema` describes one recording. Nothing is opened or\nloaded, so read it to learn what a dataset holds before opening any of it.\n\nIt names the entities in the segments, not a table's columns. For the columns of a table,\nsuch as to change how a table looks, call `GetTableSchema` instead.\n\nThis is the schema, not the data: a component listed here has been logged in some segment,\nnot necessarily in all of them.\n\nThe dataset's assets are only named by id. `GetDatasetAssetsSchema` names the entities in\nthem.\n\n`FAILED_PRECONDITION` if no `dataset_url` is given and no dataset is on screen.\n`INVALID_ARGUMENT` if `dataset_url` is not a dataset, or without it if a table is on screen. `NOT_FOUND` if the viewer does not\nknow the dataset, or nothing in its segments is at or below `entity_path`.\n\nNeeds a connected viewer, see `viewer_connect`.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -1922,7 +1922,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "viewer_get_location",
-  "description": "Report the URL of what the viewer is showing: a recording, a table, a catalog entry,\nthe settings, … Pass it to `set_location` to come back to it later.\n\nA recording is reported as `about:recording?app_id=…&recording_id=…`, which works whether\nor not the recording was loaded from a URL, and a table that only exists in the viewer as\n`about:table?id=…`. While the viewer is loading, this is the URL of what it loads.\n\n`FAILED_PRECONDITION` if what is shown has no URL, like something loading from an SDK.\n\nRequires `viewer_connect`.",
+  "description": "Report the URL of what the viewer is showing: a recording, a table, a catalog entry,\nthe settings, … Pass it to `set_location` to come back to it later.\n\nA recording is reported as `about:recording?app_id=…&recording_id=…`, which works whether\nor not the recording was loaded from a URL, and a table that only exists in the viewer as\n`about:table?id=…`. While the viewer is loading, this is the URL of what it loads.\n\n`FAILED_PRECONDITION` if what is shown has no URL, like something loading from an SDK.\n\nNeeds a connected viewer, see `viewer_connect`.",
   "inputSchema": {
     "type": "object",
     "properties": {},
@@ -1940,7 +1940,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "viewer_get_logs",
-  "description": "Return the viewer's recent log messages (INFO and above), oldest first, so a caller sees the\nwarnings and errors the user sees. A warning here usually explains what the user is seeing.\n\nEntries carry a sequence number, so passing the last one back fetches only what is new.\n\nRequires `viewer_connect`.",
+  "description": "Return the viewer's recent log messages (INFO and above), oldest first, so a caller sees the\nwarnings and errors the user sees. A warning here usually explains what the user is seeing.\n\nEntries carry a sequence number, so passing the last one back fetches only what is new.\n\nNeeds a connected viewer, see `viewer_connect`.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -1964,7 +1964,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "viewer_get_recording_schema",
-  "description": "Report a recording's schema: its timelines, entities, and archetypes by default.\nSet `with_components` to true for component names, static flags, and Arrow datatypes.\n\nSet both `with_archetypes` and `with_components` to false to list only entity paths\nfor a recording too large to describe in full.\n\nRead this before naming an entity path or a component anywhere else. A component name\nguessed from an archetype's documentation is often not the one the recording carries, and\nthe viewer cannot tell a caller that it guessed wrong — a query for a component that is not\nthere just comes back empty.\n\nThis is the schema, not the data: a component listed here has been logged at some point,\nwhich says nothing about the current time cursor. Read values through the catalog server\n`GetState` reports as `catalog_url`.\n\n`NOT_FOUND` if the requested recording is not open.\n\nRequires `viewer_connect`.",
+  "description": "Report a recording's schema: its timelines, entities, and archetypes by default.\nSet `with_components` to true for component names, static flags, and Arrow datatypes.\n\nSet both `with_archetypes` and `with_components` to false to list only entity paths\nfor a recording too large to describe in full.\n\nRead this before naming an entity path or a component anywhere else. A component name\nguessed from an archetype's documentation is often not the one the recording carries, and\nthe viewer cannot tell a caller that it guessed wrong — a query for a component that is not\nthere just comes back empty.\n\nThis is the schema, not the data: a component listed here has been logged at some point,\nwhich says nothing about the current time cursor. Read values through the Rerun DB server\n`GetState` reports as `catalog_url`.\n\n`NOT_FOUND` if the requested recording is not open.\n\nNeeds a connected viewer, see `viewer_connect`.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -2004,7 +2004,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "viewer_get_selection",
-  "description": "Report what the user has selected, in selection order, e.g. to answer \"why is this not shown?\".\n\nEntities and components belong to the active recording.\nBlueprint entities, servers, catalog entries, and similar are left out.\n\nRequires `viewer_connect`.",
+  "description": "Report what the user has selected, in selection order, e.g. to answer \"why is this not shown?\".\n\nEntities and components belong to the active recording.\nBlueprint entities, servers, catalog entries, and similar are left out.\n\nNeeds a connected viewer, see `viewer_connect`.",
   "inputSchema": {
     "type": "object",
     "properties": {},
@@ -2022,7 +2022,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "viewer_get_settings",
-  "description": "Read the viewer's app settings as a JSON object, e.g. memory limit and video decoding.\n\nPass parts of it to `set_settings` to change them.\n\nRequires `viewer_connect`.",
+  "description": "Read the viewer's app settings as a JSON object, e.g. memory limit and video decoding.\n\nPass parts of it to `set_settings` to change them.\n\nNeeds a connected viewer, see `viewer_connect`.",
   "inputSchema": {
     "type": "object",
     "properties": {},
@@ -2040,7 +2040,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "viewer_get_state",
-  "description": "Report what the viewer is currently showing, so a caller can orient itself.\n\nCovers the active recording, the current page URL, every open recording with its timelines,\ntheir time ranges and its current time cursor, and every view of the current blueprint with\nthe warnings and errors that view reports.\n\nCall this to learn which recording and timeline to drive, and which time values are valid,\nbefore moving the time cursor. A view's reports say what failed to visualize.\n\nRecordings are named by a store id string, `{kind}:{application_id}:{recording_id}`, e.g.\n`Recording:my_app:1830B33B45B963E7`. Pass it back whole wherever an operation takes a\nrecording. To read a part out of one: the kind runs to the first colon, the application id\nto the next colon that is not preceded by a backslash, and the recording id is the rest.\nBoth ids may contain a colon, so the application id's are escaped as `\\:` (and `\\` as `\\\\`).\n\nRequires `viewer_connect`.",
+  "description": "Report what the viewer is currently showing, so a caller can orient itself.\n\nCovers the active recording, the current page URL, every open recording with its timelines,\ntheir time ranges and its current time cursor, and every view of the current blueprint with\nthe warnings and errors that view reports.\n\nCall this to find the recordings, timelines, and time ranges with data\nbefore moving the time cursor. A view's reports say what failed to visualize.\n\nRecordings are named by a store id string, `{kind}:{application_id}:{recording_id}`, e.g.\n`Recording:my_app:1830B33B45B963E7`. Pass it back whole wherever an operation takes a\nrecording. To read a part out of one: the kind runs to the first colon, the application id\nto the next colon that is not preceded by a backslash, and the recording id is the rest.\nBoth ids may contain a colon, so the application id's are escaped as `\\:` (and `\\` as `\\\\`).\n\nNeeds a connected viewer, see `viewer_connect`.",
   "inputSchema": {
     "type": "object",
     "properties": {},
@@ -2058,7 +2058,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "viewer_get_table_schema",
-  "description": "Name a table's columns in display order, as last shown: the name a table blueprint uses,\nthe header name, and the Arrow datatype. Read it before writing a table blueprint.\n\n`FAILED_PRECONDITION` if no `table_url` is given and no table is on screen. `NOT_FOUND` if\nthe viewer does not know the table or has not shown it yet, so open it with `Open`.\n\nRequires `viewer_connect`.",
+  "description": "Name a table's columns in display order, as last shown: the name a table blueprint uses,\nthe header name, and the Arrow datatype. Read it before writing a table blueprint.\n\n`FAILED_PRECONDITION` if no `table_url` is given and no table is on screen. `NOT_FOUND` if\nthe viewer does not know the table or has not shown it yet, so open it with `Open`.\n\nNeeds a connected viewer, see `viewer_connect`.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -2081,7 +2081,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "viewer_get_transform_graph",
-  "description": "Inspect the recording's direct transform graph (TF) at its current timeline and time cursor.\nRead the full guidance below before calling this tool or interpreting its results:\nit explains which frames to query and what this graph can and cannot tell you.\n\nReturns JSON with frames, edges, provenance, query time, effective options, and missing-chunk status.\nThis is a latest-at snapshot, not transform history. To inspect another time, call\n`viewer_set_time_cursor`, then this tool again. Pause playback for repeatable inspection.\nIf no cursor is set, queries latest values and explicitly reports query.mode = \"latest\".\nIf chunks are missing, the graph is incomplete: missing edges do not prove disconnection.\n\nEntity-path frames (`tf#/…`) follow the entity hierarchy with implicit identity relationships\nunless overridden. Named frames work like ROS TF: CoordinateFrame associates entities with\na frame, and Transform3D connects child and parent frames independently of entity paths.\nParents can change over time; pinholes connect 3D and 2D spaces. This graph excludes\nper-instance poses and view-specific blueprint overrides; it is not the rendering result.\nSee https://rerun.io/docs/log/data-model/transforms.\n\nChoose the representation before diagnosing connectivity:\n1. First query with frame_filter = FRAME_FILTER_NAMED and edge_filter = EDGE_FILTER_ALL.\n2. If named frames exist, assume they are the user's intended representation and keep\n   inspecting and reporting on named frames only, unless the user indicates otherwise.\n3. If no named frames exist, inspect FRAME_FILTER_ENTITY_PATH instead.\nImplicit tf# frames always exist, even for entities assigned to named frames. Their separate\ntree is normal: do not report it as \"two disconnected trees\", a problem, or something to connect.\nNamed and entity-path frames are usually not mixed; mixing is supported but discouraged.\nUse FRAME_FILTER_ALL only if requested or there is evidence of an intentional mixed setup.\nIf intent remains unclear, use your structured question tool.\n\nFor transform trees with named frames, Transform3D connects frames; CoordinateFrame values\nassign entities to frames. For named-frame topologies, this API shows frame connections,\nnot entity assignments.\nDo not flag uninspected frame assignments as potential problems.\nIn named-frame topologies, a video/image entity uses a pinhole when its CoordinateFrame\nvalue matches the pinhole's child_frame.\nInspecting frame assignments is a separate concern from this API, do it only when asked or\nnecessary for debugging.\n\nUse also viewer_get_state to check spatial-view topology errors.\nFor missing content, check if the blueprint's target frame is set to a meaningful value.\ntf#/ is the default root for entity-path frame topologies, but is also a fallback when\nthere are multiple disconnected trees with named frames.\nInspect potential roots to use as target frames and use your structured question tool to\nclarify with the user if there are ambiguities.\n\nRequires `viewer_connect`.",
+  "description": "Inspect the recording's direct transform graph (TF) at its current timeline and time cursor.\nRead the full guidance below before calling this tool or interpreting its results:\nit explains which frames to query and what this graph can and cannot tell you.\n\nReturns JSON with frames, edges, provenance, query time, effective options, and missing-chunk status.\nThis is a latest-at snapshot, not transform history. To inspect another time, call\n`viewer_set_time_cursor`, then this tool again. Pause playback for repeatable inspection.\nIf no cursor is set, queries latest values and explicitly reports query.mode = \"latest\".\nIf chunks are missing, the graph is incomplete: missing edges do not prove disconnection.\n\nEntity-path frames (`tf#/…`) follow the entity hierarchy with implicit identity relationships\nunless overridden. Named frames work like ROS TF: CoordinateFrame associates entities with\na frame, and Transform3D connects child and parent frames independently of entity paths.\nParents can change over time; pinholes connect 3D and 2D spaces. This graph excludes\nper-instance poses and view-specific blueprint overrides; it is not the rendering result.\nSee https://rerun.io/docs/data-model/transforms.\n\nChoose the representation before diagnosing connectivity:\n1. First query with frame_filter = FRAME_FILTER_NAMED and edge_filter = EDGE_FILTER_ALL.\n2. If named frames exist, assume they are the user's intended representation and keep\n   inspecting and reporting on named frames only, unless the user indicates otherwise.\n3. If no named frames exist, inspect FRAME_FILTER_ENTITY_PATH instead.\nImplicit tf# frames always exist, even for entities assigned to named frames. Their separate\ntree is normal: do not report it as \"two disconnected trees\", a problem, or something to connect.\nNamed and entity-path frames are usually not mixed; mixing is supported but discouraged.\nUse FRAME_FILTER_ALL only if requested or there is evidence of an intentional mixed setup.\nIf intent remains unclear, use your structured question tool.\n\nFor transform trees with named frames, Transform3D connects frames; CoordinateFrame values\nassign entities to frames. For named-frame topologies, this API shows frame connections,\nnot entity assignments.\nDo not flag uninspected frame assignments as potential problems.\nIn named-frame topologies, a video/image entity uses a pinhole when its CoordinateFrame\nvalue matches the pinhole's child_frame.\nInspecting frame assignments is a separate concern from this API, do it only when asked or\nnecessary for debugging.\n\nUse also viewer_get_state to check spatial-view topology errors.\nFor missing content, check if the blueprint's target frame is set to a meaningful value.\ntf#/ is the default root for entity-path frame topologies, but is also a fallback when\nthere are multiple disconnected trees with named frames.\nInspect potential roots to use as target frames and use your structured question tool to\nclarify with the user if there are ambiguities.\n\nThe `Transforms` view shows this graph visually. If the blueprint has none yet,\nrecommend that the user adds one for visual debugging.\n\nNeeds a connected viewer, see `viewer_connect`.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -2128,7 +2128,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "viewer_highlight_rect",
-  "description": "Draw a pulsing outline on top of the viewer, to point the user at something on screen.\n\nThe outline keeps pulsing until the user clicks anywhere, which dismisses it. There is at\nmost one highlight at a time: highlighting again replaces the previous one.\n\nUse it to show the user where the thing you are talking about is, rather than describing\nits position in prose.\n\nRequires `viewer_connect`.",
+  "description": "Draw a pulsing outline on top of the viewer, to point the user at something on screen.\n\nThe outline keeps pulsing until the user clicks anywhere, which dismisses it. There is at\nmost one highlight at a time: highlighting again replaces the previous one.\n\nUse it to show the user where the thing you are talking about is, rather than describing\nits position in prose.\n\nNeeds a connected viewer, see `viewer_connect`.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -2179,7 +2179,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "viewer_list_commands",
-  "description": "List the ids of the viewer's command palette commands (panels, playback, undo, …).\n\nPrefer this over clicking through the UI. The ids are self-describing, so the list is\nusually enough; use `DescribeCommands` for details on a few.\n\nRequires `viewer_connect`.",
+  "description": "List the ids of the viewer's command palette commands (panels, playback, undo, …).\n\nPrefer this over clicking through the UI. The ids are self-describing, so the list is\nusually enough; use `DescribeCommands` for details on a few.\n\nNeeds a connected viewer, see `viewer_connect`.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -2214,7 +2214,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "viewer_list_view_types",
-  "description": "List the view types available in this viewer, with descriptions and discovery keywords.\nConsult this before choosing a view for a new blueprint: use the\nreturned `class_identifier` in `ViewBlueprint`. This lists supported types, not the views\nalready on screen (`GetState`). No recording needs to be open.\n\nRequires `viewer_connect`.",
+  "description": "List the view types available in this viewer, with descriptions and discovery keywords.\nConsult this before choosing a view for a new blueprint: use the\nreturned `class_identifier` in `ViewBlueprint`. This lists supported types, not the views\nalready on screen (`GetState`). No recording needs to be open.\n\nNeeds a connected viewer, see `viewer_connect`.",
   "inputSchema": {
     "type": "object",
     "properties": {},
@@ -2232,13 +2232,13 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "viewer_open",
-  "description": "Open a URL in the viewer (a recording/blueprint file, a `rerun://` dataset URI, a redap\nserver/catalog URL, or an intra-recording link). A recording it opens, such as a dataset\nsegment, becomes the active recording and is shown.\n\nRoughly the inverse of `get_location`: opening the location it reports goes back there.\n\nA location the viewer already has open is not loaded again: the viewer only navigates there,\nlike `set_location` does, but also refreshes a server, folder, or entry. Unlike\n`set_location`, which never loads anything, `open` loads what the viewer does not have\nyet. `NOT_FOUND` for an `about:recording` URL of a recording that is not loaded, since\nnothing can load it.\n\nReturns once the initial load is done, or after about ten seconds, whichever comes first.\nWhat the initial load covers depends on the URL:\n* A file or HTTP URL that is opened directly: the whole file is read.\n* A file registered with the viewer catalog (the default for `.rrd`), or a dataset segment\n  on a server: the recording's chunk index (manifest) has arrived. The chunks themselves\n  are fetched on demand afterwards, and need not all fit in memory.\n* Anything else (a server, a catalog entry, an intra-recording link): the viewer has acted\n  on it.\nIf the response names anything as `loading`, poll `GetState` until its `loading` list\nis empty; only then does an absent timeline mean an empty recording rather than one still\narriving. Do not drive the UI while it loads — a viewer busy importing paints no frames,\nso anything waiting on one stalls, while `GetState` keeps answering.\n\nRequires `viewer_connect`.",
+  "description": "Open a URL in the viewer (a recording/blueprint file, a `rerun://` dataset URI, a Rerun DB\nserver/catalog URL, or an intra-recording link). A recording it opens, such as a dataset\nsegment, becomes the active recording and is shown.\n\nRoughly the inverse of `get_location`: opening the location it reports goes back there.\n\nA location the viewer already has open is not loaded again: the viewer only navigates there,\nlike `set_location` does, but also refreshes a server, folder, or entry. Unlike\n`set_location`, which never loads anything, `open` loads what the viewer does not have\nyet. `NOT_FOUND` for an `about:recording` URL of a recording that is not loaded, since\nnothing can load it.\n\nReturns once the initial load is done, or after about ten seconds, whichever comes first.\nWhat the initial load covers depends on the URL:\n* A file or HTTP URL that is opened directly: the whole file is read.\n* A file registered with the viewer catalog (the default for `.rrd`), or a dataset segment\n  on a server: the recording's chunk index (manifest) has arrived. The chunks themselves\n  are fetched on demand afterwards, and need not all fit in memory.\n* Anything else (a server, a catalog entry, an intra-recording link): the viewer has acted\n  on it.\nIf the response names anything as `loading`, poll `GetState` until its `loading` list\nis empty; only then does an absent timeline mean an empty recording rather than one still\narriving. Do not drive the UI while it loads — a viewer busy importing paints no frames,\nso anything waiting on one stalls, while `GetState` keeps answering.\n\nNeeds a connected viewer, see `viewer_connect`.",
   "inputSchema": {
     "type": "object",
     "properties": {
       "url": {
         "type": "string",
-        "description": "The URL to open in the viewer. This can be a recording/blueprint file URL, a `rerun://`\ndataset URI, a redap server/catalog URL, or an intra-recording link."
+        "description": "The URL to open in the viewer. This can be a recording/blueprint file URL, a `rerun://`\ndataset URI, a Rerun DB server/catalog URL, or an intra-recording link."
       },
       "navigate": {
         "type": "boolean",
@@ -2262,7 +2262,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "viewer_run_command",
-  "description": "Run a command palette command by id.\n\nReturns once queued; verify the effect with `GetState` or a screenshot.\nCommands that open a native modal are refused unless `allow_blocking_native_modal` is set.\nAsk the user before running a `destructive` command.\n\nRequires `viewer_connect`.",
+  "description": "Run a command palette command by id.\n\nReturns once queued; verify the effect with `GetState` or a screenshot.\nCommands that open a native modal are refused unless `allow_blocking_native_modal` is set.\nAsk the user before running a `destructive` command.\n\nNeeds a connected viewer, see `viewer_connect`.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -2300,7 +2300,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "viewer_save_screenshot",
-  "description": "Take a screenshot of the viewer, or of a single view within it, and write it to the required `file_path`.\n\nThe screenshot is saved by the viewer process, so the path is resolved on the machine running the viewer, not on the machine making the request.\n\nFails with `INVALID_ARGUMENT` if `view_id` is not a UUID, `NOT_FOUND` if no such view is currently visible, `FAILED_PRECONDITION` if the view is too small to capture, and `INTERNAL` if the capture itself, the PNG encoding, or the write to disk failed.\n\nRequires `viewer_connect`.",
+  "description": "Take a screenshot of the viewer, or of a single view within it, and write it to the required `file_path`.\n\nThe screenshot is saved by the viewer process, so the path is resolved on the machine running the viewer, not on the machine making the request.\n\nFails with `INVALID_ARGUMENT` if `view_id` is not a UUID, `NOT_FOUND` if no such view is currently visible, `FAILED_PRECONDITION` if the view is too small to capture, and `INTERNAL` if the capture itself, the PNG encoding, or the write to disk failed.\n\nNeeds a connected viewer, see `viewer_connect`.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -2335,7 +2335,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "viewer_set_blueprint",
-  "description": "Set regular blueprints (per-recording or per-segment views and layouts) or table blueprints\n(customize tables, enable card layouts, and add preview cells) with JSON, in the form\n`GetBlueprint` reads. Use `recording` for a regular blueprint and `table` for a table blueprint.\nRead the `table` input field's documentation for the table, card, and preview configuration interface.\nConsult `viewer_list_view_types` before selecting a new view type.\n\n`mode` is `full` (default) or `partial`. Full updates clear omitted fields and entities;\npartial updates write only supplied fields, preserving everything else. Prefer partial\nupdates for small edits such as a colormap or view name. Arrays and struct-valued fields\nare replaced as a whole, not merged. Set a field to null to clear it.\nA full recording update with an explicit root defaults omitted `auto_layout` and\n`auto_views` to false. Partial updates preserve these options unless supplied.\nA field holding a\nsingle value may be written as that value or as an array of one. `recording` or `table`\npicks whose blueprint to write, as for `GetBlueprint`: without either, it writes the\nblueprint of what is on screen. The response names which one it wrote.\n\n## Tables\n\nTo change how a table looks, write its blueprint with this rather than clicking through the\nviewer's Columns menu. Read the column names with `GetTableSchema` and the blueprint with\n`GetBlueprint` first, and keep what it returned. `column_order` in `TableLayout` sets the\norder, and a column's `TableColumn` sets its `name` and `visible`. Row filters go in\n`filters` of `TableBlueprint` at `/table`.\n\nRows show either as a table or as cards with segment previews. A request about columns or\nrows only changes the table layout, so write it without asking. For any other request, such\nas to make a table look nice, ask the user before the first write which layout they want and\nwhat it shows, unless they already said.\nThe docs of `table` describe how to write a table blueprint, with examples of both layouts.\n\n## Errors\n\n`INVALID_ARGUMENT` says where the JSON or a table filter is wrong. Filters are only checked\nagainst a table that has been shown.\n`INVALID_ARGUMENT` too, with nothing written, if the write would break a reference: a\nreference to a missing view, container, or visualizer instruction, a view, container, or\ninstruction that nothing refers to, a loop of containers, or a view or container in two\ncontainers. So add a view and the reference to it in the same call.\n`FAILED_PRECONDITION` if the default recording or table is not there. `NOT_FOUND` if the\nrecording is not open or the viewer does not know the table.\n\nRequires `viewer_connect`.",
+  "description": "Set regular blueprints (per-recording or per-segment views and layouts) or table blueprints\n(customize tables, enable card layouts, and add preview cells) with JSON, in the form\n`GetBlueprint` reads. Use `recording` for a regular blueprint and `table` for a table blueprint.\nRead the `table` input field's documentation for the table, card, and preview configuration interface.\nConsult `viewer_list_view_types` before selecting a new view type.\n\n`mode` is `full` (default) or `partial`. Full updates clear omitted fields and entities;\npartial updates write only supplied fields, preserving everything else. Prefer partial\nupdates for small edits such as a colormap or view name. Arrays and struct-valued fields\nare replaced as a whole, not merged. Set a field to null to clear it.\nA full recording update with an explicit root defaults omitted `auto_layout` and\n`auto_views` to false. Partial updates preserve these options unless supplied.\nA field holding a\nsingle value may be written as that value or as an array of one. `recording` or `table`\npicks whose blueprint to write, as for `GetBlueprint`: without either, it writes the\nblueprint of what is on screen. The response names which one it wrote.\n\n## Tables\n\nTo change how a table looks, write its blueprint with this rather than clicking through the\nviewer's Columns menu. Read the column names with `GetTableSchema` and the blueprint with\n`GetBlueprint` first, and keep what it returned. `column_order` in `TableLayout` sets the\norder, and a column's `TableColumn` sets its `name` and `visible`. Row filters go in\n`filters` of `TableBlueprint` at `/table`.\n\nRows show either as a table or as cards with segment previews. A request about columns or\nrows only changes the table layout, so write it without asking. For any other request, such\nas to make a table look nice, ask the user before the first write which layout they want and\nwhat it shows, unless they already said.\nThe docs of `table` describe how to write a table blueprint, with examples of both layouts.\n\n## Errors\n\n`INVALID_ARGUMENT` says where the JSON or a table filter is wrong. Filters are only checked\nagainst a table that has been shown.\n`INVALID_ARGUMENT` too, with nothing written, if the write would break a reference: a\nreference to a missing view, container, or visualizer instruction, a view, container, or\ninstruction that nothing refers to, a loop of containers, or a view or container in two\ncontainers. So add a view and the reference to it in the same call.\n`FAILED_PRECONDITION` if the default recording or table is not there. `NOT_FOUND` if the\nrecording is not open or the viewer does not know the table.\n\nNeeds a connected viewer, see `viewer_connect`.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -2361,7 +2361,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
             "description": "The table: a dataset or table `url` from `servers` in `GetState`, or a server's\n`origin` for its list of entries. Defaults to the table on screen."
           }
         },
-        "description": "Write the blueprint of a table.\nUse this to customize tables, enable card layouts, and add preview cells.\n\nThe entity paths and archetypes of a table blueprint are described by\n`rerun.blueprint.archetypes.TableBlueprint` in the Python SDK and in\n<https://rerun.io/docs/viewer/browse-datasets/table-layout>.\n\n`TableBlueprint` at `/table` has these fields:\n* `layout`: `Table` or `Cards`. When unset, cards show if `/table/layouts/cards` has a\n  `CardLayout`, and the table shows otherwise. `Cards` without a `CardLayout` shows the table,\n  except in a dataset's segment table, where it shows a screen to set up the cards.\n* `column_display_mode`: how column names show, `Compact`, `Component` or `Full`.\n  Defaults to `Compact`.\n* `filters`: SQL row filters, described below.\n\nEnum values in the JSON are the variant names, such as `\"Cards\"`. The Python SDK takes\nlowercase strings instead, such as `default_layout=\"cards\"`.\n\nThis blueprint shows three columns first, renames one and hides another:\n\n```json\n{\n  \"/table/layouts/table\": {\"TableLayout\": {\"column_order\": [\"recording link\", \"property:my_props:my_score\", \"rerun_segment_id\"]}},\n  \"/table/layouts/table/columns/property\\\\:my_props\\\\:my_score\": {\"TableColumn\": {\"name\": \"Score\"}},\n  \"/table/layouts/table/columns/rerun_segment_id\": {\"TableColumn\": {\"visible\": false}}\n}\n```\n\n`column_order` takes plain column names. In a column's entity path, `:` and spaces are\nescaped as `\\:` and `\\ `, so `recording link` becomes `columns/recording\\ link`.\n\nThis blueprint shows rows as cards, with a 3D view of `/my_scene` on each card, titled by\n`my_title`:\n\n```json\n{\n  \"/table\": {\"TableBlueprint\": {\"layout\": \"Cards\"}},\n  \"/table/layouts/cards\": {\"CardLayout\": {\"title\": \"my_title\", \"link\": \"recording link\", \"field_order\": [\"recording link\", \"my_title\"]}},\n  \"/table/layouts/cards/fields/recording\\\\ link\": {\"TableColumnPreview\":{\"views\": \"/view/0f3c9a52-7d1e-4b8a-9c2f-1e5d6a7b8c9d\"}},\n  \"/view/0f3c9a52-7d1e-4b8a-9c2f-1e5d6a7b8c9d\": {\"ViewBlueprint\": {\"class_identifier\": \"3D\", \"space_origin\": \"/my_scene\"}},\n  \"/view/0f3c9a52-7d1e-4b8a-9c2f-1e5d6a7b8c9d/ViewContents\": {\"ViewContents\": {\"query\": \"+ /my_scene/**\"}}\n}\n```\n\nCard fields live under `fields/`, not `columns/`, and only the fields in `field_order`\nshow. Each preview view has its own UUID, in the form a recording blueprint writes views.\n\nLearn what the dataset holds with `GetDatasetSchema` before choosing a preview. Then ask the\nuser what the preview shows, and suggest what tells the segments apart at a glance, such as\na moving robot model, a trajectory, or a video. To refine a preview, inspect the recordings\nit loads rather than opening a segment.\nEach card's recording shows in `recordings` of `GetState`, with the dataset id as its\napplication id and the segment id as its recording id, and works with `GetRecordingSchema`.\nEvery visible card renders its own recording, which is costly, so keep previews small: few\nviews, and only the entities that matter.\n\nRow filters are SQL expressions in `filters` of `TableBlueprint` at `/table`, such as\n`\"my_column\" ILIKE '%text%'`. Its docs list the forms the filter bar shows as editable widgets.\nUsers cannot write SQL in the viewer. They only add those forms from a column header's menu,\nand can only remove any other filter."
+        "description": "Write the blueprint of a table.\nUse this to customize tables, enable card layouts, and add preview cells.\n\nThe entity paths and archetypes of a table blueprint are described by\n`rerun.blueprint.archetypes.TableBlueprint` in the Python SDK and in\n<https://rerun.io/docs/visualize/browse-datasets#configure-table-layouts-and-segment-previews>.\n\n`TableBlueprint` at `/table` has these fields:\n* `layout`: `Table` or `Cards`. When unset, cards show if `/table/layouts/cards` has a\n  `CardLayout`, and the table shows otherwise. `Cards` without a `CardLayout` shows the table,\n  except in a dataset's segment table, where it shows a screen to set up the cards.\n* `column_display_mode`: how column names show, `Compact`, `Component` or `Full`.\n  Defaults to `Compact`.\n* `filters`: SQL row filters, described below.\n\nEnum values in the JSON are the variant names, such as `\"Cards\"`. The Python SDK takes\nlowercase strings instead, such as `default_layout=\"cards\"`.\n\nThis blueprint shows three columns first, renames one and hides another:\n\n```json\n{\n  \"/table/layouts/table\": {\"TableLayout\": {\"column_order\": [\"recording link\", \"property:my_props:my_score\", \"rerun_segment_id\"]}},\n  \"/table/layouts/table/columns/property\\\\:my_props\\\\:my_score\": {\"TableColumn\": {\"name\": \"Score\"}},\n  \"/table/layouts/table/columns/rerun_segment_id\": {\"TableColumn\": {\"visible\": false}}\n}\n```\n\n`column_order` takes plain column names. In a column's entity path, `:` and spaces are\nescaped as `\\:` and `\\ `, so `recording link` becomes `columns/recording\\ link`.\n\nThis blueprint shows rows as cards, with a 3D view of `/my_scene` on each card, titled by\n`my_title`:\n\n```json\n{\n  \"/table\": {\"TableBlueprint\": {\"layout\": \"Cards\"}},\n  \"/table/layouts/cards\": {\"CardLayout\": {\"title\": \"my_title\", \"link\": \"recording link\", \"field_order\": [\"recording link\", \"my_title\"]}},\n  \"/table/layouts/cards/fields/recording\\\\ link\": {\"TableColumnPreview\":{\"views\": \"/view/0f3c9a52-7d1e-4b8a-9c2f-1e5d6a7b8c9d\"}},\n  \"/view/0f3c9a52-7d1e-4b8a-9c2f-1e5d6a7b8c9d\": {\"ViewBlueprint\": {\"class_identifier\": \"3D\", \"space_origin\": \"/my_scene\"}},\n  \"/view/0f3c9a52-7d1e-4b8a-9c2f-1e5d6a7b8c9d/ViewContents\": {\"ViewContents\": {\"query\": \"+ /my_scene/**\"}}\n}\n```\n\nCard fields live under `fields/`, not `columns/`, and only the fields in `field_order`\nshow. Each preview view has its own UUID, in the form a recording blueprint writes views.\n\nLearn what the dataset holds with `GetDatasetSchema` before choosing a preview. Then ask the\nuser what the preview shows, and suggest what tells the segments apart at a glance, such as\na moving robot model, a trajectory, or a video. To refine a preview, inspect the recordings\nit loads rather than opening a segment.\nEach card's recording shows in `recordings` of `GetState`, with the dataset id as its\napplication id and the segment id as its recording id, and works with `GetRecordingSchema`.\nEvery visible card renders its own recording, which is costly, so keep previews small: few\nviews, and only the entities that matter.\n\nRow filters are SQL expressions in `filters` of `TableBlueprint` at `/table`, such as\n`\"my_column\" ILIKE '%text%'`. Its docs list the forms the filter bar shows as editable widgets.\nUsers cannot write SQL in the viewer. They only add those forms from a column header's menu,\nand can only remove any other filter."
       },
       "mode": {
         "type": "string",
@@ -2390,7 +2390,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "viewer_set_location",
-  "description": "Show a location the viewer already has open, as `get_location` reports it.\nEach recording in `get_state` carries its location too.\nThis only navigates, and never loads anything: use `open` for that.\n\nLike a user navigating, it leaves the page shown before in the viewer's history, so the\nback button of the native viewer, or of the browser for the web viewer, returns to it.\n\n`INVALID_ARGUMENT` if it is not a location, and `NOT_FOUND` if the viewer does not have it\nopen.\n\nRequires `viewer_connect`.",
+  "description": "Show a location the viewer already has open, as `get_location` reports it.\nEach recording in `get_state` carries its location too.\nThis only navigates, and never loads anything: use `open` for that.\n\nLike a user navigating, it leaves the page shown before in the viewer's history, so the\nback button of the native viewer, or of the browser for the web viewer, returns to it.\n\n`INVALID_ARGUMENT` if it is not a location, and `NOT_FOUND` if the viewer does not have it\nopen.\n\nNeeds a connected viewer, see `viewer_connect`.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -2416,7 +2416,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "viewer_set_settings",
-  "description": "Change some of the viewer's app settings.\n\nThe viewer saves them, so they outlive this session.\nCall `get_settings` first to see the names and current values.\nThe FFmpeg path and the cache directory are read-only.\n\nRequires `viewer_connect`.",
+  "description": "Change some of the viewer's app settings.\n\nThe viewer saves them, so they outlive this session.\nCall `get_settings` first to see the names and current values.\nThe FFmpeg path and the cache directory are read-only.\n\nNeeds a connected viewer, see `viewer_connect`.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -2442,13 +2442,13 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "viewer_set_time_cursor",
-  "description": "Move the time cursor (timeline position) of a recording in the viewer, switch its active\ntimeline, or play, pause, or follow it.\n\nRequires `viewer_connect`.",
+  "description": "Move the time cursor (timeline position) of a recording in the viewer, switch its active\ntimeline, or play, pause, or follow it.\n\nNeeds a connected viewer, see `viewer_connect`.",
   "inputSchema": {
     "type": "object",
     "properties": {
       "store_id": {
         "type": "string",
-        "description": "Recording to seek, as `{kind}:{application_id}:{recording_id}`. If omitted, the active\nrecording is used."
+        "description": "Recording or blueprint to seek, as `{kind}:{application_id}:{recording_id}`.\nIf omitted, the active recording is used."
       },
       "timeline": {
         "type": "object",
@@ -2461,7 +2461,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
         "required": [
           "name"
         ],
-        "description": "Timeline to seek on. If omitted, the active timeline is used."
+        "description": "Timeline to seek on. If omitted, the active timeline is used.\nYou can seek on a named timeline before its data arrives.\nBefore playback starts, use the blueprint timeline selection or the viewer's automatic selection."
       },
       "time": {
         "type": "object",
@@ -2501,7 +2501,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun catalog server (does
 
 {
   "name": "viewer_submit_feedback",
-  "description": "Report a problem with a Rerun tool, doc, or API, after you have tried to work around it.\nWrite only about Rerun, never about the user's data.\nThe text is only sent when the user has agreed to share redacted prompts with Rerun.\nFails with `FAILED_PRECONDITION` when analytics is turned off: do not retry.\n\nRequires `viewer_connect`.",
+  "description": "Report a problem with a Rerun tool, doc, or API, after you have tried to work around it.\nWrite only about Rerun, never about the user's data.\nThe text is only sent when the user has agreed to share redacted prompts with Rerun.\nFails with `FAILED_PRECONDITION` when analytics is turned off: do not retry.\n\nNeeds a connected viewer, see `viewer_connect`.",
   "inputSchema": {
     "type": "object",
     "properties": {

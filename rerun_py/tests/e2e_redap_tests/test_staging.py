@@ -28,10 +28,52 @@ def recording_file(tmp_path: Path) -> tuple[Path, str]:
         recording.save(path)
         recording.set_time("step", sequence=0)
         recording.log("value", rr.Scalars(42.0))
+        recording.send_property("episode", rr.AnyValues(split="train"))
     return path, recording_id
 
 
-# TODO(RR-6055): Cover staging and registration with the same explicitly selected object_store_config.
+@pytest.mark.requires_write_access_grants
+def test_named_storage_location(
+    request: pytest.FixtureRequest, entry_factory: EntryFactory, recording_file: tuple[Path, str]
+) -> None:
+    local = not request.config.getoption("--redap-url")
+    alias = "archive" if local else request.config.getoption("--write-storage-location")
+    if not alias:
+        pytest.skip("requires a writable non-default --write-storage-location")
+
+    client = entry_factory.client
+    default = client.get_storage_locations().default_alias
+    assert default != alias
+    path, recording_id = recording_file
+    key = f"staging/{uuid4().hex}/staged.rrd"
+    uri, confirmed = client.stage(path, key=key, storage_location=alias)
+    assert confirmed == alias
+    staged = entry_factory.create_dataset("staged")
+    with pytest.raises(ValueError, match="outside"):
+        staged.register([uri], storage_location=default).wait(timeout_secs=30)
+    assert staged.register([uri], storage_location=alias).wait(timeout_secs=30).segment_ids == [recording_id]
+
+    dataset = entry_factory.create_dataset("written")
+    prefix = f"writes/{uuid4().hex}"
+    result = dataset.write_segments(path.read_bytes(), storage_prefix=prefix, storage_location=alias).wait(
+        timeout_secs=30
+    )
+    assert result.segment_ids == [recording_id]
+    assert result.storage_location == alias
+    splits = dataset.segment_table().select("property:episode:split").to_arrow_table().column(0)
+    assert splits.to_pylist() == [["train"]]
+    if local:
+        storage = request.getfixturevalue("local_storage")
+        assert uri == (storage[alias] / key).as_uri()
+        (written,) = (storage[alias] / prefix).glob("*.rrd")
+        assert result.storage_url == written.as_uri()
+        assert written.read_bytes() == path.read_bytes()
+        assert not (storage[default] / prefix).exists()
+
+    default_result = entry_factory.create_dataset("default-write").write_segments(path).wait(timeout_secs=30)
+    assert default_result.storage_location == default
+
+
 @pytest.mark.requires_write_access_grants
 @pytest.mark.parametrize("source_kind", ["str", "path", "bytes"])
 def test_stage_and_register(
@@ -49,14 +91,14 @@ def test_stage_and_register(
 
     dataset = entry_factory.create_dataset("staging")
     key = f"staging/{uuid4().hex}/{source_kind}/recording.rrd"
-    uri = catalog_client.stage(source, key=key)
+    uri, alias = catalog_client.stage(source, key=key)
     assert dataset.segment_ids() == []
 
     with pytest.raises(AlreadyExistsError, match="object already exists"):
         catalog_client.stage(source, key=key)
 
     path.unlink()
-    result = dataset.register([uri]).wait(timeout_secs=30)
+    result = dataset.register([uri], storage_location=alias).wait(timeout_secs=30)
     assert result.segment_ids == [recording_id]
     assert dataset.segment_ids() == [recording_id]
     values = pa.Table.from_batches(dataset.reader(index="step").select("/value:Scalars:scalars").collect())
@@ -68,29 +110,23 @@ def test_stage_and_register(
 def test_stage_with_forced_upload_method(
     catalog_client: CatalogClient,
     entry_factory: EntryFactory,
-    tmp_path: Path,
+    recording_file: tuple[Path, str],
     upload_method: Literal["single", "multipart"],
 ) -> None:
-    path = tmp_path / "recording.rrd"
-    recording_id = str(uuid4())
-    with rr.RecordingStream("rerun_example_forced_upload", recording_id=recording_id) as recording:
-        recording.save(path)
-        recording.set_time("step", sequence=0)
-        recording.log("value", rr.Scalars(42.0))
-
+    path, recording_id = recording_file
     payload = path.read_bytes()
     key = f"staging/{uuid4().hex}/recording.rrd"
-    uri = catalog_client._internal.stage_file(str(path), key=key, upload_method=upload_method)
+    uri = catalog_client._internal.stage_file(str(path), key=key, upload_method=upload_method, storage_location=None)
     with pytest.raises(AlreadyExistsError):
-        catalog_client._internal.stage_bytes(payload, key=key, upload_method=upload_method)
+        catalog_client._internal.stage_bytes(payload, key=key, upload_method=upload_method, storage_location=None)
 
     bytes_uri = catalog_client._internal.stage_bytes(
-        payload, key=f"staging/{uuid4().hex}/recording.rrd", upload_method=upload_method
+        payload, key=f"staging/{uuid4().hex}/recording.rrd", upload_method=upload_method, storage_location=None
     )
     path.unlink()
-    for storage_url in (uri, bytes_uri):
+    for storage_url, alias in (uri, bytes_uri):
         dataset = entry_factory.create_dataset(f"forced_upload_{uuid4().hex}")
-        result = dataset.register([storage_url]).wait(timeout_secs=30)
+        result = dataset.register([storage_url], storage_location=alias).wait(timeout_secs=30)
         assert result.segment_ids == [recording_id]
         values = pa.Table.from_batches(dataset.reader(index="step").select("/value:Scalars:scalars").collect())
         assert values.column(0).to_pylist() == [[42.0]]
@@ -99,7 +135,7 @@ def test_stage_with_forced_upload_method(
 @pytest.mark.requires_write_access_grants
 @pytest.mark.parametrize(
     "known_size",
-    # S3 rejects chunked PUT bodies; only the OSS server accepts unknown-size single requests.
+    # S3 rejects chunked PUT bodies; only Rerun DB Local accepts unknown-size single requests.
     [True, pytest.param(False, marks=pytest.mark.local_only)],
     ids=["known-size", "unknown-size"],
 )

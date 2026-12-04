@@ -647,10 +647,13 @@ fn lane_group_label(
     let state_component = StateChange::descriptor_state().component;
 
     let mut label = data_result.entity_path.to_string();
-    if let Some(re_viewer_context::VisualizerComponentSource::SourceComponent {
-        source_component,
+    if let Some(re_viewer_context::SourceComponent {
+        component: source_component,
         ..
-    }) = instruction.component_mappings.get(&state_component)
+    }) = instruction
+        .component_mappings
+        .get(&state_component)
+        .and_then(re_viewer_context::VisualizerComponentSource::single_source_component)
         && source_component != &state_component
     {
         label = format!("{label} ({source_component})");
@@ -866,13 +869,7 @@ fn probe_state_shape(
     use re_chunk_store::external::arrow::array::Array as _;
 
     // Component remappings redirect the state slot to another source component.
-    let source_component = match instruction.component_mappings.get(&state_component) {
-        Some(re_viewer_context::VisualizerComponentSource::SourceComponent {
-            source_component,
-            ..
-        }) => *source_component,
-        _ => state_component,
-    };
+    let source_component = instruction.source_component(state_component);
 
     let full_range_query = re_chunk_store::RangeQuery::new(timeline, AbsoluteTimeRange::EVERYTHING);
     let engine = ctx.recording_engine();

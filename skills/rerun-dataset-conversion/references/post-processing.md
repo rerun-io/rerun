@@ -6,7 +6,7 @@ Ask about the user's data and operation in plain words, choose between chunk pro
 
 Ask only what the context doesn't already answer.
 
-1. Where is the dataset: RRD files on this machine, or a catalog such as Rerun Hub?
+1. Where is the dataset: RRD files on this machine, or a catalog such as Rerun DB?
    The answer decides how to open the data and where to save the new layer.
    It does not decide whether to use chunk processing or a dataframe query.
 2. Can each output value be computed from one sample alone?
@@ -52,7 +52,7 @@ For a video, query the `VideoStream:sample` column in time order and decode from
 A GOP (group of pictures) is a keyframe and the frames that depend on it.
 The `VideoStream:is_keyframe` column marks where each GOP starts, so a long video can be decoded GOP by GOP without holding every frame in memory.
 Write each result at the timestamp of the frame it came from.
-[Query video streams](https://rerun.io/docs/query-and-transform/images-and-video/query_videos) shows the query and the decode loop.
+[Query video streams](https://rerun.io/docs/process/query_videos) shows the query and the decode loop.
 
 ## 3. Write the layer
 

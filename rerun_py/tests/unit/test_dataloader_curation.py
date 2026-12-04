@@ -166,7 +166,7 @@ def test_seeded_sharding_covers_every_candidate_and_survives_spawn(
     )
 
     def worker_indices() -> np.ndarray:
-        work_order = dataset._worker_order()
+        work_order = dataset._worker_order(dataset._new_progress())
         blocks = list(work_order.fetch_blocks(fetch_block_size=dataset._fetch_block_size))
         return np.concatenate(blocks) if blocks else np.empty(0, dtype=np.int64)
 
@@ -185,7 +185,7 @@ def test_seeded_sharding_covers_every_candidate_and_survives_spawn(
     restored = pickle.loads(pickle.dumps(dataset))
     monkeypatch.setattr(iterable_dataset, "_live_ddp_topology", lambda: None)
     assert restored._ddp_topology() == (1, 2)
-    restored_order = restored._worker_order()
+    restored_order = restored._worker_order(restored._new_progress())
     restored_blocks = list(restored_order.fetch_blocks(fetch_block_size=restored._fetch_block_size))
     assert np.array_equal(np.concatenate(restored_blocks), expected_order)
 
@@ -217,7 +217,7 @@ def test_span_table_to_curation_loads_images_and_skips_missing_values(
         "image": Field("/image:EncodedImage:blob", decode=ImageDecoder()),
     }
     sampling = FixedRateSampling(rate_hz=1)
-    with rr.server.Server(host="127.0.0.1", datasets={"training": [rrd]}) as server:
+    with rr.server.Server(temporary=True, host="127.0.0.1", datasets={"training": [rrd]}) as server:
         entry = server.client().get_dataset("training")
         annotations = SpanTable.create(entry, index="time", schema=pa.schema([("score", pa.float32())]))
         annotations.append(

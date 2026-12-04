@@ -133,9 +133,9 @@ Rerun uses a path syntax inspired by [`jq`](https://jqlang.org/) to reach into y
 
 ## Resources
 
-- [Customize views](https://rerun.io/docs/viewer/view-concepts/customize-views)
-- [Plot any scalar](https://rerun.io/docs/viewer/view-types/time-series#plot-any-scalar)
-- [Component Mappings Guide](https://rerun.io/docs/viewer/view-concepts/component-mappings)
+- [Customize views](https://rerun.io/docs/visualize/customize-views)
+- [Plot any scalar](https://rerun.io/docs/reference/types/views/time_series_view#plot-any-scalar)
+- [Component Mappings Guide](https://rerun.io/docs/visualize/component-mappings)
 
 ---
 

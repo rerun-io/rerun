@@ -1,5 +1,8 @@
 // Remote control of a running viewer: `ViewerControlService`.
 //
+// A queued mutation that targets the active recording or timeline uses the one active when
+// the mutation runs, not when it enters the queue.
+//
 // This interface is in flux. It carries no backwards-compatibility guarantee yet: operations,
 // fields, and field numbers may change or disappear between releases.
 //
@@ -94,7 +97,7 @@ message ViewerControlRequest {
     // their time ranges and its current time cursor, and every view of the current blueprint with
     // the warnings and errors that view reports.
     //
-    // Call this to learn which recording and timeline to drive, and which time values are valid,
+    // Call this to find the recordings, timelines, and time ranges with data
     // before moving the time cursor. A view's reports say what failed to visualize.
     //
     // Recordings are named by a store id string, `{kind}:{application_id}:{recording_id}`, e.g.
@@ -104,7 +107,7 @@ message ViewerControlRequest {
     // Both ids may contain a colon, so the application id's are escaped as `\:` (and `\` as `\\`).
     GetStateRequest get_state = 3;
 
-    // Open a URL in the viewer (a recording/blueprint file, a `rerun://` dataset URI, a redap
+    // Open a URL in the viewer (a recording/blueprint file, a `rerun://` dataset URI, a Rerun DB
     // server/catalog URL, or an intra-recording link). A recording it opens, such as a dataset
     // segment, becomes the active recording and is shown.
     //
@@ -158,7 +161,7 @@ message ViewerControlRequest {
     // there just comes back empty.
     //
     // This is the schema, not the data: a component listed here has been logged at some point,
-    // which says nothing about the current time cursor. Read values through the catalog server
+    // which says nothing about the current time cursor. Read values through the Rerun DB server
     // `GetState` reports as `catalog_url`.
     //
     // `NOT_FOUND` if the requested recording is not open.
@@ -196,7 +199,7 @@ message ViewerControlRequest {
     // A recording's blueprint has the layout, views, their properties and overrides. A table's
     // blueprint only has what it sets, such as row filters, the layout, and column settings.
     // `GetTableSchema` names all columns of a table.
-    // See https://rerun.io/docs/viewer/inspect-recordings/recording-layout.
+    // See https://rerun.io/docs/visualize/inspect-recordings#recording-layout-and-blueprints.
     //
     // Set at most one of `recording` and `table`, such as `{"recording": {}}` or
     // `{"table": {"table_url": "…"}}`. With neither it reads the blueprint of what is on screen:
@@ -331,7 +334,7 @@ message ViewerControlRequest {
     // a frame, and Transform3D connects child and parent frames independently of entity paths.
     // Parents can change over time; pinholes connect 3D and 2D spaces. This graph excludes
     // per-instance poses and view-specific blueprint overrides; it is not the rendering result.
-    // See https://rerun.io/docs/log/data-model/transforms.
+    // See https://rerun.io/docs/data-model/transforms.
     //
     // Choose the representation before diagnosing connectivity:
     // 1. First query with frame_filter = FRAME_FILTER_NAMED and edge_filter = EDGE_FILTER_ALL.
@@ -359,6 +362,9 @@ message ViewerControlRequest {
     // there are multiple disconnected trees with named frames.
     // Inspect potential roots to use as target frames and use your structured question tool to
     // clarify with the user if there are ambiguities.
+    //
+    // The `Transforms` view shows this graph visually. If the blueprint has none yet,
+    // recommend that the user adds one for visual debugging.
     GetTransformGraphRequest get_transform_graph = 15;
 
     // Describe the assets of a dataset on a server: the entities of each asset and the components
@@ -367,7 +373,7 @@ message ViewerControlRequest {
     // An asset holds static data shared by the dataset's segments, such as a robot's meshes. The
     // viewer shows it as part of every segment it applies to, so an entity missing from
     // `GetDatasetSchema` may be in an asset. See
-    // <https://rerun.io/docs/catalog/catalog-object-model#assets>.
+    // <https://rerun.io/docs/manage/catalog-object-model#assets>.
     //
     // Only assets the server is done registering are described.
     //
@@ -1104,7 +1110,7 @@ message GetStateRequest {}
 // Response for `GetState`: a snapshot of what the viewer is currently showing.
 message GetStateResponse {
   // What the viewer is showing, as `get_location` reports it. Empty if that has no location.
-  // See <https://rerun.io/docs/viewer/extend/urls> for the syntax.
+  // See <https://rerun.io/docs/visualize/extend#viewer-urls> for the syntax.
   string location = 1;
 
   // The active recording, if any, as `{kind}:{application_id}:{recording_id}`.
@@ -1113,7 +1119,7 @@ message GetStateResponse {
   // Every open recording.
   repeated ViewerRecording recordings = 3;
 
-  // Origin of the catalog server the viewer hosts, e.g. `rerun+http://127.0.0.1:9876`.
+  // Origin of the Rerun DB server the viewer hosts, e.g. `rerun+http://127.0.0.1:9876`.
   //
   // Clients read the data behind the open recordings from it, e.g. `re_rerun_mcp`'s catalog
   // tools or the Python `CatalogClient`, since this service deliberately does not serve it.
@@ -1141,14 +1147,20 @@ message GetStateResponse {
   // — are not listed: they never finish, and the viewer is idle while they wait.
   repeated ViewerLoadingSource loading = 7;
 
-  // The Redap servers listed in the viewer's left panel, with their catalog entries.
+  // The Rerun DB servers listed in the viewer's left panel, with their catalog entries.
   //
   // Users name a server by its host or a nickname ("the EU stack"), so this is how a client maps
   // that name to a URL it can pass to `Open`.
   repeated ViewerServer servers = 8;
+
+  // Identifies this running viewer: unique, and new on every start.
+  //
+  // A client started for one viewer compares it with the id it was given, so that it never
+  // drives another viewer that happens to listen on the address it dials.
+  optional string viewer_id = 9;
 }
 
-// A Redap server the viewer is connected to.
+// A Rerun DB server the viewer is connected to.
 message ViewerServer {
   // The server's origin, as `rerun+https://<host>:<port>`.
   string origin = 1;
@@ -1160,7 +1172,7 @@ message ViewerServer {
   optional string error = 3;
 }
 
-// One catalog entry on a Redap server.
+// One catalog entry on a Rerun DB server.
 message ViewerServerEntry {
   // The entry's name, as shown in the left panel.
   string name = 1;
@@ -1231,7 +1243,7 @@ message ViewerRecording {
   // The recording's current time cursor.
   TimeCursor current_time = 3;
 
-  // The location that shows this recording, for `set_location`. See <https://rerun.io/docs/viewer/extend/urls> for the syntax.
+  // The location that shows this recording, for `set_location`. See <https://rerun.io/docs/visualize/extend#viewer-urls> for the syntax.
   string location = 4;
 
   // Whether the time cursor is paused, playing, or following the latest data.
@@ -1330,7 +1342,7 @@ message CommandSummary {
 // Request for `Open`.
 message OpenRequest {
   // The URL to open in the viewer. This can be a recording/blueprint file URL, a `rerun://`
-  // dataset URI, a redap server/catalog URL, or an intra-recording link.
+  // dataset URI, a Rerun DB server/catalog URL, or an intra-recording link.
   string url = 1;
 
   // Whether to also show what it opens, making a recording the active one. Defaults to true.
@@ -1472,7 +1484,7 @@ message SetBlueprintRequest {
     //
     // The entity paths and archetypes of a table blueprint are described by
     // `rerun.blueprint.archetypes.TableBlueprint` in the Python SDK and in
-    // <https://rerun.io/docs/viewer/browse-datasets/table-layout>.
+    // <https://rerun.io/docs/visualize/browse-datasets#configure-table-layouts-and-segment-previews>.
     //
     // `TableBlueprint` at `/table` has these fields:
     // * `layout`: `Table` or `Cards`. When unset, cards show if `/table/layouts/cards` has a
@@ -1553,11 +1565,13 @@ message SetBlueprintResponse {
 
 // Request for `SetTimeCursor`.
 message SetTimeCursorRequest {
-  // Recording to seek, as `{kind}:{application_id}:{recording_id}`. If omitted, the active
-  // recording is used.
+  // Recording or blueprint to seek, as `{kind}:{application_id}:{recording_id}`.
+  // If omitted, the active recording is used.
   optional string store_id = 1;
 
   // Timeline to seek on. If omitted, the active timeline is used.
+  // You can seek on a named timeline before its data arrives.
+  // Before playback starts, use the blueprint timeline selection or the viewer's automatic selection.
   optional common.v1alpha1.Timeline timeline = 2;
 
   // Time value to seek to: a sequence index for sequence timelines, or nanoseconds for
@@ -1588,16 +1602,16 @@ enum PlayState {
   PLAY_STATE_FOLLOWING = 3;
 }
 
-// Response for `SetTimeCursor`, echoing back what the request resolved to.
+// Cursor state after this request. Omitted recording and timeline selectors resolve after preceding queued commands.
 message SetTimeCursorResponse {
-  // The recording the cursor was moved in (resolved from the request, or the active recording),
+  // The store whose cursor was read or changed,
   // as `{kind}:{application_id}:{recording_id}`.
   string store_id = 1;
 
-  // The timeline the cursor was moved on (resolved from the request, or the active/first timeline).
+  // The selected timeline after this request, even if data for it has not arrived.
   rerun.common.v1alpha1.Timeline timeline = 2;
 
-  // Timeline type, e.g. `"timestamp"`, `"duration"`, or `"sequence"`.
+  // Timeline type, or unspecified if the selected timeline is pending.
   rerun.common.v1alpha1.TimeType time_type = 3;
 
   // Where the cursor is on the timeline: the requested time, or else its current time.
@@ -1625,7 +1639,7 @@ message GetLocationRequest {}
 
 // Response for `GetLocation`.
 message GetLocationResponse {
-  // What the viewer is showing. See <https://rerun.io/docs/viewer/extend/urls> for the syntax.
+  // What the viewer is showing. See <https://rerun.io/docs/visualize/extend#viewer-urls> for the syntax.
   string location = 1;
 }
 

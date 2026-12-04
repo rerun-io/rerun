@@ -8,9 +8,9 @@
 #[python(aliases = "float")]
 #[python(array_aliases = "npt.ArrayLike")]
 #[rerun(scope = "blueprint")]
+#[rerun(state = "unstable")]
 #[rust(derive(Copy, PartialEq, PartialOrd))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct TimelineFraction {
     pub fraction: rerun::encodings::Float64,
 }

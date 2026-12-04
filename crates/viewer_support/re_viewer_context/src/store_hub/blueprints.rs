@@ -267,7 +267,7 @@ impl StoreHub {
 
     /// The segment of `blueprint_id`, if it is a dataset blueprint.
     ///
-    /// A dataset blueprint is a blueprint store streamed from a catalog server, and has its
+    /// A dataset blueprint is a blueprint store streamed from a Rerun DB server, and has its
     /// segment id as recording id.
     fn dataset_blueprint_segment(&self, blueprint_id: &StoreId) -> Option<SegmentId> {
         let blueprint = self.store_bundle.get(blueprint_id)?;
@@ -496,7 +496,7 @@ mod tests {
     /// When the active blueprint for an app is auto-created empty and then a
     /// default blueprint is registered, the active should be replaced by a clone
     /// of the default. The empty blueprint is dropped on the next save.
-    /// (Regression for the OSS server / `segment_table` flow, rerun#12773.)
+    /// (Regression for Rerun DB Local / `segment_table` flow, rerun#12773.)
     #[test]
     fn registering_default_replaces_empty_active_blueprint() {
         let mut hub = StoreHub::test_hub();

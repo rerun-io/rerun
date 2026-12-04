@@ -4,7 +4,6 @@
 /// Resolves collisions between the bounding circles, according to the radius of the nodes.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct ForceCollisionRadius {
     /// Whether the collision force is enabled.
     ///

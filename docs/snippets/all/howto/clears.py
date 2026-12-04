@@ -73,9 +73,10 @@ for frame in sensors.read():
     # Do the actual tracking update
     tracker.update(frame)
     if tracker.is_lost:
-        # Clear everything on or below `tracked/{tracker.id}`
-        # and that happened on or before `frame == frame.id`
-        rr.log(f"tracked/{tracker.id}", rr.Clear(recursive=True))
+        # Clear everything on `tracked/{tracker.id}` and its child entity
+        # that happened on or before `frame == frame.id`
+        rr.log(f"tracked/{tracker.id}", rr.Clear())
+        rr.log(f"tracked/{tracker.id}/cm", rr.Clear())
     else:
         # Log data to the main entity and a child entity
         rr.log(
@@ -148,7 +149,7 @@ rr.set_time("time", duration=start_time)
 rr.log("short_lived", rr.Tensor(one_second_tensor))
 # Associate the following clear with `start_time + 1.0` on the `time` timeline
 rr.set_time("time", duration=start_time + 1.0)
-rr.log("short_lived", rr.Clear(recursive=False))  # or `rr.Clear.flat()`
+rr.log("short_lived", rr.Clear())
 # Set the time back so other data isn't accidentally logged in the future.
 rr.set_time("time", duration=start_time)
 # endregion: manual_clear

@@ -7,8 +7,8 @@ use re_log_types::external::re_types_core::SegmentId;
 use re_log_types::{EntryId, StoreId, StoreKind};
 use re_redap_browser::{DatasetBlueprints, dataset_blueprint_dropdown_ui};
 use re_test_context::TestContext;
-use re_ui::ServerValue;
 use re_ui::testing::step_until;
+use re_ui::{ServerValue, UiExt as _};
 
 const DEFAULT_SEGMENT: &str = "overview_segment";
 const DEFAULT_NAME: &str = "Overview of every camera and every sensor";
@@ -293,7 +293,7 @@ fn blueprint_store_id(test_context: &TestContext, segment: &str) -> StoreId {
     )
 }
 
-/// Adds an empty blueprint store with `source_id`, streamed from a catalog server the way a
+/// Adds an empty blueprint store with `source_id`, streamed from a Rerun DB server the way a
 /// dataset blueprint is, and activates a clone of it.
 fn activate_clone_of(test_context: &TestContext, source_id: &StoreId) {
     let mut store_hub = test_context.store_hub.lock();
@@ -349,16 +349,23 @@ fn build_dropdown_harness<'a>(
         .build_ui(move |ui| {
             ui.set_min_size(ui.available_size());
             test_context.run(&ui.ctx().clone(), |viewer_ctx| {
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-                    dataset_blueprint_dropdown_ui(
-                        ui,
-                        viewer_ctx.store_context,
-                        viewer_ctx.store_hub(),
-                        viewer_ctx.command_sender(),
-                        dataset_blueprints,
-                        loading_blueprint,
-                    );
-                });
+                // Like the top bar. The button aligns its contents with the layout,
+                // so `Align::Min` would put them at the top of the button.
+                let top_bar_size = egui::vec2(ui.available_width(), ui.tokens().top_bar_height());
+                ui.allocate_ui_with_layout(
+                    top_bar_size,
+                    egui::Layout::right_to_left(egui::Align::Center),
+                    |ui| {
+                        dataset_blueprint_dropdown_ui(
+                            ui,
+                            viewer_ctx.store_context,
+                            viewer_ctx.store_hub(),
+                            viewer_ctx.command_sender(),
+                            dataset_blueprints,
+                            loading_blueprint,
+                        );
+                    },
+                );
             });
 
             test_context.handle_system_commands(ui.ctx());

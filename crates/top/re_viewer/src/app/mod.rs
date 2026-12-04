@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use egui::{FocusDirection, Key};
@@ -13,6 +14,7 @@ use re_entity_db::entity_db::EntityDb;
 use re_log_channel::{LogReceiverSet, RecordingOpenBehavior};
 use re_log_msg::FileSource;
 use re_log_types::{ApplicationId, RecordingId, StoreId};
+use re_protos::viewer_control::v1alpha1::ViewerId;
 use re_redap_client::ConnectionRegistryHandle;
 use re_sdk_types::blueprint::components::PlayState;
 use re_types_core::reflection::ComponentReflectionMap;
@@ -22,7 +24,7 @@ use re_viewer_context::viewer_url::{OpenUrlOptions, ViewerUrl};
 use re_viewer_context::{
     AppBlueprintCtx, AppOptions, AuthContext, CommandEnvironment, CommandReceiver, CommandSender,
     ComponentUiRegistry, EditRedapServerModalCommand, Item, NeedsRepaint, RecordingCommandKind,
-    Route, SystemCommand, SystemCommandSender as _, TimeControlCommand, ViewClass,
+    Route, SystemCommand, SystemCommandSender as _, TimeControl, TimeControlCommand, ViewClass,
     ViewClassRegistryError, command_channel,
 };
 
@@ -118,7 +120,7 @@ enum WindowDecorationsRequest {
     Custom,
 }
 
-/// The latest stream of a blueprint from a catalog server.
+/// The latest stream of a blueprint from a Rerun DB server.
 struct BlueprintStream {
     source: re_log_channel::LogSource,
 
@@ -146,6 +148,9 @@ struct Startup {
     app_env: crate::AppEnvironment,
     options: StartupOptions,
     start_time: web_time::Instant,
+
+    /// Tells this viewer apart from every other running viewer.
+    viewer_id: ViewerId,
 
     /// How many times the viewer has been launched, including this launch.
     ///
@@ -271,7 +276,7 @@ pub struct AppCore {
 
     pub(crate) table_blueprints: re_dataframe_ui::TableBlueprints,
 
-    /// For each blueprint streamed from a catalog server, its latest stream.
+    /// For each blueprint streamed from a Rerun DB server, its latest stream.
     ///
     /// Only that stream writes to the blueprint's store.
     latest_blueprint_streams: ahash::HashMap<StoreId, BlueprintStream>,
@@ -280,7 +285,7 @@ pub struct AppCore {
     /// that blueprint ends.
     ///
     /// The entry of an app is the blueprint that the user picked last, if the viewer is still
-    /// streaming it. The stream of any other blueprint from a catalog server ends without a
+    /// streaming it. The stream of any other blueprint from a Rerun DB server ends without a
     /// change to the active blueprint.
     pub(crate) blueprints_to_activate: ahash::HashMap<ApplicationId, StoreId>,
 
@@ -368,11 +373,7 @@ impl App {
             re_analytics::enable_in_this_process();
         }
 
-        // Install ring as the default provider for reqwest 0.13.
-        #[cfg(not(target_arch = "wasm32"))]
-        rustls::crypto::ring::default_provider()
-            .install_default()
-            .ok();
+        re_tls::install_default_crypto_provider();
 
         let is_test = app_env.is_test();
         let egui_renderer = creation_context
@@ -669,6 +670,7 @@ impl App {
                 app_env,
                 options: startup_options,
                 start_time: web_time::Instant::now(),
+                viewer_id: ViewerId::new_unique(),
                 launch_count,
                 adapter_backend,
             },
@@ -1007,7 +1009,33 @@ impl AppCore {
         self.capture.screenshotter.is_screenshotting()
     }
 
-    /// Update the active [`re_viewer_context::TimeControl`]. And if the blueprint inspection
+    /// Borrow the recording's controller if playback has been initialized. Otherwise,
+    /// resolve the blueprint or automatic timeline without creating a cursor or starting playback.
+    /// Use this when the recording is known; use [`Self::route_time_snapshot`] for a UI route.
+    fn recording_time_control(&self, store_hub: &StoreHub, db: &EntityDb) -> Cow<'_, TimeControl> {
+        if let Some(ctrl) = self.stores.time_control(db.store_id()) {
+            return Cow::Borrowed(ctrl);
+        }
+        let blueprint = store_hub
+            .active_blueprint_for_app(db.application_id())
+            .or_else(|| store_hub.default_blueprint_for_app(db.application_id()));
+        let ctx = blueprint.map(|bp| {
+            self.stores.blueprint_ctx_for_viewer(
+                &self.state.app_options,
+                &self.command_sender,
+                store_hub,
+                bp,
+            )
+        });
+        Cow::Owned(TimeControl::for_recording(db, ctx.as_ref()))
+    }
+
+    fn route_time_snapshot(&self, hub: &StoreHub, route: &Route) -> Option<TimeControl> {
+        let db = hub.entity_db(route.recording_id()?)?;
+        Some(self.recording_time_control(hub, db).into_owned())
+    }
+
+    /// Update the active [`TimeControl`]. And if the blueprint inspection
     /// panel is open, also open that time control.
     fn move_time(&mut self, store_hub: &StoreHub) {
         let stable_dt = self.egui_ctx.input(|i| i.stable_dt);
@@ -1015,21 +1043,12 @@ impl AppCore {
         if let Some(store_id) = self.active_recording_id()
             && let Some(blueprint) = store_hub.active_blueprint_for_app(store_id.application_id())
         {
-            let default_blueprint = store_hub.default_blueprint_for_app(store_id.application_id());
-
-            let blueprint_query = self
-                .stores
-                .get_blueprint_query_for_viewer(&self.state.app_options, blueprint)
-                .unwrap_or_else(|| {
-                    re_chunk::LatestAtQuery::latest(re_viewer_context::blueprint_timeline())
-                });
-
-            let bp_ctx = AppBlueprintCtx {
-                command_sender: &self.command_sender,
-                current_blueprint: blueprint,
-                default_blueprint,
-                blueprint_query,
-            };
+            let bp_ctx = self.stores.blueprint_ctx_for_viewer(
+                &self.state.app_options,
+                &self.command_sender,
+                store_hub,
+                blueprint,
+            );
 
             if let Some(recording) = store_hub.entity_db(store_id) {
                 // Are we still connected to the data source for the current store?
@@ -1360,8 +1379,9 @@ impl AppCore {
         if !time_commands.is_empty() {
             self.command_sender
                 .send_system(SystemCommand::TimeControlCommands {
-                    store_id,
+                    store_id: Some(store_id),
                     time_commands,
+                    reply: None,
                 });
         }
     }
@@ -1741,8 +1761,6 @@ impl AppCore {
 
         ui::file_saver_progress_ui(ui, &mut self.background_tasks); // toasts for background file saver
 
-        // Make sure some app is active
-        // Must be called before `read_context` below.
         if let Route::Loading(source) = self.navigation.routes.current() {
             if !self.msg_receive_set().contains(source) {
                 // The stream finished and may have produced a recording without triggering
@@ -1819,16 +1837,15 @@ impl AppCore {
                 re_log::error_once!("Failed to ensure an active table blueprint: {err}");
             }
 
-            // Read-only copy of time control state (to avoid borrow checker issues with mutable state access).
-            let active_time_ctrl = active_route
-                .recording_id()
-                .and_then(|id| self.stores.time_controls.get(id).cloned())
-                .unwrap_or_default();
+            store_hub.ensure_active_blueprint_for_route(active_route);
+            let active_time_ctrl = self.route_time_snapshot(store_hub, active_route);
 
-            let (storage_context, store_context) =
-                store_hub.read_context(active_route, &active_time_ctrl);
+            let storage_context = store_hub.storage_context();
+            let store_context = active_time_ctrl
+                .as_ref()
+                .and_then(|time_ctrl| store_hub.active_store_context(active_route, time_ctrl));
 
-            let blueprint = store_context.as_ref().map(|ctx| ctx.blueprint);
+            let blueprint = store_hub.active_blueprint_for_route(active_route);
             let blueprint_query = self
                 .stores
                 .blueprint_query_for_viewer(&self.state.app_options, blueprint);

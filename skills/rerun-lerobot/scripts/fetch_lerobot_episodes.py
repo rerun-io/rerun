@@ -78,7 +78,7 @@ def dataset_bytes(dest: Path) -> int:
 
 
 def load_info(repo_id: str) -> dict:
-    """Read `meta/info.json` from the Hub without downloading the dataset itself."""
+    """Read `meta/info.json` from the Hugging Face Hub without downloading the dataset itself."""
     try:
         path = hf_hub_download(repo_id, "meta/info.json", repo_type="dataset")
     except (HfHubHTTPError, OSError) as err:

@@ -6,7 +6,6 @@
 #[rerun(scope = "blueprint")]
 #[rust(derive(PartialEq, Eq, Default, Hash))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct TextLogColumn {
     /// The text log column.
     pub text_log_column: rerun::blueprint::encodings::TextLogColumn,

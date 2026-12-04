@@ -1,7 +1,51 @@
 use re_types_core::encodings::Utf8;
 use re_types_core::{ArrowString, ComponentIdentifier, InvalidComponentIdentifierError};
 
-use crate::blueprint::encodings::{ComponentSourceKind, VisualizerComponentMapping};
+use crate::blueprint::encodings::{
+    ComponentMappingSource, ComponentSourceKind, VisualizerComponentMapping,
+};
+
+impl ComponentMappingSource {
+    /// Create a new source of the given kind.
+    ///
+    /// This is the most general constructor.
+    /// For common cases, prefer the more specific constructors like
+    /// [`Self::source_component`] or [`Self::of_kind`].
+    pub fn new(
+        kind: ComponentSourceKind,
+        source: Option<impl Into<ArrowString>>,
+        selector: Option<impl Into<ArrowString>>,
+    ) -> Self {
+        Self {
+            kind,
+            source: source.map(Into::into),
+            selector: selector.map(Into::into),
+        }
+    }
+
+    /// A source that reads a component of the entity.
+    pub fn source_component(source_component: impl Into<ArrowString>) -> Self {
+        Self::new(
+            ComponentSourceKind::SourceComponent,
+            Some(source_component),
+            None::<ArrowString>,
+        )
+    }
+
+    /// A source of the given kind without a source name or selector.
+    pub fn of_kind(kind: ComponentSourceKind) -> Self {
+        Self::new(kind, None::<ArrowString>, None::<ArrowString>)
+    }
+
+    /// Applies `selector` to the values of this source.
+    ///
+    /// The viewer only uses the selector of a [`ComponentSourceKind::SourceComponent`] source.
+    #[must_use]
+    pub fn with_selector(mut self, selector: impl Into<ArrowString>) -> Self {
+        self.selector = Some(selector.into());
+        self
+    }
+}
 
 impl VisualizerComponentMapping {
     /// The [`ComponentIdentifier`] this mapping targets.
@@ -11,9 +55,10 @@ impl VisualizerComponentMapping {
         ComponentIdentifier::try_new(self.target.as_str())
     }
 
-    /// Create a new visualizer component mapping.
+    /// Create a new visualizer component mapping with a single source.
     ///
-    /// This is the most general constructor. For common cases, prefer the more specific constructors like
+    /// This is the most general constructor for a single source.
+    /// For common cases, prefer the more specific constructors like
     /// [`Self::new_default`], [`Self::new_source_component`], or [`Self::new_override`].
     pub fn new(
         target: impl Into<Utf8>,
@@ -21,11 +66,26 @@ impl VisualizerComponentMapping {
         source_component: Option<impl Into<ArrowString>>,
         selector: Option<impl Into<ArrowString>>,
     ) -> Self {
+        Self::new_sources(
+            target,
+            [ComponentMappingSource::new(
+                source_kind,
+                source_component,
+                selector,
+            )],
+        )
+    }
+
+    /// Create a new visualizer component mapping from its sources.
+    ///
+    /// Several sources are combined into one value of the target, see [`Self::sources`].
+    pub fn new_sources(
+        target: impl Into<Utf8>,
+        sources: impl IntoIterator<Item = ComponentMappingSource>,
+    ) -> Self {
         Self {
             target: target.into(),
-            source_kind,
-            source_component: source_component.map(|c| c.into()),
-            selector: selector.map(|s| s.into()),
+            sources: sources.into_iter().collect(),
         }
     }
 
@@ -37,12 +97,12 @@ impl VisualizerComponentMapping {
     /// VisualizerComponentMapping::new_default("SeriesLines:colors")
     /// ```
     pub fn new_default(target: impl Into<Utf8>) -> Self {
-        Self {
-            target: target.into(),
-            source_kind: ComponentSourceKind::Default,
-            source_component: None,
-            selector: None,
-        }
+        Self::new_sources(
+            target,
+            [ComponentMappingSource::of_kind(
+                ComponentSourceKind::Default,
+            )],
+        )
     }
 
     /// Creates a new mapping that sources from a specific component.
@@ -59,12 +119,10 @@ impl VisualizerComponentMapping {
         target: impl Into<Utf8>,
         source_component: impl Into<ArrowString>,
     ) -> Self {
-        Self {
-            target: target.into(),
-            source_kind: ComponentSourceKind::SourceComponent,
-            source_component: Some(source_component.into()),
-            selector: None,
-        }
+        Self::new_sources(
+            target,
+            [ComponentMappingSource::source_component(source_component)],
+        )
     }
 
     /// Creates a new mapping that sources from a specific component using a selector.
@@ -81,12 +139,10 @@ impl VisualizerComponentMapping {
         source_component: impl Into<ArrowString>,
         selector: impl Into<ArrowString>,
     ) -> Self {
-        Self {
-            target: target.into(),
-            source_kind: ComponentSourceKind::SourceComponent,
-            source_component: Some(source_component.into()),
-            selector: Some(selector.into()),
-        }
+        Self::new_sources(
+            target,
+            [ComponentMappingSource::source_component(source_component).with_selector(selector)],
+        )
     }
 
     /// Creates a new mapping that uses an override value for the given target.
@@ -94,11 +150,21 @@ impl VisualizerComponentMapping {
     /// This is typically not needed since in presence of an override,
     /// the override value will be used automatically unless specified otherwise.
     pub fn new_override(target: impl Into<Utf8>) -> Self {
-        Self {
-            target: target.into(),
-            source_kind: ComponentSourceKind::Override,
-            source_component: None,
-            selector: None,
-        }
+        Self::new_sources(
+            target,
+            [ComponentMappingSource::of_kind(
+                ComponentSourceKind::Override,
+            )],
+        )
+    }
+
+    /// Creates a new mapping that resolves the given target from the annotation context.
+    pub fn new_annotation_context(target: impl Into<Utf8>) -> Self {
+        Self::new_sources(
+            target,
+            [ComponentMappingSource::of_kind(
+                ComponentSourceKind::AnnotationContext,
+            )],
+        )
     }
 }

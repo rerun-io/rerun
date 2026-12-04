@@ -297,7 +297,12 @@ impl ViewClass for MapView {
             default_center_position,
         ));
         let map_rect = map_response.rect;
-        let projector = walkers::Projector::new(map_rect, map_memory, default_center_position);
+        let projector = walkers::Projector::new(
+            map_rect,
+            &walkers::MercatorProjection,
+            map_memory,
+            default_center_position,
+        );
 
         if map_response.double_clicked() {
             map_memory.follow_my_position();

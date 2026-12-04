@@ -37,7 +37,7 @@ pub mod viewer_control_request {
         /// their time ranges and its current time cursor, and every view of the current blueprint with
         /// the warnings and errors that view reports.
         ///
-        /// Call this to learn which recording and timeline to drive, and which time values are valid,
+        /// Call this to find the recordings, timelines, and time ranges with data
         /// before moving the time cursor. A view's reports say what failed to visualize.
         ///
         /// Recordings are named by a store id string, `{kind}:{application_id}:{recording_id}`, e.g.
@@ -47,7 +47,7 @@ pub mod viewer_control_request {
         /// Both ids may contain a colon, so the application id's are escaped as `\:` (and `\` as `\\`).
         #[prost(message, tag = "3")]
         GetState(super::GetStateRequest),
-        /// Open a URL in the viewer (a recording/blueprint file, a `rerun://` dataset URI, a redap
+        /// Open a URL in the viewer (a recording/blueprint file, a `rerun://` dataset URI, a Rerun DB
         /// server/catalog URL, or an intra-recording link). A recording it opens, such as a dataset
         /// segment, becomes the active recording and is shown.
         ///
@@ -101,7 +101,7 @@ pub mod viewer_control_request {
         /// there just comes back empty.
         ///
         /// This is the schema, not the data: a component listed here has been logged at some point,
-        /// which says nothing about the current time cursor. Read values through the catalog server
+        /// which says nothing about the current time cursor. Read values through the Rerun DB server
         /// `GetState` reports as `catalog_url`.
         ///
         /// `NOT_FOUND` if the requested recording is not open.
@@ -139,7 +139,7 @@ pub mod viewer_control_request {
         /// A recording's blueprint has the layout, views, their properties and overrides. A table's
         /// blueprint only has what it sets, such as row filters, the layout, and column settings.
         /// `GetTableSchema` names all columns of a table.
-        /// See <https://rerun.io/docs/viewer/inspect-recordings/recording-layout.>
+        /// See <https://rerun.io/docs/visualize/inspect-recordings#recording-layout-and-blueprints.>
         ///
         /// Set at most one of `recording` and `table`, such as `{"recording": {}}` or
         /// `{"table": {"table_url": "…"}}`. With neither it reads the blueprint of what is on screen:
@@ -274,7 +274,7 @@ pub mod viewer_control_request {
         /// a frame, and Transform3D connects child and parent frames independently of entity paths.
         /// Parents can change over time; pinholes connect 3D and 2D spaces. This graph excludes
         /// per-instance poses and view-specific blueprint overrides; it is not the rendering result.
-        /// See <https://rerun.io/docs/log/data-model/transforms.>
+        /// See <https://rerun.io/docs/data-model/transforms.>
         ///
         /// Choose the representation before diagnosing connectivity:
         /// 1. First query with frame_filter = FRAME_FILTER_NAMED and edge_filter = EDGE_FILTER_ALL.
@@ -302,6 +302,9 @@ pub mod viewer_control_request {
         /// there are multiple disconnected trees with named frames.
         /// Inspect potential roots to use as target frames and use your structured question tool to
         /// clarify with the user if there are ambiguities.
+        ///
+        /// The `Transforms` view shows this graph visually. If the blueprint has none yet,
+        /// recommend that the user adds one for visual debugging.
         #[prost(message, tag = "15")]
         GetTransformGraph(super::GetTransformGraphRequest),
         /// Describe the assets of a dataset on a server: the entities of each asset and the components
@@ -310,7 +313,7 @@ pub mod viewer_control_request {
         /// An asset holds static data shared by the dataset's segments, such as a robot's meshes. The
         /// viewer shows it as part of every segment it applies to, so an entity missing from
         /// `GetDatasetSchema` may be in an asset. See
-        /// <<https://rerun.io/docs/catalog/catalog-object-model#assets>.>
+        /// <<https://rerun.io/docs/manage/catalog-object-model#assets>.>
         ///
         /// Only assets the server is done registering are described.
         ///
@@ -1633,7 +1636,7 @@ impl ::prost::Name for GetStateRequest {
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct GetStateResponse {
     /// What the viewer is showing, as `get_location` reports it. Empty if that has no location.
-    /// See <<https://rerun.io/docs/viewer/extend/urls>> for the syntax.
+    /// See <<https://rerun.io/docs/visualize/extend#viewer-urls>> for the syntax.
     #[prost(string, tag = "1")]
     pub location: ::prost::alloc::string::String,
     /// The active recording, if any, as `{kind}:{application_id}:{recording_id}`.
@@ -1642,7 +1645,7 @@ pub struct GetStateResponse {
     /// Every open recording.
     #[prost(message, repeated, tag = "3")]
     pub recordings: ::prost::alloc::vec::Vec<ViewerRecording>,
-    /// Origin of the catalog server the viewer hosts, e.g. `rerun+<http://127.0.0.1:9876`.>
+    /// Origin of the Rerun DB server the viewer hosts, e.g. `rerun+<http://127.0.0.1:9876`.>
     ///
     /// Clients read the data behind the open recordings from it, e.g. `re_rerun_mcp`'s catalog
     /// tools or the Python `CatalogClient`, since this service deliberately does not serve it.
@@ -1670,12 +1673,18 @@ pub struct GetStateResponse {
     /// — are not listed: they never finish, and the viewer is idle while they wait.
     #[prost(message, repeated, tag = "7")]
     pub loading: ::prost::alloc::vec::Vec<ViewerLoadingSource>,
-    /// The Redap servers listed in the viewer's left panel, with their catalog entries.
+    /// The Rerun DB servers listed in the viewer's left panel, with their catalog entries.
     ///
     /// Users name a server by its host or a nickname ("the EU stack"), so this is how a client maps
     /// that name to a URL it can pass to `Open`.
     #[prost(message, repeated, tag = "8")]
     pub servers: ::prost::alloc::vec::Vec<ViewerServer>,
+    /// Identifies this running viewer: unique, and new on every start.
+    ///
+    /// A client started for one viewer compares it with the id it was given, so that it never
+    /// drives another viewer that happens to listen on the address it dials.
+    #[prost(string, optional, tag = "9")]
+    pub viewer_id: ::core::option::Option<::prost::alloc::string::String>,
 }
 impl ::prost::Name for GetStateResponse {
     const NAME: &'static str = "GetStateResponse";
@@ -1687,7 +1696,7 @@ impl ::prost::Name for GetStateResponse {
         "/rerun.viewer_control.v1alpha1.GetStateResponse".into()
     }
 }
-/// A Redap server the viewer is connected to.
+/// A Rerun DB server the viewer is connected to.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ViewerServer {
     /// The server's origin, as `rerun+<https://<host>:<port>`.>
@@ -1710,7 +1719,7 @@ impl ::prost::Name for ViewerServer {
         "/rerun.viewer_control.v1alpha1.ViewerServer".into()
     }
 }
-/// One catalog entry on a Redap server.
+/// One catalog entry on a Rerun DB server.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ViewerServerEntry {
     /// The entry's name, as shown in the left panel.
@@ -1826,7 +1835,7 @@ pub struct ViewerRecording {
     /// The recording's current time cursor.
     #[prost(message, optional, tag = "3")]
     pub current_time: ::core::option::Option<TimeCursor>,
-    /// The location that shows this recording, for `set_location`. See <<https://rerun.io/docs/viewer/extend/urls>> for the syntax.
+    /// The location that shows this recording, for `set_location`. See <<https://rerun.io/docs/visualize/extend#viewer-urls>> for the syntax.
     #[prost(string, tag = "4")]
     pub location: ::prost::alloc::string::String,
     /// Whether the time cursor is paused, playing, or following the latest data.
@@ -2003,7 +2012,7 @@ impl ::prost::Name for CommandSummary {
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct OpenRequest {
     /// The URL to open in the viewer. This can be a recording/blueprint file URL, a `rerun://`
-    /// dataset URI, a redap server/catalog URL, or an intra-recording link.
+    /// dataset URI, a Rerun DB server/catalog URL, or an intra-recording link.
     #[prost(string, tag = "1")]
     pub url: ::prost::alloc::string::String,
     /// Whether to also show what it opens, making a recording the active one. Defaults to true.
@@ -2212,7 +2221,7 @@ pub mod set_blueprint_request {
         ///
         /// The entity paths and archetypes of a table blueprint are described by
         /// `rerun.blueprint.archetypes.TableBlueprint` in the Python SDK and in
-        /// <<https://rerun.io/docs/viewer/browse-datasets/table-layout>.>
+        /// <<https://rerun.io/docs/visualize/browse-datasets#configure-table-layouts-and-segment-previews>.>
         ///
         /// `TableBlueprint` at `/table` has these fields:
         /// * `layout`: `Table` or `Cards`. When unset, cards show if `/table/layouts/cards` has a
@@ -2312,11 +2321,13 @@ impl ::prost::Name for SetBlueprintResponse {
 /// Request for `SetTimeCursor`.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SetTimeCursorRequest {
-    /// Recording to seek, as `{kind}:{application_id}:{recording_id}`. If omitted, the active
-    /// recording is used.
+    /// Recording or blueprint to seek, as `{kind}:{application_id}:{recording_id}`.
+    /// If omitted, the active recording is used.
     #[prost(string, optional, tag = "1")]
     pub store_id: ::core::option::Option<::prost::alloc::string::String>,
     /// Timeline to seek on. If omitted, the active timeline is used.
+    /// You can seek on a named timeline before its data arrives.
+    /// Before playback starts, use the blueprint timeline selection or the viewer's automatic selection.
     #[prost(message, optional, tag = "2")]
     pub timeline: ::core::option::Option<super::super::common::v1alpha1::Timeline>,
     /// Time value to seek to: a sequence index for sequence timelines, or nanoseconds for
@@ -2339,17 +2350,17 @@ impl ::prost::Name for SetTimeCursorRequest {
         "/rerun.viewer_control.v1alpha1.SetTimeCursorRequest".into()
     }
 }
-/// Response for `SetTimeCursor`, echoing back what the request resolved to.
+/// Cursor state after this request. Omitted recording and timeline selectors resolve after preceding queued commands.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SetTimeCursorResponse {
-    /// The recording the cursor was moved in (resolved from the request, or the active recording),
+    /// The store whose cursor was read or changed,
     /// as `{kind}:{application_id}:{recording_id}`.
     #[prost(string, tag = "1")]
     pub store_id: ::prost::alloc::string::String,
-    /// The timeline the cursor was moved on (resolved from the request, or the active/first timeline).
+    /// The selected timeline after this request, even if data for it has not arrived.
     #[prost(message, optional, tag = "2")]
     pub timeline: ::core::option::Option<super::super::common::v1alpha1::Timeline>,
-    /// Timeline type, e.g. `"timestamp"`, `"duration"`, or `"sequence"`.
+    /// Timeline type, or unspecified if the selected timeline is pending.
     #[prost(enumeration = "super::super::common::v1alpha1::TimeType", tag = "3")]
     pub time_type: i32,
     /// Where the cursor is on the timeline: the requested time, or else its current time.
@@ -2410,7 +2421,7 @@ impl ::prost::Name for GetLocationRequest {
 /// Response for `GetLocation`.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct GetLocationResponse {
-    /// What the viewer is showing. See <<https://rerun.io/docs/viewer/extend/urls>> for the syntax.
+    /// What the viewer is showing. See <<https://rerun.io/docs/visualize/extend#viewer-urls>> for the syntax.
     #[prost(string, tag = "1")]
     pub location: ::prost::alloc::string::String,
 }

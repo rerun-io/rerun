@@ -437,7 +437,7 @@ impl<'a> ServerEntriesData<'a> {
                             }));
                         }
 
-                        Ok(EntryInner::Table(_table)) => {
+                        Ok(EntryInner::Table) => {
                             entry_tree_entries
                                 .push(ServerLeafEntry::Table(RemoteTableData { entry_data }));
                         }

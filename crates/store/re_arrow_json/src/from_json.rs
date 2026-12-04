@@ -696,9 +696,11 @@ mod tests {
             } } },
             "/visualizer": { "VisualizerInstruction": { "component_map": {
                 "target": "Points3D:positions",
-                "source_kind": 1,
-                "source_component": "my_points",
-                "selector": null,
+                "sources": [{
+                    "kind": 1,
+                    "source": "my_points",
+                    "selector": null,
+                }],
             } } },
         });
 

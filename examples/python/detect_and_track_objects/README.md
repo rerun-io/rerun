@@ -32,7 +32,7 @@ The visualizations in this example were created with the following Rerun code.
 
 
 ### Timelines
-For each processed video frame, all data sent to Rerun is associated with the [`timelines`](https://www.rerun.io/docs/log/data-model/timelines) `frame_idx`.
+For each processed video frame, all data sent to Rerun is associated with the [`timelines`](https://www.rerun.io/docs/data-model/timelines) `frame_idx`.
 
 ```python
 rr.set_time("frame", sequence=frame_idx)
@@ -129,8 +129,8 @@ The annotation context is resolved by seeking up the entity hierarchy.
 
 ### Text log
 Rerun integrates with the [Python logging module](https://docs.python.org/3/library/logging.html).
-Through the [`TextLog`](https://www.rerun.io/docs/reference/types/archetypes/text_log#textlogintegration) text at different importance level can be logged. After an initial setup that is described on the
-[`TextLog`](https://www.rerun.io/docs/reference/types/archetypes/text_log#textlogintegration), statements
+Through the [`TextLog`](https://www.rerun.io/docs/reference/types/archetypes/text_log#text_log_integration) text at different importance level can be logged. After an initial setup that is described on the
+[`TextLog`](https://www.rerun.io/docs/reference/types/archetypes/text_log#text_log_integration), statements
 such as `logging.info("…")`, `logging.debug("…")`, etc. will show up in the Rerun viewer.
 
 ```python

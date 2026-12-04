@@ -30,13 +30,6 @@ pub enum ServerModalMode {
     Edit(EditRedapServerModalCommand),
 }
 
-impl ServerModalMode {
-    /// Should we show a warning about the catalog server being experimental?
-    pub fn should_show_experimental_warning(&self) -> bool {
-        matches!(self, Self::Add)
-    }
-}
-
 enum AuthKind {
     None,
     Token(String),
@@ -170,7 +163,7 @@ impl ServerModal {
             ui.ctx(),
             || {
                 let title = match &self.mode {
-                    ServerModalMode::Add => "Add server".to_owned(),
+                    ServerModalMode::Add => "Connect to Rerun DB".to_owned(),
                     ServerModalMode::Edit(edit) => {
                         if let Some(title) = &edit.title {
                             title.clone()
@@ -184,13 +177,6 @@ impl ServerModal {
                     .min_height(300.0)
             },
             |ui| {
-                if self.mode.should_show_experimental_warning() {
-                    ui.warning_label(
-                        "Rerun Hub is experimental and not generally \
-                available yet. Proceed with caution!",
-                    );
-                }
-
                 let label = ui.label("Address");
 
                 egui::Sides::new()
@@ -319,7 +305,7 @@ impl ServerModal {
                 ui.add_space(24.0);
 
                 let save_text = match &self.mode {
-                    ServerModalMode::Add => "Add",
+                    ServerModalMode::Add => "Connect",
                     ServerModalMode::Edit(_) => "Save",
                 };
 

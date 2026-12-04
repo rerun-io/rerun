@@ -22,8 +22,6 @@ use ::re_types_core::{DeserializationError, DeserializationResult};
 use ::std::borrow::Cow;
 
 /// **View**: A view for displaying state transitions over time, for use with [`archetypes::StateChange`][crate::archetypes::StateChange].
-///
-/// ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
 #[derive(Clone, Debug, ::re_byte_size::SizeBytes)]
 pub struct StateTimelineView {
     /// Configures the horizontal time axis of the state timeline.

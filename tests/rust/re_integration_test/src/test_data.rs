@@ -162,6 +162,7 @@ async fn register_rrds(
                 entry.details.id,
                 path.to_path_buf(),
                 None,
+                None,
                 LayerName::base(),
                 None,
                 IfDuplicateBehavior::Error,

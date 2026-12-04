@@ -32,7 +32,7 @@ def test_storage_location_descriptors() -> None:
     }
     client = CatalogClient._from_internal(internal)
 
-    locations = client._get_storage_locations()
+    locations = client.get_storage_locations()
     assert locations == StorageLocations(
         locations=[
             StorageLocation("robot-storage-eu", "Read-only storage", "eu-west-1", "eu-bucket", "recordings", True),
@@ -42,6 +42,26 @@ def test_storage_location_descriptors() -> None:
     )
     assert locations.locations[0].bucket_name == "eu-bucket"
     internal.get_storage_locations.assert_called_once_with()
+
+
+@pytest.mark.parametrize("path", ["/srv/my recordings", r"C:\My recordings\archive"])
+def test_local_storage_path_is_preserved(path: str) -> None:
+    internal = MagicMock()
+    internal.get_storage_locations.return_value = {
+        "locations": [
+            {
+                "alias": "default",
+                "display_name": None,
+                "region": "local",
+                "bucket_name": path,
+                "prefix": None,
+                "read_only": False,
+            }
+        ],
+        "default_alias": "default",
+    }
+    locations = CatalogClient._from_internal(internal).get_storage_locations()
+    assert locations.locations[0].bucket_name == path
 
 
 def test_storage_locations_repr() -> None:

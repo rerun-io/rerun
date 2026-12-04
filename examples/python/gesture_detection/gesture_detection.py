@@ -119,7 +119,7 @@ class GestureDetectorLogger:
         )
 
         for log_key in ["hand2d/points", "hand2d/connections", "hand3d/points"]:
-            rr.log(log_key, rr.Clear(recursive=True))
+            rr.log(log_key, rr.Clear())
 
         for gesture in recognition_result.gestures:
             # Get the top gesture from the recognition result

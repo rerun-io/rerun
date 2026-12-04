@@ -32,6 +32,7 @@ For transforms that affect only a single entity and do not propagate along the e
 ## Can be shown in
 * [Spatial3DView](../views/spatial3d_view.md)
 * [Spatial2DView](../views/spatial2d_view.md) (if logged above active projection)
+* [TransformsView](../views/transforms_view.md)
 * [DataframeView](../views/dataframe_view.md)
 * [RawDataView](../views/raw_data_view.md)
 

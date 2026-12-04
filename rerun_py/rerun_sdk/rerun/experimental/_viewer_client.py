@@ -159,7 +159,7 @@ class ViewerState:
 
     catalog_url: str | None
     """
-    Origin of the catalog server the viewer hosts.
+    Origin of the Rerun DB server the viewer hosts.
 
     Hand this to [`CatalogClient`][rerun.catalog.CatalogClient] to read the data behind the open
     recordings; this API drives the viewer and deliberately does not serve data itself.
@@ -824,7 +824,7 @@ class ViewerClient:
 
         """
         # TODO(RR-3481): we should be able to stream multiple record batches instead of having to merge to one. This
-        # requires changing the grpc protocol though, or rolling a OSS server sidecar to the Viewer.
+        # requires changing the grpc protocol though, or rolling a Rerun DB Local sidecar to the Viewer.
         self._internal.send_table(name, to_record_batch(table))
 
     def close(
@@ -882,7 +882,7 @@ class ViewerClient:
         Parameters
         ----------
         urls:
-            Recording or blueprint files, `rerun://` dataset URIs, redap server or catalog URLs,
+            Recording or blueprint files, `rerun://` dataset URIs, Rerun DB server or catalog URLs,
             or intra-recording links.
         navigate:
             Also show what it opens, making a recording the active one.
@@ -1031,7 +1031,7 @@ class ViewerClient:
         Parameters
         ----------
         timeline:
-            The timeline to seek on, which becomes the active one.
+            The timeline to seek on, which becomes active even if its data has not arrived.
             If omitted, the viewer uses its active timeline.
         sequence:
             A sequence index.
@@ -1044,7 +1044,7 @@ class ViewerClient:
             If omitted, the play state is left as it is.
             Following cannot be combined with a time.
         recording:
-            The recording to seek, as reported by `get_state()`.
+            The recording or blueprint store to seek.
             If omitted, the viewer uses its active recording.
 
         """
@@ -1352,7 +1352,7 @@ class ViewerClient:
         A recording's blueprint has its layout, views, their properties, and overrides.
         A table's blueprint has its row filters, layout, and column settings.
         Without any arguments, reads the blueprint of what is on screen.
-        See [Blueprints](https://rerun.io/docs/viewer/inspect-recordings/recording-layout).
+        See [Blueprints](https://rerun.io/docs/visualize/inspect-recordings#recording-layout-and-blueprints).
 
         Parameters
         ----------
@@ -1390,7 +1390,7 @@ class ViewerClient:
         ----------
         blueprint:
             The blueprint, keyed by blueprint entity path, then archetype, then field.
-            See [Blueprints](https://rerun.io/docs/viewer/inspect-recordings/recording-layout).
+            See [Blueprints](https://rerun.io/docs/visualize/inspect-recordings#recording-layout-and-blueprints).
         of:
             Whether to write a recording's or a table's blueprint.
             Implied by `store_id` or `table_url`.
@@ -1421,7 +1421,7 @@ class ViewerClient:
         """
         A recording's transform graph at its time cursor: its frames, and the edges between them.
 
-        See [Transforms & Coordinate Frames](https://rerun.io/docs/log/data-model/transforms).
+        See [Transforms and coordinate frames](https://rerun.io/docs/data-model/transforms).
 
         Parameters
         ----------

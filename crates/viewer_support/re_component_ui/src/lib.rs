@@ -40,8 +40,9 @@ use encoding_uis::{
 use re_sdk_types::ColormapSelection;
 use re_sdk_types::blueprint::components::{
     AngularSpeed, BackgroundKind, Corner2D, Enabled, Eye3DKind, ForceDistance, ForceIterations,
-    ForceStrength, GridSpacing, LinkAxis, LockRangeDuringZoom, MapProvider, NearClipPlane,
-    PointsDisplay, RootContainer, TooltipMode, ViewDensity, ViewFit, ViewMaximized, Volume,
+    ForceStrength, GraphLayoutDirection, GridSpacing, LinkAxis, LockRangeDuringZoom, MapProvider,
+    NearClipPlane, PointsDisplay, RootContainer, TooltipMode, TransformEdgeFilter,
+    TransformFrameFilter, ViewDensity, ViewFit, ViewMaximized, Volume,
 };
 use re_sdk_types::components::{
     AggregationPolicy, AlbedoFactor, AxisLength, Bool, CellSize, Color, DepthMeter, DrawOrder,
@@ -142,6 +143,7 @@ pub fn create_component_ui_registry() -> re_viewer_context::ComponentUiRegistry 
     registry.add_singleline_edit_or_view::<EntryKind>(edit_view_enum);
     registry.add_singleline_edit_or_view::<Eye3DKind>(edit_view_enum);
     registry.add_singleline_edit_or_view::<FillMode>(edit_view_enum);
+    registry.add_singleline_edit_or_view::<GraphLayoutDirection>(edit_view_enum);
     registry.add_singleline_edit_or_view::<GraphType>(edit_view_enum);
     registry.add_singleline_edit_or_view::<InterpolationMode>(edit_view_enum);
     registry.add_singleline_edit_or_view::<LinkAxis>(edit_view_enum);
@@ -155,6 +157,8 @@ pub fn create_component_ui_registry() -> re_viewer_context::ComponentUiRegistry 
         >,
     );
     registry.add_singleline_edit_or_view::<MagnificationFilter>(edit_view_enum);
+    registry.add_singleline_edit_or_view::<TransformEdgeFilter>(edit_view_enum);
+    registry.add_singleline_edit_or_view::<TransformFrameFilter>(edit_view_enum);
     registry.add_singleline_edit_or_view::<TransformRelation>(edit_view_enum);
     registry.add_singleline_edit_or_view::<ViewDensity>(edit_view_enum);
     registry.add_singleline_edit_or_view::<VideoCodec>(|ctx, ui, value| {

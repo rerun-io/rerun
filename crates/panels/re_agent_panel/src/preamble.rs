@@ -84,7 +84,7 @@ impl Preamble<'_> {
             write!(
                 text,
                 "- The `rerun` MCP server is already connected to this very viewer: do not call `viewer_connect`. \
-                 Only if a tool reports that it is not connected, call `viewer_connect` with the endpoint `{endpoint}`."
+                 Only if a tool reports that it is not connected, call `viewer_connect`, with the endpoint `{endpoint}` if it asks for one."
             )
             .ok();
         } else {
@@ -205,7 +205,7 @@ pub fn model_api_text() -> String {
          `viewer_run_command` for anything the command palette can do: its `id` lists every command.\n\
          - Use `viewer_save_screenshot` to inspect appearance and framing. The result is an image. \
          Check state with `viewer_get_state` or `viewer_get_blueprint` first. A full-window screenshot is large.\n\
-         - Your `catalog_*` tools read datasets and tables on a Rerun catalog server, by default \
+         - Your `catalog_*` tools read datasets and tables on a Rerun DB server, by default \
          this viewer's own catalog (`catalog_url` in `viewer_get_state`), which holds the `.rrd` \
          files it opened. Recordings missing there are only in the viewer. Use `catalog_connect` \
          for another server",

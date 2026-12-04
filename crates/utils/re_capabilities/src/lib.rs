@@ -9,10 +9,6 @@
 //! That way you can be certain in what an area of code is allowed to do.
 //!
 //! See [`cap-std`](https://crates.io/crates/cap-std) for another capability-centric crate.
-//!
-//! ## Feature flags
-#![doc = document_features::document_features!()]
-//!
 
 mod main_thread_token;
 

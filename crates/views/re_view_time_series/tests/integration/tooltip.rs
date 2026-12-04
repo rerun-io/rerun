@@ -1,7 +1,7 @@
 use re_log_types::TimePoint;
 use re_sdk_types::blueprint::{
-    archetypes::{PlotInteraction, PlotLegend},
-    components::TooltipMode,
+    archetypes::{PlotInteraction, PlotLegend, ViewBlueprint as ViewBlueprintArchetype},
+    components::{Enabled, TooltipMode},
 };
 use re_test_context::TestContext;
 use re_test_context::external::egui_kittest::{SnapshotResults, kittest::Queryable as _};
@@ -22,8 +22,38 @@ fn test_tooltips() {
 /// With the view's tooltips turned off, hovering a series shows no tooltip.
 #[test]
 fn test_tooltips_disabled() {
-    let (test_context, view_id) = setup_series(TooltipMode::All, false);
+    let (test_context, view_id) = setup_series(TooltipMode::All, Some(false));
 
+    assert!(
+        !shows_tooltip(&test_context, view_id),
+        "the view should show no tooltip when its tooltips are off"
+    );
+}
+
+/// A view fallback of false turns off the tooltips of views that don't set them.
+/// Views that turn them on in their blueprint still show them.
+#[test]
+fn test_tooltips_fallback_disabled() {
+    for (tooltips, expect_tooltip) in [(None, false), (Some(true), true)] {
+        let (mut test_context, view_id) = setup_series(TooltipMode::All, tooltips);
+        test_context
+            .component_fallback_registry
+            .register_view_fallback_provider(
+                TimeSeriesView::identifier(),
+                ViewBlueprintArchetype::descriptor_tooltips().component,
+                |_| Enabled::from(false),
+            );
+
+        assert_eq!(
+            shows_tooltip(&test_context, view_id),
+            expect_tooltip,
+            "unexpected tooltip with `tooltips` set to {tooltips:?}"
+        );
+    }
+}
+
+/// Hovers the series and returns whether the shared tooltip is shown.
+fn shows_tooltip(test_context: &TestContext, view_id: ViewId) -> bool {
     let size = egui::vec2(500.0, 300.0);
     let mut harness = test_context
         .setup_kittest_for_rendering_ui(size)
@@ -32,14 +62,11 @@ fn test_tooltips_disabled() {
     harness.hover_at(egui::pos2(size.x * 0.43, size.y * 0.51));
     harness.run();
 
-    assert!(
-        harness.query_by_label_contains("… and 2 more").is_none(),
-        "the view should show no tooltip when its tooltips are off"
-    );
+    harness.query_by_label_contains("… and 2 more").is_some()
 }
 
 fn test_tooltip_mode(tooltip_mode: TooltipMode, snapshot_results: &mut SnapshotResults) {
-    let (test_context, view_id) = setup_series(tooltip_mode, true);
+    let (test_context, view_id) = setup_series(tooltip_mode, None);
 
     let size = egui::vec2(500.0, 300.0);
     let mut harness = test_context
@@ -71,7 +98,7 @@ fn test_tooltip_mode(tooltip_mode: TooltipMode, snapshot_results: &mut SnapshotR
 }
 
 /// Logs the series and adds a time series view with the legend hidden.
-fn setup_series(tooltip_mode: TooltipMode, tooltips: bool) -> (TestContext, ViewId) {
+fn setup_series(tooltip_mode: TooltipMode, tooltips: Option<bool>) -> (TestContext, ViewId) {
     let mut test_context = TestContext::new_with_view_class::<TimeSeriesView>();
     let timeline = test_context
         .active_timeline()

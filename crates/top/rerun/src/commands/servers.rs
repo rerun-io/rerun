@@ -1,14 +1,14 @@
-//! `rerun servers`: the catalog servers the viewer, the CLI, and `rerun mcp` know about.
+//! `rerun servers`: the Rerun DB servers the viewer, the CLI, and `rerun mcp` know about.
 
 use re_redap_client::KnownServers;
 
-/// Manage the catalog servers that Rerun remembers.
+/// Manage the Rerun DB servers that Rerun remembers.
 #[derive(Debug, Clone, clap::Subcommand)]
 pub enum ServersCommands {
-    /// List the catalog servers Rerun remembers.
+    /// List the Rerun DB servers Rerun remembers.
     List,
 
-    /// Remember a catalog server, so `rerun mcp` offers it to agents, and the Viewer shows it the
+    /// Remember a Rerun DB server, so `rerun mcp` offers it to agents, and the Viewer shows it the
     /// next time it starts.
     Add {
         /// The server's URL, e.g. `rerun+https://example.com` or `http://127.0.0.1:51234`.
@@ -16,7 +16,7 @@ pub enum ServersCommands {
         url: re_uri::Origin,
     },
 
-    /// Forget a catalog server.
+    /// Forget a Rerun DB server.
     ///
     /// A running Viewer keeps showing it until it restarts. A login the Viewer saved for it stays
     /// in the Viewer's settings; remove the server in the Viewer instead to drop that too.

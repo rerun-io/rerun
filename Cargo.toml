@@ -92,6 +92,7 @@ re_view_tensor = { path = "crates/views/re_view_tensor", version = "=0.45.0-alph
 re_view_text_document = { path = "crates/views/re_view_text_document", version = "=0.45.0-alpha.1", default-features = false }
 re_view_text_log = { path = "crates/views/re_view_text_log", version = "=0.45.0-alpha.1", default-features = false }
 re_view_time_series = { path = "crates/views/re_view_time_series", version = "=0.45.0-alpha.1", default-features = false }
+re_view_transforms = { path = "crates/views/re_view_transforms", version = "=0.45.0-alpha.1", default-features = false }
 re_view_web = { path = "crates/views/re_view_web", version = "=0.45.0-alpha.1", default-features = false }
 
 # crates/panels:
@@ -124,7 +125,7 @@ re_dataframe = { path = "crates/store_app/re_dataframe", version = "=0.45.0-alph
 re_datafusion = { path = "crates/store_app/re_datafusion", version = "=0.45.0-alpha.1", default-features = false }
 re_entity_db = { path = "crates/store_app/re_entity_db", version = "=0.45.0-alpha.1", default-features = false }
 re_query = { path = "crates/store_app/re_query", version = "=0.45.0-alpha.1", default-features = false }
-re_server = { path = "crates/store_app/re_server", version = "=0.45.0-alpha.1", default-features = false }
+re_db_local = { path = "crates/store_app/re_db_local", version = "=0.45.0-alpha.1", default-features = false }
 re_tf = { path = "crates/store_app/re_tf", version = "=0.45.0-alpha.1", default-features = false }
 
 # crates/data_flow:
@@ -204,6 +205,7 @@ re_ros_msg = { path = "crates/utils/re_ros_msg", version = "=0.45.0-alpha.1", de
 re_rvl = { path = "crates/utils/re_rvl", version = "=0.45.0-alpha.1", default-features = false }
 re_span = { path = "crates/utils/re_span", version = "=0.45.0-alpha.1", default-features = false }
 re_string_interner = { path = "crates/utils/re_string_interner", version = "=0.45.0-alpha.1", default-features = false }
+re_tls = { path = "crates/utils/re_tls", version = "=0.45.0-alpha.1", default-features = false }
 re_tracing = { path = "crates/utils/re_tracing", version = "=0.45.0-alpha.1", default-features = false }
 re_tuid = { path = "crates/utils/re_tuid", version = "=0.45.0-alpha.1", default-features = false }
 re_video = { path = "crates/utils/re_video", version = "=0.45.0-alpha.1", default-features = false }
@@ -221,8 +223,8 @@ dav1d = { package = "re_rav1d", version = "0.1.3", default-features = false }
 # dav1d = { version = "0.10.3" } # Requires separate install of `dav1d` library. Fast in debug builds. Useful for development.
 
 # core egui-crates:
-ecolor = "0.37.0"
-eframe = { version = "0.37.0", default-features = false, features = [
+ecolor = "0.38.0"
+eframe = { version = "0.38.0", default-features = false, features = [
   "accesskit",
   "clipboard",
   "experimental",
@@ -232,36 +234,36 @@ eframe = { version = "0.37.0", default-features = false, features = [
   "wayland",
   "x11",
 ] }
-egui = { version = "0.37.0", default-features = false, features = [
+egui = { version = "0.38.0", default-features = false, features = [
   "callstack",
   "color-hex",
   "experimental",
   "rayon",
 ] }
-egui_extras = { version = "0.37.0", default-features = false, features = [
+egui_extras = { version = "0.38.0", default-features = false, features = [
   "http",
   "image",
   "serde",
   "svg",
 ] }
-egui_inspection = { version = "0.37.0", default-features = false, features = ["plugin"] }
-egui_kittest = { version = "0.37.0", default-features = false, features = [
+egui_inspection = { version = "0.38.0", default-features = false, features = ["plugin"] }
+egui_kittest = { version = "0.38.0", default-features = false, features = [
   "eframe",
   "snapshot",
   "wgpu",
 ] }
-egui-wgpu = "0.37.0"
-emath = "0.37.0"
+egui-wgpu = "0.38.0"
+emath = "0.38.0"
 
 # other egui crates:
-egui_commonmark = { version = "0.26.0", default-features = false }
-egui_dnd = { version = "0.18.0" }
+egui_dnd = { version = "0.19.0" }
 egui_inspection_tools = "0.1.0" # https://github.com/rerun-io/egui_crates
-egui_plot = "0.38.0" # https://github.com/emilk/egui_plot
-egui_table = "0.11.0" # https://github.com/rerun-io/egui_crates
-egui_tiles = "0.18.0" # https://github.com/rerun-io/egui_crates
-egui_webview = { git = "https://github.com/rerun-io/egui_crates", branch = "main", default-features = false } # Not published yet
-walkers = { package = "re_walkers", version = "0.63.1", default-features = false } # Temporary fork until https://github.com/podusowski/walkers/pull/643 is released.
+egui_markdown = { version = "0.2.0", default-features = false, features = ["images"] }
+egui_plot = "0.39.0" # https://github.com/emilk/egui_plot
+egui_table = "0.12.0" # https://github.com/rerun-io/egui_crates
+egui_tiles = "0.19.0" # https://github.com/rerun-io/egui_crates
+egui_webview = { version = "0.1.0", default-features = false } # https://github.com/rerun-io/egui_crates
+walkers = { package = "re_walkers", version = "0.66.1", default-features = false }
 
 # All of our direct external dependencies should be found here:
 agent-client-protocol = "5.4"
@@ -280,6 +282,7 @@ arrow = { version = "58.4.1", default-features = false, features = [
 ] }
 async-stream = "0.3.6"
 async-trait = "0.1.91"
+aws-lc-rs = { version = "1.19", default-features = false, features = ["aws-lc-sys"] }
 axum = "0.8.9"
 backtrace = "0.3.76"
 base64 = "0.23.0"
@@ -322,7 +325,7 @@ datafusion-ffi = "54.0"
 directories = "6.0"
 document-features = "0.2.12"
 econtext = "0.2.0" # Prints error contexts on crashes
-ehttp = { version = "0.7.3", features = ["platform-verifier"] }
+ehttp = { version = "0.8.0", features = ["platform-verifier"] }
 enumset = "1.1"
 env_filter = { version = "2.0", default-features = false }
 ffmpeg-sidecar = { version = "2.5", default-features = false }
@@ -440,12 +443,9 @@ prost = "0.14.4"
 prost-build = "0.14.4"
 prost-reflect = "0.16.5"
 prost-types = "0.14.4"
-# NOTE: Executes bundled binaries at build time. Before upgrading, perform due diligence on
-# crate ownership, release changes, and binary provenance per compliance/dependency-reputation/METHODOLOGY.md (repo root).
-protoc-bin-vendored = "=3.2.0"
+protox = "0.10.0"
 puffin = "0.20.0"
 puffin_http = "0.17.0"
-pulldown-cmark = { version = "0.13.5", default-features = false }
 pyo3 = "0.28.3"
 pyo3-build-config = "0.28.3"
 quote = "1.0"
@@ -461,7 +461,7 @@ re_cdr = "0.1.0"
 re_math = "0.33.0"
 regex-lite = "0.1.9"
 reqwest = { version = "0.12.28", default-features = false, features = [
-  "rustls-tls",
+  "rustls-tls-webpki-roots-no-provider",
 ] } # 0.13 blocked: `lance` still depends on reqwest 0.12 (via `lance-namespace-reqwest-client`). Bump once it moves to reqwest 0.13 (also unblocks tower-http 0.7).
 reqwest013 = { package = "reqwest", version = "0.13.5", default-features = false, features = [
   "charset",
@@ -471,7 +471,7 @@ reqwest013 = { package = "reqwest", version = "0.13.5", default-features = false
 rexif = "0.7.5"
 rfd = { version = "0.17.2", default-features = false, features = ["xdg-portal"] }
 rig-core = { version = "0.45.0", default-features = false }
-rig-reqwest = { version = "0.45.0", default-features = false } # No `rustls` feature: it pulls in aws-lc-rs and the banned `cmake`. TLS goes through `reqwest013` with ring.
+rig-reqwest = { version = "0.45.0", default-features = false } # No `rustls` feature: TLS goes through `reqwest013`, which uses the provider installed by `re_tls`.
 rmcp = { version = "3.11", features = ["macros", "schemars", "server", "transport-io"] }
 ron = { version = "0.12.2", features = ["integer128"] }
 roxmltree = "0.21.1"
@@ -552,10 +552,16 @@ tracing-tracy = { version = "0.11.4", default-features = false, features = [
   "system-tracing",
 ] } # no sampling, it's very noisy and not that useful
 tracing-web = "0.1.3"
+tungstenite = "0.29" # Keep in sync with `tokio-tungstenite`.
 typenum = "1.20"
 unindent = "0.2.4"
 urdf-rs = "0.10.0"
-ureq = { version = "3.3", features = ["json"] }
+ureq = { version = "3.3", default-features = false, features = [
+  "gzip",
+  "json",
+  "rustls-no-provider",
+  "rustls-webpki-roots",
+] }
 url = { version = "2.5", features = ["serde"] }
 uuid = { version = "1.24", features = ["serde", "v4", "js"] }
 vec1 = { version = "1.12", features = ["serde", "smallvec-v1"] }
@@ -611,145 +617,22 @@ zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
 # Our dev profile has some optimizations turned on, as well as debug assertions.
 [profile.dev]
 opt-level = 1 # Make debug builds run faster
+# Line tables are enough for file names and line numbers in backtraces,
+# and take far less disk space than full debug info.
 # See <https://github.com/rerun-io/rerun/pull/9094> for a thorough explanation of why.
 # This does not affect cfg(debug_assertions).
-# Use the `debugging` profile (see below) if you need debug symbols.
-debug = false
-
-
-# Use the following command to grab the list of workspace crates:
-#   cargo metadata --no-deps --format-version 1 | jq '.packages[].name' | rg '"re_'
-#
-# There is, as far we know, no way to do this without enumerating all crates manually.
-
-[profile.dev.package]
-"re_agent".debug = true
-"re_agent_ui".debug = true
-"re_analytics".debug = true
-"re_arrow_json".debug = true
-"re_arrow_ui".debug = true
-"re_arrow_util".debug = true
-"re_async".debug = true
-"re_audio".debug = true
-"re_auth".debug = true
-"re_backoff".debug = true
-"re_blueprint_tree".debug = true
-"re_build_info".debug = true
-"re_build_tools".debug = true
-"re_byte_size".debug = true
-"re_byte_size_derive".debug = true
-"re_capabilities".debug = true
-"re_case".debug = true
-"re_chunk".debug = true
-"re_chunk_index".debug = true
-"re_chunk_optimizer".debug = true
-"re_chunk_store".debug = true
-"re_chunk_store_ui".debug = true
-"re_component_fallbacks".debug = true
-"re_component_ui".debug = true
-"re_context_menu".debug = true
-"re_crash_handler".debug = true
-"re_data_source".debug = true
-"re_data_ui".debug = true
-"re_dataframe".debug = true
-"re_dataframe_ui".debug = true
-"re_datafusion".debug = true
-"re_dev_tools".debug = true
-"re_dump_puffin".debug = true
-"re_entity_db".debug = true
-"re_error".debug = true
-"re_format".debug = true
-"re_gamepad".debug = true
-"re_grpc_client".debug = true
-"re_grpc_headers".debug = true
-"re_grpc_server".debug = true
-"re_hdf5".debug = true
-"re_importer".debug = true
-"re_int".debug = true
-"re_integration_test".debug = true
-"re_lenses".debug = true
-"re_lenses_core".debug = true
-"re_lerobot".debug = true
-"re_log".debug = true
-"re_log_channel".debug = true
-"re_log_encoding".debug = true
-"re_log_msg".debug = true
-"re_log_types".debug = true
-"re_mcap".debug = true
-"re_memory".debug = true
-"re_memory_view".debug = true
-"re_mirror".debug = true
-"re_mp4_reader".debug = true
-"re_mutex".debug = true
-"re_parquet".debug = true
-"re_perf_telemetry".debug = true
-"re_plot".debug = true
-"re_protos".debug = true
-"re_protos_builder".debug = true
-"re_query".debug = true
-"re_quota_channel".debug = true
-"re_recording_panel".debug = true
-"re_redap_browser".debug = true
-"re_redap_client".debug = true
-"re_redap_tests".debug = true
-"re_renderer".debug = true
-"re_renderer_examples".debug = true
-"re_renderer_tests".debug = true
-"re_rerun_mcp".debug = true
-"re_ros_msg".debug = true
-"re_rvl".debug = true
-"re_sdk".debug = true
-"re_sdk_types".debug = true
-"re_selection_panel".debug = true
-"re_server".debug = true
-"re_sorbet".debug = true
-"re_span".debug = true
-"re_string_interner".debug = true
-"re_test_context".debug = true
-"re_test_mocks".debug = true
-"re_test_viewport".debug = true
-"re_tf".debug = true
-"re_time_panel".debug = true
-"re_time_ruler".debug = true
-"re_tracing".debug = true
-"re_tuid".debug = true
-"re_type_definitions".debug = true
-"re_types_builder".debug = true
-"re_types_builder_macros".debug = true
-"re_types_builder_prelude".debug = true
-"re_types_core".debug = true
-"re_ui".debug = true
-"re_uri".debug = true
-"re_video".debug = true
-"re_view".debug = true
-"re_view_audio".debug = true
-"re_view_bar_chart".debug = true
-"re_view_dataframe".debug = true
-"re_view_graph".debug = true
-"re_view_map".debug = true
-"re_view_raw_data".debug = true
-"re_view_spatial".debug = true
-"re_view_state_timeline".debug = true
-"re_view_tensor".debug = true
-"re_view_text_document".debug = true
-"re_view_text_log".debug = true
-"re_view_time_series".debug = true
-"re_viewer".debug = true
-"re_viewer_context".debug = true
-"re_viewport".debug = true
-"re_viewport_blueprint".debug = true
-"re_web".debug = true
-"re_web_tests".debug = true
-"re_web_viewer_server".debug = true
+# Use the `debugging` profile (see below) if you need full debug info (variables, types).
+debug = "line-tables-only"
 
 # panic = "abort" leads to better optimizations and smaller binaries (and is the default in Wasm anyways),
 # but it also means backtraces don't work with the `backtrace` library (https://github.com/rust-lang/backtrace-rs/issues/397).
 # egui has a feature where if you hold down all modifiers keys on your keyboard and hover any UI widget,
 # you will see the backtrace to that widget, and we don't want to break that feature in dev builds.
 
-# Optimize all dependencies even in debug builds (does not affect workspace packages):
+# Optimize all dependencies even in debug builds, and skip their debug info (does not affect workspace packages):
 [profile.dev.package."*"]
 opt-level = 2
+debug = false
 
 # Make extra sure the AV1 decoder is optimized in dev builds. otherwise decoding comes to a crawl in debug builds.
 [profile.dev.package.re_rav1d]
@@ -785,6 +668,10 @@ debug = false
 [profile.debugging]
 inherits = "dev"
 opt-level = 0
+debug = true
+
+# Overrides the `debug = false` that `debugging` inherits from `[profile.dev.package."*"]`.
+[profile.debugging.package."*"]
 debug = true
 
 [profile.debugging.package.egui]
@@ -993,24 +880,6 @@ significant_drop_tightening = "allow" # An update of parking_lot made this trigg
 # crates.io has an empty stub of this, used by anyone outside this workspace (see its Cargo.toml):
 re_workspace_hack = { path = "crates/utils/re_workspace_hack" }
 
-ecolor = { git = "https://github.com/emilk/egui.git", branch = "main" }
-eframe = { git = "https://github.com/emilk/egui.git", branch = "main" }
-egui = { git = "https://github.com/emilk/egui.git", branch = "main" }
-egui-wgpu = { git = "https://github.com/emilk/egui.git", branch = "main" }
-egui-winit = { git = "https://github.com/emilk/egui.git", branch = "main" }
-egui_extras = { git = "https://github.com/emilk/egui.git", branch = "main" }
-egui_glow = { git = "https://github.com/emilk/egui.git", branch = "main" }
-egui_inspection = { git = "https://github.com/emilk/egui.git", branch = "main" }
-egui_kittest = { git = "https://github.com/emilk/egui.git", branch = "main" }
-egui_system_font_provider = { git = "https://github.com/emilk/egui.git", branch = "main" }
-emath = { git = "https://github.com/emilk/egui.git", branch = "main" }
-epaint = { git = "https://github.com/emilk/egui.git", branch = "main" }
-epaint_default_fonts = { git = "https://github.com/emilk/egui.git", branch = "main" }
-
-egui_inspection_tools = { git = "https://github.com/rerun-io/egui_crates.git", branch = "main" }
-egui_table = { git = "https://github.com/rerun-io/egui_crates.git", branch = "main" }
-egui_tiles = { git = "https://github.com/rerun-io/egui_crates.git", branch = "main" }
-
 # datafusion = { git = "https://github.com/rerun-io/arrow-datafusion.git", branch = "tsaucer/52.3.0-inner-ffi" }
 # datafusion-catalog = { git = "https://github.com/rerun-io/arrow-datafusion.git", branch = "tsaucer/52.3.0-inner-ffi" }
 # datafusion-catalog-listing = { git = "https://github.com/rerun-io/arrow-datafusion.git", branch = "tsaucer/52.3.0-inner-ffi" }
@@ -1055,12 +924,5 @@ egui_tiles = { git = "https://github.com/rerun-io/egui_crates.git", branch = "ma
 
 # egui_table = { git = "https://github.com/rerun-io/egui_table", branch = "lucas/update-egui" }
 # egui_table = { path = "../egui_table" }
-
-# egui_dnd = { git = "https://github.com/lucasmerlin/hello_egui.git", branch = "malmal/main" }
-
-# egui_commonmark = { git = "https://github.com/rerun-io/egui_commonmark.git", branch = "lucas/update-egui-0.35" }
-# egui_commonmark = { path = "../../forks/egui_commonmark/egui_commonmark" }
-
-# walkers = { git = "https://github.com/lucasmerlin/walkers", branch = "update-egui-0.36.0" }
 
 # dav1d = { path = "/home/cmc/dev/rerun-io/rav1d", package = "re_rav1d", version = "0.1.1" }

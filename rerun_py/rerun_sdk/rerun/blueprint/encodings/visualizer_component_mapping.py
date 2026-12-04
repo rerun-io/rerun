@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import pyarrow as pa
 from attrs import define, field
@@ -15,9 +15,7 @@ from ... import encodings
 from ..._baseclasses import (
     BaseBatch,
 )
-from ..._converters import (
-    str_or_none,
-)
+from .visualizer_component_mapping_ext import VisualizerComponentMappingExt
 
 if TYPE_CHECKING:
     from ...blueprint import encodings as blueprint_encodings
@@ -38,51 +36,14 @@ def _visualizer_component_mapping__target__special_field_converter_override(x: e
 
 
 @define(init=False)
-class VisualizerComponentMapping:
+class VisualizerComponentMapping(VisualizerComponentMappingExt):
     """
     **Encoding**: Associate components of an entity to components of a visualizer.
 
     ⚠ TODO(#12600): The API for component mappings is still evolving, so this may change in the future.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
     """
 
-    def __init__(
-        self: Any,
-        target: encodings.Utf8Like,
-        source_kind: blueprint_encodings.ComponentSourceKindLike,
-        *,
-        source_component: str | None = None,
-        selector: str | None = None,
-    ) -> None:
-        """
-        Create a new instance of the VisualizerComponentMapping encoding.
-
-        Parameters
-        ----------
-        target:
-            Target component name which is being mapped to.
-
-            This represents a "slot" on the visualizer.
-        source_kind:
-            What kind of source to pick.
-        source_component:
-            Component selector for mapping.
-
-            Defaults to `target` if not specified.
-        selector:
-            Optional selector string using jq-like syntax to pick a specific field on `source_component`.
-
-            Example: ".x" picks a field called "x" from the `source_component` if present.
-
-            Defaults to empty string if not specified.
-
-        """
-
-        # You can define your own __init__ function as a member of VisualizerComponentMappingExt in visualizer_component_mapping_ext.py
-        self.__attrs_init__(
-            target=target, source_kind=source_kind, source_component=source_component, selector=selector
-        )
+    # __init__ can be found in visualizer_component_mapping_ext.py
 
     target: encodings.Utf8 = field(converter=_visualizer_component_mapping__target__special_field_converter_override)
     # Target component name which is being mapped to.
@@ -91,24 +52,39 @@ class VisualizerComponentMapping:
     #
     # (Docstring intentionally commented out to hide this field from the docs)
 
-    source_kind: blueprint_encodings.ComponentSourceKind = field()
-    # What kind of source to pick.
+    sources: list[blueprint_encodings.ComponentMappingSource] = field()
+    # Where the values of the target come from.
     #
-    # (Docstring intentionally commented out to hide this field from the docs)
-
-    source_component: str | None = field(default=None, converter=str_or_none)
-    # Component selector for mapping.
+    # With one source, the target reads its values.
+    # Several sources are combined into one value per instance, with one source per element in element order.
+    # Only source components can be combined.
     #
-    # Defaults to `target` if not specified.
+    # When combining sources:
     #
-    # (Docstring intentionally commented out to hide this field from the docs)
-
-    selector: str | None = field(default=None, converter=str_or_none)
-    # Optional selector string using jq-like syntax to pick a specific field on `source_component`.
+    # - The target datatype must be a fixed size list with as many elements as there are sources.
+    # - Each source instance is cast to the element type of the target datatype.
+    # - The sources must have the same number of instances in each row.
+    # - The source components must have the same rows, with identical row ids or all static data.
+    # - A source component that is null or not logged in a row does not have that row.
+    # - If a selector finds nothing in a row, the target row is null.
+    # - If any source instance is null, the target instance is null.
+    # - The elements under a null instance are NaN for float element types and zero for integer element types.
     #
-    # Example: ".x" picks a field called "x" from the `source_component` if present.
+    # Breaking these rules is an error.
     #
-    # Defaults to empty string if not specified.
+    # For example, this Python mapping builds 2D positions from two scalar components:
+    #
+    # ```python
+    # from rerun.blueprint.encodings import ComponentMappingSource, ComponentSourceKind, VisualizerComponentMapping
+    #
+    # mapping = VisualizerComponentMapping(
+    #     "Points2D:positions",
+    #     sources=[
+    #         ComponentMappingSource(ComponentSourceKind.SourceComponent, source="coordinates:x"),
+    #         ComponentMappingSource(ComponentSourceKind.SourceComponent, source="coordinates:y"),
+    #     ],
+    # )
+    # ```
     #
     # (Docstring intentionally commented out to hide this field from the docs)
 
@@ -123,29 +99,25 @@ VisualizerComponentMappingArrayLike = VisualizerComponentMapping | Sequence[Visu
 class VisualizerComponentMappingBatch(BaseBatch[VisualizerComponentMappingArrayLike]):
     _ARROW_DATATYPE = pa.struct([
         pa.field("target", pa.utf8(), nullable=False, metadata={}),
-        pa.field("source_kind", pa.uint8(), nullable=False, metadata={}),
-        pa.field("source_component", pa.utf8(), nullable=True, metadata={}),
-        pa.field("selector", pa.utf8(), nullable=True, metadata={}),
+        pa.field(
+            "sources",
+            pa.list_(
+                pa.field(
+                    "item",
+                    pa.struct([
+                        pa.field("kind", pa.uint8(), nullable=False, metadata={}),
+                        pa.field("source", pa.utf8(), nullable=True, metadata={}),
+                        pa.field("selector", pa.utf8(), nullable=True, metadata={}),
+                    ]),
+                    nullable=False,
+                    metadata={},
+                )
+            ),
+            nullable=False,
+            metadata={},
+        ),
     ])
 
     @staticmethod
     def _native_to_pa_array(data: VisualizerComponentMappingArrayLike, data_type: pa.DataType) -> pa.Array:
-        from rerun.blueprint.encodings import ComponentSourceKindBatch
-        from rerun.encodings import Utf8Batch
-
-        typed_data: Sequence[VisualizerComponentMapping]
-
-        if isinstance(data, VisualizerComponentMapping):
-            typed_data = [data]
-        else:
-            typed_data = data
-
-        return pa.StructArray.from_arrays(
-            [
-                Utf8Batch([x.target for x in typed_data]).as_arrow_array(),  # type: ignore[misc, arg-type]
-                ComponentSourceKindBatch([x.source_kind for x in typed_data]).as_arrow_array(),  # type: ignore[misc, arg-type]
-                pa.array([x.source_component for x in typed_data], type=pa.utf8()),
-                pa.array([x.selector for x in typed_data], type=pa.utf8()),
-            ],
-            fields=list(data_type),
-        )
+        return VisualizerComponentMappingExt.native_to_pa_array_override(data, data_type)

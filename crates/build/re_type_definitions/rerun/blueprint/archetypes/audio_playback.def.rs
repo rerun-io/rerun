@@ -4,7 +4,6 @@
 /// Playback settings for an audio view.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct AudioPlayback {
     /// Playback volume, from 0.0 (silent) to 1.0 (full).
     ///

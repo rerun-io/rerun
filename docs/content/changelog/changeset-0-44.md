@@ -8,19 +8,19 @@ order: 930
 ### Register a recording under any segment ID
 
 `DatasetEntry.register()` takes an optional `segment_id` list, one per URI, to register each recording as a segment other than its recording ID.
-It requires a server running Rerun 0.44 or Rerun Hub 0.21 or later.
+It requires a server running Rerun 0.44 or Rerun DB 0.21 or later.
 **IMPORTANT**: once a dataset has such segment, it can no longer be queried by SDKs and viewers older than 0.44.
 
-See [How can I register a recording under another segment ID?](../catalog/layers.md#how-can-i-register-a-recording-under-another-segment-id) for an example.
+See [How can I register a recording under another segment ID?](../manage/layers.md#how-can-i-register-a-recording-under-another-segment-id) for an example.
 
 ## New features
 
 ### Agent panel
 
-The Viewer has a new agent panel: chat with a coding agent that can inspect and control the Viewer through the [Viewer MCP tools](../viewer/extend/mcp.md).
+The Viewer has a new agent panel: chat with a coding agent that can inspect and control the Viewer through the [Viewer MCP tools](../agents/mcp.md).
 Open it with the agent button in the top right corner, or press Tab in the command palette to ask the agent directly.
 The panel is still experimental, and we would love your feedback.
-See [Agents](../agents.md#agent-panel) for how to set it up.
+See [Agents](../agents/agent-panel.md) for how to set it up.
 
 The panel runs the agent in one of two ways.
 
@@ -50,7 +50,7 @@ Previous releases shipped an early version of the panel behind an experimental s
 
 When you open a recording from the catalog, a new dropdown in the top bar lets you switch between the blueprints registered for its dataset and the heuristic blueprint.
 This is the first step towards better blueprint management for datasets, with more improvements coming in future releases.
-See [Blueprints](../catalog/catalog-object-model.md#blueprints) for how to register blueprints on a dataset.
+See [Blueprints](../manage/catalog-object-model.md#blueprints) for how to register blueprints on a dataset.
 
 <img width="507" src="https://static.rerun.io/blueprint_dropdown/9cd8260a49672534c1fb7d15883eae87ede1ee34/full.png" alt="Blueprint dropdown listing the heuristic blueprint and the dataset's blueprints">
 
@@ -65,7 +65,7 @@ Camera-plane annotations stay attached to their geometry, with text facing the v
 
 ### Better preview card layouts
 
-[Table preview cards](../viewer/browse-datasets/table-layout.md) now size their views according to their aspect ratios and fit more cards across the available width.
+[Table preview cards](../visualize/browse-datasets.md) now size their views according to their aspect ratios and fit more cards across the available width.
 Landscape and portrait images can share a card with less empty space, and the grid adjusts as you resize the window.
 
 The same mixed-image previews at the same window size:
@@ -78,33 +78,33 @@ The same mixed-image previews at the same window size:
 
 #### Catalog tools in the MCP server
 
-`rerun mcp` now has `catalog_*` tools that connect to a Rerun catalog server directly. They can list and query datasets, their segments, schemas, segment properties, and data, with SQL over tables and query results.
+`rerun mcp` now has `catalog_*` tools that connect to a Rerun DB server directly. They can list and query datasets, their segments, schemas, segment properties, and data, with SQL over tables and query results.
 By default they act on the catalog of the connected Viewer (if any); pass `--catalog-url <url>` for another server, and `--toolsets catalog` to run them without a Viewer.
 The Viewer's agent panel has the same tools when it uses a model API, on native and on the web.
-See the [MCP server documentation](../viewer/extend/mcp.md#reading-a-catalog).
+See the [MCP server documentation](../agents/mcp.md#reading-a-catalog).
 
 #### Catalog write tools in the MCP server
 
 The catalog tools of `rerun mcp` and of the Viewer's agent panel can now create datasets, rename datasets and tables, upload or register `.rrd` recordings into datasets, and register `.rbl` table blueprints as a dataset's default.
 Each change asks you first, and none deletes or replaces data.
-To keep an agent read-only, set "Catalog servers" to "Read only" in the agent panel's settings, or start `rerun mcp --catalog-read-only`.
-See the [MCP server documentation](../viewer/extend/mcp.md#changing-a-catalog).
+To keep an agent read-only, set "Rerun DB servers" to "Read only" in the agent panel's settings, or start `rerun mcp --catalog-read-only`.
+See the [MCP server documentation](../agents/mcp.md#changing-a-catalog).
 
 #### Discover available view types via MCP
 
 Agents can use `viewer_list_view_types` to discover the connected viewer's supported view classes.
 Short descriptions and tag keywords help find suitable views for visualization tasks like editing blueprints.
 The same information is available through `ViewerClient.list_view_types()` in Python and `WebViewer.listViewTypes()` in JavaScript.
-See the [Viewer MCP documentation](../viewer/extend/mcp.md).
+See the [Viewer MCP documentation](../agents/mcp.md).
 
-### Shared list of catalog servers
+### Shared list of Rerun DB servers
 
-The catalog servers you add in the Viewer are now also known to the CLI and to `rerun mcp`.
+The Rerun DB servers you add in the Viewer are now also known to the CLI and to `rerun mcp`.
 `rerun servers list`, `rerun servers add <url>`, and `rerun servers remove <url>` manage the list, and the `catalog_list_servers` MCP tool offers it to agents.
 The native Viewer now only remembers servers you add or log in to, not those it merely opened from a URL.
 On first start it moves the servers it remembered into the list, leaving out local ones.
 The list lives in `servers.json` in Rerun's config directory, so Reset Viewer and `rerun reset` keep it, and a Viewer older than this release no longer shows these servers.
-See the [MCP server documentation](../viewer/extend/mcp.md#reading-a-catalog).
+See the [MCP server documentation](../agents/mcp.md#reading-a-catalog).
 
 ### Import MuJoCo (MJCF) models
 
@@ -115,19 +115,19 @@ Like with URDF, every body becomes a named frame, and the new `rerun.mjcf.MjcfTr
 Hinge and slide joints are supported.
 A body with several joints gets an intermediate frame after each joint but its last, named `{body}::{joint}`, so that every joint can be animated on its own.
 
-See [Loading MJCF models](../ingest/mjcf.md).
+See [Loading MJCF models](../convert/mjcf.md).
 
 ### Stream dataset selections as Arrow batches
 
 Use `DatasetSelection.read_arrow()` to stream dataset selections as PyArrow record batches and process them incrementally.
 Unlike `reader()`, which returns a lazy DataFusion `DataFrame`, `read_arrow()` starts the query and returns a stream of Arrow record batches.
-See the [streaming example](../catalog/get-data-out.md#streaming-arrow-batches).
+See the [streaming example](../process/get-data-out.md#streaming-arrow-batches).
 
 ### Query annotated time spans
 
 The experimental `rerun.experimental.spans.SpanTable` stores time span annotations, such as task labels and scores, for a dataset's recordings in a catalog table.
 Add and edit spans with `append` and `upsert`, then select them with DataFusion filters on `reader()`, joined with the recordings' properties.
-See [Curating annotated time spans](../query-and-transform/dataframes/spans.md) for a walkthrough.
+See [Curating annotated time spans](../train/spans.md) for a walkthrough.
 
 ### Measure dataloader pipeline performance
 
@@ -148,7 +148,7 @@ Docs: [Dataloader](../train/dataloader.md)
   - In Python, `rerun.urdf.UrdfTree.log_urdf_to_recording` is deprecated in favor of `log_to_recording`.
 
   `compute_joint_transform_batches` now logs clamping warnings once per call instead of once per clamped value. The single log line contains the first warning and the number of further warnings in the batch.
-- **Read and change the Viewer settings over ViewerControl**: `ViewerClient.get_settings()` and `ViewerClient.set_settings()` in Python, and the `viewer_get_settings` and `viewer_set_settings` MCP tools, read and change the Viewer's app settings as JSON. Secrets, such as the Mapbox access token, are left out. See [Changing settings](../viewer/extend/mcp.md#changing-settings).
+- **Read and change the Viewer settings over ViewerControl**: `ViewerClient.get_settings()` and `ViewerClient.set_settings()` in Python, and the `viewer_get_settings` and `viewer_set_settings` MCP tools, read and change the Viewer's app settings as JSON. Secrets, such as the Mapbox access token, are left out. See [Changing settings](../agents/mcp.md#changing-settings).
 - **Inspect an MP4 file without streaming it**: `rerun.experimental.Mp4Reader.info()` returns an `Mp4Info` with the codec, dimensions, frame count, GOP sizes, and a per-frame Arrow table of the file, read from the container metadata alone. `Mp4Info.keyframe_timestamps_ns` lists the keyframes without streaming the video, and without FFmpeg for sources with B-frames.
 - **Reduce iterable dataloader scheduling memory**: `BlockShuffle` and `NoShuffle` now use substantially less worker memory when iterating large datasets. This improves startup memory use for ordinary and curated iterable datasets.
 - **Blueprint override path warnings**: The Python SDK now warns when a blueprint view override path contains a wildcard, such as `/boxes/**`. Use the full path of each entity instead.

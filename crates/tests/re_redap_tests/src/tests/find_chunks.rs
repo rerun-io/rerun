@@ -1,4 +1,4 @@
-//! `FindChunks` tests for the redap test suite, run against the OSS server and the Rerun Hub.
+//! `FindChunks` tests for the redap test suite, run against Rerun DB Local and Rerun DB.
 //!
 //! Each test registers a small dataset, then checks the exact chunk ids `FindChunks` returns.
 
@@ -471,8 +471,8 @@ pub async fn find_chunks_simple_dataset(service: impl RerunCloudService) {
     let [(t1, s1), (t2, s2), (t3, s3)] = [seg1[0], seg2[0], seg3[0]];
     let my_entity_static = BTreeSet::from([s1, s2, s3]);
     let my_entity_all = BTreeSet::from([t1, s1, t2, s2, t3, s3]);
-    // The check accepts a range on purpose: the OSS server narrows by entity only, so it may also
-    // return `my/entity`'s temporal chunks, while the Hub returns only the statics.
+    // The check accepts a range on purpose: Rerun DB Local narrows by entity only, so it may also
+    // return `my/entity`'s temporal chunks, while Rerun DB returns only the statics.
     assert!(
         labels_ids.is_superset(&my_entity_static) && labels_ids.is_subset(&my_entity_all),
         "Range with fill selecting only a static-only component must return its static chunks, \
@@ -539,9 +539,9 @@ pub async fn find_chunks_range_bounds(service: impl RerunCloudService) {
         assert_eq!(ids, expected, "case `{name}`");
     }
 
-    // Fill only on `seg1`: the Hub aligns latest-at once across all selected segments, so a fill
+    // Fill only on `seg1`: Rerun DB aligns latest-at once across all selected segments, so a fill
     // over several segments would test that limit instead of the bounds.
-    // TODO(RR-5866): fill over every segment once the Hub resolves fill per segment.
+    // TODO(RR-5866): fill over every segment once Rerun DB resolves fill per segment.
     let fill_cases: Vec<(&str, Option<TimeInt>, Option<TimeInt>, ChunkId)> = vec![
         (
             "equal_bound_populated_fill",
@@ -1106,7 +1106,7 @@ pub async fn find_chunks_invalid_requests(service: impl RerunCloudService) {
 /// `DataframeQueryTableProvider::new` sends `find_chunks` only when the connection advertises
 /// `DATASET_FIND_CHUNKS`, and the legacy `query_dataset` otherwise.
 ///
-/// OSS-only: the test sets the capabilities on the connection, so the server under test does not
+/// Rerun DB Local only: the test sets the capabilities on the connection, so the server under test does not
 /// matter.
 pub async fn find_chunks_dispatch_follows_advertised_capabilities<T: RerunCloudService>(
     service: T,
