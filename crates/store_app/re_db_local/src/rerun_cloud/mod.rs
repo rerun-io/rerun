@@ -478,14 +478,14 @@ impl RerunCloudHandler {
                         return Err(tonic::Status::invalid_argument(format!("unknown storage location '{alias}'")));
                     }
                     _ => {
-                        let (_, root) = self.settings.storage_locations.get(Some(alias)).ok_or_else(|| {
+                        let (_, dir) = self.settings.storage_locations.get(Some(alias)).ok_or_else(|| {
                             tonic::Status::invalid_argument(format!("unknown storage location '{alias}'"))
                         })?;
                         if source.storage_url.scheme() != "file" || source.storage_url.host().is_some() {
                             return Err(tonic::Status::invalid_argument("explicit storage locations require a hostless file URL"));
                         }
                         let path = source.storage_url.to_file_path().map_err(|()| tonic::Status::invalid_argument("invalid file URL"))?;
-                        validate_storage_path(root, &path).await?;
+                        validate_storage_path(&dir.path, &path).await?;
                     }
                 }
             }
@@ -552,8 +552,8 @@ impl RerunCloudHandler {
                         })? {
                             let entry_path = entry.path();
                             if let Some(alias) = &source.storage_location {
-                                let (_, root) = self.settings.storage_locations.get(Some(alias)).ok_or_else(|| tonic::Status::invalid_argument("unknown storage location"))?;
-                                validate_storage_path(root, &entry_path).await?;
+                                let (_, dir) = self.settings.storage_locations.get(Some(alias)).ok_or_else(|| tonic::Status::invalid_argument("unknown storage location"))?;
+                                validate_storage_path(&dir.path, &entry_path).await?;
                             }
                             let file_type = entry.file_type().await.map_err(|err| {
                                 tonic::Status::internal(format!(
@@ -934,15 +934,18 @@ impl RerunCloudService for RerunCloudHandler {
             }
             _ => {
                 let locations = &self.settings.storage_locations;
-                let storage_locations = locations.iter().map(|(alias, path)| {
-                    let bucket_name = path.to_str().ok_or_else(|| tonic::Status::internal("storage directory is not UTF-8"))?;
+                let storage_locations = locations.iter().map(|(alias, dir)| {
+                    let bucket_name = dir.path.to_str().ok_or_else(|| tonic::Status::internal("storage directory is not UTF-8"))?;
                     Ok(re_protos::cloud::v1alpha1::StorageLocation {
                         alias: alias.to_string(),
                         display_name: None,
                         region: "local".to_owned(),
                         bucket_name: bucket_name.to_owned(),
                         prefix: None,
-                        read_only: false,
+                        read_only: match dir.access {
+                            crate::storage::Access::ReadOnly => true,
+                            crate::storage::Access::ReadWrite => false,
+                        },
                     })
                 }).collect::<tonic::Result<_>>()?;
                 Ok(tonic::Response::new(re_protos::cloud::v1alpha1::GetStorageLocationsResponse {
@@ -2398,18 +2401,21 @@ impl RerunCloudService for RerunCloudHandler {
                 };
             }
             _ => {
+                // TODO(RR-6355): Resolve explicit table URLs against the storage locations, so a
+                // table cannot be created inside a read-only one.
                 let details = if let Some(details) = request.provider_details {
                     details
                 } else {
                     // Create a directory in the storage directory. We use a tuid to avoid collisions
                     // and avoid any sanitization issue with the provided table name.
-                    let table_path = self.default_storage_dir()
+                    let (_, dir) = self.settings.storage_locations.writable(None)?;
+                    let table_path = dir.path
                         .join(format!("lance-{}", Tuid::new()));
                     ProviderDetails::LanceTable(ext::LanceTable {
                         table_url: url::Url::from_directory_path(table_path).map_err(|_err| {
                             Status::internal(format!(
                                 "Failed to create table directory in {:?}",
-                                self.default_storage_dir()
+                                dir.path
                             ))
                         })?,
                     })

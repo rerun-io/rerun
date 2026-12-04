@@ -38,9 +38,8 @@ pytest -c rerun_py/pyproject.toml rerun_py/tests/e2e_redap_tests -m "not local_o
 
 Note: When using `--resource-prefix` with remote storage (s3://, gs://, etc.), local-only tests are automatically skipped.
 
-Named-location tests use two storage roots on the local server.
-To run the same test on Rerun DB, pass `--write-storage-location ALIAS` with a writable non-default alias on a stack with a writable default.
-The separate `--storage-location-fixture` option checks discovery metadata; its example endpoints do not support uploads.
+Storage-location tests expect one alias ending in each of `upload`, `scratch`, and `archive`.
+The first two must be writable and `archive` must be read-only; the server default is independent of these roles.
 
 ## CI
 

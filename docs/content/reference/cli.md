@@ -1104,11 +1104,14 @@ Rerun DB Local.
 * `--storage <ALIAS=PATH>`
 > Configure a persistent local directory (repeatable). Relative paths use the server's working directory at startup.
 
+* `--read-only-storage <ALIAS=PATH>`
+> Configure an existing local directory as read-only (repeatable). Writes to it are refused; registration still reads from it.
+
 * `--default-storage <PATH>`
 > Override the `default_storage` directory in the viewer's data directory. Equivalent to `--storage default=<PATH>`.
 
 * `--temporary <TEMPORARY>`
-> Use a private temporary directory removed on shutdown. Cannot be combined with --storage or --default-storage.
+> Use a private temporary directory removed on shutdown. Cannot be combined with --storage, --read-only-storage or --default-storage.
 >
 > [Default: `false`]
 

@@ -59,12 +59,9 @@ impl WriteAccessGrants {
             AccessGrant, GetWriteAccessGrantResponse, HttpRequest, Redemption, UrlSigning,
         };
 
-        let (alias, root) = self
-            .storage_locations
-            .get(storage_location)
-            .ok_or_else(|| tonic::Status::invalid_argument("unknown storage location"))?;
+        let (alias, dir) = self.storage_locations.writable(storage_location)?;
         // Storage locations are trusted: symlinks within them can redirect writes outside the root.
-        let destination = root.join(object_key.to_string());
+        let destination = dir.path.join(object_key.to_string());
         if tokio::fs::try_exists(&destination).await.map_err(|err| {
             tonic::Status::internal(format!("failed to check upload destination: {err}"))
         })? {
@@ -311,7 +308,7 @@ async fn put_upload(
         ));
     }
 
-    let (_, root) = state
+    let (_, dir) = state
         .storage_locations
         .get(Some(&storage_location))
         .ok_or_else(|| {
@@ -320,10 +317,12 @@ async fn put_upload(
                 "Unknown upload storage location".to_owned(),
             )
         })?;
-    write_upload(root, &object_key, body).await.map_err(|err| {
-        re_log::warn!(%object_key, status = %err.0, "Upload failed: {}", err.1);
-        upload_error_response(err)
-    })?;
+    write_upload(&dir.path, &object_key, body)
+        .await
+        .map_err(|err| {
+            re_log::warn!(%object_key, status = %err.0, "Upload failed: {}", err.1);
+            upload_error_response(err)
+        })?;
     Ok(StatusCode::OK)
 }
 
@@ -467,6 +466,24 @@ mod tests {
             b"archive content"
         );
         assert!(!default.path().join("runs/a.rrd").exists());
+    }
+
+    #[tokio::test]
+    async fn read_only_default_refuses_write_grants() {
+        let root = tempfile::tempdir().unwrap();
+        let default =
+            crate::LocalStorageLocation::new("default".parse().unwrap(), root.path().into())
+                .unwrap()
+                .read_only();
+        let locations = LocalStorageLocations::new(vec![default]).unwrap();
+        let grants = WriteAccessGrants::new(Arc::new(locations)).unwrap();
+        let key = ObjectKey::try_new("a.rrd").unwrap();
+        let alias = "default".parse().unwrap();
+        for location in [None, Some(&alias)] {
+            let err = grants.issue(&key, location).await.unwrap_err();
+            assert_eq!(err.code(), tonic::Code::PermissionDenied);
+            assert_eq!(err.message(), "storage location 'default' is read-only");
+        }
     }
 
     #[tokio::test]

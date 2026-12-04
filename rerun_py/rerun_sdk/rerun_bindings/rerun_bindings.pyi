@@ -1688,6 +1688,7 @@ class _ServerInternal:
         dataset_prefixes: dict[str, str],
         tables: dict[str, str],
         storage: dict[str, str],
+        read_only_storage: dict[str, str],
         temporary: bool,
     ) -> None:
         """
@@ -1708,8 +1709,10 @@ class _ServerInternal:
             which will be loaded and made available when the server starts.
         storage:
             Maps storage aliases to local directories on the server.
+        read_only_storage:
+            Maps storage aliases to existing local directories that cannot be written to.
         temporary:
-            Use a private temporary directory removed on shutdown. Requires an empty storage mapping.
+            Use a private temporary directory removed on shutdown. Requires empty storage mappings.
 
         """
 

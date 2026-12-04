@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Sequence
     from pathlib import Path
 
-    from rerun.catalog import DatasetEntry, VersionInfo
+    from rerun.catalog import DatasetEntry, StorageLocation, VersionInfo
     from syrupy import SnapshotAssertion
 
 # Marker expressions for test profiles. Each profile defines a `-m`-style expression
@@ -67,17 +67,6 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         help="Test profile controlling which marker categories are auto-skipped. "
         "Choices: 'local' (default), 'dpf-docker' (skip local_only), "
         "'dpf-stack' (skip local_only), 'all' (skip nothing).",
-    )
-    # TODO(RR-6353): Remove --storage-location-fixture when CustomProviders is deprecated.
-    parser.addoption(
-        "--storage-location-fixture",
-        action="store_true",
-        default=False,
-        help="Test discovery against the services/e2e-tests/storage-keychain fixture mounted on the Rerun DB server.",
-    )
-    parser.addoption(
-        "--write-storage-location",
-        help="Writable non-default alias for named-location tests on an external server.",
     )
     parser.addoption(
         "--cloud",
@@ -222,13 +211,6 @@ def readonly_table_uri(resource_prefix: str) -> str:
 
 
 @pytest.fixture(scope="session")
-def local_storage() -> Generator[dict[str, Path], None, None]:
-    with TemporaryDirectory() as storage:
-        root = pathlib.Path(storage).resolve()
-        yield {"default": root / "my inbox", "archive": root / "archive"}
-
-
-@pytest.fixture(scope="session")
 def catalog_client(request: pytest.FixtureRequest) -> Generator[CatalogClient, None, None]:
     """
     Return a `CatalogClient` instance connected to a test server.
@@ -252,8 +234,15 @@ def catalog_client(request: pytest.FixtureRequest) -> Generator[CatalogClient, N
         yield client
         # No cleanup needed for external server
     else:
-        with Server(host="127.0.0.1", storage=request.getfixturevalue("local_storage")) as server:
-            yield server.client()
+        with TemporaryDirectory() as storage:
+            root = pathlib.Path(storage).resolve()
+            (root / "archive").mkdir()
+            with Server(
+                host="127.0.0.1",
+                storage={"default": root / "default", "upload": root / "my inbox", "scratch": root / "scratch"},
+                read_only_storage={"archive": root / "archive"},
+            ) as server:
+                yield server.client()
 
 
 def _major_minor_patch(version: str) -> tuple[int, int, int]:
@@ -287,6 +276,33 @@ def _server_major_minor_patch(version: str) -> tuple[int, int, int] | None:
         return _major_minor_patch(version)
     except ValueError:
         return None
+
+
+@dataclasses.dataclass(frozen=True)
+class StorageRoles:
+    """Test servers may prefix alias names, but each role has a fixed suffix."""
+
+    upload: StorageLocation
+    scratch: StorageLocation
+    archive: StorageLocation
+
+
+@pytest.fixture(scope="session")
+def storage_roles(catalog_client: CatalogClient) -> StorageRoles:
+    """Skips when the server has no storage locations configured, as Rerun DB without a keychain reports."""
+    try:
+        locations = catalog_client.get_storage_locations()
+    except RuntimeError as err:
+        if "not configured" in str(err):
+            pytest.skip(f"server has no storage locations: {err}")
+        raise
+
+    def by_suffix(suffix: str) -> StorageLocation:
+        matches = [location for location in locations.locations if location.alias.endswith(suffix)]
+        assert len(matches) == 1, f"Expected one alias ending in {suffix!r}, found {[loc.alias for loc in matches]}"
+        return matches[0]
+
+    return StorageRoles(upload=by_suffix("upload"), scratch=by_suffix("scratch"), archive=by_suffix("archive"))
 
 
 @pytest.fixture(scope="session")

@@ -283,6 +283,8 @@ class CatalogClient:
             If the key or upload size is invalid.
         OSError
             If the source cannot be opened or read.
+        PermissionError
+            If the storage location is read-only.
         RuntimeError
             If staging is unavailable or the upload fails.
 

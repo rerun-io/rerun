@@ -51,6 +51,7 @@ class Server:
         datasets: dict[str, str | PathLike[str] | Sequence[str | PathLike[str]]] | None = ...,
         tables: dict[str, PathLike[str]] | None = ...,
         storage: dict[str, str | PathLike[str]] | None = ...,
+        read_only_storage: dict[str, str | PathLike[str]] | None = ...,
         temporary: Literal[False] = ...,
     ) -> None: ...
 
@@ -63,6 +64,7 @@ class Server:
         datasets: dict[str, str | PathLike[str] | Sequence[str | PathLike[str]]] | None = ...,
         tables: dict[str, PathLike[str]] | None = ...,
         storage: None = ...,
+        read_only_storage: None = ...,
         temporary: bool,
     ) -> None: ...
 
@@ -76,6 +78,7 @@ class Server:
         datasets: dict[str, str | PathLike[str] | Sequence[str | PathLike[str]]] | None = None,
         tables: dict[str, PathLike[str]] | None = None,
         storage: dict[str, str | PathLike[str]] | None = None,
+        read_only_storage: dict[str, str | PathLike[str]] | None = None,
         temporary: bool = False,
     ) -> None:
         """
@@ -103,7 +106,11 @@ class Server:
             server starts.
         storage:
             Local directories by alias. Relative paths use the server's working directory at startup.
+            Storage directories must be distinct and cannot contain one another.
             Set `default` to override the `default_storage` subdirectory of the viewer's data directory.
+        read_only_storage:
+            Existing local directories by alias that the server never writes to; registration still reads from them.
+            If `default` is read-only, writes must target a writable alias.
         temporary:
             Use a private temporary directory removed on shutdown. Do not specify any storage locations.
 
@@ -138,6 +145,7 @@ class Server:
             datasets=all_datasets,
             dataset_prefixes=all_dataset_prefixes,
             storage={alias: fspath(path) for alias, path in (storage or {}).items()},
+            read_only_storage={alias: fspath(path) for alias, path in (read_only_storage or {}).items()},
             temporary=temporary,
             tables={name: str(path) for name, path in (tables or {}).items()},
         )

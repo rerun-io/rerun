@@ -20,12 +20,21 @@ pub enum StorageConfigError {
     MissingAssignment,
 }
 
+/// Whether the server may write into a storage directory.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Access {
+    /// Registration reads from the directory; write-access grants into it are refused.
+    ReadOnly,
+    ReadWrite,
+}
+
 /// A local directory configured for a storage alias at server startup.
 #[derive(Clone, Debug)]
 pub struct LocalStorageLocation {
-    // Local configuration supports only the alias and directory, not all proto StorageLocation fields.
+    // Local configuration supports only the alias, directory and access policy, not all proto StorageLocation fields.
     alias: StorageLocationAlias,
     path: LocalStoragePath,
+    access: Access,
 }
 
 /// A local directory path parsed from a native path or a file URL.
@@ -37,6 +46,7 @@ impl LocalStorageLocation {
         Ok(Self {
             alias,
             path: path.try_into()?,
+            access: Access::ReadWrite,
         })
     }
 
@@ -44,7 +54,16 @@ impl LocalStorageLocation {
         Ok(Self {
             alias: StorageLocationAlias::try_new("default")?,
             path,
+            access: Access::ReadWrite,
         })
+    }
+
+    /// Refuses writes into this directory, which must already exist; registration still reads from it.
+    pub fn read_only(self) -> Self {
+        Self {
+            access: Access::ReadOnly,
+            ..self
+        }
     }
 }
 
@@ -95,9 +114,17 @@ impl FromStr for LocalStorageLocation {
     }
 }
 
+/// A resolved storage directory and its access policy.
+#[derive(Debug)]
+pub struct StorageDir {
+    /// Absolute, canonical, and UTF-8.
+    pub path: PathBuf,
+    pub access: Access,
+}
+
 #[derive(Debug)]
 pub struct LocalStorageLocations {
-    storage_locations: BTreeMap<StorageLocationAlias, PathBuf>,
+    storage_locations: BTreeMap<StorageLocationAlias, StorageDir>,
     default_alias: StorageLocationAlias,
     _temp_dir: Option<tempfile::TempDir>,
 }
@@ -115,13 +142,24 @@ impl LocalStorageLocations {
 
     pub fn new(locations: Vec<LocalStorageLocation>) -> io::Result<Self> {
         let mut storage_locations = BTreeMap::new();
-        for LocalStorageLocation { alias, path } in locations {
+        for LocalStorageLocation {
+            alias,
+            path,
+            access,
+        } in locations
+        {
             if storage_locations.contains_key(&alias) {
                 return Err(io::Error::other(format!(
                     "duplicate storage alias '{alias}'"
                 )));
             }
-            storage_locations.insert(alias, path.0);
+            storage_locations.insert(
+                alias,
+                StorageDir {
+                    path: path.0,
+                    access,
+                },
+            );
         }
         let default_alias = StorageLocationAlias::try_new("default").map_err(io::Error::other)?;
         if let std::collections::btree_map::Entry::Vacant(entry) =
@@ -133,28 +171,52 @@ impl LocalStorageLocations {
                     "cannot resolve the Rerun data directory; set --default-storage <PATH>",
                 )
             })?;
-            entry.insert(dirs.data_dir().join("default_storage"));
+            entry.insert(StorageDir {
+                path: dirs.data_dir().join("default_storage"),
+                access: Access::ReadWrite,
+            });
         }
 
-        for (alias, path) in &mut storage_locations {
-            let absolute = std::path::absolute(&*path)?;
-            *path = std::fs::create_dir_all(&absolute)
-                .and_then(|()| absolute.canonicalize())
-                .map_err(|err| {
-                    io::Error::new(
-                        err.kind(),
-                        format!(
-                            "cannot initialize storage directory '{alias}': {err}\nFile path: {}",
-                            absolute.display()
-                        ),
-                    )
-                })?;
+        for StorageDir { path, .. } in storage_locations.values_mut() {
+            *path = std::path::absolute(&*path)?;
+        }
+        // Checked before any directory is created, so a rejected configuration leaves no trace.
+        ensure_disjoint(&storage_locations)?;
+        for (alias, StorageDir { path, access }) in &mut storage_locations {
+            let resolved = match access {
+                Access::ReadOnly => path.canonicalize().and_then(|canonical| {
+                    if canonical.is_dir() {
+                        Ok(canonical)
+                    } else {
+                        Err(io::ErrorKind::NotADirectory.into())
+                    }
+                }),
+                Access::ReadWrite => {
+                    std::fs::create_dir_all(&*path).and_then(|()| path.canonicalize())
+                }
+            };
+            *path = resolved.map_err(|err| {
+                let verb = match access {
+                    Access::ReadOnly => "open read-only",
+                    Access::ReadWrite => "initialize",
+                };
+                io::Error::new(
+                    err.kind(),
+                    format!(
+                        "cannot {verb} storage directory '{alias}': {err}\nFile path: {}",
+                        path.display()
+                    ),
+                )
+            })?;
             if path.to_str().is_none() {
                 return Err(io::Error::other(format!(
                     "storage directory for '{alias}' is not UTF-8"
                 )));
             }
         }
+        // Symlinks can make distinct configured paths resolve to the same directory.
+        ensure_disjoint(&storage_locations)?;
+
         Ok(Self {
             storage_locations,
             default_alias,
@@ -162,10 +224,8 @@ impl LocalStorageLocations {
         })
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = (&StorageLocationAlias, &Path)> {
-        self.storage_locations
-            .iter()
-            .map(|(alias, path)| (alias, path.as_path()))
+    pub fn iter(&self) -> impl Iterator<Item = (&StorageLocationAlias, &StorageDir)> {
+        self.storage_locations.iter()
     }
 
     pub fn default_alias(&self) -> &StorageLocationAlias {
@@ -173,18 +233,48 @@ impl LocalStorageLocations {
     }
 
     pub fn default_storage_dir(&self) -> &Path {
-        &self.storage_locations[&self.default_alias]
+        &self.storage_locations[&self.default_alias].path
     }
 
+    pub fn writable(
+        &self,
+        alias: Option<&StorageLocationAlias>,
+    ) -> tonic::Result<(&StorageLocationAlias, &StorageDir)> {
+        let (alias, dir) = self
+            .get(alias)
+            .ok_or_else(|| tonic::Status::invalid_argument("unknown storage location"))?;
+        match dir.access {
+            Access::ReadOnly => Err(tonic::Status::permission_denied(format!(
+                "storage location '{alias}' is read-only"
+            ))),
+            Access::ReadWrite => Ok((alias, dir)),
+        }
+    }
+
+    /// The default location when `alias` is `None`.
     pub fn get(
         &self,
         alias: Option<&StorageLocationAlias>,
-    ) -> Option<(&StorageLocationAlias, &Path)> {
+    ) -> Option<(&StorageLocationAlias, &StorageDir)> {
         let alias = alias.unwrap_or(&self.default_alias);
-        self.storage_locations
-            .get_key_value(alias)
-            .map(|(alias, path)| (alias, path.as_path()))
+        self.storage_locations.get_key_value(alias)
     }
+}
+
+/// A file must belong to exactly one storage location, so no two directories may be equal or nested.
+fn ensure_disjoint(
+    storage_locations: &BTreeMap<StorageLocationAlias, StorageDir>,
+) -> io::Result<()> {
+    for (index, (alias, dir)) in storage_locations.iter().enumerate() {
+        for (other_alias, other) in storage_locations.iter().skip(index + 1) {
+            if dir.path.starts_with(&other.path) || other.path.starts_with(&dir.path) {
+                return Err(io::Error::other(format!(
+                    "storage locations '{alias}' and '{other_alias}' have overlapping directories"
+                )));
+            }
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -254,6 +344,38 @@ mod tests {
             storage_locations.default_storage_dir(),
             fixture.path().join("runs").canonicalize().unwrap()
         );
+    }
+
+    #[test]
+    fn read_only_directory_must_exist() {
+        let fixture = tempfile::tempdir().unwrap();
+        let archive =
+            LocalStorageLocation::new("archive".parse().unwrap(), fixture.path().join("archive"))
+                .unwrap()
+                .read_only();
+        let default =
+            LocalStorageLocation::new("default".parse().unwrap(), fixture.path().join("default"))
+                .unwrap();
+        let err = LocalStorageLocations::new(vec![archive, default]).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::NotFound);
+        assert!(!fixture.path().join("archive").exists());
+    }
+
+    #[test]
+    fn rejects_overlapping_storage_roots() {
+        let fixture = tempfile::tempdir().unwrap();
+        for (a, b) in [("root", "root"), ("root", "root/sub"), ("root/sub", "root")] {
+            let locations = [("default", a), ("scratch", b)].map(|(alias, path)| {
+                LocalStorageLocation::new(alias.parse().unwrap(), fixture.path().join(path))
+                    .unwrap()
+            });
+            let err = LocalStorageLocations::new(locations.into()).unwrap_err();
+            assert_eq!(
+                err.to_string(),
+                "storage locations 'default' and 'scratch' have overlapping directories"
+            );
+            assert!(!fixture.path().join("root").exists());
+        }
     }
 
     #[test]
