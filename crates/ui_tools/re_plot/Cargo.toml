@@ -15,6 +15,9 @@ include.workspace = true
 [lints]
 workspace = true
 
+[lib]
+test = false
+
 [package.metadata.docs.rs]
 all-features = true
 
@@ -23,6 +26,8 @@ ahash.workspace = true
 egui.workspace = true
 egui_plot.workspace = true
 indexmap.workspace = true
+re_format.workspace = true
+re_mirror.workspace = true
 re_ui.workspace = true
 
 [target.'cfg(rerun_workspace_hack)'.dependencies]

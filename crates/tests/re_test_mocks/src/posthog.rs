@@ -218,8 +218,8 @@ impl MockPostHog {
     }
 
     /// Convenience: `http://127.0.0.1:PORT`, suitable for `PostHogClient::with_url`.
-    pub fn endpoint(&self) -> String {
-        format!("http://{}", self.addr)
+    pub fn endpoint(&self) -> url::Url {
+        url::Url::parse(&format!("http://{}", self.addr)).expect("socket address is a valid host")
     }
 
     /// Snapshot of all buffered events (cloned out, buffer untouched).
@@ -311,9 +311,9 @@ impl Drop for MockPostHog {
 mod tests {
     use super::*;
 
-    async fn post_json(url: &str, json: serde_json::Value) -> reqwest::Response {
+    async fn post_json(url: &url::Url, json: serde_json::Value) -> reqwest::Response {
         reqwest::Client::new()
-            .post(url)
+            .post(url.clone())
             .header("Content-Type", "application/json")
             .body(serde_json::to_string(&json).unwrap())
             .send()

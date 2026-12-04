@@ -37,7 +37,7 @@ include = [
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/rerun-io/rerun"
 rust-version = "1.98"
-version = "0.44.0-alpha.1+dev"
+version = "0.45.0-alpha.1+dev"
 
 [workspace.metadata.cargo-shear]
 ignored = [
@@ -65,150 +65,156 @@ ignored-paths = [
 # re_log_types 0.3.0-alpha.0, NOT 0.3.0-alpha.4 even though it is newer and semver-compatible.
 
 # crates/tests:
-re_redap_tests = { path = "crates/tests/re_redap_tests", version = "=0.44.0-alpha.1", default-features = false }
-re_test_context = { path = "crates/tests/re_test_context", version = "=0.44.0-alpha.1", default-features = false }
-re_test_mocks = { path = "crates/tests/re_test_mocks", version = "=0.44.0-alpha.1", default-features = false }
-re_test_viewport = { path = "crates/tests/re_test_viewport", version = "=0.44.0-alpha.1", default-features = false }
+re_redap_tests = { path = "crates/tests/re_redap_tests", version = "=0.45.0-alpha.1", default-features = false }
+re_test_context = { path = "crates/tests/re_test_context", version = "=0.45.0-alpha.1", default-features = false }
+re_test_mocks = { path = "crates/tests/re_test_mocks", version = "=0.45.0-alpha.1", default-features = false }
+re_test_viewport = { path = "crates/tests/re_test_viewport", version = "=0.45.0-alpha.1", default-features = false }
 
 # crates/top:
-re_sdk = { path = "crates/top/re_sdk", version = "=0.44.0-alpha.1", default-features = false }
-re_viewer = { path = "crates/top/re_viewer", version = "=0.44.0-alpha.1", default-features = false }
-re_viewer_mcp = { path = "crates/top/re_viewer_mcp", version = "=0.44.0-alpha.1", default-features = false }
-re_web_viewer_server = { path = "crates/top/re_web_viewer_server", version = "=0.44.0-alpha.1", default-features = false }
-rerun = { path = "crates/top/rerun", version = "=0.44.0-alpha.1", default-features = false }
-rerun-cli = { path = "crates/top/rerun-cli", version = "=0.44.0-alpha.1", default-features = false }
-rerun_c = { path = "crates/top/rerun_c", version = "=0.44.0-alpha.1", default-features = false }
+re_rerun_mcp = { path = "crates/top/re_rerun_mcp", version = "=0.45.0-alpha.1", default-features = false }
+re_sdk = { path = "crates/top/re_sdk", version = "=0.45.0-alpha.1", default-features = false }
+re_viewer = { path = "crates/top/re_viewer", version = "=0.45.0-alpha.1", default-features = false }
+re_web_viewer_server = { path = "crates/top/re_web_viewer_server", version = "=0.45.0-alpha.1", default-features = false }
+rerun = { path = "crates/top/rerun", version = "=0.45.0-alpha.1", default-features = false }
+rerun-cli = { path = "crates/top/rerun-cli", version = "=0.45.0-alpha.1", default-features = false }
+rerun_c = { path = "crates/top/rerun_c", version = "=0.45.0-alpha.1", default-features = false }
 
 # crates/views:
-re_view_audio = { path = "crates/views/re_view_audio", version = "=0.44.0-alpha.1", default-features = false }
-re_view_bar_chart = { path = "crates/views/re_view_bar_chart", version = "=0.44.0-alpha.1", default-features = false }
-re_view_dataframe = { path = "crates/views/re_view_dataframe", version = "=0.44.0-alpha.1", default-features = false }
-re_view_graph = { path = "crates/views/re_view_graph", version = "=0.44.0-alpha.1", default-features = false }
-re_view_map = { path = "crates/views/re_view_map", version = "=0.44.0-alpha.1", default-features = false }
-re_view_raw_data = { path = "crates/views/re_view_raw_data", version = "=0.44.0-alpha.1", default-features = false }
-re_view_spatial = { path = "crates/views/re_view_spatial", version = "=0.44.0-alpha.1", default-features = false }
-re_view_state_timeline = { path = "crates/views/re_view_state_timeline", version = "=0.44.0-alpha.1", default-features = false }
-re_view_tensor = { path = "crates/views/re_view_tensor", version = "=0.44.0-alpha.1", default-features = false }
-re_view_text_document = { path = "crates/views/re_view_text_document", version = "=0.44.0-alpha.1", default-features = false }
-re_view_text_log = { path = "crates/views/re_view_text_log", version = "=0.44.0-alpha.1", default-features = false }
-re_view_time_series = { path = "crates/views/re_view_time_series", version = "=0.44.0-alpha.1", default-features = false }
+re_view_audio = { path = "crates/views/re_view_audio", version = "=0.45.0-alpha.1", default-features = false }
+re_view_bar_chart = { path = "crates/views/re_view_bar_chart", version = "=0.45.0-alpha.1", default-features = false }
+re_view_dataframe = { path = "crates/views/re_view_dataframe", version = "=0.45.0-alpha.1", default-features = false }
+re_view_graph = { path = "crates/views/re_view_graph", version = "=0.45.0-alpha.1", default-features = false }
+re_view_map = { path = "crates/views/re_view_map", version = "=0.45.0-alpha.1", default-features = false }
+re_view_raw_data = { path = "crates/views/re_view_raw_data", version = "=0.45.0-alpha.1", default-features = false }
+re_view_spatial = { path = "crates/views/re_view_spatial", version = "=0.45.0-alpha.1", default-features = false }
+re_view_state_timeline = { path = "crates/views/re_view_state_timeline", version = "=0.45.0-alpha.1", default-features = false }
+re_view_tensor = { path = "crates/views/re_view_tensor", version = "=0.45.0-alpha.1", default-features = false }
+re_view_text_document = { path = "crates/views/re_view_text_document", version = "=0.45.0-alpha.1", default-features = false }
+re_view_text_log = { path = "crates/views/re_view_text_log", version = "=0.45.0-alpha.1", default-features = false }
+re_view_time_series = { path = "crates/views/re_view_time_series", version = "=0.45.0-alpha.1", default-features = false }
+re_view_transforms = { path = "crates/views/re_view_transforms", version = "=0.45.0-alpha.1", default-features = false }
+re_view_web = { path = "crates/views/re_view_web", version = "=0.45.0-alpha.1", default-features = false }
 
 # crates/panels:
-re_agent_panel = { path = "crates/panels/re_agent_panel", version = "=0.44.0-alpha.1", default-features = false }
-re_blueprint_tree = { path = "crates/panels/re_blueprint_tree", version = "=0.44.0-alpha.1", default-features = false }
-re_chunk_store_ui = { path = "crates/panels/re_chunk_store_ui", version = "=0.44.0-alpha.1", default-features = false }
-re_memory_view = { path = "crates/panels/re_memory_view", version = "=0.44.0-alpha.1", default-features = false }
-re_recording_panel = { path = "crates/panels/re_recording_panel", version = "=0.44.0-alpha.1", default-features = false }
-re_redap_browser = { path = "crates/panels/re_redap_browser", version = "=0.44.0-alpha.1", default-features = false }
-re_selection_panel = { path = "crates/panels/re_selection_panel", version = "=0.44.0-alpha.1", default-features = false }
-re_time_panel = { path = "crates/panels/re_time_panel", version = "=0.44.0-alpha.1", default-features = false }
-re_viewport = { path = "crates/panels/re_viewport", version = "=0.44.0-alpha.1", default-features = false }
+re_agent_panel = { path = "crates/panels/re_agent_panel", version = "=0.45.0-alpha.1", default-features = false }
+re_blueprint_tree = { path = "crates/panels/re_blueprint_tree", version = "=0.45.0-alpha.1", default-features = false }
+re_chunk_store_ui = { path = "crates/panels/re_chunk_store_ui", version = "=0.45.0-alpha.1", default-features = false }
+re_memory_view = { path = "crates/panels/re_memory_view", version = "=0.45.0-alpha.1", default-features = false }
+re_recording_panel = { path = "crates/panels/re_recording_panel", version = "=0.45.0-alpha.1", default-features = false }
+re_redap_browser = { path = "crates/panels/re_redap_browser", version = "=0.45.0-alpha.1", default-features = false }
+re_selection_panel = { path = "crates/panels/re_selection_panel", version = "=0.45.0-alpha.1", default-features = false }
+re_time_panel = { path = "crates/panels/re_time_panel", version = "=0.45.0-alpha.1", default-features = false }
+re_viewport = { path = "crates/panels/re_viewport", version = "=0.45.0-alpha.1", default-features = false }
 
 # crates/viewer_support:
-re_component_fallbacks = { path = "crates/viewer_support/re_component_fallbacks", version = "=0.44.0-alpha.1", default-features = false }
-re_component_ui = { path = "crates/viewer_support/re_component_ui", version = "=0.44.0-alpha.1", default-features = false }
-re_context_menu = { path = "crates/viewer_support/re_context_menu", version = "=0.44.0-alpha.1", default-features = false }
-re_data_ui = { path = "crates/viewer_support/re_data_ui", version = "=0.44.0-alpha.1", default-features = false }
-re_dataframe_ui = { path = "crates/viewer_support/re_dataframe_ui", version = "=0.44.0-alpha.1", default-features = false }
-re_time_ruler = { path = "crates/viewer_support/re_time_ruler", version = "=0.44.0-alpha.1", default-features = false }
-re_view = { path = "crates/viewer_support/re_view", version = "=0.44.0-alpha.1", default-features = false }
-re_viewer_context = { path = "crates/viewer_support/re_viewer_context", version = "=0.44.0-alpha.1", default-features = false }
-re_viewer_control_tools = { path = "crates/viewer_support/re_viewer_control_tools", version = "=0.44.0-alpha.1", default-features = false }
-re_viewport_blueprint = { path = "crates/viewer_support/re_viewport_blueprint", version = "=0.44.0-alpha.1", default-features = false }
+re_component_fallbacks = { path = "crates/viewer_support/re_component_fallbacks", version = "=0.45.0-alpha.1", default-features = false }
+re_component_ui = { path = "crates/viewer_support/re_component_ui", version = "=0.45.0-alpha.1", default-features = false }
+re_context_menu = { path = "crates/viewer_support/re_context_menu", version = "=0.45.0-alpha.1", default-features = false }
+re_data_ui = { path = "crates/viewer_support/re_data_ui", version = "=0.45.0-alpha.1", default-features = false }
+re_dataframe_ui = { path = "crates/viewer_support/re_dataframe_ui", version = "=0.45.0-alpha.1", default-features = false }
+re_time_ruler = { path = "crates/viewer_support/re_time_ruler", version = "=0.45.0-alpha.1", default-features = false }
+re_view = { path = "crates/viewer_support/re_view", version = "=0.45.0-alpha.1", default-features = false }
+re_viewer_context = { path = "crates/viewer_support/re_viewer_context", version = "=0.45.0-alpha.1", default-features = false }
+re_viewer_control_tools = { path = "crates/viewer_support/re_viewer_control_tools", version = "=0.45.0-alpha.1", default-features = false }
+re_viewport_blueprint = { path = "crates/viewer_support/re_viewport_blueprint", version = "=0.45.0-alpha.1", default-features = false }
 
 # crates/store_app:
-re_catalog_client = { path = "crates/store_app/re_catalog_client", version = "=0.44.0-alpha.1", default-features = false }
-re_dataframe = { path = "crates/store_app/re_dataframe", version = "=0.44.0-alpha.1", default-features = false }
-re_datafusion = { path = "crates/store_app/re_datafusion", version = "=0.44.0-alpha.1", default-features = false }
-re_entity_db = { path = "crates/store_app/re_entity_db", version = "=0.44.0-alpha.1", default-features = false }
-re_query = { path = "crates/store_app/re_query", version = "=0.44.0-alpha.1", default-features = false }
-re_server = { path = "crates/store_app/re_server", version = "=0.44.0-alpha.1", default-features = false }
-re_tf = { path = "crates/store_app/re_tf", version = "=0.44.0-alpha.1", default-features = false }
+re_catalog_client = { path = "crates/store_app/re_catalog_client", version = "=0.45.0-alpha.1", default-features = false }
+re_catalog_tools = { path = "crates/store_app/re_catalog_tools", version = "=0.45.0-alpha.1", default-features = false }
+re_dataframe = { path = "crates/store_app/re_dataframe", version = "=0.45.0-alpha.1", default-features = false }
+re_datafusion = { path = "crates/store_app/re_datafusion", version = "=0.45.0-alpha.1", default-features = false }
+re_entity_db = { path = "crates/store_app/re_entity_db", version = "=0.45.0-alpha.1", default-features = false }
+re_query = { path = "crates/store_app/re_query", version = "=0.45.0-alpha.1", default-features = false }
+re_db_local = { path = "crates/store_app/re_db_local", version = "=0.45.0-alpha.1", default-features = false }
+re_tf = { path = "crates/store_app/re_tf", version = "=0.45.0-alpha.1", default-features = false }
 
 # crates/data_flow:
-re_data_source = { path = "crates/data_flow/re_data_source", version = "=0.44.0-alpha.1", default-features = false }
-re_grpc_client = { path = "crates/data_flow/re_grpc_client", version = "=0.44.0-alpha.1", default-features = false }
-re_grpc_server = { path = "crates/data_flow/re_grpc_server", version = "=0.44.0-alpha.1", default-features = false }
-re_hdf5 = { path = "crates/data_flow/re_hdf5", version = "=0.44.0-alpha.1", default-features = false }
-re_importer = { path = "crates/data_flow/re_importer", version = "=0.44.0-alpha.1", default-features = false }
-re_lenses = { path = "crates/data_flow/re_lenses", version = "=0.44.0-alpha.1", default-features = false }
-re_lerobot = { path = "crates/data_flow/re_lerobot", version = "=0.44.0-alpha.1", default-features = false }
-re_mcap = { path = "crates/data_flow/re_mcap", version = "=0.44.0-alpha.1", default-features = false }
-re_mp4_reader = { path = "crates/data_flow/re_mp4_reader", version = "=0.44.0-alpha.1", default-features = false }
-re_parquet = { path = "crates/data_flow/re_parquet", version = "=0.44.0-alpha.1", default-features = false }
-re_redap_client = { path = "crates/data_flow/re_redap_client", version = "=0.44.0-alpha.1", default-features = false }
+re_data_source = { path = "crates/data_flow/re_data_source", version = "=0.45.0-alpha.1", default-features = false }
+re_grpc_client = { path = "crates/data_flow/re_grpc_client", version = "=0.45.0-alpha.1", default-features = false }
+re_grpc_server = { path = "crates/data_flow/re_grpc_server", version = "=0.45.0-alpha.1", default-features = false }
+re_hdf5 = { path = "crates/data_flow/re_hdf5", version = "=0.45.0-alpha.1", default-features = false }
+re_importer = { path = "crates/data_flow/re_importer", version = "=0.45.0-alpha.1", default-features = false }
+re_lenses = { path = "crates/data_flow/re_lenses", version = "=0.45.0-alpha.1", default-features = false }
+re_lerobot = { path = "crates/data_flow/re_lerobot", version = "=0.45.0-alpha.1", default-features = false }
+re_mcap = { path = "crates/data_flow/re_mcap", version = "=0.45.0-alpha.1", default-features = false }
+re_mp4_reader = { path = "crates/data_flow/re_mp4_reader", version = "=0.45.0-alpha.1", default-features = false }
+re_parquet = { path = "crates/data_flow/re_parquet", version = "=0.45.0-alpha.1", default-features = false }
+re_redap_client = { path = "crates/data_flow/re_redap_client", version = "=0.45.0-alpha.1", default-features = false }
 
 # crates/store:
-re_arrow_json = { path = "crates/store/re_arrow_json", version = "=0.44.0-alpha.1", default-features = false }
-re_chunk = { path = "crates/store/re_chunk", version = "=0.44.0-alpha.1", default-features = false }
-re_chunk_index = { path = "crates/store/re_chunk_index", version = "=0.44.0-alpha.1", default-features = false }
-re_chunk_optimizer = { path = "crates/store/re_chunk_optimizer", version = "=0.44.0-alpha.1", default-features = false }
-re_chunk_store = { path = "crates/store/re_chunk_store", version = "=0.44.0-alpha.1", default-features = false }
-re_lenses_core = { path = "crates/store/re_lenses_core", version = "=0.44.0-alpha.1", default-features = false }
-re_log_channel = { path = "crates/store/re_log_channel", version = "=0.44.0-alpha.1", default-features = false }
-re_log_encoding = { path = "crates/store/re_log_encoding", version = "=0.44.0-alpha.1", default-features = false }
-re_log_msg = { path = "crates/store/re_log_msg", version = "=0.44.0-alpha.1", default-features = false }
-re_log_types = { path = "crates/store/re_log_types", version = "=0.44.0-alpha.1", default-features = false }
-re_protos = { path = "crates/store/re_protos", version = "=0.44.0-alpha.1", default-features = false }
-re_sdk_types = { path = "crates/store/re_sdk_types", version = "=0.44.0-alpha.1", default-features = false }
-re_sorbet = { path = "crates/store/re_sorbet", version = "=0.44.0-alpha.1", default-features = false }
-re_types_core = { path = "crates/store/re_types_core", version = "=0.44.0-alpha.1", default-features = false }
-re_uri = { path = "crates/store/re_uri", version = "=0.44.0-alpha.1", default-features = false }
+re_arrow_json = { path = "crates/store/re_arrow_json", version = "=0.45.0-alpha.1", default-features = false }
+re_chunk = { path = "crates/store/re_chunk", version = "=0.45.0-alpha.1", default-features = false }
+re_chunk_index = { path = "crates/store/re_chunk_index", version = "=0.45.0-alpha.1", default-features = false }
+re_chunk_optimizer = { path = "crates/store/re_chunk_optimizer", version = "=0.45.0-alpha.1", default-features = false }
+re_chunk_store = { path = "crates/store/re_chunk_store", version = "=0.45.0-alpha.1", default-features = false }
+re_lenses_core = { path = "crates/store/re_lenses_core", version = "=0.45.0-alpha.1", default-features = false }
+re_log_channel = { path = "crates/store/re_log_channel", version = "=0.45.0-alpha.1", default-features = false }
+re_log_encoding = { path = "crates/store/re_log_encoding", version = "=0.45.0-alpha.1", default-features = false }
+re_log_msg = { path = "crates/store/re_log_msg", version = "=0.45.0-alpha.1", default-features = false }
+re_log_types = { path = "crates/store/re_log_types", version = "=0.45.0-alpha.1", default-features = false }
+re_protos = { path = "crates/store/re_protos", version = "=0.45.0-alpha.1", default-features = false }
+re_sdk_types = { path = "crates/store/re_sdk_types", version = "=0.45.0-alpha.1", default-features = false }
+re_sorbet = { path = "crates/store/re_sorbet", version = "=0.45.0-alpha.1", default-features = false }
+re_types_core = { path = "crates/store/re_types_core", version = "=0.45.0-alpha.1", default-features = false }
+re_uri = { path = "crates/store/re_uri", version = "=0.45.0-alpha.1", default-features = false }
 
 # crates/ui_tools:
-re_agent_ui = { path = "crates/ui_tools/re_agent_ui", version = "=0.44.0-alpha.1", default-features = false }
-re_arrow_ui = { path = "crates/ui_tools/re_arrow_ui", version = "=0.44.0-alpha.1", default-features = false }
-re_gamepad = { path = "crates/ui_tools/re_gamepad", version = "=0.44.0-alpha.1", default-features = false }
-re_plot = { path = "crates/ui_tools/re_plot", version = "=0.44.0-alpha.1", default-features = false }
-re_renderer = { path = "crates/ui_tools/re_renderer", version = "=0.44.0-alpha.1", default-features = false }
-re_renderer_examples = { path = "crates/ui_tools/re_renderer_examples", version = "=0.44.0-alpha.1", default-features = false }
-re_ui = { path = "crates/ui_tools/re_ui", version = "=0.44.0-alpha.1", default-features = false }
+re_agent_ui = { path = "crates/ui_tools/re_agent_ui", version = "=0.45.0-alpha.1", default-features = false }
+re_arrow_ui = { path = "crates/ui_tools/re_arrow_ui", version = "=0.45.0-alpha.1", default-features = false }
+re_gamepad = { path = "crates/ui_tools/re_gamepad", version = "=0.45.0-alpha.1", default-features = false }
+re_mirror = { path = "crates/ui_tools/re_mirror", version = "=0.45.0-alpha.1", default-features = false }
+re_plot = { path = "crates/ui_tools/re_plot", version = "=0.45.0-alpha.1", default-features = false }
+re_renderer = { path = "crates/ui_tools/re_renderer", version = "=0.45.0-alpha.1", default-features = false }
+re_renderer_examples = { path = "crates/ui_tools/re_renderer_examples", version = "=0.45.0-alpha.1", default-features = false }
+re_ui = { path = "crates/ui_tools/re_ui", version = "=0.45.0-alpha.1", default-features = false }
 
 # crates/build:
-re_build_tools = { path = "crates/build/re_build_tools", version = "=0.44.0-alpha.1", default-features = false }
-re_dev_tools = { path = "crates/build/re_dev_tools", version = "=0.44.0-alpha.1", default-features = false }
-re_protos_builder = { path = "crates/build/re_protos_builder", version = "=0.44.0-alpha.1", default-features = false }
-re_types_builder = { path = "crates/build/re_types_builder", version = "=0.44.0-alpha.1", default-features = false }
-re_types_builder_macros = { path = "crates/build/re_types_builder_macros", version = "=0.44.0-alpha.1", default-features = false }
-re_types_builder_prelude = { path = "crates/build/re_types_builder_prelude", version = "=0.44.0-alpha.1", default-features = false }
+re_build_tools = { path = "crates/build/re_build_tools", version = "=0.45.0-alpha.1", default-features = false }
+re_dev_tools = { path = "crates/build/re_dev_tools", version = "=0.45.0-alpha.1", default-features = false }
+re_protos_builder = { path = "crates/build/re_protos_builder", version = "=0.45.0-alpha.1", default-features = false }
+re_types_builder = { path = "crates/build/re_types_builder", version = "=0.45.0-alpha.1", default-features = false }
+re_types_builder_macros = { path = "crates/build/re_types_builder_macros", version = "=0.45.0-alpha.1", default-features = false }
+re_types_builder_prelude = { path = "crates/build/re_types_builder_prelude", version = "=0.45.0-alpha.1", default-features = false }
 re_workspace_hack = "0.0.0" # See `[patch.crates-io]`
 
 # crates/utils:
-re_agent = { path = "crates/utils/re_agent", version = "=0.44.0-alpha.1", default-features = false }
-re_analytics = { path = "crates/utils/re_analytics", version = "=0.44.0-alpha.1", default-features = false }
-re_arrow_util = { path = "crates/utils/re_arrow_util", version = "=0.44.0-alpha.1", default-features = false }
-re_async = { path = "crates/utils/re_async", version = "=0.44.0-alpha.1", default-features = false }
-re_audio = { path = "crates/utils/re_audio", version = "=0.44.0-alpha.1", default-features = false }
-re_auth = { path = "crates/utils/re_auth", version = "=0.44.0-alpha.1", default-features = false }
-re_backoff = { path = "crates/utils/re_backoff", version = "=0.44.0-alpha.1", default-features = false }
-re_build_info = { path = "crates/utils/re_build_info", version = "=0.44.0-alpha.1", default-features = false }
-re_byte_size = { path = "crates/utils/re_byte_size", version = "=0.44.0-alpha.1", default-features = false }
-re_byte_size_derive = { path = "crates/utils/re_byte_size_derive", version = "=0.44.0-alpha.1", default-features = false }
-re_capabilities = { path = "crates/utils/re_capabilities", version = "=0.44.0-alpha.1", default-features = false }
-re_case = { path = "crates/utils/re_case", version = "=0.44.0-alpha.1", default-features = false }
-re_crash_handler = { path = "crates/utils/re_crash_handler", version = "=0.44.0-alpha.1", default-features = false }
-re_error = { path = "crates/utils/re_error", version = "=0.44.0-alpha.1", default-features = false }
-re_format = { path = "crates/utils/re_format", version = "=0.44.0-alpha.1", default-features = false }
-re_grpc_headers = { path = "crates/utils/re_grpc_headers", version = "=0.44.0-alpha.1", default-features = false }
-re_int = { path = "crates/utils/re_int", version = "=0.44.0-alpha.1", default-features = false }
-re_log = { path = "crates/utils/re_log", version = "=0.44.0-alpha.1", default-features = false }
-re_memory = { path = "crates/utils/re_memory", version = "=0.44.0-alpha.1", default-features = false }
-re_mutex = { path = "crates/utils/re_mutex", version = "=0.44.0-alpha.1", default-features = false }
-re_perf_telemetry = { path = "crates/utils/re_perf_telemetry", version = "=0.44.0-alpha.1", default-features = false }
-re_quota_channel = { path = "crates/utils/re_quota_channel", version = "=0.44.0-alpha.1", default-features = false }
-re_ros_msg = { path = "crates/utils/re_ros_msg", version = "=0.44.0-alpha.1", default-features = false }
-re_rvl = { path = "crates/utils/re_rvl", version = "=0.44.0-alpha.1", default-features = false }
-re_span = { path = "crates/utils/re_span", version = "=0.44.0-alpha.1", default-features = false }
-re_string_interner = { path = "crates/utils/re_string_interner", version = "=0.44.0-alpha.1", default-features = false }
-re_tracing = { path = "crates/utils/re_tracing", version = "=0.44.0-alpha.1", default-features = false }
-re_tuid = { path = "crates/utils/re_tuid", version = "=0.44.0-alpha.1", default-features = false }
-re_video = { path = "crates/utils/re_video", version = "=0.44.0-alpha.1", default-features = false }
-re_web = { path = "crates/utils/re_web", version = "=0.44.0-alpha.1", default-features = false }
-re_dump_puffin = { path = "crates/utils/re_dump_puffin", version = "=0.44.0-alpha.1", default-features = false }
+re_agent = { path = "crates/utils/re_agent", version = "=0.45.0-alpha.1", default-features = false }
+re_agent_tools = { path = "crates/utils/re_agent_tools", version = "=0.45.0-alpha.1", default-features = false }
+re_analytics = { path = "crates/utils/re_analytics", version = "=0.45.0-alpha.1", default-features = false }
+re_arrow_util = { path = "crates/utils/re_arrow_util", version = "=0.45.0-alpha.1", default-features = false }
+re_async = { path = "crates/utils/re_async", version = "=0.45.0-alpha.1", default-features = false }
+re_audio = { path = "crates/utils/re_audio", version = "=0.45.0-alpha.1", default-features = false }
+re_auth = { path = "crates/utils/re_auth", version = "=0.45.0-alpha.1", default-features = false }
+re_backoff = { path = "crates/utils/re_backoff", version = "=0.45.0-alpha.1", default-features = false }
+re_build_info = { path = "crates/utils/re_build_info", version = "=0.45.0-alpha.1", default-features = false }
+re_byte_size = { path = "crates/utils/re_byte_size", version = "=0.45.0-alpha.1", default-features = false }
+re_byte_size_derive = { path = "crates/utils/re_byte_size_derive", version = "=0.45.0-alpha.1", default-features = false }
+re_capabilities = { path = "crates/utils/re_capabilities", version = "=0.45.0-alpha.1", default-features = false }
+re_case = { path = "crates/utils/re_case", version = "=0.45.0-alpha.1", default-features = false }
+re_crash_handler = { path = "crates/utils/re_crash_handler", version = "=0.45.0-alpha.1", default-features = false }
+re_error = { path = "crates/utils/re_error", version = "=0.45.0-alpha.1", default-features = false }
+re_format = { path = "crates/utils/re_format", version = "=0.45.0-alpha.1", default-features = false }
+re_grpc_headers = { path = "crates/utils/re_grpc_headers", version = "=0.45.0-alpha.1", default-features = false }
+re_int = { path = "crates/utils/re_int", version = "=0.45.0-alpha.1", default-features = false }
+re_log = { path = "crates/utils/re_log", version = "=0.45.0-alpha.1", default-features = false }
+re_memory = { path = "crates/utils/re_memory", version = "=0.45.0-alpha.1", default-features = false }
+re_mutex = { path = "crates/utils/re_mutex", version = "=0.45.0-alpha.1", default-features = false }
+re_perf_telemetry = { path = "crates/utils/re_perf_telemetry", version = "=0.45.0-alpha.1", default-features = false }
+re_quota_channel = { path = "crates/utils/re_quota_channel", version = "=0.45.0-alpha.1", default-features = false }
+re_ros_msg = { path = "crates/utils/re_ros_msg", version = "=0.45.0-alpha.1", default-features = false }
+re_rvl = { path = "crates/utils/re_rvl", version = "=0.45.0-alpha.1", default-features = false }
+re_span = { path = "crates/utils/re_span", version = "=0.45.0-alpha.1", default-features = false }
+re_string_interner = { path = "crates/utils/re_string_interner", version = "=0.45.0-alpha.1", default-features = false }
+re_tls = { path = "crates/utils/re_tls", version = "=0.45.0-alpha.1", default-features = false }
+re_tracing = { path = "crates/utils/re_tracing", version = "=0.45.0-alpha.1", default-features = false }
+re_tuid = { path = "crates/utils/re_tuid", version = "=0.45.0-alpha.1", default-features = false }
+re_video = { path = "crates/utils/re_video", version = "=0.45.0-alpha.1", default-features = false }
+re_web = { path = "crates/utils/re_web", version = "=0.45.0-alpha.1", default-features = false }
+re_dump_puffin = { path = "crates/utils/re_dump_puffin", version = "=0.45.0-alpha.1", default-features = false }
 
 # Rerun crates in other repos:
-quiver = { version = "0.6.2", default-features = false }
-re_mp4 = "0.5.1"
+quiver = { version = "0.6.2", default-features = false, features = ["derive"] }
+re_mp4 = "0.6.0"
 
 # If this package fails to build, install `nasm` locally, or build through `pixi`.
 # NOTE: we use `dav1d` as an alias for our own re_rav1d crate
@@ -217,8 +223,8 @@ dav1d = { package = "re_rav1d", version = "0.1.3", default-features = false }
 # dav1d = { version = "0.10.3" } # Requires separate install of `dav1d` library. Fast in debug builds. Useful for development.
 
 # core egui-crates:
-ecolor = "0.37.0"
-eframe = { version = "0.37.0", default-features = false, features = [
+ecolor = "0.38.0"
+eframe = { version = "0.38.0", default-features = false, features = [
   "accesskit",
   "clipboard",
   "experimental",
@@ -228,39 +234,40 @@ eframe = { version = "0.37.0", default-features = false, features = [
   "wayland",
   "x11",
 ] }
-egui = { version = "0.37.0", default-features = false, features = [
+egui = { version = "0.38.0", default-features = false, features = [
   "callstack",
   "color-hex",
   "experimental",
   "rayon",
 ] }
-egui_extras = { version = "0.37.0", default-features = false, features = [
+egui_extras = { version = "0.38.0", default-features = false, features = [
   "http",
   "image",
   "serde",
   "svg",
 ] }
-egui_inspection = { version = "0.37.0", default-features = false, features = ["plugin"] }
-egui_kittest = { version = "0.37.0", default-features = false, features = [
+egui_inspection = { version = "0.38.0", default-features = false, features = ["plugin"] }
+egui_kittest = { version = "0.38.0", default-features = false, features = [
   "eframe",
   "snapshot",
   "wgpu",
 ] }
-egui-wgpu = "0.37.0"
-emath = "0.37.0"
+egui-wgpu = "0.38.0"
+emath = "0.38.0"
 
 # other egui crates:
-egui_commonmark = { version = "0.26.0", default-features = false }
-egui_dnd = { version = "0.18.0" }
-egui_mcp = { version = "0.3.0" }
-egui_plot = "0.38.0" # https://github.com/emilk/egui_plot
-egui_table = "0.11.0" # https://github.com/rerun-io/egui_crates
-egui_tiles = "0.18.0" # https://github.com/rerun-io/egui_crates
-walkers = { package = "re_walkers", version = "0.63.1", default-features = false } # Temporary fork until https://github.com/podusowski/walkers/pull/643 is released.
+egui_dnd = { version = "0.19.0" }
+egui_inspection_tools = "0.1.0" # https://github.com/rerun-io/egui_crates
+egui_markdown = { version = "0.2.0", default-features = false, features = ["images"] }
+egui_plot = "0.39.0" # https://github.com/emilk/egui_plot
+egui_table = "0.12.0" # https://github.com/rerun-io/egui_crates
+egui_tiles = "0.19.0" # https://github.com/rerun-io/egui_crates
+egui_webview = { version = "0.1.0", default-features = false } # https://github.com/rerun-io/egui_crates
+walkers = { package = "re_walkers", version = "0.66.1", default-features = false }
 
 # All of our direct external dependencies should be found here:
-agent-client-protocol = "2.1"
-agent-client-protocol-schema = "1.9.1" # The version `agent-client-protocol` pins, so that both name the same types.
+agent-client-protocol = "5.4"
+agent-client-protocol-schema = "1.19.0" # The version `agent-client-protocol` pins, so that both name the same types.
 ahash = "0.8.12"
 anyhow = { version = "1.0", default-features = false }
 argh = "0.1.19"
@@ -275,6 +282,7 @@ arrow = { version = "58.4.1", default-features = false, features = [
 ] }
 async-stream = "0.3.6"
 async-trait = "0.1.91"
+aws-lc-rs = { version = "1.19", default-features = false, features = ["aws-lc-sys"] }
 axum = "0.8.9"
 backtrace = "0.3.76"
 base64 = "0.23.0"
@@ -317,7 +325,7 @@ datafusion-ffi = "54.0"
 directories = "6.0"
 document-features = "0.2.12"
 econtext = "0.2.0" # Prints error contexts on crashes
-ehttp = { version = "0.7.3", features = ["platform-verifier"] }
+ehttp = { version = "0.8.0", features = ["platform-verifier"] }
 enumset = "1.1"
 env_filter = { version = "2.0", default-features = false }
 ffmpeg-sidecar = { version = "2.5", default-features = false }
@@ -339,6 +347,7 @@ hexasphere = "19.0" # Update in tandem with glam
 hmac = "0.12.1" # pinned by `jsonwebtoken` (RustCrypto family); bump once jsonwebtoken moves to hmac 0.13/sha2 0.11/signature 3.
 http = "1.5"
 http-body = "1.1"
+http-body-util = "0.1.3"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
 indent = "0.1.1"
 indexmap = { version = "2.14", features = [
@@ -351,7 +360,7 @@ infer = "0.22.0" # infer MIME type by checking the magic number signature
 insta = "1.48"
 itertools = "0.15.0"
 jiff = { version = "0.2.35", features = ["js"] }
-js-sys = "0.3.106"
+js-sys = "0.3.107"
 jsonwebtoken = { version = "10.4", default-features = false }
 lance = { version = "10.0", default-features = false } # When you update this, also update the list of features enabled for `datafusion` (~50 lines up)
 libc = "0.2.189"
@@ -369,6 +378,7 @@ mimalloc = { version = "=0.1.48", features = [
 ] } # Waiting for fix from microsoft/mimalloc/issues/1287 to land in mimalloc crate
 mime_guess2 = "2.3" # infer MIME type by file extension, and map mime to file extension
 mint = "0.5.9"
+mjcf-rs = "=0.36.0" # Young crate — pin exactly, bump deliberately.
 natord = "1.0"
 ndarray = "0.16.1" # pinned by `lance-index` (lance family) and `numpy` to 0.16; 0.17 would duplicate.
 never = "0.1.0"
@@ -438,7 +448,6 @@ prost-types = "0.14.4"
 protoc-bin-vendored = "=3.2.0"
 puffin = "0.20.0"
 puffin_http = "0.17.0"
-pulldown-cmark = { version = "0.13.5", default-features = false }
 pyo3 = "0.28.3"
 pyo3-build-config = "0.28.3"
 quote = "1.0"
@@ -454,7 +463,7 @@ re_cdr = "0.1.0"
 re_math = "0.33.0"
 regex-lite = "0.1.9"
 reqwest = { version = "0.12.28", default-features = false, features = [
-  "rustls-tls",
+  "rustls-tls-webpki-roots-no-provider",
 ] } # 0.13 blocked: `lance` still depends on reqwest 0.12 (via `lance-namespace-reqwest-client`). Bump once it moves to reqwest 0.13 (also unblocks tower-http 0.7).
 reqwest013 = { package = "reqwest", version = "0.13.5", default-features = false, features = [
   "charset",
@@ -464,10 +473,10 @@ reqwest013 = { package = "reqwest", version = "0.13.5", default-features = false
 rexif = "0.7.5"
 rfd = { version = "0.17.2", default-features = false, features = ["xdg-portal"] }
 rig-core = { version = "0.45.0", default-features = false }
-rig-reqwest = { version = "0.45.0", default-features = false } # No `rustls` feature: it pulls in aws-lc-rs and the banned `cmake`. TLS goes through `reqwest013` with ring.
-rmcp = { version = "3.9", features = ["macros", "schemars", "server", "transport-io"] }
+rig-reqwest = { version = "0.45.0", default-features = false } # No `rustls` feature: TLS goes through `reqwest013`, which uses the provider installed by `re_tls`.
+rmcp = { version = "3.11", features = ["macros", "schemars", "server", "transport-io"] }
 ron = { version = "0.12.2", features = ["integer128"] }
-roxmltree = "0.20.0" # 0.21 would duplicate the 0.20 that `resvg` (via egui_extras) requires. Bump once egui_extras/resvg move to roxmltree 0.21.
+roxmltree = "0.21.1"
 ring = "0.17.14"
 rustls = { version = "0.23.45", default-features = false }
 schemars = "1.2"
@@ -545,32 +554,32 @@ tracing-tracy = { version = "0.11.4", default-features = false, features = [
   "system-tracing",
 ] } # no sampling, it's very noisy and not that useful
 tracing-web = "0.1.3"
+tungstenite = "0.29" # Keep in sync with `tokio-tungstenite`.
 typenum = "1.20"
 unindent = "0.2.4"
 urdf-rs = "0.10.0"
-ureq = { version = "3.3", features = ["json"] }
-url = "2.5"
+ureq = { version = "3.3", default-features = false, features = [
+  "gzip",
+  "json",
+  "rustls-no-provider",
+  "rustls-webpki-roots",
+] }
+url = { version = "2.5", features = ["serde"] }
 uuid = { version = "1.24", features = ["serde", "v4", "js"] }
 vec1 = { version = "1.12", features = ["serde", "smallvec-v1"] }
 walkdir = "2.5"
 wildmatch = "2.6"
-# TODO(#8766): `rerun_js/web-viewer/build-wasm.mjs` is HIGHLY sensitive to changes in `wasm-bindgen`.
-#     Whenever updating `wasm-bindgen`, update the exact version constraints in
-#     `crates/panels/re_redap_browser/Cargo.toml` and `crates/top/re_viewer/Cargo.toml`, then make
-#     sure that notebooks still work:
-#         See `rerun_notebook/README.md` for how to run notebooks.
-#         Try running a cell which starts a viewer, and then running it again.
-#         There should be no errors in the browser console.
-#     Keep this workspace dependency non-exact so that published Rust libraries remain compatible
-#     with newer `wasm-bindgen` versions when they are not building the web viewer.
-#     For details see https://github.com/rerun-io/rerun/issues/8766
-wasm-bindgen = "0.2.129" # ⚠️ read above notice before touching this!
-wasm-bindgen-futures = "0.4.79"
-wasm-bindgen-test = "0.3.79"
+# TODO(#8766): `rerun_js/web-viewer/build-wasm.mjs` patches the output of `wasm-bindgen`.
+#     When updating `wasm-bindgen`, also update `wasm-bindgen-cli` in `pixi.toml` to the same version.
+#     The build fails if the patch no longer applies, and
+#     `tests/js/viewer_control/tests/wasm_memory.spec.ts` tests what the patch is for.
+wasm-bindgen = "0.2.130" # ⚠️ read above notice before touching this!
+wasm-bindgen-futures = "0.4.80"
+wasm-bindgen-test = "0.3.80"
 wayland-client = "0.31.15"
 wayland-protocols = { version = "0.32.13", default-features = false }
 wayland-sys = "0.31.11"
-web-sys = "0.3.106"
+web-sys = "0.3.107"
 web-time = "1.1"
 webbrowser = "1.2"
 windows-core = { version = "0.62.2", default-features = false, features = [
@@ -610,144 +619,22 @@ zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
 # Our dev profile has some optimizations turned on, as well as debug assertions.
 [profile.dev]
 opt-level = 1 # Make debug builds run faster
+# Line tables are enough for file names and line numbers in backtraces,
+# and take far less disk space than full debug info.
 # See <https://github.com/rerun-io/rerun/pull/9094> for a thorough explanation of why.
 # This does not affect cfg(debug_assertions).
-# Use the `debugging` profile (see below) if you need debug symbols.
-debug = false
-
-
-# Use the following command to grab the list of workspace crates:
-#   cargo metadata --no-deps --format-version 1 | jq '.packages[].name' | rg '"re_'
-#
-# There is, as far we know, no way to do this without enumerating all crates manually.
-
-[profile.dev.package]
-"re_agent".debug = true
-"re_agent_ui".debug = true
-"re_analytics".debug = true
-"re_arrow_json".debug = true
-"re_arrow_ui".debug = true
-"re_arrow_util".debug = true
-"re_async".debug = true
-"re_audio".debug = true
-"re_auth".debug = true
-"re_backoff".debug = true
-"re_blueprint_tree".debug = true
-"re_build_info".debug = true
-"re_build_tools".debug = true
-"re_byte_size".debug = true
-"re_byte_size_derive".debug = true
-"re_capabilities".debug = true
-"re_case".debug = true
-"re_chunk".debug = true
-"re_chunk_index".debug = true
-"re_chunk_optimizer".debug = true
-"re_chunk_store".debug = true
-"re_chunk_store_ui".debug = true
-"re_component_fallbacks".debug = true
-"re_component_ui".debug = true
-"re_context_menu".debug = true
-"re_crash_handler".debug = true
-"re_data_source".debug = true
-"re_data_ui".debug = true
-"re_dataframe".debug = true
-"re_dataframe_ui".debug = true
-"re_datafusion".debug = true
-"re_dev_tools".debug = true
-"re_dump_puffin".debug = true
-"re_entity_db".debug = true
-"re_error".debug = true
-"re_format".debug = true
-"re_gamepad".debug = true
-"re_grpc_client".debug = true
-"re_grpc_headers".debug = true
-"re_grpc_server".debug = true
-"re_hdf5".debug = true
-"re_importer".debug = true
-"re_int".debug = true
-"re_integration_test".debug = true
-"re_lenses".debug = true
-"re_lenses_core".debug = true
-"re_lerobot".debug = true
-"re_log".debug = true
-"re_log_channel".debug = true
-"re_log_encoding".debug = true
-"re_log_msg".debug = true
-"re_log_types".debug = true
-"re_mcap".debug = true
-"re_memory".debug = true
-"re_memory_view".debug = true
-"re_mp4_reader".debug = true
-"re_mutex".debug = true
-"re_parquet".debug = true
-"re_perf_telemetry".debug = true
-"re_plot".debug = true
-"re_protos".debug = true
-"re_protos_builder".debug = true
-"re_query".debug = true
-"re_quota_channel".debug = true
-"re_recording_panel".debug = true
-"re_redap_browser".debug = true
-"re_redap_client".debug = true
-"re_redap_tests".debug = true
-"re_renderer".debug = true
-"re_renderer_examples".debug = true
-"re_renderer_tests".debug = true
-"re_ros_msg".debug = true
-"re_rvl".debug = true
-"re_sdk".debug = true
-"re_sdk_types".debug = true
-"re_selection_panel".debug = true
-"re_server".debug = true
-"re_sorbet".debug = true
-"re_span".debug = true
-"re_string_interner".debug = true
-"re_test_context".debug = true
-"re_test_mocks".debug = true
-"re_test_viewport".debug = true
-"re_tf".debug = true
-"re_time_panel".debug = true
-"re_time_ruler".debug = true
-"re_tracing".debug = true
-"re_tuid".debug = true
-"re_type_definitions".debug = true
-"re_types_builder".debug = true
-"re_types_builder_macros".debug = true
-"re_types_builder_prelude".debug = true
-"re_types_core".debug = true
-"re_ui".debug = true
-"re_uri".debug = true
-"re_video".debug = true
-"re_view".debug = true
-"re_view_audio".debug = true
-"re_view_bar_chart".debug = true
-"re_view_dataframe".debug = true
-"re_view_graph".debug = true
-"re_view_map".debug = true
-"re_view_raw_data".debug = true
-"re_view_spatial".debug = true
-"re_view_state_timeline".debug = true
-"re_view_tensor".debug = true
-"re_view_text_document".debug = true
-"re_view_text_log".debug = true
-"re_view_time_series".debug = true
-"re_viewer".debug = true
-"re_viewer_context".debug = true
-"re_viewer_mcp".debug = true
-"re_viewport".debug = true
-"re_viewport_blueprint".debug = true
-"re_web".debug = true
-"re_web_tests".debug = true
-"re_web_viewer_server".debug = true
+# Use the `debugging` profile (see below) if you need full debug info (variables, types).
+debug = "line-tables-only"
 
 # panic = "abort" leads to better optimizations and smaller binaries (and is the default in Wasm anyways),
 # but it also means backtraces don't work with the `backtrace` library (https://github.com/rust-lang/backtrace-rs/issues/397).
 # egui has a feature where if you hold down all modifiers keys on your keyboard and hover any UI widget,
 # you will see the backtrace to that widget, and we don't want to break that feature in dev builds.
 
-# Optimize all dependencies even in debug builds (does not affect workspace packages):
+# Optimize all dependencies even in debug builds, and skip their debug info (does not affect workspace packages):
 [profile.dev.package."*"]
 opt-level = 2
+debug = false
 
 # Make extra sure the AV1 decoder is optimized in dev builds. otherwise decoding comes to a crawl in debug builds.
 [profile.dev.package.re_rav1d]
@@ -783,6 +670,10 @@ debug = false
 [profile.debugging]
 inherits = "dev"
 opt-level = 0
+debug = true
+
+# Overrides the `debug = false` that `debugging` inherits from `[profile.dev.package."*"]`.
+[profile.debugging.package."*"]
 debug = true
 
 [profile.debugging.package.egui]
@@ -991,7 +882,6 @@ significant_drop_tightening = "allow" # An update of parking_lot made this trigg
 # crates.io has an empty stub of this, used by anyone outside this workspace (see its Cargo.toml):
 re_workspace_hack = { path = "crates/utils/re_workspace_hack" }
 
-
 # datafusion = { git = "https://github.com/rerun-io/arrow-datafusion.git", branch = "tsaucer/52.3.0-inner-ffi" }
 # datafusion-catalog = { git = "https://github.com/rerun-io/arrow-datafusion.git", branch = "tsaucer/52.3.0-inner-ffi" }
 # datafusion-catalog-listing = { git = "https://github.com/rerun-io/arrow-datafusion.git", branch = "tsaucer/52.3.0-inner-ffi" }
@@ -1036,12 +926,5 @@ re_workspace_hack = { path = "crates/utils/re_workspace_hack" }
 
 # egui_table = { git = "https://github.com/rerun-io/egui_table", branch = "lucas/update-egui" }
 # egui_table = { path = "../egui_table" }
-
-# egui_dnd = { git = "https://github.com/lucasmerlin/hello_egui.git", branch = "malmal/main" }
-
-# egui_commonmark = { git = "https://github.com/rerun-io/egui_commonmark.git", branch = "lucas/update-egui-0.35" }
-# egui_commonmark = { path = "../../forks/egui_commonmark/egui_commonmark" }
-
-# walkers = { git = "https://github.com/lucasmerlin/walkers", branch = "update-egui-0.36.0" }
 
 # dav1d = { path = "/home/cmc/dev/rerun-io/rav1d", package = "re_rav1d", version = "0.1.1" }

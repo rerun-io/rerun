@@ -7,7 +7,7 @@ A video binary.
 
 Only MP4 containers are currently supported.
 
-See <https://rerun.io/docs/logging-and-ingestion/media/video> for codec support and more general information.
+See <https://rerun.io/docs/log/media#video> for codec support and more general information.
 
 In order to display a video, you also need to log a [`archetypes.VideoFrameReference`](https://rerun.io/docs/reference/types/archetypes/video_frame_reference) for each frame.
 
@@ -27,7 +27,7 @@ In order to display a video, you also need to log a [`archetypes.VideoFrameRefer
 
 ## API reference links
  * 🌊 [C++ API docs for `AssetVideo`](https://ref.rerun.io/docs/cpp/stable/structrerun_1_1archetypes_1_1AssetVideo.html)
- * 🐍 [Python API docs for `AssetVideo`](https://ref.rerun.io/docs/python/stable/common/archetypes#rerun.archetypes.AssetVideo)
+ * 🐍 [Python API docs for `AssetVideo`](https://ref.rerun.io/docs/python/stable/archetypes#rerun.archetypes.AssetVideo)
  * 🦀 [Rust API docs for `AssetVideo`](https://docs.rs/rerun/latest/rerun/archetypes/struct.AssetVideo.html)
 
 ## Examples

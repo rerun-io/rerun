@@ -10,6 +10,7 @@ use arrow::datatypes::Schema;
 use futures::TryStreamExt as _;
 use itertools::Itertools as _;
 use re_arrow_util::RecordBatchExt as _;
+use re_log_types::TimeType;
 use re_protos::cloud::v1alpha1::ext::ScanDatasetManifestDataframe;
 use re_protos::cloud::v1alpha1::ext::ScanSegmentTableDataframe;
 use re_protos::cloud::v1alpha1::ext::{
@@ -420,7 +421,11 @@ async fn assert_property_visible(
     );
 }
 
-async fn scan_segment_table(service: &impl RerunCloudService, dataset_name: &str) -> RecordBatch {
+/// The whole segment table of a dataset, as a single batch.
+pub async fn scan_segment_table(
+    service: &impl RerunCloudService,
+    dataset_name: &str,
+) -> RecordBatch {
     let responses: Vec<_> = service
         .scan_segment_table(
             tonic::Request::new(ScanSegmentTableRequest::all())
@@ -788,4 +793,58 @@ async fn get_dataset_updated_at_nanos(service: &impl RerunCloudService, dataset_
         .as_ref()
         .map(|ts| ts.seconds * 1_000_000_000 + ts.nanos as i64)
         .unwrap()
+}
+
+/// Unregistering the only segment with a given property and timeline drops their manifest
+/// columns, and the advertised manifest schema stays consistent with the scanned one.
+pub async fn unregister_segment_drops_its_property_and_timeline(service: impl RerunCloudService) {
+    let data_sources_def = DataSourcesDefinition::new_with_tuid_prefix(
+        1,
+        [
+            LayerDefinition::properties("segment_a", [prop("p_a", TextLog::new("a"))])
+                .layer_name("props"),
+            LayerDefinition::simple_with_time("segment_a", &["my/entity"], 0, TimeType::Sequence),
+            LayerDefinition::properties("segment_b", [prop("p_b", TextLog::new("b"))])
+                .layer_name("props"),
+            LayerDefinition::simple_with_time(
+                "segment_b",
+                &["my/entity"],
+                0,
+                TimeType::TimestampNs,
+            ),
+        ],
+    );
+
+    let dataset_name = "my_dataset1";
+    service.create_dataset_entry_with_name(dataset_name).await;
+    service
+        .register_with_dataset_name_blocking(dataset_name, data_sources_def.to_data_sources())
+        .await;
+
+    scan_dataset_manifest_and_snapshot(
+        &service,
+        dataset_name,
+        "property_and_timeline_before_removal",
+    )
+    .await;
+
+    service
+        .unregister_from_dataset_name_blocking(dataset_name, &["segment_b"], &[])
+        .await
+        .expect("removal should succeed");
+
+    scan_dataset_manifest_and_snapshot(
+        &service,
+        dataset_name,
+        "property_and_timeline_segment_removed",
+    )
+    .await;
+
+    service
+        .unregister_from_dataset_name_blocking(dataset_name, &["segment_a"], &[])
+        .await
+        .expect("removal should succeed");
+
+    scan_dataset_manifest_and_snapshot(&service, dataset_name, "property_and_timeline_all_removed")
+        .await;
 }

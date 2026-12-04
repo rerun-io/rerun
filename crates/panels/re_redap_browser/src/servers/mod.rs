@@ -7,9 +7,9 @@ use datafusion::prelude::{SessionConfig, SessionContext, col, lit};
 use datafusion::sql::TableReference;
 use egui::{Frame, Margin, RichText};
 use re_async::{AsyncRuntimeHandle, UiWaker};
-use re_catalog_client::{AssetLayer, AssetRegistrationError, CatalogClient};
-use re_log_types::EntryId;
+use re_catalog_client::{AssetRegistrationError, CatalogClient, ManifestLayer};
 use re_log_types::external::re_types_core::SegmentId;
+use re_log_types::{EntryId, EntryName};
 use re_protos::cloud::v1alpha1::EntryKind;
 use re_quota_channel::send_crossbeam;
 use re_redap_client::{
@@ -17,17 +17,18 @@ use re_redap_client::{
     Credentials,
 };
 use re_ui::alert::Alert;
-use re_ui::{ContextExt as _, UiExt as _, icons};
+use re_ui::{ContextExt as _, ServerValue, UiExt as _, icons};
 use re_viewer_context::{
     AppContext, CommandSender as ViewerCommandSender, EditRedapServerModalCommand, SystemCommand,
-    SystemCommandSender as _, TableReference as ViewerTableReference, ViewStates,
+    SystemCommandSender as _, TableCommand, TableCommandKind, TableCommandSender as _,
+    TableReference as ViewerTableReference, ViewStates,
 };
 
 use crate::asset_coverage_modal::{AssetCoverageModal, AssetTarget};
 use crate::asset_registration::{AssetRegistrations, AssetUnregistrations};
 use crate::asset_source_modal::AssetSourceModal;
 use crate::context::Context;
-use crate::entries::{Entries, Entry, Table};
+use crate::entries::{Entries, Entry};
 use crate::entry_meta::{DatasetSegments, EntryMetaQuery};
 use crate::register_asset_modal::RegisterAssetModal;
 use crate::server_modal::{LoginFlow, LoginFlowResult, ServerModal, ServerModalMode};
@@ -53,7 +54,8 @@ pub struct Server {
     /// The assets of this server's datasets that were asked to be dropped.
     asset_unregistrations: AssetUnregistrations,
 
-    /// Session context wrapper which holds all the table-like entries of the server.
+    /// Session context wrapper which holds `__entries` and the tables of the server's entries,
+    /// datasets and tables, that have been opened.
     tables_session_ctx: Arc<SessionContext>,
 
     kind: ServerKind,
@@ -162,17 +164,12 @@ impl Server {
         self.kind == ServerKind::Remote
     }
 
-    fn on_frame_start(
-        &mut self,
-        egui_ctx: &egui::Context,
-        viewer_command_sender: &ViewerCommandSender,
-    ) {
+    fn on_frame_start(&mut self, egui_ctx: &egui::Context) {
         self.entries.on_frame_start(
             self.client.connection(),
             &self.tables_session_ctx,
             self.client.runtime(),
             egui_ctx,
-            viewer_command_sender,
         );
 
         // A registration or unregistration the server answered is listed until the dataset's asset
@@ -258,7 +255,7 @@ impl Server {
 
         re_dataframe_ui::DataFusionTableWidget::new(
             self.tables_session_ctx.clone(),
-            "__entries",
+            EntryName::entries_table().as_str(),
             ViewerTableReference::RedapServerEntries {
                 origin: self.origin().clone(),
             },
@@ -287,7 +284,7 @@ impl Server {
                     vec![lit(EntryKind::Table as i32), lit(EntryKind::Dataset as i32)],
                     false,
                 )
-                .and(col("name").not_eq(lit("__entries"))),
+                .and(col("name").not_eq(lit(EntryName::entries_table().as_str()))),
         )
         .show(
             app_ctx,
@@ -341,17 +338,38 @@ impl Server {
         &self,
         app_ctx: &AppContext<'_>,
         ui: &mut egui::Ui,
-        table: &Table,
+        table: &Entry,
         table_blueprints: &re_dataframe_ui::TableBlueprints,
         view_states: &mut ViewStates,
     ) {
+        let table_ref = ViewerTableReference::RedapEntry {
+            origin: table.origin.clone(),
+            entry_id: table.id(),
+        };
+        let session =
+            match table.primary_table_session(&self.client, ui.ctx(), app_ctx.command_sender()) {
+                ServerValue::Completed(session) => session,
+                value => {
+                    let error = value.get_err().map(ToString::to_string);
+                    if ui.loading_screen(
+                        "Loading table",
+                        table.name().as_str(),
+                        error.as_deref(),
+                        Some("Retry"),
+                    ) {
+                        app_ctx.command_sender().send_table_command(TableCommand {
+                            table: table_ref,
+                            kind: TableCommandKind::Refresh,
+                        });
+                    }
+                    return;
+                }
+            };
+
         re_dataframe_ui::DataFusionTableWidget::new(
-            self.tables_session_ctx.clone(),
+            session,
             TableReference::bare(table.name().to_string()),
-            ViewerTableReference::RedapEntry {
-                origin: table.origin.clone(),
-                entry_id: table.id(),
-            },
+            table_ref,
         )
         .title(table.name().to_string())
         .show(
@@ -607,15 +625,21 @@ fn warning_with_edit_button(
 pub struct RedapServers {
     servers: BTreeMap<re_uri::Origin, Server>,
 
-    /// Whether the built-in internal catalog server is shown in the UI.
+    /// Whether the built-in internal Rerun DB server is shown in the UI.
     ///
     /// It starts hidden and is revealed for the rest of the session once the user enables the
     /// internal catalog or a catalog event arrives. Remote servers are always shown.
     internal_catalog_revealed: bool,
 
-    /// When deserializing we can't construct the [`Server`]s right away
-    /// so they get queued here.
+    /// Servers to show that we can't construct a [`Server`] for yet, e.g. right after
+    /// deserializing, so they get queued here.
     pending_servers: Vec<re_uri::Origin>,
+
+    /// The servers the user added, shared with the `rerun` CLI and `rerun mcp`, once
+    /// [`Self::set_known_servers`] set it. While set, remote servers are remembered there rather
+    /// than in the viewer's own persisted state.
+    #[cfg(not(target_arch = "wasm32"))]
+    known_servers: Option<re_redap_client::KnownServers>,
 
     // message queue for commands
     command_sender: crossbeam::channel::Sender<Command>,
@@ -642,6 +666,10 @@ impl serde::Serialize for RedapServers {
     where
         S: serde::Serializer,
     {
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.known_servers.is_some() {
+            return Vec::<re_uri::Origin>::new().serialize(serializer);
+        }
         self.servers
             .values()
             .filter(|server| server.is_remote())
@@ -678,6 +706,8 @@ impl Default for RedapServers {
             servers: Default::default(),
             internal_catalog_revealed: false,
             pending_servers: Default::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            known_servers: None,
             command_sender,
             command_receiver,
             server_modal_ui: Default::default(),
@@ -690,6 +720,16 @@ impl Default for RedapServers {
     }
 }
 
+/// Whether a server outlives this run of the viewer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ServerLifetime {
+    /// Added by the user: remembered, and shared with the `rerun` CLI and `rerun mcp`.
+    Remembered,
+
+    /// Opened by a URL, or already remembered.
+    ThisSession,
+}
+
 /// Add a server with an optional JWT token.
 ///
 /// If the token is None, this does *not* remove an existing token.
@@ -697,6 +737,9 @@ pub struct AddServerCommand {
     pub origin: re_uri::Origin,
 
     pub credentials: Option<re_redap_client::Credentials>,
+
+    /// Whether to remember the server for later runs.
+    pub lifetime: ServerLifetime,
 
     /// Ran after adding the server (useful since [`Command`]s are not ran in order with
     /// [`re_viewer_context::SystemCommand`]s).
@@ -708,11 +751,13 @@ impl std::fmt::Debug for AddServerCommand {
         let Self {
             origin,
             credentials,
+            lifetime,
             on_add,
         } = self;
         f.debug_struct("AddServerCommand")
             .field("origin", origin)
             .field("credentials", credentials)
+            .field("lifetime", lifetime)
             .field("on_add", &on_add.as_ref().map(|_| "…"))
             .finish()
     }
@@ -761,7 +806,7 @@ pub enum Command {
         asset_id: SegmentId,
 
         /// One per layer of the asset, sorted by layer name.
-        layers: Vec<AssetLayer>,
+        layers: Vec<ManifestLayer>,
     },
 
     /// The server was asked to register an asset with a dataset.
@@ -841,7 +886,7 @@ impl RedapServers {
         self.servers.contains_key(origin) || self.pending_servers.contains(origin)
     }
 
-    /// Is this the viewer's built-in catalog server?
+    /// Is this the viewer's built-in Rerun DB server?
     pub fn is_internal_server(&self, origin: &re_uri::Origin) -> bool {
         self.servers
             .get(origin)
@@ -860,20 +905,74 @@ impl RedapServers {
             .is_some_and(|server| server.is_remote())
         {
             connection_registry.remove_credentials(origin);
+            #[cfg(not(target_arch = "wasm32"))]
+            if let Some(known) = &self.known_servers
+                && let Err(err) = known.remove(origin)
+            {
+                re_log::error!("Failed to forget the server {origin}: {err}");
+            }
         }
     }
 
-    /// Add a server to the hub.
+    /// Show a server for this run of the viewer, e.g. one a URL opened.
+    ///
+    /// Servers the user adds in the server modal are remembered instead.
     pub fn add_server(&self, origin: re_uri::Origin) {
         send_crossbeam(
             &self.command_sender,
             Command::AddServer(AddServerCommand {
                 origin,
                 credentials: None,
+                lifetime: ServerLifetime::ThisSession,
                 on_add: None,
             }),
         )
         .ok();
+    }
+
+    /// Remember the servers the user adds in `known`, shared with the `rerun` CLI and
+    /// `rerun mcp`, and show the ones already there.
+    ///
+    /// The servers this viewer remembered in its own persisted state are moved to `known`, which
+    /// is the only place they are remembered from now on. Local servers are left out: older
+    /// viewers remembered every server they opened, and a local one is usually gone by now. If
+    /// moving fails, e.g. because the file is broken, the viewer keeps remembering servers in its
+    /// own state, so none are lost.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn set_known_servers(
+        &mut self,
+        known: re_redap_client::KnownServers,
+    ) -> Result<(), re_redap_client::KnownServersError> {
+        let remote: Vec<_> = self
+            .pending_servers
+            .iter()
+            .filter(|origin| !origin.is_localhost())
+            .cloned()
+            .collect();
+        known.add_all(&remote)?;
+        for origin in known.load()? {
+            if !self.pending_servers.contains(&origin) {
+                self.pending_servers.push(origin);
+            }
+        }
+        self.known_servers = Some(known);
+        Ok(())
+    }
+
+    /// Add `origin` to the shared list, if there is one.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn remember(&self, origin: &re_uri::Origin) {
+        if let Some(known) = &self.known_servers
+            && let Err(err) = known.add(origin)
+        {
+            re_log::error!("Failed to remember the server {origin}: {err}");
+        }
+    }
+
+    /// The shared list set by [`Self::set_known_servers`], if any.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn known_servers(&self) -> Option<&re_redap_client::KnownServers> {
+        self.known_servers.as_ref()
     }
 
     pub fn add_internal_server(
@@ -941,14 +1040,15 @@ impl RedapServers {
             return;
         };
 
-        if let Ok(crate::entries::EntryInner::Dataset(dataset)) = entry.inner() {
-            dataset.requests().refresh();
-        }
+        entry.refresh();
+        let Some(table_session) = entry.loaded_primary_table_session() else {
+            return;
+        };
 
         re_dataframe_ui::DataFusionTableWidget::refresh(
             server.client.runtime(),
             egui_ctx.clone(),
-            server.tables_session_ctx.clone(),
+            table_session,
             TableReference::bare(entry.name().to_string()),
         );
     }
@@ -983,6 +1083,47 @@ impl RedapServers {
         entry_id: EntryId,
     ) -> Option<re_viewer_context::EntryKind> {
         self.servers.get(origin)?.find_entry(entry_id)?.route_kind()
+    }
+
+    /// The blueprints registered for a dataset, asking the server for them if nothing has yet.
+    ///
+    /// `None` if the dataset isn't loaded yet or has no blueprint dataset.
+    pub fn dataset_blueprints(
+        &self,
+        egui_ctx: &egui::Context,
+        origin: &re_uri::Origin,
+        dataset_id: EntryId,
+    ) -> Option<crate::DatasetBlueprints> {
+        let server = self.servers.get(origin)?;
+        let dataset = server.find_entry(dataset_id)?.as_dataset()?;
+        let query = EntryMetaQuery {
+            client: &server.client,
+            egui_ctx,
+            dataset_id,
+        };
+        let entry = dataset.requests().dataset_entry(query);
+        let details = &entry.get()?.dataset_details;
+        let blueprint_dataset = details.blueprint_dataset?;
+        let blueprints = dataset.requests().blueprints(query, blueprint_dataset);
+
+        Some(crate::DatasetBlueprints {
+            origin: origin.clone(),
+            blueprint_dataset,
+            blueprints,
+            default_segment: details.default_blueprint_segment.clone(),
+        })
+    }
+
+    /// Asks the server for the blueprints registered for a dataset again.
+    ///
+    /// [`Self::dataset_blueprints`] gives the blueprints it had until the new ones arrive.
+    pub fn refresh_dataset_blueprints(&self, origin: &re_uri::Origin, dataset_id: EntryId) {
+        if let Some(server) = self.servers.get(origin)
+            && let Some(entry) = server.find_entry(dataset_id)
+            && let Some(dataset) = entry.as_dataset()
+        {
+            dataset.requests().refresh_blueprints();
+        }
     }
 
     /// Whether the catalog of `origin` might still tell us what an entry is.
@@ -1073,6 +1214,7 @@ impl RedapServers {
                 Command::AddServer(AddServerCommand {
                     origin,
                     credentials: None,
+                    lifetime: ServerLifetime::ThisSession,
                     on_add: None,
                 }),
             )
@@ -1107,7 +1249,7 @@ impl RedapServers {
         }
 
         for server in self.servers.values_mut() {
-            server.on_frame_start(egui_ctx, viewer_command_sender);
+            server.on_frame_start(egui_ctx);
         }
     }
 
@@ -1312,17 +1454,6 @@ impl RedapServers {
                 };
                 server.entries.clear_entry_assets(entry_id);
 
-                // A dataset's asset dataset comes from the entry list, and the server only has one
-                // to report once the first asset is registered. Until the new list arrives there
-                // is nothing to fetch the asset list from.
-                if server.entries.entry_asset_dataset(entry_id).is_none() {
-                    send_crossbeam(
-                        &self.command_sender,
-                        Command::RefreshCollection(origin.clone()),
-                    )
-                    .ok();
-                }
-
                 if reload_segments {
                     viewer_command_sender.send_system(SystemCommand::ReloadDatasetSegments {
                         origin,
@@ -1335,14 +1466,22 @@ impl RedapServers {
             Command::AddServer(AddServerCommand {
                 origin,
                 credentials,
+                #[cfg(not(target_arch = "wasm32"))]
+                lifetime,
+                #[cfg(target_arch = "wasm32")]
+                    lifetime: _,
                 on_add,
             }) => {
                 if let Some(credentials) = credentials {
                     connection_registry.set_credentials(&origin, credentials);
                 }
+                // The browser remembers every server in the viewer's own state.
+                #[cfg(not(target_arch = "wasm32"))]
+                if lifetime == ServerLifetime::Remembered {
+                    self.remember(&origin);
+                }
                 if self.servers.contains_key(&origin) {
-                    // Since we persist the server list on disk this happens quite often.
-                    // E.g. run `pixi run rerun "rerun+http://localhost"` more than once.
+                    // E.g. a URL opens a server that is already shown.
                     re_log::debug!(
                         "Tried to add pre-existing server at {:?}",
                         origin.to_string()
@@ -1374,6 +1513,9 @@ impl RedapServers {
             }
 
             Command::UseStoredCredentials(origin) => {
+                // Logging in to a server is as deliberate as adding it.
+                #[cfg(not(target_arch = "wasm32"))]
+                self.remember(&origin);
                 connection_registry.set_credentials(&origin, Credentials::Stored);
                 send_crossbeam(&self.command_sender, Command::RefreshCollection(origin)).ok();
             }
@@ -1444,9 +1586,7 @@ impl RedapServers {
         };
 
         if self.is_entry_kind_pending(origin, active_entry) {
-            Frame::new().inner_margin(16.0).show(ui, |ui| {
-                ui.loading_indicator("Loading entry…");
-            });
+            ui.loading_screen("Loading entry", origin.to_string(), None, None);
             return;
         }
 
@@ -1481,19 +1621,21 @@ impl RedapServers {
         };
 
         match entry.inner() {
-            Ok(crate::entries::EntryInner::Dataset(dataset)) => {
-                server.dataset_entry_ui(
-                    ctx,
-                    &browser_ctx,
-                    ui,
-                    dataset,
-                    table_blueprints,
-                    view_states,
-                    kind,
-                );
+            Ok(crate::entries::EntryInner::Dataset(_)) => {
+                if let Some(dataset) = entry.as_dataset() {
+                    server.dataset_entry_ui(
+                        ctx,
+                        &browser_ctx,
+                        ui,
+                        &dataset,
+                        table_blueprints,
+                        view_states,
+                        kind,
+                    );
+                }
             }
-            Ok(crate::entries::EntryInner::Table(table)) => {
-                server.table_entry_ui(ctx, ui, table, table_blueprints, view_states);
+            Ok(crate::entries::EntryInner::Table) => {
+                server.table_entry_ui(ctx, ui, entry, table_blueprints, view_states);
             }
             Err(err) => {
                 entry_error_ui(
@@ -1678,6 +1820,136 @@ mod tests {
             .expect("valid origin");
 
         assert!(servers.is_entry_kind_pending(&origin, EntryId::new()));
+    }
+
+    fn origin(url: &str) -> re_uri::Origin {
+        url.parse().expect("valid origin")
+    }
+
+    /// The remote servers from the viewer's own persisted state move into the shared list, and
+    /// all of them are shown, along with those already in the list.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn known_servers_take_over_from_the_persisted_state() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let known = re_redap_client::KnownServers::at(dir.path().join("servers.json"));
+        let from_cli = origin("rerun://cli.example.com:443");
+        known.add(&from_cli).expect("add");
+
+        let remote = origin("rerun://example.com:443");
+        let local = origin("rerun+http://127.0.0.1:51234");
+        let mut servers: RedapServers =
+            serde_json::from_value(serde_json::json!([remote, local])).expect("deserialize");
+        servers.set_known_servers(known.clone()).expect("migrate");
+
+        assert_eq!(
+            servers.pending_servers,
+            [remote.clone(), local, from_cli.clone()]
+        );
+        assert_eq!(known.load().expect("load"), [from_cli, remote]);
+    }
+
+    /// Once the shared list is used, the viewer's own persisted state holds no servers.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn known_servers_empty_the_persisted_state() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let known = re_redap_client::KnownServers::at(dir.path().join("servers.json"));
+        let mut servers: RedapServers =
+            serde_json::from_value(serde_json::json!([origin("rerun://example.com:443")]))
+                .expect("deserialize");
+        servers.set_known_servers(known).expect("migrate");
+        assert_eq!(
+            serde_json::to_value(&servers).expect("serialize"),
+            serde_json::json!([])
+        );
+    }
+
+    /// A broken shared list is not used, so the servers stay in the viewer's own state.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_broken_known_servers_file_keeps_the_persisted_state() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let path = dir.path().join("servers.json");
+        std::fs::write(&path, "not json").expect("write");
+        let from_app_state = origin("rerun://example.com:443");
+        let mut servers: RedapServers =
+            serde_json::from_value(serde_json::json!([from_app_state])).expect("deserialize");
+
+        servers
+            .set_known_servers(re_redap_client::KnownServers::at(path))
+            .expect_err("broken file");
+        assert!(servers.known_servers().is_none());
+        assert_eq!(servers.pending_servers, [from_app_state]);
+    }
+
+    /// Only servers the user adds are remembered; those a URL opened are not, and removing a
+    /// server forgets it.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[tokio::test(flavor = "multi_thread")]
+    async fn only_added_servers_are_remembered() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let known = re_redap_client::KnownServers::at(dir.path().join("servers.json"));
+        let connection_registry =
+            re_redap_client::ConnectionRegistry::new_without_stored_credentials();
+        let runtime =
+            AsyncRuntimeHandle::from_current_tokio_runtime_or_wasmbindgen().expect("tokio runtime");
+        let egui_ctx = egui::Context::default();
+        let (viewer_command_sender, _receiver) = re_viewer_context::command_channel();
+
+        let mut servers = RedapServers::default();
+        servers.set_known_servers(known.clone()).expect("use");
+        let opened = origin("rerun+http://127.0.0.1:51234");
+        let added = origin("rerun://example.com:443");
+        for (origin, lifetime) in [
+            (opened.clone(), ServerLifetime::ThisSession),
+            (added.clone(), ServerLifetime::Remembered),
+        ] {
+            servers.handle_command(
+                &connection_registry,
+                &runtime,
+                &egui_ctx,
+                Command::AddServer(AddServerCommand {
+                    origin,
+                    credentials: None,
+                    lifetime,
+                    on_add: None,
+                }),
+                false,
+                &viewer_command_sender,
+            );
+        }
+        assert!(servers.has_server(&opened));
+        assert_eq!(known.load().expect("load"), std::slice::from_ref(&added));
+
+        servers.remove_server(&added, &connection_registry);
+        assert_eq!(known.load().expect("load"), []);
+    }
+
+    /// Logging in to a server remembers it, like adding it does.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[tokio::test(flavor = "multi_thread")]
+    async fn logging_in_remembers_the_server() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let known = re_redap_client::KnownServers::at(dir.path().join("servers.json"));
+        let connection_registry =
+            re_redap_client::ConnectionRegistry::new_without_stored_credentials();
+        let runtime =
+            AsyncRuntimeHandle::from_current_tokio_runtime_or_wasmbindgen().expect("tokio runtime");
+        let (viewer_command_sender, _receiver) = re_viewer_context::command_channel();
+
+        let mut servers = RedapServers::default();
+        servers.set_known_servers(known.clone()).expect("use");
+        let opened = origin("rerun://example.com:443");
+        servers.handle_command(
+            &connection_registry,
+            &runtime,
+            &egui::Context::default(),
+            Command::UseStoredCredentials(opened.clone()),
+            false,
+            &viewer_command_sender,
+        );
+        assert_eq!(known.load().expect("load"), [opened]);
     }
 
     /// An entry that is newer than the listing of its server can only turn up in a new listing,

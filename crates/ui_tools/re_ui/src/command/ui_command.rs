@@ -59,10 +59,13 @@ pub enum UICommand {
     DebugTools,
 
     ToggleFullscreen,
+
     #[cfg(not(target_arch = "wasm32"))]
     ZoomInUi,
+
     #[cfg(not(target_arch = "wasm32"))]
     ZoomOutUi,
+
     #[cfg(not(target_arch = "wasm32"))]
     ResetUiZoom,
 
@@ -86,6 +89,7 @@ pub enum UICommand {
     // Graphics options:
     #[cfg(target_arch = "wasm32")]
     RestartWithWebGl,
+
     #[cfg(target_arch = "wasm32")]
     RestartWithWebGpu,
 
@@ -265,8 +269,8 @@ impl UICommand {
             ),
 
             Self::OpenAddServerDialog => (
-                "Connect to a server…",
-                "Connect to a Redap server (experimental)",
+                "Connect to Rerun DB…",
+                "Connect to hosted Rerun DB or Rerun DB Local",
             ),
         }
     }

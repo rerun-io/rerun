@@ -399,7 +399,7 @@ mod tests {
     }
 
     /// `batch` with an extra column appended (a `{timeline}:start` column, or any other extra
-    /// column an old Hub response might carry alongside it).
+    /// column an old Rerun DB response might carry alongside it).
     fn with_extra_column(batch: &RecordBatch, name: &str, array: ArrayRef) -> RecordBatch {
         let mut fields: Vec<FieldRef> = batch.schema().fields().iter().cloned().collect();
         let mut columns: Vec<ArrayRef> = batch.columns().to_vec();
@@ -455,7 +455,7 @@ mod tests {
                 Some(200_i64),
             ])),
         );
-        // Old Hub responses also carry a `:end` column alongside `:start`; it must be dropped,
+        // Old Rerun DB responses also carry a `:end` column alongside `:start`; it must be dropped,
         // not mistaken for the selection-timeline start.
         let batch = with_extra_column(
             &batch,

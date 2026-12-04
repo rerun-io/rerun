@@ -25,7 +25,7 @@ class ComponentSourceKind(Enum):
 
     SourceComponent = 1
     """
-    Use an explicit selection defined by `source_component`.
+    Use the component of the entity defined by `source`.
 
     May or may not make use of a selector string.
 

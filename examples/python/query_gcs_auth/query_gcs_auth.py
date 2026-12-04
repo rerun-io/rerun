@@ -20,7 +20,7 @@ GCE/GKE/Cloud Run.
 """.strip()
 
 parser = argparse.ArgumentParser(description=DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
-parser.add_argument("--url", required=True, help="Catalog server URL, e.g. rerun+https://….")
+parser.add_argument("--url", required=True, help="Rerun DB server URL, e.g. rerun+https://….")
 parser.add_argument("--dataset", required=True, help="Dataset name.")
 parser.add_argument("--index", default=None, help="Index to query. Defaults to the first one in the schema.")
 parser.add_argument("--limit", type=int, default=1, help="Number of segments to read (0 = all).")

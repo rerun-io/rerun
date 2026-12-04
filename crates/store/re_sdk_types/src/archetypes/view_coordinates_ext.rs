@@ -3,6 +3,7 @@
 use super::ViewCoordinates;
 use crate::components;
 use crate::encodings::ViewDir;
+use crate::view_coordinates::ViewCoordinatesError;
 
 macro_rules! define_coordinates {
     ($docstring:literal, $name:ident => ($x:ident, $y:ident, $z:ident) ) => {
@@ -15,6 +16,15 @@ macro_rules! define_coordinates {
             ))
         }
     };
+}
+
+impl ViewCoordinates {
+    /// Creates view coordinates for a 2D view from the directions of X and Y on screen.
+    ///
+    /// See [`components::ViewCoordinates::for_2d`].
+    pub fn for_2d(x: ViewDir, y: ViewDir) -> Result<Self, ViewCoordinatesError> {
+        components::ViewCoordinates::for_2d(x, y).map(Self::new)
+    }
 }
 
 impl ViewCoordinates {

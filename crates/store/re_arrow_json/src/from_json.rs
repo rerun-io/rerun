@@ -54,6 +54,7 @@ pub enum ValueFromJsonError {
     #[error("could not decode as Arrow type {datatype}: {err}")]
     Decode {
         datatype: DataType,
+
         #[source]
         err: ArrowError,
     },
@@ -62,6 +63,7 @@ pub enum ValueFromJsonError {
     #[error("could not build an Arrow array of type {datatype}: {err}")]
     BuildArray {
         datatype: DataType,
+
         #[source]
         err: ArrowError,
     },
@@ -69,6 +71,7 @@ pub enum ValueFromJsonError {
     #[error("could not encode as a batch of {component_type}: {err}")]
     ToArrow {
         component_type: ComponentType,
+
         #[source]
         err: re_sdk_types::SerializationError,
     },
@@ -76,6 +79,7 @@ pub enum ValueFromJsonError {
     #[error("not a valid batch of {component_type}: {err}")]
     Invalid {
         component_type: ComponentType,
+
         #[source]
         err: re_sdk_types::DeserializationError,
     },
@@ -128,8 +132,8 @@ type Row = BTreeMap<ComponentIdentifier, (ComponentDescriptor, ArrayRef)>;
 
 /// The chunks that replace everything in `store` with `json`, written at `timepoint`.
 ///
-/// The JSON is in the form the crate docs describe and [`crate::json_from_store`] reads. A field
-/// or entity it leaves out is cleared.
+/// The JSON is in the form the crate docs describe and [`crate::json_from_components`] reads.
+/// A field or entity it leaves out is cleared.
 ///
 /// `store` is only read, for what to clear.
 pub fn chunks_from_json(
@@ -692,9 +696,11 @@ mod tests {
             } } },
             "/visualizer": { "VisualizerInstruction": { "component_map": {
                 "target": "Points3D:positions",
-                "source_kind": 1,
-                "source_component": "my_points",
-                "selector": null,
+                "sources": [{
+                    "kind": 1,
+                    "source": "my_points",
+                    "selector": null,
+                }],
             } } },
         });
 
@@ -745,8 +751,10 @@ mod tests {
             blueprint.add_chunk(&Arc::new(chunk)).unwrap();
         }
         let query = LatestAtQuery::latest(TimelineName::from_static_str("blueprint"));
-        let read_back =
-            crate::json_from_store(blueprint.storage_engine().store(), &query, &reflection);
+        let read_back = crate::json_from_components(
+            &reflection,
+            blueprint.storage_engine().latest_at_all(&query),
+        );
         assert_eq!(read_back, json);
 
         let error = chunks_from_json(

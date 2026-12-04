@@ -8,7 +8,6 @@
 )]
 #[rerun(scope = "blueprint")]
 #[rust(derive(Default, PartialEq, Eq))]
-#[rerun(state = "unstable")]
 pub struct SelectedColumns {
     // pub row_id: rerun::encodings::Bool, // TODO(#9921): add support for showing Row ID in UI
     /// The time columns to include

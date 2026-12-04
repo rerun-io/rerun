@@ -1,6 +1,6 @@
 ---
 title: Use Rerun with ROS 2
-order: 300
+order: 100
 ogImageUrl: /docs-media/og-howto-ros.jpg
 description: Log common ROS 2 topics to Rerun from a live system with a Python node
 ---
@@ -9,7 +9,7 @@ This guide is for logging from a running ROS 2 system.
 You will write a simple ROS 2 Python node that subscribes to some common ROS topics and logs them to Rerun.
 
 If your data is already recorded as MCAP, you do not need a node.
-Rerun opens MCAP files directly and decodes standard ROS 2 messages natively, see [Working with MCAP](../logging-and-ingestion/import/mcap/working-with-mcap.md).
+Rerun opens MCAP files directly and decodes standard ROS 2 messages natively, see [Working with MCAP](../convert/working-with-mcap.md).
 To record straight to RRD instead, try the experimental [`rosbag2_storage_rrd`](https://github.com/rerun-io/rosbag2_storage_rrd) plugin (`ros2 bag record -s rrd`).
 
 The following is primarily intended for existing ROS 2 users. It will not spend much time
@@ -31,17 +31,18 @@ All of the code for this guide can be found on GitHub in
 
 Other relevant tutorials:
 
--   [Log and Ingest Tutorial](../logging-and-ingestion/tutorial.md)
--   [Viewer Walkthrough](../viewer/tutorial/navigating-the-viewer.md)
--   [Transforms & Coordinate Frames](../logging-and-ingestion/data-model/transforms.md)
--   [Loading URDF models](../logging-and-ingestion/import/urdf.md)
--   [Working with MCAP](../logging-and-ingestion/import/mcap/working-with-mcap.md)
+-   [Log Tutorial](../log/tutorial.md)
+-   [Comparison with ROS](../data-model/ros-comparison.md)
+-   [How the Viewer is organized](../visualize/organization.md)
+-   [Transforms & Coordinate Frames](../data-model/transforms.md)
+-   [Loading URDF models](../convert/urdf.md)
+-   [Working with MCAP](../convert/working-with-mcap.md)
 
 If you're new to Rerun or wonder about differences to RViz, we recommend also to read the *"What is Rerun for?"* introduction in our README (see [here](https://github.com/rerun-io/rerun?tab=readme-ov-file#what-is-rerun-for)).
 
 ## Install and run the example
 
-All steps that are required to install and run this example are explained in the example's description, which can be found [here](https://rerun.io/examples/robotics/ros_node) or in the [README.md](https://github.com/rerun-io/rerun/tree/main/examples/python/ros_node) of the example's source code.
+All steps that are required to install and run this example are explained in the [README.md](https://github.com/rerun-io/rerun/tree/main/examples/python/ros_node) of the example's source code.
 
 ## Code explanation
 
@@ -79,13 +80,13 @@ again.
 
 Next, we need to map the [ROS TF2](https://docs.ros.org/en/humble/Concepts/Intermediate/About-Tf2.html) transforms to the corresponding Rerun archetype.
 
-Since Rerun 0.28, the [`Transform3D`](../reference/types/archetypes/transform3d.md) archetype supports parent/child frame relationships, which makes our conversion step straight-forward. We just have to remember that the ROS [TFMessage](https://docs.ros2.org/foxy/api/tf2_msgs/msg/TFMessage.html) is a container for multiple transforms that have individual timestamps each and set the time accordingly.
+The [`Transform3D`](../reference/types/archetypes/transform3d.md) archetype supports parent/child frame relationships, which makes our conversion step straight-forward. We just have to remember that the ROS [TFMessage](https://docs.ros2.org/foxy/api/tf2_msgs/msg/TFMessage.html) is a container for multiple transforms that have individual timestamps each and set the time accordingly.
 By specifying the parent and child frames, we can log all transforms to the same entity path, similar to the TF topic in ROS.
 
 To make sense of these transforms in the rest of our logged data, we also have to associate them to their respective frame name using [`CoordinateFrame`](../reference/types/archetypes/coordinate_frame.md)s.
 See the laser scan section below for an example.
 
-More information about the different ways Rerun can handle transforms can be found [here](../logging-and-ingestion/data-model/transforms.md).
+More information about the different ways Rerun can handle transforms can be found [here](../data-model/transforms.md).
 
 ```python
 def tf_callback(self, tf_msg: TFMessage) -> None:
@@ -118,7 +119,7 @@ def tf_callback(self, tf_msg: TFMessage) -> None:
 
 Rerun features a built-in importer for URDF, so we can just forward the string received on the `/robot_description` topic to it.
 
-More information about how to use URDF with Rerun can be found [here](../logging-and-ingestion/import/urdf.md).
+More information about how to use URDF with Rerun can be found [here](../convert/urdf.md).
 
 ```python
 def urdf_callback(self, urdf_msg: String) -> None:
@@ -242,12 +243,8 @@ Although there is a non-trivial amount of code, none of it is overly complicated
 operates independently of the others, processing an incoming message, adapting it to Rerun and then
 logging it again.
 
-There are several places where Rerun is currently missing support for primitives that will further
-simplify this implementation. We will continue to update this guide as new functionality becomes
-available.
-
-While this guide has only covered a small fraction of the possible ROS messages that could
-be sent to Rerun, hopefully, it has given you some tools to apply to your project.
+This guide covers a small fraction of the ROS messages that can be sent to Rerun.
+The same pattern of one callback per message type applies to the others.
 
 If you find that specific functionality is lacking for your use case, please provide more
 context in the existing issues or [open a new one](https://github.com/rerun-io/rerun/issues/new/choose) on GitHub.

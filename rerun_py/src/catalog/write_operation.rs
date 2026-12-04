@@ -13,8 +13,8 @@ use super::to_py_err;
 use crate::trace_context::read_trace_context_from_python;
 use crate::utils::wait_for_future;
 
-/// Segment IDs and storage URL of a registered write.
-type WriteResult = (Vec<String>, String);
+/// Segment IDs, storage URL, and resolved alias of a registered write.
+type WriteResult = (Vec<String>, String, Option<String>);
 
 #[pyclass(
     name = "WriteOperationInternal",
@@ -41,7 +41,6 @@ impl PyWriteOperationInternal {
         }
     }
 
-    #[pyo3(signature = (timeout_secs=None))]
     fn wait(&self, py: Python<'_>, timeout_secs: Option<u64>) -> PyResult<WriteResult> {
         let span = read_trace_context_from_python(py, "WriteOperation.wait");
         let timeout = Duration::from_secs(timeout_secs.unwrap_or(DEFAULT_TIMEOUT_SECS));
@@ -54,6 +53,7 @@ impl PyWriteOperationInternal {
                         .map(|result| (
                             result.segment_ids.into_iter().map(|id| id.to_string()).collect(),
                             result.storage_url.to_string(),
+                            result.storage_location.map(Into::into),
                         ))
                         .map_err(|err| match err {
                             WriteOperationError::Write(err) => write_error_to_py(&err),
@@ -87,7 +87,7 @@ fn write_error_to_py(err: &WriteError) -> PyErr {
             );
             to_py_err(contextual)
         }
-        WriteError::ResolveDataset { source, .. } => {
+        WriteError::ResolveDataset { source, .. } | WriteError::SegmentIdOverride(source) => {
             let mut contextual = ApiError::clone(source);
             contextual.message = err.to_string();
             to_py_err(contextual)

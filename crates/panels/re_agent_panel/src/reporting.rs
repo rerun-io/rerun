@@ -40,7 +40,7 @@ impl Reporting {
     pub fn submit_product_feedback(
         &mut self,
         panel: Option<&AgentPanel>,
-        request: re_protos::viewer_control::v1alpha1::SubmitFeedbackRequest,
+        feedback: crate::AgentFeedback,
         share_text: bool,
     ) {
         let redact_with = if share_text {
@@ -55,7 +55,7 @@ impl Reporting {
         } else {
             None
         };
-        self.product_feedback.submit(request, redact_with);
+        self.product_feedback.submit(feedback, redact_with);
     }
 
     /// Record non-content usage for every turn and, when enabled, share its redacted text.
@@ -63,7 +63,7 @@ impl Reporting {
         // Redaction spawns an agent session per turn, so it must not run when the
         // event it prepares would be dropped anyway.
         let share_redacted_prompts =
-            panel.settings().share_redacted_prompts && re_analytics::is_enabled();
+            panel.settings().share_redacted_prompts && re_analytics::can_send();
         for turn in turns {
             crate::agent_analytics::record_usage(&turn);
             if share_redacted_prompts {

@@ -161,13 +161,13 @@ impl<'a> BlueprintResolvedLatestAtResults<'a> {
             }
             VisualizerComponentSource::Override => {
                 self.overrides
-                    .get(component)
+                    .get_if_loaded(component)
                     .and_then(|chunk| chunk.row_id())
                     .hash(hasher);
             }
             VisualizerComponentSource::Default => {
                 self.view_defaults
-                    .get(component)
+                    .get_if_loaded(component)
                     .and_then(|chunk| chunk.row_id())
                     .hash(hasher);
             }
@@ -175,7 +175,7 @@ impl<'a> BlueprintResolvedLatestAtResults<'a> {
                 (
                     self.annotation_context_row_id,
                     self.view_defaults
-                        .get(component)
+                        .get_if_loaded(component)
                         .and_then(|chunk| chunk.row_id()),
                     self.annotation_input_hash,
                 )
@@ -186,9 +186,9 @@ impl<'a> BlueprintResolvedLatestAtResults<'a> {
 
     /// Are there any chunks that need to be fetched from a remote store?
     pub fn any_missing_chunks(&self) -> bool {
-        0 < self.overrides.missing_virtual.len()
-            + self.store_results.missing_virtual.len()
-            + self.view_defaults.missing_virtual.len()
+        self.overrides.any_missing_chunks()
+            || self.store_results.any_missing_chunks()
+            || self.view_defaults.any_missing_chunks()
     }
 
     /// Returns the [`UnitChunkShared`] for the given component, respecting overrides, store results, annotation context, and defaults.
@@ -225,7 +225,7 @@ impl<'a> BlueprintResolvedLatestAtResults<'a> {
 
         let blueprint_unit_chunk = match source.source_kind() {
             ComponentSourceKind::SourceComponent => {
-                if let Some(unit_chunk) = self.store_results.get(component) {
+                if let Some(unit_chunk) = self.store_results.get_if_loaded(component) {
                     let unit_chunk = if force_preserve_store_row_ids {
                         Cow::Borrowed(unit_chunk)
                     } else {
@@ -239,8 +239,8 @@ impl<'a> BlueprintResolvedLatestAtResults<'a> {
                 }
                 None
             }
-            ComponentSourceKind::Override => self.overrides.get(component),
-            ComponentSourceKind::Default => self.view_defaults.get(component),
+            ComponentSourceKind::Override => self.overrides.get_if_loaded(component),
+            ComponentSourceKind::Default => self.view_defaults.get_if_loaded(component),
             ComponentSourceKind::AnnotationContext => {
                 return Some((
                     source,
@@ -331,20 +331,20 @@ impl BlueprintResolvedRangeResults<'_> {
                     checked.recording_result_hash,
                     // View defaults may be used on gaps in the data!
                     self.view_defaults
-                        .get(component)
+                        .get_if_loaded(component)
                         .and_then(|chunk| chunk.row_id()),
                 )
                     .hash(hasher);
             }
             VisualizerComponentSource::Override => {
                 self.overrides
-                    .get(component)
+                    .get_if_loaded(component)
                     .and_then(|chunk| chunk.row_id())
                     .hash(hasher);
             }
             VisualizerComponentSource::Default => {
                 self.view_defaults
-                    .get(component)
+                    .get_if_loaded(component)
                     .and_then(|chunk| chunk.row_id())
                     .hash(hasher);
             }
@@ -352,7 +352,7 @@ impl BlueprintResolvedRangeResults<'_> {
                 (
                     self.annotation_context_row_id,
                     self.view_defaults
-                        .get(component)
+                        .get_if_loaded(component)
                         .and_then(|chunk| chunk.row_id()),
                     self.annotation_input_hash,
                 )
@@ -363,9 +363,9 @@ impl BlueprintResolvedRangeResults<'_> {
 
     /// Are there any chunks that need to be fetched from a remote store?
     pub fn any_missing_chunks(&self) -> bool {
-        0 < self.overrides.missing_virtual.len()
-            + self.store_results.missing_virtual.len()
-            + self.view_defaults.missing_virtual.len()
+        self.overrides.any_missing_chunks()
+            || self.store_results.any_missing_chunks()
+            || self.view_defaults.any_missing_chunks()
     }
 
     /// Returns the [`QueryContext`] for this result.
@@ -451,26 +451,41 @@ impl BlueprintResolvedLatestAtResults<'_> {
 
 /// An enum wrapping either latest-at or range blueprint resolved results.
 pub enum BlueprintResolvedResults<'a> {
-    LatestAt(LatestAtQuery, BlueprintResolvedLatestAtResults<'a>),
-    Range(RangeQuery, BlueprintResolvedRangeResults<'a>),
+    /// Results of a latest-at query.
+    LatestAt {
+        /// The query that produced `results`.
+        query: LatestAtQuery,
+
+        /// The results, with blueprint overrides and defaults resolved.
+        results: BlueprintResolvedLatestAtResults<'a>,
+    },
+
+    /// Results of a range query.
+    Range {
+        /// The query that produced `results`.
+        query: RangeQuery,
+
+        /// The results, with blueprint overrides and defaults resolved.
+        results: BlueprintResolvedRangeResults<'a>,
+    },
 }
 
 impl BlueprintResolvedResults<'_> {
     pub fn timeline(&self) -> re_log_types::TimelineName {
         match self {
-            Self::LatestAt(query, _) => query.timeline().unwrap_or_else(|| {
+            Self::LatestAt { query, .. } => query.timeline().unwrap_or_else(|| {
                 re_log::error_once!("Blueprint latest-at query unexpectedly missing a timeline");
                 re_log_types::TimelineName::log_time()
             }),
-            Self::Range(query, _) => *query.timeline(),
+            Self::Range { query, .. } => *query.timeline(),
         }
     }
 
     /// Are there any chunks that need to be fetched from a remote store?
     pub fn any_missing_chunks(&self) -> bool {
         match self {
-            Self::LatestAt(_, results) => results.any_missing_chunks(),
-            Self::Range(_, results) => results.any_missing_chunks(),
+            Self::LatestAt { results, .. } => results.any_missing_chunks(),
+            Self::Range { results, .. } => results.any_missing_chunks(),
         }
     }
 
@@ -485,8 +500,8 @@ impl BlueprintResolvedResults<'_> {
         re_tracing::profile_function!();
 
         match self {
-            Self::LatestAt(_, results) => results.query_result_hash(),
-            Self::Range(_, results) => results.query_result_hash(),
+            Self::LatestAt { results, .. } => results.query_result_hash(),
+            Self::Range { results, .. } => results.query_result_hash(),
         }
     }
 
@@ -494,8 +509,8 @@ impl BlueprintResolvedResults<'_> {
     #[inline]
     pub fn query_context(&self) -> &QueryContext<'_> {
         match self {
-            Self::LatestAt(_, results) => &results.query_context,
-            Self::Range(_, results) => &results.query_context,
+            Self::LatestAt { results, .. } => &results.query_context,
+            Self::Range { results, .. } => &results.query_context,
         }
     }
 
@@ -513,14 +528,14 @@ impl<'a> From<(LatestAtQuery, BlueprintResolvedLatestAtResults<'a>)>
 {
     #[inline]
     fn from((query, results): (LatestAtQuery, BlueprintResolvedLatestAtResults<'a>)) -> Self {
-        Self::LatestAt(query, results)
+        Self::LatestAt { query, results }
     }
 }
 
 impl<'a> From<(RangeQuery, BlueprintResolvedRangeResults<'a>)> for BlueprintResolvedResults<'a> {
     #[inline]
     fn from((query, results): (RangeQuery, BlueprintResolvedRangeResults<'a>)) -> Self {
-        Self::Range(query, results)
+        Self::Range { query, results }
     }
 }
 
@@ -657,7 +672,7 @@ impl BlueprintResolvedResultsExt<'_> for BlueprintResolvedRangeResults<'_> {
             VisualizerComponentSource::SourceComponent { .. } => {
                 // NOTE: Because this is a range query, we always need the defaults to come first,
                 // since range queries don't have any state to bootstrap from.
-                let defaults = self.view_defaults.get(component).map(|unit| {
+                let defaults = self.view_defaults.get_if_loaded(component).map(|unit| {
                     // Because this is a default (blueprint data) we always re-index the data as static
                     // and zero the row IDs
                     Arc::unwrap_or_clone(unit.clone().into_chunk())
@@ -673,7 +688,7 @@ impl BlueprintResolvedResultsExt<'_> for BlueprintResolvedRangeResults<'_> {
             }
             VisualizerComponentSource::Override => {
                 self.overrides
-                    .get(component)
+                    .get_if_loaded(component)
                     .map_or(Cow::Owned(Vec::new()), |unit| {
                         // Because this is an override (blueprint data) we always re-index the data as static
                         // and zero the row IDs
@@ -685,7 +700,7 @@ impl BlueprintResolvedResultsExt<'_> for BlueprintResolvedRangeResults<'_> {
             }
             VisualizerComponentSource::Default => {
                 self.view_defaults
-                    .get(component)
+                    .get_if_loaded(component)
                     .map_or(Cow::Owned(Vec::new()), |unit| {
                         // Because this is a default (blueprint data) we always re-index the data as static
                         // and zero the row IDs
@@ -759,10 +774,12 @@ impl<'a> BlueprintResolvedResultsExt<'a> for BlueprintResolvedResults<'_> {
         force_preserve_store_row_ids: bool,
     ) -> MaybeChunksWithComponent<'a> {
         match self {
-            Self::LatestAt(_, results) => {
+            Self::LatestAt { results, .. } => {
                 results.get_chunks(component, force_preserve_store_row_ids)
             }
-            Self::Range(_, results) => results.get_chunks(component, force_preserve_store_row_ids),
+            Self::Range { results, .. } => {
+                results.get_chunks(component, force_preserve_store_row_ids)
+            }
         }
     }
 }

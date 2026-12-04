@@ -85,10 +85,7 @@ where
     pub async fn delete_entry(&mut self, entry_id: EntryId) -> ApiResult {
         self.inner()
             .delete_entry(
-                tonic::Request::new(DeleteEntryRequest {
-                    id: Some(entry_id.into()),
-                })
-                .with_entry_id(entry_id),
+                tonic::Request::new(DeleteEntryRequest::default()).with_entry_id(entry_id),
             )
             .await
             .map_err(|err| ApiError::tonic(&self.origin, err, "/DeleteEntry"))?;
@@ -143,9 +140,9 @@ where
                         id: None,
                         name: Some(entry_name.to_string()),
                         // Pass both `entry_kind` (deprecated) and `entry_kinds`
-                        // to be compatible with old Hub versions.
+                        // to be compatible with old Rerun DB versions.
                         // Drop `entry_kind` when no customer has a 0.14 deployment
-                        // or older of Rerun Hub.
+                        // or older of Rerun DB.
                         entry_kind: entry_kind.map(|kind| kind.into()),
                         entry_kinds: entry_kind.into_iter().map(|k| k as i32).collect(),
                     }),

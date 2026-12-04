@@ -12,9 +12,27 @@ use re_ui::list_item::{LabelContent, ListItemContentButtonsExt as _};
 use re_ui::{OnResponseExt as _, UiExt as _};
 use re_viewer_context::{
     ComponentUiTypes, QueryContext, StoreSyntaxHighlighting as _, StoreViewContext, SystemCommand,
-    SystemCommandSender as _, UiLayout, ViewContext, VisualizerCollection, blueprint_timeline,
+    SystemCommandSender as _, UiLayout, ViewContext, VisualizerCollection,
 };
 use re_viewport_blueprint::ViewBlueprint;
+
+/// Why no more component defaults can be added to a view.
+#[derive(Debug, thiserror::Error)]
+enum CannotAddDefaults {
+    #[error("No components to visualize")]
+    NoComponents,
+
+    #[error("All components already have active defaults")]
+    AllHaveDefaults,
+
+    #[error(
+        "Rerun lacks edit UI for: {}",
+        .missing_editors.iter().map(|c| c.display_name()).join(", ")
+    )]
+    MissingEditors {
+        missing_editors: Vec<ComponentDescriptor>,
+    },
+}
 
 /// Entry that we can show in the defaults ui.
 #[derive(Clone, Debug)]
@@ -45,7 +63,17 @@ pub fn view_components_defaults_section_ui(
 
     // TODO(andreas): Components in `active_defaults` should be sorted by field order within each archetype.
     // Right now, they're just sorted by descriptor, which is not the same.
-    let active_defaults = active_defaults(&blueprint_store_view_ctx, blueprint_query, view);
+    let active_defaults: BTreeMap<_, _> = ctx
+        .query_result
+        .view_defaults
+        .components
+        .iter()
+        .filter_map(|(&component, chunk)| {
+            let data = chunk.component_batch_raw(component)?;
+            // Clearing a default writes an empty batch.
+            (!data.is_empty()).then_some((component, data))
+        })
+        .collect();
     let visualizers = ctx.new_visualizer_collection();
     let visualized_components_by_archetype =
         visualized_components_by_archetype(&visualizers, ctx.viewer_ctx.app_options());
@@ -58,7 +86,10 @@ pub fn view_components_defaults_section_ui(
 
     let components_to_show_in_add_menu =
         components_to_show_in_add_menu(ctx, &visualized_components_by_archetype, &active_defaults);
-    let reason_we_cannot_add_more = components_to_show_in_add_menu.as_ref().err().cloned();
+    let reason_we_cannot_add_more = components_to_show_in_add_menu
+        .as_ref()
+        .err()
+        .map(ToString::to_string);
 
     let mut add_button_is_open = false;
     let mut add_button = ui
@@ -228,42 +259,13 @@ fn visualized_components_by_archetype(
     visualized_components_by_visualizer
 }
 
-fn active_defaults(
-    store_view_ctx: &StoreViewContext<'_>,
-    blueprint_query: &LatestAtQuery,
-    view: &ViewBlueprint,
-) -> BTreeMap<ComponentIdentifier, ArrayRef> {
-    // Cleared components should act as unset, so we filter out everything that's empty,
-    // even if they are listed in `all_components`.
-    let engine = store_view_ctx.db.storage_engine();
-
-    engine
-        .store()
-        .all_components_on_timeline(Some(&blueprint_timeline()), &view.defaults_path)
-        .unwrap_or_default()
-        .into_iter()
-        .filter_map(|component| {
-            let data = engine
-                .cache()
-                .latest_at(
-                    re_chunk_store::ChunkTrackingMode::Report,
-                    blueprint_query,
-                    &view.defaults_path,
-                    [component],
-                )
-                .component_batch_raw(component)?;
-            (!data.is_empty()).then_some((component, data))
-        })
-        .collect()
-}
-
 fn components_to_show_in_add_menu(
     ctx: &ViewContext<'_>,
     visualized_components_by_archetype: &BTreeMap<ArchetypeName, Vec<DefaultOverrideEntry>>,
     active_defaults: &BTreeMap<ComponentIdentifier, ArrayRef>,
-) -> Result<BTreeMap<ArchetypeName, Vec<DefaultOverrideEntry>>, String> {
+) -> Result<BTreeMap<ArchetypeName, Vec<DefaultOverrideEntry>>, CannotAddDefaults> {
     if visualized_components_by_archetype.is_empty() {
-        return Err("No components to visualize".to_owned());
+        return Err(CannotAddDefaults::NoComponents);
     }
 
     let mut components_to_show_in_add_menu = visualized_components_by_archetype.clone();
@@ -276,7 +278,7 @@ fn components_to_show_in_add_menu(
         components_to_show_in_add_menu.retain(|_, components| !components.is_empty());
 
         if components_to_show_in_add_menu.is_empty() {
-            return Err("All components already have active defaults".to_owned());
+            return Err(CannotAddDefaults::AllHaveDefaults);
         }
     }
     {
@@ -303,10 +305,7 @@ fn components_to_show_in_add_menu(
         components_to_show_in_add_menu.retain(|_, components| !components.is_empty());
 
         if components_to_show_in_add_menu.is_empty() {
-            return Err(format!(
-                "Rerun lacks edit UI for: {}",
-                missing_editors.iter().map(|c| c.display_name()).join(", ")
-            ));
+            return Err(CannotAddDefaults::MissingEditors { missing_editors });
         }
     }
 
@@ -387,10 +386,10 @@ fn add_new_default(
         Ok(chunk) => {
             ctx.viewer_ctx
                 .command_sender()
-                .send_system(SystemCommand::AppendToStore(
-                    ctx.blueprint_db().store_id().clone(),
-                    vec![chunk],
-                ));
+                .send_system(SystemCommand::AppendToStore {
+                    store_id: ctx.blueprint_db().store_id().clone(),
+                    chunks: vec![chunk],
+                });
         }
         Err(err) => {
             re_log::warn!("Failed to create Chunk for blueprint component: {err}");

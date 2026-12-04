@@ -4,6 +4,7 @@ mod column_type;
 mod column_type_ext;
 mod component_column_selector;
 mod component_column_selector_ext;
+mod component_mapping_source;
 mod component_source_kind;
 mod filter_by_range;
 mod filter_is_not_null;
@@ -23,6 +24,7 @@ mod visualizer_component_mapping_ext;
 
 pub use self::column_type::ColumnType;
 pub use self::component_column_selector::ComponentColumnSelector;
+pub use self::component_mapping_source::ComponentMappingSource;
 pub use self::component_source_kind::ComponentSourceKind;
 pub use self::filter_by_range::FilterByRange;
 pub use self::filter_is_not_null::FilterIsNotNull;

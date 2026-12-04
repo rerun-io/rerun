@@ -13,16 +13,22 @@ The protocol is defined by the `.proto` files in [`crates/store/re_protos/proto`
 | -------------------------------- | ----------------- | ------------------------------------------------------------------ |
 | Viewer (`rerun`)                 | `127.0.0.1:9876`  | `MessageProxyService`, `ViewerControlService`, `RerunCloudService` |
 | SDK proxy (`rerun --serve-grpc`) | `127.0.0.1:9876`  | `MessageProxyService`                                              |
-| Catalog server (`rerun server`)  | `127.0.0.1:51234` | `RerunCloudService`                                                |
+| Rerun DB Local (`rerun server`)  | `127.0.0.1:51234` | `RerunCloudService`                                                |
 
 `MessageProxyService` carries logged data between SDKs and Viewers.
-`ViewerControlService` drives a running Viewer, and is what the [MCP server](../viewer/extend/mcp.md) uses.
+`ViewerControlService` drives a running Viewer, and is what the [MCP server](../agents/mcp.md) uses.
 `RerunCloudService` is the catalog and query API that `rerun.catalog.CatalogClient` speaks.
 It is served by two different catalogs:
 
 * The Viewer serves its *internal catalog*: the recordings currently loaded in that Viewer.
   It only accepts connections from the local machine, like `ViewerControlService`.
 * `rerun server` serves a catalog of the `.rrd` files and tables it was started with, for any client that can reach it.
+
+## Catalog connections through HTTP proxies
+
+The desktop Viewer and the Python SDK connect to catalogs with native gRPC.
+Some HTTP proxies may not support forwarding native gRPC, even when the browser Viewer works through them.
+To work around this, set `RERUN_FORCE_GRPC_WEB=1` before starting the desktop Viewer or Python process to use gRPC-Web for all its catalog requests.
 
 ## Server reflection
 

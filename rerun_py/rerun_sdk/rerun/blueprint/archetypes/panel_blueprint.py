@@ -21,11 +21,7 @@ __all__ = ["PanelBlueprint"]
 
 @define(str=False, repr=False, init=False)
 class PanelBlueprint(Archetype):
-    """
-    **Archetype**: Shared state for the 3 collapsible panels.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Archetype**: Shared state for the 3 collapsible panels."""
 
     NAME: ClassVar[str] = "rerun.blueprint.archetypes.PanelBlueprint"
 

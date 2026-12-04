@@ -14,8 +14,6 @@ pub struct ActiveStoreContext<'a> {
     pub default_blueprint: Option<&'a EntityDb>,
 
     /// The current active recording.
-    ///
-    /// If none is active, this will point to a dummy empty recording.
     pub recording: &'a EntityDb,
 
     /// Per-recording caches.
@@ -23,11 +21,8 @@ pub struct ActiveStoreContext<'a> {
 
     /// The time control for the active recording.
     ///
-    /// If none was created yet (or none is active), this points to a default time control.
+    /// Before playback starts, this has the recording's selected timeline but no cursor.
     pub time_ctrl: &'a TimeControl,
-
-    /// Should we enable the heuristics during this frame?
-    pub should_enable_heuristics: bool,
 }
 
 impl ActiveStoreContext<'_> {

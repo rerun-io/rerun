@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import socket
+import sys
 from pathlib import Path
 
 import pyarrow as pa
@@ -23,7 +24,7 @@ def _find_free_port() -> int:
 
 def test_server_starts_and_stops() -> None:
     """Test that a server can be started and stopped."""
-    server = Server(host="127.0.0.1")
+    server = Server(temporary=True, host="127.0.0.1")
     assert server.is_running()
 
     url = server.url()
@@ -33,9 +34,36 @@ def test_server_starts_and_stops() -> None:
     assert not server.is_running()
 
 
+@pytest.mark.parametrize("alias", ["default", "archive"])
+def test_temporary_server_rejects_storage_locations(tmp_path: Path, alias: str) -> None:
+    with pytest.raises(ValueError, match="temporary mode cannot be combined with configured storage locations"):
+        Server(temporary=True, storage={alias: tmp_path})  # type: ignore[call-overload]  # ty: ignore[no-matching-overload]
+
+
+def test_server_storage(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    with Server(host="127.0.0.1", storage={"default": Path("my inbox"), "archive": "./a=b"}):
+        assert (tmp_path / "my inbox").is_dir()
+        assert (tmp_path / "a=b").is_dir()
+
+    file = tmp_path / "not-a-directory"
+    file.touch()
+    with pytest.raises(ValueError, match="cannot initialize storage directory"):
+        Server(host="127.0.0.1", storage={"default": file})
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="XDG data paths are Linux-specific")
+def test_default_storage_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    with Server(host="127.0.0.1") as server:
+        locations = server.client().get_storage_locations()
+        default = next(location for location in locations.locations if location.alias == locations.default_alias)
+        assert Path(default.bucket_name) == tmp_path.resolve() / "data" / "rerun" / "default_storage"
+
+
 def test_server_context_manager() -> None:
     """Test that the server works as a context manager."""
-    with Server(host="127.0.0.1") as server:
+    with Server(temporary=True, host="127.0.0.1") as server:
         assert server.is_running()
         url = server.url()
         assert url.startswith("rerun+http://")
@@ -46,14 +74,17 @@ def test_server_context_manager() -> None:
 def test_server_custom_port() -> None:
     """Test that the server can be started on a custom port."""
     port = _find_free_port()
-    with Server(host="127.0.0.1", port=port) as server:
+    with Server(temporary=True, host="127.0.0.1", port=port) as server:
         assert server.is_running()
         assert server.url().endswith(f":{port}")
 
 
 def test_server_random_port() -> None:
     """Test that the server selects a random port when none is specified."""
-    with Server(host="127.0.0.1") as server1, Server(host="127.0.0.1") as server2:
+    with (
+        Server(temporary=True, host="127.0.0.1") as server1,
+        Server(temporary=True, host="127.0.0.1") as server2,
+    ):
         # Both servers should be running on different ports
         assert server1.is_running()
         assert server2.is_running()
@@ -62,7 +93,7 @@ def test_server_random_port() -> None:
 
 def test_server_ephemeral_port() -> None:
     """Regression test: `port=0` must report the OS-assigned port, not `:0`."""
-    with Server(host="127.0.0.1", port=0) as server:
+    with Server(temporary=True, host="127.0.0.1", port=0) as server:
         url = server.url()
         assert not url.endswith(":0")
 
@@ -75,7 +106,7 @@ def test_server_ephemeral_port() -> None:
 
 def test_server_shutdown_twice_raises() -> None:
     """Test that shutting down a server twice raises an error."""
-    server = Server(host="127.0.0.1")
+    server = Server(temporary=True, host="127.0.0.1")
     server.shutdown()
 
     with pytest.raises(ValueError, match="not running"):
@@ -84,7 +115,7 @@ def test_server_shutdown_twice_raises() -> None:
 
 def test_server_client_after_shutdown_raises() -> None:
     """Test that getting a client after shutdown raises an error."""
-    server = Server(host="127.0.0.1")
+    server = Server(temporary=True, host="127.0.0.1")
     server.shutdown()
 
     with pytest.raises(RuntimeError, match="not running"):
@@ -93,7 +124,7 @@ def test_server_client_after_shutdown_raises() -> None:
 
 def test_server_with_dataset_prefix() -> None:
     """Test that the server can be started with a dataset prefix (directory)."""
-    with Server(host="127.0.0.1", datasets={"test_dataset": DATASET_DIR}) as server:
+    with Server(temporary=True, host="127.0.0.1", datasets={"test_dataset": DATASET_DIR}) as server:
         assert server.is_running()
 
         client = server.client()
@@ -106,7 +137,7 @@ def test_server_with_dataset_files() -> None:
     rrd_files = list(DATASET_DIR.glob("*.rrd"))[:3]
     assert len(rrd_files) == 3
 
-    with Server(host="127.0.0.1", datasets={"my_dataset": rrd_files}) as server:
+    with Server(temporary=True, host="127.0.0.1", datasets={"my_dataset": rrd_files}) as server:
         assert server.is_running()
 
         client = server.client()
@@ -119,6 +150,7 @@ def test_server_with_multiple_datasets() -> None:
     rrd_files = list(DATASET_DIR.glob("*.rrd"))[:2]
 
     with Server(
+        temporary=True,
         host="127.0.0.1",
         datasets={
             "prefix_dataset": DATASET_DIR,
@@ -141,24 +173,24 @@ def test_server_dataset_prefix_must_be_directory() -> None:
     rrd_file = next(DATASET_DIR.glob("*.rrd"))
 
     with pytest.raises(ValueError, match="must be a directory"):
-        Server(host="127.0.0.1", datasets={"bad_dataset": rrd_file})
+        Server(temporary=True, host="127.0.0.1", datasets={"bad_dataset": rrd_file})
 
 
 def test_server_dataset_files_must_exist() -> None:
     """Test that dataset file paths must exist."""
     with pytest.raises(ValueError, match="must be a RRD file"):
-        Server(host="127.0.0.1", datasets={"bad_dataset": [Path("/nonexistent/file.rrd")]})
+        Server(temporary=True, host="127.0.0.1", datasets={"bad_dataset": [Path("/nonexistent/file.rrd")]})
 
 
 def test_server_dataset_files_must_be_files() -> None:
     """Test that dataset file paths must be files, not directories."""
     with pytest.raises(ValueError, match="must be a RRD file"):
-        Server(host="127.0.0.1", datasets={"bad_dataset": [DATASET_DIR]})
+        Server(temporary=True, host="127.0.0.1", datasets={"bad_dataset": [DATASET_DIR]})
 
 
 def test_server_version_info() -> None:
-    """Test that version_info() returns valid info for a local OSS server."""
-    with Server(host="127.0.0.1") as server:
+    """Test that version_info() returns valid info for Rerun DB Local."""
+    with Server(temporary=True, host="127.0.0.1") as server:
         client = server.client()
         info = client.version_info()
         assert isinstance(info.version, str)
@@ -169,7 +201,7 @@ def test_server_version_info() -> None:
 def test_server_failed_table_creation_does_not_leak_entry(tmp_path: Path) -> None:
     """Regression test for https://linear.app/rerun/issue/RR-3644/create-table-failure-leads-to-unlisted-existing-table."""
 
-    with Server(host="127.0.0.1") as server:
+    with Server(temporary=True, host="127.0.0.1") as server:
         client = server.client()
 
         schema = pa.schema([])

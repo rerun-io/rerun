@@ -13,21 +13,13 @@ use web_time::Instant;
 
 #[cfg(agent_harness_backend)]
 use crate::AgentHarnessConfig;
-use crate::{AgentLaunch, AgentSession, HostedTools};
+use crate::{AgentLaunch, AgentSession, HostedTools, ModelCategory};
 
 /// How long the redacting agent gets before the redaction fails.
 const REDACTION_TIMEOUT: Duration = Duration::from_mins(2);
 
 /// Maximum number of requests waiting for redaction before new ones fail.
 const REDACTION_QUEUE_CAPACITY: usize = 1024;
-
-/// Models to redact with, best first, matched against whatever the user's agent offers.
-///
-/// Redaction is mechanical work on one short JSON object, so the cheapest capable model of each
-/// family is enough, and the user should not pay flagship prices for a background task.
-/// An agent that offers none of these keeps its default model.
-#[cfg(agent_harness_backend)]
-const REDACTION_MODELS: &[&str] = &["sonnet", "flash", "mini", "haiku"];
 
 /// Instructions for removing sensitive data from agent analytics.
 const REDACTION_INSTRUCTIONS: &str = r#"# Redact analytics
@@ -69,11 +61,14 @@ The redacted JSON object only, on one line or pretty-printed, starting with `{` 
 pub enum RedactionError {
     #[cfg(agent_harness_backend)]
     NoScratchDirectory,
+
     #[cfg(not(agent_harness_backend))]
     NoHarness,
+
     #[cfg(not(target_arch = "wasm32"))]
     NoThread,
     QueueFull,
+
     #[cfg(not(target_arch = "wasm32"))]
     ThreadGone,
     TimedOut,
@@ -338,7 +333,7 @@ impl Redactor {
             },
             AgentLaunch::ModelApi(mut config) => {
                 config.hosted_tools = HostedTools::NONE;
-                config.model = config.provider.default_model().to_owned();
+                config.model = config.provider.model(ModelCategory::VeryFast).to_owned();
                 config.effort = None;
                 config.system_prompt = None;
                 config.toolbox = None;
@@ -370,10 +365,7 @@ impl Redactor {
         config.mcp_servers.clear();
         config.cwd = self.scratch.as_ref()?.path().to_owned();
         config.preferences = Default::default();
-        config.model_preferences = REDACTION_MODELS
-            .iter()
-            .map(|&model| model.to_owned())
-            .collect();
+        config.model_preselect = ModelCategory::VeryFast.into();
         Some(config)
     }
 }
@@ -550,11 +542,11 @@ mod tests {
             mcp_servers: vec![crate::McpStdioServer {
                 name: "rerun".to_owned(),
                 command: std::path::PathBuf::from("rerun"),
-                args: vec!["viewer-mcp".to_owned()],
+                args: vec!["mcp".to_owned()],
             }],
             log_protocol: false,
             preamble: None,
-            model_preferences: Vec::new(),
+            model_preselect: crate::ModelPreselect::Previous,
             preferences: crate::AgentPreferences {
                 config_options: [
                     ("model".into(), "opus".into()),
@@ -570,10 +562,7 @@ mod tests {
             .expect("a scratch directory");
         assert!(config.mcp_servers.is_empty());
         assert!(config.preferences.config_options.is_empty());
-        assert_eq!(
-            config.model_preferences.first().map(String::as_str),
-            Some("sonnet")
-        );
+        assert_eq!(config.model_preselect, ModelCategory::VeryFast.into());
         assert_ne!(config.cwd, std::env::current_dir().expect("cwd"));
         assert!(config.cwd.is_dir());
         assert_eq!(std::fs::read_dir(&config.cwd).expect("read_dir").count(), 0);
@@ -603,7 +592,7 @@ mod tests {
             panic!("a model-API agent redacts with a model-API agent");
         };
         assert_eq!(config.hosted_tools, HostedTools::NONE);
-        assert_eq!(config.model, provider.default_model());
+        assert!(crate::ModelPreference::new(&["haiku"]).matches(&config.model));
         assert!(config.effort.is_none());
         assert!(config.system_prompt.is_none());
     }

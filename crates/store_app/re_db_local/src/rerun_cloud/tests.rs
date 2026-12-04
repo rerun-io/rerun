@@ -1,0 +1,196 @@
+use super::*;
+
+use futures::TryStreamExt as _;
+use re_protos::cloud::v1alpha1::GetAssetsForSegmentRequest;
+use re_protos::headers::RerunHeadersInjectorExt as _;
+
+fn build_handler() -> RerunCloudHandler {
+    let build_info = re_build_info::cargo_build_info!();
+    cfg_select! {
+        target_arch = "wasm32" => RerunCloudHandlerBuilder::new(build_info).build(),
+        _ => RerunCloudHandlerBuilder::new_temporary(build_info).build().expect("failed to build handler"),
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn default_storage_survives_handler_shutdown() {
+    let fixture = tempfile::tempdir().unwrap();
+    let root = fixture.path().join("inbox");
+    let handler = RerunCloudHandlerBuilder::new_with_storage(
+        re_build_info::cargo_build_info!(),
+        vec![crate::LocalStorageLocation::new("default".parse().unwrap(), root.clone()).unwrap()],
+    )
+    .build()
+    .unwrap();
+    assert_eq!(handler.default_storage_dir(), root.canonicalize().unwrap());
+    let marker = root.join("existing");
+    std::fs::write(&marker, b"keep").unwrap();
+    drop(handler);
+    assert_eq!(std::fs::read(marker).unwrap(), b"keep");
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[tokio::test]
+async fn registration_selectors_validate_before_expanding_prefixes() {
+    let fixture = tempfile::tempdir().unwrap();
+    let root = fixture.path().join("inbox");
+    let sibling = fixture.path().join("inbox-other");
+    std::fs::create_dir_all(&sibling).unwrap();
+    let handler = RerunCloudHandlerBuilder::new_with_storage(
+        re_build_info::cargo_build_info!(),
+        vec![crate::LocalStorageLocation::new("default".parse().unwrap(), root.clone()).unwrap()],
+    )
+    .build()
+    .unwrap();
+    let default = Some("default".parse().unwrap());
+    let missing = Some("missing".parse().unwrap());
+    let file_url = |path: &std::path::Path| url::Url::from_file_path(path).unwrap();
+
+    let inside = DataSource::new_rrd_url(file_url(&root.join("missing.rrd")), default.clone());
+    assert!(handler.resolve_data_sources(&[inside]).await.is_ok());
+    let recording = root.join("run%20one.rrd");
+    std::fs::write(&recording, b"content").unwrap();
+    let mut valid_prefix = DataSource::new_rrd_url(
+        url::Url::from_directory_path(&root).unwrap(),
+        default.clone(),
+    );
+    valid_prefix.is_prefix = true;
+    let resolved = handler.resolve_data_sources(&[valid_prefix]).await.unwrap();
+    assert_eq!(resolved.len(), 1);
+    assert_eq!(resolved[0].storage_url.to_file_path().unwrap(), recording);
+    let outside = DataSource::new_rrd_url(file_url(&sibling.join("a.rrd")), default.clone());
+    assert_eq!(
+        handler
+            .resolve_data_sources(&[outside])
+            .await
+            .unwrap_err()
+            .code(),
+        tonic::Code::InvalidArgument
+    );
+    let unscoped = DataSource::new_rrd_url(file_url(&sibling.join("a.rrd")), None);
+    assert!(handler.resolve_data_sources(&[unscoped]).await.is_ok());
+    let unknown = DataSource::new_rrd_url(file_url(&root.join("a.rrd")), missing);
+    let mut prefix =
+        DataSource::new_rrd_url(file_url(&root.join("does-not-exist")), default.clone());
+    prefix.is_prefix = true;
+    let err = handler
+        .resolve_data_sources(&[prefix, unknown])
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), tonic::Code::InvalidArgument);
+    assert!(err.message().contains("unknown storage location"));
+    let memory = DataSource::new_rrd_url("memory:///store/123".parse().unwrap(), default);
+    assert_eq!(
+        handler
+            .resolve_data_sources(&[memory])
+            .await
+            .unwrap_err()
+            .code(),
+        tonic::Code::InvalidArgument
+    );
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn registration_rejects_symlinks_outside_selected_root() {
+    let fixture = tempfile::tempdir().unwrap();
+    let root = fixture.path().join("root");
+    let outside = fixture.path().join("outside");
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::write(outside.join("a.rrd"), b"content").unwrap();
+    let handler = RerunCloudHandlerBuilder::new_with_storage(
+        re_build_info::cargo_build_info!(),
+        vec![crate::LocalStorageLocation::new("default".parse().unwrap(), root.clone()).unwrap()],
+    )
+    .build()
+    .unwrap();
+    std::os::unix::fs::symlink(outside.join("a.rrd"), root.join("link.rrd")).unwrap();
+    let alias = Some("default".parse().unwrap());
+    let file = DataSource::new_rrd_url(
+        url::Url::from_file_path(root.join("link.rrd")).unwrap(),
+        alias.clone(),
+    );
+    assert_eq!(
+        handler
+            .resolve_data_sources(&[file])
+            .await
+            .unwrap_err()
+            .code(),
+        tonic::Code::InvalidArgument
+    );
+    let mut prefix = DataSource::new_rrd_url(url::Url::from_directory_path(&root).unwrap(), alias);
+    prefix.is_prefix = true;
+    assert_eq!(
+        handler
+            .resolve_data_sources(&[prefix])
+            .await
+            .unwrap_err()
+            .code(),
+        tonic::Code::InvalidArgument
+    );
+}
+
+/// Datasets created before asset datasets were introduced don't have one. Querying assets on
+/// such a dataset returns no assets, and updating its entry creates the missing asset dataset.
+#[tokio::test]
+async fn legacy_dataset_without_asset_dataset() {
+    let handler = build_handler();
+
+    let dataset_id = EntryId::new();
+    handler
+        .store
+        .write()
+        .await
+        .create_dataset_impl(
+            EntryName::new("legacy_dataset").unwrap(),
+            dataset_id,
+            DatasetKind::Recording,
+            None,
+        )
+        .unwrap();
+
+    let responses: Vec<_> = handler
+        .get_assets_for_segment(
+            tonic::Request::new(GetAssetsForSegmentRequest::default()).with_entry_id(dataset_id),
+        )
+        .await
+        .expect("querying assets should succeed without an asset dataset")
+        .into_inner()
+        .try_collect()
+        .await
+        .unwrap();
+    assert!(
+        responses.is_empty(),
+        "a dataset without an asset dataset should have no assets"
+    );
+
+    let updated: ext::DatasetEntry = handler
+        .update_dataset_entry(
+            tonic::Request::new(
+                UpdateDatasetEntryRequest {
+                    id: dataset_id,
+                    dataset_details: Default::default(),
+                }
+                .into(),
+            )
+            .with_entry_id(dataset_id),
+        )
+        .await
+        .expect("updating the entry should succeed")
+        .into_inner()
+        .dataset
+        .unwrap()
+        .try_into()
+        .unwrap();
+
+    let asset_dataset_id = updated
+        .dataset_details
+        .asset_dataset
+        .expect("updating the entry should create the missing asset dataset");
+    let store = handler.store.read().await;
+    assert_eq!(
+        store.dataset(asset_dataset_id).unwrap().dataset_kind(),
+        DatasetKind::Asset,
+    );
+}

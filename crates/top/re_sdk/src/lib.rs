@@ -63,8 +63,10 @@ impl crate::sink::LogSink for re_log_encoding::FileSink {
         use re_log_encoding::FileFlushError;
 
         Self::flush_blocking(self, timeout).map_err(|err| match err {
-            FileFlushError::Failed { message } => sink::SinkFlushError::Failed { message },
             FileFlushError::Timeout => sink::SinkFlushError::Timeout,
+            err @ (FileFlushError::WriterThreadShutDown | FileFlushError::Encode { .. }) => {
+                sink::SinkFlushError::failed(err.to_string())
+            }
         })
     }
 
@@ -127,23 +129,6 @@ pub mod lenses;
 pub use re_byte_size::SizeBytes;
 #[cfg(feature = "importers")]
 pub use re_importer::{ImportedData, Importer, ImporterError, ImporterSettings};
-
-#[cfg(feature = "importers")]
-#[deprecated(since = "0.32.0", note = "Renamed to `Importer`.")]
-#[doc(hidden)]
-pub use re_importer::Importer as DataLoader;
-#[cfg(feature = "importers")]
-#[deprecated(since = "0.32.0", note = "Renamed to `ImporterError`.")]
-#[doc(hidden)]
-pub type DataLoaderError = re_importer::ImporterError;
-#[cfg(feature = "importers")]
-#[deprecated(since = "0.32.0", note = "Renamed to `ImporterSettings`.")]
-#[doc(hidden)]
-pub type DataLoaderSettings = re_importer::ImporterSettings;
-#[cfg(feature = "importers")]
-#[deprecated(since = "0.32.0", note = "Renamed to `ImportedData`.")]
-#[doc(hidden)]
-pub type LoadedData = re_importer::ImportedData;
 
 /// Methods for spawning the web viewer and streaming the SDK log stream to it.
 #[cfg(feature = "web_viewer")]
@@ -230,11 +215,5 @@ pub fn new_store_info(
 ) -> re_log_msg::StoreInfo {
     let store_id = StoreId::random(StoreKind::Recording, application_id.into());
 
-    re_log_msg::StoreInfo::new(
-        store_id,
-        re_log_msg::StoreSource::RustSdk {
-            rustc_version: env!("RE_BUILD_RUSTC_VERSION").into(),
-            llvm_version: env!("RE_BUILD_LLVM_VERSION").into(),
-        },
-    )
+    re_log_msg::StoreInfo::new(store_id, re_log_msg::StoreSource::RustSdk)
 }

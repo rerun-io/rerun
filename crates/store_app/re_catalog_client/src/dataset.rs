@@ -108,7 +108,7 @@ impl CatalogClient {
     /// Pass a dataset's [`EntryId`] for an overview of the whole dataset.
     ///
     /// A segment-filtered selection fails with [`re_redap_client::ApiErrorKind::Unimplemented`]
-    /// against servers older than Rerun 0.41 or Rerun Hub 0.20.
+    /// against servers older than Rerun 0.41 or Rerun DB 0.20.
     #[tracing::instrument(level = "info", skip_all)]
     pub async fn get_dataset_info(
         &self,
@@ -163,7 +163,7 @@ impl CatalogClient {
     /// what the policy does not index.
     ///
     /// A segment-filtered selection fails with [`re_redap_client::ApiErrorKind::Unimplemented`]
-    /// against servers older than Rerun 0.41 or Rerun Hub 0.20, and the order of its fields is
+    /// against servers older than Rerun 0.41 or Rerun DB 0.20, and the order of its fields is
     /// unspecified.
     #[tracing::instrument(level = "info", skip_all)]
     pub async fn get_selection_schema(
@@ -238,7 +238,7 @@ async fn selected_segments_schema(
             if err.kind == ApiErrorKind::Unimplemented {
                 err.message = format!(
                     "{what} of a segment selection requires a server running Rerun 0.41 or \
-                     Rerun Hub 0.20 or later"
+                     Rerun DB 0.20 or later"
                 );
             }
             err

@@ -24,7 +24,15 @@ workspace = true
 [features]
 cli = ["dep:indicatif", "dep:re_error", "dep:webbrowser", "oauth"]
 
-oauth = ["dep:directories", "dep:ehttp", "dep:getrandom", "dep:ring", "dep:tiny_http", "dep:uuid"]
+oauth = [
+  "dep:aws-lc-rs",
+  "dep:directories",
+  "dep:ehttp",
+  "dep:getrandom",
+  "dep:ring",
+  "dep:tiny_http",
+  "dep:uuid",
+]
 
 [package.metadata.cargo-shear]
 ignored = [
@@ -44,7 +52,6 @@ http.workspace = true
 jiff = { workspace = true, features = ["serde"] }
 hmac.workspace = true
 jsonwebtoken.workspace = true
-ring = { workspace = true, optional = true }
 parking_lot.workspace = true
 sha2.workspace = true
 signature.workspace = true
@@ -66,6 +73,7 @@ webbrowser = { workspace = true, optional = true }
 
 # Native:
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+aws-lc-rs = { workspace = true, optional = true }
 directories = { workspace = true, optional = true }
 ehttp = { workspace = true, optional = true, features = ["json", "native-async"] }
 rand = { workspace = true, features = ["std", "std_rng", "os_rng"] }
@@ -76,11 +84,15 @@ tiny_http = { workspace = true, optional = true }
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 ehttp = { workspace = true, optional = true, features = ["json"] }
 re_web.workspace = true
+ring = { workspace = true, optional = true }
 web-sys = { workspace = true, features = ["Location", "Storage", "Window"] }
 getrandom02 = { workspace = true, features = ["js"] }
 
 [dev-dependencies]
 rand = { workspace = true, features = ["std", "std_rng"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+aws-lc-rs = { workspace = true, features = ["ring-io"] }
 
 [target.'cfg(rerun_workspace_hack)'.dependencies]
 re_workspace_hack.workspace = true

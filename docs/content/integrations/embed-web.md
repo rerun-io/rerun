@@ -1,16 +1,16 @@
 ---
 title: Embed Rerun in Web pages
-order: 100
+order: 400
 description: Embed the web Viewer via iframe, JavaScript package, or Gradio
 ---
 
 For the full JavaScript API, see the [Web Viewer API reference](https://ref.rerun.io/docs/js/).
 
-Integrating the Rerun Viewer into your web application can be accomplished either by [utilizing an iframe](#embedding-apprerunio-using-an-iframe) or by using our [JavaScript package](#using-the-javascript-package).
+You can embed the Viewer with an [iframe](#embedding-apprerunio-using-an-iframe) or with the [JavaScript package](#using-the-javascript-package).
 
 ## Embedding `app.rerun.io` using an `<iframe>`
 
-This approach is straightforward and requires minimal setup. However, the drawback is that it lacks programmable control over the web viewer.
+An iframe needs only a URL, but your page cannot control the web viewer from code.
 
 ```html
 <iframe src="https://app.rerun.io/version/{RERUN_VERSION}/index.html?url={RRD_URL}"></iframe>
@@ -20,8 +20,8 @@ To implement this, fill in the placeholders:
 - `RRD_URL` - The URL of the recording to display in the viewer, URL-encoded.
 - `RERUN_VERSION` - A Rerun release, such as `0.38.1`, or `latest` for the newest release.
 
-The `RRD_URL` can be a file served over `http` (e.g. `https://app.rerun.io/version/latest/examples/dna.rrd`), or a connection to an SDK using our [`serve_grpc`](../logging-and-ingestion/sinks-and-modes/operating-modes.md#serve_grpc) API (e.g. `rerun+http://localhost:9876/proxy`).
-See [Open a file by URL](../viewer/extend/urls.md#open-a-file-by-url) for URL-encoding and the CORS headers that the file host must send.
+The `RRD_URL` can be a file served over `http` (e.g. `https://app.rerun.io/version/latest/examples/dna.rrd`), or a connection to an SDK using our [`serve_grpc`](../log/sinks-and-modes.md#serve_grpc) API (e.g. `rerun+http://localhost:9876/proxy`).
+See [Open a file by URL](../visualize/extend.md#open-a-file-by-url) for URL-encoding and the CORS headers that the file host must send.
 For gRPC connections, see [Connecting to a gRPC server from another origin](#connecting-to-a-grpc-server-from-another-origin-cors).
 
 For instance:
@@ -31,18 +31,17 @@ For instance:
 ```
 
 Choose a Viewer version that can read your recordings.
-RRD files written by Rerun 0.23 or later can be opened by newer Viewers, but compatibility is only guaranteed across adjacent minor versions (see [RRD file backwards compatibility](../logging-and-ingestion/tutorial.md#rrd-file-backwards-compatibility)).
+RRD files written by Rerun 0.23 or later can be opened by any newer Viewer (see [RRD file backwards compatibility](../log/tutorial.md#rrd-file-backwards-compatibility)).
 `latest` changes with every release, so pin a version if the files you show will not be regenerated.
 
 ### Matching the host page's theme
 
-By default, the embedded viewer follows the user's OS theme (`prefers-color-scheme`). If your host page has its own theme toggle, you can pin the viewer to match by passing `theme=dark`, `theme=light`, or `theme=system`:
+By default, the embedded viewer follows the user's OS theme (`prefers-color-scheme`).
+If your host page has its own theme toggle, pin the viewer to match by passing `theme=dark`, `theme=light`, or `theme=system`:
 
 ```html
 <iframe src="https://app.rerun.io/version/{RERUN_VERSION}/?url={RRD_URL}&theme=dark"></iframe>
 ```
-
-This is useful for sites whose theme can differ from the OS preference — without it, a user on a light-mode OS visiting your dark-mode page would see a bright viewer panel against a dark background.
 
 ## Using the JavaScript package
 
@@ -54,8 +53,7 @@ Various packages are available:
 
 > [!NOTE]
 > The package version matches the Rerun SDK version.
-> The Viewer in the package reads data from the same version, and from older versions as described in [RRD file backwards compatibility](../logging-and-ingestion/tutorial.md#rrd-file-backwards-compatibility).
-> To be safe, use the same version for the package and for the SDK that writes your data.
+> The Viewer in the package reads `.rrd` files written by the same SDK version, or by any older version from 0.23 on, as described in [RRD file backwards compatibility](../log/tutorial.md#rrd-file-backwards-compatibility).
 
 ### Basic example
 
@@ -87,7 +85,7 @@ The first argument for `start` determines the recordings to open in the viewer. 
 - a URL string to open a single recording
 - an array of strings to open multiple recordings
 
-Each URL can be either a file served over `http` or a connection to an SDK using our [`serve_grpc`](../logging-and-ingestion/sinks-and-modes/operating-modes.md#serve_grpc) API. See [web-viewer-serve-example](https://github.com/rerun-io/web-viewer-serve-example) for a full example of how to log data from our Python SDK to an embedded Rerun Viewer.
+Each URL can be either a file served over `http` or a connection to an SDK using our [`serve_grpc`](../log/sinks-and-modes.md#serve_grpc) API. See [web-viewer-serve-example](https://github.com/rerun-io/web-viewer-serve-example) for a full example of how to log data from our Python SDK to an embedded Rerun Viewer.
 
 ### Controlling the canvas
 
@@ -116,7 +114,7 @@ await viewer.start(null, parentElement);
 
 ### Viewer API
 
-The Viewer API supports adding and removing recordings:
+Use the [data loading and streaming API](https://ref.rerun.io/docs/js/main/web-viewer/classes/WebViewer.html#load-and-save-data) to open and close recordings:
 
 ```js,id=embed-web-viewer-api-js-open-close
 const rrdUrl = "https://app.rerun.io/version/latest/examples/dna.rrd";
@@ -194,13 +192,13 @@ rerun server --cors-allow-origin "https://my-app.example.com"
 
 Patterns can use `*` as a wildcard, for example `"https://*.example.com"` or `"https://example.com:*"`.
 
-This is for gRPC servers. For `.rrd` files that you load over `http`, the file host must allow your page's origin instead (see [CORS for files](../viewer/extend/urls.md#cors)).
+This is for gRPC servers. For `.rrd` files that you load over `http`, the file host must allow your page's origin instead (see [CORS for files](../visualize/extend.md#cors)).
 
 ## Authentication
 
 The Viewer authenticates to Rerun servers with a bearer token (a JWT).
 In the JavaScript package, pass it as the `fallbackToken` option of `start`, or set it later with `viewer.setCredentials(accessToken, email)`.
-The `login` option enables the OAuth login UI for Rerun Hub.
+The `login` option enables the OAuth login UI for Rerun DB.
 
 You cannot add arbitrary HTTP headers, such as cookies or custom auth headers, to the Viewer's requests (see [missing features](../development/roadmap.md#missing-features)).
 To show files that need other credentials, give the Viewer presigned URLs instead.

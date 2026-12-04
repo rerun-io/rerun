@@ -62,6 +62,27 @@ fn legacy_arrow_layout_is_compatible() {
     );
 }
 
+/// Each of the four 2D orientations gets a right-handed Z,
+/// and directions that don't fit 2D are rejected.
+#[test]
+fn for_2d() {
+    use ViewDir::{Back, Down, Forward, Left, Right, Up};
+
+    let for_2d = components::ViewCoordinates::for_2d;
+    assert_eq!(for_2d(Right, Down), Ok(components::ViewCoordinates::RDF));
+    assert_eq!(for_2d(Right, Up), Ok(components::ViewCoordinates::RUB));
+    assert_eq!(for_2d(Left, Down), Ok(components::ViewCoordinates::LDB));
+    assert_eq!(for_2d(Left, Up), Ok(components::ViewCoordinates::LUF));
+    assert!(for_2d(Up, Down).is_err());
+    assert!(for_2d(Right, Forward).is_err());
+    assert!(for_2d(Back, Left).is_err());
+
+    assert_eq!(
+        ViewCoordinates::for_2d(Right, Up),
+        Ok(ViewCoordinates::RUB())
+    );
+}
+
 // ----------------------------------------------------------------------------
 
 #[cfg(feature = "glam")]

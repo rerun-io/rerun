@@ -25,8 +25,6 @@ use ::re_types_core::{partition_batches, partition_batches_of_unit_length};
 use ::std::borrow::Cow;
 
 /// **Archetype**: Playback settings for an audio view.
-///
-/// ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
 #[derive(Clone, Debug, Default, ::re_byte_size::SizeBytes)]
 pub struct AudioPlayback {
     /// Playback volume, from 0.0 (silent) to 1.0 (full).

@@ -11,6 +11,7 @@ import logging
 import pathlib
 import platform
 import re
+from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
 import pyarrow as pa
@@ -43,7 +44,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         "--redap-url",
         action="store",
         default=None,
-        help="URL of an external redap server to connect to. If not provided, a local OSS server will be started.",
+        help="URL of an external redap server to connect to. If not provided, Rerun DB Local will be started.",
     )
     parser.addoption(
         "--redap-token",
@@ -67,6 +68,17 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         "Choices: 'local' (default), 'dpf-docker' (skip local_only), "
         "'dpf-stack' (skip local_only), 'all' (skip nothing).",
     )
+    # TODO(RR-6353): Remove --storage-location-fixture when CustomProviders is deprecated.
+    parser.addoption(
+        "--storage-location-fixture",
+        action="store_true",
+        default=False,
+        help="Test discovery against the services/e2e-tests/storage-keychain fixture mounted on the Rerun DB server.",
+    )
+    parser.addoption(
+        "--write-storage-location",
+        help="Writable non-default alias for named-location tests on an external server.",
+    )
     parser.addoption(
         "--cloud",
         action="store",
@@ -86,12 +98,17 @@ def pytest_configure(config: pytest.Config) -> None:
 
     config.addinivalue_line(
         "markers",
-        "requires_write_access_grants: runs on local OSS and dev-stack profiles",
+        "requires_write_access_grants: runs on Rerun DB Local and dev-stack profiles",
     )
 
     config.addinivalue_line(
         "markers",
         "aws_only: mark test as requiring AWS (e.g., uses S3 buckets directly)",
+    )
+
+    config.addinivalue_line(
+        "markers",
+        "hub_only: skip when running against Rerun DB Local (the 'local' profile)",
     )
 
     config.addinivalue_line(
@@ -102,8 +119,8 @@ def pytest_configure(config: pytest.Config) -> None:
 
     config.addinivalue_line(
         "markers",
-        "min_hub_version(version): skip when running against a Rerun Hub older than `version`. "
-        "Ignored under the 'local' profile (the OSS server is versioned on a different scheme).",
+        "min_hub_version(version): skip when running against a Rerun DB older than `version`. "
+        "Ignored under the 'local' profile (Rerun DB Local is versioned on a different scheme).",
     )
 
 
@@ -129,6 +146,12 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         for item in items:
             if "local_only" in item.keywords:
                 item.add_marker(skip_marker)
+
+    if profile_name == "local":
+        skip_hub_only = pytest.mark.skip(reason="Rerun DB-only test skipped against Rerun DB Local")
+        for item in items:
+            if "hub_only" in item.keywords:
+                item.add_marker(skip_hub_only)
 
     if profile_name == "dpf-docker":
         skip_uploads = pytest.mark.skip(reason="write access grants are not configured in Docker")
@@ -199,6 +222,13 @@ def readonly_table_uri(resource_prefix: str) -> str:
 
 
 @pytest.fixture(scope="session")
+def local_storage() -> Generator[dict[str, Path], None, None]:
+    with TemporaryDirectory() as storage:
+        root = pathlib.Path(storage).resolve()
+        yield {"default": root / "my inbox", "archive": root / "archive"}
+
+
+@pytest.fixture(scope="session")
 def catalog_client(request: pytest.FixtureRequest) -> Generator[CatalogClient, None, None]:
     """
     Return a `CatalogClient` instance connected to a test server.
@@ -206,7 +236,7 @@ def catalog_client(request: pytest.FixtureRequest) -> Generator[CatalogClient, N
     This is the core fixture that spins up a test server and returns the corresponding client. All other fixtures and
     tests should directly or indirectly depend on this.
 
-    By default, this fixture creates a local OSS server. If the `--redap-url` option is provided, it will connect to
+    By default, this fixture starts a Rerun DB Local instance. If the `--redap-url` option is provided, it will connect to
     the specified external server instead.
 
     This fixture has session scope, meaning a single server/connection is shared across all tests for better
@@ -222,10 +252,8 @@ def catalog_client(request: pytest.FixtureRequest) -> Generator[CatalogClient, N
         yield client
         # No cleanup needed for external server
     else:
-        # Create a local OSS server
-        server = Server(host="127.0.0.1")
-        yield server.client()
-        server.shutdown()
+        with Server(host="127.0.0.1", storage=request.getfixturevalue("local_storage")) as server:
+            yield server.client()
 
 
 def _major_minor_patch(version: str) -> tuple[int, int, int]:
@@ -292,8 +320,8 @@ def _server_compat_gate(request: pytest.FixtureRequest) -> None:
         if missing:
             pytest.skip(f"server does not advertise feature(s): {missing}")
 
-    # The OSS server reports rerun versions (e.g. 0.36.x) while the hub has its own versioning
-    # scheme (e.g. 0.16.x), so a version bound is only meaningful when targeting a hub.
+    # Rerun DB Local reports rerun versions (e.g. 0.36.x) while Rerun DB has its own versioning
+    # scheme (e.g. 0.16.x), so a version bound is only meaningful when targeting Rerun DB.
     if version_marker is not None and request.config.getoption("--profile") != "local":
         min_version = version_marker.args[0]
         server_version = _server_major_minor_patch(info.version)

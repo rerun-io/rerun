@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pickle
 from typing import TYPE_CHECKING, cast
 
 import numpy as np
@@ -211,6 +212,52 @@ def test_build_fixed_rate_mapping_is_independent_of_range_row_order() -> None:
     )
 
 
+@pytest.mark.parametrize("index_type", [pa.timestamp("ns"), pa.duration("ns")])
+def test_live_temporal_sampling_keeps_the_window_trimmed_segment_origin(index_type: pa.DataType) -> None:
+    table = pa.table({
+        "rerun_segment_id": ["segment-a"],
+        "frame:start": pa.array([250_000_000], type=index_type),
+        "frame:end": pa.array([450_000_000], type=index_type),
+    })
+    source = DataSource(dataset=cast("DatasetEntry", _DatasetWithIndexRanges(table)))
+    fields = {"state": Field("/state:Scalars:scalars", decode=NumericDecoder(), window=(-0.1, 0))}
+
+    sample_index = SampleIndex.build(source, "frame", fields, timeline_sampling=FixedRateSampling(rate_hz=1))
+
+    assert sample_index.total_samples == 1
+    segment, anchor = sample_index.global_to_local(0)
+    assert segment.index_start == segment.index_end == 350_000_000
+    assert isinstance(anchor, (np.datetime64, np.timedelta64))
+    assert int(anchor.astype(np.int64)) == 350_000_000
+
+
+def test_fingerprint_covers_what_shapes_the_sample_order() -> None:
+    def index(
+        segments: list[tuple[str, int, int]], *, ns_per_sample: int | None = None, ns_dtype: str | None = None
+    ) -> SampleIndex:
+        return SampleIndex(
+            [SegmentMetadata(segment_id, start, start + n - 1, n) for segment_id, start, n in segments],
+            ns_per_sample=ns_per_sample,
+            ns_dtype=ns_dtype,
+        )
+
+    base = [("a", 0, 8), ("b", 100, 4)]
+    fingerprint = index(base)._fingerprint
+    assert index(base)._fingerprint == fingerprint
+    assert pickle.loads(pickle.dumps(index(base)))._fingerprint == fingerprint
+    for different in [
+        index([("a", 0, 8), ("c", 100, 4)]),
+        index([("a", 0, 8), ("b", 101, 4)]),
+        index([("a", 0, 7), ("b", 100, 5)]),
+        index([("b", 100, 4), ("a", 0, 8)]),
+        index([("a", 0, 4), ("a", 4, 4), ("b", 100, 4)]),
+        index(base, ns_per_sample=10, ns_dtype="timedelta64[ns]"),
+        index(base, ns_per_sample=10, ns_dtype="datetime64[ns]"),
+        index(base, ns_per_sample=20, ns_dtype="datetime64[ns]"),
+    ]:
+        assert different._fingerprint != fingerprint
+
+
 def test_global_to_local_integer_single_segment() -> None:
     seg = _integer_segment("seg-a", index_start=10, index_end=14)
     sample_index = SampleIndex([seg])
@@ -220,12 +267,6 @@ def test_global_to_local_integer_single_segment() -> None:
         assert resolved_seg is seg
         assert value == 10 + pos
         assert isinstance(value, int)
-
-
-@pytest.mark.parametrize("max_staleness", [-1, float("inf"), float("nan")])
-def test_field_rejects_invalid_max_staleness(max_staleness: float) -> None:
-    with pytest.raises(ValueError, match=r"Field\.max_staleness"):
-        Field("/state:Scalars:scalars", decode=NumericDecoder(), max_staleness=max_staleness)
 
 
 def test_global_to_local_integer_multiple_segments() -> None:

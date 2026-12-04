@@ -220,7 +220,6 @@ fn temperature_mappings_resolve_range_values_and_timestamps() {
         };
         let range = re_view::range_with_blueprint_resolved_data(
             &ctx,
-            None,
             &RangeQuery::new(TimelineName::log_tick(), AbsoluteTimeRange::new(1, 2)),
             data_result,
             targets,
@@ -253,4 +252,74 @@ fn temperature_mappings_resolve_range_values_and_timestamps() {
             );
         }
     });
+}
+
+/// The viewer maps a message through heuristics.
+/// The blueprint has a mapping for one of its targets that the viewer can't read.
+/// The viewer drops its heuristic mapping for that target and keeps the stored mapping.
+/// The other targets keep their heuristic mappings.
+#[test]
+fn unsupported_stored_mapping_replaces_heuristic_mapping() {
+    use re_sdk_types::blueprint::archetypes::{ViewContents, VisualizerInstruction};
+    use re_sdk_types::blueprint::components::VisualizerInstructionId;
+    use re_sdk_types::blueprint::encodings::{
+        ComponentMappingSource, ComponentSourceKind, VisualizerComponentMapping,
+    };
+    use re_viewer_context::BlueprintContext as _;
+
+    let source = "sensor_msgs.msg.Temperature:message";
+    let entity = EntityPath::from("raw");
+    let values = Measurements::descriptor_values().component;
+    let two_sources = VisualizerComponentMapping::new_sources(
+        values.as_str(),
+        [
+            ComponentMappingSource::source_component(source).with_selector(".temperature"),
+            ComponentMappingSource::of_kind(ComponentSourceKind::Default),
+        ],
+    );
+
+    let mut test_context = TestContext::new_with_view_class::<TimeSeriesView>();
+    test_context.log_entity(entity.clone(), |builder| {
+        builder.with_row(
+            RowId::new(),
+            [(Timeline::log_tick(), 1)],
+            [(
+                ComponentDescriptor::partial(source),
+                structure([("variance", number(0.25)), ("temperature", number(41.0))]),
+            )],
+        )
+    });
+
+    let view_id = test_context.setup_viewport_blueprint(|ctx, blueprint| {
+        let view = ViewBlueprint::new_with_root_wildcard(TimeSeriesView::identifier());
+        let instruction_path =
+            ViewContents::blueprint_base_visualizer_path_for_entity(view.id.uuid(), &entity).join(
+                &EntityPath::from_single_string(
+                    VisualizerInstructionId::new_deterministic(&entity, 0).to_string(),
+                ),
+            );
+        ctx.save_blueprint_archetype(
+            instruction_path,
+            &VisualizerInstruction::update_fields().with_component_map([two_sources.clone()]),
+        );
+        blueprint.add_view_at_root(view)
+    });
+
+    let instructions = &test_context.query_results[&view_id]
+        .tree
+        .lookup_result_by_path(entity.hash())
+        .unwrap()
+        .visualizer_instructions;
+    assert_eq!(instructions.len(), 1);
+    let instruction = &instructions[0];
+    assert_eq!(instruction.component_mappings.get(&values), None);
+    assert!(
+        instruction
+            .component_mappings
+            .contains_key(&Measurements::descriptor_variances().component)
+    );
+    assert_eq!(
+        instruction.unsupported_component_mappings,
+        vec![two_sources]
+    );
 }

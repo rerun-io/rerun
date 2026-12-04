@@ -22,8 +22,6 @@ use ::re_types_core::{DeserializationError, DeserializationResult};
 use ::std::borrow::Cow;
 
 /// **View**: A view of a text log, for use with [`archetypes::TextLog`][crate::archetypes::TextLog].
-///
-/// ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
 #[derive(Clone, Debug, ::re_byte_size::SizeBytes)]
 pub struct TextLogView {
     /// The columns to display in the view.

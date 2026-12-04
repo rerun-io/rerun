@@ -16,8 +16,12 @@ def read_h264_samples_from_rrd(
 ) -> tuple[ChunkedArray, ChunkedArray]:
     """Load recording data and query video stream."""
 
-    server = rr.server.Server(datasets={"video_stream": [rrd_path]})
+    server = rr.server.Server(
+        temporary=True, datasets={"video_stream": [rrd_path]}
+    )
     client = server.client()
+    # On Rerun DB, connect to your deployment instead:
+    # client = rr.catalog.CatalogClient("rerun://api.<stack>.cloud.rerun.io")
     dataset = client.get_dataset("video_stream")
     df = dataset.filter_contents(video_entity).reader(index=timeline)
 

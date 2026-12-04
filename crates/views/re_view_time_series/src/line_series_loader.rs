@@ -138,7 +138,6 @@ pub(crate) fn load_line_series_with_styling(
     ));
     let mut results = range_with_blueprint_resolved_data_polymorphic(
         ctx,
-        None,
         &query,
         data_result,
         source.queried_components.iter().copied(),
@@ -166,7 +165,6 @@ pub(crate) fn load_line_series_with_styling(
 
     results.merge_bootstrapped_data(re_view::latest_at_with_blueprint_resolved_data(
         ctx,
-        None,
         &re_chunk_store::LatestAtQuery::new(query.timeline, query.range.min()),
         data_result,
         bootstrap_components,
@@ -174,7 +172,10 @@ pub(crate) fn load_line_series_with_styling(
     ));
 
     // Wrap results for convenient error-reporting iteration
-    let results = re_view::BlueprintResolvedResults::Range(query.clone(), results);
+    let results = re_view::BlueprintResolvedResults::Range {
+        query: query.clone(),
+        results,
+    };
     let results = re_view::VisualizerInstructionQueryResults::new(instruction, &results, output);
 
     // If we have no scalars, we can't do anything.

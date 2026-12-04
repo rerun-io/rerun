@@ -23,7 +23,7 @@ namespace rerun::blueprint::encodings {
     /// **Encoding**: What kind of source to use for a visualizer component mapping.
     enum class ComponentSourceKind : uint8_t {
 
-        /// Use an explicit selection defined by `source_component`.
+        /// Use the component of the entity defined by `source`.
         ///
         /// May or may not make use of a selector string.
         ///

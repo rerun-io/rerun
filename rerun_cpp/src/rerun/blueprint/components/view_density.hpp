@@ -21,9 +21,6 @@ namespace arrow {
 
 namespace rerun::blueprint::components {
     /// **Component**: How densely a view presents its content.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     enum class ViewDensity : uint8_t {
 
         /// Present content with more spacing and visual structure.

@@ -8,7 +8,7 @@ the DataFusion FFI bug stripped `df.explain(analyze=True)`'s `metrics=[…]`
 block.
 
 Tests in this file use the same `readonly_test_dataset` fixture as the other
-e2e suites; they run against the local OSS catalog by default.
+e2e suites; they run against Rerun DB Local by default.
 """
 
 from __future__ import annotations

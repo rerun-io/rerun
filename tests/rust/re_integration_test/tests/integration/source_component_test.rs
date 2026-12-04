@@ -110,3 +110,69 @@ pub async fn test_source_component_dropdown() {
         .click_label("Points3D:colors_$source");
     harness.snapshot_app("source_component_8");
 }
+
+/// A mapping with several sources shows as combined in the source dropdown.
+/// Opening the dropdown keeps the mapping, picking another source replaces it.
+#[tokio::test(flavor = "multi_thread")]
+pub async fn test_source_component_dropdown_combined() {
+    use re_sdk_types::VisualizableArchetype as _;
+    use re_sdk_types::archetypes::Points3D;
+    use re_sdk_types::blueprint::encodings::{
+        ComponentMappingSource, ComponentSourceKind, VisualizerComponentMapping,
+    };
+    use re_test_context::VisualizerBlueprintContext as _;
+
+    let mut harness = make_harness();
+
+    let colors = Points3D::descriptor_colors().component;
+    let combined = VisualizerComponentMapping::new_sources(
+        colors.as_str(),
+        [
+            ComponentMappingSource::source_component("my_colors"),
+            ComponentMappingSource::of_kind(ComponentSourceKind::Default),
+        ],
+    );
+
+    let view_id = harness.run_with_viewer_context(|ctx| *ctx.query_results.keys().next().unwrap());
+    {
+        let combined = combined.clone();
+        harness.setup_viewport_blueprint(move |ctx, _blueprint| {
+            ctx.save_visualizers(
+                &"points3d".into(),
+                view_id,
+                [Points3D::default()
+                    .visualizer()
+                    .with_mappings([combined.into()])],
+            );
+        });
+    }
+
+    let unsupported_mappings = |harness: &mut egui_kittest::Harness<'_, re_viewer::App>| {
+        harness.run_with_viewer_context(move |ctx| {
+            ctx.query_results[&view_id]
+                .tree
+                .lookup_result_by_path(re_log_types::EntityPath::from("points3d").hash())
+                .expect("the entity is in the view")
+                .visualizer_instructions[0]
+                .unsupported_component_mappings
+                .clone()
+        })
+    };
+
+    harness.blueprint_tree().right_click_label("3D view");
+    harness.click_label("Expand all");
+    harness.blueprint_tree().click_list_item("points3d");
+    harness
+        .selection_panel()
+        .toggle_nth_hierarchical_list("colors", 1);
+    harness.snapshot_app("source_component_combined_1");
+
+    harness
+        .selection_panel()
+        .click_label("Points3D:colors_$source");
+    harness.snapshot_app("source_component_combined_2");
+    assert_eq!(unsupported_mappings(&mut harness), vec![combined]);
+
+    harness.click_label("View default");
+    assert_eq!(unsupported_mappings(&mut harness), vec![]);
+}

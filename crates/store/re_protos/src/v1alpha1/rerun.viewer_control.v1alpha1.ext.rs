@@ -7,14 +7,15 @@ use crate::viewer_control::v1alpha1::{
     GetDatasetAssetsSchemaRequest, GetDatasetAssetsSchemaResponse, GetDatasetSchemaRequest,
     GetDatasetSchemaResponse, GetLocationRequest, GetLocationResponse, GetLogsRequest,
     GetLogsResponse, GetRecordingSchemaRequest, GetRecordingSchemaResponse, GetSelectionRequest,
-    GetSelectionResponse, GetStateRequest, GetStateResponse, GetTableSchemaRequest,
-    GetTableSchemaResponse, GetTransformGraphRequest, GetTransformGraphResponse,
-    HighlightRectRequest, HighlightRectResponse, ListCommandsRequest, ListCommandsResponse,
-    ListViewTypesRequest, ListViewTypesResponse, OpenRequest, OpenResponse, RunCommandRequest,
-    RunCommandResponse, SaveScreenshotRequest, SaveScreenshotResponse, SetBlueprintRequest,
-    SetBlueprintResponse, SetLocationRequest, SetLocationResponse, SetTimeCursorRequest,
-    SetTimeCursorResponse, SubmitFeedbackRequest, SubmitFeedbackResponse, ViewerControlRequest,
-    ViewerControlResponse, viewer_control_request, viewer_control_response,
+    GetSelectionResponse, GetSettingsRequest, GetSettingsResponse, GetStateRequest,
+    GetStateResponse, GetTableSchemaRequest, GetTableSchemaResponse, GetTransformGraphRequest,
+    GetTransformGraphResponse, HighlightRectRequest, HighlightRectResponse, ListCommandsRequest,
+    ListCommandsResponse, ListViewTypesRequest, ListViewTypesResponse, OpenRequest, OpenResponse,
+    RunCommandRequest, RunCommandResponse, SaveScreenshotRequest, SaveScreenshotResponse,
+    SetBlueprintRequest, SetBlueprintResponse, SetLocationRequest, SetLocationResponse,
+    SetSettingsRequest, SetSettingsResponse, SetTimeCursorRequest, SetTimeCursorResponse,
+    SubmitFeedbackRequest, SubmitFeedbackResponse, ViewerControlRequest, ViewerControlResponse,
+    viewer_control_request, viewer_control_response,
 };
 
 /// The peer answered a `ViewerControlService::ViewerControl` call with the wrong `kind`.
@@ -29,6 +30,38 @@ pub struct UnexpectedResponseKind {
 
     /// The response variant that came back, or `"none"` if the `oneof` was unset.
     pub actual: &'static str,
+}
+
+/// Identifies one running viewer: unique, and new on every start.
+///
+/// A client started for one viewer compares the id it was given with
+/// [`GetStateResponse::viewer_id`], so that it never drives another viewer that happens to
+/// listen on the address it dials.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ViewerId(String);
+
+impl ViewerId {
+    /// A new id, different from that of every other viewer.
+    pub fn new_unique() -> Self {
+        Self(re_tuid::Tuid::new().to_string())
+    }
+
+    /// The id as the viewer reports it.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl From<String> for ViewerId {
+    fn from(id: String) -> Self {
+        Self(id)
+    }
+}
+
+impl std::fmt::Display for ViewerId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(f)
+    }
 }
 
 /// One operation of `ViewerControlService`, pairing a request message with its response message.
@@ -121,6 +154,7 @@ viewer_control_ops! {
     "get_table_schema" => GetTableSchema(GetTableSchemaRequest, GetTableSchemaResponse),
     "get_logs" => GetLogs(GetLogsRequest, GetLogsResponse),
     "get_selection" => GetSelection(GetSelectionRequest, GetSelectionResponse),
+    "get_settings" => GetSettings(GetSettingsRequest, GetSettingsResponse),
     "get_state" => GetState(GetStateRequest, GetStateResponse),
     "highlight_rect" => HighlightRect(HighlightRectRequest, HighlightRectResponse),
     "list_commands" => ListCommands(ListCommandsRequest, ListCommandsResponse),
@@ -130,6 +164,7 @@ viewer_control_ops! {
     "save_screenshot" => SaveScreenshot(SaveScreenshotRequest, SaveScreenshotResponse),
     "set_blueprint" => SetBlueprint(SetBlueprintRequest, SetBlueprintResponse),
     "set_location" => SetLocation(SetLocationRequest, SetLocationResponse),
+    "set_settings" => SetSettings(SetSettingsRequest, SetSettingsResponse),
     "set_time_cursor" => SetTimeCursor(SetTimeCursorRequest, SetTimeCursorResponse),
     "submit_feedback" => SubmitFeedback(SubmitFeedbackRequest, SubmitFeedbackResponse),
 }

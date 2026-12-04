@@ -8,7 +8,9 @@ mod datafusion_table_widget;
 mod display_record_batch;
 mod filters;
 mod header_tooltip;
+mod no_cards_ui;
 mod pending_upserts;
+mod prepared_views;
 mod preview_renderer;
 mod re_table;
 mod re_table_utils;
@@ -17,6 +19,7 @@ mod table_blueprints;
 mod table_selection;
 
 pub use self::blueprint::TableColumn;
+pub use self::datafusion_adapter::InvalidFilter;
 pub use self::datafusion_table_widget::{DataFusionTableWidget, TableSchemaColumn, TableStatus};
 pub use self::display_record_batch::{DisplayRecordBatch, DisplayRecordBatchError};
 // for testing purposes

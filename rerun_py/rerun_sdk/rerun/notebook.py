@@ -14,7 +14,7 @@ from pyarrow import RecordBatch, ipc
 from .time import to_nanos, to_nanos_since_epoch
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable, Generator
     from datetime import datetime, timedelta
 
     import datafusion
@@ -200,6 +200,8 @@ class Viewer:
             url=url,
             fallback_token=fallback_token,
             theme=theme,
+            # Follow `rerun analytics disable` on the machine running the kernel.
+            analytics=None if bindings.analytics_allowed() else "off",
         )
 
         # Set full credentials if we have them so the UI can show who's logged in
@@ -356,7 +358,7 @@ class Viewer:
             self._viewer.send_table(table_as_bytes)
 
     @contextmanager
-    def _loading_indicator(self, table_id: str) -> Iterator[None]:
+    def _loading_indicator(self, table_id: str) -> Generator[None]:
         if _running_in_marimo():
             import marimo as mo
 

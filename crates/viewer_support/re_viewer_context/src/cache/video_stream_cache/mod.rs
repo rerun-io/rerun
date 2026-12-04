@@ -16,6 +16,7 @@ use re_chunk_store::{
 use re_entity_db::EntityDb;
 use re_log::{debug_assert, debug_panic};
 use re_log_types::{EntityPathHash, TimeType};
+use re_query::ComponentState;
 use re_sdk_types::archetypes::VideoStream;
 use re_sdk_types::components;
 use re_span::Span;
@@ -160,8 +161,10 @@ pub enum VideoStreamProcessingError {
     #[error("Unexpected arrow type for video sample {0}")]
     InvalidVideoSampleType(DataType),
 
-    #[error("No codec specified.")]
-    MissingCodec,
+    #[error("No codec specified. Expected one in {component}.")]
+    MissingCodec {
+        component: re_types_core::ComponentIdentifier,
+    },
 
     #[error("Codec not loaded yet.")]
     UnloadedCodec,
@@ -210,23 +213,25 @@ impl VideoStreamCache {
             [codec_component],
         );
 
-        let codec_chunk = query_result.get_required(codec_component).map_err(|_err| {
-            if store
-                .storage_engine()
-                .store()
-                .entity_has_component_on_timeline(Some(&timeline), entity_path, codec_component)
-            {
-                VideoStreamProcessingError::UnloadedCodec
-            } else {
-                VideoStreamProcessingError::MissingCodec
+        let codec_chunk = match query_result.get(codec_component) {
+            ComponentState::Loaded(codec_chunk) => codec_chunk,
+            ComponentState::Absent => {
+                return Err(VideoStreamProcessingError::MissingCodec {
+                    component: codec_component,
+                });
             }
-        })?;
+            ComponentState::NotLoaded => {
+                return Err(VideoStreamProcessingError::UnloadedCodec);
+            }
+        };
 
         // Translate codec by looking at the last codec.
         // TODO(andreas): Should validate whether all codecs ever logged are the same, but it's a bit tedious.
         let last_codec = codec_chunk
             .component_mono::<components::VideoCodec>(codec_component)
-            .ok_or(VideoStreamProcessingError::MissingCodec)?
+            .ok_or(VideoStreamProcessingError::MissingCodec {
+                component: codec_component,
+            })?
             .map_err(|err| VideoStreamProcessingError::FailedReadingCodec(Box::new(err)))?;
 
         self.entry(
@@ -368,13 +373,13 @@ impl VideoStreamCache {
                     )
                 } else {
                     match &add.direct_lineage {
-                        ChunkDirectLineageReport::SplitFrom(original_chunk, siblings) => {
+                        ChunkDirectLineageReport::SplitFrom { parent, siblings } => {
                             handle_split_chunk_addition(
                                 timeline_name,
                                 &mut entry.known_chunk_ranges,
                                 video_data,
                                 chunk,
-                                original_chunk,
+                                parent,
                                 siblings,
                                 key.sample_component,
                             )
@@ -1109,9 +1114,7 @@ fn read_samples_from_known_chunk(
 
     let lengths = offsets.lengths().collect::<Vec<_>>();
 
-    let split_idx = keyframe_indices
-        .binary_search(&load_range.first_sample)
-        .unwrap_or_else(|e| e);
+    let split_idx = keyframe_indices.partition_point(|&idx| idx < load_range.first_sample);
 
     let end_keyframes = keyframe_indices.drain(split_idx..).collect::<Vec<_>>();
 

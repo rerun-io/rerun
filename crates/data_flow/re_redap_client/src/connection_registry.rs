@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use std::error::Error as _;
-use std::fmt::Write as _;
 use std::sync::Arc;
 
 use re_auth::Jwt;
@@ -9,25 +8,76 @@ use re_auth::credentials::CredentialsProviderError;
 use re_byte_size::SizeBytes as _;
 use re_protos::capabilities::ServerCapabilities;
 use re_protos::cloud::v1alpha1::{EntryFilter, FindEntriesRequest, WhoAmIRequest};
+use re_protos::protocol_level::ProtocolLevel;
 use re_uri::Origin;
 use tokio::sync::RwLock;
 use tonic::Code;
 
 use crate::connection_client::{Connection, RedapClient};
 use crate::grpc::RedapClientStack;
-use crate::{ApiError, ApiResult, TonicStatusError};
+use crate::{ApiError, ApiErrorKind, ApiResult, TonicStatusError};
 
-/// Returns a suggested host if the user likely forgot the "api." prefix.
+/// The origin to retry a failed connection with, if the user likely forgot the `api.` prefix.
 ///
-/// This detects the common mistake of connecting to `xxx.cloud.rerun.io` instead of
-/// `api.xxx.cloud.rerun.io`.
-fn suggest_api_prefix(origin: &Origin) -> Option<String> {
-    let host = origin.format_host();
-    if !host.starts_with("api.") && host.ends_with(".cloud.rerun.io") {
-        Some(format!("api.{host}"))
-    } else {
-        None
+/// Hosted Rerun DB instances serve their API at `api.<name>.rerun.io`, while `<name>.rerun.io`
+/// is a web page, so connecting to the latter fails with a non-gRPC response, a 404, or a
+/// refused connection.
+fn api_retry_origin(err: &ApiError) -> Option<Origin> {
+    let wrong_host_kind = match err.kind {
+        ApiErrorKind::Connection
+        | ApiErrorKind::InvalidServer
+        | ApiErrorKind::Timeout
+        | ApiErrorKind::Unimplemented => true,
+
+        ApiErrorKind::AlreadyExists
+        | ApiErrorKind::Deserialization
+        | ApiErrorKind::FailedPrecondition
+        | ApiErrorKind::Internal
+        | ApiErrorKind::InvalidArguments
+        | ApiErrorKind::NotFound
+        | ApiErrorKind::PermissionDenied
+        | ApiErrorKind::ResourcesExhausted
+        | ApiErrorKind::Serialization
+        | ApiErrorKind::Unauthenticated => false,
+    };
+    // A non-gRPC response (e.g. an HTML page) surfaces as `Code::Unknown`, which maps to `Internal`.
+    let non_grpc_response = err
+        .source()
+        .and_then(|source| source.downcast_ref::<TonicStatusError>())
+        .is_some_and(|status| status.as_ref().code() == Code::Unknown);
+    if !wrong_host_kind && !non_grpc_response {
+        return None;
     }
+
+    let url::Host::Domain(host) = &err.origin.host else {
+        return None;
+    };
+    if host.starts_with("api.") || !(host == "rerun.io" || host.ends_with(".rerun.io")) {
+        return None;
+    }
+
+    Some(Origin {
+        host: url::Host::Domain(format!("api.{host}")),
+        ..err.origin.clone()
+    })
+}
+
+/// The warning for the user of a client that the server at `origin` will stop serving.
+fn deprecation_warning(
+    origin: &Origin,
+    deprecation: re_protos::cloud::v1alpha1::ClientDeprecation,
+) -> String {
+    let client_version = env!("CARGO_PKG_VERSION");
+    let upgrade = match deprecation.min_non_deprecated_version {
+        Some(version) => format!(
+            "Upgrade to Rerun {} or later.",
+            re_build_info::CrateVersion::from(version)
+        ),
+        None => "Upgrade to a newer version.".to_owned(),
+    };
+    format!(
+        "The server will stop supporting this version of Rerun ({client_version}). {upgrade}\nServer: {origin}"
+    )
 }
 
 //TODO(#11016): refactor this to achieve lazy auth retry.
@@ -211,10 +261,11 @@ pub struct SourcedCredentials {
     pub credentials: Credentials,
 }
 
-/// A client stack that passed the `/WhoAmI` check, and the capabilities that call returned.
+/// A client stack that passed the `/WhoAmI` check, and what that call said of the server.
 struct ValidatedClientStack {
     client_stack: RedapClientStack,
     capabilities: ServerCapabilities,
+    server_protocol_level: ProtocolLevel,
 }
 
 impl ConnectionRegistryHandle {
@@ -331,7 +382,7 @@ impl ConnectionRegistryHandle {
     /// use the following token, in this order:
     /// - The fallback token, if set via [`Self::set_fallback_token`].
     /// - The `REDAP_TOKEN` environment variable is set.
-    /// - Local credentials for Rerun Hub
+    /// - Local credentials for Rerun DB
     ///
     /// Failing that, no token will be used.
     #[tracing::instrument(level = "info", skip_all)]
@@ -389,18 +440,58 @@ impl ConnectionRegistryHandle {
             add_cred(&mut credentials_to_try, cred);
         }
 
+        let result = Self::try_connect_client_stack(
+            origin.clone(),
+            credentials_to_try.iter().cloned(),
+            self.client_name.as_deref(),
+        )
+        .await;
+
+        let (connected_origin, saved_credentials, validated) = match result {
+            Ok(validated) => (origin.clone(), saved_credentials, validated),
+            Err(err) => {
+                let Some(retry_origin) = api_retry_origin(&err) else {
+                    return Err(err);
+                };
+                re_log::warn!(
+                    "Failed to connect, retrying with the `api.` prefix: {}. Server: {origin}, retrying: {retry_origin}",
+                    re_error::format_ref(&err)
+                );
+                let retry_credentials = self
+                    .inner
+                    .read()
+                    .await
+                    .saved_credentials
+                    .get(&retry_origin)
+                    .cloned();
+                if let Some(credentials) = retry_credentials.clone() {
+                    credentials_to_try.retain(|cred| cred.credentials != credentials);
+                    credentials_to_try.insert(
+                        0,
+                        SourcedCredentials {
+                            source: CredentialSource::PerOrigin,
+                            credentials,
+                        },
+                    );
+                }
+                // Credential host restrictions must be checked again for the new origin.
+                let validated = Self::try_connect_client_stack(
+                    retry_origin.clone(),
+                    credentials_to_try.into_iter(),
+                    self.client_name.as_deref(),
+                )
+                .await?;
+                (retry_origin, retry_credentials, validated)
+            }
+        };
         let (
             ValidatedClientStack {
                 client_stack,
                 capabilities,
+                server_protocol_level,
             },
             successful_credentials,
-        ) = Self::try_connect_client_stack(
-            origin.clone(),
-            credentials_to_try.into_iter(),
-            self.client_name.as_deref(),
-        )
-        .await?;
+        ) = validated;
 
         // We have a successful connection, so we cache it and remember about the successful token.
         //
@@ -418,7 +509,7 @@ impl ConnectionRegistryHandle {
 
             let connection = Connection {
                 client: RedapClient::new(
-                    origin.clone(),
+                    connected_origin.clone(),
                     crate::grpc::boxed_redap_grpc_client(tower::ServiceExt::map_err(
                         client_stack.clone(),
                         tonic::Status::from_error,
@@ -426,10 +517,11 @@ impl ConnectionRegistryHandle {
                     Some(crate::ChunkCacheHandle::default()),
                 ),
                 analytics: Some(crate::ConnectionAnalyticsExporter::from_remote_service(
-                    origin.clone(),
+                    connected_origin.clone(),
                     client_stack,
                 )),
                 capabilities,
+                server_protocol_level,
             };
 
             inner
@@ -442,9 +534,9 @@ impl ConnectionRegistryHandle {
                 if let Some(successful_token) = successful_credentials {
                     inner
                         .saved_credentials
-                        .insert(origin.clone(), successful_token);
+                        .insert(connected_origin, successful_token);
                 } else {
-                    inner.saved_credentials.remove(&origin);
+                    inner.saved_credentials.remove(&connected_origin);
                 }
             }
 
@@ -506,56 +598,6 @@ impl ConnectionRegistryHandle {
         }
     }
 
-    /// Probe `{origin}/version` to detect non-Rerun endpoints (e.g. user typed
-    /// `asdf.rerun.io` instead of `api.asdf.rerun.io`).
-    ///
-    /// Returns `Ok(())` if the probe is inconclusive (server responded as expected),
-    /// `Err(_)` with a friendly diagnostic if the origin is clearly not a Rerun server.
-    #[tracing::instrument(level = "info", skip_all)]
-    async fn ensure_is_rerun_server(origin: &re_uri::Origin) -> ApiResult<()> {
-        let res = crate::with_retry("http_version_fetch", || async {
-            ehttp::fetch_async(ehttp::Request::get(format!("{}/version", origin.as_url())))
-                .await
-                .map_err(|err| {
-                    let mut msg = format!("failed to connect to server '{origin}': {err}");
-                    if let Some(suggested) = suggest_api_prefix(origin) {
-                        write!(msg, ". Did you mean '{suggested}'?").ok();
-                    }
-                    ApiError::connection(origin, msg)
-                })
-        })
-        .await?;
-
-        if res.ok {
-            // Server responded as expected — probe is inconclusive about why gRPC failed.
-            return Ok(());
-        }
-
-        let hint = suggest_api_prefix(origin).map(|suggested| {
-            format!("Did you mean '{suggested}'? Rerun Hub endpoints require the 'api.' prefix")
-        });
-        // Truncate the body so we don't dump an entire HTML error page into the error.
-        let body_snippet = std::str::from_utf8(&res.bytes)
-            .ok()
-            .map(|s| s.trim())
-            .filter(|s| !s.is_empty())
-            .map(|s| {
-                const MAX: usize = 200;
-                if s.len() > MAX {
-                    format!("{}…", &s[..s.floor_char_boundary(MAX)])
-                } else {
-                    s.to_owned()
-                }
-            });
-        Err(ApiError::invalid_server_with_response(
-            origin,
-            res.status,
-            &res.status_text,
-            body_snippet.as_deref(),
-            hint.as_deref(),
-        ))
-    }
-
     #[tracing::instrument(level = "info", skip_all)]
     async fn connect_and_validate_client_stack(
         origin: re_uri::Origin,
@@ -600,23 +642,17 @@ impl ConnectionRegistryHandle {
                 None => None,
             };
 
-        let (mut grpc_client, client_stack) = match crate::grpc::connect_grpc_client(
+        let client_stack = crate::grpc::connect_grpc_client(
             origin.clone(),
             provider,
             client_name.map(ToOwned::to_owned),
         )
-        .await
-        {
-            Ok(pair) => pair,
-            Err(grpc_err) => {
-                // It's a common mistake to connect to `asdf.rerun.io` instead of `api.asdf.rerun.io`,
-                // so if what we're trying to connect to is not a valid Rerun server, then cut out
-                // a layer of noise:
-                Self::ensure_is_rerun_server(&origin).await?;
+        .await?;
 
-                return Err(grpc_err);
-            }
-        };
+        let mut grpc_client = crate::grpc::boxed_redap_grpc_client(tower::ServiceExt::map_err(
+            client_stack.clone(),
+            tonic::Status::from_error,
+        ));
 
         // Call the WhoAmI endpoint to check that authentication is successful. It's ok to do
         // this since we're caching the client, so we're not spamming such a request unnecessarily.
@@ -639,7 +675,7 @@ impl ConnectionRegistryHandle {
                         }),
                     })
                     .await
-                    .map(|_| ServerCapabilities::unknown())
+                    .map(|_| (ServerCapabilities::unknown(), ProtocolLevel::BASELINE))
             }
             Ok(resp) => {
                 let trace_id = crate::extract_trace_id(resp.metadata());
@@ -648,13 +684,19 @@ impl ConnectionRegistryHandle {
                     can_read,
                     can_write,
                     capabilities,
+                    client_deprecation,
+                    protocol_level,
                 } = resp.into_inner();
+                if let Some(client_deprecation) = client_deprecation {
+                    re_log::warn_once!("{}", deprecation_warning(&origin, client_deprecation));
+                }
                 let is_anonymous = user_id.is_none();
                 let user_id = user_id.as_deref().unwrap_or("<anonymous>");
                 let capabilities =
                     capabilities.map_or_else(ServerCapabilities::unknown, Into::into);
+                let server_protocol_level = ProtocolLevel::from(protocol_level);
                 re_log::debug_once!(
-                    "Connected to {origin}: {user_id}, can_read={can_read}, can_write={can_write}, capabilities={capabilities:?}",
+                    "Connected to {origin}: {user_id}, can_read={can_read}, can_write={can_write}, capabilities={capabilities:?}, protocol_level={server_protocol_level}",
                 );
                 if !can_read {
                     if is_anonymous {
@@ -673,15 +715,16 @@ impl ConnectionRegistryHandle {
                         "the server reports that you do not have read access",
                     ));
                 }
-                Ok(capabilities)
+                Ok((capabilities, server_protocol_level))
             }
             Err(err) => Err(err),
         };
 
         match request_result {
-            Ok(capabilities) => Ok(ValidatedClientStack {
+            Ok((capabilities, server_protocol_level)) => Ok(ValidatedClientStack {
                 client_stack,
                 capabilities,
+                server_protocol_level,
             }),
 
             // catch unauthenticated errors and forget the token if they happen
@@ -931,5 +974,78 @@ mod tests {
                 .expect_err("connection should fail");
             assert_eq!(err.kind, ApiErrorKind::Connection, "{credentials:?}: {err}");
         }
+    }
+
+    /// Only a failure that looks like a wrong host, against a `rerun.io` host without the `api.`
+    /// prefix, is retried with the prefix.
+    #[test]
+    fn api_retry_origin_adds_api_prefix_for_rerun_io_hosts() {
+        use crate::ApiError;
+
+        let origin = |url: &str| -> re_uri::Origin { url.parse().expect("origin should be valid") };
+        let foo = origin("rerun+https://foo.rerun.io");
+        let api_foo = origin("rerun+https://api.foo.rerun.io");
+
+        assert_eq!(
+            super::api_retry_origin(&ApiError::connection(&foo, "test")),
+            Some(api_foo.clone())
+        );
+        assert_eq!(
+            super::api_retry_origin(&ApiError::tonic(&foo, tonic::Status::unknown("x"), "test")),
+            Some(api_foo)
+        );
+        assert_eq!(
+            super::api_retry_origin(&ApiError::tonic(
+                &foo,
+                tonic::Status::not_found("x"),
+                "test"
+            )),
+            None
+        );
+
+        for url in [
+            "rerun+https://api.foo.rerun.io",
+            "rerun+https://foo.example.com",
+            "rerun+https://notrerun.io",
+            "rerun+http://127.0.0.1:51234",
+        ] {
+            assert_eq!(
+                super::api_retry_origin(&ApiError::connection(&origin(url), "test")),
+                None,
+                "{url}"
+            );
+        }
+    }
+
+    /// The warning names the version to upgrade to when the server sends one, and ends with the
+    /// server's address.
+    #[test]
+    fn deprecation_warning_names_the_version_to_upgrade_to() {
+        use re_protos::cloud::v1alpha1::ClientDeprecation;
+
+        let origin: re_uri::Origin = "rerun+http://127.0.0.1:51234"
+            .parse()
+            .expect("origin should be valid");
+        let client_version = env!("CARGO_PKG_VERSION");
+
+        let with_version = ClientDeprecation {
+            min_non_deprecated_version: Some(re_build_info::CrateVersion::new(0, 45, 0).into()),
+        };
+        assert_eq!(
+            super::deprecation_warning(&origin, with_version),
+            format!(
+                "The server will stop supporting this version of Rerun ({client_version}). Upgrade to Rerun 0.45.0 or later.\nServer: {origin}"
+            )
+        );
+
+        let without_version = ClientDeprecation {
+            min_non_deprecated_version: None,
+        };
+        assert_eq!(
+            super::deprecation_warning(&origin, without_version),
+            format!(
+                "The server will stop supporting this version of Rerun ({client_version}). Upgrade to a newer version.\nServer: {origin}"
+            )
+        );
     }
 }

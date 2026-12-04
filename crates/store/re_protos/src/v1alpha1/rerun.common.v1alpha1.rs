@@ -145,7 +145,7 @@ impl ::prost::Name for IndexRange {
     }
 }
 /// The unique identifier of an entity, e.g. `camera/3/points`
-/// See <<https://www.rerun.io/docs/logging-and-ingestion/data-model/entity-path>> for more on entity paths.
+/// See <<https://www.rerun.io/docs/data-model/entity-path>> for more on entity paths.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct EntityPath {
     /// The path itself, e.g. `camera/3/points`.
@@ -671,10 +671,6 @@ impl EncoderVersion {
 #[repr(i32)]
 pub enum TimeType {
     /// We don't know what the time values on this timeline mean.
-    ///
-    /// Never written. There is no conversion from this enum back to `re_log_types::TimeType`;
-    /// the only reader (the viewer MCP bridge) renders it, and any unrecognized value, as the
-    /// string `unknown`.
     Unspecified = 0,
     /// Used e.g. for frames in a film.
     Sequence = 1,

@@ -248,8 +248,9 @@ impl<'a> ViewerContext<'a> {
         if !commands.is_empty() {
             self.command_sender()
                 .send_system(SystemCommand::TimeControlCommands {
-                    store_id: self.store_id().clone(),
+                    store_id: Some(self.store_id().clone()),
                     time_commands: commands,
+                    reply: None,
                 });
         }
     }

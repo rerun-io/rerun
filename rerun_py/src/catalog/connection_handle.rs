@@ -24,14 +24,16 @@ use crate::catalog::to_py_err;
 use crate::utils::{get_tokio_runtime, wait_for_future};
 
 fn stage_options(method: &str) -> PyResult<StageOpt> {
-    match method {
-        "auto" => Ok(StageOpt::default()),
-        "single" => Ok(StageOpt::single()),
-        "multipart" => Ok(StageOpt::multipart()),
-        _ => Err(PyValueError::new_err(
-            "upload_method must be 'auto', 'single', or 'multipart'",
-        )),
-    }
+    Ok(match method {
+        "auto" => StageOpt::default(),
+        "single" => StageOpt::single(),
+        "multipart" => StageOpt::multipart(),
+        _ => {
+            return Err(PyValueError::new_err(
+                "upload_method must be 'auto', 'single', or 'multipart'",
+            ));
+        }
+    })
 }
 
 /// Connection handle to a catalog service.
@@ -63,7 +65,6 @@ impl PyConnectionHandle {
     }
 }
 
-// TODO(RR-6055): Negotiate server support before forwarding storage_location to StageOpt.
 impl PyConnectionHandle {
     #[tracing::instrument(level = "info", skip_all)]
     pub fn stage_file(
@@ -72,9 +73,11 @@ impl PyConnectionHandle {
         path: std::path::PathBuf,
         key: String,
         upload_method: &str,
-    ) -> PyResult<String> {
+        storage_location: Option<String>,
+    ) -> PyResult<(String, Option<String>)> {
         let key = ObjectKey::try_new(key).map_err(|err| PyValueError::new_err(err.to_string()))?;
         let opt = stage_options(upload_method)?;
+        let storage_location = super::dataset_entry::parse_storage_location(storage_location)?;
 
         wait_for_future(py, async move {
             let file = std::fs::File::open(&path).map_err(|err| {
@@ -83,10 +86,10 @@ impl PyConnectionHandle {
                     path.display()
                 ))
             })?;
-            let url = Box::pin(self.inner.stage_opt(key, file, opt))
+            let (url, alias) = Box::pin(self.inner.stage_opt(key, file, storage_location, opt))
                 .await
                 .map_err(to_py_err)?;
-            Ok(url.to_string())
+            Ok((url.to_string(), alias.map(Into::into)))
         })
     }
 
@@ -97,16 +100,18 @@ impl PyConnectionHandle {
         bytes: &[u8],
         key: String,
         upload_method: &str,
-    ) -> PyResult<String> {
+        storage_location: Option<String>,
+    ) -> PyResult<(String, Option<String>)> {
         let key = ObjectKey::try_new(key).map_err(|err| PyValueError::new_err(err.to_string()))?;
         let opt = stage_options(upload_method)?;
+        let storage_location = super::dataset_entry::parse_storage_location(storage_location)?;
         let bytes = bytes::Bytes::copy_from_slice(bytes);
 
         wait_for_future(py, async move {
-            let url = Box::pin(self.inner.stage_opt(key, bytes, opt))
+            let (url, alias) = Box::pin(self.inner.stage_opt(key, bytes, storage_location, opt))
                 .await
                 .map_err(to_py_err)?;
-            Ok(url.to_string())
+            Ok((url.to_string(), alias.map(Into::into)))
         })
     }
 
@@ -252,19 +257,18 @@ impl PyConnectionHandle {
     pub fn get_assets_for_segment(
         &self,
         py: Python<'_>,
-        entry_id: EntryId,
+        asset_dataset: EntryId,
         segment_id: String,
     ) -> PyResult<Vec<String>> {
         wait_for_future(py, async {
             Ok(self
                 .inner
-                .get_assets_for_segment(entry_id, Some(SegmentId::from(segment_id)))
+                .get_assets_for_segment(asset_dataset, Some(&SegmentId::from(segment_id)))
                 .await
                 .map_err(to_py_err)?
-                .map(|(_asset_dataset_id, segment_ids)| {
-                    segment_ids.iter().map(|id| id.to_string()).collect()
-                })
-                .unwrap_or_default())
+                .iter()
+                .map(|id| id.to_string())
+                .collect())
         })
     }
 
@@ -437,31 +441,56 @@ impl PyConnectionHandle {
     /// * If shorter than `recording_uris`, `recording_layers` will be extended by repeating its last value.
     ///   I.e. an empty `recording_layers` will result in `"base"` begin repeated `len(recording_layers)` times.
     ///
+    /// `segment_ids`, when set, must have the same length as `recording_uris`.
+    ///
     /// NOTE: The server may pool multiple registrations into a single task. The result always has
     /// the same length as the output, so task ids may be duplicated.
     #[tracing::instrument(level = "info", skip_all)]
+    #[expect(clippy::too_many_arguments)]
     pub fn register_with_dataset(
         &self,
         py: Python<'_>,
         dataset_id: EntryId,
         recording_uris: Vec<String>,
         recording_layers: Vec<LayerName>,
+        segment_ids: Option<Vec<SegmentId>>,
         on_duplicate: IfDuplicateBehavior,
         storage_location: Option<StorageLocationAlias>,
     ) -> PyResult<RegistrationHandle> {
+        if let Some(segment_ids) = &segment_ids
+            && segment_ids.len() != recording_uris.len()
+        {
+            return Err(PyValueError::new_err(format!(
+                "`segment_id` must have the same length as `recording_uri`, got {} and {}",
+                segment_ids.len(),
+                recording_uris.len(),
+            )));
+        }
+
         let last_layer = recording_layers
             .last()
             .cloned()
             .unwrap_or_else(LayerName::base);
 
-        let data_sources = std::iter::zip(
+        let segment_ids: Vec<Option<SegmentId>> = match segment_ids {
+            Some(ids) => ids.into_iter().map(Some).collect(),
+            None => vec![None; recording_uris.len()],
+        };
+
+        let data_sources = itertools::izip!(
             &recording_uris,
             std::iter::chain(
                 recording_layers,
                 std::iter::repeat_with(|| last_layer.clone()),
             ),
+            segment_ids,
         )
-        .map(|(url, layer)| DataSource::new_rrd_layer(layer, url, storage_location.clone()))
+        .map(|(url, layer, segment_id)| {
+            DataSource::new_rrd_layer(layer, url, storage_location.clone()).map(|ds| DataSource {
+                segment_id_override: segment_id,
+                ..ds
+            })
+        })
         .try_collect()
         .map_err(to_py_err)?;
 

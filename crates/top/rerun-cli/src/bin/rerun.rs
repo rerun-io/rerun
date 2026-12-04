@@ -9,7 +9,7 @@
 //! - [Examples](https://github.com/rerun-io/rerun/tree/latest/examples/rust)
 //! - [High-level docs](https://rerun.io/docs)
 //! - [Rust API docs](https://docs.rs/rerun/)
-//! - [Troubleshooting](https://www.rerun.io/docs/getting-started/install-rerun/troubleshooting)
+//! - [Troubleshooting](https://www.rerun.io/docs/getting-started/install-rerun#troubleshooting)
 use re_memory::AccountingAllocator;
 
 #[global_allocator]
@@ -27,6 +27,9 @@ fn main() -> std::process::ExitCode {
     } else {
         re_log::setup_logging();
     }
+
+    #[cfg(feature = "native_viewer")]
+    let _webview_runtime = rerun::external::re_viewer::WebViewRuntime::new();
 
     let build_info = re_build_info::build_info!();
 

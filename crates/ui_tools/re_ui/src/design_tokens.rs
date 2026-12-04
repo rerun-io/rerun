@@ -613,6 +613,7 @@ pub struct DesignTokens {
 const INTER_FONT_NAME: &str = "Inter-Variable";
 const JETBRAINS_MONO_FONT_NAME: &str = "JetBrainsMono-Variable";
 const BODY_TYPOGRAPHY_NAME: &str = "Body";
+const BODY_MEDIUM_TYPOGRAPHY_NAME: &str = "Body Medium";
 const SMALL_TYPOGRAPHY_NAME: &str = "Small";
 const HEADING_1_TYPOGRAPHY_NAME: &str = "Heading 1";
 const HEADING_2_TYPOGRAPHY_NAME: &str = "Heading 2";
@@ -897,6 +898,7 @@ impl DesignTokens {
         self.set_text_styles(style);
         self.set_spacing(style);
         self.set_colors(style);
+        self.set_table_and_grid_styles(style);
         self.check_contrast(&style.visuals);
 
         style.number_formatter = egui::style::NumberFormatter::new(format_with_decimals_in_range);
@@ -920,11 +922,16 @@ impl DesignTokens {
             std::sync::Arc::new(proportional_font),
         );
 
+        // At the same font size, JetBrains Mono looks larger than Inter, mostly because it is
+        // wider. Shrinking the font face here, rather than using a smaller monospace font size,
+        // also shrinks inline code that inherits its size from the surrounding text.
+        let mut monospace_font =
+            egui::FontData::from_static(include_bytes!("../data/JetBrainsMono-Variable.ttf"));
+        let body_size = self.typography.body.font_size;
+        monospace_font.tweak.scale = (body_size - 1.0) / body_size;
         font_definitions.font_data.insert(
             JETBRAINS_MONO_FONT_NAME.into(),
-            std::sync::Arc::new(egui::FontData::from_static(include_bytes!(
-                "../data/JetBrainsMono-Variable.ttf"
-            ))),
+            std::sync::Arc::new(monospace_font),
         );
         font_definitions
             .families
@@ -960,11 +967,9 @@ impl DesignTokens {
             egui::TextStyle::Button,
             egui::FontId::proportional(typography.body.font_size),
         );
-        // JetBrains Mono has a larger x-height than Inter,
-        // so at the same size monospace text looks larger than the text around it.
         egui_style.text_styles.insert(
             egui::TextStyle::Monospace,
-            egui::FontId::monospace(typography.body.font_size - 1.0),
+            egui::FontId::monospace(typography.body.font_size),
         );
 
         // Font size and rendered text height differ, so matching the font size here would make
@@ -1002,8 +1007,6 @@ impl DesignTokens {
         egui_style.spacing.menu_margin = self.view_padding().into();
         egui_style.spacing.menu_spacing = 1.0;
 
-        // Add stripes to grids and tables?
-        egui_style.visuals.striped = false;
         egui_style.visuals.indent_has_left_vline = false;
         // Rerun's own buttons are sized by the theme; this is what is left for the egui widgets
         // that still read it, such as checkboxes and collapsing headers.
@@ -1027,6 +1030,8 @@ impl DesignTokens {
         }
 
         egui_style.spacing.tooltip_width = 600.0;
+
+        egui_style.hover_highlight.delay = 0.0;
 
         egui_style.visuals.image_loading_spinners = false;
     }
@@ -1070,15 +1075,37 @@ impl DesignTokens {
         }
     }
 
+    fn set_table_and_grid_styles(&self, egui_style: &mut egui::Style) {
+        let table = egui::TableStyle {
+            striped: false,
+            stripe_fill: Some(self.faint_bg_color),
+            header_fill: self.table_header_bg_fill,
+            hovered_row_fill: Some(
+                self.table_interaction_row_selection_fill
+                    .gamma_multiply(0.5),
+            ),
+            selected_row_fill: Some(self.table_interaction_row_selection_fill),
+            cell_margin: egui::Margin::symmetric(4, 2),
+            ..Default::default()
+        };
+
+        let grid = egui::GridStyle {
+            striped: table.striped,
+            stripe_fill: table.stripe_fill,
+        };
+
+        egui_style.visuals.table = table;
+        egui_style.visuals.grid = grid;
+    }
+
     fn set_colors(&self, egui_style: &mut egui::Style) {
-        // For table zebra stripes.
         egui_style.visuals.faint_bg_color = self.faint_bg_color;
 
         // Used as the background of scroll bars and others things
         // that needs to look different from other interactive stuff..
         egui_style.visuals.extreme_bg_color = self.extreme_bg_color;
 
-        egui_style.visuals.code_bg_color = self.code_bg_color;
+        egui_style.visuals.code.bg_color = self.code_bg_color;
 
         egui_style.visuals.widgets.noninteractive.weak_bg_fill = self.panel_bg_color;
         egui_style.visuals.widgets.noninteractive.bg_fill = self.panel_bg_color;
@@ -1184,6 +1211,13 @@ impl DesignTokens {
             .variation("wght", self.typography.eyebrow.font_weight)
             .extra_letter_spacing(0.5)
             .color(self.text_strong)
+    }
+
+    /// Formats text in the "Body Medium" typography, body text with a heavier weight.
+    pub fn body_medium_text(&self, text: impl Into<String>) -> egui::RichText {
+        egui::RichText::new(text.into())
+            .size(self.typography.body_medium.font_size)
+            .variation("wght", self.typography.body_medium.font_weight)
     }
 
     /// Margin on all sides of views.
@@ -1299,7 +1333,8 @@ impl DesignTokens {
         24.0 // https://github.com/rerun-io/rerun/issues/5589
     }
 
-    pub fn section_header_top_padding(&self) -> f32 {
+    /// Space above a section header, outside its background.
+    pub fn section_header_top_margin(&self) -> f32 {
         4.0
     }
 
@@ -1501,7 +1536,7 @@ fn color_from_value(color_table: &ColorTable, color_alias: &ron::Value) -> anyho
 
     let mut color = if color.starts_with('#') {
         Color32::from_hex(color)
-            .map_err(|color_err| anyhow::anyhow!("Invalid hex color: {color_err:?}"))? // NOLINT: error doesn't implement Display
+            .map_err(|color_err| anyhow::anyhow!("Invalid hex color: {color_err:?}"))? // relint: allow(debug_formatted_error): `ecolor::ParseHexColorError` only implements `Debug`
     } else if color.starts_with('{') {
         let color = color
             .strip_prefix('{')
@@ -1659,6 +1694,10 @@ impl TryFrom<TypographyValue> for TypographyStyle {
 #[derive(Debug)]
 struct Typography {
     body: TypographyStyle,
+
+    /// Body text with a heavier weight, for emphasis within a list.
+    body_medium: TypographyStyle,
+
     small: TypographyStyle,
     heading_1: TypographyStyle,
     heading_2: TypographyStyle,
@@ -1679,6 +1718,7 @@ impl Typography {
 
         let typography = Self {
             body: load_style(BODY_TYPOGRAPHY_NAME)?,
+            body_medium: load_style(BODY_MEDIUM_TYPOGRAPHY_NAME)?,
             small: load_style(SMALL_TYPOGRAPHY_NAME)?,
             heading_1: load_style(HEADING_1_TYPOGRAPHY_NAME)?,
             heading_2: load_style(HEADING_2_TYPOGRAPHY_NAME)?,

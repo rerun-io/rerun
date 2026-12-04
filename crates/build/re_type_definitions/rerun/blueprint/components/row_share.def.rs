@@ -7,7 +7,6 @@
 #[python(array_aliases = "npt.ArrayLike")]
 #[rerun(scope = "blueprint")]
 #[rust(derive(Default))]
-#[rerun(state = "unstable")]
 pub struct RowShare {
     /// The layout share of a row in the container.
     pub share: rerun::encodings::Float32,

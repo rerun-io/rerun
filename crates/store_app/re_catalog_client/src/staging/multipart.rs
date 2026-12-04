@@ -19,7 +19,7 @@ const MAX_ATTEMPTS: u32 = 4;
 const MAX_PART_SIZE_BYTES: u64 = 64 * 1024 * 1024;
 
 /// Compatibility with grants from servers that do not advertise a part-count limit.
-// TODO(RR-6296): Remove this fallback once the oldest supported Hub version guarantees
+// TODO(RR-6296): Remove this fallback once the oldest supported Rerun DB version guarantees
 // `max_part_count` in every multipart grant; reject missing limits at that point.
 const LEGACY_MAX_PART_COUNT: u32 = 10_000;
 

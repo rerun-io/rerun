@@ -4,6 +4,7 @@
 
 #include "blueprint/encodings/column_type.hpp"
 #include "blueprint/encodings/component_column_selector.hpp"
+#include "blueprint/encodings/component_mapping_source.hpp"
 #include "blueprint/encodings/component_source_kind.hpp"
 #include "blueprint/encodings/filter_by_range.hpp"
 #include "blueprint/encodings/filter_is_not_null.hpp"

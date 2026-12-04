@@ -7,7 +7,6 @@
 #[rerun::rerun_type]
 #[docs(keywords = "2D, spatial, image, video, points, bounding boxes")]
 #[rerun(view_identifier = "2D")]
-#[rerun(state = "unstable")]
 pub struct Spatial2DView {
     /// Configuration for the background of the view.
     pub background: rerun::blueprint::archetypes::Background,
@@ -20,6 +19,9 @@ pub struct Spatial2DView {
 
     /// Configuration of spatial information shown in the view.
     pub spatial_information: rerun::blueprint::archetypes::SpatialInformation,
+
+    /// Configuration for the rulers along the edges of the view.
+    pub rulers: rerun::blueprint::archetypes::Rulers,
 
     /// Configures which range on each timeline is shown by this view (unless specified differently per entity).
     ///

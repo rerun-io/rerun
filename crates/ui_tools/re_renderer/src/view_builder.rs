@@ -25,6 +25,9 @@ pub enum ViewBuilderError {
 
     #[error(transparent)]
     Renderer(#[from] crate::RendererRegistrationError),
+
+    #[error("Invalid initial depth: {0}")]
+    InvalidInitialDepth(String),
 }
 
 /// The highest level rendering block in `re_renderer`.
@@ -38,6 +41,9 @@ pub struct ViewBuilder {
     screenshot_processor: Option<ScreenshotProcessor>,
     picking_processor: Option<PickingLayerProcessor>,
     depth_resolve_processor: DepthResolveProcessor,
+
+    /// If set, the depth buffer is initialized with a copy of this instead of being cleared.
+    initial_depth: Option<wgpu::Texture>,
 }
 
 /// Stable identity of a rendered view.
@@ -263,6 +269,12 @@ pub struct TargetConfiguration {
     /// This transform is applied to the projection matrix.
     pub viewport_transformation: RectTransform,
 
+    /// Flips the image along these axes when it is composited, and in screenshots.
+    ///
+    /// All render phases draw the image unflipped, so triangle winding and pixel sizes stay
+    /// the same. Picking rects address the unflipped image.
+    pub mirror: re_mirror::Mirror,
+
     /// How many pixels are there per point.
     ///
     /// I.e. the UI zoom factor.
@@ -295,6 +307,7 @@ impl Default for TargetConfiguration {
                 aspect_ratio: 1.0,
             },
             viewport_transformation: RectTransform::IDENTITY,
+            mirror: re_mirror::Mirror::NONE,
             pixels_per_point: 1.0,
             outline_config: None,
             blend_with_background: BlendWithBackground::No,
@@ -513,7 +526,7 @@ impl ViewBuilder {
                 format: Self::MAIN_TARGET_DEPTH_FORMAT,
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT
                     | if can_sample_main_depth {
-                        wgpu::TextureUsages::TEXTURE_BINDING
+                        wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST
                     } else {
                         wgpu::TextureUsages::empty()
                     },
@@ -705,6 +718,7 @@ impl ViewBuilder {
             screenshot_processor: Default::default(),
             picking_processor,
             depth_resolve_processor,
+            initial_depth: None,
         };
 
         view_builder.queue_draw(
@@ -718,6 +732,7 @@ impl ViewBuilder {
                     .map(|p| p.final_voronoi_texture()),
                 config.outline_config.as_ref(),
                 config.blend_with_background,
+                config.mirror,
             )?,
         )?;
 
@@ -731,6 +746,42 @@ impl ViewBuilder {
     /// Resolution in pixels as configured on view builder creation.
     pub fn resolution_in_pixel(&self) -> [u32; 2] {
         self.setup.resolution_in_pixel
+    }
+
+    /// Initializes the depth buffer with a copy of `depth` when drawing, instead of clearing it.
+    ///
+    /// This lets primitives drawn by `re_renderer` be occluded by geometry drawn by another
+    /// renderer, e.g. when embedding `re_renderer` in a game engine.
+    ///
+    /// `depth` must have [`wgpu::TextureUsages::COPY_SRC`] usage, the same format
+    /// ([`Self::MAIN_TARGET_DEPTH_FORMAT`]), size and sample count as this view's depth buffer,
+    /// and use the same reverse-z convention (`0.0` is far).
+    /// With MSAA enabled, the device must support copying into a multisampled depth texture.
+    pub fn set_initial_depth(&mut self, depth: &wgpu::Texture) -> Result<(), ViewBuilderError> {
+        let desc = &self.setup.depth_buffer.creation_desc;
+        if !desc.usage.contains(wgpu::TextureUsages::COPY_DST) {
+            return Err(ViewBuilderError::InvalidInitialDepth(
+                "this device cannot copy into a multisampled depth buffer; disable MSAA".to_owned(),
+            ));
+        }
+        if depth.format() != desc.format
+            || depth.size() != desc.size
+            || depth.sample_count() != desc.sample_count
+            || !depth.usage().contains(wgpu::TextureUsages::COPY_SRC)
+        {
+            return Err(ViewBuilderError::InvalidInitialDepth(format!(
+                "expected format {:?}, size {:?}, sample count {} and COPY_SRC usage, got {:?}, {:?}, {} and {:?}",
+                desc.format,
+                desc.size,
+                desc.sample_count,
+                depth.format(),
+                depth.size(),
+                depth.sample_count(),
+                depth.usage(),
+            )));
+        }
+        self.initial_depth = Some(depth.clone());
+        Ok(())
     }
 
     pub fn queue_draw(
@@ -775,6 +826,14 @@ impl ViewBuilder {
                 label: Some(setup.name.clone().get()),
             });
 
+        if let Some(initial_depth) = &self.initial_depth {
+            encoder.copy_texture_to_texture(
+                initial_depth.as_image_copy(),
+                setup.depth_buffer.texture.as_image_copy(),
+                setup.depth_buffer.creation_desc.size,
+            );
+        }
+
         {
             re_tracing::profile_scope!("main target pass");
 
@@ -806,7 +865,11 @@ impl ViewBuilder {
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &setup.depth_buffer.default_view,
                     depth_ops: Some(wgpu::Operations {
-                        load: Self::DEFAULT_DEPTH_CLEAR,
+                        load: if self.initial_depth.is_some() {
+                            wgpu::LoadOp::Load
+                        } else {
+                            Self::DEFAULT_DEPTH_CLEAR
+                        },
                         store: if reads_mainphase_depth_buffer {
                             wgpu::StoreOp::Store
                         } else {
@@ -1036,5 +1099,152 @@ impl ViewBuilder {
                 }],
             },
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Color32, PointCloudBuilder, Size};
+
+    const SIZE: u32 = 64;
+
+    /// Fills a depth texture with `initial_depth`, uses it as initial depth for drawing a red
+    /// point in the middle of the view, and returns the resulting color in the middle.
+    fn center_color_after_drawing_point(initial_depth: f32) -> [u8; 4] {
+        let mut ctx = RenderContext::new_test();
+        let texture = |format, sample_count, usage| {
+            ctx.device.create_texture(&wgpu::TextureDescriptor {
+                label: None,
+                size: wgpu::Extent3d {
+                    width: SIZE,
+                    height: SIZE,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count,
+                dimension: wgpu::TextureDimension::D2,
+                format,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT | usage,
+                view_formats: &[],
+            })
+        };
+        let depth_texture = texture(
+            ViewBuilder::MAIN_TARGET_DEPTH_FORMAT,
+            ctx.render_config().msaa_mode.sample_count(),
+            wgpu::TextureUsages::COPY_SRC,
+        );
+        let output_texture = texture(ctx.output_format_color(), 1, wgpu::TextureUsages::COPY_SRC);
+        // `SIZE * 4` bytes per row is a multiple of `COPY_BYTES_PER_ROW_ALIGNMENT`.
+        let readback_buffer = ctx.device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size: (SIZE * SIZE * 4) as u64,
+            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+
+        ctx.execute_test_frame(|ctx| {
+            let mut encoder = ctx.device.create_command_encoder(&Default::default());
+            // Stand-in for another renderer filling the depth buffer.
+            encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: None,
+                color_attachments: &[],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &depth_texture.create_view(&Default::default()),
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(initial_depth),
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+
+            let mut view_builder = ViewBuilder::new(
+                ctx,
+                TargetConfiguration {
+                    resolution_in_pixel: [SIZE, SIZE],
+                    ..Default::default()
+                },
+                ViewBuilderId::new(0),
+            )
+            .expect("Failed to create view builder");
+            view_builder
+                .set_initial_depth(&depth_texture)
+                .expect("Failed to set initial depth");
+            let mut points = PointCloudBuilder::new(ctx);
+            points.batch("point").add_points_slow(
+                &[glam::vec3(0.0, 0.0, -5.0)],
+                &[Size::new_scene_units(1.0)],
+                &[Color32::RED],
+                &[],
+            );
+            view_builder
+                .queue_draw(
+                    ctx,
+                    points.into_draw_data().expect("Failed to build points"),
+                )
+                .expect("Failed to queue points");
+            let draw_commands = view_builder.draw(ctx, Rgba::BLACK).expect("Failed to draw");
+
+            let mut composite_encoder = ctx.device.create_command_encoder(&Default::default());
+            {
+                let mut pass = composite_encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: None,
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &output_texture.create_view(&Default::default()),
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    depth_stencil_attachment: None,
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                });
+                view_builder.composite(ctx, &mut pass);
+            }
+            composite_encoder.copy_texture_to_buffer(
+                output_texture.as_image_copy(),
+                wgpu::TexelCopyBufferInfo {
+                    buffer: &readback_buffer,
+                    layout: wgpu::TexelCopyBufferLayout {
+                        offset: 0,
+                        bytes_per_row: Some(SIZE * 4),
+                        rows_per_image: None,
+                    },
+                },
+                output_texture.size(),
+            );
+            [encoder.finish(), draw_commands, composite_encoder.finish()]
+        });
+
+        readback_buffer
+            .slice(..)
+            .map_async(wgpu::MapMode::Read, |_| {});
+        ctx.device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .expect("Failed to wait for readback");
+        let color: Vec<[u8; 4]> = bytemuck::pod_collect_to_vec(
+            &readback_buffer
+                .slice(..)
+                .get_mapped_range()
+                .expect("Failed to map readback buffer"),
+        );
+        color[(SIZE / 2 * SIZE + SIZE / 2) as usize]
+    }
+
+    #[test]
+    fn initial_depth_occludes() {
+        // Reverse-z: 0.0 is infinitely far away, 1.0 is the near plane.
+        let [r, _, _, _] = center_color_after_drawing_point(0.0);
+        assert!(r > 100, "point should be visible in front of far depth");
+        let [r, _, _, _] = center_color_after_drawing_point(1.0);
+        assert_eq!(r, 0, "point should be occluded by near depth");
     }
 }

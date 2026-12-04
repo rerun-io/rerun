@@ -185,7 +185,7 @@ The pull request description lists the follow-up steps.
 For `rc` and `final` releases it also creates a **draft** [GitHub release](https://github.com/rerun-io/rerun/releases) (in the `tag-release` job) and attaches a comment to the release PR pointing at it.
 The draft's description is pre-filled with the standard preamble (what Rerun is, plus install instructions) and the release's section of `CHANGELOG.md`.
 
-Once the `Release` workflow has finished successfully and you've sanity-checked the artifacts, check the draft's description, add a header video or picture, then click `Publish release`.
+Once the `Release` workflow has finished successfully and you've sanity-checked the artifacts, check the draft's description, then click `Publish release`.
 Publishing the release triggers the [`GitHub Release` workflow](https://github.com/rerun-io/rerun/actions/workflows/on_gh_release.yml), which syncs the binary assets from `build.rerun.io` onto the published GitHub release.
 **Make sure that workflow also finishes successfully** so the release ends up with all of its assets attached.
 
@@ -195,7 +195,7 @@ For a final release, the same workflow also does the post-release chores:
 - Waits for the website to redeploy, then runs [`scripts/ci/verify_release.py`](./scripts/ci/verify_release.py), which fails the job if anything is missing and writes its summary to the workflow run.
   It checks PyPI, npm, crates.io and conda-forge, the GitHub release, rerun.io/docs, rerun.io/viewer, app.rerun.io, the web viewer embedded by `rerun-io/landing`, `docs-latest`, and the gradio-rerun-viewer release.
   conda-forge often lags behind by hours, so a missing conda-forge version is only a warning.
-  The same goes for `rerun-io/landing`: Dependabot opens its `@rerun-io/web-viewer` bump PR within a day, and it merges itself once its CI is green.
+  The same goes for `rerun-io/landing` until the release captain's `@rerun-io/web-viewer` bump PR merges there.
 
 Follow up on anything the check reports as failed.
 The `#ship-room` Slack announcement is done by the release captain, or the release agent via the `oss-release` skill.

@@ -2,12 +2,12 @@ use std::collections::BTreeMap;
 use std::fmt::Debug;
 use std::pin::Pin;
 use std::sync::{Arc, atomic::AtomicBool};
-use std::task::{Context, Poll};
+use std::task::{Context, Poll, ready};
 
 use crate::DataframeClientAPI;
 use crate::dataframe_query_common::{
-    IndexValuesMap, PlanSummary, group_chunk_infos_by_segment_id, schema_with_array_datatypes,
-    segment_belongs_to_partition,
+    ChunkSegments, IndexValuesMap, PlanSummary, group_chunk_infos_by_segment_id,
+    schema_with_array_datatypes, segment_belongs_to_partition,
 };
 use arrow::array::{Array, RecordBatch, RecordBatchOptions, StringArray};
 use arrow::datatypes::{DataType, Field, Schema, SchemaRef};
@@ -23,6 +23,7 @@ use datafusion::physical_plan::metrics::MetricsSet;
 
 use crate::analytics::build_metrics_set_for_explain;
 use datafusion::physical_plan::{DisplayAs, DisplayFormatType, ExecutionPlan, PlanProperties};
+use futures_util::future::BoxFuture;
 use futures_util::{Stream, StreamExt as _};
 use re_dataframe::external::re_chunk_store::ChunkStore;
 use re_dataframe::utils::align_record_batch_to_schema;
@@ -33,7 +34,6 @@ use re_log_types::{StoreId, StoreKind};
 use re_protos::cloud::v1alpha1::FetchChunksRequest;
 use re_protos::cloud::v1alpha1::ext::ScanSegmentTableDataframe;
 use re_types_core::SegmentId;
-use tokio::runtime::Handle;
 use tonic::IntoRequest as _;
 
 #[derive(Debug)]
@@ -65,11 +65,22 @@ pub(crate) struct SegmentStreamExec<T: DataframeClientAPI> {
     snapshot_sent: Arc<AtomicBool>,
 }
 
+enum SegmentState {
+    Idle,
+    Fetching(BoxFuture<'static, ApiResult<(SegmentId, ChunkStoreHandle)>>),
+    Reading {
+        segment_id: SegmentId,
+        query: Box<QueryHandle<StorageEngine>>,
+    },
+}
+
 pub struct DataframeSegmentStream<T: DataframeClientAPI> {
     projected_schema: SchemaRef,
     client: T,
-    chunk_infos: Vec<RecordBatch>,
-    current_query: Option<(SegmentId, QueryHandle<StorageEngine>)>,
+
+    /// The chunks to fetch for each segment.
+    chunk_info: Arc<BTreeMap<SegmentId, Vec<RecordBatch>>>,
+    state: SegmentState,
     query_expression: QueryExpression,
     remaining_segment_ids: Vec<SegmentId>,
 
@@ -84,23 +95,34 @@ pub struct DataframeSegmentStream<T: DataframeClientAPI> {
 }
 
 impl<T: DataframeClientAPI> DataframeSegmentStream<T> {
-    /// The server this stream is querying.
-    fn origin(&self) -> &re_uri::Origin {
-        self.client.origin()
-    }
+    async fn fetch_segment(
+        mut client: T,
+        chunk_info: Arc<BTreeMap<SegmentId, Vec<RecordBatch>>>,
+        segment_id: SegmentId,
+        pending_analytics: crate::PendingQueryAnalytics,
+    ) -> ApiResult<(SegmentId, ChunkStoreHandle)> {
+        let origin = client.origin().clone();
+        let request_batches = chunk_info
+            .get(&segment_id)
+            .map(Vec::as_slice)
+            .unwrap_or_default();
 
-    async fn get_chunk_store_for_single_rerun_segment(
-        &mut self,
-        segment_id: &str,
-    ) -> ApiResult<ChunkStoreHandle> {
-        let origin = self.origin().clone();
-        let chunk_infos = self.chunk_infos.iter().map(Into::into).collect::<Vec<_>>();
+        let mut chunk_segments = ChunkSegments::default();
+        let mut chunk_infos = Vec::with_capacity(request_batches.len());
+        for batch in request_batches {
+            let rows_to_fetch = chunk_segments.add_batch(batch).map_err(|err| {
+                ApiError::internal_with_source(&origin, None, err, "reading the chunks to fetch")
+            })?;
+            if rows_to_fetch.num_rows() > 0 {
+                chunk_infos.push((&rows_to_fetch).into());
+            }
+        }
+
         let fetch_chunks_request = FetchChunksRequest { chunk_infos };
 
         let mut req = fetch_chunks_request.into_request();
         req.set_timeout(re_redap_client::FETCH_CHUNKS_DEADLINE);
-        let response = self
-            .client
+        let response = client
             .fetch_chunks(req)
             .await
             .map_err(|err| ApiError::tonic(&origin, err, "fetch_chunks"))?;
@@ -114,47 +136,26 @@ impl<T: DataframeClientAPI> DataframeSegmentStream<T> {
         // Then we need to fully decode these chunks, i.e. both the transport layer (Protobuf)
         // and the app layer (Arrow).
         let decode_us = Arc::new(std::sync::atomic::AtomicU64::new(0));
-        let mut chunk_stream = re_redap_client::fetch_chunks_response_to_chunk_and_segment_id(
+        let mut chunk_stream = re_redap_client::fetch_chunks_response_to_chunks(
             response_stream,
+            re_redap_client::FetchedPayloads::Shared,
             Some(Arc::clone(&decode_us)),
         );
 
         // Note: using segment id as the store id, shouldn't really
         // matter since this is just a temporary store.
-        let application_id = re_log_types::ApplicationId::new_or_unknown(segment_id);
+        let application_id = re_log_types::ApplicationId::new_or_unknown(segment_id.as_str());
         let store_id = StoreId::random(StoreKind::Recording, application_id);
         let store = ChunkStore::new_handle(store_id, Default::default());
 
-        while let Some(chunks_and_segment_ids) = chunk_stream.next().await {
-            let chunks_and_segment_ids = chunks_and_segment_ids?;
+        while let Some(chunks) = chunk_stream.next().await {
+            let chunks = chunks?;
 
-            let _span = tracing::trace_span!(
-                "fetch_chunks::batch_insert",
-                num_chunks = chunks_and_segment_ids.len()
-            )
-            .entered();
+            let _span =
+                tracing::trace_span!("fetch_chunks::batch_insert", num_chunks = chunks.len())
+                    .entered();
 
-            for chunk_and_segment_id in chunks_and_segment_ids {
-                let (chunk, received_segment_id) = chunk_and_segment_id;
-
-                let received_segment_id = received_segment_id.ok_or_else(|| {
-                    ApiError::deserialization(
-                        &origin,
-                        None,
-                        "server returned chunk without a segment id in fetch_chunks response",
-                    )
-                })?;
-                if received_segment_id.as_ref() != segment_id {
-                    return Err(ApiError::deserialization(
-                        &origin,
-                        None,
-                        format!(
-                            "server returned chunk for unexpected segment id `{received_segment_id}` \
-                             while fetching chunks for `{segment_id}`"
-                        ),
-                    ));
-                }
-
+            for (chunk, _segment_id) in chunk_segments.attribute(chunks) {
                 store
                     .write()
                     .insert_chunk(&Arc::new(chunk))
@@ -169,12 +170,12 @@ impl<T: DataframeClientAPI> DataframeSegmentStream<T> {
             }
         }
 
-        self.pending_analytics.metrics().decode_time_us.fetch_add(
+        pending_analytics.metrics().decode_time_us.fetch_add(
             decode_us.load(std::sync::atomic::Ordering::Relaxed),
             std::sync::atomic::Ordering::Relaxed,
         );
 
-        Ok(store)
+        Ok((segment_id, store))
     }
 }
 
@@ -220,46 +221,50 @@ impl<T: DataframeClientAPI> Stream for DataframeSegmentStream<T> {
     type Item = Result<RecordBatch, DataFusionError>;
 
     #[tracing::instrument(level = "info", skip_all)]
-    fn poll_next(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+    fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
         let this = self.get_mut();
-        let origin = this.origin().clone();
 
         loop {
-            if this.remaining_segment_ids.is_empty() && this.current_query.is_none() {
-                this.maybe_emit_snapshot();
-                return Poll::Ready(None);
-            }
-
-            while this.current_query.is_none() {
-                let Some(segment_id) = this.remaining_segment_ids.pop() else {
-                    this.maybe_emit_snapshot();
-                    return Poll::Ready(None);
-                };
-
-                let runtime = Handle::current();
-                let store = runtime
-                    .block_on(this.get_chunk_store_for_single_rerun_segment(segment_id.as_str()))
-                    .map_err(|err| err.into_df_error())?;
-
-                let query_engine = QueryEngine::new(store.clone(), QueryCache::new_handle(store));
-
-                let query = query_engine.query(this.query_expression.clone());
-
-                if query.num_rows() > 0 {
-                    this.current_query = Some((segment_id, query));
+            match &mut this.state {
+                SegmentState::Idle => {
+                    let Some(segment_id) = this.remaining_segment_ids.pop() else {
+                        this.maybe_emit_snapshot();
+                        return Poll::Ready(None);
+                    };
+                    this.state = SegmentState::Fetching(Box::pin(Self::fetch_segment(
+                        this.client.clone(),
+                        Arc::clone(&this.chunk_info),
+                        segment_id,
+                        this.pending_analytics.clone(),
+                    )));
                 }
-            }
 
-            let (segment_id, query) = this
-                .current_query
-                .as_mut()
-                .expect("current_query should be Some");
+                SegmentState::Fetching(fetch) => {
+                    let result = ready!(fetch.as_mut().poll(cx));
+                    this.state = SegmentState::Idle;
+                    let (segment_id, store) = result.map_err(|err| err.into_df_error())?;
+                    let engine = QueryEngine::new(store.clone(), QueryCache::new_handle(store));
+                    let query = engine.query(this.query_expression.clone());
+                    if query.num_rows() > 0 {
+                        this.state = SegmentState::Reading {
+                            segment_id,
+                            query: Box::new(query),
+                        };
+                    }
+                }
 
-            // If the following returns none, we have exhausted that rerun segment id
-            match create_next_row(&origin, query, segment_id, &this.projected_schema)
-                .map_err(|err| err.into_df_error())?
-            {
-                Some(rb) => {
+                SegmentState::Reading { segment_id, query } => {
+                    let Some(rb) = create_next_row(
+                        this.client.origin(),
+                        query,
+                        segment_id,
+                        &this.projected_schema,
+                    )
+                    .map_err(|err| err.into_df_error())?
+                    else {
+                        this.state = SegmentState::Idle;
+                        continue;
+                    };
                     // Payload delivered to the consumer — post-query,
                     // post-client-filter. Mirrors the native path.
                     let metrics = this.pending_analytics.metrics();
@@ -272,7 +277,6 @@ impl<T: DataframeClientAPI> Stream for DataframeSegmentStream<T> {
                     );
                     return Poll::Ready(Some(Ok(rb)));
                 }
-                None => this.current_query = None,
             }
         }
     }
@@ -489,21 +493,14 @@ impl<T: DataframeClientAPI> ExecutionPlan for SegmentStreamExec<T> {
 
         let client = self.client.clone();
 
-        let chunk_infos: Vec<RecordBatch> = remaining_segment_ids
-            .iter()
-            .filter_map(|sid| self.chunk_info.get(sid))
-            .flatten()
-            .cloned()
-            .collect();
-
         let query_expression = self.query_expression.clone();
 
         let stream = DataframeSegmentStream {
             projected_schema: self.projected_schema.clone(),
             client,
-            chunk_infos,
+            chunk_info: Arc::clone(&self.chunk_info),
             remaining_segment_ids,
-            current_query: None,
+            state: SegmentState::Idle,
             query_expression,
             pending_analytics: self.pending_analytics.clone(),
             captured_collectors: self.captured_collectors.clone(),
@@ -548,5 +545,86 @@ impl<T: DataframeClientAPI> DisplayAs for SegmentStreamExec<T> {
                 )
             }
         }
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+    use crate::pipeline::{
+        FetchBehavior, MockFetchClient, chunk_info_batch, scalar_chunk, segment_id_only_schema,
+        test_pending_analytics,
+    };
+
+    #[derive(Default)]
+    struct FetchWake(AtomicBool);
+
+    impl std::task::Wake for FetchWake {
+        fn wake(self: Arc<Self>) {
+            self.0.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+
+    #[tokio::test]
+    async fn pending_segment_fetch_resumes_without_refetching() {
+        let (release, gate) = futures::channel::oneshot::channel();
+        let segment = "segment-a";
+        let chunk = scalar_chunk(segment, 0, "frame", Some(1), 42);
+        let client = MockFetchClient::new([FetchBehavior::Gated {
+            gate,
+            chunks: vec![(chunk, segment.to_owned())],
+        }]);
+        let plan = SegmentStreamExec::try_new(
+            &segment_id_only_schema(),
+            None,
+            None,
+            1,
+            Some(chunk_info_batch(
+                segment,
+                Some("frame"),
+                &[Some(1)],
+                &[false],
+                &[Some(128)],
+            )),
+            false,
+            QueryExpression {
+                filtered_index: Some(re_dataframe::TimelineName::try_new("frame").unwrap()),
+                ..Default::default()
+            },
+            None,
+            client.clone(),
+            None,
+            test_pending_analytics(),
+            Vec::new(),
+        )
+        .unwrap();
+        let mut stream = plan.execute(0, Arc::new(TaskContext::default())).unwrap();
+
+        assert!(futures::poll!(stream.next()).is_pending());
+        assert_eq!(client.call_count(), 1);
+        let wake = Arc::new(FetchWake::default());
+        let waker = Arc::clone(&wake).into();
+        assert!(
+            stream
+                .as_mut()
+                .poll_next(&mut Context::from_waker(&waker))
+                .is_pending()
+        );
+        assert!(!wake.0.load(std::sync::atomic::Ordering::Relaxed));
+        release.send(()).unwrap();
+        assert!(wake.0.load(std::sync::atomic::Ordering::Relaxed));
+
+        let row = stream.next().await.unwrap().unwrap();
+        assert_eq!(row.num_rows(), 1);
+        assert_eq!(
+            row.column(0)
+                .as_any()
+                .downcast_ref::<StringArray>()
+                .unwrap()
+                .value(0),
+            segment
+        );
+        assert!(stream.next().await.is_none());
+        assert_eq!(client.call_count(), 1);
     }
 }

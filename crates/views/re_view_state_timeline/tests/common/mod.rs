@@ -27,12 +27,12 @@ pub fn map_source_to_state_with_selector(
 ) -> Visualizer {
     let source_component = source_component.into();
     Visualizer::new(StateVisualizer::identifier().as_str()).with_mappings([
-        VisualizerComponentMapping {
-            target: STATE_TARGET.into(),
-            source_kind: ComponentSourceKind::SourceComponent,
-            source_component: Some(source_component.as_str().into()),
-            selector: selector.map(Into::into),
-        }
+        VisualizerComponentMapping::new(
+            STATE_TARGET,
+            ComponentSourceKind::SourceComponent,
+            Some(source_component.as_str()),
+            selector,
+        )
         .into(),
     ])
 }

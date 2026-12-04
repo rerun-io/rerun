@@ -40,8 +40,8 @@ impl McpStartupFailure {
     /// A notice to show instead of this failure, if codex-acp did not start our server because
     /// the user's Codex config defines one with the same name, which Codex runs instead.
     ///
-    /// For `rerun` that is usually `rerun viewer-mcp` from PATH, which still works
-    /// but might be using a different version of `rerun`.
+    /// That server was not started for this host, so nothing ties it to this viewer: it may be
+    /// another version of `rerun`, and it connects to whichever viewer the agent names.
     pub fn replaced_by_agent_config_note(&self) -> Option<String> {
         let Self {
             server_name, error, ..
@@ -50,7 +50,8 @@ impl McpStartupFailure {
             .contains("the Codex config already defines an MCP server with this name")
             .then(|| {
                 format!(
-                    "Codex uses the `{server_name}` MCP server from `[mcp_servers.{server_name}]` in your Codex config instead of the one Rerun provides."
+                    "Codex uses the `{server_name}` MCP server from `[mcp_servers.{server_name}]` in your Codex config instead of the one Rerun provides, \
+                     so the agent may accidentally drive another viewer than this one. Remove or rename that entry to fix this."
                 )
             })
     }

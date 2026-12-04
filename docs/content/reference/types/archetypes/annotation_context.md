@@ -6,13 +6,25 @@ title: "AnnotationContext"
 ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
 The annotation context provides additional information on how to display entities.
 
-Entities can use [`components.ClassId`](https://rerun.io/docs/reference/types/components/class_id)s and [`components.KeypointId`](https://rerun.io/docs/reference/types/components/keypoint_id)s to provide annotations, and
-the labels and colors will be looked up in the appropriate
-annotation context. We use the *first* annotation context we find in the
-path-hierarchy when searching up through the ancestors of a given entity
-path.
+An annotation context associates class IDs with labels and colors
+that can be reused across entities.
+Entities refer to a class with [`components.ClassId`](https://rerun.io/docs/reference/types/components/class_id)s,
+and to keypoints within that class with [`components.KeypointId`](https://rerun.io/docs/reference/types/components/keypoint_id)s.
+Log it on an entity or an ancestor of the entities that use it.
+Each entity uses the nearest annotation context in its entity path hierarchy,
+including its own path.
+Annotation contexts are typically logged as static data, but can also change over time.
 
-See also [`encodings.ClassDescription`](https://rerun.io/docs/reference/types/encodings/class_description).
+Each [`encodings.ClassDescription`](https://rerun.io/docs/reference/types/encodings/class_description) can also define keypoint labels,
+colors, and connections.
+Keypoints are supported for 2D and 3D points.
+Keypoint properties override the corresponding class properties.
+
+For fields that support annotation context, the Viewer uses recorded values when available.
+Otherwise it uses the annotation context when class IDs or keypoint IDs are present.
+You can explicitly select annotation context as a visualizer component source.
+When selected explicitly, recorded values for that field are ignored.
+If the context does not define a value, the Viewer uses the view default or visualizer fallback.
 
 ## Fields
 ### Required
@@ -27,10 +39,14 @@ See also [`encodings.ClassDescription`](https://rerun.io/docs/reference/types/en
 
 ## API reference links
  * 🌊 [C++ API docs for `AnnotationContext`](https://ref.rerun.io/docs/cpp/stable/structrerun_1_1archetypes_1_1AnnotationContext.html)
- * 🐍 [Python API docs for `AnnotationContext`](https://ref.rerun.io/docs/python/stable/common/archetypes#rerun.archetypes.AnnotationContext)
+ * 🐍 [Python API docs for `AnnotationContext`](https://ref.rerun.io/docs/python/stable/archetypes#rerun.archetypes.AnnotationContext)
  * 🦀 [Rust API docs for `AnnotationContext`](https://docs.rs/rerun/latest/rerun/archetypes/struct.AnnotationContext.html)
 
 ## Examples
+
+### Classes and keypoints
+
+snippet: tutorials/annotation_context
 
 ### Rectangles
 

@@ -18,9 +18,13 @@ sample_5_path = (
 
 temp_dir = tempfile.TemporaryDirectory()
 storage_dir = Path(temp_dir.name)
-server = rr.server.Server(datasets={"sample_dataset": sample_5_path})
+server = rr.server.Server(
+    temporary=True, datasets={"sample_dataset": sample_5_path}
+)
 CATALOG_URL = server.url()
 client = rr.catalog.CatalogClient(CATALOG_URL)
+# On Rerun DB, connect to your deployment instead:
+# client = rr.catalog.CatalogClient("rerun://api.<stack>.cloud.rerun.io")
 dataset = client.get_dataset(name="sample_dataset")
 # endregion: setup
 
@@ -49,7 +53,7 @@ schema = pa.schema([
 ])
 
 # A local server can optionally store the table in a specific directory.
-# Omit the url argument when using Rerun Hub.
+# Omit the url argument when using Rerun DB.
 local_table_storage_url = (storage_dir / "catalog_storage").as_uri()
 
 summary = client.create_table(

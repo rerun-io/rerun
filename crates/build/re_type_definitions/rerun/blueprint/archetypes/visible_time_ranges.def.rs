@@ -14,7 +14,6 @@
 #[python(aliases = "encodings.VisibleTimeRangeLike | Sequence[encodings.VisibleTimeRangeLike]")]
 #[rerun(scope = "blueprint")]
 #[rust(derive(Default))]
-#[rerun(state = "unstable")]
 pub struct VisibleTimeRanges {
     /// The time ranges to show for each timeline unless specified otherwise on a per-entity basis.
     ///

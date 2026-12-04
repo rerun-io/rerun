@@ -50,7 +50,9 @@ pub use self::index::{
 };
 pub use self::instance::Instance;
 pub use self::path::*;
-pub use self::store_id::{RecordingId, StoreId, StoreKind};
+pub use self::store_id::{
+    InvalidStoreKindError, RecordingId, StoreId, StoreIdParseError, StoreKind,
+};
 pub use self::vec_deque_ext::{VecDequeInsertionExt, VecDequeRemovalExt, VecDequeSortingExt};
 
 pub mod external {
@@ -71,7 +73,7 @@ macro_rules! impl_into_enum {
 
 // ----------------------------------------------------------------------------
 
-/// Either the user-chosen name of a table, or an id that is created by the catalog server.
+/// Either the user-chosen name of a table, or an id that is created by the Rerun DB server.
 #[derive(
     Debug,
     Clone,

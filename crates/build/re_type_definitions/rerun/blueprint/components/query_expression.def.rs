@@ -17,7 +17,6 @@
 #[rerun(scope = "blueprint")]
 #[rust(derive(Default, PartialEq, Eq, PartialOrd, Ord))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct QueryExpression {
     pub filter: rerun::encodings::Utf8,
 }

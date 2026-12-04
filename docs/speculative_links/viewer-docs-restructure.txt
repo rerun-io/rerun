@@ -1,0 +1,2 @@
+# The Viewer docs restructure moves pages into `viewer/inspect-recordings/` and `viewer/browse-datasets/`; their new URLs go live with the next docs release.
+^https://(www\.)?rerun\.io/docs/viewer/(inspect-recordings|browse-datasets)(/|#|$)

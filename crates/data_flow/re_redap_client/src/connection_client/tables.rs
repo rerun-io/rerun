@@ -32,10 +32,7 @@ where
         let (inner, trace_id) = TonicResponseExt::into_inner_and_trace_id(
             self.inner()
                 .read_table_entry(
-                    tonic::Request::new(ReadTableEntryRequest {
-                        id: Some(entry_id.into()),
-                    })
-                    .with_entry_id(entry_id),
+                    tonic::Request::new(ReadTableEntryRequest::default()).with_entry_id(entry_id),
                 )
                 .await
                 .map_err(|err| ApiError::tonic(&self.origin, err, "/ReadTableEntry"))?,
@@ -61,13 +58,16 @@ where
     ) -> ApiResult<TableEntry> {
         let (inner, trace_id) = TonicResponseExt::into_inner_and_trace_id(
             self.inner()
-                .update_table_entry(tonic::Request::new(
-                    UpdateTableEntryRequest {
-                        id: entry_id,
-                        table_details,
-                    }
-                    .into(),
-                ))
+                .update_table_entry(
+                    tonic::Request::new(
+                        UpdateTableEntryRequest {
+                            id: entry_id,
+                            table_details,
+                        }
+                        .into(),
+                    )
+                    .with_entry_id(entry_id),
+                )
                 .await
                 .map_err(|err| ApiError::tonic(&self.origin, err, "/UpdateTableEntry"))?,
         );
@@ -126,9 +126,9 @@ where
         Ok(self
             .find_entries(re_protos::cloud::v1alpha1::EntryFilter {
                 // Pass both `entry_kind` (deprecated) and `entry_kinds`
-                // to be compatible with old Hub versions.
+                // to be compatible with old Rerun DB versions.
                 // Drop `entry_kind` when no customer has a 0.14 deployment
-                // or older of Rerun Hub.
+                // or older of Rerun DB.
                 entry_kind: Some(EntryKind::Table.into()),
                 entry_kinds: vec![EntryKind::Table.into()],
                 ..Default::default()

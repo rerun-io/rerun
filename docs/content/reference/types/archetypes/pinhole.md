@@ -30,12 +30,13 @@ directly without needing a [`archetypes.CoordinateFrame`](https://rerun.io/docs/
 ## Can be shown in
 * [Spatial2DView](../views/spatial2d_view.md)
 * [Spatial3DView](../views/spatial3d_view.md)
+* [TransformsView](../views/transforms_view.md)
 * [DataframeView](../views/dataframe_view.md)
 * [RawDataView](../views/raw_data_view.md)
 
 ## API reference links
  * 🌊 [C++ API docs for `Pinhole`](https://ref.rerun.io/docs/cpp/stable/structrerun_1_1archetypes_1_1Pinhole.html)
- * 🐍 [Python API docs for `Pinhole`](https://ref.rerun.io/docs/python/stable/common/archetypes#rerun.archetypes.Pinhole)
+ * 🐍 [Python API docs for `Pinhole`](https://ref.rerun.io/docs/python/stable/archetypes#rerun.archetypes.Pinhole)
  * 🦀 [Rust API docs for `Pinhole`](https://docs.rs/rerun/latest/rerun/archetypes/struct.Pinhole.html)
 
 ## Examples

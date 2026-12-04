@@ -1,11 +1,10 @@
 ---
 title: Embed Rerun in notebooks
-order: 0
+order: 300
 description: How to embed Rerun in notebooks like Jupyter, Colab, or marimo
 ---
 
-Rerun can embed the Rerun Viewer directly within IPython-style notebooks.
-This makes it easy to iterate on API calls as well as to share data with others.
+This page shows how to embed the Rerun Viewer in IPython-style notebooks, stream data to it, and react to its events from Python.
 
 Rerun has been tested with:
 
@@ -27,7 +26,7 @@ This installs both [rerun-sdk](https://pypi.org/project/rerun-sdk/) and [rerun-n
 When using the Rerun logging APIs, by default, the logged messages are buffered in-memory until
 you send them to a sink such as via `rr.connect_grpc()` or `rr.save()`.
 
-When using Rerun in a notebook, rather than using the other sinks, you have the option to use [`rr.notebook_show()`](https://ref.rerun.io/docs/python/stable/common/initialization_functions/#rerun.notebook_show). This method embeds the [web viewer](./embed-web.md) using the IPython `display` mechanism in the cell output, and sends the current recording data to it.
+When using Rerun in a notebook, rather than using the other sinks, you have the option to use [`rr.notebook_show()`](https://ref.rerun.io/docs/python/stable/common/initialization_functions/#rerun.notebook_show). This method embeds the [web viewer](embed-web.md) using the IPython `display` mechanism in the cell output, and sends the current recording data to it.
 
 Once the viewer is open, any subsequent `rr.log()` calls will send their data directly to the viewer,
 without any intermediate buffering.
@@ -61,9 +60,10 @@ rr.notebook_show()
 
 This is similar to calling `rr.connect_grpc()` or `rr.serve_grpc()` in that it configures the Rerun SDK to send data to a viewer instance.
 
-Note that the call to `rr.notebook_show()` drains the recording of its data. This means that any subsequent calls to `rr.notebook_show()`
-will not result in the same data being displayed, because it has already been removed from the recording.
-Support for this is tracked in [#6612](https://github.com/rerun-io/rerun/issues/6612).
+> [!NOTE]
+> The call to `rr.notebook_show()` drains the recording of its data. This means that any subsequent calls to `rr.notebook_show()`
+> will not result in the same data being displayed, because it has already been removed from the recording.
+> Support for this is tracked in [#6612](https://github.com/rerun-io/rerun/issues/6612).
 
 If you wish to start a new recording, you can call `rr.init()` again.
 
@@ -108,7 +108,7 @@ For a more complete example, see [callbacks.ipynb](https://github.com/rerun-io/r
 
 ## Working with blueprints
 
-[Blueprints](../viewer/tutorial/navigating-the-viewer.md#programmatic-blueprints) can also be used with `notebook_show()` by providing a `blueprint`
+[Blueprints](../visualize/inspect-recordings.md#configure-a-recording-layout-from-code) can also be used with `notebook_show()` by providing a `blueprint`
 parameter.
 
 For example
@@ -249,7 +249,3 @@ To host the files yourself, `python -m rerun_notebook serve` starts a server for
 Browsers have limitations in the amount of memory usable by a single tab. If you are working with large datasets,
 you may run into browser tab crashes due to out-of-memory errors.
 If you encounter the issue, you can try to use the `save()` API to save the data to a file and share it as a standalone asset.
-
-## Future work
-
-We are actively working on improving the notebook experience and welcome any [feedback or suggestions](https://rerun.io/feedback).

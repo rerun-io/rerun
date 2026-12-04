@@ -15,6 +15,7 @@ use egui::{NumExt as _, Widget as _};
 use jiff::Timestamp;
 pub use re_log::Level;
 
+use crate::button::{ButtonExt as _, Size};
 use crate::{UiExt as _, icons};
 
 /// How many earlier occurrences of a repeated notification keep their details.
@@ -84,11 +85,12 @@ fn is_relevant(target: &str, level: re_log::Level) -> bool {
         return false;
     }
 
-    // There is often an overlap between the info messages from`re_server`
+    // There is often an overlap between the info messages from`re_db_local`
     // and the viewer. Since the viewer usually has more context it is better
-    // suited to inform the user. We suppress info messages from `re_server`
+    // suited to inform the user. We suppress info messages from `re_db_local`
     // to avoid spamming.
-    if level == re_log::Level::INFO && (target == "re_server" || target.starts_with("re_server::"))
+    if level == re_log::Level::INFO
+        && (target == "re_db_local" || target.starts_with("re_db_local::"))
     {
         return false;
     }
@@ -518,9 +520,13 @@ fn split_bare_urls(text: &str) -> Vec<TextSegment<'_>> {
 }
 
 /// Show `text`, rendering embedded URLs and Markdown links as inline hyperlinks.
-fn label_with_inline_links(ui: &mut egui::Ui, text: &str) {
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing.x = 0.0;
+fn label_with_inline_links(ui: &mut egui::Ui, row_height: f32, text: &str) {
+    let size = egui::vec2(ui.available_width(), row_height);
+    let layout = egui::Layout::left_to_right(egui::Align::Center).with_main_wrap(true);
+    ui.allocate_ui_with_layout(size, layout, |ui| {
+        // A row started by a widget that did not fit gets the vertical item spacing, but the wrapped
+        // lines of a label do not. With no spacing, all lines are the same distance apart.
+        ui.spacing_mut().item_spacing = egui::Vec2::ZERO;
         for segment in split_links(text) {
             match segment {
                 TextSegment::Text(text) => {
@@ -944,6 +950,9 @@ const MAX_SHOWN_OCCURRENCES: usize = 10;
 /// Room to leave around a toast, so a wide one doesn't touch the edges of the viewport.
 const TOAST_MARGIN: f32 = 32.0;
 
+/// Fixed, so the action row knows how far a button's label sits inside it.
+const ACTION_BUTTON_SIZE: Size = Size::Tiny;
+
 fn show_notification(
     ui: &mut egui::Ui,
     notification: &Notification,
@@ -1001,14 +1010,28 @@ fn show_notification(
             .show(ui, |ui| {
                 ui.vertical_centered(|ui| {
                     let row = ui.horizontal_top(|ui| {
-                        let icon = ui.add(level.image(ui));
+                        let row_height = match mode {
+                            DisplayMode::Panel => ui.spacing().interact_size.y,
+                            DisplayMode::Toast => Size::inherited(ui).height(),
+                        };
+                        let icon_slot_size = egui::vec2(0.0, row_height);
+                        let icon_layout = egui::Layout::left_to_right(egui::Align::Center);
+                        let icon = match mode {
+                            DisplayMode::Panel => ui.add(level.image(ui)),
+                            DisplayMode::Toast => {
+                                ui.allocate_ui_with_layout(icon_slot_size, icon_layout, |ui| {
+                                    ui.add(level.image(ui))
+                                })
+                                .inner
+                            }
+                        };
                         let text_left = icon.rect.right() + ui.spacing().item_spacing.x;
 
                         ui.vertical(|ui| {
                             ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
                             ui.set_width(width);
                             if !text.is_empty() {
-                                label_with_inline_links(ui, text);
+                                label_with_inline_links(ui, row_height, text);
                             }
                             if 1 < *count {
                                 ui.label(egui::RichText::new(format!("{count} times")).weak());
@@ -1046,7 +1069,11 @@ fn show_notification(
                             DisplayMode::Panel => notification_age_label(ui, *created_at),
                             DisplayMode::Toast => {
                                 // Open details keep a toast up, so it needs a way to go away.
-                                if ui.small_icon_button(&icons::CLOSE, "Close").clicked() {
+                                let close =
+                                    ui.allocate_ui_with_layout(icon_slot_size, icon_layout, |ui| {
+                                        ui.small_icon_button(&icons::CLOSE, "Close")
+                                    });
+                                if close.inner.clicked() {
                                     reaction = Some(NotificationReaction::Dismissed);
                                 }
                             }
@@ -1067,14 +1094,24 @@ fn show_notification(
                             |ui| {
                                 let mut action_clicked = false;
                                 if !actions.is_empty() {
-                                    // Line the buttons up with the text, not the level icon.
-                                    ui.add_space(text_left - ui.cursor().left());
+                                    // Line the button labels up with the text, not the level icon.
+                                    ui.add_space(
+                                        text_left
+                                            - ui.cursor().left()
+                                            - ACTION_BUTTON_SIZE.padding().x,
+                                    );
                                 }
                                 if let Some(link) = link {
                                     link.ui(ui);
                                 }
                                 for action in actions {
-                                    if ui.button(&action.label).clicked() {
+                                    if ui
+                                        .add(
+                                            egui::Button::new(&action.label)
+                                                .size(ACTION_BUTTON_SIZE),
+                                        )
+                                        .clicked()
+                                    {
                                         (action.on_click)();
                                         action_clicked = true;
                                     }

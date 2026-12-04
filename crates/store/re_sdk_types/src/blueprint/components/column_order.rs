@@ -26,8 +26,6 @@ use ::std::borrow::Cow;
 ///
 /// Entities not in this list are appended at the end in their default order.
 /// Entities in this list that are not present in the view are ignored.
-///
-/// ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
 #[derive(Clone, Debug, Default, PartialEq, Eq, ::re_byte_size::SizeBytes)]
 pub struct ColumnOrder(pub Vec<crate::encodings::EntityPath>);
 

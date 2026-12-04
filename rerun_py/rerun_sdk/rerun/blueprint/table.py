@@ -181,8 +181,6 @@ class TableLayout:
     def __post_init__(self) -> None:
         object.__setattr__(self, "columns", _validate_unique_sources(self.columns, "TableLayout.columns"))
 
-    # TODO(RR-4810): Add `auto_visible_columns` after the type definitions model it.
-
 
 @dataclass(frozen=True, kw_only=True)
 class CardLayout:
@@ -224,7 +222,7 @@ class TableBlueprint:
     This configures a table, not a Viewer viewport [`Blueprint`][rerun.blueprint.Blueprint].
     Save it as an `.rbl` file and register its server-accessible URI with
     `TableEntry.register_blueprint(uri, name=…)` or `DatasetEntry.register_table_blueprint(uri, name=…)`.
-    See [Configure table layouts and segment previews](https://rerun.io/docs/viewer/blueprints-and-views/configure-table-blueprints) for the full workflow.
+    See [Configure table layouts and segment previews](https://rerun.io/docs/visualize/browse-datasets#configure-table-layouts-and-segment-previews) for the full workflow.
 
     Parameters
     ----------

@@ -2,7 +2,7 @@ use std::sync::OnceLock;
 use std::{collections::BTreeSet, iter::repeat_n};
 
 use arrow::array::{
-    Array as _, ArrayData, ArrayRef as ArrowArrayRef, BooleanArray as ArrowBooleanArray,
+    Array as ArrowArray, ArrayData, ArrayRef as ArrowArrayRef, BooleanArray as ArrowBooleanArray,
     MutableArrayData, PrimitiveArray as ArrowPrimitiveArray, RecordBatch as ArrowRecordBatch,
     RecordBatchOptions, make_array,
 };
@@ -84,8 +84,9 @@ const BULK_MIN_RUN: usize = 4;
 /// One step in the deferred-replay finalizer inside [`QueryHandle::next_n_rows_in_store`].
 ///
 /// Each output column accumulates a list of [`ColumnExtend`] entries during the
-/// row-resolution loop and replays them via `MutableArrayData` once the batch is
-/// fully sized, allowing single-row pushes to coalesce into long abutting runs.
+/// row-resolution loop and replays them once the batch is fully sized, by slicing
+/// each run out of its source and concatenating the slices, allowing single-row
+/// pushes to coalesce into long abutting runs.
 #[derive(Debug, Clone, Copy)]
 enum ColumnExtend {
     /// Append a contiguous row run by copying `rows` from one of the column's
@@ -110,8 +111,8 @@ enum ColumnExtend {
 /// Per-output-column emission state used by [`QueryHandle::next_n_rows_in_store`].
 ///
 /// `Source` columns accumulate [`ColumnExtend`] entries that reference shared
-/// source arrays (deduplicated by chunk pointer), then replay them through
-/// `MutableArrayData` once the batch is fully sized. `Time` columns push i64
+/// source arrays (deduplicated by chunk pointer), then replay them as a
+/// concatenation of slices once the batch is fully sized. `Time` columns push i64
 /// values + a validity mask directly.
 enum SelectedEmitter {
     Source {
@@ -122,7 +123,7 @@ enum SelectedEmitter {
         /// `source_bytes_per_row[i]` is the estimated bytes-per-row for `sources[i]`, computed
         /// as `get_array_memory_size() / len()` at registration time. Cheap (one
         /// division per distinct source per batch) and lets the walk amortize the byte
-        /// budget without inspecting `MutableArrayData` until freeze.
+        /// budget without materializing anything until the batch is finalized.
         source_bytes_per_row: Vec<usize>,
 
         extends: Vec<ColumnExtend>,
@@ -1706,8 +1707,8 @@ impl<E: StorageEngineLike> QueryHandle<E> {
     /// Append up to `max_rows` rows of data into freshly allocated per-column arrays.
     ///
     /// Throughput-oriented sibling of [`Self::next_row`]: shares the streaming-join machinery but
-    /// amortizes per-row allocation by batching `MutableArrayData` extends and only finalizing
-    /// to `ArrayRef` once per call.
+    /// amortizes per-row allocation by batching row runs per column and only concatenating
+    /// them into an `ArrayRef` once per call.
     ///
     /// The returned [`NextNRowsOutput::columns`] strictly follows the schema specified by
     /// [`Self::schema`], with `num_rows == 0` signalling exhaustion.
@@ -2058,19 +2059,44 @@ impl<E: StorageEngineLike> QueryHandle<E> {
                         }
                     } else {
                         re_tracing::profile_scope!("SelectedEmitter::Source slow-path");
-                        let src_refs: Vec<&ArrayData> = sources.iter().collect();
-                        let mut mutable = MutableArrayData::new(src_refs, true, num_rows);
 
-                        for ext in &extends {
-                            match ext {
+                        // Each extend is a zero-copy slice (or a null array); concatenation then
+                        // allocates exact-capacity buffers once and copies each run with one
+                        // memcpy, and only builds a validity bitmap if some piece has nulls.
+                        let pieces: Vec<ArrowArrayRef> = extends
+                            .iter()
+                            .map(|ext| match *ext {
                                 ColumnExtend::Range { source_idx, rows } => {
-                                    mutable.extend(*source_idx, rows.start, rows.end());
+                                    make_array(sources[source_idx].slice(rows.start, rows.len))
                                 }
-                                ColumnExtend::Nulls { len } => mutable.extend_nulls(*len),
+                                ColumnExtend::Nulls { len } => {
+                                    arrow::array::new_null_array(datatype, len)
+                                }
+                            })
+                            .collect();
+                        let piece_refs: Vec<&dyn ArrowArray> =
+                            pieces.iter().map(|piece| piece.as_ref()).collect();
+
+                        match re_arrow_util::concat_arrays(&piece_refs) {
+                            Ok(column) => columns.push(column),
+                            Err(err) => {
+                                // Only reachable if a source's datatype disagrees with the schema's.
+                                debug_panic!(
+                                    "failed to concatenate column pieces for {datatype:?}: {err}"
+                                );
+                                let src_refs: Vec<&ArrayData> = sources.iter().collect();
+                                let mut mutable = MutableArrayData::new(src_refs, true, num_rows);
+                                for ext in &extends {
+                                    match ext {
+                                        ColumnExtend::Range { source_idx, rows } => {
+                                            mutable.extend(*source_idx, rows.start, rows.end());
+                                        }
+                                        ColumnExtend::Nulls { len } => mutable.extend_nulls(*len),
+                                    }
+                                }
+                                columns.push(make_array(mutable.freeze()));
                             }
                         }
-
-                        columns.push(make_array(mutable.freeze()));
                     }
                 }
                 SelectedEmitter::Time { values, valid } => {
@@ -3302,6 +3328,151 @@ mod tests {
             // ranges are involved.
 
             assert_snapshot!(DisplayRB(dataframe));
+        }
+
+        Ok(())
+    }
+
+    /// Whether the query cache receives the store events of the chunks being written.
+    ///
+    /// Only a cache that receives store events knows which entities have a `Clear`.
+    #[derive(Clone, Copy, Debug)]
+    enum CacheSetup {
+        WithoutStoreEvents,
+        WithStoreEvents,
+    }
+
+    /// Runs a dataframe query over `frame_nr` on a store that holds `chunks`.
+    fn query_dataframe(
+        cache_setup: CacheSetup,
+        chunks: impl IntoIterator<Item = Chunk>,
+        view_contents: impl IntoIterator<Item = EntityPath>,
+    ) -> anyhow::Result<ArrowRecordBatch> {
+        let store = ChunkStoreHandle::new(ChunkStore::new(
+            re_log_types::StoreId::random(re_log_types::StoreKind::Recording, "test_app"),
+            ChunkStoreConfig::COMPACTION_DISABLED,
+        ));
+
+        let query_cache = QueryCache::new_handle(store.clone());
+        for chunk in chunks {
+            let events = store.write().insert_chunk(&Arc::new(chunk))?;
+            match cache_setup {
+                CacheSetup::WithoutStoreEvents => {}
+                CacheSetup::WithStoreEvents => {
+                    re_chunk_store::ChunkStoreSubscriber::on_events(
+                        &mut *query_cache.write(),
+                        &events,
+                    );
+                }
+            }
+        }
+        let query_engine = QueryEngine::new(store, query_cache);
+
+        let query = QueryExpression {
+            filtered_index: Some(TimelineName::from("frame_nr")),
+            view_contents: Some(
+                view_contents
+                    .into_iter()
+                    .map(|entity_path| (entity_path, None))
+                    .collect(),
+            ),
+            ..Default::default()
+        };
+
+        let mut query_handle = query_engine.query(query);
+        let schema = query_handle.schema().clone();
+        let batches = query_handle.batch_iter().collect_vec();
+        Ok(concat_batches(&schema, &batches)?)
+    }
+
+    /// One row per timepoint, each holding one point; no timepoints makes a static chunk.
+    fn points_chunk(entity_path: &EntityPath, timepoints: &[TimePoint]) -> anyhow::Result<Chunk> {
+        let point = [MyPoint::new(1.0, 1.0)];
+        let mut builder = Chunk::builder(entity_path.clone());
+        for timepoint in timepoints {
+            builder = builder.with_component_batches(
+                RowId::new(),
+                timepoint.clone(),
+                [(MyPoints::descriptor_points(), &point as _)],
+            );
+        }
+        Ok(builder.build()?)
+    }
+
+    fn frames(frames: &[i64]) -> Vec<TimePoint> {
+        frames
+            .iter()
+            .map(|&frame| TimePoint::from_iter([build_frame_nr(TimeInt::new_temporal(frame))]))
+            .collect()
+    }
+
+    fn static_clear_chunk(
+        entity_path: &EntityPath,
+        clear: &archetypes::Clear,
+    ) -> anyhow::Result<Chunk> {
+        Ok(Chunk::builder(entity_path.clone())
+            .with_archetype(RowId::new(), TimePoint::STATIC, clear)
+            .build()?)
+    }
+
+    /// A static flat clear leaves the temporal rows of its own entity in the dataframe.
+    ///
+    /// TODO(RR-6217): this is wrong. The rows should be hidden, like in `re_query`.
+    #[test]
+    fn static_flat_clear_does_not_hide_temporal_rows() -> anyhow::Result<()> {
+        re_log::setup_logging();
+
+        let entity_path = EntityPath::from("/entity");
+
+        for cache_setup in [CacheSetup::WithoutStoreEvents, CacheSetup::WithStoreEvents] {
+            let dataframe = query_dataframe(
+                cache_setup,
+                [
+                    points_chunk(&entity_path, &frames(&[1, 2]))?,
+                    static_clear_chunk(&entity_path, &archetypes::Clear::flat())?,
+                ],
+                [entity_path.clone()],
+            )?;
+
+            assert_snapshot!(
+                format!("static_flat_clear_does_not_hide_temporal_rows-{cache_setup:?}"),
+                DisplayRB(dataframe)
+            );
+        }
+
+        Ok(())
+    }
+
+    /// A static recursive clear on an ancestor never hides the temporal rows of a descendant.
+    /// It hides older static data of a descendant only when the query cache received the store
+    /// event of the clear.
+    ///
+    /// TODO(RR-6217): this is wrong. The whole subtree should be hidden for both cache setups,
+    /// like in `re_query`.
+    #[test]
+    #[expect(deprecated)]
+    fn static_recursive_clear_on_an_ancestor() -> anyhow::Result<()> {
+        re_log::setup_logging();
+
+        let parent = EntityPath::from("/parent");
+        let temporal_child = EntityPath::from("/parent/temporal");
+        let static_child = EntityPath::from("/parent/static");
+
+        for cache_setup in [CacheSetup::WithoutStoreEvents, CacheSetup::WithStoreEvents] {
+            let dataframe = query_dataframe(
+                cache_setup,
+                [
+                    points_chunk(&temporal_child, &frames(&[1, 2]))?,
+                    points_chunk(&static_child, &[TimePoint::STATIC])?,
+                    static_clear_chunk(&parent, &archetypes::Clear::recursive())?,
+                ],
+                [temporal_child.clone(), static_child.clone()],
+            )?;
+
+            assert_snapshot!(
+                format!("static_recursive_clear_on_an_ancestor-{cache_setup:?}"),
+                DisplayRB(dataframe)
+            );
         }
 
         Ok(())

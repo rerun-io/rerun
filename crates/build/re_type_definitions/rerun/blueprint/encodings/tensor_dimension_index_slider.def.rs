@@ -7,7 +7,6 @@
 #[python(array_aliases = "npt.ArrayLike")]
 #[rerun(scope = "blueprint")]
 #[rust(derive(Default, Copy, Hash, PartialEq, Eq))]
-#[rerun(state = "unstable")]
 pub struct TensorDimensionIndexSlider {
     /// The dimension number.
     pub dimension: u32,

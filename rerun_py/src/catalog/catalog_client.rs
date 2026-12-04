@@ -12,6 +12,7 @@ use re_datafusion::{NoOpObjectStoreAuthenticator, ObjectStoreAuthenticator};
 
 use crate::catalog::chunk_indexing_policy::{PyNameSelection, to_policy};
 use crate::catalog::datafusion_catalog::PyDataFusionCatalogProviderList;
+use crate::catalog::errors::NotFoundError;
 use crate::catalog::{
     AnyObjectStoreAuthenticator, PyConnectionHandle, PyDatasetEntryInternal, PyEntryId,
     PyRerunHtmlTable, PyTableEntryInternal, to_py_err,
@@ -41,7 +42,7 @@ struct StorageLocationsDict {
 /// (storage URL, expiry, method, request URL, headers).
 type WriteAccessGrantTuple = (String, String, String, String, Vec<(String, Py<PyBytes>)>);
 
-/// Client for a remote Rerun catalog server.
+/// Client for a remote Rerun DB server.
 #[pyclass(
     name = "CatalogClientInternal",
     module = "rerun_bindings.rerun_bindings"
@@ -191,13 +192,6 @@ impl PyCatalogClientInternal {
     ) -> PyResult<Self> {
         let _span = read_trace_context_from_python(py, "CatalogClient.__new__").entered();
 
-        // NOTE: The entire TLS stack expects this global variable to be set. It doesn't matter
-        // what we set it to. But we have to set it, or we will crash at runtime, as soon as
-        // anything tries to do anything TLS-related.
-        // This used to be implicitly done by `object_store`, just by virtue of depending on it,
-        // but we removed that unused dependency, so now we must do it ourselves.
-        _ = rustls::crypto::ring::default_provider().install_default();
-
         let origin = url.as_str().parse::<re_uri::Origin>().map_err(to_py_err)?;
 
         let mut connection_registry =
@@ -322,32 +316,30 @@ impl PyCatalogClientInternal {
         connection.bandwidth_bytes_per_sec(py, num_bytes, rtt)
     }
 
-    // TODO(RR-6055): Negotiate server support before exposing storage_location for staging.
-    #[pyo3(signature = (path, *, key, upload_method))]
     fn stage_file(
         self_: Py<Self>,
         py: Python<'_>,
         path: String,
         key: String,
         upload_method: &str,
-    ) -> PyResult<String> {
+        storage_location: Option<String>,
+    ) -> PyResult<(String, Option<String>)> {
         let _span = read_trace_context_from_python(py, "CatalogClient.stage").entered();
         let connection = self_.borrow(py).connection.clone();
-        connection.stage_file(py, path.into(), key, upload_method)
+        connection.stage_file(py, path.into(), key, upload_method, storage_location)
     }
 
-    // TODO(RR-6055): Negotiate server support before exposing storage_location for staging.
-    #[pyo3(signature = (data, *, key, upload_method))]
     fn stage_bytes(
         self_: Py<Self>,
         py: Python<'_>,
         data: Vec<u8>,
         key: String,
         upload_method: &str,
-    ) -> PyResult<String> {
+        storage_location: Option<String>,
+    ) -> PyResult<(String, Option<String>)> {
         let _span = read_trace_context_from_python(py, "CatalogClient.stage").entered();
         let connection = self_.borrow(py).connection.clone();
-        connection.stage_bytes(py, &data, key, upload_method)
+        connection.stage_bytes(py, &data, key, upload_method, storage_location)
     }
 
     /// Get a list of all dataset entries in the catalog.
@@ -365,9 +357,9 @@ impl PyCatalogClientInternal {
                 id: None,
                 name: None,
                 // Passing the deprecated `entry_kind` as None for
-                // compatibility with older Rerun Hub versions.
+                // compatibility with older Rerun DB versions.
                 //
-                // With this setting legacy Rerun Hub versions will return
+                // With this setting legacy Rerun DB versions will return
                 // return all known entry kinds, which we'll need to filter below.
                 // See RR-5186.
                 entry_kind: None,
@@ -387,12 +379,13 @@ impl PyCatalogClientInternal {
                     EntryKind::Dataset | EntryKind::BlueprintDataset | EntryKind::AssetDataset
                 ) && (include_hidden || !details.name.is_hidden())
             })
-            .map(|details| {
-                let dataset_entry = connection.read_dataset(py, details.id)?;
-                Py::new(
+            .filter_map(|details| match connection.read_dataset(py, details.id) {
+                Ok(dataset_entry) => Some(Py::new(
                     py,
                     PyDatasetEntryInternal::new(self_.clone_ref(py), dataset_entry),
-                )
+                )),
+                Err(err) if err.is_instance_of::<NotFoundError>(py) => None,
+                Err(err) => Some(Err(err)),
             })
             .collect()
     }
@@ -406,7 +399,7 @@ impl PyCatalogClientInternal {
         let _span = read_trace_context_from_python(py, "CatalogClient.tables").entered();
         let connection = self_.borrow(py).connection.clone();
 
-        // `with_entry_kind` is deprecated and kept for compatibility with Rerun Hub
+        // `with_entry_kind` is deprecated and kept for compatibility with Rerun DB
         // older than 0.15. Drop when all customers are on 0.15 or newer.
         #[expect(deprecated)]
         let entry_details = connection.find_entries(
@@ -419,11 +412,13 @@ impl PyCatalogClientInternal {
         entry_details
             .into_iter()
             .filter(|details| include_hidden || !details.name.is_hidden())
-            .map(|details| {
-                let table_entry = connection.read_table(py, details.id)?;
-                let table = PyTableEntryInternal::new(self_.clone_ref(py), table_entry);
-
-                Py::new(py, table)
+            .filter_map(|details| match connection.read_table(py, details.id) {
+                Ok(table_entry) => Some(Py::new(
+                    py,
+                    PyTableEntryInternal::new(self_.clone_ref(py), table_entry),
+                )),
+                Err(err) if err.is_instance_of::<NotFoundError>(py) => None,
+                Err(err) => Some(Err(err)),
             })
             .collect()
     }

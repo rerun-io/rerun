@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     import builtins
@@ -159,10 +159,10 @@ class _ValueFilters:
         """Select rows where the value is at least `value`. Same as `col(…) >= value`."""
         return self._compare(">=", _number_sql(value))
 
-    def __eq__(self, value: Number) -> Filter:  # type: ignore[override]  # ty: ignore[invalid-method-override]
+    def __eq__(self, value: Number) -> Filter:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         return self.eq(value)
 
-    def __ne__(self, value: Number) -> Filter:  # type: ignore[override]  # ty: ignore[invalid-method-override]
+    def __ne__(self, value: Number) -> Filter:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         return self.ne(value)
 
     def __lt__(self, value: Number) -> Filter:
@@ -424,7 +424,7 @@ def _negated(row_filter: Filter) -> Filter:
     return Filter(f"({row_filter.sql}) IS NOT TRUE")
 
 
-def _number_sql(value: Any) -> str:
+def _number_sql(value: Number) -> str:
     """The SQL literal of a number."""
     # `bool` is a subclass of `int`.
     if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -438,7 +438,7 @@ def _number_sql(value: Any) -> str:
     return f"CAST({_quote_string('NaN' if math.isnan(value) else repr(value))} AS DOUBLE)"
 
 
-def _timestamp_sql(value: Any) -> str:
+def _timestamp_sql(value: datetime) -> str:
     """The SQL literal of a timestamp."""
     if not isinstance(value, datetime):
         raise TypeError("Timestamp filters require a datetime")

@@ -9,7 +9,7 @@ Used to display individual video frames from an [`archetypes.AssetVideo`](https:
 To show an entire video, a video frame reference for each frame of the video should be logged.
 References to a [`archetypes.VideoStream`](https://rerun.io/docs/reference/types/archetypes/video_stream) use the active Viewer timeline.
 
-See <https://rerun.io/docs/logging-and-ingestion/media/video> for details of what is and isn't supported.
+See <https://rerun.io/docs/log/media#video> for details of what is and isn't supported.
 
 ## Fields
 ### Required
@@ -29,7 +29,7 @@ See <https://rerun.io/docs/logging-and-ingestion/media/video> for details of wha
 
 ## API reference links
  * 🌊 [C++ API docs for `VideoFrameReference`](https://ref.rerun.io/docs/cpp/stable/structrerun_1_1archetypes_1_1VideoFrameReference.html)
- * 🐍 [Python API docs for `VideoFrameReference`](https://ref.rerun.io/docs/python/stable/common/archetypes#rerun.archetypes.VideoFrameReference)
+ * 🐍 [Python API docs for `VideoFrameReference`](https://ref.rerun.io/docs/python/stable/archetypes#rerun.archetypes.VideoFrameReference)
  * 🦀 [Rust API docs for `VideoFrameReference`](https://docs.rs/rerun/latest/rerun/archetypes/struct.VideoFrameReference.html)
 
 ## Examples

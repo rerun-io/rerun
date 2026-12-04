@@ -71,7 +71,7 @@ impl RecordingPanel {
         ui.panel_content(|ui| {
             ui.panel_title_bar_with_buttons(
                 "Sources",
-                Some("Your connected servers, opened recordings and tables."),
+                Some("Your Rerun DB servers, opened recordings, and tables."),
                 |ui| {
                     add_button_ui(ctx, ui, &recording_panel_data);
                 },
@@ -137,7 +137,7 @@ fn add_button_ui(
 ) {
     ui.add(
         ui.small_icon_button_widget(&re_ui::icons::ADD, "Add…")
-            .on_hover_text("Open a file or connect to a server")
+            .on_hover_text("Open a file or connect to Rerun DB")
             .on_menu(|ui| {
                 if re_ui::UICommand::OpenFile
                     .menu_button_ui(ui, ctx.command_sender())
@@ -204,7 +204,7 @@ fn all_sections_ui(
 
     if recording_panel_data.is_empty() {
         ui.add_space(f32::from(ui.tokens().view_padding()));
-        ui.weak("Click + to add a recording, connect to a server or drag and drop a file directly to the viewer");
+        ui.weak("Click + to add a recording, connect to Rerun DB, or drag and drop a file directly to the viewer");
     }
 
     //

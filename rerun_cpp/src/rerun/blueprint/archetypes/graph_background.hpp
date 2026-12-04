@@ -17,9 +17,6 @@
 
 namespace rerun::blueprint::archetypes {
     /// **Archetype**: Configuration of a background in a graph view.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct GraphBackground {
         /// Color used for the background.
         std::optional<ComponentBatch> color;

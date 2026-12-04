@@ -28,8 +28,6 @@ class Spatial2DView(View):
     """
     **View**: For viewing spatial 2D data.
 
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-
     Example
     -------
     ### Use a blueprint to customize a Spatial2DView.:
@@ -94,6 +92,7 @@ class Spatial2DView(View):
         name: Utf8Like | None = None,
         visible: encodings.BoolLike | None = None,
         titlebar: encodings.BoolLike | None = None,
+        tooltips: encodings.BoolLike | None = None,
         defaults: Iterable[AsComponents | Iterable[DescribedComponentBatch]] | None = None,
         overrides: Mapping[EntityPathLike, VisualizerLike | Iterable[VisualizerLike]] | None = None,
         background: blueprint_archetypes.Background
@@ -102,6 +101,7 @@ class Spatial2DView(View):
         | None = None,
         visual_bounds: blueprint_archetypes.VisualBounds2D | None = None,
         spatial_information: blueprint_archetypes.SpatialInformation | None = None,
+        rulers: blueprint_archetypes.Rulers | encodings.BoolLike | None = None,
         time_ranges: blueprint_archetypes.VisibleTimeRanges
         | encodings.VisibleTimeRangeLike
         | Sequence[encodings.VisibleTimeRangeLike]
@@ -129,6 +129,12 @@ class Spatial2DView(View):
             Whether this view shows its title bar.
 
             The title bar is always shown when the view shares a tab container with other views.
+
+            Defaults to true if not specified.
+        tooltips:
+            Whether this view shows tooltips for the data under the pointer.
+
+            Hovering still highlights the data in this view and in the rest of the viewer.
 
             Defaults to true if not specified.
         defaults:
@@ -159,6 +165,8 @@ class Spatial2DView(View):
             Somethings outside of these bounds may also be visible due to letterboxing.
         spatial_information:
             Configuration of spatial information shown in the view.
+        rulers:
+            Configuration for the rulers along the edges of the view.
         time_ranges:
             Configures which range on each timeline is shown by this view (unless specified differently per entity).
 
@@ -183,6 +191,11 @@ class Spatial2DView(View):
                 spatial_information = blueprint_archetypes.SpatialInformation(spatial_information)
             properties["SpatialInformation"] = spatial_information
 
+        if rulers is not None:
+            if not isinstance(rulers, blueprint_archetypes.Rulers):
+                rulers = blueprint_archetypes.Rulers(rulers)
+            properties["Rulers"] = rulers
+
         if time_ranges is not None:
             if not isinstance(time_ranges, blueprint_archetypes.VisibleTimeRanges):
                 time_ranges = blueprint_archetypes.VisibleTimeRanges(time_ranges)
@@ -195,6 +208,7 @@ class Spatial2DView(View):
             name=name,
             visible=visible,
             titlebar=titlebar,
+            tooltips=tooltips,
             properties=properties,
             defaults=defaults,
             overrides=overrides,

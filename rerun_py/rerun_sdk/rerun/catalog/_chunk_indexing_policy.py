@@ -25,7 +25,7 @@ class ChunkIndexingPolicy:
     Wildcards are resolved when `match` is called, so it will not cover newly logged entity paths.
     `"all"` does cover entity paths logged later.
 
-    Only Rerun Hub applies the policy. The OSS server always indexes everything.
+    Only Rerun DB applies the policy. Rerun DB Local always indexes everything.
     In the indexed scope, a query over every entity path returns only the indexed ones.
     See [`DatasetQueryScope`][rerun.catalog.DatasetQueryScope] for reading data the policy excludes.
 

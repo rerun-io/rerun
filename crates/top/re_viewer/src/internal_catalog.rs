@@ -1,6 +1,6 @@
-//! The in-process "internal catalog" [`re_server`].
+//! The in-process "internal catalog" [`re_db_local`].
 //!
-//! The app hosts a single in-process [`re_server`] (the "internal catalog").
+//! The app hosts a single in-process [`re_db_local`] (the "internal catalog").
 //! The viewer then loads local resources by registering them with that catalog and opening the
 //! resulting redap segment URI, instead of importing them directly.
 //!
@@ -13,13 +13,13 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
 
+use re_db_local::RerunCloudHandlerBuilder;
 use re_redap_client::Connection;
-use re_server::RerunCloudHandlerBuilder;
 
 #[cfg(not(target_arch = "wasm32"))]
 use {
+    re_db_local::RerunCloudHandler,
     re_protos::cloud::v1alpha1::rerun_cloud_service_server::RerunCloudServiceServer,
-    re_server::RerunCloudHandler,
 };
 
 /// The in-process internal catalog.
@@ -34,7 +34,8 @@ pub struct InternalCatalog {
     #[cfg(not(target_arch = "wasm32"))]
     write_upload_route: axum::routing::MethodRouter,
 
-    storage_dir: std::path::PathBuf,
+    #[cfg(target_arch = "wasm32")]
+    opfs_root: std::path::PathBuf,
 }
 
 impl InternalCatalog {
@@ -45,7 +46,10 @@ impl InternalCatalog {
 
     /// The filesystem root used for objects staged for this catalog.
     pub fn storage_dir(&self) -> &std::path::Path {
-        &self.storage_dir
+        cfg_select! {
+            target_arch = "wasm32" => &self.opfs_root,
+            _ => self.handler.default_storage_dir(),
+        }
     }
 
     /// The catalog as a gRPC service, to be served (loopback-only) on the proxy server's port.
@@ -66,18 +70,21 @@ impl InternalCatalog {
 #[cfg(not(target_arch = "wasm32"))]
 pub fn build(proxy_addr: SocketAddr, build_info: re_build_info::BuildInfo) -> InternalCatalog {
     let origin = re_uri::Origin::http_local_host(proxy_addr.port());
-    let (handler, write_upload_route) = RerunCloudHandlerBuilder::new(build_info)
+    let (handler, write_upload_route) = RerunCloudHandlerBuilder::new_temporary(build_info)
         .build_with_write_access()
         .expect("failed to build internal catalog");
     let handler = Arc::new(handler);
-    let storage_dir = handler.storage_dir().to_owned();
-    let connection = Connection::from_service(origin, handler.clone(), re_server::capabilities());
+    let connection = Connection::from_service(
+        origin,
+        handler.clone(),
+        re_db_local::capabilities(),
+        re_db_local::PROTOCOL_LEVEL,
+    );
 
     InternalCatalog {
         connection,
         handler,
         write_upload_route,
-        storage_dir,
     }
 }
 
@@ -90,10 +97,15 @@ pub fn build(build_info: re_build_info::BuildInfo) -> InternalCatalog {
     // in-memory handler (matching the native construction), not a reachable endpoint.
     let origin = re_uri::Origin::http_local_host(0);
 
-    let connection = Connection::from_service(origin, handler, re_server::capabilities());
+    let connection = Connection::from_service(
+        origin,
+        handler,
+        re_db_local::capabilities(),
+        re_db_local::PROTOCOL_LEVEL,
+    );
 
     InternalCatalog {
         connection,
-        storage_dir: re_web::fs::root(),
+        opfs_root: re_web::fs::root(),
     }
 }

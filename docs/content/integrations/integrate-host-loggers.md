@@ -1,6 +1,6 @@
 ---
 title: Integrate Rerun with native loggers
-order: 400
+order: 200
 description: How to use the Rerun SDK as a native logger for the host language
 ---
 

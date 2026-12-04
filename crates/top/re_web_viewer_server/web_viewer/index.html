@@ -532,6 +532,7 @@
           notebook: Option<bool>,
           persist: Option<bool>,
           theme: Option<String>,
+          analytics: Option<String>,
         */
         const options = {
           url: query.getAll("url"),
@@ -546,10 +547,20 @@
           persist: get_query_bool(query, "persist", true),
           fallbackToken: query.get("token"),
           theme: query.get("theme"),
-          login: {
-            signedInUrl: location.origin + "/signed-in",
-            signedOutUrl: location.origin + "/signed-out",
-          },
+          // A local server (`rerun --web-viewer`) sets the mode in a meta tag, which survives
+          // reloads; otherwise the `analytics` query parameter, else the viewer's default.
+          analytics:
+            document.querySelector('meta[name="rerun-analytics"]')?.content ??
+            query.get("analytics"),
+          // An opaque origin (`file://`, sandboxed iframe) is the string "null",
+          // which has no absolute URL to redirect to after login.
+          login:
+            location.origin === "null"
+              ? undefined
+              : {
+                  signedInUrl: location.origin + "/signed-in",
+                  signedOutUrl: location.origin + "/signed-out",
+                },
         };
 
         let handle = new wasm_bindgen.WebHandle(options);

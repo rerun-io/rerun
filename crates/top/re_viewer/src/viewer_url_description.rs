@@ -70,7 +70,7 @@ impl ViewerUrlDescription {
             },
 
             ViewerUrl::RedapEntry(uri) => Self {
-                category: "Redap entry",
+                category: "Rerun DB entry",
                 target_short: Some(uri.entry_id.to_string()),
             },
 

@@ -7,7 +7,7 @@ title: "VideoStream"
 Video stream consisting of raw video chunks.
 
 For logging video containers like mp4, refer to [`archetypes.AssetVideo`](https://rerun.io/docs/reference/types/archetypes/asset_video) and [`archetypes.VideoFrameReference`](https://rerun.io/docs/reference/types/archetypes/video_frame_reference).
-To learn more about video support in Rerun, check the [video reference](https://rerun.io/docs/logging-and-ingestion/media/video).
+To learn more about video support in Rerun, check the [video reference](https://rerun.io/docs/log/media#video).
 
 All components except `sample` are typically logged statically once per entity.
 `sample` is then logged repeatedly for each frame on the timeline.
@@ -34,7 +34,7 @@ Individual frames can be displayed with [`archetypes.VideoFrameReference`](https
 
 ## API reference links
  * 🌊 [C++ API docs for `VideoStream`](https://ref.rerun.io/docs/cpp/stable/structrerun_1_1archetypes_1_1VideoStream.html)
- * 🐍 [Python API docs for `VideoStream`](https://ref.rerun.io/docs/python/stable/common/archetypes#rerun.archetypes.VideoStream)
+ * 🐍 [Python API docs for `VideoStream`](https://ref.rerun.io/docs/python/stable/archetypes#rerun.archetypes.VideoStream)
  * 🦀 [Rust API docs for `VideoStream`](https://docs.rs/rerun/latest/rerun/archetypes/struct.VideoStream.html)
 
 ## Example

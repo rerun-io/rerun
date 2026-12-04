@@ -113,6 +113,12 @@ def to_nanos(duration: int | np.integer | float | np.float64 | timedelta | np.ti
     if isinstance(duration, np.timedelta64):
         return duration.astype("timedelta64[ns]").astype("int64")  # type: ignore[no-any-return]
     elif isinstance(duration, timedelta):
+        # Special case pandas to avoid loss of precision: `pandas.Timedelta` is a `timedelta` subclass
+        # with nanosecond resolution, which flooring to whole microseconds would throw away.
+        if (to_timedelta64 := getattr(duration, "to_timedelta64", None)) is not None:
+            timedelta64: np.timedelta64 = to_timedelta64()
+            return int(timedelta64.astype("timedelta64[ns]").astype("int64"))
+
         return duration // timedelta(microseconds=1) * 1_000
     elif isinstance(duration, (int, np.integer)):
         return 1_000_000_000 * int(duration)  # Interpret as seconds and convert to nanos
@@ -125,6 +131,9 @@ def to_nanos(duration: int | np.integer | float | np.float64 | timedelta | np.ti
         raise TypeError(
             f"set_time: duration must be an int, float, timedelta, or numpy.timedelta64 object, got {type(duration)}",
         )
+
+
+_NANOS_PER_ARROW_TIME_UNIT = {"s": 1_000_000_000, "ms": 1_000_000, "us": 1_000, "ns": 1}
 
 
 def to_nanos_since_epoch(
@@ -154,7 +163,8 @@ def to_nanos_since_epoch(
     elif isinstance(timestamp, np.datetime64):
         return int(timestamp.astype("datetime64[ns]").astype("int64"))
     elif isinstance(timestamp, pa.TimestampScalar):
-        return int(timestamp.value)
+        # `.value` is the raw integer in the scalar's own unit (s, ms, us or ns), so scale it to nanoseconds.
+        return int(timestamp.value) * _NANOS_PER_ARROW_TIME_UNIT[timestamp.type.unit]
     else:
         raise TypeError(
             f"set_time: timestamp must be an int, float, datetime, numpy.datetime64, or pyarrow.TimestampScalar object, got {type(timestamp)}",

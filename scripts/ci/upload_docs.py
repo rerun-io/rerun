@@ -124,7 +124,7 @@ def parse_doc_frontmatter(md_path: Path) -> dict[str, Any]:
     """Parse YAML frontmatter from a docs markdown file.
 
     Returns the metadata dict expected by the website: title, order,
-    sort_children, hidden, expand, redirect.
+    sort_children, hidden, expand, nav_label, redirect.
     """
     text = md_path.read_text(encoding="utf-8")
     if not text.startswith("---"):
@@ -147,6 +147,7 @@ def parse_doc_frontmatter(md_path: Path) -> dict[str, Any]:
         "title": str(fm["title"]),
         "hidden": bool(fm.get("hidden", False)),
         "expand": bool(fm.get("expand", False)),
+        "nav_label": bool(fm.get("nav_label", False)),
     }
     order = fm.get("order")
     if order is not None:

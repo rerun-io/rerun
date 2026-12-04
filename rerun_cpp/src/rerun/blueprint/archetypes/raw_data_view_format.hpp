@@ -18,9 +18,6 @@
 
 namespace rerun::blueprint::archetypes {
     /// **Archetype**: Formatting options for a raw data view.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct RawDataViewFormat {
         /// Show the bar carrying the time cursor and the step-to-next-event buttons.
         ///

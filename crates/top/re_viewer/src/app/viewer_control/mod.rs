@@ -4,17 +4,20 @@
 //!
 //! That file lists every place an operation has to be added.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::task::Poll;
 use std::time::Duration;
 
+#[cfg(feature = "analytics")]
+use re_agent_panel::AgentFeedback;
 use re_chunk::TimelineName;
 use re_entity_db::LogSource;
 use re_log_channel::{
     CloseRecordingTarget, InspectError, SaveScreenshotError, UiCallback, ViewerControlError,
 };
-use re_log_types::{EntityPath, StoreId, StoreKind, TimeReal, TimeType};
+use re_log_types::{EntityPath, StoreId, StoreKind, TimeReal};
 use re_protos::common::v1alpha1::TimeType as ProtoTimeType;
 use re_protos::viewer_control::v1alpha1::PlayState as ProtoPlayState;
 use re_protos::viewer_control::v1alpha1::{
@@ -22,14 +25,15 @@ use re_protos::viewer_control::v1alpha1::{
     GetBlueprintResponse, GetDatasetAssetsSchemaRequest, GetDatasetAssetsSchemaResponse,
     GetDatasetSchemaRequest, GetDatasetSchemaResponse, GetLocationRequest, GetLocationResponse,
     GetLogsRequest, GetLogsResponse, GetRecordingSchemaRequest, GetRecordingSchemaResponse,
-    GetSelectionRequest, GetStateRequest, GetStateResponse, GetTableSchemaRequest,
-    GetTableSchemaResponse, HighlightRectRequest, HighlightRectResponse, OpenRequest, OpenResponse,
-    RecordingComponentSchema, RecordingEntitySchema, SaveScreenshotRequest, SaveScreenshotResponse,
-    ScreenRect, SetBlueprintRequest, SetBlueprintResponse, SetLocationRequest, SetLocationResponse,
-    SetTimeCursorRequest, SetTimeCursorResponse, TableColumnSchema, TimeCursor,
-    ViewerControlRequest, ViewerControlResponse, ViewerLoadingSource, ViewerRecording,
-    ViewerReport, ViewerServer, ViewerServerEntry, ViewerSourceUrls, ViewerTimeline, ViewerView,
-    get_blueprint_request, set_blueprint_request, viewer_control_request,
+    GetSelectionRequest, GetSettingsRequest, GetStateRequest, GetStateResponse,
+    GetTableSchemaRequest, GetTableSchemaResponse, HighlightRectRequest, HighlightRectResponse,
+    OpenRequest, OpenResponse, RecordingComponentSchema, RecordingEntitySchema,
+    SaveScreenshotRequest, SaveScreenshotResponse, ScreenRect, SetBlueprintRequest,
+    SetBlueprintResponse, SetLocationRequest, SetLocationResponse, SetTimeCursorRequest,
+    TableColumnSchema, TimeCursor, ViewerControlRequest, ViewerControlResponse,
+    ViewerLoadingSource, ViewerRecording, ViewerReport, ViewerServer, ViewerServerEntry,
+    ViewerSourceUrls, ViewerTimeline, ViewerView, get_blueprint_request, set_blueprint_request,
+    viewer_control_request,
 };
 #[cfg(feature = "analytics")]
 use re_protos::viewer_control::v1alpha1::{SubmitFeedbackRequest, SubmitFeedbackResponse};
@@ -46,6 +50,7 @@ use crate::registrations_in_flight::{InFlightRegistration, RegistrationId};
 mod blueprint;
 mod commands;
 mod selection;
+mod settings;
 mod transform_graph;
 mod view_types;
 
@@ -99,7 +104,7 @@ pub struct ViewerControlState {
     /// Answers held back until the commands they queued have run.
     pending_replies: Vec<PendingReply>,
 
-    /// Recent log messages, served to agents through `re_viewer_mcp`.
+    /// Recent log messages, served to agents through `re_rerun_mcp`.
     pub log: crate::viewer_log::ViewerLog,
 
     /// A rectangle an agent asked the viewer to point the user at, painted on top of everything
@@ -208,7 +213,7 @@ impl BlueprintTarget {
 
 impl AppCore {
     /// Answer `on_done` with `result` once every command queued so far has run.
-    fn reply_after_commands(
+    pub(super) fn reply_after_commands(
         &mut self,
         on_done: UiCallback<Result<ViewerControlResponse, ViewerControlError>>,
         result: Result<ViewerControlResponse, ViewerControlError>,
@@ -363,10 +368,7 @@ impl AppCore {
 
             Kind::Close(request) => {
                 let result = close_recordings_target(request)
-                    .and_then(|target| {
-                        self.apply_close_recordings(store_hub, target)
-                            .map_err(ViewerControlError::not_found)
-                    })
+                    .and_then(|target| self.apply_close_recordings(store_hub, target))
                     .map(ViewerControlResponse::from);
                 self.reply_after_commands(on_done, result, egui_ctx);
             }
@@ -459,6 +461,14 @@ impl AppCore {
             }
             Kind::GetSelection(GetSelectionRequest {}) => {
                 on_done.call(Ok(self.collect_selection(store_hub).into()));
+            }
+            Kind::GetSettings(GetSettingsRequest {}) => {
+                on_done.call(settings::get_settings(self.state.app_options()).map(Into::into));
+            }
+            Kind::SetSettings(request) => {
+                on_done.call(
+                    settings::set_settings(self.state.app_options_mut(), request).map(Into::into),
+                );
             }
             Kind::GetState(GetStateRequest {}) => {
                 on_done.call(Ok(self.collect_viewer_state(store_hub).into()));
@@ -609,15 +619,16 @@ impl AppCore {
             Kind::SubmitFeedback(request) => {
                 cfg_select! {
                     feature = "analytics" => {
-                        if let Err(err) = check_feedback(&request) {
-                            on_done.call(Err(err));
-                        } else {
-                            // The text is only sent with "Share redacted prompts with Rerun",
-                            // after the panel's agent has redacted it.
-                            let share_text = self.state.agent_settings.share_redacted_prompts;
-                            self.agent_panel
-                                .submit_product_feedback(request, share_text);
-                            on_done.call(Ok(SubmitFeedbackResponse {}.into()));
+                        match parse_feedback(request) {
+                            Err(err) => on_done.call(Err(err)),
+                            Ok(feedback) => {
+                                // The text is only sent with "Share redacted prompts with Rerun",
+                                // after the panel's agent has redacted it.
+                                let share_text = self.state.agent_settings.share_redacted_prompts;
+                                self.agent_panel
+                                    .submit_product_feedback(feedback, share_text);
+                                on_done.call(Ok(SubmitFeedbackResponse {}.into()));
+                            }
                         }
                     }
                     _ => {
@@ -629,39 +640,21 @@ impl AppCore {
                 }
             }
 
-            Kind::SetTimeCursor(request) => {
-                let SetTimeCursorRequest {
-                    store_id,
-                    timeline,
-                    time,
-                    play_state,
-                } = request;
-                let store_id = store_id
-                    .map(|store_id| store_id.parse::<StoreId>())
-                    .transpose()
-                    .map_err(|err| {
-                        ViewerControlError::invalid_argument(format!("invalid store_id: {err}"))
-                    });
-                let play_state = play_state
-                    .map(play_state_from_proto)
-                    .transpose()
-                    .map(Option::flatten);
-                let result = store_id
-                    .and_then(|store_id| Ok((store_id, play_state?)))
-                    .and_then(|(store_id, play_state)| {
-                        self.apply_set_time_cursor(
-                            store_hub,
+            Kind::SetTimeCursor(request) => match parse_time_cursor_request(request) {
+                Ok((store_id, time_commands)) => {
+                    if !time_commands.is_empty() {
+                        re_viewer_context::on_external_blueprint_edit(egui_ctx);
+                    }
+                    self.command_sender
+                        .send_system(SystemCommand::TimeControlCommands {
                             store_id,
-                            timeline.map(|timeline| timeline.name).as_deref(),
-                            time.map(|time| time.time),
-                            play_state,
-                            egui_ctx,
-                        )
-                        .map_err(ViewerControlError::invalid_argument)
-                    })
-                    .map(ViewerControlResponse::from);
-                self.reply_after_commands(on_done, result, egui_ctx);
-            }
+                            time_commands,
+                            reply: Some(on_done),
+                        });
+                    egui_ctx.request_repaint();
+                }
+                Err(err) => on_done.call(Err(err)),
+            },
         }
     }
 
@@ -682,7 +675,7 @@ impl AppCore {
 
         let view_id = match view_id.map(|view_id| {
             uuid::Uuid::parse_str(&view_id)
-                .map_err(|_err| SaveScreenshotError::InvalidViewId { view_id })
+                .map_err(|source| SaveScreenshotError::InvalidViewId { view_id, source })
         }) {
             None => None,
             Some(Ok(uuid)) => Some(uuid.into()),
@@ -760,18 +753,23 @@ impl AppCore {
     }
 }
 
-/// Whether feedback that an agent sent about Rerun can be sent with analytics.
+/// Parse feedback that an agent sent about Rerun, if it can be sent with analytics.
 #[cfg(feature = "analytics")]
-fn check_feedback(request: &SubmitFeedbackRequest) -> Result<(), ViewerControlError> {
-    if request.title.trim().is_empty() {
-        return Err(ViewerControlError::invalid_argument("`title` is empty"));
-    }
+fn parse_feedback(request: SubmitFeedbackRequest) -> Result<AgentFeedback, ViewerControlError> {
+    let feedback = AgentFeedback::try_from(request)
+        .map_err(|err| ViewerControlError::invalid_argument(err.to_string()))?;
     if !re_analytics::is_enabled() {
         return Err(ViewerControlError::failed_precondition(
             "Analytics is turned off in this viewer, so feedback cannot be sent",
         ));
     }
-    Ok(())
+    if !re_analytics::can_send() {
+        return Err(ViewerControlError::failed_precondition(
+            "This is the user's first session with Rerun, when nothing is sent, \
+             so feedback cannot be sent until their next session",
+        ));
+    }
+    Ok(feedback)
 }
 
 /// Which recordings a `close` request selects.
@@ -1046,6 +1044,7 @@ impl AppCore {
                 .map(|origin| origin.to_string()),
             viewer_version: Some(self.startup.build_info.version.to_string()),
             servers: self.collect_servers(),
+            viewer_id: Some(self.startup.viewer_id.to_string()),
         }
     }
 
@@ -1094,10 +1093,9 @@ impl AppCore {
         let query = self
             .stores
             .blueprint_query_for_viewer(&self.state.app_options, Some(blueprint_db));
-        let mut json = re_arrow_json::json_from_store(
-            blueprint_db.storage_engine().store(),
-            &query,
+        let mut json = re_arrow_json::json_from_components(
             &self.registries.reflection.read(),
+            blueprint_db.storage_engine().latest_at_all(&query),
         );
         if let BlueprintTarget::Table(table) = target
             && json.as_object().is_some_and(serde_json::Map::is_empty)
@@ -1663,10 +1661,10 @@ impl AppCore {
         chunks: Vec<re_chunk::Chunk>,
     ) {
         self.command_sender
-            .send_system(SystemCommand::AppendToStore(
-                blueprint_db.store_id().clone(),
+            .send_system(SystemCommand::AppendToStore {
+                store_id: blueprint_db.store_id().clone(),
                 chunks,
-            ));
+            });
     }
 
     /// The active blueprint of `target`.
@@ -1805,7 +1803,7 @@ impl AppCore {
         &self,
         store_hub: &StoreHub,
         target: re_log_channel::CloseRecordingTarget,
-    ) -> Result<CloseResponse, String> {
+    ) -> Result<CloseResponse, ViewerControlError> {
         let to_close = match target {
             re_log_channel::CloseRecordingTarget::All => store_hub
                 .store_bundle()
@@ -1815,7 +1813,7 @@ impl AppCore {
             re_log_channel::CloseRecordingTarget::Current => vec![
                 self.active_recording_id()
                     .cloned()
-                    .ok_or_else(|| "no active recording to close".to_owned())?,
+                    .ok_or_else(|| ViewerControlError::not_found("no active recording to close"))?,
             ],
             re_log_channel::CloseRecordingTarget::Some(store_ids) => store_ids,
             re_log_channel::CloseRecordingTarget::Sources(sources) => {
@@ -1827,7 +1825,9 @@ impl AppCore {
             .iter()
             .find(|store_id| store_hub.entity_db(store_id).is_none())
         {
-            return Err(format!("no such recording: {missing}"));
+            return Err(ViewerControlError::not_found(format!(
+                "no such recording: {missing}"
+            )));
         }
         for store_id in &to_close {
             self.command_sender
@@ -1846,7 +1846,7 @@ impl AppCore {
         &self,
         store_hub: &StoreHub,
         sources: &[LogSource],
-    ) -> Result<CloseResponse, String> {
+    ) -> Result<CloseResponse, ViewerControlError> {
         // Check every source before closing any, so that a failed request closes nothing.
         let receivers = self.rx_log.sources();
         if let Some(missing) = sources.iter().find(|source| {
@@ -1857,7 +1857,9 @@ impl AppCore {
                     .iter()
                     .any(|receiver| receiver.is_same_ignoring_uri_fragments(source))
         }) {
-            return Err(format!("Nothing is loaded from {missing}"));
+            return Err(ViewerControlError::not_found(format!(
+                "Nothing is loaded from {missing}"
+            )));
         }
 
         self.rx_log.retain(|receiver| {
@@ -1927,104 +1929,62 @@ impl AppCore {
             .collect()
     }
 
-    /// Resolve and apply a time-cursor move for `re_viewer_mcp`'s `SetTimeCursor`.
-    ///
-    /// Returns what was applied, or an error string if the recording or timeline could not
-    /// be resolved.
-    pub(super) fn apply_set_time_cursor(
+    pub(super) fn cursor_for_request(
         &self,
-        store_hub: &StoreHub,
-        store_id: Option<StoreId>,
-        timeline: Option<&str>,
-        time: Option<i64>,
-        play_state: Option<PlayState>,
-        egui_ctx: &egui::Context,
-    ) -> Result<SetTimeCursorResponse, String> {
-        let store_id = store_id
-            .or_else(|| self.active_recording_id().cloned())
-            .ok_or_else(|| "no active recording to set the time for".to_owned())?;
-
-        let db = store_hub
-            .entity_db(&store_id)
-            .ok_or_else(|| format!("recording {} is not open", store_id.recording_id().as_str()))?;
-
-        let timelines = db.timelines();
-        if timelines.is_empty() {
-            return Err(format!(
-                "recording {} has no timelines yet",
-                store_id.recording_id().as_str()
-            ));
-        }
-
-        // Resolve the target timeline: explicit, else the active one, else the first.
-        let timeline_name = if let Some(tl) = timeline {
-            let name = TimelineName::try_new(tl).map_err(|err| err.to_string())?;
-            if !timelines.contains_key(&name) {
-                let available: Vec<&str> = timelines.keys().map(|n| n.as_str()).collect();
-                return Err(format!(
-                    "recording {} has no timeline {tl:?}; available: {available:?}",
-                    store_id.recording_id().as_str()
-                ));
-            }
-            name
+        hub: &StoreHub,
+        db: &re_entity_db::EntityDb,
+    ) -> Cow<'_, TimeControl> {
+        if hub.usage(db.store_id()).was_preview()
+            && let Some(preview) = self
+                .view_states
+                .preview_state
+                .as_ref()
+                .and_then(|state| state.active_preview(db.store_id()))
+        {
+            Cow::Borrowed(&preview.time_control)
         } else {
-            let active = self
-                .stores
-                .time_control(&store_id)
-                .map(|tc| *tc.timeline_name());
-            match active {
-                Some(name) if timelines.contains_key(&name) => name,
-                _ => *timelines.keys().next().expect("non-empty checked above"),
-            }
-        };
-
-        let time_type = timelines
-            .get(&timeline_name)
-            .map_or(TimeType::Sequence, |t| t.typ());
-
-        if time.is_some() && play_state == Some(PlayState::Following) {
-            return Err(
-                "`play_state` following moves the cursor to the latest data, so it cannot be combined with a `time`"
-                    .to_owned(),
-            );
+            self.recording_time_control(hub, db)
         }
-
-        // Only what the request names is sent: a `SetTime` would leave follow mode, and an
-        // implied `SetActiveTimeline` would undo a switch still queued by an earlier request.
-        // The order of these commands matters.
-        let mut time_commands = Vec::new();
-        if timeline.is_some() {
-            time_commands.push(TimeControlCommand::SetActiveTimeline(timeline_name));
-        }
-        if let Some(play_state) = play_state {
-            time_commands.push(TimeControlCommand::SetPlayState(play_state));
-        }
-        if let Some(time) = time {
-            time_commands.push(TimeControlCommand::SetTime(TimeReal::from(time)));
-        }
-        if !time_commands.is_empty() {
-            self.command_sender
-                .send_system(SystemCommand::TimeControlCommands {
-                    store_id: store_id.clone(),
-                    time_commands,
-                });
-            re_viewer_context::on_external_blueprint_edit(egui_ctx);
-            egui_ctx.request_repaint();
-        }
-
-        let time = time.or_else(|| {
-            self.stores
-                .time_control(&store_id)
-                .and_then(|time_ctrl| time_ctrl.time_for_timeline(timeline_name))
-                .map(|time| time.floor().as_i64())
-        });
-        Ok(SetTimeCursorResponse {
-            store_id: store_id.to_string(),
-            timeline: Some(timeline_name.into()),
-            time_type: ProtoTimeType::from(time_type) as i32,
-            time: time.map(Into::into),
-        })
     }
+}
+
+fn parse_time_cursor_request(
+    request: SetTimeCursorRequest,
+) -> Result<(Option<StoreId>, Vec<TimeControlCommand>), ViewerControlError> {
+    let SetTimeCursorRequest {
+        store_id,
+        timeline,
+        time,
+        play_state,
+    } = request;
+    let store_id = store_id
+        .map(|id| id.parse::<StoreId>())
+        .transpose()
+        .map_err(|err| ViewerControlError::invalid_argument(format!("invalid store_id: {err}")))?;
+    let play_state = play_state.map(play_state_from_proto).transpose()?.flatten();
+    let time = time.map(|t| t.time);
+
+    let mut time_commands = Vec::new();
+    if let Some(timeline) = timeline {
+        let tl = timeline.name;
+        let name = TimelineName::try_new(&tl)
+            .map_err(|err| ViewerControlError::invalid_argument(err.to_string()))?;
+        time_commands.push(TimeControlCommand::SetActiveTimeline(name));
+    }
+    if time.is_some() && play_state == Some(PlayState::Following) {
+        return Err(ViewerControlError::invalid_argument(
+            "`play_state` following moves the cursor to the latest data, so it cannot be combined with a `time`",
+        ));
+    }
+
+    // Apply the seek last: changing the play state can also move the cursor.
+    if let Some(play_state) = play_state {
+        time_commands.push(TimeControlCommand::SetPlayState(play_state));
+    }
+    if let Some(time) = time {
+        time_commands.push(TimeControlCommand::SetTime(TimeReal::from(time)));
+    }
+    Ok((store_id, time_commands))
 }
 
 /// A recording's timelines with their time ranges, as both `get_state` and
@@ -2253,7 +2213,7 @@ fn describe_schema_entities(
 /// This is the viewer-side half of the [`egui_inspection`] protocol: read the accessibility tree,
 /// take a screenshot, inject pointer or keyboard events, and so on.
 ///
-/// `re_viewer_mcp` is one client of it: that server turns each of its egui UI tool calls
+/// `re_rerun_mcp` is one client of it: that server turns each of its egui UI tool calls
 /// (`click`, `widget_tree`, `screenshot`, …) into such requests and sends them over the
 /// `egui_inspect` gRPC operation. Its Rerun-specific tools (`viewer_state`, `set_time`, …) use
 /// their own operations and never come here. Any other tool speaking the protocol works too.
@@ -2378,6 +2338,55 @@ fn check_column_names(
     Ok(())
 }
 
+#[cfg(all(test, feature = "testing"))]
+mod test_recording {
+    use re_chunk::{Chunk, RowId, TimePoint, Timeline};
+
+    use super::*;
+
+    /// A loaded recording with data at frames 0 and 10.
+    pub fn recording(store_hub: &mut StoreHub) -> StoreId {
+        let store_id = StoreId::random(StoreKind::Recording, "test_app");
+        let db = store_hub.entity_db_entry(&store_id);
+        for frame in [0, 10] {
+            let chunk = Chunk::builder("points")
+                .with_archetype(
+                    RowId::new(),
+                    TimePoint::STATIC
+                        .with(Timeline::log_tick(), frame)
+                        .with(Timeline::new_sequence("frame"), frame),
+                    &re_sdk_types::archetypes::Points3D::new([(0.0, 0.0, 0.0)]),
+                )
+                .build()
+                .expect("a valid chunk");
+            db.add_chunk(&Arc::new(chunk)).expect("a valid chunk");
+        }
+        store_id
+    }
+
+    pub fn set_blueprint_timeline(store_hub: &mut StoreHub, id: &StoreId, name: &str) {
+        use re_sdk_types::blueprint::archetypes::TimePanelBlueprint;
+
+        let blueprint = store_hub
+            .active_blueprint_id_for_app(id.application_id())
+            .expect("the test recording has an active blueprint")
+            .clone();
+        let chunk = Chunk::builder(re_viewer_context::time_panel_blueprint_entity_path())
+            .with_archetype(
+                RowId::new(),
+                TimePoint::STATIC,
+                &TimePanelBlueprint::new().with_timeline(name),
+            )
+            .build()
+            .expect("the time panel blueprint chunk is valid");
+        store_hub
+            .entity_db_mut(&blueprint)
+            .expect("the active blueprint is loaded")
+            .add_chunk(&Arc::new(chunk))
+            .expect("the blueprint accepts the time panel chunk");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use re_log_channel::ViewerControlErrorCode;
@@ -2427,6 +2436,95 @@ mod tests {
         assert_eq!(err.code, ViewerControlErrorCode::InvalidArgument);
         assert!(err.message.contains("CardLayout:title"), "{}", err.message);
         assert!(err.message.contains("\"task\""), "{}", err.message);
+    }
+
+    /// Views and containers removed the way the UI removes them disappear from both reads.
+    #[cfg(feature = "testing")]
+    #[tokio::test]
+    async fn removed_views_disappear_from_state_and_blueprint() -> anyhow::Result<()> {
+        use re_viewer_context::{ContainerId, GLOBAL_VIEW_ID, ViewId};
+        use serde_json::json;
+
+        let mut harness = crate::viewer_test_utils::viewer_harness(&Default::default());
+        let crate::App {
+            store_hub,
+            core: app,
+        } = harness.state_mut();
+        let recording = StoreId::random(StoreKind::Recording, "test_app");
+        store_hub.entity_db_entry(&recording);
+        app.navigation.routes.replace(Route::LocalRecording {
+            recording_id: recording.clone(),
+        });
+        store_hub.ensure_active_blueprint_for_app(recording.application_id());
+        let blueprint_id = store_hub
+            .active_blueprint_id_for_app(recording.application_id())
+            .cloned()
+            .ok_or_else(|| anyhow::anyhow!("missing active blueprint"))?;
+
+        let root = re_viewport_blueprint::ViewportBlueprint::from_db(
+            store_hub.entity_db_entry(&blueprint_id),
+            &re_viewer_context::BlueprintUndoState::default_query(),
+        )
+        .root_container;
+        let root_path = root.as_entity_path().to_string();
+        let nested = ContainerId::random().as_entity_path().to_string();
+        let view = ViewId::random();
+        let view_path = view.as_entity_path().to_string();
+        let settings = format!("{view_path}/ViewContents");
+        let shared = format!("{}/TimeAxis", GLOBAL_VIEW_ID.as_entity_path());
+        let target = BlueprintTarget::Recording(recording);
+        for (present, edit) in [
+            (
+                true,
+                json!({
+                    "/viewport": {"ViewportBlueprint": {"root_container": root.uuid()}},
+                    root_path.clone(): {"ContainerBlueprint": {"container_kind": "Tabs", "contents": [nested]}},
+                    nested.clone(): {"ContainerBlueprint": {"container_kind": "Tabs", "contents": [view_path]}},
+                    view_path.clone(): {"ViewBlueprint": {"class_identifier": "3D", "visible": false}},
+                    settings.clone(): {"ViewContents": {"query": ["+ /**"]}},
+                    shared.clone(): {"TimeAxis": {"link": "Independent"}},
+                }),
+            ),
+            (
+                false,
+                json!({
+                    root_path.clone(): {"ContainerBlueprint": {"contents": []}},
+                    nested.clone(): {"Clear": {"is_recursive": true}},
+                    view_path.clone(): {"Clear": {"is_recursive": true}},
+                }),
+            ),
+        ] {
+            let db = store_hub.entity_db_entry(&blueprint_id);
+            let timepoint = re_viewer_context::blueprint_timepoint_for_writes(db);
+            for chunk in re_arrow_json::partial_chunks_from_json(
+                &edit,
+                &timepoint,
+                re_sdk_types::reflection::reflection(),
+            )? {
+                db.add_chunk(&Arc::new(chunk))?;
+            }
+
+            let views = app.collect_viewer_state(store_hub).views;
+            let response = app
+                .collect_blueprint_json(store_hub, &target)
+                .map_err(|err| anyhow::anyhow!(err.message))?;
+            let json: serde_json::Value = serde_json::from_str(&response.json)?;
+            if present {
+                let [hidden] = views.as_slice() else {
+                    anyhow::bail!("expected one hidden view, got {views:?}");
+                };
+                assert_eq!(hidden.view_id, view.uuid().to_string());
+                assert!(!hidden.visible);
+            } else {
+                assert!(views.is_empty());
+            }
+            for path in [&nested, &view_path, &settings] {
+                assert_eq!(json.get(path).is_some(), present, "{path}");
+            }
+            assert!(json.get(&root_path).is_some());
+            assert!(json.get(&shared).is_some());
+        }
+        Ok(())
     }
 
     #[cfg(feature = "testing")]
@@ -2896,28 +2994,13 @@ mod tests {
 
     #[cfg(feature = "testing")]
     mod set_time_cursor {
-        use re_chunk::{Chunk, RowId, TimePoint, Timeline};
+        use re_chunk::Timeline;
+        use re_protos::viewer_control::v1alpha1::viewer_control_response::Kind as ResponseKind;
+
+        use super::super::test_recording::{recording, set_blueprint_timeline};
 
         use super::locations::{error_code, serve};
         use super::*;
-
-        /// A loaded recording with data at frames 0 and 10.
-        fn recording(store_hub: &mut StoreHub) -> StoreId {
-            let store_id = StoreId::random(StoreKind::Recording, "test_app");
-            let db = store_hub.entity_db_entry(&store_id);
-            for frame in [0, 10] {
-                let chunk = Chunk::builder("points")
-                    .with_archetype(
-                        RowId::new(),
-                        TimePoint::STATIC.with(Timeline::new_sequence("frame"), frame),
-                        &re_sdk_types::archetypes::Points3D::new([(0.0, 0.0, 0.0)]),
-                    )
-                    .build()
-                    .expect("a valid chunk");
-                db.add_chunk(&Arc::new(chunk)).expect("a valid chunk");
-            }
-            store_id
-        }
 
         fn set_time_cursor(
             store_id: &StoreId,
@@ -2930,6 +3013,189 @@ mod tests {
                 time: time.map(Into::into),
                 play_state: play_state.map(|play_state| play_state as i32),
             })
+        }
+
+        fn response(
+            answer: &super::locations::Answer,
+        ) -> re_protos::viewer_control::v1alpha1::SetTimeCursorResponse {
+            let result = answer
+                .lock()
+                .take()
+                .expect("request answered")
+                .expect("valid cursor request");
+            let Some(ResponseKind::SetTimeCursor(cursor)) = result.kind else {
+                panic!("expected a cursor response");
+            };
+            cursor
+        }
+
+        #[tokio::test]
+        async fn reading_a_recording_without_a_cursor_does_not_create_one() {
+            let mut harness = crate::viewer_test_utils::viewer_harness(&Default::default());
+            let ctx = harness.ctx.clone();
+            let crate::App {
+                store_hub,
+                core: app,
+            } = harness.state_mut();
+            let id = recording(store_hub);
+
+            let read = serve(app, store_hub, &ctx, set_time_cursor(&id, None, None));
+            app.run_pending_system_commands(store_hub, &ctx);
+
+            let cursor = response(&read);
+            assert_eq!(cursor.timeline.unwrap().name, "frame");
+            assert!(cursor.time.is_none());
+            assert!(app.stores.time_control(&id).is_none());
+        }
+
+        /// Before timeline data arrives, a seek sets the position but cannot report a time type.
+        #[tokio::test]
+        async fn pending_seeks_apply_with_or_without_a_reply() {
+            let mut harness = crate::viewer_test_utils::viewer_harness(&Default::default());
+            let ctx = harness.ctx.clone();
+            let crate::App {
+                store_hub,
+                core: app,
+            } = harness.state_mut();
+
+            let id = StoreId::random(StoreKind::Recording, "pending_seek");
+            store_hub.entity_db_entry(&id);
+            let timeline = TimelineName::from("not_loaded");
+
+            let assert_cursor = |answer: &super::locations::Answer, time: i64| {
+                let cursor = response(answer);
+                assert_eq!(cursor.store_id, id.to_string());
+                assert_eq!(cursor.timeline.unwrap().name, timeline.as_str());
+                assert_eq!(cursor.time.unwrap().time, time);
+                assert_eq!(cursor.time_type, ProtoTimeType::Unspecified as i32);
+            };
+
+            let seek = serve(
+                app,
+                store_hub,
+                &ctx,
+                viewer_control_request::Kind::SetTimeCursor(SetTimeCursorRequest {
+                    store_id: Some(id.to_string()),
+                    timeline: Some(timeline.into()),
+                    time: Some(5.into()),
+                    ..Default::default()
+                }),
+            );
+            let read = serve(app, store_hub, &ctx, set_time_cursor(&id, None, None));
+            app.run_pending_system_commands(store_hub, &ctx);
+            assert_cursor(&seek, 5);
+            assert_cursor(&read, 5);
+
+            app.command_sender
+                .send_system(SystemCommand::TimeControlCommands {
+                    store_id: Some(id.clone()),
+                    time_commands: vec![
+                        TimeControlCommand::SetActiveTimeline(timeline),
+                        TimeControlCommand::SetTime(TimeReal::from(8_i64)),
+                    ],
+                    reply: None,
+                });
+            let read = serve(app, store_hub, &ctx, set_time_cursor(&id, None, None));
+            app.run_pending_system_commands(store_hub, &ctx);
+            assert_cursor(&read, 8);
+        }
+
+        /// Each seek sees earlier selections, but later timeline changes must not alter its reply.
+        #[tokio::test]
+        async fn cursor_response_uses_the_selection_at_its_position_in_the_queue() {
+            let mut harness = crate::viewer_test_utils::viewer_harness(&Default::default());
+            let ctx = harness.ctx.clone();
+            let crate::App {
+                store_hub,
+                core: app,
+            } = harness.state_mut();
+            let id = recording(store_hub);
+            let location = ViewerUrl::LocalRecording(id.clone())
+                .sharable_url(None)
+                .unwrap();
+
+            let navigation = serve(
+                app,
+                store_hub,
+                &ctx,
+                viewer_control_request::Kind::SetLocation(SetLocationRequest { location }),
+            );
+            let first = serve(
+                app,
+                store_hub,
+                &ctx,
+                viewer_control_request::Kind::SetTimeCursor(SetTimeCursorRequest {
+                    timeline: Some((*Timeline::new_sequence("frame").name()).into()),
+                    time: Some(2.into()),
+                    ..Default::default()
+                }),
+            );
+            app.command_sender
+                .send_system(SystemCommand::TimeControlCommands {
+                    store_id: Some(id.clone()),
+                    time_commands: vec![TimeControlCommand::SetActiveTimeline(
+                        *Timeline::log_tick().name(),
+                    )],
+                    reply: None,
+                });
+            let second = serve(app, store_hub, &ctx, set_time_cursor(&id, Some(10), None));
+
+            app.run_pending_system_commands(store_hub, &ctx);
+
+            assert!(navigation.lock().take().unwrap().is_ok());
+            let ctrl = app
+                .stores
+                .time_control(&id)
+                .expect("seek created a time control for the selected recording");
+            for (answer, name, time) in [(first, "frame", 2), (second, "log_tick", 10)] {
+                let cursor = response(&answer);
+                assert_eq!(cursor.timeline.unwrap().name, name);
+                assert_eq!(cursor.time.unwrap().time, time);
+                assert_eq!(
+                    ctrl.time_for_timeline(name.into()),
+                    Some(TimeReal::from(time))
+                );
+            }
+        }
+
+        #[tokio::test]
+        async fn undisplayed_recording_has_a_selected_timeline_but_no_time_cursor() {
+            let mut harness = crate::viewer_test_utils::viewer_harness(&Default::default());
+            let ctx = harness.ctx.clone();
+            let crate::App {
+                store_hub,
+                core: app,
+            } = harness.state_mut();
+            let id = recording(store_hub);
+            let route = Route::LocalRecording {
+                recording_id: id.clone(),
+            };
+            store_hub.ensure_active_blueprint_for_route(&route);
+
+            for selected in [None, Some("not_loaded"), Some("log_tick")] {
+                if let Some(name) = selected {
+                    set_blueprint_timeline(store_hub, &id, name);
+                }
+
+                let name = selected.unwrap_or("frame");
+                let answer = serve(app, store_hub, &ctx, set_time_cursor(&id, None, None));
+                app.run_pending_system_commands(store_hub, &ctx);
+                let cursor = response(&answer);
+                assert_eq!(cursor.timeline.unwrap().name, name);
+                assert_eq!(cursor.time, None);
+                assert_eq!(
+                    cursor.time_type == ProtoTimeType::Unspecified as i32,
+                    name == "not_loaded"
+                );
+            }
+
+            let snapshot = app
+                .route_time_snapshot(store_hub, &route)
+                .expect("the route has a loaded recording");
+            assert_eq!(snapshot.timeline_name().as_str(), "log_tick");
+            assert_eq!(snapshot.time(), None);
+
+            assert!(app.stores.time_control(&id).is_none());
         }
 
         #[tokio::test]
@@ -2974,7 +3240,62 @@ mod tests {
                 &egui_ctx,
                 set_time_cursor(&store_id, Some(3), Some(ProtoPlayState::Following)),
             );
+            app.run_pending_system_commands(store_hub, &egui_ctx);
             assert_eq!(error_code(&answer), ViewerControlErrorCode::InvalidArgument);
+        }
+    }
+
+    #[cfg(feature = "analytics")]
+    #[test]
+    fn feedback_with_an_invalid_surface_or_confidence_is_refused() {
+        let valid = SubmitFeedbackRequest {
+            title: "`rr.log` failed.".to_owned(),
+            surface: "rr.log".to_owned(),
+            ..Default::default()
+        };
+        for (field, request) in [
+            (
+                "surface",
+                SubmitFeedbackRequest {
+                    surface: String::new(),
+                    ..valid.clone()
+                },
+            ),
+            (
+                "surface",
+                SubmitFeedbackRequest {
+                    surface: "rr.log(\"/home/me/data\")".to_owned(),
+                    ..valid.clone()
+                },
+            ),
+            (
+                "confidence",
+                SubmitFeedbackRequest {
+                    confidence: Some(1.1),
+                    ..valid.clone()
+                },
+            ),
+            (
+                "confidence",
+                SubmitFeedbackRequest {
+                    confidence: Some(f64::NAN),
+                    ..valid.clone()
+                },
+            ),
+        ] {
+            let err = parse_feedback(request.clone())
+                .err()
+                .expect("an invalid request");
+            assert_eq!(
+                err.code,
+                ViewerControlErrorCode::InvalidArgument,
+                "{request:?}"
+            );
+            assert!(
+                err.message.contains(&format!("`{field}`")),
+                "{}",
+                err.message
+            );
         }
     }
 

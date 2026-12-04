@@ -1,6 +1,6 @@
 //! Demonstrates how to log any file from the SDK using the `Importer` machinery.
 //!
-//! See <https://www.rerun.io/docs/logging-and-ingestion/import/importers/overview> for more information.
+//! See <https://www.rerun.io/docs/convert/open-any-file#importers> for more information.
 //!
 //! Usage:
 //! ```

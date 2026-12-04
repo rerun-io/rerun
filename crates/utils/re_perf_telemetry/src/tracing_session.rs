@@ -249,7 +249,7 @@ pub(crate) async fn scope_session_id_for_test<F: std::future::Future>(
     CURRENT_TRACING_SESSION_ID.scope(sid, f).await
 }
 
-/// Tag every Rerun Hub request inside `f` with a fresh session id, so the
+/// Tag every Rerun DB request inside `f` with a fresh session id, so the
 /// full set of requests can be correlated end-to-end for support.
 ///
 /// Two INFO log lines are emitted through the `tracing` stack — one on
@@ -405,7 +405,7 @@ mod tests {
         // standing up the full OTel pipeline.
         crate::telemetry::set_telemetry_active_for_test(true);
 
-        let rt = tokio::runtime::Builder::new_current_thread() // NOLINT: the synchronous test owns this runtime
+        let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
             .unwrap();
@@ -476,7 +476,7 @@ mod tests {
 
         let baseline = ACTIVE_TRACING_SESSION_COUNT.load(Ordering::Acquire);
 
-        let rt = tokio::runtime::Builder::new_current_thread() // NOLINT: the synchronous test owns this runtime
+        let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
             .unwrap();

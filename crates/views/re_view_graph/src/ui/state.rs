@@ -15,6 +15,7 @@ use crate::layout::{ForceLayoutParams, ForceLayoutProvider, Layout, LayoutReques
 pub struct GraphViewState {
     pub layout_state: LayoutState,
     pub visual_bounds: Option<VisualBounds2D>,
+
     #[size_bytes(ignore)]
     pending_reset: AtomicBool,
 }
@@ -177,12 +178,17 @@ impl LayoutState {
     }
 
     /// This method is lazy. A new layout is only computed if the current timestamp requires it.
-    pub fn get(&mut self, request: LayoutRequest, params: ForceLayoutParams) -> &mut Layout {
+    ///
+    /// Read the result with [`Self::layout`].
+    pub fn update_layout(&mut self, request: LayoutRequest, params: ForceLayoutParams) {
         *self = std::mem::take(self).update(request, params);
+    }
 
+    /// The layout from the last [`Self::update_layout`], or `None` before the first one.
+    pub fn layout(&self) -> Option<&Layout> {
         match self {
-            Self::Finished { layout, .. } | Self::InProgress { layout, .. } => layout,
-            Self::None => unreachable!(), // We just set the state to `Self::Current` above.
+            Self::Finished { layout, .. } | Self::InProgress { layout, .. } => Some(layout),
+            Self::None => None,
         }
     }
 }

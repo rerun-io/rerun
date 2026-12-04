@@ -16,6 +16,7 @@ use base64::Engine as _;
 use futures::StreamExt as _;
 use futures::channel::mpsc::UnboundedReceiver;
 use futures::future::Either;
+use re_agent_tools::{AgentToolbox, ToolOutput};
 use re_async::{AsyncRuntimeHandle, UiWaker};
 use rig_core::DynModel;
 use rig_core::catalog::Catalog;
@@ -32,8 +33,9 @@ use rig_core::streaming::{Item, StreamEvent};
 
 use crate::AgentProfileId;
 use crate::Responder;
-use crate::agent_toolbox::{AgentToolbox, ToolOutput};
-use crate::backend::{AgentCommand, AgentConnection, AgentEvent, EventSender, SessionOrigin};
+use crate::backend::{
+    AgentCommand, AgentConnection, AgentEvent, EventSender, SessionOrigin, TurnError,
+};
 
 /// The id of the model selector the backend offers as a session config option.
 const MODEL_CONFIG_ID: &str = "model";
@@ -232,20 +234,19 @@ impl ModelApiProvider {
     }
 
     /// The model a new session starts with, unless the user has picked another.
-    ///
-    /// The first of [`crate::DEFAULT_MODEL_PREFERENCES`] the provider offers, as for agent
-    /// harnesses, because the agent panel should feel fast.
     pub fn default_model(self) -> &'static str {
+        self.model(crate::ModelCategory::default())
+    }
+
+    /// The model of `category` that this provider offers, or else its default model.
+    pub fn model(self, category: crate::ModelCategory) -> &'static str {
         let models = self.models();
-        crate::DEFAULT_MODEL_PREFERENCES
-            .iter()
-            .find_map(|preference| {
-                models
-                    .iter()
-                    .find(|model| crate::transcript::matches_model_preference(model, preference))
-            })
-            .or_else(|| models.first())
-            .copied()
+        let preferred = |category: crate::ModelCategory| -> Option<&'static str> {
+            crate::model_recommendation::preferred_model_id(models, &category.preferences())
+        };
+        preferred(category)
+            .or_else(|| preferred(crate::ModelCategory::default()))
+            .or_else(|| models.first().copied())
             .unwrap_or_default()
     }
 
@@ -310,7 +311,7 @@ impl ModelApiProvider {
     }
 
     /// Models offered in the model selector, best first. Includes [`Self::default_model`].
-    fn models(self) -> &'static [&'static str] {
+    pub fn models(self) -> &'static [&'static str] {
         match self {
             Self::Anthropic => &[
                 rig_core::providers::anthropic::CLAUDE_OPUS_5_5,
@@ -454,10 +455,7 @@ fn http_client() -> Result<reqwest::Client, ModelApiError> {
             reqwest::Client::builder().default_headers(headers)
         }}
         _ => {{
-            // Fails harmlessly when the host already installed a provider.
-            rustls::crypto::ring::default_provider()
-                .install_default()
-                .ok();
+            re_tls::install_default_crypto_provider();
             reqwest::Client::builder()
         }}
     };
@@ -708,7 +706,7 @@ async fn run(
                     }
                 };
                 events.send(AgentEvent::TurnFinished(
-                    result.map_err(|err| err.to_string()),
+                    result.map_err(TurnError::ModelApi),
                 ));
 
                 for (config_id, value) in config_changes {
@@ -905,19 +903,23 @@ fn hosted_tool_update(item: &serde_json::Value) -> Option<SessionUpdate> {
         | "text_editor_code_execution_tool_result"
         | "web_fetch_tool_result"
         | "web_search_tool_result" => {
-            let failed = item.pointer("/content/error_code").is_some()
-                || item
-                    .pointer("/content/return_code")
-                    .and_then(serde_json::Value::as_i64)
-                    .is_some_and(|code| code != 0);
-            let status = if failed {
+            let result = item
+                .get("content")
+                .map(HostedToolResult::from_content)
+                .unwrap_or_default();
+            let status = if result.failed() {
                 ToolCallStatus::Failed
             } else {
                 ToolCallStatus::Completed
             };
+            let mut fields = ToolCallUpdateFields::new().status(status);
+            let output = result.output();
+            if !output.is_empty() {
+                fields = fields.content(output.into_iter().map(Into::into).collect::<Vec<_>>());
+            }
             Some(SessionUpdate::ToolCallUpdate(ToolCallUpdate::new(
                 ToolCallId::new(str_at("/tool_use_id")?),
-                ToolCallUpdateFields::new().status(status),
+                fields,
             )))
         }
         // OpenAI: one finished item per run.
@@ -930,7 +932,8 @@ fn hosted_tool_update(item: &serde_json::Value) -> Option<SessionUpdate> {
             Some(SessionUpdate::ToolCall(
                 AcpToolCall::new(ToolCallId::new(str_at("/id")?), "Run Python")
                     .kind(ToolKind::Execute)
-                    .status(status),
+                    .status(status)
+                    .raw_input(item.get("code").cloned()),
             ))
         }
         // Anthropic: the call, answered by a later `…_tool_result` with the same id.
@@ -965,7 +968,8 @@ fn hosted_tool_update(item: &serde_json::Value) -> Option<SessionUpdate> {
             Some(SessionUpdate::ToolCall(
                 AcpToolCall::new(ToolCallId::new(str_at("/id")?), title)
                     .kind(kind)
-                    .status(ToolCallStatus::InProgress),
+                    .status(ToolCallStatus::InProgress)
+                    .raw_input(item.get("input").cloned()),
             ))
         }
         // OpenAI: one finished item per search or page visit.
@@ -1001,6 +1005,76 @@ fn hosted_tool_update(item: &serde_json::Value) -> Option<SessionUpdate> {
         }
         _ => None,
     }
+}
+
+/// The `content` of an Anthropic hosted tool result, limited to what the transcript shows.
+///
+/// Other results, e.g. search results, have none of these fields: their raw form is too large
+/// and partly encrypted to be worth showing.
+#[derive(Debug, Default, serde::Deserialize)]
+#[serde(default)]
+struct HostedToolResult {
+    error_code: Option<String>,
+    error_message: Option<String>,
+    return_code: Option<i64>,
+    stdout: Option<String>,
+    stderr: Option<String>,
+}
+
+impl HostedToolResult {
+    /// Empty if `content` is not an object, e.g. a list of search results.
+    fn from_content(content: &serde_json::Value) -> Self {
+        serde::Deserialize::deserialize(content).unwrap_or_default()
+    }
+
+    /// A failed step has an `error_code` or a nonzero `return_code`.
+    fn failed(&self) -> bool {
+        self.error_code.is_some() || self.return_code.is_some_and(|code| code != 0)
+    }
+
+    /// What the step printed or failed with, as the transcript shows it.
+    fn output(&self) -> Vec<ContentBlock> {
+        let Self {
+            error_code,
+            error_message,
+            return_code,
+            stdout,
+            stderr,
+        } = self;
+
+        fn non_empty(text: Option<&str>) -> Option<&str> {
+            text.filter(|text| !text.trim().is_empty())
+        }
+
+        let mut texts = Vec::new();
+        if let Some(error_code) = non_empty(error_code.as_deref()) {
+            texts.push(match non_empty(error_message.as_deref()) {
+                Some(message) => format!("Failed with `{error_code}`: {message}"),
+                None => format!("Failed with `{error_code}`"),
+            });
+        }
+        if let Some(code) = return_code.filter(|&code| code != 0) {
+            texts.push(format!("Exited with code {code}"));
+        }
+        for stream in [stdout, stderr] {
+            if let Some(text) = non_empty(stream.as_deref()) {
+                texts.push(code_block(text));
+            }
+        }
+        texts
+            .into_iter()
+            .map(|text| ContentBlock::Text(TextContent::new(text)))
+            .collect()
+    }
+}
+
+/// `text` as a fenced Markdown code block whose fence no backtick run in `text` can close.
+fn code_block(text: &str) -> String {
+    let longest_backtick_run = text.split(|c| c != '`').map(str::len).max().unwrap_or(0);
+    // Markdown fences code blocks with three or more backticks.
+    // The outer fence must be longer than any backtick run inside, so nothing inside can close it.
+    let fence = "`".repeat(3.max(longest_backtick_run + 1));
+    format!("{fence}\n{}\n{fence}", text.trim_end())
 }
 
 /// The toolbox's tools, as the model is told about them.
@@ -1188,7 +1262,7 @@ mod tests {
     use rig_core::test_utils::{MockCompletionModel, MockStreamEvent};
 
     use agent_client_protocol_schema::v1::{
-        RequestPermissionResponse, SelectedPermissionOutcome, SessionConfigKind,
+        RequestPermissionResponse, SelectedPermissionOutcome, SessionConfigKind, ToolCallContent,
     };
 
     use super::*;
@@ -1389,13 +1463,19 @@ mod tests {
     struct TestToolbox;
 
     impl AgentToolbox for TestToolbox {
-        fn definitions(&self) -> Vec<crate::ToolDefinition> {
+        fn definitions(&self) -> Vec<re_agent_tools::ToolDefinition> {
             ["echo", "delete"]
                 .into_iter()
-                .map(|name| crate::ToolDefinition {
+                .map(|name| re_agent_tools::ToolDefinition {
                     name: name.to_owned(),
                     description: format!("The {name} tool"),
                     input_schema: serde_json::Map::new(),
+                    effect: if name == "delete" {
+                        re_agent_tools::ToolEffect::Destructive
+                    } else {
+                        re_agent_tools::ToolEffect::ReadOnly
+                    },
+                    open_world: false,
                 })
                 .collect()
         }
@@ -1425,11 +1505,13 @@ mod tests {
     struct ScreenshotToolbox;
 
     impl AgentToolbox for ScreenshotToolbox {
-        fn definitions(&self) -> Vec<crate::ToolDefinition> {
-            vec![crate::ToolDefinition {
+        fn definitions(&self) -> Vec<re_agent_tools::ToolDefinition> {
+            vec![re_agent_tools::ToolDefinition {
                 name: "screenshot".to_owned(),
                 description: "Takes a screenshot".to_owned(),
                 input_schema: serde_json::Map::new(),
+                effect: re_agent_tools::ToolEffect::ReadOnly,
+                open_world: false,
             }]
         }
 
@@ -1730,17 +1812,58 @@ mod tests {
         };
         assert_eq!(call.title, "Fetch https://rerun.io");
         assert_eq!(call.status, ToolCallStatus::InProgress);
+        assert_eq!(
+            call.raw_input,
+            Some(serde_json::json!({ "url": "https://rerun.io" }))
+        );
+
+        let update_text = |item: &serde_json::Value| {
+            let Some(SessionUpdate::ToolCallUpdate(update)) = hosted_tool_update(item) else {
+                panic!("a result updates its call");
+            };
+            let texts = update
+                .fields
+                .content
+                .iter()
+                .flatten()
+                .map(|content| match content {
+                    ToolCallContent::Content(content) => match &content.content {
+                        ContentBlock::Text(text) => text.text.clone(),
+                        _ => String::new(),
+                    },
+                    _ => String::new(),
+                })
+                .collect::<Vec<_>>();
+            (update, texts)
+        };
 
         let failed_command = serde_json::json!({
             "type": "bash_code_execution_tool_result", "tool_use_id": "srvtoolu_1",
-            "content": { "type": "bash_code_execution_result", "return_code": 1 },
+            "content": {
+                "type": "bash_code_execution_result", "return_code": 1,
+                "stdout": "", "stderr": "has ``` inside",
+            },
         });
-        let Some(SessionUpdate::ToolCallUpdate(update)) = hosted_tool_update(&failed_command)
-        else {
-            panic!("a command result updates its call");
-        };
+        let (update, texts) = update_text(&failed_command);
         assert_eq!(update.tool_call_id.to_string(), "srvtoolu_1");
         assert_eq!(update.fields.status, Some(ToolCallStatus::Failed));
+        assert_eq!(texts, ["Exited with code 1", "````\nhas ``` inside\n````"]);
+
+        let unavailable = serde_json::json!({
+            "type": "code_execution_tool_result", "tool_use_id": "srvtoolu_2",
+            "content": { "type": "code_execution_tool_result_error", "error_code": "unavailable" },
+        });
+        let (update, texts) = update_text(&unavailable);
+        assert_eq!(update.fields.status, Some(ToolCallStatus::Failed));
+        assert_eq!(texts, ["Failed with `unavailable`"]);
+
+        let search_results = serde_json::json!({
+            "type": "web_search_tool_result", "tool_use_id": "srvtoolu_3",
+            "content": [{ "type": "web_search_result", "url": "https://rerun.io" }],
+        });
+        let (update, _) = update_text(&search_results);
+        assert_eq!(update.fields.status, Some(ToolCallStatus::Completed));
+        assert_eq!(update.fields.content, None);
 
         let openai_page = serde_json::json!({
             "type": "web_search_call", "id": "ws_1", "status": "completed",
@@ -1797,7 +1920,7 @@ mod tests {
             .collect()
     }
 
-    fn turn_results(events: &[AgentEvent]) -> Vec<&Result<StopReason, String>> {
+    fn turn_results(events: &[AgentEvent]) -> Vec<&Result<StopReason, TurnError>> {
         events
             .iter()
             .filter_map(|event| match event {
@@ -1892,7 +2015,7 @@ mod tests {
         assert!(
             results[0]
                 .as_ref()
-                .is_err_and(|err| err.contains("overloaded"))
+                .is_err_and(|err| err.to_string().contains("overloaded"))
         );
         assert!(matches!(results[1], Ok(StopReason::EndTurn)));
         assert_eq!(message_text(&events), "ok");
