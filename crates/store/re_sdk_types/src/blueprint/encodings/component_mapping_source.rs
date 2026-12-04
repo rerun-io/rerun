@@ -27,10 +27,10 @@ pub struct ComponentMappingSource {
     /// What kind of source to pick.
     pub kind: crate::blueprint::encodings::ComponentSourceKind,
 
-    /// The component to read.
+    /// The component or column to read, depending on `kind`.
     ///
     /// For a source component it defaults to the `target` of the mapping if not specified.
-    /// The other kinds don't use it.
+    /// A column requires it, and the other kinds don't use it.
     pub source: Option<::re_types_core::ArrowString>,
 
     /// Optional selector string using jq-like syntax to pick a specific field on `source`.
@@ -38,7 +38,6 @@ pub struct ComponentMappingSource {
     /// Example: ".x" picks a field called "x" from the `source` if present.
     ///
     /// Defaults to empty string if not specified.
-    /// Only sources of the source component kind use it.
     pub selector: Option<::re_types_core::ArrowString>,
 }
 

@@ -20,10 +20,10 @@ use re_view::{
     visualizers_for_entity,
 };
 use re_viewer_context::{
-    ComponentMatch, DataResult, RecommendedMappings, SourceComponent, TryShowEditUiResult,
-    UiLayout, ViewContext, ViewSystemIdentifier, VisualizableReason, VisualizerCollection,
-    VisualizerComponentMappings, VisualizerComponentSource, VisualizerInstruction,
-    VisualizerSystem, VisualizerViewReport,
+    ComponentMatch, DataResult, MappingSource, RecommendedMappings, SourceComponent,
+    TryShowEditUiResult, UiLayout, ViewContext, ViewSystemIdentifier, VisualizableReason,
+    VisualizerCollection, VisualizerComponentMappings, VisualizerComponentSource,
+    VisualizerInstruction, VisualizerSystem, VisualizerViewReport,
 };
 use re_viewport_blueprint::ViewBlueprint;
 
@@ -670,12 +670,17 @@ fn pick_best_mappings(
                     .mappings()
                     .values()
                     .flat_map(|source| match source {
-                        VisualizerComponentSource::SourceComponents(sources) => sources.as_slice(),
+                        VisualizerComponentSource::Sources(sources) => sources.as_slice(),
                         VisualizerComponentSource::Override
                         | VisualizerComponentSource::Default
                         | VisualizerComponentSource::AnnotationContext => &[],
                     })
-                    .any(|source| reason.physical_datatype_only_match(source.component))
+                    .any(|source| match source {
+                        MappingSource::Component(source) => {
+                            reason.physical_datatype_only_match(source.component)
+                        }
+                        MappingSource::Column(_) => false,
+                    })
             });
 
             (

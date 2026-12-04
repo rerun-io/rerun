@@ -5,10 +5,12 @@ from typing import TYPE_CHECKING, Any
 import pyarrow as pa
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from ... import encodings
     from .component_mapping_source import ComponentMappingSource, ComponentMappingSourceArrayLike
     from .component_source_kind import ComponentSourceKindLike
-    from .visualizer_component_mapping import VisualizerComponentMappingArrayLike
+    from .visualizer_component_mapping import VisualizerComponentMapping, VisualizerComponentMappingArrayLike
 
 
 class VisualizerComponentMappingExt:
@@ -47,14 +49,13 @@ class VisualizerComponentMappingExt:
         source_kind:
             What kind of source to pick.
         source_component:
-            The component to read.
+            The component or column to read, depending on `source_kind`.
 
             For a source component it defaults to `target` if not specified.
         selector:
             Optional selector string using jq-like syntax to pick a specific field on `source_component`.
 
             Example: ".x" picks a field called "x" from the `source_component` if present.
-            Only `ComponentSourceKind.SourceComponent` uses it.
         sources:
             Where the values of the target come from.
 
@@ -84,6 +85,70 @@ class VisualizerComponentMappingExt:
             sources = [sources]
 
         self.__attrs_init__(target=target, sources=list(sources))
+
+    @staticmethod
+    def column(target: str, column: str, *, selector: str | None = None) -> VisualizerComponentMapping:
+        """
+        Create a mapping that reads a column of the table the view shows.
+
+        Instance `i` of the target is the value of record `i` of the table.
+        This is only available for views that show the records of a table.
+
+        Example:
+        ```python
+        rr.Points2D.from_fields().visualizer(mappings=[VisualizerComponentMapping.column("Points2D:radii", "size")])
+        ```
+
+        Parameters
+        ----------
+        target:
+            Target component name which is being mapped to.
+        column:
+            The physical name of the column.
+        selector:
+            Optional selector string using jq-like syntax to pick a specific field on the column.
+
+        """
+        from .component_mapping_source import ComponentMappingSource
+        from .component_source_kind import ComponentSourceKind
+        from .visualizer_component_mapping import VisualizerComponentMapping
+
+        return VisualizerComponentMapping(
+            target,
+            sources=[ComponentMappingSource(ComponentSourceKind.Column, source=column, selector=selector)],
+        )
+
+    @staticmethod
+    def columns(target: str, columns: Sequence[str]) -> VisualizerComponentMapping:
+        """
+        Create a mapping that combines several columns of the table the view shows into the target.
+
+        Instance `i` of the target holds the value of record `i` in every column, in order.
+        The target's datatype is a fixed size list with one element per column, like the positions of `Points2D`.
+
+        Example:
+        ```python
+        rr.Points2D.from_fields().visualizer(
+            mappings=[VisualizerComponentMapping.columns("Points2D:positions", ["x", "y"])]
+        )
+        ```
+
+        Parameters
+        ----------
+        target:
+            Target component name which is being mapped to.
+        columns:
+            The physical names of the columns, one per element of the target.
+
+        """
+        from .component_mapping_source import ComponentMappingSource
+        from .component_source_kind import ComponentSourceKind
+        from .visualizer_component_mapping import VisualizerComponentMapping
+
+        return VisualizerComponentMapping(
+            target,
+            sources=[ComponentMappingSource(ComponentSourceKind.Column, source=column) for column in columns],
+        )
 
     @staticmethod
     def native_to_pa_array_override(data: VisualizerComponentMappingArrayLike, data_type: pa.DataType) -> pa.Array:

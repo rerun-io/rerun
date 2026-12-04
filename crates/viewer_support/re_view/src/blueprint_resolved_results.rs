@@ -10,7 +10,8 @@ use re_log_types::hash::{HASH_RANDOM_STATE, Hash64};
 use re_query::{LatestAtResults, RangeResults};
 use re_sdk_types::ComponentIdentifier;
 use re_viewer_context::{
-    QueryContext, SourceComponent, VisualizerComponentSource, typed_fallback_for,
+    ColumnName, MappingSource, QueryContext, SourceColumn, SourceComponent,
+    VisualizerComponentSource, typed_fallback_for,
 };
 
 use crate::{
@@ -18,27 +19,54 @@ use crate::{
     chunks_with_component::{ChunksWithComponent, MaybeChunksWithComponent},
 };
 
+/// Where an [`ActiveRemapping`] reads its values.
+#[derive(Debug, PartialEq, Eq, Hash)]
+pub enum RemappingSource {
+    /// See [`MappingSource::Component`].
+    Component(ComponentIdentifier),
+
+    /// See [`MappingSource::Column`].
+    Column(ColumnName),
+}
+
 /// A parsed source that reads values, ready to execute against query results.
 #[derive(Debug, PartialEq, Eq, Hash)]
 pub struct ActiveRemapping {
-    pub source: ComponentIdentifier,
+    pub source: RemappingSource,
     pub selector: Option<re_lenses_core::Selector>,
 }
 
 impl ActiveRemapping {
     pub fn is_identity(&self, target: ComponentIdentifier) -> bool {
-        self.selector.is_none() && self.source == target
+        self.selector.is_none() && self.source == RemappingSource::Component(target)
+    }
+
+    /// The component that holds the values of the source in its chunks.
+    ///
+    /// `None` for a column, whose chunks only have the values of the column.
+    pub fn source_component(&self) -> Option<ComponentIdentifier> {
+        match &self.source {
+            RemappingSource::Component(component) => Some(*component),
+            RemappingSource::Column(_) => None,
+        }
     }
 
     /// Returns a human-readable description of the source and its selector.
     pub fn summary(&self) -> String {
-        SourceComponent {
-            component: self.source,
-            selector: self
-                .selector
-                .as_ref()
-                .map(ToString::to_string)
-                .unwrap_or_default(),
+        let selector = self
+            .selector
+            .as_ref()
+            .map(ToString::to_string)
+            .unwrap_or_default();
+        match &self.source {
+            RemappingSource::Component(component) => MappingSource::from(SourceComponent {
+                component: *component,
+                selector,
+            }),
+            RemappingSource::Column(column) => MappingSource::from(SourceColumn {
+                column: column.clone(),
+                selector,
+            }),
         }
         .summary()
     }
@@ -61,7 +89,7 @@ pub struct CheckedComponentSource<'a> {
     ///
     /// Several remappings are combined into one value of the target.
     /// `None` if the source doesn't read the recording. That is the case for sources other than
-    /// [`VisualizerComponentSource::SourceComponents`], and for source components with a selector
+    /// [`VisualizerComponentSource::Sources`], and for source components with a selector
     /// that failed to parse.
     remappings: Option<vec1::Vec1<ActiveRemapping>>,
 
@@ -111,8 +139,8 @@ impl<'a> CheckedComponentSource<'a> {
 
     /// Where the values of this source come from.
     ///
-    /// Returns `None` if the source has an error, or if it reads source components without
-    /// remappings.
+    /// Returns `None` if the source has an error, or if it reads source components or columns
+    /// without remappings.
     pub fn value_source(&self) -> Option<ValueSource> {
         if self.error.is_some() {
             return None;
@@ -124,7 +152,7 @@ impl<'a> CheckedComponentSource<'a> {
             VisualizerComponentSource::Override => Some(ValueSource::Override),
             VisualizerComponentSource::Default => Some(ValueSource::Default),
             VisualizerComponentSource::AnnotationContext => Some(ValueSource::AnnotationContext),
-            VisualizerComponentSource::SourceComponents(_) => None,
+            VisualizerComponentSource::Sources(_) => None,
         }
     }
 }
@@ -132,7 +160,7 @@ impl<'a> CheckedComponentSource<'a> {
 /// Where the values of a [`CheckedComponentSource`] come from.
 #[derive(Clone, Copy, Debug)]
 pub enum ValueSource {
-    /// The recording, through the remappings of the source.
+    /// The recording or the table, through the remappings of the source.
     Recording,
 
     /// The blueprint overrides.

@@ -48,17 +48,16 @@ class ComponentMappingSource:
         kind:
             What kind of source to pick.
         source:
-            The component to read.
+            The component or column to read, depending on `kind`.
 
             For a source component it defaults to the `target` of the mapping if not specified.
-            The other kinds don't use it.
+            A column requires it, and the other kinds don't use it.
         selector:
             Optional selector string using jq-like syntax to pick a specific field on `source`.
 
             Example: ".x" picks a field called "x" from the `source` if present.
 
             Defaults to empty string if not specified.
-            Only sources of the source component kind use it.
 
         """
 
@@ -71,10 +70,10 @@ class ComponentMappingSource:
     # (Docstring intentionally commented out to hide this field from the docs)
 
     source: str | None = field(default=None, converter=str_or_none)
-    # The component to read.
+    # The component or column to read, depending on `kind`.
     #
     # For a source component it defaults to the `target` of the mapping if not specified.
-    # The other kinds don't use it.
+    # A column requires it, and the other kinds don't use it.
     #
     # (Docstring intentionally commented out to hide this field from the docs)
 
@@ -84,7 +83,6 @@ class ComponentMappingSource:
     # Example: ".x" picks a field called "x" from the `source` if present.
     #
     # Defaults to empty string if not specified.
-    # Only sources of the source component kind use it.
     #
     # (Docstring intentionally commented out to hide this field from the docs)
 

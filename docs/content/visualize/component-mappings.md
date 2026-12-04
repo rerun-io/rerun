@@ -61,12 +61,13 @@ For example, combine separate `x` and `y` components into `Points2D` positions:
 snippet: howto/combined_component_mapping[combined_mapping]
 
 The target must have a fixed-size list datatype with one element for each source.
-Each source must be a component, and the sources must have the same number of instances in each row.
+Each source must be a component or a table column, and the sources must have the same number of instances in each row.
 If a source's selector finds no value in a row, the result is null for that row.
 This can happen with an optional selector.
 The source components must also have identical row IDs, or all be static.
 Log the source components together to give them the same row ID.
 If a source component is null or missing in a row, it has no corresponding row to combine, and combining fails.
+Table columns are static and cannot be combined with temporal components.
 
 The selection panel shows a combined mapping as "Combined" and lists its sources on hover.
 It cannot create a combined mapping, and picking a single source there replaces it.

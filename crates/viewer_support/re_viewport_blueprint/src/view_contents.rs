@@ -12,6 +12,7 @@ use re_log_types::{
 };
 use re_mutex::Mutex;
 use re_sdk_types::blueprint::components::{QueryExpression, VisualizerInstructionId};
+use re_sdk_types::blueprint::encodings::ComponentSourceKind;
 use re_sdk_types::blueprint::{
     archetypes as blueprint_archetypes, components as blueprint_components,
 };
@@ -287,7 +288,7 @@ impl ViewContents {
 
         let mut num_matching_entities = 0;
         let mut num_visualized_entities = 0;
-        let mut entities_with_combined_mappings = IntSet::default();
+        let mut entities_with_instruction_only_mappings = IntSet::default();
         let root_handle = {
             re_tracing::profile_scope!("add_entity_tree_to_data_results_recursive");
             executor.add_entity_tree_to_data_results_recursive(
@@ -295,7 +296,7 @@ impl ViewContents {
                 &mut data_results,
                 &mut num_matching_entities,
                 &mut num_visualized_entities,
-                &mut entities_with_combined_mappings,
+                &mut entities_with_instruction_only_mappings,
             )
         };
 
@@ -329,7 +330,7 @@ impl ViewContents {
             visualizable_entities_per_visualizer_in_view:
                 &visualizable_entities_per_visualizer_in_view,
             indicated_entities_per_visualizer,
-            entities_with_combined_mappings: &entities_with_combined_mappings,
+            entities_with_instruction_only_mappings: &entities_with_instruction_only_mappings,
         };
 
         resolver.update_overrides(
@@ -363,7 +364,7 @@ impl QueryExpressionEvaluator<'_> {
         data_results: &mut SlotMap<DataResultHandle, DataResultNode>,
         num_matching_entities: &mut usize,
         num_visualized_entities: &mut usize,
-        entities_with_combined_mappings: &mut IntSet<EntityPathHash>,
+        entities_with_instruction_only_mappings: &mut IntSet<EntityPathHash>,
     ) -> Option<DataResultHandle> {
         let filter_evaluation = self.entity_path_filter.evaluate(&tree.path);
 
@@ -384,14 +385,16 @@ impl QueryExpressionEvaluator<'_> {
                 .visualizable_entities_per_visualizer_in_view
                 .get(&entity_path.hash())
                 .is_some_and(|visualizer| !visualizer.is_empty());
-        // Visualizers can't tell from the store alone whether an entity with a combined mapping
-        // can be visualized, so such entities are visualized whenever their instructions are.
-        let has_combined_mappings =
-            matches_filter && !any_visualizers_available && self.has_combined_mapping(entity_path);
-        if has_combined_mappings {
-            entities_with_combined_mappings.insert(entity_path.hash());
+        // Visualizers can't tell from the store alone whether an entity with a combined or column
+        // mapping can be visualized, so such entities are visualized whenever their instructions are.
+        let has_instruction_only_mappings = matches_filter
+            && !any_visualizers_available
+            && self.has_instruction_only_mapping(entity_path);
+        if has_instruction_only_mappings {
+            entities_with_instruction_only_mappings.insert(entity_path.hash());
         }
-        *num_visualized_entities += (any_visualizers_available || has_combined_mappings) as usize;
+        *num_visualized_entities +=
+            (any_visualizers_available || has_instruction_only_mappings) as usize;
 
         let children: SmallVec<[_; 4]> = tree
             .children
@@ -402,7 +405,7 @@ impl QueryExpressionEvaluator<'_> {
                     data_results,
                     num_matching_entities,
                     num_visualized_entities,
-                    entities_with_combined_mappings,
+                    entities_with_instruction_only_mappings,
                 )
             })
             .collect();
@@ -414,7 +417,7 @@ impl QueryExpressionEvaluator<'_> {
         if exact_included
             || !children.is_empty()
             || any_visualizers_available
-            || has_combined_mappings
+            || has_instruction_only_mappings
         {
             Some(data_results.insert(DataResultNode {
                 data_result: DataResult {
@@ -438,8 +441,8 @@ impl QueryExpressionEvaluator<'_> {
     }
 
     /// Whether `entity_path` has a visualizer instruction in this view that combines several
-    /// sources into one component.
-    fn has_combined_mapping(&self, entity_path: &EntityPath) -> bool {
+    /// sources into one component, or that reads a column of a table.
+    fn has_instruction_only_mapping(&self, entity_path: &EntityPath) -> bool {
         let id_component =
             blueprint_archetypes::ActiveVisualizers::descriptor_instruction_ids().component;
         let component_map_component =
@@ -475,7 +478,14 @@ impl QueryExpressionEvaluator<'_> {
                     )
                     .into_iter()
                     .flatten()
-                    .any(|mapping| mapping.0.sources.len() > 1)
+                    .any(|mapping| {
+                        mapping.0.sources.len() > 1
+                            || mapping
+                                .0
+                                .sources
+                                .iter()
+                                .any(|source| source.kind == ComponentSourceKind::Column)
+                    })
             })
     }
 }
@@ -485,7 +495,7 @@ struct DataQueryPropertyResolver<'a> {
     view_class: &'a dyn re_viewer_context::ViewClass,
     visualizable_entities_per_visualizer_in_view: &'a VisualizableEntitiesPerVisualizerInView<'a>,
     indicated_entities_per_visualizer: &'a PerVisualizerType<&'a IndicatedEntities>,
-    entities_with_combined_mappings: &'a IntSet<EntityPathHash>,
+    entities_with_instruction_only_mappings: &'a IntSet<EntityPathHash>,
 }
 
 impl DataQueryPropertyResolver<'_> {
@@ -532,7 +542,7 @@ impl DataQueryPropertyResolver<'_> {
         let applies_instructions = !node.data_result.tree_prefix_only
             && (node.data_result.any_visualizers_available
                 || self
-                    .entities_with_combined_mappings
+                    .entities_with_instruction_only_mappings
                     .contains(&node.data_result.entity_path.hash()));
         let explicit_instruction_ids = if applies_instructions {
             blueprint
@@ -1122,11 +1132,12 @@ mod tests {
     }
 
     /// An entity that no visualizer can show gets the visualizer instructions written for it in
-    /// the blueprint, with their component mappings, only if one of them combines several sources.
-    /// It then counts as visualized.
-    /// A mapping with one source, or an instruction list that was cleared, gives it no instructions.
+    /// the blueprint, with their component mappings, only if one of them combines several sources
+    /// or reads a table column. It then counts as visualized.
+    /// A mapping with one component source, or an instruction list that was cleared, gives it no
+    /// instructions.
     #[test]
-    fn only_combined_mappings_apply_without_available_visualizers() {
+    fn only_combined_or_column_mappings_apply_without_available_visualizers() {
         // `parent` and `parent/skipped/child1` have available visualizers.
         let num_others = 2;
         let combined = VisualizerComponentMapping::new_sources(
@@ -1152,6 +1163,19 @@ mod tests {
                     .unwrap()
             ))
             .collect()
+        );
+
+        let column = VisualizerComponentMapping::new_sources(
+            "target",
+            [ComponentMappingSource::column("source")],
+        );
+        let (num_visualized, data_result) = without_available_visualizers(&column, false);
+        assert_eq!(num_visualized, num_others + 1);
+        let data_result = data_result.expect("the entity is in the view");
+        assert_eq!(
+            data_result.visualizer_instructions.len(),
+            1,
+            "{data_result:?}"
         );
 
         let single_source = VisualizerComponentMapping::new_source_component("target", "source");

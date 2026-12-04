@@ -49,9 +49,9 @@ pub use view_context_system::{
     ViewContextCollection, ViewContextSystem, ViewContextSystemOncePerFrameResult, ViewSystemState,
 };
 pub use view_query::{
-    DataResult, InvalidComponentMappingError, RecommendedMappings, SourceComponent, ViewQuery,
-    VisualizerComponentMappings, VisualizerComponentSource, VisualizerInstruction,
-    VisualizerInstructionsPerType,
+    DataResult, InvalidComponentMappingError, MappingSource, RecommendedMappings, SourceColumn,
+    SourceComponent, ViewQuery, VisualizerComponentMappings, VisualizerComponentSource,
+    VisualizerInstruction, VisualizerInstructionsPerType,
 };
 pub use view_states::{
     ALL_PREVIEWS_MODIFIER, ActivePreview, PreviewState, ScrubAllState, ViewStates,

@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use re_types_core::ComponentIdentifier;
+use re_viewer_context::ColumnName;
 
 /// Error that can occur when mapping components.
 #[derive(thiserror::Error, Debug, Clone)]
@@ -71,10 +72,30 @@ pub enum ComponentMappingError {
     )]
     CombinedRowsDiffer { first: String, other: String },
 
+    #[error(
+        "'{column}' is static, so it can only be combined with other columns and static components, not with '{other}'."
+    )]
+    ColumnRowsDiffer { column: String, other: String },
+
     #[error("Failed to combine sources into '{target}': {err}")]
     CombiningFailed {
         target: ComponentIdentifier,
         err: Arc<re_chunk::ChunkError>,
+    },
+
+    #[error("Column '{0}' can only be read in a view that shows the records of a table.")]
+    NoTable(ColumnName),
+
+    #[error("The table has no column '{0}'.")]
+    ColumnNotFound(ColumnName),
+
+    #[error("The chunk of a column has {0} components instead of one.")]
+    ColumnChunkComponents(usize),
+
+    #[error("Failed to read column '{column}': {err}")]
+    ColumnFailed {
+        column: ColumnName,
+        err: Arc<dyn std::error::Error + Send + Sync>,
     },
 }
 
@@ -133,10 +154,15 @@ impl ComponentMappingError {
             | Self::CombinedTargetNotFixedSizeList { .. }
             | Self::CombinedSourceCountMismatch { .. }
             | Self::CombinedInstanceCountMismatch { .. }
-            | Self::CombinedRowsDiffer { .. } => self.to_string(),
+            | Self::CombinedRowsDiffer { .. }
+            | Self::ColumnRowsDiffer { .. }
+            | Self::NoTable(_)
+            | Self::ColumnNotFound(_)
+            | Self::ColumnChunkComponents(_) => self.to_string(),
             Self::CombiningFailed { target, .. } => {
                 format!("Failed to combine sources into '{target}'.")
             }
+            Self::ColumnFailed { column, .. } => format!("Failed to read column '{column}'."),
         }
     }
 
@@ -147,6 +173,7 @@ impl ComponentMappingError {
             }
             Self::CastFailed { err, .. } => Some(err.to_string()),
             Self::CombiningFailed { err, .. } => Some(err.to_string()),
+            Self::ColumnFailed { err, .. } => Some(err.to_string()),
             Self::ComponentNotPresentOnEntity {
                 components_with_same_suffix: similar_components,
                 ..
@@ -174,7 +201,11 @@ impl ComponentMappingError {
             | Self::CombinedTargetNotFixedSizeList { .. }
             | Self::CombinedSourceCountMismatch { .. }
             | Self::CombinedInstanceCountMismatch { .. }
-            | Self::CombinedRowsDiffer { .. } => None,
+            | Self::CombinedRowsDiffer { .. }
+            | Self::ColumnRowsDiffer { .. }
+            | Self::NoTable(_)
+            | Self::ColumnNotFound(_)
+            | Self::ColumnChunkComponents(_) => None,
         }
     }
 }

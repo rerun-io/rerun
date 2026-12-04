@@ -106,3 +106,20 @@ def test_batch_of_mappings_with_different_source_counts() -> None:
         "Points2D:radii",
         "Points2D:colors",
     ]
+
+
+def test_column_mappings() -> None:
+    mappings = [
+        VisualizerComponentMapping.columns("Points2D:positions", ["x", "y"]),
+        VisualizerComponentMapping.column("Points2D:colors", "color", selector=".rgba"),
+    ]
+    instruction = VisualizerInstruction("Points2D", component_map=mappings)
+
+    def column(name: str, selector: str | None = None) -> dict[str, object]:
+        return {"kind": ComponentSourceKind.Column.value, "source": name, "selector": selector}
+
+    assert instruction.component_map is not None
+    assert instruction.component_map.as_arrow_array().to_pylist() == [
+        {"target": "Points2D:positions", "sources": [column("x"), column("y")]},
+        {"target": "Points2D:colors", "sources": [column("color", ".rgba")]},
+    ]

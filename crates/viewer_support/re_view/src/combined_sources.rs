@@ -7,6 +7,7 @@ use arrow::array::{Array as _, ArrayRef, AsArray as _, ListArray, new_empty_arra
 use arrow::buffer::{NullBuffer, OffsetBuffer};
 use arrow::datatypes::{DataType, FieldRef};
 use arrow::error::ArrowError;
+use itertools::Itertools as _;
 use re_chunk_store::{Chunk, RowId, UnitChunkShared};
 use re_log_types::hash::Hash64;
 use re_types_core::ComponentIdentifier;
@@ -14,7 +15,7 @@ use re_types_core::reflection::Reflection;
 use vec1::Vec1;
 
 use crate::ComponentMappingError;
-use crate::blueprint_resolved_results::ActiveRemapping;
+use crate::blueprint_resolved_results::{ActiveRemapping, RemappingSource};
 use crate::query::{ComponentCastRule, apply_selector, cast_list_values, recording_chunks_hash};
 
 /// The fixed size list datatype of a target that sources are combined into.
@@ -83,10 +84,7 @@ fn combine_list_arrays(
     let (first_remapping, first) = sources.first();
     let num_rows = first.len();
     if let Some((other, _)) = sources.iter().find(|(_, array)| array.len() != num_rows) {
-        return Err(ComponentMappingError::CombinedRowsDiffer {
-            first: first_remapping.summary(),
-            other: other.summary(),
-        });
+        return Err(rows_differ(first_remapping, other));
     }
 
     let row_nulls = sources.iter().fold(None, |nulls, (_, array)| {
@@ -281,14 +279,44 @@ fn interleave_values(
     })
 }
 
+/// The error for sources `first` and `other` that don't have the same rows.
+///
+/// If one of them is a column, the error says that columns are static.
+fn rows_differ(first: &ActiveRemapping, other: &ActiveRemapping) -> ComponentMappingError {
+    let is_column =
+        |remapping: &ActiveRemapping| matches!(remapping.source, RemappingSource::Column(_));
+    match (is_column(first), is_column(other)) {
+        (true, false) => ComponentMappingError::ColumnRowsDiffer {
+            column: first.summary(),
+            other: other.summary(),
+        },
+        (false, true) => ComponentMappingError::ColumnRowsDiffer {
+            column: other.summary(),
+            other: first.summary(),
+        },
+        _ => ComponentMappingError::CombinedRowsDiffer {
+            first: first.summary(),
+            other: other.summary(),
+        },
+    }
+}
+
 /// Returns the array of the source of `remapping` in `chunk`, with the selector applied.
 fn source_array(
     remapping: &ActiveRemapping,
     chunk: &Chunk,
 ) -> Result<ListArray, ComponentMappingError> {
-    let array = chunk.components().get_array(remapping.source).ok_or(
-        ComponentMappingError::NoComponentDataForQuery(remapping.source),
-    )?;
+    let array = match remapping.source_component() {
+        Some(component) => chunk
+            .components()
+            .get_array(component)
+            .ok_or(ComponentMappingError::NoComponentDataForQuery(component))?,
+        None => chunk
+            .components()
+            .list_arrays()
+            .exactly_one()
+            .map_err(|arrays| ComponentMappingError::ColumnChunkComponents(arrays.count()))?,
+    };
     apply_selector(remapping, array.clone())
 }
 
@@ -328,8 +356,20 @@ fn combine_into_chunk(
         Some(datatype) => cast_list_values(&combined, datatype)?,
         None => combined,
     };
-    let combined =
-        base_chunk.with_shadowed_component(base_remapping.source, target, |_| Ok(combined))?;
+    let base_component = match base_remapping.source_component() {
+        Some(component) => component,
+        None => {
+            base_chunk
+                .components()
+                .component_descriptors()
+                .exactly_one()
+                .map_err(|descriptors| {
+                    ComponentMappingError::ColumnChunkComponents(descriptors.count())
+                })?
+                .component
+        }
+    };
+    let combined = base_chunk.with_shadowed_component(base_component, target, |_| Ok(combined))?;
 
     let row_ids = combined
         .row_ids_slice()
@@ -399,10 +439,7 @@ pub fn combine_latest_at<'a>(
         }
     };
     if let Some((other, _)) = units.iter().find(|(_, unit)| !same_row(unit)) {
-        return Err(ComponentMappingError::CombinedRowsDiffer {
-            first: first.summary(),
-            other: other.summary(),
-        });
+        return Err(rows_differ(first, other));
     }
     let arrays = units
         .try_mapped_ref(|(remapping, unit)| Ok((*remapping, source_array(remapping, unit)?)))?;
@@ -519,17 +556,21 @@ fn combine_range_by_row_id(
     let (first, first_chunks) = per_source.first();
     let item_datatype = combined_target.item_field.data_type();
     let num_rows = |chunks: &[Chunk]| chunks.iter().map(|c| c.num_rows()).sum::<usize>();
-    let rows_differ = |other: &ActiveRemapping| ComponentMappingError::CombinedRowsDiffer {
-        first: first.summary(),
-        other: other.summary(),
-    };
+
+    // Static rows have no row ids to align by.
+    let has_static = |chunks: &[Chunk]| chunks.iter().any(|chunk| chunk.is_static());
+    if let Some((static_source, _)) = per_source.iter().find(|(_, chunks)| has_static(chunks)) {
+        let (other, _) = per_source
+            .iter()
+            .find(|(_, chunks)| !has_static(chunks))
+            .unwrap_or_else(|| per_source.last());
+        return Err(rows_differ(static_source, other));
+    }
 
     // Per source: the array of every chunk, and the chunk and row of every row id.
     let sources = per_source.try_mapped_ref(|(remapping, chunks)| {
-        if chunks.iter().any(|chunk| chunk.is_static())
-            || num_rows(chunks) != num_rows(first_chunks)
-        {
-            return Err(rows_differ(remapping));
+        if num_rows(chunks) != num_rows(first_chunks) {
+            return Err(rows_differ(first, remapping));
         }
         let arrays = chunks
             .iter()
@@ -559,7 +600,7 @@ fn combine_range_by_row_id(
                     .map(|row_id| {
                         rows.get(row_id)
                             .copied()
-                            .ok_or_else(|| rows_differ(remapping))
+                            .ok_or_else(|| rows_differ(first, remapping))
                     })
                     .collect::<Result<Vec<_>, _>>()?;
                 let arrays = arrays
@@ -588,6 +629,7 @@ mod tests {
     use std::borrow::Cow;
     use std::sync::Arc;
 
+    use re_arrow_util::ArrowArrayDowncastRef as _;
     use re_chunk_store::{Chunk, LatestAtQuery, RangeQuery, RowId, UnitChunkShared};
     use re_log_types::{
         AbsoluteTimeRange, TimePoint, build_frame_nr,
@@ -599,11 +641,13 @@ mod tests {
     use re_test_context::TestContext;
     use re_types_core::{ComponentDescriptor, ComponentIdentifier};
     use re_viewer_context::{
-        SourceComponent, VisualizerComponentMappings, VisualizerComponentSource,
+        ColumnValues, SourceColumn, SourceComponent, TableColumns, ViewId,
+        VisualizerComponentMappings, VisualizerComponentSource,
     };
 
     use super::{ActiveRemapping, combine_range};
     use crate::ComponentMappingError;
+    use crate::blueprint_resolved_results::RemappingSource;
     use crate::query::{
         latest_at_with_blueprint_resolved_data, range_with_blueprint_resolved_data,
         run_with_test_view_context, test_data_result, test_instruction,
@@ -647,13 +691,16 @@ mod tests {
     /// The source components of pairs of source component and selector, in order.
     /// An empty selector is none.
     fn combined_components(sources: &[(&'static str, &str)]) -> VisualizerComponentSource {
-        VisualizerComponentSource::SourceComponents(
+        VisualizerComponentSource::Sources(
             vec1::Vec1::try_from_vec(
                 sources
                     .iter()
-                    .map(|(source, selector)| SourceComponent {
-                        component: (*source).into(),
-                        selector: (*selector).to_owned(),
+                    .map(|(source, selector)| {
+                        SourceComponent {
+                            component: (*source).into(),
+                            selector: (*selector).to_owned(),
+                        }
+                        .into()
                     })
                     .collect(),
             )
@@ -1081,7 +1128,7 @@ mod tests {
             Arc::new(StructArray::try_from(vec![(field, i64s(&[value]))]).unwrap()) as ArrayRef
         };
         let remapping = |source: &'static str, selector: Option<&str>| ActiveRemapping {
-            source: source.into(),
+            source: RemappingSource::Component(source.into()),
             selector: selector.map(|selector| selector.parse().unwrap()),
         };
 
@@ -1122,11 +1169,13 @@ mod tests {
                     None,
                     ctx.viewer_ctx.reflection(),
                     |remapping| {
-                        Ok(Cow::Owned(if remapping.source.as_str() == "x" {
-                            x_chunks.clone()
-                        } else {
-                            other_chunks.clone()
-                        }))
+                        Ok(Cow::Owned(
+                            if remapping.source == RemappingSource::Component("x".into()) {
+                                x_chunks.clone()
+                            } else {
+                                other_chunks.clone()
+                            },
+                        ))
                     },
                 )
                 .unwrap();
@@ -1137,5 +1186,218 @@ mod tests {
                 );
             }
         });
+    }
+
+    /// A table with columns of one value per record.
+    ///
+    /// Every read of a column gives the same values and row id.
+    struct TestTable {
+        columns: Vec<(&'static str, ColumnValues)>,
+    }
+
+    impl TableColumns for TestTable {
+        fn column(
+            &self,
+            column: &re_viewer_context::ColumnName,
+        ) -> Option<Result<ColumnValues, Box<dyn std::error::Error + Send + Sync>>> {
+            self.columns
+                .iter()
+                .find(|(name, _)| *name == column.as_str())
+                .map(|(_, values)| Ok(values.clone()))
+        }
+    }
+
+    /// A test context with an empty `entity` and a table with the given columns for the test view.
+    fn table_test_context(columns: Vec<(&'static str, ArrayRef)>) -> TestContext {
+        let columns = columns
+            .into_iter()
+            .map(|(name, values)| {
+                (
+                    name,
+                    ColumnValues {
+                        row_id: RowId::new(),
+                        values,
+                    },
+                )
+            })
+            .collect();
+        let mut test_context = TestContext::new();
+        test_context
+            .active_tables
+            .insert(ViewId::invalid(), Arc::new(TestTable { columns }));
+        test_context
+    }
+
+    /// A column with a selector, where an empty selector is none.
+    fn column(column: &'static str, selector: &str) -> SourceColumn {
+        SourceColumn {
+            column: column.into(),
+            selector: selector.to_owned(),
+        }
+    }
+
+    /// A column source reads the values of the column, cast to the target's datatype, both for
+    /// latest-at and range queries. A column with the name of the target is read the same way.
+    #[test]
+    fn column_source_reads_table_column() {
+        let values = || {
+            Arc::new(
+                re_log_types::external::arrow::array::FixedSizeListArray::from_iter_primitive::<
+                    re_log_types::external::arrow::datatypes::Float64Type,
+                    _,
+                    _,
+                >(
+                    [Some([Some(1.0), Some(2.0)]), Some([Some(3.0), Some(4.0)])],
+                    2,
+                ),
+            ) as ArrayRef
+        };
+        let test_context = table_test_context(vec![
+            ("position", values()),
+            ("Points2D:positions", values()),
+        ]);
+        let expected = vec![Position2D::new(1.0, 2.0), Position2D::new(3.0, 4.0)];
+
+        for name in ["position", "Points2D:positions"] {
+            let source = column(name, "").into();
+            for result in query(&test_context, positions(), source).0 {
+                assert_eq!(result.unwrap(), expected, "{name}");
+            }
+        }
+    }
+
+    /// Two scalar columns of different types are combined into 2D positions, with a selector
+    /// per column. Both queries give the same values, and the query result hash stays the same
+    /// while the table does.
+    #[test]
+    fn combined_columns_resolve_to_fixed_size_list_target() {
+        let point = StructArray::try_from(vec![("y", i64s(&[3, 4]))]).unwrap();
+        let test_context =
+            table_test_context(vec![("x", f64s(&[1.0, 2.0])), ("point", Arc::new(point))]);
+        let source = VisualizerComponentSource::Sources(vec1::vec1![
+            column("x", "").into(),
+            column("point", ".y").into()
+        ]);
+
+        let (results, hashes) = query(&test_context, positions(), source.clone());
+        for result in results {
+            assert_eq!(
+                result.unwrap(),
+                vec![Position2D::new(1.0, 3.0), Position2D::new(2.0, 4.0)]
+            );
+        }
+        assert_eq!(hashes, query(&test_context, positions(), source).1);
+    }
+
+    /// A latest-at query of a column source gives values that share the Arrow buffer of the
+    /// table column, so the values are not copied.
+    #[test]
+    fn column_source_does_not_copy_values() {
+        let column_values = Float64Array::from(vec![1.0, 2.0, 3.0]);
+        let test_context = table_test_context(vec![("x", Arc::new(column_values.clone()))]);
+        let target = ComponentIdentifier::from("target");
+        let instruction = test_instruction(VisualizerComponentMappings::from([(
+            target,
+            column("x", "").into(),
+        )]));
+        let data_result = test_data_result("entity");
+
+        let unit = run_with_test_view_context(&test_context, |ctx| {
+            let latest = latest_at_with_blueprint_resolved_data(
+                ctx,
+                &LatestAtQuery::new("frame_nr".into(), 2),
+                &data_result,
+                [target],
+                Some(&instruction),
+            );
+            match latest.get_unit_chunk_with_source(target, true) {
+                Some((_, Ok(Some(unit)))) => unit.into_owned(),
+                other => panic!("Expected a column unit chunk, got {other:?}"),
+            }
+        });
+
+        let values = unit.component_batch_raw(target).unwrap();
+        let values = values.downcast_array_ref::<Float64Array>().unwrap();
+        assert_eq!(values, &column_values);
+        assert_eq!(
+            values.values().as_ptr(),
+            column_values.values().as_ptr(),
+            "the query values should use the buffer of the column values"
+        );
+    }
+
+    /// A column source is an error without a table, and for a column the table doesn't have.
+    /// A combined source with such a column is an error too.
+    #[test]
+    fn column_source_without_column_is_an_error() {
+        let combined = || {
+            VisualizerComponentSource::Sources(vec1::vec1![
+                column("x", "").into(),
+                column("y", "").into()
+            ])
+        };
+
+        for source in [column("y", "").into(), combined()] {
+            assert_fails(&TestContext::new(), positions(), source.clone(), |err| {
+                matches!(err, ComponentMappingError::NoTable(_))
+            });
+            let test_context = table_test_context(vec![("x", f64s(&[1.0]))]);
+            assert_fails(
+                &test_context,
+                positions(),
+                source,
+                |err| matches!(err, ComponentMappingError::ColumnNotFound(column) if column.as_str() == "y"),
+            );
+        }
+    }
+
+    /// A column can't be combined with a temporal source component, in either order.
+    /// The error says that the column is static.
+    #[test]
+    fn column_with_temporal_component_is_an_error() {
+        let mut test_context = table_test_context(vec![("x", f64s(&[1.0]))]);
+        log_rows(&mut test_context, [(frame(1), vec![("y", i64s(&[2]))])]);
+        let y = || SourceComponent::simple_map("y".into()).into();
+        let x = || column("x", "").into();
+
+        for sources in [vec1::vec1![x(), y()], vec1::vec1![y(), x()]] {
+            assert_fails(
+                &test_context,
+                positions(),
+                VisualizerComponentSource::Sources(sources),
+                |err| matches!(err, ComponentMappingError::ColumnRowsDiffer { .. }),
+            );
+        }
+    }
+
+    /// The query result hashes of a column source follow the row id of the column.
+    /// A new row id with the same values gives new hashes.
+    #[test]
+    fn column_source_hash_follows_row_id() {
+        let source = || column("x", "").into();
+        let hashes = |test_context: &TestContext| {
+            let (results, hashes) = query(test_context, positions(), source());
+            for result in results {
+                assert_eq!(result.unwrap(), vec![Position2D::new(1.0, 2.0)]);
+            }
+            hashes
+        };
+        let values = || {
+            Arc::new(
+                re_log_types::external::arrow::array::FixedSizeListArray::from_iter_primitive::<
+                    re_log_types::external::arrow::datatypes::Float64Type,
+                    _,
+                    _,
+                >([Some([Some(1.0), Some(2.0)])], 2),
+            ) as ArrayRef
+        };
+
+        let test_context = table_test_context(vec![("x", values())]);
+        let new_row_id = table_test_context(vec![("x", values())]);
+        let [latest, range] = hashes(&test_context);
+        let [new_latest, new_range] = hashes(&new_row_id);
+        assert_eq!(hashes(&test_context), [latest, range]);
+        assert_ne!(latest, new_latest, "latest-at hash");
+        assert_ne!(range, new_range, "range hash");
     }
 }

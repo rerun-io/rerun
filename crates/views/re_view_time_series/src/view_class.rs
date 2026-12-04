@@ -471,25 +471,24 @@ impl ViewClass for TimeSeriesView {
                             Scalars::descriptor_scalars().component
                         };
 
-                    let (component, selector) = instruction
+                    let entity_path = data_result.entity_path.clone();
+                    let info = match instruction
                         .component_mappings
                         .get(&value_component)
-                        .and_then(
-                            re_viewer_context::VisualizerComponentSource::single_source_component,
-                        )
-                        .map_or((value_component, String::new()), |source| {
-                            (source.component, source.selector.clone())
-                        });
-
-                    series_names.insert(
-                        instruction_id,
-                        SeriesInfo::new(
-                            data_result.entity_path.clone(),
-                            component,
-                            &selector,
-                            value_component,
-                        ),
-                    );
+                        .and_then(re_viewer_context::VisualizerComponentSource::single_source)
+                    {
+                        Some(re_viewer_context::MappingSource::Component(
+                            re_viewer_context::SourceComponent {
+                                component,
+                                selector,
+                            },
+                        )) => SeriesInfo::new(entity_path, *component, selector, value_component),
+                        Some(re_viewer_context::MappingSource::Column(
+                            re_viewer_context::SourceColumn { column, selector },
+                        )) => SeriesInfo::column(entity_path, column, selector),
+                        None => SeriesInfo::new(entity_path, value_component, "", value_component),
+                    };
+                    series_names.insert(instruction_id, info);
                 }
 
                 state

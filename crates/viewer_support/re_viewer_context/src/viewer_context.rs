@@ -10,10 +10,11 @@ use re_sdk_types::ViewClassIdentifier;
 use crate::query_context::DataQueryResult;
 use crate::time_control::TimeControlCommand;
 use crate::{
-    ActiveStoreContext, AppContext, AppOptions, ApplicationSelectionState, CommandSender,
-    ComponentUiRegistry, DragAndDropManager, FallbackProviderRegistry, IndicatedEntities, Item,
-    ItemCollection, PerVisualizerType, StoreHub, StoreViewContext, SystemCommand,
-    SystemCommandSender as _, TimeControl, ViewClassRegistry, ViewId, VisualizableEntities,
+    ActiveStoreContext, ActiveTables, AppContext, AppOptions, ApplicationSelectionState,
+    CommandSender, ComponentUiRegistry, DragAndDropManager, FallbackProviderRegistry,
+    IndicatedEntities, Item, ItemCollection, PerVisualizerType, StoreHub, StoreViewContext,
+    SystemCommand, SystemCommandSender as _, TableColumns, TimeControl, ViewClassRegistry, ViewId,
+    VisualizableEntities,
 };
 
 /// The most powerful context, when you need to know the active blueprint and views.
@@ -47,6 +48,9 @@ pub struct ViewerContext<'a> {
 
     /// The active recording and blueprint.
     pub store_context: &'a ActiveStoreContext<'a>,
+
+    /// For each view that shows the records of a table, the columns of that table.
+    pub active_tables: Option<&'a ActiveTables>,
 }
 
 // Forwarding of `AppContext` methods to `ViewerContext`. Leaving this as a
@@ -120,6 +124,11 @@ impl ViewerContext<'_> {
     /// All loaded recordings, blueprints, etc.
     pub fn store_bundle(&self) -> &re_entity_db::StoreBundle {
         self.app_ctx.store_bundle()
+    }
+
+    /// The columns of the table whose records the view `id` shows, if it shows one.
+    pub fn lookup_table_columns(&self, id: ViewId) -> Option<&dyn TableColumns> {
+        self.active_tables?.get(id)
     }
 
     /// All loaded tables.

@@ -1,6 +1,7 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
+use itertools::Itertools as _;
 use nohash_hasher::{IntMap, IntSet};
 use re_arrow_util::ArrowArrayDowncastRef as _;
 use re_chunk_store::{LatestAtQuery, RangeQuery, RowId};
@@ -18,7 +19,7 @@ use re_viewer_context::{
 
 use crate::blueprint_resolved_results::{
     ActiveRemapping, BlueprintResolvedLatestAtResults, BlueprintResolvedRangeResults,
-    CheckedComponentSource, ComponentSourcesMap,
+    CheckedComponentSource, ComponentSourcesMap, RemappingSource,
 };
 use crate::combined_sources::{combine_latest_at, combine_range};
 use crate::component_mapping_query_plan::{
@@ -135,7 +136,19 @@ fn transform_chunk(
     cast: &CastTarget,
     chunk: &re_chunk_store::Chunk,
 ) -> Result<re_chunk_store::Chunk, ComponentMappingError> {
-    let source = mapping.source;
+    let source = match mapping.source_component() {
+        Some(component) => component,
+        None => {
+            chunk
+                .components()
+                .component_descriptors()
+                .exactly_one()
+                .map_err(|descriptors| {
+                    ComponentMappingError::ColumnChunkComponents(descriptors.count())
+                })?
+                .component
+        }
+    };
 
     // Keep the chunk (and its id) when an identity mapping would not change its datatype.
     if mapping.is_identity(target)
@@ -199,6 +212,8 @@ fn cast_target_for_remapping(
 /// Whether the chunks of `remapping`'s source are used for `target` as they are.
 ///
 /// That is the case for a source component that is the target, without a selector or cast rule.
+/// A table column is never used as it is: its chunks always go through the selector and cast, and
+/// are added to the query results.
 fn uses_source_as_is(
     target: ComponentIdentifier,
     remapping: &ActiveRemapping,
@@ -248,6 +263,46 @@ fn transform_unit_chunk(
             .to_unit()
             .expect("The source chunk was a unit chunk."),
     ))
+}
+
+/// The values of `column` in the table of the view, as a static unit chunk of `entity_path` that
+/// has them as the component `target`.
+///
+/// The chunk shares the Arrow buffers of the column values, so they are not copied.
+/// The chunk id follows the row id of the values, so it stays the same as long as they do.
+fn table_column_chunk(
+    ctx: &ViewContext<'_>,
+    entity_path: &re_log_types::EntityPath,
+    target: ComponentIdentifier,
+    column: &re_viewer_context::ColumnName,
+) -> Result<re_chunk_store::UnitChunkShared, ComponentMappingError> {
+    let column_failed = |err| ComponentMappingError::ColumnFailed {
+        column: column.clone(),
+        err,
+    };
+    let table_columns = ctx
+        .table_columns()
+        .ok_or_else(|| ComponentMappingError::NoTable(column.clone()))?;
+    let re_viewer_context::ColumnValues { row_id, values } = table_columns
+        .column(column)
+        .ok_or_else(|| ComponentMappingError::ColumnNotFound(column.clone()))?
+        .map_err(|err| column_failed(Arc::from(err)))?;
+
+    let chunk = re_chunk::Chunk::builder_with_id(
+        re_chunk::ChunkId::from_tuid(row_id.as_tuid()),
+        entity_path.clone(),
+    )
+    .with_row(
+        row_id,
+        // Table rows are always static.
+        re_log_types::TimePoint::STATIC,
+        [(re_types_core::ComponentDescriptor::partial(target), values)],
+    )
+    .build()
+    .map_err(|err| column_failed(Arc::new(err)))?;
+    Ok(Arc::new(chunk)
+        .to_unit()
+        .expect("The column chunk has exactly one row."))
 }
 
 /// Determines the exact reason why a component was not found.
@@ -440,23 +495,27 @@ pub fn range_with_blueprint_resolved_data_polymorphic<'a>(
             continue;
         };
 
-        // The chunks of a source from the recording.
+        // The chunks of a source from the recording or the table.
         // Borrow instead of removing because multiple mappings may reference the same source.
-        let lookup = |remapping: &ActiveRemapping| {
-            store_results
+        let lookup = |remapping: &ActiveRemapping| match &remapping.source {
+            RemappingSource::Component(component) => store_results
                 .components
-                .get(&remapping.source)
+                .get(component)
                 .map(Cow::Borrowed)
                 .ok_or_else(|| {
                     component_not_found_error(
-                        remapping.source,
+                        *component,
                         &data_result.entity_path,
                         store_results.missing_chunks(),
                         ctx.recording(),
                         &engine,
                         Some(range_query.timeline),
                     )
-                })
+                }),
+            RemappingSource::Column(column) => {
+                table_column_chunk(ctx, &data_result.entity_path, *target, column)
+                    .map(|unit| Cow::Owned(vec![Arc::unwrap_or_clone(unit.into_chunk())]))
+            }
         };
 
         let result = if let [remapping] = remappings.as_slice() {
@@ -641,22 +700,25 @@ pub fn latest_at_with_blueprint_resolved_data_polymorphic<'a>(
             continue;
         };
 
-        // The unit chunk of a source from the recording.
-        let lookup = |remapping: &ActiveRemapping| {
-            store_results
+        // The unit chunk of a source from the recording or the table.
+        let lookup = |remapping: &ActiveRemapping| match &remapping.source {
+            RemappingSource::Component(component) => store_results
                 .components
-                .get(&remapping.source)
+                .get(component)
                 .map(Cow::Borrowed)
                 .ok_or_else(|| {
                     component_not_found_error(
-                        remapping.source,
+                        *component,
                         &data_result.entity_path,
                         store_results.missing_chunks(),
                         ctx.viewer_ctx.recording(),
                         &engine,
                         latest_at_query.timeline(),
                     )
-                })
+                }),
+            RemappingSource::Column(column) => {
+                table_column_chunk(ctx, &data_result.entity_path, *target, column).map(Cow::Owned)
+            }
         };
 
         let result = if let [remapping] = remappings.as_slice() {
@@ -751,7 +813,7 @@ fn auto_determine_remaining_sources(
                 component,
             )))
             .with_remappings(vec1::vec1![ActiveRemapping {
-                source: component,
+                source: RemappingSource::Component(component),
                 selector: None,
             }])
         } else if annotation_context_resolves(annotation_context, component) && has_annotation_ids {

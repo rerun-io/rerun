@@ -45,6 +45,7 @@ mod storage_context;
 pub mod store_hub;
 mod store_view_context;
 mod syntax_highlighting;
+mod table_columns;
 mod tables;
 mod tensor;
 mod time_control;
@@ -144,6 +145,7 @@ pub use self::storage_context::StorageContext;
 pub use self::store_hub::{EntityDbUsages, StoreHub};
 pub use self::store_view_context::StoreViewContext;
 pub use self::syntax_highlighting::{InstanceInBrackets, StoreSyntaxHighlighting};
+pub use self::table_columns::{ActiveTables, ColumnName, ColumnValues, TableColumns};
 pub use self::tables::{TableStore, TableStores};
 pub use self::tensor::{ImageStats, TensorStats};
 pub use self::time_control::{
@@ -165,12 +167,12 @@ pub use self::utils::{
 pub use self::view::{
     ALL_PREVIEWS_MODIFIER, ActivePreview, BlueprintPropertiesUi, BufferAndFormatConstraint,
     DataResult, IdentifiedViewSystem, InvalidComponentMappingError, MAX_VIEWS_SPAWNED,
-    NoopVisualizer, OptionalViewEntityHighlight, PerSystemEntities, PreviewState,
+    MappingSource, NoopVisualizer, OptionalViewEntityHighlight, PerSystemEntities, PreviewState,
     RecommendedMappings, RecommendedView, RecommendedVisualizers, ScrubAllState, SelectionSection,
-    SelectionSectionUi, SingleRequiredComponentConstraint, SourceComponent, SystemExecutionOutput,
-    ViewClass, ViewClassExt, ViewClassIdentity, ViewClassLayoutPriority, ViewClassPlaceholder,
-    ViewClassRegistry, ViewClassRegistryError, ViewClassUiOutput, ViewContext,
-    ViewContextCollection, ViewContextSystem, ViewContextSystemOncePerFrameResult,
+    SelectionSectionUi, SingleRequiredComponentConstraint, SourceColumn, SourceComponent,
+    SystemExecutionOutput, ViewClass, ViewClassExt, ViewClassIdentity, ViewClassLayoutPriority,
+    ViewClassPlaceholder, ViewClassRegistry, ViewClassRegistryError, ViewClassUiOutput,
+    ViewContext, ViewContextCollection, ViewContextSystem, ViewContextSystemOncePerFrameResult,
     ViewEntityHighlight, ViewHighlights, ViewOutlineMasks, ViewQuery, ViewSelectionUi,
     ViewSpawnContext, ViewSpawnHeuristics, ViewState, ViewStateExt, ViewStates,
     ViewSystemExecutionError, ViewSystemIdentifier, ViewSystemRegistrator, ViewSystemState,

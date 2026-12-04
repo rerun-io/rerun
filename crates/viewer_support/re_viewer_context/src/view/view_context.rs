@@ -47,6 +47,12 @@ impl BlueprintContext for ViewContext<'_> {
 }
 
 impl<'a> ViewContext<'a> {
+    /// The columns of the table whose records the view shows, if it shows one.
+    #[inline]
+    pub fn table_columns(&self) -> Option<&dyn crate::TableColumns> {
+        self.viewer_ctx.lookup_table_columns(self.view_id)
+    }
+
     #[inline]
     pub fn query_context(
         &'a self,

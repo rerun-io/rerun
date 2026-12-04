@@ -52,6 +52,17 @@ namespace rerun::blueprint::encodings {
         /// This is only available for visualizers that support annotation context.
         /// Selecting it for an unsupported component is an error.
         AnnotationContext = 4,
+
+        /// Use the column of the table the view shows, defined by `source`.
+        ///
+        /// `source` is the physical name of the column, and is required for this kind.
+        /// Every record of the table gives one instance of the target, in the order of the table.
+        /// For example, combining the columns `x` and `y` into the positions of [`archetypes.Points2D`](https://rerun.io/docs/reference/types/archetypes/points2d)
+        /// draws one point per record.
+        ///
+        /// This is only available for views that show the records of a table.
+        /// Selecting it otherwise, or for a column the table doesn't have, is an error.
+        Column = 5,
     };
 } // namespace rerun::blueprint::encodings
 

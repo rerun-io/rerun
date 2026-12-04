@@ -4,12 +4,13 @@ use nohash_hasher::IntSet;
 use re_query::LatestAtResults;
 use re_types_core::ComponentIdentifier;
 use re_viewer_context::{
-    AnnotationContextQuery, SourceComponent, VisualizerComponentMappings, VisualizerComponentSource,
+    AnnotationContextQuery, MappingSource, SourceColumn, SourceComponent,
+    VisualizerComponentMappings, VisualizerComponentSource,
 };
 
 use crate::ComponentMappingError;
 use crate::blueprint_resolved_results::{
-    ActiveRemapping, CheckedComponentSource, ComponentSourcesMap,
+    ActiveRemapping, CheckedComponentSource, ComponentSourcesMap, RemappingSource,
 };
 
 /// Recording-query plan after applying a visualizer's explicit component mappings.
@@ -72,7 +73,7 @@ impl<'a> ComponentMappingQueryPlan<'a> {
                 | VisualizerComponentSource::Default
                 | VisualizerComponentSource::AnnotationContext => checked_source,
 
-                VisualizerComponentSource::SourceComponents(sources) => {
+                VisualizerComponentSource::Sources(sources) => {
                     match sources.try_mapped_ref(parse_remapping) {
                         Ok(remappings) => checked_source.with_remappings(remappings),
                         Err(err) => checked_source.with_error(err),
@@ -92,12 +93,16 @@ impl<'a> ComponentMappingQueryPlan<'a> {
             }
 
             // Add sources last because a source can also be the target of another mapping.
+            // Column sources read the table instead of the recording.
             recording_queried_components.extend(
                 component_sources
                     .values()
                     .filter_map(CheckedComponentSource::remappings)
                     .flatten()
-                    .map(|remapping| remapping.source),
+                    .filter_map(|remapping| match &remapping.source {
+                        RemappingSource::Component(component) => Some(*component),
+                        RemappingSource::Column(_) => None,
+                    }),
             );
 
             recording_queried_components
@@ -110,12 +115,17 @@ impl<'a> ComponentMappingQueryPlan<'a> {
     }
 }
 
-/// Parses a source component, where an empty selector is none.
-fn parse_remapping(source: &SourceComponent) -> Result<ActiveRemapping, ComponentMappingError> {
-    let SourceComponent {
-        component,
-        selector,
-    } = source;
+/// Parses a source component or column, where an empty selector is none.
+fn parse_remapping(source: &MappingSource) -> Result<ActiveRemapping, ComponentMappingError> {
+    let (source, selector) = match source {
+        MappingSource::Component(SourceComponent {
+            component,
+            selector,
+        }) => (RemappingSource::Component(*component), selector),
+        MappingSource::Column(SourceColumn { column, selector }) => {
+            (RemappingSource::Column(column.clone()), selector)
+        }
+    };
     let selector = if selector.is_empty() {
         None
     } else {
@@ -125,10 +135,7 @@ fn parse_remapping(source: &SourceComponent) -> Result<ActiveRemapping, Componen
                 .map_err(ComponentMappingError::SelectorParseFailed)?,
         )
     };
-    Ok(ActiveRemapping {
-        source: *component,
-        selector,
-    })
+    Ok(ActiveRemapping { source, selector })
 }
 
 /// Returns `true` if the given component is resolved by the annotation context.
@@ -220,7 +227,10 @@ mod tests {
                 assert_eq!(actual_source.source(), &source_mapping(source));
                 let remappings = actual_source.remappings().unwrap();
                 assert_eq!(remappings.len(), 1);
-                assert_eq!(remappings.first().source, source);
+                assert_eq!(
+                    remappings.first().source,
+                    crate::blueprint_resolved_results::RemappingSource::Component(source)
+                );
                 assert!(remappings.first().selector.is_none());
                 assert!(actual_source.error().is_none());
             }
