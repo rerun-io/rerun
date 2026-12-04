@@ -31,7 +31,7 @@ use crate::servers::Command;
 use crate::source_field::SourceCapabilities;
 use crate::{
     Server,
-    entries::{Dataset, Entry, EntryInner},
+    entries::{Dataset, Entry},
 };
 
 const PADDING: f32 = 16.0;
@@ -76,7 +76,7 @@ impl Server {
     fn entry_meta_query<'a>(
         &'a self,
         egui_ctx: &'a egui::Context,
-        dataset: &'a Dataset,
+        dataset: &Dataset<'_>,
     ) -> EntryMetaQuery<'a> {
         EntryMetaQuery {
             client: &self.client,
@@ -90,7 +90,7 @@ impl Server {
         app_ctx: &AppContext<'_>,
         ctx: &Context<'_>,
         ui: &mut egui::Ui,
-        dataset: &Dataset,
+        dataset: &Dataset<'_>,
         table_blueprints: &re_dataframe_ui::TableBlueprints,
         view_states: &mut ViewStates,
         kind: Option<re_viewer_context::EntryKind>,
@@ -187,10 +187,10 @@ impl Server {
 
     /// When the client last fetched the segment table shown in the segments tab, or `None` if it
     /// has not been fetched yet.
-    fn segments_queried_at(ui: &egui::Ui, dataset: &Dataset) -> Option<Timestamp> {
+    fn segments_queried_at(ui: &egui::Ui, dataset: &Dataset<'_>) -> Option<Timestamp> {
         re_dataframe_ui::DataFusionTableWidget::queried_at(
             ui,
-            dataset.requests().loaded_table_session().as_deref()?,
+            dataset.loaded_primary_table_session().as_deref()?,
             TableReference::bare(dataset.name().to_string()),
         )
     }
@@ -198,7 +198,7 @@ impl Server {
     /// How many segments the dataset holds, shown at the left end of the segment table's toolbar.
     ///
     /// This counts the whole dataset, not the rows of the table, which a filter can narrow down.
-    fn segment_count_ui(&self, ui: &mut egui::Ui, dataset: &Dataset) {
+    fn segment_count_ui(&self, ui: &mut egui::Ui, dataset: &Dataset<'_>) {
         let EntryMeta { segments } = dataset
             .requests()
             .meta(self.entry_meta_query(ui.ctx(), dataset));
@@ -222,34 +222,40 @@ impl Server {
         &self,
         app_ctx: &AppContext<'_>,
         ui: &mut egui::Ui,
-        dataset: &Dataset,
+        dataset: &Dataset<'_>,
         table_blueprints: &re_dataframe_ui::TableBlueprints,
         view_states: &mut ViewStates,
     ) {
         const RECORDING_LINK_COLUMN_NAME: &str = "recording link";
 
-        let session = match dataset.table_session(
-            self.entry_meta_query(ui.ctx(), dataset),
-            app_ctx.command_sender(),
-        ) {
-            ServerValue::Pending { .. } => {
-                ui.loading_indicator("Loading dataset…");
-                return;
-            }
-            ServerValue::Unavailable { err, .. } => {
-                ui.error_label(err.to_string());
-                return;
-            }
-            ServerValue::Completed(session) => session,
+        let table_ref = ViewerTableReference::RedapEntry {
+            origin: dataset.origin.clone(),
+            entry_id: dataset.id(),
         };
+        let session =
+            match dataset.primary_table_session(&self.client, ui.ctx(), app_ctx.command_sender()) {
+                ServerValue::Completed(session) => session,
+                value => {
+                    let error = value.get_err().map(ToString::to_string);
+                    let source = table_ref
+                        .url()
+                        .map(|url| url.to_string())
+                        .unwrap_or_default();
+                    if ui.loading_screen("Loading dataset", source, error.as_deref(), Some("Retry"))
+                    {
+                        app_ctx.command_sender().send_table_command(TableCommand {
+                            table: table_ref,
+                            kind: TableCommandKind::Refresh,
+                        });
+                    }
+                    return;
+                }
+            };
 
         re_dataframe_ui::DataFusionTableWidget::new(
             session,
             TableReference::bare(dataset.name().to_string()),
-            ViewerTableReference::RedapEntry {
-                origin: dataset.origin.clone(),
-                entry_id: dataset.id(),
-            },
+            table_ref,
         )
         .loading_header("Loading dataset")
         .toolbar_summary(|ui| self.segment_count_ui(ui, dataset))
@@ -294,7 +300,7 @@ impl Server {
         ui: &mut egui::Ui,
         app_ctx: &AppContext<'_>,
         ctx: &Context<'_>,
-        dataset: &Dataset,
+        dataset: &Dataset<'_>,
         asset_sources: &SourceCapabilities,
     ) {
         let assets = dataset
@@ -386,10 +392,10 @@ impl Server {
         egui_ctx: &egui::Context,
         dataset_id: EntryId,
     ) -> AssetSlots {
-        let assets = match self.find_entry(dataset_id).map(Entry::inner) {
-            Some(Ok(EntryInner::Dataset(dataset))) => dataset
+        let assets = match self.find_entry(dataset_id).and_then(Entry::as_dataset) {
+            Some(dataset) => dataset
                 .requests()
-                .assets(self.entry_meta_query(egui_ctx, dataset)),
+                .assets(self.entry_meta_query(egui_ctx, &dataset)),
 
             // We don't know the dataset, so only its pending registrations count.
             _ => ServerValue::Completed(AssetsRef::default()),
@@ -404,15 +410,12 @@ impl Server {
         dataset_id: EntryId,
         asset_id: &SegmentId,
     ) -> Option<ServerValue<std::sync::Arc<StoredCoverage>, ApiError>> {
-        let Some(Ok(EntryInner::Dataset(dataset))) = self.find_entry(dataset_id).map(Entry::inner)
-        else {
-            return None;
-        };
+        let dataset = self.find_entry(dataset_id).and_then(Entry::as_dataset)?;
 
         Some(
             dataset
                 .requests()
-                .asset_coverage(self.entry_meta_query(egui_ctx, dataset), asset_id),
+                .asset_coverage(self.entry_meta_query(egui_ctx, &dataset), asset_id),
         )
     }
 
@@ -425,12 +428,11 @@ impl Server {
         egui_ctx: &egui::Context,
         dataset_id: EntryId,
     ) -> bool {
-        let Some(Ok(EntryInner::Dataset(dataset))) = self.find_entry(dataset_id).map(Entry::inner)
-        else {
+        let Some(dataset) = self.find_entry(dataset_id).and_then(Entry::as_dataset) else {
             return true;
         };
 
-        let query = self.entry_meta_query(egui_ctx, dataset);
+        let query = self.entry_meta_query(egui_ctx, &dataset);
         let assets = dataset.requests().assets(query);
         let Some(asset) = assets
             .get()
@@ -452,12 +454,11 @@ impl Server {
         egui_ctx: &egui::Context,
         dataset_id: EntryId,
     ) -> DatasetSegments {
-        let Some(Ok(EntryInner::Dataset(dataset))) = self.find_entry(dataset_id).map(Entry::inner)
-        else {
+        let Some(dataset) = self.find_entry(dataset_id).and_then(Entry::as_dataset) else {
             return DatasetSegments::default();
         };
 
-        let query = self.entry_meta_query(egui_ctx, dataset);
+        let query = self.entry_meta_query(egui_ctx, &dataset);
         let EntryMeta { segments } = dataset.requests().meta(query);
 
         DatasetSegments {
@@ -473,7 +474,7 @@ impl Server {
         ui: &mut egui::Ui,
         app_ctx: &AppContext<'_>,
         ctx: &Context<'_>,
-        dataset: &Dataset,
+        dataset: &Dataset<'_>,
         assets: &ServerValue<AssetsRef, ApiError>,
         registrations: &[&AssetRegistration],
         asset_target: &AssetTarget,
@@ -627,7 +628,7 @@ impl Server {
         ui: &mut egui::Ui,
         app_ctx: &AppContext<'_>,
         ctx: &Context<'_>,
-        dataset: &Dataset,
+        dataset: &Dataset<'_>,
         asset: &ManifestSegment,
         is_card_hovered: bool,
     ) {
@@ -842,7 +843,7 @@ fn tab_meta_line_ui(ui: &mut egui::Ui, terms: &[MetaTerm<'_>]) {
 }
 
 /// Opens an asset, from its card or from its "Open" button.
-fn open_asset_ui(ui: &egui::Ui, dataset: &Dataset, asset: &ManifestSegment, new_tab: bool) {
+fn open_asset_ui(ui: &egui::Ui, dataset: &Dataset<'_>, asset: &ManifestSegment, new_tab: bool) {
     let url = re_viewer_context::viewer_url::ViewerUrl::RedapDataset(re_uri::DatasetUri {
         origin: dataset.origin.clone(),
         dataset_id: dataset.id().id,
@@ -871,7 +872,7 @@ fn asset_size_text(egui_ctx: &egui::Context, size_bytes: f64) -> String {
     }
 }
 
-fn open_asset_coverage_modal(ctx: &Context<'_>, dataset: &Dataset, asset: &ManifestSegment) {
+fn open_asset_coverage_modal(ctx: &Context<'_>, dataset: &Dataset<'_>, asset: &ManifestSegment) {
     send_crossbeam(
         ctx.command_sender,
         Command::OpenAssetCoverageModal {
@@ -1083,7 +1084,7 @@ fn card_height(ui: &egui::Ui) -> f32 {
 fn asset_registration_ui(
     ui: &mut egui::Ui,
     ctx: &Context<'_>,
-    dataset: &Dataset,
+    dataset: &Dataset<'_>,
     registration: &AssetRegistration,
 ) {
     let color = registration_fg_color(&registration.state, ui.tokens());
@@ -1607,7 +1608,7 @@ pub(crate) async fn unregister_asset(
 fn refresh_button_ui(
     ui: &mut egui::Ui,
     app_ctx: &AppContext<'_>,
-    dataset: &Dataset,
+    dataset: &Dataset<'_>,
     queried_at: Option<Timestamp>,
 ) {
     let shortcut = TableCommandKind::Refresh.formatted_kb_shortcut(ui.ctx());
