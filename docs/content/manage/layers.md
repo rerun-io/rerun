@@ -107,7 +107,7 @@ Output:
 └───────────────────────────────────────┴────────────────────────┘
 ```
 
-For another example of computing derived data, see the [Query video streams](../process/query_videos.md) page.
+For another example of computing derived data, see the [Query images and video](../process/query_videos.md#adding-keyframe-information-as-a-layer) page.
 
 ## Adding properties to segments using layers
 

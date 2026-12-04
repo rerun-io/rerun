@@ -171,7 +171,7 @@ There is no staleness limit: a value fills every later row until the next value 
 Time filters restrict which rows are returned, not which values fill them, so a row in a filtered range can be filled from before that range.
 The fill applies to all columns at once.
 
-For a complete example, see the [Time-align data](time_alignment.md) how-to.
+For a complete example, see the [Time-align and resample data](time_alignment.md) how-to.
 
 
 ## Additional resources

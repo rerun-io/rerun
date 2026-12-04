@@ -25,7 +25,7 @@ See the [`rerun-lerobot` repository](https://github.com/rerun-io/rerun-lerobot) 
 
 By default, the export uses the frame rate specified in the config to create evenly spaced samples (a LeRobot requirement).
 
-For more details on time alignment, see [Time-align data](../process/time_alignment.md).
+For more details on time alignment, see [Time-align and resample data](../process/time_alignment.md).
 For why LeRobot datasets need evenly spaced samples and Rerun recordings do not, see [Fixed-rate rows vs column chunks](../data-model/lerobot-comparison.md#fixed-rate-rows-vs-column-chunks).
 
 ## Setup

@@ -83,7 +83,7 @@ This is the one place where a single [latest-at](query-semantics.md) value is no
 - A sample column that was resampled or forward-filled cannot be decoded, because samples are missing or repeated.
 
 The Viewer and the [dataloader](../train/dataloader.md) do this for you.
-To do it yourself, see [Query video streams](../process/query_videos.md).
+To do it yourself, see [Query images and video](../process/query_videos.md#video-streams).
 
 ### Keyframes are marked in the data
 

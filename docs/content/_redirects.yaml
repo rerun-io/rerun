@@ -248,10 +248,10 @@ howto/logging-and-ingestion/urdf: convert/urdf
 howto/query-and-transform: process
 howto/query-and-transform/catalog-tables: manage/catalog-tables
 howto/query-and-transform/dataframe_operations: process/dataframe_operations
-howto/query-and-transform/dataset_resampling: process/dataset_resampling
+howto/query-and-transform/dataset_resampling: process/time_alignment#at-the-timestamps-of-another-stream
 howto/query-and-transform/get-data-out: process/get-data-out
 howto/query-and-transform/overview: process
-howto/query-and-transform/query_images: process/query_images
+howto/query-and-transform/query_images: process/query_videos#images
 howto/query-and-transform/query_performance_tuning: process/query_performance_tuning
 howto/query-and-transform/query_videos: process/query_videos
 howto/query-and-transform/segment_url: process/segment_url
@@ -511,14 +511,14 @@ query-and-transform: process
 query-and-transform/dataframes: process/dataframe-queries
 query-and-transform/dataframes/dataframe-queries: process/dataframe-queries
 query-and-transform/dataframes/dataframe_operations: process/dataframe_operations
-query-and-transform/dataframes/dataset_resampling: process/dataset_resampling
+query-and-transform/dataframes/dataset_resampling: process/time_alignment#at-the-timestamps-of-another-stream
 query-and-transform/dataframes/query_performance_tuning: process/query_performance_tuning
 query-and-transform/dataframes/segment_url: process/segment_url
 query-and-transform/dataframes/spans: train/spans
 query-and-transform/dataframes/time_alignment: process/time_alignment
 query-and-transform/dataframes/view_operations: process/view_operations
-query-and-transform/images-and-video: process/query_images
-query-and-transform/images-and-video/query_images: process/query_images
+query-and-transform/images-and-video: process/query_videos
+query-and-transform/images-and-video/query_images: process/query_videos#images
 query-and-transform/images-and-video/query_videos: process/query_videos
 query-and-transform/lenses: convert/lenses
 query-and-transform/tutorial: process/tutorial
@@ -594,3 +594,7 @@ data-model/entity-component: data-model/overview
 data-model/entity-path: data-model/entities
 data-model/latest-at: data-model/query-semantics
 data-model/static: data-model/chunks#static-data
+
+# Small Data processing pages merged into their neighbors
+process/dataset_resampling: process/time_alignment#at-the-timestamps-of-another-stream
+process/query_images: process/query_videos#images

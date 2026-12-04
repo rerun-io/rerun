@@ -59,7 +59,7 @@ video asset file to be in Viewer memory before decoding can begin.
 
 Refer to the [video camera streaming](https://github.com/rerun-io/rerun/blob/latest/examples/python/camera_video_stream) example to learn how to stream live video to Rerun.
 
-For more details on how to query and decode video streams from Rerun, see our [query video streams how-to](../process/query_videos.md).
+For more details on how to query and decode video streams from Rerun, see our [query video streams how-to](../process/query_videos.md#video-streams).
 
 
 Current limitations of `VideoStream`:

@@ -74,5 +74,5 @@ To add data to an episode later, such as annotations or model predictions, regis
 - [Working with LeRobot datasets](../convert/lerobot.md)
 - [Export recordings to LeRobot datasets](../train/lerobot_export.md)
 - [Train PyTorch models with Rerun](../train/dataloader.md)
-- [Time-align data](../process/time_alignment.md)
+- [Time-align and resample data](../process/time_alignment.md)
 - [Comparison with ROS](ros-comparison.md)
