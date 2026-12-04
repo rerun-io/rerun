@@ -250,7 +250,7 @@ fn setup_steps_ui(ui: &mut egui::Ui, profile: &AgentProfile, problem: String) {
             ui.set_min_width(ui.available_width());
             ui.label(problem);
             ui.label(&profile.install_hint);
-            ui.re_hyperlink("Learn more", &profile.url, true);
+            ui.re_hyperlink("Learn more", profile.url.as_str(), true);
         });
 }
 

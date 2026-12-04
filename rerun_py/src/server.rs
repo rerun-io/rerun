@@ -10,7 +10,7 @@ use re_db_local::{self, Args as ServerArgs, NamedPathCollection};
 pub struct PyServerInternal {
     handle: Option<re_db_local::ServerHandle>,
     host: std::net::IpAddr,
-    url: String,
+    origin: re_uri::Origin,
 }
 
 #[pymethods]
@@ -79,20 +79,22 @@ impl PyServerInternal {
             // Ask the running server for the address to connect to:
             // the requested port may have been 0, in which case the OS picked a free port for us,
             // and an unspecified host (`0.0.0.0`/`::`) is remapped to localhost.
-            let connect_addr = handle.connect_addr();
-            let url = format!("rerun+http://{connect_addr}");
+            let origin = re_uri::Origin::from_scheme_and_socket_addr(
+                re_uri::Scheme::RerunHttp,
+                handle.connect_addr(),
+            );
 
             Ok(Self {
                 handle: Some(handle),
                 host,
-                url,
+                origin,
             })
         })
     }
 
     /// The address of the server to which clients can connect.
     pub fn url(&self) -> String {
-        self.url.clone()
+        self.origin.to_string()
     }
 
     /// Get the IP that we've bound the server to.

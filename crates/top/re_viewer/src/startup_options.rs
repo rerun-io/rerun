@@ -112,7 +112,7 @@ pub struct StartupOptions {
     /// If not set:
     /// * notebooks & native: use rerun.io/viewer with the crate's last known stable version
     /// * web viewers: use the url of the page it is embedded in
-    pub viewer_base_url: Option<String>,
+    pub viewer_base_url: Option<url::Url>,
 
     /// Whether the application embedding the viewer allows analytics.
     ///
@@ -147,10 +147,8 @@ impl StartupOptions {
     pub fn web_viewer_base_url(&self) -> Option<url::Url> {
         // TODO(RR-1878): Would be great to grab this from the Rerun DB server when available.
 
-        if let Some(url) = &self.viewer_base_url
-            && let Ok(url) = url.parse::<url::Url>()
-        {
-            Some(url)
+        if let Some(url) = &self.viewer_base_url {
+            Some(url.clone())
         } else if self.is_in_notebook || cfg!(not(target_arch = "wasm32")) {
             // Notebooks behave like native viewers here because just like on native,
             // there's no useful base url in the address bar to use.

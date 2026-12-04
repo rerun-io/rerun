@@ -175,7 +175,10 @@ pub enum AppEnvironment {
     },
 
     /// We are a web-viewer running in a browser as Wasm.
-    Web { url: String },
+    Web {
+        /// The URL of the page, or `None` if it could not be parsed.
+        url: Option<url::Url>,
+    },
 
     /// Some custom application wrapping `re_viewer`.
     Custom(String),
@@ -220,9 +223,9 @@ impl AppEnvironment {
         }
     }
 
-    pub fn url(&self) -> Option<&String> {
+    pub fn url(&self) -> Option<&url::Url> {
         match self {
-            Self::Web { url, .. } => Some(url),
+            Self::Web { url } => url.as_ref(),
             _ => None,
         }
     }

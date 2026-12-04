@@ -9129,6 +9129,7 @@ dependencies = [
  "shell-words",
  "tempfile",
  "thiserror 2.0.19",
+ "url",
  "web-time",
 ]
 

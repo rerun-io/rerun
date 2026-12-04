@@ -278,7 +278,7 @@ pub struct ViewerStarted {
     /// The URL on which the web viewer is running.
     ///
     /// Sent as the `web_host` category, and as `rerun_url` on Rerun's own sites.
-    pub url: Option<String>,
+    pub url: Option<Url>,
 
     /// The environment in which the viewer is running.
     pub app_env: &'static str,
@@ -319,9 +319,9 @@ const PUBLIC_WEB_HOSTS: [&str; 12] = [
 /// Where a web viewer runs, coarse enough to never identify a site or its owner.
 ///
 /// One of [`PUBLIC_WEB_HOSTS`], `"local"` for this machine or a private network, or `"other"`.
-fn web_host(url: &str) -> Option<&'static str> {
+fn web_host(url: &Url) -> Option<&'static str> {
     // `Url` lowercases the host of `http` and `https` URLs.
-    let host = Url::parse(url).ok()?.host()?.to_owned();
+    let host = url.host()?.to_owned();
     let is_local = match &host {
         url::Host::Domain(domain) => {
             matches!(domain.rsplit('.').next(), Some("localhost" | "local"))
@@ -353,17 +353,17 @@ fn web_host(url: &str) -> Option<&'static str> {
 
 /// The page URL to send as `rerun_url`: only for [`RERUN_URL_HOSTS`], and without the query or
 /// fragment, which can name the data being viewed.
-fn sanitized_rerun_url(url: &str) -> Option<String> {
-    let mut parsed = Url::parse(url).ok()?;
-    if !RERUN_URL_HOSTS.contains(&parsed.domain()?) {
+fn sanitized_rerun_url(url: &Url) -> Option<String> {
+    if !RERUN_URL_HOSTS.contains(&url.domain()?) {
         return None;
     }
-    parsed.set_query(None);
-    parsed.set_fragment(None);
-    Some(parsed.into())
+    let mut sanitized = url.clone();
+    sanitized.set_query(None);
+    sanitized.set_fragment(None);
+    Some(sanitized.into())
 }
 
-fn add_sanitized_url_properties(event: &mut AnalyticsEvent, url: Option<String>) {
+fn add_sanitized_url_properties(event: &mut AnalyticsEvent, url: Option<Url>) {
     let Some(url) = url else {
         return;
     };
@@ -395,7 +395,7 @@ pub struct OpenRecording {
     /// The URL on which the web viewer is running.
     ///
     /// Sent as the `web_host` category, and as `rerun_url` on Rerun's own sites.
-    pub url: Option<String>,
+    pub url: Option<Url>,
 
     /// The environment in which the viewer is running.
     pub app_env: &'static str,
@@ -1549,6 +1549,10 @@ mod tests {
         }
     }
 
+    fn parse(url: &str) -> Url {
+        Url::parse(url).expect("test URL is valid")
+    }
+
     #[test]
     fn web_host_never_names_a_private_site() {
         for (url, expected) in [
@@ -1565,14 +1569,16 @@ mod tests {
             ("https://viewer.example.com/", Some("other")),
             ("https://notrerun.io/", Some("other")),
             ("http://8.8.8.8/", Some("other")),
-            ("not a url", None),
+            ("data:text/plain,no-host", None),
         ] {
-            assert_eq!(web_host(url), expected, "{url}");
+            assert_eq!(web_host(&parse(url)), expected, "{url}");
         }
     }
 
     #[test]
     fn rerun_url_is_only_sent_for_rerun_hosts_and_without_the_query() {
+        let sanitized_rerun_url = |url| sanitized_rerun_url(&parse(url));
+
         assert_eq!(
             sanitized_rerun_url(
                 "https://rerun.io/viewer?url=rerun://api.example.cloud.rerun.io/dataset/1#frag"

@@ -42,6 +42,7 @@ serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 shell-words.workspace = true
 thiserror.workspace = true
+url.workspace = true
 web-time.workspace = true
 
 [dev-dependencies]
