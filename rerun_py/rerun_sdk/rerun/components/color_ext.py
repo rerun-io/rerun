@@ -1,14 +1,9 @@
 from __future__ import annotations
 
-import colorsys
-import math
-import zlib
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from . import Color
-
-_GOLDEN_RATIO = (math.sqrt(5.0) - 1.0) / 2.0
 
 
 class ColorExt:
@@ -22,9 +17,12 @@ class ColorExt:
         The color is guaranteed to be identical for the same input string.
         """
 
+        import pyarrow as pa
+
+        from ..chunk import Selector
         from . import Color
 
-        # adapted from egui::PlotUi
-        # `hash(str)` is salted per process, so it would give a different color on every run.
-        hue = (zlib.crc32(s.encode()) & 0xFFFF) / 2**16 * _GOLDEN_RATIO
-        return Color([round(comp * 255) for comp in colorsys.hsv_to_rgb(hue, 0.85, 0.5)])
+        # Uses the same hashing and color generation as the viewer's default colors.
+        colors = Selector("color_for()").execute(pa.array([s], type=pa.string()))
+        assert colors is not None
+        return Color(colors[0].as_py())
