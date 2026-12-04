@@ -31,7 +31,7 @@ title: "Arrows3D"
  * 🐍 [Python API docs for `Arrows3D`](https://ref.rerun.io/docs/python/stable/archetypes#rerun.archetypes.Arrows3D)
  * 🦀 [Rust API docs for `Arrows3D`](https://docs.rs/rerun/latest/rerun/archetypes/struct.Arrows3D.html)
 
-## Example
+## Examples
 
 ### Simple batch of 3D arrows
 
@@ -43,5 +43,29 @@ snippet: archetypes/arrows3d_simple
   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/arrow3d_simple/55e2f794a520bbf7527d7b828b0264732146c5d0/1024w.png">
   <source media="(max-width: 1200px)" srcset="https://static.rerun.io/arrow3d_simple/55e2f794a520bbf7527d7b828b0264732146c5d0/1200w.png">
   <img src="https://static.rerun.io/arrow3d_simple/55e2f794a520bbf7527d7b828b0264732146c5d0/full.png" alt="3D view of arrows fanning out from a shared origin in a spiral, growing longer and shifting from pink to green">
+</picture>
+
+### Update a fixed number of arrows over time
+
+snippet: archetypes/arrows3d_row_updates
+
+<picture data-inline-viewer="snippets/archetypes/arrows3d_row_updates">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/arrows3d_column_updates/3e14b35aac709e3f1352426bd905c635b1e13879/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/arrows3d_column_updates/3e14b35aac709e3f1352426bd905c635b1e13879/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/arrows3d_column_updates/3e14b35aac709e3f1352426bd905c635b1e13879/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/arrows3d_column_updates/3e14b35aac709e3f1352426bd905c635b1e13879/1200w.png">
+  <img src="https://static.rerun.io/arrows3d_column_updates/3e14b35aac709e3f1352426bd905c635b1e13879/full.png" alt="3D view of cyan arrows of increasing length rising from the ground grid, at the end of the time timeline">
+</picture>
+
+### Update a fixed number of arrows over time, in a single operation
+
+snippet: archetypes/arrows3d_column_updates
+
+<picture data-inline-viewer="snippets/archetypes/arrows3d_column_updates">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/arrows3d_column_updates/3e14b35aac709e3f1352426bd905c635b1e13879/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/arrows3d_column_updates/3e14b35aac709e3f1352426bd905c635b1e13879/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/arrows3d_column_updates/3e14b35aac709e3f1352426bd905c635b1e13879/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/arrows3d_column_updates/3e14b35aac709e3f1352426bd905c635b1e13879/1200w.png">
+  <img src="https://static.rerun.io/arrows3d_column_updates/3e14b35aac709e3f1352426bd905c635b1e13879/full.png" alt="3D view of cyan arrows of increasing length rising from the ground grid, at the end of the time timeline">
 </picture>
 

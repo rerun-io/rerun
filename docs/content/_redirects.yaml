@@ -103,20 +103,20 @@ howto/optimize-chunks: convert/optimize-chunks
 howto/ros2-nav-turtlebot: integrations/ros2-nav-turtlebot
 howto/send_columns: log/send-data#send-entire-columns-at-once
 howto/shared-recordings: log/shared-recordings
-howto/short-lived-entities: log/send-data#clear-out-data-using-tombstones
+howto/short-lived-entities: log/updates-and-clears#clear-out-data-using-tombstones
 howto/urdf: convert/urdf
 howto/using-native-loggers: integrations/integrate-host-loggers
 
 # Howto - logging subfolder
-howto/logging/clears: log/send-data#clear-out-data-using-tombstones
-howto/logging/custom-data: log/send-data#send-custom-data
+howto/logging/clears: log/updates-and-clears#clear-out-data-using-tombstones
+howto/logging/custom-data: log/custom-data#send-custom-data
 howto/logging/send-columns: log/send-data#send-entire-columns-at-once
-howto/logging/send-partial-updates: log/send-data#send-partial-updates-over-time
-howto/logging/send-table: log/send-data#send-tables-to-rerun
+howto/logging/send-partial-updates: log/updates-and-clears#send-partial-updates-over-time
+howto/logging/send-table: visualize/browse-datasets#bring-a-table-into-the-viewer
 howto/logging/shared-recordings: log/shared-recordings
 
 # Howto - extend subfolder
-howto/extend/custom-data: log/send-data#send-custom-data
+howto/extend/custom-data: log/custom-data#send-custom-data
 howto/extend/extend-ui: visualize/extend#implement-custom-visualizations-rust-only
 
 # Howto - train section moves
@@ -230,9 +230,9 @@ howto/integrations/host-web-viewer: integrations/host-web-viewer
 howto/integrations/integrate-host-loggers: integrations/integrate-host-loggers
 howto/integrations/ros2-nav-turtlebot: integrations/ros2-nav-turtlebot
 howto/logging-and-ingestion: log
-howto/logging-and-ingestion/clears: log/send-data#clear-out-data-using-tombstones
-howto/logging-and-ingestion/cpp-custom-types: log/send-data#log-custom-c-types-without-copying
-howto/logging-and-ingestion/custom-data: log/send-data#send-custom-data
+howto/logging-and-ingestion/clears: log/updates-and-clears#clear-out-data-using-tombstones
+howto/logging-and-ingestion/cpp-custom-types: log/custom-data#log-custom-c-types-without-copying
+howto/logging-and-ingestion/custom-data: log/custom-data#send-custom-data
 howto/logging-and-ingestion/layers: manage/layers
 howto/logging-and-ingestion/lerobot: convert/lerobot
 howto/logging-and-ingestion/manipulate-rrd-files: convert/rrd-cli
@@ -241,8 +241,8 @@ howto/logging-and-ingestion/multiple-recordings: log/shared-recordings#log-to-se
 howto/logging-and-ingestion/optimize-chunks: convert/optimize-chunks
 howto/logging-and-ingestion/send-columns: log/send-data#send-entire-columns-at-once
 howto/logging-and-ingestion/send-dataframe: log/send-data#send-dataframes-to-a-recording
-howto/logging-and-ingestion/send-partial-updates: log/send-data#send-partial-updates-over-time
-howto/logging-and-ingestion/send-table: log/send-data#send-tables-to-rerun
+howto/logging-and-ingestion/send-partial-updates: log/updates-and-clears#send-partial-updates-over-time
+howto/logging-and-ingestion/send-table: visualize/browse-datasets#bring-a-table-into-the-viewer
 howto/logging-and-ingestion/shared-recordings: log/shared-recordings
 howto/logging-and-ingestion/urdf: convert/urdf
 howto/query-and-transform: process
@@ -409,13 +409,13 @@ logging-and-ingestion/media: log/media
 logging-and-ingestion/media/audio: log/media#audio
 logging-and-ingestion/media/video: log/media#video
 logging-and-ingestion/send-data: log/send-data
-logging-and-ingestion/send-data/clears: log/send-data#clear-out-data-using-tombstones
-logging-and-ingestion/send-data/cpp-custom-types: log/send-data#log-custom-c-types-without-copying
-logging-and-ingestion/send-data/custom-data: log/send-data#send-custom-data
+logging-and-ingestion/send-data/clears: log/updates-and-clears#clear-out-data-using-tombstones
+logging-and-ingestion/send-data/cpp-custom-types: log/custom-data#log-custom-c-types-without-copying
+logging-and-ingestion/send-data/custom-data: log/custom-data#send-custom-data
 logging-and-ingestion/send-data/send-columns: log/send-data#send-entire-columns-at-once
 logging-and-ingestion/send-data/send-dataframe: log/send-data#send-dataframes-to-a-recording
-logging-and-ingestion/send-data/send-partial-updates: log/send-data#send-partial-updates-over-time
-logging-and-ingestion/send-data/send-table: log/send-data#send-tables-to-rerun
+logging-and-ingestion/send-data/send-partial-updates: log/updates-and-clears#send-partial-updates-over-time
+logging-and-ingestion/send-data/send-table: visualize/browse-datasets#bring-a-table-into-the-viewer
 logging-and-ingestion/sinks-and-modes: log/sinks-and-modes
 logging-and-ingestion/sinks-and-modes/logging-controls: log/logging-controls
 logging-and-ingestion/sinks-and-modes/micro-batching: log/logging-controls#micro-batching
@@ -493,13 +493,13 @@ log/integrations/integrate-host-loggers: integrations/integrate-host-loggers
 log/integrations/ros2-nav-turtlebot: integrations/ros2-nav-turtlebot
 log/media/audio: log/media#audio
 log/media/video: log/media#video
-log/send-data/clears: log/send-data#clear-out-data-using-tombstones
-log/send-data/cpp-custom-types: log/send-data#log-custom-c-types-without-copying
-log/send-data/custom-data: log/send-data#send-custom-data
+log/send-data/clears: log/updates-and-clears#clear-out-data-using-tombstones
+log/send-data/cpp-custom-types: log/custom-data#log-custom-c-types-without-copying
+log/send-data/custom-data: log/custom-data#send-custom-data
 log/send-data/send-columns: log/send-data#send-entire-columns-at-once
 log/send-data/send-dataframe: log/send-data#send-dataframes-to-a-recording
-log/send-data/send-partial-updates: log/send-data#send-partial-updates-over-time
-log/send-data/send-table: log/send-data#send-tables-to-rerun
+log/send-data/send-partial-updates: log/updates-and-clears#send-partial-updates-over-time
+log/send-data/send-table: visualize/browse-datasets#bring-a-table-into-the-viewer
 log/sinks-and-modes/logging-controls: log/logging-controls
 log/sinks-and-modes/micro-batching: log/logging-controls#micro-batching
 log/sinks-and-modes/multiple-recordings: log/shared-recordings#log-to-several-recordings-from-one-process

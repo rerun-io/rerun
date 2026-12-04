@@ -40,7 +40,7 @@ docs/content/
   getting-started/                # What is Rerun, quickstart, install, project setup, how Rerun works
   data-model/                     # Chunks, recordings, entities, timelines, components and archetypes, query semantics, transforms, RRD format
   rerun-db/                       # Rerun DB: what it is, and running it for a team (storage, access, scale)
-  log/                            # Logging: tutorial, sending data, sinks and operating modes, remote viewing, video and audio
+  log/                            # Logging: tutorial, sending data, partial updates and clears, custom data and types, sinks and operating modes, remote viewing, video and audio
   convert/                        # Data conversion: importing files and importers, MCAP, LeRobot, URDF, MJCF, chunk processing, lenses
   visualize/                      # Visualization: the Viewer UI, blueprints, customizing views, view types, performance, extending
   manage/                         # Data management: catalog object model, Rerun DB Local, datasets, layers, tables

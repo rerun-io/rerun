@@ -77,12 +77,38 @@ Data logged without any timeline is _static_.
 Static data is valid on every timeline, at every time.
 
 This includes timelines that do not exist yet when the data is logged.
-Static data suits what does not change over a recording: a camera calibration, a coordinate frame, the mesh of a robot, an annotation context.
+Static data suits what does not change over a recording: a camera calibration, a [coordinate frame](transforms.md), the mesh of a robot, an [annotation context](../reference/types/archetypes/annotation_context.md).
 
-In the SDK, you log static data by passing `static=True` to `log`, see [Log static data](../log/send-data.md#log-static-data) for the logging APIs and for when to use it.
+In the SDK, you log static data by passing `static=True` to `log`:
+
+snippet: concepts/static/log_static
+
+With `send_columns`, leaving out the index columns has the same effect:
+
+snippet: concepts/static/send_static
+
 In storage, it is a [chunk without any index column](chunks.md#static-data).
 
 When a component of an entity has both static and temporal data, the static value takes precedence at every time, see [Query semantics](query-semantics.md#static-data).
+
+### When to use static data
+
+**To set the scene.**
+Some data is not part of what was captured, but sets the scene for it, such as a street mesh under the cars you log.
+
+**To log large data once, and move it many times.**
+Log a mesh, a point cloud, or an image once as static, and log only its pose over time:
+
+```python
+rr.log("robot/body", rr.Asset3D(path="robot.glb"), static=True)
+
+for t, pose in enumerate(poses):
+    rr.set_time("frame", sequence=t)
+    rr.log("robot/body", rr.Transform3D(translation=pose.translation, quaternion=pose.quaternion))
+```
+
+To draw several copies of the mesh within one entity, use [instancing](transforms.md#instancing): log [`InstancePoses3D`](../reference/types/archetypes/instance_poses3d.md) with one pose per copy.
+Sharing one logged mesh between _different_ entities is [not supported yet](../development/roadmap.md#missing-features): log it on each entity that needs it.
 
 ### Logging static data again
 

@@ -64,4 +64,4 @@ Transforms between named frames are the one exception to this rule, see [Named t
 ## Partial updates
 
 Because each component is resolved on its own, every log call is a partial update: the components you do not log keep their latest value.
-See [Send partial updates over time](../log/send-data.md#send-partial-updates-over-time) for the logging APIs and examples.
+See [Send partial updates over time](../log/updates-and-clears.md#send-partial-updates-over-time) for the logging APIs and examples.

@@ -14,7 +14,7 @@ Catalog tables use Arrow schemas, and catalog query APIs return lazy DataFusion 
 Unlike datasets, tables use _schema-on-write_: you define the table's Arrow schema before writing rows.
 See the [catalog object model](catalog-object-model.md#table-entries) for how tables relate to other catalog entries.
 
-If you only want to display an ephemeral table in a running Viewer, see [Send tables to Rerun](../log/send-data.md#send-tables-to-rerun) instead.
+If you only want to display an ephemeral table in a running Viewer, see [Bring a table into the Viewer](../visualize/browse-datasets.md#bring-a-table-into-the-viewer) instead.
 
 [Storing query results in a catalog table](store-query-results.md) walks through a complete example: it creates a table from a dataset query, reads it back, joins it with the dataset, and updates it.
 

@@ -19,7 +19,7 @@ First, we create a few recordings with some properties:
 
 snippet: concepts/query-and-transform/segment_properties[setup]
 
-In this example, we use `send_property()` to attach metadata to each recording. Properties are regular Rerun data, so you can use any built-in archetype. Here we use [`GeoPoints`](../reference/types/archetypes/geo_points.md) to store a geographic location. For arbitrary data that doesn't fit an existing archetype, use [`AnyValues`](../log/send-data.md#send-custom-data).
+In this example, we use `send_property()` to attach metadata to each recording. Properties are regular Rerun data, so you can use any built-in archetype. Here we use [`GeoPoints`](../reference/types/archetypes/geo_points.md) to store a geographic location. For arbitrary data that doesn't fit an existing archetype, use [`AnyValues`](../log/custom-data.md#send-custom-data).
 
 In addition to user-provided properties, Rerun automatically stores built-in properties using the [`RecordingInfo`](../reference/types/archetypes/recording_info.md) archetype.
 Its `start_time` field is automatically set to the time the recording stream was created, and its `name` field can be set with `send_recording_name()`.

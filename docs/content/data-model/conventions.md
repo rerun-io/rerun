@@ -40,7 +40,7 @@ It sits on the [timelines](timelines.md) it was logged with, and only applies th
 A clear does not delete anything.
 The cleared data stays in the recording, can still be queried at earlier times, and still uses memory.
 
-See [Clear out data using tombstones](../log/send-data.md#clear-out-data-using-tombstones) for when and how to log one.
+See [Clear out data using tombstones](../log/updates-and-clears.md#clear-out-data-using-tombstones) for when and how to log one.
 
 ## Recording properties
 

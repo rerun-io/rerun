@@ -144,7 +144,7 @@ A built-in archetype that means something else would label the columns with its 
 | `rr.DynamicArchetype(archetype="GripperState", components={"position": 0.03})` | `GripperState:position` |
 | `rr.AnyValues(confidence=0.9)` | `confidence` |
 
-See [Send custom data](../log/send-data.md#send-custom-data) for both helpers.
+See [Send custom data](../log/custom-data.md#send-custom-data) for both helpers.
 
 You can query these columns like any other.
 A time series view plots floating-point values without a mapping.

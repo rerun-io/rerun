@@ -79,7 +79,7 @@ Static data is valid on every timeline, at every time.
 
 A chunk is either static or temporal as a whole, since all of its rows share the same columns.
 
-[Timelines and static data](timelines.md#static-data) explains static data in more detail, [Query semantics](query-semantics.md#static-data) describes how static and temporal data combine, and [Log static data](../log/send-data.md#log-static-data) shows how and when to log it.
+[Timelines and static data](timelines.md#static-data) explains static data in more detail, including how and when to log it, and [Query semantics](query-semantics.md#static-data) describes how static and temporal data combine.
 
 ## Chunk size
 

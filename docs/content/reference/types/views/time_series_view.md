@@ -163,7 +163,7 @@ The supported data types are:
 
 For background on how visualizers resolve component values, see [Customize views](../../../visualize/customize-views.md).
 For styling and axes, see [Customize plots](#customize-plots).
-For how to log the data, see [Logging custom data](../../../log/send-data.md#logging-custom-data).
+For how to log the data, see [Send custom data](../../../log/custom-data.md#send-custom-data).
 [Component mappings](../../../visualize/component-mappings.md) has scalar examples of [selectors for nested data](../../../visualize/component-mappings.md#select-nested-fields) and [default values](../../../visualize/customize-views.md#set-a-default-for-a-view).
 
 For the mapping and drag-and-drop steps, see [Remap your data](../../../visualize/component-mappings.md).

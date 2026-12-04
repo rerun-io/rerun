@@ -155,6 +155,19 @@ Here is how to create a nested `StructArray`:
 
 snippet: howto/component_mapping[nested_struct]
 
+The example logs it with `DynamicArchetype`, next to a custom scalar, to an entity named `/plot`:
+
+snippet: howto/component_mapping[custom_data]
+
+This is how its components appear in the Viewer:
+
+<picture style="zoom: 0.5">
+  <img src="https://static.rerun.io/component-mapping-data-overview/e42dc535b06c41e193b7b29f2e88aadd6506cafc/full.png" alt="Data overview for the /plot entity showing scalar, custom, and nested components">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/component-mapping-data-overview/e42dc535b06c41e193b7b29f2e88aadd6506cafc/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/component-mapping-data-overview/e42dc535b06c41e193b7b29f2e88aadd6506cafc/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/component-mapping-data-overview/e42dc535b06c41e193b7b29f2e88aadd6506cafc/1024w.png">
+</picture>
+
 The following remaps the `Scalars:scalars` input to read from `custom:my_nested_scalar` and selects the `values` field:
 
 snippet: howto/component_mapping[selector_mapping]

@@ -176,6 +176,26 @@ for t in range(STEPS):
     rr.log("cube", rr.Points3D(cube.positions, colors=cube.colors, radii=0.5))
 ```
 
+## Sending tables
+
+A notebook viewer can also show a table that is not part of a recording.
+Create the viewer with `rerun.notebook.Viewer`, and call its [`send_table`](../visualize/browse-datasets.md#bring-a-table-into-the-viewer) method:
+
+```python
+import pyarrow as pa
+from rerun.notebook import Viewer
+
+viewer = Viewer(width="auto", height="auto")
+viewer.display()
+
+viewer.send_table(
+    "My Table",
+    pa.RecordBatch.from_pydict({"Column A": [1, 2, 3], "Column B": ["https://www.rerun.io", "Hello", "World"]}),
+)
+```
+
+The [`send_table` notebook](https://github.com/rerun-io/rerun/blob/main/examples/notebook/notebook/send_table.ipynb) is a complete example.
+
 ## Some working examples
 
 To experiment with notebooks yourself, there are a few options.

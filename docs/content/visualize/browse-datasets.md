@@ -88,11 +88,35 @@ You can browse rows, filter and sort columns, and open linked recordings for a c
 
 ### Bring a table into the Viewer
 
-Use [`send_table`](../log/send-data.md) to send a table from code directly to a running Viewer.
-It appears in Sources alongside recordings and is useful for exploring data in that session.
+Use `ViewerClient.send_table` to send a table (dataframes encoded as Arrow record batches) from code directly to a running Viewer.
+It appears in Sources alongside recordings and is useful for exploring data in that session, for example to debug a data processing pipeline or to present structured data in a readable format.
+
+> [!NOTE]
+> The `send_table` API is currently experimental and may change in future releases.
+
+Connect to a running Viewer:
+
+snippet: howto/send_table[connect]
+
+Send a table:
+
+snippet: howto/send_table[simple_table]
+
+To send a Pandas dataframe (`pip install pandas`), convert it to a record batch first:
+
+snippet: howto/send_table[pandas]
+
+The snippets above come from [`send_table.py`](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/send_table.py).
+In a Jupyter notebook, call `send_table` on a `rerun.notebook.Viewer` instead, see [Sending tables](../integrations/embed-notebooks.md#sending-tables).
+
+`send_table` has two limitations:
+
+- Multiple record batches (or a DataFusion DataFrame) can be passed, but they are merged into a single record batch before sending
+- Tables can't be saved to or loaded from files (unlike `.rrd` files for recordings)
 
 To store query results or review data for later use, create or register a [catalog table](../manage/catalog-tables.md).
 Connect the Viewer to its Rerun DB server and select the table in Sources.
+To log a table as part of a recording instead, use [`rr.send_dataframe`](../log/send-data.md#send-dataframes-to-a-recording).
 
 ### Link rows to recordings
 
