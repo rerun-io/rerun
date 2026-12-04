@@ -90,12 +90,58 @@ pub struct DataFusionQueryData {
 #[derive(Debug, Clone)]
 pub struct DataFusionQueryResult {
     /// The record batches to display.
-    pub sorbet_batches: Vec<SorbetBatch>,
+    sorbet_batches: WithGeneration<Vec<SorbetBatch>>,
 
     /// The schemas of the record batches, and the filters and sort that the query left out.
     pub schema: QuerySchema,
 
     pub finished: bool,
+}
+
+/// Identifies one version of a value.
+///
+/// Two equal generations mean the value did not change between them.
+/// Generations come from a counter shared by the whole process, so a generation never repeats,
+/// also not across different values.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Generation(u64);
+
+impl Generation {
+    /// A generation that no earlier value had.
+    fn next() -> Self {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        Self(NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+    }
+}
+
+/// A value with a [`Generation`] that changes on each mutable access.
+#[derive(Debug, Clone)]
+struct WithGeneration<T> {
+    value: T,
+    generation: Generation,
+}
+
+impl<T> WithGeneration<T> {
+    fn new(value: T) -> Self {
+        Self {
+            value,
+            generation: Generation::next(),
+        }
+    }
+
+    fn get(&self) -> &T {
+        &self.value
+    }
+
+    /// Changes the generation, also when the caller does not change the value.
+    fn get_mut(&mut self) -> &mut T {
+        self.generation = Generation::next();
+        &mut self.value
+    }
+
+    fn generation(&self) -> Generation {
+        self.generation
+    }
 }
 
 /// Filter errors by the filter's SQL.
@@ -232,10 +278,35 @@ fn set_filter_time_zone(session_state: &mut SessionState) {
 }
 
 impl DataFusionQueryResult {
+    fn new(schema: QuerySchema, sorbet_batches: Vec<SorbetBatch>) -> Self {
+        Self {
+            sorbet_batches: WithGeneration::new(sorbet_batches),
+            schema,
+            finished: false,
+        }
+    }
+
+    /// The record batches to display.
+    pub fn sorbet_batches(&self) -> &[SorbetBatch] {
+        self.sorbet_batches.get()
+    }
+
+    /// The [`Generation`] of [`Self::sorbet_batches`].
+    ///
+    /// Changes on a new query and on cell edits.
+    #[expect(dead_code, reason = "Nothing reads it yet")]
+    pub fn generation(&self) -> Generation {
+        self.sorbet_batches.generation()
+    }
+
+    fn push_batch(&mut self, batch: SorbetBatch) {
+        self.sorbet_batches.get_mut().push(batch);
+    }
+
     /// Resolve a global row index to `(batch_index, row_offset_within_batch)`.
     fn find_row_indices(&self, global_row: u64) -> Option<(usize, usize)> {
         let mut remaining = global_row as usize;
-        for (batch_idx, batch) in self.sorbet_batches.iter().enumerate() {
+        for (batch_idx, batch) in self.sorbet_batches.get().iter().enumerate() {
             let num_rows = batch.num_rows();
             if remaining < num_rows {
                 return Some((batch_idx, remaining));
@@ -248,13 +319,15 @@ impl DataFusionQueryResult {
     /// Resolve a global row index to a batch reference and the row offset within that batch.
     pub fn find_row_batch(&self, global_row: u64) -> Option<(&SorbetBatch, usize)> {
         let (idx, offset) = self.find_row_indices(global_row)?;
-        Some((&self.sorbet_batches[idx], offset))
+        Some((&self.sorbet_batches.get()[idx], offset))
     }
 
     /// Mutable variant of [`Self::find_row_batch`].
-    pub fn find_row_batch_mut(&mut self, global_row: u64) -> Option<(&mut SorbetBatch, usize)> {
+    ///
+    /// Changes [`Self::generation`] when the row exists.
+    fn find_row_batch_mut(&mut self, global_row: u64) -> Option<(&mut SorbetBatch, usize)> {
         let (idx, offset) = self.find_row_indices(global_row)?;
-        Some((&mut self.sorbet_batches[idx], offset))
+        Some((&mut self.sorbet_batches.get_mut()[idx], offset))
     }
 }
 
@@ -655,16 +728,15 @@ impl DataFusionAdapter {
                         if first_batch.is_some() {
                             adapter.last_query_results = None;
                         }
-                        adapter.results = Some(Ok(DataFusionQueryResult {
+                        adapter.results = Some(Ok(DataFusionQueryResult::new(
                             schema,
-                            sorbet_batches: first_batch.into_iter().collect(),
-                            finished: false,
-                        }));
+                            first_batch.into_iter().collect(),
+                        )));
                         changed = true;
                     }
                     Ok(QueryEvent::Batch(batch)) => match &mut adapter.results {
                         Some(Ok(data)) => {
-                            data.sorbet_batches.push(batch);
+                            data.push_batch(batch);
                             changed = true;
 
                             // We received some data, so stop showing any previous results.
