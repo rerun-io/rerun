@@ -3,6 +3,8 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING, Any, cast
 
+import numpy as np
+
 from ..encodings import Float32Like, Mat3x3Like, Rgba32Like, Utf8Like, Vec2D, Vec2DLike, ViewCoordinatesLike
 from ..error_utils import _send_warning_or_raise, catch_and_log_exceptions
 
@@ -149,14 +151,14 @@ class PinholeExt:
                     else:
                         raise ValueError("Must provide one of principal_point, resolution, or width/height")
 
-                if type(focal_length) in (int, float):
-                    fl_x = focal_length
-                    fl_y = focal_length
+                if isinstance(focal_length, (int, float, np.integer, np.floating)):
+                    fl_x = fl_y = float(focal_length)
                 else:
                     try:
                         # TODO(emilk): check that it is 2 elements long
-                        fl_x = focal_length[0]  # type: ignore[index]  # ty: ignore[not-subscriptable]
-                        fl_y = focal_length[1]  # type: ignore[index]  # ty: ignore[not-subscriptable]
+                        lengths = np.asarray(focal_length)
+                        fl_x = float(lengths[0])
+                        fl_y = float(lengths[1])
                     except Exception:
                         raise ValueError("Expected focal_length to be one or two floats") from None
 
