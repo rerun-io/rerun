@@ -1,80 +1,67 @@
 ---
-title: Events and Timelines
+title: Timelines and static data
 order: 400
-description: How events are placed on one or more timelines, and how Rerun tracks time
+description: What a timeline is, the three index types, the built-in timelines, how a row can sit on several timelines at once, and what static data is
 ---
 
-## Timelines
+A timeline is a named index that orders the rows of a recording, such as a frame number or a sensor timestamp.
+Each timeline is stored as an index column in a [chunk](chunks.md), and every row has one position on each timeline of its chunk.
+This page covers how timelines are created, the types of index they can hold, how several timelines coexist, and what happens to data that has no timeline: static data.
 
-Each piece of logged data is associated with one or more timelines.
+## Several timelines at once
 
-The logging SDK can automatically create two timelines for you:
-* `log_time` - a temporal timeline with the time of the log call. Enabled by default; opt-out via the `RERUN_LOG_TIME` environment variable or `set_log_time_enabled`.
-* `log_tick` - a sequence timeline with the sequence number of the log call. Disabled by default; opt-in via the `RERUN_LOG_TICK` environment variable or `set_log_tick_enabled`.
+A recording can have any number of timelines, and a row can sit on several of them at once.
+For example, one camera image can have a frame number, a capture time, and the time it was logged.
+You choose which timeline to view or query by.
 
-You can use the `set_time` function (Python reference: [set_time](https://ref.rerun.io/docs/python/stable/rerun/#rerun.set_time)) to associate logs with other timestamps on other timelines. For example:
+In the SDK, `set_time` (Python reference: [`set_time`](https://ref.rerun.io/docs/python/stable/rerun/#rerun.set_time)) sets the position on a timeline for the `log` calls that follow:
 
 snippet: tutorials/timelines_example
 
-This will add the logged points to the timelines `frame_idx` and `sensor_time`, as well as the automatic `log_time` timeline (and `log_tick`, if you opted in).
-You can then choose which timeline you want to organize your data along in the expanded timeline view in the bottom of the Rerun Viewer.
+The points above are on the timelines `frame_idx` and `sensor_time`, and on the built-in `log_time` timeline.
 
-### How to log precise times
-Rerun supports three types of indices, all encoded as `i64`:
-* Sequential
-* Timestamp (nanoseconds since Unix epoch)
-* Timedelta/duration (nanoseconds)
+The logging SDK can create two timelines for you:
 
-Here's how you use them:
+* `log_time`: a timestamp timeline with the time of the log call.
+  Enabled by default; opt out with the `RERUN_LOG_TIME` environment variable or `set_log_time_enabled`.
+* `log_tick`: a sequence timeline with the sequence number of the log call.
+  Disabled by default; opt in with the `RERUN_LOG_TICK` environment variable or `set_log_tick_enabled`.
+
+With [`send_columns`](../log/send-data.md#send-entire-columns-at-once), you pass the index columns yourself, and no timeline is added for you.
+
+## Index types
+
+A timeline has one of three index types, all stored as 64-bit integers:
+
+* **Sequence:** an integer without a unit, such as a frame number or a step count.
+* **Timestamp:** nanoseconds since the Unix epoch.
+* **Duration:** nanoseconds.
 
 snippet: concepts/indices
 
-### Reset active timeline & differing data per timeline
-
-You can clear the active timeline(s) at any point using `reset_time`.
-This can be particularly useful when you want to log different data for individual timelines as illustrated here:
-
-snippet: concepts/different_data_per_timeline
-
-On one timeline the points will appear blue, on the other they appear red.
-
-### Sending many time points at once
-To get full control over the logged timelines you can use [`send_columns`](../log/send-data.md#send-entire-columns-at-once).
-This is often a lot more efficient when you already have a chunk of temporal data, e.g. some sensor value over time.
-
-### Can I use floats or custom units on a timeline?
-
-No.
-All timelines store `i64` values, and the only types are sequence, timestamp, and duration.
-There are no float timelines, and no custom units.
-
-To index data by something that is not time, such as distance traveled or a rotation angle, scale it to an integer and use a sequence timeline.
-For example, log distance in millimeters:
+There are no floating-point timelines, and no custom units.
+Timestamps and durations given as floats, in seconds, are converted to integer nanoseconds.
+To index data by something that is not time, such as distance traveled or a rotation angle, scale it to an integer and use a sequence timeline:
 
 ```python
 rr.set_time("distance_mm", sequence=round(distance_m * 1000))
 ```
 
-Durations and timestamps given as floats (in seconds) are converted to integer nanoseconds.
+## Timelines are independent
 
-### Several timestamps per sample
+A row is only on the timelines it was logged with.
+Data logged while only `frame_idx` is set does not exist on `sensor_time`, and a query on `sensor_time` does not return it.
 
-If one sample has several times (for example a capture time, a receive time, and a frame number), set each of them on its own timeline before the `log` call.
-The logged data appears on all of these timelines:
+`reset_time` clears the timelines set so far, which lets you log different data on different timelines:
 
-```python
-rr.set_time("frame", sequence=frame_idx)
-rr.set_time("capture_time", timestamp=np.datetime64(capture_ns, "ns"))
-rr.set_time("receive_time", timestamp=np.datetime64(receive_ns, "ns"))
-rr.log("camera/image", rr.Image(image))
-```
+snippet: concepts/different_data_per_timeline
 
-With `send_columns`, pass one `rr.TimeColumn` per timeline in `indexes`.
-
+On one timeline the points are blue, on the other they are red.
 
 ## Events
 
-An _event_ refers to an instance of logging one or more component batches to one or more timelines. In the viewer, the time panel provides a graphical representation of these events across time and entities.
+An _event_ is one row placed on a timeline: one or more component batches logged at one position.
+In the Viewer, the time panel shows the events of each entity over time.
 
 <picture>
   <img src="https://static.rerun.io/event/57255c0552d76ca2837c2e9581a4dc3534b105a5/full.png" alt="Time panel streams for a scalar entity, with a tooltip on the Scalar component row reporting 5 events and a value">
@@ -84,8 +71,26 @@ An _event_ refers to an instance of logging one or more component batches to one
   <source media="(max-width: 1200px)" srcset="https://static.rerun.io/event/57255c0552d76ca2837c2e9581a4dc3534b105a5/1200w.png">
 </picture>
 
-
 ## Static data
 
-Data logged with `static=True` belongs to all timelines, including ones not created yet, and shadows any temporal data of the same type on the same entity.
-See [Static data](static.md) for when to use it.
+Data logged without any timeline is _static_.
+Static data is valid on every timeline, at every time.
+
+This includes timelines that do not exist yet when the data is logged.
+Static data suits what does not change over a recording: a camera calibration, a coordinate frame, the mesh of a robot, an annotation context.
+
+In the SDK, you log static data by passing `static=True` to `log`, see [Log static data](../log/send-data.md#log-static-data) for the logging APIs and for when to use it.
+In storage, it is a [chunk without any index column](chunks.md#static-data).
+
+When a component of an entity has both static and temporal data, the static value takes precedence at every time, see [Query semantics](query-semantics.md#static-data).
+
+### Logging static data again
+
+Temporal data accumulates: every value logged on a timeline can be queried at its time.
+Static data has no time to be queried at, so a query can only return one static value for a component of an entity: the last one logged.
+
+The following snippet logs ten images as static data to the same entity, and only the last one can be queried:
+
+snippet: concepts/static/log_static_10x
+
+The nine others are shadowed, not deleted: they are still in the recording, and in any `.rrd` file saved from it.

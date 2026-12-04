@@ -154,7 +154,7 @@ For this reason, the `origin` will be deprecated in an upcoming version.
 ### Filter syntax
 
 Use `+` to include a path, `-` to exclude it, and `/**` to match a path and all its descendants.
-See [entity path filter syntax](../data-model/entity-path.md#entity-path-filters) for how matching rules are combined.
+See [entity path filter syntax](../data-model/entities.md#entity-path-filters) for how matching rules are combined.
 
 ### In the Viewer
 
@@ -260,7 +260,7 @@ You can also set time ranges in the Viewer: select a view or an entity, and edit
 
 ### Missing or persistent data
 
-See [Why does my data disappear?](performance.md#some-of-my-data-is-not-shown) and [Latest-at semantics](../data-model/latest-at.md) for data that is missing or stays visible.
+See [Why does my data disappear?](performance.md#some-of-my-data-is-not-shown) and [Latest-at semantics](../data-model/query-semantics.md) for data that is missing or stays visible.
 
 ### Query range and axis window
 

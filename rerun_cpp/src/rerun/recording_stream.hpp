@@ -399,7 +399,7 @@ namespace rerun {
         /// This is the main entry point for logging data to rerun. It can be used to log anything
         /// that implements the `AsComponents<T>` trait.
         ///
-        /// When logging data, you must always provide an [entity_path](https://www.rerun.io/docs/data-model/entity-path)
+        /// When logging data, you must always provide an [entity_path](https://www.rerun.io/docs/data-model/entities)
         /// for identifying the data. Note that paths prefixed with "__" are considered reserved for use by the Rerun SDK
         /// itself and should not be used for logging user data. This is where Rerun will log additional information
         /// such as properties and warnings.

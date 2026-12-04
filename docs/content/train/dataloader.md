@@ -40,7 +40,7 @@ Install `rerun-sdk[dataloader]` to include the dataloader's dependencies, includ
 
 ### Register data with a catalog
 
-The dataloader reads from a Rerun catalog, so you must first register [RRDs](../data-model/recordings.md#storage-formats). Start Rerun DB Local in a separate terminal:
+The dataloader reads from a Rerun catalog, so you must first register [RRDs](../data-model/rrd-format.md). Start Rerun DB Local in a separate terminal:
 
 ```bash
 rerun server --temporary

@@ -69,7 +69,7 @@ The streams panel can be hidden with the layout config buttons at the top right 
 </picture>
 
 
-On the right side you see circles for each logged [event](../data-model/timelines.md) on the currently selected timeline over time.
+On the right side you see circles for each logged [event](../data-model/timelines.md#events) on the currently selected timeline over time.
 You can use the mouse to scrub the vertical time selector line to jump to arbitrary moments in time.
 The streams panel allows panning with right click and zooming with `ctrl/cmd + scroll`.
 
@@ -228,7 +228,7 @@ See [Why is my blueprint ignored?](#why-is-my-blueprint-ignored).
 
 ### How a recording blueprint is stored
 
-Under the hood, recording blueprints are data. They are structured using the same [Entity Component System](../data-model/entity-component.md) as your recordings, but with blueprint-specific archetypes and a separate blueprint timeline. This architecture provides several advantages:
+Under the hood, recording blueprints are data. They are structured using the same [Entity Component System](../data-model/overview.md) as your recordings, but with blueprint-specific archetypes and a separate blueprint timeline. This architecture provides several advantages:
 
 -   **Anything you modify in the Viewer can be saved and shared** as a blueprint file
 -   **Recording blueprints can be produced programmatically** using just the Rerun SDK without depending on the Viewer; see [Configure a recording layout from code](#configure-a-recording-layout-from-code)

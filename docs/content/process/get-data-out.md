@@ -144,7 +144,7 @@ This is achieved using `DatasetSelection` objects:
 
 snippet: howto/get_data_out[filter_selection]
 
-`filter_contents()` takes [entity path filter](../data-model/entity-path.md#entity-path-filters) expressions.
+`filter_contents()` takes [entity path filter](../data-model/entities.md#entity-path-filters) expressions.
 
 Chained filters narrow the selection: an entity or segment is kept only if every call selects it.
 To combine several subtrees, or includes with excludes, pass all the expressions to a single `filter_contents()` call.

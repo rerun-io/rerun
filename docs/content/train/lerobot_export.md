@@ -85,7 +85,7 @@ Convert the filtered data into a LeRobot episode.
 snippet: howto/lerobot_export[export_episode]
 
 The `convert_dataframe_to_episode` function performs time alignment and resamples the dataframe to the target frame rate. It generates a sequence of evenly spaced timestamps at the target frame rate and treats these as the canonical timesteps for the episode.
-For each timestep, it queries the most recent available value of every selected component using Rerun's [`latest-at`](../data-model/latest-at.md) semantics. If a stream has no sample exactly at that time, its last observed value is forward-filled.
+For each timestep, it queries the most recent available value of every selected component using Rerun's [`latest-at`](../data-model/query-semantics.md) semantics. If a stream has no sample exactly at that time, its last observed value is forward-filled.
 
 The `finalize()` call completes the dataset by writing metadata and closing all files.
 

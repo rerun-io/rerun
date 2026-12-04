@@ -150,12 +150,12 @@ _See the [Viewer overview](../visualize/inspect-recordings.md#panels) for a tour
 
 That one call to `log` uses most of Rerun's data model.
 
-`"joints"` is an [entity path](../data-model/entity-path.md).
+`"joints"` is an [entity path](../data-model/entities.md).
 It names the thing we are logging, and paths form a hierarchy, as we'll see with the gripper.
 
-[`Scalars`](../reference/types/archetypes/scalars.md) is an [archetype](../data-model/archetypes.md), a ready-made set of [components](../data-model/entity-component.md) that the Viewer knows how to display.
+[`Scalars`](../reference/types/archetypes/scalars.md) is an [archetype](../data-model/components-and-archetypes.md), a ready-made set of [components](../data-model/components-and-archetypes.md#components) that the Viewer knows how to display.
 
-The six angles go in together as one [batch](../data-model/batches.md), which is cheaper than logging them one by one.
+The six angles go in together as one [batch](../data-model/components-and-archetypes.md#batches-and-instances), which is cheaper than logging them one by one.
 
 Logging any other entity is more of the same.
 
@@ -168,11 +168,11 @@ Add this right below the line that defines `JOINT_NAMES`:
 snippet: tutorials/rerobot[series_lines]
 
 [`SeriesLines`](../reference/types/archetypes/series_lines.md) describes how the series of an entity are drawn.
-We log it to the same `joints` entity as the angles, and we log it as [static data](../data-model/static.md).
+We log it to the same `joints` entity as the angles, and we log it as [static data](../data-model/timelines.md#static-data).
 Static data is not tied to any point in time, so it applies to the whole recording.
 
 Notice how we pass six names but only a single width, and yet all six lines get that width.
-This is a feature of batches called [_clamping_](../data-model/batches.md#instance-clamping).
+This is a feature of batches called [_clamping_](../data-model/components-and-archetypes.md#instance-joining).
 
 Restart your program, and the legend now reads `j1` through `j6`.
 Every run creates a new [_recording_](../data-model/recordings.md), which shows up next to the previous ones in the Viewer.
@@ -295,7 +295,7 @@ A joint that stops receiving updates holds its last pose.
 
 _Rerun always reasons in terms of "latest" data._
 _For a given entity, it retrieves all of its most recent components at a given time._
-See [Latest-at](../data-model/latest-at.md) for details.
+See [Latest-at](../data-model/query-semantics.md) for details.
 
 ## Other ways of logging & visualizing data
 

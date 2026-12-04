@@ -127,6 +127,11 @@ Things to try on the data side:
 
 * Log fewer, larger batches.
   One `Points3D` with 10 000 points is much cheaper than 10 000 entities with one point each.
+* Keep the number of entities bounded.
+  There is no hard limit, but each entity has a cost in the Viewer: it is queried, stored in its own chunks, and listed in the UI.
+  Many thousands of entities make the Viewer slow, even if each one holds little data.
+  Use entities for things you want to see, hide, or style separately, such as one per tracked object or per sensor.
+  Avoid an entity per timestamp or per message ID: use a [timeline](../data-model/timelines.md) for the time, and keep the entity path stable.
 * Use [`send_columns`](../log/send-data.md#send-entire-columns-at-once) to send many time points of the same data in one call.
 * Send compressed images with `EncodedImage`, or video with `VideoStream`, instead of raw `Image` data.
 * Log at a lower rate, for example only every *n*-th frame of a high-rate sensor.
@@ -194,7 +199,7 @@ From Python, pass a different `port` to `rr.spawn`.
 Data logged with `static=True` is never garbage-collected.
 Logging static data to the same entity again replaces the old value, but static data on many different entity paths (for example a new entity path for every frame) adds up without bound.
 Log data that changes over time on a timeline instead.
-See [static data](../data-model/static.md).
+See [static data](../data-model/chunks.md#static-data).
 
 #### The latest value of each component is kept
 
@@ -291,7 +296,7 @@ Check that it is visible.
 
 In 2D and 3D views, an entity whose transform frame isn't connected to the view's origin can't be drawn.
 The view shows an error for it in the selection panel.
-See [Debugging transform trees](../data-model/transforms.md#debugging-transform-trees).
+See [Debug transform trees](../reference/types/views/transforms_view.md#debug-transform-trees).
 
 Points that are too small to see, or 2D elements hidden behind others, are covered in [Rendering issues](../getting-started/install-rerun.md#rendering-issues).
 
@@ -323,7 +328,7 @@ If several processes log to the same recording, they need the same application I
 
 ### Old data stays visible
 
-Views use [latest-at semantics](../data-model/latest-at.md): a value remains visible until another value is logged for that entity.
+Views use [latest-at semantics](../data-model/query-semantics.md): a value remains visible until another value is logged for that entity.
 Log [`Clear`](../reference/types/archetypes/clear.md) to remove it at a given time.
 Static data is not on a timeline and is unaffected by visible time ranges.
 

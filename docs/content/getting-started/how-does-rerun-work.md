@@ -15,7 +15,7 @@ This page explains the components, how they connect, and how you use them at eac
 
 ### Logging SDK
 
-The Logging SDK is how you get data into Rerun. Available for Python, Rust, and C++, it runs inside your application and logs data using [archetypes](../data-model/entity-component.md) — structured types like `Points3D`, `Image`, or `Transform3D`.
+The Logging SDK is how you get data into Rerun. Available for Python, Rust, and C++, it runs inside your application and logs data using [archetypes](../data-model/components-and-archetypes.md) — structured types like `Points3D`, `Image`, or `Transform3D`.
 
 Data can be streamed directly to the Viewer, saved to `.rrd` files, or both.
 

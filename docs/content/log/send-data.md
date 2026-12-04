@@ -1,11 +1,54 @@
 ---
 title: Send data
 order: 200
-description: Log columns, partial updates, dataframes, tables, and your own types, and clear data you logged
+description: How log calls become chunks, and how to log columns, partial updates, static data, dataframes, chunks, tables, and your own types, and clear data you logged
 ---
 
 The [`log` API](tutorial.md) sends data to Rerun one row at a time, as your code produces it.
-This page covers the other ways to send data: whole columns at once, partial updates, dataframes and tables, your own data types, and clearing data that is no longer valid.
+This page covers what happens to those rows, and the other ways to send data: whole columns at once, partial updates, static data, dataframes, chunks and tables, your own data types, and clearing data that is no longer valid.
+
+## From log calls to chunks
+
+Rerun stores all data in [chunks](../data-model/chunks.md): Arrow tables that hold some rows of one entity.
+The `log` API builds them for you, one row per call:
+
+snippet: archetypes/scalars_row_updates
+
+Before logging data, you can use `rr.set_time` to update the SDK's time context with timestamps for custom [timelines](../data-model/timelines.md).
+For example, `rr.set_time("frame", sequence=42)` sets the current value of the `frame` timeline to 42 in the time context.
+
+When you later call `rr.log`, the SDK generates a row ID and a value for the built-in `log_time` timeline (enabled by default), as well as `log_tick` if you have opted in to it.
+It also takes the current values of any custom timelines from the time context.
+Any data passed to `rr.log` becomes component batches.
+
+<picture>
+  <img src="https://static.rerun.io/build-row/c617d2b5c233c36ae78f723528c9e0cc3acf1bb0/full.png" alt="A diagram showing how a row gets created in Rerun">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/build-row/c617d2b5c233c36ae78f723528c9e0cc3acf1bb0/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/build-row/c617d2b5c233c36ae78f723528c9e0cc3acf1bb0/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/build-row/c617d2b5c233c36ae78f723528c9e0cc3acf1bb0/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/build-row/c617d2b5c233c36ae78f723528c9e0cc3acf1bb0/1200w.png">
+</picture>
+
+The row ID, timestamps, and logged component batches are grouped together to make up a row.
+That row is passed to a batcher, which takes the individual rows and appends their values to the current chunk for the entity path.
+
+<picture>
+  <img src="https://static.rerun.io/build-chunk/b5a7e1c15a814add0a42c9d77e82f2a44aba585c/full.png" alt="A diagram showing how a chunk gets created in Rerun">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/build-chunk/b5a7e1c15a814add0a42c9d77e82f2a44aba585c/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/build-chunk/b5a7e1c15a814add0a42c9d77e82f2a44aba585c/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/build-chunk/b5a7e1c15a814add0a42c9d77e82f2a44aba585c/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/build-chunk/b5a7e1c15a814add0a42c9d77e82f2a44aba585c/1200w.png">
+</picture>
+
+The current chunk is sent to its destination, either periodically or as soon as it crosses a size threshold.
+Building up small chunks before sending trades a small amount of latency and memory use for more efficient transfer and ingestion.
+See [Micro-batching](logging-controls.md#micro-batching) for how to configure the batcher.
+
+### Log reference
+
+* [🐍 Python `log`](https://ref.rerun.io/docs/python/stable/rerun/#rerun.log)
+* [🦀 Rust `log`](https://docs.rs/rerun/latest/rerun/struct.RecordingStream.html#method.log)
+* [🌊 C++ `log`](https://ref.rerun.io/docs/cpp/stable/classrerun_1_1RecordingStream.html#abdd6ccd15ce0228cf5ccd9e49a8220af)
 
 ## Send entire columns at once
 
@@ -19,7 +62,7 @@ This is what the `send_columns` API is for: it lets you efficiently update the s
 >
 > In contrast to the `log` API, `send_columns` does NOT add any other timelines to the data. Neither the built-in timelines `log_time` and `log_tick`, nor any [user timelines](../data-model/timelines.md). Only the timelines explicitly included in the call to `send_columns` will be included.
 
-To learn more about the concepts behind the columnar APIs, and the Rerun data model in general, [refer to this page](../data-model/chunks.md).
+To learn more about the columns these APIs fill, see [Chunks](../data-model/chunks.md).
 
 
 ### Choosing `log` vs `send_columns`
@@ -176,12 +219,12 @@ snippet: howto/any_values_column_updates
 
 Rerun allows you to log only the data that has changed in-between frames (or whatever atomic unit [your timeline](../data-model/timelines.md) is using), i.e. you can think of this as a sort of diffs or delta encodings.
 
-This is a natural consequence of how Rerun [ingests, stores](../data-model/chunks.md) and finally [queries](../visualize/customize-views.md#entity-path-filter) data: every log call is a partial update.
+This is a natural consequence of how Rerun [ingests, stores](../data-model/chunks.md) and finally [queries](../data-model/query-semantics.md) data: every log call is a partial update.
 Consider this simple snippet:
 
 snippet: archetypes/points3d_simple
 
-Here, only the positions of the points have been specified but, looking at the [complete definition for Points3D](../reference/types/archetypes/points3d.md), we can see that it has quite a few more [components](../data-model/entity-component.md#data-model) available:
+Here, only the positions of the points have been specified but, looking at the [complete definition for Points3D](../reference/types/archetypes/points3d.md), we can see that it has quite a few more [components](../data-model/components-and-archetypes.md) available:
 > **Required**: [`Position3D`](../reference/types/components/position3d.md)
 >
 > **Recommended** & **Optional**: [`Radius`](../reference/types/components/radius.md), [`Color`](../reference/types/components/color.md), [`Text`](../reference/types/components/text.md), [`ShowLabels`](../reference/types/components/show_labels.md), [`PointShading`](../reference/types/components/point_shading.md), [`ClassId`](../reference/types/components/class_id.md), [`KeypointId`](../reference/types/components/keypoint_id.md)
@@ -191,7 +234,7 @@ Here, only the positions of the points have been specified but, looking at the [
 
 The SDK does not deduplicate: if you log the same value again, it is stored again.
 To save bandwidth and memory, skip values that did not change yourself.
-The Viewer uses [latest-at semantics](../data-model/latest-at.md): each component keeps its last logged value until you log a new one, so values you skip carry forward.
+The Viewer uses [latest-at semantics](../data-model/query-semantics.md): each component keeps its last logged value until you log a new one, so values you skip carry forward.
 
 ```python
 if not np.array_equal(colors, last_colors):
@@ -245,6 +288,42 @@ snippet: archetypes/mesh3d_partial_updates
 </picture>
 
 
+## Log static data
+
+[Static data](../data-model/chunks.md#static-data) has no timeline: it is valid on every timeline, at every time.
+The `log` family of methods has a `static` flag for it:
+
+snippet: concepts/static/log_static
+
+With `send_columns`, leaving out the index columns has the same effect:
+
+snippet: concepts/static/send_static
+
+Static data takes precedence over temporal data of the same component on the same entity, see [Query semantics](../data-model/query-semantics.md#static-data).
+Logging a static component again does not delete the previous value: queries return the last one logged, and the earlier ones stay in the recording, see [Static data](../data-model/timelines.md#static-data).
+
+### When to use static data
+
+**To set the scene.**
+Some data is not part of what was captured, but sets the scene for it, such as a street mesh under the cars you log.
+Logged as static, it is there on every timeline, including timelines that do not exist yet when you log it.
+[Coordinate frames](../data-model/transforms.md) and [annotation contexts](../reference/types/archetypes/annotation_context.md) are typically static too.
+
+**To log large data once, and move it many times.**
+Log a mesh, a point cloud, or an image once as static, and log only its pose over time:
+
+```python
+rr.log("robot/body", rr.Asset3D(path="robot.glb"), static=True)
+
+for t, pose in enumerate(poses):
+    rr.set_time("frame", sequence=t)
+    rr.log("robot/body", rr.Transform3D(translation=pose.translation, quaternion=pose.quaternion))
+```
+
+To draw several copies of the mesh within one entity, use [instancing](../data-model/transforms.md#instancing): log [`InstancePoses3D`](../reference/types/archetypes/instance_poses3d.md) with one pose per copy.
+Sharing one logged mesh between _different_ entities is [not supported yet](../development/roadmap.md#missing-features): log it on each entity that needs it.
+
+
 ## Send dataframes to a recording
 
 If your data is already in a table, you can log the whole table in a single call instead of logging it row by row or column by column.
@@ -264,11 +343,34 @@ snippet: howto/send_dataframe
 Each remaining column becomes a component of that entity, which you can display in a [`DataframeView`](../reference/types/views/dataframe_view.md).
 
 Like [`send_columns`](#send-entire-columns-at-once), this ignores any timeline values set with `rr.set_time` and bypasses the [micro-batcher](logging-controls.md#micro-batching): only the timelines in the table are added.
-To control component types or spread columns across several entities, see [Chunks](../data-model/chunks.md).
+
+To control component types, or to spread columns across several entities, leave out `index` and `entity_path` and tag each column with the `rerun:*` [metadata of a chunk](../data-model/chunks.md#how-a-chunk-maps-to-arrow) instead.
+Dataframes returned by [dataframe queries](../process/dataframe-queries.md) already carry this metadata, so they can be sent back as they are.
+See [Build chunks by hand](../convert/chunk-processing-api.md#build-chunks-by-hand) for how the table below is built:
+
+snippet: concepts/send_dataframe[send_dataframe]
 
 ### Dataframe reference
 
 * [🐍 Python `send_dataframe`](https://ref.rerun.io/docs/python/stable/rerun/#rerun.send_dataframe)
+* [🐍 Python `send_record_batch`](https://ref.rerun.io/docs/python/stable/rerun/#rerun.send_record_batch)
+
+
+## Send chunks
+
+`send_chunks` forwards existing [chunks](../data-model/chunks.md) to a recording stream as they are.
+For example, to forward every chunk of an existing RRD into a new recording stream:
+
+snippet: concepts/send_chunks
+
+In Python, `send_chunks` accepts a single [`Chunk`](https://ref.rerun.io/docs/python/stable/chunk#rerun.chunk.Chunk), an iterable of chunks, or a [`LazyChunkStream`](https://ref.rerun.io/docs/python/stable/chunk#rerun.chunk.LazyChunkStream), [`ChunkStore`](https://ref.rerun.io/docs/python/stable/chunk#rerun.chunk.ChunkStore), or [`LazyStore`](https://ref.rerun.io/docs/python/stable/chunk#rerun.chunk.LazyStore).
+Like `send_columns`, it bypasses the time context and the [micro-batcher](logging-controls.md#micro-batching): chunks keep the timelines they were built with.
+
+See the [Chunk Processing API](../convert/chunk-processing-api.md) for where chunks come from: readers, pipelines, and chunks you [build by hand](../convert/chunk-processing-api.md#build-chunks-by-hand).
+
+### Chunks reference
+
+* [🐍 Python `send_chunks`](https://ref.rerun.io/docs/python/stable/rerun/#rerun.send_chunks)
 
 
 ## Send tables to Rerun
@@ -374,7 +476,7 @@ You find the documentation for these helpers here:
 snippet: tutorials/any_values
 
 If your values should be grouped together and that grouping isn't referred to from many places that need to stay aligned we have a helper for this called `DynamicArchetype`, which adds some structural grouping to multiple values.
-`DynamicArchetype` stores the values under an [archetype](../data-model/archetypes.md) name of your choice.
+`DynamicArchetype` stores the values under an [archetype](../data-model/components-and-archetypes.md) name of your choice.
 The `confidence` field of `MyArchetype` becomes the column `MyArchetype:confidence`.
 `AnyValues` stores no archetype name, so the same field becomes the column `confidence`.
 

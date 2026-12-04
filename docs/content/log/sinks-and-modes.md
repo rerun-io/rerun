@@ -29,6 +29,14 @@ Writes data to `.rrd` files on disk.
 
 snippet: concepts/file_sink
 
+A `FileSink`, like `rr.save()`, overwrites the file if it already exists.
+Rerun does not append to an existing `.rrd` file, and does not rotate files for you:
+
+* To continue a recording later, write a new file for each session or time span, with the same application ID and recording ID.
+  Open the files together, or [merge them](../convert/rrd-cli.md#merge-files).
+  See [Multiple processes and recordings](shared-recordings.md).
+* To rotate files, stop logging to one file and start a new one with `rr.save()` or `rr.set_sinks()` on the same recording.
+
 ### Multiple sinks (Tee pattern)
 
 Pass several sinks to `set_sinks` to send data to all of them at once.
@@ -36,6 +44,7 @@ For example, a `GrpcSink` and a `FileSink` let you view data live and save it to
 
 snippet: howto/set_sinks
 
+The Viewer does not watch for updates on a file that is still being written, so this is how to watch data live while saving it.
 You can also stream to several Viewers or save to several files.
 
 Calling `rr.spawn()`, `rr.connect_grpc()`, or `rr.save()` replaces all existing sinks.
@@ -181,6 +190,11 @@ Use `RecordingStream::save`.
 ### Standard Input/Output (`stdout`)
 
 Streams all logging data to standard output, which can then be loaded by the Rerun Viewer by streaming it from standard input.
+For example, with a script that calls `rr.stdout()`:
+
+```sh
+python my_script.py | rerun -
+```
 
 <!-- language-tabs -->
 

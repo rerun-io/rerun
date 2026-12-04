@@ -1,22 +1,31 @@
 ---
-title: Transforms & Coordinate Frames
-order: 800
+title: Transforms and coordinate frames
+order: 900
 description: Model spatial relationships with transforms, poses, and coordinate frames
 ---
 
 <!-- Figma file for diagrams in this article: https://www.figma.com/board/PTwJKgi9kQOqG7ZgzdhrDL/Transforms-doc-page-graphs?t=fWkOGxxn6mZkkCON-1 -->
 
-Rerun comes with built-in support for modeling spatial relationships between entities.
-This page details how the [different archetypes](../reference/types/archetypes.md#transforms) involved interact with each other and explains how transforms are set up in Rerun.
+Transforms are the convention by which Rerun places entities in space relative to each other.
+They are ordinary [components](components-and-archetypes.md), logged with a few [archetypes](../reference/types/archetypes.md#transforms), and the Viewer resolves them to draw every entity of a view in a common space.
+This page covers how transforms relate coordinate frames, the two ways to name those frames, and the other archetypes that take part.
 
-## Transforms
+## Transform frames
+
+Every entity is in a _transform frame_, and a [`Transform3D`](../reference/types/archetypes/transform3d.md) says how a child frame relates to its parent frame through translation, rotation, and scaling.
+There are two ways to say which frames a transform relates:
+
+- **[Entity path transforms](#entity-path-transforms)** use the [path hierarchy](entities.md#the-path-hierarchy): each entity has a frame of its own, and a transform relates it to the frame of its parent path.
+- **[Named transform frames](#named-transform-frames)** are explicit: you name the frames, as in ROS' [tf2](https://wiki.ros.org/tf2), and say which frame each entity is in.
+
+Both are the same mechanism, see [How the two kinds relate](#how-the-two-kinds-relate).
+
+Transforms follow the usual [query semantics](query-semantics.md): at any time, the latest transform logged at or before that time is used, without interpolation.
 
 ### Entity path transforms
 
-The [`Transform3D`](../reference/types/archetypes/transform3d.md) archetype allows you to specify how one coordinate system relates to another through translation, rotation, and scaling.
-
-The simplest way to use transforms is through [entity path hierarchies](entity-path.md), where each transform describes the relationship between an entity and its parent path.
-Note that by default, all entities are connected via identity transforms.
+The simplest way to use transforms is through the entity path hierarchy, where each transform describes the relationship between an entity and its parent path.
+By default, all entities are connected via identity transforms.
 
 snippet: concepts/transform3d_hierarchy_simple
 
@@ -48,8 +57,11 @@ Note that unlike in ROS, you can log your transform relationship on _any_ entity
 
 > [!NOTE]
 > A current limitation to this is that once a `Transform3D` (or `Pinhole`) relating two frames has been logged to an entity, this particular relation may no longer be logged on any other entity.
-> An exception to this rule is [static data](static.md): if you log a frame to frame relationship on an entity with static time, you can later on use a different entity for temporal information.
+> An exception to this rule is [static data](chunks.md#static-data): if you log a frame to frame relationship on an entity as static, you can later on use a different entity for temporal information.
 > This is useful to specify "default" transforms without yet knowing what timeline and paths are going to be used for temporal transforms.
+
+Static transforms between named frames add up.
+Logging a static component again normally [replaces the previous value](query-semantics.md#static-data), but each static `Transform3D` or `Pinhole` with named frames adds its frame relationship, like a static transform broadcaster in ROS.
 
 
 Named transform frames have several advantages over entity path based hierarchies:
@@ -79,9 +91,9 @@ snippet: concepts/transform_frames[two_parents]
 
 `first_parent` now stays connected and all three frames can be transformed into each other.
 
-### Entity hierarchy based transforms under the hood
+### How the two kinds relate
 
-Under the hood, Rerun's entity path hierarchies actually use the same transform frame system as named frames.
+Entity path transforms use the same transform frame system as named frames.
 For each entity path, an associated transform frame with the prefix `tf#` is automatically created:
 for example, an entity `/world/robot` gets frame `tf#/world/robot`.
 
@@ -141,22 +153,6 @@ With the right setup, pinholes enable these visualizations:
 A transform frame relationship can have both a `Pinhole` and a regular `Transform3D` (in this context often regarded as the camera extrinsics).
 Both are used: the `Transform3D` places the camera in the parent space, and the `Pinhole` projects from the camera's 3D space onto the 2D image.
 So when going from the parent 3D space to the image, the regular transform is applied first, then the projection.
-
-#### Sizing the frustum
-
-The `Pinhole` archetype has three fields that only change how the camera looks in 3D views:
-
-- `image_plane_distance`: how far from the camera origin the image plane (and thus the frustum) is drawn.
-  It does not affect the projection.
-  By default, it is derived from the size of the scene.
-- `color`: the color of the frustum wireframe.
-- `line_width`: the width of the frustum wireframe lines.
-
-snippet: concepts/transform_frames[pinhole_frustum]
-
-You can also set these for all cameras in a view with a [view default](../visualize/customize-views.md#set-a-default-for-a-view), e.g. `rrb.Spatial3DView(defaults=[rr.Pinhole.from_fields(image_plane_distance=0.5)])`.
-
-A [`DepthImage`](../reference/types/archetypes/depth_image.md) logged under a pinhole entity is back-projected into a 3D point cloud in 3D views, using the pinhole's intrinsics.
 
 #### Example: 3D scene with 2D projections
 
@@ -245,60 +241,18 @@ The box at `"shape/box"` is not affected by its parent's instance poses and appe
   Subtract a local origin before logging so the values stay small.
   64-bit transforms are [not supported yet](../development/roadmap.md#missing-features).
 
-## Visualizing transforms
+## Who resolves transforms
 
-In 3D views, a transform can be shown as three axis arrows (red, green, and blue for X, Y, and Z).
+Transforms are resolved by the Viewer, not by queries.
+A [query](query-semantics.md) returns the `Transform3D` and `Pinhole` components as they were logged, and no SDK API returns the final pose of an entity in the world, which is the composition of all transforms up the tree.
 
-- The arrows are shown when the entity has a [`TransformAxes3D`](../reference/types/archetypes/transform_axes3d.md) archetype, and automatically for entities with a `Pinhole`.
-  A `Transform3D` alone shows no arrows.
-  To show them, log `TransformAxes3D` on the same entity:
+To get composed poses:
 
-  ```python
-  rr.log("robot/arm", rr.Transform3D(translation=[0, 1, 0]), rr.TransformAxes3D(axis_length=0.5))
-  ```
-
-- `axis_length` sets the arrow length, in the local units of the transform.
-  You can also set it with a blueprint override or [view default](../visualize/customize-views.md#set-a-default-for-a-view).
-- To hide the arrows, select the entity and remove the `TransformAxes3D` visualizer in the selection panel.
-- To show axes at the origin of the 3D view itself, set `show_axes` on the view: `rrb.Spatial3DView(spatial_information=rrb.SpatialInformation(show_axes=True))`.
-
-## Reading transforms back
-
-There is no SDK API that resolves the final pose of an entity in the world (the composition of all transforms up the tree).
-
-You can:
-
-- Query the logged `Transform3D` (and `Pinhole`) columns with the [dataframe API](../process/get-data-out.md), and compose the transforms yourself.
+- Query the logged `Transform3D` and `Pinhole` columns with the [dataframe API](../process/get-data-out.md), and compose the transforms yourself.
 - Ask a running Viewer with the experimental `rerun.experimental.ViewerClient.get_transform_graph()`.
   It returns the frames and the latest _direct_ parent-child edges at the Viewer's current time, not composed world poses.
-  Pass `include_transforms=True` to get the transform values.
 
-## Debugging transform trees
+## Showing and debugging transforms
 
-There are two ways to inspect the transform trees of a recording:
-
-- Visually, with the [`TransformsView`](../reference/types/views/transforms_view.md) in the Viewer.
-- With an agent, from the built-in [agent panel](../agents/agent-panel.md) or through the [Viewer's MCP server](../agents/mcp.md#inspecting-transforms).
-
-The [`TransformsView`](../reference/types/views/transforms_view.md) shows the transform graph at the current time and can be used to debug transform-related issues.
-It shows the tree structure of the transforms, including potentially disconnected trees, and lets you inspect the latest stored values of each frame node or transform edge.
-
-Hovering or selecting a frame or transform highlights the entities it relates to in the other views (e.g. a robot mesh), and hovering or selecting an entity elsewhere highlights its frame and transforms.
-See the video for an example:
-
-<video width="100%" autoplay loop muted controls>
-    <source src="https://static.rerun.io/487536d0ce55dd3eef86f96ad7328db7de47e458_transforms-view.mp4" type="video/mp4" />
-</video>
-
-Add the Transforms view with the "+" button in the blueprint panel, or from code with `rrb.TransformsView()`.
-Its properties choose which frames to show (implicit, named, unlinked, or all), whether to show static or temporal transforms, and whether the trees grow horizontally or vertically.
-
-Agents inspect the transform graph using `viewer_get_transform_graph`, which returns a machine-readable JSON snapshot of it, including frame connections and optional transform values.
-
-<!--
-
-2D Transforms
-
-TODO(#349): lack of 2D transforms
-
--->
+- To draw the axes of a transform in a 3D view, see [Show transform axes](../reference/types/views/spatial3d_view.md#show-transform-axes).
+- To inspect the transform trees of a recording, use the [Transforms view](../reference/types/views/transforms_view.md), or ask an agent from the [agent panel](../agents/agent-panel.md) or through the [Viewer's MCP server](../agents/mcp.md#inspecting-transforms).

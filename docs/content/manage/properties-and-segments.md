@@ -120,9 +120,9 @@ See [Join with a dataset](store-query-results.md#join-with-a-dataset) for an exa
 
 ### How are properties stored in the recording?
 
-Properties are stored under the reserved `/__properties` entity path and are logged as [static data](../data-model/static.md), meaning they have no timeline association.
-Logging directly under this entity path is not recommended.
-Use the [`rr.send_property()`](https://ref.rerun.io/docs/python/stable/rerun/#rerun.send_property) or [`RecordingStream.send_property()`](https://ref.rerun.io/docs/python/stable/rerun/#rerun.RecordingStream.send_property) API instead.
+Properties are stored under the reserved `/__properties` entity path, as [static data](../data-model/chunks.md#static-data).
+See [Recording properties](../data-model/conventions.md#recording-properties) for how they fit in the data model.
+To send them, use the [`rr.send_property()`](https://ref.rerun.io/docs/python/stable/rerun/#rerun.send_property) or [`RecordingStream.send_property()`](https://ref.rerun.io/docs/python/stable/rerun/#rerun.RecordingStream.send_property) API, not `log()` with that path.
 
 ### How are property columns named?
 

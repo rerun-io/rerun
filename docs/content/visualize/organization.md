@@ -33,6 +33,6 @@ A catalog holds datasets and tables; you can open a dataset segment or a linked 
 The built-in Viewer catalog groups local `.rrd` files by [application ID](../data-model/recordings.md#application-ids), so you can browse their segments together without starting a separate server.
 See [Browse recordings in a dataset](browse-datasets.md#browse-recordings-in-a-dataset) to open and compare a collection, or [Browse and annotate tables](browse-datasets.md#browse-and-annotate-tables) for arbitrary tabular data.
 
-A [recording](../data-model/recordings.md) contains data organized into [entities and components](../data-model/entity-component.md), with changes indexed by [timelines](../data-model/timelines.md).
+A [recording](../data-model/recordings.md) contains data organized into [entities and components](../data-model/overview.md), with changes indexed by [timelines](../data-model/timelines.md).
 Views display entities, visualizers read their components, and the timeline panel controls which point on a timeline you inspect.
 Learn more about [views and visualizers](customize-views.md).

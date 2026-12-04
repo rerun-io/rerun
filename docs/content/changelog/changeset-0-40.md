@@ -24,7 +24,7 @@ See the [Navigate a recording layout](../visualize/inspect-recordings.md) for an
 
 ### Inspect transform graphs via MCP
 
-Rerun already provides a [transform debugging UI](../data-model/transforms.md#debugging-transform-trees) for inspecting frame connections and transform values at the current time cursor.
+Rerun already provides a [transform debugging UI](../reference/types/views/transforms_view.md#debug-transform-trees) for inspecting frame connections and transform values at the current time cursor.
 Agents can now inspect that same transform graph via MCP using `rerun_get_transform_graph`, which returns frame connections and their sources as JSON, with optional filters and numerical transform values to help debug spatial relationships.
 See [Inspecting transforms via MCP](../agents/mcp.md#inspecting-transforms) for details.
 

@@ -248,6 +248,23 @@ rr.log("points", rr.Points3D(positions, colors=colors))
 
 To switch between several colorings without logging the points again, log each color set as its own component and use [component mappings](../../../visualize/component-mappings.md).
 
+### Show transform axes
+
+A [transform](../../../data-model/transforms.md) can be shown as three axis arrows (red, green, and blue for X, Y, and Z).
+
+- The arrows are shown when the entity has a [`TransformAxes3D`](../archetypes/transform_axes3d.md) archetype, and automatically for entities with a `Pinhole`.
+  A `Transform3D` alone shows no arrows.
+  To show them, log `TransformAxes3D` on the same entity:
+
+  ```python
+  rr.log("robot/arm", rr.Transform3D(translation=[0, 1, 0]), rr.TransformAxes3D(axis_length=0.5))
+  ```
+
+- `axis_length` sets the arrow length, in the local units of the transform.
+  You can also set it with a blueprint override or [view default](../../../visualize/customize-views.md#set-a-default-for-a-view).
+- To hide the arrows, select the entity and remove the `TransformAxes3D` visualizer in the selection panel.
+- To show axes at the origin of the 3D view itself, set `show_axes` on the view: `rrb.Spatial3DView(spatial_information=rrb.SpatialInformation(show_axes=True))`.
+
 ## Limitations
 
 See [Camera limitations](#camera-limitations) and [Missing features](../../../development/roadmap.md#missing-features).
