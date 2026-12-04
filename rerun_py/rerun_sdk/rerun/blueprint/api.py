@@ -45,6 +45,12 @@ ViewContentsLike = Utf8ArrayLike | ViewContents
 VisualizerLike = EntityBehavior | VisibleTimeRange | VisibleTimeRanges | Visualizer | VisualizableArchetype
 
 
+def _is_visible_time_range_override(override: object, ranges_component: str) -> bool:
+    return isinstance(override, (VisibleTimeRange, VisibleTimeRanges)) or (
+        isinstance(override, DescribedComponentBatch) and override.component_descriptor().component == ranges_component
+    )
+
+
 class View:
     """
     Base class for all view types.
@@ -255,11 +261,7 @@ class View:
                 overrides = [
                     override
                     for override in visualizer.overrides
-                    if not isinstance(override, (VisibleTimeRange, VisibleTimeRanges))
-                    and not (
-                        isinstance(override, DescribedComponentBatch)
-                        and override.component_descriptor().component == ranges_component
-                    )
+                    if not _is_visible_time_range_override(override, ranges_component)
                 ]
                 if len(overrides) != len(visualizer.overrides):
                     _send_warning_or_raise(
