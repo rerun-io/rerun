@@ -7,6 +7,7 @@ use ahash::HashMap;
 
 use re_byte_size::SizeBytes as _;
 use re_log_types::StoreId;
+use re_types_core::ViewClassIdentifier;
 
 use crate::store_hub::StoreHub;
 use crate::view::system_execution_output::VisualizerViewReport;
@@ -273,11 +274,18 @@ impl PreviewState {
     }
 }
 
+/// The state of a view with the view class it was created for.
+#[derive(re_byte_size::SizeBytes)]
+struct StoredViewState {
+    class: ViewClassIdentifier,
+    state: Box<dyn ViewState>,
+}
+
 /// State for the `View`s that persists across frames but otherwise
 /// is not saved.
 #[derive(Default, re_byte_size::SizeBytes)]
 pub struct ViewStates {
-    states: HashMap<ViewStateKey, Box<dyn ViewState>>,
+    states: HashMap<ViewStateKey, StoredViewState>,
 
     /// List of all errors that occurred in visualizers of this view.
     ///
@@ -307,10 +315,10 @@ impl re_byte_size::MemUsageTreeCapture for ViewStates {
 
         let mut state_sizes = states
             .iter()
-            .map(|((store_id, view_id), state)| {
+            .map(|((store_id, view_id), stored)| {
                 (
                     format!("{store_id:?}/{view_id:?}"),
-                    state.total_size_bytes(),
+                    stored.state.total_size_bytes(),
                 )
             })
             .collect::<Vec<_>>();
@@ -364,33 +372,53 @@ impl ViewStates {
         )
     }
 
-    pub fn get(&self, store_id: &StoreId, view_id: ViewId) -> Option<&dyn ViewState> {
+    /// Returns the state of the view, or `None` if there is none or it was created for another
+    /// view class.
+    pub fn get(
+        &self,
+        store_id: &StoreId,
+        view_id: ViewId,
+        view_class: &dyn ViewClass,
+    ) -> Option<&dyn ViewState> {
         self.states
             .get(&(store_id.clone(), view_id))
-            .map(|s| s.as_ref())
+            .filter(|stored| stored.class == view_class.class_identifier())
+            .map(|stored| stored.state.as_ref())
     }
 
+    /// Returns the state of the view, and creates a new one if there is none or it was created
+    /// for another view class.
     pub fn get_mut_or_create(
         &mut self,
         store_id: &StoreId,
         view_id: ViewId,
         view_class: &dyn ViewClass,
     ) -> &mut dyn ViewState {
-        self.states
+        let class = view_class.class_identifier();
+        let stored = self
+            .states
             .entry((store_id.clone(), view_id))
-            .or_insert_with(|| view_class.new_state())
-            .as_mut()
+            .or_insert_with(|| StoredViewState {
+                class,
+                state: view_class.new_state(),
+            });
+        if stored.class != class {
+            *stored = StoredViewState {
+                class,
+                state: view_class.new_state(),
+            };
+        }
+        stored.state.as_mut()
     }
 
+    /// Creates a state for the view if there is none or it was created for another view class.
     pub fn ensure_state_exists(
         &mut self,
         store_id: &StoreId,
         view_id: ViewId,
         view_class: &dyn ViewClass,
     ) {
-        self.states
-            .entry((store_id.clone(), view_id))
-            .or_insert_with(|| view_class.new_state());
+        self.get_mut_or_create(store_id, view_id, view_class);
     }
 
     /// Removes all previously stored visualizer reports.
@@ -461,5 +489,113 @@ impl ViewStates {
             self.view_reports(store_id, view_id).iter(),
             visualizer_reports,
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use re_chunk_store::MissingChunkReporter;
+    use re_log_types::{StoreId, StoreKind};
+    use re_types_core::ViewClassIdentifier;
+
+    use super::ViewStates;
+    use crate::{
+        SystemExecutionOutput, ViewClass, ViewClassRegistryError, ViewClassUiOutput, ViewId,
+        ViewQuery, ViewSpawnHeuristics, ViewState, ViewStateExt as _, ViewSystemExecutionError,
+        ViewSystemRegistrator, ViewerContext,
+    };
+
+    #[derive(Default)]
+    struct CounterState(u32);
+
+    impl ViewState for CounterState {
+        fn as_any(&self) -> &dyn std::any::Any {
+            self
+        }
+
+        fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
+            self
+        }
+
+        fn heap_size_bytes(&self) -> u64 {
+            0
+        }
+    }
+
+    /// A view class whose identifier depends on `ID`.
+    #[derive(Default)]
+    struct CounterView<const ID: u8>;
+
+    impl<const ID: u8> ViewClass for CounterView<ID> {
+        fn identifier() -> ViewClassIdentifier {
+            if ID == 0 { "A".into() } else { "B".into() }
+        }
+
+        fn display_name(&self) -> &'static str {
+            "Counter"
+        }
+
+        fn help(&self, _os: egui::os::OperatingSystem) -> re_ui::Help {
+            re_ui::Help::new("Counter")
+        }
+
+        fn on_register(
+            &self,
+            _system_registry: &mut ViewSystemRegistrator<'_>,
+        ) -> Result<(), ViewClassRegistryError> {
+            Ok(())
+        }
+
+        fn new_state(&self) -> Box<dyn ViewState> {
+            Box::<CounterState>::default()
+        }
+
+        fn spawn_heuristics(
+            &self,
+            _ctx: &ViewerContext<'_>,
+            _spawn_context: crate::ViewSpawnContext,
+        ) -> ViewSpawnHeuristics {
+            ViewSpawnHeuristics::empty()
+        }
+
+        fn ui(
+            &self,
+            _ctx: &ViewerContext<'_>,
+            _missing_chunk_reporter: &MissingChunkReporter,
+            _ui: &mut egui::Ui,
+            _state: &mut dyn ViewState,
+            _query: &ViewQuery<'_>,
+            _system_output: SystemExecutionOutput,
+        ) -> Result<ViewClassUiOutput, ViewSystemExecutionError> {
+            Ok(ViewClassUiOutput::default())
+        }
+    }
+
+    /// A view keeps its state while its class stays the same, and gets a new state when its
+    /// class changes. `get` only returns a state that was created for the class it is given.
+    #[test]
+    fn state_follows_view_class() {
+        let mut view_states = ViewStates::default();
+        let store_id = StoreId::random(StoreKind::Recording, "test_app");
+        let view_id = ViewId::random();
+        let class_a: &dyn ViewClass = &CounterView::<0>;
+        let class_b: &dyn ViewClass = &CounterView::<1>;
+
+        let mut counter = |class: &dyn ViewClass| {
+            let state = view_states
+                .get_mut_or_create(&store_id, view_id, class)
+                .downcast_mut::<CounterState>()
+                .unwrap();
+            state.0 += 1;
+            state.0
+        };
+
+        assert_eq!(counter(class_a), 1);
+        assert_eq!(counter(class_a), 2);
+        assert_eq!(counter(class_b), 1);
+        assert_eq!(counter(class_a), 1);
+
+        assert!(view_states.get(&store_id, view_id, class_a).is_some());
+        assert!(view_states.get(&store_id, view_id, class_b).is_none());
     }
 }

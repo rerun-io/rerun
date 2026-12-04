@@ -39,8 +39,8 @@ pub use system_execution_output::{
 };
 pub use view_class::{
     BlueprintPropertiesUi, RecommendedVisualizers, SelectionSection, SelectionSectionUi, ViewClass,
-    ViewClassExt, ViewClassLayoutPriority, ViewClassUiOutput, ViewSelectionUi, ViewState,
-    ViewStateExt, VisualizersSectionOutput, VisualizersSectionUi,
+    ViewClassExt, ViewClassIdentity, ViewClassLayoutPriority, ViewClassUiOutput, ViewSelectionUi,
+    ViewState, ViewStateExt, VisualizersSectionOutput, VisualizersSectionUi,
 };
 pub use view_class_placeholder::ViewClassPlaceholder;
 pub use view_class_registry::{ViewClassRegistry, ViewClassRegistryError, ViewSystemRegistrator};

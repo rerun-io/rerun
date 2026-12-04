@@ -221,7 +221,7 @@ impl<'a> SegmentPreviewRenderer<'a> {
             PreviewLayout::new(
                 std::iter::zip(&self.view_ids, &classes).map(|(view_id, class)| {
                     let class = class.as_ref()?;
-                    if let Some(state) = view_states.get(store_id, *view_id) {
+                    if let Some(state) = view_states.get(store_id, *view_id, *class) {
                         class.preferred_tile_aspect_ratio(state)
                     } else {
                         class.preferred_tile_aspect_ratio(class.new_state().as_ref())
@@ -235,9 +235,9 @@ impl<'a> SegmentPreviewRenderer<'a> {
             .iter()
             .flat_map(|state| state.iter_active_previews())
             .filter(|(store_id, _)| {
-                self.view_ids
-                    .iter()
-                    .any(|id| view_states.get(store_id, *id).is_some())
+                std::iter::zip(&self.view_ids, &classes).any(|(view_id, class)| {
+                    class.is_some_and(|class| view_states.get(store_id, *view_id, class).is_some())
+                })
             })
             .map(|(store_id, _)| layout_for_recording(store_id))
             .max_by(|a, b| a.aspect_ratio_sum().total_cmp(&b.aspect_ratio_sum()))
@@ -415,7 +415,7 @@ impl<'a> SegmentPreviewRenderer<'a> {
 
         let layout = PreviewLayout::new(self.view_ids.iter().map(|&view_id| {
             let view_class = prepared.view_class(view_id)?;
-            let state = view_states.get(store_id, view_id)?;
+            let state = view_states.get(store_id, view_id, view_class)?;
             view_class.preferred_tile_aspect_ratio(state)
         }));
         let available_rect = ui.available_rect_before_wrap();
@@ -446,7 +446,7 @@ impl<'a> SegmentPreviewRenderer<'a> {
             prepared.show_view(&mut col_ui, view_id, view_states, preview_id);
 
             // Rendering can learn a ratio from newly loaded data. Reflow on the next frame.
-            if let Some(view_state) = view_states.get(store_id, view_id)
+            if let Some(view_state) = view_states.get(store_id, view_id, view_class)
                 && valid_aspect_ratio(view_class.preferred_tile_aspect_ratio(view_state))
                     != layout.preferred_aspect_ratios[index]
             {

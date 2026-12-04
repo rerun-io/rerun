@@ -57,7 +57,11 @@ pub fn query_results_for_views<'a>(
             .collect::<Vec<_>>()
             .into_par_iter()
             .filter_map(|view| {
-                let Some(view_state) = view_states.get(recording.store_id(), view.id) else {
+                let Some(view_state) = view_states.get(
+                    recording.store_id(),
+                    view.id,
+                    view.class(view_class_registry),
+                ) else {
                     re_log::debug_warn_once!("Missing view state for view {:?}", view.id);
                     return None;
                 };
