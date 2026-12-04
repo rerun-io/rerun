@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use arrow::array::AsArray as _;
-use nohash_hasher::IntMap;
+use nohash_hasher::{IntMap, IntSet};
 use re_entity_db::external::re_chunk_store::LatestAtQuery;
 use re_entity_db::{EntityDb, EntityTree};
 use re_log::ResultExt as _;
@@ -279,12 +279,15 @@ impl ViewContents {
         let executor = QueryExpressionEvaluator {
             visualizable_entities_per_visualizer_in_view:
                 &visualizable_entities_per_visualizer_in_view,
+            blueprint: ctx.blueprint,
+            blueprint_query,
             entity_path_filter: &self.entity_path_filter,
             view_id: self.view_id,
         };
 
         let mut num_matching_entities = 0;
         let mut num_visualized_entities = 0;
+        let mut entities_with_combined_mappings = IntSet::default();
         let root_handle = {
             re_tracing::profile_scope!("add_entity_tree_to_data_results_recursive");
             executor.add_entity_tree_to_data_results_recursive(
@@ -292,6 +295,7 @@ impl ViewContents {
                 &mut data_results,
                 &mut num_matching_entities,
                 &mut num_visualized_entities,
+                &mut entities_with_combined_mappings,
             )
         };
 
@@ -325,6 +329,7 @@ impl ViewContents {
             visualizable_entities_per_visualizer_in_view:
                 &visualizable_entities_per_visualizer_in_view,
             indicated_entities_per_visualizer,
+            entities_with_combined_mappings: &entities_with_combined_mappings,
         };
 
         resolver.update_overrides(
@@ -345,6 +350,8 @@ impl ViewContents {
 /// to a pure recursive evaluation.
 struct QueryExpressionEvaluator<'a> {
     visualizable_entities_per_visualizer_in_view: &'a VisualizableEntitiesPerVisualizerInView<'a>,
+    blueprint: &'a EntityDb,
+    blueprint_query: &'a LatestAtQuery,
     entity_path_filter: &'a ResolvedEntityPathFilter,
     view_id: ViewId,
 }
@@ -356,6 +363,7 @@ impl QueryExpressionEvaluator<'_> {
         data_results: &mut SlotMap<DataResultHandle, DataResultNode>,
         num_matching_entities: &mut usize,
         num_visualized_entities: &mut usize,
+        entities_with_combined_mappings: &mut IntSet<EntityPathHash>,
     ) -> Option<DataResultHandle> {
         let filter_evaluation = self.entity_path_filter.evaluate(&tree.path);
 
@@ -376,7 +384,14 @@ impl QueryExpressionEvaluator<'_> {
                 .visualizable_entities_per_visualizer_in_view
                 .get(&entity_path.hash())
                 .is_some_and(|visualizer| !visualizer.is_empty());
-        *num_visualized_entities += any_visualizers_available as usize;
+        // Visualizers can't tell from the store alone whether an entity with a combined mapping
+        // can be visualized, so such entities are visualized whenever their instructions are.
+        let has_combined_mappings =
+            matches_filter && !any_visualizers_available && self.has_combined_mapping(entity_path);
+        if has_combined_mappings {
+            entities_with_combined_mappings.insert(entity_path.hash());
+        }
+        *num_visualized_entities += (any_visualizers_available || has_combined_mappings) as usize;
 
         let children: SmallVec<[_; 4]> = tree
             .children
@@ -387,6 +402,7 @@ impl QueryExpressionEvaluator<'_> {
                     data_results,
                     num_matching_entities,
                     num_visualized_entities,
+                    entities_with_combined_mappings,
                 )
             })
             .collect();
@@ -395,7 +411,11 @@ impl QueryExpressionEvaluator<'_> {
         // Since we recurse downwards, this prunes any branches that don't have anything to contribute to the scene
         // and aren't directly included.
         let exact_included = filter_evaluation.matches_exactly;
-        if exact_included || !children.is_empty() || any_visualizers_available {
+        if exact_included
+            || !children.is_empty()
+            || any_visualizers_available
+            || has_combined_mappings
+        {
             Some(data_results.insert(DataResultNode {
                 data_result: DataResult {
                     entity_path: entity_path.clone(),
@@ -416,6 +436,48 @@ impl QueryExpressionEvaluator<'_> {
             None
         }
     }
+
+    /// Whether `entity_path` has a visualizer instruction in this view that combines several
+    /// sources into one component.
+    fn has_combined_mapping(&self, entity_path: &EntityPath) -> bool {
+        let id_component =
+            blueprint_archetypes::ActiveVisualizers::descriptor_instruction_ids().component;
+        let component_map_component =
+            blueprint_archetypes::VisualizerInstruction::descriptor_component_map().component;
+
+        let base_path = ViewContents::base_override_path_for_entity(self.view_id, entity_path);
+        let has_instructions = self
+            .blueprint
+            .storage_engine()
+            .schema()
+            .all_components_for_entity(&base_path)
+            .is_some_and(|components| components.contains(&id_component));
+        if !has_instructions {
+            return false;
+        }
+
+        self.blueprint
+            .latest_at(self.blueprint_query, &base_path, [id_component])
+            .component_batch::<blueprint_components::VisualizerInstructionId>(id_component)
+            .into_iter()
+            .flatten()
+            .any(|instruction_id| {
+                let override_path =
+                    VisualizerInstruction::override_path_for(&base_path, &instruction_id);
+                self.blueprint
+                    .latest_at(
+                        self.blueprint_query,
+                        &override_path,
+                        [component_map_component],
+                    )
+                    .component_batch::<blueprint_components::VisualizerComponentMapping>(
+                        component_map_component,
+                    )
+                    .into_iter()
+                    .flatten()
+                    .any(|mapping| mapping.0.sources.len() > 1)
+            })
+    }
 }
 
 struct DataQueryPropertyResolver<'a> {
@@ -423,6 +485,7 @@ struct DataQueryPropertyResolver<'a> {
     view_class: &'a dyn re_viewer_context::ViewClass,
     visualizable_entities_per_visualizer_in_view: &'a VisualizableEntitiesPerVisualizerInView<'a>,
     indicated_entities_per_visualizer: &'a PerVisualizerType<&'a IndicatedEntities>,
+    entities_with_combined_mappings: &'a IntSet<EntityPathHash>,
 }
 
 impl DataQueryPropertyResolver<'_> {
@@ -463,119 +526,127 @@ impl DataQueryPropertyResolver<'_> {
             blueprint_archetypes::VisualizerInstruction::descriptor_component_map().component;
 
         // Update visualizers from overrides.
-        // So far, `visualizers` is set to the available visualizers.
-        if node.data_result.any_visualizers_available {
-            if let Some(visualizer_instruction_ids) = blueprint
+        // Explicit visualizer instructions apply to entities with available visualizers,
+        // and to entities with a combined mapping.
+        // Heuristics only run for entities with available visualizers.
+        let applies_instructions = !node.data_result.tree_prefix_only
+            && (node.data_result.any_visualizers_available
+                || self
+                    .entities_with_combined_mappings
+                    .contains(&node.data_result.entity_path.hash()));
+        let explicit_instruction_ids = if applies_instructions {
+            blueprint
                 .latest_at(
                     blueprint_query,
                     &node.data_result.override_base_path,
                     [id_component],
                 )
                 .component_batch::<blueprint_components::VisualizerInstructionId>(id_component)
+        } else {
+            None
+        };
+        if let Some(visualizer_instruction_ids) = explicit_instruction_ids {
+            node.data_result.visualizer_instructions = visualizer_instruction_ids
+                .into_iter()
+                .map(|instruction_id| {
+                    let visualizer_override_path = VisualizerInstruction::override_path_for(
+                        &node.data_result.override_base_path,
+                        &instruction_id,
+                    );
+                    let visualizer_type = blueprint
+                        .latest_at(blueprint_query, &visualizer_override_path, [type_component])
+                        .component_mono_quiet::<blueprint_components::VisualizerType>(
+                            type_component,
+                        )
+                        .and_then(|vt| {
+                            ViewSystemIdentifier::try_new(vt.as_str()).ok_or_log_error_once()
+                        })
+                        .unwrap_or_else(|| "No type specified".into());
+
+                    VisualizerInstruction::new(
+                        instruction_id,
+                        visualizer_type,
+                        &node.data_result.override_base_path,
+                        // We're checking on stored component mappings later on since we also want to do so for otherwise
+                        // heuristically generated visualizers.
+                        // Practically, there should be no mappings stored if we're using heuristic visualizers,
+                        // but we want to be consistent with overrides & mappings from the store both applying always.
+                        VisualizerComponentMappings::default(),
+                    )
+                })
+                .collect();
+        } else if node.data_result.any_visualizers_available {
+            // We don't have explicit visualizer instruction ids stored on the override base path.
+            // Recover existing ids from override children - this is important because at some
+            // point we changed the algorithm to generate IDs for recommendations!
+            // We fall back to new deterministic ids for any that don't have one.
+            //
+            // We use UUIDs created via
+            // `VisualizerInstructionId::new_deterministic(hash, index)` which stores
+            // the index in the low 64 bits of the UUID. We extract that index to
+            // build a map from index → existing instruction id.
+            let mut known_ids: IntMap<u64, VisualizerInstructionId> = Default::default();
+            let bp_engine = blueprint.storage_engine();
+            if let Some(subtree) = bp_engine
+                .store()
+                .entity_tree()
+                .subtree(&node.data_result.override_base_path)
             {
-                node.data_result.visualizer_instructions = visualizer_instruction_ids
-                    .into_iter()
-                    .map(|instruction_id| {
-                        let visualizer_override_path = VisualizerInstruction::override_path_for(
-                            &node.data_result.override_base_path,
-                            &instruction_id,
-                        );
-                        let visualizer_type = blueprint
-                            .latest_at(blueprint_query, &visualizer_override_path, [type_component])
-                            .component_mono_quiet::<blueprint_components::VisualizerType>(
-                                type_component,
-                            )
-                            .and_then(|vt| {
-                                ViewSystemIdentifier::try_new(vt.as_str()).ok_or_log_error_once()
-                            })
-                            .unwrap_or_else(|| "No type specified".into());
+                for child_tree in subtree.children.values() {
+                    let Some(last) = child_tree.path.last() else {
+                        continue;
+                    };
 
-                        VisualizerInstruction::new(
-                            instruction_id,
-                            visualizer_type,
-                            &node.data_result.override_base_path,
-                            // We're checking on stored component mappings later on since we also want to do so for otherwise
-                            // heuristically generated visualizers.
-                            // Practically, there should be no mappings stored if we're using heuristic visualizers,
-                            // but we want to be consistent with overrides & mappings from the store both applying always.
-                            VisualizerComponentMappings::default(),
-                        )
-                    })
-                    .collect();
-            } else {
-                // We don't have explicit visualizer instruction ids stored on the override base path.
-                // Recover existing ids from override children - this is important because at some
-                // point we changed the algorithm to generate IDs for recommendations!
-                // We fall back to new deterministic ids for any that don't have one.
-                //
-                // We use UUIDs created via
-                // `VisualizerInstructionId::new_deterministic(hash, index)` which stores
-                // the index in the low 64 bits of the UUID. We extract that index to
-                // build a map from index → existing instruction id.
-                let mut known_ids: IntMap<u64, VisualizerInstructionId> = Default::default();
-                let bp_engine = blueprint.storage_engine();
-                if let Some(subtree) = bp_engine
-                    .store()
-                    .entity_tree()
-                    .subtree(&node.data_result.override_base_path)
-                {
-                    for child_tree in subtree.children.values() {
-                        let Some(last) = child_tree.path.last() else {
-                            continue;
-                        };
+                    let Ok(uuid) = last
+                        .unescaped_str()
+                        .parse::<re_sdk_types::external::uuid::Uuid>()
+                    else {
+                        continue;
+                    };
 
-                        let Ok(uuid) = last
-                            .unescaped_str()
-                            .parse::<re_sdk_types::external::uuid::Uuid>()
-                        else {
-                            continue;
-                        };
-
-                        let (_high, low) = uuid.as_u64_pair();
-                        let id = VisualizerInstructionId::from(
-                            re_sdk_types::encodings::Uuid::from(uuid),
-                        );
-                        known_ids.insert(low, id);
-                    }
+                    let (_high, low) = uuid.as_u64_pair();
+                    let id =
+                        VisualizerInstructionId::from(re_sdk_types::encodings::Uuid::from(uuid));
+                    known_ids.insert(low, id);
                 }
-
-                // Ask the `ViewClass` to choose visualizers heuristically.
-                let visualizers_with_reason: &[(ViewSystemIdentifier, &VisualizableReason)] = self
-                    .visualizable_entities_per_visualizer_in_view
-                    .get(&node.data_result.entity_path.hash())
-                    .map_or(&[], |visualizers_with_reason| {
-                        visualizers_with_reason.as_slice()
-                    });
-
-                let recommended_visualizers = self.view_class.recommended_visualizers_for_entity(
-                    &node.data_result.entity_path,
-                    visualizers_with_reason,
-                    self.indicated_entities_per_visualizer,
-                );
-                node.data_result.visualizer_instructions = recommended_visualizers
-                    .into_auto_spawned()
-                    .into_iter()
-                    .flat_map(|(visualizer_type, mappings_per_visualizer_type)| {
-                        mappings_per_visualizer_type
-                            .into_iter()
-                            .map(move |component_mappings| (visualizer_type, component_mappings))
-                    })
-                    .enumerate()
-                    .map(|(index, (visualizer_type, component_mappings))| {
-                        let id = known_ids.remove(&(index as u64)).unwrap_or_else(|| {
-                            VisualizerInstructionId::new_deterministic(
-                                &node.data_result.entity_path,
-                                index,
-                            )
-                        });
-                        component_mappings.into_visualizer_instruction(
-                            id,
-                            visualizer_type,
-                            &node.data_result.override_base_path,
-                        )
-                    })
-                    .collect();
             }
+
+            // Ask the `ViewClass` to choose visualizers heuristically.
+            let visualizers_with_reason: &[(ViewSystemIdentifier, &VisualizableReason)] = self
+                .visualizable_entities_per_visualizer_in_view
+                .get(&node.data_result.entity_path.hash())
+                .map_or(&[], |visualizers_with_reason| {
+                    visualizers_with_reason.as_slice()
+                });
+
+            let recommended_visualizers = self.view_class.recommended_visualizers_for_entity(
+                &node.data_result.entity_path,
+                visualizers_with_reason,
+                self.indicated_entities_per_visualizer,
+            );
+            node.data_result.visualizer_instructions = recommended_visualizers
+                .into_auto_spawned()
+                .into_iter()
+                .flat_map(|(visualizer_type, mappings_per_visualizer_type)| {
+                    mappings_per_visualizer_type
+                        .into_iter()
+                        .map(move |component_mappings| (visualizer_type, component_mappings))
+                })
+                .enumerate()
+                .map(|(index, (visualizer_type, component_mappings))| {
+                    let id = known_ids.remove(&(index as u64)).unwrap_or_else(|| {
+                        VisualizerInstructionId::new_deterministic(
+                            &node.data_result.entity_path,
+                            index,
+                        )
+                    });
+                    component_mappings.into_visualizer_instruction(
+                        id,
+                        visualizer_type,
+                        &node.data_result.override_base_path,
+                    )
+                })
+                .collect();
         }
 
         // Map visualizer instruction IDs to data result handles for later use.
@@ -684,14 +755,16 @@ impl DataQueryPropertyResolver<'_> {
                         )
                         .warn_on_err_once("Ignoring component mapping");
 
-                    if let (Some(target), Some(source)) = (target, source) {
-                        instruction.component_mappings.insert(target, source);
-                    } else {
-                        // The stored mapping replaces any heuristic mapping for the same target.
-                        if let Some(target) = target {
+                    // The stored mapping replaces any heuristic mapping for the same target.
+                    // A stored mapping that can't be read leaves the target without a mapping.
+                    match (target, source) {
+                        (Some(target), Some(source)) => {
+                            instruction.component_mappings.insert(target, source);
+                        }
+                        (Some(target), None) => {
                             instruction.component_mappings.remove(&target);
                         }
-                        instruction.unsupported_component_mappings.push(mapping);
+                        (None, _) => {}
                     }
                 }
             }
@@ -749,6 +822,7 @@ mod tests {
     use re_chunk::{Chunk, RowId};
     use re_log_types::example_components::{MyPoint, MyPoints};
     use re_log_types::{StoreId, TimePoint};
+    use re_sdk_types::blueprint::encodings::{ComponentMappingSource, VisualizerComponentMapping};
     use re_viewer_context::{
         ActiveStoreContext, FallbackProviderRegistry, IdentifiedViewSystem as _, StoreCache,
         ViewClass as _, ViewClassRegistry, blueprint_timeline,
@@ -757,23 +831,11 @@ mod tests {
     use super::*;
     use crate::test_view_class::{TestViewClass, TestVisualizer};
 
-    #[test]
-    fn test_query_results() {
-        let space_env = EntityPathSubs::empty();
+    fn frame_timeline() -> Timeline {
+        Timeline::new_sequence("frame")
+    }
 
-        let mut recording = EntityDb::new(StoreId::random(
-            re_log_types::StoreKind::Recording,
-            "test_app",
-        ));
-        let blueprint = EntityDb::new(StoreId::random(
-            re_log_types::StoreKind::Blueprint,
-            "test_app",
-        ));
-        let view_class_identifier = TestViewClass::identifier();
-
-        let timeline_frame = Timeline::new_sequence("frame");
-        let timepoint = TimePoint::from_iter([(timeline_frame, 10)]);
-
+    fn test_view_class_registry() -> ViewClassRegistry {
         let mut view_class_registry = ViewClassRegistry::default();
         let mut fallback_registry = FallbackProviderRegistry::default();
         view_class_registry
@@ -783,8 +845,17 @@ mod tests {
                 &mut fallback_registry,
             )
             .expect("registering test view class should succeed");
+        view_class_registry
+    }
 
-        // Set up a store DB with some entities
+    /// A recording with a point on `parent`, `parent/skipped/child1` and `parent/skipped/child2`.
+    fn test_recording() -> EntityDb {
+        let mut recording = EntityDb::new(StoreId::random(
+            re_log_types::StoreKind::Recording,
+            "test_app",
+        ));
+        let timepoint = TimePoint::from_iter([(frame_timeline(), 10)]);
+
         for entity_path in ["parent", "parent/skipped/child1", "parent/skipped/child2"] {
             let row_id = RowId::new();
             let point = MyPoint::new(1.0, 2.0);
@@ -799,7 +870,12 @@ mod tests {
 
             recording.add_chunk(&Arc::new(chunk)).unwrap();
         }
+        recording
+    }
 
+    /// The `TestVisualizer` visualizes `parent` and `parent/skipped/child1`, but not
+    /// `parent/skipped/child2`.
+    fn test_visualizable_entities() -> PerVisualizerType<VisualizableEntities> {
         let mut visualizable_entities_for_visualizer_systems =
             PerVisualizerType::<VisualizableEntities>::default();
 
@@ -819,6 +895,22 @@ mod tests {
                     .collect(),
                 )
             });
+        visualizable_entities_for_visualizer_systems
+    }
+
+    #[test]
+    fn test_query_results() {
+        let space_env = EntityPathSubs::empty();
+
+        let recording = test_recording();
+        let blueprint = EntityDb::new(StoreId::random(
+            re_log_types::StoreKind::Blueprint,
+            "test_app",
+        ));
+        let view_class_identifier = TestViewClass::identifier();
+        let timeline_frame = frame_timeline();
+        let view_class_registry = test_view_class_registry();
+        let visualizable_entities_for_visualizer_systems = test_visualizable_entities();
 
         let time_ctrl = re_viewer_context::TimeControl::for_recording(&recording, None);
         let ctx = ActiveStoreContext {
@@ -948,6 +1040,132 @@ mod tests {
             });
 
             assert_eq!(visited, outputs, "Scenario {i}, filter: {filter}");
+        }
+    }
+
+    /// Writes a visualizer instruction with `mapping` for `parent/skipped/child2`, which no
+    /// visualizer can show, optionally clears the instruction list afterwards, and builds a view
+    /// of the whole tree.
+    ///
+    /// Returns the number of visualized entities and the data result of `parent/skipped/child2`.
+    fn without_available_visualizers(
+        mapping: &VisualizerComponentMapping,
+        clear_instructions: bool,
+    ) -> (usize, Option<DataResult>) {
+        let recording = test_recording();
+        let mut blueprint = EntityDb::new(StoreId::random(
+            re_log_types::StoreKind::Blueprint,
+            "test_app",
+        ));
+        let view_class_registry = test_view_class_registry();
+        let visualizable_entities = test_visualizable_entities();
+        let view_id = ViewId::random();
+
+        let entity = EntityPath::from("parent/skipped/child2");
+        let base_path = ViewContents::base_override_path_for_entity(view_id, &entity);
+        let instruction_id = VisualizerInstructionId::new_deterministic(&entity, 0);
+        let mut write = |path: EntityPath, archetype: &dyn re_sdk_types::AsComponents| {
+            let timepoint = re_viewer_context::blueprint_timepoint_for_writes(&blueprint);
+            let chunk = Chunk::builder(path)
+                .with_archetype_auto_row(timepoint, archetype)
+                .build()
+                .unwrap();
+            blueprint.add_chunk(&Arc::new(chunk)).unwrap();
+        };
+        write(
+            VisualizerInstruction::override_path_for(&base_path, &instruction_id),
+            &blueprint_archetypes::VisualizerInstruction::new(
+                TestVisualizer::identifier().as_str(),
+            )
+            .with_component_map([mapping.clone()]),
+        );
+        write(
+            base_path.clone(),
+            &blueprint_archetypes::ActiveVisualizers::new([instruction_id]),
+        );
+        if clear_instructions {
+            write(
+                base_path,
+                &blueprint_archetypes::ActiveVisualizers::new(Vec::<VisualizerInstructionId>::new()),
+            );
+        }
+
+        let time_ctrl = re_viewer_context::TimeControl::for_recording(&recording, None);
+        let ctx = ActiveStoreContext {
+            blueprint: &blueprint,
+            default_blueprint: None,
+            recording: &recording,
+            caches: &StoreCache::new(&view_class_registry, &recording),
+            time_ctrl: &time_ctrl,
+        };
+        let contents = ViewContents::new(
+            view_id,
+            TestViewClass::identifier(),
+            EntityPathFilter::parse_forgiving("+ /**").resolve_forgiving(&EntityPathSubs::empty()),
+        );
+        let query_result = contents.build_data_result_tree(
+            &ctx,
+            Some(&frame_timeline()),
+            &view_class_registry,
+            &LatestAtQuery::latest(blueprint_timeline()),
+            &QueryRange::LatestAt,
+            &visualizable_entities.as_ref(),
+            &PerVisualizerType::default(),
+        );
+        (
+            query_result.num_visualized_entities,
+            query_result
+                .tree
+                .lookup_result_by_path(entity.hash())
+                .cloned(),
+        )
+    }
+
+    /// An entity that no visualizer can show gets the visualizer instructions written for it in
+    /// the blueprint, with their component mappings, only if one of them combines several sources.
+    /// It then counts as visualized.
+    /// A mapping with one source, or an instruction list that was cleared, gives it no instructions.
+    #[test]
+    fn only_combined_mappings_apply_without_available_visualizers() {
+        // `parent` and `parent/skipped/child1` have available visualizers.
+        let num_others = 2;
+        let combined = VisualizerComponentMapping::new_sources(
+            "target",
+            [
+                ComponentMappingSource::source_component("x"),
+                ComponentMappingSource::source_component("y"),
+            ],
+        );
+
+        let (num_visualized, data_result) = without_available_visualizers(&combined, false);
+        assert_eq!(num_visualized, num_others + 1);
+        let data_result = data_result.expect("the entity is in the view");
+        let [instruction] = data_result.visualizer_instructions.as_slice() else {
+            panic!("Expected one instruction, got {data_result:?}");
+        };
+        assert_eq!(instruction.visualizer_type, TestVisualizer::identifier());
+        assert_eq!(
+            instruction.component_mappings,
+            std::iter::once((
+                "target".into(),
+                re_viewer_context::VisualizerComponentSource::from_blueprint_mapping(&combined)
+                    .unwrap()
+            ))
+            .collect()
+        );
+
+        let single_source = VisualizerComponentMapping::new_source_component("target", "source");
+        for (mapping, clear_instructions) in [(single_source, false), (combined, true)] {
+            let (num_visualized, data_result) =
+                without_available_visualizers(&mapping, clear_instructions);
+            assert_eq!(
+                num_visualized, num_others,
+                "{mapping:?}, cleared: {clear_instructions}"
+            );
+            assert!(
+                data_result.is_none_or(|r| r.visualizer_instructions.is_empty()),
+                "{mapping:?}, cleared: {clear_instructions}"
+            );
         }
     }
 }

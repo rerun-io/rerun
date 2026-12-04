@@ -15,6 +15,13 @@ def test_mappings_serialize_with_a_list_of_sources() -> None:
     visualizer = rr.Points2D.from_fields().visualizer(
         mappings=[
             VisualizerComponentMapping(
+                target="Points2D:positions",
+                sources=[
+                    ComponentMappingSource(ComponentSourceKind.SourceComponent, source="x"),
+                    ComponentMappingSource(ComponentSourceKind.SourceComponent, source="y"),
+                ],
+            ),
+            VisualizerComponentMapping(
                 target="Points2D:radii",
                 source_kind=ComponentSourceKind.SourceComponent,
                 source_component="size",
@@ -33,6 +40,13 @@ def test_mappings_serialize_with_a_list_of_sources() -> None:
 
     assert instruction.component_map is not None
     assert instruction.component_map.as_arrow_array().to_pylist() == [
+        {
+            "target": "Points2D:positions",
+            "sources": [
+                source(ComponentSourceKind.SourceComponent, "x"),
+                source(ComponentSourceKind.SourceComponent, "y"),
+            ],
+        },
         {
             "target": "Points2D:radii",
             "sources": [source(ComponentSourceKind.SourceComponent, "size")],

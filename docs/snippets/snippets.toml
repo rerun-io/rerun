@@ -385,6 +385,10 @@ backwards_check = [
   "cpp", # Not implemented
   "rust", # Not implemented
 ]
+"howto/combined_component_mapping" = [
+  "cpp", # Not implemented
+  "rust", # Not implemented
+]
 "howto/component_mapping" = [
   "cpp", # Not implemented
 ]

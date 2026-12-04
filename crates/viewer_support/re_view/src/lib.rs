@@ -10,6 +10,7 @@ mod annotation_map_cache;
 mod blueprint_resolved_results;
 mod chunks_with_component;
 mod clears;
+mod combined_sources;
 mod component_drop;
 mod component_mapping_error;
 mod component_mapping_query_plan;

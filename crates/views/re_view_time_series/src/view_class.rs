@@ -25,9 +25,9 @@ use re_viewer_context::{
     BlueprintContext as _, ComponentMatch, DataResultInteractionAddress, DragAndDropFeedback,
     DragAndDropPayload, IdentifiedViewSystem as _, IndicatedEntities, PerVisualizerType,
     QueryRange, RecommendedMappings, RecommendedView, RecommendedVisualizers,
-    SingleRequiredComponentMatch, SystemExecutionOutput, ViewClass, ViewClassExt as _,
-    ViewClassRegistryError, ViewContext, ViewQuery, ViewSpawnHeuristics, ViewState,
-    ViewStateExt as _, ViewSystemExecutionError, ViewSystemIdentifier, ViewerContext,
+    SingleRequiredComponentMatch, SourceComponent, SystemExecutionOutput, ViewClass,
+    ViewClassExt as _, ViewClassRegistryError, ViewContext, ViewQuery, ViewSpawnHeuristics,
+    ViewState, ViewStateExt as _, ViewSystemExecutionError, ViewSystemIdentifier, ViewerContext,
     VisualizableReason, VisualizerComponentSource, default_view_entity_drop,
 };
 use re_viewport_blueprint::ViewProperty;
@@ -474,14 +474,12 @@ impl ViewClass for TimeSeriesView {
                     let (component, selector) = instruction
                         .component_mappings
                         .get(&value_component)
-                        .and_then(|mapping| match mapping {
-                            re_viewer_context::VisualizerComponentSource::SourceComponent {
-                                source_component,
-                                selector,
-                            } => Some((*source_component, selector.clone())),
-                            _ => None,
-                        })
-                        .unwrap_or((value_component, String::new()));
+                        .and_then(
+                            re_viewer_context::VisualizerComponentSource::single_source_component,
+                        )
+                        .map_or((value_component, String::new()), |source| {
+                            (source.component, source.selector.clone())
+                        });
 
                     series_names.insert(
                         instruction_id,
@@ -1022,10 +1020,11 @@ fn all_scalar_mappings_for(
                     Either::Right(field_accessors.iter().map(|(selector, _datatype)| {
                         RecommendedMappings::new(
                             target,
-                            VisualizerComponentSource::SourceComponent {
-                                source_component: *source_component,
+                            SourceComponent {
+                                component: *source_component,
                                 selector: selector.to_string(),
-                            },
+                            }
+                            .into(),
                         )
                     }))
                 }
@@ -1233,10 +1232,11 @@ fn all_scalar_mappings(
             .map(move |(_, _, _, source_component, _, selector)| {
                 (
                     target_component,
-                    VisualizerComponentSource::SourceComponent {
-                        source_component,
+                    SourceComponent {
+                        component: source_component,
                         selector,
-                    },
+                    }
+                    .into(),
                 )
             }),
     )
@@ -2253,10 +2253,11 @@ mod tests {
         let target = Scalars::descriptor_scalars().component;
         let heuristic = RecommendedMappings::new(
             target,
-            VisualizerComponentSource::SourceComponent {
-                source_component: "message".into(),
+            SourceComponent {
+                component: "message".into(),
                 selector: ".data".into(),
-            },
+            }
+            .into(),
         );
         let direct = RecommendedMappings::new(
             target,
@@ -2391,10 +2392,11 @@ mod tests {
                 |(source, selector)| {
                     RecommendedMappings::new(
                         target,
-                        VisualizerComponentSource::SourceComponent {
-                            source_component: source.into(),
+                        SourceComponent {
+                            component: source.into(),
                             selector: selector.into(),
-                        },
+                        }
+                        .into(),
                     )
                 },
             );

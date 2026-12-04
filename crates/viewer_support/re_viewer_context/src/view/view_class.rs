@@ -512,7 +512,7 @@ impl ViewStateExt for dyn ViewState {}
 mod tests {
     use super::*;
     use crate::{
-        ComponentMatch, SingleRequiredComponentMatch, ViewClassPlaceholder,
+        ComponentMatch, SingleRequiredComponentMatch, SourceComponent, ViewClassPlaceholder,
         VisualizerComponentSource,
     };
     use nohash_hasher::IntMap;
@@ -529,10 +529,11 @@ mod tests {
             .map(|source| {
                 RecommendedMappings::new(
                     target,
-                    VisualizerComponentSource::SourceComponent {
-                        source_component: source.into(),
+                    SourceComponent {
+                        component: source.into(),
                         selector: ".data".into(),
-                    },
+                    }
+                    .into(),
                 )
             })
             .into();
@@ -550,10 +551,11 @@ mod tests {
                             component_type: None,
                             mappings: RecommendedMappings::new(
                                 target,
-                                VisualizerComponentSource::SourceComponent {
-                                    source_component: source.into(),
+                                SourceComponent {
+                                    component: source.into(),
                                     selector: ".data".into(),
-                                },
+                                }
+                                .into(),
                             ),
                         },
                     );

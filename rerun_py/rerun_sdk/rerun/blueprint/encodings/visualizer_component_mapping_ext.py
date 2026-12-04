@@ -58,7 +58,10 @@ class VisualizerComponentMappingExt:
         sources:
             Where the values of the target come from.
 
-            The viewer currently supports exactly one source per mapping.
+            With one source, the target reads its values.
+            Several source components are combined into one value of the target, in source order.
+            See [Combine components](https://rerun.io/docs/visualize/component-mappings#combine-components)
+            for the rules of combining.
 
         Raises
         ------

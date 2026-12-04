@@ -50,6 +50,7 @@ itertools.workspace = true
 nohash-hasher.workspace = true
 rayon.workspace = true
 thiserror.workspace = true
+vec1.workspace = true
 
 [dev-dependencies]
 re_test_context.workspace = true

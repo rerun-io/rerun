@@ -50,7 +50,7 @@ impl<'a> BlueprintResolvedRangeResults<'a> {
                                 matches!(range_source.source(), VisualizerComponentSource::Default)
                                     && matches!(
                                         bootstrap_source.source(),
-                                        VisualizerComponentSource::SourceComponent { .. }
+                                        VisualizerComponentSource::SourceComponents(_)
                                     );
                             if bootstraps_auto_default
                                 || range_source
@@ -76,7 +76,12 @@ impl<'a> BlueprintResolvedRangeResults<'a> {
                             ComponentMappingError::SelectorParseFailed(_)
                             | ComponentMappingError::SelectorExecutionFailed(_)
                             | ComponentMappingError::CastFailed { .. }
-                            | ComponentMappingError::OverrideUnavailable(_),
+                            | ComponentMappingError::OverrideUnavailable(_)
+                            | ComponentMappingError::CombinedTargetNotFixedSizeList { .. }
+                            | ComponentMappingError::CombinedSourceCountMismatch { .. }
+                            | ComponentMappingError::CombinedInstanceCountMismatch { .. }
+                            | ComponentMappingError::CombinedRowsDiffer { .. }
+                            | ComponentMappingError::CombiningFailed { .. },
                         ) => {
                             // All these errors are likely to occur in the range query as well.
                             // However, in case they don't we treat it as-if we failed first and then never executed the range query.

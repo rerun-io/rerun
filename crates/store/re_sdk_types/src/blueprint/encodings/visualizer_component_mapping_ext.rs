@@ -77,6 +77,8 @@ impl VisualizerComponentMapping {
     }
 
     /// Create a new visualizer component mapping from its sources.
+    ///
+    /// Several sources are combined into one value of the target, see [`Self::sources`].
     pub fn new_sources(
         target: impl Into<Utf8>,
         sources: impl IntoIterator<Item = ComponentMappingSource>,
