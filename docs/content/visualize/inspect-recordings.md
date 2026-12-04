@@ -192,7 +192,9 @@ For loading from code, including C++, see [Loading blueprints from any language]
 
 ### Select a recording blueprint for a dataset
 
-<img width="507" src="https://static.rerun.io/blueprint_dropdown/9cd8260a49672534c1fb7d15883eae87ede1ee34/full.png" alt="Blueprint dropdown listing the heuristic blueprint and the dataset's blueprints">
+<video width="100%" autoplay loop muted controls>
+    <source src="https://static.rerun.io/67cde175cdf0fc8b66c8a54ec42f603d3306936d_blueprint_dropdown.mp4" type="video/mp4" />
+</video>
 
 For a recording opened from a catalog dataset, there's a dropdown in the top bar to switch between the recording blueprints registered for that dataset.
 The default recording blueprint is marked with a star.
