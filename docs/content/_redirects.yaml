@@ -257,7 +257,7 @@ howto/query-and-transform/query_videos: process/query_videos
 howto/query-and-transform/segment_url: process/segment_url
 howto/query-and-transform/sub_dataset: manage/sub_dataset
 howto/query-and-transform/time_alignment: process/time_alignment
-howto/query-and-transform/view_operations: process/view_operations
+howto/query-and-transform/view_operations: process/get-data-out#querying-a-subset-of-a-dataset
 howto/train: train/dataloader
 howto/train/dataloader: train/dataloader
 howto/train/lerobot_export: train/lerobot_export
@@ -516,7 +516,7 @@ query-and-transform/dataframes/query_performance_tuning: process/query_performan
 query-and-transform/dataframes/segment_url: process/segment_url
 query-and-transform/dataframes/spans: train/spans
 query-and-transform/dataframes/time_alignment: process/time_alignment
-query-and-transform/dataframes/view_operations: process/view_operations
+query-and-transform/dataframes/view_operations: process/get-data-out#querying-a-subset-of-a-dataset
 query-and-transform/images-and-video: process/query_videos
 query-and-transform/images-and-video/query_images: process/query_videos#images
 query-and-transform/images-and-video/query_videos: process/query_videos
@@ -578,6 +578,7 @@ viewer/view-types/time-series: reference/types/views/time_series_view
 convert/importers-overview: convert/open-any-file#importers
 convert/cli-reference: convert/working-with-mcap#command-line-examples
 process/lenses: convert/lenses
+process/view_operations: process/get-data-out#querying-a-subset-of-a-dataset
 
 # Experimental views have no reference page
 reference/types/views/web_view: reference/types/views

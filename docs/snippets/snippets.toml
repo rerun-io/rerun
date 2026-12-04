@@ -99,7 +99,6 @@ features = [
       "howto/spans",
       "howto/sub_dataset",
       "howto/time_alignment",
-      "howto/view_operations",
       "howto/visualization/configure_table_blueprints",
     ],
   ],
@@ -224,7 +223,6 @@ backwards_check = [
   "howto/sub_dataset",
   "howto/time_alignment",
   "howto/query-and-transform/segment_url",
-  "howto/view_operations",
   "howto/visualization/configure_table_blueprints",
 ]
 
@@ -707,10 +705,6 @@ backwards_check = [
   "cpp", # Not implemented
   "rust", # Not implemented
 ]
-"howto/view_operations" = [
-  "cpp", # Not implemented
-  "rust", # Not implemented
-]
 "views/spatial2d_pixel_centers" = [
   "cpp", # Not implemented
   "rust", # Not implemented
@@ -894,11 +888,6 @@ quick_start = [ # These examples don't have exactly the same implementation.
   "rust",
 ]
 "howto/time_alignment" = [ # Cloud examples don't generate rrds
-  "cpp",
-  "py",
-  "rust",
-]
-"howto/view_operations" = [ # Cloud examples don't generate rrds
   "cpp",
   "py",
   "rust",

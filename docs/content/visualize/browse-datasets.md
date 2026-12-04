@@ -22,7 +22,8 @@ Select it under **Viewer catalog** in the Sources panel.
 See [Importing files](../convert/open-any-file.md) for the available options and formats.
 
 For recordings on a Rerun DB server, connect the Viewer to the server and select a dataset in Sources.
-The dataset contains recordings registered as segments; see [Connect to a catalog](../process/get-data-out.md#viewing-datasets) and [register recordings](../manage/catalog-object-model.md#datasets).
+See how to connect to [Rerun DB](../rerun-db/overview.md#connect-to-rerun-db) or [Rerun DB Local](../manage/rerun-db-local.md#starting-the-server).
+The dataset contains recordings [registered as segments](../manage/catalog-object-model.md#datasets).
 
 ### Find and compare segments
 

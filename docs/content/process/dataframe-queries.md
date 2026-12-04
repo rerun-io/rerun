@@ -1,7 +1,7 @@
 ---
-title: Dataframe queries
+title: How dataframe queries work
 order: 600
-description: Query Rerun data and produce aligned dataframes as output
+description: How the index, segments, static data, and fill shape a query's rows
 ---
 
 Robotic and sensor data is inherently messy:

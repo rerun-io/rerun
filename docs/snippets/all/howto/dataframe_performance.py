@@ -29,13 +29,6 @@ df = dataset.filter_contents([
 ]).reader(index="log_time")
 # endregion: get_df
 
-# region: to_list_bad
-table = pa.table(df)
-table["log_time"].to_numpy()
-# vs.
-table["log_time"].to_pylist()
-# endregion: to_list_bad
-
 # region: cache
 df.count()  # has to pull some data
 df.count()  # has to pull same data again
