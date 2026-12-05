@@ -56,9 +56,6 @@ use re_sdk_types::components::{
 use re_sdk_types::{archetypes, components};
 use re_viewer_context::gpu_bridge::colormap_edit_or_view_ui_with_selection;
 
-/// Default number of ui points to show a number.
-const DEFAULT_NUMBER_WIDTH: f32 = 52.0;
-
 /// Crates a component ui registry and registers all editors of this crate to it.
 ///
 /// ⚠️ This is supposed to be the only export of this crate.
