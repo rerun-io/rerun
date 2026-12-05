@@ -10,7 +10,7 @@ use re_span::Span;
 use crate::Chunk;
 
 /// How [`Chunk::split_rows`] should break a chunk up.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, re_byte_size::SizeBytes)]
 pub struct SplitRowsOptions {
     /// Split chunks larger than this.
     pub chunk_max_bytes: u64,
@@ -27,6 +27,15 @@ pub struct SplitRowsOptions {
     /// See also [`Self::chunk_max_rows`].
     pub chunk_max_rows_if_unsorted: u64,
 }
+
+impl SplitRowsOptions {
+    pub const DEFAULT: Self = Self {
+        chunk_max_rows: u64::MAX,
+        chunk_max_bytes: u64::MAX,
+        chunk_max_rows_if_unsorted: u64::MAX,
+    };
+}
+
 
 impl Chunk {
     /// Naively splits a chunk if it exceeds the configured thresholds.
