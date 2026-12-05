@@ -1,6 +1,6 @@
 use std::fmt;
 use std::io::IsTerminal as _;
-use std::sync::atomic::{AtomicBool, AtomicI64};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64};
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
@@ -894,7 +894,13 @@ struct RecordingStreamInner {
     /// machinery in the context of this `RecordingStream`.
     ///
     /// See [`RecordingStream::log_file_from_path`] and [`RecordingStream::log_file_from_contents`].
-    importer_handles: Mutex<Vec<std::thread::JoinHandle<()>>>,
+    ///
+    /// Each thread removes its own entry once it has forwarded all its messages, so finished
+    /// threads don't pile up. The handles still here are joined by `wait_for_importers`.
+    importer_handles: Arc<Mutex<IntMap<u64, std::thread::JoinHandle<()>>>>,
+
+    /// Key for the next entry in `importer_handles`.
+    next_importer_id: AtomicU64,
 
     pid_at_creation: u32,
 }
@@ -1070,7 +1076,8 @@ impl RecordingStreamInner {
             active_sink,
             current_batcher_config: Mutex::new(batcher_config),
             sink_dependent_batcher_config,
-            importer_handles: Mutex::new(Vec::new()),
+            importer_handles: Arc::default(),
+            next_importer_id: AtomicU64::new(0),
             pid_at_creation: std::process::id(),
         })
     }
@@ -1091,7 +1098,7 @@ impl RecordingStreamInner {
     // disconnection.
     fn wait_for_importers(&self) {
         let importer_handles = std::mem::take(&mut *self.importer_handles.lock());
-        for handle in importer_handles {
+        for handle in importer_handles.into_values() {
             handle.join().ok();
         }
     }
@@ -1602,6 +1609,17 @@ impl RecordingStream {
         }
         drop(tx);
 
+        let importer = self.with(|inner| {
+            let id = inner
+                .next_importer_id
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            (Arc::clone(&inner.importer_handles), id)
+        });
+
+        // Hold the lock until the new handle is stored, so the thread cannot look for its own
+        // entry before it is there.
+        let mut importer_handles = importer.as_ref().map(|(handles, _)| handles.lock());
+
         // We can safely ignore the error on `recv()` as we're in complete control of both ends of
         // the channel.
         let thread_name = if has_contents {
@@ -1613,6 +1631,9 @@ impl RecordingStream {
             .name(thread_name.clone())
             .spawn({
                 let this = self.clone_weak();
+                let importer = importer
+                    .as_ref()
+                    .map(|(handles, id)| (Arc::downgrade(handles), *id));
                 move || {
                     while let Some(msg) = rx.recv().ok().and_then(|msg| msg.into_data()) {
                         match msg {
@@ -1627,6 +1648,15 @@ impl RecordingStream {
                             }
                         }
                     }
+
+                    // Everything is forwarded: remove our own handle. Dropping it detaches this
+                    // thread, so its resources are released as soon as it exits instead of
+                    // piling up until the next flush.
+                    if let Some((handles, id)) = importer
+                        && let Some(handles) = handles.upgrade()
+                    {
+                        handles.lock().remove(&id);
+                    }
                 }
             })
             .map_err(|err| RecordingStreamError::SpawnThread {
@@ -1634,7 +1664,9 @@ impl RecordingStream {
                 err,
             })?;
 
-        self.with(|inner| inner.importer_handles.lock().push(handle));
+        if let (Some(importer_handles), Some((_, id))) = (importer_handles.as_mut(), &importer) {
+            importer_handles.insert(*id, handle);
+        }
 
         Ok(())
     }
@@ -2570,6 +2602,7 @@ impl fmt::Debug for RecordingStream {
                 current_batcher_config,
                 sink_dependent_batcher_config,
                 importer_handles,
+                next_importer_id: _,
                 pid_at_creation,
             } = inner;
 
@@ -3539,6 +3572,36 @@ mod tests {
             std::env::remove_var("RERUN_FLUSH_TICK_SECS");
             std::env::remove_var("RERUN_MAX_CHUNK_ROWS_IF_UNSORTED");
         }
+    }
+
+    #[cfg(feature = "importers")]
+    #[test]
+    fn finished_importer_threads_are_joined() {
+        let (rec, _storage) = RecordingStreamBuilder::new("rerun_example_finished_importers")
+            .memory()
+            .unwrap();
+
+        for _ in 0..20 {
+            rec.log_file_from_contents("hello.txt", b"hello".into(), None, false)
+                .unwrap();
+        }
+
+        // Each thread removes its own handle once it is done, without another import or a flush.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while rec
+            .with(|inner| inner.importer_handles.lock().len())
+            .unwrap()
+            > 0
+        {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "importer threads did not remove their handles"
+            );
+            std::thread::yield_now();
+        }
+
+        // Everything they forwarded still reaches the sink.
+        rec.flush_blocking().unwrap();
     }
 
     #[test]
