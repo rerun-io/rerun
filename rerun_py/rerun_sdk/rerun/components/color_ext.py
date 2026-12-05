@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import colorsys
 import math
+import zlib
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -24,5 +25,6 @@ class ColorExt:
         from . import Color
 
         # adapted from egui::PlotUi
-        hue = (hash(s) & 0xFFFF) / 2**16 * _GOLDEN_RATIO
+        # `hash(str)` is salted per process, so it would give a different color on every run.
+        hue = (zlib.crc32(s.encode()) & 0xFFFF) / 2**16 * _GOLDEN_RATIO
         return Color([round(comp * 255) for comp in colorsys.hsv_to_rgb(hue, 0.85, 0.5)])
