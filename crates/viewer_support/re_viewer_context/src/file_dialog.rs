@@ -12,13 +12,16 @@ pub fn sanitize_file_name(file_name: &str) -> String {
 impl CommandSender {
     /// Save some bytes to disk, after first showing a save dialog.
     ///
+    /// On web, this starts a browser download of `file_name` instead, and `title` is unused.
+    ///
     /// [This may only be called on the main thread](https://docs.rs/rfd/latest/rfd/#macos-non-windowed-applications-async-and-threading).
     #[allow(clippy::allow_attributes, clippy::unused_self)] // Not used on Wasm
+    #[cfg_attr(target_arch = "wasm32", expect(clippy::needless_pass_by_value))] // `title` and `data` are only consumed on native
     pub fn save_file_dialog(
         &self,
         _: re_capabilities::MainThreadToken,
         file_name: &str,
-        title: String,
+        #[allow(clippy::allow_attributes, unused_variables)] title: String, // only used on native
         data: Vec<u8>,
     ) {
         re_tracing::profile_function!();
@@ -28,13 +31,10 @@ impl CommandSender {
         cfg_select! {
             target_arch = "wasm32" => {
                 // Web
-                re_async::spawn_local(async move {
-                    if let Err(err) = async_save_dialog(&file_name, &title, data).await {
-                        re_log::error!("File saving failed: {err}");
-                    } else {
-                        re_log::info!("{file_name} saved.");
-                    }
-                });
+                match re_web::browser::download_file(&file_name, &data) {
+                    Ok(()) => re_log::info!("Started downloading {file_name:?}."),
+                    Err(err) => re_log::error!("File download failed: {err}"),
+                }
             }
             _ => {
                 // Native
@@ -55,24 +55,4 @@ impl CommandSender {
             }
         }
     }
-}
-
-#[cfg(target_arch = "wasm32")]
-async fn async_save_dialog(file_name: &str, title: &str, data: Vec<u8>) -> anyhow::Result<()> {
-    use anyhow::Context as _;
-
-    let file_handle = rfd::AsyncFileDialog::new()
-        .set_file_name(file_name)
-        .set_title(title)
-        .save_file()
-        .await;
-
-    let Some(file_handle) = file_handle else {
-        return Ok(()); // aborted
-    };
-
-    file_handle
-        .write(data.as_slice())
-        .await
-        .context("Failed to save")
 }
