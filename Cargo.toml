@@ -302,7 +302,7 @@ colored = "2.2" # 3.1 would duplicate the 2.2 that `dify` (via egui_kittest) req
 comfy-table = { version = "7.2", default-features = false }
 console_error_panic_hook = "0.1.7"
 const_format = "0.2.36"
-convert_case = "0.11.0"
+convert_case = "0.12.0"
 criterion = "0.8.2"
 cros-codecs = "0.0.6"
 crossbeam = "0.8.4"
@@ -364,7 +364,7 @@ js-sys = "0.3.107"
 jsonwebtoken = { version = "10.4", default-features = false }
 lance = { version = "10.0", default-features = false } # When you update this, also update the list of features enabled for `datafusion` (~50 lines up)
 libc = "0.2.189"
-libloading = "0.8"
+libloading = "0.9"
 linked-hash-map = { version = "0.5.6", default-features = false }
 log = "0.4.33"
 lz4_flex = "0.13.1"
@@ -513,7 +513,7 @@ symphonia = { version = "0.6.1", default-features = false, features = [
   "vorbis",
   "wav",
 ] }
-sysinfo = { version = "0.39.6", default-features = false }
+sysinfo = { version = "0.40.5", default-features = false }
 tap = "1.0"
 tempfile = "3.27"
 thiserror = "2.0"

@@ -6,7 +6,13 @@
 pub fn total_ram_in_bytes() -> Option<u64> {
     re_tracing::profile_function!();
 
-    let sys = system_info();
+    let sys = match system_info() {
+        Ok(sys) => sys,
+        Err(err) => {
+            re_log::warn_once!("Failed to query system memory: {err}");
+            return None;
+        }
+    };
 
     let bytes = cfg_select! {
         target_os = "linux" => cgroup_memory_limit().unwrap_or_else(|| sys.total_memory()),
@@ -16,26 +22,30 @@ pub fn total_ram_in_bytes() -> Option<u64> {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn system_info() -> sysinfo::System {
+fn system_info() -> Result<sysinfo::System, sysinfo::Error> {
     let mut sys = sysinfo::System::new_with_specifics(
         sysinfo::RefreshKind::nothing()
             .with_memory(sysinfo::MemoryRefreshKind::nothing().with_ram()),
-    );
+    )?;
 
     {
         re_tracing::profile_scope!("refresh_memory");
         sys.refresh_memory();
     }
 
-    sys
+    Ok(sys)
 }
 
 #[cfg(target_os = "linux")]
 fn cgroup_memory_limit() -> Option<u64> {
     re_tracing::profile_function!();
 
-    let mut sys = sysinfo::System::new();
-    let pid = sysinfo::get_current_pid().ok()?;
+    let mut sys = sysinfo::System::new()
+        .inspect_err(|err| re_log::warn_once!("Failed to query cgroup memory limit: {err}"))
+        .ok()?;
+    let pid = sysinfo::get_current_pid()
+        .inspect_err(|err| re_log::warn_once!("Failed to get current process id: {err}"))
+        .ok()?;
     sys.refresh_processes_specifics(
         sysinfo::ProcessesToUpdate::Some(&[pid]),
         false,
