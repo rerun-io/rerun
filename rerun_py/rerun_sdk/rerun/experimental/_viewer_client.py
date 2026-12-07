@@ -1380,11 +1380,10 @@ class ViewerClient:
         *,
         store_id: StoreId | None = None,
         table_url: str | None = None,
+        mode: Literal["full", "partial"] = "full",
     ) -> BlueprintInfo:
         """
-        Replace a whole blueprint, in the form [`get_blueprint`][rerun.experimental.ViewerClient.get_blueprint] reads it.
-
-        Anything the blueprint leaves out is cleared, so read it first, and change what you need.
+        Write a blueprint, in the form [`get_blueprint`][rerun.experimental.ViewerClient.get_blueprint] reads it.
 
         Parameters
         ----------
@@ -1398,12 +1397,17 @@ class ViewerClient:
             The recording. If omitted, the active recording.
         table_url:
             A dataset or table `url` from the servers in `get_state()`. If omitted, the table on screen.
+        mode:
+            `"full"` replaces the whole blueprint. Anything `blueprint` leaves out is cleared, so read the blueprint first, and change what you need.
+            `"partial"` writes only the fields in `blueprint`, and leaves other fields and entities as they are.
+            A list or dict value replaces the whole field, and `None` clears a field.
 
         """
         target = _blueprint_target(of, store_id, table_url)
         if not target:
             raise ValueError("ViewerClient.set_blueprint expects `of`, `store_id`, or `table_url`")
-        response = self._viewer_control("set_blueprint", {"json": json.dumps(blueprint)} | target)
+        request = {"json": json.dumps(blueprint), "mode": f"BLUEPRINT_UPDATE_MODE_{mode.upper()}"}
+        response = self._viewer_control("set_blueprint", request | target)
         return BlueprintInfo(
             blueprint_id=response.get("blueprint_id", ""),
             store_id=response.get("store_id"),

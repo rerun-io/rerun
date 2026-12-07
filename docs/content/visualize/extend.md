@@ -46,6 +46,7 @@ Other useful methods:
 - `get_selection()` returns what the user has selected: entities and their instances, components, views, containers, and recordings.
 - `take_screenshot()` returns a PNG as bytes.
 - `get_blueprint()` and `set_blueprint()` read and replace the blueprint as a JSON-like dictionary.
+- `set_blueprint(…, mode="partial")` writes only the fields it is given, and leaves the rest of the blueprint as it is.
 
 ### In notebooks
 

@@ -213,6 +213,18 @@ def test_get_blueprint_picks_its_target(monkeypatch: pytest.MonkeyPatch) -> None
         viewer.set_blueprint({})
 
 
+def test_set_blueprint_sends_its_mode(monkeypatch: pytest.MonkeyPatch) -> None:
+    viewer, requests = _controlling_viewer(monkeypatch, {})
+
+    viewer.set_blueprint({}, "recording")
+    viewer.set_blueprint({"/entity": {}}, "table", mode="partial")
+
+    assert requests == [
+        {"set_blueprint": {"json": "{}", "mode": "BLUEPRINT_UPDATE_MODE_FULL", "recording": {}}},
+        {"set_blueprint": {"json": '{"/entity": {}}', "mode": "BLUEPRINT_UPDATE_MODE_PARTIAL", "table": {}}},
+    ]
+
+
 def test_close_picks_its_target(monkeypatch: pytest.MonkeyPatch) -> None:
     viewer, requests = _controlling_viewer(monkeypatch, {"close": {"closed": ["Recording:a:1"]}})
 
