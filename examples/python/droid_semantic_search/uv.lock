@@ -985,7 +985,7 @@ requires-dist = [
     { name = "torch", marker = "extra == 'dataloader'", specifier = ">=2.11" },
     { name = "torch", marker = "extra == 'tests'", specifier = ">=2.11" },
     { name = "torchcodec", marker = "extra == 'dataloader'", specifier = ">=0.16" },
-    { name = "torchcodec", marker = "extra == 'tests'", specifier = ">=0.16" },
+    { name = "torchcodec", marker = "extra == 'tests'", specifier = ">=1.0" },
     { name = "torchvision", marker = "extra == 'dataloader'" },
     { name = "torchvision", marker = "extra == 'tests'" },
     { name = "typing-extensions", specifier = ">=4.5" },

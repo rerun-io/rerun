@@ -38,7 +38,7 @@ NUMPY_VERSION = "1.26.4"
 PYTHON_VERSION = "3.12"
 
 # Test dependencies that require numpy 2, or that only the `catalog` and `dataloader` extras use.
-EXCLUDED_TEST_DEPS = {"av", "datafusion", "opencv-python", "pandas", "polars", "torchvision"}
+EXCLUDED_TEST_DEPS = {"av", "datafusion", "opencv-python", "pandas", "polars", "torchcodec", "torchvision"}
 
 
 def test_dependencies() -> list[str]:

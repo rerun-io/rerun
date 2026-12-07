@@ -47,7 +47,7 @@ tests = [
   "syrupy==7.0.3",
   "tomli==2.5.0",
   "torch>=2.11",
-  "torchcodec>=0.16", # Imported at top of `rerun.experimental.dataloader.decoders`, so needed to import the dataloader module at all
+  "torchcodec>=1.0", # For `VideoFrameDecoder(backend="torchcodec")`
   "torchvision", # Imported at top of `rerun.experimental.dataloader.decoders`, so needed to import the dataloader module at all
   "datafusion==54.0.0",
 ]

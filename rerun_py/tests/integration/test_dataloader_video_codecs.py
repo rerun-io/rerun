@@ -16,6 +16,7 @@ import pyarrow as pa
 import pytest
 import rerun as rr
 import torch
+import torchcodec
 from av.bitstream import BitStreamFilterContext
 from rerun.experimental.dataloader import (
     DataSource,
@@ -26,6 +27,7 @@ from rerun.experimental.dataloader import (
     NumericDecoder,
     RerunMapDataset,
     VideoFrameDecoder,
+    Yuv420Frame,
 )
 
 if TYPE_CHECKING:
@@ -291,6 +293,70 @@ def test_decode_matrix(tmp_path: Path, codec: str, gop_size: int, keyframe_loggi
         state = sample["state"]
         assert state is not None
         assert float(state[0]) == float(target)
+
+
+def _color(frame: Yuv420Frame, *, resolved: bool = False) -> tuple[str, str]:
+    """A frame's color space and range, with `unspecified` resolved as `Yuv420Frame.to_rgb` resolves it if asked."""
+    if not resolved:
+        return frame.color_space, frame.color_range
+    return (
+        "bt601" if frame.color_space == "unspecified" else frame.color_space,
+        "limited" if frame.color_range == "unspecified" else frame.color_range,
+    )
+
+
+@pytest.mark.skipif(torchcodec.ffmpeg_major_version is None, reason="torchcodec found no FFmpeg libraries to load")
+@pytest.mark.parametrize("codec", list(CODEC_CONFIGS))
+@pytest.mark.parametrize("output_format", ["rgb", "yuv420p"])
+@pytest.mark.parametrize(
+    "device",
+    ["cpu", pytest.param("cuda", marks=pytest.mark.skipif(not torch.cuda.is_available(), reason="no CUDA GPU"))],
+)
+def test_torchcodec_backend_matches_pyav(
+    tmp_path: Path, codec: str, output_format: Literal["rgb", "yuv420p"], device: str
+) -> None:
+    """`backend="torchcodec"` decodes every frame of a multi-GOP stream to the same output as the PyAV backend."""
+    config = CODEC_CONFIGS[codec]
+    if not _encoder_available(config.encoder):
+        pytest.skip(f"PyAV build lacks the {config.encoder} encoder")
+    samples, keyframe_indices = _generate_stream(tmp_path, config, gop_size=8, num_frames=24)
+    batch = FieldBatch(column=pa.array([[sample] for sample in samples], type=pa.list_(pa.binary())))
+    requests = [
+        DecodeRequest(
+            sample_position=target,
+            segment_id="segment",
+            index_value=target,
+            decode_row_indices=tuple(range(max(k for k in keyframe_indices if k <= target), target + 1)),
+            output_row_indices=(target,),
+            starts_at_keyframe=True,
+        )
+        for target in range(len(samples))
+    ]
+
+    expected = VideoFrameDecoder(codec=config.decoder_codec, output_format=output_format).decode(batch, requests)
+    actual = VideoFrameDecoder(
+        codec=config.decoder_codec, output_format=output_format, backend="torchcodec", device=device
+    ).decode(batch, requests)
+
+    for target, (pyav_frame, torchcodec_frame) in enumerate(zip(expected, actual, strict=True)):
+        if isinstance(pyav_frame, Yuv420Frame):
+            assert isinstance(torchcodec_frame, Yuv420Frame), f"frame {target} decoded to {torchcodec_frame!r}"
+            assert torchcodec_frame.y.device.type == device
+            assert torch.equal(pyav_frame.y, torchcodec_frame.y.cpu()), f"Y plane of frame {target} differs"
+            assert torch.equal(pyav_frame.uv, torchcodec_frame.uv.cpu()), f"UV planes of frame {target} differ"
+            if device == "cpu":
+                assert _color(torchcodec_frame) == _color(pyav_frame)
+            else:
+                # NVDEC may tag untagged video with the defaults `Yuv420Frame.to_rgb` assumes for it.
+                assert _color(torchcodec_frame, resolved=True) == _color(pyav_frame, resolved=True)
+        else:
+            assert isinstance(pyav_frame, torch.Tensor), f"PyAV decoded frame {target} to {pyav_frame!r}"
+            assert isinstance(torchcodec_frame, torch.Tensor), (
+                f"torchcodec decoded frame {target} to {torchcodec_frame!r}"
+            )
+            assert torchcodec_frame.device.type == device
+            # The decoded YUV is identical, but the backends' YUV-to-RGB conversions round chroma differently.
+            torch.testing.assert_close(torchcodec_frame.cpu().int(), pyav_frame.int(), rtol=0, atol=3)
 
 
 # ---------------------------------------------------------------------------
