@@ -139,6 +139,13 @@ def main() -> None:
 
             assert nested_grasps["rerun_span_id"].to_pylist() == [span_id]
 
+            annotations.append(
+                segment_id="episode_1",
+                start=timedelta(seconds=4),
+                end=timedelta(seconds=5),
+                data={"state": "idle"},
+            )
+
             # region: curation
             from rerun.experimental.spans import Curation
 
@@ -148,22 +155,22 @@ def main() -> None:
                 "SELECT rerun_segment_id FROM training_recordings"
                 " WHERE rerun_segment_id = 'episode_1'"
             )
-            view = dataset.filter_segments(recordings)
-
-            ctx.register_view("training_spans", annotations.reader())
-            curated = ctx.sql(
-                "SELECT * FROM training_spans"
-                " WHERE state = 'grasp' AND score >= 0.7"
-            ).to_arrow_table()
-            chosen = curated.take([0])
-            curation = Curation.from_source(
-                view,
-                index="time",
-                spans=annotations.to_curation_arrow(chosen, index="time"),
+            spans = annotations.reader()
+            tasks = spans.filter(col("state") == "pick_and_place")
+            view = dataset.filter_segments(recordings).filter_segments(tasks)
+            curation = (
+                Curation
+                .from_source(view, index="time")
+                .filter_spans(tasks)
+                .exclude_spans(spans.filter(col("state") == "idle"))
             )
             # endregion: curation
 
-            assert curation.to_arrow().num_rows == 1
+            coordinates = curation.to_arrow()
+            assert coordinates["segment_id"].to_pylist() == ["episode_1"]
+            assert coordinates["start"].cast(pa.int64()).to_pylist() == [0]
+            ends = coordinates["end"].cast(pa.int64()).to_pylist()
+            assert ends == [3_999_999_999]
 
             # region: delete
             annotations = SpanTable.open(dataset)

@@ -98,17 +98,18 @@ Each matching grasp is returned once, even if multiple tasks contain it.
 
 ## Select spans for training
 
-Span-level curation filters the annotation table to choose intervals within segments.
-Dataset-level queries choose segments; queries on the annotation table choose intervals within them.
-Combine both selections before saving the training manifest:
+Dataset-level queries choose segments, and `Curation.from_source` freezes their full timeline ranges.
+`filter_spans` then keeps only the time inside the given spans, and `exclude_spans` removes it:
 
 snippet: howto/spans[curation]
 
-`to_curation_arrow` exports segment IDs and typed boundaries, together with dataset and timeline identity.
-`Curation.from_source` resolves their intersection with the view's segment ranges before sampling, without fetching segment data.
-`Curation` removes duplicate intervals and leaves overlapping intervals distinct.
-Without `spans`, `Curation.from_source(view, index="time")` curates the selected segments' full ranges without requiring a span table.
-Pass it through `DataSource(dataset, curation=curation)` to either dataloader; see [Train on selected spans](dataloader.md#train-on-selected-spans).
+Both take a filtered `SpanTable.reader()`, an Arrow table with the same `rerun_segment_id` and `<timeline>:start` / `<timeline>:end` columns, a whole `SpanTable`, or another `Curation`.
+Each call returns a new local curation, so spans from several annotation tables combine as long as they share the curation's timeline.
+Overlapping spans are merged, an excluded span can split an interval in two, and segments with no time left are dropped.
+Only the spans are read; neither segment data nor segment ranges are queried again.
+`from_source` reads the range of every segment in the view, so narrow the view to the spans' segments first: `filter_segments` accepts the same DataFrame.
+`Curation.from_source(view, index="time")` alone curates the selected segments' full ranges without requiring a span table.
+Pass the result through `DataSource(dataset, curation=curation)` to either dataloader; see [Train on selected spans](dataloader.md#train-on-selected-spans).
 Intervals select sample anchors; field windows may extend beyond them. That means depending on the observation history, some observations for given anchors may fall outside of the specified time spans.
 The resolved Arrow rows are the training manifest; the original recording-selection view is not needed to reload it.
 Content filters remain loader configuration, alongside fields, and are not stored in a curation.

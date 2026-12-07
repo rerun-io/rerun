@@ -19,7 +19,7 @@ from rerun.time import to_nanos, to_nanos_since_epoch
 
 if TYPE_CHECKING:
     import os
-    from collections.abc import Mapping
+    from collections.abc import Iterable, Mapping
 
     import datafusion as dfn
 
@@ -210,6 +210,75 @@ def _curation_arrow(spans: pa.Table | pa.RecordBatch, *, index: str, dataset_id:
         "index_name": index,
         "index_type": json.dumps(descriptor, sort_keys=True),
     })
+
+
+def _curation_rows_are_sorted_unique(data: pa.Table) -> bool:
+    """Check adjacent (segment_id, start, end) keys without copying the columns into Python."""
+    if data.num_rows < 2:
+        return True
+    ordered = pa.scalar(False)
+    for name in ("end", "start", "segment_id"):
+        before, after = data[name][:-1], data[name][1:]
+        ordered = pc.if_else(pc.equal(before, after), ordered, pc.less(before, after))
+    return bool(pc.all(ordered).as_py())
+
+
+_Intervals = dict[str, list[tuple[int, int]]]
+"""Inclusive int64 intervals per segment, sorted, disjoint, and non-adjacent."""
+
+
+def _union(rows: Iterable[tuple[str, int, int]]) -> _Intervals:
+    """The union of inclusive `(segment, start, end)` intervals, with overlapping and adjacent ones merged."""
+    merged: _Intervals = {}
+    for segment_id, start, end in sorted(rows):
+        intervals = merged.setdefault(segment_id, [])
+        if intervals and start <= intervals[-1][1] + 1:
+            intervals[-1] = (intervals[-1][0], max(intervals[-1][1], end))
+        else:
+            intervals.append((start, end))
+    return merged
+
+
+def _intersect(left: _Intervals, right: _Intervals) -> _Intervals:
+    result: _Intervals = {}
+    for segment_id in sorted(left.keys() & right.keys()):
+        a, b = left[segment_id], right[segment_id]
+        i = j = 0
+        overlaps = []
+        while i < len(a) and j < len(b):
+            start, end = max(a[i][0], b[j][0]), min(a[i][1], b[j][1])
+            if start <= end:
+                overlaps.append((start, end))
+            if a[i][1] < b[j][1]:
+                i += 1
+            else:
+                j += 1
+        if overlaps:
+            result[segment_id] = overlaps
+    return result
+
+
+def _subtract(left: _Intervals, right: _Intervals) -> _Intervals:
+    result: _Intervals = {}
+    for segment_id, intervals in left.items():
+        cuts = right.get(segment_id, [])
+        remaining = []
+        j = 0
+        for start, end in intervals:
+            while j < len(cuts) and cuts[j][1] < start:
+                j += 1
+            # A cut can reach into the next interval, so later intervals restart from `j`.
+            k = j
+            while k < len(cuts) and cuts[k][0] <= end and start <= end:
+                if cuts[k][0] > start:
+                    remaining.append((start, cuts[k][0] - 1))
+                start = max(start, cuts[k][1] + 1)
+                k += 1
+            if start <= end:
+                remaining.append((start, end))
+        if remaining:
+            result[segment_id] = remaining
+    return result
 
 
 class SpanTable:
@@ -604,26 +673,12 @@ class SpanTable:
             how="inner",
         )
 
-    def to_curation_arrow(self, spans: pa.Table | pa.RecordBatch, *, index: str) -> pa.Table:
-        """
-        Export selected coordinates with dataset and timeline identity, without source reads.
-
-        Input requires `rerun_segment_id` and the table's typed `<index>:start/end` columns.
-        Annotation data is discarded; `Curation` sorts and deduplicates the exported coordinates.
-        """
-        if index != self._index_name:
-            raise ValueError(f"Span table timeline is {self._index_name!r}, got {index!r}")
-        table = _curation_arrow(spans, index=index, dataset_id=str(self.dataset.id))
-        if table["start"].type != self._index_type:
-            raise ValueError(f"Curation boundaries must match the span table timeline type {self._index_type}")
-        return table
-
 
 class Curation:
     """
     A selection of inclusive training intervals, independent of editable span annotations.
 
-    Resolve datasets, views, and selected spans with `from_source()`.
+    Resolve datasets and views with `from_source()`, then narrow them with `filter_spans()` and `exclude_spans()`.
     Create local selections with `from_arrow()` or `from_parquet()`, or save and open tagged selections
     in the catalog. Tags are case-sensitive and scoped to the dataset. Saved selections are ordinary
     tables; direct table APIs can still modify them. Tag lookup relies on their generated names.
@@ -681,67 +736,47 @@ class Curation:
         return int(self.to_arrow().num_rows)
 
     @classmethod
-    def from_source(
-        cls,
-        source: DatasetEntry | DatasetSelection,
-        *,
-        index: str,
-        spans: Curation | pa.Table | pa.RecordBatch | None = None,
-    ) -> Curation:
+    def from_source(cls, source: DatasetEntry | DatasetSelection, *, index: str) -> Curation:
         """
-        Resolve a dataset or view and optional span selection into a training manifest.
+        Resolve a dataset or view into a training manifest of its segments' full timeline ranges.
 
-        Reads recording metadata to freeze the selected recordings' inclusive timeline ranges.
-        Selected spans are intersected with those ranges; missing recordings and disjoint intervals are omitted.
-        The resulting Arrow coordinates can be saved without retaining the source view or annotation query.
+        Reads recording metadata to freeze the selected segments' inclusive ranges on `index`;
+        segments without data on that timeline are omitted.
+        Narrow the result to annotated time with
+        [`filter_spans`][rerun.experimental.spans.Curation.filter_spans] and
+        [`exclude_spans`][rerun.experimental.spans.Curation.exclude_spans].
+        Every segment of `source` has its range read, so narrow `source` to the annotated segments first,
+        for example with `filter_segments` on the same spans DataFrame.
+        The resulting Arrow coordinates can be saved without retaining the source view.
         Content filters, training fields, and sampling settings are not stored in the manifest.
 
         Parameters
         ----------
         source
-            Dataset or filtered selection whose recordings are eligible for training.
+            Dataset or filtered selection whose segments are eligible for training.
         index
             Timeline on which to select intervals.
-        spans
-            Optional curation or canonical Arrow coordinates from `SpanTable.to_curation_arrow()`.
-            Dataset and timeline identity must match the source.
-            Omit to select the full timeline ranges of the source's recordings.
 
         Raises
         ------
         ValueError
-            The timeline is missing or the selected spans have a different dataset or timeline identity.
+            The timeline is missing from the dataset.
 
         """
-        curation, _ = cls._from_source(source, index=index, spans=spans)
+        curation, _ = cls._from_source(source, index=index)
         return curation
 
     @classmethod
     def _from_source(
-        cls,
-        source: DatasetEntry | DatasetSelection,
-        *,
-        index: str,
-        spans: Curation | pa.Table | pa.RecordBatch | None = None,
+        cls, source: DatasetEntry | DatasetSelection, *, index: str, curation: Curation | None = None
     ) -> tuple[Curation, dict[str, int | None]]:
         from rerun.catalog import DatasetSelection
 
         dataset = source.dataset if isinstance(source, DatasetSelection) else source
-        selected = None
-        if spans is not None:
-            curation = spans if isinstance(spans, Curation) else cls.from_arrow(dataset, spans)
-            if curation.dataset_id != str(dataset.id):
-                raise ValueError("Curation dataset identity does not match the supplied source")
-            if curation.index_name != index:
-                raise ValueError(f"Curation timeline is {curation.index_name!r}, got {index!r}")
-            selected = curation.to_arrow()
         datatype = _dataset_index_type(dataset, index)
-        if selected is not None:
-            if datatype != selected["start"].type:
-                raise ValueError(
-                    f"Timeline {index!r} has type {datatype}, but the curation requires {selected['start'].type}"
-                )
-            source = source.filter_segments(sorted(set(selected["segment_id"].to_pylist())))
+        spans = None if curation is None else curation._span_coordinates(dataset, index, datatype)
+        if spans is not None:
+            source = source.filter_segments(spans[_SEGMENT_ID].unique().to_pylist())
 
         start_col, end_col = _boundary_columns(index)
         ranges_df = source.get_index_ranges().select(_SEGMENT_ID, start_col, end_col)
@@ -751,37 +786,169 @@ class Curation:
         starts = ranges[start_col].cast(pa.int64()).to_pylist()
         ends = ranges[end_col].cast(pa.int64()).to_pylist()
         recording_minima = dict(zip(segment_ids, starts, strict=True))
-        bounds = {
-            segment_id: (start, end)
+        rows = [
+            (segment_id, start, end)
             for segment_id, start, end in zip(segment_ids, starts, ends, strict=True)
             if start is not None and end is not None
-        }
-        if selected is None:
-            rows = [(segment_id, start, end) for segment_id, (start, end) in bounds.items()]
-        else:
-            rows = []
-            for segment_id, start, end in zip(
-                selected["segment_id"].to_pylist(),
-                selected["start"].cast(pa.int64()).to_pylist(),
-                selected["end"].cast(pa.int64()).to_pylist(),
-                strict=True,
-            ):
-                if segment_id not in bounds:
-                    continue
-                recording_start, recording_end = bounds[segment_id]
-                lo, hi = max(start, recording_start), min(end, recording_end)
-                if lo <= hi:
-                    rows.append((segment_id, lo, hi))
+        ]
+        whole = cls._from_rows(dataset, rows, index=index, datatype=datatype)
+        if spans is not None:
+            whole = whole.filter_spans(spans)
+        return whole, recording_minima
+
+    @classmethod
+    def _from_rows(
+        cls, dataset: DatasetEntry, rows: list[tuple[str, int, int]], *, index: str, datatype: pa.DataType
+    ) -> Curation:
+        start_col, end_col = _boundary_columns(index)
         coordinates = _curation_arrow(
             pa.table({
                 _SEGMENT_ID: pa.array([row[0] for row in rows], type=pa.string()),
-                start_col: pa.array([row[1] for row in rows], type=datatype),
-                end_col: pa.array([row[2] for row in rows], type=datatype),
+                start_col: pa.array([row[1] for row in rows], type=pa.int64()).cast(datatype),
+                end_col: pa.array([row[2] for row in rows], type=pa.int64()).cast(datatype),
             }),
             index=index,
             dataset_id=str(dataset.id),
         )
-        return cls.from_arrow(dataset, coordinates), recording_minima
+        return cls.from_arrow(dataset, coordinates)
+
+    def filter_spans(self, spans: dfn.DataFrame | pa.Table | pa.RecordBatch | SpanTable | Curation) -> Curation:
+        """
+        Return a local curation of the time that lies both in this curation and in `spans`.
+
+        Segment data and segment ranges are not queried: only `spans`, and this curation if it is saved in the
+        catalog, are read.
+        Overlapping and adjacent intervals are merged in the result, which carries no tag.
+
+        Parameters
+        ----------
+        spans
+            Inclusive intervals on this curation's timeline: a DataFrame, Arrow table, or record batch with
+            `rerun_segment_id` and `<timeline>:start` / `<timeline>:end` columns, such as a filtered
+            `SpanTable.reader()`; a `SpanTable`, for all of its spans; or another `Curation`.
+            Boundaries take the same types as [`SpanTable.write`][rerun.experimental.spans.SpanTable.write].
+            Only `SpanTable` and `Curation` inputs carry a dataset to check; other rows match by segment ID.
+
+        Raises
+        ------
+        TypeError
+            If `spans` is not one of the accepted forms.
+        ValueError
+            If `spans` belongs to another dataset or timeline, lacks the boundary columns, or has invalid bounds.
+
+        """
+        return self._combine(spans, exclude=False)
+
+    def exclude_spans(self, spans: dfn.DataFrame | pa.Table | pa.RecordBatch | SpanTable | Curation) -> Curation:
+        """
+        Return a local curation of this curation's time outside `spans`.
+
+        An excluded span can split an interval in two, and segments with no time left are dropped.
+        `spans` takes the same forms as in [`filter_spans`][rerun.experimental.spans.Curation.filter_spans].
+
+        Raises
+        ------
+        TypeError
+            If `spans` is not one of the accepted forms.
+        ValueError
+            If `spans` belongs to another dataset or timeline, lacks the boundary columns, or has invalid bounds.
+
+        """
+        return self._combine(spans, exclude=True)
+
+    def _combine(
+        self, spans: dfn.DataFrame | pa.Table | pa.RecordBatch | SpanTable | Curation, *, exclude: bool
+    ) -> Curation:
+        own = self.to_arrow()
+        selected = _union(
+            zip(
+                own["segment_id"].to_pylist(),
+                own["start"].cast(pa.int64()).to_pylist(),
+                own["end"].cast(pa.int64()).to_pylist(),
+                strict=True,
+            )
+        )
+        other = self._read_spans(spans)
+        combined = _subtract(selected, other) if exclude else _intersect(selected, other)
+        # Free the operand dictionaries before allocating the result rows and Arrow buffers.
+        del selected, other
+        rows = [(segment_id, start, end) for segment_id in sorted(combined) for start, end in combined[segment_id]]
+        del combined
+        return Curation._from_rows(self.dataset, rows, index=self.index_name, datatype=self.index_type)
+
+    def _span_coordinates(self, dataset: DatasetEntry, index: str, datatype: pa.DataType) -> pa.Table:
+        """Return span columns after checking that their coordinates belong to the target dataset and timeline."""
+        if self.dataset_id != str(dataset.id):
+            raise ValueError(f"The curation selects dataset {self.dataset_id}, but the target dataset is {dataset.id}")
+        coordinates = self.to_arrow()
+        curation_index = bytes(coordinates.schema.metadata[b"index_name"]).decode()
+        if curation_index != index:
+            raise ValueError(f"The curation is on timeline {curation_index!r}, not {index!r}")
+        curation_type = coordinates.schema.field("start").type
+        if curation_type != datatype:
+            raise ValueError(f"Timeline {index!r} has type {datatype}, but the curation requires {curation_type}")
+        return coordinates.rename_columns([_SEGMENT_ID, *_boundary_columns(index)])
+
+    def _read_spans(self, spans: dfn.DataFrame | pa.Table | pa.RecordBatch | SpanTable | Curation) -> _Intervals:
+        import datafusion
+
+        index, datatype = self.index_name, self.index_type
+        start, end = _boundary_columns(index)
+        if isinstance(spans, Curation):
+            table = spans._span_coordinates(self.dataset, index, datatype)
+        else:
+            if isinstance(spans, SpanTable):
+                if str(spans.dataset.id) != self.dataset_id:
+                    raise ValueError("The span table annotates another dataset")
+                if spans._index_name != index:
+                    raise ValueError(f"The span table is on timeline {spans._index_name!r}, not {index!r}")
+                spans = spans.table.reader()
+            if isinstance(spans, datafusion.DataFrame):
+                names = spans.schema().names
+            elif isinstance(spans, (pa.Table, pa.RecordBatch)):
+                names = spans.schema.names
+            else:
+                raise TypeError(
+                    "Spans must be a DataFrame, Arrow table, record batch, SpanTable, or Curation, "
+                    f"got {type(spans).__name__}"
+                )
+            if missing := [name for name in (_SEGMENT_ID, start, end) if name not in names]:
+                raise ValueError(f"Spans on timeline {index!r} require the columns {missing}")
+            if isinstance(spans, datafusion.DataFrame):
+                with tracing_scope("spans.to_arrow_table"):
+                    table = spans.select(_SEGMENT_ID, start, end).to_arrow_table()
+            elif isinstance(spans, pa.RecordBatch):
+                table = pa.Table.from_batches([spans]).select([_SEGMENT_ID, start, end])
+            else:
+                table = spans.select([_SEGMENT_ID, start, end])
+
+        segment_type = table[_SEGMENT_ID].type
+        if pa.types.is_dictionary(segment_type):
+            segment_type = segment_type.value_type
+        if not (
+            pa.types.is_string(segment_type)
+            or pa.types.is_large_string(segment_type)
+            or pa.types.is_string_view(segment_type)
+        ):
+            raise ValueError(f"Span column {_SEGMENT_ID!r} must be a string, got {table[_SEGMENT_ID].type}")
+        kind = TimelineKind.from_datatype(datatype)
+        for name in (start, end):
+            if not _source_kind_matches(table[name].type, kind):
+                raise ValueError(
+                    f"Span column {name!r} is {table[name].type}, but the {kind} timeline {index!r} takes "
+                    f"{_BULK_BOUNDARY_TYPES[kind]}"
+                )
+        table = pa.table({
+            _SEGMENT_ID: table[_SEGMENT_ID].cast(pa.string()),
+            start: table[start].cast(datatype),
+            end: table[end].cast(datatype),
+        })
+        if any(column.null_count for column in table.columns):
+            raise ValueError(f"Spans cannot contain null segment IDs or boundaries on timeline {index!r}")
+        starts, ends = table[start].cast(pa.int64()), table[end].cast(pa.int64())
+        if pc.any(pc.greater(starts, ends)).as_py():
+            raise ValueError(f"Spans require {start} <= {end}")
+        return _union(zip(table[_SEGMENT_ID].to_pylist(), starts.to_pylist(), ends.to_pylist(), strict=True))
 
     @classmethod
     def from_arrow(cls, dataset: DatasetEntry, data: pa.Table | pa.RecordBatch) -> Curation:
@@ -862,9 +1029,7 @@ class Curation:
             raise ValueError("Curation data requires columns: segment_id, start, end")
         metadata = data.schema.metadata or {}
         if metadata.get(b"manifest_format_version") != b"3":
-            raise ValueError(
-                "Unsupported curation format; regenerate it with Curation.from_source() or SpanTable.to_curation_arrow()."
-            )
+            raise ValueError("Unsupported curation format; regenerate it with Curation.from_source().")
         if metadata.get(b"dataset_id") != str(dataset.id).encode():
             raise ValueError("Curation dataset identity does not match this dataset")
         try:
@@ -888,23 +1053,30 @@ class Curation:
                 raise ValueError("Saved curation has an invalid expected row count") from err
             if expected_rows < 0 or data.num_rows != expected_rows:
                 raise RuntimeError(f"Incomplete curation: expected {expected_rows} rows, found {data.num_rows}")
-        rows = sorted(
-            set(
-                zip(
-                    data["segment_id"].to_pylist(),
-                    data["start"].cast(pa.int64()).to_pylist(),
-                    data["end"].cast(pa.int64()).to_pylist(),
-                    strict=True,
+        # Combining UTF-8 chunks into a single string array requires 32-bit offsets.
+        if data["segment_id"].nbytes <= np.iinfo(np.int32).max and _curation_rows_are_sorted_unique(data):
+            # A local curation owns its buffers even if the importer supplied mutable or sliced Arrow arrays.
+            coordinates = pa.table({
+                "segment_id": data["segment_id"].cast(pa.string()).combine_chunks(),
+                "start": data["start"].combine_chunks(),
+                "end": data["end"].combine_chunks(),
+            })
+        else:
+            rows = sorted(
+                set(
+                    zip(
+                        data["segment_id"].to_pylist(),
+                        data["start"].cast(pa.int64()).to_pylist(),
+                        data["end"].cast(pa.int64()).to_pylist(),
+                        strict=True,
+                    )
                 )
             )
-        )
-        if b"rerun:curation:num_rows" in metadata:
-            metadata = {**metadata, b"rerun:curation:num_rows": str(len(rows)).encode()}
-        return pa.table(
-            {
+            coordinates = pa.table({
                 "segment_id": pa.array([row[0] for row in rows], type=pa.string()),
                 "start": pa.array([row[1] for row in rows], type=data["start"].type),
                 "end": pa.array([row[2] for row in rows], type=data["end"].type),
-            },
-            metadata=metadata,
-        )
+            })
+        if b"rerun:curation:num_rows" in metadata:
+            metadata = {**metadata, b"rerun:curation:num_rows": str(coordinates.num_rows).encode()}
+        return coordinates.replace_schema_metadata(metadata)

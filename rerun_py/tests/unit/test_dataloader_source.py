@@ -139,8 +139,12 @@ def test_curation_intersects_selection_segments_and_ranges(
 
 @pytest.mark.parametrize("dataset_type", [RerunMapDataset, RerunIterableDataset])
 def test_curation_requires_matching_dataset_and_timeline(
-    source_dataset: DatasetEntry, dataset_type: _DatasetType
+    source_dataset: DatasetEntry, dataset_type: _DatasetType, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(
+        "rerun.catalog.DatasetSelection.get_index_ranges",
+        lambda *_: pytest.fail("Queried recording ranges for an incompatible curation"),
+    )
     other = source_dataset.catalog.create_dataset("different_source")
     with pytest.raises(ValueError, match=r"[Dd]ataset|identity"):
         _loader(dataset_type, DataSource(source_dataset, curation=_curation(other, [("a", 0, 1)])))
@@ -148,6 +152,19 @@ def test_curation_requires_matching_dataset_and_timeline(
     with pytest.raises(ValueError, match=r"[Tt]imeline|[Ii]ndex"):
         _loader(
             dataset_type, DataSource(source_dataset, curation=_curation(source_dataset, [("a", 0, 1)], index="frame2"))
+        )
+
+
+def test_sequence_curation_cannot_select_a_duration_timeline(source_dataset: DatasetEntry) -> None:
+    sequence = _curation(source_dataset, [("a", 0, 1)], index="time")
+    duration = Curation.from_source(source_dataset, index="time")
+    mismatch = r"Timeline 'time' has type duration\[ns\], but the curation requires int64"
+
+    with pytest.raises(ValueError, match=mismatch):
+        duration.filter_spans(sequence)
+    with pytest.raises(ValueError, match=mismatch):
+        SampleIndex.build(
+            DataSource(source_dataset, curation=sequence), "time", {}, timeline_sampling=FixedRateSampling(rate_hz=1)
         )
 
 
@@ -196,13 +213,18 @@ def test_resolved_curation_round_trip_keeps_selection_without_original_view(
     selection = source_dataset.filter_segments("a").filter_contents("/value/**")
     spans = _curation(source_dataset, [("a", -2, 2), ("b", 0, 3), ("unknown", 0, 3)])
 
-    resolved = Curation.from_source(selection, index="frame", spans=spans)
+    resolved = Curation.from_source(selection, index="frame").filter_spans(spans)
     exported = resolved.to_arrow()
     path = tmp_path / "selection.parquet"
     resolved.write_parquet(path)
 
     assert exported.to_pydict() == {"segment_id": ["a"], "start": [0], "end": [2]}
-    assert Curation.from_source(selection, index="frame", spans=spans.to_arrow()).to_arrow().equals(exported)
+    span_rows = pa.table({
+        "rerun_segment_id": ["a", "b", "unknown"],
+        "frame:start": pa.array([-2, 0, 0], pa.int64()),
+        "frame:end": pa.array([2, 3, 3], pa.int64()),
+    })
+    assert Curation.from_source(selection, index="frame").filter_spans(span_rows).to_arrow().equals(exported)
     expected = _values(_loader(dataset_type, DataSource(selection, curation=spans)))
     for restored in (Curation.from_arrow(source_dataset, exported), Curation.from_parquet(source_dataset, path)):
         assert restored.to_arrow().equals(exported, check_metadata=True)
@@ -248,8 +270,8 @@ def test_curation_from_dataset_or_sql_selection_needs_no_annotations(
 
 def test_resolved_curation_export_does_not_bake_in_sampling_or_field_windows(source_dataset: DatasetEntry) -> None:
     spans = _curation(source_dataset, [("a", 1_250_000_000, 3_750_000_000)], index="time", datatype=pa.duration("ns"))
-    batch = spans.to_arrow().to_batches()[0]
-    resolved = Curation.from_source(source_dataset.filter_segments("a"), index="time", spans=batch)
+    batch = spans.to_arrow().rename_columns(["rerun_segment_id", "time:start", "time:end"]).to_batches()[0]
+    resolved = Curation.from_source(source_dataset.filter_segments("a"), index="time").filter_spans(batch)
     exported = resolved.to_arrow()
     fields = {"value": Field("/value:Scalars:scalars", decode=NumericDecoder(), window=(-0.5, 0, 0.5))}
 

@@ -418,12 +418,7 @@ class RerunIterableDataset(torch.utils.data.IterableDataset[DecodedSample]):
         self._loader_resume: _LoaderResume | None = None
         self._progress: _Progress | None = None
 
-        _validate_source_schema(
-            source,
-            index,
-            fields,
-            expected_index_type=None if source.curation is None else source.curation.index_type,
-        )
+        _validate_source_schema(source, index, fields)
         self._sample_index = SampleIndex.build(
             source,
             index,

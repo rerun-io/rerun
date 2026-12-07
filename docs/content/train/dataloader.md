@@ -206,9 +206,9 @@ For example, if segments have an `episode.success` property:
 
 snippet: howto/dataloader[curate_sql]
 
-To combine the segment selection with annotated intervals, pass exported span coordinates or another `Curation` as `spans` to `from_source`; see [Select spans for training](spans.md#select-spans-for-training).
-The resolved intervals are the intersection of the selected segments' ranges and the selected spans.
-Without `spans`, the curation contains the selected segments' full timeline ranges.
+To narrow the curation to annotated intervals, call its `filter_spans` and `exclude_spans` methods; see [Select spans for training](spans.md#select-spans-for-training).
+The resulting intervals are the selected segments' ranges, intersected with every `filter_spans` selection and minus every `exclude_spans` selection.
+Without them, the curation contains the selected segments' full timeline ranges.
 
 Save the resolved output, then reload it against the full same dataset without reconstructing the recording-selection view:
 
