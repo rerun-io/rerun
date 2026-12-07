@@ -15,9 +15,10 @@ from ._sample_index import (
 from ._shuffle import BlockShuffle, NoShuffle, SampleShuffle, ShuffleStrategy
 
 if TYPE_CHECKING:
+    from ._dataloader import RerunDataLoader
     from ._iterable_dataset import RerunIterableDataset
     from ._map_dataset import RerunMapDataset
-    from ._metrics import DataloaderMetrics
+    from ._metrics import DataLoaderMetrics
     from ._pooled_batches import PackedBatch, PooledBatchCollator
     from ._yuv import Yuv420Collator, Yuv420Frame
     from .decoders import (
@@ -32,8 +33,8 @@ if TYPE_CHECKING:
 __all__ = [
     "BlockShuffle",
     "ColumnDecoder",
+    "DataLoaderMetrics",
     "DataSource",
-    "DataloaderMetrics",
     "DecodeRequest",
     "Field",
     "FieldBatch",
@@ -44,6 +45,7 @@ __all__ = [
     "NumericDecoder",
     "PackedBatch",
     "PooledBatchCollator",
+    "RerunDataLoader",
     "RerunIterableDataset",
     "RerunMapDataset",
     "SampleIndex",
@@ -58,8 +60,8 @@ __all__ = [
     "with_tracing",
 ]
 
-# These names require the optional `dataloader` extra (torch, av, torchvision,
-# pillow); they are imported lazily (PEP 562) so the package imports without the
+# These names require the optional `dataloader` extra (torch, av, torchcodec,
+# torchvision, pillow); they are imported lazily (PEP 562) so the package imports without the
 # extra, and decoding pulls it in only on first use.
 _LAZY_SUBMODULES = {
     "ColumnDecoder": ".decoders",
@@ -67,12 +69,13 @@ _LAZY_SUBMODULES = {
     "FieldBatch": ".decoders",
     "ImageDecoder": ".decoders",
     "NumericDecoder": ".decoders",
-    "DataloaderMetrics": "._metrics",
+    "DataLoaderMetrics": "._metrics",
     "PooledBatchCollator": "._pooled_batches",
     "PackedBatch": "._pooled_batches",
     "VideoFrameDecoder": ".decoders",
     "Yuv420Collator": "._yuv",
     "Yuv420Frame": "._yuv",
+    "RerunDataLoader": "._dataloader",
     "RerunIterableDataset": "._iterable_dataset",
     "RerunMapDataset": "._map_dataset",
 }

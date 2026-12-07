@@ -106,6 +106,9 @@ pub struct TestContext {
     /// The active store context is read from the recording either way.
     pub route: Option<Route>,
 
+    /// The table columns reported by [`ViewerContext::lookup_table_columns`].
+    pub active_tables: re_viewer_context::ActiveTables,
+
     command_sender: CommandSender,
     command_receiver: CommandReceiver,
 
@@ -341,6 +344,7 @@ impl TestContext {
             recording_store_id,
             application_id,
             route: None,
+            active_tables: Default::default(),
 
             view_class_registry: Default::default(),
             selection_state: Default::default(),
@@ -762,8 +766,9 @@ impl TestContext {
             indicated_entities_per_visualizer: &indicated_entities_per_visualizer,
             query_results: &self.query_results,
             time_ctrl: &self.time_ctrl.read(),
-            blueprint_time_ctrl: &Default::default(),
+            blueprint_time_ctrl: &TimeControl::for_blueprint_playback(),
             blueprint_query: &self.blueprint_query,
+            active_tables: Some(&self.active_tables),
         };
 
         func(&ctx);

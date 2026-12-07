@@ -125,6 +125,17 @@ axis_plot = rrb.TimeSeriesView(
 )
 # endregion: axis_and_legend
 
+# region: linked_time_axis
+linked_plots = rrb.Vertical(
+    rrb.TimeSeriesView(
+        origin="/sensors", axis_x=rrb.TimeAxis(link="LinkToGlobal")
+    ),
+    rrb.TimeSeriesView(
+        origin="/metrics", axis_x=rrb.TimeAxis(link="LinkToGlobal")
+    ),
+)
+# endregion: linked_time_axis
+
 rr.send_blueprint(
     rrb.Blueprint(
         rrb.Tabs(
@@ -134,6 +145,7 @@ rr.send_blueprint(
             scrolling_plot,
             fixed_window_plot,
             axis_plot,
+            linked_plots,
         ),
     )
 )

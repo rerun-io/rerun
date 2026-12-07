@@ -31,7 +31,19 @@ Avoid:
 - Unspaced em dashes (`word—word`) — add spaces around the em dash. <!-- NOLINT -->
 - En dashes (`–`) used as sentence punctuation — use an em dash instead.
 
-En dashes are reserved for numeric/range expressions (`2020–2025`, `pp. 10–15`, `~3–4 GB`).
+En dashes are reserved for numeric/range expressions (`2020–2025`, `pp. 10–15`, `~3–4 GiB`).
+
+#### Byte sizes
+Use binary units (`KiB`, `MiB`, `GiB`, `TiB`) for sizes of memory, files, and buffers.
+Do not use the decimal units (`KB`, `MB`, `GB`, `TB`), because people read them as either base 1000 or base 1024.
+
+In Rust, format byte sizes with `re_format::format_bytes` instead of dividing by hand.
+Exact byte counts (`expected 4 bytes, got 3`) are fine as they are.
+Rates (`MB/s`, `Mbit/s`) may keep their decimal units.
+
+Good: `Pipeline budget: 1.5 GiB`
+
+Bad: `Pipeline budget: 1536MB` <!-- NOLINT -->
 
 #### Line breaks in markdown
 Write one sentence per line in markdown files (`.md`, docs, READMEs, agent guides).

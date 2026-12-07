@@ -1,5 +1,5 @@
 ---
-title: Query Performance Tuning
+title: Query performance tuning
 order: 1500
 description: Considerations for keeping dataset queries fast as your data grows
 ---
@@ -10,31 +10,7 @@ Since Rerun depends on [DataFusion](https://datafusion.apache.org/), some of the
 > [!NOTE]
 > The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
 
-First, generate a DataFrame for comparison:
-
-snippet: howto/dataframe_performance[get_df]
-
-## Extract Python types from a DataFrame
-
-DataFusion is a streaming query engine, which allows for processing arbitrarily large amounts of data.
-When working with smaller or filtered-down datasets that fit into memory, you can extract data into Python variables for further post processing.
-In these examples, we convert DataFrames to [PyArrow](https://arrow.apache.org/docs/python/index.html) tables to materialize them in memory.
-Similar patterns using Polars or Pandas also apply.
-
-### Prefer to_numpy
-
-This is technically a [PyArrow](https://arrow.apache.org/docs/python/index.html) and general Python detail.
-For example, when extracting data from a PyArrow table, `to_pylist` can be multiple orders of magnitude slower, even when using `to_numpy(zero_copy_only=False)`.
-
-snippet: howto/dataframe_performance[to_list_bad]
-
-
-## Fine-tune data collection
-
-Similar to the approach described above to collect a DataFusion `DataFrame` into a PyArrow table, you can instead collect the results in memory and keep them as a `DataFrame`.
-Then any operations on this in-memory (cached) `DataFrame` are typically _very_ fast.
-
-snippet: howto/dataframe_performance[cache]
+The [Rerun skill for catalog queries](../agents/skills.md) teaches a coding agent these patterns.
 
 ## Where a query runs
 
@@ -67,10 +43,28 @@ Use `filter_contents()` instead.
 
 `segment_table()` reads the index and fetches no chunks.
 Use it for per-segment facts such as duration, counts and property values.
+`get_index_ranges()` reads the same table and returns each segment's start and end on every timeline.
+A finer question, such as when one entity first has data, needs a query on that entity, which fetches its chunks with their payload.
 
 ## Leverage sparsity to minimize scans
-In a write once, read many paradigm adding an additional sparse column can enable cheap access to data of interest via filtering.
+
+If data is written once and read many times, a sparse extra column is a cheap way to find the rows you need.
 Read the sparse column on its own first, which fetches only its chunks, then query the heavy data at its timestamps with `using_index_values`.
 For example, `Mp4Reader` logs `VideoStream:is_keyframe` with only `true` rows, so on Rerun DB selecting just that column finds the keyframes without fetching any video samples.
 
+The example starts from a dataframe of image columns:
+
+snippet: howto/dataframe_performance[get_df]
+
+It adds a sparse marker as a layer, then reads the images only at the marker's timestamps:
+
 snippet: howto/dataframe_performance[sparsity]
+
+## Cache a result you reuse
+
+A DataFusion `DataFrame` is a query plan, so every operation on it runs the query again and fetches the same data again.
+`cache()` runs the query once and keeps the result in memory as a `DataFrame`.
+Operations on the cached `DataFrame` don't fetch the data again.
+Filter first, so that the cached result fits in memory.
+
+snippet: howto/dataframe_performance[cache]

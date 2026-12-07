@@ -32,14 +32,21 @@ impl ComponentMappingSource {
         )
     }
 
+    /// A source that reads a column of the table the view shows, by its physical name.
+    pub fn column(column: impl Into<ArrowString>) -> Self {
+        Self::new(
+            ComponentSourceKind::Column,
+            Some(column),
+            None::<ArrowString>,
+        )
+    }
+
     /// A source of the given kind without a source name or selector.
     pub fn of_kind(kind: ComponentSourceKind) -> Self {
         Self::new(kind, None::<ArrowString>, None::<ArrowString>)
     }
 
     /// Applies `selector` to the values of this source.
-    ///
-    /// The viewer only uses the selector of a [`ComponentSourceKind::SourceComponent`] source.
     #[must_use]
     pub fn with_selector(mut self, selector: impl Into<ArrowString>) -> Self {
         self.selector = Some(selector.into());
@@ -77,6 +84,8 @@ impl VisualizerComponentMapping {
     }
 
     /// Create a new visualizer component mapping from its sources.
+    ///
+    /// Several sources are combined into one value of the target, see [`Self::sources`].
     pub fn new_sources(
         target: impl Into<Utf8>,
         sources: impl IntoIterator<Item = ComponentMappingSource>,
@@ -163,6 +172,36 @@ impl VisualizerComponentMapping {
             [ComponentMappingSource::of_kind(
                 ComponentSourceKind::AnnotationContext,
             )],
+        )
+    }
+
+    /// Creates a new mapping that reads a column of the table the view shows.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Take the radius of each point from the `size` column
+    /// VisualizerComponentMapping::new_column("Points2D:radii", "size")
+    /// ```
+    pub fn new_column(target: impl Into<Utf8>, column: impl Into<ArrowString>) -> Self {
+        Self::new_sources(target, [ComponentMappingSource::column(column)])
+    }
+
+    /// Creates a new mapping that combines several columns of the table the view shows.
+    ///
+    /// The target's datatype is a fixed size list with one element per column.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Take the x and y coordinates of each point from two columns
+    /// VisualizerComponentMapping::new_columns("Points2D:positions", ["x", "y"])
+    /// ```
+    pub fn new_columns(
+        target: impl Into<Utf8>,
+        columns: impl IntoIterator<Item = impl Into<ArrowString>>,
+    ) -> Self {
+        Self::new_sources(
+            target,
+            columns.into_iter().map(ComponentMappingSource::column),
         )
     }
 }

@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::ControlFlow;
 
 use re_async::AsyncReadAt;
-use re_log_msg::LogMsg;
+use re_log_msg::{LogMsg, StoreInfo};
 use re_log_types::{ApplicationId, StoreId};
 use re_span::Span;
 
@@ -52,9 +52,10 @@ pub(super) async fn read_rrd_footer_payload<R: AsyncReadAt>(
         return Ok(None); // File too small to have a footer.
     }
     // SAFETY: The preceding size check prevents the subtraction from underflowing.
+    let trailer_start = file_len - StreamFooter::ENCODED_SIZE_BYTES as u64;
     let footer_buf = reader
         .read_exact_at(Span::from_start_len(
-            file_len - StreamFooter::ENCODED_SIZE_BYTES as u64,
+            trailer_start,
             StreamFooter::ENCODED_SIZE_BYTES as u64,
         ))
         .await?;
@@ -76,15 +77,20 @@ pub(super) async fn read_rrd_footer_payload<R: AsyncReadAt>(
     }
 
     // Sanity check: payload must fit within the file without overflowing its end offset.
-    if span
+    let Some(payload_end) = span
         .start
         .checked_add(span.len)
-        .is_none_or(|end| end > file_len)
-    {
+        .filter(|&end| end <= file_len)
+    else {
         return Err(CodecError::FrameDecoding(format!(
             "RrdFooter payload span (start {start}, length {len}) exceeds file size ({file_len})",
             start = span.start,
             len = span.len,
+        )));
+    };
+    if payload_end != trailer_start {
+        return Err(CodecError::FrameDecoding(format!(
+            "RrdFooter payload ends at {payload_end}, but the trailer starts at {trailer_start}"
         )));
     }
 
@@ -176,8 +182,8 @@ pub async fn enumerate_legacy_metadata<R: AsyncReadAt>(
     })
 }
 
-/// The first store that a `SetStoreInfo` message announces and that `is_match` accepts, in
-/// stream order.
+/// The info of the first store that a `SetStoreInfo` message announces and that `is_match`
+/// accepts, in stream order.
 ///
 /// Walks the message frames from the start and stops at the first match, without decoding chunk
 /// data. An RRD usually announces a store before its data, so a match costs a few small reads.
@@ -185,14 +191,14 @@ pub async fn enumerate_legacy_metadata<R: AsyncReadAt>(
 pub async fn find_first_rrd_store<R: AsyncReadAt>(
     reader: &R,
     mut is_match: impl FnMut(&StoreId) -> bool,
-) -> Result<Option<StoreId>, CodecError> {
+) -> Result<Option<StoreInfo>, CodecError> {
     let mut first = None;
 
     visit_control_messages(reader, |msg| {
         if let LogMsg::SetStoreInfo(set_store_info) = msg
             && is_match(&set_store_info.info.store_id)
         {
-            first = Some(set_store_info.info.store_id);
+            first = Some(set_store_info.info);
             ControlFlow::Break(())
         } else {
             ControlFlow::Continue(())
@@ -336,6 +342,17 @@ mod tests {
             !footer.manifests.is_empty(),
             "Should have at least one manifest"
         );
+    }
+
+    #[test]
+    fn test_read_footer_rejects_identical_concatenated_rrds() {
+        let (file, _store_id) = encode_test_rrd(&make_test_chunks(1));
+        let read_footer = || futures::executor::block_on(read_rrd_footer(file.as_file()));
+        assert!(read_footer().unwrap().is_some());
+
+        let bytes = std::fs::read(file.path()).unwrap();
+        std::fs::write(file.path(), bytes.repeat(2)).unwrap();
+        assert_matches!(read_footer(), Err(CodecError::FrameDecoding(_)));
     }
 
     #[test]
@@ -756,6 +773,7 @@ mod tests {
                 store_id.kind() == kind
             }))
             .unwrap()
+            .map(|info| info.store_id)
         };
         assert_eq!(first(StoreKind::Recording), Some(recording_z));
         assert_eq!(first(StoreKind::Blueprint), Some(blueprint));

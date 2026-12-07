@@ -17,6 +17,12 @@ use crate::connection_client::{Connection, RedapClient};
 use crate::grpc::RedapClientStack;
 use crate::{ApiError, ApiErrorKind, ApiResult, TonicStatusError};
 
+/// The environment variable holding the token for Rerun DB.
+pub const TOKEN_ENV_VAR: &str = "RERUN_DB_TOKEN";
+
+/// The old name of [`TOKEN_ENV_VAR`], still read when [`TOKEN_ENV_VAR`] is unset.
+pub const LEGACY_TOKEN_ENV_VAR: &str = "REDAP_TOKEN";
+
 /// The origin to retry a failed connection with, if the user likely forgot the `api.` prefix.
 ///
 /// Hosted Rerun DB instances serve their API at `api.<name>.rerun.io`, while `<name>.rerun.io`
@@ -87,8 +93,8 @@ pub struct ConnectionRegistry {
     /// These are the tokens explicitly set by the user, e.g. via `--token` or the UI. They may
     /// be persisted.
     ///
-    /// When no saved token is available for a given server, we fall back to the `REDAP_TOKEN`
-    /// envvar if set. See [`crate::ConnectionHandle::client`].
+    /// When no saved token is available for a given server, we fall back to the
+    /// [`TOKEN_ENV_VAR`] envvar if set. See [`crate::ConnectionHandle::client`].
     saved_credentials: HashMap<re_uri::Origin, Credentials>,
 
     /// Fallback token.
@@ -381,7 +387,7 @@ impl ConnectionRegistryHandle {
     /// If a token has already been registered for this origin, it will be used. Otherwise, it will attempt to
     /// use the following token, in this order:
     /// - The fallback token, if set via [`Self::set_fallback_token`].
-    /// - The `REDAP_TOKEN` environment variable is set.
+    /// - The [`TOKEN_ENV_VAR`] (or legacy [`LEGACY_TOKEN_ENV_VAR`]) environment variable, if set.
     /// - Local credentials for Rerun DB
     ///
     /// Failing that, no token will be used.
@@ -919,21 +925,38 @@ impl serde::Serialize for SerializedCredentials {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn get_token_from_env() -> Option<Jwt> {
-    std::env::var("REDAP_TOKEN")
-        .map_err(|err| match err {
-            std::env::VarError::NotPresent => {}
-            std::env::VarError::NotUnicode(..) => {
-                re_log::warn_once!("REDAP_TOKEN env var is malformed: {err}");
-            }
-        })
-        .and_then(|t| {
-            re_auth::Jwt::try_from(t).map_err(|err| {
-                re_log::warn_once!(
-                    "REDAP_TOKEN env var is present, but the token is invalid: {err}"
-                );
-            })
+    let (name, value) = token_env_var(|name| std::env::var_os(name))?;
+    re_auth::Jwt::try_from(value)
+        .map_err(|err| {
+            re_log::warn_once!("{name} env var is present, but the token is invalid: {err}");
         })
         .ok()
+}
+
+/// The name and value of the first non-empty token env var, preferring [`TOKEN_ENV_VAR`].
+#[cfg(not(target_arch = "wasm32"))]
+fn token_env_var(
+    get: impl Fn(&str) -> Option<std::ffi::OsString>,
+) -> Option<(&'static str, String)> {
+    let non_empty = |name: &str| {
+        let value = get(name).filter(|value| !value.is_empty())?;
+        let value = value.into_string();
+        if value.is_err() {
+            re_log::warn_once!("{name} env var is not valid UTF-8");
+        }
+        value.ok()
+    };
+
+    let legacy = non_empty(LEGACY_TOKEN_ENV_VAR);
+    let Some(token) = non_empty(TOKEN_ENV_VAR) else {
+        return legacy.map(|token| (LEGACY_TOKEN_ENV_VAR, token));
+    };
+    if legacy.is_some_and(|legacy| legacy != token) {
+        re_log::warn_once!(
+            "Both {TOKEN_ENV_VAR} and {LEGACY_TOKEN_ENV_VAR} are set; using {TOKEN_ENV_VAR}"
+        );
+    }
+    Some((TOKEN_ENV_VAR, token))
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -943,8 +966,49 @@ fn get_token_from_env() -> Option<Jwt> {
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
-    use super::{ConnectionRegistry, Credentials};
+    use super::{
+        ConnectionRegistry, Credentials, LEGACY_TOKEN_ENV_VAR, TOKEN_ENV_VAR, token_env_var,
+    };
     use crate::ApiErrorKind;
+
+    fn env(vars: &[(&str, &str)]) -> impl Fn(&str) -> Option<std::ffi::OsString> {
+        let vars: Vec<(String, String)> = vars
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+            .collect();
+        move |name| {
+            vars.iter()
+                .find(|(var, _)| var == name)
+                .map(|(_, value)| value.into())
+        }
+    }
+
+    #[test]
+    fn token_env_var_prefers_the_new_name() {
+        let get = env(&[(TOKEN_ENV_VAR, "new"), (LEGACY_TOKEN_ENV_VAR, "old")]);
+        assert_eq!(token_env_var(get), Some((TOKEN_ENV_VAR, "new".to_owned())));
+    }
+
+    #[test]
+    fn token_env_var_falls_back_to_the_legacy_name() {
+        let get = env(&[(LEGACY_TOKEN_ENV_VAR, "old")]);
+        assert_eq!(
+            token_env_var(get),
+            Some((LEGACY_TOKEN_ENV_VAR, "old".to_owned()))
+        );
+
+        let get = env(&[(TOKEN_ENV_VAR, ""), (LEGACY_TOKEN_ENV_VAR, "old")]);
+        assert_eq!(
+            token_env_var(get),
+            Some((LEGACY_TOKEN_ENV_VAR, "old".to_owned()))
+        );
+    }
+
+    #[test]
+    fn token_env_var_ignores_empty_values() {
+        assert_eq!(token_env_var(env(&[])), None);
+        assert_eq!(token_env_var(env(&[(TOKEN_ENV_VAR, "")])), None);
+    }
 
     #[tokio::test(flavor = "multi_thread")]
     async fn connection_errors_take_precedence_over_credentials_errors() {

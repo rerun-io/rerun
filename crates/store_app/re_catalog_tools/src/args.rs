@@ -104,7 +104,7 @@ impl ListSegmentsArgs {
 
     /// The most segment ids `list_segments` returns in one page.
     ///
-    /// About 40 kB of ids: enough to scan a dataset in a few calls without flooding the agent's
+    /// About 40 KiB of ids: enough to scan a dataset in a few calls without flooding the agent's
     /// context in one.
     pub const MAX_SEGMENT_PAGE: usize = 1000;
 

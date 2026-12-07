@@ -192,7 +192,39 @@ The two are interoperable:
 - **Chunk processing → logging:** `rerun.send_chunks(chunks, recording=...)` feeds chunks into an active `RecordingStream` (useful for streaming to a viewer, for example).
 - **Building chunks by hand:** `Chunk.from_columns` mirrors `rr.send_columns` and accepts the same `rr.<Archetype>.columns(...)` helpers, so any data that can be logged with `rr.send_columns` can also be packaged as a `Chunk` and injected into a processing pipeline.
   Likewise, `Chunk.from_record_batch` (for a single `RecordBatch`) and `Chunk.from_dataframe` (a multi-batch `Table`, `RecordBatchReader`, or `datafusion.DataFrame`) mirror `rr.send_record_batch` and `rr.send_dataframe`.
-  See [Chunks](../data-model/chunks.md) for details.
+  See [Build chunks by hand](#build-chunks-by-hand).
+
+## Build chunks by hand
+
+Chunks usually come from a reader, but you can also build a [`Chunk`](../data-model/chunks.md) yourself, then inspect it, transform it, or send it to a recording stream with [`send_chunks`](../log/send-data.md#send-chunks).
+
+From time and component columns, with `Chunk.from_columns`:
+
+snippet: concepts/build_chunk
+
+From an existing Arrow [`RecordBatch`](https://arrow.apache.org/docs/python/generated/pyarrow.RecordBatch.html), with `Chunk.from_record_batch`:
+
+snippet: concepts/build_chunk_from_record_batch[body]
+
+From a full PyArrow [`Table`](https://arrow.apache.org/docs/python/generated/pyarrow.Table.html), a [`RecordBatchReader`](https://arrow.apache.org/docs/python/generated/pyarrow.RecordBatchReader.html), or any Arrow C stream object such as a `datafusion.DataFrame`, with `Chunk.from_dataframe`.
+The table can hold any number of entities, and its columns are mapped to timelines and components through the `rerun:*` [metadata of a chunk](../data-model/chunks.md#how-a-chunk-maps-to-arrow).
+Here is a hand-crafted table with one `Points3D` entity:
+
+snippet: concepts/send_dataframe[build_table]
+
+`Chunk.from_dataframe` reads that metadata and yields one chunk per entity path:
+
+snippet: concepts/send_dataframe[from_dataframe]
+
+Writing this metadata by hand is inconvenient.
+It is meant to come from [dataframe queries](../process/dataframe-queries.md), which return dataframes that already carry the metadata of the data they were queried from.
+[`rr.send_dataframe`](../log/send-data.md#send-dataframes-to-a-recording) builds the same chunks and sends them to the active recording stream in one call.
+
+Reference:
+* [🐍 Python `Chunk`](https://ref.rerun.io/docs/python/stable/chunk#rerun.chunk.Chunk)
+* [🐍 Python `Chunk.from_columns`](https://ref.rerun.io/docs/python/stable/chunk#rerun.chunk.Chunk.from_columns)
+* [🐍 Python `Chunk.from_record_batch`](https://ref.rerun.io/docs/python/stable/chunk#rerun.chunk.Chunk.from_record_batch)
+* [🐍 Python `Chunk.from_dataframe`](https://ref.rerun.io/docs/python/stable/chunk#rerun.chunk.Chunk.from_dataframe)
 
 
 ## See also

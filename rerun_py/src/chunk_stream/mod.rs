@@ -30,6 +30,7 @@ mod optimized_stream;
 mod parquet_reader;
 mod py_stream;
 pub mod rrd_reader;
+mod rrd_writer;
 pub mod stream;
 mod summary;
 
@@ -38,7 +39,10 @@ use std::sync::Arc;
 use pyo3::types::{PyModule, PyModuleMethods as _};
 use pyo3::{Bound, PyResult, wrap_pyfunction};
 
+pub use engine::PyIteratorSource;
+pub use optimized_stream::optimize_via_temp_file;
 pub use py_stream::PyLazyChunkStreamInternal;
+pub use rrd_writer::{store_info, write_rrd};
 
 /// Register chunk pipeline classes into the module.
 pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {

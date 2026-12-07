@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 from uuid import uuid4
 
@@ -13,11 +14,9 @@ from rerun.catalog import AlreadyExistsError
 from rerun_bindings import _get_write_access_grant  # noqa: TID251
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from rerun.catalog import CatalogClient
 
-    from .conftest import EntryFactory
+    from .conftest import EntryFactory, StorageRoles
 
 
 @pytest.fixture
@@ -33,45 +32,51 @@ def recording_file(tmp_path: Path) -> tuple[Path, str]:
 
 
 @pytest.mark.requires_write_access_grants
+@pytest.mark.min_rerun_db_version("0.21.0")
 def test_named_storage_location(
-    request: pytest.FixtureRequest, entry_factory: EntryFactory, recording_file: tuple[Path, str]
+    entry_factory: EntryFactory, recording_file: tuple[Path, str], storage_roles: StorageRoles
 ) -> None:
-    local = not request.config.getoption("--redap-url")
-    alias = "archive" if local else request.config.getoption("--write-storage-location")
-    if not alias:
-        pytest.skip("requires a writable non-default --write-storage-location")
+    """Staging and writes honor a named location, stay out of the upload location, and are refused by read-only locations."""
+    scratch = storage_roles.scratch
+    alias = scratch.alias
 
     client = entry_factory.client
-    default = client.get_storage_locations().default_alias
-    assert default != alias
     path, recording_id = recording_file
     key = f"staging/{uuid4().hex}/staged.rrd"
     uri, confirmed = client.stage(path, key=key, storage_location=alias)
     assert confirmed == alias
+    with pytest.raises(PermissionError, match="read-only"):
+        client.stage(path, key=key, storage_location=storage_roles.archive.alias)
     staged = entry_factory.create_dataset("staged")
     with pytest.raises(ValueError, match="outside"):
-        staged.register([uri], storage_location=default).wait(timeout_secs=30)
+        staged.register([uri], storage_location=storage_roles.upload.alias).wait(timeout_secs=30)
     assert staged.register([uri], storage_location=alias).wait(timeout_secs=30).segment_ids == [recording_id]
 
     dataset = entry_factory.create_dataset("written")
     prefix = f"writes/{uuid4().hex}"
-    result = dataset.write_segments(path.read_bytes(), storage_prefix=prefix, storage_location=alias).wait(
-        timeout_secs=30
-    )
+    result = dataset.write_segments(
+        path.read_bytes(), storage_prefix=prefix, storage_location=alias, optimize=False
+    ).wait(timeout_secs=30)
     assert result.segment_ids == [recording_id]
     assert result.storage_location == alias
     splits = dataset.segment_table().select("property:episode:split").to_arrow_table().column(0)
     assert splits.to_pylist() == [["train"]]
-    if local:
-        storage = request.getfixturevalue("local_storage")
-        assert uri == (storage[alias] / key).as_uri()
-        (written,) = (storage[alias] / prefix).glob("*.rrd")
+    if scratch.region == "local":
+        scratch_dir = Path(scratch.bucket_name)
+        assert uri == (scratch_dir / key).as_uri()
+        (written,) = (scratch_dir / prefix).glob("*.rrd")
         assert result.storage_url == written.as_uri()
         assert written.read_bytes() == path.read_bytes()
-        assert not (storage[default] / prefix).exists()
+        assert not (Path(storage_roles.upload.bucket_name) / prefix).exists()
 
-    default_result = entry_factory.create_dataset("default-write").write_segments(path).wait(timeout_secs=30)
-    assert default_result.storage_location == default
+    dataset = entry_factory.create_dataset("default-write")
+    locations = client.get_storage_locations()
+    default = next(location for location in locations.locations if location.alias == locations.default_alias)
+    if default.read_only:
+        with pytest.raises(PermissionError, match="read-only"):
+            dataset.write_segments(path).wait(timeout_secs=30)
+    else:
+        assert dataset.write_segments(path).wait(timeout_secs=30).storage_location == default.alias
 
 
 @pytest.mark.requires_write_access_grants

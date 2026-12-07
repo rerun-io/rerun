@@ -1,11 +1,12 @@
 ---
 title: Generate segment URLs in dataframes
-order: 1100
+order: 1400
 description: Generate clickable URLs that open segments in the Viewer
 ---
 
 The [`segment_url`](https://ref.rerun.io/docs/python/stable/utilities_datafusion/#rerun.utilities.datafusion.segment_url) DataFusion utility can be used to generate Rerun URLs that are clickable within the viewer.
 The generated URLs can optionally seek to a timestamp, select a time range, or select an entity path.
+For a single URL outside a dataframe, use [`dataset.segment_url()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.segment_url).
 
 > [!NOTE]
 > The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/overview.md#run-the-examples-on-rerun-db)).

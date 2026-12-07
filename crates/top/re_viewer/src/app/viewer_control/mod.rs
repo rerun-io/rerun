@@ -4,6 +4,7 @@
 //!
 //! That file lists every place an operation has to be added.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::task::Poll;
@@ -1927,6 +1928,24 @@ impl AppCore {
             })
             .collect()
     }
+
+    pub(super) fn cursor_for_request(
+        &self,
+        hub: &StoreHub,
+        db: &re_entity_db::EntityDb,
+    ) -> Cow<'_, TimeControl> {
+        if hub.usage(db.store_id()).was_preview()
+            && let Some(preview) = self
+                .view_states
+                .preview_state
+                .as_ref()
+                .and_then(|state| state.active_preview(db.store_id()))
+        {
+            Cow::Borrowed(&preview.time_control)
+        } else {
+            self.recording_time_control(hub, db)
+        }
+    }
 }
 
 fn parse_time_cursor_request(
@@ -2317,6 +2336,55 @@ fn check_column_names(
         }
     }
     Ok(())
+}
+
+#[cfg(all(test, feature = "testing"))]
+mod test_recording {
+    use re_chunk::{Chunk, RowId, TimePoint, Timeline};
+
+    use super::*;
+
+    /// A loaded recording with data at frames 0 and 10.
+    pub fn recording(store_hub: &mut StoreHub) -> StoreId {
+        let store_id = StoreId::random(StoreKind::Recording, "test_app");
+        let db = store_hub.entity_db_entry(&store_id);
+        for frame in [0, 10] {
+            let chunk = Chunk::builder("points")
+                .with_archetype(
+                    RowId::new(),
+                    TimePoint::STATIC
+                        .with(Timeline::log_tick(), frame)
+                        .with(Timeline::new_sequence("frame"), frame),
+                    &re_sdk_types::archetypes::Points3D::new([(0.0, 0.0, 0.0)]),
+                )
+                .build()
+                .expect("a valid chunk");
+            db.add_chunk(&Arc::new(chunk)).expect("a valid chunk");
+        }
+        store_id
+    }
+
+    pub fn set_blueprint_timeline(store_hub: &mut StoreHub, id: &StoreId, name: &str) {
+        use re_sdk_types::blueprint::archetypes::TimePanelBlueprint;
+
+        let blueprint = store_hub
+            .active_blueprint_id_for_app(id.application_id())
+            .expect("the test recording has an active blueprint")
+            .clone();
+        let chunk = Chunk::builder(re_viewer_context::time_panel_blueprint_entity_path())
+            .with_archetype(
+                RowId::new(),
+                TimePoint::STATIC,
+                &TimePanelBlueprint::new().with_timeline(name),
+            )
+            .build()
+            .expect("the time panel blueprint chunk is valid");
+        store_hub
+            .entity_db_mut(&blueprint)
+            .expect("the active blueprint is loaded")
+            .add_chunk(&Arc::new(chunk))
+            .expect("the blueprint accepts the time panel chunk");
+    }
 }
 
 #[cfg(test)]
@@ -2926,31 +2994,13 @@ mod tests {
 
     #[cfg(feature = "testing")]
     mod set_time_cursor {
-        use re_chunk::{Chunk, RowId, TimePoint, Timeline};
+        use re_chunk::Timeline;
         use re_protos::viewer_control::v1alpha1::viewer_control_response::Kind as ResponseKind;
+
+        use super::super::test_recording::{recording, set_blueprint_timeline};
 
         use super::locations::{error_code, serve};
         use super::*;
-
-        /// A loaded recording with data at frames 0 and 10.
-        fn recording(store_hub: &mut StoreHub) -> StoreId {
-            let store_id = StoreId::random(StoreKind::Recording, "test_app");
-            let db = store_hub.entity_db_entry(&store_id);
-            for frame in [0, 10] {
-                let chunk = Chunk::builder("points")
-                    .with_archetype(
-                        RowId::new(),
-                        TimePoint::STATIC
-                            .with(Timeline::log_tick(), frame)
-                            .with(Timeline::new_sequence("frame"), frame),
-                        &re_sdk_types::archetypes::Points3D::new([(0.0, 0.0, 0.0)]),
-                    )
-                    .build()
-                    .expect("a valid chunk");
-                db.add_chunk(&Arc::new(chunk)).expect("a valid chunk");
-            }
-            store_id
-        }
 
         fn set_time_cursor(
             store_id: &StoreId,
@@ -3106,6 +3156,46 @@ mod tests {
                     Some(TimeReal::from(time))
                 );
             }
+        }
+
+        #[tokio::test]
+        async fn undisplayed_recording_has_a_selected_timeline_but_no_time_cursor() {
+            let mut harness = crate::viewer_test_utils::viewer_harness(&Default::default());
+            let ctx = harness.ctx.clone();
+            let crate::App {
+                store_hub,
+                core: app,
+            } = harness.state_mut();
+            let id = recording(store_hub);
+            let route = Route::LocalRecording {
+                recording_id: id.clone(),
+            };
+            store_hub.ensure_active_blueprint_for_route(&route);
+
+            for selected in [None, Some("not_loaded"), Some("log_tick")] {
+                if let Some(name) = selected {
+                    set_blueprint_timeline(store_hub, &id, name);
+                }
+
+                let name = selected.unwrap_or("frame");
+                let answer = serve(app, store_hub, &ctx, set_time_cursor(&id, None, None));
+                app.run_pending_system_commands(store_hub, &ctx);
+                let cursor = response(&answer);
+                assert_eq!(cursor.timeline.unwrap().name, name);
+                assert_eq!(cursor.time, None);
+                assert_eq!(
+                    cursor.time_type == ProtoTimeType::Unspecified as i32,
+                    name == "not_loaded"
+                );
+            }
+
+            let snapshot = app
+                .route_time_snapshot(store_hub, &route)
+                .expect("the route has a loaded recording");
+            assert_eq!(snapshot.timeline_name().as_str(), "log_tick");
+            assert_eq!(snapshot.time(), None);
+
+            assert!(app.stores.time_control(&id).is_none());
         }
 
         #[tokio::test]

@@ -21,9 +21,9 @@ examples = [
   "droid_semantic_search",
   "annotation_gradio",
   "rerun_export",
-  "lerobot",
   "abc_dit_dataloader",
   "mujoco_policy_eval",
+  "robocap",
 ]
 
 # These are examples that we explicitly exclude from our website. You can check that all examples are either included

@@ -901,7 +901,7 @@ fn entity_selection_ui(
         let store_id = ctx.store_id();
         view_states.ensure_state_exists(store_id, *view_id, class);
         let view_state = view_states
-            .get(store_id, *view_id)
+            .get(store_id, *view_id, class)
             .expect("State got created just now"); // Convince borrow checker we're not mutating `view_states` anymore.
         let view_ctx = view.bundle_context_with_state(ctx, view_state);
 

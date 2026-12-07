@@ -2327,6 +2327,7 @@ pub struct SetTimeCursorRequest {
     pub store_id: ::core::option::Option<::prost::alloc::string::String>,
     /// Timeline to seek on. If omitted, the active timeline is used.
     /// You can seek on a named timeline before its data arrives.
+    /// Before playback starts, use the blueprint timeline selection or the viewer's automatic selection.
     #[prost(message, optional, tag = "2")]
     pub timeline: ::core::option::Option<super::super::common::v1alpha1::Timeline>,
     /// Time value to seek to: a sequence index for sequence timelines, or nanoseconds for
@@ -2349,7 +2350,7 @@ impl ::prost::Name for SetTimeCursorRequest {
         "/rerun.viewer_control.v1alpha1.SetTimeCursorRequest".into()
     }
 }
-/// Response for `SetTimeCursor`, echoing back what the request resolved to.
+/// Cursor state after this request. Omitted recording and timeline selectors resolve after preceding queued commands.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SetTimeCursorResponse {
     /// The store whose cursor was read or changed,

@@ -255,7 +255,7 @@ than object storage wants.
 ### The optimize pass is cheap on GOP-chunked input
 
 Running optimize over the reader's output is not redundant work worth avoiding.
-On an 89 MB / 1800-frame / 60-GOP H.264 file:
+On an 85 MiB / 1800-frame / 60-GOP H.264 file:
 
 |                               | `collect()` | `collect(optimize=OBJECT_STORE)` | delta               |
 | ----------------------------- | ----------- | -------------------------------- | ------------------- |
@@ -273,7 +273,7 @@ Neither half of the pass is expensive on GOP-aligned input:
   `taken(0..n)`, and `re_arrow_util::take_array` returns the array **uncopied**
   when the indices are consecutive from zero over the whole array. One chunk per
   GOP means that is always the case, so the multi-MB sample buffers are never
-  duplicated — hence 89 MB "rebuilt" in 5 ms.
+  duplicated — hence 85 MiB "rebuilt" in 5 ms.
 
 That fast path is exactly what `chunk_by_gop=False` gives up: each GOP then spans
 30 source chunks, so `chunk_from_gop` has to `concat_and_sort` them and the sample

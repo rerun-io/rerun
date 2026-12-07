@@ -53,6 +53,25 @@ Set the visualizer input in a recording blueprint to point to another component:
 snippet: howto/component_mapping[source_mapping]
 
 
+## Combine components
+
+A mapping can combine several source components into one visualizer input.
+For example, combine separate `x` and `y` components into `Points2D` positions:
+
+snippet: howto/combined_component_mapping[combined_mapping]
+
+The target must have a fixed-size list datatype with one element for each source.
+Each source must be a component or a table column, and the sources must have the same number of instances in each row.
+If a source's selector finds no value in a row, the result is null for that row.
+This can happen with an optional selector.
+The source components must also have identical row IDs, or all be static.
+Log the source components together to give them the same row ID.
+If a source component is null or missing in a row, it has no corresponding row to combine, and combining fails.
+Table columns are static and cannot be combined with temporal components.
+
+The selection panel shows a combined mapping as "Combined" and lists its sources on hover.
+It cannot create a combined mapping, and picking a single source there replaces it.
+
 ## Example: two point cloud colorings
 
 You can find the full example here:
@@ -94,7 +113,7 @@ You can inspect this in the viewer by selecting the entity in the streams panel:
 #### Configuring component mappings in blueprint
 
 To make a visualizer read from an arbitrary source, we need to explicitly set the **component mapping** for a visualizer.
-The mapping specifies a *target* (the component the visualizer expects) and a *source* (the component to actually read from).
+The mapping specifies a *target* (the component the visualizer expects) and one or more *sources* (the components to read from).
 Everything that isn't explicitly mapped keeps its default behavior.
 
 snippet: howto/dual_color_point_cloud[blueprint]
@@ -136,6 +155,19 @@ Here is how to create a nested `StructArray`:
 
 snippet: howto/component_mapping[nested_struct]
 
+The example logs it with `DynamicArchetype`, next to a custom scalar, to an entity named `/plot`:
+
+snippet: howto/component_mapping[custom_data]
+
+This is how its components appear in the Viewer:
+
+<picture style="zoom: 0.5">
+  <img src="https://static.rerun.io/component-mapping-data-overview/e42dc535b06c41e193b7b29f2e88aadd6506cafc/full.png" alt="Data overview for the /plot entity showing scalar, custom, and nested components">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/component-mapping-data-overview/e42dc535b06c41e193b7b29f2e88aadd6506cafc/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/component-mapping-data-overview/e42dc535b06c41e193b7b29f2e88aadd6506cafc/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/component-mapping-data-overview/e42dc535b06c41e193b7b29f2e88aadd6506cafc/1024w.png">
+</picture>
+
 The following remaps the `Scalars:scalars` input to read from `custom:my_nested_scalar` and selects the `values` field:
 
 snippet: howto/component_mapping[selector_mapping]
@@ -149,7 +181,7 @@ snippet: howto/component_mapping[selector_mapping]
 
 ## Lens or remapping?
 
-A component mapping selects an existing component on the same entity, or a nested field, when one visualizer reads data in one view.
+A component mapping selects or combines existing components on the same entity, or nested fields, when one visualizer reads data in one view.
 It is stored in the recording blueprint and does not change the recording.
 Change the mapping to change that view without affecting other views or queries.
 
@@ -163,8 +195,8 @@ Both features use selectors to address fields.
 | When | When a view reads data | When chunks are processed |
 | Where | Recording blueprint or Viewer | SDK, importer, or chunk stream |
 | Effect | Changes what one visualizer reads | Transforms data for downstream consumers |
-| Scope | A component on the same entity or a nested field | Can create or move data across entities and timelines |
-| Computation | Select a field or cast a compatible type | Compute and transform values |
+| Scope | Components on the same entity or nested fields | Can create or move data across entities and timelines |
+| Computation | Select, combine, or cast compatible values | Compute and transform values |
 
 
 If the value already exists and only one view needs it, remap it.

@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Sequence
     from pathlib import Path
 
-    from rerun.catalog import DatasetEntry, VersionInfo
+    from rerun.catalog import DatasetEntry, StorageLocation, VersionInfo
     from syrupy import SnapshotAssertion
 
 # Marker expressions for test profiles. Each profile defines a `-m`-style expression
@@ -68,16 +68,9 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         "Choices: 'local' (default), 'dpf-docker' (skip local_only), "
         "'dpf-stack' (skip local_only), 'all' (skip nothing).",
     )
-    # TODO(RR-6353): Remove --storage-location-fixture when CustomProviders is deprecated.
     parser.addoption(
-        "--storage-location-fixture",
-        action="store_true",
-        default=False,
-        help="Test discovery against the services/e2e-tests/storage-keychain fixture mounted on the Rerun DB server.",
-    )
-    parser.addoption(
-        "--write-storage-location",
-        help="Writable non-default alias for named-location tests on an external server.",
+        "--storage-stack-id",
+        help="Check that the server reports the storage locations stack-ctl provisions for this stack id.",
     )
     parser.addoption(
         "--cloud",
@@ -108,7 +101,7 @@ def pytest_configure(config: pytest.Config) -> None:
 
     config.addinivalue_line(
         "markers",
-        "hub_only: skip when running against Rerun DB Local (the 'local' profile)",
+        "hosted_only: skip when running against Rerun DB Local (the 'local' profile)",
     )
 
     config.addinivalue_line(
@@ -119,7 +112,7 @@ def pytest_configure(config: pytest.Config) -> None:
 
     config.addinivalue_line(
         "markers",
-        "min_hub_version(version): skip when running against a Rerun DB older than `version`. "
+        "min_rerun_db_version(version): skip when running against a Rerun DB older than `version`. "
         "Ignored under the 'local' profile (Rerun DB Local is versioned on a different scheme).",
     )
 
@@ -148,10 +141,10 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
                 item.add_marker(skip_marker)
 
     if profile_name == "local":
-        skip_hub_only = pytest.mark.skip(reason="Rerun DB-only test skipped against Rerun DB Local")
+        skip_hosted_only = pytest.mark.skip(reason="Hosted-only test skipped against Rerun DB Local")
         for item in items:
-            if "hub_only" in item.keywords:
-                item.add_marker(skip_hub_only)
+            if "hosted_only" in item.keywords:
+                item.add_marker(skip_hosted_only)
 
     if profile_name == "dpf-docker":
         skip_uploads = pytest.mark.skip(reason="write access grants are not configured in Docker")
@@ -222,13 +215,6 @@ def readonly_table_uri(resource_prefix: str) -> str:
 
 
 @pytest.fixture(scope="session")
-def local_storage() -> Generator[dict[str, Path], None, None]:
-    with TemporaryDirectory() as storage:
-        root = pathlib.Path(storage).resolve()
-        yield {"default": root / "my inbox", "archive": root / "archive"}
-
-
-@pytest.fixture(scope="session")
 def catalog_client(request: pytest.FixtureRequest) -> Generator[CatalogClient, None, None]:
     """
     Return a `CatalogClient` instance connected to a test server.
@@ -252,8 +238,15 @@ def catalog_client(request: pytest.FixtureRequest) -> Generator[CatalogClient, N
         yield client
         # No cleanup needed for external server
     else:
-        with Server(host="127.0.0.1", storage=request.getfixturevalue("local_storage")) as server:
-            yield server.client()
+        with TemporaryDirectory() as storage:
+            root = pathlib.Path(storage).resolve()
+            (root / "archive").mkdir()
+            with Server(
+                host="127.0.0.1",
+                storage={"default": root / "default", "upload": root / "my inbox", "scratch": root / "scratch"},
+                read_only_storage={"archive": root / "archive"},
+            ) as server:
+                yield server.client()
 
 
 def _major_minor_patch(version: str) -> tuple[int, int, int]:
@@ -263,7 +256,7 @@ def _major_minor_patch(version: str) -> tuple[int, int, int]:
     Deployed servers report a bare semver or a commit hash (whatever the deployment sets as
     `EXPOSED_VERSION` — see `re_build_info::exposed_version`). Legacy servers built before the
     version was runtime-injected report a `build:0.16.0-alpha.1[ branch:… hash:…]` string, which
-    this parses too — the oldest-supported-hub CI leg still runs such servers.
+    this parses too — the oldest-supported Rerun DB CI leg still runs such servers.
 
     Raises `ValueError` if there is no version to find. Use `_server_major_minor_patch` for
     server-reported strings, which have unparsable forms.
@@ -280,13 +273,40 @@ def _server_major_minor_patch(version: str) -> tuple[int, int, int] | None:
 
     A server built from a pull request reports a bare commit hash, and a server whose deployment
     never set `EXPOSED_VERSION` reports the `exposed-version-unset` sentinel; in both cases the
-    version is genuinely unknown. That is not the same as a parse failure on a `min_hub_version`
+    version is genuinely unknown. That is not the same as a parse failure on a `min_rerun_db_version`
     argument, which is a typo in the marker and should still raise.
     """
     try:
         return _major_minor_patch(version)
     except ValueError:
         return None
+
+
+@dataclasses.dataclass(frozen=True)
+class StorageRoles:
+    """Test servers may prefix alias names, but each role has a fixed suffix."""
+
+    upload: StorageLocation
+    scratch: StorageLocation
+    archive: StorageLocation
+
+
+@pytest.fixture(scope="session")
+def storage_roles(catalog_client: CatalogClient) -> StorageRoles:
+    """Skips when the server has no storage locations configured, as Rerun DB without a keychain reports."""
+    try:
+        locations = catalog_client.get_storage_locations()
+    except RuntimeError as err:
+        if "not configured" in str(err):
+            pytest.skip(f"server has no storage locations: {err}")
+        raise
+
+    def by_suffix(suffix: str) -> StorageLocation:
+        matches = [location for location in locations.locations if location.alias.endswith(suffix)]
+        assert len(matches) == 1, f"Expected one alias ending in {suffix!r}, found {[loc.alias for loc in matches]}"
+        return matches[0]
+
+    return StorageRoles(upload=by_suffix("upload"), scratch=by_suffix("scratch"), archive=by_suffix("archive"))
 
 
 @pytest.fixture(scope="session")
@@ -298,17 +318,17 @@ def server_version_info(catalog_client: CatalogClient) -> VersionInfo:
 @pytest.fixture(autouse=True)
 def _server_compat_gate(request: pytest.FixtureRequest) -> None:
     """
-    Skip tests whose server-side requirements (features, hub version) aren't met.
+    Skip tests whose server-side requirements (features, Rerun DB version) aren't met.
 
-    This is what makes the suite runnable against older servers (e.g. the oldest-supported-hub
+    This is what makes the suite runnable against older servers (e.g. the oldest-supported Rerun DB
     compatibility leg in CI): tests exercising newer server behavior declare it via
     `@pytest.mark.requires_server_feature(…)` (preferred, mirrors the Rust client's
-    `supports_feature` contract) or `@pytest.mark.min_hub_version(…)` (for behavior changes
+    `supports_feature` contract) or `@pytest.mark.min_rerun_db_version(…)` (for behavior changes
     without a feature flag). Servers that predate feature advertising return an empty feature
     list, so `requires_server_feature` degrades to a skip against them.
     """
     feature_marker = request.node.get_closest_marker("requires_server_feature")
-    version_marker = request.node.get_closest_marker("min_hub_version")
+    version_marker = request.node.get_closest_marker("min_rerun_db_version")
     if feature_marker is None and version_marker is None:
         return
 
@@ -326,7 +346,7 @@ def _server_compat_gate(request: pytest.FixtureRequest) -> None:
         min_version = version_marker.args[0]
         server_version = _server_major_minor_patch(info.version)
         if server_version is not None and server_version < _major_minor_patch(min_version):
-            pytest.skip(f"hub version {info.version} < required {min_version}")
+            pytest.skip(f"Rerun DB version {info.version} < required {min_version}")
 
 
 class EntryFactory:

@@ -10,5 +10,5 @@ Credentials come from [Application Default Credentials](https://cloud.google.com
 
 ```bash
 gcloud auth application-default login
-REDAP_TOKEN=… python query_gcs_auth.py --url rerun+https://… --dataset my_dataset
+RERUN_DB_TOKEN=… python query_gcs_auth.py --url rerun+https://… --dataset my_dataset
 ```

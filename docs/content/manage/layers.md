@@ -10,7 +10,7 @@ Together, layers form one logical segment.
 > [!NOTE]
 > The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
 
-See [Recordings on a Rerun DB server](../data-model/recordings.md#recordings-on-a-rerun-db-server) for how segments and layers relate to recordings.
+See [Recordings on Rerun DB](../data-model/recordings.md#recordings-on-rerun-db) for how segments and layers relate to recordings.
 
 ## Why use layers?
 
@@ -107,7 +107,7 @@ Output:
 └───────────────────────────────────────┴────────────────────────┘
 ```
 
-For another example of computing derived data, see the [Query video streams](../process/query_videos.md) page.
+For another example of computing derived data, see the [Query images and video](../process/query_videos.md#adding-keyframe-information-as-a-layer) page.
 
 ## Adding properties to segments using layers
 

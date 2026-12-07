@@ -302,11 +302,13 @@ pub async fn register_and_scan_simple_dataset_with_properties_out_of_order(
         .try_get_column_as::<ListArray>("property:text_log:TextLog:text")
         .unwrap();
 
-    assert!(registration_time_col[0] < registration_time_col[1]);
+    // The manifest has no row order.
+    assert_ne!(registration_time_col[0], registration_time_col[1]);
+    let registered_first = usize::from(registration_time_col[1] < registration_time_col[0]);
 
     assert_eq!(
         prop_col
-            .value(0)
+            .value(registered_first)
             .try_downcast_array_ref::<StringArray>()
             .unwrap()
             .value(0),

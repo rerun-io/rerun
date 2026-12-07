@@ -19,8 +19,9 @@ use re_ui::menu::menu_style;
 use re_ui::{ComboItem, UiExt as _, UiLayout, list_item};
 use re_viewer_context::BlueprintContext as _;
 use re_viewer_context::{
-    DataResult, ViewContext, ViewSystemIdentifier, ViewerReportSeverity, VisualizableReason,
-    VisualizerComponentSource, VisualizerInstruction, VisualizerQueryInfo, VisualizerSystem,
+    DataResult, SourceComponent, ViewContext, ViewSystemIdentifier, ViewerReportSeverity,
+    VisualizableReason, VisualizerComponentSource, VisualizerInstruction, VisualizerQueryInfo,
+    VisualizerSystem,
 };
 
 use crate::{ComponentMappingError, latest_at_with_blueprint_resolved_data};
@@ -257,7 +258,14 @@ pub fn source_selector_ui(
                             current_selection_error.as_deref(),
                         );
                     });
-                response.response.widget_info(|| {
+                let response = if mapping_ctx.is_combined() {
+                    response
+                        .response
+                        .on_hover_text(combined_hover_text(mapping_ctx.source))
+                } else {
+                    response.response
+                };
+                response.widget_info(|| {
                     egui::WidgetInfo::labeled(
                         egui::Role::ComboBox,
                         ui.is_enabled(),
@@ -294,11 +302,9 @@ impl<'a> SourceMappingContext<'a> {
         self.target_component_descr.component
     }
 
-    /// True if the blueprint maps the target from several sources.
+    /// True if the target is mapped from several sources.
     fn is_combined(&self) -> bool {
-        self.instruction
-            .combined_mapping(self.target_component())
-            .is_some()
+        self.source.source_count() > 1
     }
 
     /// The selected source in the combo box, or `None` if the mapping combines several sources.
@@ -307,18 +313,27 @@ impl<'a> SourceMappingContext<'a> {
     }
 }
 
+/// Describes the sources of a mapping with several sources, in order.
+fn combined_hover_text(source: &VisualizerComponentSource) -> String {
+    format!("Combines {}.", source.summary())
+}
+
 /// The selected combo box item for a mapping with several sources.
 ///
 /// Clicking it keeps the mapping as it is.
-fn combined_item_ui(ui: &mut egui::Ui, current_selection_error: Option<&str>) {
+fn combined_item_ui(
+    ui: &mut egui::Ui,
+    mapping_ctx: &SourceMappingContext<'_>,
+    current_selection_error: Option<&str>,
+) {
     let item = ComboItem::new("Combined")
         .selected(true)
         .error(current_selection_error.map(ToOwned::to_owned));
-    if ui
-        .add(item)
-        .on_hover_text("This mapping combines several sources. Pick a source to replace it.")
-        .clicked()
-    {
+    let mut hover_text = combined_hover_text(mapping_ctx.source);
+    if mapping_ctx.is_ui_editable {
+        hover_text.push_str(" Pick a source to replace them.");
+    }
+    if ui.add(item).on_hover_text(hover_text).clicked() {
         ui.close();
     }
 }
@@ -334,7 +349,7 @@ fn source_component_items_ui(
     let current = mapping_ctx.current();
 
     if current.is_none() {
-        combined_item_ui(ui, current_selection_error);
+        combined_item_ui(ui, mapping_ctx, current_selection_error);
     }
 
     if !mapping_ctx.is_ui_editable {
@@ -514,10 +529,11 @@ fn collect_source_component_options(
                 allowed_physical_types.contains(dt)
             }) {
                 Either::Left(Either::Right(selectors.into_iter().map(move |(sel, _)| {
-                    VisualizerComponentSource::SourceComponent {
-                        source_component,
+                    SourceComponent {
+                        component: source_component,
                         selector: sel.to_string(),
                     }
+                    .into()
                 })))
             } else {
                 Either::Right(std::iter::empty())
@@ -535,7 +551,8 @@ fn extract_recommended_source_options(
     // for the original design & rationale.
 
     let target_component = mapping_ctx.target_component();
-    let has_annotation_context = options.contains(&VisualizerComponentSource::AnnotationContext);
+    let annotation_context = VisualizerComponentSource::AnnotationContext;
+    let has_annotation_context = options.contains(&annotation_context);
 
     // Rule 1: Identity mapping is recommended.
     if options
@@ -544,7 +561,7 @@ fn extract_recommended_source_options(
     {
         let mut recommended = vec![VisualizerComponentSource::identity(target_component)];
         if has_annotation_context {
-            recommended.push(VisualizerComponentSource::AnnotationContext);
+            recommended.push(annotation_context);
         }
         return recommended;
     }
@@ -574,10 +591,8 @@ fn extract_recommended_source_options(
             .collect();
 
         if !recommended.is_empty() {
-            if has_annotation_context
-                && !recommended.contains(&VisualizerComponentSource::AnnotationContext)
-            {
-                recommended.push(VisualizerComponentSource::AnnotationContext);
+            if has_annotation_context && !recommended.contains(&annotation_context) {
+                recommended.push(annotation_context);
             }
             return recommended;
         }
@@ -585,13 +600,13 @@ fn extract_recommended_source_options(
 
     // Rule 3: Annotation context is recommended when it resolves a value.
     if has_annotation_context {
-        return vec![VisualizerComponentSource::AnnotationContext];
+        return vec![annotation_context];
     }
 
     // Rule 4: Default is recommended if present in the option list & non-empty.
-    if !mapping_ctx.raw_default.is_empty() && options.contains(&VisualizerComponentSource::Default)
-    {
-        return vec![VisualizerComponentSource::Default];
+    let default = VisualizerComponentSource::Default;
+    if !mapping_ctx.raw_default.is_empty() && options.contains(&default) {
+        return vec![default];
     }
 
     // Otherwise: nothing is recommended.

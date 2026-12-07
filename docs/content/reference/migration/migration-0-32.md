@@ -134,7 +134,7 @@ A custom entity path can be now also configured in the `UrdfTree` API in Python 
 
 ## MCAP metadata and statistics
 
-In MCAP to RRD conversion, metadata records, statistics, and recording info are now saved at dedicated [reserved entity paths](../../data-model/entity-path.md#reserved-paths) instead of RRD properties (`__properties`).
+In MCAP to RRD conversion, metadata records, statistics, and recording info are now saved at dedicated [reserved entity paths](../../data-model/entities.md#reserved-paths) instead of RRD properties (`__properties`).
 
 Metadata records are saved under `__mcap_metadata`, and MCAP statistics and recording info are saved under `__mcap_properties`.
 

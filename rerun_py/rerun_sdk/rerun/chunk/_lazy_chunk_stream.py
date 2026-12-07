@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Literal
 from rerun.catalog import ContentFilter
 from rerun_bindings import LazyChunkStreamInternal
 
-from ._chunk import Chunk
+from ._chunk import Chunk, _chunk_internals
 from ._lens import Lens
 
 if TYPE_CHECKING:
@@ -66,7 +66,7 @@ class LazyChunkStream:
         content:
             Entity path filter. Accepts a single expression, a list of expressions,
             or a `ContentFilter` object.
-            See [entity path filters](https://rerun.io/docs/data-model/entity-path#entity-path-filters) for the syntax.
+            See [entity path filters](https://rerun.io/docs/data-model/entities#entity-path-filters) for the syntax.
         has_timeline:
             Only keep chunks that have a column for this timeline.
         is_static:
@@ -105,7 +105,7 @@ class LazyChunkStream:
         content:
             Entity path filter. Accepts a single expression, a list of expressions,
             or a `ContentFilter` object.
-            See [entity path filters](https://rerun.io/docs/data-model/entity-path#entity-path-filters) for the syntax.
+            See [entity path filters](https://rerun.io/docs/data-model/entities#entity-path-filters) for the syntax.
         has_timeline:
             Only drop chunks that have a column for this timeline.
         is_static:
@@ -181,7 +181,7 @@ class LazyChunkStream:
             Optional entity path filter. When set, lenses are applied only to chunks
             whose entity path matches; non-matching chunks pass through unchanged
             regardless of `output_mode`.
-            See [entity path filters](https://rerun.io/docs/data-model/entity-path#entity-path-filters) for the syntax.
+            See [entity path filters](https://rerun.io/docs/data-model/entities#entity-path-filters) for the syntax.
 
         """
         if isinstance(lenses, Lens):
@@ -221,7 +221,7 @@ class LazyChunkStream:
         content:
             Entity path filter. Accepts a single expression, a list of expressions,
             or a `ContentFilter` object.
-            See [entity path filters](https://rerun.io/docs/data-model/entity-path#entity-path-filters) for the syntax.
+            See [entity path filters](https://rerun.io/docs/data-model/entities#entity-path-filters) for the syntax.
         has_timeline:
             Only match chunks that have a column for this timeline.
         is_static:
@@ -264,13 +264,17 @@ class LazyChunkStream:
         """
         Run the pipeline and write all chunks to an RRD file.
 
-        The caller must provide application_id and recording_id explicitly.
+        Parameters
+        ----------
+        path:
+            Destination RRD file.
+        application_id:
+            Application ID to store in the recording.
+        recording_id:
+            Recording ID to store in the file.
+
         """
-        self._internal.write_rrd(
-            str(path),
-            application_id,
-            recording_id,
-        )
+        self._internal.write_rrd(str(path), application_id, recording_id)
 
     def collect(
         self,
@@ -337,9 +341,8 @@ class LazyChunkStream:
 
         Enables user-defined sources and the generator escape hatch.
         """
-        # We need to pass an iterable of ChunkInternal objects
-        internal_iter = (c._internal for c in chunks)
-        return LazyChunkStream(LazyChunkStreamInternal.from_iter(internal_iter))
+
+        return LazyChunkStream(LazyChunkStreamInternal.from_iter(_chunk_internals(chunks)))
 
     def __repr__(self) -> str:
         # TODO(ab): improve this

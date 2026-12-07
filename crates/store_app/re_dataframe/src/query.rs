@@ -910,37 +910,6 @@ impl<E: StorageEngineLike> QueryHandle<E> {
             })
         }
 
-        /// Given a [`Chunk`] containing a [`ClearIsRecursive`] column, returns a filtered version
-        /// of that chunk where only rows with `ClearIsRecursive=true` are left.
-        ///
-        /// Returns `None` if the chunk either doesn't contain a `ClearIsRecursive` column or if
-        /// the end result is an empty chunk.
-        fn chunk_filter_recursive_only(chunk: &Chunk) -> Option<Chunk> {
-            let list_array = chunk
-                .components()
-                .get_array(archetypes::Clear::descriptor_is_recursive().component)?;
-
-            let values = list_array
-                .values()
-                .downcast_array_ref::<ArrowBooleanArray>()?;
-
-            let indices = ArrowPrimitiveArray::from(
-                values
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(index, is_recursive)| {
-                        // can't fail - we're iterating over a 32-bit container
-                        #[expect(clippy::cast_possible_wrap)]
-                        (is_recursive == Some(true)).then_some(index as i32)
-                    })
-                    .collect_vec(),
-            );
-
-            let chunk = chunk.taken(&indices);
-
-            (!chunk.is_empty()).then_some(chunk)
-        }
-
         let components = [archetypes::Clear::descriptor_is_recursive().component];
 
         // All unique entity paths present in the view contents.
@@ -2547,6 +2516,51 @@ impl<E: StorageEngineLike> QueryHandle<E> {
     }
 }
 
+/// Given a [`Chunk`] containing a [`ClearIsRecursive`] column, returns a filtered version
+/// of that chunk where only rows with `ClearIsRecursive=true` are left.
+///
+/// A row counts as recursive when its first value is `true`; null rows and empty lists do not.
+///
+/// Returns `None` if the chunk either doesn't contain a `ClearIsRecursive` column or if
+/// the end result is an empty chunk.
+///
+/// [`ClearIsRecursive`]: re_types_core::components::ClearIsRecursive
+fn chunk_filter_recursive_only(chunk: &Chunk) -> Option<Chunk> {
+    let list_array = chunk
+        .components()
+        .get_array(archetypes::Clear::descriptor_is_recursive().component)?;
+
+    let values = list_array
+        .values()
+        .downcast_array_ref::<ArrowBooleanArray>()?;
+
+    // Offsets index into the full values buffer, which a sliced chunk keeps whole:
+    // positions in `values` are not row indices.
+    let indices = ArrowPrimitiveArray::from(
+        list_array
+            .offsets()
+            .iter()
+            .tuple_windows()
+            .enumerate()
+            .filter_map(|(row, (&start, &end))| {
+                let first = start as usize;
+                let is_recursive = list_array.is_valid(row)
+                    && start < end
+                    && values.is_valid(first)
+                    && values.value(first);
+
+                // can't fail - we're iterating over a 32-bit container
+                #[expect(clippy::cast_possible_wrap)]
+                is_recursive.then_some(row as i32)
+            })
+            .collect_vec(),
+    );
+
+    let chunk = chunk.taken(&indices);
+
+    (!chunk.is_empty()).then_some(chunk)
+}
+
 // ---
 
 #[cfg(test)]
@@ -3328,6 +3342,307 @@ mod tests {
             // ranges are involved.
 
             assert_snapshot!(DisplayRB(dataframe));
+        }
+
+        Ok(())
+    }
+
+    fn multi_row_clear_chunk(entity_path: &EntityPath) -> anyhow::Result<(Chunk, [RowId; 3])> {
+        let clear_flat = components::ClearIsRecursive(false.into());
+        let clear_recursive = components::ClearIsRecursive(true.into());
+
+        let row_ids = [RowId::new(), RowId::new(), RowId::new()];
+        let mut builder = Chunk::builder(entity_path.clone());
+        for (row_id, is_recursive) in
+            std::iter::zip(row_ids, [&clear_flat, &clear_recursive, &clear_flat])
+        {
+            builder = builder.with_sparse_component_batches(
+                row_id,
+                TimePoint::STATIC,
+                [(
+                    archetypes::Clear::descriptor_is_recursive(),
+                    Some(is_recursive as _),
+                )],
+            );
+        }
+
+        Ok((builder.build()?, row_ids))
+    }
+
+    #[test]
+    fn filter_recursive_clears_of_a_sliced_chunk() -> anyhow::Result<()> {
+        let (chunk, row_ids) = multi_row_clear_chunk(&EntityPath::root())?;
+
+        let recursive_row_ids = |chunk: &Chunk| {
+            chunk_filter_recursive_only(chunk).map(|chunk| chunk.row_ids().collect_vec())
+        };
+
+        assert_eq!(recursive_row_ids(&chunk), Some(vec![row_ids[1]]));
+        assert_eq!(
+            recursive_row_ids(&chunk.row_sliced_shallow(Span { start: 1, len: 2 })),
+            Some(vec![row_ids[1]])
+        );
+        assert_eq!(
+            recursive_row_ids(&chunk.row_sliced_shallow(Span { start: 2, len: 1 })),
+            None
+        );
+
+        Ok(())
+    }
+
+    /// Only a row's first value decides, and null rows, empty lists and null values are not recursive.
+    #[test]
+    fn filter_recursive_clears_of_irregular_rows() -> anyhow::Result<()> {
+        let descriptor = archetypes::Clear::descriptor_is_recursive();
+        let rows: [Option<Vec<Option<bool>>>; 7] = [
+            Some(vec![Some(false), Some(true)]),
+            Some(vec![Some(true)]),
+            None,
+            Some(vec![]),
+            Some(vec![None]),
+            Some(vec![Some(true), Some(false)]),
+            Some(vec![None, Some(true)]),
+        ];
+
+        let row_ids = rows.each_ref().map(|_| RowId::new());
+        let mut builder = Chunk::builder(EntityPath::root());
+        for (row_id, row) in std::iter::zip(row_ids, rows) {
+            let values = row.map(|values| Arc::new(ArrowBooleanArray::from(values)) as _);
+            builder =
+                builder.with_sparse_row(row_id, TimePoint::STATIC, [(descriptor.clone(), values)]);
+        }
+        let chunk = builder.build()?;
+
+        let list_array = chunk
+            .components()
+            .get_array(descriptor.component)
+            .expect("the chunk has a Clear:is_recursive column");
+        assert!(list_array.is_null(2), "row 2 should be a null row");
+        assert!(
+            list_array.is_valid(3) && list_array.value_length(3) == 0,
+            "row 3 should be an empty list, not a null row"
+        );
+        assert!(
+            list_array.value_length(4) == 1 && list_array.value(4).is_null(0),
+            "row 4 should hold a single null value"
+        );
+
+        let recursive_row_ids = |chunk: &Chunk| {
+            chunk_filter_recursive_only(chunk).map(|chunk| chunk.row_ids().collect_vec())
+        };
+
+        assert_eq!(
+            recursive_row_ids(&chunk),
+            Some(vec![row_ids[1], row_ids[5]])
+        );
+        assert_eq!(
+            recursive_row_ids(&chunk.row_sliced_shallow(Span { start: 0, len: 1 })),
+            None
+        );
+        assert_eq!(
+            recursive_row_ids(&chunk.row_sliced_shallow(Span { start: 1, len: 2 })),
+            Some(vec![row_ids[1]])
+        );
+        assert_eq!(
+            recursive_row_ids(&chunk.row_sliced_shallow(Span { start: 2, len: 3 })),
+            None
+        );
+        assert_eq!(
+            recursive_row_ids(&chunk.row_sliced_shallow(Span { start: 3, len: 4 })),
+            Some(vec![row_ids[5]])
+        );
+
+        Ok(())
+    }
+
+    #[test]
+    fn multi_row_static_clear_on_an_ancestor() -> anyhow::Result<()> {
+        re_log::setup_logging();
+
+        let mut store = ChunkStore::new(
+            re_log_types::StoreId::random(re_log_types::StoreKind::Recording, "test_app"),
+            ChunkStoreConfig::COMPACTION_DISABLED,
+        );
+
+        let entity_path = EntityPath::from("/a/b");
+        let frame2 = TimeInt::new_temporal(2);
+        let points = MyPoint::from_iter(0..1);
+        let points_chunk = Chunk::builder(entity_path.clone())
+            .with_component_batches(
+                RowId::new(),
+                [build_frame_nr(frame2)],
+                [(MyPoints::descriptor_points(), &points as _)],
+            )
+            .build()?;
+        store.insert_chunk(&Arc::new(points_chunk))?;
+
+        // The store keeps only the latest static row, which is flat, so `/a/b` stays visible.
+        let (clear_chunk, _) = multi_row_clear_chunk(&EntityPath::root())?;
+        store.insert_chunk(&Arc::new(clear_chunk))?;
+
+        let store = ChunkStoreHandle::new(store);
+        eprintln!("{store}");
+        let query_cache = QueryCache::new_handle(store.clone());
+        let query_engine = QueryEngine::new(store.clone(), query_cache.clone());
+
+        let query = QueryExpression {
+            filtered_index: Some(TimelineName::from("frame_nr")),
+            view_contents: Some([(entity_path, None)].into_iter().collect()),
+            ..Default::default()
+        };
+        eprintln!("{query:#?}:");
+
+        let mut query_handle = query_engine.query(query);
+        let schema = query_handle.schema().clone();
+        let batches = query_handle.batch_iter().collect_vec();
+        let dataframe = concat_batches(&schema, &batches)?;
+        eprintln!("{}", format_record_batch(&dataframe.clone()));
+
+        assert_snapshot!(DisplayRB(dataframe));
+
+        Ok(())
+    }
+
+    /// Whether the query cache receives the store events of the chunks being written.
+    ///
+    /// Only a cache that receives store events knows which entities have a `Clear`.
+    #[derive(Clone, Copy, Debug)]
+    enum CacheSetup {
+        WithoutStoreEvents,
+        WithStoreEvents,
+    }
+
+    /// Runs a dataframe query over `frame_nr` on a store that holds `chunks`.
+    fn query_dataframe(
+        cache_setup: CacheSetup,
+        chunks: impl IntoIterator<Item = Chunk>,
+        view_contents: impl IntoIterator<Item = EntityPath>,
+    ) -> anyhow::Result<ArrowRecordBatch> {
+        let store = ChunkStoreHandle::new(ChunkStore::new(
+            re_log_types::StoreId::random(re_log_types::StoreKind::Recording, "test_app"),
+            ChunkStoreConfig::COMPACTION_DISABLED,
+        ));
+
+        let query_cache = QueryCache::new_handle(store.clone());
+        for chunk in chunks {
+            let events = store.write().insert_chunk(&Arc::new(chunk))?;
+            match cache_setup {
+                CacheSetup::WithoutStoreEvents => {}
+                CacheSetup::WithStoreEvents => {
+                    re_chunk_store::ChunkStoreSubscriber::on_events(
+                        &mut *query_cache.write(),
+                        &events,
+                    );
+                }
+            }
+        }
+        let query_engine = QueryEngine::new(store, query_cache);
+
+        let query = QueryExpression {
+            filtered_index: Some(TimelineName::from("frame_nr")),
+            view_contents: Some(
+                view_contents
+                    .into_iter()
+                    .map(|entity_path| (entity_path, None))
+                    .collect(),
+            ),
+            ..Default::default()
+        };
+
+        let mut query_handle = query_engine.query(query);
+        let schema = query_handle.schema().clone();
+        let batches = query_handle.batch_iter().collect_vec();
+        Ok(concat_batches(&schema, &batches)?)
+    }
+
+    /// One row per timepoint, each holding one point; no timepoints makes a static chunk.
+    fn points_chunk(entity_path: &EntityPath, timepoints: &[TimePoint]) -> anyhow::Result<Chunk> {
+        let point = [MyPoint::new(1.0, 1.0)];
+        let mut builder = Chunk::builder(entity_path.clone());
+        for timepoint in timepoints {
+            builder = builder.with_component_batches(
+                RowId::new(),
+                timepoint.clone(),
+                [(MyPoints::descriptor_points(), &point as _)],
+            );
+        }
+        Ok(builder.build()?)
+    }
+
+    fn frames(frames: &[i64]) -> Vec<TimePoint> {
+        frames
+            .iter()
+            .map(|&frame| TimePoint::from_iter([build_frame_nr(TimeInt::new_temporal(frame))]))
+            .collect()
+    }
+
+    fn static_clear_chunk(
+        entity_path: &EntityPath,
+        clear: &archetypes::Clear,
+    ) -> anyhow::Result<Chunk> {
+        Ok(Chunk::builder(entity_path.clone())
+            .with_archetype(RowId::new(), TimePoint::STATIC, clear)
+            .build()?)
+    }
+
+    /// A static flat clear leaves the temporal rows of its own entity in the dataframe.
+    ///
+    /// TODO(RR-6217): this is wrong. The rows should be hidden, like in `re_query`.
+    #[test]
+    fn static_flat_clear_does_not_hide_temporal_rows() -> anyhow::Result<()> {
+        re_log::setup_logging();
+
+        let entity_path = EntityPath::from("/entity");
+
+        for cache_setup in [CacheSetup::WithoutStoreEvents, CacheSetup::WithStoreEvents] {
+            let dataframe = query_dataframe(
+                cache_setup,
+                [
+                    points_chunk(&entity_path, &frames(&[1, 2]))?,
+                    static_clear_chunk(&entity_path, &archetypes::Clear::flat())?,
+                ],
+                [entity_path.clone()],
+            )?;
+
+            assert_snapshot!(
+                format!("static_flat_clear_does_not_hide_temporal_rows-{cache_setup:?}"),
+                DisplayRB(dataframe)
+            );
+        }
+
+        Ok(())
+    }
+
+    /// A static recursive clear on an ancestor never hides the temporal rows of a descendant.
+    /// It hides older static data of a descendant only when the query cache received the store
+    /// event of the clear.
+    ///
+    /// TODO(RR-6217): this is wrong. The whole subtree should be hidden for both cache setups,
+    /// like in `re_query`.
+    #[test]
+    #[expect(deprecated)]
+    fn static_recursive_clear_on_an_ancestor() -> anyhow::Result<()> {
+        re_log::setup_logging();
+
+        let parent = EntityPath::from("/parent");
+        let temporal_child = EntityPath::from("/parent/temporal");
+        let static_child = EntityPath::from("/parent/static");
+
+        for cache_setup in [CacheSetup::WithoutStoreEvents, CacheSetup::WithStoreEvents] {
+            let dataframe = query_dataframe(
+                cache_setup,
+                [
+                    points_chunk(&temporal_child, &frames(&[1, 2]))?,
+                    points_chunk(&static_child, &[TimePoint::STATIC])?,
+                    static_clear_chunk(&parent, &archetypes::Clear::recursive())?,
+                ],
+                [temporal_child.clone(), static_child.clone()],
+            )?;
+
+            assert_snapshot!(
+                format!("static_recursive_clear_on_an_ancestor-{cache_setup:?}"),
+                DisplayRB(dataframe)
+            );
         }
 
         Ok(())

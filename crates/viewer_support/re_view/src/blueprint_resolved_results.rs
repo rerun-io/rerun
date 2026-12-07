@@ -9,24 +9,66 @@ use re_chunk_store::{LatestAtQuery, RangeQuery, UnitChunkShared};
 use re_log_types::hash::{HASH_RANDOM_STATE, Hash64};
 use re_query::{LatestAtResults, RangeResults};
 use re_sdk_types::ComponentIdentifier;
-use re_sdk_types::blueprint::encodings::ComponentSourceKind;
-use re_viewer_context::{QueryContext, VisualizerComponentSource, typed_fallback_for};
+use re_viewer_context::{
+    ColumnName, MappingSource, QueryContext, SourceColumn, SourceComponent,
+    VisualizerComponentSource, typed_fallback_for,
+};
 
 use crate::{
     ComponentMappingError,
     chunks_with_component::{ChunksWithComponent, MaybeChunksWithComponent},
 };
 
-/// A parsed source-component remapping ready to execute against query results.
+/// Where an [`ActiveRemapping`] reads its values.
+#[derive(Debug, PartialEq, Eq, Hash)]
+pub enum RemappingSource {
+    /// See [`MappingSource::Component`].
+    Component(ComponentIdentifier),
+
+    /// See [`MappingSource::Column`].
+    Column(ColumnName),
+}
+
+/// A parsed source that reads values, ready to execute against query results.
 #[derive(Debug, PartialEq, Eq, Hash)]
 pub struct ActiveRemapping {
-    pub source: ComponentIdentifier,
+    pub source: RemappingSource,
     pub selector: Option<re_lenses_core::Selector>,
 }
 
 impl ActiveRemapping {
     pub fn is_identity(&self, target: ComponentIdentifier) -> bool {
-        self.selector.is_none() && target == self.source
+        self.selector.is_none() && self.source == RemappingSource::Component(target)
+    }
+
+    /// The component that holds the values of the source in its chunks.
+    ///
+    /// `None` for a column, whose chunks only have the values of the column.
+    pub fn source_component(&self) -> Option<ComponentIdentifier> {
+        match &self.source {
+            RemappingSource::Component(component) => Some(*component),
+            RemappingSource::Column(_) => None,
+        }
+    }
+
+    /// Returns a human-readable description of the source and its selector.
+    pub fn summary(&self) -> String {
+        let selector = self
+            .selector
+            .as_ref()
+            .map(ToString::to_string)
+            .unwrap_or_default();
+        match &self.source {
+            RemappingSource::Component(component) => MappingSource::from(SourceComponent {
+                component: *component,
+                selector,
+            }),
+            RemappingSource::Column(column) => MappingSource::from(SourceColumn {
+                column: column.clone(),
+                selector,
+            }),
+        }
+        .summary()
     }
 }
 
@@ -43,8 +85,13 @@ pub struct CheckedComponentSource<'a> {
     /// we expect this to be rarely used and [`ComponentMappingError`] is quite large.
     error: Option<Box<ComponentMappingError>>,
 
-    /// Parsed execution state for an explicit source-component mapping.
-    remapping: Option<ActiveRemapping>,
+    /// Parsed execution state for the sources that read values, one per source.
+    ///
+    /// Several remappings are combined into one value of the target.
+    /// `None` if the source doesn't read the recording. That is the case for sources other than
+    /// [`VisualizerComponentSource::Sources`], and for source components with a selector
+    /// that failed to parse.
+    remappings: Option<vec1::Vec1<ActiveRemapping>>,
 
     /// Recording dependencies captured before remapping changes chunk identities.
     pub(crate) recording_result_hash: Hash64,
@@ -55,13 +102,13 @@ impl<'a> CheckedComponentSource<'a> {
         Self {
             source,
             error: None,
-            remapping: None,
+            remappings: None,
             recording_result_hash: Hash64::ZERO,
         }
     }
 
-    pub fn with_remapping(mut self, remapping: ActiveRemapping) -> Self {
-        self.remapping = Some(remapping);
+    pub fn with_remappings(mut self, remappings: vec1::Vec1<ActiveRemapping>) -> Self {
+        self.remappings = Some(remappings);
         self
     }
 
@@ -84,10 +131,46 @@ impl<'a> CheckedComponentSource<'a> {
         self.error.as_deref()
     }
 
+    /// One remapping per source component, or `None` if the source doesn't read the recording.
     #[inline]
-    pub fn remapping(&self) -> Option<&ActiveRemapping> {
-        self.remapping.as_ref()
+    pub fn remappings(&self) -> Option<&vec1::Vec1<ActiveRemapping>> {
+        self.remappings.as_ref()
     }
+
+    /// Where the values of this source come from.
+    ///
+    /// Returns `None` if the source has an error, or if it reads source components or columns
+    /// without remappings.
+    pub fn value_source(&self) -> Option<ValueSource> {
+        if self.error.is_some() {
+            return None;
+        }
+        if self.remappings.is_some() {
+            return Some(ValueSource::Recording);
+        }
+        match self.source.as_ref() {
+            VisualizerComponentSource::Override => Some(ValueSource::Override),
+            VisualizerComponentSource::Default => Some(ValueSource::Default),
+            VisualizerComponentSource::AnnotationContext => Some(ValueSource::AnnotationContext),
+            VisualizerComponentSource::Sources(_) => None,
+        }
+    }
+}
+
+/// Where the values of a [`CheckedComponentSource`] come from.
+#[derive(Clone, Copy, Debug)]
+pub enum ValueSource {
+    /// The recording or the table, through the remappings of the source.
+    Recording,
+
+    /// The blueprint overrides.
+    Override,
+
+    /// The view defaults.
+    Default,
+
+    /// The annotation context.
+    AnnotationContext,
 }
 
 pub type ComponentSourcesMap<'a> = IntMap<ComponentIdentifier, CheckedComponentSource<'a>>;
@@ -147,31 +230,28 @@ impl<'a> BlueprintResolvedLatestAtResults<'a> {
         hasher: &mut impl std::hash::Hasher,
     ) {
         let source = checked.source();
-        let available = checked.error().is_none();
+        let value_source = checked.value_source();
         component.hash().hash(hasher);
         source.hash(hasher);
-        available.hash(hasher);
-        if !available {
+        value_source.is_some().hash(hasher);
+        let Some(value_source) = value_source else {
             return;
-        }
+        };
 
-        match source {
-            VisualizerComponentSource::SourceComponent { .. } => {
-                checked.recording_result_hash.hash(hasher);
-            }
-            VisualizerComponentSource::Override => {
+        match value_source {
+            ValueSource::Override => {
                 self.overrides
                     .get_if_loaded(component)
                     .and_then(|chunk| chunk.row_id())
                     .hash(hasher);
             }
-            VisualizerComponentSource::Default => {
+            ValueSource::Default => {
                 self.view_defaults
                     .get_if_loaded(component)
                     .and_then(|chunk| chunk.row_id())
                     .hash(hasher);
             }
-            VisualizerComponentSource::AnnotationContext => {
+            ValueSource::AnnotationContext => {
                 (
                     self.annotation_context_row_id,
                     self.view_defaults
@@ -180,6 +260,9 @@ impl<'a> BlueprintResolvedLatestAtResults<'a> {
                     self.annotation_input_hash,
                 )
                     .hash(hasher);
+            }
+            ValueSource::Recording => {
+                checked.recording_result_hash.hash(hasher);
             }
         }
     }
@@ -222,9 +305,20 @@ impl<'a> BlueprintResolvedLatestAtResults<'a> {
         if let Some(err) = checked_source.error() {
             return Some((source, Err(err)));
         }
+        let Some(value_source) = checked_source.value_source() else {
+            return Some((source, Ok(None)));
+        };
 
-        let blueprint_unit_chunk = match source.source_kind() {
-            ComponentSourceKind::SourceComponent => {
+        let blueprint_unit_chunk = match value_source {
+            ValueSource::Override => self.overrides.get_if_loaded(component),
+            ValueSource::Default => self.view_defaults.get_if_loaded(component),
+            ValueSource::AnnotationContext => {
+                return Some((
+                    source,
+                    Ok(self.annotation_resolved.get(&component).map(Cow::Borrowed)),
+                ));
+            }
+            ValueSource::Recording => {
                 if let Some(unit_chunk) = self.store_results.get_if_loaded(component) {
                     let unit_chunk = if force_preserve_store_row_ids {
                         Cow::Borrowed(unit_chunk)
@@ -238,14 +332,6 @@ impl<'a> BlueprintResolvedLatestAtResults<'a> {
                     return Some((source, Ok(Some(unit_chunk))));
                 }
                 None
-            }
-            ComponentSourceKind::Override => self.overrides.get_if_loaded(component),
-            ComponentSourceKind::Default => self.view_defaults.get_if_loaded(component),
-            ComponentSourceKind::AnnotationContext => {
-                return Some((
-                    source,
-                    Ok(self.annotation_resolved.get(&component).map(Cow::Borrowed)),
-                ));
             }
         };
 
@@ -317,44 +403,44 @@ impl BlueprintResolvedRangeResults<'_> {
         hasher: &mut impl std::hash::Hasher,
     ) {
         let source = checked.source();
-        let available = checked.error().is_none();
+        let value_source = checked.value_source();
         component.hash().hash(hasher);
         source.hash(hasher);
-        available.hash(hasher);
-        if !available {
+        value_source.is_some().hash(hasher);
+        let Some(value_source) = value_source else {
             return;
-        }
+        };
 
-        match source {
-            VisualizerComponentSource::SourceComponent { .. } => {
-                (
-                    checked.recording_result_hash,
-                    // View defaults may be used on gaps in the data!
-                    self.view_defaults
-                        .get_if_loaded(component)
-                        .and_then(|chunk| chunk.row_id()),
-                )
-                    .hash(hasher);
-            }
-            VisualizerComponentSource::Override => {
+        match value_source {
+            ValueSource::Override => {
                 self.overrides
                     .get_if_loaded(component)
                     .and_then(|chunk| chunk.row_id())
                     .hash(hasher);
             }
-            VisualizerComponentSource::Default => {
+            ValueSource::Default => {
                 self.view_defaults
                     .get_if_loaded(component)
                     .and_then(|chunk| chunk.row_id())
                     .hash(hasher);
             }
-            VisualizerComponentSource::AnnotationContext => {
+            ValueSource::AnnotationContext => {
                 (
                     self.annotation_context_row_id,
                     self.view_defaults
                         .get_if_loaded(component)
                         .and_then(|chunk| chunk.row_id()),
                     self.annotation_input_hash,
+                )
+                    .hash(hasher);
+            }
+            ValueSource::Recording => {
+                (
+                    checked.recording_result_hash,
+                    // View defaults may be used on gaps in the data!
+                    self.view_defaults
+                        .get_if_loaded(component)
+                        .and_then(|chunk| chunk.row_id()),
                 )
                     .hash(hasher);
             }
@@ -667,9 +753,43 @@ impl BlueprintResolvedResultsExt<'_> for BlueprintResolvedRangeResults<'_> {
         if let Some(err) = checked_source.error() {
             return MaybeChunksWithComponent::error(component, err);
         }
+        let Some(value_source) = checked_source.value_source() else {
+            return MaybeChunksWithComponent::empty(component);
+        };
 
-        let chunks = match checked_source.source() {
-            VisualizerComponentSource::SourceComponent { .. } => {
+        let chunks = match value_source {
+            ValueSource::Override => {
+                self.overrides
+                    .get_if_loaded(component)
+                    .map_or(Cow::Owned(Vec::new()), |unit| {
+                        // Because this is an override (blueprint data) we always re-index the data as static
+                        // and zero the row IDs
+                        let chunk = Arc::unwrap_or_clone(unit.clone().into_chunk())
+                            .into_static()
+                            .zeroed();
+                        Cow::Owned(vec![chunk])
+                    })
+            }
+            ValueSource::Default => {
+                self.view_defaults
+                    .get_if_loaded(component)
+                    .map_or(Cow::Owned(Vec::new()), |unit| {
+                        // Because this is a default (blueprint data) we always re-index the data as static
+                        // and zero the row IDs
+                        Cow::Owned(vec![
+                            Arc::unwrap_or_clone(unit.clone().into_chunk())
+                                .into_static()
+                                .zeroed(),
+                        ])
+                    })
+            }
+            ValueSource::AnnotationContext => self
+                .annotation_resolved
+                .get(&component)
+                .map_or(Cow::Owned(Vec::new()), |chunks| {
+                    Cow::Borrowed(chunks.as_slice())
+                }),
+            ValueSource::Recording => {
                 // NOTE: Because this is a range query, we always need the defaults to come first,
                 // since range queries don't have any state to bootstrap from.
                 let defaults = self.view_defaults.get_if_loaded(component).map(|unit| {
@@ -686,37 +806,6 @@ impl BlueprintResolvedResultsExt<'_> for BlueprintResolvedRangeResults<'_> {
                 // becomes an issue.
                 Cow::Owned(std::iter::chain(defaults, results_chunks.iter().cloned()).collect_vec())
             }
-            VisualizerComponentSource::Override => {
-                self.overrides
-                    .get_if_loaded(component)
-                    .map_or(Cow::Owned(Vec::new()), |unit| {
-                        // Because this is an override (blueprint data) we always re-index the data as static
-                        // and zero the row IDs
-                        let chunk = Arc::unwrap_or_clone(unit.clone().into_chunk())
-                            .into_static()
-                            .zeroed();
-                        Cow::Owned(vec![chunk])
-                    })
-            }
-            VisualizerComponentSource::Default => {
-                self.view_defaults
-                    .get_if_loaded(component)
-                    .map_or(Cow::Owned(Vec::new()), |unit| {
-                        // Because this is a default (blueprint data) we always re-index the data as static
-                        // and zero the row IDs
-                        Cow::Owned(vec![
-                            Arc::unwrap_or_clone(unit.clone().into_chunk())
-                                .into_static()
-                                .zeroed(),
-                        ])
-                    })
-            }
-            VisualizerComponentSource::AnnotationContext => self
-                .annotation_resolved
-                .get(&component)
-                .map_or(Cow::Owned(Vec::new()), |chunks| {
-                    Cow::Borrowed(chunks.as_slice())
-                }),
         };
 
         MaybeChunksWithComponent {

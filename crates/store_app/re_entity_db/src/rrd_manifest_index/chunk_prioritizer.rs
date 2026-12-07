@@ -91,7 +91,7 @@ impl Default for ChunkPrefetchOptions {
             // A high value -> better theoretical bandwidth
             // Low value -> better responsiveness (e.g. when moving time cursor).
             // In practice, this is a limit on how many bytes we can download _every frame_.
-            max_bytes_on_wire_at_once: 4_000_000,
+            max_bytes_on_wire_at_once: 4 * 1024 * 1024,
         }
     }
 }

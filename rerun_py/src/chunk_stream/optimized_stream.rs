@@ -37,7 +37,23 @@ pub fn build_optimization_settings(
     own_chunk: Option<Vec<OwnChunkRuleArgs>>,
     gop_batching: Option<Vec<GopBatchingRuleArgs>>,
 ) -> PyResult<OptimizationSettings> {
-    let profile = OptimizationProfile::OBJECT_STORE;
+    let profile = OptimizationProfile {
+        chunk_max_bytes: chunk_max_bytes
+            .unwrap_or(OptimizationProfile::OBJECT_STORE.chunk_max_bytes),
+        chunk_max_rows: chunk_max_rows.unwrap_or(OptimizationProfile::OBJECT_STORE.chunk_max_rows),
+        chunk_max_rows_if_unsorted: chunk_max_rows_if_unsorted
+            .unwrap_or(OptimizationProfile::OBJECT_STORE.chunk_max_rows_if_unsorted),
+        ..OptimizationProfile::OBJECT_STORE
+    };
+    let defaults = OptimizationSettings::from_profile(&profile);
+    if defaults.merge_split.is_none()
+        && (chunk_max_rows.is_some() || chunk_max_rows_if_unsorted.is_some())
+    {
+        return Err(PyValueError::new_err(
+            "chunk_max_bytes=0 disables the merge/split optimization; \
+             a row limit has no meaning with it",
+        ));
+    }
 
     let target_timeline = target_timeline
         .map(|name| {
@@ -46,42 +62,12 @@ pub fn build_optimization_settings(
         })
         .transpose()?;
 
-    let max_bytes = chunk_max_bytes.unwrap_or(profile.chunk_max_bytes);
-    let merge_split = if let Some(max_bytes) = std::num::NonZeroU64::new(max_bytes) {
-        // The kwargs and the profile follow the legacy convention: `0` disables a row guard.
-        Some(MergeSplitSettings {
-            max_bytes,
-            max_rows: std::num::NonZeroU64::new(chunk_max_rows.unwrap_or(profile.chunk_max_rows)),
-            max_rows_if_unsorted: std::num::NonZeroU64::new(
-                chunk_max_rows_if_unsorted.unwrap_or(profile.chunk_max_rows_if_unsorted),
-            ),
-        })
-    } else {
-        if chunk_max_rows.is_some() || chunk_max_rows_if_unsorted.is_some() {
-            return Err(PyValueError::new_err(
-                "chunk_max_bytes=0 disables the merge/split optimization; \
-                 a row limit has no meaning with it",
-            ));
-        }
-        None
-    };
-
-    let own_chunk = if let Some(rules) = own_chunk {
-        rules
+    let own_chunk = match own_chunk {
+        Some(rules) => rules
             .into_iter()
             .map(OwnChunkRuleArgs::into_rule)
-            .collect::<PyResult<Vec<_>>>()?
-    } else {
-        // The reflection set iterates in hash order; sort it so the rule order is stable.
-        let mut types: Vec<ComponentType> = re_sdk_types::reflection::own_chunk_components()
-            .iter()
-            .copied()
-            .collect();
-        types.sort();
-        types
-            .into_iter()
-            .map(|component_type| OwnChunkRule::new(ColumnSelector::Type(component_type)))
-            .collect()
+            .collect::<PyResult<Vec<_>>>()?,
+        None => defaults.own_chunk,
     };
 
     let gop_batching = match gop_batching {
@@ -89,11 +75,11 @@ pub fn build_optimization_settings(
             .into_iter()
             .map(GopBatchingRuleArgs::into_rule)
             .collect::<PyResult<Vec<_>>>()?,
-        None => vec![GopBatchingRule::default()],
+        None => defaults.gop_batching,
     };
 
     Ok(OptimizationSettings {
-        merge_split,
+        merge_split: defaults.merge_split,
         target_timeline,
         own_chunk,
         gop_batching,
@@ -261,6 +247,36 @@ impl GopBatchingRuleArgs {
             keyframes: keyframes.into_placement()?,
         })
     }
+}
+
+/// Index the transformed chunks in a private RRD so the optimizer can reread them.
+pub fn optimize_via_temp_file(
+    input: &mut dyn ChunkStream,
+    store_info: &re_log_msg::SetStoreInfo,
+) -> anyhow::Result<Box<dyn ChunkStream>> {
+    use anyhow::Context as _;
+
+    let file = tempfile::tempfile().context("Failed to create temporary RRD")?;
+    super::rrd_writer::write_rrd(std::io::BufWriter::new(&file), store_info.clone(), input)?;
+
+    let mut footer =
+        Python::attach(|py| wait_for_future(py, re_log_encoding::read_rrd_footer(&file)))?
+            .context("Missing footer in temporary RRD")?;
+    // An empty stream has no chunks to index and hence no manifest.
+    let Some(manifest) = footer.manifests.remove(&store_info.info.store_id) else {
+        return Ok(Box::new(OptimizedChunkStream {
+            chunks: futures::stream::empty().boxed(),
+            source: "temporary RRD".into(),
+        }));
+    };
+    let provider =
+        re_log_encoding::RrdChunkProvider::from_reader(file, "temporary RRD", Arc::new(manifest))?;
+
+    let factory = OptimizedStreamFactory {
+        provider: Arc::new(provider),
+        settings: OptimizationSettings::from_profile(&OptimizationProfile::OBJECT_STORE),
+    };
+    Ok(factory.create()?)
 }
 
 /// Factory for optimized chunk streams: each `create()` plans and executes the optimization

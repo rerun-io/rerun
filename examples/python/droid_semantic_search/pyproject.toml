@@ -4,7 +4,7 @@ version = "0.1.0"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-  # `catalog` brings datafusion + pandas; `dataloader` brings torch, torchvision, av, pillow.
+  # `catalog` brings datafusion + pandas; `dataloader` brings torch, torchcodec, torchvision, av, pillow.
   "rerun-sdk[catalog,dataloader]",
   "lancedb", # default local vector store + ANN index (--backend lance)
   "qdrant-client", # alternative local vector store (--backend qdrant)

@@ -256,15 +256,13 @@ impl DatasetKind {
 
             // Blueprint datasets aren't expected to have huge segments.
             //
-            // The size limit of 25MB, comes from a blueprint with 100 empty
+            // The size limit of 25 MiB comes from a blueprint with 100 empty
             // views being ~555 KiB. So some good head-room on top of that.
-            Self::Blueprint => {
-                DatasetLimits {
-                    static_chunks_only: false,
-                    max_segment_size_bytes: Some(25 * 1024 * 1024), // 25 MB
-                    max_segment_count: None,
-                }
-            }
+            Self::Blueprint => DatasetLimits {
+                static_chunks_only: false,
+                max_segment_size_bytes: Some(25 * 1024 * 1024),
+                max_segment_count: None,
+            },
 
             // Asset datasets hold a small set of static blobs shared across a
             // dataset's segments, so we keep them deliberately small.

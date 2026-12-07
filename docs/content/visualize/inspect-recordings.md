@@ -69,7 +69,7 @@ The streams panel can be hidden with the layout config buttons at the top right 
 </picture>
 
 
-On the right side you see circles for each logged [event](../data-model/timelines.md) on the currently selected timeline over time.
+On the right side you see circles for each logged [event](../data-model/timelines.md#events) on the currently selected timeline over time.
 You can use the mouse to scrub the vertical time selector line to jump to arbitrary moments in time.
 The streams panel allows panning with right click and zooming with `ctrl/cmd + scroll`.
 
@@ -129,7 +129,7 @@ To link them, give the related data the same entity path, or build your own link
 
 Time is also shared: all views show the same time cursor.
 Right-click in a time series view to move the time cursor to that time.
-To pan and zoom the time axis of several plots together, see [linked time axes](customize-views.md#link-the-time-axis-of-several-plots).
+To pan and zoom the time axis of several plots together, see [linked time axes](../reference/types/views/time_series_view.md#link-the-time-axis-of-several-plots).
 
 ## Recording layout and blueprints
 
@@ -192,7 +192,9 @@ For loading from code, including C++, see [Loading blueprints from any language]
 
 ### Select a recording blueprint for a dataset
 
-<img width="507" src="https://static.rerun.io/blueprint_dropdown/9cd8260a49672534c1fb7d15883eae87ede1ee34/full.png" alt="Blueprint dropdown listing the heuristic blueprint and the dataset's blueprints">
+<video width="100%" autoplay loop muted controls>
+    <source src="https://static.rerun.io/67cde175cdf0fc8b66c8a54ec42f603d3306936d_blueprint_dropdown.mp4" type="video/mp4" />
+</video>
 
 For a recording opened from a catalog dataset, there's a dropdown in the top bar to switch between the recording blueprints registered for that dataset.
 The default recording blueprint is marked with a star.
@@ -226,7 +228,7 @@ See [Why is my blueprint ignored?](#why-is-my-blueprint-ignored).
 
 ### How a recording blueprint is stored
 
-Under the hood, recording blueprints are data. They are structured using the same [Entity Component System](../data-model/entity-component.md) as your recordings, but with blueprint-specific archetypes and a separate blueprint timeline. This architecture provides several advantages:
+Under the hood, recording blueprints are data. They are structured using the same [Entity Component System](../data-model/overview.md) as your recordings, but with blueprint-specific archetypes and a separate blueprint timeline. This architecture provides several advantages:
 
 -   **Anything you modify in the Viewer can be saved and shared** as a blueprint file
 -   **Recording blueprints can be produced programmatically** using just the Rerun SDK without depending on the Viewer; see [Configure a recording layout from code](#configure-a-recording-layout-from-code)

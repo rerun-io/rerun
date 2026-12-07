@@ -45,9 +45,7 @@ For CI and other non-interactive environments, create a token with [`rerun auth 
 rerun auth generate-token --server rerun://api.<stack>.cloud.rerun.io --expiration "30 days"
 ```
 
-Then set it in the `REDAP_TOKEN` environment variable, or pass it as `CatalogClient(url, token=…)`.
-
-The variable is named after redap (**Re**run **Da**ta **P**rotocol), the protocol that the SDK and the Viewer use to talk to a Rerun DB server, either hosted Rerun DB or Rerun DB Local (`rerun server`).
+Then set it in the `RERUN_DB_TOKEN` environment variable, or pass it as `CatalogClient(url, token=…)`.
 
 To browse your catalog in the native Viewer, run:
 

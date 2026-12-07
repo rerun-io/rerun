@@ -1,11 +1,11 @@
 ---
 title: Customize your visualization
 order: 175
-description: Visualizers, overrides, entity path filters, visible time ranges, annotation context, and labels in views
+description: Visualizers, overrides, entity path filters, visible time ranges, and labels in views
 ---
 
 This page explains how the Viewer turns logged data into a visualization, and how to change that per view, from the UI or from code.
-It also covers entity path filters, visible time ranges, annotation context, and text labels.
+It also covers entity path filters, visible time ranges, and text labels.
 
 ## How a view draws your data
 
@@ -104,13 +104,6 @@ snippet: concepts/viscomp-component-override
 
 ## Set a default for a view
 
-You can also force a visualizer to use a specific source kind.
-Setting the source to `Default` makes the visualizer ignore any store data and use the view's default instead:
-
-snippet: howto/component_mapping[custom_value]
-
-### View defaults
-
 The viewer picks default component values based on a wide variety of different heuristics, ranging from simple local properties like
 an entity's name all the way to things like the size of a view's bounding box or how many plots are within it.
 
@@ -124,27 +117,15 @@ This can be done through the UI by selecting the view in question and specifying
   <source media="(max-width: 480px)" srcset="https://static.rerun.io/components_default_view/285a714b9ae87afa18fd1492a10d3bb62a9c5800/480w.png">
 </picture>
 
-A custom default value set this way will show up on the respective visualizers:
-
-<picture>
-  <img src="https://static.rerun.io/components_default_plane_distance/d279824ff5fe94fee7787550d22df313f46eac2c/full.png" alt="Source dropdown for image_plane_distance with View default selected and Add custom as the other option">
-</picture>
-
-This is how it is achieved with the blueprint API:
+A custom default value set this way shows up on the respective visualizers.
+You can also set defaults with the blueprint API:
 
 snippet: concepts/viscomp-component-default
 
-Here, the `/boxes/2` entity is no longer logged with a color value, but a default box color is added to the blueprint. Here is how the user interface represents its visualizer:
+You can also force a visualizer to use a specific source kind.
+Setting the source to `Default` makes the visualizer ignore any store data and use the view's default instead:
 
-<picture>
-  <img src="https://static.rerun.io/viscomp-component-default-1/47dc9337eb6aae6b7c82e44409cd83e06689cd38/full.png" alt="Boxes2D visualizer in the selection panel with a blue colors value whose Source is set to View default">
-</picture>
-
-And as before, this also shows up in the View's component defaults.
-
-<picture>
-  <img src="https://static.rerun.io/viscomp-component-default-2/c6943e2139dc7271075999a71b09596f07aa0776/full.png" alt="Component defaults section of a view listing a blue colors default for Boxes2D">
-</picture>
+snippet: howto/component_mapping[custom_value]
 
 
 ## Override path rules
@@ -173,7 +154,7 @@ For this reason, the `origin` will be deprecated in an upcoming version.
 ### Filter syntax
 
 Use `+` to include a path, `-` to exclude it, and `/**` to match a path and all its descendants.
-See [entity path filter syntax](../data-model/entity-path.md#entity-path-filters) for how matching rules are combined.
+See [entity path filter syntax](../data-model/entities.md#entity-path-filters) for how matching rules are combined.
 
 ### In the Viewer
 
@@ -279,7 +260,7 @@ You can also set time ranges in the Viewer: select a view or an entity, and edit
 
 ### Missing or persistent data
 
-See [Why does my data disappear?](performance.md#some-of-my-data-is-not-shown) and [Latest-at semantics](../data-model/latest-at.md) for data that is missing or stays visible.
+See [Why does my data disappear?](performance.md#some-of-my-data-is-not-shown) and [Latest-at semantics](../data-model/query-semantics.md) for data that is missing or stays visible.
 
 ### Query range and axis window
 
@@ -288,103 +269,19 @@ See [Query range and axis window](../reference/types/views/time_series_view.md#q
 
 ### Show history in 2D and 3D
 
-#### 2D history
-
-By default, a 2D view shows the latest value of each entity at the time cursor.
-Set `time_ranges` on `Spatial2DView` to show trails or accumulate data over time.
-The 3D history example below also applies to 2D views: replace `Spatial3DView` with `Spatial2DView`.
-
-
-#### 3D trails
-
-Pass a `VisibleTimeRange` to the `time_ranges` parameter of the view:
+Pass a `VisibleTimeRange` to the `time_ranges` parameter of the view.
+This example uses `Spatial3DView`, but also works with `Spatial2DView`:
 
 snippet: archetypes/line_strips3d_time_window
 
 Everything logged in the 5 seconds before the time cursor is now drawn at once.
 This is how you draw trails: log one short line segment or one point per time step, and let the time range accumulate them.
 
-### Link the time axis of several plots
-
-To pan and zoom the time axis of several plots together, set `link` on the `TimeAxis` of each view:
-
-```python
-rrb.Vertical(
-    rrb.TimeSeriesView(origin="/imu", axis_x=rrb.TimeAxis(link="LinkToGlobal")),
-    rrb.TimeSeriesView(origin="/motors", axis_x=rrb.TimeAxis(link="LinkToGlobal")),
-)
-```
-
-All views with `link="LinkToGlobal"` share one time axis range.
-This works for `TimeSeriesView` and the `time_view` of `StateTimelineView`.
-The default is `"Independent"`.
-
 ## Annotation context
 
-Any visualization that assigns an identifier ("Class ID") to an instance or entity can benefit from using Annotations.
-By using an Annotation Context, you can associate labels and colors with a given class and then re-use
-that class across entities.
-
-<!-- Example link should point to `latest` but at the time of writing the samples just got renamed -->
-This is particularly useful for visualizing the output of classification algorithms
-(as demonstrated by the [Detect and Track Objects](https://github.com/rerun-io/rerun/tree/main/examples/python/detect_and_track_objects) example),
-but can be used more generally for any kind of reoccurring categorization within a Rerun recording.
-
-<picture>
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/classids/7f881338f1970161f52a00f1ddd01d4dcccf8a46/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/classids/7f881338f1970161f52a00f1ddd01d4dcccf8a46/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/classids/7f881338f1970161f52a00f1ddd01d4dcccf8a46/1024w.png">
-  <img src="https://static.rerun.io/classids/7f881338f1970161f52a00f1ddd01d4dcccf8a46/full.png" alt="viewer screenshot showing various tracked objects and their class ids">
-</picture>
-
-
-### Keypoints & keypoint connections
-
-Rerun allows you to define keypoints *within* a class.
-Each keypoint can define its own properties (colors, labels, etc.) that overwrite its parent class.
-
-A typical example usage of keypoints is annotating the joints of a skeleton within a pose detection.
-In that case, the entire detected pose/skeleton is assigned a Class ID and each joint within gets a Keypoint ID.
-
-You can also define connections between keypoints as part of your annotation class description.
-The Viewer will draw the connecting lines for all connected keypoints whenever that class is used.
-Just as with labels and colors this allows you to use the same connection information on any instance of that class in your scene.
-
-Keypoints are currently only applicable to 2D and 3D points.
-
-<picture>
-  <img src="https://static.rerun.io/keypoints/07b268032ab7cd26812de6b83e018b8ab55ed2f2/full.png" alt="keypoint shown on a 3D skeleton">
-</picture>
-
-
-### Logging an annotation context
-
-Annotation Context is typically logged as [static](../data-model/timelines.md#static-data) data, but can change over time if needed.
-
-The Annotation Context is defined as a list of Class Descriptions that define how classes are styled
-(as well as optional keypoint style and connection).
-
-Annotation contexts are logged with:
-
-* C++: 🌊[`rerun::AnnotationContext`](https://ref.rerun.io/docs/cpp/stable/structrerun_1_1archetypes_1_1AnnotationContext.html)
-* Python: 🐍[`rr.AnnotationContext`](https://ref.rerun.io/docs/python/stable/common/archetypes/#rerun.archetypes.AnnotationContext)
-* Rust: 🦀[`rerun::AnnotationContext`](https://docs.rs/rerun/latest/rerun/archetypes/struct.AnnotationContext.html#)
-
-snippet: tutorials/annotation_context
-
-
-### Affected entities
-
-Each entity that uses a Class ID component (and optionally Keypoint ID components) will look for
-the nearest ancestor in the [entity path hierarchy](../data-model/entity-path.md#path-hierarchy-functions) that has an Annotation Context defined.
-
-For fields that support annotation context, the Viewer automatically uses recorded values when available, otherwise annotation context when Class IDs or Keypoint IDs are present.
-You can also select annotation context explicitly with a [visualizer component mapping](component-mappings.md).
-Once annotation context is selected as the source for a field, recorded values for that field are ignored.
-The Viewer resolves values from Class IDs and Keypoint IDs, then uses the view default or visualizer fallback when the annotation context does not define a value.
-
-
-See the [2D view](../reference/types/views/spatial2d_view.md#segmentation-images) for segmentation colors and [image overlays](../reference/types/views/spatial2d_view.md#overlaying-annotations-on-images).
+An annotation context associates class IDs with labels and colors that can be reused across entities.
+It can also define keypoint labels, colors, and connections.
+See the [`AnnotationContext` reference](../reference/types/archetypes/annotation_context.md) for how to log and use it.
 
 ## Text labels in 2D and 3D
 
@@ -424,7 +321,7 @@ Labels can also come from an [annotation context](#annotation-context), through 
 
 ### Why are my labels not shown?
 
-By default, labels are only shown when the entity has a single label, or when it has few instances.
+By default, labels are only shown when the entity has a single label or fewer than 30 instances.
 This keeps large point clouds readable.
 To always show them, set `show_labels=True`:
 

@@ -38,6 +38,17 @@ pub enum ComponentSourceKind {
     /// This is only available for visualizers that support annotation context.
     /// Selecting it for an unsupported component is an error.
     AnnotationContext = 4,
+
+    /// Use the column of the table the view shows, defined by `source`.
+    ///
+    /// `source` is the physical name of the column, and is required for this kind.
+    /// Every record of the table gives one instance of the target, in the order of the table.
+    /// For example, combining the columns `x` and `y` into the positions of [`archetypes.Points2D`](https://rerun.io/docs/reference/types/archetypes/points2d)
+    /// draws one point per record.
+    ///
+    /// This is only available for views that show the records of a table.
+    /// Selecting it otherwise, or for a column the table doesn't have, is an error.
+    Column = 5,
 }
 
 /// One source of a visualizer component mapping.
@@ -49,10 +60,10 @@ pub struct ComponentMappingSource {
     /// What kind of source to pick.
     pub kind: rerun::blueprint::encodings::ComponentSourceKind,
 
-    /// The component to read.
+    /// The component or column to read, depending on `kind`.
     ///
     /// For a source component it defaults to the `target` of the mapping if not specified.
-    /// The other kinds don't use it.
+    /// A column requires it, and the other kinds don't use it.
     // Uses `String` instead of `Utf8` to allow nulls.
     pub source: Option<String>,
 
@@ -61,7 +72,6 @@ pub struct ComponentMappingSource {
     /// Example: ".x" picks a field called "x" from the `source` if present.
     ///
     /// Defaults to empty string if not specified.
-    /// Only sources of the source component kind use it.
     // Uses `String` instead of `Utf8` to allow nulls.
     pub selector: Option<String>,
     // Motivation for separating `source` and `selector`:
@@ -88,6 +98,36 @@ pub struct VisualizerComponentMapping {
 
     /// Where the values of the target come from.
     ///
-    /// The viewer currently supports exactly one source per mapping.
+    /// With one source, the target reads its values.
+    /// Several sources are combined into one value per instance, with one source per element in element order.
+    /// Source components and columns can be combined.
+    ///
+    /// When combining sources:
+    ///
+    /// - The target datatype must be a fixed size list with as many elements as there are sources.
+    /// - Each source instance is cast to the element type of the target datatype.
+    /// - The sources must have the same number of instances in each row.
+    /// - The source components must have the same rows, with identical row ids or all static data.
+    /// - A source component that is null or not logged in a row does not have that row.
+    /// - A column is static data, so it can't be combined with a temporal source component.
+    /// - If a selector finds nothing in a row, the target row is null.
+    /// - If any source instance is null, the target instance is null.
+    /// - The elements under a null instance are NaN for float element types and zero for integer element types.
+    ///
+    /// Breaking these rules is an error.
+    ///
+    /// For example, this Python mapping builds 2D positions from two scalar components:
+    ///
+    /// ```python
+    /// from rerun.blueprint.encodings import ComponentMappingSource, ComponentSourceKind, VisualizerComponentMapping
+    ///
+    /// mapping = VisualizerComponentMapping(
+    ///     "Points2D:positions",
+    ///     sources=[
+    ///         ComponentMappingSource(ComponentSourceKind.SourceComponent, source="coordinates:x"),
+    ///         ComponentMappingSource(ComponentSourceKind.SourceComponent, source="coordinates:y"),
+    ///     ],
+    /// )
+    /// ```
     pub sources: Vec<rerun::blueprint::encodings::ComponentMappingSource>,
 }

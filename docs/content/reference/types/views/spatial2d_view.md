@@ -77,7 +77,7 @@ If the image is part of a 3D scene under a [`Pinhole`](../archetypes/pinhole.md)
 - `draw_order` on images, boxes, points, and lines sets what is drawn on top.
   Higher values are drawn on top of lower values.
 
-The class IDs of the boxes and of the segmentation image use the same [annotation context](../../../visualize/customize-views.md#annotation-context), so they get the same colors and labels.
+The class IDs of the boxes and of the segmentation image use the same [annotation context](../archetypes/annotation_context.md), so they get the same colors and labels.
 
 ### Pixel centers
 
@@ -96,7 +96,7 @@ The Y axis points down, as in image coordinates.
 ## Related
 
 For label placement, visibility, and limitations, see [Text labels](../../../visualize/customize-views.md#text-labels-in-2d-and-3d).
-For skeleton annotations shared by 2D and 3D points, see [Keypoints and connections](../../../visualize/customize-views.md#keypoints--keypoint-connections).
+For skeleton annotations shared by 2D and 3D points, see [Keypoints and connections](../archetypes/annotation_context.md).
 
 ## Properties
 

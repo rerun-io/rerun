@@ -4517,6 +4517,7 @@ pub mod rerun_cloud_service_client {
         /// Inspect the contents of the dataset manifest.
         ///
         /// The data will follow the schema returned by `GetDatasetManifestSchema`.
+        /// Rows are returned in no particular order.
         ///
         /// This endpoint requires the standard dataset headers (see the `Headers` section at the top of this file).
         pub async fn scan_dataset_manifest(
@@ -5303,6 +5304,7 @@ pub mod rerun_cloud_service_server {
         /// Inspect the contents of the dataset manifest.
         ///
         /// The data will follow the schema returned by `GetDatasetManifestSchema`.
+        /// Rows are returned in no particular order.
         ///
         /// This endpoint requires the standard dataset headers (see the `Headers` section at the top of this file).
         async fn scan_dataset_manifest(

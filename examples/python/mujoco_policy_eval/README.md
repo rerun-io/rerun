@@ -115,7 +115,7 @@ python -m mujoco_policy_eval
 Every `.onnx` file in `models/policies` is evaluated, so drop in your own mjlab-exported G1 policy to compare it.
 
 With 2 episodes per cell the numbers are coarse, so evaluate more episodes before trusting a single cell.
-The default run writes about 60 MB of recordings, and `--seeds 10` about 240 MB.
+The default run writes about 60 MiB of recordings, and `--seeds 10` about 240 MiB.
 
 ```bash
 python -m mujoco_policy_eval --seeds 10

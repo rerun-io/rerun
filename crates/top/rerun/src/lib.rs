@@ -172,7 +172,7 @@ pub const EXTERNAL_IMPORTER_INCOMPATIBLE_EXIT_CODE: i32 = 66;
 
 /// Re-exports of other crates.
 pub mod external {
-    #[cfg(feature = "oss_server")]
+    #[cfg(feature = "db_local")]
     pub use ::re_db_local;
     pub use ::re_entity_db::external::*;
     #[cfg(feature = "clap")]

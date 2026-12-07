@@ -109,7 +109,7 @@ pub(crate) mod metrics {
 
 pub type SortedChunksWithSegment = (SegmentId, Vec<Chunk>);
 
-/// Maximum size of a single merged HTTP Range request (16 MB, matching server).
+/// Maximum size of a single merged HTTP Range request (16 MiB, matching server).
 const MAX_MERGED_RANGE_SIZE: u64 = 16 * 1024 * 1024;
 
 /// Number of times to retry direct fetch on transient errors before returning a hard error.
@@ -135,6 +135,7 @@ const DIRECT_FETCH_POOL_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 ///
 /// Cloning is a cheap `Arc` bump that shares the same pool.
 pub static DIRECT_FETCH_HTTP_CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
+    re_tls::install_default_crypto_provider();
     reqwest::Client::builder()
         .connect_timeout(DIRECT_FETCH_CONNECT_TIMEOUT)
         .read_timeout(DIRECT_FETCH_READ_TIMEOUT)

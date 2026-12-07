@@ -65,7 +65,7 @@ The example code implements this pipeline and contains several explanatory comme
 We recommend reading the concept explanations below, before going through the `main()` function of [`robot_data_preprocessing.py`](robot_data_preprocessing.py) to understand the code structure.
 
 > ℹ️ Note that we create two separate RRD files in this example.
-For the Rerun Viewer or Catalog, both *physical* files form one [*logical* recording](https://rerun.io/docs/data-model/recordings#logical-vs-physical-recordings) since they specify the same recording ID.
+For the Rerun Viewer or Catalog, both *physical* files form one [*logical* recording](https://rerun.io/docs/data-model/recordings#recordings-in-the-viewer) since they specify the same recording ID.
 
 ### Chunk streams
 
@@ -79,7 +79,7 @@ We use an expressive Python API to define the pipeline, but the final execution 
 In this example, we use the following sources that can emit `LazyChunkStream`s:
 * `McapReader.stream()` for the MCAP recording
 * `UrdfTree.stream()` for the URDF models
-* manually constructed `LazyChunkStream` for the custom JSON file, using [`Chunk.from_columns(…)`](https://rerun.io/docs/data-model/chunks#sending-actual-chunks-send_chunks)
+* manually constructed `LazyChunkStream` for the custom JSON file, using [`Chunk.from_columns(…)`](https://rerun.io/docs/convert/chunk-processing-api#build-chunks-by-hand)
 
 ### Lenses
 
@@ -134,7 +134,7 @@ Due to this input-to-output row length mismatch, we use two sequential lenses:
 
 Besides fixing camera data and computing forward kinematics, we also apply lenses for smaller things like URDF model colorization.
 
-Finally, the streams are merged and written to two RRD files with the same recording ID to form layers of a single [logical recording](https://rerun.io/docs/data-model/recordings#logical-vs-physical-recordings).
+Finally, the streams are merged and written to two RRD files with the same recording ID to form layers of a single [logical recording](https://rerun.io/docs/data-model/recordings#recordings-in-the-viewer).
 We use two RRDs for demonstration purposes, but merging into a single RRD would be also possible.
 
 See the code for all implementation details.

@@ -1126,6 +1126,17 @@ class DatasetEntryInternal:
 
     # ---
 
+    def write_chunks(
+        self,
+        chunks: Iterator[ChunkInternal] | LazyChunkStreamInternal,
+        storage_prefix: str | None,
+        kind: Literal["segment", "blueprint", "asset"],
+        layer: str,
+        on_duplicate: str,
+        segment_id: str,
+        storage_location: str | None,
+        optimize: bool,
+    ) -> WriteOperationInternal: ...
     def write_bytes(
         self,
         data: bytes,
@@ -1135,6 +1146,7 @@ class DatasetEntryInternal:
         on_duplicate: str,
         segment_id: str | None,
         storage_location: str | None,
+        optimize: bool,
     ) -> WriteOperationInternal: ...
     def write_path(
         self,
@@ -1145,6 +1157,7 @@ class DatasetEntryInternal:
         on_duplicate: str,
         segment_id: str | None,
         storage_location: str | None,
+        optimize: bool,
     ) -> WriteOperationInternal: ...
     def register(
         self,
@@ -1688,6 +1701,7 @@ class _ServerInternal:
         dataset_prefixes: dict[str, str],
         tables: dict[str, str],
         storage: dict[str, str],
+        read_only_storage: dict[str, str],
         temporary: bool,
     ) -> None:
         """
@@ -1708,8 +1722,10 @@ class _ServerInternal:
             which will be loaded and made available when the server starts.
         storage:
             Maps storage aliases to local directories on the server.
+        read_only_storage:
+            Maps storage aliases to existing local directories that cannot be written to.
         temporary:
-            Use a private temporary directory removed on shutdown. Requires an empty storage mapping.
+            Use a private temporary directory removed on shutdown. Requires empty storage mappings.
 
         """
 

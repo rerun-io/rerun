@@ -273,11 +273,8 @@ impl AppCore {
                         let (timeline, time) = if let Some(cursor) = time_ctrl {
                             (*cursor.timeline_name(), cursor.time_i64())
                         } else {
-                            let timeline = re_log_types::Timeline::pick_best_timeline(
-                                db.timelines().values(),
-                                |timeline| db.num_temporal_rows_on_timeline(timeline.name()),
-                            );
-                            (*timeline.name(), None)
+                            let cursor = self.recording_time_control(store_hub, db);
+                            (*cursor.timeline_name(), cursor.time_i64())
                         };
                         Ok(re_protos::viewer_control::v1alpha1::SetTimeCursorResponse {
                             store_id: store_id.to_string(),

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import io
+import os
 import pickle
+import sys
 import weakref
 from fractions import Fraction
 from itertools import pairwise
@@ -38,10 +40,12 @@ from rerun.experimental.dataloader.decoders import (
     ImageDecoder,
     NumericDecoder,
     VideoFrameDecoder,
+    _image,
     _video,
 )
 from rerun.experimental.dataloader.decoders._arrow import _flatten_blob, _unwrap_to_numpy
 from rerun.experimental.dataloader.decoders._video import _decoder_name, _extract_video_samples, _starts_with
+from torchvision.transforms.functional import pil_to_tensor  # type: ignore[import-untyped]
 
 
 def _encoder_available(name: str) -> bool:
@@ -392,6 +396,133 @@ def test_image_decoder_returns_none_for_corrupt_data_without_losing_other_reques
     assert corrupt is None
     assert valid is not None
     assert tuple(valid.shape) == (3, 3, 4)
+
+
+def _encode_image(image: Image.Image, format: str, **options: object) -> bytes:
+    buffer = io.BytesIO()
+    image.save(buffer, format=format, **options)
+    return buffer.getvalue()
+
+
+def _image_requests(*output_rows: tuple[int, ...]) -> list[DecodeRequest]:
+    return [
+        DecodeRequest(
+            sample_position=position,
+            segment_id="seg",
+            index_value=rows[-1],
+            decode_row_indices=rows,
+            output_row_indices=rows,
+            starts_at_keyframe=False,
+        )
+        for position, rows in enumerate(output_rows)
+    ]
+
+
+def _test_pixels() -> np.ndarray:
+    return np.random.default_rng(0).integers(0, 256, size=(12, 16, 3), dtype=np.uint8)
+
+
+_IMAGE_ENCODINGS = {
+    "jpeg_rgb": lambda: _encode_image(Image.fromarray(_test_pixels()), "JPEG", quality=90),
+    "jpeg_rgb_progressive": lambda: _encode_image(Image.fromarray(_test_pixels()), "JPEG", progressive=True),
+    "jpeg_grayscale": lambda: _encode_image(Image.fromarray(_test_pixels()[:, :, 0]), "JPEG"),
+    "jpeg_cmyk": lambda: _encode_image(Image.fromarray(_test_pixels()).convert("CMYK"), "JPEG"),
+    "png_rgba": lambda: _encode_image(Image.fromarray(_test_pixels()).convert("RGBA"), "PNG"),
+    "png_grayscale16": lambda: _encode_image(Image.fromarray(_test_pixels()[:, :, 0].astype(np.uint16) * 257), "PNG"),
+    "bmp": lambda: _encode_image(Image.fromarray(_test_pixels()), "BMP"),
+}
+
+
+@pytest.mark.parametrize("encoding", _IMAGE_ENCODINGS)
+def test_image_decoder_matches_pillow(encoding: str) -> None:
+    encoded = _IMAGE_ENCODINGS[encoding]()
+    with Image.open(io.BytesIO(encoded)) as image:
+        expected = pil_to_tensor(image)
+
+    (decoded,) = ImageDecoder().decode(
+        FieldBatch(column=pa.array([[encoded]], type=pa.list_(pa.binary()))),
+        _image_requests((0,)),
+    )
+
+    assert decoded is not None
+    assert decoded.dtype == expected.dtype
+    assert torch.equal(decoded, expected)
+    assert decoded.is_contiguous()
+
+
+def test_image_decoder_warns_and_uses_pillow_without_torchcodec(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "torchcodec.decoders", None)
+    with pytest.warns(RuntimeWarning, match="falls back to the slower Pillow"):
+        monkeypatch.setattr(_image, "_decode_image", _image._import_torchcodec_decode_image())
+    pixels = _test_pixels()
+
+    (decoded,) = ImageDecoder().decode(
+        FieldBatch(column=pa.array([[_encode_image(Image.fromarray(pixels), "PNG")]], type=pa.list_(pa.binary()))),
+        _image_requests((0,)),
+    )
+
+    assert decoded is not None
+    assert torch.equal(decoded, torch.from_numpy(pixels).permute(2, 0, 1))
+
+
+@pytest.mark.parametrize(
+    "blob_type",
+    [pa.list_(pa.binary()), pa.list_(pa.large_binary()), pa.list_(pa.list_(pa.uint8()))],
+    ids=str,
+)
+def test_image_decoder_threads_keep_request_order(blob_type: pa.DataType) -> None:
+    shades = list(range(0, 240, 10))
+    blobs = [_encode_image(Image.new("RGB", (4, 3), (shade, shade, shade)), "PNG") for shade in shades]
+    encoded = [[list(blob) if pa.types.is_list(blob_type.value_type) else blob] for blob in blobs]
+    column = pa.chunked_array([pa.array(encoded[:7], type=blob_type), pa.array(encoded[7:], type=blob_type)])
+    rows = list(reversed(range(len(shades))))
+
+    decoded = ImageDecoder(thread_count=4).decode(FieldBatch(column=column), _image_requests(*((row,) for row in rows)))
+
+    assert [None if frame is None else int(frame[0, 0, 0]) for frame in decoded] == [shades[row] for row in rows]
+
+
+def test_image_decoder_selector_and_null_rows() -> None:
+    encoded = [[_encode_image(Image.new("RGB", (4, 3), (shade, shade, shade)), "PNG")] for shade in (10, 20)]
+    column = pa.array([encoded[0], None, encoded[1]], type=pa.list_(pa.binary()))
+    requests = _image_requests((0, 2), (1, 2), (2, 2))
+
+    for select in (None, Selector(".")):
+        decoded = ImageDecoder().decode(FieldBatch(column=column, select=select, is_windowed=True), requests)
+
+        assert decoded[1] is None
+        assert [[int(frame[0, 0, 0]) for frame in window] for window in decoded if window is not None] == [
+            [10, 20],
+            [20, 20],
+        ]
+
+
+def test_image_decoder_window_of_mixed_shapes_returns_none() -> None:
+    encoded = [[_encode_image(Image.new("RGB", size, (10, 10, 10)), "PNG")] for size in ((4, 3), (5, 3))]
+
+    (decoded,) = ImageDecoder().decode(
+        FieldBatch(column=pa.array(encoded, type=pa.list_(pa.binary())), is_windowed=True),
+        _image_requests((0, 1)),
+    )
+
+    assert decoded is None
+
+
+@pytest.mark.parametrize(("num_workers", "expected"), [(None, 8), (1, 8), (4, 4), (32, 1)])
+def test_image_decoder_automatic_threads_share_cpus_between_workers(
+    monkeypatch: pytest.MonkeyPatch, num_workers: int | None, expected: int
+) -> None:
+    worker_info = None if num_workers is None else Mock(num_workers=num_workers)
+    monkeypatch.setattr(_image, "get_worker_info", lambda: worker_info)
+    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: set(range(16)), raising=False)
+
+    assert _image._automatic_thread_count() == expected
+
+
+def test_image_decoder_thread_count_option() -> None:
+    assert pickle.loads(pickle.dumps(ImageDecoder(thread_count=4))).thread_count == 4
+    with pytest.raises(ValueError, match="thread_count"):
+        ImageDecoder(thread_count=-1)
 
 
 def test_video_frame_decoder_returns_none_without_keyframe() -> None:

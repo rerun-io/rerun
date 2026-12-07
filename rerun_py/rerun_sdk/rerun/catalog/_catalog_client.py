@@ -137,6 +137,8 @@ class CatalogClient:
             The URL of the Rerun DB server to connect to.
         token:
             An optional authentication token to use when connecting to the server.
+            If `None`, the token is read from the `RERUN_DB_TOKEN` environment variable,
+            and then from the credentials stored by `rerun auth login`.
         object_store_auth:
             Authentication for fetching chunks directly from object storage, see
             [`ObjectStoreAuth`][rerun.experimental.ObjectStoreAuth].
@@ -281,6 +283,8 @@ class CatalogClient:
             If the key or upload size is invalid.
         OSError
             If the source cannot be opened or read.
+        PermissionError
+            If the storage location is read-only.
         RuntimeError
             If staging is unavailable or the upload fails.
 

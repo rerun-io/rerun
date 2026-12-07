@@ -47,7 +47,8 @@ Constraints:
 On the server side, the Rerun Viewer performs continuous, online compaction in the Chunk Store. As data arrives, smaller chunks are merged until they reach target sizes, preventing an explosion of tiny chunks. Triggers are based on row count and byte thresholds, similar to SDK micro-batching.
 
 By default, chunks compact up to ~384 KiB, or ~4096 rows (or 1024 for unsorted time chunks).
-These settings balance ingestion speed, query performance, and memory use. You can configure them using environment variables such as `RERUN_CHUNK_MAX_BYTES` and `RERUN_CHUNK_MAX_ROWS`. See the [store compaction docs](../data-model/chunks.md#chunk-store-compaction) for more.
+These settings balance ingestion speed, query performance, and memory use.
+You can configure them with environment variables, see [Compaction thresholds](#compaction-thresholds).
 
 Viewer-side compaction is more expensive than SDK-side micro-batching but has access to full context, enabling much more effective decisions. Micro-batching upstream keeps this cost low: the better the batching in the SDK, the less work the Viewer has to do.
 Files compacted ahead of time with the CLI (see below) need almost none.
@@ -56,6 +57,30 @@ Constraints:
 * Runs: server-side, in the Viewer
 * Data access: the full in-memory dataset (although older data may have been [garbage collected](../visualize/performance.md#limit-the-viewers-memory-usage))
 * Operational limits: must remain lightweight and responsive, as it shares CPU with other real-time viewer workloads. Runs as a streaming process — compaction happens as data arrives.
+
+### Compaction thresholds
+
+Compaction is triggered by a row threshold and a byte threshold, whichever is reached first.
+Set them with these environment variables:
+
+#### RERUN_CHUNK_MAX_BYTES
+
+Sets the threshold, in bytes, after which a chunk cannot be compacted any further.
+
+Defaults to `RERUN_CHUNK_MAX_BYTES=393216` (384KiB).
+
+#### RERUN_CHUNK_MAX_ROWS
+
+Sets the threshold, in rows, after which a chunk cannot be compacted any further.
+
+Defaults to `RERUN_CHUNK_MAX_ROWS=4096`.
+
+#### RERUN_CHUNK_MAX_ROWS_IF_UNSORTED
+
+Sets the threshold, in rows, after which a chunk cannot be compacted any further.
+Applies specifically to chunks that are not sorted by time, which can be slower to query.
+
+Defaults to `RERUN_CHUNK_MAX_ROWS_IF_UNSORTED=1024`.
 
 
 ## Inspecting and compacting chunks with the Rerun CLI
@@ -179,6 +204,22 @@ Constraints:
 * Runs: standalone CLI tool
 * Data access: full dataset (must fit in memory)
 * Operational limits: none -- runs fully offline
+
+
+### Video streams
+
+Compressed video needs chunk boundaries that follow its content: a video sample can only be decoded starting from the previous keyframe, see [Video streams](../data-model/conventions.md#video-streams).
+
+After compaction, `rerun rrd optimize` rebatches the chunks of each video stream on keyframes, so that every chunk holds one or more complete groups of pictures (GoPs).
+A reader can then decode the frames of a chunk without fetching the chunks before it.
+
+- A GoP is never split across chunks.
+  A stream with long keyframe intervals, such as ten seconds or more between keyframes, can therefore produce chunks much larger than `--max-size`.
+- Pass `--no-rebatch-videos` to turn rebatching off.
+- The command also checks the `VideoStream:is_keyframe` labels of the stream against the encoded samples, and stops with an error if they disagree.
+  Pass `--fix-keyframe` to drop the existing labels and derive them again from the samples.
+
+See the [CLI reference](../reference/cli.md#rerun-rrd-optimize) for these options.
 
 
 ## Compacting chunks with the chunk processing API

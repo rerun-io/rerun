@@ -5,7 +5,7 @@ use re_sdk_types::{
     archetypes::{SeriesLines, SeriesPoints},
     encodings::TimeRangeBoundary,
 };
-use re_viewer_context::{ViewStateExt as _, VisualizerComponentSource};
+use re_viewer_context::{MappingSource, ViewStateExt as _};
 
 use crate::view_class::{TimeSeriesViewState, add_margin_to_range, make_range_sane};
 
@@ -100,8 +100,8 @@ pub fn register_fallbacks(system_registry: &mut re_viewer_context::ViewSystemReg
 
                 // There can be several visualizer instructions on the same entity
                 // and for the same component so we additionally look at the
-                // `(source_component, selector)` pair.
-                let source_selector = ctx.instruction_id.and_then(|id| {
+                // `(source_component, selector)` or `(column, selector)` pair.
+                let source = ctx.instruction_id.and_then(|id| {
                     let data_result = ctx
                         .view_ctx
                         .query_result
@@ -111,24 +111,34 @@ pub fn register_fallbacks(system_registry: &mut re_viewer_context::ViewSystemReg
                         .visualizer_instructions
                         .iter()
                         .find(|instr| instr.id == id)?;
-                    match instruction.component_mappings.get(&value_component)? {
-                        VisualizerComponentSource::SourceComponent {
-                            source_component,
-                            selector,
-                        } => Some((*source_component, selector.as_str())),
-                        VisualizerComponentSource::Override
-                        | VisualizerComponentSource::Default
-                        | VisualizerComponentSource::AnnotationContext => None,
-                    }
+                    instruction
+                        .component_mappings
+                        .get(&value_component)?
+                        .single_source()
                 });
+                let source_selector = source
+                    .and_then(MappingSource::as_component)
+                    .map(|source| (source.component, source.selector.as_str()));
+                let column_selector = source
+                    .and_then(MappingSource::as_column)
+                    .map(|source| (source.column.as_str(), source.selector.as_str()));
 
                 (0..num_series)
                     .map(|i| {
-                        let hash = re_log_types::hash::Hash64::hash((
-                            ctx.target_entity_path,
-                            source_selector,
-                            i,
-                        ))
+                        let hash = if let Some(column_selector) = column_selector {
+                            re_log_types::hash::Hash64::hash((
+                                ctx.target_entity_path,
+                                "column",
+                                column_selector,
+                                i,
+                            ))
+                        } else {
+                            re_log_types::hash::Hash64::hash((
+                                ctx.target_entity_path,
+                                source_selector,
+                                i,
+                            ))
+                        }
                         .hash64();
                         re_sdk_types::components::Color::auto_from_hash(hash)
                     })

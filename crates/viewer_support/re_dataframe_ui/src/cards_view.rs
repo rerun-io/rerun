@@ -34,7 +34,10 @@ pub struct CellChangeEvent {
 struct CardConfig<'a> {
     title_col_index: Option<usize>,
     url_col_index: Option<usize>,
-    card_layout: &'a CardLayout<'a>,
+
+    /// The fields of the card, in display order.
+    fields: &'a [TableColumn<'a>],
+
     flag_field: Option<&'a TableColumn<'a>>,
     editable_columns: &'a [EditableColumn],
     preview_layouts: &'a [PreviewLayout],
@@ -47,6 +50,29 @@ impl CardConfig<'_> {
         self.editable_columns
             .iter()
             .any(|column| column.physical_name == *field.physical_name())
+    }
+}
+
+/// The widths of a card with previews of the given layouts.
+struct CardWidths {
+    /// The narrowest a card gets.
+    min: f32,
+
+    /// The width at which the previews have their preferred height.
+    preferred: f32,
+}
+
+impl CardWidths {
+    fn new(tokens: &DesignTokens, preview_layouts: &[PreviewLayout]) -> Self {
+        let min = preview_layouts
+            .iter()
+            .map(|layout| layout.width_for_height(MIN_PREVIEW_HEIGHT))
+            .fold(tokens.table_grid_view_card_min_width, f32::max);
+        let preferred = preview_layouts
+            .iter()
+            .map(|layout| layout.width_for_height(PREFERRED_PREVIEW_HEIGHT))
+            .fold(min, f32::max);
+        Self { min, preferred }
     }
 }
 
@@ -84,15 +110,10 @@ pub fn cards_ui(
         .iter()
         .map(|renderer| renderer.preferred_layout(ctx, view_states))
         .collect::<Vec<_>>();
-    let card_min_width = preview_layouts
-        .iter()
-        .map(|layout| layout.width_for_height(MIN_PREVIEW_HEIGHT))
-        .fold(tokens.table_grid_view_card_min_width, f32::max);
-
-    let card_preferred_width = preview_layouts
-        .iter()
-        .map(|layout| layout.width_for_height(PREFERRED_PREVIEW_HEIGHT))
-        .fold(card_min_width, f32::max);
+    let CardWidths {
+        min: card_min_width,
+        preferred: card_preferred_width,
+    } = CardWidths::new(tokens, &preview_layouts);
 
     let card_frame = Frame::new()
         .fill(tokens.card_fill)
@@ -104,7 +125,7 @@ pub fn cards_ui(
     let card_config = CardConfig {
         title_col_index,
         url_col_index,
-        card_layout,
+        fields: card_layout.fields(),
         flag_field: card_layout.flag(),
         editable_columns,
         preview_layouts: &preview_layouts,
@@ -144,7 +165,7 @@ pub fn cards_ui(
                     ));
                 }
                 grid.show(ui, |ui, index, card_hovered| {
-                    cell_changes.extend(card_content_ui(
+                    cell_changes.extend(record_card_ui(
                         ctx,
                         &card_config,
                         ui,
@@ -199,12 +220,13 @@ fn lookup_column(columns: &DataColumns<'_>, name: &ColumnName, kind: &str) -> Op
     found
 }
 
-/// Render the content of a single card for the given table row.
+/// Shows the record at `row_idx` as a card with its title, flag, previews and visible fields.
 ///
-/// This renders only the card interior — the frame is handled by [`CardLayout`].
+/// This renders only the card interior. [`re_ui::egui_ext::card_layout::CardLayout`] draws the
+/// frame.
 ///
 /// Returns the edits made to the card's fields.
-fn card_content_ui(
+fn record_card_ui(
     ctx: &AppContext<'_>,
     config: &CardConfig<'_>,
     ui: &mut Ui,
@@ -220,7 +242,7 @@ fn card_content_ui(
     let &CardConfig {
         title_col_index,
         url_col_index,
-        card_layout,
+        fields,
         flag_field,
         editable_columns: _,
         preview_layouts,
@@ -349,8 +371,7 @@ fn card_content_ui(
         }
 
         // The fields shown under the preview, with the cell that renders each one.
-        let fields = card_layout
-            .fields()
+        let shown_fields = fields
             .iter()
             .filter(|field| field.is_visible(TableLayoutKind::Cards))
             .filter_map(|field| {
@@ -373,7 +394,7 @@ fn card_content_ui(
             })
             .collect::<Vec<_>>();
 
-        if fields.is_empty() {
+        if shown_fields.is_empty() {
             // The card ends with its bottom margin under the preview.
             ui.add_space(CARD_MARGIN.bottom as f32);
         } else {
@@ -382,7 +403,7 @@ fn card_content_ui(
                     ui.spacing_mut().item_spacing = egui::vec2(14.0, 8.0);
                     ui.style_mut().override_font_id = Some(egui::FontId::monospace(12.5));
 
-                    for (field, column, component_descr) in fields {
+                    for (field, column, component_descr) in shown_fields {
                         ui.spacing_mut().item_spacing.x = 6.0;
                         ui.label(RichText::new(field.display_name()).weak());
                         ui.spacing_mut().item_spacing.x = 14.0;

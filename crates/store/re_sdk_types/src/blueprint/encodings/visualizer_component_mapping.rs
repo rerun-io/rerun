@@ -31,7 +31,37 @@ pub struct VisualizerComponentMapping {
 
     /// Where the values of the target come from.
     ///
-    /// The viewer currently supports exactly one source per mapping.
+    /// With one source, the target reads its values.
+    /// Several sources are combined into one value per instance, with one source per element in element order.
+    /// Source components and columns can be combined.
+    ///
+    /// When combining sources:
+    ///
+    /// - The target datatype must be a fixed size list with as many elements as there are sources.
+    /// - Each source instance is cast to the element type of the target datatype.
+    /// - The sources must have the same number of instances in each row.
+    /// - The source components must have the same rows, with identical row ids or all static data.
+    /// - A source component that is null or not logged in a row does not have that row.
+    /// - A column is static data, so it can't be combined with a temporal source component.
+    /// - If a selector finds nothing in a row, the target row is null.
+    /// - If any source instance is null, the target instance is null.
+    /// - The elements under a null instance are NaN for float element types and zero for integer element types.
+    ///
+    /// Breaking these rules is an error.
+    ///
+    /// For example, this Python mapping builds 2D positions from two scalar components:
+    ///
+    /// ```python
+    /// from rerun.blueprint.encodings import ComponentMappingSource, ComponentSourceKind, VisualizerComponentMapping
+    ///
+    /// mapping = VisualizerComponentMapping(
+    ///     "Points2D:positions",
+    ///     sources=[
+    ///         ComponentMappingSource(ComponentSourceKind.SourceComponent, source="coordinates:x"),
+    ///         ComponentMappingSource(ComponentSourceKind.SourceComponent, source="coordinates:y"),
+    ///     ],
+    /// )
+    /// ```
     pub sources: Vec<crate::blueprint::encodings::ComponentMappingSource>,
 }
 

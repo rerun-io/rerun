@@ -109,7 +109,7 @@ def test_reregister_same_blueprint(entry_factory: EntryFactory, resource_prefix:
     assert ds.blueprints() == [first]
 
 
-@pytest.mark.min_hub_version("0.18.0")  # blueprint names need segment properties
+@pytest.mark.min_rerun_db_version("0.18.0")  # blueprint names need segment properties
 def test_reregister_renames_blueprint(entry_factory: EntryFactory, resource_prefix: str) -> None:
     """
     Re-registering a blueprint under a new name renames it.
@@ -131,7 +131,7 @@ def test_reregister_renames_blueprint(entry_factory: EntryFactory, resource_pref
     assert ds.blueprints() == [renamed]
 
 
-@pytest.mark.min_hub_version("0.18.0")  # blueprint names need segment properties
+@pytest.mark.min_rerun_db_version("0.18.0")  # blueprint names need segment properties
 def test_unnamed_blueprint(entry_factory: EntryFactory, resource_prefix: str) -> None:
     """
     A blueprint registered without a name has no name, and can be named later.
@@ -164,7 +164,7 @@ def test_register_blueprint_positional_set_default(entry_factory: EntryFactory, 
     assert ds.default_blueprint() is None
 
 
-@pytest.mark.min_hub_version("0.18.0")  # blueprint names need segment properties
+@pytest.mark.min_rerun_db_version("0.18.0")  # blueprint names need segment properties
 def test_blueprint_names_are_unique(entry_factory: EntryFactory, resource_prefix: str) -> None:
     """
     Blueprints are named when registered and can be renamed later.
@@ -255,7 +255,7 @@ def test_rejected_registration_keeps_existing_blueprint(entry_factory: EntryFact
     assert _entity_paths(bds.segment_store(first.id).stream()) == first_paths
 
 
-@pytest.mark.min_hub_version("0.18.0")  # blueprint names need segment properties
+@pytest.mark.min_rerun_db_version("0.18.0")  # blueprint names need segment properties
 def test_rename_unregistered_blueprint(entry_factory: EntryFactory, resource_prefix: str) -> None:
     """
     Renaming a blueprint that is no longer registered in the dataset fails.
@@ -279,7 +279,7 @@ def test_rename_unregistered_blueprint(entry_factory: EntryFactory, resource_pre
     assert ds.get_blueprint_by_name("a") == blueprint
 
 
-@pytest.mark.min_hub_version("0.18.0")  # blueprint names need segment properties
+@pytest.mark.min_rerun_db_version("0.18.0")  # blueprint names need segment properties
 def test_reregister_unregistered_blueprint_without_name(entry_factory: EntryFactory, resource_prefix: str) -> None:
     """
     Registering an unregistered blueprint again without a name gives it no name.
@@ -337,7 +337,7 @@ def test_configure_table_blueprint_dataset(entry_factory: EntryFactory, resource
     assert table.default_blueprint() is None
 
 
-@pytest.mark.min_hub_version("0.18.0")  # blueprint names need segment properties
+@pytest.mark.min_rerun_db_version("0.18.0")  # blueprint names need segment properties
 def test_table_blueprint_names(entry_factory: EntryFactory, resource_prefix: str) -> None:
     """The blueprints of a table are named when registered, found by name, and can be renamed."""
     table = entry_factory.create_table("table_with_named_blueprints", pa.schema([pa.field("col", pa.int32())]))

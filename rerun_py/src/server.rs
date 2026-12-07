@@ -10,14 +10,14 @@ use re_db_local::{self, Args as ServerArgs, NamedPathCollection};
 pub struct PyServerInternal {
     handle: Option<re_db_local::ServerHandle>,
     host: std::net::IpAddr,
-    url: String,
+    origin: re_uri::Origin,
 }
 
 #[pymethods]
 impl PyServerInternal {
     #[new]
     #[pyo3(
-        text_signature = "(self, host, port, datasets, dataset_prefixes, tables, storage, temporary)"
+        text_signature = "(self, host, port, datasets, dataset_prefixes, tables, storage, read_only_storage, temporary)"
     )]
     pub fn new(
         py: Python<'_>,
@@ -27,11 +27,18 @@ impl PyServerInternal {
         dataset_prefixes: &Bound<'_, PyDict>,
         tables: &Bound<'_, PyDict>,
         storage: std::collections::BTreeMap<String, std::path::PathBuf>,
+        read_only_storage: std::collections::BTreeMap<String, std::path::PathBuf>,
         temporary: bool,
     ) -> PyResult<Self> {
         let datasets = extract_named_collections(datasets);
         let dataset_prefixes = extract_named_paths(dataset_prefixes);
         let tables = extract_named_paths(tables);
+        let storage_location = |(alias, path): (String, std::path::PathBuf)| {
+            re_db_local::LocalStorageLocation::new(
+                re_protos::cloud::v1alpha1::ext::StorageLocationAlias::try_new(alias)?,
+                path,
+            )
+        };
 
         // we can re-use the CLI argument to construct the server
         let args = ServerArgs {
@@ -44,12 +51,12 @@ impl PyServerInternal {
             temporary,
             storage: storage
                 .into_iter()
-                .map(|(alias, path)| {
-                    re_db_local::LocalStorageLocation::new(
-                        re_protos::cloud::v1alpha1::ext::StorageLocationAlias::try_new(alias)?,
-                        path,
-                    )
-                })
+                .map(storage_location)
+                .collect::<Result<_, _>>()
+                .map_err(|err| PyValueError::new_err(err.to_string()))?,
+            read_only_storage: read_only_storage
+                .into_iter()
+                .map(storage_location)
                 .collect::<Result<_, _>>()
                 .map_err(|err| PyValueError::new_err(err.to_string()))?,
             latency_ms: 0, // no artificial latency
@@ -72,20 +79,22 @@ impl PyServerInternal {
             // Ask the running server for the address to connect to:
             // the requested port may have been 0, in which case the OS picked a free port for us,
             // and an unspecified host (`0.0.0.0`/`::`) is remapped to localhost.
-            let connect_addr = handle.connect_addr();
-            let url = format!("rerun+http://{connect_addr}");
+            let origin = re_uri::Origin::from_scheme_and_socket_addr(
+                re_uri::Scheme::RerunHttp,
+                handle.connect_addr(),
+            );
 
             Ok(Self {
                 handle: Some(handle),
                 host,
-                url,
+                origin,
             })
         })
     }
 
     /// The address of the server to which clients can connect.
     pub fn url(&self) -> String {
-        self.url.clone()
+        self.origin.to_string()
     }
 
     /// Get the IP that we've bound the server to.

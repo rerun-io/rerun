@@ -1571,6 +1571,7 @@ message SetTimeCursorRequest {
 
   // Timeline to seek on. If omitted, the active timeline is used.
   // You can seek on a named timeline before its data arrives.
+  // Before playback starts, use the blueprint timeline selection or the viewer's automatic selection.
   optional common.v1alpha1.Timeline timeline = 2;
 
   // Time value to seek to: a sequence index for sequence timelines, or nanoseconds for
@@ -1601,7 +1602,7 @@ enum PlayState {
   PLAY_STATE_FOLLOWING = 3;
 }
 
-// Response for `SetTimeCursor`, echoing back what the request resolved to.
+// Cursor state after this request. Omitted recording and timeline selectors resolve after preceding queued commands.
 message SetTimeCursorResponse {
   // The store whose cursor was read or changed,
   // as `{kind}:{application_id}:{recording_id}`.

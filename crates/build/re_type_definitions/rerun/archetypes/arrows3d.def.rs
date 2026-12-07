@@ -4,6 +4,8 @@
 /// 3D arrows with optional colors, radii, labels, etc.
 ///
 /// \example archetypes/arrows3d_simple title="Simple batch of 3D arrows" image="https://static.rerun.io/arrow3d_simple/55e2f794a520bbf7527d7b828b0264732146c5d0/1200w.png" alt="3D view of arrows fanning out from a shared origin in a spiral, growing longer and shifting from pink to green"
+/// \example archetypes/arrows3d_row_updates !api title="Update a fixed number of arrows over time" image="https://static.rerun.io/arrows3d_column_updates/3e14b35aac709e3f1352426bd905c635b1e13879/1200w.png" alt="3D view of cyan arrows of increasing length rising from the ground grid, at the end of the time timeline"
+/// \example archetypes/arrows3d_column_updates !api title="Update a fixed number of arrows over time, in a single operation" image="https://static.rerun.io/arrows3d_column_updates/3e14b35aac709e3f1352426bd905c635b1e13879/1200w.png" alt="3D view of cyan arrows of increasing length rising from the ground grid, at the end of the time timeline"
 #[rerun::rerun_type]
 #[cpp(no_field_ctors)]
 #[docs(category = "Spatial 3D")]

@@ -94,7 +94,7 @@ See the plugin's [README](https://github.com/rerun-io/rosbag2_storage_rrd#readme
 
 ## Data model
 
-Rerun's data model is based on an [entity component system (ECS)](../data-model/entity-component.md) that is a bit different to the message-based model of [MCAP](https://mcap.dev).
+Rerun's data model is based on an [entity component system (ECS)](../data-model/overview.md) that is a bit different to the message-based model of [MCAP](https://mcap.dev).
 To map MCAP messages to Rerun entities we make the following assumptions:
 
 * MCAP topics correspond to Rerun entities.

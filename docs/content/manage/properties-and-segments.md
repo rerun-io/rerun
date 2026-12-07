@@ -19,7 +19,7 @@ First, we create a few recordings with some properties:
 
 snippet: concepts/query-and-transform/segment_properties[setup]
 
-In this example, we use `send_property()` to attach metadata to each recording. Properties are regular Rerun data, so you can use any built-in archetype. Here we use [`GeoPoints`](../reference/types/archetypes/geo_points.md) to store a geographic location. For arbitrary data that doesn't fit an existing archetype, use [`AnyValues`](../log/send-data.md#send-custom-data).
+In this example, we use `send_property()` to attach metadata to each recording. Properties are regular Rerun data, so you can use any built-in archetype. Here we use [`GeoPoints`](../reference/types/archetypes/geo_points.md) to store a geographic location. For arbitrary data that doesn't fit an existing archetype, use [`AnyValues`](../log/custom-data.md#send-custom-data).
 
 In addition to user-provided properties, Rerun automatically stores built-in properties using the [`RecordingInfo`](../reference/types/archetypes/recording_info.md) archetype.
 Its `start_time` field is automatically set to the time the recording stream was created, and its `name` field can be set with `send_recording_name()`.
@@ -120,9 +120,9 @@ See [Join with a dataset](store-query-results.md#join-with-a-dataset) for an exa
 
 ### How are properties stored in the recording?
 
-Properties are stored under the reserved `/__properties` entity path and are logged as [static data](../data-model/static.md), meaning they have no timeline association.
-Logging directly under this entity path is not recommended.
-Use the [`rr.send_property()`](https://ref.rerun.io/docs/python/stable/rerun/#rerun.send_property) or [`RecordingStream.send_property()`](https://ref.rerun.io/docs/python/stable/rerun/#rerun.RecordingStream.send_property) API instead.
+Properties are stored under the reserved `/__properties` entity path, as [static data](../data-model/chunks.md#static-data).
+See [Recording properties](../data-model/conventions.md#recording-properties) for how they fit in the data model.
+To send them, use the [`rr.send_property()`](https://ref.rerun.io/docs/python/stable/rerun/#rerun.send_property) or [`RecordingStream.send_property()`](https://ref.rerun.io/docs/python/stable/rerun/#rerun.RecordingStream.send_property) API, not `log()` with that path.
 
 ### How are property columns named?
 

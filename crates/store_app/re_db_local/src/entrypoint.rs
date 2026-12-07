@@ -27,13 +27,17 @@ pub struct Args {
     #[clap(long, value_name = "ALIAS=PATH")]
     pub storage: Vec<crate::LocalStorageLocation>,
 
+    /// Configure an existing local directory as read-only (repeatable). Writes to it are refused; registration still reads from it.
+    #[clap(long, value_name = "ALIAS=PATH")]
+    pub read_only_storage: Vec<crate::LocalStorageLocation>,
+
     /// Override the `default_storage` directory in the viewer's data directory.
     /// Equivalent to `--storage default=<PATH>`.
     #[clap(long, value_name = "PATH")]
     pub default_storage: Option<crate::LocalStoragePath>,
 
-    /// Use a private temporary directory removed on shutdown. Cannot be combined with --storage or --default-storage.
-    #[clap(long, conflicts_with_all = ["storage", "default_storage"])]
+    /// Use a private temporary directory removed on shutdown. Cannot be combined with --storage, --read-only-storage or --default-storage.
+    #[clap(long, conflicts_with_all = ["storage", "read_only_storage", "default_storage"])]
     pub temporary: bool,
 
     // TODO(ab): expose this to the CLI
@@ -60,7 +64,7 @@ pub struct Args {
     #[clap(long, default_value_t = 0)]
     pub latency_ms: u16,
 
-    /// Artificial bandwidth limit for responses (e.g. '10MB' for 10 megabytes per second).
+    /// Artificial bandwidth limit for responses (e.g. '10MiB' for 10 mebibytes per second).
     #[clap(long, value_parser = parse_bandwidth_limit)]
     pub bandwidth_limit: Option<u64>,
 
@@ -91,6 +95,7 @@ impl Default for Args {
             host: "0.0.0.0".into(),
             port: 51234,
             storage: vec![],
+            read_only_storage: vec![],
             default_storage: None,
             temporary: false,
             datasets: vec![],
@@ -118,6 +123,7 @@ impl Args {
             host: ip,
             port,
             mut storage,
+            read_only_storage,
             temporary,
             default_storage,
             datasets,
@@ -131,6 +137,11 @@ impl Args {
         if let Some(path) = default_storage {
             storage.push(crate::LocalStorageLocation::default_at(path)?);
         }
+        storage.extend(
+            read_only_storage
+                .into_iter()
+                .map(crate::LocalStorageLocation::read_only),
+        );
 
         anyhow::ensure!(
             !temporary || storage.is_empty(),

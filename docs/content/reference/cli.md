@@ -64,14 +64,14 @@ The Rerun command-line interface:
 * `--memory-limit <MEMORY_LIMIT>`
 > An upper limit on how much memory the Rerun Viewer should use.
 > When this limit is reached, Rerun will drop the oldest data.
-> Example: `16GB` or `50%` (of system total).
+> Example: `16GiB` or `50%` (of system total).
 > You can also set this in the settings panel.
 
 * `--server-memory-limit <SERVER_MEMORY_LIMIT>`
 > An upper limit on how much memory the gRPC server (`--serve-web`) should use.
 > The server buffers log messages for the benefit of late-arriving viewers.
 > When this limit is reached, Rerun will drop the oldest data.
-> Example: `16GB` or `50%` (of system total).
+> Example: `16GiB` or `50%` (of system total).
 >
 > [Default: `1GiB`]
 
@@ -335,7 +335,7 @@ This command opens a page in your default browser, allowing you to log in to Rer
 
 Once you've logged in, your credentials are stored on your machine.
 
-To sign up, contact us through the form linked at <https://rerun.io/#open-source-vs-commercial>.
+To sign up, contact us through the form at <https://rerun.io/contact/demo>.
 
 **Usage**: `rerun auth login [OPTIONS]`
 
@@ -1104,11 +1104,14 @@ Rerun DB Local.
 * `--storage <ALIAS=PATH>`
 > Configure a persistent local directory (repeatable). Relative paths use the server's working directory at startup.
 
+* `--read-only-storage <ALIAS=PATH>`
+> Configure an existing local directory as read-only (repeatable). Writes to it are refused; registration still reads from it.
+
 * `--default-storage <PATH>`
 > Override the `default_storage` directory in the viewer's data directory. Equivalent to `--storage default=<PATH>`.
 
 * `--temporary <TEMPORARY>`
-> Use a private temporary directory removed on shutdown. Cannot be combined with --storage or --default-storage.
+> Use a private temporary directory removed on shutdown. Cannot be combined with --storage, --read-only-storage or --default-storage.
 >
 > [Default: `false`]
 
@@ -1124,7 +1127,7 @@ Rerun DB Local.
 > [Default: `0`]
 
 * `--bandwidth-limit <BANDWIDTH_LIMIT>`
-> Artificial bandwidth limit for responses (e.g. '10MB' for 10 megabytes per second).
+> Artificial bandwidth limit for responses (e.g. '10MiB' for 10 mebibytes per second).
 
 * `--cors-allow-origin <CORS_ALLOW_ORIGIN>`
 > Additional origin patterns allowed to make cross-origin requests to the server (can be specified multiple times).

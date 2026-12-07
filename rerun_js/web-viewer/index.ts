@@ -1465,11 +1465,11 @@ export interface WebViewerOptions {
   "video_decoder"?: VideoDecoder;
 
   /**
-   * An upper limit on how much memory the viewer uses, e.g. "500MB" or "50%".
+   * An upper limit on how much memory the viewer uses, e.g. "500MiB" or "50%".
    *
    * When this limit is reached, the viewer drops the oldest data.
    * A percentage is relative to the 4 GiB a Wasm process can use.
-   * The limit is capped at 2.5 GB, which is also the default.
+   * The limit is capped at about 2.3 GiB, which is also the default.
    * If not set, uses the limit from the viewer settings.
    */
   memoryLimit?: string;
@@ -1521,7 +1521,7 @@ export interface WebViewerOptions {
 
   /** The fallback token to use, if any.
    *
-   * The fallback token behaves similarly to the `REDAP_TOKEN` env variable. If set in the
+   * The fallback token behaves similarly to the `RERUN_DB_TOKEN` env variable. If set in the
    * enclosing notebook environment, it should be used to set the fallback token.
    */
   fallbackToken?: string;
@@ -2797,7 +2797,7 @@ export class WebViewer {
 
   /**
    * A recording's transform graph at its time cursor: its frames, and the edges between them.
-   * See [Transforms & Coordinate Frames](https://rerun.io/docs/data-model/transforms).
+   * See [Transforms and coordinate frames](https://rerun.io/docs/data-model/transforms).
    *
    * This API is experimental, and may change between releases.
    *

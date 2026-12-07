@@ -1,2 +1,0 @@
-# `re_db_local` is the new name of `re_server`; its docs.rs page goes live with the next release.
-^https://docs\.rs/re_db_local

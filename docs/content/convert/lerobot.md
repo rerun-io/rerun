@@ -37,7 +37,7 @@ Then load the folder into a local catalog with `rerun server --temporary -d my_d
 
 ## Data model
 
-Each episode becomes its own [recording](../data-model/recordings.md), and each feature becomes an [entity](../data-model/entity-component.md) named after the feature key:
+Each episode becomes its own [recording](../data-model/recordings.md), and each feature becomes an [entity](../data-model/entities.md) named after the feature key:
 
 | LeRobot | Rerun |
 | --- | --- |
@@ -52,7 +52,7 @@ Each episode becomes its own [recording](../data-model/recordings.md), and each 
 | `bool`, `int16`, and `int64` features, such as `next.done` or `next.success` | Not supported yet. Skipped with a warning |
 
 Dots in a feature key are part of the entity name, not path separators: `observation.images.up` becomes the single entity `/observation.images.up`.
-A [content filter](../data-model/entity-path.md#entity-path-filters) such as `/observation.images.**` therefore matches nothing, so use the full entity name.
+A [content filter](../data-model/entities.md#entity-path-filters) such as `/observation.images.**` therefore matches nothing, so use the full entity name.
 
 The dataset's frame rate is not stored in the recording.
 To convert `frame_index` to seconds, divide by `fps` from the dataset's `meta/info.json`.

@@ -1,6 +1,6 @@
 ---
 title: Data model
 order: 2
-description: Recordings, entities, components, timelines, transforms, chunks, and RRD files
+description: Chunks, recordings, entities, timelines, components, query semantics, transforms, and the RRD format
 nav_label: true
 ---

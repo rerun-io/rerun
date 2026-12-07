@@ -1,6 +1,7 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
+use itertools::Itertools as _;
 use nohash_hasher::{IntMap, IntSet};
 use re_arrow_util::ArrowArrayDowncastRef as _;
 use re_chunk_store::{LatestAtQuery, RangeQuery, RowId};
@@ -18,8 +19,9 @@ use re_viewer_context::{
 
 use crate::blueprint_resolved_results::{
     ActiveRemapping, BlueprintResolvedLatestAtResults, BlueprintResolvedRangeResults,
-    CheckedComponentSource, ComponentSourcesMap,
+    CheckedComponentSource, ComponentSourcesMap, RemappingSource,
 };
+use crate::combined_sources::{combine_latest_at, combine_range};
 use crate::component_mapping_query_plan::{
     ComponentMappingQueryPlan, annotation_context_resolves, has_non_empty_override,
 };
@@ -96,7 +98,8 @@ impl CastTarget {
     }
 }
 
-fn recording_chunks_hash(chunks: &[re_chunk_store::Chunk]) -> Hash64 {
+/// Hash of the ids of `chunks`, in order.
+pub fn recording_chunks_hash(chunks: &[re_chunk_store::Chunk]) -> Hash64 {
     use std::hash::{BuildHasher as _, Hash as _, Hasher as _};
 
     let mut hasher = re_log_types::hash::HASH_RANDOM_STATE.build_hasher();
@@ -107,6 +110,25 @@ fn recording_chunks_hash(chunks: &[re_chunk_store::Chunk]) -> Hash64 {
     Hash64::from_u64(hasher.finish())
 }
 
+/// Applies the selector of `mapping` to every row of `arr`, if it has one.
+pub fn apply_selector(
+    mapping: &ActiveRemapping,
+    arr: arrow::array::ListArray,
+) -> Result<arrow::array::ListArray, ComponentMappingError> {
+    let Some(selector) = &mapping.selector else {
+        return Ok(arr);
+    };
+    Ok(re_lenses::default_runtime()
+        .execute_per_row(selector, &arr)
+        .map_err(ComponentMappingError::SelectorExecutionFailed)?
+        .unwrap_or_else(|| {
+            arrow::array::ListArray::new_null(
+                arrow::datatypes::Field::new_list_field(arr.value_type(), true).into(),
+                arr.len(),
+            )
+        }))
+}
+
 /// Applies the component mapping's selector, then casts to the target datatype.
 fn transform_chunk(
     target: ComponentIdentifier,
@@ -114,9 +136,23 @@ fn transform_chunk(
     cast: &CastTarget,
     chunk: &re_chunk_store::Chunk,
 ) -> Result<re_chunk_store::Chunk, ComponentMappingError> {
+    let source = match mapping.source_component() {
+        Some(component) => component,
+        None => {
+            chunk
+                .components()
+                .component_descriptors()
+                .exactly_one()
+                .map_err(|descriptors| {
+                    ComponentMappingError::ColumnChunkComponents(descriptors.count())
+                })?
+                .component
+        }
+    };
+
     // Keep the chunk (and its id) when an identity mapping would not change its datatype.
     if mapping.is_identity(target)
-        && let Some(arr) = chunk.components().get_array(mapping.source)
+        && let Some(arr) = chunk.components().get_array(source)
     {
         let value_type = arr.value_type();
         if cast
@@ -127,39 +163,33 @@ fn transform_chunk(
         }
     }
 
-    chunk.with_shadowed_component(mapping.source, target, |arr| {
-        let transformed = if let Some(selector) = &mapping.selector {
-            re_lenses::default_runtime()
-                .execute_per_row(selector, &arr)
-                .map_err(ComponentMappingError::SelectorExecutionFailed)?
-                .unwrap_or_else(|| {
-                    arrow::array::ListArray::new_null(
-                        arrow::datatypes::Field::new_list_field(arr.value_type(), true).into(),
-                        arr.len(),
-                    )
-                })
-        } else {
-            arr
-        };
+    chunk.with_shadowed_component(source, target, |arr| {
+        let transformed = apply_selector(mapping, arr)?;
 
         // Apply casting if target datatype is known.
         if let Some(dt) = cast.datatype_for(&transformed.value_type()) {
-            let target_list_datatype = arrow::datatypes::DataType::List(Arc::new(
-                // TODO(grtlr): Ideally we'd make a more informed guess about nullability here.
-                // But in the context of components setting the `ListArray` to nullable is the safe choice.
-                arrow::datatypes::Field::new_list_field(dt.clone(), true),
-            ));
-
-            cast_list_array(&transformed, &target_list_datatype).map_err(|err| {
-                ComponentMappingError::CastFailed {
-                    source_datatype: transformed.data_type().clone(),
-                    target_datatype: target_list_datatype,
-                    err: Arc::new(err),
-                }
-            })
+            cast_list_values(&transformed, dt)
         } else {
             Ok(transformed)
         }
+    })
+}
+
+/// Casts `array` to a list of `value_datatype`.
+pub fn cast_list_values(
+    array: &arrow::array::ListArray,
+    value_datatype: arrow::datatypes::DataType,
+) -> Result<arrow::array::ListArray, ComponentMappingError> {
+    let target_list_datatype = arrow::datatypes::DataType::List(Arc::new(
+        // TODO(grtlr): Ideally we'd make a more informed guess about nullability here.
+        // But in the context of components setting the `ListArray` to nullable is the safe choice.
+        arrow::datatypes::Field::new_list_field(value_datatype, true),
+    ));
+
+    cast_list_array(array, &target_list_datatype).map_err(|err| ComponentMappingError::CastFailed {
+        source_datatype: array.data_type().clone(),
+        target_datatype: target_list_datatype,
+        err: Arc::new(err),
     })
 }
 
@@ -177,6 +207,102 @@ fn cast_target_for_remapping(
         Some(rule) => CastTarget::Polymorphic(rule),
         None => CastTarget::Fixed(reflection.lookup_datatype(*target).cloned()),
     }
+}
+
+/// Whether the chunks of `remapping`'s source are used for `target` as they are.
+///
+/// That is the case for a source component that is the target, without a selector or cast rule.
+/// A table column is never used as it is: its chunks always go through the selector and cast, and
+/// are added to the query results.
+fn uses_source_as_is(
+    target: ComponentIdentifier,
+    remapping: &ActiveRemapping,
+    cast_rule: Option<ComponentCastRule>,
+) -> bool {
+    remapping.is_identity(target) && cast_rule.is_none()
+}
+
+/// Applies `remapping` to the range query chunks of its source for `target`.
+///
+/// Returns `None` if the chunks are used as they are.
+fn transform_range_chunks(
+    target: ComponentIdentifier,
+    remapping: &ActiveRemapping,
+    cast_rule: Option<ComponentCastRule>,
+    reflection: &re_types_core::reflection::Reflection,
+    chunks: &[re_chunk_store::Chunk],
+) -> Result<Option<Vec<re_chunk_store::Chunk>>, ComponentMappingError> {
+    if uses_source_as_is(target, remapping, cast_rule) {
+        return Ok(None);
+    }
+    let cast = cast_target_for_remapping(cast_rule, &target, reflection);
+    chunks
+        .iter()
+        .map(|chunk| transform_chunk(target, remapping, &cast, chunk))
+        .collect::<Result<Vec<_>, _>>()
+        .map(Some)
+}
+
+/// Applies `remapping` to the latest-at unit chunk of its source for `target`.
+///
+/// Returns `None` if the chunk is used as it is.
+fn transform_unit_chunk(
+    target: ComponentIdentifier,
+    remapping: &ActiveRemapping,
+    cast_rule: Option<ComponentCastRule>,
+    reflection: &re_types_core::reflection::Reflection,
+    chunk: &re_chunk_store::UnitChunkShared,
+) -> Result<Option<re_chunk_store::UnitChunkShared>, ComponentMappingError> {
+    if uses_source_as_is(target, remapping, cast_rule) {
+        return Ok(None);
+    }
+    let cast = cast_target_for_remapping(cast_rule, &target, reflection);
+    let chunk = transform_chunk(target, remapping, &cast, chunk)?;
+    Ok(Some(
+        Arc::new(chunk)
+            .to_unit()
+            .expect("The source chunk was a unit chunk."),
+    ))
+}
+
+/// The values of `column` in the table of the view, as a static unit chunk of `entity_path` that
+/// has them as the component `target`.
+///
+/// The chunk shares the Arrow buffers of the column values, so they are not copied.
+/// The chunk id follows the row id of the values, so it stays the same as long as they do.
+fn table_column_chunk(
+    ctx: &ViewContext<'_>,
+    entity_path: &re_log_types::EntityPath,
+    target: ComponentIdentifier,
+    column: &re_viewer_context::ColumnName,
+) -> Result<re_chunk_store::UnitChunkShared, ComponentMappingError> {
+    let column_failed = |err| ComponentMappingError::ColumnFailed {
+        column: column.clone(),
+        err,
+    };
+    let table_columns = ctx
+        .table_columns()
+        .ok_or_else(|| ComponentMappingError::NoTable(column.clone()))?;
+    let re_viewer_context::ColumnValues { row_id, values } = table_columns
+        .column(column)
+        .ok_or_else(|| ComponentMappingError::ColumnNotFound(column.clone()))?
+        .map_err(|err| column_failed(Arc::from(err)))?;
+
+    let chunk = re_chunk::Chunk::builder_with_id(
+        re_chunk::ChunkId::from_tuid(row_id.as_tuid()),
+        entity_path.clone(),
+    )
+    .with_row(
+        row_id,
+        // Table rows are always static.
+        re_log_types::TimePoint::STATIC,
+        [(re_types_core::ComponentDescriptor::partial(target), values)],
+    )
+    .build()
+    .map_err(|err| column_failed(Arc::new(err)))?;
+    Ok(Arc::new(chunk)
+        .to_unit()
+        .expect("The column chunk has exactly one row."))
 }
 
 /// Determines the exact reason why a component was not found.
@@ -280,6 +406,8 @@ pub fn range_with_blueprint_resolved_data<'a>(
 /// For each target component listed in `cast_rules`, the cast destination is decided per-chunk
 /// from the chunk's actual source element datatype via the supplied [`ComponentCastRule`],
 /// instead of being read from the target component's reflection-registered datatype.
+/// For a target that combines several sources, the rule gets the fixed size list datatype of the
+/// combined instances.
 ///
 /// Cast rules are not included in query-result hashes. Callers must keep them fixed for a given
 /// query, or separately invalidate caches when the rules change.
@@ -362,56 +490,68 @@ pub fn range_with_blueprint_resolved_data_polymorphic<'a>(
             continue;
         }
 
-        let source = match checked_source.source() {
-            VisualizerComponentSource::SourceComponent {
-                source_component, ..
-            } => *source_component,
-            VisualizerComponentSource::Override
-            | VisualizerComponentSource::Default
-            | VisualizerComponentSource::AnnotationContext => continue,
-        };
-
-        // Do we have the source component in the store results?
-        let Some(chunks) = store_results.components.get(&source) else {
-            checked_source.set_error(component_not_found_error(
-                source,
-                &data_result.entity_path,
-                store_results.missing_chunks(),
-                ctx.recording(),
-                &engine,
-                Some(range_query.timeline),
-            ));
+        // Sources that don't read values have no remappings.
+        let Some(remappings) = checked_source.remappings() else {
             continue;
         };
 
-        // Preserve source identity before transformations allocate new chunk IDs.
-        checked_source.recording_result_hash = recording_chunks_hash(chunks);
-
-        let Some(mapping) = checked_source.remapping() else {
-            continue;
+        // The chunks of a source from the recording or the table.
+        // Borrow instead of removing because multiple mappings may reference the same source.
+        let lookup = |remapping: &ActiveRemapping| match &remapping.source {
+            RemappingSource::Component(component) => store_results
+                .components
+                .get(component)
+                .map(Cow::Borrowed)
+                .ok_or_else(|| {
+                    component_not_found_error(
+                        *component,
+                        &data_result.entity_path,
+                        store_results.missing_chunks(),
+                        ctx.recording(),
+                        &engine,
+                        Some(range_query.timeline),
+                    )
+                }),
+            RemappingSource::Column(column) => {
+                table_column_chunk(ctx, &data_result.entity_path, *target, column)
+                    .map(|unit| Cow::Owned(vec![Arc::unwrap_or_clone(unit.into_chunk())]))
+            }
         };
-        if mapping.is_identity(*target) && !cast_rules.contains_key(target) {
-            continue;
-        }
 
-        // Clone instead of removing because multiple mappings may reference the same source.
-        let mut chunks = chunks.clone();
-        let cast = cast_target_for_remapping(
-            cast_rules.get(target).copied(),
-            target,
-            ctx.viewer_ctx.reflection(),
-        );
-        'ctx: {
-            for chunk in &mut chunks {
-                match transform_chunk(*target, mapping, &cast, chunk) {
-                    Ok(modified_chunk) => *chunk = modified_chunk,
-                    Err(err) => {
-                        checked_source.set_error(err);
-                        break 'ctx;
-                    }
+        let result = if let [remapping] = remappings.as_slice() {
+            lookup(remapping).map(|chunks| {
+                // Preserve source identity before transformations allocate new chunk IDs.
+                let recording_result_hash = recording_chunks_hash(&chunks);
+                let chunks = transform_range_chunks(
+                    *target,
+                    remapping,
+                    cast_rules.get(target).copied(),
+                    ctx.viewer_ctx.reflection(),
+                    &chunks,
+                );
+                (recording_result_hash, chunks)
+            })
+        } else {
+            combine_range(
+                *target,
+                remappings,
+                cast_rules.get(target).copied(),
+                ctx.viewer_ctx.reflection(),
+                lookup,
+            )
+            .map(|(recording_result_hash, chunks)| (recording_result_hash, Ok(Some(chunks))))
+        };
+
+        match result {
+            Ok((recording_result_hash, chunks)) => {
+                checked_source.recording_result_hash = recording_result_hash;
+                match chunks {
+                    Ok(Some(chunks)) => remapped_store_results.push((*target, chunks)),
+                    Ok(None) => {}
+                    Err(err) => checked_source.set_error(err),
                 }
             }
-            remapped_store_results.push((*target, chunks));
+            Err(err) => checked_source.set_error(err),
         }
     }
     store_results.components.extend(remapped_store_results);
@@ -555,48 +695,63 @@ pub fn latest_at_with_blueprint_resolved_data_polymorphic<'a>(
             continue;
         }
 
-        let source = match checked_source.source() {
-            VisualizerComponentSource::SourceComponent {
-                source_component, ..
-            } => *source_component,
-            VisualizerComponentSource::Override
-            | VisualizerComponentSource::Default
-            | VisualizerComponentSource::AnnotationContext => continue,
-        };
-
-        let Some(chunk) = store_results.components.get(&source) else {
-            checked_source.set_error(component_not_found_error(
-                source,
-                &data_result.entity_path,
-                store_results.missing_chunks(),
-                ctx.viewer_ctx.recording(),
-                &engine,
-                latest_at_query.timeline(),
-            ));
+        // Sources that don't read values have no remappings.
+        let Some(remappings) = checked_source.remappings() else {
             continue;
         };
 
-        checked_source.recording_result_hash = Hash64::hash(chunk.row_id());
-
-        // Process mapping if necessary.
-        let Some(mapping) = checked_source.remapping() else {
-            continue;
+        // The unit chunk of a source from the recording or the table.
+        let lookup = |remapping: &ActiveRemapping| match &remapping.source {
+            RemappingSource::Component(component) => store_results
+                .components
+                .get(component)
+                .map(Cow::Borrowed)
+                .ok_or_else(|| {
+                    component_not_found_error(
+                        *component,
+                        &data_result.entity_path,
+                        store_results.missing_chunks(),
+                        ctx.viewer_ctx.recording(),
+                        &engine,
+                        latest_at_query.timeline(),
+                    )
+                }),
+            RemappingSource::Column(column) => {
+                table_column_chunk(ctx, &data_result.entity_path, *target, column).map(Cow::Owned)
+            }
         };
-        if mapping.is_identity(*target) && !cast_rules.contains_key(target) {
-            continue;
-        }
 
-        let cast = cast_target_for_remapping(
-            cast_rules.get(target).copied(),
-            target,
-            ctx.viewer_ctx.reflection(),
-        );
-        match transform_chunk(*target, mapping, &cast, chunk) {
-            Ok(modified_chunk) => {
-                let chunk = std::sync::Arc::new(modified_chunk)
-                    .to_unit()
-                    .expect("The source chunk was a unit chunk.");
-                remapped_store_results.push((*target, chunk));
+        let result = if let [remapping] = remappings.as_slice() {
+            lookup(remapping).map(|chunk| {
+                let recording_result_hash = Hash64::hash(chunk.row_id());
+                let chunk = transform_unit_chunk(
+                    *target,
+                    remapping,
+                    cast_rules.get(target).copied(),
+                    ctx.viewer_ctx.reflection(),
+                    &chunk,
+                );
+                (recording_result_hash, chunk)
+            })
+        } else {
+            combine_latest_at(
+                *target,
+                remappings,
+                cast_rules.get(target).copied(),
+                ctx.viewer_ctx.reflection(),
+                lookup,
+            )
+            .map(|(recording_result_hash, chunk)| (recording_result_hash, Ok(Some(chunk))))
+        };
+
+        match result {
+            Ok((recording_result_hash, chunk)) => {
+                checked_source.recording_result_hash = recording_result_hash;
+                match chunk {
+                    Ok(Some(chunk)) => remapped_store_results.push((*target, chunk)),
+                    Ok(None) => {}
+                    Err(err) => checked_source.set_error(err),
+                }
             }
             Err(err) => checked_source.set_error(err),
         }
@@ -657,10 +812,10 @@ fn auto_determine_remaining_sources(
             CheckedComponentSource::new(Cow::Owned(VisualizerComponentSource::simple_map(
                 component,
             )))
-            .with_remapping(ActiveRemapping {
-                source: component,
+            .with_remappings(vec1::vec1![ActiveRemapping {
+                source: RemappingSource::Component(component),
                 selector: None,
-            })
+            }])
         } else if annotation_context_resolves(annotation_context, component) && has_annotation_ids {
             CheckedComponentSource::new(Cow::Owned(VisualizerComponentSource::AnnotationContext))
         } else {
@@ -874,9 +1029,9 @@ mod tests {
         Component as _, ComponentDescriptor, ComponentIdentifier, ViewClassIdentifier,
     };
     use re_viewer_context::{
-        DataQueryResult, DataResult, QueryRange, SingleRequiredComponentConstraint, ViewContext,
-        ViewId, ViewSystemIdentifier, VisualizerComponentMappings, VisualizerComponentSource,
-        VisualizerInstruction,
+        DataQueryResult, DataResult, QueryRange, SingleRequiredComponentConstraint,
+        SourceComponent, ViewContext, ViewId, ViewSystemIdentifier, VisualizerComponentMappings,
+        VisualizerComponentSource, VisualizerInstruction,
     };
 
     use super::{
@@ -947,10 +1102,11 @@ mod tests {
         }
         let instruction = test_instruction(VisualizerComponentMappings::from([(
             target,
-            VisualizerComponentSource::SourceComponent {
-                source_component: source.component,
+            SourceComponent {
+                component: source.component,
                 selector: ".data".into(),
-            },
+            }
+            .into(),
         )]));
 
         run_with_test_view_context(&test_context, |ctx| {
@@ -994,10 +1150,11 @@ mod tests {
         let data_result = test_data_result(entity_path);
         let instruction = test_instruction(VisualizerComponentMappings::from([(
             target,
-            VisualizerComponentSource::SourceComponent {
-                source_component: source,
+            SourceComponent {
+                component: source,
                 selector: String::new(),
-            },
+            }
+            .into(),
         )]));
 
         run_with_test_view_context(&test_context, move |ctx| {
@@ -1933,30 +2090,33 @@ mod tests {
                 "selector",
                 VisualizerComponentMappings::from([(
                     target_a,
-                    VisualizerComponentSource::SourceComponent {
-                        source_component: source_a,
+                    SourceComponent {
+                        component: source_a,
                         selector: "$.field".to_owned(),
-                    },
+                    }
+                    .into(),
                 )]),
             ),
             (
                 "other source",
                 VisualizerComponentMappings::from([(
                     target_a,
-                    VisualizerComponentSource::SourceComponent {
-                        source_component: source_b,
+                    SourceComponent {
+                        component: source_b,
                         selector: "$.field".to_owned(),
-                    },
+                    }
+                    .into(),
                 )]),
             ),
             (
                 "other target",
                 VisualizerComponentMappings::from([(
                     target_b,
-                    VisualizerComponentSource::SourceComponent {
-                        source_component: source_b,
+                    SourceComponent {
+                        component: source_b,
                         selector: "$.field".to_owned(),
-                    },
+                    }
+                    .into(),
                 )]),
             ),
         ];

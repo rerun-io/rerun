@@ -23,10 +23,10 @@ namespace rerun::blueprint::encodings {
         /// What kind of source to pick.
         rerun::blueprint::encodings::ComponentSourceKind kind;
 
-        /// The component to read.
+        /// The component or column to read, depending on `kind`.
         ///
         /// For a source component it defaults to the `target` of the mapping if not specified.
-        /// The other kinds don't use it.
+        /// A column requires it, and the other kinds don't use it.
         std::optional<std::string> source;
 
         /// Optional selector string using jq-like syntax to pick a specific field on `source`.
@@ -34,7 +34,6 @@ namespace rerun::blueprint::encodings {
         /// Example: ".x" picks a field called "x" from the `source` if present.
         ///
         /// Defaults to empty string if not specified.
-        /// Only sources of the source component kind use it.
         std::optional<std::string> selector;
 
       public:

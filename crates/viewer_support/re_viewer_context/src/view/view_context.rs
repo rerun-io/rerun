@@ -47,6 +47,12 @@ impl BlueprintContext for ViewContext<'_> {
 }
 
 impl<'a> ViewContext<'a> {
+    /// The columns of the table whose records the view shows, if it shows one.
+    #[inline]
+    pub fn table_columns(&self) -> Option<&dyn crate::TableColumns> {
+        self.viewer_ctx.lookup_table_columns(self.view_id)
+    }
+
     #[inline]
     pub fn query_context(
         &'a self,
@@ -142,21 +148,32 @@ impl<'a> ViewContext<'a> {
 
     /// Runs `add_tooltip` if the view shows tooltips for the data under the pointer.
     ///
+    /// The view shows them if the `tooltips` of its blueprint, or its fallback, is true.
     /// Each call queries the blueprint, so only call it when something is hovered.
     /// For a tooltip attached to a single [`egui::Response`], use [`Self::show_view_tooltip_for`].
     pub fn show_view_tooltip<R>(&self, add_tooltip: impl FnOnce() -> R) -> Option<R> {
+        use re_sdk_types::Archetype as _;
         use re_sdk_types::blueprint::{archetypes::ViewBlueprint, components::Enabled};
 
         let component = ViewBlueprint::descriptor_tooltips().component;
-        self.blueprint_db()
-            .latest_at(
-                self.blueprint_query(),
-                &self.view_id.as_entity_path(),
-                [component],
-            )
+        let view_path = self.view_id.as_entity_path();
+        let tooltips = self
+            .blueprint_db()
+            .latest_at(self.blueprint_query(), &view_path, [component])
             .component_mono::<Enabled>(component)
-            .is_none_or(bool::from)
-            .then(add_tooltip)
+            .unwrap_or_else(|| {
+                let query_context = QueryContext {
+                    view_ctx: self,
+                    target_entity_path: &view_path,
+                    instruction_id: None,
+                    archetype_name: Some(ViewBlueprint::name()),
+                    query: self.blueprint_query().clone(),
+                    annotation_context: None,
+                };
+                crate::typed_fallback_for(&query_context, component)
+            });
+
+        bool::from(tooltips).then(add_tooltip)
     }
 
     /// Runs `add_tooltip` if `response` is hovered or its tooltip is open,

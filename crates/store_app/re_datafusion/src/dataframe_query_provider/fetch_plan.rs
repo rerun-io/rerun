@@ -31,6 +31,7 @@ use std::collections::HashSet;
 
 use arrow::array::{Array as _, Int64Array, RecordBatch};
 use re_arrow_util::RecordBatchExt as _;
+use re_format::format_bytes;
 use re_protos::cloud::v1alpha1::ext::ChunkCandidatesDataframe;
 use re_redap_client::{ApiError, ApiResult};
 use re_types_core::SegmentId;
@@ -38,7 +39,7 @@ use re_types_core::SegmentId;
 /// Target batch size in bytes for grouping segments together in requests.
 /// This reduces the number of round-trips while keeping memory usage bounded (as long
 /// as the concurrency is also bounded).
-pub const TARGET_BATCH_SIZE_BYTES: usize = 8 * 1024 * 1024; // 8 MB
+pub const TARGET_BATCH_SIZE_BYTES: usize = 8 * 1024 * 1024;
 
 pub type BatchingResult = (Vec<RecordBatch>, Vec<SegmentId>);
 
@@ -340,10 +341,10 @@ pub fn create_request_batches_with_segment_limit(
     span.record("end_of_input_batches", end_of_input_batches);
 
     tracing::debug!(
-        "Batching complete: {} segments → {} batches (target_size={}KB)",
+        "Batching complete: {} segments → {} batches (target_size={})",
         segment_order.len(),
         request_batches.len(),
-        target_size_bytes / 1024
+        format_bytes(target_size_bytes as _)
     );
 
     Ok((request_batches, segment_order))
@@ -403,7 +404,7 @@ fn split_large_segments(
     tracing::debug!(
         "Split large segment '{}' ({}) into {} requests",
         segment_id,
-        re_format::format_bytes(segment_size as _),
+        format_bytes(segment_size as _),
         result_batches.len()
     );
 

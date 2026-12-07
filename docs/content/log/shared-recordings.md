@@ -61,21 +61,8 @@ See the [multiprocess logging example](https://github.com/rerun-io/rerun/blob/la
 
 ## Combining recording files with the Rerun CLI
 
-To combine several `.rrd` files into one file, use the [Rerun CLI](../reference/cli.md).
-
-`rerun rrd merge` writes all inputs into one file, but keeps each recording separate: data is only combined if it already has the same application ID and recording ID.
-
-```sh
-rerun rrd merge -o merged.rrd first.rrd second.rrd
-```
-
-To force several files into one recording, use `rerun rrd route` to set the application ID and recording ID of all the data:
-
-```sh
-rerun rrd route --application-id my_app --recording-id my_recording -o combined.rrd first.rrd second.rrd
-```
-
-The Rerun CLI offers several options to manipulate recordings in different ways, check out [the CLI reference](../reference/cli.md) for more information.
+`rerun rrd merge` writes several `.rrd` files into one file, and `rerun rrd route` sets the application ID and recording ID of existing files so that they become one recording.
+See [Merge files](../convert/rrd-cli.md#merge-files).
 
 ## Log to several recordings from one process
 

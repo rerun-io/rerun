@@ -11,7 +11,8 @@ use re_test_viewport::TestContextExt as _;
 use re_view::BlueprintResolvedResultsExt as _;
 use re_view_time_series::TimeSeriesView;
 use re_viewer_context::{
-    DragAndDropFeedback, DragAndDropPayload, ViewClass as _, ViewContext, VisualizerComponentSource,
+    DragAndDropFeedback, DragAndDropPayload, SourceComponent, ViewClass as _, ViewContext,
+    VisualizerComponentSource,
 };
 use re_viewport_blueprint::ViewBlueprint;
 
@@ -201,10 +202,10 @@ fn temperature_mappings_resolve_range_values_and_timestamps() {
         std::iter::zip(targets, [".temperature", ".variance", r#""°C""#])
             .map(|(target, selector)| (
                 target,
-                VisualizerComponentSource::SourceComponent {
-                    source_component: source.into(),
+                VisualizerComponentSource::from(SourceComponent {
+                    component: source.into(),
                     selector: selector.into(),
-                }
+                })
             ))
             .collect()
     );
@@ -254,28 +255,23 @@ fn temperature_mappings_resolve_range_values_and_timestamps() {
     });
 }
 
-/// The viewer maps a message through heuristics.
-/// The blueprint has a mapping for one of its targets that the viewer can't read.
-/// The viewer drops its heuristic mapping for that target and keeps the stored mapping.
-/// The other targets keep their heuristic mappings.
+/// Without an explicit active visualizer list, the viewer uses heuristic mappings.
+/// A stored mapping with no sources suppresses the heuristic mapping for its target,
+/// even though the viewer cannot use the stored mapping.
+/// Other targets keep their heuristic mappings.
 #[test]
-fn unsupported_stored_mapping_replaces_heuristic_mapping() {
+fn unreadable_stored_mapping_replaces_heuristic_mapping() {
     use re_sdk_types::blueprint::archetypes::{ViewContents, VisualizerInstruction};
     use re_sdk_types::blueprint::components::VisualizerInstructionId;
-    use re_sdk_types::blueprint::encodings::{
-        ComponentMappingSource, ComponentSourceKind, VisualizerComponentMapping,
-    };
+    use re_sdk_types::blueprint::encodings::{ComponentMappingSource, VisualizerComponentMapping};
     use re_viewer_context::BlueprintContext as _;
 
     let source = "sensor_msgs.msg.Temperature:message";
     let entity = EntityPath::from("raw");
     let values = Measurements::descriptor_values().component;
-    let two_sources = VisualizerComponentMapping::new_sources(
+    let no_sources = VisualizerComponentMapping::new_sources(
         values.as_str(),
-        [
-            ComponentMappingSource::source_component(source).with_selector(".temperature"),
-            ComponentMappingSource::of_kind(ComponentSourceKind::Default),
-        ],
+        Vec::<ComponentMappingSource>::new(),
     );
 
     let mut test_context = TestContext::new_with_view_class::<TimeSeriesView>();
@@ -300,7 +296,7 @@ fn unsupported_stored_mapping_replaces_heuristic_mapping() {
             );
         ctx.save_blueprint_archetype(
             instruction_path,
-            &VisualizerInstruction::update_fields().with_component_map([two_sources.clone()]),
+            &VisualizerInstruction::update_fields().with_component_map([no_sources]),
         );
         blueprint.add_view_at_root(view)
     });
@@ -317,9 +313,5 @@ fn unsupported_stored_mapping_replaces_heuristic_mapping() {
         instruction
             .component_mappings
             .contains_key(&Measurements::descriptor_variances().component)
-    );
-    assert_eq!(
-        instruction.unsupported_component_mappings,
-        vec![two_sources]
     );
 }

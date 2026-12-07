@@ -44,17 +44,17 @@ getting-started/data-in/rust: log/tutorial
 concepts/app-model: getting-started/how-does-rerun-work
 concepts/apps-and-recordings: data-model/recordings
 concepts/logging-and-ingestion/apps-and-recordings: data-model/recordings
-concepts/annotation-context: visualize/customize-views#annotation-context
-concepts/batches: data-model/batches
+concepts/annotation-context: reference/types/archetypes/annotation_context
+concepts/batches: data-model/components-and-archetypes
 concepts/blueprint: visualize/inspect-recordings#recording-layout-and-blueprints
 concepts/blueprints: visualize/inspect-recordings#recording-layout-and-blueprints
 concepts/chunks: data-model/chunks
-concepts/entity-component: data-model/entity-component
-concepts/entity-path: data-model/entity-path
-concepts/latest-at: data-model/latest-at
+concepts/entity-component: data-model/overview
+concepts/entity-path: data-model/entities
+concepts/latest-at: data-model/query-semantics
 concepts/sinks: log/sinks-and-modes#sinks
 concepts/spaces-and-transforms: data-model/transforms
-concepts/static: data-model/static
+concepts/static: data-model/chunks#static-data
 concepts/timelines: data-model/timelines
 concepts/transforms: data-model/transforms
 concepts/visualizers-and-overrides: visualize/customize-views
@@ -103,20 +103,20 @@ howto/optimize-chunks: convert/optimize-chunks
 howto/ros2-nav-turtlebot: integrations/ros2-nav-turtlebot
 howto/send_columns: log/send-data#send-entire-columns-at-once
 howto/shared-recordings: log/shared-recordings
-howto/short-lived-entities: log/send-data#clear-out-data-using-tombstones
+howto/short-lived-entities: log/updates-and-clears#clear-out-data-using-tombstones
 howto/urdf: convert/urdf
 howto/using-native-loggers: integrations/integrate-host-loggers
 
 # Howto - logging subfolder
-howto/logging/clears: log/send-data#clear-out-data-using-tombstones
-howto/logging/custom-data: log/send-data#send-custom-data
+howto/logging/clears: log/updates-and-clears#clear-out-data-using-tombstones
+howto/logging/custom-data: log/custom-data#send-custom-data
 howto/logging/send-columns: log/send-data#send-entire-columns-at-once
-howto/logging/send-partial-updates: log/send-data#send-partial-updates-over-time
-howto/logging/send-table: log/send-data#send-tables-to-rerun
+howto/logging/send-partial-updates: log/updates-and-clears#send-partial-updates-over-time
+howto/logging/send-table: visualize/browse-datasets#bring-a-table-into-the-viewer
 howto/logging/shared-recordings: log/shared-recordings
 
 # Howto - extend subfolder
-howto/extend/custom-data: log/send-data#send-custom-data
+howto/extend/custom-data: log/custom-data#send-custom-data
 howto/extend/extend-ui: visualize/extend#implement-custom-visualizations-rust-only
 
 # Howto - train section moves
@@ -186,17 +186,17 @@ concepts: getting-started
 concepts/how-does-rerun-work: getting-started/how-does-rerun-work
 concepts/logging-and-ingestion: log
 concepts/logging-and-ingestion/audio: log/media#audio
-concepts/logging-and-ingestion/batches: data-model/batches
+concepts/logging-and-ingestion/batches: data-model/components-and-archetypes
 concepts/logging-and-ingestion/chunk-processing-api: convert/chunk-processing-api
 concepts/logging-and-ingestion/chunks: data-model/chunks
-concepts/logging-and-ingestion/entity-component: data-model/entity-component
-concepts/logging-and-ingestion/entity-path: data-model/entity-path
+concepts/logging-and-ingestion/entity-component: data-model/overview
+concepts/logging-and-ingestion/entity-path: data-model/entities
 concepts/logging-and-ingestion/importers: convert/open-any-file#importers
 concepts/logging-and-ingestion/importers/cpp: convert/open-any-file#importers
 concepts/logging-and-ingestion/importers/overview: convert/open-any-file#importers
 concepts/logging-and-ingestion/importers/python: convert/open-any-file#importers
 concepts/logging-and-ingestion/importers/rust: convert/open-any-file#importers
-concepts/logging-and-ingestion/latest-at: data-model/latest-at
+concepts/logging-and-ingestion/latest-at: data-model/query-semantics
 concepts/logging-and-ingestion/mcap: convert/working-with-mcap
 concepts/logging-and-ingestion/mcap/cli-reference: convert/working-with-mcap#command-line-examples
 concepts/logging-and-ingestion/mcap/decoders-explained: convert/decoders-explained
@@ -204,7 +204,7 @@ concepts/logging-and-ingestion/mcap/message-formats: convert/message-formats
 concepts/logging-and-ingestion/recordings: data-model/recordings
 concepts/logging-and-ingestion/rrd-format: data-model/rrd-format
 concepts/logging-and-ingestion/sinks: log/sinks-and-modes#sinks
-concepts/logging-and-ingestion/static: data-model/static
+concepts/logging-and-ingestion/static: data-model/chunks#static-data
 concepts/logging-and-ingestion/timelines: data-model/timelines
 concepts/logging-and-ingestion/transforms: data-model/transforms
 concepts/logging-and-ingestion/video: log/media#video
@@ -216,7 +216,7 @@ concepts/query-and-transform/oss-server: manage/rerun-db-local
 concepts/query-and-transform/properties-and-segments: manage/properties-and-segments
 concepts/train: train
 concepts/visualization: visualize
-concepts/visualization/annotation-context: visualize/customize-views#annotation-context
+concepts/visualization/annotation-context: reference/types/archetypes/annotation_context
 concepts/visualization/blueprints: visualize/inspect-recordings#recording-layout-and-blueprints
 concepts/visualization/customize-views: visualize/customize-views
 concepts/visualization/entity-queries: visualize/customize-views#entity-path-filter
@@ -230,34 +230,34 @@ howto/integrations/host-web-viewer: integrations/host-web-viewer
 howto/integrations/integrate-host-loggers: integrations/integrate-host-loggers
 howto/integrations/ros2-nav-turtlebot: integrations/ros2-nav-turtlebot
 howto/logging-and-ingestion: log
-howto/logging-and-ingestion/clears: log/send-data#clear-out-data-using-tombstones
-howto/logging-and-ingestion/cpp-custom-types: log/send-data#log-custom-c-types-without-copying
-howto/logging-and-ingestion/custom-data: log/send-data#send-custom-data
+howto/logging-and-ingestion/clears: log/updates-and-clears#clear-out-data-using-tombstones
+howto/logging-and-ingestion/cpp-custom-types: log/custom-data#log-custom-c-types-without-copying
+howto/logging-and-ingestion/custom-data: log/custom-data#send-custom-data
 howto/logging-and-ingestion/layers: manage/layers
 howto/logging-and-ingestion/lerobot: convert/lerobot
-howto/logging-and-ingestion/manipulate-rrd-files: data-model/rrd-format#work-with-rrd-files
+howto/logging-and-ingestion/manipulate-rrd-files: convert/rrd-cli
 howto/logging-and-ingestion/mcap: convert/working-with-mcap
 howto/logging-and-ingestion/multiple-recordings: log/shared-recordings#log-to-several-recordings-from-one-process
 howto/logging-and-ingestion/optimize-chunks: convert/optimize-chunks
 howto/logging-and-ingestion/send-columns: log/send-data#send-entire-columns-at-once
 howto/logging-and-ingestion/send-dataframe: log/send-data#send-dataframes-to-a-recording
-howto/logging-and-ingestion/send-partial-updates: log/send-data#send-partial-updates-over-time
-howto/logging-and-ingestion/send-table: log/send-data#send-tables-to-rerun
+howto/logging-and-ingestion/send-partial-updates: log/updates-and-clears#send-partial-updates-over-time
+howto/logging-and-ingestion/send-table: visualize/browse-datasets#bring-a-table-into-the-viewer
 howto/logging-and-ingestion/shared-recordings: log/shared-recordings
 howto/logging-and-ingestion/urdf: convert/urdf
 howto/query-and-transform: process
 howto/query-and-transform/catalog-tables: manage/catalog-tables
 howto/query-and-transform/dataframe_operations: process/dataframe_operations
-howto/query-and-transform/dataset_resampling: process/dataset_resampling
+howto/query-and-transform/dataset_resampling: process/time_alignment#at-the-timestamps-of-another-stream
 howto/query-and-transform/get-data-out: process/get-data-out
 howto/query-and-transform/overview: process
-howto/query-and-transform/query_images: process/query_images
+howto/query-and-transform/query_images: process/query_videos#images
 howto/query-and-transform/query_performance_tuning: process/query_performance_tuning
 howto/query-and-transform/query_videos: process/query_videos
 howto/query-and-transform/segment_url: process/segment_url
 howto/query-and-transform/sub_dataset: manage/sub_dataset
 howto/query-and-transform/time_alignment: process/time_alignment
-howto/query-and-transform/view_operations: process/view_operations
+howto/query-and-transform/view_operations: process/get-data-out#querying-a-subset-of-a-dataset
 howto/train: train/dataloader
 howto/train/dataloader: train/dataloader
 howto/train/lerobot_export: train/lerobot_export
@@ -279,7 +279,7 @@ howto/visualization/labels: visualize/customize-views#text-labels-in-2d-and-3d
 howto/visualization/limit-ram: visualize/performance#limit-the-viewers-memory-usage
 howto/visualization/mesh-appearance: reference/types/views/spatial3d_view#control-mesh-appearance
 howto/visualization/missing-data: visualize/performance#some-of-my-data-is-not-shown
-howto/visualization/multiple-viewers: visualize/performance#use-multiple-native-viewers
+howto/visualization/multiple-viewers: visualize/extend#open-a-file-in-the-current-or-a-new-viewer
 howto/visualization/plot-any-scalar: reference/types/views/time_series_view#plot-any-scalar
 howto/visualization/remote-viewing: log/remote-viewing
 howto/visualization/state-timeline: reference/types/views/state_timeline_view
@@ -296,7 +296,7 @@ reference/sdk: log/sinks-and-modes#operating-modes
 reference/sdk/logging-controls: log/logging-controls
 reference/sdk/micro-batching: log/logging-controls#micro-batching
 reference/sdk/operating-modes: log/sinks-and-modes#operating-modes
-reference/store-compaction: data-model/chunks#chunk-store-compaction
+reference/store-compaction: convert/optimize-chunks#compaction-thresholds
 reference/viewer: visualize/inspect-recordings#navigate-a-recording-layout
 reference/viewer/blueprints: visualize/inspect-recordings#navigate-a-recording-layout
 reference/viewer/mcp: agents/mcp
@@ -325,7 +325,7 @@ viewer/tutorial/navigating-the-viewer: visualize/inspect-recordings#navigate-a-r
 
 # Viewer: blueprints, view concepts, and view types
 viewer/blueprints-and-views: visualize/inspect-recordings#recording-layout-and-blueprints
-viewer/blueprints-and-views/annotation-context: visualize/customize-views#annotation-context
+viewer/blueprints-and-views/annotation-context: reference/types/archetypes/annotation_context
 viewer/blueprints-and-views/blueprints: visualize/inspect-recordings#recording-layout-and-blueprints
 viewer/blueprints-and-views/build-a-blueprint-programmatically: visualize/inspect-recordings#configure-a-recording-layout-from-code
 viewer/blueprints-and-views/component-mappings: visualize/component-mappings
@@ -372,18 +372,18 @@ hub/bucket-configuration: rerun-db/object-stores
 logging-and-ingestion: log
 logging-and-ingestion/chunks-and-rrd: data-model/chunks
 logging-and-ingestion/chunks-and-rrd/chunks: data-model/chunks
-logging-and-ingestion/chunks-and-rrd/manipulate-rrd-files: data-model/rrd-format#work-with-rrd-files
+logging-and-ingestion/chunks-and-rrd/manipulate-rrd-files: convert/rrd-cli
 logging-and-ingestion/chunks-and-rrd/optimize-chunks: convert/optimize-chunks
 logging-and-ingestion/chunks-and-rrd/rrd-format: data-model/rrd-format
-logging-and-ingestion/chunks-and-rrd/store-compaction: data-model/chunks#chunk-store-compaction
+logging-and-ingestion/chunks-and-rrd/store-compaction: convert/optimize-chunks#compaction-thresholds
 logging-and-ingestion/data-model: data-model
-logging-and-ingestion/data-model/archetypes: data-model/archetypes
-logging-and-ingestion/data-model/batches: data-model/batches
-logging-and-ingestion/data-model/entity-component: data-model/entity-component
-logging-and-ingestion/data-model/entity-path: data-model/entity-path
-logging-and-ingestion/data-model/latest-at: data-model/latest-at
+logging-and-ingestion/data-model/archetypes: data-model/components-and-archetypes
+logging-and-ingestion/data-model/batches: data-model/components-and-archetypes
+logging-and-ingestion/data-model/entity-component: data-model/overview
+logging-and-ingestion/data-model/entity-path: data-model/entities
+logging-and-ingestion/data-model/latest-at: data-model/query-semantics
 logging-and-ingestion/data-model/recordings: data-model/recordings
-logging-and-ingestion/data-model/static: data-model/static
+logging-and-ingestion/data-model/static: data-model/chunks#static-data
 logging-and-ingestion/data-model/timelines: data-model/timelines
 logging-and-ingestion/data-model/transforms: data-model/transforms
 logging-and-ingestion/import: convert
@@ -409,13 +409,13 @@ logging-and-ingestion/media: log/media
 logging-and-ingestion/media/audio: log/media#audio
 logging-and-ingestion/media/video: log/media#video
 logging-and-ingestion/send-data: log/send-data
-logging-and-ingestion/send-data/clears: log/send-data#clear-out-data-using-tombstones
-logging-and-ingestion/send-data/cpp-custom-types: log/send-data#log-custom-c-types-without-copying
-logging-and-ingestion/send-data/custom-data: log/send-data#send-custom-data
+logging-and-ingestion/send-data/clears: log/updates-and-clears#clear-out-data-using-tombstones
+logging-and-ingestion/send-data/cpp-custom-types: log/custom-data#log-custom-c-types-without-copying
+logging-and-ingestion/send-data/custom-data: log/custom-data#send-custom-data
 logging-and-ingestion/send-data/send-columns: log/send-data#send-entire-columns-at-once
 logging-and-ingestion/send-data/send-dataframe: log/send-data#send-dataframes-to-a-recording
-logging-and-ingestion/send-data/send-partial-updates: log/send-data#send-partial-updates-over-time
-logging-and-ingestion/send-data/send-table: log/send-data#send-tables-to-rerun
+logging-and-ingestion/send-data/send-partial-updates: log/updates-and-clears#send-partial-updates-over-time
+logging-and-ingestion/send-data/send-table: visualize/browse-datasets#bring-a-table-into-the-viewer
 logging-and-ingestion/sinks-and-modes: log/sinks-and-modes
 logging-and-ingestion/sinks-and-modes/logging-controls: log/logging-controls
 logging-and-ingestion/sinks-and-modes/micro-batching: log/logging-controls#micro-batching
@@ -473,17 +473,17 @@ ingest/optimize-chunks: convert/optimize-chunks
 ingest/urdf: convert/urdf
 log/chunks-and-rrd: data-model/chunks
 log/chunks-and-rrd/chunks: data-model/chunks
-log/chunks-and-rrd/manipulate-rrd-files: data-model/rrd-format#work-with-rrd-files
+log/chunks-and-rrd/manipulate-rrd-files: convert/rrd-cli
 log/chunks-and-rrd/rrd-format: data-model/rrd-format
-log/chunks-and-rrd/store-compaction: data-model/chunks#chunk-store-compaction
+log/chunks-and-rrd/store-compaction: convert/optimize-chunks#compaction-thresholds
 log/data-model: data-model
-log/data-model/archetypes: data-model/archetypes
-log/data-model/batches: data-model/batches
-log/data-model/entity-component: data-model/entity-component
-log/data-model/entity-path: data-model/entity-path
-log/data-model/latest-at: data-model/latest-at
+log/data-model/archetypes: data-model/components-and-archetypes
+log/data-model/batches: data-model/components-and-archetypes
+log/data-model/entity-component: data-model/overview
+log/data-model/entity-path: data-model/entities
+log/data-model/latest-at: data-model/query-semantics
 log/data-model/recordings: data-model/recordings
-log/data-model/static: data-model/static
+log/data-model/static: data-model/chunks#static-data
 log/data-model/timelines: data-model/timelines
 log/data-model/transforms: data-model/transforms
 log/data-model/ros-comparison: data-model/ros-comparison
@@ -493,13 +493,13 @@ log/integrations/integrate-host-loggers: integrations/integrate-host-loggers
 log/integrations/ros2-nav-turtlebot: integrations/ros2-nav-turtlebot
 log/media/audio: log/media#audio
 log/media/video: log/media#video
-log/send-data/clears: log/send-data#clear-out-data-using-tombstones
-log/send-data/cpp-custom-types: log/send-data#log-custom-c-types-without-copying
-log/send-data/custom-data: log/send-data#send-custom-data
+log/send-data/clears: log/updates-and-clears#clear-out-data-using-tombstones
+log/send-data/cpp-custom-types: log/custom-data#log-custom-c-types-without-copying
+log/send-data/custom-data: log/custom-data#send-custom-data
 log/send-data/send-columns: log/send-data#send-entire-columns-at-once
 log/send-data/send-dataframe: log/send-data#send-dataframes-to-a-recording
-log/send-data/send-partial-updates: log/send-data#send-partial-updates-over-time
-log/send-data/send-table: log/send-data#send-tables-to-rerun
+log/send-data/send-partial-updates: log/updates-and-clears#send-partial-updates-over-time
+log/send-data/send-table: visualize/browse-datasets#bring-a-table-into-the-viewer
 log/sinks-and-modes/logging-controls: log/logging-controls
 log/sinks-and-modes/micro-batching: log/logging-controls#micro-batching
 log/sinks-and-modes/multiple-recordings: log/shared-recordings#log-to-several-recordings-from-one-process
@@ -511,14 +511,14 @@ query-and-transform: process
 query-and-transform/dataframes: process/dataframe-queries
 query-and-transform/dataframes/dataframe-queries: process/dataframe-queries
 query-and-transform/dataframes/dataframe_operations: process/dataframe_operations
-query-and-transform/dataframes/dataset_resampling: process/dataset_resampling
+query-and-transform/dataframes/dataset_resampling: process/time_alignment#at-the-timestamps-of-another-stream
 query-and-transform/dataframes/query_performance_tuning: process/query_performance_tuning
 query-and-transform/dataframes/segment_url: process/segment_url
 query-and-transform/dataframes/spans: train/spans
 query-and-transform/dataframes/time_alignment: process/time_alignment
-query-and-transform/dataframes/view_operations: process/view_operations
-query-and-transform/images-and-video: process/query_images
-query-and-transform/images-and-video/query_images: process/query_images
+query-and-transform/dataframes/view_operations: process/get-data-out#querying-a-subset-of-a-dataset
+query-and-transform/images-and-video: process/query_videos
+query-and-transform/images-and-video/query_images: process/query_videos#images
 query-and-transform/images-and-video/query_videos: process/query_videos
 query-and-transform/lenses: convert/lenses
 query-and-transform/tutorial: process/tutorial
@@ -553,9 +553,9 @@ viewer/performance: visualize/performance
 viewer/performance/diagnose-performance: visualize/performance#diagnose-latency-and-performance
 viewer/performance/limit-ram: visualize/performance#limit-the-viewers-memory-usage
 viewer/performance/missing-data: visualize/performance#some-of-my-data-is-not-shown
-viewer/performance/multiple-viewers: visualize/performance#use-multiple-native-viewers
+viewer/performance/multiple-viewers: visualize/extend#open-a-file-in-the-current-or-a-new-viewer
 viewer/view-concepts: visualize/customize-views
-viewer/view-concepts/annotation-context: visualize/customize-views#annotation-context
+viewer/view-concepts/annotation-context: reference/types/archetypes/annotation_context
 viewer/view-concepts/component-mappings: visualize/component-mappings
 viewer/view-concepts/customize-views: visualize/customize-views
 viewer/view-concepts/entity-path-filter: visualize/customize-views#entity-path-filter
@@ -578,6 +578,7 @@ viewer/view-types/time-series: reference/types/views/time_series_view
 convert/importers-overview: convert/open-any-file#importers
 convert/cli-reference: convert/working-with-mcap#command-line-examples
 process/lenses: convert/lenses
+process/view_operations: process/get-data-out#querying-a-subset-of-a-dataset
 
 # Experimental views have no reference page
 reference/types/views/web_view: reference/types/views
@@ -586,3 +587,15 @@ reference/types/views/web_view: reference/types/views
 catalog/rerun-db: rerun-db/overview
 catalog/rerun-db/bucket-configuration: rerun-db/object-stores
 catalog/rerun-db-local: manage/rerun-db-local
+
+# Docs reorganization (outline baseline f4bd7ed3dcfd)
+data-model/archetypes: data-model/components-and-archetypes
+data-model/batches: data-model/components-and-archetypes
+data-model/entity-component: data-model/overview
+data-model/entity-path: data-model/entities
+data-model/latest-at: data-model/query-semantics
+data-model/static: data-model/chunks#static-data
+
+# Small Data processing pages merged into their neighbors
+process/dataset_resampling: process/time_alignment#at-the-timestamps-of-another-stream
+process/query_images: process/query_videos#images

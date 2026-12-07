@@ -53,7 +53,7 @@ A segment URL such as
 `rerun://host:443/dataset/<dataset-id>?segment_id=<segment-id>` gives
 the server, the dataset id and the segment id.
 
-The client reads the token from `REDAP_TOKEN`, or from the stored
+The client reads the token from `RERUN_DB_TOKEN`, or from the stored
 credentials of `rerun auth login`, so `token=` is usually not needed.
 
 ---

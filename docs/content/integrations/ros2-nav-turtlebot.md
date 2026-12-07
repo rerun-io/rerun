@@ -34,7 +34,7 @@ Other relevant tutorials:
 -   [Log Tutorial](../log/tutorial.md)
 -   [Comparison with ROS](../data-model/ros-comparison.md)
 -   [How the Viewer is organized](../visualize/organization.md)
--   [Transforms & Coordinate Frames](../data-model/transforms.md)
+-   [Transforms and coordinate frames](../data-model/transforms.md)
 -   [Loading URDF models](../convert/urdf.md)
 -   [Working with MCAP](../convert/working-with-mcap.md)
 

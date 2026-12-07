@@ -1166,7 +1166,7 @@ impl AppCore {
             }
         }
 
-        let total_bytes_in_memory = memory_limit.at_least(100_000_000).as_bytes();
+        let total_bytes_in_memory = memory_limit.at_least(100 * 1024 * 1024).as_bytes();
 
         crate::prefetch_chunks::prefetch_chunks_for_recordings(
             &self.egui_ctx,

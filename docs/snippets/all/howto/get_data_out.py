@@ -75,7 +75,6 @@ def run_queries() -> None:
         dataset = client.get_dataset("my_dataset")
     # endregion: start_server
 
-    # region: multiple_datasets
     with rr.server.Server(
         temporary=True,
         datasets={
@@ -89,7 +88,6 @@ def run_queries() -> None:
         # Access each dataset by name
         ds1 = client.get_dataset("dataset1")
         ds2 = client.get_dataset("dataset2")
-        # endregion: multiple_datasets
 
         assert sorted(ds1.segment_ids()) == ["recording_001", "recording_002"]
         assert ds2.segment_ids() == ["recording_003"]

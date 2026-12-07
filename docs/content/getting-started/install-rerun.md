@@ -338,7 +338,7 @@ Give overlapping entities different draw orders, for example via the `draw_order
 
 If an entity's transform frame is not connected to the view's origin, the view can't place it.
 The view then reports an error for that entity and doesn't draw it.
-Use the transform debugging panel to look for disconnected frames, see [Debugging transform trees](../data-model/transforms.md#debugging-transform-trees).
+Use the transform debugging panel to look for disconnected frames, see [Debug transform trees](../reference/types/views/transforms_view.md#debug-transform-trees).
 
 For more reasons why data may be missing, see [Some of my data is not shown](../visualize/performance.md#some-of-my-data-is-not-shown).
 
@@ -374,7 +374,7 @@ rerun rrd merge --continue-on-error my_recording.rrd -o my_recording_fixed.rrd
 ```
 
 Use `rerun rrd verify` to check a file.
-See [Work with `.rrd` files](../data-model/rrd-format.md#work-with-rrd-files) for more ways to inspect and change `.rrd` files.
+See [Working with RRD using the CLI](../convert/rrd-cli.md) for more ways to inspect and change `.rrd` files.
 
 ### The web Viewer only shows the welcome page
 

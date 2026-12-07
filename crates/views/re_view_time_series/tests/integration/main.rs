@@ -6,4 +6,3 @@ mod heuristic_mappings;
 mod interpolation;
 mod measurements;
 mod tooltip;
-mod unsupported_mappings;

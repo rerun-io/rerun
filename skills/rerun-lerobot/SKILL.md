@@ -33,7 +33,7 @@ uv run scripts/find_lerobot_dataset.py <query> --robot-type <robot> --want 5
   `LeRobotReader` reads a single episode out of either version once the files are local.
 
 **How camera frames are stored decides the size**, and it varies by two orders of magnitude.
-The `frames` and `MB/ep` columns report it:
+The `frames` and `MiB/ep` columns report it:
 
 - `mp4`: a `video`-dtype feature, one file per episode beside the parquet.
 - `inline`: an `image`-dtype feature, raw frames inside the episode parquet, which is far larger for the same footage.

@@ -45,8 +45,10 @@ pub struct ViewBlueprint {
     /// True if this view shows its title bar, unless it shares a tab container with other views.
     pub titlebar: bool,
 
-    /// True if this view shows tooltips for the data under the pointer.
-    pub tooltips: bool,
+    /// Whether this view shows tooltips for the data under the pointer.
+    ///
+    /// `None` uses the fallback.
+    pub tooltips: Option<bool>,
 
     /// Path where these views defaults can be found.
     pub defaults_path: EntityPath,
@@ -118,7 +120,7 @@ impl ViewBlueprint {
             contents: ViewContents::new(id, view_class, query_filter),
             visible: true,
             titlebar: true,
-            tooltips: true,
+            tooltips: None,
             defaults_path: Self::defaults_path(id),
             pending_writes: Default::default(),
         }
@@ -205,7 +207,7 @@ impl ViewBlueprint {
             ViewContents::from_db_or_default(id, blueprint_db, query, class_identifier, &space_env);
         let visible = visible.is_none_or(|v| *v.0);
         let titlebar = titlebar.is_none_or(bool::from);
-        let tooltips = tooltips.is_none_or(bool::from);
+        let tooltips = tooltips.map(bool::from);
         let defaults_path = id.as_entity_path().join(&"defaults".into());
 
         Some(Self {
@@ -247,8 +249,11 @@ impl ViewBlueprint {
         let mut arch = blueprint_archetypes::ViewBlueprint::new(class_identifier.as_str())
             .with_space_origin(space_origin)
             .with_visible(*visible)
-            .with_titlebar(*titlebar)
-            .with_tooltips(*tooltips);
+            .with_titlebar(*titlebar);
+
+        if let Some(tooltips) = tooltips {
+            arch = arch.with_tooltips(*tooltips);
+        }
 
         if let Some(display_name) = display_name {
             arch = arch.with_display_name(display_name.clone());
@@ -352,6 +357,7 @@ impl ViewBlueprint {
         }
     }
 
+    #[expect(deprecated)]
     pub fn clear(&self, ctx: &ViewerContext<'_>) {
         // We can't delete the entity, because we need to support undo.
         // TODO(#8249): configure blueprint GC to remove this entity if all that remains is the recursive clear.
@@ -493,8 +499,6 @@ impl ViewBlueprint {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
-
     use ahash::HashSet;
     use re_log_types::TimePoint;
     use re_log_types::example_components::{MyLabel, MyPoint, MyPoints};
@@ -512,18 +516,13 @@ mod tests {
         test_ctx.register_view_class::<ViewClassPlaceholder>();
         let view = ViewBlueprint::new_with_root_wildcard(ViewClassPlaceholder::identifier());
         let label = MyLabel("default label".to_owned());
-        let chunk = Chunk::builder(ViewBlueprint::defaults_path(view.id))
-            .with_archetype(
-                RowId::new(),
-                TimePoint::STATIC,
+        test_ctx.with_blueprint_ctx(|ctx, _| {
+            ctx.save_blueprint_archetype(
+                view.defaults_path.clone(),
                 &MyPoints::default().with_labels([label.clone()]),
-            )
-            .build()
-            .unwrap();
-        test_ctx
-            .active_blueprint()
-            .add_chunk(&Arc::new(chunk))
-            .unwrap();
+            );
+        });
+        test_ctx.handle_system_commands(&egui::Context::default());
 
         let result = update_overrides(&test_ctx, &view, &PerVisualizerType::default());
         assert_eq!(
@@ -573,9 +572,7 @@ mod tests {
                 });
         }
 
-        // Basic blueprint - a single view that queries everything.
         test_ctx.register_view_class::<ViewClassPlaceholder>();
-        let view = ViewBlueprint::new_with_root_wildcard(ViewClassPlaceholder::identifier());
 
         struct Scenario {
             base_overrides: Vec<(EntityPath, Box<dyn re_types_core::AsComponents>)>,
@@ -678,35 +675,16 @@ mod tests {
             },
         ) in scenarios.into_iter().enumerate()
         {
-            let blueprint_store = test_ctx.active_blueprint();
-
-            // Reset blueprint store for each scenario.
-            {
-                let blueprint_entities = blueprint_store
-                    .sorted_entity_paths()
-                    .map(|path| (*path).clone())
-                    .collect::<Vec<_>>();
-                for entity_path in blueprint_entities {
-                    blueprint_store.drop_entity_path(&entity_path);
+            let view = ViewBlueprint::new_with_root_wildcard(ViewClassPlaceholder::identifier());
+            test_ctx.with_blueprint_ctx(|ctx, _| {
+                for (entity_path, batch) in base_overrides {
+                    ctx.save_blueprint_archetype(
+                        ViewContents::base_override_path_for_entity(view.id, &entity_path),
+                        batch.as_ref(),
+                    );
                 }
-            };
-
-            let mut add_to_blueprint =
-                |path: &EntityPath, archetype: &dyn re_types_core::AsComponents| {
-                    let chunk = Chunk::builder(path.clone())
-                        .with_archetype(RowId::new(), TimePoint::STATIC, archetype)
-                        .build()
-                        .unwrap();
-
-                    blueprint_store.add_chunk(&Arc::new(chunk)).unwrap();
-                };
-
-            // log override components as instructed.
-            for (entity_path, batch) in base_overrides {
-                let base_override_path =
-                    ViewContents::base_override_path_for_entity(view.id, &entity_path);
-                add_to_blueprint(&base_override_path, batch.as_ref());
-            }
+            });
+            test_ctx.handle_system_commands(&egui::Context::default());
 
             let query_result = update_overrides(&test_ctx, &view, &visualizable_entities.as_ref());
 

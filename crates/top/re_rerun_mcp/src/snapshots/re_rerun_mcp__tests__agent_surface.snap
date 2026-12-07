@@ -2461,7 +2461,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun DB server (does not 
         "required": [
           "name"
         ],
-        "description": "Timeline to seek on. If omitted, the active timeline is used.\nYou can seek on a named timeline before its data arrives."
+        "description": "Timeline to seek on. If omitted, the active timeline is used.\nYou can seek on a named timeline before its data arrives.\nBefore playback starts, use the blueprint timeline selection or the viewer's automatic selection."
       },
       "time": {
         "type": "object",

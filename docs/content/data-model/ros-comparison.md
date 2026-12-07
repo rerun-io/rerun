@@ -42,12 +42,12 @@ Many ROS concepts have a counterpart in Rerun that serves a similar purpose, for
 | ROS | Rerun |
 | --- | --- |
 | Bag | [Recording](recordings.md) |
-| Topic | [Entity path](entity-path.md) |
-| Message type | [Archetype](archetypes.md) |
-| Message field | [Component](entity-component.md) |
+| Topic | [Entity path](entities.md) |
+| Message type | [Archetype](components-and-archetypes.md) |
+| Message field | [Component](components-and-archetypes.md) |
 | `header.stamp`, receive time | [Timelines](timelines.md), several per message |
-| Latched topic | [Latest-at](latest-at.md) query semantics |
-| Data not tied to time, such as `/robot_description` | [Static data](static.md) |
+| Latched topic | [Latest-at](query-semantics.md) query semantics |
+| Data not tied to time, such as `/robot_description` | [Static data](chunks.md#static-data) |
 | `/tf`, `/tf_static` | [`Transform3D`](../reference/types/archetypes/transform3d.md) with named frames |
 | `header.frame_id` | [`CoordinateFrame`](../reference/types/archetypes/coordinate_frame.md) |
 | `CameraInfo` | [`Pinhole`](../reference/types/archetypes/pinhole.md) |
@@ -91,11 +91,11 @@ Converting an MCAP file to RRD is a one-time step, see [Working with MCAP](../co
 
 ## Topics and entities
 
-When converting ROS messages to Rerun archetypes, each topic becomes an [entity](entity-component.md) with the same path.
+When converting ROS messages to Rerun archetypes, each topic becomes an [entity](entities.md) with the same path.
 For example, the MCAP importer logs messages from `/robot/camera/image_raw` to the entity `/robot/camera/image_raw`.
 
 Topic namespaces in ROS are only names.
-In Rerun, the [entity path hierarchy](entity-path.md) has meaning: views and queries select data with [entity path filters](entity-path.md#entity-path-filters) such as `/robot/camera/**`, and the hierarchy can carry [transforms](transforms.md#entity-path-transforms) (although as a ROS user, we recommend sticking with [TF-style named frames](#tf-and-transforms)).
+In Rerun, the [entity path hierarchy](entities.md) has meaning: views and queries select data with [entity path filters](entities.md#entity-path-filters) such as `/robot/camera/**`, and the hierarchy can carry [transforms](transforms.md#entity-path-transforms) (although as a ROS user, we recommend sticking with [TF-style named frames](#tf-and-transforms)).
 
 A topic carries a single message type.
 An entity can hold several archetypes at once, for example a point cloud and the transform that places it.
@@ -103,11 +103,11 @@ An entity can hold several archetypes at once, for example a point cloud and the
 ## Messages, archetypes, and components
 
 A ROS message is a single struct, defined in a `.msg` file and delivered as a whole.
-A Rerun [archetype](archetypes.md) is a named bundle of [components](entity-component.md), and each component is stored as its own column.
+A Rerun [archetype](components-and-archetypes.md) is a named bundle of [components](components-and-archetypes.md), and each component is stored as its own column.
 
 Because components are stored independently, you can update one without resending the others.
 For example, you can log new colors for a point cloud without logging its positions again.
-Queries fill in the components you did not send with their latest values, see [partial updates](latest-at.md#partial-updates).
+Queries fill in the components you did not send with their latest values, see [partial updates](query-semantics.md#partial-updates).
 
 ## Timestamps and timelines
 
@@ -128,10 +128,10 @@ A sequence timeline, such as a frame number or a step index, works the same way.
 ## Latched topics vs latest-at and static data
 
 In ROS, a latched (transient local) topic delivers its last message to subscribers that join late.
-In Rerun, every component works this way: a [latest-at query](latest-at.md) returns the last value logged at or before the queried time.
+In Rerun, every component works this way: a [latest-at query](query-semantics.md) returns the last value logged at or before the queried time.
 For example, an imported `/tf_static` or `/map` topic holds from the moment it was recorded.
 
-For data that is not tied to time at all, such as a robot description, use [static data](static.md).
+For data that is not tied to time at all, such as a robot description, use [static data](chunks.md#static-data).
 It applies at every point in time, on every timeline.
 Logging the same static component again replaces the previous value, except for transforms between named frames: each static `Transform3D` or `Pinhole` adds its frame relationship, like a static transform broadcaster in ROS.
 

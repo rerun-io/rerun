@@ -43,7 +43,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     import datetime
-    from collections.abc import Iterator
+    from collections.abc import Generator
 
 logger = logging.getLogger("rerun")
 
@@ -168,7 +168,7 @@ class QueryMetrics:
         Bytes fetched per byte delivered — the over-fetch signal.
 
         A large value means the query pulled far more data than it handed back
-        (e.g. "fetched 4 GB, delivered 200 rows"). `None` when nothing was
+        (e.g. "fetched 4 GiB, delivered 200 rows"). `None` when nothing was
         delivered, so the ratio is undefined.
         """
         if self.delivered_bytes == 0:
@@ -285,7 +285,7 @@ class MetricsCollector:
 
 
 @contextlib.contextmanager
-def query_metrics() -> Iterator[MetricsCollector]:
+def query_metrics() -> Generator[MetricsCollector]:
     """
     Capture DataFusion query metrics for every query that runs inside the `with` block.
 

@@ -24,6 +24,8 @@ struct TopLevel {
 }
 
 fn main() -> anyhow::Result<()> {
+    re_tls::install_default_crypto_provider();
+
     let args: TopLevel = argh::from_env();
 
     match args.cmd {

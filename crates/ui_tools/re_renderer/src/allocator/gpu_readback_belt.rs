@@ -290,8 +290,8 @@ impl GpuReadbackBelt {
                 // Allocation might be bigger than a chunk!
                 let buffer_size = self.chunk_size.max(size_in_bytes);
                 re_log::trace!(
-                    "Allocating new GpuReadbackBelt chunk of size {:.1} MiB",
-                    buffer_size as f32 / (1024.0 * 1024.0)
+                    "Allocating new GpuReadbackBelt chunk of size {}",
+                    re_format::format_bytes(buffer_size as _)
                 );
                 let buffer = buffer_pool.alloc(
                     device,

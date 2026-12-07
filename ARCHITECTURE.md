@@ -187,7 +187,7 @@ A sibling of `crates/views`: neither depends on the other.
 | re_chunk_store_ui  | Display the contents of chunk stores.                                                     |
 | re_memory_view     | Flamegraph visualization for memory usage trees                                           |
 | re_recording_panel | The UI for the recording panel.                                                           |
-| re_redap_browser   | The UI and communication to implement the in-viewer redap server browser.                 |
+| re_redap_browser   | The UI and communication to implement the in-viewer Rerun DB browser.                     |
 | re_selection_panel | The UI for the selection panel.                                                           |
 | re_time_panel      | The time panel of the Rerun Viewer, allowing to control the displayed timeline & time.    |
 | re_viewport        | The central viewport panel of the Rerun viewer.                                           |
@@ -328,6 +328,7 @@ Nothing Rerun-specific in here.
 | re_rvl              | Support for compressed depth data using the RVL format.                                                                                                                    |
 | re_span             | An integer range that always has a non-negative length                                                                                                                     |
 | re_string_interner  | Yet another string interning library                                                                                                                                       |
+| re_tls              | Installs the default TLS crypto provider for Rerun processes                                                                                                               |
 | re_tracing          | Helpers for tracing/spans/flamegraphs and such.                                                                                                                            |
 | re_tuid             | 128-bit Time-based Unique Identifier                                                                                                                                       |
 | re_video            | Rerun video processing utilities.                                                                                                                                          |

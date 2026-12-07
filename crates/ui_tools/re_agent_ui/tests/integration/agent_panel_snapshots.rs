@@ -1055,10 +1055,12 @@ fn chat_wide_table() {
     session
         .transcript_mut()
         .push_user("List the recordings.".into());
+    // NOLINT_START: agents write decimal units too
     let table = "| Recording | Application | Timelines | Duration | Size on disk | Notes |\n\
                  |-----------|-------------|-----------|----------|--------------|-------|\n\
                  | `episode_000001` | `warehouse_pick` | `frame`, `time` | 2m 13s | 1.2 GB | left camera missing after frame 800 |\n\
                  | `episode_000002` | `warehouse_pick` | `frame`, `time` | 1m 58s | 1.1 GB | ok |\n";
+    // NOLINT_END
     session.handle_event(AgentEvent::Update(SessionUpdate::AgentMessageChunk(
         ContentChunk::new(text(&format!(
             "Two recordings are open:\n\n{table}\nThe first one is the interesting one: the left camera \

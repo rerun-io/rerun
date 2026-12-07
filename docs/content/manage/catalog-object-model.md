@@ -100,7 +100,7 @@ See the [`Segment` API reference](https://ref.rerun.io/docs/python/stable/catalo
 ### Schema
 
 Datasets are based on the Rerun data model, which consists of a collection of [chunks](../data-model/chunks.md) of Arrow data.
-These chunks hold data for various [entities and components](../data-model/entity-component.md) corresponding to various indexes (or [timelines](../data-model/timelines.md)).
+These chunks hold data for various [entities and components](../data-model/overview.md) corresponding to various indexes (or [timelines](../data-model/timelines.md)).
 A given collection of chunks, say, a dataset segment, defines an Arrow schema.
 We refer to this as _schema-on-read_, because the schema proceeds from the data, and not the other way around.
 This differs from the table model, where the schema is defined upfront (_schema-on-write_).

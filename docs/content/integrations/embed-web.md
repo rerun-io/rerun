@@ -206,7 +206,7 @@ To show files that need other credentials, give the Viewer presigned URLs instea
 ## Memory and performance
 
 The web Viewer is the same Viewer as the native one, compiled to WebAssembly.
-It runs in the browser tab, so it is slower than the native Viewer, and has less memory: a WebAssembly process can use at most 4 GiB, and the Viewer limits itself to 2.5 GB by default.
+It runs in the browser tab, so it is slower than the native Viewer, and has less memory: a WebAssembly process can use at most 4 GiB, and the Viewer limits itself to about 2.3 GiB by default.
 Use the `memoryLimit` option of `start` to lower that limit.
 When the limit is reached, the Viewer drops the oldest data.
 

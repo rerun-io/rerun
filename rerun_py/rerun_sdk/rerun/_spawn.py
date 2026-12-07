@@ -30,12 +30,12 @@ def _spawn_viewer(
     memory_limit:
         An upper limit on how much memory the Rerun Viewer should use.
         When this limit is reached, Rerun will drop the oldest data.
-        Example: `16GB` or `50%` (of system total).
+        Example: `16GiB` or `50%` (of system total).
     server_memory_limit:
         An upper limit on how much memory the gRPC server running
         in the same process as the Rerun Viewer should use.
         When this limit is reached, Rerun will drop the oldest data.
-        Example: `16GB` or `50%` (of system total).
+        Example: `16GiB` or `50%` (of system total).
 
         Defaults to `1GiB`.
     hide_welcome_screen:

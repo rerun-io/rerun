@@ -10,7 +10,7 @@ import torch.utils.data
 from rerun._tracing import with_tracing
 
 from ._config import TimeAlignedSampling
-from ._metrics import DataloaderMetrics
+from ._metrics import DataLoaderMetrics
 from ._sample_index import SampleIndex
 from ._utils import (
     FetchedBlock,
@@ -60,6 +60,8 @@ class RerunMapDataset(torch.utils.data.Dataset[DecodedSample]):
     field set to `None`, so use a `collate_fn` that handles `None` if your data
     has gaps.
     Under DDP, pass a `DistributedSampler`.
+    To resume an epoch mid-way, load it with
+    [`RerunDataLoader`][rerun.experimental.dataloader.RerunDataLoader].
 
     Parameters
     ----------
@@ -123,7 +125,7 @@ class RerunMapDataset(torch.utils.data.Dataset[DecodedSample]):
             self._fields,
             timeline_sampling=timeline_sampling,
         )
-        self._metrics: DataloaderMetrics | None = DataloaderMetrics()
+        self._metrics: DataLoaderMetrics | None = DataLoaderMetrics()
         self._metrics_publisher = self._metrics._worker_publisher()
 
         self._connection = _WorkerConnection.from_source(source, fields)
@@ -155,7 +157,7 @@ class RerunMapDataset(torch.utils.data.Dataset[DecodedSample]):
         )
 
     @property
-    def metrics(self) -> DataloaderMetrics:
+    def metrics(self) -> DataLoaderMetrics:
         """Cumulative fetch and decode metrics aggregated across this dataset's workers."""
         if self._metrics is None:
             raise RuntimeError("Dataloader metrics are only available from the process that created the dataset")
@@ -176,9 +178,9 @@ class RerunMapDataset(torch.utils.data.Dataset[DecodedSample]):
         state["_metrics"] = None
         return state
 
-    def __getitem__(self, idx: int) -> DecodedSample:  # ty: ignore[invalid-method-override]
+    def __getitem__(self, index: int) -> DecodedSample:
         """Fetch a single sample by global index."""
-        return self.__getitems__([idx])[0]
+        return self.__getitems__([index])[0]
 
     @with_tracing("RerunMapDataset.__getitems__")
     def __getitems__(self, indices: list[int]) -> list[DecodedSample]:

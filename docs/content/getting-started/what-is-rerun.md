@@ -12,7 +12,7 @@ To try it first, follow the [Quickstart](quickstart.md).
 
 ## How your data moves through Rerun
 
-1. **[Data model](../data-model/entity-component.md).**
+1. **[Data model](../data-model/overview.md).**
    Everything in Rerun is an entity with components, on one or more timelines.
    The same model holds live logs, converted files and the recordings in a catalog.
 2. **[Logging](../log/tutorial.md).**

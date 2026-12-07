@@ -9,37 +9,24 @@
 #[cfg(load_shaders_from_disk)]
 macro_rules! include_file {
     ($path:expr $(,)?) => {{
-        // Native debug build, we have access to the disk both while building and while
-        // running, we just need to interpolated the relative paths passed into the macro.
+        // Native debug build: we have access to the disk both while building and while running,
+        // so shaders are read from the source tree and watched for hot reloading.
 
         // TODO(andreas): Creating the resolver here again wasteful and hacky - should use resolver from render context for shaders.
         let mut resolver = $crate::new_recommended_file_resolver();
 
-        let root_path = ::std::path::PathBuf::from(file!());
-
-        // If we're building from within the workspace, `file!()` will return a relative path
-        // starting at the workspace root.
-        // We're packing shaders using the re_renderer crate as root instead (to avoid nasty
-        // problems when publishing: as we lose workspace information when publishing!), so we
-        // need to make sure to strip the path down.
-        let path = if let Ok(root_path) = root_path.strip_prefix("crates/ui_tools/re_renderer") {
-            let path = root_path.parent().unwrap().join($path);
-
-            // If we're building from outside the workspace, `path` is an absolute path already and
-            // we're good to go; but if we're building from within, `path` is currently a relative
-            // path that assumes the CWD is the root of re_renderer, we need to make it absolute as
-            // there is no guarantee that this is where `cargo run` is being run from.
-            let manifest_path = ::std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-            manifest_path.join(path)
-        } else {
-            // If we're not inside re_renderer, just take the path as-is, ignoring any implications of publishing.
-            // TODO(andreas): Sounds like an problem waiting to happen! Need a better solution for this.
-            root_path.parent().unwrap().join($path)
-        };
+        // `env!` expands in the calling crate, which is the crate `file!()` lives in.
+        let manifest_dir = env!("CARGO_MANIFEST_DIR");
 
         use $crate::external::anyhow::Context as _;
-        $crate::FileServer::get_mut(|fs| fs.watch(&mut resolver, &path, false))
-            .with_context(|| format!("include_file!({}) (rooted at {:?}) failed while trying to import physical path {path:?}", $path, root_path))
+        $crate::crate_relative_path(manifest_dir, file!(), $path)
+            .with_context(|| format!("not inside the crate at {manifest_dir:?}"))
+            .and_then(|path| {
+                let path = ::std::path::Path::new(manifest_dir).join(path);
+                $crate::FileServer::get_mut(|fs| fs.watch(&mut resolver, &path, false))
+                    .with_context(|| format!("failed to import physical path {path:?}"))
+            })
+            .with_context(|| format!("include_file!({:?}) failed\nFile path: {}", $path, file!()))
             .unwrap()
     }};
 }
@@ -48,45 +35,69 @@ macro_rules! include_file {
 #[cfg(not(load_shaders_from_disk))]
 macro_rules! include_file {
     ($path:expr $(,)?) => {{
-        // On windows file!() will return '\'-style paths, but this code may end up
-        // running in wasm where '\\' will cause issues. If we're actually running on
-        // windows, `Path` will do the right thing for us.
-        let path = ::std::path::Path::new(&file!().replace('\\', "/"))
-            .parent()
-            .unwrap()
-            .join($path);
+        // `env!` expands in the calling crate, which is the crate `file!()` lives in.
+        let manifest_dir = env!("CARGO_MANIFEST_DIR");
 
-        // If we're building from within the workspace, `file!()` will return a relative path
-        // starting at the workspace root.
-        // We're packing shaders using the re_renderer crate as root instead (to avoid nasty
-        // problems when publishing: as we lose workspace information when publishing!), so we
-        // need to make sure to strip the path down.
-        let path = path
-            .strip_prefix("crates/ui_tools/re_renderer")
-            .map_or_else(|_| path.clone(), ToOwned::to_owned);
-
-        // If we're building from outside the workspace, `file!()` will return an absolute path
-        // that might point to anywhere: it doesn't matter, just strip it down to a relative
-        // re_renderer path no matter what.
-        let manifest_path = ::std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        let path = path
-            .strip_prefix(&manifest_path)
-            .map_or_else(|_| path.clone(), ToOwned::to_owned);
-
-        // At this point our path is guaranteed to be hermetic, and we pre-load
-        // our run-time virtual filesystem using the exact same hermetic prefix.
-        //
-        // Therefore, the in-memory filesystem will actually be able to find this path,
-        // and canonicalize it.
-        use $crate::external::anyhow::Context as _;
         use $crate::FileSystem as _;
-        $crate::get_filesystem().canonicalize(&path)
-            .with_context(|| format!("include_file!({}) (rooted at {:?}) failed while trying to import virtual path {path:?}", $path, file!()))
+        use $crate::external::anyhow::Context as _;
+        $crate::crate_relative_path(manifest_dir, file!(), $path)
+            .with_context(|| format!("not inside the crate at {manifest_dir:?}"))
+            .and_then(|path| {
+                // The virtual filesystem is keyed by paths relative to `re_renderer`'s root, so
+                // this only finds shaders that `re_renderer` itself embeds.
+                $crate::get_filesystem()
+                    .canonicalize(&path)
+                    .with_context(|| format!("failed to import virtual path {path:?}"))
+            })
+            .with_context(|| format!("include_file!({:?}) failed\nFile path: {}", $path, file!()))
             .unwrap()
     }};
 }
 
 // ---
+
+/// Resolves `relative` against the directory of `file`, and returns the result relative to the
+/// root of the crate at `manifest_dir`.
+///
+/// `file` is a `file!()` path from that crate.
+/// It is relative to the workspace root when building inside a workspace, absolute otherwise, and
+/// `--remap-path-prefix` (used by build caches) may rewrite its prefix, so it does not necessarily
+/// start with `manifest_dir`.
+/// The crate's directory name and everything after it survive a remap, which is how the crate is
+/// found.
+///
+/// Returns `None` for an absolute `file` that is not inside the crate.
+#[doc(hidden)]
+pub fn crate_relative_path(
+    manifest_dir: &str,
+    file: &str,
+    relative: &str,
+) -> Option<std::path::PathBuf> {
+    // `Path` only splits on `/` on wasm, while a Windows host hands us `\` paths.
+    let file = file.replace('\\', "/");
+    let manifest_dir = manifest_dir.replace('\\', "/");
+    let manifest_dir = manifest_dir.trim_end_matches('/');
+    let crate_dir_name = manifest_dir.rsplit('/').next().unwrap_or(manifest_dir);
+    let is_absolute = file.starts_with('/') || file.as_bytes().get(1) == Some(&b':');
+
+    let in_crate = file
+        .strip_prefix(&format!("{manifest_dir}/"))
+        .or_else(|| {
+            file.rsplit_once(&format!("/{crate_dir_name}/"))
+                .map(|(_, in_crate)| in_crate)
+        })
+        .or_else(|| file.strip_prefix(&format!("{crate_dir_name}/")))
+        // A relative path is relative to the workspace root, so without the crate's directory
+        // name in it, the crate is the workspace root.
+        .or_else(|| (!is_absolute).then_some(file.as_str()))?;
+
+    Some(
+        std::path::Path::new(in_crate)
+            .parent()
+            .unwrap_or_else(|| std::path::Path::new(""))
+            .join(relative.replace('\\', "/")),
+    )
+}
 
 pub use self::file_server_impl::FileServer;
 
@@ -316,5 +327,108 @@ mod file_server_impl {
         ) -> HashSet<PathBuf> {
             Default::default()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::{Path, PathBuf};
+
+    use super::crate_relative_path;
+
+    const MANIFEST_DIR: &str = "/home/me/.cargo/registry/src/index.crates.io-0/re_renderer-0.45.0";
+    const WORKSPACE_MANIFEST_DIR: &str = "/home/me/rerun/crates/ui_tools/re_renderer";
+    const SHADER: &str = "../../shader/lines.wgsl";
+    const EXPECTED: &str = "src/renderer/../../shader/lines.wgsl";
+
+    fn resolve(manifest_dir: &str, file: &str) -> Option<PathBuf> {
+        crate_relative_path(manifest_dir, file, SHADER)
+    }
+
+    #[test]
+    fn absolute_path_under_the_manifest_dir() {
+        let file = format!("{MANIFEST_DIR}/src/renderer/lines.rs");
+        assert_eq!(resolve(MANIFEST_DIR, &file).unwrap(), Path::new(EXPECTED));
+    }
+
+    #[test]
+    fn path_relative_to_the_workspace_root() {
+        let file = "crates/ui_tools/re_renderer/src/renderer/lines.rs";
+        assert_eq!(
+            resolve(WORKSPACE_MANIFEST_DIR, file).unwrap(),
+            Path::new(EXPECTED)
+        );
+    }
+
+    #[test]
+    fn remapped_path_prefix() {
+        let file =
+            "/kache/.cargo/registry/src/index.crates.io-0/re_renderer-0.45.0/src/renderer/lines.rs";
+        assert_eq!(resolve(MANIFEST_DIR, file).unwrap(), Path::new(EXPECTED));
+    }
+
+    #[test]
+    fn remapped_workspace_path() {
+        let file = "/kache/workspace/crates/ui_tools/re_renderer/src/renderer/lines.rs";
+        assert_eq!(
+            resolve(WORKSPACE_MANIFEST_DIR, file).unwrap(),
+            Path::new(EXPECTED)
+        );
+    }
+
+    #[test]
+    fn crate_dir_is_the_workspace_root() {
+        let manifest_dir = "/home/me/re_renderer";
+        assert_eq!(
+            resolve(manifest_dir, "src/renderer/lines.rs").unwrap(),
+            Path::new(EXPECTED)
+        );
+        assert_eq!(
+            resolve(manifest_dir, "re_renderer/src/renderer/lines.rs").unwrap(),
+            Path::new(EXPECTED)
+        );
+    }
+
+    #[test]
+    fn caller_in_another_crate() {
+        let manifest_dir = "/home/me/rerun/examples/rust/custom_visualizer";
+        let file = "examples/rust/custom_visualizer/src/height_field_renderer.rs";
+        assert_eq!(
+            crate_relative_path(manifest_dir, file, "../shader/height_field.wgsl").unwrap(),
+            Path::new("src/../shader/height_field.wgsl")
+        );
+    }
+
+    #[test]
+    fn caller_outside_src() {
+        let file = "crates/ui_tools/re_renderer/tests/render.rs";
+        assert_eq!(
+            crate_relative_path(WORKSPACE_MANIFEST_DIR, file, "../shader/lines.wgsl").unwrap(),
+            Path::new("tests/../shader/lines.wgsl")
+        );
+    }
+
+    #[test]
+    fn windows_separators() {
+        let manifest_dir = r"C:\Users\me\rerun\crates\ui_tools\re_renderer";
+        let file = r"crates\ui_tools\re_renderer\src\renderer\lines.rs";
+        assert_eq!(resolve(manifest_dir, file).unwrap(), Path::new(EXPECTED));
+    }
+
+    #[test]
+    fn absolute_path_outside_the_crate() {
+        assert_eq!(resolve(MANIFEST_DIR, "/somewhere/else/lines.rs"), None);
+        assert_eq!(resolve(MANIFEST_DIR, "/somewhere/else/src/lines.rs"), None);
+        assert_eq!(
+            resolve(MANIFEST_DIR, r"C:\somewhere\else\src\lines.rs"),
+            None
+        );
+    }
+
+    #[test]
+    fn deepest_crate_dir_name_wins() {
+        let manifest_dir = "/home/me/re_renderer/crates/re_renderer";
+        let file = "/kache/home/re_renderer/crates/re_renderer/src/renderer/lines.rs";
+        assert_eq!(resolve(manifest_dir, file).unwrap(), Path::new(EXPECTED));
     }
 }

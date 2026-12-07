@@ -1,23 +1,11 @@
 ---
-title: Rerun Hub is now Rerun DB # NOLINT
+title: Rerun DB token and crate feature names
 type: breaking
 ---
 
-### Rerun Hub is now Rerun DB, and the open-source server is Rerun DB Local <!-- NOLINT -->
+### Rerun DB token and crate feature names
 
-Rerun Hub, our managed offering, is now called [Rerun DB](../catalog/rerun-db.md). <!-- NOLINT -->
-The open-source Rerun DB server that you start with `rerun server` or `rr.server.Server` is now called [Rerun DB Local](../catalog/rerun-db-local.md). <!-- NOLINT -->
-In the Viewer, "Connect to a server…" is now "Connect to Rerun DB…".
+Set your Rerun DB token in `RERUN_DB_TOKEN`.
+The old name `REDAP_TOKEN` still works when `RERUN_DB_TOKEN` is unset.
 
-The Rust crate `re_server` is renamed to `re_db_local`.
-Before:
-
-```toml
-re_server = "0.44"
-```
-
-After:
-
-```toml
-re_db_local = "0.45"
-```
+The `oss_server` Cargo feature of the `rerun` and `rerun-cli` crates is now called `db_local`.

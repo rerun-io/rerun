@@ -234,7 +234,7 @@ struct Args {
         long,
         long_help = r"An upper limit on how much memory the Rerun Viewer should use.
 When this limit is reached, Rerun will drop the oldest data.
-Example: `16GB` or `50%` (of system total).
+Example: `16GiB` or `50%` (of system total).
 You can also set this in the settings panel."
     )]
     memory_limit: Option<String>,
@@ -245,7 +245,7 @@ You can also set this in the settings panel."
         long_help = r"An upper limit on how much memory the gRPC server (`--serve-web`) should use.
 The server buffers log messages for the benefit of late-arriving viewers.
 When this limit is reached, Rerun will drop the oldest data.
-Example: `16GB` or `50%` (of system total)."
+Example: `16GiB` or `50%` (of system total)."
     )]
     server_memory_limit: String,
 
@@ -812,7 +812,7 @@ enum Command {
     Rrd(RrdCommands),
 
     /// Rerun DB Local
-    #[cfg(feature = "oss_server")]
+    #[cfg(feature = "db_local")]
     #[command(name = "server")]
     Server(re_db_local::Args),
 
@@ -873,6 +873,8 @@ where
     I: IntoIterator<Item = T>,
     T: Into<std::ffi::OsString> + Clone,
 {
+    re_tls::install_default_crypto_provider();
+
     if cfg!(feature = "analytics") {
         re_analytics::enable_in_this_process();
     }
@@ -982,7 +984,7 @@ where
 
             Command::Rrd(rrd) => rrd.run(),
 
-            #[cfg(feature = "oss_server")]
+            #[cfg(feature = "db_local")]
             Command::Server(server) => tokio_runtime.block_on(server.run_async(build_info)),
 
             Command::Servers(servers) => servers.run(),
@@ -2339,7 +2341,7 @@ fn record_cli_command_analytics(args: &Args, build_info: re_build_info::BuildInf
             ("rrd", Some(subcommand))
         }
 
-        #[cfg(feature = "oss_server")]
+        #[cfg(feature = "db_local")]
         Some(Command::Server(_)) => ("server", None),
 
         Some(Command::Servers(cmd)) => {

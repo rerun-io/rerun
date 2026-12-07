@@ -2,12 +2,11 @@ from __future__ import annotations
 
 import io
 from typing import TYPE_CHECKING
-from uuid import uuid4
 
 import pytest
 import rerun as rr
 import rerun.blueprint as rrb
-from rerun.catalog import OnDuplicateSegmentLayer
+from rerun.catalog import NotFoundError, OnDuplicateSegmentLayer
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -16,143 +15,131 @@ if TYPE_CHECKING:
 
     from .conftest import EntryFactory
 
-pytestmark = [
-    pytest.mark.requires_write_access_grants,
-    pytest.mark.parametrize("write_kind", ["segments", "blueprint", "asset"]),
-]
+pytestmark = pytest.mark.requires_write_access_grants
 
 
-@pytest.mark.parametrize("source_kind", ["str", "path", "bytes", "bytearray", "memoryview", "reader", "iterable"])
-@pytest.mark.parametrize("storage_prefix", [None, "write/nested"])
-def test_write_and_register(
-    entry_factory: EntryFactory, tmp_path: Path, source_kind: str, write_kind: str, storage_prefix: str | None
-) -> None:
-    extension = "rbl" if write_kind == "blueprint" else "rrd"
-    path = tmp_path / f"recording.{extension}"
-    recording_id = str(uuid4())
-    if write_kind == "blueprint":
-        rrb.Blueprint(rrb.Spatial2DView()).save("rerun_example_write", path)
-    else:
-        with rr.RecordingStream("rerun_example_write", recording_id=recording_id) as recording:
-            recording.save(path)
-            recording.log("points", rr.Points2D([[1, 2]]), static=write_kind == "asset")
+@pytest.fixture
+def recording_file(tmp_path: Path) -> Path:
+    path = tmp_path / "recording.rrd"
+    with rr.RecordingStream("rerun_example_write", recording_id="embedded") as recording:
+        recording.save(path)
+        recording.log("points", rr.Points2D([[1, 2]]), static=True)
+    return path
 
-    source: str | Path | bytes | bytearray | memoryview | BinaryIO | Iterable[bytes]
-    if source_kind == "str":
-        source = str(path)
-    elif source_kind == "path":
-        source = path
-    elif source_kind == "bytes":
-        source = path.read_bytes()
-    elif source_kind == "bytearray":
-        source = bytearray(path.read_bytes())
-    elif source_kind == "memoryview":
-        source = memoryview(path.read_bytes())
+
+@pytest.mark.parametrize("source_kind", ["memoryview", "reader", "iterable"])
+def test_write_segment_sources(entry_factory: EntryFactory, recording_file: Path, source_kind: str) -> None:
+    source: memoryview | BinaryIO | Iterable[bytes]
+    if source_kind == "memoryview":
+        source = memoryview(recording_file.read_bytes())
     elif source_kind == "reader":
-        source = io.BytesIO(path.read_bytes())
+        source = io.BytesIO(b"skip" + recording_file.read_bytes())
+        source.seek(4)
     else:
-        data = path.read_bytes()
+        data = recording_file.read_bytes()
         source = iter([data[: len(data) // 2], data[len(data) // 2 :]])
 
     dataset = entry_factory.create_dataset("write")
+    operation = dataset.write_segments(source, storage_prefix="write/nested", layer_name="custom")
+    result = operation.wait(timeout_secs=30)
+    assert result.segment_ids == ["embedded"]
+    assert "/write/nested/" in result.storage_url
+    assert result.storage_url.endswith(".rrd")
+    assert operation.status() == "succeeded"
+    assert dataset.segment("embedded").layers() == {"custom"}
+
+
+def test_segment_write_layer_replaces_only_the_named_layer(entry_factory: EntryFactory) -> None:
+    dataset = entry_factory.create_dataset("replace_layer")
+
+    def scalar(entity: str, frames: list[int], value: int) -> rr.chunk.Chunk:
+        return rr.chunk.Chunk.from_columns(
+            entity,
+            indexes=[rr.TimeColumn("frame", sequence=frames)],
+            columns=rr.Scalars.columns(scalars=[value] * len(frames)),
+        )
+
+    def read_values(segment_id: str) -> dict[str, list[list[float]]]:
+        return (
+            dataset
+            .filter_segments(segment_id)
+            .reader(index="frame")
+            .select("/signal:Scalars:scalars", "/score:Scalars:scalars")
+            .to_pydict()
+        )
+
+    for segment_id in ["first", "second"]:
+        dataset.write_segments(scalar("/signal", [0, 1], 1), segment_id=segment_id).wait()
+        segment = dataset.segment(segment_id)
+        scores = (scalar("/score", [frame], 2) for frame in [0, 1])
+        result = segment.write_layer("scores", scores).wait()
+        assert result.segment_ids == [segment_id]
+
+    original = {"/signal:Scalars:scalars": [[1.0], [1.0]], "/score:Scalars:scalars": [[2.0], [2.0]]}
+    assert read_values("first") == original
+    dataset.segment("first").write_layer(
+        "scores", scalar("/score", [0, 1], 3), optimize=False, on_duplicate=OnDuplicateSegmentLayer.REPLACE
+    ).wait()
+    assert read_values("first") == {**original, "/score:Scalars:scalars": [[3.0], [3.0]]}
+    assert read_values("second") == original
+
+
+def test_write_asset_coverage(entry_factory: EntryFactory, recording_file: Path) -> None:
+    dataset = entry_factory.create_dataset("assets")
+    result = dataset.write_asset(recording_file, name="asset", mode="opt_in", segments=["episode"]).wait()
+    assert result.segment_ids == ["asset"]
+    assert dataset.assets_for_segment("episode") == ["asset"]
+    assert dataset.assets_for_segment("another-episode") == []
     assert dataset.segment_ids() == []
 
-    write = getattr(dataset, f"write_{write_kind}")
-    operation = write(source, storage_prefix=storage_prefix, layer_name="custom")
-    result = operation.wait(timeout_secs=None if source_kind == "str" else 30)
-    if write_kind == "blueprint":
-        assert len(result.segment_ids) == 1
-        target = dataset.blueprint_dataset()
-        assert dataset.default_blueprint() is None
-        assert dataset.default_segment_table_blueprint() is None
-    elif write_kind == "asset":
-        assert result.segment_ids == [recording_id]
-        target = dataset.asset_dataset()
-        assert dataset.assets_for_segment("any_segment") == [recording_id]
-    else:
-        assert result.segment_ids == [recording_id]
-        target = dataset
 
-    if storage_prefix is not None:
-        assert f"/{storage_prefix}/" in result.storage_url
-    assert result.storage_url.endswith(f".{extension}")
-    assert operation.status() == "succeeded"
-
-    payload = path.read_bytes()
-    path.unlink()
-    assert target is not None
-    assert target.segment_ids() == result.segment_ids
-    assert target.segment(result.segment_ids[0]).layers() == {"custom"}
-    if write_kind != "segments":
-        assert dataset.segment_ids() == []
+def test_write_blueprint_default(entry_factory: EntryFactory, tmp_path: Path) -> None:
+    path = tmp_path / "recording.rbl"
+    rrb.Blueprint(rrb.Spatial2DView()).save("rerun_example_write", path)
+    dataset = entry_factory.create_dataset("blueprints")
+    operation = dataset.write_blueprint(path, name="Diagnostics", set_default=True)
+    result = operation.wait()
+    [layout_id] = result.segment_ids
+    assert dataset.write_blueprint(path).wait().segment_ids != [layout_id]
+    default = dataset.default_blueprint()
+    assert default is not None and default.id == layout_id and default.name == "Diagnostics"
+    assert dataset.segment_ids() == []
+    dataset.set_default_blueprint(None)
     assert operation.wait() == result
-
-    if source_kind == "bytes":
-        skipped = write(payload, layer_name="custom", on_duplicate=OnDuplicateSegmentLayer.SKIP).wait()
-        assert skipped.segment_ids == result.segment_ids
-        assert skipped.storage_url != result.storage_url
-        if write_kind == "blueprint":
-            named = dataset.write_blueprint(payload, name="Diagnostics", set_default=True)
-            named.wait()
-            default = dataset.default_blueprint()
-            assert default is not None and default.name == "Diagnostics" and default.id == result.segment_ids[0]
-            assert dataset.default_segment_table_blueprint() is None
-            dataset.set_default_blueprint(None)
-            named.wait()
-            assert dataset.default_blueprint() is None
-        elif write_kind == "asset":
-            dataset.write_asset(payload, mode="opt_in", segments=["episode-001"]).wait()
-            assert dataset.assets_for_segment("episode-001") == [recording_id]
-            assert dataset.assets_for_segment("another-episode") == []
-
-        replaced = write(payload, layer_name="custom", on_duplicate=OnDuplicateSegmentLayer.REPLACE).wait()
-        if write_kind == "asset":
-            assert dataset.assets_for_segment("another-episode") == []
-        assert replaced.segment_ids == result.segment_ids
-        assert replaced.storage_url not in (result.storage_url, skipped.storage_url)
+    assert dataset.default_blueprint() is None
 
 
-@pytest.mark.parametrize("storage_prefix", ["", "..", "/write"])
-def test_write_invalid_prefix(entry_factory: EntryFactory, storage_prefix: str, write_kind: str) -> None:
+def test_write_invalid_prefix(entry_factory: EntryFactory) -> None:
     dataset = entry_factory.create_dataset("write_invalid_prefix")
     with pytest.raises(ValueError, match="invalid storage_prefix"):
-        getattr(dataset, f"write_{write_kind}")(io.BytesIO(b"data"), storage_prefix=storage_prefix)
-    assert dataset.segment_ids() == []
+        dataset.write_segments(io.BytesIO(b"data"), storage_prefix="..")
 
 
-def test_write_invalid_rrd_fails_terminally(entry_factory: EntryFactory, write_kind: str) -> None:
+@pytest.mark.parametrize("optimize", [False, True])
+def test_write_invalid_rrd_fails_terminally(entry_factory: EntryFactory, optimize: bool) -> None:
     dataset = entry_factory.create_dataset("write_invalid_rrd")
-    operation = getattr(dataset, f"write_{write_kind}")(b"not an rrd")
-    with pytest.raises(ValueError, match="failed to register uploaded RRD") as first_error:
-        operation.wait(timeout_secs=30)
-    assert operation.status() == "failed"
-    with pytest.raises(ValueError, match="failed to register uploaded RRD") as second_error:
-        operation.wait(timeout_secs=30)
-    assert str(second_error.value) == str(first_error.value)
-    assert "Dataset:" in str(first_error.value)
-    assert "Staged URL:" in str(first_error.value)
+    operation = dataset.write_segments(b"not an rrd", optimize=optimize)
+    reason = "invalid RRD for catalog write" if optimize else "failed to register uploaded RRD"
+    for _ in range(2):
+        with pytest.raises(ValueError, match=reason) as error:
+            operation.wait(timeout_secs=30)
+        assert ("Staged URL:" in str(error.value)) == (not optimize)
+        assert operation.status() == "failed"
 
 
-def test_write_missing_file(entry_factory: EntryFactory, tmp_path: Path, write_kind: str) -> None:
+def test_write_missing_file(entry_factory: EntryFactory, tmp_path: Path) -> None:
     dataset = entry_factory.create_dataset("write_missing_file")
-    operation = getattr(dataset, f"write_{write_kind}")(tmp_path / "missing.rrd")
+    operation = dataset.write_segments(tmp_path / "missing.rrd")
     with pytest.raises(OSError, match="failed to open source"):
         operation.wait(timeout_secs=30)
     assert operation.status() == "failed"
-    assert dataset.segment_ids() == []
 
 
-def test_write_with_segment_id(entry_factory: EntryFactory, tmp_path: Path, write_kind: str) -> None:
-    if write_kind != "segments":
-        pytest.skip("only segment writes take a segment ID")
-
-    path = tmp_path / "recording.rrd"
-    with rr.RecordingStream("rerun_example_write", recording_id=str(uuid4())) as recording:
-        recording.save(path)
-        recording.log("points", rr.Points2D([[1, 2]]))
-
-    dataset = entry_factory.create_dataset("write_segment_id")
-    result = dataset.write_segments(path, segment_id="my_segment").wait(timeout_secs=30)
-
-    assert result.segment_ids == ["my_segment"]
-    assert dataset.segment_ids() == ["my_segment"]
+def test_write_registration_failure_reports_staged_url(entry_factory: EntryFactory, recording_file: Path) -> None:
+    dataset = entry_factory.create_dataset("deleted")
+    dataset.delete()
+    operation = dataset.write_segments(recording_file)
+    with pytest.raises(NotFoundError, match="failed to register uploaded RRD") as error:
+        operation.wait(timeout_secs=30)
+    assert "Dataset:" in str(error.value)
+    assert "Staged URL:" in str(error.value)

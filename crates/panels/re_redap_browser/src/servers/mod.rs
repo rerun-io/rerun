@@ -8,8 +8,8 @@ use datafusion::sql::TableReference;
 use egui::{Frame, Margin, RichText};
 use re_async::{AsyncRuntimeHandle, UiWaker};
 use re_catalog_client::{AssetRegistrationError, CatalogClient, ManifestLayer};
-use re_log_types::EntryId;
 use re_log_types::external::re_types_core::SegmentId;
+use re_log_types::{EntryId, EntryName};
 use re_protos::cloud::v1alpha1::EntryKind;
 use re_quota_channel::send_crossbeam;
 use re_redap_client::{
@@ -17,17 +17,18 @@ use re_redap_client::{
     Credentials,
 };
 use re_ui::alert::Alert;
-use re_ui::{ContextExt as _, UiExt as _, icons};
+use re_ui::{ContextExt as _, ServerValue, UiExt as _, icons};
 use re_viewer_context::{
     AppContext, CommandSender as ViewerCommandSender, EditRedapServerModalCommand, SystemCommand,
-    SystemCommandSender as _, TableReference as ViewerTableReference, ViewStates,
+    SystemCommandSender as _, TableCommand, TableCommandKind, TableCommandSender as _,
+    TableReference as ViewerTableReference, ViewStates,
 };
 
 use crate::asset_coverage_modal::{AssetCoverageModal, AssetTarget};
 use crate::asset_registration::{AssetRegistrations, AssetUnregistrations};
 use crate::asset_source_modal::AssetSourceModal;
 use crate::context::Context;
-use crate::entries::{Entries, Entry, Table};
+use crate::entries::{Entries, Entry};
 use crate::entry_meta::{DatasetSegments, EntryMetaQuery};
 use crate::register_asset_modal::RegisterAssetModal;
 use crate::server_modal::{LoginFlow, LoginFlowResult, ServerModal, ServerModalMode};
@@ -53,7 +54,8 @@ pub struct Server {
     /// The assets of this server's datasets that were asked to be dropped.
     asset_unregistrations: AssetUnregistrations,
 
-    /// Session context wrapper which holds all the table-like entries of the server.
+    /// Session context wrapper which holds `__entries` and the tables of the server's entries,
+    /// datasets and tables, that have been opened.
     tables_session_ctx: Arc<SessionContext>,
 
     kind: ServerKind,
@@ -162,17 +164,12 @@ impl Server {
         self.kind == ServerKind::Remote
     }
 
-    fn on_frame_start(
-        &mut self,
-        egui_ctx: &egui::Context,
-        viewer_command_sender: &ViewerCommandSender,
-    ) {
+    fn on_frame_start(&mut self, egui_ctx: &egui::Context) {
         self.entries.on_frame_start(
             self.client.connection(),
             &self.tables_session_ctx,
             self.client.runtime(),
             egui_ctx,
-            viewer_command_sender,
         );
 
         // A registration or unregistration the server answered is listed until the dataset's asset
@@ -258,7 +255,7 @@ impl Server {
 
         re_dataframe_ui::DataFusionTableWidget::new(
             self.tables_session_ctx.clone(),
-            "__entries",
+            EntryName::entries_table().as_str(),
             ViewerTableReference::RedapServerEntries {
                 origin: self.origin().clone(),
             },
@@ -287,7 +284,7 @@ impl Server {
                     vec![lit(EntryKind::Table as i32), lit(EntryKind::Dataset as i32)],
                     false,
                 )
-                .and(col("name").not_eq(lit("__entries"))),
+                .and(col("name").not_eq(lit(EntryName::entries_table().as_str()))),
         )
         .show(
             app_ctx,
@@ -341,17 +338,38 @@ impl Server {
         &self,
         app_ctx: &AppContext<'_>,
         ui: &mut egui::Ui,
-        table: &Table,
+        table: &Entry,
         table_blueprints: &re_dataframe_ui::TableBlueprints,
         view_states: &mut ViewStates,
     ) {
+        let table_ref = ViewerTableReference::RedapEntry {
+            origin: table.origin.clone(),
+            entry_id: table.id(),
+        };
+        let session =
+            match table.primary_table_session(&self.client, ui.ctx(), app_ctx.command_sender()) {
+                ServerValue::Completed(session) => session,
+                value => {
+                    let error = value.get_err().map(ToString::to_string);
+                    if ui.loading_screen(
+                        "Loading table",
+                        table.name().as_str(),
+                        error.as_deref(),
+                        Some("Retry"),
+                    ) {
+                        app_ctx.command_sender().send_table_command(TableCommand {
+                            table: table_ref,
+                            kind: TableCommandKind::Refresh,
+                        });
+                    }
+                    return;
+                }
+            };
+
         re_dataframe_ui::DataFusionTableWidget::new(
-            self.tables_session_ctx.clone(),
+            session,
             TableReference::bare(table.name().to_string()),
-            ViewerTableReference::RedapEntry {
-                origin: table.origin.clone(),
-                entry_id: table.id(),
-            },
+            table_ref,
         )
         .title(table.name().to_string())
         .show(
@@ -423,28 +441,35 @@ fn error_ui(
     inline_login_flow: &mut Option<(re_uri::Origin, Box<LoginFlow>)>,
 ) {
     if let Some(conn_err) = err.as_client_credentials_error() {
-        let message = match conn_err {
+        let message: std::borrow::Cow<'static, str> = match conn_err {
             ClientCredentialsError::RefreshError { .. }
             | ClientCredentialsError::UnauthenticatedMissingToken { .. } => {
-                "There was an error refreshing your credentials"
+                "There was an error refreshing your credentials".into()
             }
 
-            ClientCredentialsError::SessionExpired => "Your session has expired",
+            ClientCredentialsError::SessionExpired => "Your session has expired".into(),
 
             ClientCredentialsError::UnauthenticatedBadToken { credentials, .. } => {
                 match credentials.source {
-                    CredentialSource::PerOrigin => "The credentials for this origin are invalid",
-                    CredentialSource::Fallback => "The fallback credentials are invalid",
-                    CredentialSource::EnvVar => {
-                        "The credentials provided via environment variable REDAP_TOKEN are invalid"
+                    CredentialSource::PerOrigin => {
+                        "The credentials for this origin are invalid".into()
                     }
+                    CredentialSource::Fallback => "The fallback credentials are invalid".into(),
+                    CredentialSource::EnvVar => format!(
+                        "The credentials in the {} (or {}) environment variable are invalid",
+                        re_redap_client::TOKEN_ENV_VAR,
+                        re_redap_client::LEGACY_TOKEN_ENV_VAR,
+                    )
+                    .into(),
                 }
             }
 
-            ClientCredentialsError::HostMismatch(_) => "The token is not allowed for this server",
+            ClientCredentialsError::HostMismatch(_) => {
+                "The token is not allowed for this server".into()
+            }
 
             ClientCredentialsError::NotAuthorized => {
-                "This server requires authentication to access its data."
+                "This server requires authentication to access its data.".into()
             }
         };
 
@@ -462,7 +487,7 @@ fn error_ui(
         if show_login {
             Alert::info().show(ui, |ui| {
                 ui.vertical(|ui| {
-                    ui.strong(message);
+                    ui.strong(&*message);
 
                     if let Some(auth) = app_ctx.auth_context {
                         let identity = if let Some(org) = &auth.org_name {
@@ -554,7 +579,7 @@ fn error_ui(
                 });
             });
         } else {
-            warning_with_edit_button(ctx, ui, origin, message, app_ctx.auth_context);
+            warning_with_edit_button(ctx, ui, origin, &message, app_ctx.auth_context);
         }
     } else if matches!(
         &err.kind,
@@ -1022,15 +1047,9 @@ impl RedapServers {
             return;
         };
 
-        let table_session = if let Ok(crate::entries::EntryInner::Dataset(dataset)) = entry.inner()
-        {
-            dataset.requests().refresh();
-            let Some(session) = dataset.requests().loaded_table_session() else {
-                return;
-            };
-            session
-        } else {
-            server.tables_session_ctx.clone()
+        entry.refresh();
+        let Some(table_session) = entry.loaded_primary_table_session() else {
+            return;
         };
 
         re_dataframe_ui::DataFusionTableWidget::refresh(
@@ -1083,11 +1102,7 @@ impl RedapServers {
         dataset_id: EntryId,
     ) -> Option<crate::DatasetBlueprints> {
         let server = self.servers.get(origin)?;
-        let Ok(crate::entries::EntryInner::Dataset(dataset)) =
-            server.find_entry(dataset_id)?.inner()
-        else {
-            return None;
-        };
+        let dataset = server.find_entry(dataset_id)?.as_dataset()?;
         let query = EntryMetaQuery {
             client: &server.client,
             egui_ctx,
@@ -1112,7 +1127,7 @@ impl RedapServers {
     pub fn refresh_dataset_blueprints(&self, origin: &re_uri::Origin, dataset_id: EntryId) {
         if let Some(server) = self.servers.get(origin)
             && let Some(entry) = server.find_entry(dataset_id)
-            && let Ok(crate::entries::EntryInner::Dataset(dataset)) = entry.inner()
+            && let Some(dataset) = entry.as_dataset()
         {
             dataset.requests().refresh_blueprints();
         }
@@ -1241,7 +1256,7 @@ impl RedapServers {
         }
 
         for server in self.servers.values_mut() {
-            server.on_frame_start(egui_ctx, viewer_command_sender);
+            server.on_frame_start(egui_ctx);
         }
     }
 
@@ -1578,9 +1593,7 @@ impl RedapServers {
         };
 
         if self.is_entry_kind_pending(origin, active_entry) {
-            Frame::new().inner_margin(16.0).show(ui, |ui| {
-                ui.loading_indicator("Loading entry…");
-            });
+            ui.loading_screen("Loading entry", origin.to_string(), None, None);
             return;
         }
 
@@ -1615,19 +1628,21 @@ impl RedapServers {
         };
 
         match entry.inner() {
-            Ok(crate::entries::EntryInner::Dataset(dataset)) => {
-                server.dataset_entry_ui(
-                    ctx,
-                    &browser_ctx,
-                    ui,
-                    dataset,
-                    table_blueprints,
-                    view_states,
-                    kind,
-                );
+            Ok(crate::entries::EntryInner::Dataset(_)) => {
+                if let Some(dataset) = entry.as_dataset() {
+                    server.dataset_entry_ui(
+                        ctx,
+                        &browser_ctx,
+                        ui,
+                        &dataset,
+                        table_blueprints,
+                        view_states,
+                        kind,
+                    );
+                }
             }
-            Ok(crate::entries::EntryInner::Table(table)) => {
-                server.table_entry_ui(ctx, ui, table, table_blueprints, view_states);
+            Ok(crate::entries::EntryInner::Table) => {
+                server.table_entry_ui(ctx, ui, entry, table_blueprints, view_states);
             }
             Err(err) => {
                 entry_error_ui(

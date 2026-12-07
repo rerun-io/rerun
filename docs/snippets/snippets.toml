@@ -99,7 +99,6 @@ features = [
       "howto/spans",
       "howto/sub_dataset",
       "howto/time_alignment",
-      "howto/view_operations",
       "howto/visualization/configure_table_blueprints",
     ],
   ],
@@ -224,7 +223,6 @@ backwards_check = [
   "howto/sub_dataset",
   "howto/time_alignment",
   "howto/query-and-transform/segment_url",
-  "howto/view_operations",
   "howto/visualization/configure_table_blueprints",
 ]
 
@@ -246,7 +244,7 @@ backwards_check = [
 ]
 "archetypes/gaussian_splats3d_ply" = [
   # Takes a `.ply` path as an argument. Pointing it at `tests/assets/gaussian_splats/cactus.ply`
-  # would produce an ~18 MB rrd, too big to check in as a backwards-compatibility reference —
+  # would produce an ~18 MiB rrd, too big to check in as a backwards-compatibility reference —
   # and `opt_out.backwards_check` isn't an escape hatch, since it also stops the snippet from
   # saving its output at all (it would then spawn a real Viewer and hang).
   # The `.ply` → `GaussianSplats3D` path is covered end-to-end instead by
@@ -382,6 +380,10 @@ backwards_check = [
   "rust", # Runs indefinitely.
 ]
 "howto/clears" = [
+  "cpp", # Not implemented
+  "rust", # Not implemented
+]
+"howto/combined_component_mapping" = [
   "cpp", # Not implemented
   "rust", # Not implemented
 ]
@@ -661,12 +663,17 @@ backwards_check = [
   "rust",
   "py",
 ]
-"tutorials/dna" = [ # Calls spawn() with non-deterministic RNG output — see tutorials/dna_connect_grpc for a CI-friendly variant
+"tutorials/rerobot" = [ # Needs the live `re`robot page on rerun.com
   "cpp",
   "rust",
   "py",
 ]
-"tutorials/dna_connect_grpc" = [ # Requires a separately-running viewer
+"tutorials/rerobot_start" = [ # Needs the live `re`robot page on rerun.com
+  "cpp",
+  "rust",
+  "py",
+]
+"tutorials/rerobot_connect_grpc" = [ # Requires a separately-running viewer
   "cpp",
   "rust",
   "py",
@@ -695,10 +702,6 @@ backwards_check = [
 "howto/dual_color_point_cloud" = ["cpp"] # Not implemented
 "tutorials/visualization" = [
   "py", # Requires passing RRD as argument
-  "cpp", # Not implemented
-  "rust", # Not implemented
-]
-"howto/view_operations" = [
   "cpp", # Not implemented
   "rust", # Not implemented
 ]
@@ -885,11 +888,6 @@ quick_start = [ # These examples don't have exactly the same implementation.
   "rust",
 ]
 "howto/time_alignment" = [ # Cloud examples don't generate rrds
-  "cpp",
-  "py",
-  "rust",
-]
-"howto/view_operations" = [ # Cloud examples don't generate rrds
   "cpp",
   "py",
   "rust",

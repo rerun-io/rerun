@@ -163,7 +163,7 @@ def main() -> None:
 
     # Print the download size upfront, so a caller can cancel if it's too large.
     wanted_bytes = bytes_to_download(args.repo_id, patterns)
-    size = "unknown size" if wanted_bytes is None else f"{wanted_bytes / 1e9:.2f} GB"
+    size = "unknown size" if wanted_bytes is None else f"{wanted_bytes / 2**30:.2f} GiB"
     print(
         f"Fetching {args.episodes} episode(s) of {args.repo_id}: {size}, camera frames stored {frame_storage(info)}",
         file=sys.stderr,
@@ -182,8 +182,8 @@ def main() -> None:
     if got != want:
         sys.exit(f"Downloaded the wrong episodes\nExpected: {want}\nGot: {got}\nPath: {dest}")
 
-    size_gb = dataset_bytes(dest) / 1e9
-    print(f"{args.episodes} episode(s), {size_gb:.2f} GB, camera frames stored {frame_storage(info)}")
+    size_gib = dataset_bytes(dest) / 2**30
+    print(f"{args.episodes} episode(s), {size_gib:.2f} GiB, camera frames stored {frame_storage(info)}")
     print(dest)
 
 

@@ -316,6 +316,7 @@ impl AppCore {
                     time_ctrl,
                     blueprint_time_ctrl: blueprint_time_control,
                     blueprint_query: &blueprint_query,
+                    active_tables: None,
                 };
 
                 // Update the viewport. May spawn new views and handle queued requests (like screenshots).

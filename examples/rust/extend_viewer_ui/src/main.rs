@@ -1,7 +1,7 @@
 //! This example shows how to wrap the Rerun Viewer in your own GUI.
 
 use rerun::external::{
-    arrow, eframe, egui, re_build_info, re_chunk_store, re_crash_handler, re_entity_db,
+    arrow, eframe, egui, re_build_info, re_chunk_store, re_crash_handler, re_entity_db, re_format,
     re_grpc_server, re_log, re_log_types, re_memory, re_sdk_types, re_viewer, tokio,
 };
 
@@ -198,5 +198,5 @@ fn format_arrow(array: &dyn arrow::array::Array) -> String {
     }
 
     // Fallback:
-    format!("{num_bytes} bytes")
+    re_format::format_bytes(num_bytes as _)
 }

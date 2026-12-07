@@ -48,7 +48,9 @@ impl Drop for State {
 struct AuthEventPayload {
     #[serde(rename = "type")]
     type_: String,
-    url: String,
+
+    /// The URL the login flow redirected to, with the code and state in its query.
+    url: url::Url,
 }
 
 impl State {
@@ -201,11 +203,7 @@ async fn handle_storage_event(
         re_log::error!("storage event payload.type != auth");
         return Ok(None);
     }
-    // The payload contains the URL to which the user was redirected to by
-    // the login flow, which stores the code and state in its search params:
-    let Some(url) = url::Url::parse(&payload.url).ok_or_log_error() else {
-        return Ok(None);
-    };
+    let url = payload.url;
 
     let code = url
         .query_pairs()

@@ -13,55 +13,15 @@ It also has recipes to load the data in packages such as [Pandas](https://pandas
 To read an `.rrd` file in Python, you can either load it into Rerun DB Local (described first on this page), or [read it without a server](#reading-an-rrd-file-without-a-server).
 To read it from Rust, see [Querying from Rust](#querying-from-rust).
 
-## Starting a server with recordings
+## Getting a dataset
 
-The first step to query data is to start Rerun DB Local and load it with a dataset containing your recording.
-
-See the [catalog object model](../manage/catalog-object-model.md) docs for more details on how datasets are organized in Rerun.
+The query APIs need the `catalog` extra, `pip install "rerun-sdk[catalog]"`.
+Queries run on a dataset in a [catalog](../manage/catalog-object-model.md).
+To follow along with an `.rrd` file, start Rerun DB Local with a dataset that contains it:
 
 snippet: howto/get_data_out[start_server]
 
-The server can host multiple datasets. Each dataset maps to either a list of `.rrd` files or a directory (which will be scanned for `.rrd` files):
-
-snippet: howto/get_data_out[multiple_datasets]
-
-When multiple recordings are loaded into a dataset, each gets mapped to a separate segment whose ID is the corresponding recording ID.
-
-You can also start a longer running server in a separate process and connect to it by its local address.
-In one file or terminal, launch the server on a fixed port and keep the process running:
-
-```python
-server = rr.server.Server(port=51234)
-input("Server running, press Enter to stop it")
-```
-
-In a separate file or terminal, connect to it:
-
-```python
-client = rr.catalog.CatalogClient("rerun+http://127.0.0.1:51234")
-```
-
-## Adding new datasets
-
-New datasets can also be created or appended after the server is launched:
-
-```python
-dataset = client.create_dataset(
-    name="oss_demo",
-)
-dataset.register([Path("/path/to/recording/recording.rrd").resolve().as_uri()]).wait()
-```
-
-## Viewing datasets
-
-Either specify the network location with the CLI at launch:
-
-```console
-rerun rerun+http://localhost:51234
-```
-
-or open the command palette in the viewer (`cmd/ctrl + K` or via the menu) and pick "Connect to Rerun DB…".
-Set the scheme to `http` and enter the hostname and port in the dialog.
+[Rerun DB Local](../manage/rerun-db-local.md) covers serving several datasets or a directory, connecting from another process, registering more recordings and connecting a Viewer.
 
 ## Getting an overview
 
@@ -125,17 +85,20 @@ Exclude blob columns with `filter_contents()` or `select()` before printing.
 The returned object is a [`datafusion.DataFrame`](https://datafusion.apache.org/python/autoapi/datafusion/dataframe/index.html#datafusion.dataframe.DataFrame).
 Rerun's query APIs rely on [DataFusion](https://datafusion.apache.org) for data filtering, manipulation, and conversion.
 
-When calling `reader()`, an index column must be specified. It can be any of the recording's timelines. Each row of the view will correspond to a unique value of the index column. It is also possible to query the dataset using `index=None`. In this case, only the `static=True` data will be returned.
+When calling `reader()`, an index column must be specified.
+It can be any of the recording's timelines.
+Each row holds one value of the index in one segment.
+By default the result covers every segment of the dataset, and a `rerun_segment_id` column says which segment a row belongs to.
+[How dataframe queries work](dataframe-queries.md) explains how rows are produced.
 
 `log_time` is added automatically by `rr.log()` and records when each log call was made.
 `send_columns()` does not add it, so querying that data with `index="log_time"` returns no rows.
 
-By default, when performing a query on a dataset, data for all its segments is returned. An additional `"rerun_segment_id"` column is added to the dataframe to indicate which segment each row belongs to.
+Two other `reader()` arguments come up often:
 
-An often used parameter of the `reader()` method is `fill_latest_at=True`. When used, all `null` data will be filled with a latest-at value, similarly to how the viewer works.
-With `fill_latest_at=True`, the result also has a row at each timestamp of the other entities in the view, filled with the latest values.
-Those entities are fetched even if you don't select their columns, so restrict the view with `filter_contents()`.
-See [Where a query runs](query_performance_tuning.md#where-a-query-runs) for what narrows a query.
+- `index=None` returns only the [static data](dataframe-queries.md#how-is-static-data-queried), one row per segment.
+- `fill_latest_at=True` fills all `null` data with a latest-at value, similarly to how the Viewer works.
+  Every entity in the selection is then fetched, even if you don't select its columns, so restrict the selection with `filter_contents()` (see [Where a query runs](query_performance_tuning.md#where-a-query-runs)).
 
 ## Querying a subset of a dataset
 
@@ -144,7 +107,7 @@ This is achieved using `DatasetSelection` objects:
 
 snippet: howto/get_data_out[filter_selection]
 
-`filter_contents()` takes [entity path filter](../data-model/entity-path.md#entity-path-filters) expressions.
+`filter_contents()` takes [entity path filter](../data-model/entities.md#entity-path-filters) expressions.
 
 Chained filters narrow the selection: an entity or segment is kept only if every call selects it.
 To combine several subtrees, or includes with excludes, pass all the expressions to a single `filter_contents()` call.
@@ -159,6 +122,9 @@ df = selection.reader(index="frame_nr")
 
 print(df)
 ```
+
+`filter_segments()` also accepts a dataframe with a `rerun_segment_id` column.
+To select segments by their properties, filter the [segment table](../manage/properties-and-segments.md#querying-the-segment-table) and pass the result.
 
 ## Streaming Arrow batches
 
@@ -180,10 +146,10 @@ Streaming can still download all matching chunks, so restrict segments and entit
 
 ## Filtering with DataFusion
 
-DataFusion also supports filtering, projection, and joins.
-See the [DataFusion Python documentation](https://datafusion.apache.org/python/) for details.
-
-For illustration, here are a few simple examples:
+`reader()` returns a DataFusion dataframe, so everything DataFusion supports works on it, including filters, projections, aggregates, joins, window functions and [full SQL](#querying-with-sql).
+This page shows only a few simple examples.
+The [DataFusion Python documentation](https://datafusion.apache.org/python/) is the reference, and the [Rerun and DataFusion skills](../agents/skills.md) teach a coding agent to write these queries.
+[Where a query runs](query_performance_tuning.md#where-a-query-runs) lists the filters that the server applies.
 
 snippet: howto/get_data_out[datafusion_filter]
 
@@ -216,8 +182,8 @@ You can also `JOIN` the views, for example on `rerun_segment_id` and the index c
 
 DataFusion can also convert a dataframe to other formats.
 Converting executes the query and loads the full result into memory.
-Filter and aggregate in DataFusion first, so that only the rows you need are converted.
-See [Common Dataframe Operations](dataframe_operations.md) for aggregation examples.
+Filter and aggregate [in DataFusion](#filtering-with-datafusion) first, so that only the rows you need are converted.
+To keep a result on the server instead, see [Storing query results in a catalog table](../manage/store-query-results.md).
 
 ### Load data to a PyArrow `Table`
 
@@ -226,6 +192,9 @@ snippet: howto/get_data_out[to_arrow]
 ### Load data to a Pandas dataframe
 
 snippet: howto/get_data_out[to_pandas]
+
+Each cell of a component column is an array, since component columns are [lists](dataframe-queries.md#why-are-component-columns-lists).
+To get one value per row, call `explode()` on the column, for example `df["/robot/gripper/force:Scalars:scalars"].explode().astype(float)`.
 
 ### Load data to a Polars dataframe
 

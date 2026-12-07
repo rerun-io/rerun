@@ -36,7 +36,7 @@ Many LeRobot concepts have a counterpart in Rerun, for example:
 | Dataset, for example on the Hugging Face Hub | [Dataset](../manage/catalog-object-model.md#datasets) on [Rerun DB Local](../manage/rerun-db-local.md) or [Rerun DB](../rerun-db/overview.md) |
 | Episode | [Recording](recordings.md), registered as a segment of a dataset |
 | `frame_index`, `timestamp` | [Timelines](timelines.md) |
-| Feature, such as `observation.state` | [Entity](entity-component.md) with an [archetype](archetypes.md), such as `Scalars` or `VideoStream` |
+| Feature, such as `observation.state` | [Entity](entities.md) with an [archetype](components-and-archetypes.md), such as `Scalars` or `VideoStream` |
 | Task and subtask (language instructions) | [`TextDocument`](../reference/types/archetypes/text_document.md) at `/task` and `/subtask` |
 | `fps` | No equivalent: each stream keeps its own rate |
 | Normalization statistics in `meta/stats.json` | Kept as a [dataset asset](../manage/catalog-object-model.md#assets) with `LeRobotReader.metadata()`, or computed with a [query](../process/dataframe-queries.md) |
@@ -74,5 +74,5 @@ To add data to an episode later, such as annotations or model predictions, regis
 - [Working with LeRobot datasets](../convert/lerobot.md)
 - [Export recordings to LeRobot datasets](../train/lerobot_export.md)
 - [Train PyTorch models with Rerun](../train/dataloader.md)
-- [Time-align data](../process/time_alignment.md)
+- [Time-align and resample data](../process/time_alignment.md)
 - [Comparison with ROS](ros-comparison.md)

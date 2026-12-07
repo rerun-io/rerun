@@ -956,7 +956,7 @@ impl<'a> DataFusionTableWidget<'a> {
         let mut query_data = query_data.clone();
 
         let num_rows = query_result
-            .sorbet_batches
+            .sorbet_batches()
             .iter()
             .map(|record_batch| record_batch.num_rows() as u64)
             .sum();
@@ -1013,7 +1013,7 @@ impl<'a> DataFusionTableWidget<'a> {
         let card_layout_available = blueprint.card_layout.is_some();
 
         let display_record_batches: Result<Vec<_>, _> = query_result
-            .sorbet_batches
+            .sorbet_batches()
             .iter()
             .map(|record_batch| {
                 // The order in which we query should be the same order in which we receive, so we should be able to zip things up just fine.
