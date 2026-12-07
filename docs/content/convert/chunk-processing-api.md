@@ -35,7 +35,7 @@ Internally, such readers typically parse the source file, convert data to chunks
 
 Some readers, called [`IndexedReader`](https://ref.rerun.io/docs/python/stable/chunk#rerun.chunk.IndexedReader), can also provide indexed, random access to chunks via a [`LazyStore`](https://ref.rerun.io/docs/python/stable/chunk#rerun.chunk.LazyStore).
 This is typically implemented on top of an existing chunk index, and is currently available for the following readers:
-- `RrdReader` (relies on the RRD footer index) <!-- TODO(ab) link doc page about that when we have it -->
+- `RrdReader` (relies on the [RRD footer index](../data-model/rrd-format.md#footer))
 - `DatasetEntry.segment_store()` (relies on the chunk index maintained by the Rerun DB server)
 
 Processing chunks through a `LazyStore` is beneficial for pipelines where only a subset of chunks is needed, avoiding the I/O cost of loading unnecessary ones.
