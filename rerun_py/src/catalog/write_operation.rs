@@ -71,6 +71,7 @@ impl PyWriteOperationInternal {
 
 fn write_error_to_py(err: &WriteError) -> PyErr {
     match err {
+        WriteError::InvalidRrd(_) => PyValueError::new_err(err.to_string()),
         WriteError::Key(err) => PyValueError::new_err(err.to_string()),
         WriteError::Open { .. } | WriteError::Upload(StagingError::Read(_)) => {
             PyOSError::new_err(err.to_string())
@@ -93,6 +94,6 @@ fn write_error_to_py(err: &WriteError) -> PyErr {
             to_py_err(contextual)
         }
         WriteError::Upload(StagingError::Api(source)) => to_py_err(source.clone()),
-        WriteError::Upload(_) => PyRuntimeError::new_err(err.to_string()),
+        WriteError::Prepare(_) | WriteError::Upload(_) => PyRuntimeError::new_err(err.to_string()),
     }
 }

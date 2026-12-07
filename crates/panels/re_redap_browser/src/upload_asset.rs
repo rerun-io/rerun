@@ -1,7 +1,8 @@
 //! Uploading an `.rrd` from the user's machine and registering it as an asset.
 
 use re_catalog_client::{
-    AssetCoverage, AssetRegistrationError, CatalogClient, StagingError, WriteError, WriteHandle,
+    AssetCoverage, AssetRegistrationError, CatalogClient, StagingError, Upload, WriteError,
+    WriteHandle,
 };
 use re_log_types::EntryId;
 use re_log_types::external::re_types_core::{LayerName, SegmentId};
@@ -31,7 +32,7 @@ pub trait UploadAssetExt {
     fn upload_asset(
         &self,
         dataset_id: EntryId,
-        source: impl re_async::AsyncReadAt,
+        source: impl re_async::AsyncReadAt + 'static,
         coverage: Option<&AssetCoverage>,
         timeout: std::time::Duration,
     ) -> impl Future<Output = Result<SegmentId, AssetRegistrationError>>;
@@ -50,6 +51,7 @@ impl UploadAssetExt for CatalogClient {
             .write_asset_path(
                 dataset_id,
                 path,
+                Upload::Verbatim,
                 None,
                 None,
                 LayerName::base(),
@@ -66,7 +68,7 @@ impl UploadAssetExt for CatalogClient {
     async fn upload_asset(
         &self,
         dataset_id: EntryId,
-        source: impl re_async::AsyncReadAt,
+        source: impl re_async::AsyncReadAt + 'static,
         coverage: Option<&AssetCoverage>,
         timeout: std::time::Duration,
     ) -> Result<SegmentId, AssetRegistrationError> {
@@ -74,6 +76,7 @@ impl UploadAssetExt for CatalogClient {
             .write_asset(
                 dataset_id,
                 source,
+                Upload::Verbatim,
                 None,
                 None,
                 LayerName::base(),

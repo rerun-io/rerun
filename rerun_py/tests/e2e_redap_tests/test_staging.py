@@ -54,9 +54,9 @@ def test_named_storage_location(
 
     dataset = entry_factory.create_dataset("written")
     prefix = f"writes/{uuid4().hex}"
-    result = dataset.write_segments(path.read_bytes(), storage_prefix=prefix, storage_location=alias).wait(
-        timeout_secs=30
-    )
+    result = dataset.write_segments(
+        path.read_bytes(), storage_prefix=prefix, storage_location=alias, optimize=False
+    ).wait(timeout_secs=30)
     assert result.segment_ids == [recording_id]
     assert result.storage_location == alias
     splits = dataset.segment_table().select("property:episode:split").to_arrow_table().column(0)

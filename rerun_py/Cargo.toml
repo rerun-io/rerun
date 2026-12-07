@@ -129,7 +129,7 @@ reqwest.workspace = true
 # Deps for remote feature
 re_protos = { workspace = true, features = ["py"] }
 re_tls.workspace = true
-tokio = { workspace = true, features = ["rt-multi-thread", "time"] }
+tokio = { workspace = true, features = ["fs", "rt-multi-thread", "time"] }
 tonic = { workspace = true, default-features = false, features = ["transport"] }
 url.workspace = true
 thiserror.workspace = true
@@ -137,11 +137,11 @@ thiserror.workspace = true
 # Native dependencies:
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 re_perf_telemetry = { workspace = true, features = ["session_id_reader"], optional = true }
+tempfile.workspace = true
 
 
 [dev-dependencies]
 re_uri.workspace = true
-tempfile.workspace = true
 
 
 [build-dependencies]

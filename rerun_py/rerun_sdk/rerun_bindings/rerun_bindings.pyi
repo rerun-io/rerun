@@ -1126,6 +1126,17 @@ class DatasetEntryInternal:
 
     # ---
 
+    def write_chunks(
+        self,
+        chunks: Iterator[ChunkInternal] | LazyChunkStreamInternal,
+        storage_prefix: str | None,
+        kind: Literal["segment", "blueprint", "asset"],
+        layer: str,
+        on_duplicate: str,
+        segment_id: str,
+        storage_location: str | None,
+        optimize: bool,
+    ) -> WriteOperationInternal: ...
     def write_bytes(
         self,
         data: bytes,
@@ -1135,6 +1146,7 @@ class DatasetEntryInternal:
         on_duplicate: str,
         segment_id: str | None,
         storage_location: str | None,
+        optimize: bool,
     ) -> WriteOperationInternal: ...
     def write_path(
         self,
@@ -1145,6 +1157,7 @@ class DatasetEntryInternal:
         on_duplicate: str,
         segment_id: str | None,
         storage_location: str | None,
+        optimize: bool,
     ) -> WriteOperationInternal: ...
     def register(
         self,

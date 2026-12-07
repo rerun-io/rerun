@@ -9,10 +9,11 @@ use parking_lot::Mutex;
 use pyo3::exceptions::{PyOverflowError, PyRuntimeError, PyValueError};
 use pyo3::types::{PyAnyMethods as _, PyTuple};
 use pyo3::{Bound, Py, PyAny, PyRef, PyRefMut, PyResult, Python, pyclass, pymethods};
-use re_catalog_client::{BlueprintName, DatasetSelection};
+use re_async::AsyncReadAt;
+use re_catalog_client::{BlueprintName, DatasetSelection, Upload, WriteError};
 use re_chunk_store::LazyStore;
 use re_datafusion::{DatasetManifestProvider, SegmentTableProvider};
-use re_log_types::EntryId;
+use re_log_types::{EntryId, StoreKind};
 use re_protos::cloud::v1alpha1::DatasetQueryScope;
 use re_protos::cloud::v1alpha1::ext::{
     DatasetDetails, DatasetEntry, EntryDetails, ObjectKey, StorageLocationAlias,
@@ -32,7 +33,10 @@ use crate::catalog::PySchemaInternal;
 use crate::catalog::entry::set_entry_name;
 use crate::catalog::policy_handle::PyDatasetPolicyHandleInternal;
 use crate::catalog::unregistration_handle::PyUnregistrationHandleInternal;
+use crate::chunk_stream::error::ChunkPipelineError;
 use crate::chunk_stream::lazy_store::PyLazyStoreInternal;
+use crate::chunk_stream::{self, ChunkStream, PyIteratorSource, PyLazyChunkStreamInternal};
+use crate::python_bridge::python_version;
 use crate::trace_context::read_trace_context_from_python;
 use crate::utils::wait_for_future;
 
@@ -802,6 +806,70 @@ impl PyDatasetEntryInternal {
         Ok(PyRegistrationHandleInternal::new(registration))
     }
 
+    fn write_chunks(
+        self_: PyRef<'_, Self>,
+        chunks: &Bound<'_, PyAny>,
+        storage_prefix: Option<&str>,
+        kind: &str,
+        layer: String,
+        on_duplicate: &str,
+        segment_id: &str,
+        storage_location: Option<String>,
+        optimize: bool,
+    ) -> PyResult<PyWriteOperationInternal> {
+        let py = chunks.py();
+        let _span = read_trace_context_from_python(py, "DatasetEntry.write_chunks").entered();
+        let application_id = self_.entry_id().to_string();
+        Self::write_impl(
+            self_,
+            |kind| {
+                let mut stream: Box<dyn ChunkStream> =
+                    if let Ok(lazy) = chunks.cast::<PyLazyChunkStreamInternal>() {
+                        lazy.borrow().compile_inner()?
+                    } else {
+                        Box::new(PyIteratorSource::new(
+                            chunks.try_iter()?.into_any().unbind(),
+                        ))
+                    };
+                let store_kind = match kind {
+                    WriteKind::Blueprint => StoreKind::Blueprint,
+                    WriteKind::Asset | WriteKind::Segment => StoreKind::Recording,
+                };
+                let version = python_version(py);
+                let (data, count) = py
+                    .detach(|| -> anyhow::Result<_> {
+                        let info = chunk_stream::store_info(
+                            store_kind,
+                            &application_id,
+                            segment_id,
+                            version,
+                        )?;
+                        if optimize {
+                            stream = chunk_stream::optimize_via_temp_file(&mut *stream, &info)?;
+                        }
+                        let mut data = Vec::new();
+                        let count = chunk_stream::write_rrd(&mut data, info, &mut *stream)?;
+                        Ok((bytes::Bytes::from(data), count))
+                    })
+                    .map_err(|err| match err.downcast::<ChunkPipelineError>() {
+                        Ok(err) => pyo3::PyErr::from(err),
+                        Err(err) => PyRuntimeError::new_err(format!("{err:#}")),
+                    })?;
+                if count == 0 {
+                    return Err(PyValueError::new_err("chunk source is empty"));
+                }
+                Ok(async move { Ok(data) })
+            },
+            storage_prefix,
+            kind,
+            layer,
+            on_duplicate,
+            None,
+            storage_location,
+            false,
+        )
+    }
+
     fn write_bytes(
         self_: PyRef<'_, Self>,
         data: Vec<u8>,
@@ -811,62 +879,21 @@ impl PyDatasetEntryInternal {
         on_duplicate: &str,
         segment_id: Option<String>,
         storage_location: Option<String>,
+        optimize: bool,
     ) -> PyResult<PyWriteOperationInternal> {
-        let py = self_.py();
-        let _span = read_trace_context_from_python(py, "DatasetEntry.write_bytes").entered();
-        let kind = WriteKind::parse(kind)?;
-        let segment_id = kind.segment_id(segment_id)?;
-        let layer = LayerName::try_new(layer).map_err(to_py_err)?;
-        let on_duplicate = parse_on_duplicate(on_duplicate)?;
-        let connection = self_.client.borrow(py).connection().clone();
-        let dataset_id = self_.entry_id();
-        let storage_prefix = storage_prefix.map(parse_storage_prefix).transpose()?;
-        let location = parse_storage_location(storage_location)?;
-        let operation = connection.inner().start_write(async move |client| {
-            let data = bytes::Bytes::from(data);
-            match kind {
-                WriteKind::Asset => {
-                    client
-                        .write_asset_bytes(
-                            dataset_id,
-                            data,
-                            storage_prefix.as_ref(),
-                            location,
-                            layer,
-                            None,
-                            on_duplicate,
-                        )
-                        .await
-                }
-                WriteKind::Blueprint => {
-                    client
-                        .write_blueprint_bytes(
-                            dataset_id,
-                            data,
-                            storage_prefix.as_ref(),
-                            location,
-                            layer,
-                            None,
-                            on_duplicate,
-                        )
-                        .await
-                }
-                WriteKind::Segment => {
-                    client
-                        .write_segment_bytes(
-                            dataset_id,
-                            data,
-                            storage_prefix.as_ref(),
-                            location,
-                            layer,
-                            segment_id,
-                            on_duplicate,
-                        )
-                        .await
-                }
-            }
-        });
-        Ok(PyWriteOperationInternal::new(operation))
+        let _span =
+            read_trace_context_from_python(self_.py(), "DatasetEntry.write_bytes").entered();
+        Self::write_impl(
+            self_,
+            |_| Ok(async move { Ok(bytes::Bytes::from(data)) }),
+            storage_prefix,
+            kind,
+            layer,
+            on_duplicate,
+            segment_id,
+            storage_location,
+            optimize,
+        )
     }
 
     fn write_path(
@@ -878,61 +905,28 @@ impl PyDatasetEntryInternal {
         on_duplicate: &str,
         segment_id: Option<String>,
         storage_location: Option<String>,
+        optimize: bool,
     ) -> PyResult<PyWriteOperationInternal> {
-        let py = self_.py();
-        let _span = read_trace_context_from_python(py, "DatasetEntry.write_path").entered();
-        let kind = WriteKind::parse(kind)?;
-        let segment_id = kind.segment_id(segment_id)?;
-        let layer = LayerName::try_new(layer).map_err(to_py_err)?;
-        let on_duplicate = parse_on_duplicate(on_duplicate)?;
-        let connection = self_.client.borrow(py).connection().clone();
-        let dataset_id = self_.entry_id();
-        let storage_prefix = storage_prefix.map(parse_storage_prefix).transpose()?;
-        let location = parse_storage_location(storage_location)?;
-        let operation = connection
-            .inner()
-            .start_write(async move |client| match kind {
-                WriteKind::Asset => {
-                    client
-                        .write_asset_path(
-                            dataset_id,
-                            path,
-                            storage_prefix.as_ref(),
-                            location,
-                            layer,
-                            None,
-                            on_duplicate,
-                        )
+        let _span = read_trace_context_from_python(self_.py(), "DatasetEntry.write_path").entered();
+        Self::write_impl(
+            self_,
+            |_| {
+                Ok(async move {
+                    Ok(tokio::fs::File::open(&path)
                         .await
-                }
-                WriteKind::Blueprint => {
-                    client
-                        .write_blueprint_path(
-                            dataset_id,
-                            path,
-                            storage_prefix.as_ref(),
-                            location,
-                            layer,
-                            None,
-                            on_duplicate,
-                        )
-                        .await
-                }
-                WriteKind::Segment => {
-                    client
-                        .write_segment_path(
-                            dataset_id,
-                            path,
-                            storage_prefix.as_ref(),
-                            location,
-                            layer,
-                            segment_id,
-                            on_duplicate,
-                        )
-                        .await
-                }
-            });
-        Ok(PyWriteOperationInternal::new(operation))
+                        .map_err(|source| WriteError::Open { source, path })?
+                        .into_std()
+                        .await)
+                })
+            },
+            storage_prefix,
+            kind,
+            layer,
+            on_duplicate,
+            segment_id,
+            storage_location,
+            optimize,
+        )
     }
 
     /// Unregisters segments and layers from the dataset.
@@ -1229,6 +1223,92 @@ impl PyDatasetEntryInternal {
     }
 }
 
+impl PyDatasetEntryInternal {
+    fn write_impl<
+        R: AsyncReadAt + 'static,
+        F: Future<Output = Result<R, WriteError>> + Send + 'static,
+    >(
+        self_: PyRef<'_, Self>,
+        prepare_source: impl FnOnce(&WriteKind) -> PyResult<F>,
+        storage_prefix: Option<&str>,
+        kind: &str,
+        layer: String,
+        on_duplicate: &str,
+        segment_id: Option<String>,
+        storage_location: Option<String>,
+        optimize: bool,
+    ) -> PyResult<PyWriteOperationInternal> {
+        let id = self_.entry_id();
+        let kind = WriteKind::parse(kind)?;
+        let layer = LayerName::try_new(layer).map_err(to_py_err)?;
+        let on_duplicate = parse_on_duplicate(on_duplicate)?;
+        let segment_id = segment_id.map(SegmentId::new);
+        let prefix = storage_prefix.map(parse_storage_prefix).transpose()?;
+        let location = parse_storage_location(storage_location)?;
+        let source = prepare_source(&kind)?;
+        let client = self_.client.borrow(self_.py());
+        let operation = client
+            .connection()
+            .inner()
+            .start_write(async move |client| {
+                let source = source.await?;
+                let prefix = prefix.as_ref();
+                let upload = if optimize {
+                    // Without a source store ID, upload only the first store of the requested kind.
+                    Upload::Optimized { store_id: None }
+                } else {
+                    Upload::Verbatim
+                };
+                match kind {
+                    WriteKind::Asset => {
+                        client
+                            .write_asset(
+                                id,
+                                source,
+                                upload,
+                                prefix,
+                                location,
+                                layer,
+                                segment_id,
+                                on_duplicate,
+                            )
+                            .await
+                    }
+                    WriteKind::Blueprint => {
+                        client
+                            .write_blueprint(
+                                id,
+                                source,
+                                upload,
+                                prefix,
+                                location,
+                                layer,
+                                segment_id,
+                                on_duplicate,
+                            )
+                            .await
+                    }
+                    WriteKind::Segment => {
+                        client
+                            .write_segment(
+                                id,
+                                source,
+                                upload,
+                                prefix,
+                                location,
+                                layer,
+                                segment_id,
+                                on_duplicate,
+                            )
+                            .await
+                    }
+                }
+                .map_err(Box::new)
+            });
+        Ok(PyWriteOperationInternal::new(operation))
+    }
+}
+
 enum WriteKind {
     Asset,
     Blueprint,
@@ -1244,17 +1324,6 @@ impl WriteKind {
             _ => Err(PyValueError::new_err(format!(
                 "invalid write kind: {kind:?}. Expected 'asset', 'blueprint', or 'segment'"
             ))),
-        }
-    }
-
-    /// Only segment writes take a segment id.
-    fn segment_id(&self, segment_id: Option<String>) -> PyResult<Option<SegmentId>> {
-        match (self, segment_id) {
-            (_, None) => Ok(None),
-            (Self::Segment, Some(segment_id)) => Ok(Some(SegmentId::new(segment_id))),
-            (Self::Asset | Self::Blueprint, Some(_)) => Err(PyValueError::new_err(
-                "a segment id can only be set when writing a segment",
-            )),
         }
     }
 }

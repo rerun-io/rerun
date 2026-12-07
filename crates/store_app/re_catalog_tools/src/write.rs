@@ -6,6 +6,8 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
+#[cfg(not(target_arch = "wasm32"))]
+use re_catalog_client::Upload;
 use re_catalog_client::{BlueprintKind, BlueprintName, CatalogClient, RegistrationError};
 use re_log_types::EntryName;
 use re_protos::cloud::v1alpha1::ext::{DataSource, EntryDetails, EntryDetailsUpdate};
@@ -166,6 +168,7 @@ async fn upload_recording(
         .write_segment_path(
             dataset_id,
             path.to_owned(),
+            Upload::Verbatim,
             None,
             None,
             layer.clone(),

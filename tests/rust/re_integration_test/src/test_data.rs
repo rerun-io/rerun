@@ -2,7 +2,7 @@ use std::error::Error;
 use std::str::FromStr as _;
 use std::time::Duration;
 
-use re_catalog_client::CatalogClient;
+use re_catalog_client::{CatalogClient, Upload};
 use re_protos::EntryName;
 use re_protos::cloud::v1alpha1::ext::{DataSource, DatasetDetails, TableDetails, TableEntry};
 use re_protos::cloud::v1alpha1::{EntryFilter, EntryKind};
@@ -161,6 +161,7 @@ async fn register_rrds(
             .write_segment_path(
                 entry.details.id,
                 path.to_path_buf(),
+                Upload::Verbatim,
                 None,
                 None,
                 LayerName::base(),

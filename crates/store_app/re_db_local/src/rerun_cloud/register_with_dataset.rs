@@ -566,7 +566,8 @@ async fn select_store(
     })
     .await;
     match first {
-        Ok(Some(store_id)) => {
+        Ok(Some(info)) => {
+            let store_id = info.store_id;
             if candidate_count > 1 {
                 re_log::warn!(
                     "Registering only {store_id:?}, the first of the {candidate_count} {store_kind} stores of the RRD: name a store in the data source to register another one\nURL: {storage_url}"

@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 from abc import ABC
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from enum import StrEnum
-from pathlib import Path
 from typing import TYPE_CHECKING, Any, Generic, Literal, TypeAlias, TypeVar, overload
+from uuid import uuid4
 
 import pyarrow as pa
 from pyarrow import RecordBatchReader
@@ -31,6 +31,7 @@ from ._registered_blueprint import (
     _optional_registered_blueprint,
     _registered_blueprint_from_internal,
 )
+from ._write import _write_recording
 
 #: Type alias for supported batch input types for TableEntry write methods.
 _BatchesType: TypeAlias = (
@@ -38,9 +39,7 @@ _BatchesType: TypeAlias = (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
     from datetime import datetime, timedelta
-    from typing import BinaryIO
 
     import datafusion
     import numpy as np
@@ -61,6 +60,7 @@ if TYPE_CHECKING:
         Segment,
         UnregistrationHandle,
     )
+    from ._write import _ChunkSource, _EncodedSource, _WriteSource
     from ._write_operation import WriteOperation
 
 
@@ -922,30 +922,57 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
 
         return self._internal.segment_url(segment_id, timeline, start, end)
 
-    # TODO(RR-6468): Revisit the one-recording-per-file advice when both servers use the first recording.
-    # TODO(RR-6283): Document how to select a recording once the SDK supports it.
-    @with_tracing("DatasetEntry.write_segments")
+    @overload
     def write_segments(
         self,
-        source: str | Path | bytes | bytearray | memoryview | BinaryIO | Iterable[bytes],
+        source: _EncodedSource,
         *,
         storage_prefix: str | None = None,
         storage_location: str | None = None,
         layer_name: str = "base",
         segment_id: str | None = None,
+        optimize: bool = True,
+        on_duplicate: OnDuplicateSegmentLayer = OnDuplicateSegmentLayer.ERROR,
+    ) -> WriteOperation: ...
+
+    @overload
+    def write_segments(
+        self,
+        source: _ChunkSource,
+        *,
+        storage_prefix: str | None = None,
+        storage_location: str | None = None,
+        layer_name: str = "base",
+        segment_id: str,
+        optimize: bool = True,
+        on_duplicate: OnDuplicateSegmentLayer = OnDuplicateSegmentLayer.ERROR,
+    ) -> WriteOperation: ...
+
+    @with_tracing("DatasetEntry.write_segments")
+    def write_segments(
+        self,
+        source: _WriteSource,
+        *,
+        storage_prefix: str | None = None,
+        storage_location: str | None = None,
+        layer_name: str = "base",
+        segment_id: str | None = None,
+        optimize: bool = True,
         on_duplicate: OnDuplicateSegmentLayer = OnDuplicateSegmentLayer.ERROR,
     ) -> WriteOperation:
         """
-        Upload an RRD and register its first recording as a dataset segment.
+        Upload a recording or finite chunk source and register it as a dataset segment.
 
         [`register()`][rerun.catalog.DatasetEntry.register] explains how each server handles multi-recording files.
+        To add a layer from a segment handle, use [`Segment.write_layer()`][rerun.catalog.Segment.write_layer].
 
         Parameters
         ----------
         source:
-            A local path, file contents, a binary reader, or an iterable of byte chunks.
-            Keep a file passed by path unchanged until the write finishes. Readers and iterables are read
-            into memory before this call returns. Readers start at their current position and are not closed.
+            A local path, file contents, binary reader, iterable of bytes, `Chunk`, iterable of chunks,
+            or `LazyChunkStream`. Chunk sources require `segment_id` and are consumed before return.
+            Keep a file passed by path unchanged until the write finishes. Readers start at their current
+            position and are not closed. Encoded data is buffered in memory.
 
         storage_prefix:
             Optional prefix for the generated file name, such as `"robot-01/runs"`, relative to the storage location.
@@ -957,19 +984,26 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
             Layer to register the recording in. Defaults to `"base"`.
 
         segment_id:
-            Use this segment ID instead of the recording ID. If the server does not support this option,
-            the write fails before upload. See [`register()`][rerun.catalog.DatasetEntry.register] for file
-            requirements and which SDKs and Viewers can read a dataset that uses this option.
+            Required for chunk sources. For encoded files, override the recording ID; this requires server support.
+            See [`register()`][rerun.catalog.DatasetEntry.register] for file and SDK requirements.
+
+        optimize:
+            Merge and split chunks for object storage before uploading, as `rerun rrd optimize` does.
+            For a file, only the first recording is uploaded, without its metadata or other stores.
+            To optimize a file without a footer, run `rerun rrd migrate <path>` first.
+            `False` uploads a file unchanged and preserves the chunk boundaries of a chunk source.
 
         on_duplicate:
             What to do if the segment already has this layer. As in [`register()`][rerun.catalog.DatasetEntry.register],
             the default is `OnDuplicateSegmentLayer.ERROR`. Call `wait()` to see whether registration succeeded.
 
         """
-        return self._write_recording(
+        return _write_recording(
+            self,
             source,
-            storage_prefix,
-            "segment",
+            storage_prefix=storage_prefix,
+            kind="segment",
+            optimize=optimize,
             storage_location=storage_location,
             layer_name=layer_name,
             on_duplicate=on_duplicate,
@@ -979,27 +1013,27 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
     @with_tracing("DatasetEntry.write_blueprint")
     def write_blueprint(
         self,
-        source: str | Path | bytes | bytearray | memoryview | BinaryIO | Iterable[bytes],
+        source: _WriteSource,
         *,
         storage_prefix: str | None = None,
         name: str | None = None,
         set_default: bool = False,
         storage_location: str | None = None,
-        layer_name: str = "base",
-        on_duplicate: OnDuplicateSegmentLayer = OnDuplicateSegmentLayer.ERROR,
+        optimize: bool = False,
     ) -> WriteOperation:
         """
         Upload an RBL to the associated blueprint dataset.
 
-        Use one blueprint per file. Its recording ID becomes its segment ID.
+        Each write registers a new blueprint ID, even when the file has been uploaded before.
         Call `wait()` to mark the blueprint as a recording blueprint and apply the name or default.
 
         Parameters
         ----------
         source:
-            A local path, file contents, a binary reader, or an iterable of byte chunks.
-            Keep a file passed by path unchanged until the write finishes. Readers and iterables are read
-            into memory before this call returns. Readers start at their current position and are not closed.
+            A local path, file contents, binary reader, iterable of bytes, `Chunk`, iterable of chunks,
+            or `LazyChunkStream`. Chunk sources are consumed before return.
+            Keep a file passed by path unchanged until the write finishes. Readers start at their current
+            position and are not closed. Encoded data is buffered in memory.
 
         storage_prefix:
             Optional prefix for the generated file name, such as `"robot-01/runs"`, relative to the storage location.
@@ -1015,12 +1049,11 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         storage_location:
             Alias of the writable location to upload to. Omit it to use the server default.
 
-        layer_name:
-            Layer to register the blueprint in. Defaults to `"base"`.
-
-        on_duplicate:
-            What to do if the segment already has this layer. As in [`register()`][rerun.catalog.DatasetEntry.register],
-            the default is `OnDuplicateSegmentLayer.ERROR`. Call `wait()` to see whether registration succeeded.
+        optimize:
+            Merge and split chunks for object storage before uploading, as `rerun rrd optimize` does.
+            For a file, only the first blueprint is uploaded, without its metadata or other stores.
+            To optimize a file without a footer, run `rerun rrd migrate <path>` first.
+            `False` (the default) uploads a file unchanged and preserves the chunk boundaries of a chunk source.
 
         """
 
@@ -1034,41 +1067,49 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
             if set_default:
                 self._internal.set_default_blueprint(segment_ids[0], kind="recording")
 
-        return self._write_recording(
+        return _write_recording(
+            self,
             source,
-            storage_prefix,
-            "blueprint",
+            storage_prefix=storage_prefix,
+            kind="blueprint",
+            optimize=optimize,
+            segment_id=str(uuid4()),
             storage_location=storage_location,
-            layer_name=layer_name,
-            on_duplicate=on_duplicate,
+            layer_name="base",
+            on_duplicate=OnDuplicateSegmentLayer.ERROR,
             configure=configure,
         )
 
     @with_tracing("DatasetEntry.write_asset")
     def write_asset(
         self,
-        source: str | Path | bytes | bytearray | memoryview | BinaryIO | Iterable[bytes],
+        source: _WriteSource,
+        name: str,
         *,
         storage_prefix: str | None = None,
         mode: Literal["opt_out", "opt_in"] | None = None,
         segments: Sequence[str] | None = None,
         storage_location: str | None = None,
-        layer_name: str = "base",
+        optimize: bool = True,
         on_duplicate: OnDuplicateSegmentLayer = OnDuplicateSegmentLayer.ERROR,
     ) -> WriteOperation:
         """
         Upload an RRD to the associated asset dataset.
 
-        Use one asset recording per file. Its recording ID becomes its segment ID.
+        The asset is registered under `name`, regardless of the recording ID in the source.
         Call `wait()` to apply the requested coverage after registration. Until then, a new asset applies to all segments.
         See [`register_asset()`][rerun.catalog.DatasetEntry.register_asset] for the static-data and size limits.
 
         Parameters
         ----------
         source:
-            A local path, file contents, a binary reader, or an iterable of byte chunks.
-            Keep a file passed by path unchanged until the write finishes. Readers and iterables are read
-            into memory before this call returns. Readers start at their current position and are not closed.
+            A local path, file contents, binary reader, iterable of bytes, `Chunk`, iterable of chunks,
+            or `LazyChunkStream`. Chunk sources are consumed before return.
+            Keep a file passed by path unchanged until the write finishes. Readers start at their current
+            position and are not closed. Encoded data is buffered in memory.
+
+        name:
+            Asset ID used for registration and segment coverage.
 
         storage_prefix:
             Optional prefix for the generated file name, such as `"robot-01/runs"`, relative to the storage location.
@@ -1085,11 +1126,14 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         storage_location:
             Alias of the writable location to upload to. Omit it to use the server default.
 
-        layer_name:
-            Layer to register the asset in. Defaults to `"base"`.
+        optimize:
+            Merge and split chunks for object storage before uploading, as `rerun rrd optimize` does.
+            For a file, only the first recording is uploaded, without its metadata or other stores.
+            To optimize a file without a footer, run `rerun rrd migrate <path>` first.
+            `False` uploads a file unchanged and preserves the chunk boundaries of a chunk source.
 
         on_duplicate:
-            What to do if the segment already has this layer. As in [`register()`][rerun.catalog.DatasetEntry.register],
+            What to do if an asset with this name already exists. As in [`register()`][rerun.catalog.DatasetEntry.register],
             the default is `OnDuplicateSegmentLayer.ERROR`. Call `wait()` to see whether registration succeeded.
 
         """
@@ -1097,6 +1141,8 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
             raise ValueError(f"Invalid asset coverage mode: {mode!r}")
         if isinstance(segments, str):
             raise TypeError("segments must be a sequence of segment IDs, not a string")
+        if not name or not isinstance(name, str):
+            raise ValueError("asset name must be a non-empty string")
         coverage_segments = list(segments) if segments is not None else []
         self._internal._ensure_asset_dataset()
 
@@ -1110,51 +1156,17 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
                     asset_id, mode=_ASSET_MODE_STR[mode or "opt_out"], segments=coverage_segments
                 )
 
-        return self._write_recording(
+        return _write_recording(
+            self,
             source,
-            storage_prefix,
-            "asset",
+            storage_prefix=storage_prefix,
+            kind="asset",
+            optimize=optimize,
+            segment_id=name,
             storage_location=storage_location,
-            layer_name=layer_name,
+            layer_name="base",
             on_duplicate=on_duplicate,
             configure=configure if mode is not None or segments is not None else None,
-        )
-
-    def _write_recording(
-        self,
-        source: str | Path | bytes | bytearray | memoryview | BinaryIO | Iterable[bytes],
-        storage_prefix: str | None,
-        kind: Literal["segment", "blueprint", "asset"],
-        *,
-        storage_location: str | None = None,
-        layer_name: str,
-        on_duplicate: OnDuplicateSegmentLayer,
-        segment_id: str | None = None,
-        configure: Callable[[list[str]], None] | None = None,
-    ) -> WriteOperation:
-        from ._write_operation import WriteOperation
-
-        if isinstance(source, (str, Path)):
-            return WriteOperation(
-                self._internal.write_path(
-                    str(source), storage_prefix, kind, layer_name, on_duplicate, segment_id, storage_location
-                ),
-                configure,
-            )
-        elif isinstance(source, (bytes, bytearray, memoryview)):
-            data = bytes(source)
-        elif callable(read := getattr(source, "read", None)):
-            data = read()
-            if not isinstance(data, bytes):
-                raise TypeError("binary readers must return bytes")
-        else:
-            # TODO(RR-6198): Pass sequential sources through the bounded streaming upload path.
-            data = b"".join(source)
-        return WriteOperation(
-            self._internal.write_bytes(
-                data, storage_prefix, kind, layer_name, on_duplicate, segment_id, storage_location
-            ),
-            configure,
         )
 
     @overload
