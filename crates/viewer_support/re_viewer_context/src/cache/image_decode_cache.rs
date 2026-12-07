@@ -3,6 +3,7 @@ use ahash::HashMap;
 use re_chunk::RowId;
 use re_chunk_store::ChunkStoreEvent;
 use re_entity_db::EntityDb;
+use re_format::format_bytes;
 use re_log_types::hash::Hash64;
 use re_sdk_types::ComponentIdentifier;
 use re_sdk_types::components::{ImageBuffer, MediaType};
@@ -193,9 +194,9 @@ impl Cache for ImageDecodeCache {
         });
 
         re_log::trace!(
-            "Flushed tensor decode cache. Before: {:.2} GB. After: {:.2} GB",
-            before as f64 / 1e9,
-            self.memory_used as f64 / 1e9,
+            "Flushed tensor decode cache. Before: {}. After: {}",
+            format_bytes(before as _),
+            format_bytes(self.memory_used as _),
         );
     }
 

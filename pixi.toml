@@ -179,7 +179,7 @@ rerun-perf-debug = "cargo run --package rerun-cli --no-default-features --featur
 
 # Compile and run the rerun viewer, with a web view that shows pages natively with CEF.
 #
-# The first build downloads CEF (about 1 GB), and on macOS and Windows needs CMake and Ninja.
+# The first build downloads CEF (about 160 MiB, 1 GiB unpacked), and on macOS and Windows needs CMake and Ninja.
 # This adds CEF to `Cargo.lock`. Don't commit that.
 #
 # You can also give an argument for what to view (e.g. an .rrd file).

@@ -41,7 +41,7 @@ fn test_query_metrics() -> Arc<QueryMetrics> {
 
 #[test]
 fn test_budget_clamps_to_min() {
-    // 10 MB total, 1 partition → 100% = 10 MB, clamped to MIN_BUDGET_PER_PARTITION (4 GiB)
+    // 10 MiB total, 1 partition → 100% = 10 MiB, clamped to MIN_BUDGET_PER_PARTITION (4 GiB)
     let budget = PipelineBudget::new(10 * 1024 * 1024, 1);
     assert_eq!(budget.budget, MIN_BUDGET_PER_PARTITION);
 }
@@ -63,7 +63,7 @@ fn test_budget_scales_with_partitions() {
 
 #[test]
 fn test_budget_small_data_many_partitions() {
-    // 100 MB total, 4 partitions → 100% / 4 = 25 MB per partition,
+    // 100 MiB total, 4 partitions → 100% / 4 = 25 MiB per partition,
     // clamped to MIN_BUDGET_PER_PARTITION (4 GiB) each.
     let budget = PipelineBudget::new(100 * 1024 * 1024, 4);
     assert_eq!(budget.budget, MIN_BUDGET_PER_PARTITION * 4);
@@ -536,6 +536,7 @@ fn test_parse_bytes_accepts_iec_suffix() {
 
 #[test]
 fn test_parse_bytes_accepts_si_suffix() {
+    // NOLINT_START: decimal units are valid input
     assert_eq!(
         parse_bytes_or_default("TEST", "100MB", DEFAULT_BYTES),
         100_000_000,
@@ -544,6 +545,7 @@ fn test_parse_bytes_accepts_si_suffix() {
         parse_bytes_or_default("TEST", "2GB", DEFAULT_BYTES),
         2_000_000_000,
     );
+    // NOLINT_END
 }
 
 #[test]
@@ -569,7 +571,7 @@ fn test_parse_bytes_rejects_negative() {
         DEFAULT_BYTES,
     );
     assert_eq!(
-        parse_bytes_or_default("TEST", "-1MB", DEFAULT_BYTES),
+        parse_bytes_or_default("TEST", "-1MiB", DEFAULT_BYTES),
         DEFAULT_BYTES,
     );
 }
@@ -679,7 +681,7 @@ fn test_parse_usize_rejects_negative() {
 #[test]
 fn test_parse_usize_rejects_non_numeric() {
     assert_eq!(parse_usize_or_default("TEST", "not-a-number", 128), 128);
-    assert_eq!(parse_usize_or_default("TEST", "64MB", 128), 128);
+    assert_eq!(parse_usize_or_default("TEST", "64MiB", 128), 128);
 }
 
 #[test]

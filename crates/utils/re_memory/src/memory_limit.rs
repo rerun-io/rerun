@@ -1,3 +1,5 @@
+use re_format::format_bytes;
+
 /// Represents a limit in how much RAM to use.
 ///
 /// Different systems can chose to heed the memory limit in different ways,
@@ -36,7 +38,7 @@ pub enum MemoryLimitParseError {
     PercentageOutOfRange(f32),
 
     /// An absolute limit is not a valid byte size.
-    #[error("expected e.g. '16GB', got {0:?}")]
+    #[error("expected e.g. '16GiB', got {0:?}")]
     InvalidSize(String),
 
     /// An absolute limit is negative.
@@ -47,7 +49,7 @@ pub enum MemoryLimitParseError {
 impl std::fmt::Display for MemoryLimit {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self.max_bytes {
-            Some(max_bytes) => write!(f, "{}", re_format::format_bytes(max_bytes as _)),
+            Some(max_bytes) => write!(f, "{}", format_bytes(max_bytes as _)),
             None => write!(f, "unlimited"),
         }
     }
@@ -89,9 +91,9 @@ impl MemoryLimit {
 
             re_log::debug_once!(
                 "Setting memory limit to {}, which is {}% of total available memory ({}).",
-                re_format::format_bytes(max_bytes),
+                format_bytes(max_bytes),
                 100.0 * fraction,
-                re_format::format_bytes(total_memory as _),
+                format_bytes(total_memory as _),
             );
 
             Self {
@@ -105,7 +107,7 @@ impl MemoryLimit {
         }
     }
 
-    /// The limit can either be absolute (e.g. "16GB") or relative (e.g. "50%").
+    /// The limit can either be absolute (e.g. "16GiB") or relative (e.g. "50%").
     pub fn parse(limit: &str) -> Result<Self, MemoryLimitParseError> {
         if limit == "0" {
             // Let's be explicit: zero means zero,
@@ -268,6 +270,7 @@ mod tests {
     #[test]
     fn test_parse_bytes() {
         assert_eq!(MemoryLimit::parse("123B"), Ok(MemoryLimit::from_bytes(123)));
+        // NOLINT_START: decimal units are valid input
         assert_eq!(MemoryLimit::parse("1kB"), Ok(MemoryLimit::from_bytes(1000)));
         assert_eq!(
             MemoryLimit::parse("1KiB"),
@@ -281,6 +284,7 @@ mod tests {
             MemoryLimit::parse("1GB"),
             Ok(MemoryLimit::from_bytes(1000 * 1000 * 1000))
         );
+        // NOLINT_END
         assert_eq!(
             MemoryLimit::parse("1GiB"),
             Ok(MemoryLimit::from_bytes(1024 * 1024 * 1024))
@@ -301,7 +305,7 @@ mod tests {
         assert!(MemoryLimit::parse("foobar").is_err());
         assert!(MemoryLimit::parse("1023").is_err(), "Missing unit");
         assert!(MemoryLimit::parse("-1").is_err());
-        assert!(MemoryLimit::parse("-1GB").is_err());
+        assert!(MemoryLimit::parse("-1GiB").is_err());
         assert!(MemoryLimit::parse("-10%").is_err());
     }
 }

@@ -79,7 +79,7 @@ deny = [
     "re_integration_test",
   ], reason = "Pulls in a GPL-3.0 crate so may only ever be used in tests." },
 
-  { name = "cef", reason = "Downloads about 1 GB at build time. The plan is to download CEF at run time instead." },
+  { name = "cef", reason = "Downloads about 160 MiB (1 GiB unpacked) at build time. The plan is to download CEF at run time instead." },
   { name = "cgmath", reason = "We use glam" },
   # `aws-lc-sys` gives `rustls` its post-quantum TLS key exchange (ML-KEM), which `ring` does not have.
   # It lists the `cmake` crate as a build dependency, but only runs CMake when its `cc` builder cannot build the target,

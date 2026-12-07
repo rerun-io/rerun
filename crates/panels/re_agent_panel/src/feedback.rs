@@ -21,7 +21,7 @@ const MAX_OBSERVATION_BYTES: usize = 10_000;
 
 /// Largest trajectory JSON sent with the analytics event.
 ///
-/// `PostHog` drops events larger than about 1 MB. This leaves room for the other event properties.
+/// `PostHog` drops events larger than about 1 MiB. This leaves room for the other event properties.
 const MAX_TRAJECTORY_BYTES: usize = 900_000;
 
 /// Where this feedback comes from, as the `source` of the analytics event.

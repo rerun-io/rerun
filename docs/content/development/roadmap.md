@@ -139,7 +139,7 @@ This section lists features that users often ask for, with the best workaround w
 - Per-client sessions in the `serve_grpc` proxy: every connected Viewer gets the same stream. Workaround: one recording and port per client.
 - Watching a folder for new files, and registering data from object stores (S3, GCS) in the open-source `rerun server`. It only registers local files, either at startup with `--dataset` or later with `register`.
 - Live streams larger than RAM. Data streamed from the SDK to the Viewer is kept in memory, and the oldest data is dropped at the memory limit. Workaround: save to an `.rrd` file and open the file, which is read on demand (see [Limit memory usage](../visualize/performance.md#limit-the-viewers-memory-usage)).
-- More memory in the web Viewer. It runs as 32-bit Wasm, which caps memory at 4 GiB, and browsers often allow less; by default the Viewer limits itself to 2.5 GB. Workaround: use the native Viewer. Large local `.rrd` files are read on demand through the Viewer catalog (**Load files via Viewer catalog**, on by default), but `.rrd` files opened over HTTP are streamed into memory.
+- More memory in the web Viewer. It runs as 32-bit Wasm, which caps memory at 4 GiB, and browsers often allow less; by default the Viewer limits itself to about 2.3 GiB. Workaround: use the native Viewer. Large local `.rrd` files are read on demand through the Viewer catalog (**Load files via Viewer catalog**, on by default), but `.rrd` files opened over HTTP are streamed into memory.
 
 ### Integrations
 - A first-party Bevy integration. [Revy](https://github.com/rerun-io/revy) is a proof of concept.

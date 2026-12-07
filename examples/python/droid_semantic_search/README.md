@@ -99,7 +99,7 @@ By default it auto-selects the source:
 Useful flags:
 
 - `--source bundled|huggingface` to force a source (default `auto`).
-- `--num-episodes N` to register more (or fewer) episodes; `0` for all (the full dataset is ~3.3 GB).
+- `--num-episodes N` to register more (or fewer) episodes; `0` for all (the full dataset is ~3.3 GiB).
 - `--dataset-name` to register under a different name (pass the same name to `ingest.py`/`search.py`).
 - `--no-optimize` to register episodes as-is without subsequently running `ingest.py`.
 - `--catalog-url ""` to skip registration.

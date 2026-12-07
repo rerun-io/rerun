@@ -84,7 +84,7 @@ def split_into_episode_rrds(combined_rrd: Path, rrd_dir: Path) -> list[Path]:
             recording_id=episode_id,
         )
         episode_paths.append(rrd_path)
-        print(f"  wrote {rrd_path} ({rrd_path.stat().st_size / (1024 * 1024):.1f} MB)")
+        print(f"  wrote {rrd_path} ({rrd_path.stat().st_size / (1024 * 1024):.1f} MiB)")
 
     return episode_paths
 

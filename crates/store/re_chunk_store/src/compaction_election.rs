@@ -428,7 +428,7 @@ mod tests {
 
         // Create a store with a specific byte limit for testing
         // Default chunk_max_bytes is 12 * 8 * 4096 = 393,216 bytes
-        let chunk_max_bytes = 300_000u64; // 300KB limit for easier testing
+        let chunk_max_bytes = 300_000u64; // small limit for easier testing
         let mut store = ChunkStore::new(
             re_log_types::StoreId::random(re_log_types::StoreKind::Recording, "test_app"),
             ChunkStoreConfig {
@@ -440,8 +440,8 @@ mod tests {
         let entity_path = EntityPath::from("blob/data");
 
         // Calculate blob sizes relative to the limit
-        let blob_size_1_3rd = (chunk_max_bytes / 3) as usize; // ~100KB
-        let blob_size_1_2nd = (chunk_max_bytes / 2) as usize; // ~150KB
+        let blob_size_1_3rd = (chunk_max_bytes / 3) as usize;
+        let blob_size_1_2nd = (chunk_max_bytes / 2) as usize;
 
         // Create test data
         let row_id1 = RowId::new();
@@ -584,7 +584,7 @@ mod tests {
         let largest_expected = <Chunk as SizeBytes>::total_size_bytes(&chunk2) / 3;
 
         // Allow some tolerance for metadata overhead
-        let tolerance = 10_000u64; // 10KB tolerance
+        let tolerance = 10_000u64;
 
         for &chunk_size in &chunk_sizes[0..2] {
             assert!(

@@ -234,7 +234,7 @@ struct Args {
         long,
         long_help = r"An upper limit on how much memory the Rerun Viewer should use.
 When this limit is reached, Rerun will drop the oldest data.
-Example: `16GB` or `50%` (of system total).
+Example: `16GiB` or `50%` (of system total).
 You can also set this in the settings panel."
     )]
     memory_limit: Option<String>,
@@ -245,7 +245,7 @@ You can also set this in the settings panel."
         long_help = r"An upper limit on how much memory the gRPC server (`--serve-web`) should use.
 The server buffers log messages for the benefit of late-arriving viewers.
 When this limit is reached, Rerun will drop the oldest data.
-Example: `16GB` or `50%` (of system total)."
+Example: `16GiB` or `50%` (of system total)."
     )]
     server_memory_limit: String,
 

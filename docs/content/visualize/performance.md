@@ -168,10 +168,10 @@ This section shows how to cap the Viewer's memory use, and how to open recording
 
 The more data you log, the more RAM the Rerun Viewer uses.
 When it reaches its memory limit, it drops data to stay under the limit.
-The default limit is 75% of the total system RAM on native, and 2.5 GB in the web Viewer.
+The default limit is 75% of the total system RAM on native, and about 2.3 GiB in the web Viewer.
 
 You can set the limit with the `--memory-limit` command-line argument, or the `memory_limit` argument of [`rr.spawn`](https://ref.rerun.io/docs/python/stable/common/initialization_functions/#rerun.spawn).
-Both accept an absolute size such as `16GB`, or a fraction of system RAM such as `50%`.
+Both accept an absolute size such as `16GiB`, or a fraction of system RAM such as `50%`.
 
 Alternatively, you can adjust the limit in the Viewer's settings.
 This setting is remembered between sessions, but `--memory-limit` overrides it, and `rr.spawn` always passes that flag (defaulting to `75%`).
@@ -189,7 +189,7 @@ They connect to the running Viewer instead, so the `--memory-limit` or `memory_l
 Close the old Viewer first, or start a new one on another port:
 
 ```sh
-rerun --memory-limit 4GB --port auto
+rerun --memory-limit 4GiB --port auto
 ```
 
 From Python, pass a different `port` to `rr.spawn`.
@@ -255,7 +255,7 @@ rerun rerun+http://localhost:51234
 
 #### The web Viewer
 
-The web Viewer runs as 32-bit WebAssembly, so it can address at most 4 GiB of memory, and its default memory limit is 2.5 GB.
+The web Viewer runs as 32-bit WebAssembly, so it can address at most 4 GiB of memory, and its default memory limit is about 2.3 GiB.
 With **Load files via Viewer catalog** turned on (the default), it can still open `.rrd` files that are larger than that.
 
 ## Some of my data is not shown

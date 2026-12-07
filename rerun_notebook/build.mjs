@@ -10,7 +10,7 @@ async function main() {
       format: "esm",
       // Minification doesn't help much with size, most of it is the embedded wasm binary.
       // What it _does_ do is cause most editors to be unable to open the file at all,
-      // because it ends up being a single 30 MB-long line.
+      // because it ends up being a single 30 MiB-long line.
       //
       // minify: true,
       legalComments: "inline",

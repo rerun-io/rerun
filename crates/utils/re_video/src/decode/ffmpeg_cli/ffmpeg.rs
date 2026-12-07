@@ -1024,7 +1024,7 @@ fn write_bytes(stream: &mut dyn std::io::Write, data: &[u8]) -> Result<(), Error
 fn should_ignore_log_msg(msg: &str) -> bool {
     let patterns = [
         "Duration: N/A, bitrate: N/A",
-        "frame=    0 fps=0.0 q=0.0 size=       0kB time=N/A bitrate=N/A speed=N/A",
+        "frame=    0 fps=0.0 q=0.0 size=       0kB time=N/A bitrate=N/A speed=N/A", // NOLINT: quotes ffmpeg
         "encoder         : ", // Describes the encoder that was used to encode a video.
         "Metadata:",
         "Stream mapping:",

@@ -20,7 +20,7 @@ max-fn-params-bools = 1
 max-include-file-size = 1000000
 
 # https://rust-lang.github.io/rust-clippy/master/index.html#/large_stack_frames
-stack-size-threshold = 512000
+stack-size-threshold = 524288 # 512 KiB
 
 too-many-lines-threshold = 600 # TODO(emilk): decrease this
 
@@ -136,6 +136,7 @@ doc-valid-idents = [
   "iOS",
   "IPv4",
   "IPv6",
+  "KiB",
   "macOS",
   "MessagePack",
   "MiB",
@@ -148,6 +149,7 @@ doc-valid-idents = [
   "PyPI",
   "sRGB",
   "sRGBA",
+  "TiB",
   "WebCodec",
   "WebGL",
   "WebGPU",

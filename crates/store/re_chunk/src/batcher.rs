@@ -6,6 +6,7 @@ use arrow::buffer::ScalarBuffer as ArrowScalarBuffer;
 use nohash_hasher::IntMap;
 use re_arrow_util::arrays_to_list_array_opt;
 use re_byte_size::SizeBytes as _;
+use re_format::format_bytes;
 use re_log_types::{AbsoluteTimeRange, EntityPath, TimeInt, TimePoint, Timeline, TimelineName};
 use re_quota_channel::{Receiver, Sender};
 use re_types_core::{ComponentIdentifier, SerializedComponentBatch, SerializedComponentColumn};
@@ -268,7 +269,7 @@ impl ChunkBatcherConfig {
 
         if let Ok(s) = std::env::var(Self::ENV_FLUSH_NUM_BYTES) {
             if let Some(num_bytes) = re_format::parse_bytes(&s) {
-                // e.g. "10MB"
+                // e.g. "10MiB"
                 new.flush_num_bytes = num_bytes.unsigned_abs();
             } else {
                 // Assume it's just an integer
@@ -626,7 +627,7 @@ fn batching_thread(
         re_log::trace!(
             "Flushing {} rows and {} bytes. Reason: {reason}",
             rows.len(),
-            re_format::format_bytes(acc.pending_num_bytes as _)
+            format_bytes(acc.pending_num_bytes as _)
         );
 
         let chunks =
@@ -661,7 +662,7 @@ fn batching_thread(
         "Flushing every: {:.2}s, {} rows, {}",
         config.flush_tick.as_secs_f64(),
         config.flush_num_rows,
-        re_format::format_bytes(config.flush_num_bytes as _),
+        format_bytes(config.flush_num_bytes as _),
     );
     // Signal initial config
     if let Some(on_config_change) = hooks.on_config_change.as_ref() {

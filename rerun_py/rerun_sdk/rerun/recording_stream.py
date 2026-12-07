@@ -670,7 +670,7 @@ class RecordingStream:
             immediately, instead use the [`rerun.RecordingStream.send_blueprint`][] API.
         server_memory_limit:
             Maximum amount of memory to use for buffering log data for clients that connect late.
-            This can be a percentage of the total ram (e.g. "50%") or an absolute value (e.g. "4GB").
+            This can be a percentage of the total ram (e.g. "50%") or an absolute value (e.g. "4GiB").
         newest_first:
             If `True`, the server will start sending back the newest messages _first_.
             If `False`, the messages will be played back in the order they arrived.
@@ -750,7 +750,7 @@ class RecordingStream:
         memory_limit:
             An upper limit on how much memory the Rerun Viewer should use.
             When this limit is reached, Rerun will drop the oldest data.
-            Example: `16GB` or `50%` (of system total).
+            Example: `16GiB` or `50%` (of system total).
         hide_welcome_screen:
             Hide the normal Rerun welcome screen.
         detach_process:

@@ -159,7 +159,7 @@ A gRPC server buffers logged data in memory, so that late-connecting Viewers get
 When the buffer is full, it drops the oldest temporal data first.
 If that is not enough, it also drops the oldest static data.
 The default limit is 1 GiB.
-Set it with `rr.serve_grpc(server_memory_limit="4GB")` or `rerun --serve-grpc --server-memory-limit 4GB`.
+Set it with `rr.serve_grpc(server_memory_limit="4GiB")` or `rerun --serve-grpc --server-memory-limit 4GiB`.
 To let a Viewer that connects late see the newest data first, use `newest_first=True` or `--newest-first`.
 
 The Viewer has its own memory limit; see [Limit the viewer's memory usage](../visualize/performance.md#limit-the-viewers-memory-usage).

@@ -1465,11 +1465,11 @@ export interface WebViewerOptions {
   "video_decoder"?: VideoDecoder;
 
   /**
-   * An upper limit on how much memory the viewer uses, e.g. "500MB" or "50%".
+   * An upper limit on how much memory the viewer uses, e.g. "500MiB" or "50%".
    *
    * When this limit is reached, the viewer drops the oldest data.
    * A percentage is relative to the 4 GiB a Wasm process can use.
-   * The limit is capped at 2.5 GB, which is also the default.
+   * The limit is capped at about 2.3 GiB, which is also the default.
    * If not set, uses the limit from the viewer settings.
    */
   memoryLimit?: string;

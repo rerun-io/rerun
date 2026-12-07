@@ -16,7 +16,7 @@ const MERGE_GAP_BYTES: u64 = 64 * 1024; // 64 KiB
 /// Read chunks from an RRD reader by their IDs, using byte offsets from the manifest.
 ///
 /// Internally sorts requested chunks by byte offset for sequential I/O,
-/// and merges adjacent/nearby spans (within 64 kB) into single reads.
+/// and merges adjacent/nearby spans (within 64 KiB) into single reads.
 ///
 /// An uncompressed chunk aliases the buffer of the read it came from, so it keeps the other
 /// chunks of that read alive until it is dropped.

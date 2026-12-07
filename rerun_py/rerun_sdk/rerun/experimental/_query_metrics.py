@@ -168,7 +168,7 @@ class QueryMetrics:
         Bytes fetched per byte delivered — the over-fetch signal.
 
         A large value means the query pulled far more data than it handed back
-        (e.g. "fetched 4 GB, delivered 200 rows"). `None` when nothing was
+        (e.g. "fetched 4 GiB, delivered 200 rows"). `None` when nothing was
         delivered, so the ratio is undefined.
         """
         if self.delivered_bytes == 0:

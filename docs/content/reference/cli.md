@@ -64,14 +64,14 @@ The Rerun command-line interface:
 * `--memory-limit <MEMORY_LIMIT>`
 > An upper limit on how much memory the Rerun Viewer should use.
 > When this limit is reached, Rerun will drop the oldest data.
-> Example: `16GB` or `50%` (of system total).
+> Example: `16GiB` or `50%` (of system total).
 > You can also set this in the settings panel.
 
 * `--server-memory-limit <SERVER_MEMORY_LIMIT>`
 > An upper limit on how much memory the gRPC server (`--serve-web`) should use.
 > The server buffers log messages for the benefit of late-arriving viewers.
 > When this limit is reached, Rerun will drop the oldest data.
-> Example: `16GB` or `50%` (of system total).
+> Example: `16GiB` or `50%` (of system total).
 >
 > [Default: `1GiB`]
 
@@ -1127,7 +1127,7 @@ Rerun DB Local.
 > [Default: `0`]
 
 * `--bandwidth-limit <BANDWIDTH_LIMIT>`
-> Artificial bandwidth limit for responses (e.g. '10MB' for 10 megabytes per second).
+> Artificial bandwidth limit for responses (e.g. '10MiB' for 10 mebibytes per second).
 
 * `--cors-allow-origin <CORS_ALLOW_ORIGIN>`
 > Additional origin patterns allowed to make cross-origin requests to the server (can be specified multiple times).

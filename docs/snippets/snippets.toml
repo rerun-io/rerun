@@ -244,7 +244,7 @@ backwards_check = [
 ]
 "archetypes/gaussian_splats3d_ply" = [
   # Takes a `.ply` path as an argument. Pointing it at `tests/assets/gaussian_splats/cactus.ply`
-  # would produce an ~18 MB rrd, too big to check in as a backwards-compatibility reference —
+  # would produce an ~18 MiB rrd, too big to check in as a backwards-compatibility reference —
   # and `opt_out.backwards_check` isn't an escape hatch, since it also stops the snippet from
   # saving its output at all (it would then spawn a real Viewer and hang).
   # The `.ply` → `GaussianSplats3D` path is covered end-to-end instead by

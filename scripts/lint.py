@@ -76,6 +76,32 @@ deprecated_catalog_server = re.compile(r"\bcatalog[\s-]+servers?\b", re.IGNORECA
 rerun_db = re.compile(r"\bRerun[\s-]*DB\b(?:[\s-]+local\b)?", re.IGNORECASE)
 recording_stream_app_id = re.compile(r'(RecordingStreamBuilder::new|\.init|RecordingStream)\(\s*"([^"]*)')
 script_setup_app_id = re.compile(r'(rr.script_setup)\(\s*args,\s*"(\w*)')
+# A number or `{placeholder}` followed by a decimal byte unit, like `16GB`, `1.5 MB` or `{size} kB`.
+# Rates (`GB/s`, `128 kb/s`) are exempt, since those conventionally use decimal units.
+decimal_byte_unit = re.compile(
+    r"""
+    (?: (?<![\w.]) \d+ (?:\.\d+)?   # a number that is not part of an identifier or version
+      | \}                          # or the end of a `{placeholder}`
+    )
+    \s? (KB|kB|kb|MB|mb|GB|gb|TB|tb) \b
+    (?! /s(?:ec)? \b )              # not a rate
+    """,
+    re.VERBOSE,
+)
+# A line that also has a binary unit is showing both styles, e.g. documenting that a parser accepts both.
+binary_byte_unit = re.compile(r"\d\s?[KMGT]iB\b")
+# Hand-rolled byte formatting in Rust: dividing by 1024², 1024³, …, or printing a `{placeholder}` with a binary unit.
+manual_byte_formatting = re.compile(
+    r"""
+      / \s* \(? \s* 1024 (?:\.0)? \s* \* \s* 1024                   # bytes / (1024 * 1024 * 1024)
+    | / \s* 1024 (?:\.0)? \s* / \s* 1024                            # bytes / 1024.0 / 1024.0
+    | / \s* \(? \s* 1024 (?:\.0)? (?:_?[fiu]\d+)? \s* \. \s* pow    # bytes / 1024_f64.powi(3)
+    | / \s* \(? \s* 1 (?:_?[iu]\d+)? \s* << \s* (?:20|30|40) \b     # bytes / (1 << 30)
+    | / \s* (?: 1_?048_?576 | 1_?073_?741_?824 ) \b                 # bytes / 1_073_741_824
+    | \{ [^{}]* \} \s? [KMGT]iB \b                                  # format!("{mib} MiB")
+    """,
+    re.VERBOSE,
+)
 
 # reStructuredText syntax that we don't want in Python docstrings.
 # Our Python API docs use MkDocs + mkdocstrings (not Sphinx), so rST isn't rendered.
@@ -633,7 +659,7 @@ def test_lint_line() -> None:
         # En dash is fine in numeric/character ranges (no spaces, or digit-flanked).
         "Range: 2020–2025",
         "pp. 10–15",
-        "100 KB–10 MB",
+        "100 KiB–10 MiB",
         "Chunks 100 – 200",  # digit on right side — allowed range with spaces
         "A–Z and a–z and 0–9",
         # Em dash as a UI placeholder literal in a string (not prose).
@@ -801,6 +827,80 @@ def test_lint_line() -> None:
     for line in rst_should_pass_in_docstring:
         err = lint_line(line, None, "py", is_in_docstring=True)
         assert err is None, f'expected "{line}" to pass inside a Python docstring, but got: "{err}"'
+
+
+def lint_byte_units(line: str, file_extension: str = "rs") -> str | None:
+    if has_nolint(line):
+        return None
+    if file_extension == "rs" and manual_byte_formatting.search(line):
+        return "Use `re_format::format_bytes` instead of formatting byte sizes by hand. See DESIGN.md."
+    if binary_byte_unit.search(line):
+        return None
+    if m := decimal_byte_unit.search(line):
+        unit = m.group(1)
+        binary_unit = unit[0].upper() + "iB"
+        return (
+            f"Use binary units ('{binary_unit}', not '{unit}'), and `re_format::format_bytes` in Rust. See DESIGN.md."
+        )
+    return None
+
+
+def test_lint_byte_units() -> None:
+    should_pass = [
+        "16GiB",
+        "1.5 MiB",
+        "about 4 KiB",
+        "re_format::format_bytes(num_bytes as _)",
+        "1 Gbit/s and 12.3 Mbit/s",  # bitrates use decimal units
+        "128 kb/s",
+        "{gbps:.3f} GB/s",
+        "Both decimal (`kB`/`MB`/`GB`) and binary units are accepted",
+        "GB10_SOMETHING",
+        "MB_PER_SECOND",
+        "v2.1MB",  # not a number on its own
+        "componentTestsMemoryGB",
+        "Uses 16GB // NOLINT",
+        "Accepts a suffix (`64MB`, `1GiB`, `512KiB`)",
+        'tracing::info!("{NAME}={mib}");',
+        "let num_bytes = 4 * 1024 * 1024;",
+        "let kib = bytes / 1024;",
+        "let gib = 1 << 30;",
+        "let tib = 1024_u64.pow(4);",
+        "let mask = x / (1 << 3);",
+        "expected a bandwidth like '10MB' or '1GiB'",
+    ]
+    should_error = [
+        "Example: `16GB` or `50%`",
+        "about 1 MB",
+        "~3.3 GB",
+        "24 kB",
+        "512KB",
+        "100 mb",
+        "4 TB",
+        'format!("{}MB", size)',
+        'f"{size_mb:.1f} MB"',
+        "10 MB/segment",
+        "1 GB, or GiB",  # a binary unit without a number doesn't count
+        'format!("{:.1} MiB", bytes as f64 / (1024.0 * 1024.0))',
+        "bytes / (1024 * 1024)",
+        "bytes as f64 / 1024.0 / 1024.0",
+        "bytes / 1_048_576",
+        "bytes as f64 / (1024.0 * 1024.0 * 1024.0)",
+        "bytes as f64 / 1024.0 / 1024.0 / 1024.0",
+        "bytes as f64 / 1024_f64.powi(3)",
+        "bytes as f64 / 1024f64.powf(3.0)",
+        "bytes / 1024u64.pow(3)",
+        "bytes / (1 << 30)",
+        "bytes / (1_u64 << 20)",
+        "bytes / 1_073_741_824",
+        "bytes / 1073741824",
+        'tracing::info!("{NAME}={mib}MiB");',
+    ]
+    for line in should_pass:
+        err = lint_byte_units(line)
+        assert err is None, f'expected "{line}" to pass, but got error: "{err}"'
+    for line in should_error:
+        assert lint_byte_units(line) is not None, f'expected "{line}" to fail'
 
 
 # -----------------------------------------------------------------------------
@@ -1365,6 +1465,8 @@ def lint_file(filepath: str, args: Any, content: str | None = None) -> int:
 
     is_in_docstring = False
     is_in_oss_rerun_repo = filepath.startswith(rerun_prefix)
+    # Changelogs quote history, which used decimal byte units.
+    is_changelog = "CHANGELOG" in filepath or "/changelog/" in filepath
 
     docstring_lines = set()
     prev_line = None
@@ -1381,6 +1483,8 @@ def lint_file(filepath: str, args: Any, content: str | None = None) -> int:
             if is_in_docstring:
                 docstring_lines.add(line_nr)
             error = lint_line(line, prev_line, source.ext, is_in_docstring, is_in_oss_rerun_repo)
+            if error is None and not is_changelog:
+                error = lint_byte_units(line, source.ext)
             prev_line = line
         if error is not None:
             num_errors += 1
@@ -1660,6 +1764,7 @@ def main() -> None:
     # Make sure we are bug free before we run:
     test_split_words()
     test_lint_line()
+    test_lint_byte_units()
     test_is_emoji()
     test_lint_docs_redirect_links()
     test_lint_docs_page()

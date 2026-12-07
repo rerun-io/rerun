@@ -247,9 +247,11 @@ impl MemReport {
             self.peak_resident
                 .fetch_max(resident, std::sync::atomic::Ordering::Relaxed);
         }
+        // NOLINT_START: fixed-width columns, with double spaces on purpose
         let gib = |b: Option<u64>| b.map_or(-1.0, |b| b as f64 / (1024.0 * 1024.0 * 1024.0));
         eprintln!(
-            "[mem] rss {:>6.2} GiB  peak rss {:>6.2} GiB  ({label})", // NOLINT: double spaces on purpose
+            "[mem] rss {:>6.2} GiB  peak rss {:>6.2} GiB  ({label})",
+            // NOLINT_END
             gib(now.resident),
             gib(Some(
                 self.peak_resident

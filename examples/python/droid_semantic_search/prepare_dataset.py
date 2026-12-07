@@ -168,7 +168,7 @@ def main() -> None:
         "--num-episodes",
         type=int,
         default=5,
-        help="Number of episodes to register (0 for all). The full dataset is ~3.3 GB.",
+        help="Number of episodes to register (0 for all). The full dataset is ~3.3 GiB.",
     )
     parser.add_argument(
         "--output-dir",

@@ -64,7 +64,7 @@ pub struct Args {
     #[clap(long, default_value_t = 0)]
     pub latency_ms: u16,
 
-    /// Artificial bandwidth limit for responses (e.g. '10MB' for 10 megabytes per second).
+    /// Artificial bandwidth limit for responses (e.g. '10MiB' for 10 mebibytes per second).
     #[clap(long, value_parser = parse_bandwidth_limit)]
     pub bandwidth_limit: Option<u64>,
 

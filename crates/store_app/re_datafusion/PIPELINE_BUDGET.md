@@ -25,8 +25,8 @@ When a user submits a dataframe query, our IO pipeline fetches chunks from remot
                   │                  │                    │
             decoded Arrow       channel buffer       per-segment store
             up to 24 batches    bounded msg count    held until segment
-            (~12 MB each)       (32 msgs)            changes, then flushed
-            ≈ 288 MB             unbounded bytes     can be 100s of MB
+            (~12 MiB each)      (32 msgs)            changes, then flushed
+            ≈ 288 MiB           unbounded bytes      can be 100s of MiB
 
    ▲
    │
@@ -48,7 +48,7 @@ Everything between input and output runs on tokio tasks, invisible to DataFusion
 
 The IO task uses `futures::stream::buffer_unordered(24)` — 24 fetch+decode futures run concurrently for throughput. Each completed-but-not-yet-pulled future *holds its decoded chunks in RAM* inside the stream's internal buffer until something drains them.
 
-If downstream blocks for any reason (slow CPU, fat segment, GC), Stage A grows to **24 × decoded-batch-size ≈ 288 MB per partition**, then a `reorder_buf` `BTreeMap` on top can hold roughly the same again. On a 6-CPU node = 6 partitions = potentially several GB before a single byte hits the channel.
+If downstream blocks for any reason (slow CPU, fat segment, GC), Stage A grows to **24 × decoded-batch-size ≈ 288 MiB per partition**, then a `reorder_buf` `BTreeMap` on top can hold roughly the same again. On a 6-CPU node = 6 partitions = potentially several GiB before a single byte hits the channel.
 
 That's the OOM.
 
@@ -68,16 +68,16 @@ Critical timing problem:
 
 The channel only sees a message *after* the fetch has completed and the decoded bytes are sitting in stage A. By the time send is throttled, the 24-way concurrent fetch has already inflated RAM.
 
-Result with a 100 MB channel cap on a 6-partition node:
+Result with a 100 MiB channel cap on a 6-partition node:
 
 | Stage | Per-partition | × 6 |
 |---|---|---|
-| A — buffer_unordered + reorder | ~400–600 MB | 2.4–3.6 GB |
-| B — channel buffer | 100 MB | 600 MB |
+| A — buffer_unordered + reorder | ~400–600 MiB | 2.4–3.6 GiB |
+| B — channel buffer | 100 MiB | 600 MiB |
 | C — ChunkStore current segment | variable (S) | 6S |
-| **Total** | **~500–700 MB + S** | **~3–4 GB + 6S** |
+| **Total** | **~500–700 MiB + S** | **~3–4 GiB + 6S** |
 
-The 100 MB cap governs ~15% of the live working set. Channel-only backpressure leaves the OOM-causing stages unmetered.
+The 100 MiB cap governs ~15% of the live working set. Channel-only backpressure leaves the OOM-causing stages unmetered.
 
 ## What `PipelineBudget` does differently
 
