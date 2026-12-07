@@ -180,11 +180,13 @@ mod tests {
     use core::net::Ipv4Addr;
     use std::assert_matches;
 
-    use re_log_types::DataPath;
+    use re_log_types::{
+        AbsoluteTimeRange, DataPath, EntityPath, EntityPathPart, TimeCell, TimeInt, Timeline,
+    };
     use re_types_core::SegmentId;
 
     use super::*;
-    use crate::{DatasetResource, Scheme};
+    use crate::{DatasetResource, Scheme, TimeSelection};
 
     #[test]
     fn scheme_conversion() {
@@ -387,6 +389,104 @@ mod tests {
                 ..Default::default()
             }
         );
+    }
+
+    /// Formatting a dataset url and parsing it back keeps a fragment that needs percent-encoding.
+    #[test]
+    fn test_dataset_url_fragment_round_trip() {
+        let base_url =
+            "rerun://127.0.0.1:1234/dataset/1830B33B45B963E7774455beb91701ae?segment_id=sid";
+        let base_uri: DatasetUri = base_url.parse().unwrap();
+
+        let selection = |entity_path_part: &str| Fragment {
+            selection: Some(DataPath {
+                entity_path: EntityPath::from(vec![EntityPathPart::new(entity_path_part)]),
+                instance: None,
+                component: None,
+            }),
+            ..Default::default()
+        };
+
+        let test_cases = [
+            (selection("my entity"), r"#selection=/my\%20entity"),
+            (selection("load%41pct"), r"#selection=/load\%2541pct"),
+            (
+                selection("kamera_åäö"),
+                "#selection=/kamera_%C3%A5%C3%A4%C3%B6",
+            ),
+            (
+                Fragment {
+                    when: Some((
+                        "robot_time".into(),
+                        TimeCell::from_duration_nanos(-8_013_100_001),
+                    )),
+                    ..Default::default()
+                },
+                "#when=robot_time@-8.013100001s",
+            ),
+            (
+                Fragment {
+                    time_selection: Some(TimeSelection {
+                        timeline: Timeline::new_duration("robot_time"),
+                        range: AbsoluteTimeRange::new(
+                            TimeInt::new_temporal(1_000_100_000),
+                            TimeInt::new_temporal(2_000_200_300),
+                        ),
+                    }),
+                    ..Default::default()
+                },
+                "#time_selection=robot_time@+1.0001s..+2.0002003s",
+            ),
+        ];
+
+        for (fragment, expected_fragment) in test_cases {
+            let uri = DatasetUri {
+                fragment,
+                ..base_uri.clone()
+            };
+            let url = uri.to_string();
+
+            assert_eq!(url, format!("{base_url}{expected_fragment}"));
+            assert_eq!(url.parse::<RedapUri>().unwrap(), RedapUri::Dataset(uri));
+        }
+    }
+
+    /// Durations in urls written by older viewers contain thousands separators.
+    #[test]
+    fn test_dataset_url_with_thousands_separator_in_duration() {
+        let url = "rerun://127.0.0.1:1234/dataset/1830B33B45B963E7774455beb91701ae?segment_id=sid#when=robot_time@+8.013\u{202f}100s";
+        let address: RedapUri = url.parse().unwrap();
+
+        let RedapUri::Dataset(DatasetUri { fragment, .. }) = address else {
+            panic!("Expected a dataset");
+        };
+
+        assert_eq!(
+            fragment,
+            Fragment {
+                when: Some((
+                    "robot_time".into(),
+                    TimeCell::from_duration_nanos(8_013_100_000),
+                )),
+                ..Default::default()
+            }
+        );
+    }
+
+    /// A fragment that does not decode to UTF-8 is dropped, and the rest of the url still parses.
+    #[test]
+    fn test_dataset_url_with_invalid_utf8_fragment() {
+        let url = "rerun://127.0.0.1:1234/dataset/1830B33B45B963E7774455beb91701ae?segment_id=sid#selection=/caf%E9";
+
+        let RedapUri::Dataset(dataset) = url.parse::<RedapUri>().unwrap() else {
+            panic!("Expected a dataset");
+        };
+
+        assert_eq!(
+            dataset.segment_id.as_ref().map(SegmentId::as_str),
+            Some("sid")
+        );
+        assert_eq!(dataset.fragment, Fragment::default());
     }
 
     #[test]
