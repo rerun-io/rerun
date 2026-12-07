@@ -723,6 +723,7 @@ class ViewerClient:
         detach_process: bool | None = None,
         executable_name: str = "rerun",
         executable_path: str | None = None,
+        extra_args: Sequence[str] = (),
     ) -> ViewerClient:
         """
         Spawn a fresh viewer process and connect to it.
@@ -776,6 +777,13 @@ class ViewerClient:
             through PATH for `executable_name`.
 
             Unspecified by default.
+        extra_args:
+            Additional command-line arguments for the viewer.
+
+        Raises
+        ------
+        TypeError
+            If `extra_args` is a single string.
 
         """
         from rerun._spawn import _spawn_viewer
@@ -792,6 +800,7 @@ class ViewerClient:
             executable_name=executable_name,
             executable_path=executable_path,
             headless=headless,
+            extra_args=extra_args,
         )
         return cls(
             f"rerun+http://127.0.0.1:{port}/proxy",

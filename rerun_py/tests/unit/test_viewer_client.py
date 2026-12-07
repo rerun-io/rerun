@@ -51,6 +51,22 @@ def _controlling_viewer(
     return ViewerClient.connect(), requests
 
 
+def test_spawn_passes_extra_args(monkeypatch: pytest.MonkeyPatch) -> None:
+    spawn = Mock(return_value=None)
+    monkeypatch.setattr(rerun_bindings, "spawn", spawn)
+    monkeypatch.setattr(rerun_bindings, "ViewerClientInternal", Mock())
+    monkeypatch.delenv("_RERUN_TEST_FORCE_SAVE", raising=False)
+
+    ViewerClient.spawn(extra_args=("--flag", "value"))
+
+    assert spawn.call_args.kwargs["extra_args"] == ["--flag", "value"]
+
+
+def test_spawn_refuses_a_lone_string_as_extra_args() -> None:
+    with pytest.raises(TypeError, match="sequence of arguments"):
+        ViewerClient.spawn(extra_args="--flag")
+
+
 def test_quit_without_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
     viewer, _requests = _controlling_viewer(monkeypatch, {})
     viewer._pid = 123
