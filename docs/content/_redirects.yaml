@@ -179,7 +179,7 @@ reference/types/datatypes/view_dir: reference/types/encodings/view_dir
 reference/types/datatypes/visible_time_range: reference/types/encodings/visible_time_range
 
 # Rerun DB section
-hub/bucket-cors: rerun-db/object-stores
+hub/bucket-cors: rerun-db/object-stores#cors
 
 # Docs restructure: product areas replace the concepts/howto/overview split
 concepts: getting-started
@@ -368,7 +368,7 @@ viewer/ui/timeline: visualize/inspect-recordings#navigate-a-recording-layout
 
 # Sidebar reorganization: Log and Ingest split, Catalog becomes a top-level section that holds Rerun DB
 hub: rerun-db/overview
-hub/bucket-configuration: rerun-db/object-stores
+hub/bucket-configuration: rerun-db/object-stores#cors
 logging-and-ingestion: log
 logging-and-ingestion/chunks-and-rrd: data-model/chunks
 logging-and-ingestion/chunks-and-rrd/chunks: data-model/chunks
@@ -440,7 +440,7 @@ catalog/catalog-object-model: manage/catalog-object-model
 catalog/catalog-tables: manage/catalog-tables
 catalog/get-data-out: process/get-data-out
 catalog/hub: rerun-db/overview
-catalog/hub/bucket-configuration: rerun-db/object-stores
+catalog/hub/bucket-configuration: rerun-db/object-stores#cors
 catalog/layers: manage/layers
 catalog/oss-server: manage/rerun-db-local
 catalog/properties-and-segments: manage/properties-and-segments
@@ -585,7 +585,7 @@ reference/types/views/web_view: reference/types/views
 
 # Rerun Hub became Rerun DB, and the open-source server Rerun DB Local
 catalog/rerun-db: rerun-db/overview
-catalog/rerun-db/bucket-configuration: rerun-db/object-stores
+catalog/rerun-db/bucket-configuration: rerun-db/object-stores#cors
 catalog/rerun-db-local: manage/rerun-db-local
 
 # Docs reorganization (outline baseline f4bd7ed3dcfd)

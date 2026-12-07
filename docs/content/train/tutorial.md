@@ -19,7 +19,7 @@ This page takes the second way: it walks through streaming Rerun recordings dire
 For an explanation of the dataloader API itself — windowed action chunks, GOP-aware video decoding, DDP partitioning — see [Train PyTorch models with Rerun](dataloader.md).
 
 > [!NOTE]
-> The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md), which offers a higher-performance backend for large-scale training ([how to switch](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
+> The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md), which offers a higher-performance backend for large-scale training ([how to switch](../rerun-db/onboarding.md#run-the-examples-on-rerun-db)).
 >
 > The `rerun.experimental.dataloader` module is provisional and will change between releases.
 

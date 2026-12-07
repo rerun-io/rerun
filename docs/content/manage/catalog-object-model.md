@@ -61,7 +61,7 @@ See [Catalog tables](catalog-tables.md) for how to create, read, and update them
 Dataset entries model a collection of Rerun data organized in episodes such as recorded runs of a given robotic task.
 These episodes within datasets are called _segments_, which are identified by a segment ID.
 
-Segments are added to datasets by the process of _registering_ a [recording](../data-model/recordings.md) (typically stored in some object store such as S3) to the dataset using the Catalog SDK.
+To add segments to a dataset, [register the recordings](register-recordings.md) using the Catalog SDK.
 By default, the recording ID of the `.rrd` file is used as its segment ID.
 To register it under another segment ID, pass `segment_id` to `register()`: see [How can I register a recording under another segment ID?](layers.md#how-can-i-register-a-recording-under-another-segment-id).
 Keep one recording per registered `.rrd` file.
@@ -88,6 +88,7 @@ Layers are immutable and can only be overwritten by registering a new `.rrd` fil
 
 Use `DatasetEntry.segment()` to get a handle to a segment, inspect its current layers, or get its Viewer URL.
 Call `delete_layer()` to unregister one layer from that segment, then wait for the returned handle to track completion.
+After unregistration completes, you can register a replacement RRD under the same segment ID and layer name.
 Unregistering removes catalog references but does not delete the underlying source objects.
 
 snippet: concepts/query-and-transform/catalog_object_model[segment_layers]
@@ -129,7 +130,7 @@ Such an occurrence is rare, and practically impossible when using standard Rerun
 
 You can add blueprints to a dataset by registering `.rbl` blueprint files, typically stored in object storage.
 A dedicated API exists for this in the Catalog SDK: [`DatasetEntry.register_blueprint()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.register_blueprint).
-You can also set one as the default, which is then loaded with each segment of the dataset.
+You can also [share a default blueprint](../visualize/inspect-recordings.md#share-a-default-recording-layout) that applies to every segment in the dataset.
 
 The registered blueprints show up in the Viewer in a [dropdown in the top bar](../visualize/inspect-recordings.md#select-a-recording-blueprint-for-a-dataset).
 

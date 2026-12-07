@@ -4,9 +4,8 @@ order: 100
 description: Explore a recording as a dataframe, export it, and send analysis results back
 ---
 
-At its core, Rerun is a database. <!-- TODO(RR-6462): update this Rerun description to the new branding -->
-Rerun DB Local is a local catalog that keeps catalog metadata in memory and reads data from RRDs with a footer on demand.
-It can therefore serve datasets larger than RAM, while [Rerun DB](../rerun-db/overview.md), our commercial managed offering for production deployments, provides persistent storage. <!-- TODO(RR-6462): update this Rerun DB description to the new branding -->
+You can run this tutorial on [Rerun DB Local](../manage/rerun-db-local.md), which reads RRDs with a footer from disk on demand and can serve datasets larger than RAM. <!-- TODO(RR-6462): update this Rerun DB Local description to the new branding -->
+The same queries run on [Rerun DB](../rerun-db/overview.md), which maintains a persistent index of recordings in your own object store. <!-- TODO(RR-6462): update this Rerun DB description to the new branding -->
 
 In this guide, we explore a query workflow by implementing an "open jaw detector" on top of our [face tracking example](https://github.com/rerun-io/rerun/tree/main/examples/python/face_tracking).
 It has three steps:
@@ -20,7 +19,7 @@ It has three steps:
 > The same concept applies for alternative dataframe packages such as [Polars](https://pola.rs) or using [Datafusion](https://datafusion.apache.org/python/) directly.
 
 > [!NOTE]
-> The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
+> The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/onboarding.md#run-the-examples-on-rerun-db)).
 
 If you just want to see the final result, jump to the [complete script](#complete-script) at the end.
 

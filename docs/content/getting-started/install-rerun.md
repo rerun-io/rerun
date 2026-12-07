@@ -153,6 +153,15 @@ See the [migration guides](../reference/migration.md) for what changed and how t
 Use the same version of the SDK and the Viewer.
 An older Viewer may not be able to show data from a newer SDK.
 
+<a id="the-hub-reports-an-unsupported-client-version"></a>
+
+### Rerun DB reports an unsupported client version
+
+Check the version of the client that made the request.
+For the native Viewer or CLI, run `rerun --version`.
+For a Python script, run `python -m pip show rerun-sdk` in the script’s environment.
+Give the Rerun team that version and the error message so they can confirm which release works with your deployment.
+
 ### `pip install` issues
 
 If you see the following when running `pip install rerun-sdk` or `pip install rerun-notebook`:

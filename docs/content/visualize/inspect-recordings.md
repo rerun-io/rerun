@@ -114,6 +114,18 @@ Choose **Save blueprint…** in the **File** menu to save the current recording 
 Open an `.rbl` file with **Open file…**, or drag it into the Viewer.
 For loading from code, including C++, see [Loading blueprints from any language](#loading-blueprints-from-any-language).
 
+### Share a default recording layout
+
+To give everyone opening a dataset the same starting layout, save your recording blueprint as an `.rbl` file where Rerun DB can read it.
+For [Rerun DB Local](../manage/rerun-db-local.md), use a local file URL.
+For a [Rerun DB dataset](../rerun-db/onboarding.md#run-the-examples-on-rerun-db), upload it to your bucket and register its URL on the dataset.
+
+snippet: howto/get_data_out[register_recording_blueprint]
+
+By default, the Viewer uses this layout when someone opens a segment, including segments you register later.
+Pass `set_default=False` to offer an additional layout in the Viewer’s dropdown while keeping the current default.
+To change the dataset’s segment table or its preview cards, use a [table blueprint](browse-datasets.md#configure-table-layouts-and-segment-previews).
+
 <span id="dataset-blueprints"></span>
 
 ### Select a recording blueprint for a dataset

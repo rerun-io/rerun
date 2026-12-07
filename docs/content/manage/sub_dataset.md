@@ -7,15 +7,12 @@ description: Reference a subset of an existing dataset without copying
 When experimenting with new features it's often practical to work with a subset of data without modifying the original.
 A sub-dataset references the same underlying RRD files so no data is copied.
 
-> [!NOTE]
-> The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
-
 The dependencies in this example are contained in `rerun-sdk[all]`.
 
 ## Setup
 
-Simplified setup to launch the local server for demonstration.
-In practice you'll connect to your Rerun DB server, such as Rerun DB.
+The example opens the source dataset in Rerun DB Local.
+To use your own deployment, [connect to Rerun DB](../rerun-db/onboarding.md#run-the-examples-on-rerun-db) and open the source dataset by name.
 
 snippet: howto/sub_dataset[setup]
 

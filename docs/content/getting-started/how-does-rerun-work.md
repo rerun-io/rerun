@@ -36,20 +36,18 @@ Both viewers can be extended: the Native Viewer through its [Rust API](../visual
 
 ### Rerun DB
 
-The Rerun DB server provides storage and indexing for data.
-Rerun DB provides managed persistent storage, while Rerun DB Local indexes RRD files on disk and keeps catalog metadata in memory.
-It organizes data into:
+Rerun DB groups recordings into datasets so you can query data from multiple recording sessions at once.
 
 - **Datasets**: Named collections of related recordings
 - **Segments**: Individual `.rrd` files registered to a dataset
 
-The Rerun DB server is available as:
-- Rerun DB Local for local development (`rerun server`)
-- **[Rerun DB](../rerun-db/overview.md)**, our commercial managed offering for production deployments <!-- TODO(RR-6462): update this Rerun DB description to the new branding -->
+The Rerun SDK includes [Rerun DB Local](../manage/rerun-db-local.md), which reads RRDs from disk and keeps its catalog in memory. <!-- TODO(RR-6462): update this Rerun SDK and Rerun DB Local description to the new branding -->
+Rerun DB maintains a persistent index of schemas and chunks across your recordings. <!-- TODO(RR-6462): update this Rerun DB description to the new branding -->
+The RRD files stay in your object store.
 
 ### Catalog SDK
 
-The Catalog SDK (`rerun.catalog`) is a Python library for querying and manipulating the data stored on a Rerun DB server. Combined with Rerun DB, it allows building complex data transformation pipelines.
+With the Python Catalog SDK (`rerun.catalog`), you can register recordings, query datasets, and write results to catalog tables.
 
 ## How they connect
 
@@ -120,15 +118,14 @@ Ask questions across all your recordings at once, down to individual sensor read
 
 Results can link straight to the moment in the viewer.
 
-You can use the open source [catalog](../manage/catalog-object-model.md) server for running local [laptop scale examples](../process/tutorial.md).
-We also offer **[Rerun DB](../rerun-db/overview.md)** for teams that need collaborative dataset management, version control, and cloud storage ([reach out](https://5li7zhj98k8.typeform.com/to/a5XDpBkZ?typeform-source=docs) to learn more). <!-- TODO(RR-6462): update this Rerun DB description to the new branding -->
-The two are API compatible, so to run our examples on **Rerun DB** you connect to your deployment instead of launching a server, and register recordings from object storage instead of local paths (see [Run the examples on Rerun DB](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
+Start with [Rerun DB Local](../manage/rerun-db-local.md) to run the [query tutorial](../process/tutorial.md).
+When your team needs to query a shared dataset, the same examples [run on Rerun DB](../rerun-db/onboarding.md#run-the-examples-on-rerun-db) using recordings in your bucket. <!-- TODO(RR-6462): update this Rerun DB description to the new branding -->
 
 ### Prepare catalog
 Before querying or viewing recordings on a Rerun DB server, register them.
 The Viewer can also open an `.rrd` in its built-in catalog without a separate server.
 We group recordings as [datasets](../manage/catalog-object-model.md#datasets).
-Since Rerun indexes existing data in place, registration needs paths to RRDs to index: in object store for **Rerun DB** or on disk for **Rerun DB Local**.
+Register the RRDs by their file URLs on Rerun DB Local or by their object URLs on Rerun DB.
 
 <div class="d2-diagram">
   <img class="d2-dark" src="https://static.rerun.io/4be085d114fedbc5a3581751786cd9e3b0d457c2_diagram-prepare-catalog-dark.svg" alt="Diagram of preparing a catalog: create_dataset sends a dataset name, the Rerun Catalog returns a handle, handle.register sends .rrd paths">

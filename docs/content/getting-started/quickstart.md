@@ -38,7 +38,7 @@ snippet: tutorials/getting_started_log
 ### Start Rerun DB Local
 
 Start Rerun DB Local on port `51234`, then connect from your code.
-If you use [hosted Rerun DB](../rerun-db/overview.md), connect to it instead (see [Run the examples on Rerun DB](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
+If you use [hosted Rerun DB](../rerun-db/overview.md), connect to it instead (see [Run the examples on Rerun DB](../rerun-db/onboarding.md#run-the-examples-on-rerun-db)).
 
 ```bash
 rerun server --temporary

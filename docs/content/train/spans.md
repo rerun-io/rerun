@@ -8,7 +8,7 @@ Span tables attach properties to time spans of a dataset's segments.
 This page shows how to create, edit, and query span annotations, and how to use them to curate training data.
 
 > [!NOTE]
-> The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
+> The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/onboarding.md#run-the-examples-on-rerun-db)).
 
 We consider that time spans are a different higher level concept with these properties:
 

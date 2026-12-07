@@ -8,7 +8,7 @@ In the [catalog object model](catalog-object-model.md#datasets), a dataset is a 
 Together, layers form one logical segment.
 
 > [!NOTE]
-> The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
+> The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/onboarding.md#run-the-examples-on-rerun-db)).
 
 See [Recordings on Rerun DB](../data-model/recordings.md#recordings-on-rerun-db) for how segments and layers relate to recordings.
 

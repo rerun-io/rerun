@@ -6,9 +6,11 @@ description: What the local rerun server does, what it persists, and how Rerun D
 
 `rerun server` (or `rr.server.Server` in Python) runs Rerun DB Local, an open-source [catalog](catalog-object-model.md) server, on your machine.
 It serves datasets of `.rrd` files and Lance tables to the Viewer and to the catalog SDK.
-It is meant for local development and small setups.
-For a persistent catalog and shared storage, use [Rerun DB](../rerun-db/overview.md), our commercial managed offering for production deployments. <!-- TODO(RR-6462): update this Rerun DB description to the new branding -->
-Code written against Rerun DB Local also runs against Rerun DB (see [Run the examples on Rerun DB](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
+It is intended for datasets that fit on a laptop. <!-- TODO(RR-6462): update this Rerun DB Local description to the new branding -->
+Rerun DB Local and Rerun DB share the same catalog API, so you can develop queries locally and run them against a larger shared dataset. <!-- TODO(RR-6462): update this Rerun DB description to the new branding -->
+To work offline with a subset of recordings, pass their [segment URLs](../process/segment_url.md#basic-url) to [`rerun download`](../reference/cli.md#rerun-download).
+Then serve the downloaded RRDs with Rerun DB Local.
+See [how to move recordings between the two servers](../rerun-db/overview.md#server-comparison) or [run the examples on Rerun DB](../rerun-db/onboarding.md#run-the-examples-on-rerun-db).
 
 ## Starting the server
 
@@ -52,6 +54,8 @@ from pathlib import Path
 dataset = client.create_dataset("my_new_dataset")
 dataset.register([Path("recording.rrd").resolve().as_uri()]).wait()
 ```
+
+To add many recordings and track which ones succeeded, see [Register a batch and retry failures](register-recordings.md#register-a-batch-and-retry-failures).
 
 Connect a Viewer with `rerun rerun+http://localhost:51234`.
 Alternatively, open the command palette in the Viewer (`cmd/ctrl + K` or via the menu) and pick "Connect to Rerun DB…", then set the scheme to `http` and enter the hostname and port in the dialog.

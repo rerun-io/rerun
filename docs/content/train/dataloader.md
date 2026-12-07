@@ -7,7 +7,7 @@ description: Stream Rerun recordings into a PyTorch DataLoader without an export
 Train PyTorch models directly from a Rerun server.
 
 > [!NOTE]
-> The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
+> The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/onboarding.md#run-the-examples-on-rerun-db)).
 
 The experimental [`dataloader`](https://ref.rerun.io/docs/python/stable/experimental_dataloader/) module exposes Rerun recordings as iterable or map-style PyTorch datasets, decoding compressed video (`h264`/`h265`/`av1`), images, and scalars on the fly. Random access, multi-worker prefetching, and [DDP](https://docs.pytorch.org/tutorials/beginner/ddp_series_theory.html) partitioning all work out of the box.
 
@@ -346,9 +346,9 @@ Skipped samples are counted once even when multiple fields are unresolved.
 `RerunIterableDataset` takes a `shuffle_strategy` argument that controls the order samples are *fetched* in:
 
 - `SampleShuffle()` (the default): every sample lands at an independent random position.
-  Batches are maximally decorrelated, but every fetch scatters across all segments, so the server re-reads shared storage (e.g. video [GOPs](https://en.wikipedia.org/wiki/Group_of_pictures)) on every fetch.
+  A batch can contain samples from several segments, but separate fetches can read the same chunk or decode frames from the same video [group of pictures (GOP)](https://en.wikipedia.org/wiki/Group_of_pictures) several times.
 - `BlockShuffle()`: cuts the sample space into fetch-sized blocks of consecutive samples (never crossing a segment boundary) and shuffles the block order, keeping the sample order within each block.
-  Each fetch then reads one contiguous span, so the server reads each storage chunk about once per epoch instead of once per fetch.
+  Each fetch reads one contiguous span, so neighboring samples can share chunk reads and decoded video frames.
   It is the only strategy that takes a `buffer_size` — see below.
 - `NoShuffle()`: natural order, maximal fetch locality, no randomness.
 

@@ -11,17 +11,14 @@ This page shows how to query rows at the timestamps you choose, with every colum
 Both examples pass the timestamps to `reader()` as `using_index_values` and set `fill_latest_at=True`.
 See [How do dataframe queries achieve resampling?](dataframe-queries.md#how-do-dataframe-queries-achieve-resampling) for how the two arguments produce rows.
 
-> [!NOTE]
-> The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
-
 The dependencies in these examples require `rerun-sdk[all]`.
 
 ## At a fixed rate
 
 This example fills data forward so that you can run compute at a fixed frequency.
 
-Simplified setup to launch the local server for demonstration.
-In practice you'll connect to your Rerun DB server, such as Rerun DB.
+The example opens a sample dataset in Rerun DB Local.
+To resample your own dataset, [connect to your Rerun DB deployment](../rerun-db/onboarding.md#run-the-examples-on-rerun-db) and open the dataset by name.
 
 snippet: howto/time_alignment[setup]
 

@@ -9,15 +9,12 @@ This example runs joins, filters, and aggregations on a recording.
 DataFusion executes lazily, so processing data in DataFusion is usually faster than converting it first.
 You can still convert to dataframes for other tools (pandas, polars, pyarrow).
 
-> [!NOTE]
-> The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
-
 The dependencies in this example are contained in `rerun-sdk[all]`.
 
 ## Setup
 
-Perform initial import and spawn local server for demonstration.
-In practice you'll connect to your Rerun DB server, such as Rerun DB.
+The example opens a sample dataset in Rerun DB Local.
+To query your own dataset, [connect to your Rerun DB deployment](../rerun-db/onboarding.md#run-the-examples-on-rerun-db) and open it by name.
 
 snippet: howto/dataframe_operations[setup]
 

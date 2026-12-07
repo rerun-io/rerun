@@ -7,15 +7,12 @@ description: Summarize a dataset with a query, store the result as a catalog tab
 This example summarizes a dataset with a query and stores the result in a [catalog table](catalog-tables.md).
 It then reads the table back in a later session, joins it with the dataset, and updates it.
 
-> [!NOTE]
-> The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
-
 The dependencies in this example are contained in `rerun-sdk[all]`.
 
 ## Connect to a dataset
 
-This example starts a local server with a sample dataset.
-In practice, connect a `CatalogClient` to your Rerun DB instance or another Rerun DB server.
+This example starts Rerun DB Local with a sample dataset.
+To use a dataset on Rerun DB, [connect `CatalogClient` to your deployment](../rerun-db/onboarding.md#run-the-examples-on-rerun-db) and open the dataset by name.
 
 snippet: howto/catalog_tables[setup]
 
