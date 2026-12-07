@@ -279,7 +279,7 @@ howto/visualization/labels: visualize/customize-views#text-labels-in-2d-and-3d
 howto/visualization/limit-ram: visualize/performance#limit-the-viewers-memory-usage
 howto/visualization/mesh-appearance: reference/types/views/spatial3d_view#control-mesh-appearance
 howto/visualization/missing-data: visualize/performance#some-of-my-data-is-not-shown
-howto/visualization/multiple-viewers: visualize/performance#use-multiple-native-viewers
+howto/visualization/multiple-viewers: visualize/extend#open-a-file-in-the-current-or-a-new-viewer
 howto/visualization/plot-any-scalar: reference/types/views/time_series_view#plot-any-scalar
 howto/visualization/remote-viewing: log/remote-viewing
 howto/visualization/state-timeline: reference/types/views/state_timeline_view
@@ -553,7 +553,7 @@ viewer/performance: visualize/performance
 viewer/performance/diagnose-performance: visualize/performance#diagnose-latency-and-performance
 viewer/performance/limit-ram: visualize/performance#limit-the-viewers-memory-usage
 viewer/performance/missing-data: visualize/performance#some-of-my-data-is-not-shown
-viewer/performance/multiple-viewers: visualize/performance#use-multiple-native-viewers
+viewer/performance/multiple-viewers: visualize/extend#open-a-file-in-the-current-or-a-new-viewer
 viewer/view-concepts: visualize/customize-views
 viewer/view-concepts/annotation-context: reference/types/archetypes/annotation_context
 viewer/view-concepts/component-mappings: visualize/component-mappings

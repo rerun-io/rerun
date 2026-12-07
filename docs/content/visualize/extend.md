@@ -72,10 +72,11 @@ await viewer.setTime({ timeline: "frame", sequence: 42, playState: "playing" });
 - Right-click in a time series view to move the time cursor to that time.
 - Press Space to play or pause.
 
-### Open a file in an already running Viewer
+### Open a file in the current or a new Viewer
 
 `rerun recording.rrd` sends the file to a Viewer that is already running on the default port, instead of starting a new one.
 To always start a new Viewer, use `rerun --new recording.rrd` (an alias for `--port auto`).
+To stream live data to a specific Viewer instead, [connect the SDK to its port](../log/sinks-and-modes.md#connect_grpc).
 
 ## React to events in the Viewer
 

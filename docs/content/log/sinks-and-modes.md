@@ -100,22 +100,25 @@ This is the default behavior you get when running all of our Python/Rust/C++ exa
 <!-- language-tabs -->
 
 #### Python
-Call [`rr.spawn`](https://ref.rerun.io/docs/python/stable/rerun/#rerun.spawn) once at the start of your program to start a Rerun Viewer in an external process and stream all the data to it via gRPC. If an external Viewer was already running, `spawn` will connect to that one instead of spawning a new one.
+Call [`rr.spawn`](https://ref.rerun.io/docs/python/stable/rerun/#rerun.spawn) once at the start of your program to start a Rerun Viewer in an external process and stream all the data to it via gRPC.
 
 #### Rust
-[`RecordingStream::spawn`](https://docs.rs/rerun/latest/rerun/struct.RecordingStream.html#method.spawn) spawns a new Rerun Viewer process using an executable available in your PATH, then streams all the data to it via gRPC. If an external Viewer was already running, `spawn` will connect to that one instead of spawning a new one.
+[`RecordingStream::spawn`](https://docs.rs/rerun/latest/rerun/struct.RecordingStream.html#method.spawn) spawns a new Rerun Viewer process using an executable available in your PATH, then streams all the data to it via gRPC.
 
 #### C++
-`RecordingStream::spawn` spawns a new Rerun Viewer process using an executable available in your PATH, then streams all the data to it via gRPC. If an external Viewer was already running, `spawn` will connect to that one instead of spawning a new one.
+`RecordingStream::spawn` spawns a new Rerun Viewer process using an executable available in your PATH, then streams all the data to it via gRPC.
 
 <!-- /language-tabs -->
+
+If a Viewer is already listening on the requested port (default `9876`), `spawn` connects to it instead of starting another Viewer.
 
 
 ### `connect_grpc`
 
-Connects to a remote Rerun Viewer and streams all the data via gRPC.
+Connects to an already running Viewer and streams all the data via gRPC.
 
-You will need to start a stand-alone Viewer first by typing `rerun` in your terminal.
+If you run several Viewers, each logging process can send its data to a different Viewer by specifying its port.
+To send the same data to several Viewers at once, use [multiple sinks](#multiple-sinks-tee-pattern) instead.
 
 <!-- language-tabs -->
 

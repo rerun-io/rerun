@@ -321,7 +321,7 @@ Labels can also come from an [annotation context](#annotation-context), through 
 
 ### Why are my labels not shown?
 
-By default, labels are only shown when the entity has a single label, or when it has few instances.
+By default, labels are only shown when the entity has a single label or fewer than 30 instances.
 This keeps large point clouds readable.
 To always show them, set `show_labels=True`:
 
