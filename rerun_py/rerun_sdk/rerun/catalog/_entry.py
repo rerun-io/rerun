@@ -45,7 +45,8 @@ if TYPE_CHECKING:
     import numpy as np
     import numpy.typing as npt
 
-    from rerun.chunk import LazyStore
+    from rerun.chunk import LazyStore, StoreEntry
+    from rerun_bindings import StoreEntryInternal
 
     from . import (
         CatalogClient,
@@ -152,6 +153,36 @@ def _name_and_set_default(name: str | None, set_default: bool) -> tuple[str | No
         warning_type=DeprecationWarning,
     )
     return None, name
+
+
+def _store_selections(
+    store: Sequence[StoreEntry | tuple[str, str] | None], num_uris: int
+) -> list[StoreEntryInternal | tuple[str, str] | None]:
+    """The `store` argument of `register`, as the bindings take it."""
+    from rerun.chunk import StoreEntry
+
+    if isinstance(store, (str, StoreEntry)):
+        raise TypeError("`store` must be a list with one item per `recording_uri`")
+
+    selections: list[StoreEntryInternal | tuple[str, str] | None] = []
+    for item in store:
+        match item:
+            case None:
+                selections.append(None)
+            case StoreEntry():
+                selections.append(item._internal)
+            case (str() as application_id, str() as recording_id):
+                selections.append((application_id, recording_id))
+            case _:
+                raise TypeError(
+                    "each item of `store` must be a `StoreEntry`, an `(application_id, recording_id)` tuple, "
+                    f"or `None`, got {item!r}"
+                )
+
+    if len(selections) != num_uris:
+        raise ValueError("`store` must be the same length as `recording_uri`")
+
+    return selections
 
 
 InternalEntryT = TypeVar("InternalEntryT", DatasetEntryInternal, TableEntryInternal)
@@ -1176,6 +1207,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         *,
         layer_name: str | Sequence[str] = "base",
         segment_id: list[str] | None = None,
+        store: Sequence[StoreEntry | tuple[str, str] | None] | None = None,
         on_duplicate: OnDuplicateSegmentLayer = OnDuplicateSegmentLayer.ERROR,
         storage_location: str | None = None,
     ) -> RegistrationOperation: ...
@@ -1189,12 +1221,11 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         *,
         layer_name: str | Sequence[str] = "base",
         segment_id: list[str] | None = None,
+        store: Sequence[StoreEntry | tuple[str, str] | None] | None = None,
         on_duplicate: OnDuplicateSegmentLayer = OnDuplicateSegmentLayer.ERROR,
         object_store_config: str | None,
     ) -> RegistrationOperation: ...
 
-    # TODO(RR-6468): Update the multi-recording and segment_id docs when both servers register the first recording.
-    # TODO(RR-6283): Document how to select a recording once the SDK supports it.
     @with_tracing("DatasetEntry.register")
     def register(
         self,
@@ -1203,6 +1234,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         *,
         layer_name: str | Sequence[str] = "base",
         segment_id: list[str] | None = None,
+        store: Sequence[StoreEntry | tuple[str, str] | None] | None = None,
         on_duplicate: OnDuplicateSegmentLayer = OnDuplicateSegmentLayer.ERROR,
         storage_location: str | None = None,
         object_store_config: str | None = None,
@@ -1213,8 +1245,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         To upload a local file instead, use [`write_segments()`][rerun.catalog.DatasetEntry.write_segments].
 
         A recording's ID becomes its segment ID unless you pass `segment_id`.
-        If a file contains several recordings, the server registers the first.
-        You cannot choose a recording within the file by passing `segment_id`.
+        If a file contains several recordings, the server registers the first unless you pass `store`.
 
         Prefer batching many URIs into a single `register` call rather than calling
         `register` repeatedly in a loop, which is much slower.
@@ -1236,6 +1267,19 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
             segments.
             Requires Rerun server 0.44 or Rerun DB 0.21 or later. If you use this option, SDKs and Viewers
             older than 0.44 can no longer read the dataset.
+
+        store:
+            One recording per URI, in the same order: the recording to register from that file, instead of the first.
+            Each item is a [`StoreEntry`][rerun.chunk.StoreEntry] from
+            [`RrdReader.recordings()`][rerun.chunk.RrdReader.recordings], an `(application_id, recording_id)` tuple,
+            or `None` for the first recording written to the file, which `RrdReader` does not always list first.
+            In a blueprint dataset, the items name blueprints instead.
+            To register several recordings of one file, repeat its URI. Recordings that share a recording ID need
+            distinct `segment_id`s.
+            If a file does not contain the recording you name, its registration fails with `ValueError`, raised by
+            this call or by `wait()` depending on the server.
+            Requires Rerun DB Local 0.45 or Rerun DB 0.21 or later. If you use this option with Rerun DB, SDKs and
+            Viewers older than 0.44 can no longer read the dataset.
 
         on_duplicate:
             How to handle a segment layer that already exists in the dataset.
@@ -1261,6 +1305,13 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
 
         ```python
         dataset.register(["s3://recordings/run.rrd"], storage_location="robot-storage").wait()
+        ```
+
+        Register every recording of an RRD that holds several:
+
+        ```python
+        recordings = rr.chunk.RrdReader("/data/recordings.rrd").recordings()
+        dataset.register(["file:///data/recordings.rrd"] * len(recordings), store=recordings).wait()
         ```
 
         """
@@ -1289,12 +1340,15 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
             if len(segment_ids) != len(recording_uris):
                 raise ValueError("`segment_id` must be the same length as `recording_uri`")
 
+        stores = _store_selections(store, len(recording_uris)) if store is not None else None
+
         return RegistrationOperation(
             self._internal.register(
                 recording_uris,
                 recording_layers=layer_names,
                 on_duplicate=on_duplicate,
                 segment_ids=segment_ids,
+                stores=stores,
                 storage_location=storage_location,
             )
         )

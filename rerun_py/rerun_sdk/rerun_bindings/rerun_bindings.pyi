@@ -1164,9 +1164,9 @@ class DatasetEntryInternal:
         recording_uris: list[str],
         recording_layers: list[str],
         on_duplicate: str,
-        *,
-        segment_ids: list[str] | None = None,
-        storage_location: str | None = None,
+        segment_ids: list[str] | None,
+        stores: list[StoreEntryInternal | tuple[str, str] | None] | None,
+        storage_location: str | None,
     ) -> RegistrationHandleInternal: ...
     def register_prefix(
         self,

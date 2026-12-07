@@ -65,7 +65,8 @@ Segments are added to datasets by the process of _registering_ a [recording](../
 By default, the recording ID of the `.rrd` file is used as its segment ID.
 To register it under another segment ID, pass `segment_id` to `register()`: see [How can I register a recording under another segment ID?](layers.md#how-can-i-register-a-recording-under-another-segment-id).
 Keep one recording per registered `.rrd` file.
-Only the first recording of a file is registered, as a single segment named after it.
+By default, only the first recording of a file is registered, as a single segment named after it.
+To register another recording of a file, pass `store` to `register()`: see [How can I register a file that holds several recordings?](layers.md#how-can-i-register-a-file-that-holds-several-recordings).
 
 Recordings registered to a given segment are organized by layers, identified by a layer name.
 By default, the `"base"` layer name is used.

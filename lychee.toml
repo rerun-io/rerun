@@ -159,6 +159,7 @@ exclude = [
   'file:///uri1.rrd',
   'file:///uri2.rrd',
   'file:///recordings/data.rrd', # Example URL in the url-pill tests.
+  'file:///data/recordings\.rrd', # Example URL in the catalog registration docs.
 
   # Fake URLs in the `extract_standalone_url` tests in `re_ui`'s `ui_layout.rs`.
   'file:///tmp/recording\.rrd',

@@ -31,6 +31,12 @@ pub struct PyStoreEntryInternal {
     store_id: StoreId,
 }
 
+impl PyStoreEntryInternal {
+    pub fn store_id(&self) -> &StoreId {
+        &self.store_id
+    }
+}
+
 #[pymethods]
 impl PyStoreEntryInternal {
     #[getter]
