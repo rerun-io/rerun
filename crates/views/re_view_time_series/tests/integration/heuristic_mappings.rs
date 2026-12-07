@@ -255,10 +255,10 @@ fn temperature_mappings_resolve_range_values_and_timestamps() {
     });
 }
 
-/// The viewer maps a message through heuristics.
-/// The blueprint has a mapping for one of its targets that the viewer can't read.
-/// The viewer drops its heuristic mapping for that target.
-/// The other targets keep their heuristic mappings.
+/// Without an explicit active visualizer list, the viewer uses heuristic mappings.
+/// A stored mapping with no sources suppresses the heuristic mapping for its target,
+/// even though the viewer cannot use the stored mapping.
+/// Other targets keep their heuristic mappings.
 #[test]
 fn unreadable_stored_mapping_replaces_heuristic_mapping() {
     use re_sdk_types::blueprint::archetypes::{ViewContents, VisualizerInstruction};

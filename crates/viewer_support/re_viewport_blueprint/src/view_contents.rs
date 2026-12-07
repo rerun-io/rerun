@@ -832,7 +832,9 @@ mod tests {
     use re_chunk::{Chunk, RowId};
     use re_log_types::example_components::{MyPoint, MyPoints};
     use re_log_types::{StoreId, TimePoint};
+    use re_sdk_types::Visualizer;
     use re_sdk_types::blueprint::encodings::{ComponentMappingSource, VisualizerComponentMapping};
+    use re_test_context::{TestContext, VisualizerBlueprintContext as _};
     use re_viewer_context::{
         ActiveStoreContext, FallbackProviderRegistry, IdentifiedViewSystem as _, StoreCache,
         ViewClass as _, ViewClassRegistry, blueprint_timeline,
@@ -1063,46 +1065,28 @@ mod tests {
         clear_instructions: bool,
     ) -> (usize, Option<DataResult>) {
         let recording = test_recording();
-        let mut blueprint = EntityDb::new(StoreId::random(
-            re_log_types::StoreKind::Blueprint,
-            "test_app",
-        ));
+        let mut test_ctx = TestContext::new();
         let view_class_registry = test_view_class_registry();
         let visualizable_entities = test_visualizable_entities();
         let view_id = ViewId::random();
 
         let entity = EntityPath::from("parent/skipped/child2");
-        let base_path = ViewContents::base_override_path_for_entity(view_id, &entity);
-        let instruction_id = VisualizerInstructionId::new_deterministic(&entity, 0);
-        let mut write = |path: EntityPath, archetype: &dyn re_sdk_types::AsComponents| {
-            let timepoint = re_viewer_context::blueprint_timepoint_for_writes(&blueprint);
-            let chunk = Chunk::builder(path)
-                .with_archetype_auto_row(timepoint, archetype)
-                .build()
-                .unwrap();
-            blueprint.add_chunk(&Arc::new(chunk)).unwrap();
-        };
-        write(
-            VisualizerInstruction::override_path_for(&base_path, &instruction_id),
-            &blueprint_archetypes::VisualizerInstruction::new(
-                TestVisualizer::identifier().as_str(),
-            )
-            .with_component_map([mapping.clone()]),
-        );
-        write(
-            base_path.clone(),
-            &blueprint_archetypes::ActiveVisualizers::new([instruction_id]),
-        );
+        test_ctx.with_blueprint_ctx(|ctx, _| {
+            let visualizer = Visualizer::new(TestVisualizer::identifier().as_str())
+                .with_mappings([mapping.clone().into()]);
+            ctx.save_visualizers(&entity, view_id, [visualizer]);
+        });
+        test_ctx.handle_system_commands(&egui::Context::default());
         if clear_instructions {
-            write(
-                base_path,
-                &blueprint_archetypes::ActiveVisualizers::new(Vec::<VisualizerInstructionId>::new()),
-            );
+            test_ctx.with_blueprint_ctx(|ctx, _| {
+                ctx.save_visualizers(&entity, view_id, std::iter::empty::<Visualizer>());
+            });
+            test_ctx.handle_system_commands(&egui::Context::default());
         }
 
         let time_ctrl = re_viewer_context::TimeControl::for_recording(&recording, None);
         let ctx = ActiveStoreContext {
-            blueprint: &blueprint,
+            blueprint: test_ctx.active_blueprint(),
             default_blueprint: None,
             recording: &recording,
             caches: &StoreCache::new(&view_class_registry, &recording),

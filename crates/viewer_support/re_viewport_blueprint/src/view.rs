@@ -499,8 +499,6 @@ impl ViewBlueprint {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
-
     use ahash::HashSet;
     use re_log_types::TimePoint;
     use re_log_types::example_components::{MyLabel, MyPoint, MyPoints};
@@ -518,18 +516,13 @@ mod tests {
         test_ctx.register_view_class::<ViewClassPlaceholder>();
         let view = ViewBlueprint::new_with_root_wildcard(ViewClassPlaceholder::identifier());
         let label = MyLabel("default label".to_owned());
-        let chunk = Chunk::builder(ViewBlueprint::defaults_path(view.id))
-            .with_archetype(
-                RowId::new(),
-                TimePoint::STATIC,
+        test_ctx.with_blueprint_ctx(|ctx, _| {
+            ctx.save_blueprint_archetype(
+                view.defaults_path.clone(),
                 &MyPoints::default().with_labels([label.clone()]),
-            )
-            .build()
-            .unwrap();
-        test_ctx
-            .active_blueprint()
-            .add_chunk(&Arc::new(chunk))
-            .unwrap();
+            );
+        });
+        test_ctx.handle_system_commands(&egui::Context::default());
 
         let result = update_overrides(&test_ctx, &view, &PerVisualizerType::default());
         assert_eq!(
@@ -579,9 +572,7 @@ mod tests {
                 });
         }
 
-        // Basic blueprint - a single view that queries everything.
         test_ctx.register_view_class::<ViewClassPlaceholder>();
-        let view = ViewBlueprint::new_with_root_wildcard(ViewClassPlaceholder::identifier());
 
         struct Scenario {
             base_overrides: Vec<(EntityPath, Box<dyn re_types_core::AsComponents>)>,
@@ -684,35 +675,16 @@ mod tests {
             },
         ) in scenarios.into_iter().enumerate()
         {
-            let blueprint_store = test_ctx.active_blueprint();
-
-            // Reset blueprint store for each scenario.
-            {
-                let blueprint_entities = blueprint_store
-                    .sorted_entity_paths()
-                    .map(|path| (*path).clone())
-                    .collect::<Vec<_>>();
-                for entity_path in blueprint_entities {
-                    blueprint_store.drop_entity_path(&entity_path);
+            let view = ViewBlueprint::new_with_root_wildcard(ViewClassPlaceholder::identifier());
+            test_ctx.with_blueprint_ctx(|ctx, _| {
+                for (entity_path, batch) in base_overrides {
+                    ctx.save_blueprint_archetype(
+                        ViewContents::base_override_path_for_entity(view.id, &entity_path),
+                        batch.as_ref(),
+                    );
                 }
-            };
-
-            let mut add_to_blueprint =
-                |path: &EntityPath, archetype: &dyn re_types_core::AsComponents| {
-                    let chunk = Chunk::builder(path.clone())
-                        .with_archetype(RowId::new(), TimePoint::STATIC, archetype)
-                        .build()
-                        .unwrap();
-
-                    blueprint_store.add_chunk(&Arc::new(chunk)).unwrap();
-                };
-
-            // log override components as instructed.
-            for (entity_path, batch) in base_overrides {
-                let base_override_path =
-                    ViewContents::base_override_path_for_entity(view.id, &entity_path);
-                add_to_blueprint(&base_override_path, batch.as_ref());
-            }
+            });
+            test_ctx.handle_system_commands(&egui::Context::default());
 
             let query_result = update_overrides(&test_ctx, &view, &visualizable_entities.as_ref());
 
