@@ -59,10 +59,10 @@ Use it to quickly find copy-pastable snippets of code for any Rerun feature you'
 | **Query dataframes** | `dataframe_query_example` | Query and display the first 10 rows of a recording | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/concepts/query-and-transform/dataframe_query_example.py) |  |  |
 | **Query dataframes** | `dataframe_view_query` | Query and display the first 10 rows of a recording in a dataframe view | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/reference/dataframe_view_query.py) |  |  |
 | **Host web viewer and connect it to a gRPC server** | `serve_web_viewer` | Log data to a gRPC server and connect the web viewer to it | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/serve_web_viewer.py) | [🦀](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/serve_web_viewer.rs) |  |
-| **Experimental Viewer client** | `screenshot` | Take screenshots of the viewer or specific views from code | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/screenshot.py) |  |  |
-| **Experimental Viewer client** | `send_table` | Send tables to a running Viewer | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/send_table.py) |  |  |
-| **Experimental Viewer client** | `viewer_client_control` | Open a recording in a running Viewer and move its time cursor | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/visualization/viewer_client_control.py) |  |  |
-| **Experimental Viewer client** | `viewer_client_screenshot` | Take screenshots of a running Viewer, as a file or as PNG bytes | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/visualization/viewer_client_screenshot.py) |  |  |
+| **Viewer control** | `screenshot` | Take screenshots of the viewer or specific views from code | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/screenshot.py) |  |  |
+| **Viewer control** | `send_table` | Send tables to a running Viewer | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/send_table.py) |  |  |
+| **Viewer control** | `viewer_client_control` | Open a recording in a running Viewer and move its time cursor | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/visualization/viewer_client_control.py) |  |  |
+| **Viewer control** | `viewer_client_screenshot` | Take screenshots of a running Viewer, as a file or as PNG bytes | [🐍](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/visualization/viewer_client_screenshot.py) |  |  |
 
 
 ## Types

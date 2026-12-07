@@ -164,8 +164,6 @@ def save_screenshots(
     """Capture screenshots after a fixed delay, for manual inspection."""
     from typing import Literal
 
-    from rerun.experimental import ViewerClient
-
     directory.mkdir(parents=True, exist_ok=True)
     layouts: list[Literal["table", "cards"]] = ["table", "cards"]
     for suffix, config in [("", blueprint), ("_flags", flag_blueprint)]:
@@ -177,7 +175,7 @@ def save_screenshots(
 
             # An open viewer does not pick up default table blueprint changes,
             # so we have to re-open it each time.
-            with ViewerClient.spawn(headless=True) as viewer:
+            with rr.Viewer.spawn(headless=True) as viewer:
                 viewer.open(f"{catalog_url}/entry/{table.id}")
                 # Previews load asynchronously after the table opens and
                 # we don't have a way of waiting yet.
@@ -196,8 +194,6 @@ def run(
     open_viewer: bool,
 ) -> None:
     import pyarrow as pa
-
-    from rerun.experimental import ViewerClient
 
     with rr.server.Server(
         temporary=True, datasets={"my_dataset": rrd_paths}
@@ -254,7 +250,7 @@ def run(
         elif open_viewer:
             print(f"Catalog: {server.url()}", flush=True)
             print("Open my_table or my_dataset to explore cards and previews.")
-            with ViewerClient.spawn(
+            with rr.Viewer.spawn(
                 headless=headless, detach_process=False
             ) as viewer:
                 viewer.open(server.url())

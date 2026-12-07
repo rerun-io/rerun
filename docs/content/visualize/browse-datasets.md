@@ -89,11 +89,8 @@ You can browse rows, filter and sort columns, and open linked recordings for a c
 
 ### Bring a table into the Viewer
 
-Use `ViewerClient.send_table` to send a table (dataframes encoded as Arrow record batches) from code directly to a running Viewer.
+Use `Viewer.send_table` to send a table (dataframes encoded as Arrow record batches) from code directly to a running Viewer.
 It appears in Sources alongside recordings and is useful for exploring data in that session, for example to debug a data processing pipeline or to present structured data in a readable format.
-
-> [!NOTE]
-> The `send_table` API is currently experimental and may change in future releases.
 
 Connect to a running Viewer:
 

@@ -249,7 +249,7 @@ A [query](query-semantics.md) returns the `Transform3D` and `Pinhole` components
 To get composed poses:
 
 - Query the logged `Transform3D` and `Pinhole` columns with the [dataframe API](../process/get-data-out.md), and compose the transforms yourself.
-- Ask a running Viewer with the experimental `rerun.experimental.ViewerClient.get_transform_graph()`.
+- Ask a running Viewer with `rerun.Viewer.get_transform_graph()`.
   It returns the frames and the latest _direct_ parent-child edges at the Viewer's current time, not composed world poses.
 
 ## Showing and debugging transforms

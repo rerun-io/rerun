@@ -15,7 +15,7 @@ This page shows what happens to those rows, and which call to use when your data
 | Chunks from a loaded recording or a processing pipeline | [`send_chunks`](#send-chunks) | Python, Rust |
 
 To import a file of a supported type, use `log_file_from_path` (Python, Rust, C++), see [Importing files](../convert/open-any-file.md#logging-file-contents-from-the-sdk).
-To open a table in a Viewer without logging it, use `ViewerClient.send_table` (Python), see [Browse datasets and tables](../visualize/browse-datasets.md#bring-a-table-into-the-viewer).
+To open a table in a Viewer without logging it, use `Viewer.send_table` (Python), see [Browse datasets and tables](../visualize/browse-datasets.md#bring-a-table-into-the-viewer).
 
 ## Log one row at a time
 

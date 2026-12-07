@@ -94,6 +94,7 @@ from ._send_dataframe import (
 from ._tracing_session import (
     tracing_session as tracing_session,
 )
+from ._viewer import Viewer as Viewer
 from .any_batch_value import (
     AnyBatchValue as AnyBatchValue,
     ComponentValueLike as ComponentValueLike,

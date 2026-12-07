@@ -1632,7 +1632,7 @@ class DatasetPolicyHandleInternal:
 #####################################################################################################################
 
 class ViewerClientInternal:
-    """Internal implementation. Use ViewerClient from rerun.experimental instead."""
+    """Internal implementation. Use rerun.Viewer instead."""
 
     def __init__(self, addr: str) -> None: ...
     def send_table(self, id: str, table: pa.RecordBatch) -> None: ...

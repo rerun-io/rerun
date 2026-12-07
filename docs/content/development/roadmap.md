@@ -44,7 +44,7 @@ This page gives a high-level overview of ongoing and planned work.
 ### Recently shipped
 - Configurable data interpretation, for example MCAP files with custom messages: see [Lenses](../convert/lenses.md) and [component mappings](../visualize/component-mappings.md)
 - Callbacks for Viewer events: see [React to events in the Viewer](../visualize/extend.md#react-to-events-in-the-viewer)
-- Driving the Viewer from code: `rerun.experimental.ViewerClient` in Python and the `WebViewer` API in JavaScript
+- Driving the Viewer from code: `rerun.Viewer` in Python and the `WebViewer` API in JavaScript
 - Data format stability: the `.rrd` framing is stable, and recordings from Rerun 0.23 and later are migrated automatically on load (see [RRD format stability](../data-model/rrd-format.md#stability))
 
 ## Missing features
@@ -65,7 +65,7 @@ This section lists features that users often ask for, with the best workaround w
     - [#8866](https://github.com/rerun-io/rerun/issues/8866), [#4379](https://github.com/rerun-io/rerun/issues/4379)
 - Setting the initial time cursor or play state in a blueprint.
   `TimePanel` sets the timeline and time selection, but not the cursor or play state.
-  Workaround: use the `#when=` fragment of a [Viewer URL](../visualize/extend.md#viewer-urls), or `set_time` on `rerun.experimental.ViewerClient`.
+  Workaround: use the `#when=` fragment of a [Viewer URL](../visualize/extend.md#viewer-urls), or `set_time` on `rerun.Viewer`.
 - A scrollable container for many views. Container kinds are only tabs, horizontal, vertical, and grid. Workaround: put views in tabs.
     - [#6627](https://github.com/rerun-io/rerun/issues/6627)
 - Hiding entities by default at log time: `EntityBehavior` only has an effect in the blueprint. Workaround: set `EntityBehavior(visible=False)` as an override in your blueprint.

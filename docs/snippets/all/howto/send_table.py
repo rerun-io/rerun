@@ -1,10 +1,10 @@
 """Send tables to a running Viewer."""
 
 # region: connect
-from rerun.experimental import ViewerClient
+from rerun import Viewer
 
 # Connect to a running Rerun Viewer
-client = ViewerClient.connect(url="rerun+http://127.0.0.1:9876/proxy")
+client = Viewer.connect(url="rerun+http://127.0.0.1:9876/proxy")
 # endregion: connect
 
 # region: simple_table

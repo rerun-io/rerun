@@ -34,14 +34,13 @@ See [Viewer URLs](#viewer-urls).
 
 ### Drive a running Viewer from Python
 
-`rerun.experimental.ViewerClient` connects to a running Viewer and controls it.
-This API is experimental and may change.
+`rerun.Viewer` connects to a running Viewer and controls it.
 
 snippet: howto/visualization/viewer_client_control
 
 Other useful methods:
 
-- `ViewerClient.spawn(headless=True)` starts a new Viewer, for example for screenshots in CI.
+- `Viewer.spawn(headless=True)` starts a new Viewer, for example for screenshots in CI.
 - `get_state()` returns the open recordings, the time cursor, and the views.
 - `get_selection()` returns what the user has selected: entities and their instances, components, views, containers, and recordings.
 - `take_screenshot()` returns a PNG as bytes.
@@ -195,15 +194,14 @@ Copying screenshots is not supported in Safari and other WebKit browsers, includ
 
 ### Screenshots from Python
 
-`rerun.experimental.ViewerClient` can take screenshots of a running Viewer.
-This API is experimental and may change.
+`rerun.Viewer` can take screenshots of a running Viewer.
 
 snippet: howto/visualization/viewer_client_screenshot
 
 Both methods take an optional `view_id` to capture only one view.
 `client.get_state().views` lists the views and their IDs.
 
-To take screenshots without a window, for example in CI, start a headless Viewer with `ViewerClient.spawn(headless=True)`.
+To take screenshots without a window, for example in CI, start a headless Viewer with `Viewer.spawn(headless=True)`.
 This still needs a GPU or a software renderer.
 
 ### Screenshots from the command line
@@ -223,7 +221,7 @@ See [missing features](../development/roadmap.md#missing-features).
 
 Workarounds:
 
-- To make a video, take a screenshot per time step with `ViewerClient.set_time` and `save_screenshot`, and combine the images with a tool such as `ffmpeg`.
+- To make a video, take a screenshot per time step with `Viewer.set_time` and `save_screenshot`, and combine the images with a tool such as `ffmpeg`.
   You can also use a screen recorder.
 - To export data, read it back with the [dataframe API](../process/dataframe-queries.md) and write the file yourself, for example a PLY file with `trimesh` or `open3d`.
 

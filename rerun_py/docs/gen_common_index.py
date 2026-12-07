@@ -144,6 +144,7 @@ CURATED_GROUPS: Final[list[Group]] = [
             "serve_grpc",
             "serve_web_viewer",
             "spawn",
+            "Viewer",
             "memory_recording",
             "notebook_show",
             "legacy_notebook_show",

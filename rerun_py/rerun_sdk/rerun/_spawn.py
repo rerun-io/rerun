@@ -26,7 +26,7 @@ def _spawn_viewer(
     viewer's pid, or `None` if spawning was skipped (e.g. when
     `_RERUN_TEST_FORCE_SAVE` is set).
 
-    Used by [rerun.spawn][] and [rerun.experimental.ViewerClient][].
+    Used by [rerun.spawn][] and [rerun.Viewer][].
 
     Parameters
     ----------
@@ -61,7 +61,7 @@ def _spawn_viewer(
         Run the spawned viewer in headless mode (no OS window).
         The viewer still listens for gRPC connections, so the SDK can keep
         logging data and request screenshots via
-        [`rerun.experimental.ViewerClient.save_screenshot`][].
+        [`rerun.Viewer.save_screenshot`][].
     extra_args:
         Additional command-line arguments for the viewer.
 

@@ -173,7 +173,7 @@ features = [
     ],
   ],
   [
-    "Experimental Viewer client",
+    "Viewer control",
     [
       "howto/screenshot",
       "howto/send_table",
