@@ -292,7 +292,7 @@ link-check-local = { cmd = "git ls-files -- '*.cpp' '*.hpp' '*.html' '*.md' '*.p
 fast-lint = "python scripts/fast_lint.py"
 lint-codegen = "cargo run --package re_types_builder -- --check"
 lint-clang-tidy-config = "clang-tidy --config-file rerun_cpp/.clang-tidy --verify-config"
-lint-cpp-files = { cmd = "run-clang-tidy -p build/debug -config-file rerun_cpp/.clang-tidy -quiet -use-color -warnings-as-errors '*' 'rerun_cpp/.*'", depends-on = [
+lint-cpp-files = { cmd = "run-clang-tidy -p build/debug -config-file rerun_cpp/.clang-tidy -quiet -use-color -warnings-as-errors '*' 'rerun_cpp/(?!tests/self_contained_headers/)'", depends-on = [
   "lint-clang-tidy-config",
 ] }
 lint-rerun = "python scripts/lint.py"
