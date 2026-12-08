@@ -1,5 +1,5 @@
 <h3 align="center">
-  <a href="https://www.rerun.io/">
+  <a href="https://rerun.com/">
     <img width="1000" height="200" alt="Banner with Rerun logo" src="https://static.rerun.io/d0f5443d4803cac65c73fcc064936c09f5e7f208_rerun_banner.png" />
 
   </a>
@@ -13,16 +13,16 @@
   <a href="https://discord.gg/Gcm8BbTaAj">                              <img alt="Rerun Discord"  src="https://img.shields.io/discord/1062300748202921994?label=Rerun%20Discord"> </a>
 </h3>
 
-# The data layer for physical AI
+# Build on robotics native foundations
 
-Log, query, visualize, and stream to training on shared columnar storage built for multimodal data.
+An open-source toolkit for robotics data, from collection to training and deployment.
 
-**What it does:** Rerun ingests multi-rate, multimodal data (images, point clouds, transforms, time series, joint states, video) from many sources and formats (robot logs, human-data rigs, sim, web video; MCAP, rrd, LeRobot). The built-in viewer renders everything in sync, in realtime: scrub episodes, compare sensors side-by-side, watch CV pipelines run live. The same data is queryable with [dataframes](https://rerun.io/docs/process/get-data-out) or SQL, and streams directly into training. Built in Rust on column-chunk storage purpose-built for multi-rate physical data. SDKs in Python, Rust, and C++.
+**What it does:** Rerun ingests multi-rate, multimodal data (images, point clouds, transforms, time series, joint states, video) from many sources and formats (robot logs, human-data rigs, sim, web video; MCAP, rrd, LeRobot). The built-in viewer renders everything in sync, in realtime: scrub episodes, compare sensors side-by-side, watch CV pipelines run live. The same data is queryable with [dataframes](https://rerun.com/docs/process/get-data-out) or SQL, and streams directly into training. Built in Rust on column-chunk storage purpose-built for multi-rate robotics data. SDKs for Python, Rust, and C++.
 
 **Quickstart:** `pip install rerun-sdk` — log your first multimodal data and see it in the viewer in under 2 minutes.
 
 * [Run the Rerun Viewer in your browser](https://www.rerun.io/viewer)
-* [Get started with the docs](https://www.rerun.io/docs/getting-started/what-is-rerun)
+* [Get started with the docs](https://rerun.com/docs/getting-started/what-is-rerun)
 
 ### Use cases
 - Ingest robot logs, egocentric/UMI rigs, sim, and web video into one substrate
@@ -61,9 +61,9 @@ rr.log("path/to/points", rr.Points3D(positions, colors=colors))
 </picture>
 
 ## Getting started
-* [**C++**](https://www.rerun.io/docs/log/tutorial)
-* [**Python**](https://www.rerun.io/docs/log/tutorial): `pip install rerun-sdk` or on [`conda`](https://github.com/conda-forge/rerun-sdk-feedstock)
-* [**Rust**](https://www.rerun.io/docs/log/tutorial): `cargo add rerun`
+* [**C++**](https://rerun.com/docs/log/tutorial)
+* [**Python**](https://rerun.com/docs/log/tutorial): `pip install rerun-sdk` or on [`conda`](https://github.com/conda-forge/rerun-sdk-feedstock)
+* [**Rust**](https://rerun.com/docs/log/tutorial): `cargo add rerun`
 
 ### Installing the Rerun Viewer binary
 To stream log data over the network or load our `.rrd` data files you also need the `rerun` binary.
@@ -77,14 +77,14 @@ You should now be able to run `rerun --help` in any terminal.
 
 
 ### Documentation
-- 📚 [High-level docs](https://rerun.io/docs)
-- ⏃ [Loggable Types](https://www.rerun.io/docs/reference/types)
-- ⚙️ [Examples](https://rerun.io/examples)
+- 📚 [High-level docs](https://rerun.com/docs)
+- ⏃ [Loggable Types](https://rerun.com/docs/reference/types)
+- ⚙️ [Examples](https://rerun.com/examples)
 - 📖 [Code snippets](./docs/snippets/INDEX.md)
 - 🌊 [C++ API docs](https://ref.rerun.io/docs/cpp)
 - 🐍 [Python API docs](https://ref.rerun.io/docs/python)
 - 🦀 [Rust API docs](https://docs.rs/rerun/)
-- ⁉️ [Troubleshooting](https://www.rerun.io/docs/getting-started/install-rerun#troubleshooting)
+- ⁉️ [Troubleshooting](https://rerun.com/docs/getting-started/install-rerun#troubleshooting)
 
 
 ### Agent skills
@@ -97,7 +97,7 @@ npx skills add rerun-io/rerun
 ```
 
 The skills themselves live in [`skills/`](./skills) if you want to read them directly.
-See the [MCP server](https://www.rerun.io/docs/agents/mcp) and the Viewer's [agent panel](https://www.rerun.io/docs/agents/agent-panel).
+See the [MCP server](https://rerun.com/docs/agents/mcp) and the Viewer's [agent panel](https://rerun.com/docs/agents/agent-panel).
 
 
 ## Status
@@ -145,13 +145,13 @@ Of course, Rerun is useful for much more than just robots. Any time you have any
 ### Rerun vs. Rviz
 
 When coming from pure visualization tools like [RViz](https://docs.ros.org/en/jazzy/Tutorials/Intermediate/RViz/RViz-Main.html), you might be used to seeing the latest data only.
-Rerun is more than a pure visualization solution, it provides a platform for multimodal data with a powerful visualizer, storage model and query engine (see also the [architecture overview](https://rerun.io/docs/getting-started/how-does-rerun-work)).
-In robotics, you can use Rerun e.g. to record test runs, manage and query training data, visually debug live streams or recordings (also from third-party formats like [MCAP](https://rerun.io/docs/convert/working-with-mcap)) and much more.
+Rerun is more than a pure visualization solution, it provides a platform for multimodal data with a powerful visualizer, storage model and query engine (see also the [architecture overview](https://rerun.com/docs/getting-started/how-does-rerun-work)).
+In robotics, you can use Rerun e.g. to record test runs, manage and query training data, visually debug live streams or recordings (also from third-party formats like [MCAP](https://rerun.com/docs/convert/working-with-mcap)) and much more.
 
 So while Rerun makes your data streams visualizable in the viewer, integrating Rerun logging into your robotics applications also opens up the door for leveraging Rerun's broader capabilities.
 
 If you are only interested in visualization, the Rerun viewer has powerful features like the ability to go back in time thanks to its time-aware in-memory database.
-You can adjust the size of this buffer to your needs (see [here](https://rerun.io/docs/visualize/performance#limit-the-viewers-memory-usage)), e.g. to a smaller size if you want to use Rerun as an RViz replacement in long-running or memory-constrained applications.
+You can adjust the size of this buffer to your needs (see [here](https://rerun.com/docs/visualize/performance#limit-the-viewers-memory-usage)), e.g. to a smaller size if you want to use Rerun as an RViz replacement in long-running or memory-constrained applications.
 
 
 ## Business model
@@ -159,7 +159,7 @@ Rerun uses an open-core model. Everything in this repository will stay open sour
 
 We are also building Rerun DB, a scalable catalog for robotic data.
 Right now that is only available for a few select design partners.
-[Click here if you're interested](https://rerun.io/pricing).
+[Click here if you're interested](https://rerun.com/pricing).
 
 The Rerun open source project targets the needs of individual developers.
 The commercial product targets the needs specific to teams that build and run computer vision and robotics products.
@@ -175,13 +175,13 @@ Suggested citation format:
 @software{RerunSDK,
   title = {Rerun: A Visualization SDK for Multimodal Data},
   author = {{Rerun Development Team}},
-  url = {https://www.rerun.io},
+  url = {https://rerun.com},
   version = {insert version number},
   date = {insert date of usage},
   year = {2024},
   publisher = {{Rerun Technologies AB}},
   address = {Online},
-  note = {Available from https://www.rerun.io/ and https://github.com/rerun-io/rerun}
+  note = {Available from https://rerun.com/ and https://github.com/rerun-io/rerun}
 }
 ```
 
