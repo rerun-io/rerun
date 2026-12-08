@@ -166,10 +166,11 @@ pub fn components_section_ui(
     );
 
     let configured = data_rows(ctx.viewer_ctx, ctx.view_id);
-    let alt = ui.ctx().format_modifiers(egui::Modifiers::ALT);
-    let solo_hint = format!("{alt}+Click to show only this component, and again to show all");
+    let alt_click =
+        re_ui::ShortcutText::modifiers_and(ui.ctx().os(), egui::Modifiers::ALT, "click");
+    let solo_hint = format!("{alt_click} to show only this component, and again to show all");
     let last_visible_hint =
-        format!("At least one component must be shown.\n{alt}+Click to show all");
+        format!("At least one component must be shown.\n{alt_click} to show all");
 
     // An empty list reads back as unset, which shows everything, so the last tick box stays ticked.
     let num_visible = by_archetype

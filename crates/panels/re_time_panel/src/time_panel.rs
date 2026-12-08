@@ -18,7 +18,8 @@ use re_sdk_types::reflection::ComponentDescriptorExt as _;
 use re_ui::filter_widget::format_matching_text;
 use re_ui::text_edit::ReTextEdit;
 use re_ui::{
-    ContextExt as _, DesignTokens, Help, IconText, UiExt as _, filter_widget, icons, list_item,
+    ContextExt as _, DesignTokens, Help, MouseButtonText, ShortcutText, UiExt as _, filter_widget,
+    list_item,
 };
 use re_viewer_context::viewer_url::ViewerUrl;
 use re_viewer_context::{
@@ -1744,24 +1745,24 @@ fn help(os: egui::os::OperatingSystem) -> Help {
     // Should we just assume that every mac user has a trackpad, and nobody else does?
     // But some mac users (like @Wumpf) use a mouse with their mac.
     Help::new("Timeline")
-        .control("Select time segment", "Drag time scale")
-        .control("Snap to grid", icons::SHIFT)
-        .control("Pan", "Middle click drag")
-        .control("Pan vertically", "Scroll")
+        .control("Select time segment", "drag time scale")
         .control(
-            "Pan horizontally",
-            (IconText::from_modifiers(os, Modifiers::SHIFT), " + Scroll"),
+            "Snap to grid",
+            ShortcutText::modifiers(os, Modifiers::SHIFT),
+        )
+        .control("Pan", MouseButtonText::drag(PointerButton::Middle))
+        .control("Vertical pan", "scroll")
+        .control(
+            "Horizontal pan",
+            ShortcutText::modifiers_and(os, Modifiers::SHIFT, "scroll"),
         )
         .control(
             "Zoom",
-            (
-                IconText::from_modifiers(os, Modifiers::COMMAND),
-                " + Scroll",
-            ),
+            ShortcutText::modifiers_and(os, Modifiers::COMMAND, "scroll"),
         )
-        .control("Zoom", "Right click drag")
-        .control("Reset view", "Double click")
-        .control("Play/Pause", "Space")
+        .control("Zoom", MouseButtonText::drag(PointerButton::Secondary))
+        .control("Reset view", "double-click")
+        .control("Play/pause", "Space")
 }
 
 fn help_button(ui: &mut egui::Ui) {

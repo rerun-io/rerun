@@ -101,7 +101,7 @@ fn command_button_ui(
     let resolved = commands.resolve(kind);
     let mut button = egui::Button::new(kind.text());
     if let Some(shortcut) = primary_shortcut(kind, ui.os()) {
-        button = button.shortcut_text(re_ui::format_shortcut(ui.ctx(), &shortcut));
+        button = button.shortcut_text(re_ui::ShortcutText::keyboard_shortcut(ui.os(), shortcut));
     }
     if ui
         .add_enabled(resolved.is_some(), button)

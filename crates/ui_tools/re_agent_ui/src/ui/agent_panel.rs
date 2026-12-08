@@ -116,8 +116,9 @@ impl OptionsMenu {
             self_improve,
         } = self;
 
-        let new_conversation = egui::Button::new("New conversation")
-            .shortcut_text(re_ui::format_shortcut(ui.ctx(), &NEW_CONVERSATION_SHORTCUT));
+        let new_conversation = egui::Button::new("New conversation").shortcut_text(
+            re_ui::ShortcutText::keyboard_shortcut(ui.os(), NEW_CONVERSATION_SHORTCUT),
+        );
         if ui.add(new_conversation).clicked() {
             return Some(PanelAction::NewConversation);
         }
