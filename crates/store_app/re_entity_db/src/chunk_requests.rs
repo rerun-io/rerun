@@ -64,6 +64,16 @@ impl std::ops::Div<f32> for ByteFloat {
     }
 }
 
+/// The requests that finished since the last call to [`ChunkRequests::receive_finished`].
+#[derive(Default)]
+pub struct FinishedRequests {
+    /// The chunks of the requests that succeeded.
+    pub chunks: Vec<Chunk>,
+
+    /// The root chunks of the requests that failed.
+    pub failed_root_chunks: Vec<ChunkId>,
+}
+
 /// In-progress downloads of chunks.
 ///
 /// Used for larger-than-RAM streaming.
@@ -153,12 +163,12 @@ impl ChunkRequests {
             .unwrap_or(0.0)
     }
 
-    /// See if we have received any new chunks since last call.
-    #[must_use = "Returns newly received chunks"]
-    pub fn receive_finished(&mut self, egui_now_time: f64) -> Vec<Chunk> {
+    /// See if any requests have finished since last call.
+    #[must_use = "Returns newly received chunks, and root chunks whose download failed"]
+    pub fn receive_finished(&mut self, egui_now_time: f64) -> FinishedRequests {
         re_tracing::profile_function!();
 
-        let mut all_chunks = Vec::new();
+        let mut finished = FinishedRequests::default();
 
         let history = &mut self.download_size_history;
         history.flush(egui_now_time);
@@ -167,14 +177,19 @@ impl ChunkRequests {
             if let Some(promise) = promise_opt.take() {
                 match promise.try_take() {
                     Ok(Ok(chunks)) => {
-                        all_chunks.extend(chunks);
+                        finished.chunks.extend(chunks);
                         history.add(
                             egui_now_time,
                             ByteFloat(batch.info.size_bytes_on_wire as f64),
                         );
                         false
                     }
-                    Ok(Err(())) => false,
+                    Ok(Err(())) => {
+                        finished
+                            .failed_root_chunks
+                            .extend(batch.info.root_chunk_ids.iter().copied());
+                        false
+                    }
                     Err(promise) => {
                         *promise_opt = Some(promise);
                         true
@@ -185,7 +200,7 @@ impl ChunkRequests {
             }
         });
 
-        all_chunks
+        finished
     }
 
     pub fn add(&mut self, batch: ChunkBatchRequest) {
@@ -235,5 +250,45 @@ impl ChunkRequests {
         }
 
         canceled_root_chunks
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn request(root_chunk_ids: &[ChunkId], promise: ChunkPromise) -> ChunkBatchRequest {
+        ChunkBatchRequest {
+            promise: Mutex::new(Some(promise)),
+            info: Arc::new(RequestInfo {
+                root_chunk_ids: root_chunk_ids.iter().copied().collect(),
+                row_indices: BTreeSet::new(),
+                size_bytes_uncompressed: 0,
+                size_bytes_on_wire: 0,
+            }),
+        }
+    }
+
+    /// One request fails while another is still in progress. The root chunks of the failed
+    /// request are returned once, and the other request stays pending.
+    #[test]
+    fn failed_request_returns_its_root_chunks() {
+        let failed_chunk_id = ChunkId::new();
+        let pending_chunk_id = ChunkId::new();
+        let (_sender, pending) = ChunkPromise::new();
+
+        let mut requests = ChunkRequests::default();
+        requests.add(request(
+            &[failed_chunk_id],
+            ChunkPromise::from_ready(Err(())),
+        ));
+        requests.add(request(&[pending_chunk_id], pending));
+
+        let finished = requests.receive_finished(0.0);
+        assert!(finished.chunks.is_empty());
+        assert_eq!(finished.failed_root_chunks, vec![failed_chunk_id]);
+
+        assert_eq!(requests.pending_requests().len(), 1);
+        assert!(requests.receive_finished(0.0).failed_root_chunks.is_empty());
     }
 }

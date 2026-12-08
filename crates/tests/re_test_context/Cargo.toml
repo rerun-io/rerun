@@ -46,6 +46,7 @@ egui_kittest.workspace = true
 jiff.workspace = true
 parking_lot.workspace = true
 pollster.workspace = true
+web-time.workspace = true
 wgpu.workspace = true
 
 [dev-dependencies]

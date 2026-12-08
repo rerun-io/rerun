@@ -11494,6 +11494,7 @@ dependencies = [
  "re_uri",
  "re_viewer_context",
  "re_workspace_hack",
+ "web-time",
  "wgpu",
 ]
 

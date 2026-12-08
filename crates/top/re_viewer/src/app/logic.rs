@@ -809,8 +809,7 @@ impl AppCore {
                 let mut store_events = Vec::new();
                 for chunk in db
                     .rrd_manifest_index_mut()
-                    .chunk_requests_mut()
-                    .receive_finished(self.egui_ctx.time())
+                    .receive_finished_requests(self.egui_ctx.time(), web_time::Instant::now())
                 {
                     match db.add_chunk(&std::sync::Arc::new(chunk)) {
                         Ok(events) => {

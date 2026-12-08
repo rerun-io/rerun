@@ -686,6 +686,7 @@ impl TestContext {
                 storage_engine.store(),
                 &options,
                 self.time_ctrl.read().time_cursor(),
+                web_time::Instant::now(),
                 &mut budget,
                 &|_| panic!("We have 0 bytes allowed memory"),
             );

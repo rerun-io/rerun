@@ -2,6 +2,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ops::RangeInclusive;
 use std::time::Duration;
 
+use web_time::Instant;
+
 use ahash::{HashMap, HashSet};
 use arrow::array::RecordBatch;
 use itertools::chain;
@@ -591,6 +593,7 @@ impl ChunkPrioritizer {
         manifest: &'a RrdManifest,
         options: &ChunkPrefetchOptions,
         time_cursor: Option<PrefetchTimeCursor>,
+        now: Instant,
         root_chunks: &'a HashMap<ChunkId, RootChunkInfo>,
         budget: &mut RemainingByteBudget,
     ) -> ChunkFetcher<'a> {
@@ -624,6 +627,8 @@ impl ChunkPrioritizer {
             prioritizer: self,
             root_chunks,
             time_cursor,
+            now,
+            next_retry_time: None,
             store,
             next_chunk: None,
             fetch_stage: ChunkPriorityStage::Start,
@@ -866,6 +871,11 @@ enum ChunkPriorityStage<'a> {
 #[must_use]
 pub struct ChunkFetcher<'a> {
     time_cursor: Option<PrefetchTimeCursor>,
+    now: Instant,
+
+    /// The earliest retry time of the failed chunks that this fetch did not request again.
+    next_retry_time: Option<Instant>,
+
     visited_root_chunks: HashSet<ChunkId>,
 
     /// Root chunks of the downloads in progress that no pass has visited yet.
@@ -1300,7 +1310,7 @@ impl ChunkFetcher<'_> {
                 .collect_physical_descendents_of(&root_chunk_id, &mut self.chunk_id_scratch);
 
             match root_chunk.state {
-                LoadState::Unloaded | LoadState::InTransit => {
+                LoadState::Unloaded | LoadState::InTransit { .. } | LoadState::Failed { .. } => {
                     if stage.is_required() {
                         self.state.all_required_are_loaded = Some(false);
                     }
@@ -1318,9 +1328,22 @@ impl ChunkFetcher<'_> {
                         continue;
                     }
 
-                    if root_chunk.state == LoadState::Unloaded
-                        && (mode != PassMode::Request || budget.on_wire_full())
-                    {
+                    let should_fetch = match root_chunk.state {
+                        LoadState::Unloaded => true,
+                        LoadState::Failed { retry_time, .. } => {
+                            let retry_now = retry_time <= self.now;
+                            if !retry_now {
+                                self.next_retry_time = Some(
+                                    self.next_retry_time
+                                        .map_or(retry_time, |next| next.min(retry_time)),
+                                );
+                            }
+                            retry_now
+                        }
+                        LoadState::InTransit { .. } | LoadState::FullyLoaded => false,
+                    };
+
+                    if should_fetch && (mode != PassMode::Request || budget.on_wire_full()) {
                         self.state.transit_budget_filled |= budget.on_wire_full();
                         self.chunk_id_scratch.clear();
 
@@ -1353,7 +1376,7 @@ impl ChunkFetcher<'_> {
                         break;
                     }
 
-                    if root_chunk.state == LoadState::Unloaded {
+                    if should_fetch {
                         batcher.fetch(row_idx, budget)?;
                     }
 
@@ -1441,6 +1464,7 @@ impl ChunkFetcher<'_> {
         let mut res = ChunkFetchResult {
             new_in_transit_chunks: Vec::new(),
             time_cursor: self.time_cursor.as_deref().copied(),
+            next_retry_time: self.next_retry_time,
         };
 
         if let Some(batcher) = self.request_batcher.take() {
@@ -1465,6 +1489,9 @@ impl ChunkFetcher<'_> {
 pub struct ChunkFetchResult {
     pub(super) new_in_transit_chunks: Vec<ChunkId>,
     pub(super) time_cursor: Option<TimelinePoint>,
+
+    /// The earliest retry time of the failed chunks that this fetch did not request again.
+    pub next_retry_time: Option<Instant>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -1601,7 +1628,7 @@ mod tests {
     use re_log_types::{StoreId, StoreKind, TimePoint};
 
     use crate::ChunkPromise;
-    use crate::rrd_manifest_index::RrdManifestIndex;
+    use crate::rrd_manifest_index::{FIRST_RETRY_DELAY, RrdManifestIndex};
 
     use super::*;
 
@@ -1662,7 +1689,10 @@ mod tests {
     ///
     /// Returns the callback together with the shared buffer it writes into, so the
     /// caller can assert exactly which chunks were requested after running the fetch.
-    fn recording_load_fn() -> (
+    /// Each request resolves right away to `fetch_result`, and a successful request has no chunks.
+    fn recording_load_fn(
+        fetch_result: Result<(), ()>,
+    ) -> (
         impl Fn(RecordBatch) -> ChunkPromise,
         Arc<re_mutex::Mutex<Vec<ChunkId>>>,
     ) {
@@ -1670,7 +1700,7 @@ mod tests {
         let out = Arc::clone(&requested);
         let load = move |rb: RecordBatch| {
             out.lock().extend(chunk_ids_in_batch(&rb));
-            poll_promise::Promise::from_ready(Ok(vec![]))
+            poll_promise::Promise::from_ready(fetch_result.map(|()| vec![]))
         };
         (load, requested)
     }
@@ -1686,7 +1716,7 @@ mod tests {
 
     /// Finishes `fetchers` in order and returns the chunk ids they requested.
     fn finish_and_take_requested<const N: usize>(fetchers: [ChunkFetcher<'_>; N]) -> Vec<ChunkId> {
-        let (load, requested) = recording_load_fn();
+        let (load, requested) = recording_load_fn(Ok(()));
         for fetcher in fetchers {
             let _result = fetcher.finish(&load).unwrap();
         }
@@ -1699,21 +1729,25 @@ mod tests {
         state: PrioritizationState,
     }
 
-    /// Run one full prioritizer pass and collect what happened: which chunks got asked
+    /// Run one full prioritizer pass at `now` and collect what happened: which chunks got asked
     /// for, the end-of-fetch prioritization state, and the resulting [`ChunkFetchResult`].
+    ///
+    /// Every request resolves right away to `fetch_result`.
     fn run_fetch(
         manifest_index: &mut RrdManifestIndex,
         store: &ChunkStore,
         budget: &mut RemainingByteBudget,
         stage: FetchStage,
+        now: Instant,
+        fetch_result: Result<(), ()>,
     ) -> FetchOutcome {
         let options = ChunkPrefetchOptions::default();
         let mut fetcher = manifest_index
-            .prepare_chunk_fetcher(store, &options, None, budget)
+            .prepare_chunk_fetcher(store, &options, None, now, budget)
             .expect("should create fetcher");
         fetcher.fetch(budget, stage).unwrap();
         let state = fetcher.state;
-        let (load, requested) = recording_load_fn();
+        let (load, requested) = recording_load_fn(fetch_result);
         let result = fetcher.finish(&load).unwrap();
         let requested = std::mem::take(&mut *requested.lock());
         FetchOutcome {
@@ -1754,6 +1788,8 @@ mod tests {
             &store,
             &mut budget,
             FetchStage::Everything,
+            Instant::now(),
+            Ok(()),
         );
 
         assert!(
@@ -1811,6 +1847,8 @@ mod tests {
             &store,
             &mut budget,
             FetchStage::Required,
+            Instant::now(),
+            Ok(()),
         );
         assert!(
             required.requested.is_empty(),
@@ -1822,6 +1860,8 @@ mod tests {
             &store,
             &mut budget,
             FetchStage::Indicated,
+            Instant::now(),
+            Ok(()),
         );
         assert_eq!(
             indicated.requested,
@@ -1841,6 +1881,8 @@ mod tests {
             &store,
             &mut budget,
             FetchStage::Everything,
+            Instant::now(),
+            Ok(()),
         );
 
         let requested: HashSet<ChunkId> = everything.requested.iter().copied().collect();
@@ -1886,6 +1928,8 @@ mod tests {
             &store,
             &mut budget,
             FetchStage::Everything,
+            Instant::now(),
+            Ok(()),
         );
 
         assert!(
@@ -1931,7 +1975,7 @@ mod tests {
             max_fetch_stage: FetchStage::Similar(None),
             ..Default::default()
         };
-        let (load, requested) = recording_load_fn();
+        let (load, requested) = recording_load_fn(Ok(()));
 
         // Room for a single chunk on the wire.
         store.report_missing_virtual_chunk_id(chunks[0].id());
@@ -1940,6 +1984,7 @@ mod tests {
                 &store,
                 &options,
                 Some(time_cursor),
+                Instant::now(),
                 &mut RemainingByteBudget::new(u64::MAX, 1),
                 &load,
             )
@@ -1954,6 +1999,7 @@ mod tests {
                 &store,
                 &options,
                 Some(time_cursor),
+                Instant::now(),
                 &mut RemainingByteBudget::new(u64::MAX, 0),
                 &load,
             )
@@ -1976,7 +2022,7 @@ mod tests {
             manifest_index
                 .root_chunk_info(&chunks[0].id())
                 .map(|info| info.state),
-            Some(LoadState::InTransit),
+            Some(LoadState::InTransit { failed_fetches: 0 }),
             "the chunk in transit should not be canceled"
         );
     }
@@ -2000,7 +2046,7 @@ mod tests {
             max_fetch_stage: FetchStage::Everything,
             ..Default::default()
         };
-        let (load, requested) = recording_load_fn();
+        let (load, requested) = recording_load_fn(Ok(()));
 
         // Room for a single chunk on the wire.
         store.report_missing_virtual_chunk_id(chunks[0].id());
@@ -2009,6 +2055,7 @@ mod tests {
                 &store,
                 &options,
                 Some(time_cursor),
+                Instant::now(),
                 &mut RemainingByteBudget::new(u64::MAX, 1),
                 &load,
             )
@@ -2022,6 +2069,7 @@ mod tests {
                 &store,
                 &options,
                 Some(time_cursor),
+                Instant::now(),
                 &mut RemainingByteBudget::new(u64::MAX, 0),
                 &load,
             )
@@ -2076,10 +2124,10 @@ mod tests {
         let options = ChunkPrefetchOptions::default();
 
         let mut missing = missing_index
-            .prepare_chunk_fetcher(&missing_store, &options, None, &mut budget)
+            .prepare_chunk_fetcher(&missing_store, &options, None, Instant::now(), &mut budget)
             .unwrap();
         let mut loaded = loaded_index
-            .prepare_chunk_fetcher(&loaded_store, &options, None, &mut budget)
+            .prepare_chunk_fetcher(&loaded_store, &options, None, Instant::now(), &mut budget)
             .unwrap();
 
         ChunkFetcher::fetch_for_recordings(
@@ -2120,10 +2168,10 @@ mod tests {
         let options = ChunkPrefetchOptions::default();
 
         let mut first = first_index
-            .prepare_chunk_fetcher(&first_store, &options, None, &mut budget)
+            .prepare_chunk_fetcher(&first_store, &options, None, Instant::now(), &mut budget)
             .unwrap();
         let mut second = second_index
-            .prepare_chunk_fetcher(&second_store, &options, None, &mut budget)
+            .prepare_chunk_fetcher(&second_store, &options, None, Instant::now(), &mut budget)
             .unwrap();
 
         ChunkFetcher::fetch_for_recordings(
@@ -2173,10 +2221,10 @@ mod tests {
         let options = ChunkPrefetchOptions::default();
 
         let mut active = active_index
-            .prepare_chunk_fetcher(&active_store, &options, None, &mut budget)
+            .prepare_chunk_fetcher(&active_store, &options, None, Instant::now(), &mut budget)
             .unwrap();
         let mut preview = preview_index
-            .prepare_chunk_fetcher(&preview_store, &options, None, &mut budget)
+            .prepare_chunk_fetcher(&preview_store, &options, None, Instant::now(), &mut budget)
             .unwrap();
 
         ChunkFetcher::fetch_for_recordings(
@@ -2214,6 +2262,8 @@ mod tests {
             &store,
             &mut budget,
             FetchStage::Everything,
+            Instant::now(),
+            Ok(()),
         );
 
         assert!(
@@ -2253,7 +2303,13 @@ mod tests {
         let options = ChunkPrefetchOptions::default();
         let mut budget = RemainingByteBudget::new(u64::MAX, u64::MAX);
         let mut fetcher = manifest_index
-            .prepare_chunk_fetcher(&store, &options, Some(time_cursor), &mut budget)
+            .prepare_chunk_fetcher(
+                &store,
+                &options,
+                Some(time_cursor),
+                Instant::now(),
+                &mut budget,
+            )
             .expect("should create fetcher");
 
         fetcher
@@ -2262,7 +2318,7 @@ mod tests {
                 FetchStage::Similar(Some(Duration::from_secs(3))),
             )
             .unwrap();
-        let (load, requested) = recording_load_fn();
+        let (load, requested) = recording_load_fn(Ok(()));
         let _result = fetcher.finish(&load).unwrap();
         let requested: HashSet<ChunkId> = requested.lock().iter().copied().collect();
 
@@ -2293,13 +2349,19 @@ mod tests {
         let options = ChunkPrefetchOptions::default();
         let mut budget = RemainingByteBudget::new(u64::MAX, u64::MAX);
         let mut fetcher = manifest_index
-            .prepare_chunk_fetcher(&store, &options, Some(time_cursor), &mut budget)
+            .prepare_chunk_fetcher(
+                &store,
+                &options,
+                Some(time_cursor),
+                Instant::now(),
+                &mut budget,
+            )
             .expect("should create fetcher");
 
         fetcher
             .fetch(&mut budget, FetchStage::Similar(None))
             .unwrap();
-        let (load, requested) = recording_load_fn();
+        let (load, requested) = recording_load_fn(Ok(()));
         let _result = fetcher.finish(&load).unwrap();
         let requested: HashSet<ChunkId> = requested.lock().iter().copied().collect();
 
@@ -2340,7 +2402,13 @@ mod tests {
         let options = ChunkPrefetchOptions::default();
         let mut budget = RemainingByteBudget::new(u64::MAX, u64::MAX);
         let mut fetcher = manifest_index
-            .prepare_chunk_fetcher(&store, &options, Some(time_cursor), &mut budget)
+            .prepare_chunk_fetcher(
+                &store,
+                &options,
+                Some(time_cursor),
+                Instant::now(),
+                &mut budget,
+            )
             .expect("should create fetcher");
 
         // Cap picked so the wrap-around chunk fits but chunks outside the loop
@@ -2351,7 +2419,7 @@ mod tests {
                 FetchStage::Similar(Some(Duration::from_secs(3))),
             )
             .unwrap();
-        let (load, requested) = recording_load_fn();
+        let (load, requested) = recording_load_fn(Ok(()));
         let _result = fetcher.finish(&load).unwrap();
         let requested: HashSet<ChunkId> = requested.lock().iter().copied().collect();
 
@@ -2362,6 +2430,129 @@ mod tests {
             chunks[..5].iter().map(|c| c.id()).collect();
         assert!(inside_loop_and_required.is_subset(&requested));
         assert!(!requested.contains(&chunks[5].id()));
+    }
+
+    struct FetchEverythingOutcome {
+        requested: Vec<ChunkId>,
+        next_retry_time: Option<Instant>,
+    }
+
+    /// Fetches everything at `now` with an unlimited budget, and marks the requested
+    /// chunks as in transit.
+    ///
+    /// Every request resolves right away to `fetch_result`, and is received before returning.
+    fn fetch_everything_at(
+        manifest_index: &mut RrdManifestIndex,
+        store: &ChunkStore,
+        now: Instant,
+        fetch_result: Result<(), ()>,
+    ) -> FetchEverythingOutcome {
+        let mut budget = RemainingByteBudget::new(u64::MAX, u64::MAX);
+        let outcome = run_fetch(
+            manifest_index,
+            store,
+            &mut budget,
+            FetchStage::Everything,
+            now,
+            fetch_result,
+        );
+        let next_retry_time = outcome.result.next_retry_time;
+        manifest_index.handle_fetch_result(outcome.result);
+        assert!(
+            manifest_index
+                .receive_finished_requests(0.0, now)
+                .is_empty()
+        );
+
+        FetchEverythingOutcome {
+            requested: outcome.requested,
+            next_retry_time,
+        }
+    }
+
+    fn load_state(manifest_index: &RrdManifestIndex, chunk_id: ChunkId) -> LoadState {
+        manifest_index.root_chunks[&chunk_id].state
+    }
+
+    /// The retry time of a chunk whose last fetch failed.
+    fn retry_time(manifest_index: &RrdManifestIndex, chunk_id: ChunkId) -> Instant {
+        match load_state(manifest_index, chunk_id) {
+            LoadState::Failed { retry_time, .. } => retry_time,
+            state => panic!("Expected a failed chunk, got {state:?}"),
+        }
+    }
+
+    /// A fetch fails. A fetch before the retry time does not request the chunk and gives the
+    /// retry time. A fetch at the retry time requests the chunk again.
+    #[test]
+    fn failed_fetch_is_requested_again_at_retry_time() {
+        let chunk = build_temporal_chunk("/e", Timeline::new_sequence("frame"), 100);
+        let (store, mut manifest_index) = setup_test_recording(std::slice::from_ref(&chunk));
+
+        let failed_time = Instant::now();
+        let failed = fetch_everything_at(&mut manifest_index, &store, failed_time, Err(()));
+        assert_eq!(failed.requested, vec![chunk.id()]);
+
+        let retry_time = retry_time(&manifest_index, chunk.id());
+        assert!(failed_time < retry_time);
+
+        let before_retry = failed_time + (retry_time - failed_time) / 2;
+        let early = fetch_everything_at(&mut manifest_index, &store, before_retry, Ok(()));
+        assert!(early.requested.is_empty());
+        assert_eq!(early.next_retry_time, Some(retry_time));
+
+        let retry = fetch_everything_at(&mut manifest_index, &store, retry_time, Ok(()));
+        assert_eq!(retry.requested, vec![chunk.id()]);
+        assert_eq!(retry.next_retry_time, None);
+    }
+
+    /// A fetch fails, and the chunk gets loaded some other way before its retry time.
+    /// A fetch at the retry time then does not request the chunk.
+    #[test]
+    fn loaded_chunk_is_not_requested_again_at_retry_time() {
+        let chunk = build_temporal_chunk("/e", Timeline::new_sequence("frame"), 100);
+        let (mut store, mut manifest_index) = setup_test_recording(std::slice::from_ref(&chunk));
+
+        fetch_everything_at(&mut manifest_index, &store, Instant::now(), Err(()));
+        let retry_time = retry_time(&manifest_index, chunk.id());
+
+        let events = store.insert_chunk(&chunk).unwrap();
+        manifest_index.on_events(&store, &events);
+        assert_eq!(
+            load_state(&manifest_index, chunk.id()),
+            LoadState::FullyLoaded
+        );
+
+        let retry = fetch_everything_at(&mut manifest_index, &store, retry_time, Ok(()));
+        assert!(retry.requested.is_empty());
+        assert_eq!(retry.next_retry_time, None);
+    }
+
+    /// A chunk fails to fetch twice in a row, then gets loaded and garbage collected.
+    /// The next failed fetch of the chunk waits the first retry delay again.
+    #[test]
+    fn loaded_chunk_starts_over_at_the_first_retry_delay() {
+        let chunk = build_temporal_chunk("/e", Timeline::new_sequence("frame"), 100);
+        let (mut store, mut manifest_index) = setup_test_recording(std::slice::from_ref(&chunk));
+
+        fetch_everything_at(&mut manifest_index, &store, Instant::now(), Err(()));
+        let first_retry_time = retry_time(&manifest_index, chunk.id());
+        fetch_everything_at(&mut manifest_index, &store, first_retry_time, Err(()));
+        let second_retry_time = retry_time(&manifest_index, chunk.id());
+        assert!(FIRST_RETRY_DELAY < second_retry_time - first_retry_time);
+
+        let events = store.insert_chunk(&chunk).unwrap();
+        manifest_index.on_events(&store, &events);
+        let (events, _) = store.gc(&re_chunk_store::GarbageCollectionOptions::gc_everything());
+        manifest_index.on_events(&store, &events);
+        assert_eq!(load_state(&manifest_index, chunk.id()), LoadState::Unloaded);
+
+        let failed_time = second_retry_time + Duration::from_secs(100);
+        fetch_everything_at(&mut manifest_index, &store, failed_time, Err(()));
+        assert_eq!(
+            retry_time(&manifest_index, chunk.id()),
+            failed_time + FIRST_RETRY_DELAY
+        );
     }
 
     /// An active recording misses a required chunk that uses up the on-wire budget. In a stage
@@ -2389,7 +2580,7 @@ mod tests {
 
         let options = ChunkPrefetchOptions::default();
         let time_cursor = time_cursor_at_zero(tl);
-        let (load, requested) = recording_load_fn();
+        let (load, requested) = recording_load_fn(Ok(()));
 
         // Room for a single chunk on the wire.
         active_store.report_missing_virtual_chunk_id(in_transit_chunk.id());
@@ -2398,6 +2589,7 @@ mod tests {
                 &active_store,
                 &options,
                 Some(time_cursor),
+                Instant::now(),
                 &mut RemainingByteBudget::new(u64::MAX, 1),
                 &load,
             )
@@ -2443,10 +2635,16 @@ mod tests {
         let mut budget = RemainingByteBudget::new(missing_chunk_bytes + preview_bytes + 1, 1);
 
         let mut active = active_index
-            .prepare_chunk_fetcher(&active_store, &options, Some(time_cursor), &mut budget)
+            .prepare_chunk_fetcher(
+                &active_store,
+                &options,
+                Some(time_cursor),
+                Instant::now(),
+                &mut budget,
+            )
             .unwrap();
         let mut preview = preview_index
-            .prepare_chunk_fetcher(&preview_store, &options, None, &mut budget)
+            .prepare_chunk_fetcher(&preview_store, &options, None, Instant::now(), &mut budget)
             .unwrap();
 
         ChunkFetcher::fetch_for_recordings(
