@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
 """
-Run the Python unit tests against a built `rerun-sdk` wheel with the oldest supported numpy.
+Run the Python unit tests against a built `rerun-sdk` wheel with the oldest supported numpy and an old psutil.
 
 The wheel goes into a fresh venv with only its core dependencies and the `numpy1` extra, so this covers what
 `pip install 'rerun-sdk[numpy1]'` gives a numpy 1 user.
@@ -33,6 +33,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # Must match the lower bound of `numpy` in `rerun_py/pyproject.toml`.
 NUMPY_VERSION = "1.26.4"
+
+# The psutil that Ubuntu 24.04 ships. Keep its major.minor equal to the lower bound of `psutil` in
+# `rerun_py/pyproject.toml`, so that this check catches uses of newer psutil APIs.
+PSUTIL_VERSION = "5.9.8"
 
 # Ubuntu 24.04, and therefore ROS 2 Jazzy and Kilted, ships this Python with `NUMPY_VERSION`.
 PYTHON_VERSION = "3.12"
@@ -90,9 +94,11 @@ def main() -> None:
             "cpu",
             f"rerun-sdk[numpy1] @ {path_to_file_url(wheel)}",
             f"numpy=={NUMPY_VERSION}",
+            f"psutil=={PSUTIL_VERSION}",
             *test_dependencies(),
         ])
         run([str(python), "-c", f"import numpy; assert numpy.__version__ == '{NUMPY_VERSION}', numpy.__version__"])
+        run([str(python), "-c", f"import psutil; assert psutil.__version__ == '{PSUTIL_VERSION}', psutil.__version__"])
         run(
             [str(python), "-m", "pytest", "-vv", "rerun_py/tests/unit"],
             # Some tests run the `rerun` CLI that the wheel installs into the venv.

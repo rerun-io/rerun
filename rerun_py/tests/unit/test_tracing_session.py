@@ -75,8 +75,11 @@ def test_logs_metrics_at_scope_exit(monkeypatch: pytest.MonkeyPatch) -> None:
     # Signature: (sid, elapsed_s, cpu_user_s, cpu_system_s, cpu_iowait_s, net_rx_mb)
     assert args[0] == sid
     assert isinstance(args[1], float) and args[1] >= 0.0
-    # Remaining four fields are float|None depending on psutil/platform availability.
-    for field in args[2:]:
+    # `Process.cpu_times()` works on every platform, so a `None` CPU time means a psutil call failed.
+    assert isinstance(args[2], float), f"cpu_user_s: {args[2]!r}"
+    assert isinstance(args[3], float), f"cpu_system_s: {args[3]!r}"
+    # `iowait` is Linux-only, and host network counters can be unavailable in sandboxes.
+    for field in args[4:]:
         assert field is None or isinstance(field, float)
 
 
