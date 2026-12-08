@@ -414,6 +414,9 @@ update-snapshot-tests = { depends-on = ["rs-update-snapshot-tests", "py-update-s
 # Upload image to gcloud storage.
 upload-image = "python scripts/upload_image.py"
 
+# Generate, upload and check the docs diagrams. See `scripts/docs_diagrams/README.md`.
+docs-diagrams = "python scripts/docs_diagrams"
+
 # Upload .rrd to gcloud storage.
 upload-rrd = "python scripts/upload_rrd.py"
 

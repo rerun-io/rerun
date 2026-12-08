@@ -74,10 +74,7 @@ Registering two `.rrd` files under the same segment ID to the same dataset, and 
 Pass `on_duplicate=OnDuplicateSegmentLayer.REPLACE` to `register()` to overwrite the existing layer, or `SKIP` to leave it in place.
 Additive registration can be achieved by using different layer names for different `.rrd`s registered under the same segment ID.
 
-<div class="d2-diagram">
-  <img class="d2-dark" src="https://static.rerun.io/87994b13acba8b61778eca16b947454f6d4380d9_diagram-catalog-object-model-dark.svg" alt="Diagram of a catalog dataset with segment_a and segment_b, whose base and extra layers each point to an .rrd file in an object store">
-  <img class="d2-light" src="https://static.rerun.io/139785ff1666d48a7caf4ad48a7b4226a6f37011_diagram-catalog-object-model-light.svg" alt="Diagram of a catalog dataset with segment_a and segment_b, whose base and extra layers each point to an .rrd file in an object store">
-</div>
+<img class="diagram" src="https://static.rerun.io/2dd28f2d77208125fcec239ae8207bd49972d628_diagram-catalog-object-model.svg" alt="A catalog dataset with segment_a and segment_b, whose base and extra layers each point to an .rrd file in an object store">
 
 Layers are immutable and can only be overwritten by registering a new `.rrd` file. In other words, datasets support the following mutation operations:
 - _create segment_: by registering a `.rrd` under a "new" segment ID
@@ -115,10 +112,7 @@ Use `dataset.layer(name).schema()` to fetch the union of one layer's schemas acr
 
 snippet: concepts/query-and-transform/catalog_object_model[schema]
 
-<div class="d2-diagram">
-  <img class="d2-dark" src="https://static.rerun.io/a2425d9909b1766edff1b2940d66331f8f54d512_diagram-schema-stack-dark.svg" alt="Diagram of my_dataset schema stacked on segment_a schema (base and extra layer schemas) and segment_b schema (base schema)">
-  <img class="d2-light" src="https://static.rerun.io/df137081af950d481ad5b27ae900910d286a2ca3_diagram-schema-stack-light.svg" alt="Diagram of my_dataset schema stacked on segment_a schema (base and extra layer schemas) and segment_b schema (base schema)">
-</div>
+<img class="diagram" src="https://static.rerun.io/bc1a17a0fcf2b80955c08e35b7561641540d0ca3_diagram-schema-stack.svg" alt="my_dataset schema stacked on segment_a schema (base and extra layer schemas) and segment_b schema (base schema)">
 
 Datasets maintain a minimal level of schema self-consistency.
 Registering a `.rrd` whose schema is incompatible with the current dataset schema will result in an error.

@@ -13,13 +13,7 @@ The Viewer runs these queries to draw each view, and the [dataframe API](../proc
 
 A latest-at query takes a [timeline](timelines.md) and a time, and returns, for each [component](components-and-archetypes.md) of an entity, the last value logged at or before that time.
 
-<picture>
-  <img src="https://static.rerun.io/latest-at/2720caee9646a09792cc8fd71ad50503f1cf4dcd/full.png" alt="A diagram showing an overview of a latest-at query in Rerun">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/latest-at/2720caee9646a09792cc8fd71ad50503f1cf4dcd/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/latest-at/2720caee9646a09792cc8fd71ad50503f1cf4dcd/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/latest-at/2720caee9646a09792cc8fd71ad50503f1cf4dcd/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/latest-at/2720caee9646a09792cc8fd71ad50503f1cf4dcd/1200w.png">
-</picture>
+<img class="diagram" src="https://static.rerun.io/46a8f60ebe2281b3c2992f69f21cc737c751ef19_diagram-latest-at.svg" alt="A latest-at query at time 46 returns, for each component stream, the last batch logged at or before 46">
 
 - **Each component is resolved on its own.**
   The result can combine a position logged at one time with a color logged much earlier.
@@ -35,13 +29,7 @@ This is how the Viewer draws the current state of an object that was updated pie
 
 A range query takes a timeline and a time range, and returns every value of a component logged within that range.
 
-<picture>
-  <img src="https://static.rerun.io/range/cbe71efc5afe21135568c07cc6381306a3057fde/full.png" alt="A diagram showing an overview of a range query in Rerun">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/range/cbe71efc5afe21135568c07cc6381306a3057fde/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/range/cbe71efc5afe21135568c07cc6381306a3057fde/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/range/cbe71efc5afe21135568c07cc6381306a3057fde/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/range/cbe71efc5afe21135568c07cc6381306a3057fde/1200w.png">
-</picture>
+<img class="diagram" src="https://static.rerun.io/ca37d9f95743ab2898a60b0a43ac4cfb0da741b0_diagram-range-query.svg" alt="A range query from 43 to 45 returns every batch of each component stream logged in that range">
 
 Range queries drive every visualization that shows data from more than one time at once: time series plots, or the point clouds of the last ten frames shown together.
 The range is configurable per view and per entity, see [Visible time ranges](../visualize/customize-views.md#visible-time-ranges).

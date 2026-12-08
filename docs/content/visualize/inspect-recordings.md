@@ -81,10 +81,7 @@ When a recording has no current recording blueprint yet, the Viewer takes the fi
 
 The Viewer keeps the default, so you can go back to it after you edit the current recording blueprint.
 
-<div class="d2-diagram">
-  <img class="d2-dark" src="https://static.rerun.io/fe1fcf086752f5d7cdd64b195fb3a6cb99c50737_current_default_heuristic.png" width="550px" alt="Current, default, and heuristic blueprints">
-  <img class="d2-light" src="https://static.rerun.io/current_default_heuristic_invert/f1f07f49b7e90cfeeb6a0c8bbe47004a9d7593ff/full.png" width="550px" alt="Diagram of how heuristics, user edits and a default blueprint from code or .rrd/.rbl files feed the current blueprint shown in the viewport">
-</div>
+<img class="diagram" src="https://static.rerun.io/8306c07905002be699ebe9bcd8650e92176a55a8_diagram-blueprint-sources.svg" alt="Where the current recording blueprint comes from: heuristics generated from the recording, your edits, and a default blueprint from code or an .rrd or .rbl file. Resetting goes back to the default, or to the heuristics when there is none">
 
 For live streams and directly imported recordings, the Viewer associates recording blueprints with the [application ID](../data-model/recordings.md#application-ids).
 Recordings with the same application ID can share a layout.
