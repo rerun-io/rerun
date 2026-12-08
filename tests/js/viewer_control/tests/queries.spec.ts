@@ -1,4 +1,36 @@
+import { fileURLToPath } from "node:url";
+
 import { errorCode, expect, test } from "./fixtures";
+
+test.describe("view latest-at on the rotating point cloud", () => {
+  test.beforeEach(async ({ page }) => {
+    const path = fileURLToPath(
+      new URL("../../../../examples/js/viewer_control/public/view_queries.rrd", import.meta.url),
+    );
+    await page.route("**/example.rrd", (route) => route.fulfill({ path }));
+  });
+
+  test("reads at the cursor or an explicit frame without moving the cursor", async ({ viewer }) => {
+    const points = await viewer.evaluate(async () => {
+      const { views } = await window.viewer.getState();
+      const view = window.viewer.viewContext(views[0].viewId);
+      const component = "Points3D:positions";
+      const firstPoint = async (sequence?: number) => {
+        const result = await view.latestAt(
+          "/lidar/points",
+          [component],
+          sequence === undefined ? undefined : { timeline: "frame", sequence },
+        );
+        return result.components[component]?.[0];
+      };
+      await window.viewer.setTime({ timeline: "frame", sequence: 60, playState: "paused" });
+      return [await firstPoint(), await firstPoint(0), await firstPoint()];
+    });
+    expect(points[0]).toEqual([-1, expect.closeTo(0), 0]);
+    expect(points[1]).toEqual([1, 0, 0]);
+    expect(points[2]).toEqual(points[0]);
+  });
+});
 
 test("get_recording_schema describes the entities, or only their paths", async ({ viewer }) => {
   const result = await viewer.evaluate(async () => {

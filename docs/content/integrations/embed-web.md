@@ -160,6 +160,30 @@ This API is experimental, and may change between releases.
 
 For a runnable TypeScript example that controls playback and listens to Viewer events, see [`examples/js/viewer_control`](https://github.com/rerun-io/rerun/tree/main/examples/js/viewer_control).
 
+#### Reading component values for a view
+
+`viewContext(viewId).latestAt()` reads component values as that view would: it uses the recording and fills in missing values from [view defaults](../visualize/customize-views.md#set-a-default-for-a-view).
+Pass `visualizerInstructionId` to also apply that [component mappings](../visualize/component-mappings.md) and [overrides](../visualize/customize-views.md#set-a-value-for-one-entity) for a given visualizer.
+
+The query reads at the current time cursor unless you specify a time (it does not move the cursor).
+
+```js
+const [view] = (await viewer.getState()).views;
+if (view) {
+  const result = await viewer.viewContext(view.viewId).latestAt("/points", ["Points3D:positions"], {
+    timeline: "frame",
+    sequence: 42,
+  });
+  if (!result.awaitingData) console.log(result.components["Points3D:positions"]);
+}
+```
+
+Note that the result omits missing components rather than supplying heuristic fallback values - in a future version this will also fill in all aspects of the view/visualizer's defaults.
+
+If `awaitingData` is true some data is still pending download. Query again after the data loads.
+
+The [view queries demo](https://github.com/rerun-io/rerun/blob/main/examples/js/viewer_control/src/swatches.ts) shows how to get a visualizer instruction’s UUID from the blueprint and pass it to `latestAt()`.
+
 ### Callbacks
 
 The Viewer API also allows registering callbacks for certain events.

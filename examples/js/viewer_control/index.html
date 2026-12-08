@@ -26,6 +26,22 @@
         padding: 8px;
       }
 
+      #swatches-panel {
+        padding: 8px;
+      }
+      #legend span {
+        margin-inline: 0.5em;
+      }
+      #legend i {
+        display: inline-block;
+        width: 1em;
+        height: 1em;
+        margin-right: 0.4em;
+      }
+      #controls a {
+        color: inherit;
+      }
+
       #time {
         flex: 1;
       }
@@ -51,6 +67,7 @@
   </head>
   <body>
     <div id="controls">
+      <a href="?view_queries">View queries</a>
       <button id="play" disabled>Play</button>
       <span id="timeline">No recording</span>
       <input id="time" type="range" aria-label="Time" disabled />
@@ -63,6 +80,10 @@
         />
       </a>
     </div>
+    <section id="swatches-panel" hidden>
+      <strong>/lidar/points</strong> · Point colors by view.
+      <output id="legend"></output>
+    </section>
     <div id="viewer"></div>
     <pre id="log"></pre>
     <script type="module" src="/src/main.ts"></script>

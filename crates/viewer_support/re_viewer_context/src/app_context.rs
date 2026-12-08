@@ -92,7 +92,7 @@ pub struct AppContext<'a> {
     /// that last several frames.
     pub focused_item: &'a Option<FocusTarget>,
 
-    /// Helper object to manage drag-and-drop operations.
+    /// Use only during the UI pass. Logic steps have no access to the UI's drag-and-drop manager.
     pub drag_and_drop_manager: &'a DragAndDropManager,
 
     /// Where we are getting our data from.

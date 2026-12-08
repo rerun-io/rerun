@@ -54,7 +54,6 @@ impl AppCore {
             selection_state,
             focused_item,
             app_caches,
-            #[cfg(feature = "audio")]
             audio_output,
             #[cfg(feature = "testing")]
             test_hooks,
@@ -163,10 +162,7 @@ impl AppCore {
             blueprint_undo_states: &stores.blueprint_undo_state,
             active_store_context,
             app_caches,
-            audio_output: cfg_select! {
-                feature = "audio" => Some(audio_output),
-                _ => None,
-            },
+            audio_output: audio_output.playback(),
 
             component_ui_registry,
             view_class_registry,

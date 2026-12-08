@@ -410,6 +410,12 @@ message ViewerControlRequest {
     // The FFmpeg path and the cache directory are read-only.
     SetSettingsRequest set_settings = 26;
 
+    // Read an entity's components as a view sees them at a point in time.
+    // The query resolves view defaults and starts streaming missing recording data.
+    // Specify a visualizer instruction to apply its component mappings, overrides, and annotation context.
+    // The query does not synthesize visualizer fallback values for missing components.
+    QueryViewLatestAtRequest query_view_latest_at = 27;
+
     // When adding an operation, add it to `Operation` in
     // `crates/viewer_support/re_viewer_control_tools/src/operation.rs` too.
   }
@@ -491,6 +497,9 @@ message ViewerControlResponse {
 
     // Result of `set_settings`.
     SetSettingsResponse set_settings = 26;
+
+    // Result of `query_view_latest_at`.
+    QueryViewLatestAtResponse query_view_latest_at = 27;
   }
 }
 
@@ -1773,3 +1782,59 @@ enum FeedbackSurfaceKind {
 
 // Response for `SubmitFeedback`.
 message SubmitFeedbackResponse {}
+
+// ----------------------------------------------------------------------------
+// QueryViewLatestAt
+
+// Request for `QueryViewLatestAt`.
+message QueryViewLatestAtRequest {
+  // The view whose blueprint applies, as a UUID from `views` in `GetState`.
+  string view_id = 1;
+
+  // The entity to read, e.g. `/world/points`.
+  // Without a visualizer instruction ID, the query applies view defaults even to entities outside the view.
+  // With an ID, the query returns `NOT_FOUND` unless this entity has that instruction in this view.
+  string entity_path = 2;
+
+  // The components to read, e.g. `Points3D:positions`, as `GetRecordingSchema` names them.
+  repeated string components = 3;
+
+  // The timeline to read on. If omitted, the active timeline is used.
+  optional rerun.common.v1alpha1.Timeline timeline = 4;
+
+  // The time to read at: a sequence index for sequence timelines, or nanoseconds for temporal
+  // timelines. If omitted, the time cursor's time on the timeline is used, or the latest data if
+  // the cursor has never been on it.
+  optional rerun.common.v1alpha1.TimelineTime time = 5;
+
+  // A visualizer instruction assigned to this entity in this view.
+  // Omit to read without visualizer-specific mappings, overrides, or annotation context.
+  optional Uuid visualizer_instruction_id = 6;
+}
+
+// Response for `QueryViewLatestAt`.
+message QueryViewLatestAtResponse {
+  reserved 1;
+  reserved "store_id";
+
+  // Where on which timeline the query ran.
+  TimeCursor time = 2;
+
+  // The requested components that have a value, in the order they were requested.
+  repeated QueriedComponent components = 3;
+
+  // Whether some of the data isn't loaded yet. Then components may be missing, or older than
+  // they are in the recording. The viewer starts loading it, so ask again later.
+  bool awaiting_data = 4;
+}
+
+// The value of one component, as a view sees it.
+message QueriedComponent {
+  // The component, as it was requested.
+  string component = 1;
+
+  // A JSON array with one element per instance, even for a single instance.
+  // Each element uses the component encoding from `GetBlueprint`. For example,
+  // opaque colors use `"#rrggbb"` and other colors use `"#rrggbbaa"`.
+  string json = 2;
+}

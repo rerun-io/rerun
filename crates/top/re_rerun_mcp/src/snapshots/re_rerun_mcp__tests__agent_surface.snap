@@ -2258,6 +2258,83 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun DB server (does not 
   }
 }
 
+## viewer_query_view_latest_at
+
+{
+  "name": "viewer_query_view_latest_at",
+  "description": "Read an entity's components as a view sees them at a point in time.\nThe query resolves view defaults and starts streaming missing recording data.\nSpecify a visualizer instruction to apply its component mappings, overrides, and annotation context.\nThe query does not synthesize visualizer fallback values for missing components.\n\nNeeds a connected viewer, see `viewer_connect`.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "view_id": {
+        "type": "string",
+        "description": "The view whose blueprint applies, as a UUID from `views` in `GetState`."
+      },
+      "entity_path": {
+        "type": "string",
+        "description": "The entity to read, e.g. `/world/points`.\nWithout a visualizer instruction ID, the query applies view defaults even to entities outside the view.\nWith an ID, the query returns `NOT_FOUND` unless this entity has that instruction in this view."
+      },
+      "components": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "The components to read, e.g. `Points3D:positions`, as `GetRecordingSchema` names them."
+      },
+      "timeline": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name of the timeline, e.g. `log_time`."
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "description": "The timeline to read on. If omitted, the active timeline is used."
+      },
+      "time": {
+        "type": "object",
+        "properties": {
+          "time": {
+            "type": "integer",
+            "description": "The time value. Its meaning depends on the timeline's `TimeType`."
+          }
+        },
+        "required": [
+          "time"
+        ],
+        "description": "The time to read at: a sequence index for sequence timelines, or nanoseconds for temporal\ntimelines. If omitted, the time cursor's time on the timeline is used, or the latest data if\nthe cursor has never been on it."
+      },
+      "visualizer_instruction_id": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "In the hyphenated form, e.g. `67e55044-10b1-426f-9247-bb680e5fe0c8`."
+          }
+        },
+        "required": [
+          "uuid"
+        ],
+        "description": "A visualizer instruction assigned to this entity in this view.\nOmit to read without visualizer-specific mappings, overrides, or annotation context."
+      }
+    },
+    "required": [
+      "view_id",
+      "entity_path"
+    ],
+    "description": "Request for `QueryViewLatestAt`."
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  }
+}
+
 ## viewer_run_command
 
 {
