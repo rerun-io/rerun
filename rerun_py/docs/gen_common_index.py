@@ -130,7 +130,7 @@ class Group:
 # Curated overlay: themed tables shown on the landing `index.md`. These never
 # gate coverage — the auto-generated per-package pages are the source of
 # truth. Items are dotted relative paths into the `rerun` package
-# (e.g., `init`, `archetypes.Points3D`, `experimental.send_chunk`).
+# (e.g., `init`, `archetypes.Points3D`, `chunk.RrdReader`).
 CURATED_GROUPS: Final[list[Group]] = [
     Group(
         title="Initialization functions",
