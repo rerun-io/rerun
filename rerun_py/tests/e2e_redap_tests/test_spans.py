@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
@@ -82,7 +82,7 @@ def test_reader_segment_filters(span_table: SpanTable, segments: tuple[str, str]
         (
             "time_1",
             [
-                (datetime(2026, 11, 12, 3, 4, 5, 123_457, tzinfo=UTC), 1_794_452_645_123_457_000),
+                (datetime(2026, 11, 12, 3, 4, 5, 123_457, tzinfo=timezone.utc), 1_794_452_645_123_457_000),
                 (np.datetime64(2**63 - 1, "ns"), 2**63 - 1),
             ],
         ),

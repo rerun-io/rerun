@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from abc import ABC
 from collections.abc import Sequence
-from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Generic, Literal, TypeAlias, TypeVar, overload
 from uuid import uuid4
 
@@ -10,6 +9,7 @@ import pyarrow as pa
 from pyarrow import RecordBatchReader
 from typing_extensions import deprecated
 
+from rerun._python_compatibility import StrEnum
 from rerun._tracing import with_tracing
 from rerun_bindings import (
     ASSET_MODE_COMPONENT,

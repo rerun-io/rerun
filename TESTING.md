@@ -118,7 +118,9 @@ pixi run py-test
 
 Creating or updating snapshots is done by adding `--snapshot-update` to the pytest command.
 
-`pixi run py-test-numpy1 --dir <wheel directory>` runs the unit tests against a built wheel with the oldest supported NumPy and the psutil that Ubuntu 24.04 ships, in a fresh venv with only the core dependencies and the `numpy1` extra.
+`pixi run py-test-wheel-extra --dir <wheel directory> --extra numpy1` runs the unit tests against a built wheel with the oldest supported NumPy and the psutil that Ubuntu 24.04 ships, in a fresh venv with only the core dependencies and the `numpy1` extra.
+With `--extra catalog`, it installs the `catalog` extra instead, and also runs the catalog tests.
+Add `--python 3.10` to also use the oldest supported Python.
 
 
 ## Redap tests

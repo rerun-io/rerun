@@ -5,13 +5,14 @@ from __future__ import annotations
 import json
 from datetime import datetime, timedelta
 from hashlib import sha256
-from typing import TYPE_CHECKING, Any, Literal, TypeGuard, assert_never, overload
+from typing import TYPE_CHECKING, Any, Literal, TypeGuard, overload
 from uuid import uuid4
 
 import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
+from typing_extensions import assert_never
 
 from rerun._tracing import tracing_scope
 from rerun.catalog import TimelineKind

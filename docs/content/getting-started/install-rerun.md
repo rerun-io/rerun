@@ -21,9 +21,10 @@ Conda always comes with support for all features but if using pip you may need t
 
 ### Requirements
 
--   Python 3.11 or newer.
+-   Python 3.10 or newer.
 -   NumPy 1.26 or newer for the logging and chunk processing APIs.
     With NumPy 1, for example on ROS 2 Jazzy, run `pip install 'rerun-sdk[numpy1]'`, which also picks a pyarrow that works with NumPy 1.
+    Ubuntu 22.04 and ROS 2 Humble ship NumPy 1.21, so there run `pip install 'rerun-sdk[numpy1]' 'numpy<2'` to get the newest NumPy 1 instead of NumPy 2.
     The catalog and dataloader APIs require NumPy 2 or newer, so the `catalog`, `dataloader` and `all` extras that install them do too.
 -   One of the platforms that we publish wheels for on PyPI:
     -   Linux on x86_64 or aarch64, with glibc 2.28 or newer (the wheels are `manylinux_2_28`).
@@ -174,7 +175,7 @@ ERROR: No matching distribution found for rerun-sdk
 Then `pip` could not find a wheel for your Python version and platform.
 Check these, in order:
 
-1. Your Python version: `rerun-sdk` needs Python 3.11 or newer.
+1. Your Python version: `rerun-sdk` needs Python 3.10 or newer.
    Check with `python --version`.
 2. Your platform: there are wheels for Linux (x86_64 and aarch64, glibc 2.28 or newer), Windows (x86_64), and macOS on Apple silicon.
    There are no wheels for Intel Macs, or for Linux distributions with an older glibc, such as Ubuntu 18.04.

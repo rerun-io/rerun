@@ -78,7 +78,7 @@ The decoder turns that column into a training value:
 
 - `NumericDecoder()` for scalar and list-of-scalar columns
 - `ImageDecoder()` for encoded image blobs (JPEG/PNG)
-- `VideoFrameDecoder(codec=…)` for compressed video (`h264`/`h265`/`av1`), decoded with PyAV, or with [TorchCodec](https://meta-pytorch.org/torchcodec/) if you pass `backend="torchcodec"` (add `device="cuda"` to decode on the GPU)
+- `VideoFrameDecoder(codec=…)` for compressed video (`h264`/`h265`/`av1`), decoded with PyAV, or with [TorchCodec](https://meta-pytorch.org/torchcodec/) if you pass `backend="torchcodec"` (needs Python 3.11 or newer; add `device="cuda"` to decode on the GPU)
 
 The dict keys (`"state"`, `"action"`, …) in `fields` become the keys of each sample dict that the dataset yields.
 For timestamp or duration timelines, pass `timeline_sampling=FixedRateSampling(rate_hz=…)` to define the sampling grid.

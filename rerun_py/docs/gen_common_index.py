@@ -561,6 +561,7 @@ of Python, you can use the table below to make sure you choose the proper Rerun 
 
 | **Rerun Version** | **Release Date** | **Supported Python Version** |
 |-------------------|------------------|------------------------------|
+| 0.46              | Unreleased       | 3.10+                        |
 | 0.45              | Dec.  3, 2026    | 3.11+                        |
 | 0.44              | Nov. 25, 2026    | 3.11+                        |
 | 0.43              | Nov. 11, 2026    | 3.11+                        |

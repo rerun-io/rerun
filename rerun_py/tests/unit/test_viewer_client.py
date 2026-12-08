@@ -4,7 +4,7 @@ import base64
 import json
 import os
 import subprocess
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from typing import Any
 from unittest.mock import Mock, call
 from uuid import UUID
@@ -176,7 +176,7 @@ def test_set_time_uses_active_timeline_when_omitted(monkeypatch: pytest.MonkeyPa
 def test_set_time_converts_temporal_values(monkeypatch: pytest.MonkeyPatch) -> None:
     viewer, requests = _controlling_viewer(monkeypatch, {})
     viewer.set_time("elapsed", duration=1.5, play_state="playing")
-    viewer.set_time("capture_time", timestamp=datetime(1970, 1, 1, tzinfo=UTC))
+    viewer.set_time("capture_time", timestamp=datetime(1970, 1, 1, tzinfo=timezone.utc))
     viewer.set_time("elapsed", duration=np.timedelta64(2, "s"))
 
     assert requests == [

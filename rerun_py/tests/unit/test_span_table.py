@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from typing import Any, Literal
 from unittest.mock import Mock
@@ -161,7 +161,7 @@ def test_reader_joins_recording_properties() -> None:
         (_DURATION, np.timedelta64(3, "s"), np.timedelta64(3_000_000_001, "ns"), [3_000_000_000, 3_000_000_001]),
         (
             _TIMESTAMP,
-            datetime(2026, 11, 12, 3, 4, 5, 123_457, tzinfo=UTC),
+            datetime(2026, 11, 12, 3, 4, 5, 123_457, tzinfo=timezone.utc),
             datetime(2026, 11, 12, 5, 4, 5, 123_457, tzinfo=timezone(timedelta(hours=2))),
             [1_794_452_645_123_457_000, 1_794_452_645_123_457_000],
         ),
@@ -210,7 +210,7 @@ def test_append_rejects_invalid_spans(
     if datatype == _SEQUENCE:
         values = {"segment_id": "episode_a", "start": 0, "end": 7}
     else:
-        epoch = datetime(2026, 1, 1, tzinfo=UTC) if datatype == _TIMESTAMP else timedelta(0)
+        epoch = datetime(2026, 1, 1, tzinfo=timezone.utc) if datatype == _TIMESTAMP else timedelta(0)
         values = {"segment_id": "episode_a", "start": epoch, "end": epoch + timedelta(seconds=7)}
 
     with pytest.raises(error, match=message):

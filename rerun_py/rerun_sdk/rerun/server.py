@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from os import PathLike, fspath
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, Self, overload
+from typing import TYPE_CHECKING, Literal, overload
+
+from typing_extensions import Self
 
 from rerun_bindings import _ServerInternal
 

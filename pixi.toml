@@ -554,10 +554,11 @@ py-build-perf-release = { cmd = "uv run maturin develop --uv --release --manifes
 
 py-test = { cmd = "uvpy -m pytest -vv rerun_py/tests", depends-on = ["py-build"] }
 py-test-no-build = { cmd = "uvpy -m pytest -vv rerun_py/tests" }
-# Tests a built wheel with the oldest supported numpy. Pass the wheel directory with `--dir`.
+# Tests a built wheel with one extra (`--extra numpy1` or `--extra catalog`). Pass the wheel directory with `--dir`,
+# and optionally `--python`.
 # Runs under pixi's Python, not `uvpy`: the script only orchestrates, and installs the wheel into its own fresh
-# Python 3.12 venv so the workspace's numpy 2 environment can't leak in.
-py-test-numpy1 = { cmd = "python scripts/ci/test_numpy1.py" }
+# venv (Python 3.12 by default) so the workspace's environment can't leak in.
+py-test-wheel-extra = { cmd = "python scripts/ci/test_wheel_extra.py" }
 py-test-notebook = { cmd = "uvpy -m pytest -vv rerun_notebook/tests", depends-on = [
   "py-build-notebook-fast",
 ] }
@@ -737,7 +738,7 @@ wasm-pack = "0.15.*"
 urllib3 = ">=2.8" # Pinned only to hold a security floor.
 gh = ">=2.79.0,<3"
 nodejs = ">=22.0" # rerun_notebook needs nodejs to build the wheel
-packaging = ">=26.3,<27" # For `publish_wheels.py`
+packaging = ">=26.3,<27" # For `publish_wheels.py` and `test_wheel_extra.py`
 pip = ">=26.2.2"
 wheel = ">=0.38,<0.39"
 

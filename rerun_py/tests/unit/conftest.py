@@ -1,7 +1,7 @@
 """
 Skips tests that need packages from the `catalog` or `dataloader` extras when those packages are missing.
 
-Only active when `RERUN_TEST_CORE_DEPS_ONLY=1`, which `scripts/ci/test_numpy1.py` sets.
+Only active when `RERUN_TEST_SKIP_MISSING_EXTRAS=1`, which `scripts/ci/test_wheel_extra.py` sets.
 Everywhere else a missing extra must fail loudly instead of shrinking the test suite.
 """
 
@@ -44,6 +44,6 @@ class _SkipOnMissingExtra:
         return None
 
 
-if os.environ.get("RERUN_TEST_CORE_DEPS_ONLY") == "1":
+if os.environ.get("RERUN_TEST_SKIP_MISSING_EXTRAS") == "1":
     missing = {package for package in EXTRAS_ONLY_PACKAGES if PathFinder.find_spec(package) is None}
     sys.meta_path.insert(0, _SkipOnMissingExtra(missing))

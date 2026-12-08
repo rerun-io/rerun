@@ -2,7 +2,7 @@
 `_wait_for_processes` against real processes and the real psutil.
 
 The `Viewer.quit()` tests in `test_viewer_client.py` mock psutil, and that module needs the `catalog` extra, so
-only this test runs the psutil calls in the `py-test-numpy1` check, which pins an old psutil.
+only this test runs the psutil calls in `py-test-wheel-extra --extra numpy1`, which pins an old psutil.
 """
 
 from __future__ import annotations

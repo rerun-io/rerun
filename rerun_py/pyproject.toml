@@ -16,10 +16,10 @@ classifiers = [
 dependencies = [
   # Must match list in `.github/workflows/reusable_test_wheels.yml`
   "attrs>=23.1.0",
-  "numpy>=1.26", # 1.26 is what Ubuntu 24.04 ships, which ROS 2 Jazzy and Kilted build on. CI tests it with `py-test-numpy1`.
+  "numpy>=1.26", # 1.26 is what Ubuntu 24.04 ships, which ROS 2 Jazzy and Kilted build on. CI tests it with `py-test-wheel-extra`.
   "pillow>=8.0.0", # Used for JPEG encoding. 8.0.0 added the `format` arguments to `Image.open`
   # Used by `tracing_session()` and `Viewer.quit()`.
-  # 5.9 is what Ubuntu 24.04 ships and Isaac Sim pins. CI tests it with `py-test-numpy1`.
+  # 5.9 is what Ubuntu 24.04 ships and Isaac Sim pins. CI tests it with `py-test-wheel-extra`.
   "psutil>=5.9",
   "pyarrow>=18.0.0",
   "typing_extensions>=4.5",
@@ -28,7 +28,7 @@ description = "The Rerun Logging SDK"
 readme = "README.md"
 keywords = ["computer-vision", "logging", "rerun"]
 name = "rerun-sdk"
-requires-python = ">=3.11"
+requires-python = ">=3.10"
 dynamic = ["version"]
 license = "MIT OR Apache-2.0"
 license-files = ["LICENSE-APACHE", "LICENSE-MIT"]
@@ -46,10 +46,11 @@ tests = [
   "polars==2.2.0",
   "pytest==9.2.0",
   "semver>=3.0,<3.3",
-  "syrupy==7.0.3",
+  "syrupy==6.1.1; python_version < '3.11'", # syrupy 7 needs Python 3.11
+  "syrupy==7.0.3; python_version >= '3.11'",
   "tomli==2.5.0",
   "torch>=2.11",
-  "torchcodec>=1.0", # For `VideoFrameDecoder(backend="torchcodec")`
+  "torchcodec>=1.0; python_version >= '3.11'", # For `VideoFrameDecoder(backend="torchcodec")`; TorchCodec 1.0 needs Python 3.11
   "torchvision", # Imported at top of `rerun.experimental.dataloader.decoders`, so needed to import the dataloader module at all
   "datafusion==54.0.0",
 ]

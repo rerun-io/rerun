@@ -437,7 +437,7 @@ allow-star-arg-any = true
 
 [tool.mypy]
 # Force mypy to check against the stdlib of our minimum supported Python, even if pixi runs a newer one.
-python_version = "3.11"
+python_version = "3.10"
 # Examples and docs are managed independently of the SDK.
 # in ini file adjacent to this.
 files = [
