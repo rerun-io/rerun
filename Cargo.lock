@@ -9864,6 +9864,7 @@ dependencies = [
  "re_renderer",
  "re_sdk_types",
  "re_sorbet",
+ "re_test_context",
  "re_tracing",
  "re_types_core",
  "re_ui",
