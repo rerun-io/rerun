@@ -60,8 +60,8 @@ pub use visualizability_constraints::{
     BufferAndFormatConstraint, SingleRequiredComponentConstraint, VisualizabilityConstraints,
 };
 pub use visualizer_system::{
-    VisualizerCollection, VisualizerExecutionOutput, VisualizerInstructionReport,
-    VisualizerQueryInfo, VisualizerReportContext, VisualizerSystem,
+    ComponentCastRule, VisualizerCollection, VisualizerExecutionOutput,
+    VisualizerInstructionReport, VisualizerQueryInfo, VisualizerReportContext, VisualizerSystem,
 };
 
 // ---------------------------------------------------------------------------

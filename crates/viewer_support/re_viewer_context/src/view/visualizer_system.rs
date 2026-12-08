@@ -2,6 +2,7 @@ use std::any::TypeId;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 
+use arrow::datatypes::DataType;
 use parking_lot::Mutex;
 use re_chunk_store::MissingChunkReporter;
 use vec1::Vec1;
@@ -15,6 +16,26 @@ use crate::{
     ViewContext, ViewContextCollection, ViewQuery, ViewSystemExecutionError, ViewSystemIdentifier,
     ViewerDiagnostic, ViewerReportSeverity, VisualizabilityConstraints,
 };
+
+/// Selects a cast destination after the component selector or source combination.
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
+pub enum ComponentCastRule {
+    /// Cast every source to this datatype.
+    Fixed(&'static DataType),
+
+    /// Cast listed source datatypes and leave all other datatypes unchanged.
+    BySource(&'static BTreeMap<DataType, DataType>),
+}
+
+impl ComponentCastRule {
+    /// Returns `None` when the source should pass through unchanged.
+    pub fn datatype_for(self, source: &DataType) -> Option<&'static DataType> {
+        match self {
+            Self::Fixed(target) => Some(target),
+            Self::BySource(targets) => targets.get(source),
+        }
+    }
+}
 
 #[derive(Debug, Clone, Default)]
 pub struct SortedComponentSet(linked_hash_map::LinkedHashMap<ComponentDescriptor, ()>);
@@ -62,6 +83,9 @@ pub struct VisualizerQueryInfo {
     /// We use this to determine which components should be shown in the UI.
     pub queried: SortedComponentSet,
 
+    /// Cast overrides keyed by target component. Without a rule, remappings use the registered datatype.
+    pub component_cast_rules: nohash_hasher::IntMap<ComponentIdentifier, ComponentCastRule>,
+
     /// Optional annotation-context processing applied to blueprint-resolved query results.
     pub annotation_context: Option<AnnotationContextQuery>,
 }
@@ -83,6 +107,7 @@ impl VisualizerQueryInfo {
                 format_descriptor,
             )
             .into(),
+            component_cast_rules: Default::default(),
             queried: all_queried_components.iter().cloned().collect(),
             annotation_context: None,
         };
@@ -117,6 +142,7 @@ impl VisualizerQueryInfo {
             relevant_archetype: target_component_descriptor.archetype,
             constraints: SingleRequiredComponentConstraint::new::<C>(target_component_descriptor)
                 .into(),
+            component_cast_rules: Default::default(),
             queried: all_queried_components.iter().cloned().collect(),
             annotation_context: None,
         };
@@ -137,6 +163,7 @@ impl VisualizerQueryInfo {
             relevant_archetype: Default::default(),
             constraints: VisualizabilityConstraints::None,
             queried: SortedComponentSet::default(),
+            component_cast_rules: Default::default(),
             annotation_context: None,
         }
     }

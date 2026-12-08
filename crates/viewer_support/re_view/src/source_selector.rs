@@ -24,7 +24,8 @@ use re_viewer_context::{
     VisualizerSystem,
 };
 
-use crate::{ComponentMappingError, latest_at_with_blueprint_resolved_data};
+use crate::ComponentMappingError;
+use crate::query::{CastPolicy, latest_at_with_blueprint_resolved_data_and_cast_policy};
 
 /// Helper struct to render component source selector UI from `VisualizerSystem::selection_ui`.
 ///
@@ -52,12 +53,13 @@ impl<'a> SourceSelectorContext<'a> {
         let store_query = ctx.current_query();
 
         // Query fully resolved data.
-        let query_result = latest_at_with_blueprint_resolved_data(
+        let query_result = latest_at_with_blueprint_resolved_data_and_cast_policy(
             ctx,
             &store_query,
             data_result,
             query_info.queried_components(),
             Some(instruction),
+            CastPolicy::Component,
         );
 
         // Query all components of the entity so we can show them in the source component mapping UI.
@@ -715,12 +717,13 @@ pub fn raw_value_for_mapping(
             component_mappings: std::iter::once((target_component, new_source.clone())).collect(),
             ..mapping_ctx.instruction.clone()
         };
-        let query_result = latest_at_with_blueprint_resolved_data(
+        let query_result = latest_at_with_blueprint_resolved_data_and_cast_policy(
             mapping_ctx.view_ctx(),
             &mapping_ctx.query_ctx.query,
             mapping_ctx.data_result,
             [target_component],
             Some(&hypothetical_instruction),
+            CastPolicy::Component,
         );
 
         let (_, chunk) = query_result.get_unit_chunk_with_source(target_component, true)?;

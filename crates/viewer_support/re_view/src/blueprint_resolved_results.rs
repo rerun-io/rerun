@@ -93,7 +93,7 @@ pub struct CheckedComponentSource<'a> {
     /// that failed to parse.
     remappings: Option<vec1::Vec1<ActiveRemapping>>,
 
-    /// Recording dependencies captured before remapping changes chunk identities.
+    /// Source row or chunk identities before remapping, plus the applied cast rule.
     pub(crate) recording_result_hash: Hash64,
 }
 
@@ -206,8 +206,6 @@ pub type ResolvedUnitChunkResult<'a> =
 
 impl<'a> BlueprintResolvedLatestAtResults<'a> {
     /// Identifies resolved components, including intermediate inputs, without the cursor time.
-    ///
-    /// Cast rules are excluded; callers must keep them fixed or invalidate caches separately.
     pub fn query_result_hash(&self) -> Hash64 {
         let mut hasher = HASH_RANDOM_STATE.build_hasher();
         self.entity_path().hash().hash(&mut hasher);
@@ -235,6 +233,7 @@ impl<'a> BlueprintResolvedLatestAtResults<'a> {
         source.hash(hasher);
         value_source.is_some().hash(hasher);
         let Some(value_source) = value_source else {
+            checked.recording_result_hash.hash(hasher);
             return;
         };
 
@@ -378,8 +377,6 @@ pub struct BlueprintResolvedRangeResults<'a> {
 impl BlueprintResolvedRangeResults<'_> {
     /// Identifies resolved components, including intermediate inputs, and their dependencies.
     ///
-    /// Cast rules are excluded; callers must keep them fixed or invalidate caches separately.
-    ///
     /// The complete query distinguishes slices sharing source chunk IDs.
     pub fn query_result_hash(&self) -> Hash64 {
         let mut hasher = HASH_RANDOM_STATE.build_hasher();
@@ -408,6 +405,7 @@ impl BlueprintResolvedRangeResults<'_> {
         source.hash(hasher);
         value_source.is_some().hash(hasher);
         let Some(value_source) = value_source else {
+            checked.recording_result_hash.hash(hasher);
             return;
         };
 
@@ -579,9 +577,7 @@ impl BlueprintResolvedResults<'_> {
     ///
     /// Range results use source chunk identities and query bounds, never per-row scans.
     /// Latest-at results use selected row identities so cursor movement within unchanged data
-    /// does not invalidate caches.
-    ///
-    /// Cast rules are excluded; callers must keep them fixed or invalidate caches separately.
+    /// does not invalidate caches. Both include the cast rules applied to recording data.
     pub fn query_result_hash(&self) -> Hash64 {
         re_tracing::profile_function!();
 

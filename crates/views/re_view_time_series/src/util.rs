@@ -38,7 +38,7 @@ pub fn series_supported_encodings() -> impl IntoIterator<Item = arrow::datatypes
 pub fn float64_cast_rules(
     components: impl IntoIterator<Item = ComponentIdentifier>,
 ) -> IntMap<ComponentIdentifier, ComponentCastRule> {
-    let cast_to_float64: ComponentCastRule = |_| Some(arrow::datatypes::DataType::Float64);
+    let cast_to_float64 = ComponentCastRule::Fixed(&arrow::datatypes::DataType::Float64);
     components
         .into_iter()
         .map(|component| (component, cast_to_float64))
