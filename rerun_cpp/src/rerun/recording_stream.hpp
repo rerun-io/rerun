@@ -122,6 +122,9 @@ namespace rerun {
         ///
         /// Afterwards, destroying this recording stream will *not* change the global recording
         /// stream, as it increases an internal ref-count.
+        ///
+        /// When the process exits, the global recording streams are flushed and disconnected from
+        /// their sinks. Data logged to them after that, e.g. from static destructors, is not sent.
         void set_global() const;
 
         /// Replaces the currently active recording for this stream's store kind in the thread-local

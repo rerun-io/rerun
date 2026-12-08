@@ -533,6 +533,9 @@ extern void rr_recording_stream_free(rr_recording_stream stream);
 
 /// Replaces the currently active recording of the specified type in the global scope with
 /// the specified one.
+///
+/// When the process exits, the global recordings are flushed and disconnected from their sinks.
+/// Data logged to them after that, e.g. from static destructors, is not sent.
 extern void rr_recording_stream_set_global(rr_recording_stream stream, rr_store_kind store_kind);
 
 /// Replaces the currently active recording of the specified type in the thread-local scope

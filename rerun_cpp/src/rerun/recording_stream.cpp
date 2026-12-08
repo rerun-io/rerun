@@ -8,6 +8,7 @@
 #include "string_utils.hpp"
 
 #include <arrow/buffer.h>
+#include <arrow/memory_pool.h>
 #include <sys/types.h>
 
 #include <cassert>
@@ -39,6 +40,11 @@ namespace rerun {
     )
         : _store_kind(store_kind) {
         check_binary_and_header_version_match().handle();
+
+        // Destroying a stream releases the Arrow arrays it still holds, which uses Arrow's default
+        // memory pool. The pool depends on function-local statics. Initializing them here makes
+        // them outlive a `RecordingStream` with static storage duration.
+        arrow::default_memory_pool();
 
         rr_store_info store_info;
         store_info.application_id = detail::to_rr_string(app_id);
