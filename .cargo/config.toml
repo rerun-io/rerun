@@ -28,8 +28,9 @@ AWS_LC_SYS_CMAKE_BUILDER = "0"
 # Without it, `cc` builds the C dependencies for the macOS version of the Xcode SDK,
 # and the C++ SDK prints one linker warning per C object for anyone who links for an older macOS.
 # 11.0 is the lowest that rustc supports for aarch64-apple-darwin.
-# maturin ignores this file, so `scripts/ci/build_and_upload_wheels.py` passes it on.
-# Buildkite overrides it (`.buildkite/jobs/rerun/_cross.ts` in the reality repo).
+# maturin and cargo-zigbuild read it from their own environment, not from `[env]`.
+# So `scripts/ci/build_and_upload_wheels.py` passes it to maturin,
+# and Buildkite exports it (`.buildkite/jobs/rerun/_cross.ts` in the reality repo).
 MACOSX_DEPLOYMENT_TARGET = "11.0"
 
 # Use a stable pyo3 config file to prevent cargo cache invalidation when building
