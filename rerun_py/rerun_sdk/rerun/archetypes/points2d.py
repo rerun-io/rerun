@@ -59,11 +59,10 @@ class Points2D(Points2DExt, Archetype, VisualizableArchetype):
     ```
     <center>
     <picture>
-      <source media="(max-width: 480px)" srcset="https://static.rerun.io/point2d_random/8e8ac75373677bd72bd3f56a15e44fcab309a168/480w.png">
-      <source media="(max-width: 768px)" srcset="https://static.rerun.io/point2d_random/8e8ac75373677bd72bd3f56a15e44fcab309a168/768w.png">
-      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/point2d_random/8e8ac75373677bd72bd3f56a15e44fcab309a168/1024w.png">
-      <source media="(max-width: 1200px)" srcset="https://static.rerun.io/point2d_random/8e8ac75373677bd72bd3f56a15e44fcab309a168/1200w.png">
-      <img src="https://static.rerun.io/point2d_random/8e8ac75373677bd72bd3f56a15e44fcab309a168/full.png" width="640">
+      <source media="(max-width: 480px)" srcset="https://static.rerun.io/point2d_random/a861de9bdf973b94bf0c89037ca74c4f0323e4fe/480w.png">
+      <source media="(max-width: 768px)" srcset="https://static.rerun.io/point2d_random/a861de9bdf973b94bf0c89037ca74c4f0323e4fe/768w.png">
+      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/point2d_random/a861de9bdf973b94bf0c89037ca74c4f0323e4fe/1024w.png">
+      <img src="https://static.rerun.io/point2d_random/a861de9bdf973b94bf0c89037ca74c4f0323e4fe/full.png" width="640">
     </picture>
     </center>
 
@@ -109,11 +108,10 @@ class Points2D(Points2DExt, Archetype, VisualizableArchetype):
     ```
     <center>
     <picture>
-      <source media="(max-width: 480px)" srcset="https://static.rerun.io/point2d_ui_radius/ce804fc77300d89c348b4ab5960395171497b7ac/480w.png">
-      <source media="(max-width: 768px)" srcset="https://static.rerun.io/point2d_ui_radius/ce804fc77300d89c348b4ab5960395171497b7ac/768w.png">
-      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/point2d_ui_radius/ce804fc77300d89c348b4ab5960395171497b7ac/1024w.png">
-      <source media="(max-width: 1200px)" srcset="https://static.rerun.io/point2d_ui_radius/ce804fc77300d89c348b4ab5960395171497b7ac/1200w.png">
-      <img src="https://static.rerun.io/point2d_ui_radius/ce804fc77300d89c348b4ab5960395171497b7ac/full.png" width="640">
+      <source media="(max-width: 480px)" srcset="https://static.rerun.io/point2d_ui_radius/4d465a92a8675a347f1ae4c3e865eae781935c8d/480w.png">
+      <source media="(max-width: 768px)" srcset="https://static.rerun.io/point2d_ui_radius/4d465a92a8675a347f1ae4c3e865eae781935c8d/768w.png">
+      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/point2d_ui_radius/4d465a92a8675a347f1ae4c3e865eae781935c8d/1024w.png">
+      <img src="https://static.rerun.io/point2d_ui_radius/4d465a92a8675a347f1ae4c3e865eae781935c8d/full.png" width="640">
     </picture>
     </center>
 

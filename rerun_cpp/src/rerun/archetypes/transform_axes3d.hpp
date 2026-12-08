@@ -22,7 +22,7 @@ namespace rerun::archetypes {
     /// ## Example
     ///
     /// ### Visual representation of a transform as three arrows
-    /// ![image](https://static.rerun.io/transform3d_axes/574c482088e9d317b19127fc8bef957dbfd3abe8/full.png)
+    /// ![image](https://static.rerun.io/transform3d_axes/d52800eccfd9d077e0f3db9ddce92ad04cd489d4/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

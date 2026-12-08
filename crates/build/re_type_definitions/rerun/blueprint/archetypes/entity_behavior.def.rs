@@ -6,7 +6,7 @@
 /// Its fields currently only have an effect when sent as part of a blueprint (e.g. as a view override), not when logged together with the data.
 /// See <https://github.com/rerun-io/rerun/issues/6541>.
 ///
-/// \example archetypes/entity_behavior missing="cpp,rs" image="https://static.rerun.io/entity_behavior/831ccdaba769608408edb5edbfaaecf604b53d69/1200w.png"
+/// \example archetypes/entity_behavior missing="cpp,rs" image="https://static.rerun.io/entity_behavior/bb1023da6ddd06ff9dfd6420cce99e53646ebd12/1024w.png" alt="2D view with two nested box outlines and one diagonal line, while the point and the other line are hidden by entity behavior overrides"
 #[rerun::rerun_type]
 #[docs(category = "General")]
 #[rerun(scope = "blueprint")]

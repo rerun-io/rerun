@@ -44,11 +44,10 @@ use ::std::borrow::Cow;
 /// ```
 /// <center>
 /// <picture>
-///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/box2d_simple/ac4424f3cf747382867649610cbd749c45b2020b/480w.png">
-///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/box2d_simple/ac4424f3cf747382867649610cbd749c45b2020b/768w.png">
-///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/box2d_simple/ac4424f3cf747382867649610cbd749c45b2020b/1024w.png">
-///   <source media="(max-width: 1200px)" srcset="https://static.rerun.io/box2d_simple/ac4424f3cf747382867649610cbd749c45b2020b/1200w.png">
-///   <img src="https://static.rerun.io/box2d_simple/ac4424f3cf747382867649610cbd749c45b2020b/full.png" width="640">
+///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/box2d_simple/50883771dfb4db7cd5f313666128f2fedfd0d49c/480w.png">
+///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/box2d_simple/50883771dfb4db7cd5f313666128f2fedfd0d49c/768w.png">
+///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/box2d_simple/50883771dfb4db7cd5f313666128f2fedfd0d49c/1024w.png">
+///   <img src="https://static.rerun.io/box2d_simple/50883771dfb4db7cd5f313666128f2fedfd0d49c/full.png" width="640">
 /// </picture>
 /// </center>
 #[derive(Clone, Debug, PartialEq, Default, ::re_byte_size::SizeBytes)]

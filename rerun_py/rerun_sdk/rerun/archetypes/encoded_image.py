@@ -53,11 +53,10 @@ class EncodedImage(EncodedImageExt, Archetype, VisualizableArchetype):
     ```
     <center>
     <picture>
-      <source media="(max-width: 480px)" srcset="https://static.rerun.io/encoded_image/6e92868b6533be5fb2dfd9e26938eb7a256bfb01/480w.png">
-      <source media="(max-width: 768px)" srcset="https://static.rerun.io/encoded_image/6e92868b6533be5fb2dfd9e26938eb7a256bfb01/768w.png">
-      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/encoded_image/6e92868b6533be5fb2dfd9e26938eb7a256bfb01/1024w.png">
-      <source media="(max-width: 1200px)" srcset="https://static.rerun.io/encoded_image/6e92868b6533be5fb2dfd9e26938eb7a256bfb01/1200w.png">
-      <img src="https://static.rerun.io/encoded_image/6e92868b6533be5fb2dfd9e26938eb7a256bfb01/full.png" width="640">
+      <source media="(max-width: 480px)" srcset="https://static.rerun.io/encoded_image/c5343f1f28ec38ee335dee376a4cb426362e5375/480w.png">
+      <source media="(max-width: 768px)" srcset="https://static.rerun.io/encoded_image/c5343f1f28ec38ee335dee376a4cb426362e5375/768w.png">
+      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/encoded_image/c5343f1f28ec38ee335dee376a4cb426362e5375/1024w.png">
+      <img src="https://static.rerun.io/encoded_image/c5343f1f28ec38ee335dee376a4cb426362e5375/full.png" width="640">
     </picture>
     </center>
 

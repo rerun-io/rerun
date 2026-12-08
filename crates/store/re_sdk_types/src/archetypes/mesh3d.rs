@@ -61,11 +61,10 @@ use ::std::borrow::Cow;
 /// ```
 /// <center>
 /// <picture>
-///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/mesh3d_indexed/57c70dc992e6dc0bd9c5222ca084f5b6240cea75/480w.png">
-///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/mesh3d_indexed/57c70dc992e6dc0bd9c5222ca084f5b6240cea75/768w.png">
-///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/mesh3d_indexed/57c70dc992e6dc0bd9c5222ca084f5b6240cea75/1024w.png">
-///   <source media="(max-width: 1200px)" srcset="https://static.rerun.io/mesh3d_indexed/57c70dc992e6dc0bd9c5222ca084f5b6240cea75/1200w.png">
-///   <img src="https://static.rerun.io/mesh3d_indexed/57c70dc992e6dc0bd9c5222ca084f5b6240cea75/full.png" width="640">
+///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/mesh3d_indexed/3c1e00aeab0089b94fcbc65cf80f60b594deeae3/480w.png">
+///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/mesh3d_indexed/3c1e00aeab0089b94fcbc65cf80f60b594deeae3/768w.png">
+///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/mesh3d_indexed/3c1e00aeab0089b94fcbc65cf80f60b594deeae3/1024w.png">
+///   <img src="https://static.rerun.io/mesh3d_indexed/3c1e00aeab0089b94fcbc65cf80f60b594deeae3/full.png" width="640">
 /// </picture>
 /// </center>
 ///
@@ -122,11 +121,10 @@ use ::std::borrow::Cow;
 /// ```
 /// <center>
 /// <picture>
-///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/mesh3d_leaf_transforms3d/c2d0ee033129da53168f5705625a9b033f3a3d61/480w.png">
-///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/mesh3d_leaf_transforms3d/c2d0ee033129da53168f5705625a9b033f3a3d61/768w.png">
-///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/mesh3d_leaf_transforms3d/c2d0ee033129da53168f5705625a9b033f3a3d61/1024w.png">
-///   <source media="(max-width: 1200px)" srcset="https://static.rerun.io/mesh3d_leaf_transforms3d/c2d0ee033129da53168f5705625a9b033f3a3d61/1200w.png">
-///   <img src="https://static.rerun.io/mesh3d_leaf_transforms3d/c2d0ee033129da53168f5705625a9b033f3a3d61/full.png" width="640">
+///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/mesh3d_leaf_transforms3d/593de3816fa163933dedbede4a3b90b5323f9484/480w.png">
+///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/mesh3d_leaf_transforms3d/593de3816fa163933dedbede4a3b90b5323f9484/768w.png">
+///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/mesh3d_leaf_transforms3d/593de3816fa163933dedbede4a3b90b5323f9484/1024w.png">
+///   <img src="https://static.rerun.io/mesh3d_leaf_transforms3d/593de3816fa163933dedbede4a3b90b5323f9484/full.png" width="640">
 /// </picture>
 /// </center>
 ///
@@ -179,11 +177,10 @@ use ::std::borrow::Cow;
 /// ```
 /// <center>
 /// <picture>
-///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/mesh3d_image/98ffc9479275c150984959c4cb0a3b2266cf6026/480w.png">
-///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/mesh3d_image/98ffc9479275c150984959c4cb0a3b2266cf6026/768w.png">
-///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/mesh3d_image/98ffc9479275c150984959c4cb0a3b2266cf6026/1024w.png">
-///   <source media="(max-width: 1200px)" srcset="https://static.rerun.io/mesh3d_image/98ffc9479275c150984959c4cb0a3b2266cf6026/1200w.png">
-///   <img src="https://static.rerun.io/mesh3d_image/98ffc9479275c150984959c4cb0a3b2266cf6026/full.png" width="640">
+///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/mesh3d_image/afe2961ad755db8b5903f8037e461cb6c08948a0/480w.png">
+///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/mesh3d_image/afe2961ad755db8b5903f8037e461cb6c08948a0/768w.png">
+///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/mesh3d_image/afe2961ad755db8b5903f8037e461cb6c08948a0/1024w.png">
+///   <img src="https://static.rerun.io/mesh3d_image/afe2961ad755db8b5903f8037e461cb6c08948a0/full.png" width="640">
 /// </picture>
 /// </center>
 #[derive(Clone, Debug, PartialEq, Default, ::re_byte_size::SizeBytes)]

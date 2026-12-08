@@ -248,11 +248,10 @@ If a timeline is specified more than once, the first entry will be used.
 snippet: views/timeseries
 
 <picture data-inline-viewer="snippets/views/timeseries">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/timeseries_view/c87150647feb413627fdb8563afe33b39d7dbf57/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/timeseries_view/c87150647feb413627fdb8563afe33b39d7dbf57/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/timeseries_view/c87150647feb413627fdb8563afe33b39d7dbf57/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/timeseries_view/c87150647feb413627fdb8563afe33b39d7dbf57/1200w.png">
-  <img src="https://static.rerun.io/timeseries_view/c87150647feb413627fdb8563afe33b39d7dbf57/full.png" alt="Time series view named trig plotting sine and cosine curves in red and blue with steep purple tangent lines">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/timeseries_view/442dab25763088458b40c64f8f79d219fad158ef/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/timeseries_view/442dab25763088458b40c64f8f79d219fad158ef/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/timeseries_view/442dab25763088458b40c64f8f79d219fad158ef/1024w.png">
+  <img src="https://static.rerun.io/timeseries_view/442dab25763088458b40c64f8f79d219fad158ef/full.png" alt="Two time series views named trig plotting sine and cosine curves, the second with a scaled cosine and a gray background">
 </picture>
 
 

@@ -33,10 +33,9 @@ A log entry in a text log, comprised of a text body and its log level.
 snippet: archetypes/text_log_integration
 
 <picture data-inline-viewer="snippets/archetypes/text_log_integration">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/text_log_integration/9737d0c986325802a9885499d6fcc773b1736488/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/text_log_integration/9737d0c986325802a9885499d6fcc773b1736488/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/text_log_integration/9737d0c986325802a9885499d6fcc773b1736488/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/text_log_integration/9737d0c986325802a9885499d6fcc773b1736488/1200w.png">
-  <img src="https://static.rerun.io/text_log_integration/9737d0c986325802a9885499d6fcc773b1736488/full.png" alt="Rerun Viewer with a TextLog view listing TRACE and INFO log entries from native loggers, with level filters in the selection panel">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/text_log_integration/2aaee31b9f4f7047abe0eb59d387de1f9775c224/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/text_log_integration/2aaee31b9f4f7047abe0eb59d387de1f9775c224/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/text_log_integration/2aaee31b9f4f7047abe0eb59d387de1f9775c224/1024w.png">
+  <img src="https://static.rerun.io/text_log_integration/2aaee31b9f4f7047abe0eb59d387de1f9775c224/full.png" alt="Text log view listing TRACE and INFO log entries from native loggers">
 </picture>
 

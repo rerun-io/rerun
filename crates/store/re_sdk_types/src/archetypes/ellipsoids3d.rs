@@ -79,11 +79,10 @@ use ::std::borrow::Cow;
 /// ```
 /// <center>
 /// <picture>
-///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/elliopsoid3d_simple/bd5d46e61b80ae44792b52ee07d750a7137002ea/480w.png">
-///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/elliopsoid3d_simple/bd5d46e61b80ae44792b52ee07d750a7137002ea/768w.png">
-///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/elliopsoid3d_simple/bd5d46e61b80ae44792b52ee07d750a7137002ea/1024w.png">
-///   <source media="(max-width: 1200px)" srcset="https://static.rerun.io/elliopsoid3d_simple/bd5d46e61b80ae44792b52ee07d750a7137002ea/1200w.png">
-///   <img src="https://static.rerun.io/elliopsoid3d_simple/bd5d46e61b80ae44792b52ee07d750a7137002ea/full.png" width="640">
+///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/elliopsoid3d_simple/826f535040f43cc0638e5b78d0d0579ddbddc441/480w.png">
+///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/elliopsoid3d_simple/826f535040f43cc0638e5b78d0d0579ddbddc441/768w.png">
+///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/elliopsoid3d_simple/826f535040f43cc0638e5b78d0d0579ddbddc441/1024w.png">
+///   <img src="https://static.rerun.io/elliopsoid3d_simple/826f535040f43cc0638e5b78d0d0579ddbddc441/full.png" width="640">
 /// </picture>
 /// </center>
 #[derive(Clone, Debug, PartialEq, Default, ::re_byte_size::SizeBytes)]

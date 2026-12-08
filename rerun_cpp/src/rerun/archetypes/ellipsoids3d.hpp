@@ -37,7 +37,7 @@ namespace rerun::archetypes {
     /// ## Example
     ///
     /// ### Covariance ellipsoid
-    /// ![image](https://static.rerun.io/elliopsoid3d_simple/bd5d46e61b80ae44792b52ee07d750a7137002ea/full.png)
+    /// ![image](https://static.rerun.io/elliopsoid3d_simple/826f535040f43cc0638e5b78d0d0579ddbddc441/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

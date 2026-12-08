@@ -39,11 +39,10 @@ Each pixel corresponds to a depth value in units specified by [`components.Depth
 snippet: archetypes/depth_image_simple
 
 <picture data-inline-viewer="snippets/archetypes/depth_image_simple">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/depth_image_simple/77a6fa4f938a742bdc7c5350f668c4f31eed4d01/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/depth_image_simple/77a6fa4f938a742bdc7c5350f668c4f31eed4d01/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/depth_image_simple/77a6fa4f938a742bdc7c5350f668c4f31eed4d01/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/depth_image_simple/77a6fa4f938a742bdc7c5350f668c4f31eed4d01/1200w.png">
-  <img src="https://static.rerun.io/depth_image_simple/77a6fa4f938a742bdc7c5350f668c4f31eed4d01/full.png" alt="2D view of a depth image with a dark square and a yellow-green rectangle on red, with a hover tooltip showing the depth value">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/depth_image_simple/a5d6cb4c97b5f68b95d8e7fe15a94e2d1f0433d1/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/depth_image_simple/a5d6cb4c97b5f68b95d8e7fe15a94e2d1f0433d1/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/depth_image_simple/a5d6cb4c97b5f68b95d8e7fe15a94e2d1f0433d1/1024w.png">
+  <img src="https://static.rerun.io/depth_image_simple/a5d6cb4c97b5f68b95d8e7fe15a94e2d1f0433d1/full.png" alt="2D view of a depth image with a cyan square and an orange rectangle on a dark red background, with a hover tooltip showing the pixel position and depth">
 </picture>
 
 ### Depth to 3D example
@@ -51,10 +50,9 @@ snippet: archetypes/depth_image_simple
 snippet: archetypes/depth_image_3d
 
 <picture data-inline-viewer="snippets/archetypes/depth_image_3d">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/depth_image_3d/924e9d4d6a39d63d4fdece82582855fdaa62d15e/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/depth_image_3d/924e9d4d6a39d63d4fdece82582855fdaa62d15e/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/depth_image_3d/924e9d4d6a39d63d4fdece82582855fdaa62d15e/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/depth_image_3d/924e9d4d6a39d63d4fdece82582855fdaa62d15e/1200w.png">
-  <img src="https://static.rerun.io/depth_image_3d/924e9d4d6a39d63d4fdece82582855fdaa62d15e/full.png" alt="Depth image shown twice: back-projected as layered points with a camera frustum in a 3D view, and flat in a 2D view">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/depth_image_3d/acda569ebbad6c9e1840c3adb07652d251ba3cd6/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/depth_image_3d/acda569ebbad6c9e1840c3adb07652d251ba3cd6/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/depth_image_3d/acda569ebbad6c9e1840c3adb07652d251ba3cd6/1024w.png">
+  <img src="https://static.rerun.io/depth_image_3d/acda569ebbad6c9e1840c3adb07652d251ba3cd6/full.png" alt="Depth image shown twice: back-projected as layered points with a camera frustum in a 3D view, and flat in a 2D view">
 </picture>
 

@@ -31,10 +31,9 @@ An N-dimensional array of numbers.
 snippet: archetypes/tensor_simple
 
 <picture data-inline-viewer="snippets/archetypes/tensor_simple">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/tensor_simple/baacb07712f7b706e3c80e696f70616c6c20b367/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/tensor_simple/baacb07712f7b706e3c80e696f70616c6c20b367/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/tensor_simple/baacb07712f7b706e3c80e696f70616c6c20b367/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/tensor_simple/baacb07712f7b706e3c80e696f70616c6c20b367/1200w.png">
-  <img src="https://static.rerun.io/tensor_simple/baacb07712f7b706e3c80e696f70616c6c20b367/full.png" alt="Tensor view showing an 8 by 6 Viridis heatmap slice, with channel and batch sliders and dimension mapping in the selection panel">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/tensor_simple/b5a6d21d2425422546fb699ba3d84fa3e6c8198e/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/tensor_simple/b5a6d21d2425422546fb699ba3d84fa3e6c8198e/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/tensor_simple/b5a6d21d2425422546fb699ba3d84fa3e6c8198e/1024w.png">
+  <img src="https://static.rerun.io/tensor_simple/b5a6d21d2425422546fb699ba3d84fa3e6c8198e/full.png" alt="Tensor view showing an 8 by 6 Viridis heatmap slice, with channel and batch sliders">
 </picture>
 

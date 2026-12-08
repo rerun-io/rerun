@@ -48,11 +48,10 @@ For transforms that affect only a single entity and do not propagate along the e
 snippet: archetypes/transform3d_simple
 
 <picture data-inline-viewer="snippets/archetypes/transform3d_simple">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/transform3d_simple/141368b07360ce3fcb1553079258ae3f42bdb9ac/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/transform3d_simple/141368b07360ce3fcb1553079258ae3f42bdb9ac/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/transform3d_simple/141368b07360ce3fcb1553079258ae3f42bdb9ac/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/transform3d_simple/141368b07360ce3fcb1553079258ae3f42bdb9ac/1200w.png">
-  <img src="https://static.rerun.io/transform3d_simple/141368b07360ce3fcb1553079258ae3f42bdb9ac/full.png" alt="3D view named base showing three arrows in yellow, purple, and pink, each placed with a different 3D transform">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/transform3d_simple/2b368ce1daec4799672786819ceba8654256af56/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/transform3d_simple/2b368ce1daec4799672786819ceba8654256af56/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/transform3d_simple/2b368ce1daec4799672786819ceba8654256af56/1024w.png">
+  <img src="https://static.rerun.io/transform3d_simple/2b368ce1daec4799672786819ceba8654256af56/full.png" alt="3D view showing three arrows in pink, purple, and cyan, each placed with a different 3D transform">
 </picture>
 
 ### Transform hierarchy
@@ -60,7 +59,10 @@ snippet: archetypes/transform3d_simple
 snippet: archetypes/transform3d_hierarchy
 
 <picture data-inline-viewer="snippets/archetypes/transform3d_hierarchy">
-  <img src="https://static.rerun.io/transform_hierarchy/c2a22bff0b5ebfb6cd7742069f096f1de984f7b1/full.png" alt="3D view of a yellow sun, a blue planet, and a small moon with circular orbit paths, with the entity hierarchy in the blueprint panel">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/transform_hierarchy/b00a971e7800caf9e9f6ee56a24d73acabce17c4/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/transform_hierarchy/b00a971e7800caf9e9f6ee56a24d73acabce17c4/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/transform_hierarchy/b00a971e7800caf9e9f6ee56a24d73acabce17c4/1024w.png">
+  <img src="https://static.rerun.io/transform_hierarchy/b00a971e7800caf9e9f6ee56a24d73acabce17c4/full.png" alt="3D view of a yellow sun, a blue planet, and a small moon with circular orbit paths">
 </picture>
 
 ### Transform hierarchy with explicit frames
@@ -68,7 +70,10 @@ snippet: archetypes/transform3d_hierarchy
 snippet: archetypes/transform3d_hierarchy_frames
 
 <picture data-inline-viewer="snippets/archetypes/transform3d_hierarchy_frames">
-  <img src="https://static.rerun.io/transform_hierarchy_frames/9ffb0079828f46c22e22ca55737b8a903889b412/full.png" alt="3D view of a yellow sun, a blue planet, and a gray moon, with circular orbit paths drawn around the sun and the planet">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/transform_hierarchy_frames/f3ec403251d9f73729a40a260bbc5c3c63693dce/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/transform_hierarchy_frames/f3ec403251d9f73729a40a260bbc5c3c63693dce/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/transform_hierarchy_frames/f3ec403251d9f73729a40a260bbc5c3c63693dce/1024w.png">
+  <img src="https://static.rerun.io/transform_hierarchy_frames/f3ec403251d9f73729a40a260bbc5c3c63693dce/full.png" alt="3D view of a yellow sun, a blue planet, and a gray moon, with circular orbit paths drawn around the sun and the planet">
 </picture>
 
 ### Update a transform over time
@@ -76,11 +81,10 @@ snippet: archetypes/transform3d_hierarchy_frames
 snippet: archetypes/transform3d_row_updates
 
 <picture data-inline-viewer="snippets/archetypes/transform3d_row_updates">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/transform3d_column_updates/80634e1c7c7a505387e975f25ea8b6bc1d4eb9db/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/transform3d_column_updates/80634e1c7c7a505387e975f25ea8b6bc1d4eb9db/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/transform3d_column_updates/80634e1c7c7a505387e975f25ea8b6bc1d4eb9db/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/transform3d_column_updates/80634e1c7c7a505387e975f25ea8b6bc1d4eb9db/1200w.png">
-  <img src="https://static.rerun.io/transform3d_column_updates/80634e1c7c7a505387e975f25ea8b6bc1d4eb9db/full.png" alt="3D view of a rotated magenta box with red, green and blue axis arrows at its origin, at tick 79 of the timeline">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/transform3d_column_updates/5bedc73c6d818308381e5da2b8862c5d20b60e67/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/transform3d_column_updates/5bedc73c6d818308381e5da2b8862c5d20b60e67/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/transform3d_column_updates/5bedc73c6d818308381e5da2b8862c5d20b60e67/1024w.png">
+  <img src="https://static.rerun.io/transform3d_column_updates/5bedc73c6d818308381e5da2b8862c5d20b60e67/full.png" alt="3D view of a rotated orange box with red, green and blue axis arrows at its origin, at tick 100 of the timeline">
 </picture>
 
 ### Update a transform over time, in a single operation
@@ -88,11 +92,10 @@ snippet: archetypes/transform3d_row_updates
 snippet: archetypes/transform3d_column_updates
 
 <picture data-inline-viewer="snippets/archetypes/transform3d_column_updates">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/transform3d_column_updates/80634e1c7c7a505387e975f25ea8b6bc1d4eb9db/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/transform3d_column_updates/80634e1c7c7a505387e975f25ea8b6bc1d4eb9db/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/transform3d_column_updates/80634e1c7c7a505387e975f25ea8b6bc1d4eb9db/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/transform3d_column_updates/80634e1c7c7a505387e975f25ea8b6bc1d4eb9db/1200w.png">
-  <img src="https://static.rerun.io/transform3d_column_updates/80634e1c7c7a505387e975f25ea8b6bc1d4eb9db/full.png" alt="3D view of a rotated magenta box with red, green and blue axis arrows at its origin, at tick 79 of the timeline">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/transform3d_column_updates/5bedc73c6d818308381e5da2b8862c5d20b60e67/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/transform3d_column_updates/5bedc73c6d818308381e5da2b8862c5d20b60e67/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/transform3d_column_updates/5bedc73c6d818308381e5da2b8862c5d20b60e67/1024w.png">
+  <img src="https://static.rerun.io/transform3d_column_updates/5bedc73c6d818308381e5da2b8862c5d20b60e67/full.png" alt="3D view of a rotated orange box with red, green and blue axis arrows at its origin, at tick 100 of the timeline">
 </picture>
 
 ### Update specific properties of a transform over time
@@ -100,10 +103,9 @@ snippet: archetypes/transform3d_column_updates
 snippet: archetypes/transform3d_partial_updates
 
 <picture data-inline-viewer="snippets/archetypes/transform3d_partial_updates">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/transform3d_partial_updates/11815bebc69ae400847896372b496cdd3e9b19fb/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/transform3d_partial_updates/11815bebc69ae400847896372b496cdd3e9b19fb/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/transform3d_partial_updates/11815bebc69ae400847896372b496cdd3e9b19fb/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/transform3d_partial_updates/11815bebc69ae400847896372b496cdd3e9b19fb/1200w.png">
-  <img src="https://static.rerun.io/transform3d_partial_updates/11815bebc69ae400847896372b496cdd3e9b19fb/full.png" alt="3D view of a tilted magenta box with red, green and blue axis arrows through it, paused midway on the log_time timeline">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/transform3d_partial_updates/78b2d95c3585dcbf90e251bc0d2844ae473e628b/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/transform3d_partial_updates/78b2d95c3585dcbf90e251bc0d2844ae473e628b/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/transform3d_partial_updates/78b2d95c3585dcbf90e251bc0d2844ae473e628b/1024w.png">
+  <img src="https://static.rerun.io/transform3d_partial_updates/78b2d95c3585dcbf90e251bc0d2844ae473e628b/full.png" alt="3D view of a tilted brown box above the ground grid, paused partway through its transform updates">
 </picture>
 

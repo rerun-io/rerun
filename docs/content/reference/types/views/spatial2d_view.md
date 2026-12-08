@@ -139,11 +139,10 @@ If a timeline is specified more than once, the first entry will be used.
 snippet: views/spatial2d
 
 <picture data-inline-viewer="snippets/views/spatial2d">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/Spatial2DVIew/824a075e0c50ea4110eb6ddd60257f087cb2264d/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/Spatial2DVIew/824a075e0c50ea4110eb6ddd60257f087cb2264d/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/Spatial2DVIew/824a075e0c50ea4110eb6ddd60257f087cb2264d/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/Spatial2DVIew/824a075e0c50ea4110eb6ddd60257f087cb2264d/1200w.png">
-  <img src="https://static.rerun.io/Spatial2DVIew/824a075e0c50ea4110eb6ddd60257f087cb2264d/full.png" alt="2D view of a spiral of circles growing in size and shifting from yellow to magenta on a dark purple background">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/Spatial2DVIew/0c9d98783b81742453ba5792e45b7721914e2f35/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/Spatial2DVIew/0c9d98783b81742453ba5792e45b7721914e2f35/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/Spatial2DVIew/0c9d98783b81742453ba5792e45b7721914e2f35/1024w.png">
+  <img src="https://static.rerun.io/Spatial2DVIew/0c9d98783b81742453ba5792e45b7721914e2f35/full.png" alt="2D view of a spiral of circles growing in size and shifting from yellow to magenta on a dark purple background">
 </picture>
 
 

@@ -76,11 +76,10 @@ use ::std::borrow::Cow;
 /// ```
 /// <center>
 /// <picture>
-///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/transform3d_axes/574c482088e9d317b19127fc8bef957dbfd3abe8/480w.png">
-///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/transform3d_axes/574c482088e9d317b19127fc8bef957dbfd3abe8/768w.png">
-///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/transform3d_axes/574c482088e9d317b19127fc8bef957dbfd3abe8/1024w.png">
-///   <source media="(max-width: 1200px)" srcset="https://static.rerun.io/transform3d_axes/574c482088e9d317b19127fc8bef957dbfd3abe8/1200w.png">
-///   <img src="https://static.rerun.io/transform3d_axes/574c482088e9d317b19127fc8bef957dbfd3abe8/full.png" width="640">
+///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/transform3d_axes/d52800eccfd9d077e0f3db9ddce92ad04cd489d4/480w.png">
+///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/transform3d_axes/d52800eccfd9d077e0f3db9ddce92ad04cd489d4/768w.png">
+///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/transform3d_axes/d52800eccfd9d077e0f3db9ddce92ad04cd489d4/1024w.png">
+///   <img src="https://static.rerun.io/transform3d_axes/d52800eccfd9d077e0f3db9ddce92ad04cd489d4/full.png" width="640">
 /// </picture>
 /// </center>
 #[derive(Clone, Debug, PartialEq, Default, ::re_byte_size::SizeBytes)]
