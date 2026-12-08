@@ -59,7 +59,7 @@ To add many recordings and track which ones succeeded, see [Register a batch and
 
 Connect a Viewer with `rerun rerun+http://localhost:51234`.
 Alternatively, open the command palette in the Viewer (`cmd/ctrl + K` or via the menu) and pick "Connect to Rerun DB…", then set the scheme to `http` and enter the hostname and port in the dialog.
-See [Query data out of Rerun](../process/get-data-out.md) for querying.
+See [Query a dataset](../process/get-data-out.md) for querying.
 
 ## The catalog is in memory
 
@@ -73,7 +73,7 @@ When it stops, the datasets you created and the files you registered are no long
 - Datasets that you create with `client.create_dataset()`, and files that you register with `dataset.register()`, must be created and registered again after a restart.
 
 The `.rrd` files themselves stay on disk.
-Files that have a footer index are read from disk on demand; files without one are loaded into memory in full.
+Files that have a footer index are read from disk on demand, so a dataset can be larger than RAM; files without one are loaded into memory in full.
 Run [`rerun rrd optimize`](../reference/cli.md#rerun-rrd-optimize) on a file to add a footer before serving it.
 
 Files that you upload or stage through the server, and [tables](catalog-tables.md) that you create without a `url`, are written to its storage directory.

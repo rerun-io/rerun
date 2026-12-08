@@ -1,0 +1,3 @@
+# The Data processing tutorial links its script and its episodes on the `latest` branch, which has them after the next release.
+^https://github\.com/rerun-io/rerun/tree/latest/docs/snippets/all/tutorials/rerobot_query\.py
+^https://github\.com/rerun-io/rerun/raw/latest/tests/assets/rrd/rerobot/
