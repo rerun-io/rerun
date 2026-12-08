@@ -517,21 +517,24 @@ export interface ViewerLogEntry {
   message: string;
 }
 
-/**
- * What {@link WebViewer.close} closes:
- * the recordings loaded from these URLs, which also stops loading from them,
- * these recordings by store id, the active recording (`"current"`), or every recording (`"all"`).
- */
+/** @inline */
 interface StoreIdsTarget {
   storeIds: StoreId[];
 }
 
+/** @inline */
 interface LegacyStoreIdsTarget {
   /** @deprecated Since 0.43.0. Use `storeIds` instead. */
   "store_ids": StoreId[];
 }
 
-/** @category Data sources and store IDs */
+/**
+ * What {@link WebViewer.close} closes:
+ * the recordings loaded from these URLs, which also stops loading from them,
+ * these recordings by store id, the active recording (`"current"`), or every recording (`"all"`).
+ *
+ * @category Data sources and store IDs
+ */
 export type CloseTarget =
   | (string & {})
   | string[]
@@ -1418,6 +1421,7 @@ export type Backend = "webgpu" | "webgl";
 /** @category Viewer setup */
 export type VideoDecoder = "auto" | "prefer_software" | "prefer_hardware";
 
+/** @inline */
 interface LoginRedirects {
   /** URL to redirect to after successful OAuth login (e.g. "/signed-in" or "https://example.com/signed-in"). */
   signedInUrl?: string;
