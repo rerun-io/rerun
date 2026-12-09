@@ -1,7 +1,6 @@
-use re_dataframe_ui::embedded_table_ui;
 use re_format::{format_lat_lon, format_uint};
 use re_sdk_types::components::GeoLineString;
-use re_ui::{TableStyle, UiExt as _};
+use re_ui::{TableStyle, UiExt as _, embedded_table_ui};
 use re_viewer_context::{AppContext, MaybeMutRef, UiLayout};
 
 fn singleline_view_geo_line_string(
