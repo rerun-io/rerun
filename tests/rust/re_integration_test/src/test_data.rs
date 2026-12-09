@@ -7,7 +7,7 @@ use re_protos::EntryName;
 use re_protos::cloud::v1alpha1::ext::{DataSource, DatasetDetails, TableDetails, TableEntry};
 use re_protos::cloud::v1alpha1::{EntryFilter, EntryKind};
 use re_protos::common::v1alpha1::ext::IfDuplicateBehavior;
-use re_sdk::external::re_log_types::EntryId;
+use re_sdk::external::re_log_types::{EntryId, StoreKind};
 use re_sdk::external::re_tuid;
 use re_sdk::time::TimeType;
 use re_sdk::{RecordingStreamBuilder, TimeCell};
@@ -160,6 +160,7 @@ async fn register_rrds(
         let registration = catalog_client
             .write_segment_path(
                 entry.details.id,
+                StoreKind::Recording,
                 path.to_path_buf(),
                 Upload::Verbatim,
                 None,

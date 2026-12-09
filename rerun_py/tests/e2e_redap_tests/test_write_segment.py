@@ -7,6 +7,7 @@ import pytest
 import rerun as rr
 import rerun.blueprint as rrb
 from rerun.catalog import NotFoundError, OnDuplicateSegmentLayer
+from rerun.chunk import RrdReader
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -107,6 +108,28 @@ def test_write_blueprint_default(entry_factory: EntryFactory, tmp_path: Path) ->
     dataset.set_default_blueprint(None)
     assert operation.wait() == result
     assert dataset.default_blueprint() is None
+
+
+@pytest.mark.parametrize("source_kind", ["file", "chunks"])
+@pytest.mark.parametrize("optimize", [False, True])
+def test_write_segments_to_blueprint_dataset(
+    entry_factory: EntryFactory, tmp_path: Path, source_kind: str, optimize: bool
+) -> None:
+    """A blueprint dataset registers the blueprint of a file, and stores a chunk source as a blueprint."""
+    path = tmp_path / "blueprint.rbl"
+    rrb.Blueprint(rrb.Spatial2DView()).save("rerun_example_write", path)
+    reader = RrdReader(path)
+    [blueprint] = reader.blueprints()
+
+    blueprint_dataset = entry_factory.create_dataset("blueprint_segments").blueprint_dataset()
+    assert blueprint_dataset is not None
+    source = path if source_kind == "file" else reader.stream(store=blueprint)
+    result = blueprint_dataset.write_segments(source, segment_id="layout", optimize=optimize).wait(timeout_secs=30)
+
+    assert result.segment_ids == ["layout"]
+    assert set(blueprint_dataset.segment("layout").schema().entity_paths()) == set(
+        reader.store(store=blueprint).schema().entity_paths()
+    )
 
 
 def test_write_invalid_prefix(entry_factory: EntryFactory) -> None:

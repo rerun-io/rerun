@@ -994,6 +994,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         """
         Upload a recording or finite chunk source and register it as a dataset segment.
 
+        On a blueprint dataset, a file registers its blueprint instead of its recording.
         [`register()`][rerun.catalog.DatasetEntry.register] explains how each server handles multi-recording files.
         To add a layer from a segment handle, use [`Segment.write_layer()`][rerun.catalog.Segment.write_layer].
 
