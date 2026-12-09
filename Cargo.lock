@@ -10210,6 +10210,7 @@ dependencies = [
  "crossbeam",
  "re_async",
  "re_backoff",
+ "re_byte_size",
  "re_chunk",
  "re_error",
  "re_log",
@@ -10920,6 +10921,7 @@ version = "0.46.0-alpha.1+dev"
 dependencies = [
  "crossbeam",
  "parking_lot",
+ "pollster 1.0.1",
  "re_byte_size",
  "re_format",
  "re_log",

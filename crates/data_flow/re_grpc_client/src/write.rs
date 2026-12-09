@@ -8,9 +8,10 @@ use re_log_encoding::rrd::Compression;
 use re_log_msg::LogMsg;
 use re_protos::sdk_comms::v1alpha1::WriteMessagesRequest;
 use re_protos::sdk_comms::v1alpha1::message_proxy_service_client::MessageProxyServiceClient;
+use re_quota_channel::async_quota_mpsc;
 use re_uri::ProxyUri;
 use tokio::runtime;
-use tokio::sync::mpsc::{self, Receiver, Sender};
+use tokio::sync::mpsc;
 use tonic::transport::Endpoint;
 use web_time::Instant;
 
@@ -55,14 +56,14 @@ impl GrpcFlushError {
     }
 }
 
+#[derive(re_byte_size::SizeBytes)]
 enum Cmd {
     LogMsg(LogMsg),
     Flush {
+        #[size_bytes(ignore)]
         on_done: crossbeam::channel::Sender<()>,
     },
 }
-
-const COMMAND_QUEUE_CAPACITY: usize = 100;
 
 #[derive(Clone)]
 pub struct Options {
@@ -78,6 +79,16 @@ pub struct Options {
     /// server just isn't there is not a good idea.
     /// This also bounds the final connection attempt during shutdown.
     pub connect_timeout_on_flush: Duration,
+
+    /// How many bytes of messages may wait to be sent before sending blocks.
+    ///
+    /// This is the in-memory size of the messages, before compression.
+    /// A message larger than this is still sent, once the queue is empty.
+    /// At most 4 GiB (less on 32-bit targets).
+    ///
+    /// This is separate from the batcher's own
+    /// [`re_chunk::ChunkBatcherConfig::max_bytes_in_flight`], so the SDK can hold both at once.
+    pub max_bytes_in_flight: u64,
 }
 
 impl Default for Options {
@@ -85,6 +96,7 @@ impl Default for Options {
         Self {
             compression: Compression::LZ4,
             connect_timeout_on_flush: Duration::from_secs(5),
+            max_bytes_in_flight: 64 * 1024 * 1024, // 32 chunks at the batcher's default flush size of 2 MiB
         }
     }
 }
@@ -124,14 +136,15 @@ pub struct Client {
     thread: Option<JoinHandle<()>>,
 
     /// This is the only command sender so dropping it closes the request stream after draining.
-    cmd_tx: Option<Sender<Cmd>>,
-    shutdown_tx: Sender<()>,
+    cmd_tx: Option<async_quota_mpsc::Sender<Cmd>>,
+    shutdown_tx: mpsc::Sender<()>,
     status: Arc<AtomicCell<ClientConnectionState>>,
 }
 
 impl Client {
     pub fn new(uri: ProxyUri, options: Options) -> Self {
-        let (cmd_tx, cmd_rx) = mpsc::channel(COMMAND_QUEUE_CAPACITY); // TODO(RR-3869): specify size in bytes instead of number of messages
+        let (cmd_tx, cmd_rx) =
+            async_quota_mpsc::channel("gRPC client commands", options.max_bytes_in_flight);
         let (shutdown_tx, shutdown_rx) = mpsc::channel(1);
 
         let status = Arc::new(AtomicCell::new(ClientConnectionState::Connecting {
@@ -180,7 +193,12 @@ impl Client {
 
     /// Send a message asynchronously with backpressure.
     ///
-    /// This will block (async) if the channel is full.
+    /// This will block (async) if the queue is full, see [`Options::max_bytes_in_flight`].
+    ///
+    /// # Panics
+    ///
+    /// Panics if polled outside of a tokio runtime with the time driver enabled.
+    /// Use [`Self::send_blocking`] if there is no such runtime.
     pub async fn send_async(&self, msg: LogMsg) {
         if let Some(cmd_tx) = &self.cmd_tx {
             cmd_tx.send(Cmd::LogMsg(msg)).await.ok();
@@ -191,7 +209,7 @@ impl Client {
 
     /// Send a message with blocking backpressure.
     ///
-    /// This will block the current thread if the channel is full.
+    /// This will block the current thread if the queue is full, see [`Options::max_bytes_in_flight`].
     pub fn send_blocking(&self, msg: LogMsg) {
         self.send_cmd_blocking(Cmd::LogMsg(msg)).ok();
     }
@@ -208,7 +226,7 @@ impl Client {
                 tokio::task::block_in_place(|| cmd_tx.blocking_send(cmd).map_err(|_ignored_err| ()))
             } else {
                 re_log::warn_once!(
-                    "Single-threaded tokio runtime detected - please use a multi-threaded runtime for best performance with Rerun's gRPC client. Falling back to async send."
+                    "Single-threaded tokio runtime detected - please use a multi-threaded runtime for best performance with Rerun's gRPC client. Sending blocks the runtime while the send queue is full."
                 );
                 cmd_tx.blocking_send(cmd).map_err(|_ignored_err| ())
             }
@@ -348,8 +366,8 @@ impl Drop for Client {
 
 async fn message_proxy_client(
     uri: ProxyUri,
-    mut cmd_rx: Receiver<Cmd>,
-    mut shutdown_rx: Receiver<()>,
+    mut cmd_rx: async_quota_mpsc::Receiver<Cmd>,
+    mut shutdown_rx: mpsc::Receiver<()>,
     compression: Compression,
     connect_timeout_on_flush: Duration,
     status: Arc<AtomicCell<ClientConnectionState>>,
@@ -500,6 +518,8 @@ async fn message_proxy_client(
 
 #[cfg(test)]
 mod tests {
+    use re_byte_size::SizeBytes as _;
+
     use super::*;
 
     fn test_log_msg() -> LogMsg {
@@ -515,15 +535,16 @@ mod tests {
         // Port 0 cannot identify a listening service, so this endpoint is reliably unreachable.
         let uri = "rerun+http://127.0.0.1:0/proxy".parse().unwrap();
         let connect_timeout_on_flush = Duration::from_millis(50);
+        let msg = test_log_msg();
         let options = Options {
             compression: Compression::LZ4,
             connect_timeout_on_flush,
+            max_bytes_in_flight: 3 * Cmd::LogMsg(msg.clone()).total_size_bytes(),
         };
         let client = Arc::new(Client::new(uri, options));
-        let msg = test_log_msg();
 
         // Fill the command queue while the worker retries the unreachable endpoint.
-        for _ in 0..COMMAND_QUEUE_CAPACITY {
+        for _ in 0..3 {
             assert!(client.send_cmd_blocking(Cmd::LogMsg(msg.clone())).is_ok());
         }
 
@@ -562,5 +583,43 @@ mod tests {
             ))
         );
         sender.join().unwrap();
+    }
+
+    /// Blocking sends from a single-threaded tokio runtime used to panic.
+    ///
+    /// See <https://github.com/ArthurBrussee/brush/issues/425>.
+    #[test]
+    fn blocking_send_from_current_thread_runtime() {
+        let uri = "rerun+http://127.0.0.1:0/proxy".parse().unwrap();
+        let msg = test_log_msg();
+        let options = Options {
+            compression: Compression::LZ4,
+            connect_timeout_on_flush: Duration::from_millis(50),
+            max_bytes_in_flight: 3 * Cmd::LogMsg(msg.clone()).total_size_bytes(),
+        };
+        let client = Client::new(uri, options);
+        let runtime = runtime::Builder::new_current_thread().build().unwrap();
+
+        thread::scope(|scope| {
+            let sender = scope.spawn(|| {
+                runtime.block_on(async {
+                    // Fill the queue, so that the last send has to wait.
+                    for _ in 0..3 {
+                        client.send_blocking(msg.clone());
+                    }
+                    client.send_blocking(msg);
+                });
+            });
+
+            thread::sleep(Duration::from_millis(100));
+            assert!(
+                !sender.is_finished(),
+                "the last send should wait for space in the queue"
+            );
+
+            // Shutting down the unreachable client unblocks the send.
+            client.request_shutdown();
+            sender.join().unwrap();
+        });
     }
 }

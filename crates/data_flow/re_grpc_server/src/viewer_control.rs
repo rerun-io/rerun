@@ -16,13 +16,13 @@ use re_protos::viewer_control::v1alpha1::{
     EguiInspectRequest, EguiInspectResponse, ViewerControlRequest, ViewerControlResponse,
     viewer_control_service_server,
 };
-use re_quota_channel::async_mpsc_channel;
+use re_quota_channel::async_mpsc_channel_old;
 
 use crate::{Event, LogOrTableMsgProto};
 
 /// Exposes apis to interact with a running Viewer.
 pub struct ViewerControl {
-    pub(super) event_tx: async_mpsc_channel::Sender<Event>,
+    pub(super) event_tx: async_mpsc_channel_old::Sender<Event>,
 }
 
 #[tonic::async_trait]
