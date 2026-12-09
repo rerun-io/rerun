@@ -46,8 +46,11 @@ The schema describes the data available across the dataset; an individual segmen
 See [Dataset schema](../manage/catalog-object-model.md#schema) for how the schema is built.
 
 <picture>
-  <img src="https://static.rerun.io/dataset_schema_tab/0d89f852f6fc0d912e2b96e426b31c0a8ad66a9f/full.png" alt="Dataset schema explorer showing an entity tree and the components of the selected entity">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/dataset_schema_tab/0d89f852f6fc0d912e2b96e426b31c0a8ad66a9f/480w.png">
+  <img src="https://static.rerun.io/dataset_schema_tab/1cb5c84fc9b413a3e1c99ab227757c8b376f73e7/full.png" alt="Dataset schema explorer showing an entity tree and the components of the selected entity">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/dataset_schema_tab/1cb5c84fc9b413a3e1c99ab227757c8b376f73e7/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/dataset_schema_tab/1cb5c84fc9b413a3e1c99ab227757c8b376f73e7/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/dataset_schema_tab/1cb5c84fc9b413a3e1c99ab227757c8b376f73e7/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/dataset_schema_tab/1cb5c84fc9b413a3e1c99ab227757c8b376f73e7/1200w.png">
 </picture>
 
 ### Share static data with assets
@@ -198,21 +201,21 @@ snippet: howto/visualization/configure_table_blueprints[layouts]
 - `fields`: the columns to display, in order, including any previews; unlisted fields are hidden.
 
 <picture>
-  <img src="https://static.rerun.io/table_blueprint_cards/c4375be1b19f3e5ed6a440aa0fceaca50cbf0a6d/full.png" alt="Card layout with the episode UUID as title, a 3D segment preview, and the current task on each card">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/table_blueprint_cards/c4375be1b19f3e5ed6a440aa0fceaca50cbf0a6d/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/table_blueprint_cards/c4375be1b19f3e5ed6a440aa0fceaca50cbf0a6d/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/table_blueprint_cards/c4375be1b19f3e5ed6a440aa0fceaca50cbf0a6d/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/table_blueprint_cards/c4375be1b19f3e5ed6a440aa0fceaca50cbf0a6d/1200w.png">
+  <img src="https://static.rerun.io/table_blueprint_cards/5ffafcb0ff8ba6b8d0886bc9f17e47745469a9c2/full.png" alt="Card layout with the episode UUID as title, a 3D segment preview, and the current task on each card">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/table_blueprint_cards/5ffafcb0ff8ba6b8d0886bc9f17e47745469a9c2/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/table_blueprint_cards/5ffafcb0ff8ba6b8d0886bc9f17e47745469a9c2/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/table_blueprint_cards/5ffafcb0ff8ba6b8d0886bc9f17e47745469a9c2/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/table_blueprint_cards/5ffafcb0ff8ba6b8d0886bc9f17e47745469a9c2/1200w.png">
 </picture>
 
 **Table layout:** `TableLayout.columns` puts listed columns first and makes them visible unless `visible=False`; unlisted columns retain their default order and visibility.
 
 <picture>
-  <img src="https://static.rerun.io/table_blueprint_table/2c87b46b26c9b9b5d247533b4227255b4facba3f/full.png" alt="Table layout showing the Recording, Uuid, and Current task columns first">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/table_blueprint_table/2c87b46b26c9b9b5d247533b4227255b4facba3f/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/table_blueprint_table/2c87b46b26c9b9b5d247533b4227255b4facba3f/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/table_blueprint_table/2c87b46b26c9b9b5d247533b4227255b4facba3f/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/table_blueprint_table/2c87b46b26c9b9b5d247533b4227255b4facba3f/1200w.png">
+  <img src="https://static.rerun.io/table_blueprint_table/6798facede971c3186cd094344763b1e8b792b07/full.png" alt="Table layout showing the Recording, Uuid, and Current task columns first">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/table_blueprint_table/6798facede971c3186cd094344763b1e8b792b07/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/table_blueprint_table/6798facede971c3186cd094344763b1e8b792b07/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/table_blueprint_table/6798facede971c3186cd094344763b1e8b792b07/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/table_blueprint_table/6798facede971c3186cd094344763b1e8b792b07/1200w.png">
 </picture>
 
 Column settings are independent between the two layouts: here, the Viewer automatically displays `recording_uri` as a link in the table, while `PreviewCell` turns it into a preview on cards.
@@ -253,11 +256,11 @@ Card layouts show the first flag field in the card header:
 snippet: howto/visualization/configure_table_blueprints[flags]
 
 <picture>
-  <img src="https://static.rerun.io/table_blueprint_cards_flags/afad289d2beba7827f6586da1fc568dfec2de87e/full.png" alt="Card layout with a clickable flag in each card header">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/table_blueprint_cards_flags/afad289d2beba7827f6586da1fc568dfec2de87e/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/table_blueprint_cards_flags/afad289d2beba7827f6586da1fc568dfec2de87e/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/table_blueprint_cards_flags/afad289d2beba7827f6586da1fc568dfec2de87e/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/table_blueprint_cards_flags/afad289d2beba7827f6586da1fc568dfec2de87e/1200w.png">
+  <img src="https://static.rerun.io/table_blueprint_cards_flags/949839676a76dcdced8dc0b8130e3dc4abbdb9fd/full.png" alt="Card layout with a clickable flag in each card header">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/table_blueprint_cards_flags/949839676a76dcdced8dc0b8130e3dc4abbdb9fd/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/table_blueprint_cards_flags/949839676a76dcdced8dc0b8130e3dc4abbdb9fd/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/table_blueprint_cards_flags/949839676a76dcdced8dc0b8130e3dc4abbdb9fd/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/table_blueprint_cards_flags/949839676a76dcdced8dc0b8130e3dc4abbdb9fd/1200w.png">
 </picture>
 
 To edit a string `notes` column as text, use `column_type=rr.components.Text`:

@@ -31,11 +31,11 @@ Update specific properties of a point cloud over time:
 snippet: archetypes/points3d_partial_updates
 
 <picture data-inline-viewer="snippets/archetypes/points3d_partial_updates">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/points3d_partial_updates/d8bec9c3388d2bd0fe59dff01ab8cde0bdda135e/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/points3d_partial_updates/d8bec9c3388d2bd0fe59dff01ab8cde0bdda135e/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/points3d_partial_updates/d8bec9c3388d2bd0fe59dff01ab8cde0bdda135e/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/points3d_partial_updates/d8bec9c3388d2bd0fe59dff01ab8cde0bdda135e/1200w.png">
-  <img src="https://static.rerun.io/points3d_partial_updates/d8bec9c3388d2bd0fe59dff01ab8cde0bdda135e/full.png" alt="3D view of a row of ten points above the ground grid, the first six large and green, the last four small and red">
+  <img src="https://static.rerun.io/points3d_partial_updates/a461ecee2d5288a72b028882ae1bacdcc3610d75/full.png" alt="3D view of a row of ten points above the ground grid, the first six large and green, the last four small and red">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/points3d_partial_updates/a461ecee2d5288a72b028882ae1bacdcc3610d75/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/points3d_partial_updates/a461ecee2d5288a72b028882ae1bacdcc3610d75/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/points3d_partial_updates/a461ecee2d5288a72b028882ae1bacdcc3610d75/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/points3d_partial_updates/a461ecee2d5288a72b028882ae1bacdcc3610d75/1200w.png">
 </picture>
 
 The [`Transform3D`](../reference/types/archetypes/transform3d.md) and [`Mesh3D`](../reference/types/archetypes/mesh3d.md) pages show the same for a transform and for a 3D mesh.

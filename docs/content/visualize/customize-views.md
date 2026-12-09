@@ -46,9 +46,9 @@ snippet: tutorials/visualizer-overrides
 The view now displays a series of points in addition to connecting the values with lines.
 Here is how the visualizers are displayed in the user interface:
 
-<picture>
-  <img src="https://static.rerun.io/series_points_visualizer/affbe3fee18bb09057d29f27cf3993ab5a14f061/full.png" alt="SeriesPoints visualizer in the selection panel with scalars, colors, markers set to Circle, names, visible_series and marker_sizes">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/series_points_visualizer/affbe3fee18bb09057d29f27cf3993ab5a14f061/480w.png">
+<picture style="zoom: 0.5">
+  <img src="https://static.rerun.io/series_points_visualizer/892bcad92f5d4bdc7c9e340b3aacaa8ad5f66a4e/full.png" alt="SeriesPoints visualizer in the selection panel with scalars, colors, markers set to Circle, names, visible_series and marker_sizes">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/series_points_visualizer/892bcad92f5d4bdc7c9e340b3aacaa8ad5f66a4e/480w.png">
 </picture>
 
 The next section describes how to precisely control what data each visualizer operates on, to fully customize the contents of a view.
@@ -75,15 +75,18 @@ When such a customization is defined, it automatically changes the component's s
 The Source dropdown menu allows quick toggling between the different input representations.
 By clicking on "Add custom" you can set a custom value:
 
-<picture>
-  <img src="https://static.rerun.io/viscomp-add-custom/ac6e0df27139c7be2f446c17981bed74509c0b31/full.png" alt="Source dropdown for the Boxes2D colors component, listing Boxes2D:colors, View default and the highlighted Add custom option">
+<picture style="zoom: 0.5">
+  <img src="https://static.rerun.io/viscomp-add-custom/58da2f84d1e664abfffd5413247081e5a3e0b881/full.png" alt="Source dropdown for the Boxes2D colors component, listing Boxes2D:colors, View default and the highlighted Add custom option">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/viscomp-add-custom/58da2f84d1e664abfffd5413247081e5a3e0b881/480w.png">
 </picture>
 
 You then can use the color picker to determine a color:
 
-<picture>
-  <img src="https://static.rerun.io/viscomp-color-picker/9d7d054c9374a63d9c68e1c89ee840518d614717/full.png" alt="Color picker open on the colors component of a Boxes2D visualizer, set to bright green (R 71, G 255, B 0)">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/viscomp-color-picker/9d7d054c9374a63d9c68e1c89ee840518d614717/480w.png">
+<picture style="zoom: 0.5">
+  <img src="https://static.rerun.io/viscomp-color-picker/cebf1ec18a1af27d550e6b99ffe73f66a73ac79b/full.png" alt="Color picker open on the colors component of a Boxes2D visualizer, set to bright green (R 71, G 255, B 0)">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/viscomp-color-picker/cebf1ec18a1af27d550e6b99ffe73f66a73ac79b/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/viscomp-color-picker/cebf1ec18a1af27d550e6b99ffe73f66a73ac79b/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/viscomp-color-picker/cebf1ec18a1af27d550e6b99ffe73f66a73ac79b/1024w.png">
 </picture>
 
 Note that any direct edit on any component of the visualizer will always set the source to "Custom".
@@ -104,9 +107,9 @@ visualizers of a view, to avoid redundant blueprint definitions.
 
 This can be done through the UI by selecting the view in question and specifying a new default there:
 
-<picture>
-  <img src="https://static.rerun.io/components_default_view/285a714b9ae87afa18fd1492a10d3bb62a9c5800/full.png" alt="Component defaults section of a selected view, with a Pinhole image_plane_distance default set to 5.00">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/components_default_view/285a714b9ae87afa18fd1492a10d3bb62a9c5800/480w.png">
+<picture style="zoom: 0.5">
+  <img src="https://static.rerun.io/components_default_view/2f6b3792572a4a7683ca059d6f9816fc3484e5d6/full.png" alt="Component defaults section of a selected view, with a Pinhole image_plane_distance default set to 5.00">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/components_default_view/2f6b3792572a4a7683ca059d6f9816fc3484e5d6/480w.png">
 </picture>
 
 A custom default value set this way shows up on the respective visualizers.

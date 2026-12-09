@@ -80,11 +80,11 @@ You can find the full example here:
 * 🦀 [Rust](https://github.com/rerun-io/rerun/blob/latest/docs/snippets/all/howto/dual_color_point_cloud.rs)
 
 <picture>
-  <img src="https://static.rerun.io/component-mappings-viewer-overview/bb3c3d249b44f1ef7bd569f58481d146380b061d/full.png" alt="Two 3D views of the same torus point cloud side by side: Height Colors in a red, white and blue map and Spin Colors in a rainbow map">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/component-mappings-viewer-overview/bb3c3d249b44f1ef7bd569f58481d146380b061d/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/component-mappings-viewer-overview/bb3c3d249b44f1ef7bd569f58481d146380b061d/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/component-mappings-viewer-overview/bb3c3d249b44f1ef7bd569f58481d146380b061d/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/component-mappings-viewer-overview/bb3c3d249b44f1ef7bd569f58481d146380b061d/1200w.png">
+  <img src="https://static.rerun.io/component-mappings-viewer-overview/6235e9c02e94083c281d92c636b4492d49f22478/full.png" alt="Two 3D views of the same torus point cloud side by side: Height Colors in a red, white and blue map and Spin Colors in a rainbow map">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/component-mappings-viewer-overview/6235e9c02e94083c281d92c636b4492d49f22478/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/component-mappings-viewer-overview/6235e9c02e94083c281d92c636b4492d49f22478/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/component-mappings-viewer-overview/6235e9c02e94083c281d92c636b4492d49f22478/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/component-mappings-viewer-overview/6235e9c02e94083c281d92c636b4492d49f22478/1200w.png">
 </picture>
 
 ### How the example works
@@ -105,9 +105,9 @@ After this call, the entity's component list contains four components:
 You can inspect this in the viewer by selecting the entity in the streams panel:
 
 <picture style="zoom: 0.5">
-  <img src="https://static.rerun.io/component-mappings-selection/92c625844b0ad513c5985e71b825ee7121134959/full.png" alt="Selection panel for the /pointcloud entity listing HeightColors and SpinColors color components next to Points3D positions and radii">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/component-mappings-selection/92c625844b0ad513c5985e71b825ee7121134959/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/component-mappings-selection/92c625844b0ad513c5985e71b825ee7121134959/768w.png">
+  <img src="https://static.rerun.io/component-mappings-selection/d64500550d92c566a2549d85845e0029b9ab71fc/full.png" alt="Selection panel for the /pointcloud entity listing HeightColors and SpinColors color components next to Points3D positions and radii">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/component-mappings-selection/d64500550d92c566a2549d85845e0029b9ab71fc/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/component-mappings-selection/d64500550d92c566a2549d85845e0029b9ab71fc/768w.png">
 </picture>
 
 #### Configuring component mappings in blueprint
@@ -123,11 +123,11 @@ In this example, each view overrides only the color source for the `Points3D` vi
 In the viewer you can access this in the visualizer settings, presented when selecting an entity in a view:
 
 <picture style="zoom: 0.5">
-  <img src="https://static.rerun.io/component-mappings-source-mapping/5718b252fca23f80f794bdd51a4eb391e0466fe6/full.png" alt="Source dropdown for the Points3D colors component, with SpinColors:colors selected over HeightColors:colors, View default and Add custom">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/component-mappings-source-mapping/5718b252fca23f80f794bdd51a4eb391e0466fe6/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/component-mappings-source-mapping/5718b252fca23f80f794bdd51a4eb391e0466fe6/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/component-mappings-source-mapping/5718b252fca23f80f794bdd51a4eb391e0466fe6/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/component-mappings-source-mapping/5718b252fca23f80f794bdd51a4eb391e0466fe6/1200w.png">
+  <img src="https://static.rerun.io/component-mappings-source-mapping/99e0b000028c71e8dd0547645aec0a732d7f3589/full.png" alt="Source dropdown for the Points3D colors component, with SpinColors:colors selected over HeightColors:colors, View default and Add custom">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/component-mappings-source-mapping/99e0b000028c71e8dd0547645aec0a732d7f3589/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/component-mappings-source-mapping/99e0b000028c71e8dd0547645aec0a732d7f3589/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/component-mappings-source-mapping/99e0b000028c71e8dd0547645aec0a732d7f3589/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/component-mappings-source-mapping/99e0b000028c71e8dd0547645aec0a732d7f3589/1200w.png">
 </picture>
 
 
@@ -162,10 +162,10 @@ snippet: howto/component_mapping[custom_data]
 This is how its components appear in the Viewer:
 
 <picture style="zoom: 0.5">
-  <img src="https://static.rerun.io/component-mapping-data-overview/e42dc535b06c41e193b7b29f2e88aadd6506cafc/full.png" alt="Data overview for the /plot entity showing scalar, custom, and nested components">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/component-mapping-data-overview/e42dc535b06c41e193b7b29f2e88aadd6506cafc/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/component-mapping-data-overview/e42dc535b06c41e193b7b29f2e88aadd6506cafc/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/component-mapping-data-overview/e42dc535b06c41e193b7b29f2e88aadd6506cafc/1024w.png">
+  <img src="https://static.rerun.io/component-mapping-data-overview/e3880a4371e7a20cc133747d95fe0c2c352a9a77/full.png" alt="Data overview for the /plot entity showing scalar, custom, and nested components">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/component-mapping-data-overview/e3880a4371e7a20cc133747d95fe0c2c352a9a77/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/component-mapping-data-overview/e3880a4371e7a20cc133747d95fe0c2c352a9a77/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/component-mapping-data-overview/e3880a4371e7a20cc133747d95fe0c2c352a9a77/1024w.png">
 </picture>
 
 The following remaps the `Scalars:scalars` input to read from `custom:my_nested_scalar` and selects the `values` field:

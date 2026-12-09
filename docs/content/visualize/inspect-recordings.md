@@ -11,11 +11,11 @@ Open a segment, file, or live stream to explore its data in views.
 ### Panels
 
 <picture>
-  <img src="https://static.rerun.io/viewer-layout-recording/4f5429a2b818d1145a8712a83033beb57433632f/full.png" alt="Viewer showing five numbered areas: Sources panel, blueprint panel, viewport, selection panel, and timeline panel">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/viewer-layout-recording/4f5429a2b818d1145a8712a83033beb57433632f/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/viewer-layout-recording/4f5429a2b818d1145a8712a83033beb57433632f/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/viewer-layout-recording/4f5429a2b818d1145a8712a83033beb57433632f/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/viewer-layout-recording/4f5429a2b818d1145a8712a83033beb57433632f/1200w.png">
+  <img src="https://static.rerun.io/viewer-layout-recording/784a94fa007084d7781f5beb56f6563488e3e8ae/full.png" alt="Viewer showing five numbered areas: Sources panel, blueprint panel, viewport, selection panel, and timeline panel">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/viewer-layout-recording/784a94fa007084d7781f5beb56f6563488e3e8ae/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/viewer-layout-recording/784a94fa007084d7781f5beb56f6563488e3e8ae/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/viewer-layout-recording/784a94fa007084d7781f5beb56f6563488e3e8ae/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/viewer-layout-recording/784a94fa007084d7781f5beb56f6563488e3e8ae/1200w.png">
 </picture>
 
 1. **Sources panel** — lists the live streams, imported files, and catalog datasets and tables that the Viewer has open.

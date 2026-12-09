@@ -7,10 +7,11 @@ description: Load robot models defined in URDF files and visualize them in the 3
 Rerun features a built-in [importer](open-any-file.md#importers) for [URDF](https://en.wikipedia.org/wiki/URDF) files.
 
 <picture style="zoom: 0.5">
-  <img src="https://static.rerun.io/urdf-viewer/ebdefa158ab6f26f9dc1cb1924fce4b846fe8db2/full.png" alt="A robot model loaded from an URDF file visualized in Rerun.">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/urdf-viewer/ebdefa158ab6f26f9dc1cb1924fce4b846fe8db2/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/urdf-viewer/ebdefa158ab6f26f9dc1cb1924fce4b846fe8db2/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/urdf-viewer/ebdefa158ab6f26f9dc1cb1924fce4b846fe8db2/1024w.png">
+  <img src="https://static.rerun.io/urdf-viewer/4f00a1a192aa0716cf520279f90fc847934811b7/full.png" alt="A robot model loaded from an URDF file visualized in Rerun.">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/urdf-viewer/4f00a1a192aa0716cf520279f90fc847934811b7/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/urdf-viewer/4f00a1a192aa0716cf520279f90fc847934811b7/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/urdf-viewer/4f00a1a192aa0716cf520279f90fc847934811b7/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/urdf-viewer/4f00a1a192aa0716cf520279f90fc847934811b7/1200w.png">
 </picture>
 
 ## Overview

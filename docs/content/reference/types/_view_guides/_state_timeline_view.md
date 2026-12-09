@@ -18,11 +18,11 @@ Use [`StateChange`](../archetypes/state_change.md) to log a transition. Each cal
 snippet: howto/state_timeline[log_changes]
 
 <picture>
-  <img src="https://static.rerun.io/state_timeline/90a670f810b9be2fc001a2d83e223215497583d8/full.png" alt="State timeline view with /door and /window lanes showing open and closed states as green and yellow bars over steps">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/state_timeline/90a670f810b9be2fc001a2d83e223215497583d8/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/state_timeline/90a670f810b9be2fc001a2d83e223215497583d8/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/state_timeline/90a670f810b9be2fc001a2d83e223215497583d8/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/state_timeline/90a670f810b9be2fc001a2d83e223215497583d8/1200w.png">
+  <img src="https://static.rerun.io/state_timeline/082498258897ea62720b9a34cbf8f11444e45b76/full.png" alt="State timeline view with /door and /window lanes showing open and closed states as green and yellow bars over steps">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/state_timeline/082498258897ea62720b9a34cbf8f11444e45b76/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/state_timeline/082498258897ea62720b9a34cbf8f11444e45b76/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/state_timeline/082498258897ea62720b9a34cbf8f11444e45b76/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/state_timeline/082498258897ea62720b9a34cbf8f11444e45b76/1200w.png">
 </picture>
 
 #### Notes
@@ -59,11 +59,11 @@ It is usually best to log `StateConfiguration` as static, since it describes how
 snippet: howto/state_timeline[state_config]
 
 <picture>
-  <img src="https://static.rerun.io/state_timeline/8b56b1d7ec02bb6d45f6115dcba7c4ba8875942b/full.png" alt="State timeline view where the /door lane has custom labels and colors (green Open, red Closed) and /window keeps defaults">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/state_timeline/8b56b1d7ec02bb6d45f6115dcba7c4ba8875942b/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/state_timeline/8b56b1d7ec02bb6d45f6115dcba7c4ba8875942b/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/state_timeline/8b56b1d7ec02bb6d45f6115dcba7c4ba8875942b/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/state_timeline/8b56b1d7ec02bb6d45f6115dcba7c4ba8875942b/1200w.png">
+  <img src="https://static.rerun.io/state_timeline/7b5fdeaa7dd0819709a77d95d3ed14e772b1338e/full.png" alt="State timeline view where the /door lane has custom labels and colors (green Open, red Closed) and /window keeps defaults">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/state_timeline/7b5fdeaa7dd0819709a77d95d3ed14e772b1338e/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/state_timeline/7b5fdeaa7dd0819709a77d95d3ed14e772b1338e/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/state_timeline/7b5fdeaa7dd0819709a77d95d3ed14e772b1338e/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/state_timeline/7b5fdeaa7dd0819709a77d95d3ed14e772b1338e/1200w.png">
 </picture>
 
 ### Setting up the view via blueprint
@@ -80,11 +80,11 @@ The separate `time_ranges` property filters which states are displayed, without 
 By default, no such filter is applied, and long recordings open with a window centered on the time cursor.
 
 <picture>
-  <img src="https://static.rerun.io/state_timeline/40a6d7fc78ebebf316160ad33da1971a3b23e857/full.png" alt="State timeline view titled Doors and windows, with /door and /window lanes of open and closed states along a step axis">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/state_timeline/40a6d7fc78ebebf316160ad33da1971a3b23e857/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/state_timeline/40a6d7fc78ebebf316160ad33da1971a3b23e857/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/state_timeline/40a6d7fc78ebebf316160ad33da1971a3b23e857/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/state_timeline/40a6d7fc78ebebf316160ad33da1971a3b23e857/1200w.png">
+  <img src="https://static.rerun.io/state_timeline/764ae0300d48134c0fe0878faf9cfa5f441579e5/full.png" alt="State timeline view titled Doors and windows, with /door and /window lanes of open and closed states along a step axis">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/state_timeline/764ae0300d48134c0fe0878faf9cfa5f441579e5/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/state_timeline/764ae0300d48134c0fe0878faf9cfa5f441579e5/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/state_timeline/764ae0300d48134c0fe0878faf9cfa5f441579e5/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/state_timeline/764ae0300d48134c0fe0878faf9cfa5f441579e5/1200w.png">
 </picture>
 
 ## Common tasks
