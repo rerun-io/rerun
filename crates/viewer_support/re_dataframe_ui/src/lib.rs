@@ -35,4 +35,3 @@ pub use self::re_table::ReTable;
 pub use self::streaming_cache::StreamingCacheTableProvider;
 pub use self::table_blueprints::{TableBlueprintError, TableBlueprints};
 pub use re_sdk_types::blueprint::components::TableLayoutKind;
-pub use re_ui::{CELL_SEPARATOR_STROKE_OFFSET, apply_table_style_fixes, cell_ui, header_ui};
