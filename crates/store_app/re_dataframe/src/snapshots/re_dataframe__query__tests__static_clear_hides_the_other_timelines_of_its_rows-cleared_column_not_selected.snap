@@ -1,0 +1,19 @@
+---
+source: crates/store_app/re_dataframe/src/query.rs
+expression: DisplayRB(dataframe)
+---
+┌──────────────────────┬───────────────────────────────┬────────────────────────────────────────────────────────────────┐
+│ frame_nr             ┆ log_time                      ┆ /other:example.MyPoints:points                                 │
+│ ---                  ┆ ---                           ┆ ---                                                            │
+│ type: Int64          ┆ type: Timestamp(ns)           ┆ type: List(Struct("x": non-null Float32, "y": non-null         │
+│ index_name: frame_nr ┆ index_name: log_time          ┆ Float32))                                                      │
+│ kind: index          ┆ kind: index                   ┆ archetype: example.MyPoints                                    │
+│                      ┆                               ┆ component: example.MyPoints:points                             │
+│                      ┆                               ┆ component_type: example.MyPoint                                │
+│                      ┆                               ┆ entity_path: /other                                            │
+│                      ┆                               ┆ kind: data                                                     │
+╞══════════════════════╪═══════════════════════════════╪════════════════════════════════════════════════════════════════╡
+│ 1                    ┆ 1970-01-01T00:00:00.000000010 ┆ [{x: 1.0, y: 1.0}]                                             │
+├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+│ 2                    ┆ 1970-01-01T00:00:00.000000020 ┆ [{x: 1.0, y: 1.0}]                                             │
+└──────────────────────┴───────────────────────────────┴────────────────────────────────────────────────────────────────┘

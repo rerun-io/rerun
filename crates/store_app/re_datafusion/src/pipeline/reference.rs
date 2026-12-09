@@ -12,11 +12,9 @@
 //! by comparing its output with [`evaluate`] on the same chunks.
 //!
 //! With no driving column, this module agrees with `QueryHandle`, and the
-//! tests compare the two wherever no driving column is set. There are three
-//! exceptions, all under rule 3: `QueryHandle` does not apply a static
-//! `Clear` to a value at its own logged time
-//! (<https://github.com/rerun-io/rerun/issues/7650>), it shows the value
-//! of a row that logs a value and a `Clear` together, and it applies a
+//! tests compare the two wherever no driving column is set. There are two
+//! exceptions, both under rule 3: `QueryHandle` shows the value of a
+//! temporal row that logs a value and a `Clear` together, and it applies a
 //! recursive `Clear` on an ancestor, a deprecated feature.
 //!
 //! Only queries on a timeline are modelled; a query with no index returns one
@@ -25,8 +23,8 @@
 //! The output has one row per time at which a selected column logged a
 //! temporal value or was cleared — only the `filtered_is_not_null` column's
 //! times if the query names one — within the query's index range. A column
-//! with a static value adds no times of its own, only those of its clears
-//! (rules 1 and 3).
+//! with a static value adds no times of its own, only those of its clears,
+//! and a column hidden by a static `Clear` adds none (rules 1 and 3).
 //!
 //! The **driving column**, if the query names one, is the one column allowed
 //! to hold several values at a time: each of its values becomes its own row.
@@ -109,9 +107,9 @@
 //!      it would show a temporal value or a static value logged before the
 //!      `Clear`, and only a static value logged after it shows. This is how a
 //!      latest-at query reads a static `Clear`.
-//!    * Unlike a static value (rule 1), a static `Clear` leaves the grid
-//!      alone: the cleared column's temporal times still create rows, which
-//!      show it as null.
+//!    * Like a static value (rule 1), a static `Clear` takes the column's
+//!      temporal rows off the grid: the times of the values it hides create
+//!      no rows.
 //!    * Rule 1 holds for the `Clear` itself: a static `Clear` on an entity
 //!      shadows every temporal `Clear` on that entity, which then neither
 //!      creates rows nor clears anything.
@@ -505,9 +503,11 @@ pub fn evaluate(chunks: &[Arc<Chunk>], query: &ReferenceQuery) -> Vec<ReferenceR
             let has_static_data = facts[c]
                 .iter()
                 .any(|f| f.time.is_none() && f.kind == FactKind::Data);
+            let has_static_clear = static_clear[c].is_some();
             facts[c]
                 .iter()
                 .filter(move |f| f.kind == FactKind::Clear || !has_static_data)
+                .filter(move |_| !has_static_clear)
                 .filter_map(|f| f.time)
         })
         .filter(|t| query.range.is_none_or(|r| r.contains(*t)))
@@ -995,7 +995,7 @@ mod tests {
     }
 
     /// A static `Clear` on an entity shadows its temporal `Clear`s: they add
-    /// no times.
+    /// no times, and neither do the values it hides.
     #[test]
     fn static_clear_shadows_temporal_clears_on_its_entity() {
         let chunks = arcs([
@@ -1005,20 +1005,11 @@ mod tests {
             scalar_rows_chunk("/other", INDEX, &[(40, 4)]),
         ]);
         let q = query(vec![scalar_column(), column("/other", &test_component())]);
+        assert_matches_query_handle(&chunks, &q);
         insta::assert_snapshot!(table(&chunks, &q), @r"
         | `frame` | `/points:value` | `/other:value` |
         |---------|-----------------|----------------|
-        | 10      | null            | null           |
         | 40      | null            | 4              |
-        ");
-        // `QueryHandle` differs here: see the exceptions in the module doc.
-        insta::assert_snapshot!(pretty(&query_handle_batch(&chunks, &q)), @r"
-        +-------+--------------+---------------+
-        | frame | /other:value | /points:value |
-        +-------+--------------+---------------+
-        | 10    |              | [1]           |
-        | 40    | [4]          |               |
-        +-------+--------------+---------------+
         ");
     }
 
@@ -1216,20 +1207,22 @@ mod tests {
         | 30      | 3          | true                    |
         ");
 
-        // `/e:value` is left out: `QueryHandle` differs on it, see the
-        // exceptions in the module doc.
         let statics = arcs([
             scalar_rows_chunk("/e", INDEX, &[(10, 1)]),
             clear_chunk("/e", INDEX, None),
             scalar_rows_chunk("/other", INDEX, &[(10, 1), (30, 3)]),
         ]);
-        let q = query(vec![flag, column("/other", &test_component())]);
+        let q = query(vec![
+            column("/e", &test_component()),
+            flag,
+            column("/other", &test_component()),
+        ]);
         assert_matches_query_handle(&statics, &q);
         insta::assert_snapshot!(table(&statics, &q), @r"
-        | `frame` | `/e:Clear:is_recursive` | `/other:value` |
-        |---------|-------------------------|----------------|
-        | 10      | false                   | 1              |
-        | 30      | false                   | 3              |
+        | `frame` | `/e:value` | `/e:Clear:is_recursive` | `/other:value` |
+        |---------|------------|-------------------------|----------------|
+        | 10      | null       | false                   | 1              |
+        | 30      | null       | false                   | 3              |
         ");
     }
 
@@ -1374,14 +1367,13 @@ mod tests {
         | 40      | 5               | []              | 7               | 500        |
         ");
 
-        // `QueryHandle` differs here: see the exceptions in the module doc.
         let mut hidden = chunks.clone();
         hidden.push(Arc::new(clear_chunk("/camera", INDEX, None)));
+        assert_matches_query_handle(&hidden, &q);
         insta::assert_snapshot!(table(&hidden, &q), @r"
         | `frame` | `/joints:value` | `/camera:value` | `/points:value` | `log_time` |
         |---------|-----------------|-----------------|-----------------|------------|
         | 10      | 3               | null            | 7               | 99         |
-        | 20      | 3               | null            | 7               | 99         |
         | 30      | 5               | null            | 7               | 300        |
         ");
     }
@@ -1463,8 +1455,8 @@ mod tests {
 
     /// A static `Clear` on each entity hides every temporal value and the
     /// static value logged before it, at every time and with or without fill;
-    /// a static value logged afterwards shows. The cleared static value still
-    /// shadows its column's temporal times: 50 makes no row.
+    /// a static value logged afterwards shows. The hidden values make no
+    /// rows: only `/live` does.
     #[test]
     fn static_clear_applies_at_every_time() {
         let before = ComponentDescriptor::partial("before");
@@ -1479,6 +1471,7 @@ mod tests {
             clear_chunk("/grid", INDEX, None),
             row_chunk(TEST_ENTITY, None, [(after.clone(), ints(&[77]))]),
             scalar_rows_chunk("/grid", INDEX, &[(40, 4)]),
+            scalar_rows_chunk("/live", INDEX, &[(10, 6), (40, 7)]),
         ]);
         let mut q = query(vec![
             scalar_column(),
@@ -1486,30 +1479,20 @@ mod tests {
             column(TEST_ENTITY, &after),
             column("/other", &test_component()),
             column("/grid", &test_component()),
+            column("/live", &test_component()),
         ]);
 
+        assert_matches_query_handle(&chunks, &q);
         let without_fill = table(&chunks, &q);
         insta::assert_snapshot!(without_fill, @r"
-        | `frame` | `/points:value` | `/points:before` | `/points:after` | `/other:value` | `/grid:value` |
-        |---------|-----------------|------------------|-----------------|----------------|---------------|
-        | 10      | null            | null             | 77              | null           | null          |
-        | 20      | null            | null             | 77              | null           | null          |
-        | 30      | null            | null             | 77              | null           | null          |
-        | 40      | null            | null             | 77              | null           | null          |
+        | `frame` | `/points:value` | `/points:before` | `/points:after` | `/other:value` | `/grid:value` | `/live:value` |
+        |---------|-----------------|------------------|-----------------|----------------|---------------|---------------|
+        | 10      | null            | null             | 77              | null           | null          | 6             |
+        | 40      | null            | null             | 77              | null           | null          | 7             |
         ");
         q.fill_latest_at = true;
+        assert_matches_query_handle(&chunks, &q);
         assert_eq!(table(&chunks, &q), without_fill, "fill adds nothing here");
-
-        // `QueryHandle` differs here: see the exceptions in the module doc.
-        let q = query(vec![scalar_column()]);
-        insta::assert_snapshot!(pretty(&query_handle_batch(&chunks, &q)), @r"
-        +-------+---------------+
-        | frame | /points:value |
-        +-------+---------------+
-        | 10    | [1]           |
-        | 30    | [3]           |
-        +-------+---------------+
-        ");
     }
 
     /// The module doc's output table, with `/tf:child_frame` as the driving
