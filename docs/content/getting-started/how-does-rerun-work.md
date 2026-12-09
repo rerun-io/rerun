@@ -39,7 +39,7 @@ Both viewers can be extended: the Native Viewer through its [Rust API](../visual
 Rerun DB groups recordings into datasets so you can query data from multiple recording sessions at once.
 
 - **Datasets**: Named collections of related recordings
-- **Segments**: Individual `.rrd` files registered to a dataset
+- **Segments**: Individual recordings in a dataset
 
 The Rerun SDK includes [Rerun DB Local](../manage/rerun-db-local.md), which reads RRDs from disk and keeps its catalog in memory. <!-- TODO(RR-6462): update this Rerun SDK and Rerun DB Local description to the new branding -->
 Rerun DB maintains a persistent index of schemas and chunks across your recordings. <!-- TODO(RR-6462): update this Rerun DB description to the new branding -->
@@ -107,16 +107,17 @@ Start with [Rerun DB Local](../manage/rerun-db-local.md) to run the [query tutor
 When your team needs to query a shared dataset, the same examples [run on Rerun DB](../rerun-db/onboarding.md#run-the-examples-on-rerun-db) using recordings in your bucket. <!-- TODO(RR-6462): update this Rerun DB description to the new branding -->
 
 ### Prepare catalog
-Before querying or viewing recordings on a Rerun DB server, register them.
+Before querying or viewing recordings on a Rerun DB server, write them to a [dataset](../manage/catalog-object-model.md#datasets).
 The Viewer can also open an `.rrd` in its built-in catalog without a separate server.
-We group recordings as [datasets](../manage/catalog-object-model.md#datasets).
-Register the RRDs by their file URLs on Rerun DB Local or by their object URLs on Rerun DB.
+Recordings already in storage can also be [registered](../manage/register-recordings.md) in place: by file URL on Rerun DB Local or by object URL on Rerun DB.
 
-<img class="diagram" src="https://static.rerun.io/564556237e524416bea13b82d7f54e39033ee955_diagram-prepare-catalog.svg" alt="Preparing a catalog: create_dataset sends a dataset name, the Rerun Catalog returns a handle, handle.register sends .rrd paths">
+<img class="diagram" src="https://static.rerun.io/aa737347f43e7ac8cf087709deff0521e79dd0fc_diagram-prepare-catalog.svg" alt="Create a dataset and write a recording: staging uploads the file, then registration indexes it in the catalog">
 
-Minimal example of creating a dataset and registering files:
+Minimal example of creating a dataset and writing files:
 
 snippet: concepts/how-does-rerun-work/use-catalog[prepare]
+
+See [Write data to a dataset](../manage/write-data.md) for more options.
 
 Best for: large datasets, team collaboration, production pipelines.
 

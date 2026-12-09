@@ -50,6 +50,7 @@ For CI and other unattended jobs, see [Users and access](users-and-access.md).
 
 For examples that start [Rerun DB Local](../manage/rerun-db-local.md) on your laptop, connect to your [deployment URL](#connect-to-rerun-db) to use the same dataset API.
 Choose a new dataset name and replace the example object URL with the URL of a recording your deployment can read.
+To upload a recording from your machine instead, [write it to the dataset](../manage/write-data.md).
 
 If sign-in is needed, `rr.login()` prints a URL and a code.
 Open the URL in your browser and confirm the code.

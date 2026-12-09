@@ -251,7 +251,7 @@ If your uploader runs in a browser, [configure CORS for its origin](#browser-upl
 ### Upload a local RRD with the SDK
 
 With Rerun Python SDK 0.45 or later, `dataset.write_segments()` uploads a local RRD to your bucket and registers it as a segment in one call.
-<!-- TODO(RR-6055): Link to the write API guide when it lands. -->
+See [Write data to a dataset](../manage/write-data.md) for chunk sources, layers, assets, and blueprints.
 
 Your client needs only [Rerun DB write access](users-and-access.md) and a network connection to the bucket.
 It makes a round trip to Rerun DB to authorize each file, then sends the recording bytes directly to S3.

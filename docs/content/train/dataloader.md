@@ -38,15 +38,17 @@ The dataloader assembles those samples on demand from the per-recording [chunks]
 
 Install `rerun-sdk[dataloader]` to include the dataloader's dependencies, including PyTorch 2.11 or newer.
 
-### Register data with a catalog
+### Add data to a catalog
 
-The dataloader reads from a Rerun catalog, so you must first register [RRDs](../data-model/rrd-format.md). Start Rerun DB Local in a separate terminal:
+The dataloader reads from a Rerun catalog, so you must first add [RRDs](../data-model/rrd-format.md).
+Start Rerun DB Local in a separate terminal:
 
 ```bash
 rerun server --temporary
 ```
 
-Then register your recordings. Each registered RRD becomes a *segment* in the dataset, typically one episode or trajectory per RRD:
+Then write your recordings to the dataset.
+Each RRD becomes a *segment*, typically one episode or trajectory per RRD:
 
 snippet: howto/dataloader[register]
 

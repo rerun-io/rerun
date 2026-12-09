@@ -98,9 +98,8 @@ dataset.register_table_blueprint(path.as_uri(), name="segments")
 
 `Column` takes the column's name as the table has it, such as
 `property:episode:uuid`, not its header. Registering makes it the default for
-everyone who opens the table, and the server must be able to read `path`.
-For an `.rbl` in an S3-compatible bucket outside AWS (Cloudflare R2, MinIO, …),
-also pass `object_store_config=` with the store's name on the Rerun DB deployment.
+everyone who opens the table, and the server must be able to read the URI.
+For a local file, [stage it first](https://rerun.io/docs/manage/write-data#stage-a-file-before-registering-it).
 
 Row filters are SQL expressions, one per string, all of which must be true for a
 row: `rrb.TableBlueprint(filters=["\"task\" ILIKE '%pick%'", '"duration" > 10'])`.

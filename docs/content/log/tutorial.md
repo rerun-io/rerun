@@ -15,6 +15,7 @@ In a few lines of code, we'll go from a blank sheet to a plot of every joint nex
 
 This guide aims to go wide instead of deep.
 There are links to other doc pages where you can learn more about specific topics.
+To make logged data queryable in a dataset via Rerun DB, see [Write data to a dataset](../manage/write-data.md).
 
 The complete code listings for this tutorial live in the Rerun source tree
 ([Python](https://github.com/rerun-io/rerun/tree/latest/docs/snippets/all/tutorials/rerobot.py),

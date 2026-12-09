@@ -46,13 +46,11 @@ A server started with `rerun server` is reached the same way:
 client = rr.catalog.CatalogClient("rerun+http://127.0.0.1:51234")
 ```
 
-To add a dataset while the server runs, create it and register recordings:
+To add a dataset while the server runs, create it and write recordings:
 
 ```python
-from pathlib import Path
-
 dataset = client.create_dataset("my_new_dataset")
-dataset.register([Path("recording.rrd").resolve().as_uri()]).wait()
+dataset.write_segments("recording.rrd").wait()
 ```
 
 To add many recordings and track which ones succeeded, see [Register a batch and retry failures](register-recordings.md#register-a-batch-and-retry-failures).
@@ -64,13 +62,14 @@ See [Query a dataset](../process/get-data-out.md) for querying.
 ## The catalog is in memory
 
 The server keeps the catalog (datasets, entries, and their IDs) in memory.
-When it stops, the datasets you created and the files you registered are no longer in the catalog.
+When it stops, the datasets you created and the recordings you added are no longer in the catalog.
 <!-- TODO(RR-6376): Update this section when local catalog entries survive restarts. https://linear.app/rerun/issue/RR-6376/persist-oss-server-catalog-state-across-restarts -->
 
 - On restart, the server creates new IDs for its datasets and tables.
   Dataset names stay the same, but URLs that contain a dataset ID (such as the ones from [`segment_url`](../process/segment_url.md)) stop working.
-- Segment IDs are the recording IDs of the `.rrd` files, or the `segment_id` passed to `dataset.register()`, so they stay the same as long as you load the same files the same way.
-- Datasets that you create with `client.create_dataset()`, and files that you register with `dataset.register()`, must be created and registered again after a restart.
+- Segment IDs come from the recording IDs in the `.rrd` files unless you choose another `segment_id`.
+  They stay the same as long as you load the same files the same way.
+- After a restart, you must recreate datasets added with `client.create_dataset()` and add their recordings again.
 
 The `.rrd` files themselves stay on disk.
 Files that have a footer index are read from disk on demand, so a dataset can be larger than RAM; files without one are loaded into memory in full.
@@ -86,9 +85,9 @@ Start the server with `--temporary` (`temporary=True` in Python) to use a direct
 `-d` (and a directory in `datasets=`) reads the directory once, at startup.
 It only loads files that end in `.rrd`, and does not look in subdirectories.
 The server does not watch the directory for new files (see [missing features](../development/roadmap.md#missing-features)).
-To add new files, register them with `dataset.register()`, or restart the server.
+To add new files, [write them to the dataset](write-data.md), or restart the server.
 
-## Only local files can be registered
+## Registering files on the server's file system
 
 `dataset.register()` on Rerun DB Local accepts `file://` URIs of files on the server's own file system, such as `Path("recording.rrd").resolve().as_uri()`.
 URIs for object stores, such as `s3://` or `gs://`, are not supported.

@@ -73,8 +73,8 @@ You can change the selection later from an asset's menu using **Edit coverage**.
   <source src="https://static.rerun.io/ffb69f38b2c182b51bb250ac8d17ee406cec920d_asset_coverage_ui.mp4" type="video/mp4" />
 </video>
 
-The Python SDK supports the same choices with `DatasetEntry.register_asset()`.
-See [Assets](../manage/catalog-object-model.md#assets) for registration, storage, and limits.
+The Python SDK supports the same choices when you [write an asset](../manage/write-data.md#write-assets-and-blueprints).
+See [Assets](../manage/catalog-object-model.md#assets) for coverage, storage, and limits.
 
 ### Collect recordings while streaming
 
