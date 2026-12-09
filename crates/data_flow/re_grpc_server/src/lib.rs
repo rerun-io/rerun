@@ -23,6 +23,7 @@ use re_protos::sdk_comms::v1alpha1::{
     message_proxy_service_server,
 };
 use re_quota_channel::{async_broadcast_channel, async_mpsc_channel_old};
+use re_tcp::DualStackListener;
 use std::task::{Context, Poll};
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
@@ -40,6 +41,7 @@ mod viewer_control;
 pub use viewer_control::ViewerControl;
 
 pub use re_memory::MemoryLimit;
+pub use re_tcp::IfPortInUse;
 
 /// Default port of the OSS /proxy server.
 pub const DEFAULT_SERVER_PORT: u16 = 9876;
@@ -310,21 +312,7 @@ pub async fn serve(
 }
 
 /// Owns the sockets that reserve a Rerun server's address.
-pub struct ServerListener {
-    listener: std::net::TcpListener,
-    local_addr: SocketAddr,
-    ipv4_fallback: Option<WindowsIpv4Fallback>,
-}
-
-/// Covers IPv4 when a Windows server listens on an unspecified IPv6 address.
-///
-/// Windows sockets are not dual-stack by default, and `TcpListener` cannot enable dual-stack mode.
-///
-/// TODO(rust-lang/rust#130668): drop once `TcpListener::bind` can opt into dual-stack.
-struct WindowsIpv4Fallback {
-    listener: std::net::TcpListener,
-    local_addr: SocketAddr,
-}
+pub struct ServerListener(DualStackListener);
 
 /// A stream of connections accepted from a [`ServerListener`].
 pub type IncomingConnections =
@@ -334,40 +322,21 @@ impl ServerListener {
     /// Binds `addr` and retains ownership of the resulting socket.
     ///
     /// If the requested port is zero, [`Self::local_addr`] returns the OS-assigned port.
-    pub fn bind(addr: SocketAddr) -> std::io::Result<Self> {
-        let listener = std::net::TcpListener::bind(addr)?;
-        let local_addr = listener.local_addr()?;
-
-        let ipv4_fallback = (cfg!(windows)
-            && matches!(addr.ip(), std::net::IpAddr::V6(ipv6) if ipv6.is_unspecified()))
-        .then(|| {
-            // Both sockets must use the same OS-assigned port.
-            let local_addr = SocketAddr::V4(std::net::SocketAddrV4::new(
-                std::net::Ipv4Addr::UNSPECIFIED,
-                local_addr.port(),
-            ));
-            std::net::TcpListener::bind(local_addr).map(|listener| WindowsIpv4Fallback {
-                listener,
-                local_addr,
-            })
-        })
-        .transpose()?;
-
-        Ok(Self {
-            listener,
-            local_addr,
-            ipv4_fallback,
-        })
+    ///
+    /// With [`IfPortInUse::UseFreePort`], a port that is already in use is replaced
+    /// by a free port on the same IP.
+    pub fn bind(addr: SocketAddr, if_port_in_use: IfPortInUse) -> std::io::Result<Self> {
+        DualStackListener::bind("gRPC server", addr, if_port_in_use).map(Self)
     }
 
     /// Returns the reserved address.
     pub fn local_addr(&self) -> SocketAddr {
-        self.local_addr
+        self.0.local_addr()
     }
 
     /// Tells the user where the server listens and how to connect a Viewer to it.
     pub fn connect_hint(&self) -> String {
-        let local_addr = self.local_addr;
+        let local_addr = self.local_addr();
         let connect_addr = if local_addr.ip().is_loopback() || local_addr.ip().is_unspecified() {
             format!("rerun+http://127.0.0.1:{}/proxy", local_addr.port())
         } else {
@@ -385,15 +354,11 @@ impl ServerListener {
             Ok(TcpIncoming::from(TcpListener::from_std(listener)?).with_nodelay(Some(true)))
         }
 
-        let Self {
-            listener,
-            ipv4_fallback,
-            ..
-        } = self;
+        let (listener, ipv4_fallback) = self.0.into_std();
 
         let incoming_primary = incoming(listener)?;
         let incoming: IncomingConnections = match ipv4_fallback {
-            Some(fallback) => Box::pin(incoming_primary.merge(incoming(fallback.listener)?)),
+            Some(fallback) => Box::pin(incoming_primary.merge(incoming(fallback)?)),
             None => Box::pin(incoming_primary),
         };
         Ok(incoming)
@@ -402,11 +367,7 @@ impl ServerListener {
 
 impl std::fmt::Display for ServerListener {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.local_addr)?;
-        if let Some(fallback) = &self.ipv4_fallback {
-            write!(f, " and {}", fallback.local_addr)?;
-        }
-        Ok(())
+        self.0.fmt(f)
     }
 }
 
@@ -1451,18 +1412,6 @@ mod tests {
     use tonic::transport::{Channel, Endpoint};
 
     use super::*;
-
-    #[test]
-    fn server_listener_resolves_and_reserves_an_automatic_port() {
-        let listener = ServerListener::bind("127.0.0.1:0".parse().unwrap()).unwrap();
-        let local_addr = listener.local_addr();
-
-        assert_ne!(local_addr.port(), 0);
-        assert_eq!(
-            std::net::TcpListener::bind(local_addr).unwrap_err().kind(),
-            std::io::ErrorKind::AddrInUse
-        );
-    }
 
     #[test]
     fn loopback_only_rejects_non_loopback_peers() {

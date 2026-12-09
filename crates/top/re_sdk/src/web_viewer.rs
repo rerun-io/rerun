@@ -2,6 +2,8 @@ use re_chunk::ChunkBatcherConfig;
 use re_log_msg::LogMsg;
 use re_web_viewer_server::{WebViewerServer, WebViewerServerError, WebViewerServerPort};
 
+use crate::IfPortInUse;
+use crate::grpc_server::{GrpcServerSink, GrpcServerSinkError};
 use crate::log_sink::SinkFlushError;
 
 // ----------------------------------------------------------------------------
@@ -9,13 +11,13 @@ use crate::log_sink::SinkFlushError;
 /// Failure to host a web viewer and/or Rerun server.
 #[derive(thiserror::Error, Debug)]
 pub enum WebViewerSinkError {
+    /// Failure to host the gRPC server.
+    #[error(transparent)]
+    GrpcServer(#[from] GrpcServerSinkError),
+
     /// Failure to host the web viewer.
     #[error(transparent)]
     WebViewerServer(#[from] WebViewerServerError),
-
-    /// Invalid host IP.
-    #[error(transparent)]
-    InvalidAddress(#[from] std::net::AddrParseError),
 }
 
 /// A [`crate::sink::LogSink`] tied to a hosted Rerun web viewer. This internally stores two servers:
@@ -24,14 +26,8 @@ pub enum WebViewerSinkError {
 struct WebViewerSink {
     open_browser: bool,
 
-    /// Sender to send messages to the gRPC server.
-    sender: re_log_channel::LogSender,
-
-    /// The gRPC server thread.
-    _server_handle: std::thread::JoinHandle<()>,
-
-    /// Signal used to gracefully shutdown the gRPC server.
-    server_shutdown_signal: re_grpc_server::shutdown::Signal,
+    /// Relays messages from the sink to any connected web viewers.
+    grpc_server: GrpcServerSink,
 
     /// The http server serving wasm & html.
     _webviewer_server: WebViewerServer,
@@ -47,55 +43,24 @@ impl WebViewerSink {
         grpc_port: u16,
         server_options: re_grpc_server::ServerOptions,
     ) -> Result<Self, WebViewerSinkError> {
-        let (server_shutdown_signal, shutdown) = re_grpc_server::shutdown::shutdown();
+        let grpc_server =
+            GrpcServerSink::new(bind_ip, grpc_port, IfPortInUse::Fail, server_options)?;
 
-        let grpc_server_addr = format!("{bind_ip}:{grpc_port}").parse()?;
-        let (channel_tx, channel_rx) = re_log_channel::log_channel(re_log_channel::LogSource::Sdk);
-        let server_handle = std::thread::Builder::new()
-            .name("message_proxy_server".to_owned())
-            .spawn(move || {
-                let mut builder = tokio::runtime::Builder::new_current_thread(); // relint: allow(tokio_runtime): the synchronous server thread owns this runtime
-                builder.enable_all();
-                let rt = builder.build().expect("failed to build tokio runtime");
-
-                match re_grpc_server::ServerListener::bind(grpc_server_addr) {
-                    Ok(listener) => rt.block_on(re_grpc_server::serve_from_channel(
-                        listener,
-                        server_options,
-                        shutdown,
-                        channel_rx,
-                    )),
-                    Err(err) => {
-                        re_log::error!("Failed to listen on {grpc_server_addr}: {err}");
-                    }
-                }
-            })
-            .expect("failed to spawn thread for message proxy server");
-        let webviewer_server =
-            WebViewerServer::with_archive(bind_ip, web_port, assets_archive_path)?;
-
-        let http_web_viewer_bound_url = webviewer_server.bound_url();
-        let http_web_viewer_url = webviewer_server.server_url();
-
-        let viewer_url =
-            if grpc_server_addr.ip().is_unspecified() || grpc_server_addr.ip().is_loopback() {
-                format!("{http_web_viewer_url}?url=rerun%2Bhttp://localhost:{grpc_port}/proxy")
-            } else {
-                format!("{http_web_viewer_url}?url=rerun%2Bhttp://{grpc_server_addr}/proxy")
-            };
-
-        re_log::info!(
-            "Hosting a web-viewer at {http_web_viewer_bound_url} - connect at {viewer_url}"
-        );
-        if open_browser {
-            webbrowser::open(&viewer_url).ok();
+        let webviewer_server = WebViewerConfig {
+            bind_ip: bind_ip.to_owned(),
+            web_port,
+            if_port_in_use: IfPortInUse::Fail,
+            connect_to: vec![grpc_server.uri().to_string()],
+            force_wgpu_backend: None,
+            video_decoder: None,
+            open_browser,
+            assets_archive_path: assets_archive_path.map(std::path::Path::to_path_buf),
         }
+        .host_web_viewer()?;
 
         Ok(Self {
             open_browser,
-            sender: channel_tx,
-            _server_handle: server_handle,
-            server_shutdown_signal,
+            grpc_server,
             _webviewer_server: webviewer_server,
         })
     }
@@ -103,26 +68,16 @@ impl WebViewerSink {
 
 impl crate::sink::LogSink for WebViewerSink {
     fn send(&self, msg: LogMsg) {
-        if let Err(err) = self.sender.send(msg.into()) {
-            re_log::error_once!("Failed to send log message to web server: {err}");
-        }
+        self.grpc_server.send(msg);
     }
 
     #[inline]
     fn flush_blocking(&self, timeout: std::time::Duration) -> Result<(), SinkFlushError> {
-        self.sender
-            .flush_blocking(timeout)
-            .map_err(|err| match err {
-                re_log_channel::FlushError::Closed => {
-                    SinkFlushError::failed("The viewer is no longer subscribed")
-                }
-                re_log_channel::FlushError::Timeout => SinkFlushError::Timeout,
-            })
+        self.grpc_server.flush_blocking(timeout)
     }
 
     fn default_batcher_config(&self) -> ChunkBatcherConfig {
-        // The GRPC sink is typically used for live streams.
-        ChunkBatcherConfig::LOW_LATENCY
+        self.grpc_server.default_batcher_config()
     }
 }
 
@@ -135,8 +90,6 @@ impl Drop for WebViewerSink {
             re_log::info!("Sleeping a short while to give the browser time to connect…");
             std::thread::sleep(std::time::Duration::from_secs(1));
         }
-
-        self.server_shutdown_signal.stop();
     }
 }
 
@@ -154,6 +107,11 @@ pub struct WebViewerConfig {
     ///
     /// Defaults to [`WebViewerServerPort::AUTO`].
     pub web_port: WebViewerServerPort,
+
+    /// What to do if [`Self::web_port`] is already in use.
+    ///
+    /// Defaults to [`IfPortInUse::Fail`].
+    pub if_port_in_use: IfPortInUse,
 
     /// The urls to which any spawned webviewer should connect.
     ///
@@ -189,6 +147,7 @@ impl Default for WebViewerConfig {
         Self {
             bind_ip: "0.0.0.0".to_owned(),
             web_port: WebViewerServerPort::AUTO,
+            if_port_in_use: IfPortInUse::Fail,
             connect_to: Vec::new(),
             force_wgpu_backend: None,
             video_decoder: None,
@@ -212,14 +171,19 @@ impl WebViewerConfig {
             bind_ip,
             connect_to,
             web_port,
+            if_port_in_use,
             force_wgpu_backend,
             video_decoder,
             open_browser,
             assets_archive_path,
         } = self;
 
-        let web_server =
-            WebViewerServer::with_archive(&bind_ip, web_port, assets_archive_path.as_deref())?;
+        let web_server = WebViewerServer::with_archive(
+            &bind_ip,
+            web_port,
+            if_port_in_use,
+            assets_archive_path.as_deref(),
+        )?;
         let http_web_viewer_bound_url = web_server.bound_url();
         let http_web_viewer_url = web_server.server_url();
 

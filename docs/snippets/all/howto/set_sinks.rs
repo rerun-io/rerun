@@ -11,6 +11,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             // rerun::grpc_server::GrpcServerSink::new(
             //     "0.0.0.0",
             //     rerun::DEFAULT_SERVER_PORT,
+            //     rerun::IfPortInUse::Fail,
             //     rerun::ServerOptions::default(),
             // )?,
             // Write data to a `data.rrd` file in the current directory.

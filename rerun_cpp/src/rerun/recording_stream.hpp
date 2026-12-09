@@ -185,6 +185,7 @@ namespace rerun {
         /// Once reached, the earliest logged data will be dropped. Static data is never dropped.
         ///
         /// Returns the URI of the gRPC server so you can connect to it from a viewer.
+        /// Returns an error if the port is already in use.
         ///
         /// This function returns immediately.
         Result<std::string> serve_grpc(

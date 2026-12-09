@@ -205,6 +205,7 @@ re_ros_msg = { path = "crates/utils/re_ros_msg", version = "=0.46.0-alpha.1", de
 re_rvl = { path = "crates/utils/re_rvl", version = "=0.46.0-alpha.1", default-features = false }
 re_span = { path = "crates/utils/re_span", version = "=0.46.0-alpha.1", default-features = false }
 re_string_interner = { path = "crates/utils/re_string_interner", version = "=0.46.0-alpha.1", default-features = false }
+re_tcp = { path = "crates/utils/re_tcp", version = "=0.46.0-alpha.1", default-features = false }
 re_tls = { path = "crates/utils/re_tls", version = "=0.46.0-alpha.1", default-features = false }
 re_tracing = { path = "crates/utils/re_tracing", version = "=0.46.0-alpha.1", default-features = false }
 re_tuid = { path = "crates/utils/re_tuid", version = "=0.46.0-alpha.1", default-features = false }

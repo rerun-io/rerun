@@ -578,6 +578,8 @@ extern void rr_recording_stream_connect_grpc(
 
 /// Swaps the underlying sink for a gRPC server sink pre-configured to listen on `rerun+http://{bind_ip}:{port}/proxy`.
 ///
+/// Fails if the port is already in use.
+///
 /// The gRPC server will buffer all log data in memory so that late connecting viewers will get all the data.
 /// You can control the amount of data buffered by the gRPC server with the `server_memory_limit` argument.
 /// Once reached, the earliest logged data will be dropped. Static data is never dropped.

@@ -648,7 +648,7 @@ class RecordingStream:
         """
         Serve log-data over gRPC.
 
-        You can to this server with the native viewer using `rerun rerun+http://localhost:{grpc_port}/proxy`.
+        Connect a native viewer to it with `rerun --connect <uri>`, where `<uri>` is the URI this function returns.
 
         The gRPC server will buffer all log data in memory so that late connecting viewers will get all the data.
         You can control the amount of data buffered by the gRPC server with the `server_memory_limit` argument.
@@ -664,7 +664,10 @@ class RecordingStream:
         Parameters
         ----------
         grpc_port:
-            The port to serve the gRPC server on (defaults to 9876)
+            The port to serve the gRPC server on.
+            Defaults to 9876, or to a free port if 9876 is already in use.
+            Pass `0` to always use a free port.
+            Use the returned URI to connect to it.
         default_blueprint:
             Optionally set a default blueprint to use for this application. If the user has edited
             the active blueprint of the application, the new blueprint won't become active until
@@ -683,6 +686,11 @@ class RecordingStream:
             using glob-style matching where `*` matches any sequence of characters.
             Examples: `"https://*.example.com"`, `"https://example.com:8080"`,
             `"https://example.com:*"`.
+
+        Raises
+        ------
+        RuntimeError
+            If you set `grpc_port` and that port is already in use.
 
         """
 

@@ -1306,6 +1306,7 @@ fn set_sinks<'py>(
                     let sink = re_sdk::grpc_server::GrpcServerSink::new(
                         &sink.bind_ip,
                         sink.port,
+                        re_sdk::IfPortInUse::Fail,
                         server_options,
                     )
                     .map_err(|err| PyRuntimeError::new_err(err.to_string()))?;
@@ -1871,9 +1872,17 @@ fn serve_grpc(
 
             // The server thread drops messages whose buffers Python owns, and that takes the GIL.
             py.detach(|| {
+                let (grpc_port, if_port_in_use) = match grpc_port {
+                    Some(grpc_port) => (grpc_port, re_sdk::IfPortInUse::Fail),
+                    None => (
+                        re_grpc_server::DEFAULT_SERVER_PORT,
+                        re_sdk::IfPortInUse::UseFreePort,
+                    ),
+                };
                 let sink = re_sdk::grpc_server::GrpcServerSink::new(
                     "0.0.0.0",
-                    grpc_port.unwrap_or(re_grpc_server::DEFAULT_SERVER_PORT),
+                    grpc_port,
+                    if_port_in_use,
                     server_options,
                 )
                 .map_err(|err| PyRuntimeError::new_err(err.to_string()))?;
@@ -1923,10 +1932,18 @@ fn serve_web_viewer(
 ) -> PyResult<()> {
     cfg_select! {
         feature = "web_viewer" => {
+            let (web_port, if_port_in_use) = match web_port {
+                Some(web_port) => (WebViewerServerPort(web_port), re_sdk::IfPortInUse::Fail),
+                None => (
+                    WebViewerServerPort::default(),
+                    re_sdk::IfPortInUse::UseFreePort,
+                ),
+            };
             re_sdk::web_viewer::WebViewerConfig {
                 open_browser,
                 connect_to: connect_to.into_iter().collect(),
-                web_port: web_port.map(WebViewerServerPort).unwrap_or_default(),
+                web_port,
+                if_port_in_use,
                 assets_archive_path,
                 ..Default::default()
             }
@@ -2604,6 +2621,7 @@ fn start_web_viewer_server(
                 re_web_viewer_server::WebViewerServer::with_archive(
                     "0.0.0.0",
                     WebViewerServerPort(port),
+                    re_sdk::IfPortInUse::Fail,
                     assets_archive_path.as_deref(),
                 )
                 .map_err(|err| {
