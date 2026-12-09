@@ -587,6 +587,10 @@ impl App {
                 &app_env,
                 &creation_context.egui_ctx,
                 adapter_backend,
+                creation_context
+                    .wgpu_render_state
+                    .as_ref()
+                    .map(|render_state| render_state.adapter.get_info().device_type),
                 _device_tier,
             ));
         }

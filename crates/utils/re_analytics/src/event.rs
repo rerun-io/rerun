@@ -131,6 +131,39 @@ impl Properties for Identify {
 
 // ---------------------------------------------------------------
 
+/// What kind of device a graphics adapter is.
+///
+/// Mirrors [`wgpu::DeviceType`](https://docs.rs/wgpu/latest/wgpu/enum.DeviceType.html).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GraphicsDeviceType {
+    /// A software rasterizer, e.g. llvmpipe or WARP.
+    Cpu,
+
+    /// A GPU with its own memory.
+    DiscreteGpu,
+
+    /// A GPU that shares memory with the CPU.
+    IntegratedGpu,
+
+    /// Unknown, or none of the others.
+    Other,
+
+    /// A GPU that a virtual machine exposes to its guest.
+    VirtualGpu,
+}
+
+impl GraphicsDeviceType {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Cpu => "cpu",
+            Self::DiscreteGpu => "discrete_gpu",
+            Self::IntegratedGpu => "integrated_gpu",
+            Self::Other => "other",
+            Self::VirtualGpu => "virtual_gpu",
+        }
+    }
+}
+
 /// Some sparse information about the runtime environment the viewer is running in.
 pub struct ViewerRuntimeInformation {
     /// Does it look like the viewer is running inside a Docker container?
@@ -143,6 +176,13 @@ pub struct ViewerRuntimeInformation {
     ///
     /// For possible values see [`wgpu::Backend`](https://docs.rs/wgpu/latest/wgpu/enum.Backend.html).
     pub graphics_adapter_backend: String,
+
+    /// What kind of device the graphics adapter is, or `None` without a graphics adapter.
+    ///
+    /// Vulkan, Metal, and DX12 get it from the driver.
+    /// GL guesses it from the renderer name, so it can miss a software rasterizer.
+    /// WebGPU reports every hardware GPU as `other`.
+    pub graphics_adapter_device_type: Option<GraphicsDeviceType>,
 
     /// The device tier `re_renderer` identified for the graphics adapter.
     ///
@@ -162,6 +202,7 @@ impl Properties for ViewerRuntimeInformation {
             is_docker,
             is_wsl,
             graphics_adapter_backend,
+            graphics_adapter_device_type,
             re_renderer_device_tier,
             screen_info,
         } = self;
@@ -169,6 +210,10 @@ impl Properties for ViewerRuntimeInformation {
         event.insert("is_docker", is_docker);
         event.insert("is_wsl", is_wsl);
         event.insert("graphics_adapter_backend", graphics_adapter_backend);
+        event.insert_opt(
+            "graphics_adapter_device_type",
+            graphics_adapter_device_type.map(GraphicsDeviceType::as_str),
+        );
         event.insert("re_renderer_device_tier", re_renderer_device_tier);
         screen_info.serialize(event);
     }
@@ -1405,6 +1450,31 @@ mod tests {
             "expected no mcp_launcher, got {:?}",
             event.props.get("mcp_launcher")
         );
+    }
+
+    #[test]
+    fn viewer_started_reports_a_software_rasterizer() {
+        let mut event = AnalyticsEvent::new(ViewerStarted::NAME, ViewerStarted::KIND);
+        ViewerStarted {
+            url: None,
+            app_env: "test",
+            runtime_info: ViewerRuntimeInformation {
+                is_docker: false,
+                is_wsl: false,
+                graphics_adapter_backend: "vulkan".to_owned(),
+                graphics_adapter_device_type: Some(GraphicsDeviceType::Cpu),
+                re_renderer_device_tier: "full_webgpu_support".to_owned(),
+                screen_info: ScreenInfo {
+                    pixels_per_point: 1.0,
+                    native_pixels_per_point: None,
+                    zoom_factor: 1.0,
+                },
+            },
+        }
+        .serialize(&mut event);
+
+        assert_matches!(&event.props["graphics_adapter_device_type"],
+            Property::String(device_type) if device_type == "cpu");
     }
 
     /// The text fields must not overwrite the counts that [`AgentTurnUsage`] already inserted.
