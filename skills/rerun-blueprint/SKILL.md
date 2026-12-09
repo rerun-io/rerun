@@ -191,9 +191,14 @@ means the robot models can go in a `Spatial3DView`.
 | `Tensor`, `DepthImage` (heatmap)                                                      | `TensorView`                                        |
 | `GeoPoints`, `GeoLineStrings`                                                         | `MapView`                                           |
 | `GraphNodes`, `GraphEdges`                                                            | `GraphView`                                         |
-| tabular / catalog data                                                                | `DataframeView`                                     |
+| raw component values of a single entity at the time cursor                            | `RawDataView`                                       |
+| tabular / multi-entity / time-range inspection                                        | `DataframeView`                                     |
 
 Asset entities, such as `Asset3D` and URDF meshes, go in a `Spatial3DView`.
+
+`RawDataView` displays all components (including nested fields) of one entity at the time cursor by default, optionally filtered via `RawDataRows`.
+It cannot combine multiple entities — use `DataframeView` for a table across multiple entities or across a time range.
+Because `contents` defaults to `"$origin/**"`, scope a `RawDataView` to one entity (e.g. `contents="$origin"` in Python, or `"+ /entity"` in MCP) so it does not match descendants and warn.
 
 ## 3. Group entities into views
 
