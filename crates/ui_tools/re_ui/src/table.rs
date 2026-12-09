@@ -108,7 +108,7 @@ pub fn embedded_table_ui(
     columns: &[&str],
     num_rows: u64,
     cell_ui: impl FnMut(&mut egui::Ui, u64, usize),
-) {
+) -> egui::Response {
     let tokens = ui.tokens();
     let header_height = tokens.table_header_height();
     let row_height = tokens.table_row_height(style);
@@ -135,7 +135,8 @@ pub fn embedded_table_ui(
                     cell_ui,
                 },
             );
-    });
+    })
+    .response
 }
 
 struct EmbeddedTable<'a, F> {

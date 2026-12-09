@@ -36,10 +36,7 @@ fn multiline_view_line_strip_3d(
                 ui.label(format_f32(coordinate));
             }
         },
-    );
-
-    // Placeholder response.
-    ui.allocate_response(egui::Vec2::ZERO, egui::Sense::hover())
+    )
 }
 
 fn singleline_view_line_strip_2d(
@@ -75,10 +72,7 @@ fn multiline_view_line_strip_2d(
                 ui.label(format_f32(coordinate));
             }
         },
-    );
-
-    // Placeholder response.
-    ui.allocate_response(egui::Vec2::ZERO, egui::Sense::hover())
+    )
 }
 
 pub fn register_linestrip_component_ui(registry: &mut re_viewer_context::ComponentUiRegistry) {

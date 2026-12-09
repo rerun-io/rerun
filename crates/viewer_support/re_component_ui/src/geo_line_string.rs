@@ -50,10 +50,7 @@ fn multiline_view_geo_line_string(
                 ui.markdown_ui(help);
             });
         },
-    );
-
-    // Placeholder response.
-    ui.allocate_response(egui::Vec2::ZERO, egui::Sense::hover())
+    )
 }
 
 pub fn register_geo_line_string_component_ui(
