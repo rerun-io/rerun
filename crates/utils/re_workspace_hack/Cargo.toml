@@ -69,7 +69,7 @@ eframe = { version = "0.38", default-features = false, features = ["clipboard", 
 egui = { version = "0.38", default-features = false, features = ["bytemuck", "callstack", "color-hex", "default_fonts", "experimental", "persistence", "rayon"] }
 egui-wgpu = { version = "0.38" }
 egui_extras = { version = "0.38", features = ["http", "image", "serde", "svg"] }
-ehttp = { version = "0.8", features = ["native-async", "platform-verifier", "streaming"] }
+ehttp = { version = "0.8", features = ["native-async", "platform-verifier"] }
 either = { version = "1", features = ["use_std"] }
 emath = { version = "0.38", features = ["bytemuck", "serde"] }
 epaint = { version = "0.38", default-features = false, features = ["bytemuck", "color-hex", "default_fonts", "rayon", "serde"] }
@@ -232,7 +232,7 @@ eframe = { version = "0.38", default-features = false, features = ["clipboard", 
 egui = { version = "0.38", default-features = false, features = ["bytemuck", "callstack", "color-hex", "default_fonts", "experimental", "persistence", "rayon"] }
 egui-wgpu = { version = "0.38" }
 egui_extras = { version = "0.38", features = ["http", "image", "serde", "svg"] }
-ehttp = { version = "0.8", features = ["native-async", "platform-verifier", "streaming"] }
+ehttp = { version = "0.8", features = ["native-async", "platform-verifier"] }
 either = { version = "1", features = ["use_std"] }
 emath = { version = "0.38", features = ["bytemuck", "serde"] }
 epaint = { version = "0.38", default-features = false, features = ["bytemuck", "color-hex", "default_fonts", "rayon", "serde"] }

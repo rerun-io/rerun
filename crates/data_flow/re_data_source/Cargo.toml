@@ -27,6 +27,7 @@ re_async.workspace = true
 re_importer.workspace = true
 re_format.workspace = true
 re_grpc_client.workspace = true
+re_http.workspace = true
 re_log_channel.workspace = true
 re_log_encoding = { workspace = true, features = ["decoder", "stream_from_http"] }
 re_log_msg.workspace = true
@@ -37,7 +38,6 @@ re_tracing.workspace = true
 re_uri.workspace = true
 
 anyhow.workspace = true
-ehttp.workspace = true
 rayon.workspace = true
 url.workspace = true
 

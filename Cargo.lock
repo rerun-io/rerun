@@ -3806,7 +3806,6 @@ checksum = "8cb73c2ecc635ddc82e3a81ba05abef30cea17635c8bc8efd4dc9831c78a562d"
 dependencies = [
  "async-channel",
  "document-features",
- "futures-util",
  "js-sys",
  "rustls",
  "serde",
@@ -3814,7 +3813,6 @@ dependencies = [
  "ureq",
  "wasm-bindgen",
  "wasm-bindgen-futures",
- "wasm-streams 0.5.0",
  "web-sys",
 ]
 
@@ -9819,11 +9817,11 @@ name = "re_data_source"
 version = "0.46.0-alpha.1+dev"
 dependencies = [
  "anyhow",
- "ehttp 0.8.0",
  "rayon",
  "re_async",
  "re_format",
  "re_grpc_client",
+ "re_http",
  "re_importer",
  "re_log",
  "re_log_channel",
@@ -10552,7 +10550,6 @@ dependencies = [
  "bytes",
  "criterion",
  "crossbeam",
- "ehttp 0.8.0",
  "futures",
  "insta",
  "itertools 0.15.0",
@@ -10568,6 +10565,7 @@ dependencies = [
  "re_byte_size",
  "re_chunk",
  "re_chunk_index",
+ "re_http",
  "re_log",
  "re_log_msg",
  "re_log_types",
@@ -10576,6 +10574,7 @@ dependencies = [
  "re_sdk_types",
  "re_sorbet",
  "re_span",
+ "re_tls",
  "re_tracing",
  "re_types_core",
  "re_workspace_hack",
@@ -10583,6 +10582,7 @@ dependencies = [
  "similar-asserts",
  "tempfile",
  "thiserror 2.0.19",
+ "tiny_http",
  "tracing",
  "url",
  "wasm-bindgen",
