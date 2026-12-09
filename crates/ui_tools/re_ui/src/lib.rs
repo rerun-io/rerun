@@ -32,7 +32,7 @@ mod section_collapsing_header;
 mod shortcut_text;
 pub mod syntax_highlighting;
 mod tab_bar;
-mod table;
+pub mod table;
 pub mod text_edit;
 pub mod time;
 mod ui_ext;
@@ -83,9 +83,6 @@ pub use self::section_collapsing_header::SectionCollapsingHeader;
 pub use self::shortcut_text::{MouseButtonText, ShortcutText};
 pub use self::syntax_highlighting::SyntaxHighlighting;
 pub use self::tab_bar::{TAB_TOOLBAR_HEIGHT, TAB_TOOLBAR_MARGIN_Y, TabBar};
-pub use self::table::{
-    CELL_SEPARATOR_STROKE_OFFSET, apply_table_style_fixes, cell_ui, embedded_table_ui, header_ui,
-};
 pub use self::theme::ReTheme;
 pub use self::ui_ext::UiExt;
 pub use self::ui_layout::UiLayout;

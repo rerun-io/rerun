@@ -1,3 +1,5 @@
+//! Shared styling and helpers for [`egui_table`] tables.
+
 use egui::emath::GuiRounding as _;
 use egui::{Color32, Frame, Stroke, Style};
 use egui_table::{CellInfo, Column, HeaderCellInfo, HeaderRow, Table, TableDelegate};

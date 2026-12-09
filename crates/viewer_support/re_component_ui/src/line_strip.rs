@@ -1,6 +1,7 @@
 use re_format::{format_f32, format_uint};
 use re_sdk_types::components::{LineStrip2D, LineStrip3D};
-use re_ui::{TableStyle, embedded_table_ui};
+use re_ui::TableStyle;
+use re_ui::table::embedded_table_ui;
 use re_viewer_context::{AppContext, MaybeMutRef, UiLayout};
 
 fn singleline_view_line_strip_3d(

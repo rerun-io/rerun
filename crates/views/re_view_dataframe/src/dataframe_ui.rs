@@ -12,10 +12,8 @@ use re_dataframe_ui::{DisplayRecordBatch, DisplayRecordBatchError, TableColumn};
 use re_log_types::{EntityPath, TimeInt, TimelineName};
 use re_sdk_types::ComponentDescriptor;
 use re_sdk_types::reflection::ComponentDescriptorExt as _;
-use re_ui::{
-    CELL_SEPARATOR_STROKE_OFFSET, DesignTokens, UiExt as _, UiLayout, apply_table_style_fixes,
-    cell_ui, header_ui,
-};
+use re_ui::table::{CELL_SEPARATOR_STROKE_OFFSET, apply_table_style_fixes, cell_ui, header_ui};
+use re_ui::{DesignTokens, UiExt as _, UiLayout};
 use re_viewer_context::{StoreViewContext, TimeControlCommand, ViewId};
 
 use crate::expanded_rows::{ExpandedRows, ExpandedRowsCache};

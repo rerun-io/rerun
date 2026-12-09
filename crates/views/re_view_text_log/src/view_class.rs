@@ -12,7 +12,8 @@ use re_sdk_types::blueprint::encodings as bp_encodings;
 use re_sdk_types::components::TextLogLevel;
 use re_sdk_types::{View as _, ViewClassIdentifier, encodings};
 use re_ui::list_item::LabelContent;
-use re_ui::{Help, TableStyle, UiExt as _, apply_table_style_fixes, cell_ui, header_ui};
+use re_ui::table::{apply_table_style_fixes, cell_ui, header_ui};
+use re_ui::{Help, TableStyle, UiExt as _};
 use re_viewer_context::{
     IdentifiedViewSystem as _, ViewClass, ViewClassExt as _, ViewClassRegistryError, ViewContext,
     ViewId, ViewQuery, ViewSpawnContext, ViewState, ViewStateExt as _, ViewSystemExecutionError,
