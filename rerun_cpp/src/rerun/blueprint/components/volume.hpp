@@ -14,9 +14,6 @@ namespace rerun::blueprint::components {
     ///
     /// 0.0 is silent and 1.0 leaves the samples unchanged.
     /// The scale is linear in amplitude, not in perceived loudness.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct Volume {
         rerun::encodings::Float32 volume;
 

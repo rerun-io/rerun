@@ -1,6 +1,7 @@
 #include <array>
 #include <filesystem>
 #include <optional>
+#include <thread>
 #include <vector>
 
 #include <arrow/array/array_base.h>
@@ -597,4 +598,20 @@ SCENARIO("Global RecordingStream doesn't cause crashes", TEST_TAG) {
     // * https://github.com/rerun-io/rerun/issues/5697
     // * https://github.com/rerun-io/rerun/issues/5260
     static rerun::RecordingStream global_stream("global");
+
+    // Flushed when the stream is destroyed at exit, which releases the Arrow arrays.
+    global_stream.log("points", rerun::Points3D({{1.0f, 2.0f, 3.0f}}));
+}
+
+SCENARIO("Thread-local RecordingStreams don't cause crashes when their thread exits", TEST_TAG) {
+    // Logging creates `tracing`'s thread-local buffer, and creating a stream may log.
+    // The thread below must create that buffer after its thread-local streams, so that it destroys
+    // the buffer before them.
+    const rerun::RecordingStream recording("thread-exit");
+    const rerun::RecordingStream blueprint("thread-exit", "", rerun::StoreKind::Blueprint);
+
+    std::thread([&] {
+        recording.set_thread_local();
+        blueprint.set_thread_local();
+    }).join();
 }

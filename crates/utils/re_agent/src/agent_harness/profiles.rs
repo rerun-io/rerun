@@ -87,7 +87,7 @@ impl std::fmt::Display for AgentProfileId {
 const DEFAULT_AGENT_PRIORITY: [AgentProfileId; 7] = [
     AgentProfileId::new("claude"),
     AgentProfileId::new("codex"),
-    AgentProfileId::new("gemini"),
+    AgentProfileId::new("antigravity"),
     AgentProfileId::new("copilot"),
     AgentProfileId::new("cursor"),
     AgentProfileId::new("opencode"),
@@ -129,7 +129,7 @@ pub struct AgentProfile {
     pub default_config: crate::AgentPreferences,
 
     /// URL to the agent's ACP documentation or install page.
-    pub url: String,
+    pub url: url::Url,
 }
 
 impl AgentProfile {
@@ -225,7 +225,7 @@ fn builtin_profiles() -> Vec<AgentProfile> {
             args: npx("@agentclientprotocol/claude-agent-acp"),
             install_hint: "Install Node.js from nodejs.org, then run claude once to log in."
                 .to_owned(),
-            url: "https://github.com/agentclientprotocol/claude-agent-acp".to_owned(),
+            url: static_url("https://github.com/agentclientprotocol/claude-agent-acp"),
             login_hint: "claude  # then type /login".to_owned(),
             // Newer Claude models drop the todo tools, which is what feeds the plan view.
             env: vec![("CLAUDE_CODE_ENABLE_TODO_TOOLS".to_owned(), "1".to_owned())],
@@ -242,7 +242,7 @@ fn builtin_profiles() -> Vec<AgentProfile> {
             args: npx("@agentclientprotocol/codex-acp"),
             install_hint: "Install Node.js from nodejs.org, then run codex once to log in."
                 .to_owned(),
-            url: "https://github.com/agentclientprotocol/codex-acp".to_owned(),
+            url: static_url("https://github.com/agentclientprotocol/codex-acp"),
             login_hint: "codex login".to_owned(),
             env: vec![
                 // By default codex-acp drops any session MCP server whose name is also in the user's
@@ -262,15 +262,16 @@ fn builtin_profiles() -> Vec<AgentProfile> {
             },
         },
         AgentProfile {
-            id: AgentProfileId::new("gemini"),
-            name: "Gemini CLI".to_owned(),
-            description: "Google's Gemini CLI, native ACP support.".to_owned(),
-            command: "gemini".to_owned(),
+            id: AgentProfileId::new("antigravity"),
+            name: "Antigravity CLI".to_owned(),
+            description: "Google's Antigravity CLI, native ACP support.".to_owned(),
+            command: "agy".to_owned(),
             cli: None,
-            args: vec!["--acp".to_owned()],
-            install_hint: "npm install -g @google/gemini-cli".to_owned(),
-            url: "https://geminicli.com/docs/cli/acp-mode/".to_owned(),
-            login_hint: "gemini  # pick a login method when asked".to_owned(),
+            args: vec!["acp".to_owned()],
+            install_hint: "Download from https://antigravity.google/download#antigravity-cli"
+                .to_owned(),
+            url: static_url("https://antigravity.google/docs/getting-started?tab=cli"),
+            login_hint: "agy acp --login".to_owned(),
             env: Vec::new(),
             default_config: Default::default(),
         },
@@ -282,8 +283,9 @@ fn builtin_profiles() -> Vec<AgentProfile> {
             cli: None,
             args: vec!["--acp".to_owned()],
             install_hint: "npm install -g @github/copilot".to_owned(),
-            url: "https://docs.github.com/en/copilot/reference/copilot-cli-reference/acp-server"
-                .to_owned(),
+            url: static_url(
+                "https://docs.github.com/en/copilot/reference/copilot-cli-reference/acp-server",
+            ),
             login_hint: "copilot  # then type /login".to_owned(),
             env: Vec::new(),
             default_config: Default::default(),
@@ -296,7 +298,7 @@ fn builtin_profiles() -> Vec<AgentProfile> {
             cli: None,
             args: vec!["acp".to_owned()],
             install_hint: "curl -fsSL https://opencode.ai/install | bash".to_owned(),
-            url: "https://opencode.ai/docs/acp/".to_owned(),
+            url: static_url("https://opencode.ai/docs/acp/"),
             login_hint: "opencode auth login".to_owned(),
             env: Vec::new(),
             default_config: Default::default(),
@@ -309,7 +311,7 @@ fn builtin_profiles() -> Vec<AgentProfile> {
             cli: None,
             args: vec!["acp".to_owned()],
             install_hint: "Download from https://github.com/block/goose/releases".to_owned(),
-            url: "https://github.com/block/goose".to_owned(),
+            url: static_url("https://github.com/block/goose"),
             login_hint: "goose configure".to_owned(),
             env: Vec::new(),
             default_config: Default::default(),
@@ -322,7 +324,7 @@ fn builtin_profiles() -> Vec<AgentProfile> {
             cli: None,
             args: vec!["acp".to_owned()],
             install_hint: "curl https://cursor.com/install -fsS | bash".to_owned(),
-            url: "https://cursor.com/docs/cli/acp".to_owned(),
+            url: static_url("https://cursor.com/docs/cli/acp"),
             login_hint: "cursor-agent login".to_owned(),
             env: Vec::new(),
             default_config: Default::default(),
@@ -330,6 +332,11 @@ fn builtin_profiles() -> Vec<AgentProfile> {
     ];
     profiles.sort_by_key(|profile| profile.name.to_lowercase());
     profiles
+}
+
+/// Parses a hard-coded URL. `builtin()` is tested, so an invalid literal fails the tests.
+fn static_url(url: &'static str) -> url::Url {
+    url::Url::parse(url).expect("static URL is valid")
 }
 
 #[cfg(agent_harness_backend)]

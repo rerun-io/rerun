@@ -41,6 +41,10 @@ impl VisualizerSystem for MeasurementsSeriesSystem {
         _app_options: &re_viewer_context::AppOptions,
     ) -> VisualizerQueryInfo {
         VisualizerQueryInfo {
+            component_cast_rules: util::float64_cast_rules([
+                archetypes::Measurements::descriptor_values().component,
+                archetypes::Measurements::descriptor_variances().component,
+            ]),
             relevant_archetype: archetypes::Measurements::name().into(),
             annotation_context: None,
             constraints: SingleRequiredComponentConstraint::new::<components::Scalar>(

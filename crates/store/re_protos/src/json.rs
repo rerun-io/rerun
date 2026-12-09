@@ -191,6 +191,7 @@ mod tests {
             r#"{"close": {"store_ids": {"store_ids": []}}}"#,
             r#"{"get_logs": {"after_sequence": 4294967296}}"#,
             r#"{"save_screenshot": {"file_path": "a.png", "view_id": "x"}}"#,
+            r#"{"set_blueprint": {"json": "{}", "mode": "BLUEPRINT_UPDATE_MODE_PARTIAL", "recording": {}}}"#,
         ] {
             assert!(
                 from_json_str::<ViewerControlRequest>(json).is_ok(),
@@ -261,6 +262,10 @@ mod tests {
             "imported well-known types must be included"
         );
         for file in pool.files() {
+            // `protox` provides the well-known types without their comments.
+            if !file.name().starts_with("rerun/") {
+                continue;
+            }
             let info = file
                 .file_descriptor_proto()
                 .source_code_info

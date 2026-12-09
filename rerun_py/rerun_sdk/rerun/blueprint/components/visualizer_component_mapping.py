@@ -15,11 +15,7 @@ __all__ = ["VisualizerComponentMapping", "VisualizerComponentMappingBatch"]
 
 
 class VisualizerComponentMapping(blueprint_encodings.VisualizerComponentMapping, ComponentMixin):
-    """
-    **Component**: Associates components of an entity to components of a visualizer.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Component**: Associates components of an entity to components of a visualizer."""
 
     _BATCH_TYPE = None
     # You can define your own __init__ function as a member of VisualizerComponentMappingExt in visualizer_component_mapping_ext.py

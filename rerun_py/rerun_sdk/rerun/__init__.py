@@ -7,11 +7,11 @@ from typing import TYPE_CHECKING, ParamSpec, TypeVar, cast
 
 import numpy as np
 
-__version__ = "0.45.0-alpha.1+dev"
-__version_info__ = (0, 45, 0, "alpha.1")
+__version__ = "0.46.0-alpha.1+dev"
+__version_info__ = (0, 46, 0, "alpha.1")
 
-if sys.version_info < (3, 11):  # noqa: UP036
-    raise RuntimeError("Rerun SDK requires Python 3.11 or later.")
+if sys.version_info < (3, 10):  # noqa: UP036
+    raise RuntimeError("Rerun SDK requires Python 3.10 or later.")
 
 
 # =====================================
@@ -22,6 +22,7 @@ if sys.version_info < (3, 11):  # noqa: UP036
 import rerun_bindings as bindings
 
 from . import (
+    _numpy_compatibility,  # Must come before anything that imports pyarrow.
     blueprint as blueprint,
     catalog as catalog,
     chunk as chunk,
@@ -93,6 +94,7 @@ from ._send_dataframe import (
 from ._tracing_session import (
     tracing_session as tracing_session,
 )
+from ._viewer import Viewer as Viewer
 from .any_batch_value import (
     AnyBatchValue as AnyBatchValue,
     ComponentValueLike as ComponentValueLike,

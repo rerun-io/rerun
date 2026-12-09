@@ -11,9 +11,6 @@
 
 namespace rerun::blueprint::components {
     /// **Component**: A reference to a range of time.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct AbsoluteTimeRange {
         rerun::encodings::AbsoluteTimeRange range;
 

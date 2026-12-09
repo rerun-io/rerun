@@ -23,8 +23,6 @@ use ::re_types_core::{DeserializationError, DeserializationResult};
 use ::std::borrow::Cow;
 
 /// **Component**: A playback speed which determines how fast time progresses.
-///
-/// ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
 #[derive(Clone, Debug, Copy, PartialEq, PartialOrd, ::re_byte_size::SizeBytes)]
 #[repr(transparent)]
 pub struct PlaybackSpeed(

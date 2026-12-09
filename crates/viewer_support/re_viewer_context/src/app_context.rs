@@ -92,13 +92,13 @@ pub struct AppContext<'a> {
     /// that last several frames.
     pub focused_item: &'a Option<FocusTarget>,
 
-    /// Helper object to manage drag-and-drop operations.
+    /// Use only during the UI pass. Logic steps have no access to the UI's drag-and-drop manager.
     pub drag_and_drop_manager: &'a DragAndDropManager,
 
     /// Where we are getting our data from.
     pub connected_receivers: &'a re_log_channel::LogReceiverSet,
 
-    /// Are we logged in to Rerun Hub?
+    /// Are we logged in to Rerun DB?
     pub auth_context: Option<&'a AuthContext>,
 
     /// Whether `OAuth` login is enabled in this viewer instance.
@@ -272,8 +272,9 @@ impl AppContext<'_> {
             if let Some(store_ctx) = self.active_store_context {
                 self.command_sender
                     .send_system(SystemCommand::TimeControlCommands {
-                        store_id: store_ctx.recording.store_id().clone(),
+                        store_id: Some(store_ctx.recording.store_id().clone()),
                         time_commands: commands,
+                        reply: None,
                     });
             } else {
                 re_log::debug_warn_once!("Time command ignored - no active recording");

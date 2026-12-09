@@ -7,7 +7,6 @@ Logging SDK and is therefore available in Python, Rust, and C++.
 import math
 import os
 import tempfile
-from pathlib import Path
 
 import torch.multiprocessing
 
@@ -32,10 +31,10 @@ with rr.RecordingStream(
         _rec.log("/arm/shoulder", rr.Scalars(math.sin(_t * 0.5)))
         _rec.log("/arm/elbow", rr.Scalars(math.cos(_t * 0.5)))
 
-# Start an in-process catalog server on a random port so this snippet runs
+# Start an in-process Rerun DB Local on a random port so this snippet runs
 # end-to-end. In a real workflow you'd run `rerun server` in a separate
 # terminal, which is what the docs show.
-_server = rr.server.Server()
+_server = rr.server.Server(temporary=True)
 server_url = _server.url()
 
 
@@ -43,16 +42,14 @@ server_url = _server.url()
 # `server_url` is the catalog URL — defaults to "rerun+http://127.0.0.1:51234"
 # when running `rerun server` locally.
 client = rr.catalog.CatalogClient(server_url)
-# On Rerun Hub, connect to your Hub instead:
+# On Rerun DB, connect to your deployment instead:
 # client = rr.catalog.CatalogClient("rerun://api.<stack>.cloud.rerun.io")
 # endregion: setup
 
 
 # region: ingest
 dataset = client.create_dataset("demo", exist_ok=True)
-# On Rerun Hub, register from object storage:
-# dataset.register(["s3://bucket/run-1.rrd"]).wait()
-dataset.register([Path("run-1.rrd").absolute().as_uri()]).wait()
+dataset.write_segments("run-1.rrd").wait()
 # endregion: ingest
 
 
@@ -65,10 +62,8 @@ with rr.RecordingStream(
         "episode", rr.AnyValues(success=True, task="pick_and_place")
     )
 
-# On Rerun Hub, register from object storage:
-# dataset.register(["s3://bucket/props.rrd"], layer_name="properties").wait()
-dataset.register(
-    [Path("run-1-properties.rrd").absolute().as_uri()], layer_name="properties"
+dataset.segment("run-1").write_layer(
+    "properties", "run-1-properties.rrd"
 ).wait()
 # endregion: annotate
 

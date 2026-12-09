@@ -6,7 +6,9 @@ import inspect
 import math
 import uuid
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, Self, TypeVar, cast, overload
+from typing import TYPE_CHECKING, Any, TypeVar, cast, overload
+
+from typing_extensions import Self
 
 from rerun import bindings
 from rerun_bindings import ChunkBatcherConfig as ChunkBatcherConfig  # noqa: TC001
@@ -646,7 +648,7 @@ class RecordingStream:
         """
         Serve log-data over gRPC.
 
-        You can to this server with the native viewer using `rerun rerun+http://localhost:{grpc_port}/proxy`.
+        Connect a native viewer to it with `rerun --connect <uri>`, where `<uri>` is the URI this function returns.
 
         The gRPC server will buffer all log data in memory so that late connecting viewers will get all the data.
         You can control the amount of data buffered by the gRPC server with the `server_memory_limit` argument.
@@ -662,7 +664,10 @@ class RecordingStream:
         Parameters
         ----------
         grpc_port:
-            The port to serve the gRPC server on (defaults to 9876)
+            The port to serve the gRPC server on.
+            Defaults to 9876, or to a free port if 9876 is already in use.
+            Pass `0` to always use a free port.
+            Use the returned URI to connect to it.
         default_blueprint:
             Optionally set a default blueprint to use for this application. If the user has edited
             the active blueprint of the application, the new blueprint won't become active until
@@ -670,7 +675,7 @@ class RecordingStream:
             immediately, instead use the [`rerun.RecordingStream.send_blueprint`][] API.
         server_memory_limit:
             Maximum amount of memory to use for buffering log data for clients that connect late.
-            This can be a percentage of the total ram (e.g. "50%") or an absolute value (e.g. "4GB").
+            This can be a percentage of the total ram (e.g. "50%") or an absolute value (e.g. "4GiB").
         newest_first:
             If `True`, the server will start sending back the newest messages _first_.
             If `False`, the messages will be played back in the order they arrived.
@@ -681,6 +686,11 @@ class RecordingStream:
             using glob-style matching where `*` matches any sequence of characters.
             Examples: `"https://*.example.com"`, `"https://example.com:8080"`,
             `"https://example.com:*"`.
+
+        Raises
+        ------
+        RuntimeError
+            If you set `grpc_port` and that port is already in use.
 
         """
 
@@ -750,7 +760,7 @@ class RecordingStream:
         memory_limit:
             An upper limit on how much memory the Rerun Viewer should use.
             When this limit is reached, Rerun will drop the oldest data.
-            Example: `16GB` or `50%` (of system total).
+            Example: `16GiB` or `50%` (of system total).
         hide_welcome_screen:
             Hide the normal Rerun welcome screen.
         detach_process:
@@ -1018,7 +1028,7 @@ class RecordingStream:
         This is the main entry point for logging data to rerun. It can be used to log anything
         that implements the [`rerun.AsComponents`][] interface, or a collection of [`rerun.ComponentBatchLike`][] objects.
 
-        When logging data, you must always provide an [entity_path](https://www.rerun.io/docs/log/data-model/entity-path)
+        When logging data, you must always provide an [entity_path](https://www.rerun.io/docs/data-model/entities)
         for identifying the data. Note that paths prefixed with "__" are considered reserved for use by the Rerun SDK
         itself and should not be used for logging user data. This is where Rerun will log additional information
         such as properties and warnings.
@@ -1055,7 +1065,7 @@ class RecordingStream:
             This means that logging to `"world/my\ image\!"` is the same as logging
             to ["world", "my image!"].
 
-            See <https://www.rerun.io/docs/log/data-model/entity-path> for more on entity paths.
+            See <https://www.rerun.io/docs/data-model/entities> for more on entity paths.
 
         entity:
             Anything that implements the [`rerun.AsComponents`][] interface, usually an archetype.
@@ -1100,7 +1110,7 @@ class RecordingStream:
         This method blocks until either at least one `Importer` starts
         streaming data in or all of them fail.
 
-        See <https://www.rerun.io/docs/ingest/open-any-file> for more information.
+        See <https://www.rerun.io/docs/convert/open-any-file> for more information.
 
         Parameters
         ----------
@@ -1147,7 +1157,7 @@ class RecordingStream:
         Pass multiple MCAP paths to import the files into this recording with their original timestamps.
         For each path, the call waits until an importer starts streaming data or all importers fail.
 
-        See <https://www.rerun.io/docs/ingest/open-any-file> for more information.
+        See <https://www.rerun.io/docs/convert/open-any-file> for more information.
 
         Parameters
         ----------
@@ -1202,7 +1212,7 @@ class RecordingStream:
         entity_path:
             Path to the entity in the space hierarchy.
 
-            See <https://www.rerun.io/docs/log/data-model/entity-path> for more on entity paths.
+            See <https://www.rerun.io/docs/data-model/entities> for more on entity paths.
         indexes:
             The time values of this batch of data. Each `TimeColumnLike` object represents a single column
             of timestamps. Generally, you should use one of the provided class [`TimeColumn`][rerun.TimeColumn].

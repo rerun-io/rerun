@@ -289,7 +289,7 @@ pub const MAX_BANDWIDTH_TEST_BYTES: u64 = 32 * 1024 * 1024;
 /// Iterator that yields `DoBandwidthTestResponse` chunks of pseudo-random,
 /// incompressible bytes (xorshift64*), summing to exactly `num_bytes`.
 ///
-/// Used by both the local `re_server` and the production `redap_frontend` to
+/// Used by both the local `re_db_local` and the production `redap_frontend` to
 /// implement the `DoBandwidthTest` RPC.
 pub struct BandwidthTestPayloadIter {
     remaining: u64,
@@ -365,7 +365,7 @@ impl crate::cloud::v1alpha1::EntryFilter {
 
     // deprecated: use `with_entry_kinds` instead.
     //
-    // Exception: use this for backwards compatibility with 0.14 Hub or earlier.
+    // Exception: use this for backwards compatibility with 0.14 Rerun DB or earlier.
     #[deprecated]
     pub fn with_entry_kind(mut self, kind: EntryKind) -> Self {
         self.entry_kind = Some(kind as i32);
@@ -1336,7 +1336,7 @@ impl TryFrom<crate::cloud::v1alpha1::ApplyDatasetPolicyResponse> for ApplyDatase
 impl TryFrom<crate::cloud::v1alpha1::DeleteEntryRequest> for re_log_types::EntryId {
     type Error = TypeConversionError;
 
-    #[expect(deprecated, reason = "reads the body id that old clients send")]
+    #[expect(deprecated)]
     fn try_from(value: crate::cloud::v1alpha1::DeleteEntryRequest) -> Result<Self, Self::Error> {
         Ok(value
             .id
@@ -1452,7 +1452,7 @@ impl From<UpdateEntryResponse> for crate::cloud::v1alpha1::UpdateEntryResponse {
 impl TryFrom<crate::cloud::v1alpha1::ReadTableEntryRequest> for re_log_types::EntryId {
     type Error = TypeConversionError;
 
-    #[expect(deprecated, reason = "reads the body id that old clients send")]
+    #[expect(deprecated)]
     fn try_from(value: crate::cloud::v1alpha1::ReadTableEntryRequest) -> Result<Self, Self::Error> {
         Ok(value
             .id
@@ -2455,7 +2455,7 @@ pub struct GetWriteAccessGrantRequest {
     pub key: ObjectKey,
 
     /// The requested storage location, or the server's default.
-    /// TODO(RR-6055): Negotiate server support before sending an explicit alias.
+    /// If set, the response must confirm this alias.
     pub storage_location: Option<StorageLocationAlias>,
 
     /// Exact object size, if known.
@@ -2590,6 +2590,9 @@ impl From<UrlSigning> for i32 {
 pub struct GetWriteAccessGrantResponse {
     /// Stable, credential-free URL naming the object.
     pub storage_url: url::Url,
+
+    /// Alias of the selected destination. May be absent only if no alias was requested.
+    pub storage_location: Option<StorageLocationAlias>,
     pub grant: AccessGrant,
 }
 
@@ -2599,8 +2602,22 @@ impl TryFrom<crate::cloud::v1alpha1::GetWriteAccessGrantResponse> for GetWriteAc
     fn try_from(
         value: crate::cloud::v1alpha1::GetWriteAccessGrantResponse,
     ) -> Result<Self, Self::Error> {
-        let crate::cloud::v1alpha1::GetWriteAccessGrantResponse { storage_url, grant } = value;
+        let crate::cloud::v1alpha1::GetWriteAccessGrantResponse {
+            storage_url,
+            storage_location,
+            grant,
+        } = value;
         Ok(Self {
+            storage_location: storage_location
+                .map(StorageLocationAlias::try_new)
+                .transpose()
+                .map_err(|err| {
+                    invalid_field!(
+                        crate::cloud::v1alpha1::GetWriteAccessGrantResponse,
+                        "storage_location",
+                        err.to_string()
+                    )
+                })?,
             storage_url: storage_url.parse().map_err(|err: url::ParseError| {
                 invalid_field!(
                     crate::cloud::v1alpha1::GetWriteAccessGrantResponse,
@@ -2621,8 +2638,13 @@ impl TryFrom<GetWriteAccessGrantResponse> for crate::cloud::v1alpha1::GetWriteAc
     type Error = TypeConversionError;
 
     fn try_from(value: GetWriteAccessGrantResponse) -> Result<Self, Self::Error> {
-        let GetWriteAccessGrantResponse { storage_url, grant } = value;
+        let GetWriteAccessGrantResponse {
+            storage_url,
+            storage_location,
+            grant,
+        } = value;
         Ok(Self {
+            storage_location: storage_location.map(Into::into),
             storage_url: storage_url.to_string(),
             grant: Some(grant.try_into()?),
         })
@@ -3075,8 +3097,12 @@ pub struct DataSource {
     /// The storage location that holds the data.
     ///
     /// If `None`, the server infers the object store from `storage_url`.
-    #[serde(rename = "object_store_config")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub storage_location: Option<StorageLocationAlias>,
+
+    /// Legacy selector for the same URL. `None` means URL-based credentials.
+    // TODO(RR-6379): Remove this field once legacy rollback support is no longer needed.
+    pub object_store_config: Option<StorageLocationAlias>,
 
     /// The store to register out of this source.
     ///
@@ -3086,7 +3112,7 @@ pub struct DataSource {
     /// Servers below [`crate::protocol_level::ProtocolLevel::REGISTER_STORE_ID`] reject it or
     /// ignore it.
     ///
-    /// On Rerun Hub, a dataset refuses SDKs and Viewers older than 0.44 once a registration sets
+    /// On Rerun DB, a dataset refuses SDKs and Viewers older than 0.44 once a registration sets
     /// it, as it does on every server once one sets [`Self::segment_id_override`].
     ///
     /// Deserializes as `None` when absent, so serialized sources that predate it still load.
@@ -3109,6 +3135,18 @@ pub struct DataSource {
 
 impl DataSource {
     pub const DEFAULT_LAYER: &str = LayerName::DEFAULT_STR;
+
+    /// Selector to forward to a scanner running in the same storage mode.
+    /// A missing legacy selector means URL routing even if the task also pins an alias.
+    pub fn scanner_storage_selector(&self, use_keychain: bool) -> Option<String> {
+        if use_keychain {
+            &self.storage_location
+        } else {
+            &self.object_store_config
+        }
+        .as_ref()
+        .map(|selector| selector.as_str().to_owned())
+    }
 
     /// Registers this source as `segment_id` instead of its store's recording id.
     #[must_use]
@@ -3133,6 +3171,7 @@ impl DataSource {
             is_prefix: false,
             layer: LayerName::base(),
             kind: DataSourceKind::Rrd,
+            object_store_config: storage_location.clone(),
             storage_location,
             store_id: None,
             segment_id_override: None,
@@ -3148,6 +3187,7 @@ impl DataSource {
             is_prefix: true,
             layer: LayerName::base(),
             kind: DataSourceKind::Rrd,
+            object_store_config: storage_location.clone(),
             storage_location,
             store_id: None,
             segment_id_override: None,
@@ -3164,6 +3204,7 @@ impl DataSource {
             is_prefix: false,
             layer: layer.into(),
             kind: DataSourceKind::Rrd,
+            object_store_config: storage_location.clone(),
             storage_location,
             store_id: None,
             segment_id_override: None,
@@ -3180,6 +3221,7 @@ impl DataSource {
             is_prefix: true,
             layer: layer.into(),
             kind: DataSourceKind::Rrd,
+            object_store_config: storage_location.clone(),
             storage_location,
             store_id: None,
             segment_id_override: None,
@@ -3195,6 +3237,7 @@ impl DataSource {
             is_prefix: false,
             layer: LayerName::base(),
             kind: DataSourceKind::Rrd,
+            object_store_config: storage_location.clone(),
             storage_location,
             store_id: None,
             segment_id_override: None,
@@ -3210,6 +3253,7 @@ impl DataSource {
             is_prefix: true,
             layer: LayerName::base(),
             kind: DataSourceKind::Rrd,
+            object_store_config: storage_location.clone(),
             storage_location,
             store_id: None,
             segment_id_override: None,
@@ -3218,7 +3262,7 @@ impl DataSource {
 }
 
 impl From<DataSource> for crate::cloud::v1alpha1::DataSource {
-    #[expect(deprecated, reason = "Older servers require the legacy selector field")]
+    #[expect(deprecated)]
     fn from(value: DataSource) -> Self {
         let DataSource {
             storage_url,
@@ -3226,17 +3270,20 @@ impl From<DataSource> for crate::cloud::v1alpha1::DataSource {
             layer,
             kind,
             storage_location,
+            object_store_config,
             store_id,
             segment_id_override,
         } = value;
 
+        // The RPC carries one selector under two names. Only task JSON carries two routes.
+        let selector = storage_location.or(object_store_config).map(String::from);
         crate::cloud::v1alpha1::DataSource {
             storage_url: Some(storage_url.to_string()),
             prefix: is_prefix,
             layer: Some(layer.into()),
             typ: kind as i32,
-            storage_location: storage_location.clone().map(String::from),
-            object_store_config: storage_location.map(String::from),
+            storage_location: selector.clone(),
+            object_store_config: selector,
             store_id: store_id.map(Into::into),
             segment_id: segment_id_override.map(Into::into),
         }
@@ -3246,10 +3293,7 @@ impl From<DataSource> for crate::cloud::v1alpha1::DataSource {
 impl TryFrom<crate::cloud::v1alpha1::DataSource> for DataSource {
     type Error = TypeConversionError;
 
-    #[expect(
-        deprecated,
-        reason = "Older clients only send the legacy selector field"
-    )]
+    #[expect(deprecated)]
     fn try_from(data_source: crate::cloud::v1alpha1::DataSource) -> Result<Self, Self::Error> {
         let parse_alias = |alias: Option<String>, field| {
             alias
@@ -3271,6 +3315,7 @@ impl TryFrom<crate::cloud::v1alpha1::DataSource> for DataSource {
                 "must match object_store_config when both are supplied"
             ));
         }
+        let selector = storage_location.or(object_store_config);
 
         let storage_url = data_source
             .storage_url
@@ -3328,7 +3373,8 @@ impl TryFrom<crate::cloud::v1alpha1::DataSource> for DataSource {
             is_prefix: prefix,
             layer,
             kind,
-            storage_location: storage_location.or(object_store_config),
+            object_store_config: selector.clone(),
+            storage_location: selector,
             store_id,
             segment_id_override,
         })
@@ -3336,7 +3382,7 @@ impl TryFrom<crate::cloud::v1alpha1::DataSource> for DataSource {
 }
 
 #[test]
-#[expect(deprecated, reason = "Exercise legacy selector decoding")]
+#[expect(deprecated)]
 fn datasource_layer_from_proto() {
     let proto = |layer: Option<&str>| crate::cloud::v1alpha1::DataSource {
         storage_url: Some("s3://bucket/file.rrd".to_owned()),
@@ -3361,7 +3407,7 @@ fn datasource_layer_from_proto() {
 
     assert_eq!(
         data_source
-            .storage_location
+            .object_store_config
             .as_ref()
             .map(StorageLocationAlias::as_str),
         Some("custom")
@@ -3644,20 +3690,34 @@ mod tests {
     }
 
     #[test]
-    fn datasource_serde_keeps_legacy_location_key() {
-        let storage_location = StorageLocationAlias::try_new("robot-storage.json").unwrap();
-        let source =
-            DataSource::new_rrd("s3://bucket/file.rrd", Some(storage_location.clone())).unwrap();
+    #[expect(deprecated)]
+    fn datasource_serde_preserves_both_selectors() {
+        let mut source = DataSource::new_rrd("s3://bucket/file.rrd", None).unwrap();
+        source.storage_location = Some(StorageLocationAlias::try_new("archive").unwrap());
+        let mut json = serde_json::to_value(&source).unwrap();
+        assert_eq!(json["storage_location"], "archive");
+        assert_eq!(
+            json.get("object_store_config"),
+            Some(&serde_json::Value::Null)
+        );
+        let decoded: DataSource = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(decoded.storage_location, source.storage_location);
+        assert!(decoded.object_store_config.is_none());
 
-        let json = serde_json::to_value(&source).unwrap();
-        assert_eq!(json["object_store_config"], "robot-storage.json");
+        source.object_store_config = Some(StorageLocationAlias::try_new("legacy").unwrap());
+        let wire: crate::cloud::v1alpha1::DataSource = source.into();
+        assert_eq!(wire.storage_location.as_deref(), Some("archive"));
+        assert_eq!(wire.object_store_config, wire.storage_location);
 
-        let decoded: DataSource = serde_json::from_value(json).unwrap();
-        assert_eq!(decoded.storage_location, Some(storage_location));
+        json.as_object_mut().unwrap().remove("storage_location");
+        json["object_store_config"] = "legacy".into();
+        let old_task: DataSource = serde_json::from_value(json).unwrap();
+        assert!(old_task.storage_location.is_none());
+        assert_eq!(old_task.object_store_config.unwrap().as_str(), "legacy");
     }
 
     #[test]
-    #[expect(deprecated, reason = "Exercise both wire selector fields")]
+    #[expect(deprecated)]
     fn datasource_storage_location_fields() {
         let proto =
             |location: Option<&str>, legacy: Option<&str>| crate::cloud::v1alpha1::DataSource {

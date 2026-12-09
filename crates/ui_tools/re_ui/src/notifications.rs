@@ -11,7 +11,7 @@
 use std::collections::VecDeque;
 use std::time::Duration;
 
-use egui::{NumExt as _, Widget as _};
+use egui::{NumExt as _, Widget as _, emath::GuiRounding as _};
 use jiff::Timestamp;
 pub use re_log::Level;
 
@@ -85,11 +85,12 @@ fn is_relevant(target: &str, level: re_log::Level) -> bool {
         return false;
     }
 
-    // There is often an overlap between the info messages from`re_server`
+    // There is often an overlap between the info messages from`re_db_local`
     // and the viewer. Since the viewer usually has more context it is better
-    // suited to inform the user. We suppress info messages from `re_server`
+    // suited to inform the user. We suppress info messages from `re_db_local`
     // to avoid spamming.
-    if level == re_log::Level::INFO && (target == "re_server" || target.starts_with("re_server::"))
+    if level == re_log::Level::INFO
+        && (target == "re_db_local" || target.starts_with("re_db_local::"))
     {
         return false;
     }
@@ -519,8 +520,10 @@ fn split_bare_urls(text: &str) -> Vec<TextSegment<'_>> {
 }
 
 /// Show `text`, rendering embedded URLs and Markdown links as inline hyperlinks.
-fn label_with_inline_links(ui: &mut egui::Ui, text: &str) {
-    ui.horizontal_wrapped(|ui| {
+fn label_with_inline_links(ui: &mut egui::Ui, row_height: f32, text: &str) {
+    let size = egui::vec2(ui.available_width(), row_height);
+    let layout = egui::Layout::left_to_right(egui::Align::Center).with_main_wrap(true);
+    ui.allocate_ui_with_layout(size, layout, |ui| {
         // A row started by a widget that did not fit gets the vertical item spacing, but the wrapped
         // lines of a label do not. With no spacing, all lines are the same distance apart.
         ui.spacing_mut().item_spacing = egui::Vec2::ZERO;
@@ -683,7 +686,26 @@ impl NotificationUi {
                 NotificationLevel::Tip | NotificationLevel::Info => ui.tokens().attention_dot_color,
                 _ => level.color(ui),
             };
-            ui.paint_button_dot(button_response.rect, color);
+            // The dot overlaps the bell's top-right shoulder; the 1px ring in the color
+            // behind the button cuts it out of the bell's stroke.
+            let icon_rect = egui::Rect::from_center_size(
+                button_response.rect.center(),
+                egui::Vec2::splat(15.0),
+            )
+            .round_to_pixels(ui.pixels_per_point());
+            let pos = icon_rect.left_top() + egui::vec2(11.5, 3.5);
+            let radius = 2.5;
+            let ring = 1.0;
+            let painter = ui.painter();
+            painter.circle_filled(pos, radius + ring, ui.tokens().top_bar_color);
+            if button_response.hovered() {
+                painter.circle_filled(
+                    pos,
+                    radius + ring,
+                    ui.visuals().widgets.hovered.weak_bg_fill,
+                );
+            }
+            painter.circle_filled(pos, radius, color);
             crate::discovery::report_notification_dot(ui.ctx());
         }
 
@@ -1007,14 +1029,28 @@ fn show_notification(
             .show(ui, |ui| {
                 ui.vertical_centered(|ui| {
                     let row = ui.horizontal_top(|ui| {
-                        let icon = ui.add(level.image(ui));
+                        let row_height = match mode {
+                            DisplayMode::Panel => ui.spacing().interact_size.y,
+                            DisplayMode::Toast => Size::inherited(ui).height(),
+                        };
+                        let icon_slot_size = egui::vec2(0.0, row_height);
+                        let icon_layout = egui::Layout::left_to_right(egui::Align::Center);
+                        let icon = match mode {
+                            DisplayMode::Panel => ui.add(level.image(ui)),
+                            DisplayMode::Toast => {
+                                ui.allocate_ui_with_layout(icon_slot_size, icon_layout, |ui| {
+                                    ui.add(level.image(ui))
+                                })
+                                .inner
+                            }
+                        };
                         let text_left = icon.rect.right() + ui.spacing().item_spacing.x;
 
                         ui.vertical(|ui| {
                             ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
                             ui.set_width(width);
                             if !text.is_empty() {
-                                label_with_inline_links(ui, text);
+                                label_with_inline_links(ui, row_height, text);
                             }
                             if 1 < *count {
                                 ui.label(egui::RichText::new(format!("{count} times")).weak());
@@ -1052,7 +1088,11 @@ fn show_notification(
                             DisplayMode::Panel => notification_age_label(ui, *created_at),
                             DisplayMode::Toast => {
                                 // Open details keep a toast up, so it needs a way to go away.
-                                if ui.small_icon_button(&icons::CLOSE, "Close").clicked() {
+                                let close =
+                                    ui.allocate_ui_with_layout(icon_slot_size, icon_layout, |ui| {
+                                        ui.small_icon_button(&icons::CLOSE, "Close")
+                                    });
+                                if close.inner.clicked() {
                                     reaction = Some(NotificationReaction::Dismissed);
                                 }
                             }

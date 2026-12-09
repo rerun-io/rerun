@@ -6,7 +6,7 @@ use re_renderer::{ViewBuilder, ViewPickingConfiguration};
 use re_sdk_types::blueprint::archetypes::{MapBackground, MapZoom};
 use re_sdk_types::blueprint::components::{MapProvider, ZoomLevel};
 use re_sdk_types::{View as _, ViewClassIdentifier};
-use re_ui::{Help, IconText, icons, list_item};
+use re_ui::{Help, ShortcutText, list_item};
 use re_viewer_context::{
     DataResultInteractionAddress, IdentifiedViewSystem as _, Item, SystemCommand,
     SystemCommandSender as _, SystemExecutionOutput, UiLayout, ViewClass, ViewClassExt as _,
@@ -135,12 +135,12 @@ impl ViewClass for MapView {
     fn help(&self, os: egui::os::OperatingSystem) -> Help {
         Help::new("Map view")
             .docs_link("https://rerun.io/docs/reference/types/views/map_view")
-            .control("Pan", (icons::LEFT_MOUSE_CLICK, "+", "drag"))
+            .control("Pan", "drag")
             .control(
                 "Zoom",
-                IconText::from_modifiers_and(os, Modifiers::COMMAND, icons::SCROLL),
+                ShortcutText::modifiers_and(os, Modifiers::COMMAND, "scroll"),
             )
-            .control("Reset view", ("double", icons::LEFT_MOUSE_CLICK))
+            .control("Reset view", "double-click")
     }
 
     fn on_register(
@@ -297,7 +297,12 @@ impl ViewClass for MapView {
             default_center_position,
         ));
         let map_rect = map_response.rect;
-        let projector = walkers::Projector::new(map_rect, map_memory, default_center_position);
+        let projector = walkers::Projector::new(
+            map_rect,
+            &walkers::MercatorProjection,
+            map_memory,
+            default_center_position,
+        );
 
         if map_response.double_clicked() {
             map_memory.follow_my_position();

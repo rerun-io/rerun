@@ -263,11 +263,10 @@ pub fn create_labels(
             let format = egui::TextFormat::simple(font_id, text_color);
             parent_ui.fonts_mut(|fonts| {
                 fonts.layout_job(egui::text::LayoutJob {
-                    sections: vec![egui::text::LayoutSection {
-                        leading_space: 0.0,
-                        byte_range: ByteRange::full(text),
-                        format: format.clone(),
-                    }],
+                    sections: vec![egui::text::LayoutSection::new(
+                        ByteRange::full(text),
+                        format.clone(),
+                    )],
                     text: text.to_owned(),
                     wrap: TextWrapping {
                         max_width: *wrap_width,

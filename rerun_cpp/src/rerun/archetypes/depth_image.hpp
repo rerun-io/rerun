@@ -35,7 +35,7 @@ namespace rerun::archetypes {
     /// ## Example
     ///
     /// ### Depth to 3D example
-    /// ![image](https://static.rerun.io/depth_image_3d/924e9d4d6a39d63d4fdece82582855fdaa62d15e/full.png)
+    /// ![image](https://static.rerun.io/depth_image_3d/acda569ebbad6c9e1840c3adb07652d251ba3cd6/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

@@ -5,7 +5,7 @@ use re_sdk_types::blueprint::archetypes::{
 };
 use re_sdk_types::components::Color;
 use re_sdk_types::{ViewClassIdentifier, blueprint};
-use re_ui::{self, Help, IconText, MouseButtonText, UiExt as _, icons};
+use re_ui::{self, Help, MouseButtonText, ShortcutText, UiExt as _};
 use re_view::controls::DRAG_PAN2D_BUTTON;
 use re_view::view_property_ui;
 use re_viewer_context::{
@@ -47,12 +47,12 @@ impl ViewClass for GraphView {
 
         Help::new("Graph view")
             .docs_link("https://rerun.io/docs/reference/types/views/graph_view")
-            .control("Pan", (MouseButtonText(DRAG_PAN2D_BUTTON), "+", "drag"))
+            .control("Pan", MouseButtonText::drag(DRAG_PAN2D_BUTTON))
             .control(
                 "Zoom",
-                IconText::from_modifiers_and(os, zoom_modifier, icons::SCROLL),
+                ShortcutText::modifiers_and(os, zoom_modifier, "scroll"),
             )
-            .control("Reset view", ("double", icons::LEFT_MOUSE_CLICK))
+            .control("Reset view", "double-click")
     }
 
     /// Register all systems (contexts & parts) that the view needs.

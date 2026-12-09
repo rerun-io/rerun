@@ -58,7 +58,7 @@ pub enum ChunkPipelineError {
     RrdRead { path: PathBuf, reason: String },
 
     #[error(
-        "Legacy RRD without footer: {path}. Use RrdReader.stream().collect() to read it eagerly into a ChunkStore."
+        "RRD file has no footer/manifest: use RrdReader.stream().collect() to read it eagerly into a ChunkStore.\nFile path: {path}"
     )]
     RrdNoManifest { path: PathBuf },
 

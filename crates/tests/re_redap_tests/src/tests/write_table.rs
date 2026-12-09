@@ -306,7 +306,7 @@ pub async fn write_table_rejects_bad_batches(service: impl RerunCloudService) {
             Some("Cannot insert rows with a partial-schema source"),
         ),
         (
-            // The Hub and OSS servers word this one differently.
+            // Rerun DB and Rerun DB Local word this one differently.
             "missing merge key",
             TableInsertMode::Replace,
             missing_merge_key.into(),

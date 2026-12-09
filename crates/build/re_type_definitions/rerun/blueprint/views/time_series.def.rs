@@ -3,11 +3,10 @@
 
 /// A time series view for scalars over time, for use with [`rerun::archetypes::Scalars`].
 ///
-/// \example views/timeseries title="Use a blueprint to customize a TimeSeriesView." image="https://static.rerun.io/timeseries_view/c87150647feb413627fdb8563afe33b39d7dbf57/1200w.png" alt="Time series view named trig plotting sine and cosine curves in red and blue with steep purple tangent lines"
+/// \example views/timeseries title="Use a blueprint to customize a TimeSeriesView." image="https://static.rerun.io/timeseries_view/442dab25763088458b40c64f8f79d219fad158ef/1024w.png" alt="Two time series views named trig plotting sine and cosine curves, the second with a scaled cosine and a gray background"
 #[rerun::rerun_type]
 #[docs(keywords = "time series, plot, scalar, signal, curve")]
 #[rerun(view_identifier = "TimeSeries")]
-#[rerun(state = "unstable")]
 pub struct TimeSeriesView {
     /// Configures the horizontal axis of the plot.
     pub axis_x: rerun::blueprint::archetypes::TimeAxis,

@@ -54,7 +54,7 @@ fn run_and_get_state(test_context: &TestContext, view_id: ViewId) -> SpatialView
 
     let view_states = test_context.view_states.lock();
     view_states
-        .get(&test_context.recording_store_id, view_id)
+        .get(&test_context.recording_store_id, view_id, &SpatialView2D)
         .expect("the view ran")
         .downcast_ref::<SpatialViewState>()
         .expect("SpatialView2D should use SpatialViewState")

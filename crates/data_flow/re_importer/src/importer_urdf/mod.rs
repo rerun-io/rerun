@@ -527,6 +527,8 @@ const MAX_MESH_DOWNLOAD_SIZE: u64 = 512 * 1024 * 1024;
 fn fetch_http_resource(url: &str) -> anyhow::Result<Vec<u8>> {
     re_log::debug!("Fetching mesh resource from {url}");
 
+    re_tls::install_default_crypto_provider();
+
     let agent = ureq::Agent::new_with_config(
         ureq::config::Config::builder()
             // Connect-only: a global timeout would abort large meshes mid-download.

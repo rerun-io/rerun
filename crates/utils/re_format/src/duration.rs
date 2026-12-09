@@ -11,7 +11,6 @@ enum Rounding {
 
 /// Format a duration as e.g. `3.2s` or `1h 42m`.
 pub struct DurationFormatOptions {
-    spaces: bool,
     only_seconds: bool,
     zero_padded_to: Option<i64>,
     always_sign: bool,
@@ -23,7 +22,6 @@ pub struct DurationFormatOptions {
 impl Default for DurationFormatOptions {
     fn default() -> Self {
         Self {
-            spaces: true,
             only_seconds: true,
             zero_padded_to: None,
             always_sign: false,
@@ -35,13 +33,7 @@ impl Default for DurationFormatOptions {
 }
 
 impl DurationFormatOptions {
-    /// If true, insert spaces after units.
-    pub fn with_spaces(mut self, spaces: bool) -> Self {
-        self.spaces = spaces;
-        self
-    }
-
-    /// If true, format 63 seconds as `63s`. If false, format it as `1m3s`
+    /// If true, format 63 seconds as `63s`. If false, format it as `1m 3s`
     pub fn with_only_seconds(mut self, only_seconds: bool) -> Self {
         self.only_seconds = only_seconds;
         self
@@ -116,7 +108,6 @@ impl DurationFormatOptions {
         const SEC_PER_DAY: u64 = 24 * SEC_PER_HOUR;
 
         let Self {
-            spaces,
             only_seconds,
             zero_padded_to,
             always_sign,
@@ -247,7 +238,7 @@ impl DurationFormatOptions {
             let minutes = secs_remaining / SEC_PER_MINUTE;
             let width = padded_width(SEC_PER_MINUTE);
             if minutes > 0 || width.is_some() {
-                if spaces && did_write {
+                if did_write {
                     front.push(' '.to_string());
                 }
                 let width = width.unwrap_or(0);
@@ -258,7 +249,7 @@ impl DurationFormatOptions {
 
             let width = padded_width(1);
             if secs_remaining > 0 || !back_rev.is_empty() || !did_write || width.is_some() {
-                if spaces && did_write {
+                if did_write {
                     front.push(' '.to_string());
                 }
                 if let Some(width) = width {

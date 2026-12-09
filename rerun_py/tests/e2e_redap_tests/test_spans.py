@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import numpy as np
 import pyarrow as pa
+import pyarrow.compute as pc
 import pytest
 import rerun as rr
 from datafusion import col
@@ -81,7 +82,7 @@ def test_reader_segment_filters(span_table: SpanTable, segments: tuple[str, str]
         (
             "time_1",
             [
-                (datetime(2026, 11, 12, 3, 4, 5, 123_457, tzinfo=UTC), 1_794_452_645_123_457_000),
+                (datetime(2026, 11, 12, 3, 4, 5, 123_457, tzinfo=timezone.utc), 1_794_452_645_123_457_000),
                 (np.datetime64(2**63 - 1, "ns"), 2**63 - 1),
             ],
         ),
@@ -303,22 +304,43 @@ def test_span_table_outlives_dataset_deletion(spans_dataset: DatasetEntry, reque
     assert spans_dataset.catalog.get_table(id=spans.table.id).id == spans.table.id
 
 
-def test_curation_export_preserves_temporal_coordinates(span_table: SpanTable, segments: tuple[str, str]) -> None:
+def test_curation_span_filters_read_only_spans_and_keep_temporal_coordinates(
+    readonly_test_dataset: DatasetEntry, segments: tuple[str, str], request: pytest.FixtureRequest
+) -> None:
+    first = segments[0]
+    nanos = 1_000_000_000
+    annotations = SpanTable.create(
+        readonly_test_dataset,
+        "time_2",
+        name=f"spans.curation_{uuid4().hex}",
+        schema=pa.schema([("state", pa.string())]),
+    )
+    request.addfinalizer(annotations.delete)
+    annotations.append(segment_id=first, start=timedelta(hours=1), end=timedelta(hours=2), data={"state": "task"})
+    annotations.append(segment_id=first, start=timedelta(minutes=80), end=timedelta(minutes=90), data={"state": "idle"})
+
     with query_metrics() as queries:
-        selected = span_table.reader().filter(col("score") >= 0.7).to_arrow_table().take([0, 0])
-        coordinates = span_table.to_curation_arrow(selected, index="time_2")
-        local = Curation.from_arrow(span_table.dataset, coordinates)
+        whole = Curation.from_source(readonly_test_dataset, index="time_2")
+        curation = whole.filter_spans(annotations.reader().filter(col("state") == "task")).exclude_spans(
+            annotations.reader().filter(col("state") == "idle")
+        )
+        unannotated = whole.exclude_spans(annotations)
     assert not queries.queries, "Span curation must not query recording chunks"
+
+    coordinates = curation.to_arrow()
     assert coordinates.column_names == ["segment_id", "start", "end"]
     assert coordinates["start"].type == coordinates["end"].type == pa.duration("ns")
-    assert coordinates["start"].cast(pa.int64()).to_pylist() == [2, 2]
-    assert local.to_arrow()["segment_id"].to_pylist() == [segments[0]]
-    assert local.num_spans() == 1
-    assert local.index_name == "time_2"
-    assert local.dataset_id == str(span_table.dataset.id)
-    empty = span_table.to_curation_arrow(selected.slice(0, 0), index="time_2")
-    assert empty.schema == coordinates.schema
-    assert Curation.from_arrow(span_table.dataset, empty).num_spans() == 0
+    assert coordinates["segment_id"].to_pylist() == [first, first]
+    assert coordinates["start"].cast(pa.int64()).to_pylist() == [3600 * nanos, 5400 * nanos + 1]
+    assert coordinates["end"].cast(pa.int64()).to_pylist() == [4800 * nanos - 1, 7200 * nanos]
+    assert curation.index_name == "time_2"
+    assert curation.dataset_id == str(readonly_test_dataset.id)
+    first_rows = unannotated.to_arrow().filter(pc.equal(unannotated.to_arrow()["segment_id"], first))
+    assert first_rows["start"].cast(pa.int64()).to_pylist() == [1800 * nanos, 7200 * nanos + 1]
+    assert first_rows["end"].cast(pa.int64()).to_pylist() == [3600 * nanos - 1, 16200 * nanos]
+    empty = whole.filter_spans(annotations.reader().filter(col("state") == "missing"))
+    assert empty.to_arrow().schema == coordinates.schema
+    assert empty.num_spans() == 0
 
 
 @pytest.mark.local_only
@@ -330,14 +352,14 @@ def test_tagged_curations_are_dataset_scoped_snapshots(
         segment_id="episode_a", start=timedelta(seconds=2), end=timedelta(seconds=10), data={"score": 0.9}
     )
     selected = annotations.reader().filter(col("score") >= 0.7).to_arrow_table().take([0, 0])
-    snapshot = annotations.to_curation_arrow(selected, index="time")
+    snapshot = Curation.from_source(spans_dataset, index="time").filter_spans(selected).to_arrow()
     saved = Curation.save(spans_dataset, snapshot, tag="training-v1")
     request.addfinalizer(saved.table.delete)
     with pytest.raises(AlreadyExistsError):
         Curation.save(spans_dataset, snapshot, tag="training-v1")
     annotations.delete()
     loaded = Curation.open(spans_dataset, tag="training-v1").to_arrow()
-    assert loaded.to_pydict() == snapshot.take([0]).to_pydict()
+    assert loaded.to_pydict() == snapshot.to_pydict()
     metadata = loaded.schema.metadata or {}
     assert metadata[b"rerun:curation:tag"] == b"training-v1"
     assert metadata[b"rerun:curation:num_rows"] == b"1"

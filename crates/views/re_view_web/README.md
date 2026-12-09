@@ -10,7 +10,7 @@ Part of the [`rerun`](https://github.com/rerun-io/rerun) family of crates.
 A view that shows a web page, using [`egui_webview`](https://github.com/rerun-io/egui_crates/tree/main/crates/egui_webview).
 On the web it shows the page in an `<iframe>`.
 Native builds don't show pages by default.
-The native backend of `egui_webview` is CEF (Chromium), which downloads about 1 GB when it is built, so we plan to download CEF at run time instead.
+The native backend of `egui_webview` is CEF (Chromium), which downloads about 160 MiB (1 GiB unpacked) when it is built, so we plan to download CEF at run time instead.
 
 To try the web view natively, build and run the viewer with CEF:
 

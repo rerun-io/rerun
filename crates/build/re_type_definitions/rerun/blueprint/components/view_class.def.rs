@@ -7,7 +7,6 @@
 #[rerun(scope = "blueprint")]
 #[rust(derive(PartialEq, Eq, PartialOrd, Ord))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct ViewClass {
     pub value: rerun::encodings::Utf8,
 }

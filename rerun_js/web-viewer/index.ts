@@ -1,3 +1,37 @@
+/**
+ * @categoryDescription Viewer setup
+ * Mount the viewer in a page with {@link WebViewer.start}.
+ *
+ * @categoryDescription Data sources and store IDs
+ * Load a recording with {@link WebViewer.open}, or stream data with {@link WebViewer.openChannel}.
+ *
+ * @categoryDescription Viewer state and diagnostics
+ * Read the current viewer state with {@link WebViewer.getState} and inspect log messages with {@link WebViewer.getLogs}.
+ *
+ * @categoryDescription Timelines and playback
+ * Seek, switch timelines, or pause playback with {@link WebViewer.setTime}.
+ *
+ * @categoryDescription Events and selection
+ * Subscribe to changes with {@link WebViewer.on}, or read the current selection with {@link WebViewer.getSelection}.
+ *
+ * @categoryDescription Schemas and transform graphs
+ * Inspect a recording with {@link WebViewer.getRecordingSchema}, or query its spatial relationships with {@link WebViewer.getTransformGraph}.
+ *
+ * @categoryDescription Blueprints
+ * Read the layout with {@link WebViewer.getBlueprint} and apply changes with {@link WebViewer.setBlueprint}.
+ *
+ * @categoryDescription Viewer UI
+ * Control panels with {@link WebViewer.overridePanelState} or outline a region with {@link WebViewer.highlightRect}.
+ *
+ * @categoryDescription Screenshots
+ * Capture the viewer or a single view as a PNG with {@link WebViewer.takeScreenshot}.
+ *
+ * @categoryDescription Command palette
+ * Discover command palette commands with {@link WebViewer.listCommands} and invoke one with {@link WebViewer.runCommand}.
+ *
+ * @packageDocumentation
+ */
+
 import { normalizeOptions, withLegacyFields } from "./compat.js";
 // @ts-ignore
 import type { WebHandle, wasm_bindgen as wasmBindgen } from "./re_viewer.js";
@@ -11,7 +45,10 @@ import {
   type GetSelectionResponse,
   type GetStateResponse,
   PlayState as ProtoPlayState,
+  type QueryViewLatestAtRequestSchema,
+  type QueryViewLatestAtResponse,
   type RecordingEntitySchema,
+  type TimeCursor as ProtoTimeCursor,
   type ViewerCommand as ProtoViewerCommand,
   type ViewerControlRequest,
   type ViewerControlResponse,
@@ -37,10 +74,18 @@ export {
   type StoreIdParts,
 } from "./store_id.js";
 
-/** A UUID in the hyphenated form, e.g. `67e55044-10b1-426f-9247-bb680e5fe0c8`. */
+/**
+ * A UUID in the hyphenated form, e.g. `67e55044-10b1-426f-9247-bb680e5fe0c8`.
+ *
+ * @category Viewer state and diagnostics
+ */
 export type Uuid = string;
 
-/** What the viewer shows, as {@link WebViewer.getState} reports it. */
+/**
+ * What the viewer shows, as {@link WebViewer.getState} reports it.
+ *
+ * @category Viewer state and diagnostics
+ */
 export interface ViewerState {
   /** Where the viewer is, for {@link WebViewer.setLocation}. Empty if that has no location. */
   location: string;
@@ -62,7 +107,7 @@ export interface ViewerState {
   /** The servers in the viewer's left panel. */
   servers: ViewerServer[];
 
-  /** The origin of the catalog server the viewer hosts, if any. */
+  /** The origin of the Rerun DB server the viewer hosts, if any. */
   catalogUrl?: string;
   /** @deprecated Since 0.43.0. Use `catalogUrl` instead. */
   "catalog_url"?: string;
@@ -73,7 +118,11 @@ export interface ViewerState {
   "viewer_version"?: string;
 }
 
-/** A recording open in the viewer. */
+/**
+ * A recording open in the viewer.
+ *
+ * @category Viewer state and diagnostics
+ */
 export interface ViewerRecording {
   /** The recording's store id. */
   storeId: RecordingStoreId;
@@ -97,7 +146,11 @@ export interface ViewerRecording {
   "play_state"?: PlayState;
 }
 
-/** A timeline of a recording. */
+/**
+ * A timeline of a recording.
+ *
+ * @category Timelines and playback
+ */
 export interface ViewerTimeline {
   /** The timeline's name. */
   name: string;
@@ -123,7 +176,11 @@ export interface ViewerTimeline {
   "current_time"?: bigint;
 }
 
-/** Where a recording's time cursor is. */
+/**
+ * Where a recording's time cursor is.
+ *
+ * @category Timelines and playback
+ */
 export interface TimeCursor {
   /** The timeline the cursor is on. */
   timeline: string;
@@ -137,7 +194,11 @@ export interface TimeCursor {
   time?: bigint;
 }
 
-/** A range of time, in the timeline's own unit, both ends inclusive. */
+/**
+ * A range of time, in the timeline's own unit, both ends inclusive.
+ *
+ * @category Timelines and playback
+ */
 export interface TimeRange {
   start: bigint;
   end: bigint;
@@ -146,13 +207,23 @@ export interface TimeRange {
 /**
  * What kind of time a timeline holds, and so the unit of its times:
  * a sequence index, a duration in nanoseconds, or a timestamp in nanoseconds since the Unix epoch.
+ *
+ * @category Timelines and playback
  */
 export type TimeType = "sequence" | "duration" | "timestamp";
 
-/** Whether a time cursor is paused, playing, or following the latest data as it arrives. */
+/**
+ * Whether a time cursor is paused, playing, or following the latest data as it arrives.
+ *
+ * @category Timelines and playback
+ */
 export type PlayState = "paused" | "playing" | "following";
 
-/** A view of the current blueprint. */
+/**
+ * A view of the current blueprint.
+ *
+ * @category Viewer state and diagnostics
+ */
 export interface ViewerView {
   viewId: Uuid;
   /** @deprecated Since 0.43.0. Use `viewId` instead. */
@@ -172,7 +243,34 @@ export interface ViewerView {
   reports: ViewerReport[];
 }
 
-/** A warning or an error a view reported. */
+/**
+ * What {@link ViewContext.latestAt} read.
+ *
+ * @category Viewer state and diagnostics
+ */
+export interface ViewLatestAt {
+  /** Timeline and time of the read. An unset cursor time means the latest data. */
+  time?: TimeCursor;
+
+  /**
+   * Each requested component name maps to an array of [component values](./component-values.md), even for a single instance.
+   * Components with no value are absent even when `awaitingData` is false.
+   */
+  components: Partial<Record<string, unknown[]>>;
+
+  /**
+   * Whether some of the data isn't loaded yet.
+   * Then components may be missing, or older than they are in the recording.
+   * The viewer starts loading it, so ask again later.
+   */
+  awaitingData: boolean;
+}
+
+/**
+ * A warning or an error a view reported.
+ *
+ * @category Viewer state and diagnostics
+ */
 export interface ViewerReport {
   /** `warning` or `error`. */
   severity: string;
@@ -181,7 +279,11 @@ export interface ViewerReport {
   details?: string;
 }
 
-/** A server in the viewer's left panel. */
+/**
+ * A server in the viewer's left panel.
+ *
+ * @category Viewer state and diagnostics
+ */
 export interface ViewerServer {
   origin: string;
 
@@ -192,7 +294,11 @@ export interface ViewerServer {
   error?: string;
 }
 
-/** A dataset or table on a server. */
+/**
+ * A dataset or table on a server.
+ *
+ * @category Viewer state and diagnostics
+ */
 export interface ViewerServerEntry {
   name: string;
   kind?: EntryKind;
@@ -201,7 +307,11 @@ export interface ViewerServerEntry {
   url: string;
 }
 
-/** What kind of entry a server holds. */
+/**
+ * What kind of entry a server holds.
+ *
+ * @category Viewer state and diagnostics
+ */
 export type EntryKind =
   | "dataset"
   | "dataset_view"
@@ -210,7 +320,11 @@ export type EntryKind =
   | "blueprint_dataset"
   | "asset_dataset";
 
-/** Something the viewer is still loading. */
+/**
+ * Something the viewer is still loading.
+ *
+ * @category Viewer state and diagnostics
+ */
 export interface ViewerLoadingSource {
   /** What is being loaded: a file path, a URL's display name, or a segment id. */
   name: string;
@@ -219,7 +333,11 @@ export interface ViewerLoadingSource {
   status: string;
 }
 
-/** What the user has selected in the viewer, as {@link WebViewer.getSelection} reports it. */
+/**
+ * What the user has selected in the viewer, as {@link WebViewer.getSelection} reports it.
+ *
+ * @category Events and selection
+ */
 export interface Selection {
   /** The recording that the selected entities and components belong to: the active recording. */
   storeId?: StoreId;
@@ -228,7 +346,11 @@ export interface Selection {
   items: SelectedItem[];
 }
 
-/** One selected item. */
+/**
+ * One selected item.
+ *
+ * @category Events and selection
+ */
 export type SelectedItem =
   | {
       type: "entity";
@@ -304,11 +426,7 @@ function viewerStateOf(state: GetStateResponse): ViewerState {
       location: recording.location,
       timelines: recording.timelines.map(timelineOf),
       playState: playStateOf(recording.playState),
-      currentTime: recording.currentTime && {
-        timeline: recording.currentTime.timeline?.name ?? "",
-        timeType: timeTypeOf(recording.currentTime.timeType),
-        time: recording.currentTime.time?.time,
-      },
+      currentTime: timeCursorOf(recording.currentTime),
     })),
     views: state.views.map((view) => ({
       viewId: view.viewId,
@@ -376,6 +494,28 @@ function timeTypeOf(timeType: ProtoTimeType | undefined): TimeType | undefined {
   }
 }
 
+function timeCursorOf(cursor: ProtoTimeCursor | undefined): TimeCursor | undefined {
+  if (!cursor) return undefined;
+  return withLegacyFields({
+    timeline: cursor.timeline?.name ?? "",
+    timeType: timeTypeOf(cursor.timeType),
+    time: cursor.time?.time,
+  });
+}
+
+/** The public {@link ViewLatestAt} of a `QueryViewLatestAt` response. */
+function viewLatestAtOf(response: QueryViewLatestAtResponse): ViewLatestAt {
+  const components: ViewLatestAt["components"] = Object.create(null);
+  for (const { component, json } of response.components) {
+    components[component] = parseExactJson(json) as unknown[];
+  }
+  return {
+    time: timeCursorOf(response.time),
+    components,
+    awaitingData: response.awaitingData,
+  };
+}
+
 function entryKindOf(kind: ProtoEntryKind): EntryKind | undefined {
   switch (kind) {
     case ProtoEntryKind.DATASET:
@@ -395,10 +535,18 @@ function entryKindOf(kind: ProtoEntryKind): EntryKind | undefined {
   }
 }
 
-/** How severe a {@link ViewerLogEntry} is. */
+/**
+ * How severe a {@link ViewerLogEntry} is.
+ *
+ * @category Viewer state and diagnostics
+ */
 export type ViewerLogLevel = "INFO" | "WARN" | "ERROR";
 
-/** A log message the viewer emitted, as {@link WebViewer.getLogs} reports it. */
+/**
+ * A log message the viewer emitted, as {@link WebViewer.getLogs} reports it.
+ *
+ * @category Viewer state and diagnostics
+ */
 export interface ViewerLogEntry {
   /** Increases by one per message. Pass the last one seen to {@link WebViewer.getLogs} for only what is new. */
   sequence: bigint;
@@ -413,20 +561,24 @@ export interface ViewerLogEntry {
   message: string;
 }
 
-/**
- * What {@link WebViewer.close} closes:
- * the recordings loaded from these URLs, which also stops loading from them,
- * these recordings by store id, the active recording (`"current"`), or every recording (`"all"`).
- */
+/** @inline */
 interface StoreIdsTarget {
   storeIds: StoreId[];
 }
 
+/** @inline */
 interface LegacyStoreIdsTarget {
   /** @deprecated Since 0.43.0. Use `storeIds` instead. */
   "store_ids": StoreId[];
 }
 
+/**
+ * What {@link WebViewer.close} closes:
+ * the recordings loaded from these URLs, which also stops loading from them,
+ * these recordings by store id, the active recording (`"current"`), or every recording (`"all"`).
+ *
+ * @category Data sources and store IDs
+ */
 export type CloseTarget =
   | (string & {})
   | string[]
@@ -435,13 +587,21 @@ export type CloseTarget =
   | "current"
   | "all";
 
-/** How {@link WebViewer.open} opens URLs. */
+/**
+ * How {@link WebViewer.open} opens URLs.
+ *
+ * @category Data sources and store IDs
+ */
 export interface OpenOptions {
   /** Whether to also show what it opens, making a recording the active one. Defaults to `true`. */
   navigate?: boolean;
 }
 
-/** What {@link WebViewer.open} did. */
+/**
+ * What {@link WebViewer.open} did.
+ *
+ * @category Data sources and store IDs
+ */
 export interface OpenResult {
   /** The store ids of the recordings loaded from the URLs. */
   storeIds: RecordingStoreId[];
@@ -456,7 +616,11 @@ export interface OpenResult {
   loading: string[];
 }
 
-/** Which part of a recording or dataset a schema describes. */
+/**
+ * Which part of a recording or dataset a schema describes.
+ *
+ * @category Schemas and transform graphs
+ */
 export interface SchemaOptions {
   /** Only describe this entity and the entities below it, e.g. `/world/robot`. */
   entityPath?: string;
@@ -474,13 +638,21 @@ export interface SchemaOptions {
   "paths_only"?: boolean;
 }
 
-/** Which recording {@link WebViewer.getRecordingSchema} describes, and which part of it. */
+/**
+ * Which recording {@link WebViewer.getRecordingSchema} describes, and which part of it.
+ *
+ * @category Schemas and transform graphs
+ */
 export interface RecordingSchemaOptions extends SchemaOptions {
   /** The recording, as a store id from {@link WebViewer.getState}. If omitted, the active recording. */
   recording?: RecordingStoreId;
 }
 
-/** A recording's timelines, entities, and the components logged on them. */
+/**
+ * A recording's timelines, entities, and the components logged on them.
+ *
+ * @category Schemas and transform graphs
+ */
 export interface RecordingSchema {
   /** The recording that was described, as a store id. */
   recording: RecordingStoreId;
@@ -497,7 +669,11 @@ export interface RecordingSchema {
   "omitted_entities": number;
 }
 
-/** An entity, with every component ever logged on it. */
+/**
+ * An entity, with every component ever logged on it.
+ *
+ * @category Schemas and transform graphs
+ */
 export interface EntitySchema {
   /** The entity path, e.g. `/world/robot/joints`. */
   entityPath: string;
@@ -508,7 +684,11 @@ export interface EntitySchema {
   components: ComponentSchema[];
 }
 
-/** A component logged on an entity. */
+/**
+ * A component logged on an entity.
+ *
+ * @category Schemas and transform graphs
+ */
 export interface ComponentSchema {
   /** The name to pass along in a query, e.g. `Points3D:positions`. */
   component: string;
@@ -534,7 +714,11 @@ export interface ComponentSchema {
   "has_static": boolean;
 }
 
-/** Which dataset {@link WebViewer.getDatasetSchema} and {@link WebViewer.getDatasetAssetsSchema} describe. */
+/**
+ * Which dataset {@link WebViewer.getDatasetSchema} and {@link WebViewer.getDatasetAssetsSchema} describe.
+ *
+ * @category Schemas and transform graphs
+ */
 export interface DatasetSchemaOptions extends SchemaOptions {
   /** A dataset `url` from the `servers` of {@link WebViewer.getState}. If omitted, the dataset on screen. */
   datasetUrl?: string;
@@ -542,7 +726,11 @@ export interface DatasetSchemaOptions extends SchemaOptions {
   "dataset_url"?: string;
 }
 
-/** The entities of a dataset's segments, and the components logged on them. */
+/**
+ * The entities of a dataset's segments, and the components logged on them.
+ *
+ * @category Schemas and transform graphs
+ */
 export interface DatasetSchema {
   /** The names of the dataset's timelines. */
   timelines: string[];
@@ -561,7 +749,11 @@ export interface DatasetSchema {
   "asset_ids": string[];
 }
 
-/** An asset of a dataset: static data shared by its segments, such as a robot's meshes. */
+/**
+ * An asset of a dataset: static data shared by its segments, such as a robot's meshes.
+ *
+ * @category Schemas and transform graphs
+ */
 export interface DatasetAssetSchema {
   /** The asset's id, which is its segment id in the dataset's asset dataset. */
   assetId: string;
@@ -577,7 +769,11 @@ export interface DatasetAssetSchema {
   "omitted_entities": number;
 }
 
-/** A column of a table, as {@link WebViewer.getTableSchema} reports it. */
+/**
+ * A column of a table, as {@link WebViewer.getTableSchema} reports it.
+ *
+ * @category Schemas and transform graphs
+ */
 export interface TableColumnSchema {
   /** The Arrow field name, which table blueprints use, e.g. `rerun_segment_id`. */
   name: string;
@@ -591,7 +787,11 @@ export interface TableColumnSchema {
   datatype: string;
 }
 
-/** What {@link WebViewer.takeScreenshot} captures. */
+/**
+ * What {@link WebViewer.takeScreenshot} captures.
+ *
+ * @category Screenshots
+ */
 export interface ScreenshotOptions {
   /** The view to capture, as a `viewId` from {@link WebViewer.getState}. If omitted, the whole viewer. */
   viewId?: Uuid;
@@ -604,7 +804,11 @@ export interface ScreenshotOptions {
   "max_size"?: number;
 }
 
-/** A rectangle in the viewer, in logical points from its top-left corner. */
+/**
+ * A rectangle in the viewer, in logical points from its top-left corner.
+ *
+ * @category Viewer UI
+ */
 export interface ScreenRect {
   /** Distance from the left edge of the viewer to the left edge of the rectangle. */
   x: number;
@@ -619,7 +823,11 @@ export interface ScreenRect {
   h: number;
 }
 
-/** A registered view type and its discovery metadata. */
+/**
+ * A registered view type and its discovery metadata.
+ *
+ * @category Blueprints
+ */
 export interface ViewerViewType {
   /** Exact identifier to use in a blueprint. */
   classIdentifier: string;
@@ -628,7 +836,11 @@ export interface ViewerViewType {
   keywords: string[];
 }
 
-/** The recording or server that a command acts on. */
+/**
+ * The recording or server that a command acts on.
+ *
+ * @category Command palette
+ */
 export interface CommandTarget {
   /** The recording for a `recording` command, as a store id. If omitted, the active recording. */
   recording?: RecordingStoreId;
@@ -639,7 +851,11 @@ export interface CommandTarget {
   "server_origin"?: string;
 }
 
-/** Which commands {@link WebViewer.listCommands} lists. */
+/**
+ * Which commands {@link WebViewer.listCommands} lists.
+ *
+ * @category Command palette
+ */
 export interface ListCommandsOptions extends CommandTarget {
   /** Only these commands, by id, in this order. If omitted, every command, sorted by id. */
   ids?: string[];
@@ -650,7 +866,11 @@ export interface ListCommandsOptions extends CommandTarget {
   "include_unavailable"?: boolean;
 }
 
-/** How {@link WebViewer.runCommand} runs a command. */
+/**
+ * How {@link WebViewer.runCommand} runs a command.
+ *
+ * @category Command palette
+ */
 export interface RunCommandOptions extends CommandTarget {
   /** Allow a command that opens a native modal, which blocks the viewer until a person closes it. */
   allowBlockingNativeModal?: boolean;
@@ -658,10 +878,18 @@ export interface RunCommandOptions extends CommandTarget {
   "allow_blocking_native_modal"?: boolean;
 }
 
-/** What kind of thing a {@link ViewerCommand} acts on. */
+/**
+ * What kind of thing a {@link ViewerCommand} acts on.
+ *
+ * @category Command palette
+ */
 export type CommandScope = "global" | "recording" | "server" | "table";
 
-/** A command palette command, as {@link WebViewer.listCommands} describes it. */
+/**
+ * A command palette command, as {@link WebViewer.listCommands} describes it.
+ *
+ * @category Command palette
+ */
 export interface ViewerCommand {
   /** The id for {@link WebViewer.runCommand}. */
   id: string;
@@ -699,6 +927,8 @@ export interface ViewerCommand {
  * A recording's blueprint has its layout, views, their properties, and overrides.
  * Every recording of the same application shares one.
  * A table's blueprint has its row filters, layout, and column settings.
+ *
+ * @category Blueprints
  */
 export type BlueprintTarget =
   | {
@@ -723,19 +953,25 @@ export type BlueprintTarget =
 
 /**
  * A whole blueprint, keyed by blueprint entity path, then archetype, then field.
- * See [Blueprints](https://rerun.io/docs/viewer/inspect-recordings/recording-layout).
+ * See [Blueprints](https://rerun.io/docs/visualize/inspect-recordings#recording-layout-and-blueprints).
  *
- * An integer is a `number` if a `number` holds it exactly, and a `bigint` if not, such as most nanosecond times.
- * So the same field can be either, depending on its value: handle both, e.g. with `BigInt(value)`.
- * `JSON.stringify` throws on a `bigint`, but {@link WebViewer.setBlueprint} takes them.
+ * A field with one instance holds its [component value](./component-values.md) directly.
+ * A field with several instances holds an array; cleared fields are omitted.
  *
  * ```json
  * { "/table": { "TableBlueprint": { "layout": "Cards" } } }
  * ```
+ *
+ * @document ./component-values.md
+ * @category Blueprints
  */
 export type BlueprintJson = Record<string, Record<string, Record<string, unknown>>>;
 
-/** The blueprint that {@link WebViewer.setBlueprint} wrote. */
+/**
+ * The blueprint that {@link WebViewer.setBlueprint} wrote.
+ *
+ * @category Blueprints
+ */
 export interface BlueprintRef {
   /** The blueprint store. */
   blueprintId: BlueprintStoreId;
@@ -751,13 +987,21 @@ export interface BlueprintRef {
   "table_url"?: string;
 }
 
-/** A blueprint that {@link WebViewer.getBlueprint} read. */
+/**
+ * A blueprint that {@link WebViewer.getBlueprint} read.
+ *
+ * @category Blueprints
+ */
 export interface Blueprint extends BlueprintRef {
   /** The whole blueprint. */
   blueprint: BlueprintJson;
 }
 
-/** Which transform frames and edges {@link WebViewer.getTransformGraph} includes. */
+/**
+ * Which transform frames and edges {@link WebViewer.getTransformGraph} includes.
+ *
+ * @category Schemas and transform graphs
+ */
 export interface TransformGraphOptions {
   /** The recording, as a store id. If omitted, the active recording. */
   recording?: RecordingStoreId;
@@ -778,7 +1022,11 @@ export interface TransformGraphOptions {
   "include_transforms"?: boolean;
 }
 
-/** A recording's transform graph at its time cursor. */
+/**
+ * A recording's transform graph at its time cursor.
+ *
+ * @category Schemas and transform graphs
+ */
 export interface TransformGraph {
   /** The recording that was queried, as a store id. */
   recording: RecordingStoreId;
@@ -786,7 +1034,7 @@ export interface TransformGraph {
   /**
    * The query, options, missing chunks, frames, and edges, as the viewer reports them.
    *
-   * Integers are a `number` or a `bigint`, as in {@link BlueprintJson}.
+   * Integers follow the same [safe integer range rule](./component-values.md#integers) as component values.
    */
   graph: Record<string, unknown>;
 }
@@ -881,6 +1129,8 @@ const EDGE_FILTERS = {
  * Set at most one of `sequence`, `durationNanos`, and `timestampNanos`.
  * Without any of them, the cursor stays where it is on the timeline,
  * so you can switch timelines, or play or pause, on their own.
+ *
+ * @category Timelines and playback
  */
 export type SetTimeOptions = SetTimeTarget &
   (
@@ -894,7 +1144,30 @@ export type SetTimeOptions = SetTimeTarget &
       }
   );
 
-/** The recording and timeline that {@link WebViewer.setTime} acts on. */
+/**
+ * The time and visualizer instruction for {@link ViewContext.latestAt}.
+ *
+ * Set at most one of `sequence`, `durationNanos`, and `timestampNanos`.
+ * If omitted, the query reads at the cursor.
+ *
+ * @category Viewer state and diagnostics
+ */
+export type LatestAtOptions = {
+  /** Apply this instruction's mappings, overrides, and annotation context for the entity in this view. */
+  visualizerInstructionId?: Uuid;
+  /** The timeline to read on. If omitted, the viewer uses its active timeline. */
+  timeline?: string;
+} & (
+  | { sequence?: number | bigint; durationNanos?: never; timestampNanos?: never }
+  | { sequence?: never; durationNanos?: number | bigint; timestampNanos?: never }
+  | { sequence?: never; durationNanos?: never; timestampNanos?: number | bigint }
+);
+
+/**
+ * The recording and timeline that {@link WebViewer.setTime} acts on.
+ *
+ * @category Timelines and playback
+ */
 export interface SetTimeTarget {
   /** The timeline to seek on. If omitted, the viewer uses its active timeline. */
   timeline?: string;
@@ -916,6 +1189,8 @@ export interface SetTimeTarget {
  * A time on a timeline, as exactly one of a sequence index, a duration, or a timestamp.
  *
  * Integer values only: a fractional `number` is rejected.
+ *
+ * @category Timelines and playback
  */
 export type TimeValue =
   | {
@@ -971,14 +1246,22 @@ export type TimeValue =
       "timestamp_nanos": number | bigint;
     };
 
-/** Why an operation of the viewer's control API failed, as a gRPC status code. */
+/**
+ * Why an operation of the viewer's control API failed, as a gRPC status code.
+ *
+ * @category Viewer state and diagnostics
+ */
 export type ViewerControlErrorCode =
   | "INVALID_ARGUMENT"
   | "NOT_FOUND"
   | "FAILED_PRECONDITION"
   | "INTERNAL";
 
-/** A failed operation of the viewer's control API, such as {@link WebViewer.setTime}. */
+/**
+ * A failed operation of the viewer's control API, such as {@link WebViewer.setTime}.
+ *
+ * @category Viewer state and diagnostics
+ */
 export class ViewerControlError extends Error {
   override name = "ViewerControlError";
 
@@ -1015,14 +1298,14 @@ type OperationResponse<K extends Operation> = Extract<
 >["value"];
 
 /** The time that `options` seeks to, in the timeline's own unit, if any. */
-function timeOf(options: SetTimeOptions): bigint | undefined {
+function timeOf(options: SetTimeOptions | LatestAtOptions, operation: string): bigint | undefined {
   // The type allows only one, but plain JavaScript callers are not type-checked.
   const values = [options.sequence, options.durationNanos, options.timestampNanos].filter(
     (value) => value !== undefined,
   );
   if (1 < values.length) {
     throw new Error(
-      "setTime expects at most one of `sequence`, `durationNanos`, and `timestampNanos`",
+      `${operation} expects at most one of \`sequence\`, \`durationNanos\`, and \`timestampNanos\``,
     );
   }
   const [value] = values;
@@ -1030,7 +1313,7 @@ function timeOf(options: SetTimeOptions): bigint | undefined {
     return undefined;
   }
   if (typeof value === "number" && !Number.isSafeInteger(value)) {
-    throw new Error(`setTime expects an integer time, got ${value}`);
+    throw new Error(`${operation} expects an integer time, got ${value}`);
   }
   return BigInt(value);
 }
@@ -1192,11 +1475,16 @@ async function load(
 
 let minimizeCurrentFullscreenViewer: (() => void) | null = null;
 
+/** @category Viewer UI */
 export type Panel = "top" | "blueprint" | "selection" | "time";
+/** @category Viewer UI */
 export type PanelState = "hidden" | "collapsed" | "expanded";
+/** @category Viewer setup */
 export type Backend = "webgpu" | "webgl";
+/** @category Viewer setup */
 export type VideoDecoder = "auto" | "prefer_software" | "prefer_hardware";
 
+/** @inline */
 interface LoginRedirects {
   /** URL to redirect to after successful OAuth login (e.g. "/signed-in" or "https://example.com/signed-in"). */
   signedInUrl?: string;
@@ -1208,7 +1496,11 @@ interface LoginRedirects {
   "signed_out_url"?: string;
 }
 
-/** OAuth redirects, accepting either spelling of each required URL. */
+/**
+ * OAuth redirects, accepting either spelling of each required URL.
+ *
+ * @category Viewer setup
+ */
 export type LoginOptions = LoginRedirects &
   (
     | { signedInUrl: string }
@@ -1222,6 +1514,7 @@ export type LoginOptions = LoginRedirects &
 // NOTE: When changing these options, consider how it affects the `web-viewer-react` package:
 //       - Should this option be exposed?
 //       - Should changing this option result in the viewer being restarted?
+/** @category Viewer setup */
 export interface WebViewerOptions {
   /** Url to the example manifest. Unused if `hideWelcomeScreen` is set to `true`. */
   manifestUrl?: string;
@@ -1239,11 +1532,11 @@ export interface WebViewerOptions {
   "video_decoder"?: VideoDecoder;
 
   /**
-   * An upper limit on how much memory the viewer uses, e.g. "500MB" or "50%".
+   * An upper limit on how much memory the viewer uses, e.g. "500MiB" or "50%".
    *
    * When this limit is reached, the viewer drops the oldest data.
    * A percentage is relative to the 4 GiB a Wasm process can use.
-   * The limit is capped at 2.5 GB, which is also the default.
+   * The limit is capped at about 2.3 GiB, which is also the default.
    * If not set, uses the limit from the viewer settings.
    */
   memoryLimit?: string;
@@ -1295,7 +1588,7 @@ export interface WebViewerOptions {
 
   /** The fallback token to use, if any.
    *
-   * The fallback token behaves similarly to the `REDAP_TOKEN` env variable. If set in the
+   * The fallback token behaves similarly to the `RERUN_DB_TOKEN` env variable. If set in the
    * enclosing notebook environment, it should be used to set the fallback token.
    */
   fallbackToken?: string;
@@ -1379,7 +1672,11 @@ export interface AppOptions extends WebViewerOptions {
 // Types are based on `crates/top/re_viewer/src/event.rs`.
 // Important: The event names defined here are `snake_case` versions
 // of their `PascalCase` counterparts on the Rust side.
-/** An event produced in the Viewer. */
+/**
+ * An event produced in the Viewer.
+ *
+ * @category Events and selection
+ */
 export type ViewerEvent =
   | PlayEvent
   | PauseEvent
@@ -1390,6 +1687,8 @@ export type ViewerEvent =
 
 /**
  * Properties available on all {@link ViewerEvent} types.
+ *
+ * @category Events and selection
  */
 export interface ViewerEventBase {
   applicationId: string;
@@ -1408,6 +1707,8 @@ export interface ViewerEventBase {
 
 /**
  * Fired when the timeline starts playing.
+ *
+ * @category Events and selection
  */
 export interface PlayEvent extends ViewerEventBase {
   type: "play";
@@ -1415,6 +1716,8 @@ export interface PlayEvent extends ViewerEventBase {
 
 /**
  * Fired when the timeline stops playing.
+ *
+ * @category Events and selection
  */
 export interface PauseEvent extends ViewerEventBase {
   type: "pause";
@@ -1422,6 +1725,8 @@ export interface PauseEvent extends ViewerEventBase {
 
 /**
  * Fired when the timepoint changes.
+ *
+ * @category Events and selection
  */
 export interface TimeUpdateEvent extends ViewerEventBase {
   type: "time_update";
@@ -1430,6 +1735,8 @@ export interface TimeUpdateEvent extends ViewerEventBase {
 
 /**
  * Fired when a different timeline is selected.
+ *
+ * @category Events and selection
  */
 export interface TimelineChangeEvent extends ViewerEventBase {
   type: "timeline_change";
@@ -1443,6 +1750,8 @@ export interface TimelineChangeEvent extends ViewerEventBase {
  * This event is fired each time any part of the event payload changes,
  * this includes for example clicking on different parts of the same
  * entity in a 2D or 3D view.
+ *
+ * @category Events and selection
  */
 export interface SelectionChangeEvent extends ViewerEventBase {
   type: "selection_change";
@@ -1457,6 +1766,8 @@ export interface SelectionChangeEvent extends ViewerEventBase {
  * is received.
  *
  * Contains some basic information about the origin of the recording.
+ *
+ * @category Events and selection
  */
 export interface RecordingOpenEvent extends ViewerEventBase {
   type: "recording_open";
@@ -1501,6 +1812,8 @@ type ViewerEventMap = {
  *
  * If the entity was selected within a 2D or 3D space view,
  * then this also includes the position.
+ *
+ * @category Events and selection
  */
 export interface EntityItem {
   type: "entity";
@@ -1517,7 +1830,11 @@ export interface EntityItem {
   position?: [number, number, number];
 }
 
-/** Selected a view. */
+/**
+ * Selected a view.
+ *
+ * @category Events and selection
+ */
 export interface ViewItem {
   type: "view";
   viewId: string;
@@ -1528,7 +1845,11 @@ export interface ViewItem {
   "view_name": string;
 }
 
-/** Selected a container. */
+/**
+ * Selected a container.
+ *
+ * @category Events and selection
+ */
 export interface ContainerItem {
   type: "container";
   containerId: string;
@@ -1539,7 +1860,11 @@ export interface ContainerItem {
   "container_name": string;
 }
 
-/** A single item in a selection. */
+/**
+ * A single item in a selection.
+ *
+ * @category Events and selection
+ */
 export type SelectionChangeItem = EntityItem | ViewItem | ContainerItem;
 
 interface FullscreenCallbacks {
@@ -1561,6 +1886,7 @@ type FullscreenOptions = FullscreenCallbacks &
     | { /** @deprecated Since 0.43.0. Use `onToggle` instead. */ "on_toggle": () => void }
   );
 
+/** @category Events and selection */
 export interface WebViewerEvents extends ViewerEventMap {
   fullscreen: boolean;
   ready: void;
@@ -1569,12 +1895,14 @@ export interface WebViewerEvents extends ViewerEventMap {
 // This abomination is a mapped type with key filtering, and is used to split the events
 // into those which take no value in their callback, and those which do.
 // https://www.typescriptlang.org/docs/handbook/2/mapped-types.html#key-remapping-via-as
+/** @category Events and selection */
 export type EventsWithValue = {
   [K in keyof WebViewerEvents as WebViewerEvents[K] extends void
     ? never
     : K]: WebViewerEvents[K] extends any[] ? WebViewerEvents[K] : [WebViewerEvents[K]];
 };
 
+/** @category Events and selection */
 export type EventsWithoutValue = {
   [K in keyof WebViewerEvents as WebViewerEvents[K] extends void ? K : never]: WebViewerEvents[K];
 };
@@ -1601,6 +1929,79 @@ function resolveAbsoluteUrl(url: string): string {
 }
 
 /**
+ * A handle for operations scoped to a single view.
+ *
+ * Get one with {@link WebViewer.viewContext}.
+ *
+ * This API is experimental, and may change between releases.
+ *
+ * @category Viewer state and diagnostics
+ */
+export class ViewContext {
+  /** The ID of the view this context refers to. */
+  readonly viewId: Uuid;
+
+  #query: (
+    request: MessageInitShape<typeof QueryViewLatestAtRequestSchema>,
+  ) => Promise<QueryViewLatestAtResponse>;
+
+  /** @hidden Use {@link WebViewer.viewContext}. */
+  constructor(
+    viewId: Uuid,
+    query: (
+      request: MessageInitShape<typeof QueryViewLatestAtRequestSchema>,
+    ) => Promise<QueryViewLatestAtResponse>,
+  ) {
+    this.viewId = viewId;
+    this.#query = query;
+  }
+
+  /**
+   * Reads `components` of the entity at `entityPath` in the active recording, with this view's blueprint applied.
+   *
+   * The view's defaults fill in components the recording doesn't have.
+   * Pass `visualizerInstructionId` to apply the instruction's mappings, overrides, and annotation context.
+   * The visualizer may cast mapped values to its input types.
+   *
+   * It reads at the time cursor unless you specify a timeline or a time:
+   *
+   * ```ts
+   * await view.latestAt("/vehicle/speed", ["Scalars:scalars"], { timeline: "frame", sequence: 42 });
+   * ```
+   *
+   * Name components like {@link WebViewer.getRecordingSchema} does, e.g. `Points3D:positions`.
+   * The entity doesn't need to be shown in the view.
+   * Components without a value are left out of the result.
+   * For rendering, request only the components you draw and reuse the result between updates.
+   *
+   * Rejects with `NOT_FOUND` if the view, timeline, or specified instruction for this entity in this view doesn't exist,
+   * `FAILED_PRECONDITION` if no recording is shown,
+   * and `INVALID_ARGUMENT` if the entity path or a component name is malformed.
+   */
+  async latestAt(
+    entityPath: string,
+    components: string[],
+    options: LatestAtOptions = {},
+  ): Promise<ViewLatestAt> {
+    const time = timeOf(options, "latestAt");
+    return viewLatestAtOf(
+      await this.#query({
+        viewId: this.viewId,
+        visualizerInstructionId:
+          options.visualizerInstructionId === undefined
+            ? undefined
+            : { uuid: options.visualizerInstructionId },
+        entityPath,
+        components,
+        timeline: options.timeline === undefined ? undefined : { name: options.timeline },
+        time: time === undefined ? undefined : { time },
+      }),
+    );
+  }
+}
+
+/** Runs operations in the wasm viewer of a {@link WebViewer}. */
+/**
  * Rerun Web Viewer
  *
  * ```ts
@@ -1625,6 +2026,41 @@ function resolveAbsoluteUrl(url: string): string {
  * return promises, because the Viewer handles each request on its next frame.
  * Some requests take even longer, such as a screenshot, or opening a URL, which waits for the data to load.
  * They are all async so that they work the same way.
+ *
+ * @groupDescription Embed the viewer
+ * Mount the viewer in a page, set credentials, check readiness, and release its resources when finished.
+ *
+ * @groupDescription Load and save data
+ * Open or close recordings, stream data through a channel, or save the active recording as an RRD file.
+ *
+ * @groupDescription Navigate the viewer
+ * Read or change the current location without loading new data.
+ *
+ * @groupDescription Inspect viewer state
+ * Read a snapshot of the open recordings and views, or retrieve log messages for diagnostics.
+ *
+ * @groupDescription Control playback
+ * Seek, switch timelines, or pause, play, and follow incoming data with {@link WebViewer.setTime}.
+ *
+ * @groupDescription Handle events and selection
+ * Listen for viewer changes or read the current selection without waiting for an event.
+ *
+ * @groupDescription Inspect schemas and transform graphs
+ * Inspect the structure of recordings, datasets, and tables, or query spatial relationships at the current time.
+ *
+ * @groupDescription Edit blueprints
+ * Read, save, or replace a blueprint and list the view types it can contain.
+ *
+ * @groupDescription Control the viewer UI
+ * Override panel visibility, switch to fullscreen, or highlight a region until the user clicks.
+ *
+ * @groupDescription Take screenshots
+ * Capture the viewer or a single view as a PNG.
+ *
+ * @groupDescription Run commands
+ * Discover command palette commands and run one by its ID.
+ *
+ * @category Viewer setup
  */
 export class WebViewer {
   // NOTE: Using the handle requires wrapping all calls to its methods in try/catch.
@@ -1637,6 +2073,7 @@ export class WebViewer {
   #fullscreen = false;
   #allowFullscreen = false;
 
+  /** @group Embed the viewer */
   constructor() {
     if (typeof window === "undefined" || typeof document === "undefined") {
       throw new Error(
@@ -1654,6 +2091,8 @@ export class WebViewer {
    * @param rrd URLs to `.rrd` files or gRPC connections to our SDK.
    * @param parent The element to attach the canvas onto.
    * @param options Web Viewer configuration.
+   *
+   * @group Embed the viewer
    */
   async start(
     rrd: string | string[] | null,
@@ -1834,6 +2273,8 @@ export class WebViewer {
    * Returns a function which removes the listener when called.
    *
    * See {@link ViewerEvent} for a full list of available events.
+   *
+   * @group Handle events and selection
    */
   on<E extends keyof EventsWithValue>(
     event: E,
@@ -1853,6 +2294,8 @@ export class WebViewer {
    * Returns a function which removes the listener when called.
    *
    * See {@link ViewerEvent} for a full list of available events.
+   *
+   * @group Handle events and selection
    */
   once<E extends keyof EventsWithValue>(
     event: E,
@@ -1873,6 +2316,8 @@ export class WebViewer {
    * The `callback` passed in must be the exact same _instance_ of the function passed in to `on` or `once`.
    *
    * See {@link ViewerEvent} for a full list of available events.
+   *
+   * @group Handle events and selection
    */
   off<E extends keyof EventsWithValue>(
     event: E,
@@ -1892,6 +2337,8 @@ export class WebViewer {
 
   /**
    * The underlying canvas element.
+   *
+   * @group Embed the viewer
    */
   get canvas() {
     return this.#canvas;
@@ -1899,6 +2346,8 @@ export class WebViewer {
 
   /**
    * Returns `true` if the viewer is ready to connect to data sources.
+   *
+   * @group Embed the viewer
    */
   get ready() {
     return this.#state === "ready";
@@ -1929,6 +2378,8 @@ export class WebViewer {
    * An individual sequence is not independently accepted by {@link WebViewer.openChannel}.
    *
    * @throws If the viewer is stopped or has no active recording.
+   *
+   * @group Load and save data
    */
   saveRecording(): ReadableStream<Uint8Array> {
     if (!this.#handle) {
@@ -1947,6 +2398,8 @@ export class WebViewer {
    * An individual sequence is not independently accepted by {@link WebViewer.openChannel}.
    *
    * @throws If the viewer is stopped or has no active blueprint.
+   *
+   * @group Edit blueprints
    */
   saveBlueprint(): ReadableStream<Uint8Array> {
     if (!this.#handle) {
@@ -1961,6 +2414,8 @@ export class WebViewer {
    * Stop the viewer, freeing all associated memory.
    *
    * The same viewer instance may be started multiple times.
+   *
+   * @group Embed the viewer
    */
   stop() {
     if (this.#state === "stopped") return;
@@ -2032,6 +2487,8 @@ export class WebViewer {
    * The channel can be used to incrementally push `rrd` chunks into the viewer.
    *
    * @param channelName used to identify the channel.
+   *
+   * @group Load and save data
    */
   openChannel(channelName: string = "rerun-io/web-viewer"): LogChannel {
     if (!this.#handle) {
@@ -2102,6 +2559,8 @@ export class WebViewer {
    *
    * @param panel which panel to configure
    * @param state which state to force the panel into
+   *
+   * @group Control the viewer UI
    */
   overridePanelState(panel: Panel, state: PanelState | undefined | null) {
     if (!this.#handle) {
@@ -2120,6 +2579,8 @@ export class WebViewer {
    * Toggle panel overrides set via `overridePanelState`.
    *
    * @param value set to a specific value. Toggles the previous value if not provided.
+   *
+   * @group Control the viewer UI
    */
   togglePanelOverrides(value?: boolean | null) {
     if (!this.#handle) {
@@ -2173,9 +2634,24 @@ export class WebViewer {
    * its time cursor, and every view of the current blueprint with the warnings and errors it reports.
    *
    * This API is experimental, and may change between releases.
+   *
+   * @group Inspect viewer state
    */
   async getState(): Promise<ViewerState> {
     return viewerStateOf(await this.#viewerControl("getState", {}));
+  }
+
+  /**
+   * Returns a context for the view identified by `viewId`.
+   *
+   * Get the ids of the views from {@link WebViewer.getState}.
+   *
+   * This API is experimental, and may change between releases.
+   *
+   * @group Inspect viewer state
+   */
+  viewContext(viewId: Uuid): ViewContext {
+    return new ViewContext(viewId, (request) => this.#viewerControl("queryViewLatestAt", request));
   }
 
   /**
@@ -2184,6 +2660,8 @@ export class WebViewer {
    * Other things the user can select, such as servers and catalog entries, are left out.
    *
    * This API is experimental, and may change between releases.
+   *
+   * @group Handle events and selection
    */
   async getSelection(): Promise<Selection> {
     return selectionOf(await this.#viewerControl("getSelection", {}));
@@ -2196,14 +2674,16 @@ export class WebViewer {
    * await viewer.setTime({ timeline: "frame", sequence: 42, playState: "playing" });
    * ```
    *
-   * Rejects with a {@link ViewerControlError} with the code `INVALID_ARGUMENT` if the recording or
-   * timeline doesn't exist, or if `playState` is following and a time is set.
+   * A named timeline can be selected and sought before its data arrives.
+   * Rejects with `INVALID_ARGUMENT` if the target is not open or following is combined with a time.
    *
    * This API is experimental, and may change between releases.
+   *
+   * @group Control playback
    */
   async setTime(options: SetTimeOptions): Promise<void> {
     options = normalizeOptions(options);
-    const time = timeOf(options);
+    const time = timeOf(options, "setTime");
     await this.#viewerControl("setTimeCursor", {
       storeId: options.recording,
       timeline: options.timeline === undefined ? undefined : { name: options.timeline },
@@ -2220,6 +2700,8 @@ export class WebViewer {
    * A recording is reported as `about:recording?app_id=…&recording_id=…`.
    *
    * This API is experimental, and may change between releases.
+   *
+   * @group Navigate the viewer
    */
   async getLocation(): Promise<string> {
     return (await this.#viewerControl("getLocation", {})).location;
@@ -2235,6 +2717,8 @@ export class WebViewer {
    * and `INVALID_ARGUMENT` if it is not a location.
    *
    * This API is experimental, and may change between releases.
+   *
+   * @group Navigate the viewer
    */
   async setLocation(location: string): Promise<void> {
     await this.#viewerControl("setLocation", { location });
@@ -2255,6 +2739,8 @@ export class WebViewer {
    * Rejects with a {@link ViewerControlError} with the code `NOT_FOUND` for an `about:recording` URL of a recording that is not loaded.
    *
    * This API is experimental, and may change between releases.
+   *
+   * @group Load and save data
    */
   async open(urls: string | string[], options: OpenOptions = {}): Promise<OpenResult> {
     options = normalizeOptions(options);
@@ -2284,6 +2770,8 @@ export class WebViewer {
    * or nothing is loaded from a URL. Then nothing is closed.
    *
    * This API is experimental, and may change between releases.
+   *
+   * @group Load and save data
    */
   async close(target: CloseTarget): Promise<StoreId[]> {
     target = normalizeOptions(target);
@@ -2297,6 +2785,8 @@ export class WebViewer {
    * Pass the `sequence` of the last entry seen to only get what is new.
    *
    * This API is experimental, and may change between releases.
+   *
+   * @group Inspect viewer state
    */
   async getLogs(afterSequence?: bigint): Promise<ViewerLogEntry[]> {
     const { entries } = await this.#viewerControl("getLogs", {
@@ -2320,6 +2810,8 @@ export class WebViewer {
    * or nothing in it is at or below `entityPath`.
    *
    * This API is experimental, and may change between releases.
+   *
+   * @group Inspect schemas and transform graphs
    */
   async getRecordingSchema(options: RecordingSchemaOptions = {}): Promise<RecordingSchema> {
     options = normalizeOptions(options);
@@ -2347,6 +2839,8 @@ export class WebViewer {
    * and no dataset is on screen, and `NOT_FOUND` if the viewer does not know the dataset.
    *
    * This API is experimental, and may change between releases.
+   *
+   * @group Inspect schemas and transform graphs
    */
   async getDatasetSchema(options: DatasetSchemaOptions = {}): Promise<DatasetSchema> {
     options = normalizeOptions(options);
@@ -2368,6 +2862,8 @@ export class WebViewer {
    * Rejects like {@link WebViewer.getDatasetSchema}.
    *
    * This API is experimental, and may change between releases.
+   *
+   * @group Inspect schemas and transform graphs
    */
   async getDatasetAssetsSchema(options: DatasetSchemaOptions = {}): Promise<DatasetAssetSchema[]> {
     options = normalizeOptions(options);
@@ -2391,6 +2887,8 @@ export class WebViewer {
    * If omitted, the table on screen.
    *
    * This API is experimental, and may change between releases.
+   *
+   * @group Inspect schemas and transform graphs
    */
   async getTableSchema(tableUrl?: string): Promise<TableColumnSchema[]> {
     const { columns } = await this.#viewerControl("getTableSchema", { tableUrl });
@@ -2410,6 +2908,8 @@ export class WebViewer {
    * A recording or table without a blueprint gets a default one.
    *
    * This API is experimental, and may change between releases.
+   *
+   * @group Edit blueprints
    */
   async getBlueprint(target?: BlueprintTarget): Promise<Blueprint> {
     target = normalizeOptions(target);
@@ -2432,6 +2932,8 @@ export class WebViewer {
    * Rejects with a {@link ViewerControlError} with the code `INVALID_ARGUMENT` that says where the blueprint is wrong.
    *
    * This API is experimental, and may change between releases.
+   *
+   * @group Edit blueprints
    */
   async setBlueprint(blueprint: BlueprintJson, target: BlueprintTarget): Promise<BlueprintRef> {
     target = normalizeOptions(target);
@@ -2448,9 +2950,11 @@ export class WebViewer {
 
   /**
    * A recording's transform graph at its time cursor: its frames, and the edges between them.
-   * See [Transforms & Coordinate Frames](https://rerun.io/docs/log/data-model/transforms).
+   * See [Transforms and coordinate frames](https://rerun.io/docs/data-model/transforms).
    *
    * This API is experimental, and may change between releases.
+   *
+   * @group Inspect schemas and transform graphs
    */
   async getTransformGraph(options: TransformGraphOptions = {}): Promise<TransformGraph> {
     options = normalizeOptions(options);
@@ -2473,6 +2977,8 @@ export class WebViewer {
    * `NOT_FOUND` if no such view is visible, and `FAILED_PRECONDITION` if the view is too small to capture.
    *
    * This API is experimental, and may change between releases.
+   *
+   * @group Take screenshots
    */
   async takeScreenshot(options: ScreenshotOptions = {}): Promise<Uint8Array> {
     options = normalizeOptions(options);
@@ -2492,6 +2998,8 @@ export class WebViewer {
    * It pulses until the user clicks. Pass `null` to dismiss it.
    *
    * This API is experimental, and may change between releases.
+   *
+   * @group Control the viewer UI
    */
   async highlightRect(rect: ScreenRect | null, label?: string): Promise<void> {
     await this.#viewerControl("highlightRect", { rect: rect ?? undefined, label });
@@ -2503,6 +3011,8 @@ export class WebViewer {
    * Rejects with a {@link ViewerControlError} with the code `NOT_FOUND` if an id in `ids` is unknown.
    *
    * This API is experimental, and may change between releases.
+   *
+   * @group Run commands
    */
   async listCommands(options: ListCommandsOptions = {}): Promise<ViewerCommand[]> {
     options = normalizeOptions(options);
@@ -2523,6 +3033,8 @@ export class WebViewer {
    * List supported view types before choosing a class for a blueprint. No recording is required.
    *
    * This API is experimental, and may change between releases.
+   *
+   * @group Edit blueprints
    */
   async listViewTypes(): Promise<ViewerViewType[]> {
     const { viewTypes } = await this.#viewerControl("listViewTypes", {});
@@ -2540,6 +3052,8 @@ export class WebViewer {
    * Resolves once the command is queued, not when it is done.
    *
    * This API is experimental, and may change between releases.
+   *
+   * @group Run commands
    */
   async runCommand(id: string, options: RunCommandOptions = {}): Promise<ViewerCommand> {
     options = normalizeOptions(options);
@@ -2758,6 +3272,8 @@ export class WebViewer {
    * This functionality can also be directly accessed in the viewer:
    * - The maximize/minimize top panel button
    * - The `Toggle fullscreen` UI command (accessible via the command palette, CTRL+P)
+   *
+   * @group Control the viewer UI
    */
   toggleFullscreen() {
     if (!this.#allowFullscreen) return;
@@ -2773,6 +3289,7 @@ export class WebViewer {
     }
   }
 
+  /** @group Embed the viewer */
   setCredentials(accessToken: string, email: string) {
     if (!this.#handle) {
       throw new Error(`attempted to set credentials in a stopped web viewer`);
@@ -2988,6 +3505,7 @@ export class WebViewer {
   }
 }
 
+/** @category Data sources and store IDs */
 export class LogChannel {
   #onSend;
   #onSendTable;

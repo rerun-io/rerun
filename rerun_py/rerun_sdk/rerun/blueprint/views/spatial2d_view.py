@@ -28,8 +28,6 @@ class Spatial2DView(View):
     """
     **View**: For viewing spatial 2D data.
 
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-
     Example
     -------
     ### Use a blueprint to customize a Spatial2DView.:
@@ -76,11 +74,10 @@ class Spatial2DView(View):
     ```
     <center>
     <picture>
-      <source media="(max-width: 480px)" srcset="https://static.rerun.io/Spatial2DVIew/824a075e0c50ea4110eb6ddd60257f087cb2264d/480w.png">
-      <source media="(max-width: 768px)" srcset="https://static.rerun.io/Spatial2DVIew/824a075e0c50ea4110eb6ddd60257f087cb2264d/768w.png">
-      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/Spatial2DVIew/824a075e0c50ea4110eb6ddd60257f087cb2264d/1024w.png">
-      <source media="(max-width: 1200px)" srcset="https://static.rerun.io/Spatial2DVIew/824a075e0c50ea4110eb6ddd60257f087cb2264d/1200w.png">
-      <img src="https://static.rerun.io/Spatial2DVIew/824a075e0c50ea4110eb6ddd60257f087cb2264d/full.png" width="640">
+      <source media="(max-width: 480px)" srcset="https://static.rerun.io/Spatial2DVIew/0c9d98783b81742453ba5792e45b7721914e2f35/480w.png">
+      <source media="(max-width: 768px)" srcset="https://static.rerun.io/Spatial2DVIew/0c9d98783b81742453ba5792e45b7721914e2f35/768w.png">
+      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/Spatial2DVIew/0c9d98783b81742453ba5792e45b7721914e2f35/1024w.png">
+      <img src="https://static.rerun.io/Spatial2DVIew/0c9d98783b81742453ba5792e45b7721914e2f35/full.png" width="640">
     </picture>
     </center>
 

@@ -2,12 +2,13 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Iterator
-from typing import TYPE_CHECKING, Any, Generic, Protocol, Self, TypeVar, overload, runtime_checkable
+from typing import TYPE_CHECKING, Any, Generic, Protocol, TypeVar, overload, runtime_checkable
 
 import numpy as np
 import numpy.typing as npt
 import pyarrow as pa
 from attrs import define, fields
+from typing_extensions import Self
 
 from rerun_bindings import ComponentDescriptor
 

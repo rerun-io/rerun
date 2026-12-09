@@ -6,7 +6,7 @@ use serde::Deserialize;
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ConnectArgs {
-    /// URL of the catalog server, e.g. `rerun+http://127.0.0.1:51234`. `http(s)://` works too.
+    /// URL of the Rerun DB server, e.g. `rerun+http://127.0.0.1:51234`. `http(s)://` works too.
     pub url: String,
 }
 
@@ -104,7 +104,7 @@ impl ListSegmentsArgs {
 
     /// The most segment ids `list_segments` returns in one page.
     ///
-    /// About 40 kB of ids: enough to scan a dataset in a few calls without flooding the agent's
+    /// About 40 KiB of ids: enough to scan a dataset in a few calls without flooding the agent's
     /// context in one.
     pub const MAX_SEGMENT_PAGE: usize = 1000;
 

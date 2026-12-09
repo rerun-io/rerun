@@ -27,8 +27,6 @@ class TextLogView(View):
     """
     **View**: A view of a text log, for use with [`archetypes.TextLog`][rerun.archetypes.TextLog].
 
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-
     Example
     -------
     ### Use a blueprint to show a TextLogView.:
@@ -74,11 +72,10 @@ class TextLogView(View):
     ```
     <center>
     <picture>
-      <source media="(max-width: 480px)" srcset="https://static.rerun.io/text_log/457ab91ec42a481bacae4146c0fc01eee397bb86/480w.png">
-      <source media="(max-width: 768px)" srcset="https://static.rerun.io/text_log/457ab91ec42a481bacae4146c0fc01eee397bb86/768w.png">
-      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/text_log/457ab91ec42a481bacae4146c0fc01eee397bb86/1024w.png">
-      <source media="(max-width: 1200px)" srcset="https://static.rerun.io/text_log/457ab91ec42a481bacae4146c0fc01eee397bb86/1200w.png">
-      <img src="https://static.rerun.io/text_log/457ab91ec42a481bacae4146c0fc01eee397bb86/full.png" width="640">
+      <source media="(max-width: 480px)" srcset="https://static.rerun.io/text_log/e8dc74f9836ba7eaf37b40074185891095a03f5a/480w.png">
+      <source media="(max-width: 768px)" srcset="https://static.rerun.io/text_log/e8dc74f9836ba7eaf37b40074185891095a03f5a/768w.png">
+      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/text_log/e8dc74f9836ba7eaf37b40074185891095a03f5a/1024w.png">
+      <img src="https://static.rerun.io/text_log/e8dc74f9836ba7eaf37b40074185891095a03f5a/full.png" width="640">
     </picture>
     </center>
 

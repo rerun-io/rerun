@@ -302,18 +302,14 @@ impl egui_table::TableDelegate for ReTable<'_> {
         }
 
         let mut fill = if self.previous_selection.hovered_row == Some(row_nr) {
-            Some(
-                ui.tokens()
-                    .table_interaction_row_selection_fill
-                    .gamma_multiply(0.5),
-            )
+            Some(ui.visuals().table_hovered_row_fill())
         } else {
             None
         };
 
         ui.style_mut().interaction.selectable_labels = false;
         if self.selection.selected_rows.contains(&row_nr) {
-            fill = Some(ui.tokens().table_interaction_row_selection_fill);
+            fill = Some(ui.visuals().table_selected_row_fill());
             let modifiers_pressed = ui.input(|i| {
                 i.modifiers.contains(re_ui::SELECTION_RANGE_MODIFIER)
                     || i.modifiers

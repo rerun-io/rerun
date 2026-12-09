@@ -28,9 +28,11 @@ sample_video_path = (
     Path(__file__).parents[4] / "tests" / "assets" / "rrd" / "video_sample"
 )
 
-server = rr.server.Server(datasets={"video_dataset": sample_video_path})
+server = rr.server.Server(
+    temporary=True, datasets={"video_dataset": sample_video_path}
+)
 client = server.client()
-# On Rerun Hub, connect to your Hub instead:
+# On Rerun DB, connect to your deployment instead:
 # client = rr.catalog.CatalogClient("rerun://api.<stack>.cloud.rerun.io")
 dataset = client.get_dataset(name="video_dataset")
 df = dataset.filter_contents(["/video_stream/**"]).reader(index="log_time")
@@ -90,11 +92,8 @@ with rr.RecordingStream(
     rec.save(layer_path)
     rec.send_columns("/video_stream", indexes=[time_column], columns=[*content])
 
-# Register the layer with the dataset
-# On Rerun Hub, register from object storage:
-# dataset.register(["s3://bucket/keyframes.rrd"], layer_name="keyframes")
-dataset.register([layer_path.as_uri()], layer_name="keyframes")
-print(f"Registered keyframe layer at {layer_path}")
+dataset.segment(first_segment_id).write_layer("keyframes", layer_path).wait()
+print("Wrote keyframe layer")
 # endregion: add_keyframe_column
 
 # region: query_with_keyframes

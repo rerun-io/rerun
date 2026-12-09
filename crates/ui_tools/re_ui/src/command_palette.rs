@@ -369,22 +369,33 @@ impl CommandPalette {
         let selected_command = if self.mode == Mode::Agent {
             // Check first if an agent is configured, otherwise guide the user to setup.
             if let Some(setup_action) = provider.agent_setup_action() {
-                crate::alert::Alert::info()
-                    .show(ui, |ui| {
-                        ui.set_min_width(ui.available_width());
-                        egui::Sides::new()
-                            .show(
-                                ui,
-                                |ui| ui.label("Set up an agent to send prompts."),
-                                |ui| {
-                                    ui.add(egui::Button::new("Set up agent").primary().size_small())
+                let button_size = crate::Size::Small;
+                ui.scope(|ui| {
+                    // The alert row and `Sides` are `interact_size.y` tall and center their
+                    // content in that height, so make them as tall as the button.
+                    ui.spacing_mut().interact_size.y = button_size.height();
+                    crate::alert::Alert::info()
+                        .show(ui, |ui| {
+                            ui.set_min_width(ui.available_width());
+                            egui::Sides::new()
+                                .show(
+                                    ui,
+                                    |ui| ui.label("Set up an agent to send prompts."),
+                                    |ui| {
+                                        ui.add(
+                                            egui::Button::new("Set up agent")
+                                                .primary()
+                                                .size(button_size),
+                                        )
                                         .clicked()
-                                },
-                            )
-                            .1
-                    })
-                    .inner
-                    .then_some(setup_action)
+                                    },
+                                )
+                                .1
+                        })
+                        .inner
+                })
+                .inner
+                .then_some(setup_action)
             } else {
                 enter_pressed
                     .then(|| provider.submit_agent_prompt(&self.raw_query))

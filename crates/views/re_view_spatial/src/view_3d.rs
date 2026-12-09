@@ -631,8 +631,7 @@ fn view_property_ui_grid3d(ctx: &ViewContext<'_>, ui: &mut egui::Ui) {
 mod tests {
     use super::*;
     use re_viewer_context::{
-        ComponentMatch, RecommendedMappings, SingleRequiredComponentMatch,
-        VisualizerComponentSource,
+        ComponentMatch, RecommendedMappings, SingleRequiredComponentMatch, SourceComponent,
     };
 
     /// The spatial recommendation override must forward an indicated visualizer's heuristic
@@ -646,10 +645,11 @@ mod tests {
         let source = "custom:message".into();
         let mapping = RecommendedMappings::new(
             target,
-            VisualizerComponentSource::SourceComponent {
-                source_component: source,
+            SourceComponent {
+                component: source,
                 selector: ".vectors".into(),
-            },
+            }
+            .into(),
         );
         let reason =
             VisualizableReason::SingleRequiredComponentMatch(SingleRequiredComponentMatch {

@@ -1126,6 +1126,17 @@ class DatasetEntryInternal:
 
     # ---
 
+    def write_chunks(
+        self,
+        chunks: Iterator[ChunkInternal] | LazyChunkStreamInternal,
+        storage_prefix: str | None,
+        kind: Literal["segment", "blueprint", "asset"],
+        layer: str,
+        on_duplicate: str,
+        segment_id: str,
+        storage_location: str | None,
+        optimize: bool,
+    ) -> WriteOperationInternal: ...
     def write_bytes(
         self,
         data: bytes,
@@ -1133,7 +1144,9 @@ class DatasetEntryInternal:
         kind: Literal["segment", "blueprint", "asset"],
         layer: str,
         on_duplicate: str,
-        segment_id: str | None = None,
+        segment_id: str | None,
+        storage_location: str | None,
+        optimize: bool,
     ) -> WriteOperationInternal: ...
     def write_path(
         self,
@@ -1142,16 +1155,18 @@ class DatasetEntryInternal:
         kind: Literal["segment", "blueprint", "asset"],
         layer: str,
         on_duplicate: str,
-        segment_id: str | None = None,
+        segment_id: str | None,
+        storage_location: str | None,
+        optimize: bool,
     ) -> WriteOperationInternal: ...
     def register(
         self,
         recording_uris: list[str],
         recording_layers: list[str],
         on_duplicate: str,
-        *,
-        segment_ids: list[str] | None = None,
-        storage_location: str | None = None,
+        segment_ids: list[str] | None,
+        stores: list[StoreEntryInternal | tuple[str, str] | None] | None,
+        storage_location: str | None,
     ) -> RegistrationHandleInternal: ...
     def register_prefix(
         self,
@@ -1182,6 +1197,7 @@ class DatasetEntryInternal:
     def delete_segment_properties(self, segment_ids: list[str]) -> None: ...
     def blueprints(self) -> list[tuple[str, str | None, Literal["recording", "table"]]]: ...
     def blueprint_by_name(self, name: str) -> tuple[str, str | None, Literal["recording", "table"]] | None: ...
+    def mark_recording_blueprint(self, segment_id: str, name: str | None) -> None: ...
     def set_blueprint_name(
         self, segment_id: str, name: str
     ) -> tuple[str, str | None, Literal["recording", "table"]]: ...
@@ -1554,9 +1570,20 @@ class CatalogClientInternal:
     def version_info(self) -> tuple[str, str | None, str | None, list[str]]: ...
     def rtt_seconds(self, num_pings: int) -> float: ...
     def bandwidth_bytes_per_sec(self, num_bytes: int, rtt_seconds: float) -> float | None: ...
-    # TODO(RR-6055): Negotiate server support before adding storage_location to staging.
-    def stage_file(self, path: str, *, key: str, upload_method: Literal["auto", "single", "multipart"]) -> str: ...
-    def stage_bytes(self, data: bytes, *, key: str, upload_method: Literal["auto", "single", "multipart"]) -> str: ...
+    def stage_file(
+        self,
+        path: str,
+        key: str,
+        upload_method: Literal["auto", "single", "multipart"],
+        storage_location: str | None,
+    ) -> tuple[str, str | None]: ...
+    def stage_bytes(
+        self,
+        data: bytes,
+        key: str,
+        upload_method: Literal["auto", "single", "multipart"],
+        storage_location: str | None,
+    ) -> tuple[str, str | None]: ...
     def datasets(self, include_hidden: bool) -> list[DatasetEntryInternal]: ...
     def tables(self, include_hidden: bool) -> list[TableEntryInternal]: ...
 
@@ -1586,7 +1613,7 @@ class CatalogClientInternal:
 
 class WriteOperationInternal:
     def status(self) -> str: ...
-    def wait(self, timeout_secs: int | None = None) -> tuple[list[str], str]: ...
+    def wait(self, timeout_secs: int | None) -> tuple[list[str], str, str | None]: ...
 
 class RegistrationHandleInternal:
     def iter_results(self, timeout_secs: int | None = None) -> Iterator[tuple[str, str, str | None]]: ...
@@ -1605,7 +1632,7 @@ class DatasetPolicyHandleInternal:
 #####################################################################################################################
 
 class ViewerClientInternal:
-    """Internal implementation. Use ViewerClient from rerun.experimental instead."""
+    """Internal implementation. Use rerun.Viewer instead."""
 
     def __init__(self, addr: str) -> None: ...
     def send_table(self, id: str, table: pa.RecordBatch) -> None: ...
@@ -1668,12 +1695,14 @@ LensInternal = DeriveLensInternal | MutateLensInternal
 class _ServerInternal:
     def __init__(
         self,
-        *,
         host: str,
         port: int,
         datasets: dict[str, list[str]],
         dataset_prefixes: dict[str, str],
         tables: dict[str, str],
+        storage: dict[str, str],
+        read_only_storage: dict[str, str],
+        temporary: bool,
     ) -> None:
         """
         Create and start a Rerun server.
@@ -1691,6 +1720,12 @@ class _ServerInternal:
         tables:
             Optional dictionary mapping table names to lance file paths,
             which will be loaded and made available when the server starts.
+        storage:
+            Maps storage aliases to local directories on the server.
+        read_only_storage:
+            Maps storage aliases to existing local directories that cannot be written to.
+        temporary:
+            Use a private temporary directory removed on shutdown. Requires empty storage mappings.
 
         """
 

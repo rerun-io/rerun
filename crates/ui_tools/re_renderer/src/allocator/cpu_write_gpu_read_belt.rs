@@ -1,5 +1,6 @@
 use std::sync::mpsc;
 
+use re_format::format_bytes;
 use re_log::debug_assert;
 
 use crate::texture_info::{Texture2DBufferInfo, Texture3DBufferInfo};
@@ -605,8 +606,8 @@ impl CpuWriteGpuReadBelt {
                 let buffer_size =
                     wgpu::util::align_to(self.chunk_size.max(size), Self::MIN_OFFSET_ALIGNMENT);
                 re_log::trace!(
-                    "Allocating new CpuWriteGpuReadBelt chunk of size {:.1} MiB",
-                    buffer_size as f32 / (1024.0 * 1024.0)
+                    "Allocating new CpuWriteGpuReadBelt chunk of size {}",
+                    format_bytes(buffer_size as _)
                 );
                 let buffer = buffer_pool.alloc(
                     device,
@@ -743,9 +744,9 @@ impl CpuWriteGpuReadBelt {
         if num_to_drop != 0 {
             re_log::trace!(
                 "CpuWriteGpuReadBelt: dropping {num_to_drop} free chunk(s), \
-             keeping {}, budget {:.1} MiB",
+             keeping {}, budget {}",
                 self.free_chunks.len() - num_to_drop,
-                budget as f64 / (1024.0 * 1024.0),
+                format_bytes(budget as _),
             );
             self.free_chunks.drain(..num_to_drop);
         }

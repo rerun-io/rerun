@@ -131,6 +131,39 @@ impl Properties for Identify {
 
 // ---------------------------------------------------------------
 
+/// What kind of device a graphics adapter is.
+///
+/// Mirrors [`wgpu::DeviceType`](https://docs.rs/wgpu/latest/wgpu/enum.DeviceType.html).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GraphicsDeviceType {
+    /// A software rasterizer, e.g. llvmpipe or WARP.
+    Cpu,
+
+    /// A GPU with its own memory.
+    DiscreteGpu,
+
+    /// A GPU that shares memory with the CPU.
+    IntegratedGpu,
+
+    /// Unknown, or none of the others.
+    Other,
+
+    /// A GPU that a virtual machine exposes to its guest.
+    VirtualGpu,
+}
+
+impl GraphicsDeviceType {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Cpu => "cpu",
+            Self::DiscreteGpu => "discrete_gpu",
+            Self::IntegratedGpu => "integrated_gpu",
+            Self::Other => "other",
+            Self::VirtualGpu => "virtual_gpu",
+        }
+    }
+}
+
 /// Some sparse information about the runtime environment the viewer is running in.
 pub struct ViewerRuntimeInformation {
     /// Does it look like the viewer is running inside a Docker container?
@@ -143,6 +176,13 @@ pub struct ViewerRuntimeInformation {
     ///
     /// For possible values see [`wgpu::Backend`](https://docs.rs/wgpu/latest/wgpu/enum.Backend.html).
     pub graphics_adapter_backend: String,
+
+    /// What kind of device the graphics adapter is, or `None` without a graphics adapter.
+    ///
+    /// Vulkan, Metal, and DX12 get it from the driver.
+    /// GL guesses it from the renderer name, so it can miss a software rasterizer.
+    /// WebGPU reports every hardware GPU as `other`.
+    pub graphics_adapter_device_type: Option<GraphicsDeviceType>,
 
     /// The device tier `re_renderer` identified for the graphics adapter.
     ///
@@ -162,6 +202,7 @@ impl Properties for ViewerRuntimeInformation {
             is_docker,
             is_wsl,
             graphics_adapter_backend,
+            graphics_adapter_device_type,
             re_renderer_device_tier,
             screen_info,
         } = self;
@@ -169,6 +210,10 @@ impl Properties for ViewerRuntimeInformation {
         event.insert("is_docker", is_docker);
         event.insert("is_wsl", is_wsl);
         event.insert("graphics_adapter_backend", graphics_adapter_backend);
+        event.insert_opt(
+            "graphics_adapter_device_type",
+            graphics_adapter_device_type.map(GraphicsDeviceType::as_str),
+        );
         event.insert("re_renderer_device_tier", re_renderer_device_tier);
         screen_info.serialize(event);
     }
@@ -278,7 +323,7 @@ pub struct ViewerStarted {
     /// The URL on which the web viewer is running.
     ///
     /// Sent as the `web_host` category, and as `rerun_url` on Rerun's own sites.
-    pub url: Option<String>,
+    pub url: Option<Url>,
 
     /// The environment in which the viewer is running.
     pub app_env: &'static str,
@@ -293,7 +338,7 @@ impl Event for ViewerStarted {
 
 /// The only hosts whose page URL is sent, as `rerun_url`.
 ///
-/// Must not match other `*.rerun.io` hosts: Rerun Hub viewers are served from
+/// Must not match other `*.rerun.io` hosts: Rerun DB viewers are served from
 /// `<stack>.cloud.rerun.io`, where the stack name identifies a customer.
 const RERUN_URL_HOSTS: [&str; 3] = ["rerun.io", "www.rerun.io", "app.rerun.io"];
 
@@ -302,7 +347,7 @@ const RERUN_URL_HOSTS: [&str; 3] = ["rerun.io", "www.rerun.io", "app.rerun.io"];
 /// They say where a web viewer runs without identifying who runs it.
 /// A host matches an entry if it is the entry or one of its subdomains.
 const PUBLIC_WEB_HOSTS: [&str; 12] = [
-    "cloud.rerun.io", // Rerun Hub; the subdomain is the stack, which is never sent
+    "cloud.rerun.io", // Rerun DB; the subdomain is the stack, which is never sent
     "cloudfront.net",
     "github.dev",
     "github.io",
@@ -319,9 +364,9 @@ const PUBLIC_WEB_HOSTS: [&str; 12] = [
 /// Where a web viewer runs, coarse enough to never identify a site or its owner.
 ///
 /// One of [`PUBLIC_WEB_HOSTS`], `"local"` for this machine or a private network, or `"other"`.
-fn web_host(url: &str) -> Option<&'static str> {
+fn web_host(url: &Url) -> Option<&'static str> {
     // `Url` lowercases the host of `http` and `https` URLs.
-    let host = Url::parse(url).ok()?.host()?.to_owned();
+    let host = url.host()?.to_owned();
     let is_local = match &host {
         url::Host::Domain(domain) => {
             matches!(domain.rsplit('.').next(), Some("localhost" | "local"))
@@ -338,7 +383,7 @@ fn web_host(url: &str) -> Option<&'static str> {
         return Some("other");
     };
 
-    // The longest match wins, so that Rerun Hub is not counted as `rerun.io`.
+    // The longest match wins, so that Rerun DB is not counted as `rerun.io`.
     let public = PUBLIC_WEB_HOSTS
         .into_iter()
         .filter(|public| {
@@ -353,17 +398,17 @@ fn web_host(url: &str) -> Option<&'static str> {
 
 /// The page URL to send as `rerun_url`: only for [`RERUN_URL_HOSTS`], and without the query or
 /// fragment, which can name the data being viewed.
-fn sanitized_rerun_url(url: &str) -> Option<String> {
-    let mut parsed = Url::parse(url).ok()?;
-    if !RERUN_URL_HOSTS.contains(&parsed.domain()?) {
+fn sanitized_rerun_url(url: &Url) -> Option<String> {
+    if !RERUN_URL_HOSTS.contains(&url.domain()?) {
         return None;
     }
-    parsed.set_query(None);
-    parsed.set_fragment(None);
-    Some(parsed.into())
+    let mut sanitized = url.clone();
+    sanitized.set_query(None);
+    sanitized.set_fragment(None);
+    Some(sanitized.into())
 }
 
-fn add_sanitized_url_properties(event: &mut AnalyticsEvent, url: Option<String>) {
+fn add_sanitized_url_properties(event: &mut AnalyticsEvent, url: Option<Url>) {
     let Some(url) = url else {
         return;
     };
@@ -395,7 +440,7 @@ pub struct OpenRecording {
     /// The URL on which the web viewer is running.
     ///
     /// Sent as the `web_host` category, and as `rerun_url` on Rerun's own sites.
-    pub url: Option<String>,
+    pub url: Option<Url>,
 
     /// The environment in which the viewer is running.
     pub app_env: &'static str,
@@ -1324,7 +1369,7 @@ pub struct WelcomeScreenNavigation {
     /// Empty string if the click was on a CTA that opened a modal instead.
     pub destination: String,
 
-    /// Whether this was a click on a cloud modal CTA (e.g. "Add server", "Login").
+    /// Whether this was a click on a cloud modal CTA (e.g. "Connect", "Login").
     pub cta_cloud: bool,
 
     /// Whether the user is logged in.
@@ -1405,6 +1450,31 @@ mod tests {
             "expected no mcp_launcher, got {:?}",
             event.props.get("mcp_launcher")
         );
+    }
+
+    #[test]
+    fn viewer_started_reports_a_software_rasterizer() {
+        let mut event = AnalyticsEvent::new(ViewerStarted::NAME, ViewerStarted::KIND);
+        ViewerStarted {
+            url: None,
+            app_env: "test",
+            runtime_info: ViewerRuntimeInformation {
+                is_docker: false,
+                is_wsl: false,
+                graphics_adapter_backend: "vulkan".to_owned(),
+                graphics_adapter_device_type: Some(GraphicsDeviceType::Cpu),
+                re_renderer_device_tier: "full_webgpu_support".to_owned(),
+                screen_info: ScreenInfo {
+                    pixels_per_point: 1.0,
+                    native_pixels_per_point: None,
+                    zoom_factor: 1.0,
+                },
+            },
+        }
+        .serialize(&mut event);
+
+        assert_matches!(&event.props["graphics_adapter_device_type"],
+            Property::String(device_type) if device_type == "cpu");
     }
 
     /// The text fields must not overwrite the counts that [`AgentTurnUsage`] already inserted.
@@ -1549,6 +1619,10 @@ mod tests {
         }
     }
 
+    fn parse(url: &str) -> Url {
+        Url::parse(url).expect("test URL is valid")
+    }
+
     #[test]
     fn web_host_never_names_a_private_site() {
         for (url, expected) in [
@@ -1565,14 +1639,16 @@ mod tests {
             ("https://viewer.example.com/", Some("other")),
             ("https://notrerun.io/", Some("other")),
             ("http://8.8.8.8/", Some("other")),
-            ("not a url", None),
+            ("data:text/plain,no-host", None),
         ] {
-            assert_eq!(web_host(url), expected, "{url}");
+            assert_eq!(web_host(&parse(url)), expected, "{url}");
         }
     }
 
     #[test]
     fn rerun_url_is_only_sent_for_rerun_hosts_and_without_the_query() {
+        let sanitized_rerun_url = |url| sanitized_rerun_url(&parse(url));
+
         assert_eq!(
             sanitized_rerun_url(
                 "https://rerun.io/viewer?url=rerun://api.example.cloud.rerun.io/dataset/1#frag"
@@ -1584,7 +1660,7 @@ mod tests {
             Some("https://app.rerun.io/version/0.15.1/".to_owned())
         );
 
-        // Hub viewers, other domains and local servers send no page URL.
+        // Rerun DB viewers, other domains and local servers send no page URL.
         assert_eq!(
             sanitized_rerun_url("https://example.cloud.rerun.io/?url=rerun://example"),
             None

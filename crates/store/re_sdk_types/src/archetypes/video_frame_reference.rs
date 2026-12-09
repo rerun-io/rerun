@@ -30,7 +30,7 @@ use ::std::borrow::Cow;
 /// To show an entire video, a video frame reference for each frame of the video should be logged.
 /// References to a [`archetypes::VideoStream`][crate::archetypes::VideoStream] use the active Viewer timeline.
 ///
-/// See <https://rerun.io/docs/log/media/video> for details of what is and isn't supported.
+/// See <https://rerun.io/docs/log/media#video> for details of what is and isn't supported.
 ///
 /// ## Examples
 ///
@@ -80,11 +80,10 @@ use ::std::borrow::Cow;
 /// ```
 /// <center>
 /// <picture>
-///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/video_manual_frames/320a44e1e06b8b3a3161ecbbeae3e04d1ccb9589/480w.png">
-///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/video_manual_frames/320a44e1e06b8b3a3161ecbbeae3e04d1ccb9589/768w.png">
-///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/video_manual_frames/320a44e1e06b8b3a3161ecbbeae3e04d1ccb9589/1024w.png">
-///   <source media="(max-width: 1200px)" srcset="https://static.rerun.io/video_manual_frames/320a44e1e06b8b3a3161ecbbeae3e04d1ccb9589/1200w.png">
-///   <img src="https://static.rerun.io/video_manual_frames/320a44e1e06b8b3a3161ecbbeae3e04d1ccb9589/full.png" width="640">
+///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/video_manual_frames/7f4263da9ad15b1f5e0f86890289f3e4ae49a216/480w.png">
+///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/video_manual_frames/7f4263da9ad15b1f5e0f86890289f3e4ae49a216/768w.png">
+///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/video_manual_frames/7f4263da9ad15b1f5e0f86890289f3e4ae49a216/1024w.png">
+///   <img src="https://static.rerun.io/video_manual_frames/7f4263da9ad15b1f5e0f86890289f3e4ae49a216/full.png" width="640">
 /// </picture>
 /// </center>
 ///
@@ -129,11 +128,10 @@ use ::std::borrow::Cow;
 /// ```
 /// <center>
 /// <picture>
-///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/video_manual_frames/9f41c00f84a98cc3f26875fba7c1d2fa2bad7151/480w.png">
-///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/video_manual_frames/9f41c00f84a98cc3f26875fba7c1d2fa2bad7151/768w.png">
-///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/video_manual_frames/9f41c00f84a98cc3f26875fba7c1d2fa2bad7151/1024w.png">
-///   <source media="(max-width: 1200px)" srcset="https://static.rerun.io/video_manual_frames/9f41c00f84a98cc3f26875fba7c1d2fa2bad7151/1200w.png">
-///   <img src="https://static.rerun.io/video_manual_frames/9f41c00f84a98cc3f26875fba7c1d2fa2bad7151/full.png" width="640">
+///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/video_manual_frames/12dfbb95e9f2e20dd8b70fcd1dbc7c9660db6c78/480w.png">
+///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/video_manual_frames/12dfbb95e9f2e20dd8b70fcd1dbc7c9660db6c78/768w.png">
+///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/video_manual_frames/12dfbb95e9f2e20dd8b70fcd1dbc7c9660db6c78/1024w.png">
+///   <img src="https://static.rerun.io/video_manual_frames/12dfbb95e9f2e20dd8b70fcd1dbc7c9660db6c78/full.png" width="640">
 /// </picture>
 /// </center>
 #[derive(Clone, Debug, Default, ::re_byte_size::SizeBytes)]

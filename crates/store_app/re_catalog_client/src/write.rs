@@ -4,9 +4,9 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use re_async::AsyncReadAt;
-use re_log_types::EntryId;
+use re_log_types::{EntryId, StoreId, StoreKind};
 use re_protos::cloud::v1alpha1::ext::{
-    DataSource, DataSourceKind, InvalidObjectKeyError, ObjectKey,
+    DataSource, DataSourceKind, InvalidObjectKeyError, ObjectKey, StorageLocationAlias,
 };
 use re_protos::common::v1alpha1::ext::{IfDuplicateBehavior, SegmentId};
 use re_redap_client::ApiError;
@@ -28,6 +28,10 @@ pub struct WriteHandle {
     /// The uploaded object's URL, retained even if no new segments are registered.
     pub storage_url: url::Url,
 
+    /// Alias confirmed by the upload grant, if the server reports one.
+    // TODO(RR-6379): Require an alias once deployments without keychains are retired.
+    pub storage_location: Option<StorageLocationAlias>,
+
     registration: RegistrationHandle,
 }
 
@@ -48,9 +52,30 @@ impl WriteHandle {
     }
 }
 
+/// What a write uploads from its source.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Upload {
+    /// The source bytes unchanged. A multi-store RRD stays multi-store.
+    Verbatim,
+
+    /// One store, re-encoded with the object-store optimization profile.
+    ///
+    /// `store_id` selects the source store, or the first store of the write's kind in stream
+    /// order if omitted. Other stores and input control messages are not uploaded.
+    /// Requires an RRD footer. Run `rerun rrd migrate <path>` on footerless files first.
+    /// Not supported on web.
+    Optimized { store_id: Option<StoreId> },
+}
+
 /// A failure uploading or registering an RRD.
 #[derive(Debug, thiserror::Error)]
 pub enum WriteError {
+    #[error("invalid RRD for catalog write: {0}")]
+    InvalidRrd(#[source] Box<dyn std::error::Error + Send + Sync>),
+
+    #[error("failed to prepare RRD for upload: {0}")]
+    Prepare(#[source] Box<dyn std::error::Error + Send + Sync>),
+
     #[error("failed to create an upload key: {0}")]
     Key(#[source] InvalidObjectKeyError),
 
@@ -118,42 +143,20 @@ fn new_write_key(
 }
 
 impl CatalogClient {
-    /// Upload complete RRD bytes and submit their recordings for registration.
-    ///
-    /// Generates a fresh `{storage_prefix}/{write_id}.rrd` key in catalog storage.
-    /// See [`Self::write_segment`] for `segment_id`.
-    pub async fn write_segment_bytes(
-        &self,
-        dataset_id: EntryId,
-        data: bytes::Bytes,
-        storage_prefix: Option<&ObjectKey>,
-        layer: LayerName,
-        segment_id: Option<SegmentId>,
-        on_duplicate: IfDuplicateBehavior,
-    ) -> Result<WriteHandle, Box<WriteError>> {
-        self.write_segment(
-            dataset_id,
-            data,
-            storage_prefix,
-            layer,
-            segment_id,
-            on_duplicate,
-        )
-        .await
-        .map_err(Box::new)
-    }
-
     /// Upload a local RRD file and submit its recordings for registration.
     ///
     /// Generates a fresh `{storage_prefix}/{write_id}.rrd` key in catalog storage.
     /// Keep the file unchanged until the upload finishes.
-    /// See [`Self::write_segment`] for `segment_id`.
+    /// See [`Self::write_segment`] for `store_kind` and `segment_id`.
     #[cfg(not(target_arch = "wasm32"))]
     pub async fn write_segment_path(
         &self,
         dataset_id: EntryId,
+        store_kind: StoreKind,
         path: PathBuf,
+        upload: Upload,
         storage_prefix: Option<&ObjectKey>,
+        storage_location: Option<StorageLocationAlias>,
         layer: LayerName,
         segment_id: Option<SegmentId>,
         on_duplicate: IfDuplicateBehavior,
@@ -162,8 +165,11 @@ impl CatalogClient {
             std::fs::File::open(&path).map_err(|source| WriteError::Open { source, path })?;
         self.write_segment(
             dataset_id,
+            store_kind,
             file,
+            upload,
             storage_prefix,
+            storage_location,
             layer,
             segment_id,
             on_duplicate,
@@ -178,47 +184,39 @@ impl CatalogClient {
     /// Dropping the future stops local work but does not cancel submitted registration.
     /// Wait on the returned handle to confirm registration.
     ///
+    /// `store_kind` must be the kind of store that the dataset registers, which is
+    /// [`DatasetKind::store_kind`](re_protos::common::v1alpha1::ext::DatasetKind::store_kind).
+    /// It is not checked against the dataset: [`Upload::Optimized`] uploads a store of that kind,
+    /// which a dataset of another kind then fails to register.
+    ///
     /// With `segment_id`, the recording is registered as that segment instead of its recording
     /// id, which requires a server advertising
     /// [`re_protos::capabilities::CATALOG_WRITE_SEGMENT_ID_OVERRIDE`].
     pub async fn write_segment(
         &self,
         dataset_id: EntryId,
-        source: impl AsyncReadAt,
+        store_kind: StoreKind,
+        source: impl AsyncReadAt + 'static,
+        upload: Upload,
         storage_prefix: Option<&ObjectKey>,
+        storage_location: Option<StorageLocationAlias>,
         layer: LayerName,
         segment_id: Option<SegmentId>,
         on_duplicate: IfDuplicateBehavior,
     ) -> Result<WriteHandle, WriteError> {
         let key = new_write_key(storage_prefix, "rrd")?;
-        self.upload_and_register(dataset_id, source, key, layer, segment_id, on_duplicate)
-            .await
-    }
-
-    /// Upload complete RBL bytes to the dataset's blueprint dataset.
-    ///
-    /// Generates a fresh `{storage_prefix}/{write_id}.rbl` key in catalog storage.
-    /// This does not change the dataset's default blueprints.
-    /// See [`Self::write_segment`] for `segment_id`.
-    pub async fn write_blueprint_bytes(
-        &self,
-        dataset_id: EntryId,
-        data: bytes::Bytes,
-        storage_prefix: Option<&ObjectKey>,
-        layer: LayerName,
-        segment_id: Option<SegmentId>,
-        on_duplicate: IfDuplicateBehavior,
-    ) -> Result<WriteHandle, Box<WriteError>> {
-        self.write_blueprint(
+        self.upload_and_register(
             dataset_id,
-            data,
-            storage_prefix,
+            source,
+            upload,
+            store_kind,
+            key,
+            storage_location,
             layer,
             segment_id,
             on_duplicate,
         )
         .await
-        .map_err(Box::new)
     }
 
     /// Upload a local RBL file to the dataset's blueprint dataset.
@@ -232,7 +230,9 @@ impl CatalogClient {
         &self,
         dataset_id: EntryId,
         path: PathBuf,
+        upload: Upload,
         storage_prefix: Option<&ObjectKey>,
+        storage_location: Option<StorageLocationAlias>,
         layer: LayerName,
         segment_id: Option<SegmentId>,
         on_duplicate: IfDuplicateBehavior,
@@ -242,7 +242,9 @@ impl CatalogClient {
         self.write_blueprint(
             dataset_id,
             file,
+            upload,
             storage_prefix,
+            storage_location,
             layer,
             segment_id,
             on_duplicate,
@@ -260,8 +262,10 @@ impl CatalogClient {
     pub async fn write_blueprint(
         &self,
         dataset_id: EntryId,
-        source: impl AsyncReadAt,
+        source: impl AsyncReadAt + 'static,
+        upload: Upload,
         storage_prefix: Option<&ObjectKey>,
+        storage_location: Option<StorageLocationAlias>,
         layer: LayerName,
         segment_id: Option<SegmentId>,
         on_duplicate: IfDuplicateBehavior,
@@ -286,38 +290,15 @@ impl CatalogClient {
         self.upload_and_register(
             blueprint_dataset,
             source,
+            upload,
+            StoreKind::Blueprint,
             key,
+            storage_location,
             layer,
             segment_id,
             on_duplicate,
         )
         .await
-    }
-
-    /// Upload complete RRD bytes to the dataset's asset dataset.
-    ///
-    /// Generates a fresh `{storage_prefix}/{write_id}.rrd` key in catalog storage.
-    /// This preserves existing asset coverage; new assets apply to every segment.
-    /// See [`Self::write_segment`] for `segment_id`.
-    pub async fn write_asset_bytes(
-        &self,
-        dataset_id: EntryId,
-        data: bytes::Bytes,
-        storage_prefix: Option<&ObjectKey>,
-        layer: LayerName,
-        segment_id: Option<SegmentId>,
-        on_duplicate: IfDuplicateBehavior,
-    ) -> Result<WriteHandle, Box<WriteError>> {
-        self.write_asset(
-            dataset_id,
-            data,
-            storage_prefix,
-            layer,
-            segment_id,
-            on_duplicate,
-        )
-        .await
-        .map_err(Box::new)
     }
 
     /// Upload a local RRD file to the dataset's asset dataset.
@@ -331,7 +312,9 @@ impl CatalogClient {
         &self,
         dataset_id: EntryId,
         path: PathBuf,
+        upload: Upload,
         storage_prefix: Option<&ObjectKey>,
+        storage_location: Option<StorageLocationAlias>,
         layer: LayerName,
         segment_id: Option<SegmentId>,
         on_duplicate: IfDuplicateBehavior,
@@ -341,7 +324,9 @@ impl CatalogClient {
         self.write_asset(
             dataset_id,
             file,
+            upload,
             storage_prefix,
+            storage_location,
             layer,
             segment_id,
             on_duplicate,
@@ -359,8 +344,10 @@ impl CatalogClient {
     pub async fn write_asset(
         &self,
         dataset_id: EntryId,
-        source: impl AsyncReadAt,
+        source: impl AsyncReadAt + 'static,
+        upload: Upload,
         storage_prefix: Option<&ObjectKey>,
+        storage_location: Option<StorageLocationAlias>,
         layer: LayerName,
         segment_id: Option<SegmentId>,
         on_duplicate: IfDuplicateBehavior,
@@ -374,15 +361,28 @@ impl CatalogClient {
                 kind: "asset",
                 source: Box::new(source),
             })?;
-        self.upload_and_register(asset_dataset, source, key, layer, segment_id, on_duplicate)
-            .await
+        self.upload_and_register(
+            asset_dataset,
+            source,
+            upload,
+            StoreKind::Recording,
+            key,
+            storage_location,
+            layer,
+            segment_id,
+            on_duplicate,
+        )
+        .await
     }
 
     async fn upload_and_register(
         &self,
         dataset_id: EntryId,
-        source: impl AsyncReadAt,
+        source: impl AsyncReadAt + 'static,
+        upload: Upload,
+        kind: StoreKind,
         key: ObjectKey,
+        storage_location: Option<StorageLocationAlias>,
         layer: LayerName,
         segment_id: Option<SegmentId>,
         on_duplicate: IfDuplicateBehavior,
@@ -395,13 +395,34 @@ impl CatalogClient {
                 .map_err(|err| WriteError::SegmentIdOverride(Box::new(err)))?;
         }
 
-        let staged_url = self.stage(key, source).await.map_err(WriteError::Upload)?;
+        let (staged_url, storage_location) = match upload {
+            Upload::Verbatim => self.stage(key, source, storage_location).await,
+            #[cfg(not(target_arch = "wasm32"))]
+            Upload::Optimized { store_id } => {
+                let file =
+                    crate::optimized::optimize_for_upload(&self.runtime, source, kind, store_id)
+                        .await?;
+                self.stage(key, file, storage_location).await
+            }
+            // TODO(RR-6602): Use OPFS temporary files to support optimized uploads on web.
+            #[cfg(target_arch = "wasm32")]
+            Upload::Optimized { store_id } => {
+                return Err(WriteError::Prepare(
+                    format!(
+                        "optimizing a {kind} store for upload is not supported on web: {store_id:?}"
+                    )
+                    .into(),
+                ));
+            }
+        }
+        .map_err(WriteError::Upload)?;
         let source = DataSource {
             storage_url: staged_url.clone(),
             is_prefix: false,
             layer,
             kind: DataSourceKind::Rrd,
-            storage_location: None,
+            object_store_config: None,
+            storage_location: storage_location.clone(),
             store_id: None,
             segment_id_override: segment_id,
         };
@@ -412,6 +433,7 @@ impl CatalogClient {
         Ok(WriteHandle {
             dataset_id,
             storage_url: staged_url,
+            storage_location,
             registration,
         })
     }

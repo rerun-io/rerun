@@ -32,7 +32,7 @@ namespace rerun::archetypes {
     /// ## Example
     ///
     /// ### Point series
-    /// ![image](https://static.rerun.io/series_point_style/82207a705da6c086b28ce161db1db9e8b12258b7/full.png)
+    /// ![image](https://static.rerun.io/series_point_style/14c911f315b8c6ecf7354d645276f3cf6f39c490/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

@@ -93,7 +93,9 @@ pub enum RerunAttr {
     #[strum(serialize = "attr.rerun.deprecated_since")]
     DeprecatedSince,
 
-    /// The view is experimental, so the viewer marks it as such where users pick a view.
+    /// The view is experimental.
+    ///
+    /// The viewer marks it as such where users pick a view, and it gets no page in the reference docs.
     #[strum(serialize = "attr.rerun.experimental")]
     Experimental,
 

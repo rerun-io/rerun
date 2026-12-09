@@ -6,7 +6,7 @@ Ask about the user's data and operation in plain words, choose between chunk pro
 
 Ask only what the context doesn't already answer.
 
-1. Where is the dataset: RRD files on this machine, or a catalog such as Rerun Hub?
+1. Where is the dataset: RRD files on this machine, or a catalog such as Rerun DB?
    The answer decides how to open the data and where to save the new layer.
    It does not decide whether to use chunk processing or a dataframe query.
 2. Can each output value be computed from one sample alone?
@@ -31,7 +31,7 @@ Chunk processing sees one chunk at a time, whether it runs lenses or `stream.map
 Which rows share a chunk depends on how the file was written, not on the data, so chunk processing is correct only when each output value depends on its own input sample.
 A dataframe query returns the same rows however the data is chunked, so it works for both answers.
 
-On a catalog, query one segment at a time: post-processing writes one file per segment, often reads large columns such as video, and can give each worker one segment.
+On a catalog, query one segment at a time: post-processing produces one layer per segment, often reads large columns such as video, and can give each worker one segment.
 For small columns on one machine, one query across all segments is faster, as `rerun-catalog-queries` recommends; split its result by `rerun_segment_id` (see step 3).
 
 On a stream, select the entities the operation reads with `.filter(content=…)` right after `.stream()`.
@@ -52,13 +52,13 @@ For a video, query the `VideoStream:sample` column in time order and decode from
 A GOP (group of pictures) is a keyframe and the frames that depend on it.
 The `VideoStream:is_keyframe` column marks where each GOP starts, so a long video can be decoded GOP by GOP without holding every frame in memory.
 Write each result at the timestamp of the frame it came from.
-[Query video streams](https://rerun.io/docs/query-and-transform/images-and-video/query_videos) shows the query and the decode loop.
+[Query images and video](https://rerun.io/docs/process/query_videos) shows the query and the decode loop.
 
 ## 3. Write the layer
 
-Write one RRD file per segment, with the source segment's ID as `recording_id`.
-On a catalog, register the file under a new `layer_name`.
-A file written with another `recording_id` can still join the segment if it is registered with `segment_id=[…]`.
+Write one layer per segment under a new `layer_name`.
+For a catalog, `dataset.segment(segment_id).write_layer(layer_name, chunks).wait()` writes chunks or a local file and attaches them to that segment.
+For standalone RRD files, use the source segment's ID as `recording_id` so the files open together.
 Write derived values to a new entity or component, and keep the lens default `output_mode="drop_unmatched"`, so the layer holds only the derived data and no copy of the source.
 
 A chunk-processing pipeline already produces chunks.
@@ -74,10 +74,6 @@ Turn it back into chunks with `Chunk.from_dataframe`:
 - For a built-in archetype the viewer must draw, such as `EncodedImage`, build the columns with the archetype's `columns(…)` helper and pass them to `Chunk.from_columns`.
   A plain column has no archetype, so the viewer would not draw it.
 
-Then save the file:
-
-- Catalog: Write the file with `OptimizationProfile.OBJECT_STORE` (see `rerun-chunk-processing`), then stage it in the catalog's storage.
-  With many workers, each worker writes and stages its own segment's file.
-  `registering.md` covers how to stage and register, and when a worker should register its own file.
-- RRD files: Save the file next to the base RRDs.
-  Register it later if the dataset moves to a catalog.
+For large layers, write a local RRD first to avoid buffering the stream in memory.
+Register a server-readable file instead of uploading another copy; see `registering.md` for storage and retries.
+For standalone RRDs, save the file next to the base recordings.

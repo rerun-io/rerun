@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -159,10 +159,10 @@ class _ValueFilters:
         """Select rows where the value is at least `value`. Same as `col(…) >= value`."""
         return self._compare(">=", _number_sql(value))
 
-    def __eq__(self, value: Number) -> Filter:  # type: ignore[override]  # ty: ignore[invalid-method-override]
+    def __eq__(self, value: Number) -> Filter:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         return self.eq(value)
 
-    def __ne__(self, value: Number) -> Filter:  # type: ignore[override]  # ty: ignore[invalid-method-override]
+    def __ne__(self, value: Number) -> Filter:  # type: ignore[override]  # ty: ignore[incompatible-method-override]
         return self.ne(value)
 
     def __lt__(self, value: Number) -> Filter:
@@ -443,8 +443,8 @@ def _timestamp_sql(value: datetime) -> str:
     if not isinstance(value, datetime):
         raise TypeError("Timestamp filters require a datetime")
     if value.tzinfo is None:
-        value = value.replace(tzinfo=UTC)
-    utc = value.astimezone(UTC).replace(tzinfo=None)
+        value = value.replace(tzinfo=timezone.utc)
+    utc = value.astimezone(timezone.utc).replace(tzinfo=None)
     return f"TIMESTAMPTZ {_quote_string(utc.isoformat() + 'Z')}"
 
 

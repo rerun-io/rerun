@@ -133,6 +133,11 @@ pub enum RecordingStreamError {
     #[error(transparent)] // makes bubbling all the way up to main look nice
     SpawnViewer(#[from] crate::SpawnError),
 
+    /// Failure to host a Rerun gRPC server.
+    #[cfg(feature = "server")]
+    #[error(transparent)]
+    GrpcServerSink(#[from] crate::grpc_server::GrpcServerSinkError),
+
     /// Failure to host a web viewer and/or Rerun server.
     #[cfg(feature = "web_viewer")]
     #[error(transparent)]
@@ -150,10 +155,6 @@ pub enum RecordingStreamError {
     /// Invalid endpoint
     #[error("not a `/proxy` endpoint")]
     NotAProxyEndpoint,
-
-    /// Invalid bind IP.
-    #[error(transparent)]
-    InvalidAddress(#[from] std::net::AddrParseError),
 }
 
 /// Results that can occur when creating/manipulating a [`RecordingStream`].
@@ -500,6 +501,8 @@ impl RecordingStreamBuilder {
     /// The server is hosted on the default IP and port, and may be connected to by any SDK or Viewer
     /// at `rerun+http://127.0.0.1:9876/proxy` or by just running `rerun --connect`.
     ///
+    /// Returns an error if port 9876 is already in use.
+    ///
     /// To configure the gRPC server's IP and port, use [`Self::serve_grpc_opts`] instead.
     ///
     /// The gRPC server will buffer in memory so that late connecting viewers will still get all the data.
@@ -529,6 +532,7 @@ impl RecordingStreamBuilder {
     /// at `rerun+http://{bind_ip}:{port}/proxy`.
     ///
     /// `0.0.0.0` is a good default for `bind_ip`.
+    /// Returns an error if `port` is already in use.
     ///
     /// The gRPC server will buffer all log data in memory so that late connecting viewers will get all the data.
     /// You can control the amount of data buffered by the gRPC server with the `server_options` argument.
@@ -545,6 +549,7 @@ impl RecordingStreamBuilder {
             Ok(Box::new(crate::grpc_server::GrpcServerSink::new(
                 bind_ip.as_ref(),
                 port,
+                crate::IfPortInUse::Fail,
                 server_options,
             )?))
         })
@@ -1237,7 +1242,7 @@ impl RecordingStream {
     /// The entity path can either be a string
     /// (with special characters escaped, split on unescaped slashes)
     /// or an [`EntityPath`] constructed with [`crate::entity_path`].
-    /// See <https://www.rerun.io/docs/log/data-model/entity-path> for more on entity paths.
+    /// See <https://www.rerun.io/docs/data-model/entities> for more on entity paths.
     ///
     /// See also: [`Self::log_static`] for logging static data.
     ///
@@ -1278,7 +1283,7 @@ impl RecordingStream {
     /// stream.log("data", &rerun::Points3D::new(points))?;
     /// ```
     ///
-    /// [SDK Micro Batching]: https://www.rerun.io/docs/log/sinks-and-modes/micro-batching
+    /// [SDK Micro Batching]: https://www.rerun.io/docs/log/logging-controls#micro-batching
     /// [component bundle]: [`AsComponents`]
     #[inline]
     pub fn log<AS: ?Sized + AsComponents>(
@@ -1343,7 +1348,7 @@ impl RecordingStream {
     ///
     /// See also [`Self::log`].
     ///
-    /// [SDK Micro Batching]: https://www.rerun.io/docs/log/sinks-and-modes/micro-batching
+    /// [SDK Micro Batching]: https://www.rerun.io/docs/log/logging-controls#micro-batching
     /// [component bundle]: [`AsComponents`]
     #[inline]
     pub fn log_static<AS: ?Sized + AsComponents>(
@@ -1368,13 +1373,13 @@ impl RecordingStream {
     /// The entity path can either be a string
     /// (with special characters escaped, split on unescaped slashes)
     /// or an [`EntityPath`] constructed with [`crate::entity_path`].
-    /// See <https://www.rerun.io/docs/log/data-model/entity-path> for more on entity paths.
+    /// See <https://www.rerun.io/docs/data-model/entities> for more on entity paths.
     ///
     /// Internally, the stream will automatically micro-batch multiple log calls to optimize
     /// transport.
     /// See [SDK Micro Batching] for more information.
     ///
-    /// [SDK Micro Batching]: https://www.rerun.io/docs/log/sinks-and-modes/micro-batching
+    /// [SDK Micro Batching]: https://www.rerun.io/docs/log/logging-controls#micro-batching
     /// [component bundle]: [`AsComponents`]
     #[inline]
     pub fn log_with_static<AS: ?Sized + AsComponents>(
@@ -1408,13 +1413,13 @@ impl RecordingStream {
     /// The entity path can either be a string
     /// (with special characters escaped, split on unescaped slashes)
     /// or an [`EntityPath`] constructed with [`crate::entity_path`].
-    /// See <https://www.rerun.io/docs/log/data-model/entity-path> for more on entity paths.
+    /// See <https://www.rerun.io/docs/data-model/entities> for more on entity paths.
     ///
     /// Internally, the stream will automatically micro-batch multiple log calls to optimize
     /// transport.
     /// See [SDK Micro Batching] for more information.
     ///
-    /// [SDK Micro Batching]: https://www.rerun.io/docs/log/sinks-and-modes/micro-batching
+    /// [SDK Micro Batching]: https://www.rerun.io/docs/log/logging-controls#micro-batching
     ///
     /// [`SerializedComponentBatch`]: [re_types_core::SerializedComponentBatch]
     pub fn log_serialized_batches(
@@ -1499,7 +1504,7 @@ impl RecordingStream {
     /// This method blocks until either at least one [`re_importer::Importer`] starts
     /// streaming data in or all of them fail.
     ///
-    /// See <https://www.rerun.io/docs/ingest/importers/overview> for more information.
+    /// See <https://www.rerun.io/docs/convert/open-any-file#importers> for more information.
     #[cfg(feature = "importers")]
     pub fn log_file_from_path(
         &self,
@@ -1517,7 +1522,7 @@ impl RecordingStream {
     /// This method blocks until either at least one [`re_importer::Importer`] starts
     /// streaming data in or all of them fail.
     ///
-    /// See <https://www.rerun.io/docs/ingest/importers/overview> for more information.
+    /// See <https://www.rerun.io/docs/convert/open-any-file#importers> for more information.
     #[cfg(feature = "importers")]
     pub fn log_file_from_contents(
         &self,
@@ -2261,6 +2266,8 @@ impl RecordingStream {
     /// Swaps the underlying sink for a [`crate::grpc_server::GrpcServerSink`] pre-configured to listen on
     /// `rerun+http://127.0.0.1:9876/proxy`.
     ///
+    /// Returns an error if port 9876 is already in use.
+    ///
     /// To configure the gRPC server's IP and port, use [`Self::serve_grpc_opts`] instead.
     ///
     /// You can connect a viewer to it with `rerun --connect`.
@@ -2280,6 +2287,7 @@ impl RecordingStream {
     /// `rerun+http://{bind_ip}:{port}/proxy`.
     ///
     /// `0.0.0.0` is a good default for `bind_ip`.
+    /// Returns an error if `port` is already in use.
     ///
     /// The gRPC server will buffer all log data in memory so that late connecting viewers will get all the data.
     /// You can limit the amount of data buffered by the gRPC server with the `server_options` argument.
@@ -2295,7 +2303,12 @@ impl RecordingStream {
             return Ok(());
         }
 
-        let sink = crate::grpc_server::GrpcServerSink::new(bind_ip.as_ref(), port, server_options)?;
+        let sink = crate::grpc_server::GrpcServerSink::new(
+            bind_ip.as_ref(),
+            port,
+            crate::IfPortInUse::Fail,
+            server_options,
+        )?;
 
         self.set_sink(Box::new(sink));
         Ok(())
@@ -2399,7 +2412,6 @@ impl RecordingStream {
     /// See [`Self::set_sink`] for more information.
     ///
     /// If a blueprint was provided, it will be stored first in the file.
-    /// Blueprints are currently an experimental part of the Rust SDK.
     pub fn save_opts(
         &self,
         path: impl Into<std::path::PathBuf>,
@@ -2438,7 +2450,6 @@ impl RecordingStream {
     /// See [`Self::set_sink`] for more information.
     ///
     /// If a blueprint was provided, it will be stored first in the file.
-    /// Blueprints are currently an experimental part of the Rust SDK.
     pub fn stdout_opts(&self) -> Result<(), crate::sink::FileSinkError> {
         if forced_sink_path().is_some() {
             re_log::debug!("Ignored setting new file since {ENV_FORCE_SAVE} is set");

@@ -10,7 +10,14 @@ pub struct McpCommand {
     #[arg(long)]
     endpoint: Option<url::Url>,
 
-    /// URL of the catalog server for the catalog tools, e.g. `rerun+http://127.0.0.1:51234`.
+    /// The id of the only viewer to drive, as its `viewer_get_state` reports it.
+    ///
+    /// The server refuses to connect to any other viewer, whatever the endpoint. A viewer gets a
+    /// new id every time it starts.
+    #[arg(long)]
+    viewer_id: Option<re_rerun_mcp::ViewerId>,
+
+    /// URL of the Rerun DB server for the catalog tools, e.g. `rerun+http://127.0.0.1:51234`.
     ///
     /// Without it, they act on the catalog of the connected viewer if it runs on this
     /// machine, until the agent picks another one with its `catalog_connect` tool.
@@ -42,7 +49,7 @@ enum McpToolset {
     /// Click, type, and look at the widgets of the Viewer the viewer toolset connects to.
     Egui,
 
-    /// Read and add to a Rerun catalog server. Every change asks the user first.
+    /// Read and add to a Rerun DB server. Every change asks the user first.
     Catalog,
 }
 
@@ -58,6 +65,7 @@ impl McpCommand {
     fn config(self) -> anyhow::Result<re_rerun_mcp::Config> {
         let Self {
             endpoint,
+            viewer_id,
             catalog_url,
             catalog_read_only,
             toolsets,
@@ -72,6 +80,9 @@ impl McpCommand {
         if endpoint.is_some() && !has_viewer {
             anyhow::bail!("`--endpoint` needs the viewer toolset, see `--toolsets`");
         }
+        if viewer_id.is_some() && !has_viewer {
+            anyhow::bail!("`--viewer-id` needs the viewer toolset, see `--toolsets`");
+        }
         if catalog_url.is_some() && !has_catalog {
             anyhow::bail!("`--catalog-url` needs the catalog toolset, see `--toolsets`");
         }
@@ -81,6 +92,7 @@ impl McpCommand {
         Ok(re_rerun_mcp::Config {
             viewer: has_viewer.then_some(re_rerun_mcp::ViewerConfig {
                 endpoint,
+                viewer_id,
                 egui: has_egui,
             }),
             catalog: has_catalog.then_some(re_rerun_mcp::CatalogConfig {
@@ -145,6 +157,21 @@ mod tests {
         };
         assert_eq!(access(&[]), CatalogAccess::ReadWrite);
         assert_eq!(access(&["--catalog-read-only"]), CatalogAccess::ReadOnly);
+    }
+
+    #[test]
+    fn the_viewer_id_reaches_the_viewer_toolset() {
+        let viewer = |args: &[&str]| parse(args).config().expect("valid").viewer.expect("on");
+        assert_eq!(viewer(&[]).viewer_id, None);
+        assert_eq!(
+            viewer(&["--viewer-id", "abc"]).viewer_id,
+            Some("abc".to_owned().into())
+        );
+
+        let err = parse(&["--toolsets", "catalog", "--viewer-id", "abc"])
+            .config()
+            .expect_err("no viewer toolset");
+        assert!(err.to_string().contains("--viewer-id"), "{err}");
     }
 
     #[test]

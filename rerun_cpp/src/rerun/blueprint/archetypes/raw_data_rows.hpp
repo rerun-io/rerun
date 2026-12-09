@@ -17,9 +17,6 @@
 
 namespace rerun::blueprint::archetypes {
     /// **Archetype**: Configuration of the rows shown by a raw data view.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct RawDataRows {
         /// The components to display.
         ///

@@ -96,7 +96,7 @@ macro_rules! define_redap_tests {
             };
         }
 
-        /// Tests for features only implemented by the OSS server (`re_server`) so far.
+        /// Tests for features only implemented by Rerun DB Local (`re_db_local`) so far.
         #[macro_export]
         macro_rules! generate_oss_only_redap_tests {
             ($builder:ident) => {
@@ -197,6 +197,7 @@ define_redap_tests! {
     register_segment::register_and_attach_table_blueprint_dataset,
     register_segment::register_and_scan_blueprint_dataset,
     register_segment::register_and_scan_empty_dataset,
+    register_segment::register_and_scan_properties_unsorted_multiple_timelines,
     register_segment::register_and_scan_simple_dataset,
     register_segment::register_and_scan_simple_dataset_multiple_timelines,
     register_segment::register_and_scan_simple_dataset_with_layers,
@@ -232,6 +233,7 @@ define_redap_tests! {
     unregister_segment::unregister_missing_segment,
     unregister_segment::unregister_products,
     unregister_segment::unregister_segment_drops_its_logged_properties,
+    unregister_segment::unregister_segment_drops_its_property_and_timeline,
     unregister_segment::unregister_simple,
     unregister_segment::unregister_then_query,
     update_entry::apply_dataset_policy_stores_the_policy,
@@ -257,7 +259,7 @@ define_redap_tests! {
     register_asset::asset_dataset_enforces_segment_limit,
     register_asset::asset_dataset_segment_limit_counts_layers,
     register_segment::register_with_dataset_if_duplicate_behavior_error,
-    ; // OSS-only tests:
+    ; // Rerun DB Local-only tests:
     find_chunks::find_chunks_dispatch_follows_advertised_capabilities,
     // TODO(RR-4859): the cloud server returns `Unimplemented` for `WatchEvents`.
     watch_events::watch_events_entry_created,

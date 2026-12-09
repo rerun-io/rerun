@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import dataclasses
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar, TypeVar
+from typing import TYPE_CHECKING, Any, ClassVar, TypeVar
 
 import numpy as np
 
@@ -260,6 +261,22 @@ class ShuffleStrategy(ABC):
         """
         return None
 
+    def config(self) -> dict[str, Any]:
+        """
+        The settings that determine this strategy's order, as picklable values.
+
+        A resumed epoch is only accepted if the strategy's type and `config()` equal those at
+        checkpoint time, so separately constructed but identical strategies must return equal
+        configs. Dataclass strategies return their fields; other subclasses must override this
+        to be checkpointed with
+        [`state_dict`][rerun.experimental.dataloader.RerunIterableDataset.state_dict].
+        """
+        if dataclasses.is_dataclass(self):
+            return dataclasses.asdict(self)
+        raise NotImplementedError(
+            f"{type(self).__name__} must implement ShuffleStrategy.config() to be checkpointed with state_dict()"
+        )
+
 
 @dataclass(frozen=True)
 class SampleShuffle(ShuffleStrategy):
@@ -391,9 +408,21 @@ class ShuffleBuffer:
         self.buffer_size = buffer_size
         self.min_fill = min_fill if min_fill is not None else buffer_size // 2
 
-    def shuffle(self, items: Generator[T, None, None], *, rng: np.random.Generator) -> Generator[T, None, None]:
-        """Yield the items of `items`, shuffled through the buffer; closes `items` when done."""
-        buffer: list[T] = []
+    def shuffle(
+        self,
+        items: Generator[T, None, None],
+        *,
+        rng: np.random.Generator,
+        buffer: list[T] | None = None,
+    ) -> Generator[T, None, None]:
+        """
+        Yield the items of `items`, shuffled through the buffer; closes `items` when done.
+
+        `buffer` is used and mutated in place, so a caller can start from items it already
+        held and read what is held whenever the generator is suspended.
+        """
+        if buffer is None:
+            buffer = []
         try:
             for item in items:
                 buffer.append(item)

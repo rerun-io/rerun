@@ -159,9 +159,9 @@ See [Guidelines: enrichment](#guidelines-enrichment).
 
 ### Step 7: use the data
 
-Write scripts or provide instructions to help the user to view, register, and query the converted data.
+Write scripts or provide instructions to help the user view, write, and query the converted data.
 
-`references/registering.md` carries the view commands, the registration template, and where querying is covered.
+`references/registering.md` covers writing, registration, and querying.
 
 ## Guidelines: data mapping
 
@@ -212,7 +212,7 @@ catalog column splits.
 
 ### Splitting into layers
 
-See [Why Use Layers](https://rerun.io/docs/catalog/layers#why-use-layers) to get a sense first.
+See [Why Use Layers](https://rerun.io/docs/manage/layers#why-use-layers) to get a sense first.
 
 - One base layer for one episode conversion is enough.
 - If not part of the raw conversion, write as separate layers.

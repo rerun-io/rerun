@@ -36,6 +36,8 @@ pub fn prefetch_chunks_for_recordings(
 ) {
     re_tracing::profile_function!();
 
+    let now = web_time::Instant::now();
+
     struct FetchState<'a> {
         store_id: StoreId,
         fetcher: ChunkFetcher<'a>,
@@ -86,6 +88,7 @@ pub fn prefetch_chunks_for_recordings(
             storage_engine.store(),
             options,
             info.time_cursor,
+            now,
             &mut budget,
         ) {
             let fetch_state = FetchState {
@@ -141,6 +144,9 @@ pub fn prefetch_chunks_for_recordings(
 
         match result {
             Ok(res) => {
+                if let Some(retry_time) = res.next_retry_time {
+                    egui_ctx.request_repaint_after(retry_time.saturating_duration_since(now));
+                }
                 recording.rrd_manifest_index_mut().handle_fetch_result(res);
             }
             Err(err) => {

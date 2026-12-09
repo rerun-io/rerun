@@ -15,10 +15,12 @@ RRD_PATH = TMP_FILE.name
 sample_video_path = (
     Path(__file__).parents[4] / "tests" / "assets" / "rrd" / "video_sample"
 )
-server = rr.server.Server(datasets={"video_dataset": sample_video_path})
+server = rr.server.Server(
+    temporary=True, datasets={"video_dataset": sample_video_path}
+)
 CATALOG_URL = server.url()
 client = rr.catalog.CatalogClient(CATALOG_URL)
-# On Rerun Hub, connect to your Hub instead:
+# On Rerun DB, connect to your deployment instead:
 # client = rr.catalog.CatalogClient("rerun://api.<stack>.cloud.rerun.io")
 dataset = client.get_dataset(name="video_dataset")
 df = dataset.filter_contents([
@@ -26,13 +28,6 @@ df = dataset.filter_contents([
     "/raw_images/**",
 ]).reader(index="log_time")
 # endregion: get_df
-
-# region: to_list_bad
-table = pa.table(df)
-table["log_time"].to_numpy()
-# vs.
-table["log_time"].to_pylist()
-# endregion: to_list_bad
 
 # region: cache
 df.count()  # has to pull some data
@@ -53,9 +48,7 @@ with rr.RecordingStream("rerun_example_layer", recording_id=segment_id) as rec:
     rec.set_time("log_time", timestamp=second_to_last_timestamp)
     rec.log("/events", rr.AnyValues(flag=True))
 
-# On Rerun Hub, register from object storage:
-# dataset.register(["s3://bucket/events.rrd"], layer_name="event_layer")
-dataset.register([Path(RRD_PATH).as_uri()], layer_name="event_layer")
+dataset.segment(segment_id).write_layer("event_layer", RRD_PATH).wait()
 
 # Step 1: read the marker on its own, which fetches no image chunks
 events = (

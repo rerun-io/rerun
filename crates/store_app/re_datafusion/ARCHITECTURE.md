@@ -201,8 +201,8 @@ The v2 pipeline has no segment cap: it passes `usize::MAX` as the packer's `segm
 Neither stated reason applies to v2:
 
 1. **Per-segment memory.**
-   Measured at ~1.9 KB per live `SegmentState` (`ChunkStore` + `QueryCache` + `QueryEngine` + the cloned `QueryExpression`).
-   The peak is one batch's worth of segments — 2000 tiny segments do pack into a single 8 MiB batch — so ~4 MB against a 512 MiB window.
+   Measured at ~1.9 KiB per live `SegmentState` (`ChunkStore` + `QueryCache` + `QueryEngine` + the cloned `QueryExpression`).
+   The peak is one batch's worth of segments — 2000 tiny segments do pack into a single 8 MiB batch — so ~4 MiB against a 512 MiB window.
    It does not "eclipse the byte budget's cap".
    The figure scales with `QueryExpression` size, so a query carrying large `view_contents`, or per-segment `using_index_values`, moves it.
 2. **Per-tick CPU.**

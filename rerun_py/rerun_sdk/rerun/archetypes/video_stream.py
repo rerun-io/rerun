@@ -32,7 +32,7 @@ class VideoStream(Archetype, VisualizableArchetype):
     **Archetype**: Video stream consisting of raw video chunks.
 
     For logging video containers like mp4, refer to [`archetypes.AssetVideo`][rerun.archetypes.AssetVideo] and [`archetypes.VideoFrameReference`][rerun.archetypes.VideoFrameReference].
-    To learn more about video support in Rerun, check the [video reference](https://rerun.io/docs/log/media/video).
+    To learn more about video support in Rerun, check the [video reference](https://rerun.io/docs/log/media#video).
 
     All components except `sample` are typically logged statically once per entity.
     `sample` is then logged repeatedly for each frame on the timeline.
@@ -119,11 +119,10 @@ class VideoStream(Archetype, VisualizableArchetype):
     ```
     <center>
     <picture>
-      <source media="(max-width: 480px)" srcset="https://static.rerun.io/video_stream_synthetic/4dd34da01980afa5604994fa4cce34d7573b0763/480w.png">
-      <source media="(max-width: 768px)" srcset="https://static.rerun.io/video_stream_synthetic/4dd34da01980afa5604994fa4cce34d7573b0763/768w.png">
-      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/video_stream_synthetic/4dd34da01980afa5604994fa4cce34d7573b0763/1024w.png">
-      <source media="(max-width: 1200px)" srcset="https://static.rerun.io/video_stream_synthetic/4dd34da01980afa5604994fa4cce34d7573b0763/1200w.png">
-      <img src="https://static.rerun.io/video_stream_synthetic/4dd34da01980afa5604994fa4cce34d7573b0763/full.png" width="640">
+      <source media="(max-width: 480px)" srcset="https://static.rerun.io/video_stream_synthetic/3e7611f3fbb561e58c3886e6c27b2d058c747951/480w.png">
+      <source media="(max-width: 768px)" srcset="https://static.rerun.io/video_stream_synthetic/3e7611f3fbb561e58c3886e6c27b2d058c747951/768w.png">
+      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/video_stream_synthetic/3e7611f3fbb561e58c3886e6c27b2d058c747951/1024w.png">
+      <img src="https://static.rerun.io/video_stream_synthetic/3e7611f3fbb561e58c3886e6c27b2d058c747951/full.png" width="640">
     </picture>
     </center>
 

@@ -117,7 +117,7 @@ pub fn update_span(span: &mut Option<GeoSpan>, other: Option<GeoSpan>) {
 #[inline]
 pub fn radius_to_size(
     radius: re_sdk_types::components::Radius,
-    projector: &walkers::Projector,
+    projector: &walkers::Projector<'_>,
     position: walkers::Position,
 ) -> re_renderer::Size {
     re_renderer::Size(

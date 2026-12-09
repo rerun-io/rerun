@@ -267,7 +267,7 @@ pub struct SelectionContext {
     pub uses_samples: bool,
 }
 
-/// Chooses the timeline Hub or the OSS server uses to select chunks for the SDK to fetch.
+/// Chooses the timeline Rerun DB or Rerun DB Local uses to select chunks for the SDK to fetch.
 ///
 /// The reader index aligns values into output rows. The selection timeline controls which
 /// chunks are fetched before those rows are built. Choosing a different selection timeline

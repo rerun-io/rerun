@@ -57,11 +57,10 @@ class BarChart(BarChartExt, Archetype, VisualizableArchetype):
     ```
     <center>
     <picture>
-      <source media="(max-width: 480px)" srcset="https://static.rerun.io/bar_chart/ba274527813ccb9049f6760d82f36c8da6a6f2ff/480w.png">
-      <source media="(max-width: 768px)" srcset="https://static.rerun.io/bar_chart/ba274527813ccb9049f6760d82f36c8da6a6f2ff/768w.png">
-      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/bar_chart/ba274527813ccb9049f6760d82f36c8da6a6f2ff/1024w.png">
-      <source media="(max-width: 1200px)" srcset="https://static.rerun.io/bar_chart/ba274527813ccb9049f6760d82f36c8da6a6f2ff/1200w.png">
-      <img src="https://static.rerun.io/bar_chart/ba274527813ccb9049f6760d82f36c8da6a6f2ff/full.png" width="640">
+      <source media="(max-width: 480px)" srcset="https://static.rerun.io/bar_chart/35ca1009f1e00efde91c386961fb0eae750616a7/480w.png">
+      <source media="(max-width: 768px)" srcset="https://static.rerun.io/bar_chart/35ca1009f1e00efde91c386961fb0eae750616a7/768w.png">
+      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/bar_chart/35ca1009f1e00efde91c386961fb0eae750616a7/1024w.png">
+      <img src="https://static.rerun.io/bar_chart/35ca1009f1e00efde91c386961fb0eae750616a7/full.png" width="640">
     </picture>
     </center>
 

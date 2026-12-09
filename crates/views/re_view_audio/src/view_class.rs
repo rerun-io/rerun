@@ -7,7 +7,7 @@ use re_log_types::{AbsoluteTimeRange, TimeReal, TimeType, TimelineName};
 use re_sdk_types::blueprint::archetypes::AudioPlayback;
 use re_sdk_types::blueprint::components::{PlayState, Volume};
 use re_sdk_types::{View as _, ViewClassIdentifier};
-use re_ui::{Help, IconText, UiExt as _, icons};
+use re_ui::{Help, ShortcutText, UiExt as _};
 use re_viewer_context::external::nohash_hasher::IntMap;
 use re_viewer_context::external::re_log_types::EntityPath;
 use re_viewer_context::{
@@ -123,21 +123,18 @@ impl ViewClass for AudioView {
                 "Shows the waveform of an audio asset and plays it while time is playing on a \
                  temporal timeline, starting from the time the asset was logged.",
             )
-            .control("Pan", (icons::LEFT_MOUSE_CLICK, "+", "drag"))
+            .control("Pan", "drag")
             .control(
                 "Horizontal pan",
-                IconText::from_modifiers_and(os, horizontal_scroll_modifier, icons::SCROLL),
+                ShortcutText::modifiers_and(os, horizontal_scroll_modifier, "scroll"),
             )
             .control(
                 "Zoom",
-                IconText::from_modifiers_and(os, zoom_modifier, icons::SCROLL),
+                ShortcutText::modifiers_and(os, zoom_modifier, "scroll"),
             )
-            .control("Move time cursor", icons::LEFT_MOUSE_CLICK)
-            .control(
-                "Drag time cursor",
-                (icons::LEFT_MOUSE_CLICK, "+", "drag cursor"),
-            )
-            .control("Reset view", ("double", icons::LEFT_MOUSE_CLICK))
+            .control("Move time cursor", "click")
+            .control("Drag time cursor", "drag cursor")
+            .control("Reset view", "double-click")
     }
 
     fn on_register(

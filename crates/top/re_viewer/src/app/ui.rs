@@ -217,7 +217,6 @@ impl AppCore {
                     gpu_resource_stats,
                     store_stats,
                     store_context,
-                    &self.stores.time_controls,
                     storage_context,
                 );
                 close_requested = response.close_requested;
@@ -272,6 +271,7 @@ impl AppCore {
             &mut state.agent_settings,
             async_runtime,
             &connections.registry,
+            &startup.viewer_id,
             cache_dir.as_deref(),
             startup.build_info.is_in_rerun_workspace,
             shown_content,

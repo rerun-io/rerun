@@ -13,7 +13,7 @@ These come in many different file formats, yet you can still use Rerun by conver
 In `.rrd`, all sensor streams of an episode share the same timelines, so you can view and query them in a single consistent context.
 You can also append new data, such as annotations, to an existing dataset and reuse the same recordings for downstream processing and training pipelines.
 
-We've converted several open-source datasets into Rerun's [`.rrd` format](https://rerun.io/docs/log/chunks-and-rrd) so you can explore them in Rerun.
+We've converted several open-source datasets into Rerun's [`.rrd` format](https://rerun.io/docs/data-model/rrd-format) so you can explore them in Rerun.
 
 In this example, we share:
 
@@ -40,7 +40,7 @@ Rerun's `StateTimelineView` shows the subtask labels as colored bands along the 
     <source src="https://static.rerun.io/50b0ffd43379c575bf01b848c89d436bfedf3cff_abc-130k-chess-00005b5f.mp4" type="video/mp4" />
 </video>
 
-Task: set_up_the_chess_pieces_on_the_board, Episode: 00005b5f ([open in the web viewer](https://rerun.io/viewer?url=https%3A%2F%2Fstatic.rerun.io%2Frrd%2F0.43.1%2Fabc-130k-chess-00005b5f_4523e539710a7fb49f7d131fbb289c59d8a5228a.rrd), 107 MB)
+Task: set_up_the_chess_pieces_on_the_board, Episode: 00005b5f ([open in the web viewer](https://rerun.io/viewer?url=https%3A%2F%2Fstatic.rerun.io%2Frrd%2F0.43.1%2Fabc-130k-chess-00005b5f_4523e539710a7fb49f7d131fbb289c59d8a5228a.rrd), 102 MiB)
 
 The colored bands make every change of subtask easy to see.
 
@@ -60,7 +60,7 @@ In the viewer, hover over a band to see its full label, or zoom in on the timeli
   <source media="(max-width: 768px)" srcset="https://static.rerun.io/rrd_conversion_abc_sample1_labels_zoomed/01c7d35326953c07c0c5294b30f42b538d33426d/768w.png">
 </picture>
 
-Sample 2 is another episode of the same task ([open in the web viewer](https://rerun.io/viewer?url=https%3A%2F%2Fstatic.rerun.io%2Frrd%2F0.43.1%2Fabc-130k-chess-9e1bf3fa_8516511209038cc78dc8ea7d7a699fe7c6b0030d.rrd), 121 MB).
+Sample 2 is another episode of the same task ([open in the web viewer](https://rerun.io/viewer?url=https%3A%2F%2Fstatic.rerun.io%2Frrd%2F0.43.1%2Fabc-130k-chess-9e1bf3fa_8516511209038cc78dc8ea7d7a699fe7c6b0030d.rrd), 116 MiB).
 It has 32 different labels, because they name each chess piece and square.
 You can spot this difference just by looking at the bands.
 
@@ -85,14 +85,14 @@ Checks like these help you clean up a dataset before training: you can find `mis
 Most sensors on a humanoid robot record local information, such as a joint angle or a wrist camera view, and many parts of the robot's body move relative to one another.
 Robots can learn from these raw recordings, but humans understand humanoid motion much more easily when it's shown in 3D.
 
-Rerun's [`rr.urdf` module](https://rerun.io/docs/ingest/urdf) and the [robot model skill](https://github.com/rerun-io/rerun/blob/main/skills/rerun-robot-model/SKILL.md) help put the different pieces together into a coherent 3D view.
+Rerun's [`rr.urdf` module](https://rerun.io/docs/convert/urdf) and the [robot model skill](https://github.com/rerun-io/rerun/blob/main/skills/rerun-robot-model/SKILL.md) help put the different pieces together into a coherent 3D view.
 Have a look at the G1 in action, and notice how much easier it is to follow the 3D motion than to track the state of every joint.
 
 <video width="100%" autoplay loop muted controls>
     <source src="https://static.rerun.io/76fc7f9330b2057ca8158a0b719c1c0b5b7ad4ac_hiw-500-sweep-floor-episode_0006.mp4" type="video/mp4" />
 </video>
 
-Task: Sweep-Floor, Episode: 2026-05-19_14-35-04/0006 ([open in the web viewer](https://rerun.io/viewer?url=https%3A%2F%2Fstatic.rerun.io%2Frrd%2F0.43.1%2Fhiw-500-sweep-floor-episode_0006_cb8e115fe3cc5552093536aadd3438c2e3a267bc.rrd), 117 MB)
+Task: Sweep-Floor, Episode: 2026-05-19_14-35-04/0006 ([open in the web viewer](https://rerun.io/viewer?url=https%3A%2F%2Fstatic.rerun.io%2Frrd%2F0.43.1%2Fhiw-500-sweep-floor-episode_0006_cb8e115fe3cc5552093536aadd3438c2e3a267bc.rrd), 112 MiB)
 
 ### MolmoAct2
 
@@ -111,7 +111,7 @@ Below is a short sample episode with a 3D view:
     <source src="https://static.rerun.io/13d368050c97424f6d3ef4a4c916dc8ace736722_molmoact2-episode_12839.mp4" type="video/mp4" />
 </video>
 
-Task: Pack container, Episode: 12839 ([open in the web viewer](https://rerun.io/viewer?url=https%3A%2F%2Fstatic.rerun.io%2Frrd%2F0.43.1%2Fmolmoact2-episode_12839_7445141f6d90abeac0f85da9a33f0aad11df0617.rrd), 28 MB)
+Task: Pack container, Episode: 12839 ([open in the web viewer](https://rerun.io/viewer?url=https%3A%2F%2Fstatic.rerun.io%2Frrd%2F0.43.1%2Fmolmoact2-episode_12839_7445141f6d90abeac0f85da9a33f0aad11df0617.rrd), 27 MiB)
 
 Notice how still the idle left arm stays, compared to the ABC-130k samples.
 This suggests that MolmoAct2's teleoperation setup stops sending commands while the operator holds still.
@@ -129,7 +129,7 @@ Below is a demo from the `libero_10` suite, teleoperated in simulation:
     <source src="https://static.rerun.io/d5b9bdb64763a8c64442abe5f6782c6ea830a4b1_libero-moka-pot-demo_45.mp4" type="video/mp4" />
 </video>
 
-Task: turn on the stove and put the moka pot on it, Episode: libero_10/demo_45 ([open in the web viewer](https://rerun.io/viewer?url=https%3A%2F%2Fstatic.rerun.io%2Frrd%2F0.43.1%2Flibero-moka-pot-demo_45_72224e48ccaf9e0b6246f2089c52494a2c672365.rrd), 14 MB)
+Task: turn on the stove and put the moka pot on it, Episode: libero_10/demo_45 ([open in the web viewer](https://rerun.io/viewer?url=https%3A%2F%2Fstatic.rerun.io%2Frrd%2F0.43.1%2Flibero-moka-pot-demo_45_72224e48ccaf9e0b6246f2089c52494a2c672365.rrd), 14 MiB)
 
 The 3D view shows both cameras as frustums, so you can see where each camera image is taken from.
 

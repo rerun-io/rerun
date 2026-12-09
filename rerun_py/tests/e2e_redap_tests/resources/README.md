@@ -44,6 +44,17 @@ pixi run uvpy rerun_py/tests/e2e_redap_tests/resources/schema_change/generate_sc
 
 Keep the filenames and recording ids stable and make sure remote test resource mirrors are updated as well.
 
+### `multi_store/`
+`multi_store.rrd` holds two recordings, used by the `store` tests in `test_registration.py` that also run against remote servers.
+Regenerate it from the repository root, with the `rerun` CLI of the same build on the `PATH`:
+
+```bash
+cd rerun
+pixi run uvpy rerun_py/tests/e2e_redap_tests/resources/multi_store/generate_multi_store.py
+```
+
+Keep the filename, application id and recording ids stable and make sure remote test resource mirrors are updated as well.
+
 ## Remote resources
 
 When running tests against remote deployments, use `--resource-prefix` to point to S3/GCS copies of these resources:
@@ -52,4 +63,4 @@ When running tests against remote deployments, use `--resource-prefix` to point 
 pytest … --resource-prefix=s3://bucket/path/to/resources/
 ```
 
-The prefix should point to a directory containing the resource subdirectories used by the selected tests, such as `dataset/`, `simple_datatypes/`, `blueprints/`, and `schema_change/`.
+The prefix should point to a directory containing the resource subdirectories used by the selected tests, such as `dataset/`, `simple_datatypes/`, `blueprints/`, `schema_change/`, and `multi_store/`.

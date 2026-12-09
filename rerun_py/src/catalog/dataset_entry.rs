@@ -8,16 +8,19 @@ use arrow::pyarrow::PyArrowType;
 use parking_lot::Mutex;
 use pyo3::exceptions::{PyOverflowError, PyRuntimeError, PyValueError};
 use pyo3::types::{PyAnyMethods as _, PyTuple};
-use pyo3::{Bound, Py, PyAny, PyRef, PyRefMut, PyResult, Python, pyclass, pymethods};
-use re_catalog_client::{BlueprintName, DatasetSelection};
+use pyo3::{Bound, FromPyObject, Py, PyAny, PyRef, PyRefMut, PyResult, Python, pyclass, pymethods};
+use re_async::AsyncReadAt;
+use re_catalog_client::{BlueprintName, DatasetSelection, Upload, WriteError};
 use re_chunk_store::LazyStore;
 use re_datafusion::{DatasetManifestProvider, SegmentTableProvider};
-use re_log_types::EntryId;
+use re_log_types::{ApplicationId, EntryId, StoreId, StoreKind};
 use re_protos::cloud::v1alpha1::DatasetQueryScope;
 use re_protos::cloud::v1alpha1::ext::{
     DatasetDetails, DatasetEntry, EntryDetails, ObjectKey, StorageLocationAlias,
 };
-use re_protos::common::v1alpha1::ext::{DatasetHandle, IfDuplicateBehavior, SegmentId};
+use re_protos::common::v1alpha1::ext::{
+    DatasetHandle, DatasetKind, IfDuplicateBehavior, SegmentId,
+};
 use re_redap_client::{DatasetSchema, SegmentChunkProvider};
 use re_types_core::LayerName;
 
@@ -32,7 +35,11 @@ use crate::catalog::PySchemaInternal;
 use crate::catalog::entry::set_entry_name;
 use crate::catalog::policy_handle::PyDatasetPolicyHandleInternal;
 use crate::catalog::unregistration_handle::PyUnregistrationHandleInternal;
+use crate::chunk_stream::error::ChunkPipelineError;
 use crate::chunk_stream::lazy_store::PyLazyStoreInternal;
+use crate::chunk_stream::rrd_reader::PyStoreEntryInternal;
+use crate::chunk_stream::{self, ChunkStream, PyIteratorSource, PyLazyChunkStreamInternal};
+use crate::python_bridge::python_version;
 use crate::trace_context::read_trace_context_from_python;
 use crate::utils::wait_for_future;
 
@@ -101,6 +108,43 @@ impl SchemaCache {
 struct CachedSchema {
     revision: NonZeroU64,
     schema: ArrowSchema,
+}
+
+/// Names the store of an RRD that a registration picks.
+#[derive(FromPyObject)]
+enum PyStoreSelection {
+    /// A store as `RrdReaderInternal.store_entries()` lists it.
+    Entry(PyStoreEntryInternal),
+
+    /// An `(application_id, recording_id)` tuple, naming a store of the kind the dataset holds.
+    Ids {
+        #[pyo3(item(0))]
+        application_id: String,
+
+        #[pyo3(item(1))]
+        recording_id: String,
+    },
+}
+
+impl PyStoreSelection {
+    /// `dataset_store_kind` is the kind of store that the target dataset holds.
+    fn into_store_id(self, dataset_store_kind: StoreKind) -> PyResult<StoreId> {
+        match self {
+            Self::Entry(entry) => Ok(entry.store_id().clone()),
+            Self::Ids {
+                application_id,
+                recording_id,
+            } => {
+                let application_id = ApplicationId::try_new(application_id)
+                    .map_err(|err| PyValueError::new_err(err.to_string()))?;
+                Ok(StoreId::new(
+                    dataset_store_kind,
+                    application_id,
+                    recording_id,
+                ))
+            }
+        }
+    }
 }
 
 impl PyDatasetEntryInternal {
@@ -450,6 +494,29 @@ impl PyDatasetEntryInternal {
         Ok(blueprint_fields(blueprint))
     }
 
+    /// Mark a registered blueprint as a recording blueprint, and name it if `name` is `Some`.
+    fn mark_recording_blueprint(
+        &self,
+        py: Python<'_>,
+        segment_id: String,
+        name: Option<String>,
+    ) -> PyResult<()> {
+        let name = name
+            .map(BlueprintName::try_new)
+            .transpose()
+            .map_err(to_py_err)?;
+        let connection = self.client.borrow(py).connection().clone();
+        wait_for_future(
+            py,
+            connection.inner().mark_recording_blueprint(
+                self.entry_details.id,
+                SegmentId::from(segment_id),
+                name.as_ref(),
+            ),
+        )
+        .map_err(to_py_err)
+    }
+
     /// Register a blueprint, with this dataset as the blueprint dataset, and return the
     /// registered blueprint.
     ///
@@ -740,19 +807,22 @@ impl PyDatasetEntryInternal {
     ///     The segment each recording is registered as, instead of its recording id.
     ///     Must be the same length as `recording_uris`.
     ///
+    /// stores: list[StoreEntryInternal | tuple[str, str] | None] | None
+    ///     The store to register out of each RRD, as a store entry or as an
+    ///     `(application_id, recording_id)` tuple. `None` picks the first store of the dataset's
+    ///     kind in that RRD.
+    ///     Must be the same length as `recording_uris`.
+    ///
     /// storage_location: str | None
     ///     The alias of the storage location that holds the data, as configured in the catalog.
     ///     If `None`, the server infers the object store from the URL.
-    #[pyo3(signature = (recording_uris, recording_layers, on_duplicate, *, segment_ids = None, storage_location = None))]
-    #[pyo3(
-        text_signature = "(self, /, recording_uris, recording_layers, on_duplicate, *, segment_ids=None, storage_location=None)"
-    )]
     fn register(
         self_: PyRef<'_, Self>,
         recording_uris: Vec<String>,
         recording_layers: Vec<String>,
         on_duplicate: &str,
         segment_ids: Option<Vec<String>>,
+        stores: Option<Vec<Option<PyStoreSelection>>>,
         storage_location: Option<String>,
     ) -> PyResult<PyRegistrationHandleInternal> {
         let py = self_.py();
@@ -766,12 +836,26 @@ impl PyDatasetEntryInternal {
             .collect::<Result<Vec<_>, _>>()
             .map_err(to_py_err)?;
         let segment_ids = segment_ids.map(|ids| ids.into_iter().map(SegmentId::new).collect());
+        let dataset_store_kind = self_.dataset_handle.dataset_kind.store_kind();
+        let store_ids = stores
+            .map(|stores| {
+                stores
+                    .into_iter()
+                    .map(|store| {
+                        store
+                            .map(|store| store.into_store_id(dataset_store_kind))
+                            .transpose()
+                    })
+                    .collect::<PyResult<Vec<_>>>()
+            })
+            .transpose()?;
         let registration = connection.register_with_dataset(
             py,
             self_.entry_details.id,
             recording_uris,
             recording_layers,
             segment_ids,
+            store_ids,
             on_duplicate,
             parse_storage_location(storage_location)?,
         )?;
@@ -779,7 +863,66 @@ impl PyDatasetEntryInternal {
         Ok(PyRegistrationHandleInternal::new(registration))
     }
 
-    #[pyo3(signature = (data, storage_prefix, kind, layer, on_duplicate, segment_id = None))]
+    fn write_chunks(
+        self_: PyRef<'_, Self>,
+        chunks: &Bound<'_, PyAny>,
+        storage_prefix: Option<&str>,
+        kind: &str,
+        layer: String,
+        on_duplicate: &str,
+        segment_id: &str,
+        storage_location: Option<String>,
+        optimize: bool,
+    ) -> PyResult<PyWriteOperationInternal> {
+        let py = chunks.py();
+        let _span = read_trace_context_from_python(py, "DatasetEntry.write_chunks").entered();
+        let application_id = self_.entry_id().to_string();
+        Self::write_impl(
+            self_,
+            |store_kind| {
+                let mut stream: Box<dyn ChunkStream> =
+                    if let Ok(lazy) = chunks.cast::<PyLazyChunkStreamInternal>() {
+                        lazy.borrow().compile_inner()?
+                    } else {
+                        Box::new(PyIteratorSource::new(
+                            chunks.try_iter()?.into_any().unbind(),
+                        ))
+                    };
+                let version = python_version(py);
+                let (data, count) = py
+                    .detach(|| -> anyhow::Result<_> {
+                        let info = chunk_stream::store_info(
+                            store_kind,
+                            &application_id,
+                            segment_id,
+                            version,
+                        )?;
+                        if optimize {
+                            stream = chunk_stream::optimize_via_temp_file(&mut *stream, &info)?;
+                        }
+                        let mut data = Vec::new();
+                        let count = chunk_stream::write_rrd(&mut data, info, &mut *stream)?;
+                        Ok((bytes::Bytes::from(data), count))
+                    })
+                    .map_err(|err| match err.downcast::<ChunkPipelineError>() {
+                        Ok(err) => pyo3::PyErr::from(err),
+                        Err(err) => PyRuntimeError::new_err(format!("{err:#}")),
+                    })?;
+                if count == 0 {
+                    return Err(PyValueError::new_err("chunk source is empty"));
+                }
+                Ok(async move { Ok(data) })
+            },
+            storage_prefix,
+            kind,
+            layer,
+            on_duplicate,
+            None,
+            storage_location,
+            false,
+        )
+    }
+
     fn write_bytes(
         self_: PyRef<'_, Self>,
         data: Vec<u8>,
@@ -788,62 +931,24 @@ impl PyDatasetEntryInternal {
         layer: String,
         on_duplicate: &str,
         segment_id: Option<String>,
+        storage_location: Option<String>,
+        optimize: bool,
     ) -> PyResult<PyWriteOperationInternal> {
-        let py = self_.py();
-        let _span = read_trace_context_from_python(py, "DatasetEntry.write_bytes").entered();
-        let kind = WriteKind::parse(kind)?;
-        let segment_id = kind.segment_id(segment_id)?;
-        let layer = LayerName::try_new(layer).map_err(to_py_err)?;
-        let on_duplicate = parse_on_duplicate(on_duplicate)?;
-        let connection = self_.client.borrow(py).connection().clone();
-        let dataset_id = self_.entry_id();
-        let storage_prefix = storage_prefix.map(parse_storage_prefix).transpose()?;
-        let operation = connection.inner().start_write(async move |client| {
-            let storage_prefix = storage_prefix.as_ref();
-            let data = bytes::Bytes::from(data);
-            match kind {
-                WriteKind::Asset => {
-                    client
-                        .write_asset_bytes(
-                            dataset_id,
-                            data,
-                            storage_prefix,
-                            layer,
-                            None,
-                            on_duplicate,
-                        )
-                        .await
-                }
-                WriteKind::Blueprint => {
-                    client
-                        .write_blueprint_bytes(
-                            dataset_id,
-                            data,
-                            storage_prefix,
-                            layer,
-                            None,
-                            on_duplicate,
-                        )
-                        .await
-                }
-                WriteKind::Segment => {
-                    client
-                        .write_segment_bytes(
-                            dataset_id,
-                            data,
-                            storage_prefix,
-                            layer,
-                            segment_id,
-                            on_duplicate,
-                        )
-                        .await
-                }
-            }
-        });
-        Ok(PyWriteOperationInternal::new(operation))
+        let _span =
+            read_trace_context_from_python(self_.py(), "DatasetEntry.write_bytes").entered();
+        Self::write_impl(
+            self_,
+            |_| Ok(async move { Ok(bytes::Bytes::from(data)) }),
+            storage_prefix,
+            kind,
+            layer,
+            on_duplicate,
+            segment_id,
+            storage_location,
+            optimize,
+        )
     }
 
-    #[pyo3(signature = (path, storage_prefix, kind, layer, on_duplicate, segment_id = None))]
     fn write_path(
         self_: PyRef<'_, Self>,
         path: PathBuf,
@@ -852,58 +957,29 @@ impl PyDatasetEntryInternal {
         layer: String,
         on_duplicate: &str,
         segment_id: Option<String>,
+        storage_location: Option<String>,
+        optimize: bool,
     ) -> PyResult<PyWriteOperationInternal> {
-        let py = self_.py();
-        let _span = read_trace_context_from_python(py, "DatasetEntry.write_path").entered();
-        let kind = WriteKind::parse(kind)?;
-        let segment_id = kind.segment_id(segment_id)?;
-        let layer = LayerName::try_new(layer).map_err(to_py_err)?;
-        let on_duplicate = parse_on_duplicate(on_duplicate)?;
-        let connection = self_.client.borrow(py).connection().clone();
-        let dataset_id = self_.entry_id();
-        let storage_prefix = storage_prefix.map(parse_storage_prefix).transpose()?;
-        let operation = connection.inner().start_write(async move |client| {
-            let storage_prefix = storage_prefix.as_ref();
-            match kind {
-                WriteKind::Asset => {
-                    client
-                        .write_asset_path(
-                            dataset_id,
-                            path,
-                            storage_prefix,
-                            layer,
-                            None,
-                            on_duplicate,
-                        )
+        let _span = read_trace_context_from_python(self_.py(), "DatasetEntry.write_path").entered();
+        Self::write_impl(
+            self_,
+            |_| {
+                Ok(async move {
+                    Ok(tokio::fs::File::open(&path)
                         .await
-                }
-                WriteKind::Blueprint => {
-                    client
-                        .write_blueprint_path(
-                            dataset_id,
-                            path,
-                            storage_prefix,
-                            layer,
-                            None,
-                            on_duplicate,
-                        )
-                        .await
-                }
-                WriteKind::Segment => {
-                    client
-                        .write_segment_path(
-                            dataset_id,
-                            path,
-                            storage_prefix,
-                            layer,
-                            segment_id,
-                            on_duplicate,
-                        )
-                        .await
-                }
-            }
-        });
-        Ok(PyWriteOperationInternal::new(operation))
+                        .map_err(|source| WriteError::Open { source, path })?
+                        .into_std()
+                        .await)
+                })
+            },
+            storage_prefix,
+            kind,
+            layer,
+            on_duplicate,
+            segment_id,
+            storage_location,
+            optimize,
+        )
     }
 
     /// Unregisters segments and layers from the dataset.
@@ -1200,6 +1276,94 @@ impl PyDatasetEntryInternal {
     }
 }
 
+impl PyDatasetEntryInternal {
+    fn write_impl<
+        R: AsyncReadAt + 'static,
+        F: Future<Output = Result<R, WriteError>> + Send + 'static,
+    >(
+        self_: PyRef<'_, Self>,
+        prepare_source: impl FnOnce(StoreKind) -> PyResult<F>,
+        storage_prefix: Option<&str>,
+        kind: &str,
+        layer: String,
+        on_duplicate: &str,
+        segment_id: Option<String>,
+        storage_location: Option<String>,
+        optimize: bool,
+    ) -> PyResult<PyWriteOperationInternal> {
+        let id = self_.entry_id();
+        let kind = WriteKind::parse(kind)?;
+        let layer = LayerName::try_new(layer).map_err(to_py_err)?;
+        let on_duplicate = parse_on_duplicate(on_duplicate)?;
+        let segment_id = segment_id.map(SegmentId::new);
+        let prefix = storage_prefix.map(parse_storage_prefix).transpose()?;
+        let location = parse_storage_location(storage_location)?;
+        let store_kind = kind.store_kind(self_.dataset_handle.dataset_kind);
+        let source = prepare_source(store_kind)?;
+        let client = self_.client.borrow(self_.py());
+        let operation = client
+            .connection()
+            .inner()
+            .start_write(async move |client| {
+                let source = source.await?;
+                let prefix = prefix.as_ref();
+                let upload = if optimize {
+                    // Without a source store ID, upload only the first store of the requested kind.
+                    Upload::Optimized { store_id: None }
+                } else {
+                    Upload::Verbatim
+                };
+                match kind {
+                    WriteKind::Asset => {
+                        client
+                            .write_asset(
+                                id,
+                                source,
+                                upload,
+                                prefix,
+                                location,
+                                layer,
+                                segment_id,
+                                on_duplicate,
+                            )
+                            .await
+                    }
+                    WriteKind::Blueprint => {
+                        client
+                            .write_blueprint(
+                                id,
+                                source,
+                                upload,
+                                prefix,
+                                location,
+                                layer,
+                                segment_id,
+                                on_duplicate,
+                            )
+                            .await
+                    }
+                    WriteKind::Segment => {
+                        client
+                            .write_segment(
+                                id,
+                                store_kind,
+                                source,
+                                upload,
+                                prefix,
+                                location,
+                                layer,
+                                segment_id,
+                                on_duplicate,
+                            )
+                            .await
+                    }
+                }
+                .map_err(Box::new)
+            });
+        Ok(PyWriteOperationInternal::new(operation))
+    }
+}
+
 enum WriteKind {
     Asset,
     Blueprint,
@@ -1218,15 +1382,17 @@ impl WriteKind {
         }
     }
 
-    /// Only segment writes take a segment id.
-    fn segment_id(&self, segment_id: Option<String>) -> PyResult<Option<SegmentId>> {
-        match (self, segment_id) {
-            (_, None) => Ok(None),
-            (Self::Segment, Some(segment_id)) => Ok(Some(SegmentId::new(segment_id))),
-            (Self::Asset | Self::Blueprint, Some(_)) => Err(PyValueError::new_err(
-                "a segment id can only be set when writing a segment",
-            )),
+    /// The kind of store that a write of this kind to a dataset of `dataset_kind` registers.
+    ///
+    /// Asset and blueprint writes register into the associated asset or blueprint dataset, not
+    /// into the dataset itself.
+    fn store_kind(&self, dataset_kind: DatasetKind) -> StoreKind {
+        match self {
+            Self::Asset => DatasetKind::Asset,
+            Self::Blueprint => DatasetKind::Blueprint,
+            Self::Segment => dataset_kind,
         }
+        .store_kind()
     }
 }
 
@@ -1321,7 +1487,7 @@ fn py_object_to_time_cell(py: Python<'_>, obj: &Bound<'_, PyAny>) -> PyResult<re
     Ok(re_sdk::TimeCell::new(TimeType::TimestampNs, nanos))
 }
 
-fn parse_storage_location(
+pub fn parse_storage_location(
     storage_location: Option<String>,
 ) -> PyResult<Option<StorageLocationAlias>> {
     storage_location

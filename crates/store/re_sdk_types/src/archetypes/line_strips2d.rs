@@ -53,11 +53,10 @@ use ::std::borrow::Cow;
 /// ```
 /// <center>
 /// <picture>
-///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/line_strip2d_batch/c6f4062bcf510462d298a5dfe9fdbe87c754acee/480w.png">
-///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/line_strip2d_batch/c6f4062bcf510462d298a5dfe9fdbe87c754acee/768w.png">
-///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/line_strip2d_batch/c6f4062bcf510462d298a5dfe9fdbe87c754acee/1024w.png">
-///   <source media="(max-width: 1200px)" srcset="https://static.rerun.io/line_strip2d_batch/c6f4062bcf510462d298a5dfe9fdbe87c754acee/1200w.png">
-///   <img src="https://static.rerun.io/line_strip2d_batch/c6f4062bcf510462d298a5dfe9fdbe87c754acee/full.png" width="640">
+///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/line_strip2d_batch/e3cff3ce60f11333788902c972e6408fb19b685f/480w.png">
+///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/line_strip2d_batch/e3cff3ce60f11333788902c972e6408fb19b685f/768w.png">
+///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/line_strip2d_batch/e3cff3ce60f11333788902c972e6408fb19b685f/1024w.png">
+///   <img src="https://static.rerun.io/line_strip2d_batch/e3cff3ce60f11333788902c972e6408fb19b685f/full.png" width="640">
 /// </picture>
 /// </center>
 ///

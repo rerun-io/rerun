@@ -136,7 +136,7 @@ class FetchMetricsAccumulator:
 
 
 @contextmanager
-def _record_query_metrics(metrics: FetchMetricsAccumulator) -> Iterator[None]:
+def _record_query_metrics(metrics: FetchMetricsAccumulator) -> Generator[None]:
     """Accumulate completed DataFusion query metrics for one dataloader fetch block."""
     with query_metrics() as collector:
         yield
@@ -218,21 +218,11 @@ _DATALOADER_CLIENT_NAME = "rerun-py-dataloader"
 """Reported in `x-rerun-client-version`, so the server can tell dataloader traffic apart from other SDK queries."""
 
 
-def _validate_source_schema(
-    source: DataSource,
-    index: str,
-    fields: dict[str, Field],
-    *,
-    expected_index_type: pa.DataType | None = None,
-) -> None:
+def _validate_source_schema(source: DataSource, index: str, fields: dict[str, Field]) -> None:
     """Check timeline and field configuration using catalog metadata without reading recording rows."""
     schema = source._selection(include_segments=False).schema()
     if index not in {column.name for column in schema.index_columns()}:
         raise ValueError(f"Timeline {index!r} does not exist in the dataset schema")
-    if expected_index_type is not None:
-        actual = schema.to_arrow().field(index).type
-        if actual != expected_index_type:
-            raise ValueError(f"Timeline {index!r} has type {actual}, but the curation requires {expected_index_type}")
     for name, field in fields.items():
         paths = [field.path]
         if field.prior_keyframe_path is not None:
@@ -980,7 +970,7 @@ def _decode_iter(
             assert executor is not None
             # Copy the caller's contextvars so each field's spans nest under this
             # block's span instead of appearing as roots.
-            futures: dict[str, Future[list[DecodedResult]]] = {  # ty: ignore[invalid-assignment]
+            futures: dict[str, Future[list[DecodedResult]]] = {
                 key: executor.submit(contextvars.copy_context().run, decode) for key, decode in decode_field.items()
             }
             per_field = {key: future.result() for key, future in futures.items()}

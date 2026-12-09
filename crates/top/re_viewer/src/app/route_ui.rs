@@ -54,7 +54,6 @@ impl AppCore {
             selection_state,
             focused_item,
             app_caches,
-            #[cfg(feature = "audio")]
             audio_output,
             #[cfg(feature = "testing")]
             test_hooks,
@@ -163,10 +162,7 @@ impl AppCore {
             blueprint_undo_states: &stores.blueprint_undo_state,
             active_store_context,
             app_caches,
-            audio_output: cfg_select! {
-                feature = "audio" => Some(audio_output),
-                _ => None,
-            },
+            audio_output: audio_output.playback(),
 
             component_ui_registry,
             view_class_registry,
@@ -316,6 +312,7 @@ impl AppCore {
                     time_ctrl,
                     blueprint_time_ctrl: blueprint_time_control,
                     blueprint_query: &blueprint_query,
+                    active_tables: None,
                 };
 
                 // Update the viewport. May spawn new views and handle queued requests (like screenshots).
@@ -341,19 +338,21 @@ impl AppCore {
                         if let Some(redo_time) = redo_time {
                             ctx.command_sender()
                                 .send_system(SystemCommand::TimeControlCommands {
-                                    store_id: blueprint_db.store_id().clone(),
+                                    store_id: Some(blueprint_db.store_id().clone()),
                                     time_commands: vec![
                                         TimeControlCommand::SetPlayState(PlayState::Paused),
                                         TimeControlCommand::SetTime(redo_time.into()),
                                     ],
+                                    reply: None,
                                 });
                         } else {
                             ctx.command_sender()
                                 .send_system(SystemCommand::TimeControlCommands {
-                                    store_id: blueprint_db.store_id().clone(),
+                                    store_id: Some(blueprint_db.store_id().clone()),
                                     time_commands: vec![TimeControlCommand::SetPlayState(
                                         PlayState::Following,
                                     )],
+                                    reply: None,
                                 });
                         }
                     }

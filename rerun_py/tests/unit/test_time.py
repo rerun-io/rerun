@@ -1,13 +1,30 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
-from typing import Any, Self
+from datetime import datetime, timedelta, timezone
+from typing import Any
 
 import numpy as np
 import pyarrow as pa
 import pytest
 from rerun.encodings import TimeInt
 from rerun.time import to_nanos, to_nanos_since_epoch
+from typing_extensions import Self
+
+
+class MockPandasTimedelta(timedelta):
+    """Mimics `pandas.Timedelta`: a `timedelta` subclass with nanosecond resolution."""
+
+    nanoseconds_total: int = 0
+
+    def __new__(cls, nanoseconds_total: int) -> Self:
+        # `timedelta` itself can only hold whole microseconds, so floor like pandas' `.to_pytimedelta()` does.
+        instance = super().__new__(cls, microseconds=nanoseconds_total // 1_000)
+        object.__setattr__(instance, "nanoseconds_total", nanoseconds_total)
+        return instance
+
+    def to_timedelta64(self) -> np.timedelta64:
+        return np.timedelta64(self.nanoseconds_total, "ns")
+
 
 VALID_TO_NANOS_CASES = [
     (0, 0),
@@ -29,6 +46,10 @@ VALID_TO_NANOS_CASES = [
     (np.timedelta64(-7, "s"), -7_000_000_000),
     (timedelta(days=20_000, microseconds=123_457), 1_728_000_000_123_457_000),
     (timedelta(days=-20_000, microseconds=-123_457), -1_728_000_000_123_457_000),
+    # pandas.Timedelta keeps nanosecond precision, which must survive the conversion
+    (MockPandasTimedelta(1_500), 1_500),
+    (MockPandasTimedelta(86_400_000_000_123), 86_400_000_000_123),
+    (MockPandasTimedelta(-1), -1),
 ]
 
 
@@ -72,14 +93,14 @@ VALID_TO_NANOS_SINCE_EPOCH_CASES = [
     (1.5, 1_500_000_000),
     (np.float64(2.7), 2_700_000_000),
     (datetime(1970, 1, 1), 0),
-    (datetime(1970, 1, 1, tzinfo=UTC), 0),
+    (datetime(1970, 1, 1, tzinfo=timezone.utc), 0),
     (datetime(1970, 1, 1, 0, 0, 1), 1_000_000_000),
     (np.datetime64("1970-01-01T00:00:00"), 0),
     (np.datetime64("1970-01-01T00:00:01"), 1_000_000_000),
     (np.datetime64("1970-01-01T00:00:00.000000000"), 0),
-    (datetime(1969, 12, 31, 23, 59, 59, tzinfo=UTC), -1_000_000_000),
+    (datetime(1969, 12, 31, 23, 59, 59, tzinfo=timezone.utc), -1_000_000_000),
     (np.datetime64("1969-12-31T23:59:59"), -1_000_000_000),
-    (datetime(2050, 1, 1, 0, 0, 0, tzinfo=UTC), 2524608000000000000),
+    (datetime(2050, 1, 1, 0, 0, 0, tzinfo=timezone.utc), 2524608000000000000),
     (np.datetime64("2050-01-01T00:00:00"), 2524608000000000000),
     (np.datetime64("2000-01-01T00:00:00.123456789"), 946684800123456789),
     (MockPandasTimestamp(2000, 1, 1, 0, 0, 0, 123456, nanoseconds=123456789), 946684800123456789),
@@ -98,7 +119,7 @@ def test_to_nanos_since_epoch_valid(timestamp: int | float | datetime | np.datet
 
 @pytest.mark.parametrize("microsecond", [1, 123_457, 999_999])
 def test_to_nanos_since_epoch_datetime_present_day_is_exact(microsecond: int) -> None:
-    timestamp = datetime(2026, 11, 12, 12, 34, 56, microsecond, tzinfo=UTC)
+    timestamp = datetime(2026, 11, 12, 12, 34, 56, microsecond, tzinfo=timezone.utc)
     expected = 1_794_486_896_000_000_000 + microsecond * 1_000
     assert to_nanos_since_epoch(timestamp) == expected
     assert to_nanos_since_epoch(timestamp.replace(tzinfo=None)) == expected

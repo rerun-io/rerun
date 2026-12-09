@@ -5,7 +5,7 @@ Usage:
   pixi run py-build
   pixi run -e py python tests/python/table_zoo/table_zoo.py [--host HOST] [--port PORT] [--register-to-server]
 
-By default, behaves as before: sends the table to the Rerun Viewer via ViewerClient at rerun+http://127.0.0.1:9876/proxy.
+By default, behaves as before: sends the table to the Rerun Viewer via Viewer at rerun+http://127.0.0.1:9876/proxy.
 """
 
 from __future__ import annotations
@@ -305,7 +305,7 @@ def _write_recordbatch_to_lance(reader: pa.RecordBatchReader, path: Path | str) 
 def _run_viewer_mode(host: str, port: int) -> None:
     name, batch = _build_record_batch()
     url = f"rerun+http://{host}:{port}/proxy"
-    client = rr.experimental.ViewerClient.connect(url=url)
+    client = rr.Viewer.connect(url=url)
     client.send_table(name, batch)
 
 
@@ -360,7 +360,7 @@ def main() -> int:
     args = parser.parse_args()
 
     if args.register_to_server:
-        # Default port for catalog server if not specified
+        # Default port for Rerun DB server if not specified
         port = args.port if args.port is not None else 51234
         try:
             _run_register_mode(args.host, port, args.cache_dir or default_cache_dir)

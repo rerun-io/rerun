@@ -196,18 +196,16 @@ fn local_agents_ui(ui: &mut egui::Ui, settings: &mut AgentSettings, agents: &mut
     });
 }
 
-/// What picking the local card selects: the first agent that can start, else the first that
-/// needs setup, else a custom command.
+/// What picking the local card selects: the default among agents that can start, else the first
+/// that needs setup, else a custom command.
 fn default_local_agent(agents: &[AgentEntry]) -> AgentProfileId {
-    let first = |wanted: fn(&AgentInstall) -> bool| {
-        agents
-            .iter()
-            .find(|agent| wanted(&agent.install))
-            .map(|agent| agent.profile.id.clone())
-    };
-    first(|install| matches!(install, AgentInstall::Ready(_)))
-        .or_else(|| first(|install| matches!(install, AgentInstall::NeedsCommand { .. })))
-        .unwrap_or(AgentProfileId::CUSTOM)
+    AgentEntry::pick_default(agents)
+        .or_else(|| {
+            agents
+                .iter()
+                .find(|agent| matches!(agent.install, AgentInstall::NeedsCommand { .. }))
+        })
+        .map_or(AgentProfileId::CUSTOM, |agent| agent.profile.id.clone())
 }
 
 /// Returns the response of the radio button.
@@ -252,7 +250,7 @@ fn setup_steps_ui(ui: &mut egui::Ui, profile: &AgentProfile, problem: String) {
             ui.set_min_width(ui.available_width());
             ui.label(problem);
             ui.label(&profile.install_hint);
-            ui.re_hyperlink("Learn more", &profile.url, true);
+            ui.re_hyperlink("Learn more", profile.url.as_str(), true);
         });
 }
 
@@ -322,7 +320,7 @@ fn mcp_servers_ui(
             ui.add(egui::Label::new(short_command).truncate())
                 .on_hover_text(format!(
                     "`rerun mcp` is what lets the agent panel connect to this viewer and your \
-                     catalog servers.\n\n{}",
+                     Rerun DB servers.\n\n{}",
                     server.command_line()
                 ));
         });
@@ -379,4 +377,24 @@ fn mcp_server_enabled_ui(ui: &mut egui::Ui, enabled: &mut bool) {
             "Enable this MCP server",
         )
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The local card follows the default agent priority, where Claude Code comes first,
+    /// not the alphabetical agent list, where Antigravity CLI comes first.
+    #[test]
+    fn local_card_prefers_claude_over_antigravity() {
+        let agents: Vec<AgentEntry> = AgentProfile::builtin()
+            .into_iter()
+            .filter(|profile| ["antigravity", "claude"].contains(&profile.id.as_str()))
+            .map(|profile| AgentEntry {
+                install: AgentInstall::Ready(profile.command.clone().into()),
+                profile,
+            })
+            .collect();
+        assert_eq!(default_local_agent(&agents), AgentProfileId::new("claude"));
+    }
 }

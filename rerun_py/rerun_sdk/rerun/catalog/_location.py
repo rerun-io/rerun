@@ -14,6 +14,8 @@ class StorageLocation:
     display_name: str | None
     region: str
     bucket_name: str
+    """The base path on the server, without a URI scheme."""
+
     prefix: str | None
     """Object keys are relative to this prefix."""
 

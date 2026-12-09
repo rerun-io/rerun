@@ -106,7 +106,7 @@ rr.log("bar_chart", rr.BarChart([8, 4, 0, 9, 1, 4, 1, 6, 9, 0]))
 
 rng = default_rng(12345)
 positions = rng.uniform(-5, 5, size=[50, 3])
-colors = rng.uniform(0, 255, size=[50, 3])
+colors = rng.integers(0, 256, size=[50, 3], dtype=np.uint8)
 radii = rng.uniform(0.1, 0.5, size=[50])
 
 rr.log("3dpoints", rr.Points3D(positions, colors=colors, radii=radii))

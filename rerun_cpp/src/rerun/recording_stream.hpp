@@ -55,7 +55,7 @@ namespace rerun {
     ///
     /// Internally, the stream will automatically micro-batch multiple log calls to optimize
     /// transport.
-    /// See [SDK Micro Batching](https://www.rerun.io/docs/log/sinks-and-modes/micro-batching) for
+    /// See [SDK Micro Batching](https://www.rerun.io/docs/log/logging-controls#micro-batching) for
     /// more information.
     ///
     /// The data will be timestamped automatically based on the `RecordingStream`'s
@@ -122,6 +122,9 @@ namespace rerun {
         ///
         /// Afterwards, destroying this recording stream will *not* change the global recording
         /// stream, as it increases an internal ref-count.
+        ///
+        /// When the process exits, the global recording streams are flushed and disconnected from
+        /// their sinks. Data logged to them after that, e.g. from static destructors, is not sent.
         void set_global() const;
 
         /// Replaces the currently active recording for this stream's store kind in the thread-local
@@ -182,6 +185,7 @@ namespace rerun {
         /// Once reached, the earliest logged data will be dropped. Static data is never dropped.
         ///
         /// Returns the URI of the gRPC server so you can connect to it from a viewer.
+        /// Returns an error if the port is already in use.
         ///
         /// This function returns immediately.
         Result<std::string> serve_grpc(
@@ -399,7 +403,7 @@ namespace rerun {
         /// This is the main entry point for logging data to rerun. It can be used to log anything
         /// that implements the `AsComponents<T>` trait.
         ///
-        /// When logging data, you must always provide an [entity_path](https://www.rerun.io/docs/log/data-model/entity-path)
+        /// When logging data, you must always provide an [entity_path](https://www.rerun.io/docs/data-model/entities)
         /// for identifying the data. Note that paths prefixed with "__" are considered reserved for use by the Rerun SDK
         /// itself and should not be used for logging user data. This is where Rerun will log additional information
         /// such as properties and warnings.
@@ -621,7 +625,7 @@ namespace rerun {
         /// This method blocks until either at least one `Importer` starts streaming data in
         /// or all of them fail.
         ///
-        /// See <https://www.rerun.io/docs/ingest/importers/overview> for more information.
+        /// See <https://www.rerun.io/docs/convert/open-any-file#importers> for more information.
         ///
         /// \param filepath Path to the file to be logged.
         /// \param entity_path_prefix What should the logged entity paths be prefixed with?
@@ -646,7 +650,7 @@ namespace rerun {
         /// This method blocks until either at least one `Importer` starts streaming data in
         /// or all of them fail.
         ///
-        /// See <https://www.rerun.io/docs/ingest/importers/overview> for more information.
+        /// See <https://www.rerun.io/docs/convert/open-any-file#importers> for more information.
         ///
         /// \param filepath Path to the file to be logged.
         /// \param entity_path_prefix What should the logged entity paths be prefixed with?
@@ -669,7 +673,7 @@ namespace rerun {
         /// This method blocks until either at least one `Importer` starts streaming data in
         /// or all of them fail.
         ///
-        /// See <https://www.rerun.io/docs/ingest/importers/overview> for more information.
+        /// See <https://www.rerun.io/docs/convert/open-any-file#importers> for more information.
         ///
         /// \param filepath Path to the file that the `contents` belong to.
         /// \param contents Contents to be logged.
@@ -703,7 +707,7 @@ namespace rerun {
         /// This method blocks until either at least one `Importer` starts streaming data in
         /// or all of them fail.
         ///
-        /// See <https://www.rerun.io/docs/ingest/importers/overview> for more information.
+        /// See <https://www.rerun.io/docs/convert/open-any-file#importers> for more information.
         ///
         /// \param filepath Path to the file that the `contents` belong to.
         /// \param contents Contents to be logged.

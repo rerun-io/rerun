@@ -20,9 +20,11 @@ sample_5_path = (
     Path(__file__).parents[4] / "tests" / "assets" / "rrd" / "sample_5"
 )
 
-server = rr.server.Server(datasets={"sample_dataset": sample_5_path})
+server = rr.server.Server(
+    temporary=True, datasets={"sample_dataset": sample_5_path}
+)
 client = server.client()
-# On Rerun Hub, connect to your Hub instead:
+# On Rerun DB, connect to your deployment instead:
 # client = rr.catalog.CatalogClient("rerun://api.<stack>.cloud.rerun.io")
 dataset = client.get_dataset(name="sample_dataset")
 
@@ -51,7 +53,6 @@ joints = dataset.filter_contents([
 segment_ids = pa.table(joints.select("rerun_segment_id").distinct())[
     "rerun_segment_id"
 ].to_numpy()
-rrd_paths = []
 
 for seg_id in segment_ids:
     # Filter to this segment and collect as a PyArrow table for efficient
@@ -76,27 +77,12 @@ for seg_id in segment_ids:
     # Compute L2 tracking error per timestep
     tracking_error = np.linalg.norm(actions - observations, axis=1)
 
-    # Create derived RRD with tracking error timeline
-    rrd_path = TMP_DIR / f"{seg_id}_tracking_error.rrd"
-    rrd_paths.append(rrd_path)
-
-    with rr.RecordingStream(
-        application_id="rerun_example_tracking_error", recording_id=seg_id
-    ) as rec:
-        rec.save(rrd_path)
-        rr.send_columns(
-            "/derived/tracking_error",
-            indexes=[rr.TimeColumn("real_time", timestamp=timestamps)],
-            columns=rr.Scalars.columns(scalars=tracking_error),
-        )
-
-
-# Register derived RRDs as a new layer
-# On Rerun Hub, register from object storage:
-# dataset.register(["s3://bucket/err.rrd"], layer_name="tracking_error").wait()
-dataset.register(
-    [p.as_uri() for p in rrd_paths], layer_name="tracking_error"
-).wait()
+    chunk = rr.chunk.Chunk.from_columns(
+        "/derived/tracking_error",
+        indexes=[rr.TimeColumn("real_time", timestamp=timestamps)],
+        columns=rr.Scalars.columns(scalars=tracking_error),
+    )
+    dataset.segment(seg_id).write_layer("tracking_error", chunk).wait()
 # endregion: add_tracking_error
 
 # region: check_layer_names
@@ -134,23 +120,17 @@ quality_stats = pa.table(
 )
 
 # Create RRDs with just the property
-rrd_paths = []
 for seg_id, tracking_good in zip(
     quality_stats["rerun_segment_id"], quality_stats["tracking_good"]
 ):
     rrd_path = TMP_DIR / f"{seg_id}_quality.rrd"
-    rrd_paths.append(rrd_path)
-
     with rr.RecordingStream(
         application_id="rerun_example_quality", recording_id=seg_id
     ) as rec:
         rec.save(rrd_path)
         rec.send_property("quality", rr.AnyValues(tracking_good=tracking_good))
 
-# Register as a separate layer
-# On Rerun Hub, register from object storage:
-# dataset.register(["s3://bucket/quality.rrd"], layer_name="quality").wait()
-dataset.register([p.as_uri() for p in rrd_paths], layer_name="quality").wait()
+    dataset.segment(seg_id.as_py()).write_layer("quality", rrd_path).wait()
 # endregion: add_quality_property
 
 # region: verify

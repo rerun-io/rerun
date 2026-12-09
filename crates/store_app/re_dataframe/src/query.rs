@@ -302,6 +302,19 @@ impl ChunkBundle {
     }
 }
 
+/// The `Clear`s that apply to an entity: those logged on it, and the temporal recursive ones
+/// logged on its ancestors.
+#[derive(Default)]
+struct EntityClears {
+    /// The chunks of the temporal `Clear`s.
+    ///
+    /// The component data is stripped out: the tombstones are not exposed, only their effect.
+    temporal: Vec<Chunk>,
+
+    /// The latest static `Clear`, which applies at every index value.
+    static_row_id: Option<RowId>,
+}
+
 /// Mutable per-chunk iteration state for the streaming-join walk.
 ///
 /// `cursor` tracks the current row inside the corresponding [`ChunkBundle::chunk`].
@@ -378,6 +391,15 @@ struct QueryHandleState {
     ///
     /// `selected_contents`: [`QueryHandleState::selected_contents`]
     selected_static_values: Vec<Option<UnitChunkShared>>,
+
+    /// Whether a static `Clear` hides the column at every index value.
+    ///
+    /// That is the case when a static `Clear` applies to the column and no static value was
+    /// logged after it. Such a column has no chunks and no static value, and latest-at fill skips
+    /// it.
+    ///
+    /// This vector's entries correspond to those in [`QueryHandleState::view_contents`].
+    view_cleared: Vec<bool>,
 
     /// The actual index filter in use.
     ///
@@ -616,14 +638,18 @@ impl<E: StorageEngineLike> QueryHandle<E> {
         let (view_pov_chunks_idx, mut view_chunks) =
             Self::fetch_view_chunks(query, store, cache, range_query.as_ref(), &view_contents);
 
-        // 5. Collect all relevant clear chunks and update the view accordingly.
+        // 5. Collect all relevant clears and update the view accordingly.
         //
-        // We'll turn the clears into actual empty arrays of the expected component type.
+        // We'll turn the temporal clears into actual empty arrays of the expected component type.
+        // A static clear has no index value to put such an array at: it empties its column
+        // instead (5a).
+        let mut view_static_clears: Vec<Option<RowId>> = vec![None; view_chunks.len()];
         {
             re_tracing::profile_scope!("clear_chunks");
 
-            let clear_chunks =
-                Self::fetch_clear_chunks(query, store, cache, range_query.as_ref(), &view_contents);
+            let clears =
+                Self::fetch_clears(query, store, cache, range_query.as_ref(), &view_contents);
+            let clear_component = archetypes::Clear::descriptor_is_recursive().component;
             for (view_idx, chunks) in view_chunks.iter_mut().enumerate() {
                 let Some(ColumnDescriptor::Component(descr)) = view_contents.get(view_idx) else {
                     continue;
@@ -635,8 +661,13 @@ impl<E: StorageEngineLike> QueryHandle<E> {
                 // single big chunk, but that'd be a mistake: 1) it's costly to do so but more
                 // importantly 2) that would lead to likely very large chunk overlap, which is very bad
                 // for business.
-                if let Some(clear_chunks) = clear_chunks.get(&descr.entity_path) {
-                    chunks.extend(clear_chunks.iter().map(|chunk| {
+                if let Some(clears) = clears.get(&descr.entity_path) {
+                    // A `Clear` never clears its own column.
+                    if descr.component != clear_component {
+                        view_static_clears[view_idx] = clears.static_row_id;
+                    }
+
+                    chunks.extend(clears.temporal.iter().map(|chunk| {
                         let child_datatype = match &descr.store_datatype {
                             ArrowDataType::List(field) | ArrowDataType::LargeList(field) => {
                                 field.data_type().clone()
@@ -665,6 +696,38 @@ impl<E: StorageEngineLike> QueryHandle<E> {
                         ChunkBundle::new(chunk, filtered_index.as_ref())
                     }));
                 }
+            }
+        }
+
+        // 5a. A static clear hides its column at every index value, unless a static value was
+        // logged after it.
+        //
+        // Such a column has no values left, so it adds no rows either: its chunks are dropped
+        // before the index values are collected.
+        let view_cleared = std::iter::zip(&view_contents, &view_static_clears)
+            .map(|(descr, static_clear)| {
+                let (ColumnDescriptor::Component(descr), Some(clear_row_id)) =
+                    (descr, static_clear)
+                else {
+                    return false;
+                };
+
+                let results = cache.latest_at(
+                    ChunkTrackingMode::Report,
+                    &re_chunk::LatestAtQuery::new_static(),
+                    &descr.entity_path,
+                    [descr.component],
+                );
+
+                !results
+                    .components
+                    .into_values()
+                    .any(|unit| unit.row_id().is_some_and(|row_id| *clear_row_id < row_id))
+            })
+            .collect_vec();
+        for (chunks, cleared) in std::iter::zip(&mut view_chunks, &view_cleared) {
+            if *cleared {
+                chunks.clear();
             }
         }
 
@@ -734,8 +797,13 @@ impl<E: StorageEngineLike> QueryHandle<E> {
 
             selected_contents
                 .iter()
-                .map(|(_view_idx, descr)| match descr {
+                .map(|(view_idx, descr)| match descr {
                     ColumnDescriptor::RowId(_) | ColumnDescriptor::Time(_) => None,
+                    ColumnDescriptor::Component(_)
+                        if view_cleared.get(*view_idx) == Some(&true) =>
+                    {
+                        None
+                    }
                     ColumnDescriptor::Component(descr) => {
                         descr.sanity_check();
 
@@ -762,6 +830,7 @@ impl<E: StorageEngineLike> QueryHandle<E> {
             view_contents: view_contents_schema,
             selected_contents,
             selected_static_values,
+            view_cleared,
             filtered_index,
             arrow_schema,
             view_chunks,
@@ -881,17 +950,17 @@ impl<E: StorageEngineLike> QueryHandle<E> {
         (view_pov_chunks_idx, view_chunks)
     }
 
-    /// Returns all potentially relevant clear [`Chunk`]s for each unique entity path in the view contents.
+    /// Returns all potentially relevant clears for each unique entity path in the view contents.
     ///
-    /// These chunks take recursive clear semantics into account and are guaranteed to be properly densified.
-    /// The component data is stripped out, only the indices are left.
-    fn fetch_clear_chunks(
+    /// These take recursive clear semantics into account, and the chunks are guaranteed to be
+    /// properly densified.
+    fn fetch_clears(
         query: &QueryExpression,
         store: &ChunkStore,
         cache: &QueryCache,
         range_query: Option<&RangeQuery>,
         view_contents: &[ColumnDescriptor],
-    ) -> IntMap<EntityPath, Vec<Chunk>> {
+    ) -> IntMap<EntityPath, EntityClears> {
         re_tracing::profile_function!();
 
         /// Returns all the ancestors of an [`EntityPath`].
@@ -910,35 +979,16 @@ impl<E: StorageEngineLike> QueryHandle<E> {
             })
         }
 
-        /// Given a [`Chunk`] containing a [`ClearIsRecursive`] column, returns a filtered version
-        /// of that chunk where only rows with `ClearIsRecursive=true` are left.
-        ///
-        /// Returns `None` if the chunk either doesn't contain a `ClearIsRecursive` column or if
-        /// the end result is an empty chunk.
-        fn chunk_filter_recursive_only(chunk: &Chunk) -> Option<Chunk> {
+        /// The `RowId` of the latest `Clear` in a static chunk.
+        fn latest_static_clear(chunk: &Chunk) -> Option<RowId> {
             let list_array = chunk
                 .components()
                 .get_array(archetypes::Clear::descriptor_is_recursive().component)?;
 
-            let values = list_array
-                .values()
-                .downcast_array_ref::<ArrowBooleanArray>()?;
-
-            let indices = ArrowPrimitiveArray::from(
-                values
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(index, is_recursive)| {
-                        // can't fail - we're iterating over a 32-bit container
-                        #[expect(clippy::cast_possible_wrap)]
-                        (is_recursive == Some(true)).then_some(index as i32)
-                    })
-                    .collect_vec(),
-            );
-
-            let chunk = chunk.taken(&indices);
-
-            (!chunk.is_empty()).then_some(chunk)
+            std::iter::zip(0.., chunk.row_ids_slice())
+                .filter(|(row, _row_id)| list_array.is_valid(*row))
+                .map(|(_row, row_id)| *row_id)
+                .max()
         }
 
         let components = [archetypes::Clear::descriptor_is_recursive().component];
@@ -952,36 +1002,45 @@ impl<E: StorageEngineLike> QueryHandle<E> {
         entity_paths
             .iter()
             .filter_map(|entity_path| {
+                let mut clears = EntityClears::default();
+
                 // For the entity itself, any chunk that contains clear data is relevant, recursive or not.
                 // Just fetch everything we find.
-                let flat_chunks =
+                let own_chunks =
                     Self::fetch_chunks(query, store, cache, range_query, entity_path, components)
-                        .map(|chunks| chunks.into_iter().map(|cc| cc.chunk).collect_vec())
                         .unwrap_or_default();
+                for chunk in own_chunks.into_iter().map(|cc| cc.chunk) {
+                    if chunk.is_static() {
+                        clears.static_row_id =
+                            clears.static_row_id.max(latest_static_clear(&chunk));
+                    } else {
+                        clears.temporal.push(chunk.components_removed());
+                    }
+                }
 
-                let recursive_chunks =
-                    entity_path_ancestors(entity_path).flat_map(|ancestor_path| {
-                        Self::fetch_chunks(
-                            query,
-                            store,
-                            cache,
-                            range_query,
-                            &ancestor_path,
-                            components,
-                        )
-                        .into_iter() // option
-                        .flat_map(|chunks| chunks.into_iter().map(|cc| cc.chunk))
+                for ancestor_path in entity_path_ancestors(entity_path) {
+                    let ancestor_chunks = Self::fetch_chunks(
+                        query,
+                        store,
+                        cache,
+                        range_query,
+                        &ancestor_path,
+                        components,
+                    )
+                    .unwrap_or_default();
+                    for chunk in ancestor_chunks.into_iter().map(|cc| cc.chunk) {
                         // NOTE: Ancestors' chunks are only relevant for the rows where `ClearIsRecursive=true`.
-                        .filter_map(|chunk| chunk_filter_recursive_only(&chunk))
-                    });
+                        // A static `Clear` on an ancestor never applies.
+                        if !chunk.is_static()
+                            && let Some(chunk) = chunk_filter_recursive_only(&chunk)
+                        {
+                            clears.temporal.push(chunk.components_removed());
+                        }
+                    }
+                }
 
-                // The component data is irrelevant.
-                // We do not expose the actual tombstones to end-users, only their _effect_.
-                let chunks = std::iter::chain(flat_chunks, recursive_chunks)
-                    .map(|chunk| chunk.components_removed())
-                    .collect_vec();
-
-                (!chunks.is_empty()).then(|| (entity_path.clone(), chunks))
+                (!clears.temporal.is_empty() || clears.static_row_id.is_some())
+                    .then(|| (entity_path.clone(), clears))
             })
             .collect()
     }
@@ -1548,7 +1607,7 @@ impl<E: StorageEngineLike> QueryHandle<E> {
                 entry.map(StreamingJoinState::StreamingJoinState);
         }
 
-        // Static always wins, no matter what.
+        // A static value wins over every temporal one.
         for (selected_idx, static_state) in state.selected_static_values.iter().enumerate() {
             if let Some(unit) = static_state.clone() {
                 let Some(view_idx) = state
@@ -1574,10 +1633,12 @@ impl<E: StorageEngineLike> QueryHandle<E> {
 
             SparseFillStrategy::LatestAtGlobal => {
                 // Everything that yielded `null` for the current iteration.
-                let null_streaming_states = view_streaming_state
-                    .iter_mut()
-                    .enumerate()
-                    .filter(|(_view_idx, streaming_state)| streaming_state.is_none());
+                let null_streaming_states = view_streaming_state.iter_mut().enumerate().filter(
+                    |(view_idx, streaming_state)| {
+                        streaming_state.is_none()
+                            && state.view_cleared.get(*view_idx) != Some(&true)
+                    },
+                );
 
                 for (view_idx, streaming_state) in null_streaming_states {
                     let Some(ColumnDescriptor::Component(descr)) =
@@ -2547,6 +2608,51 @@ impl<E: StorageEngineLike> QueryHandle<E> {
     }
 }
 
+/// Given a [`Chunk`] containing a [`ClearIsRecursive`] column, returns a filtered version
+/// of that chunk where only rows with `ClearIsRecursive=true` are left.
+///
+/// A row counts as recursive when its first value is `true`; null rows and empty lists do not.
+///
+/// Returns `None` if the chunk either doesn't contain a `ClearIsRecursive` column or if
+/// the end result is an empty chunk.
+///
+/// [`ClearIsRecursive`]: re_types_core::components::ClearIsRecursive
+fn chunk_filter_recursive_only(chunk: &Chunk) -> Option<Chunk> {
+    let list_array = chunk
+        .components()
+        .get_array(archetypes::Clear::descriptor_is_recursive().component)?;
+
+    let values = list_array
+        .values()
+        .downcast_array_ref::<ArrowBooleanArray>()?;
+
+    // Offsets index into the full values buffer, which a sliced chunk keeps whole:
+    // positions in `values` are not row indices.
+    let indices = ArrowPrimitiveArray::from(
+        list_array
+            .offsets()
+            .iter()
+            .tuple_windows()
+            .enumerate()
+            .filter_map(|(row, (&start, &end))| {
+                let first = start as usize;
+                let is_recursive = list_array.is_valid(row)
+                    && start < end
+                    && values.is_valid(first)
+                    && values.value(first);
+
+                // can't fail - we're iterating over a 32-bit container
+                #[expect(clippy::cast_possible_wrap)]
+                is_recursive.then_some(row as i32)
+            })
+            .collect_vec(),
+    );
+
+    let chunk = chunk.taken(&indices);
+
+    (!chunk.is_empty()).then_some(chunk)
+}
+
 // ---
 
 #[cfg(test)]
@@ -3323,14 +3429,607 @@ mod tests {
             let dataframe = concat_batches(&schema, &batches)?;
             eprintln!("{}", format_record_batch(&dataframe.clone()));
 
-            // TODO(#7650): Those null values for `MyColor` on 10 and 20 look completely insane, but then again
-            // static clear semantics in general are pretty unhinged right now, especially when
-            // ranges are involved.
-
             assert_snapshot!(DisplayRB(dataframe));
         }
 
         Ok(())
+    }
+
+    fn multi_row_clear_chunk(entity_path: &EntityPath) -> anyhow::Result<(Chunk, [RowId; 3])> {
+        let clear_flat = components::ClearIsRecursive(false.into());
+        let clear_recursive = components::ClearIsRecursive(true.into());
+
+        let row_ids = [RowId::new(), RowId::new(), RowId::new()];
+        let mut builder = Chunk::builder(entity_path.clone());
+        for (row_id, is_recursive) in
+            std::iter::zip(row_ids, [&clear_flat, &clear_recursive, &clear_flat])
+        {
+            builder = builder.with_sparse_component_batches(
+                row_id,
+                TimePoint::STATIC,
+                [(
+                    archetypes::Clear::descriptor_is_recursive(),
+                    Some(is_recursive as _),
+                )],
+            );
+        }
+
+        Ok((builder.build()?, row_ids))
+    }
+
+    #[test]
+    fn filter_recursive_clears_of_a_sliced_chunk() -> anyhow::Result<()> {
+        let (chunk, row_ids) = multi_row_clear_chunk(&EntityPath::root())?;
+
+        let recursive_row_ids = |chunk: &Chunk| {
+            chunk_filter_recursive_only(chunk).map(|chunk| chunk.row_ids().collect_vec())
+        };
+
+        assert_eq!(recursive_row_ids(&chunk), Some(vec![row_ids[1]]));
+        assert_eq!(
+            recursive_row_ids(&chunk.row_sliced_shallow(Span { start: 1, len: 2 })),
+            Some(vec![row_ids[1]])
+        );
+        assert_eq!(
+            recursive_row_ids(&chunk.row_sliced_shallow(Span { start: 2, len: 1 })),
+            None
+        );
+
+        Ok(())
+    }
+
+    /// Only a row's first value decides, and null rows, empty lists and null values are not recursive.
+    #[test]
+    fn filter_recursive_clears_of_irregular_rows() -> anyhow::Result<()> {
+        let descriptor = archetypes::Clear::descriptor_is_recursive();
+        let rows: [Option<Vec<Option<bool>>>; 7] = [
+            Some(vec![Some(false), Some(true)]),
+            Some(vec![Some(true)]),
+            None,
+            Some(vec![]),
+            Some(vec![None]),
+            Some(vec![Some(true), Some(false)]),
+            Some(vec![None, Some(true)]),
+        ];
+
+        let row_ids = rows.each_ref().map(|_| RowId::new());
+        let mut builder = Chunk::builder(EntityPath::root());
+        for (row_id, row) in std::iter::zip(row_ids, rows) {
+            let values = row.map(|values| Arc::new(ArrowBooleanArray::from(values)) as _);
+            builder =
+                builder.with_sparse_row(row_id, TimePoint::STATIC, [(descriptor.clone(), values)]);
+        }
+        let chunk = builder.build()?;
+
+        let list_array = chunk
+            .components()
+            .get_array(descriptor.component)
+            .expect("the chunk has a Clear:is_recursive column");
+        assert!(list_array.is_null(2), "row 2 should be a null row");
+        assert!(
+            list_array.is_valid(3) && list_array.value_length(3) == 0,
+            "row 3 should be an empty list, not a null row"
+        );
+        assert!(
+            list_array.value_length(4) == 1 && list_array.value(4).is_null(0),
+            "row 4 should hold a single null value"
+        );
+
+        let recursive_row_ids = |chunk: &Chunk| {
+            chunk_filter_recursive_only(chunk).map(|chunk| chunk.row_ids().collect_vec())
+        };
+
+        assert_eq!(
+            recursive_row_ids(&chunk),
+            Some(vec![row_ids[1], row_ids[5]])
+        );
+        assert_eq!(
+            recursive_row_ids(&chunk.row_sliced_shallow(Span { start: 0, len: 1 })),
+            None
+        );
+        assert_eq!(
+            recursive_row_ids(&chunk.row_sliced_shallow(Span { start: 1, len: 2 })),
+            Some(vec![row_ids[1]])
+        );
+        assert_eq!(
+            recursive_row_ids(&chunk.row_sliced_shallow(Span { start: 2, len: 3 })),
+            None
+        );
+        assert_eq!(
+            recursive_row_ids(&chunk.row_sliced_shallow(Span { start: 3, len: 4 })),
+            Some(vec![row_ids[5]])
+        );
+
+        Ok(())
+    }
+
+    #[test]
+    fn multi_row_static_clear_on_an_ancestor() -> anyhow::Result<()> {
+        re_log::setup_logging();
+
+        let mut store = ChunkStore::new(
+            re_log_types::StoreId::random(re_log_types::StoreKind::Recording, "test_app"),
+            ChunkStoreConfig::COMPACTION_DISABLED,
+        );
+
+        let entity_path = EntityPath::from("/a/b");
+        let frame2 = TimeInt::new_temporal(2);
+        let points = MyPoint::from_iter(0..1);
+        let points_chunk = Chunk::builder(entity_path.clone())
+            .with_component_batches(
+                RowId::new(),
+                [build_frame_nr(frame2)],
+                [(MyPoints::descriptor_points(), &points as _)],
+            )
+            .build()?;
+        store.insert_chunk(&Arc::new(points_chunk))?;
+
+        // The store keeps only the latest static row, which is flat, so `/a/b` stays visible.
+        let (clear_chunk, _) = multi_row_clear_chunk(&EntityPath::root())?;
+        store.insert_chunk(&Arc::new(clear_chunk))?;
+
+        let store = ChunkStoreHandle::new(store);
+        eprintln!("{store}");
+        let query_cache = QueryCache::new_handle(store.clone());
+        let query_engine = QueryEngine::new(store.clone(), query_cache.clone());
+
+        let query = QueryExpression {
+            filtered_index: Some(TimelineName::from("frame_nr")),
+            view_contents: Some([(entity_path, None)].into_iter().collect()),
+            ..Default::default()
+        };
+        eprintln!("{query:#?}:");
+
+        let mut query_handle = query_engine.query(query);
+        let schema = query_handle.schema().clone();
+        let batches = query_handle.batch_iter().collect_vec();
+        let dataframe = concat_batches(&schema, &batches)?;
+        eprintln!("{}", format_record_batch(&dataframe.clone()));
+
+        assert_snapshot!(DisplayRB(dataframe));
+
+        Ok(())
+    }
+
+    /// Whether the query cache receives the store events of the chunks being written.
+    ///
+    /// Only a cache that receives store events knows which entities have a `Clear`.
+    #[derive(Clone, Copy, Debug)]
+    enum CacheSetup {
+        WithoutStoreEvents,
+        WithStoreEvents,
+    }
+
+    /// Runs `query` on a store that holds `chunks`.
+    fn query_dataframe(
+        cache_setup: CacheSetup,
+        chunks: impl IntoIterator<Item = Chunk>,
+        query: QueryExpression,
+    ) -> anyhow::Result<ArrowRecordBatch> {
+        let store = ChunkStoreHandle::new(ChunkStore::new(
+            re_log_types::StoreId::random(re_log_types::StoreKind::Recording, "test_app"),
+            ChunkStoreConfig::COMPACTION_DISABLED,
+        ));
+
+        let query_cache = QueryCache::new_handle(store.clone());
+        for chunk in chunks {
+            let events = store.write().insert_chunk(&Arc::new(chunk))?;
+            match cache_setup {
+                CacheSetup::WithoutStoreEvents => {}
+                CacheSetup::WithStoreEvents => {
+                    re_chunk_store::ChunkStoreSubscriber::on_events(
+                        &mut *query_cache.write(),
+                        &events,
+                    );
+                }
+            }
+        }
+        let query_engine = QueryEngine::new(store, query_cache);
+
+        // NOTE: `next_n_rows` is the only entry point that emits runs of rows in bulk.
+        let mut query_handle = query_engine.query(query);
+        let schema = query_handle.schema().clone();
+        let mut batches = Vec::new();
+        loop {
+            let rows = query_handle.next_n_rows(64, usize::MAX);
+            if rows.num_rows == 0 {
+                break;
+            }
+            batches.push(ArrowRecordBatch::try_new_with_options(
+                schema.clone(),
+                rows.columns,
+                &RecordBatchOptions::new().with_row_count(Some(rows.num_rows)),
+            )?);
+        }
+        Ok(concat_batches(&schema, &batches)?)
+    }
+
+    /// Asserts that `query`, over `frame_nr` on `chunks`, matches the snapshot `name`, whether
+    /// or not the query cache receives store events, and with or without latest-at fill.
+    fn assert_dataframe_snapshot(
+        name: &str,
+        chunks: &[Chunk],
+        query: &QueryExpression,
+    ) -> anyhow::Result<()> {
+        for cache_setup in [CacheSetup::WithoutStoreEvents, CacheSetup::WithStoreEvents] {
+            for sparse_fill_strategy in
+                [SparseFillStrategy::None, SparseFillStrategy::LatestAtGlobal]
+            {
+                let query = QueryExpression {
+                    filtered_index: Some(TimelineName::from("frame_nr")),
+                    sparse_fill_strategy,
+                    ..query.clone()
+                };
+                let dataframe = query_dataframe(cache_setup, chunks.iter().cloned(), query)?;
+                assert_snapshot!(name, DisplayRB(dataframe));
+            }
+        }
+
+        Ok(())
+    }
+
+    fn view_of(entity_paths: impl IntoIterator<Item = EntityPath>) -> QueryExpression {
+        QueryExpression {
+            view_contents: Some(
+                entity_paths
+                    .into_iter()
+                    .map(|entity_path| (entity_path, None))
+                    .collect(),
+            ),
+            ..Default::default()
+        }
+    }
+
+    /// One row per timepoint, each holding one point; no timepoints makes a static chunk.
+    fn points_chunk(entity_path: &EntityPath, timepoints: &[TimePoint]) -> anyhow::Result<Chunk> {
+        let point = [MyPoint::new(1.0, 1.0)];
+        let mut builder = Chunk::builder(entity_path.clone());
+        for timepoint in timepoints {
+            builder = builder.with_component_batches(
+                RowId::new(),
+                timepoint.clone(),
+                [(MyPoints::descriptor_points(), &point as _)],
+            );
+        }
+        Ok(builder.build()?)
+    }
+
+    fn frames(frames: &[i64]) -> Vec<TimePoint> {
+        frames
+            .iter()
+            .map(|&frame| TimePoint::from_iter([build_frame_nr(TimeInt::new_temporal(frame))]))
+            .collect()
+    }
+
+    fn static_clear_chunk(
+        entity_path: &EntityPath,
+        clear: &archetypes::Clear,
+    ) -> anyhow::Result<Chunk> {
+        Ok(Chunk::builder(entity_path.clone())
+            .with_archetype(RowId::new(), TimePoint::STATIC, clear)
+            .build()?)
+    }
+
+    fn temporal_clear_chunk(
+        entity_path: &EntityPath,
+        frame: i64,
+        clear: &archetypes::Clear,
+    ) -> anyhow::Result<Chunk> {
+        let timepoint = TimePoint::from_iter([build_frame_nr(TimeInt::new_temporal(frame))]);
+        Ok(Chunk::builder(entity_path.clone())
+            .with_archetype(RowId::new(), timepoint, clear)
+            .build()?)
+    }
+
+    /// A static flat clear hides all the temporal data of its own entity, rows included.
+    #[test]
+    fn static_flat_clear_hides_temporal_data() -> anyhow::Result<()> {
+        re_log::setup_logging();
+
+        let entity_path = EntityPath::from("/entity");
+
+        assert_dataframe_snapshot(
+            "static_flat_clear_hides_temporal_data",
+            &[
+                points_chunk(&entity_path, &frames(&[1, 2]))?,
+                static_clear_chunk(&entity_path, &archetypes::Clear::flat())?,
+            ],
+            &view_of([entity_path]),
+        )
+    }
+
+    /// A static recursive clear on an ancestor never hides the temporal data of a descendant.
+    /// It hides older static data of a descendant only when the query cache received the store
+    /// event of the clear.
+    #[test]
+    #[expect(deprecated)]
+    fn static_recursive_clear_on_an_ancestor() -> anyhow::Result<()> {
+        re_log::setup_logging();
+
+        let parent = EntityPath::from("/parent");
+        let temporal_child = EntityPath::from("/parent/temporal");
+        let static_child = EntityPath::from("/parent/static");
+
+        for cache_setup in [CacheSetup::WithoutStoreEvents, CacheSetup::WithStoreEvents] {
+            let dataframe = query_dataframe(
+                cache_setup,
+                [
+                    points_chunk(&temporal_child, &frames(&[1, 2]))?,
+                    points_chunk(&static_child, &[TimePoint::STATIC])?,
+                    static_clear_chunk(&parent, &archetypes::Clear::recursive())?,
+                ],
+                QueryExpression {
+                    filtered_index: Some(TimelineName::from("frame_nr")),
+                    ..view_of([temporal_child.clone(), static_child.clone()])
+                },
+            )?;
+
+            assert_snapshot!(
+                format!("static_recursive_clear_on_an_ancestor-{cache_setup:?}"),
+                DisplayRB(dataframe)
+            );
+        }
+
+        Ok(())
+    }
+
+    /// A static clear hides the static data logged before it, and not the static data logged
+    /// after it.
+    #[test]
+    fn static_clear_keeps_static_data_logged_after_it() -> anyhow::Result<()> {
+        re_log::setup_logging();
+
+        let before = EntityPath::from("/before");
+        let after = EntityPath::from("/after");
+        let temporal = EntityPath::from("/temporal");
+
+        assert_dataframe_snapshot(
+            "static_clear_keeps_static_data_logged_after_it",
+            &[
+                points_chunk(&temporal, &frames(&[1, 2]))?,
+                points_chunk(&before, &[TimePoint::STATIC])?,
+                static_clear_chunk(&before, &archetypes::Clear::flat())?,
+                static_clear_chunk(&after, &archetypes::Clear::flat())?,
+                points_chunk(&after, &[TimePoint::STATIC])?,
+            ],
+            &view_of([before, after, temporal]),
+        )
+    }
+
+    /// A static clear also applies to runs of rows long enough to be emitted in bulk.
+    #[test]
+    fn static_clear_hides_long_runs_of_rows() -> anyhow::Result<()> {
+        re_log::setup_logging();
+
+        let cleared = EntityPath::from("/cleared");
+        let other = EntityPath::from("/other");
+        let all_frames = frames(&[1, 2, 3, 4, 5, 6, 7, 8]);
+
+        assert_dataframe_snapshot(
+            "static_clear_hides_long_runs_of_rows",
+            &[
+                points_chunk(&cleared, &all_frames)?,
+                points_chunk(&other, &all_frames)?,
+                static_clear_chunk(&cleared, &archetypes::Clear::flat())?,
+            ],
+            &view_of([cleared, other]),
+        )
+    }
+
+    /// The rows that a static clear hides do not set the value of the other timelines, even
+    /// when the cleared column is not selected.
+    #[test]
+    fn static_clear_hides_the_other_timelines_of_its_rows() -> anyhow::Result<()> {
+        re_log::setup_logging();
+
+        let cleared = EntityPath::from("/cleared");
+        let other = EntityPath::from("/other");
+        let timepoints = |log_times: [i64; 2]| {
+            [(1, log_times[0]), (2, log_times[1])].map(|(frame, log_time)| {
+                TimePoint::from_iter([
+                    build_frame_nr(TimeInt::new_temporal(frame)),
+                    build_log_time(TimeInt::new_temporal(log_time).into()),
+                ])
+            })
+        };
+
+        let frame_nr =
+            ColumnSelector::Time(TimeColumnSelector::from(TimelineName::from("frame_nr")));
+        let log_time = ColumnSelector::Time(TimeColumnSelector::from(TimelineName::log_time()));
+        let points_of = |entity_path: &EntityPath| {
+            ColumnSelector::Component(ComponentColumnSelector {
+                entity_path: entity_path.clone(),
+                component: MyPoints::descriptor_points().component.to_string(),
+            })
+        };
+
+        let chunks = [
+            points_chunk(&cleared, &timepoints([100, 200]))?,
+            points_chunk(&other, &timepoints([10, 20]))?,
+            static_clear_chunk(&cleared, &archetypes::Clear::flat())?,
+        ];
+        let view = view_of([cleared.clone(), other.clone()]);
+
+        for (name, selection) in [
+            (
+                "cleared_column_not_selected",
+                vec![frame_nr.clone(), log_time.clone(), points_of(&other)],
+            ),
+            (
+                "cleared_column_selected",
+                vec![frame_nr, log_time, points_of(&other), points_of(&cleared)],
+            ),
+        ] {
+            assert_dataframe_snapshot(
+                &format!("static_clear_hides_the_other_timelines_of_its_rows-{name}"),
+                &chunks,
+                &QueryExpression {
+                    selection: Some(selection),
+                    ..view.clone()
+                },
+            )?;
+        }
+
+        Ok(())
+    }
+
+    /// A static clear does not clear its own tombstone column.
+    #[test]
+    fn static_clear_keeps_its_own_tombstone_column() -> anyhow::Result<()> {
+        re_log::setup_logging();
+
+        let entity_path = EntityPath::from("/entity");
+        let other = EntityPath::from("/other");
+
+        assert_dataframe_snapshot(
+            "static_clear_keeps_its_own_tombstone_column",
+            &[
+                points_chunk(&entity_path, &frames(&[1, 2]))?,
+                points_chunk(&other, &frames(&[2, 3]))?,
+                static_clear_chunk(&entity_path, &archetypes::Clear::flat())?,
+            ],
+            &QueryExpression {
+                include_tombstone_columns: true,
+                ..view_of([entity_path, other])
+            },
+        )
+    }
+
+    /// A static clear hides the temporal data on both sides of a temporal clear, and the
+    /// temporal clear adds no row.
+    #[test]
+    fn static_clear_hides_data_around_a_temporal_clear() -> anyhow::Result<()> {
+        re_log::setup_logging();
+
+        let entity_path = EntityPath::from("/entity");
+        let other = EntityPath::from("/other");
+
+        assert_dataframe_snapshot(
+            "static_clear_hides_data_around_a_temporal_clear",
+            &[
+                points_chunk(&entity_path, &frames(&[1, 3]))?,
+                temporal_clear_chunk(&entity_path, 2, &archetypes::Clear::flat())?,
+                points_chunk(&other, &frames(&[3, 4]))?,
+                static_clear_chunk(&entity_path, &archetypes::Clear::flat())?,
+            ],
+            &view_of([entity_path, other]),
+        )
+    }
+
+    /// A static clear hides a static value logged in the same row.
+    #[test]
+    fn static_clear_hides_a_static_value_of_its_own_row() -> anyhow::Result<()> {
+        re_log::setup_logging();
+
+        let cleared = EntityPath::from("/cleared");
+        let other = EntityPath::from("/other");
+
+        let point = [MyPoint::new(1.0, 1.0)];
+        let flat = [components::ClearIsRecursive(false.into())];
+        let value_and_clear = Chunk::builder(cleared.clone())
+            .with_component_batches(
+                RowId::new(),
+                TimePoint::STATIC,
+                [
+                    (MyPoints::descriptor_points(), &point as _),
+                    (archetypes::Clear::descriptor_is_recursive(), &flat as _),
+                ],
+            )
+            .build()?;
+
+        assert_dataframe_snapshot(
+            "static_clear_hides_a_static_value_of_its_own_row",
+            &[points_chunk(&other, &frames(&[1, 2]))?, value_and_clear],
+            &view_of([cleared, other]),
+        )
+    }
+
+    /// A query that keeps the rows where a cleared column is not null returns no rows.
+    #[test]
+    fn static_clear_leaves_no_rows_for_a_not_null_filter() -> anyhow::Result<()> {
+        re_log::setup_logging();
+
+        let cleared = EntityPath::from("/cleared");
+        let other = EntityPath::from("/other");
+
+        assert_dataframe_snapshot(
+            "static_clear_leaves_no_rows_for_a_not_null_filter",
+            &[
+                points_chunk(&cleared, &frames(&[1, 3]))?,
+                points_chunk(&other, &frames(&[1, 2]))?,
+                static_clear_chunk(&cleared, &archetypes::Clear::flat())?,
+            ],
+            &QueryExpression {
+                filtered_is_not_null: Some(ComponentColumnSelector {
+                    entity_path: cleared.clone(),
+                    component: MyPoints::descriptor_points().component.to_string(),
+                }),
+                ..view_of([cleared, other])
+            },
+        )
+    }
+
+    /// A static clear applies to a query without an index, which returns static data only.
+    #[test]
+    fn static_clear_applies_without_an_index() -> anyhow::Result<()> {
+        re_log::setup_logging();
+
+        let before = EntityPath::from("/before");
+        let after = EntityPath::from("/after");
+
+        for cache_setup in [CacheSetup::WithoutStoreEvents, CacheSetup::WithStoreEvents] {
+            let dataframe = query_dataframe(
+                cache_setup,
+                [
+                    points_chunk(&before, &[TimePoint::STATIC])?,
+                    static_clear_chunk(&before, &archetypes::Clear::flat())?,
+                    static_clear_chunk(&after, &archetypes::Clear::flat())?,
+                    points_chunk(&after, &[TimePoint::STATIC])?,
+                ],
+                view_of([before.clone(), after.clone()]),
+            )?;
+            assert_snapshot!(
+                "static_clear_applies_without_an_index",
+                DisplayRB(dataframe)
+            );
+        }
+
+        Ok(())
+    }
+
+    /// A static clear applies to the rows that the index range and the index values of a query
+    /// select.
+    #[test]
+    fn static_clear_applies_to_a_subset_of_the_index() -> anyhow::Result<()> {
+        re_log::setup_logging();
+
+        let cleared = EntityPath::from("/cleared");
+        let other = EntityPath::from("/other");
+        let all_frames = frames(&[1, 2, 3, 4]);
+
+        let chunks = [
+            points_chunk(&cleared, &all_frames)?,
+            points_chunk(&other, &all_frames)?,
+            static_clear_chunk(&cleared, &archetypes::Clear::flat())?,
+        ];
+        let view = view_of([cleared, other]);
+
+        assert_dataframe_snapshot(
+            "static_clear_applies_to_a_subset_of_the_index-index_range",
+            &chunks,
+            &QueryExpression {
+                filtered_index_range: Some(AbsoluteTimeRange::new(2, 3)),
+                ..view.clone()
+            },
+        )?;
+        assert_dataframe_snapshot(
+            "static_clear_applies_to_a_subset_of_the_index-index_values",
+            &chunks,
+            &QueryExpression {
+                using_index_values: Some([1, 3].into_iter().map(TimeInt::new_temporal).collect()),
+                ..view
+            },
+        )
     }
 
     #[test]
@@ -4885,31 +5584,6 @@ mod tests {
         let clear_flat = components::ClearIsRecursive(false.into());
         let clear_recursive = components::ClearIsRecursive(true.into());
 
-        let row_id1_1 = RowId::new();
-        let chunk1 = Chunk::builder(entity_path.clone())
-            .with_sparse_component_batches(
-                row_id1_1,
-                TimePoint::STATIC,
-                [(
-                    archetypes::Clear::descriptor_is_recursive(),
-                    Some(&clear_flat as _),
-                )],
-            )
-            .build()?;
-
-        let chunk1 = Arc::new(chunk1);
-        store.insert_chunk(&chunk1)?;
-
-        // NOTE: This tombstone will never have any visible effect.
-        //
-        // Tombstones still obey the same rules as other all other data, specifically: if a component
-        // has been statically logged for an entity, it shadows any temporal data for that same
-        // component on that same entity.
-        //
-        // In this specific case, `this/that` already has been logged a static clear, so further temporal
-        // clears will be ignored.
-        //
-        // It's pretty weird, but then again static clear semantics in general are very weird.
         let row_id2_1 = RowId::new();
         let chunk2 = Chunk::builder(entity_path.clone())
             .with_sparse_component_batches(

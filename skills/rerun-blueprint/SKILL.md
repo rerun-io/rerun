@@ -63,11 +63,11 @@ Then check a screenshot for framing and readability before reporting completion.
 
 ### Component defaults and overrides
 
-For view-wide styling, prefer [component defaults](https://rerun.io/docs/viewer/extend/mcp#component-defaults-for-a-whole-view).
+For view-wide styling, prefer [component defaults](https://rerun.io/docs/agents/mcp#component-defaults-for-a-whole-view).
 For example, send `{"/view/<view UUID>/defaults": {"Boxes3D": {"show_labels": false}}}` as the `json` string of a partial update to hide Boxes3D labels.
 Defaults apply across the view but do not supersede logged values or per-entity overrides.
 
-For selected entities or to supersede logged values, follow the [MCP component override example](https://rerun.io/docs/viewer/extend/mcp#component-overrides).
+For selected entities or to supersede logged values, follow the [MCP component override example](https://rerun.io/docs/agents/mcp#component-overrides).
 Verify the effective value in the entity's Visualizers section and the visual result, not just stored rows.
 
 ## Tables
@@ -98,9 +98,8 @@ dataset.register_table_blueprint(path.as_uri(), name="segments")
 
 `Column` takes the column's name as the table has it, such as
 `property:episode:uuid`, not its header. Registering makes it the default for
-everyone who opens the table, and the server must be able to read `path`.
-For an `.rbl` in an S3-compatible bucket outside AWS (Cloudflare R2, MinIO, …),
-also pass `object_store_config=` with the store's name on the Hub deployment.
+everyone who opens the table, and the server must be able to read the URI.
+For a local file, [stage it first](https://rerun.io/docs/manage/write-data#stage-a-file-before-registering-it).
 
 Row filters are SQL expressions, one per string, all of which must be true for a
 row: `rrb.TableBlueprint(filters=["\"task\" ILIKE '%pick%'", '"duration" > 10'])`.
@@ -151,9 +150,9 @@ The view id is any fresh UUID, used identically in the three `/view/…` paths:
 Use `"partial"` when the user has already changed the table: it changes only the fields you send, and keeps their column order and filters.
 Every name in `field_order` must be a column from `viewer_get_table_schema`.
 Check the write with `viewer_get_blueprint`, not a full-window screenshot.
-The [MCP docs](https://rerun.io/docs/viewer/extend/mcp#table-blueprints) have more examples.
+The [MCP docs](https://rerun.io/docs/agents/mcp#table-blueprints) have more examples.
 For the whole Python API, including cards and segment previews, see
-[Configure table layouts and segment previews](https://rerun.io/docs/viewer/browse-datasets/table-layout).
+[Configure table layouts and segment previews](https://rerun.io/docs/visualize/browse-datasets#configure-table-layouts-and-segment-previews).
 
 ## 1. Read the data
 
@@ -191,9 +190,14 @@ means the robot models can go in a `Spatial3DView`.
 | `Tensor`, `DepthImage` (heatmap)                                                      | `TensorView`                                        |
 | `GeoPoints`, `GeoLineStrings`                                                         | `MapView`                                           |
 | `GraphNodes`, `GraphEdges`                                                            | `GraphView`                                         |
-| tabular / catalog data                                                                | `DataframeView`                                     |
+| raw component values of a single entity at the time cursor                            | `RawDataView`                                       |
+| tabular / multi-entity / time-range inspection                                        | `DataframeView`                                     |
 
 Asset entities, such as `Asset3D` and URDF meshes, go in a `Spatial3DView`.
+
+`RawDataView` displays all components (including nested fields) of one entity at the time cursor by default, optionally filtered via `RawDataRows`.
+It cannot combine multiple entities — use `DataframeView` for a table across multiple entities or across a time range.
+Because `contents` defaults to `"$origin/**"`, scope a `RawDataView` to one entity (e.g. `contents="$origin"` in Python, or `"+ /entity"` in MCP) so it does not match descendants and warn.
 
 ## 3. Group entities into views
 
@@ -268,11 +272,10 @@ import time
 import rerun as rr
 import rerun.blueprint as rrb
 from rerun.chunk import RrdReader
-from rerun.experimental import ViewerClient
 
 store = RrdReader("segment.rrd").recordings()[0]  # the rrd's application id + recording id
 
-with ViewerClient.spawn(headless=True, port=9879) as viewer:
+with rr.Viewer.spawn(headless=True, port=9879) as viewer:
     rec = rr.RecordingStream(store.application_id, recording_id=store.recording_id)
     rec.connect_grpc(url=viewer.url)
     rec.log_file_from_path("segment.rrd")
@@ -297,8 +300,6 @@ To bake a finished blueprint in instead, pass `default_blueprint=` to `rr.init` 
 - A view back blank? The importer may not have finished (bump the settle) or the
   cursor sits before the data.
   Call `viewer_set_time_cursor` with `play_state: "PLAY_STATE_FOLLOWING"` to follow the latest data.
-- `rrb` views and `ViewerClient` (`rerun.experimental`) are unstable. Check
-  `help()` if a constructor argument is rejected.
 
 ## See also
 

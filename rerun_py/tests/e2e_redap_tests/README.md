@@ -10,13 +10,13 @@ This test suite exercises the full redap stack by using the Python SDK (primaril
 
 The `catalog_client` fixture is the foundation of this test suite. It yields a connected `CatalogClient` instance which all other fixtures and tests depend on.
 
-By default, the fixture creates a local OSS server for each test. However, it can be configured to connect to an external redap server using the `--redap-url` option, allowing the test suite to run against different redap implementations (e.g., Cloud deployments).
+By default, the fixture starts a Rerun DB Local instance for each test. However, it can be configured to connect to an external redap server using the `--redap-url` option, allowing the test suite to run against different redap implementations (e.g., Cloud deployments).
 
 ## Running tests
 
 Note: prefix commands with `pixi run uvpy -m` to run in the pixi/uv environment.
 
-Run against a local OSS server (default):
+Run against Rerun DB Local (default):
 ```bash
 pixi run uvpy -m pytest -c rerun_py/pyproject.toml rerun_py/tests/e2e_redap_tests
 ```
@@ -38,35 +38,39 @@ pytest -c rerun_py/pyproject.toml rerun_py/tests/e2e_redap_tests -m "not local_o
 
 Note: When using `--resource-prefix` with remote storage (s3://, gs://, etc.), local-only tests are automatically skipped.
 
+Storage-location tests expect one alias ending in each of `upload`, `scratch`, and `archive`.
+The first two must be writable and `archive` must be read-only; the server default is independent of these roles.
+Cloud CI passes `--storage-stack-id` to also check the stack-prefixed aliases and shared regional fixture stores.
+
 ## CI
 
-In Rerun's internal CI, this suite runs in several OSS↔Hub compatibility configurations:
+In Rerun's internal CI, this suite runs in several OSS ↔ Rerun DB compatibility configurations:
 
-| Job                        | Server                                  | SDK + tests            | Profile      | Status   |
-| -------------------------- | --------------------------------------- | ---------------------- | ------------ | -------- |
-| `e2e-tests`                | Current hub (Docker)                    | Current commit         | `dpf-docker` | Required |
-| `e2e-tests-oldest-hub`     | Oldest supported hub release (Docker)   | Current commit         | `dpf-docker` | Advisory |
-| `e2e-tests-released-client`| Current hub (Docker)                    | Latest hub release     | `dpf-docker` | Advisory |
-| `e2e-tests-cloud`          | Current hub (AWS stack)                 | Current commit         | `dpf-stack`  | Nightly, on demand   |
+| Job                         | Server                                     | SDK + tests             | Profile      | Status             |
+| --------------------------- | ------------------------------------------ | ----------------------- | ------------ | ------------------ |
+| `e2e-tests`                 | Current Rerun DB (Docker)                  | Current commit          | `dpf-docker` | Required           |
+| `e2e-tests-oldest-hub`      | Oldest supported Rerun DB release (Docker) | Current commit          | `dpf-docker` | Advisory           |
+| `e2e-tests-released-client` | Current Rerun DB (Docker)                  | Latest Rerun DB release | `dpf-docker` | Advisory           |
+| `e2e-tests-cloud`           | Current Rerun DB (AWS stack)               | Current commit          | `dpf-stack`  | Nightly, on demand |
 
-The oldest-supported hub version and per-leg test deselections are pinned in a compat file next to the hub sources (internal, `compat/e2e-compat.json`).
+The oldest supported Rerun DB version and per-leg test deselections are pinned in a compat file next to the Rerun DB sources (internal, `compat/e2e-compat.json`).
 
 Tests marked `@pytest.mark.local_only` are skipped in both CI profiles (they require writing local `.rrd` files).
 Tests marked `@pytest.mark.cloud_only` only run against cloud stacks (`dpf-stack`).
-Tests marked `@pytest.mark.hub_only` are skipped against the local OSS server (`local` profile).
+Tests marked `@pytest.mark.hosted_only` are skipped against Rerun DB Local (`local` profile).
 
 ## Version compatibility gating
 
-The `e2e-tests-oldest-hub` CI leg runs the *current* tests against an *old* hub server, so tests exercising newer server behavior must declare their requirements:
+The `e2e-tests-oldest-hub` CI leg runs the *current* tests against an *old* Rerun DB, so tests exercising newer server behavior must declare their requirements:
 
 - `@pytest.mark.requires_server_feature("some_feature")` — preferred.
   Skips unless the server advertises the feature in its `Version` RPC response (see the `features` module in `re_protos` for the canonical feature name constants).
   Old servers that predate feature advertising return an empty list and are skipped automatically.
-- `@pytest.mark.min_hub_version("0.16.0")` — for behavior changes without a feature flag.
-  Only enforced when the target is a hub (any profile except `local`), because the OSS server is versioned on the rerun scheme, not the hub scheme.
-  Pre-release suffixes are ignored when comparing, so an in-tree `0.16.0-alpha.1` hub satisfies `0.16.0`.
+- `@pytest.mark.min_rerun_db_version("0.16.0")` — for behavior changes without a feature flag.
+  Only enforced when the target is Rerun DB (any profile except `local`), because Rerun DB Local is versioned on the rerun scheme, not the Rerun DB scheme.
+  Pre-release suffixes are ignored when comparing, so an in-tree `0.16.0-alpha.1` Rerun DB satisfies `0.16.0`.
 
-**Convention:** when a test of brand-new server behavior fails on the oldest-hub leg, that red is the signal to add a one-line marker (or, for pure snapshot drift with no feature to gate on, an entry in `oldest_hub_deselects` in the compat file mentioned above).
+**Convention:** when a test of brand-new server behavior fails on the oldest Rerun DB leg, that red is the signal to add a one-line marker (or, for pure snapshot drift with no feature to gate on, an entry in `oldest_rerun_db_deselects` in the compat file mentioned above).
 The leg is advisory, so an unmarked new test blocks nobody while it's being triaged.
 
 ## Related test suites

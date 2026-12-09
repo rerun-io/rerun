@@ -1,7 +1,7 @@
 //! This example shows how to wrap the Rerun Viewer in your own GUI.
 
 use rerun::external::{
-    arrow, eframe, egui, re_build_info, re_chunk_store, re_crash_handler, re_entity_db,
+    arrow, eframe, egui, re_build_info, re_chunk_store, re_crash_handler, re_entity_db, re_format,
     re_grpc_server, re_log, re_log_types, re_memory, re_sdk_types, re_viewer, tokio,
 };
 
@@ -26,7 +26,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Listen for gRPC connections from Rerun's logging SDKs.
     // There are other ways of "feeding" the viewer though - all you need is a `re_log_channel::LogReceiver`.
     let (rx, _grpc_server_handle) = re_grpc_server::spawn_with_recv(
-        re_grpc_server::ServerListener::bind("0.0.0.0:9876".parse()?)?,
+        re_grpc_server::ServerListener::bind(
+            "0.0.0.0:9876".parse()?,
+            re_grpc_server::IfPortInUse::Fail,
+        )?,
         Default::default(),
         re_grpc_server::shutdown::never(),
     );
@@ -198,5 +201,5 @@ fn format_arrow(array: &dyn arrow::array::Array) -> String {
     }
 
     // Fallback:
-    format!("{num_bytes} bytes")
+    re_format::format_bytes(num_bytes as _)
 }

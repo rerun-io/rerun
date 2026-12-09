@@ -6,28 +6,10 @@ use std::time::{Duration, Instant};
 use re_chunk::Chunk;
 use re_log_channel::DataSourceMessage;
 use re_log_msg::LogMsg;
-use re_sdk::RecordingStreamBuilder;
+use re_sdk::grpc_server::{GrpcServerSink, GrpcServerSinkError};
+use re_sdk::{IfPortInUse, RecordingStreamBuilder};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
-
-fn unused_local_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0")
-        .expect("failed to bind an ephemeral port")
-        .local_addr()
-        .expect("failed to read the ephemeral port")
-        .port()
-}
-
-fn wait_for_server(addr: SocketAddr) {
-    let start_time = Instant::now();
-    while start_time.elapsed() < TIMEOUT {
-        if TcpStream::connect_timeout(&addr, Duration::from_millis(100)).is_ok() {
-            return;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    panic!("gRPC server did not start listening on {addr}");
-}
 
 fn wait_for_server_shutdown(addr: SocketAddr) {
     let start_time = Instant::now();
@@ -43,19 +25,21 @@ fn wait_for_server_shutdown(addr: SocketAddr) {
 #[test]
 fn grpc_server_sink_streams_recording_data_and_shuts_down() -> Result<(), Box<dyn std::error::Error>>
 {
-    let port = unused_local_port();
-    let addr = SocketAddr::from(([127, 0, 0, 1], port));
-    let sink = re_sdk::grpc_server::GrpcServerSink::new(
+    let sink = GrpcServerSink::new(
         "127.0.0.1",
-        port,
+        0,
+        IfPortInUse::Fail,
         re_sdk::ServerOptions::default(),
     )?;
     let uri = sink.uri();
+    assert_ne!(
+        uri.origin.port, 0,
+        "The URI must have the port the OS picked"
+    );
+    let addr = SocketAddr::from(([127, 0, 0, 1], uri.origin.port));
 
     let rec =
         RecordingStreamBuilder::new("rerun_example_grpc_server_sink_test").set_sinks((sink,))?;
-
-    wait_for_server(addr);
 
     rec.log(
         "test/points",
@@ -91,6 +75,51 @@ fn grpc_server_sink_streams_recording_data_and_shuts_down() -> Result<(), Box<dy
 
     drop(rec);
     wait_for_server_shutdown(addr);
+
+    Ok(())
+}
+
+#[test]
+fn grpc_server_sink_fails_when_port_is_taken() {
+    let taken = TcpListener::bind("127.0.0.1:0").expect("failed to bind an ephemeral port");
+    let port = taken.local_addr().expect("failed to read the port").port();
+
+    let result = GrpcServerSink::new(
+        "127.0.0.1",
+        port,
+        IfPortInUse::Fail,
+        re_sdk::ServerOptions::default(),
+    );
+
+    assert!(
+        matches!(
+            &result,
+            Err(GrpcServerSinkError::Listen { err, .. })
+                if err.kind() == std::io::ErrorKind::AddrInUse
+        ),
+        "Expected AddrInUse for port {port}, got {:?}",
+        result.err()
+    );
+}
+
+#[test]
+fn grpc_server_sink_uses_a_free_port_when_port_is_taken() -> Result<(), GrpcServerSinkError> {
+    let taken = TcpListener::bind("127.0.0.1:0").expect("failed to bind an ephemeral port");
+    let taken_port = taken.local_addr().expect("failed to read the port").port();
+
+    let sink = GrpcServerSink::new(
+        "127.0.0.1",
+        taken_port,
+        IfPortInUse::UseFreePort,
+        re_sdk::ServerOptions::default(),
+    )?;
+
+    let port = sink.uri().origin.port;
+    assert_ne!(
+        port, taken_port,
+        "The URI must have the port the server uses"
+    );
+    assert_ne!(port, 0, "The URI must have the port the OS picked");
 
     Ok(())
 }

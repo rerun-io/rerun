@@ -18,16 +18,16 @@ use re_sdk_types::blueprint::components::{
 use re_sdk_types::components::{Color, Range1D, Visible};
 use re_sdk_types::encodings::TimeRange;
 use re_sdk_types::{ComponentBatch as _, ComponentIdentifier, View as _, ViewClassIdentifier};
-use re_ui::{Help, IconText, MouseButtonText, UiExt as _, icons, list_item};
+use re_ui::{Help, MouseButtonText, ShortcutText, UiExt as _, list_item};
 use re_view::controls::{MOVE_TIME_CURSOR_BUTTON, SELECTION_RECT_ZOOM_BUTTON};
 use re_view::view_property_ui;
 use re_viewer_context::{
     BlueprintContext as _, ComponentMatch, DataResultInteractionAddress, DragAndDropFeedback,
     DragAndDropPayload, IdentifiedViewSystem as _, IndicatedEntities, PerVisualizerType,
     QueryRange, RecommendedMappings, RecommendedView, RecommendedVisualizers,
-    SingleRequiredComponentMatch, SystemExecutionOutput, ViewClass, ViewClassExt as _,
-    ViewClassRegistryError, ViewContext, ViewQuery, ViewSpawnHeuristics, ViewState,
-    ViewStateExt as _, ViewSystemExecutionError, ViewSystemIdentifier, ViewerContext,
+    SingleRequiredComponentMatch, SourceComponent, SystemExecutionOutput, ViewClass,
+    ViewClassExt as _, ViewClassRegistryError, ViewContext, ViewQuery, ViewSpawnHeuristics,
+    ViewState, ViewStateExt as _, ViewSystemExecutionError, ViewSystemIdentifier, ViewerContext,
     VisualizableReason, VisualizerComponentSource, default_view_entity_drop,
 };
 use re_viewport_blueprint::ViewProperty;
@@ -150,45 +150,41 @@ impl ViewClass for TimeSeriesView {
 
         Help::new("Time series view")
             .docs_link("https://rerun.io/docs/reference/types/views/time_series_view")
-            .control("Pan", (icons::LEFT_MOUSE_CLICK, "+", "drag"))
+            .control("Pan", "drag")
             .control(
                 "Horizontal pan",
-                IconText::from_modifiers_and(os, horizontal_scroll_modifier, icons::SCROLL),
+                ShortcutText::modifiers_and(os, horizontal_scroll_modifier, "scroll"),
             )
             .control(
                 "Zoom",
-                IconText::from_modifiers_and(os, zoom_modifier, icons::SCROLL),
+                ShortcutText::modifiers_and(os, zoom_modifier, "scroll"),
             )
             .control(
                 "Zoom X-axis",
-                IconText::from_modifiers_and(
+                ShortcutText::modifiers_and(
                     os,
                     zoom_modifier | horizontal_scroll_modifier,
-                    icons::SCROLL,
+                    "scroll",
                 ),
             )
             .control(
                 "Zoom Y-axis",
-                IconText::from_modifiers_and(
-                    os,
-                    zoom_modifier | vertical_scroll_modifier,
-                    icons::SCROLL,
-                ),
+                ShortcutText::modifiers_and(os, zoom_modifier | vertical_scroll_modifier, "scroll"),
             )
             .control(
                 "Zoom to selection",
-                (MouseButtonText(SELECTION_RECT_ZOOM_BUTTON), "+", "drag"),
+                MouseButtonText::drag(SELECTION_RECT_ZOOM_BUTTON),
             )
-            .control("Move time cursor", MouseButtonText(MOVE_TIME_CURSOR_BUTTON))
-            .control("Reset view", ("double", icons::LEFT_MOUSE_CLICK))
+            .control(
+                "Move time cursor",
+                MouseButtonText::click(MOVE_TIME_CURSOR_BUTTON),
+            )
+            .control("Reset view", "double-click")
             .control_separator()
-            .control("Hide/show series", (icons::LEFT_MOUSE_CLICK, "legend"))
+            .control("Hide/show series", "click legend")
             .control(
                 "Hide/show other series",
-                (
-                    IconText::from_modifiers_and(os, egui::Modifiers::ALT, icons::LEFT_MOUSE_CLICK),
-                    "legend",
-                ),
+                ShortcutText::modifiers_and(os, egui::Modifiers::ALT, "click legend"),
             )
     }
 
@@ -471,27 +467,24 @@ impl ViewClass for TimeSeriesView {
                             Scalars::descriptor_scalars().component
                         };
 
-                    let (component, selector) = instruction
+                    let entity_path = data_result.entity_path.clone();
+                    let info = match instruction
                         .component_mappings
                         .get(&value_component)
-                        .and_then(|mapping| match mapping {
-                            re_viewer_context::VisualizerComponentSource::SourceComponent {
-                                source_component,
+                        .and_then(re_viewer_context::VisualizerComponentSource::single_source)
+                    {
+                        Some(re_viewer_context::MappingSource::Component(
+                            re_viewer_context::SourceComponent {
+                                component,
                                 selector,
-                            } => Some((*source_component, selector.clone())),
-                            _ => None,
-                        })
-                        .unwrap_or((value_component, String::new()));
-
-                    series_names.insert(
-                        instruction_id,
-                        SeriesInfo::new(
-                            data_result.entity_path.clone(),
-                            component,
-                            &selector,
-                            value_component,
-                        ),
-                    );
+                            },
+                        )) => SeriesInfo::new(entity_path, *component, selector, value_component),
+                        Some(re_viewer_context::MappingSource::Column(
+                            re_viewer_context::SourceColumn { column, selector },
+                        )) => SeriesInfo::column(entity_path, column, selector),
+                        None => SeriesInfo::new(entity_path, value_component, "", value_component),
+                    };
+                    series_names.insert(instruction_id, info);
                 }
 
                 state
@@ -1022,10 +1015,11 @@ fn all_scalar_mappings_for(
                     Either::Right(field_accessors.iter().map(|(selector, _datatype)| {
                         RecommendedMappings::new(
                             target,
-                            VisualizerComponentSource::SourceComponent {
-                                source_component: *source_component,
+                            SourceComponent {
+                                component: *source_component,
                                 selector: selector.to_string(),
-                            },
+                            }
+                            .into(),
                         )
                     }))
                 }
@@ -1233,10 +1227,11 @@ fn all_scalar_mappings(
             .map(move |(_, _, _, source_component, _, selector)| {
                 (
                     target_component,
-                    VisualizerComponentSource::SourceComponent {
-                        source_component,
+                    SourceComponent {
+                        component: source_component,
                         selector,
-                    },
+                    }
+                    .into(),
                 )
             }),
     )
@@ -2253,10 +2248,11 @@ mod tests {
         let target = Scalars::descriptor_scalars().component;
         let heuristic = RecommendedMappings::new(
             target,
-            VisualizerComponentSource::SourceComponent {
-                source_component: "message".into(),
+            SourceComponent {
+                component: "message".into(),
                 selector: ".data".into(),
-            },
+            }
+            .into(),
         );
         let direct = RecommendedMappings::new(
             target,
@@ -2391,10 +2387,11 @@ mod tests {
                 |(source, selector)| {
                     RecommendedMappings::new(
                         target,
-                        VisualizerComponentSource::SourceComponent {
-                            source_component: source.into(),
+                        SourceComponent {
+                            component: source.into(),
                             selector: selector.into(),
-                        },
+                        }
+                        .into(),
                     )
                 },
             );

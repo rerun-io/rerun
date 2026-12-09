@@ -33,6 +33,7 @@ pub enum Operation {
     ListCommands,
     ListViewTypes,
     Open,
+    QueryViewLatestAt,
     RunCommand,
     SaveScreenshot,
     SetBlueprint,
@@ -75,7 +76,8 @@ impl Operation {
             | Self::GetTableSchema
             | Self::GetTransformGraph
             | Self::ListCommands
-            | Self::ListViewTypes => ToolEffect::ReadOnly,
+            | Self::ListViewTypes
+            | Self::QueryViewLatestAt => ToolEffect::ReadOnly,
 
             // Writing the image to a file may overwrite another one.
             Self::SaveScreenshot => match screenshot {
@@ -100,7 +102,7 @@ impl Operation {
     /// [`re_agent_tools::ToolDefinition::open_world`].
     pub fn may_be_open_world(self) -> bool {
         match self {
-            // The schema operations read from a catalog server, `open` loads data from any URL,
+            // The schema operations read from a Rerun DB server, `open` loads data from any URL,
             // `run_command` runs any UI command, and `submit_feedback` sends text to Rerun.
             Self::GetDatasetAssetsSchema
             | Self::GetDatasetSchema
@@ -123,6 +125,7 @@ impl Operation {
             | Self::HighlightRect
             | Self::ListCommands
             | Self::ListViewTypes
+            | Self::QueryViewLatestAt
             | Self::SaveScreenshot
             | Self::SetBlueprint
             | Self::SetLocation

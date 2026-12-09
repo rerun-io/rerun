@@ -41,7 +41,7 @@ pub use self::connection_client::{
 pub use self::connection_handle::ConnectionHandle;
 pub use self::connection_registry::{
     ClientCredentialsError, ConnectionRegistry, ConnectionRegistryHandle, CredentialSource,
-    Credentials, SourcedCredentials,
+    Credentials, LEGACY_TOKEN_ENV_VAR, SourcedCredentials, TOKEN_ENV_VAR,
 };
 pub use self::dataset_revisions::{DatasetRevisions, dataset_revisions};
 pub use self::grpc::{
@@ -102,7 +102,7 @@ pub const MAX_DECODING_MESSAGE_SIZE: usize = u32::MAX as usize;
 /// without truncating legitimate large fetches.
 pub const FETCH_CHUNKS_DEADLINE: std::time::Duration = std::time::Duration::from_mins(5);
 
-/// Responses from the catalog server can optionally include this header to communicate back the trace id of the request.
+/// Responses from the Rerun DB server can optionally include this header to communicate back the trace id of the request.
 const GRPC_RESPONSE_TRACEID_HEADER: &str = "x-request-trace-id";
 
 /// Extract the server's trace-id from gRPC response metadata, if present.

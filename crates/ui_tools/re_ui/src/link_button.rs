@@ -10,7 +10,6 @@ pub struct LinkButton {
     url: String,
     atoms: egui::Atoms<'static>,
     wrap_mode: egui::TextWrapMode,
-    tint_icons: bool,
 }
 
 impl LinkButton {
@@ -20,7 +19,6 @@ impl LinkButton {
             url: url.into(),
             atoms: atoms.into_atoms(),
             wrap_mode: egui::TextWrapMode::Extend,
-            tint_icons: true,
         }
     }
 
@@ -28,13 +26,6 @@ impl LinkButton {
     #[inline]
     pub fn wrap_mode(mut self, wrap_mode: egui::TextWrapMode) -> Self {
         self.wrap_mode = wrap_mode;
-        self
-    }
-
-    /// Should the icons be tinted to the text color?
-    #[inline]
-    pub fn tint_icons(mut self, tint: bool) -> Self {
-        self.tint_icons = tint;
         self
     }
 
@@ -51,7 +42,6 @@ impl LinkButton {
             url,
             mut atoms,
             wrap_mode,
-            tint_icons,
         } = self;
 
         let icon_size = ui.tokens().small_icon_size;
@@ -66,7 +56,7 @@ impl LinkButton {
                     .wrap_mode(wrap_mode)
                     .ghost()
                     .size_tiny()
-                    .image_tint_follows_text_color(tint_icons)
+                    .image_tint_follows_text_color(true)
             },
             Size::Tiny,
         );

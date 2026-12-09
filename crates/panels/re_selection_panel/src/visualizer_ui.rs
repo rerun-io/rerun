@@ -20,9 +20,10 @@ use re_view::{
     visualizers_for_entity,
 };
 use re_viewer_context::{
-    ComponentMatch, DataResult, RecommendedMappings, TryShowEditUiResult, UiLayout, ViewContext,
-    ViewSystemIdentifier, VisualizableReason, VisualizerCollection, VisualizerComponentMappings,
-    VisualizerComponentSource, VisualizerInstruction, VisualizerSystem, VisualizerViewReport,
+    ComponentMatch, DataResult, MappingSource, RecommendedMappings, SourceComponent,
+    TryShowEditUiResult, UiLayout, ViewContext, ViewSystemIdentifier, VisualizableReason,
+    VisualizerCollection, VisualizerComponentMappings, VisualizerComponentSource,
+    VisualizerInstruction, VisualizerSystem, VisualizerViewReport,
 };
 use re_viewport_blueprint::ViewBlueprint;
 
@@ -261,12 +262,15 @@ fn visualizer_components(
             }
         };
 
-        let (source, maybe_unit_chunk) = query_result
-            .get_unit_chunk_with_source(target_component, true)
-            .unwrap_or_else(|| {
+        let default_source;
+        let (source, maybe_unit_chunk) =
+            if let Some(found) = query_result.get_unit_chunk_with_source(target_component, true) {
+                found
+            } else {
                 warn_for_missing_mapping(target_component);
-                (&VisualizerComponentSource::Default, Ok(None))
-            });
+                default_source = VisualizerComponentSource::Default;
+                (&default_source, Ok(None))
+            };
 
         let (current_value_row_id, raw_current_value_array) =
             if let Ok(Some(unit_chunk)) = &maybe_unit_chunk {
@@ -307,8 +311,12 @@ fn visualizer_components(
                 return;
             };
 
+            // A value of several sources is shown without edit UI.
+            // Editing it would replace the combined mapping with a custom value.
+            let has_several_sources = source.source_count() > 1;
             let multiline = false;
             if is_ui_editable
+                && !has_several_sources
                 && let TryShowEditUiResult::Shown { edited_value } =
                     ctx.viewer_ctx.component_ui_registry().try_show_edit_ui(
                         &ctx.viewer_ctx.blueprint_store_view_ctx(),
@@ -658,14 +666,21 @@ fn pick_best_mappings(
             // not from `GaussianSplats3D:scales` (`Scale3D`), despite both sharing the
             // `rerun.encodings.Vec3D` encoding.
             let has_physical_only_source = visualizable_reason.is_some_and(|reason| {
-                recommended_mappings.mappings().values().any(|source| {
-                    matches!(
-                        source,
-                        VisualizerComponentSource::SourceComponent {
-                            source_component, ..
-                        } if reason.physical_datatype_only_match(*source_component)
-                    )
-                })
+                recommended_mappings
+                    .mappings()
+                    .values()
+                    .flat_map(|source| match source {
+                        VisualizerComponentSource::Sources(sources) => sources.as_slice(),
+                        VisualizerComponentSource::Override
+                        | VisualizerComponentSource::Default
+                        | VisualizerComponentSource::AnnotationContext => &[],
+                    })
+                    .any(|source| match source {
+                        MappingSource::Component(source) => {
+                            reason.physical_datatype_only_match(source.component)
+                        }
+                        MappingSource::Column(_) => false,
+                    })
             });
 
             (
@@ -700,10 +715,11 @@ fn component_mappings_for_required_components_from_visualizability(
                     Either::Right(field_accessors.iter().map(|(selector, _)| {
                         std::iter::once((
                             matches.target_component,
-                            VisualizerComponentSource::SourceComponent {
-                                source_component: *source_component,
+                            SourceComponent {
+                                component: *source_component,
                                 selector: selector.to_string(),
-                            },
+                            }
+                            .into(),
                         ))
                         .collect()
                     }))
@@ -738,9 +754,12 @@ fn component_mappings_for_required_components_from_visualizability(
                             field_accessors, ..
                         } if !field_accessors.is_empty() => field_accessors
                             .iter()
-                            .map(|(selector, _)| VisualizerComponentSource::SourceComponent {
-                                source_component: *source_component,
-                                selector: selector.to_string(),
+                            .map(|(selector, _)| {
+                                SourceComponent {
+                                    component: *source_component,
+                                    selector: selector.to_string(),
+                                }
+                                .into()
                             })
                             .collect(),
                         ComponentMatch::HeuristicMapping { .. } => Vec::new(),
@@ -909,17 +928,19 @@ mod tests {
         let mappings: VisualizerComponentMappings = [
             (
                 positions(),
-                VisualizerComponentSource::SourceComponent {
-                    source_component,
+                SourceComponent {
+                    component: source_component,
                     selector: ".positions".into(),
-                },
+                }
+                .into(),
             ),
             (
                 Points3D::descriptor_colors().component,
-                VisualizerComponentSource::SourceComponent {
-                    source_component,
+                SourceComponent {
+                    component: source_component,
                     selector: ".colors".into(),
-                },
+                }
+                .into(),
             ),
         ]
         .into_iter()

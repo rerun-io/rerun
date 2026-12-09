@@ -585,6 +585,8 @@ fn rr_recording_stream_new_impl(
         });
     }
 
+    THREAD_LIFE_TRACKER.try_with(|_v| {}).ok(); // Fails only if this thread is shutting down.
+
     let store_info = ptr::try_ptr_as_ref(store_info, "store_info")?;
 
     let CStoreInfo {
@@ -649,45 +651,34 @@ impl Drop for TrivialTypeWithDrop {
 }
 
 thread_local! {
-    /// It can happen that we end up inside of [`rr_recording_stream_free`] during a thread shutdown.
-    /// This happens either when:
-    /// * the application shuts down, causing the destructor of globally defined recordings to be invoked
-    ///   -> Not an issue, we likely already destroyed the recording list.
-    /// * the user stored their C++ recording in a thread local variable, and then shut down the thread.
-    ///   -> More problematic, since we can't access `RECORDING_STREAMS` now, meaning we leak the recording.
-    ///      (we can't access it because we use channels internally which in turn use thread-local storage)
-    /// In either case we have a problem, since destroying a recording bottoms out to some thread-local storage
-    /// access inside of channels, causing a crash!
+    /// Destroyed together with the other thread-locals of its thread, so if
+    /// `THREAD_LIFE_TRACKER.try_with` fails, the calling thread is tearing down its thread-locals.
     ///
-    /// So how do we figure out that our thread is shutting down?
-    /// As of writing `std::thread::current()` panics if there's nothing on `std::sys_common::thread_info::current_thread()`.
-    /// Unfortunately, `std::sys_common` is a private implementation detail!
-    /// So instead, we try accessing a thread local variable and see if that's still possible.
-    /// If not, then we assume that the thread is shutting down.
+    /// That is the case when a static C++ `RecordingStream` is destroyed on macOS, or on Linux
+    /// with glibc: `exit()` destroys the thread-locals of the main thread before it runs static
+    /// destructors.
     ///
-    /// Just any thread local variable will not do though!
-    /// We need something that is guaranteed to be dropped with the thread shutting down.
-    /// A simple integer value won't do that, `Box` works but seems wasteful, so we use a trivial type with a drop implementation.
+    /// It is not the case when a C++ `thread_local` `RecordingStream` is destroyed: thread-locals
+    /// are destroyed in reverse order of registration, and C++ registers the destructor only after
+    /// the constructor has accessed this.
+    ///
+    /// Thread-locals without a `Drop` impl are never destroyed, hence [`TrivialTypeWithDrop`].
+    /// A thread-local is only destroyed if it was accessed before, so [`rr_recording_stream_new`]
+    /// accesses it.
     pub static THREAD_LIFE_TRACKER: TrivialTypeWithDrop = const { TrivialTypeWithDrop };
 }
 
 #[expect(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn rr_recording_stream_free(id: CRecordingStream) {
-    if THREAD_LIFE_TRACKER.try_with(|_v| {}).is_ok() {
-        // Avoid lock contention during potentially blocking shutdown.
-        let stream = RECORDING_STREAMS.lock().remove(id);
-        if let Some(stream) = stream {
-            // Before we called `stream.disconnect()` here`, which unnecessarily replaced the current sink with a
-            // buffered sink that would be immediately dropped afterwards. Not only did this cause spam in the
-            // log outputs, it also lead to race conditions upon (log) application shutdown.
+    // Avoid lock contention during potentially blocking shutdown.
+    let stream = RECORDING_STREAMS.lock().remove(id);
+    if let Some(stream) = stream {
+        if THREAD_LIFE_TRACKER.try_with(|_v| {}).is_ok() {
             drop(stream);
+        } else {
+            stream.drop_during_thread_teardown();
         }
-    } else {
-        // ⚠️ Don't use `re_log` here since it goes through `tracing` which _also_ may have shut down thread locals at this point, causing a panic when accessing them.
-        let _err = re_error::try_eprintln!(
-            "rr_recording_stream_free called on a thread that is shutting down and can no longer access thread locals. We can't handle this and have to ignore this call."
-        );
     }
 }
 
@@ -695,7 +686,57 @@ pub extern "C" fn rr_recording_stream_free(id: CRecordingStream) {
 #[unsafe(no_mangle)]
 pub extern "C" fn rr_recording_stream_set_global(id: CRecordingStream, store_kind: CStoreKind) {
     let stream = RECORDING_STREAMS.lock().get(id);
+    if stream.is_some() {
+        register_disconnect_global_streams_at_exit();
+    }
     RecordingStream::set_global(store_kind.into(), stream);
+}
+
+#[expect(unsafe_code)]
+unsafe extern "C" {
+    /// Registers a function that `exit()` calls, including when `main` returns.
+    safe fn atexit(callback: extern "C" fn()) -> std::ffi::c_int;
+}
+
+/// Flushes the global streams when the process exits, like the Python SDK does.
+///
+/// They live in statics, which are never dropped.
+fn register_disconnect_global_streams_at_exit() {
+    static REGISTER: std::sync::Once = std::sync::Once::new();
+    REGISTER.call_once(|| {
+        if atexit(disconnect_global_streams) != 0 {
+            re_log::error!("Failed to register flushing of the global recording streams at exit");
+        }
+    });
+}
+
+extern "C" fn disconnect_global_streams() {
+    // On macOS, and on Linux with glibc, `exit()` destroys the thread-locals of this thread before
+    // it calls `atexit` handlers, and logging uses thread-locals.
+    let spawn_result = std::thread::Builder::new()
+        .name("rerun_disconnect_global_streams".to_owned())
+        .spawn(|| {
+            for store_kind in [StoreKind::Recording, StoreKind::Blueprint] {
+                if let Some(stream) = RecordingStream::global(store_kind) {
+                    // A forked child has no batcher or sink threads to wait for.
+                    if !stream.is_forked_child() {
+                        stream.disconnect();
+                    }
+                }
+            }
+        });
+    match spawn_result {
+        Ok(handle) => {
+            handle.join().ok(); // The panic hook has already reported any panic.
+        }
+        Err(err) => {
+            // `re_log` would use thread-locals.
+            re_error::try_eprintln!(
+                "Failed to spawn a thread to flush the global recording streams at exit. Data that has not been flushed yet is lost: {err}"
+            )
+            .ok(); // There is nowhere else to report a broken stderr.
+        }
+    }
 }
 
 #[expect(unsafe_code)]
@@ -838,6 +879,7 @@ fn rr_recording_stream_set_sinks_impl(
                     re_sdk::grpc_server::GrpcServerSink::new(
                         bind_ip,
                         grpc_server.port,
+                        re_sdk::IfPortInUse::Fail,
                         server_options,
                     )
                     .map_err(|err| {
@@ -1453,5 +1495,133 @@ pub unsafe extern "C" fn _rr_free_string(str: *mut c_char) {
     unsafe {
         // SAFETY: `_rr_free_string` should only be called on strings allocated by `_rr_escape_entity_path_part`.
         std::mem::drop(CString::from_raw(str));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+    use std::sync::Arc;
+
+    use parking_lot::Mutex;
+    use re_sdk::external::re_log_types::example_components::{MyPoint, MyPoints};
+    use re_sdk::log::{ChunkBatcherConfig, LogMsg};
+    use re_sdk::sink::CallbackSink;
+
+    use super::*;
+
+    /// Frees a recording stream after its thread destroyed `THREAD_LIFE_TRACKER`, like the
+    /// destructor of a static C++ `RecordingStream` does after `exit()`.
+    struct FreeOnDrop(Cell<Option<CRecordingStream>>);
+
+    impl Drop for FreeOnDrop {
+        fn drop(&mut self) {
+            if let Some(id) = self.0.take() {
+                rr_recording_stream_free(id);
+            }
+        }
+    }
+
+    thread_local! {
+        static FREE_ON_DROP: FreeOnDrop = const { FreeOnDrop(Cell::new(None)) };
+    }
+
+    #[test]
+    fn stream_freed_during_thread_teardown_is_flushed() {
+        let messages = Arc::new(Mutex::new(Vec::<LogMsg>::new()));
+        let stream = RecordingStreamBuilder::new("rerun_example_thread_teardown")
+            .batcher_config(ChunkBatcherConfig::NEVER)
+            .send_properties(false)
+            .buffered()
+            .unwrap();
+        stream.set_sink(Box::new(CallbackSink::new({
+            let messages = Arc::clone(&messages);
+            move |msgs| messages.lock().extend_from_slice(msgs)
+        })));
+        stream
+            .log("points", &MyPoints::new([MyPoint::new(1.0, 2.0)]))
+            .unwrap();
+        let id = RECORDING_STREAMS.lock().insert(stream);
+
+        std::thread::Builder::new()
+            .name("free_on_drop".to_owned())
+            .spawn(move || {
+                // Thread-locals are destroyed in reverse order of first access, so
+                // `THREAD_LIFE_TRACKER` is already gone when `FREE_ON_DROP` frees the stream.
+                FREE_ON_DROP.with(|free_on_drop| free_on_drop.0.set(Some(id)));
+                THREAD_LIFE_TRACKER.with(|_v| {});
+            })
+            .unwrap()
+            .join()
+            .unwrap();
+
+        if cfg!(target_os = "windows") {
+            return; // Leaks recording streams freed during thread teardown.
+        }
+
+        let num_chunks = messages
+            .lock()
+            .iter()
+            .filter(|msg| matches!(msg, LogMsg::ArrowMsg(..)))
+            .count();
+        assert_eq!(num_chunks, 1, "the logged chunk should have been flushed");
+    }
+
+    const FLUSHED_CHUNK_PREFIX: &str = "Flushed chunk of store kind: ";
+
+    #[test]
+    #[ignore = "Run in a child process by `global_streams_are_flushed_at_exit`"]
+    fn log_to_global_streams_then_exit() {
+        let recording = RecordingStreamBuilder::new("rerun_example_global_exit");
+        let blueprint = RecordingStreamBuilder::new("rerun_example_global_exit").blueprint();
+        for (store_kind, builder) in [
+            (CStoreKind::Recording, recording),
+            (CStoreKind::Blueprint, blueprint),
+        ] {
+            let stream = builder
+                .batcher_config(ChunkBatcherConfig::NEVER)
+                .send_properties(false)
+                .buffered()
+                .unwrap();
+            stream.set_sink(Box::new(CallbackSink::new(|msgs| {
+                for msg in msgs {
+                    if let LogMsg::ArrowMsg(store_id, _) = msg {
+                        println!("{FLUSHED_CHUNK_PREFIX}{}", store_id.kind());
+                    }
+                }
+            })));
+            stream
+                .log("points", &MyPoints::new([MyPoint::new(1.0, 2.0)]))
+                .unwrap();
+            let id = RECORDING_STREAMS.lock().insert(stream);
+            rr_recording_stream_set_global(id, store_kind);
+        }
+    }
+
+    #[test]
+    fn global_streams_are_flushed_at_exit() {
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "tests::log_to_global_streams_then_exit",
+                "--ignored",
+                "--nocapture",
+            ])
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{stdout}\n{stderr}");
+
+        let flushed_store_kinds: Vec<&str> = stdout
+            .lines()
+            .filter_map(|line| line.strip_prefix(FLUSHED_CHUNK_PREFIX))
+            .sorted()
+            .collect();
+        assert_eq!(
+            flushed_store_kinds,
+            ["Blueprint", "Recording"],
+            "{stdout}\n{stderr}"
+        );
     }
 }

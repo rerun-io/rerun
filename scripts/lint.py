@@ -66,9 +66,42 @@ deprecated_rerun_data_platform = re.compile(r"\bRerun\s+Data\s+Platform\b", re.I
 deprecated_data_platform = re.compile(r"\bData\s+Platform\b", re.IGNORECASE)
 deprecated_cloud_instance = re.compile(r"\byour\s+cloud\s+instances?\b", re.IGNORECASE)
 deprecated_dataplatform = re.compile(r"(?<![/\[,])dataplatform(?![/\],])", re.IGNORECASE)
-rerun_hub = re.compile(r"\bRerun\s+Hub\b", re.IGNORECASE)
+deprecated_rerun_hub = re.compile(r"\bRerun[\s-]+Hub\b", re.IGNORECASE)
+# The Hugging Face Hub and Docker Hub are still called "Hub".
+deprecated_bare_hub = re.compile(r"(?<!Face )(?<!HF )(?<!Docker )(?<![-_./:])\bHub\b")
+deprecated_oss_server = re.compile(
+    r"\b(?:OSS|open[\s-]+source)(?:\s+(?:Rerun|ReDaP|catalog))*\s+servers?\b", re.IGNORECASE
+)
+deprecated_catalog_server = re.compile(r"\bcatalog[\s-]+servers?\b", re.IGNORECASE)
+rerun_db = re.compile(r"\bRerun[\s-]*DB\b(?:[\s-]+local\b)?", re.IGNORECASE)
 recording_stream_app_id = re.compile(r'(RecordingStreamBuilder::new|\.init|RecordingStream)\(\s*"([^"]*)')
 script_setup_app_id = re.compile(r'(rr.script_setup)\(\s*args,\s*"(\w*)')
+# A number or `{placeholder}` followed by a decimal byte unit, like `16GB`, `1.5 MB` or `{size} kB`.
+# Rates (`GB/s`, `128 kb/s`) are exempt, since those conventionally use decimal units.
+decimal_byte_unit = re.compile(
+    r"""
+    (?: (?<![\w.]) \d+ (?:\.\d+)?   # a number that is not part of an identifier or version
+      | \}                          # or the end of a `{placeholder}`
+    )
+    \s? (KB|kB|kb|MB|mb|GB|gb|TB|tb) \b
+    (?! /s(?:ec)? \b )              # not a rate
+    """,
+    re.VERBOSE,
+)
+# A line that also has a binary unit is showing both styles, e.g. documenting that a parser accepts both.
+binary_byte_unit = re.compile(r"\d\s?[KMGT]iB\b")
+# Hand-rolled byte formatting in Rust: dividing by 1024², 1024³, …, or printing a `{placeholder}` with a binary unit.
+manual_byte_formatting = re.compile(
+    r"""
+      / \s* \(? \s* 1024 (?:\.0)? \s* \* \s* 1024                   # bytes / (1024 * 1024 * 1024)
+    | / \s* 1024 (?:\.0)? \s* / \s* 1024                            # bytes / 1024.0 / 1024.0
+    | / \s* \(? \s* 1024 (?:\.0)? (?:_?[fiu]\d+)? \s* \. \s* pow    # bytes / 1024_f64.powi(3)
+    | / \s* \(? \s* 1 (?:_?[iu]\d+)? \s* << \s* (?:20|30|40) \b     # bytes / (1 << 30)
+    | / \s* (?: 1_?048_?576 | 1_?073_?741_?824 ) \b                 # bytes / 1_073_741_824
+    | \{ [^{}]* \} \s? [KMGT]iB \b                                  # format!("{mib} MiB")
+    """,
+    re.VERBOSE,
+)
 
 # reStructuredText syntax that we don't want in Python docstrings.
 # Our Python API docs use MkDocs + mkdocstrings (not Sphinx), so rST isn't rendered.
@@ -228,6 +261,17 @@ def docs_page_frontmatter(content: str) -> dict[str, Any]:
 
 
 @cache
+def nav_label_sections() -> frozenset[str]:
+    """The top-level folders of `docs/content/` whose section page has `nav_label: true`."""
+    content_dir = Path(__file__).resolve().parent.parent / "docs" / "content"
+    return frozenset(
+        page.stem
+        for page in content_dir.glob("*.md")
+        if docs_page_frontmatter(page.read_text(encoding="utf-8")).get("nav_label") is True
+    )
+
+
+@cache
 def documented_frontmatter_keys() -> frozenset[str]:
     """The frontmatter keys listed in the first YAML block of the "Frontmatter" section of `docs/README.md`."""
     readme = (Path(__file__).resolve().parent.parent / "docs" / "README.md").read_text(encoding="utf-8")
@@ -269,7 +313,7 @@ def lint_docs_page(filepath: str, content: str) -> list[tuple[int, str]]:
         return []
     if "docs/content/changelog/changeset-" in filepath or "docs/content/reference/migration/" in filepath:
         return []  # History: it keeps the links and wording of its time.
-    if "docs/content/reference/types/" in filepath:
+    if "docs/content/reference/types/" in filepath and "/_view_guides/" not in filepath:
         return []  # Generated from the type definitions, whose docs also become the SDKs' docstrings.
 
     errors = []
@@ -277,6 +321,21 @@ def lint_docs_page(filepath: str, content: str) -> list[tuple[int, str]]:
     frontmatter = docs_page_frontmatter(content)
     if frontmatter.get("hidden") is True and "redirect" in frontmatter:
         errors.append((0, "A hidden redirect page: move the redirect to `docs/content/_redirects.yaml` instead"))
+    if frontmatter.get("nav_label") is True:
+        if "/" in filepath.split("docs/content/", 1)[1]:
+            errors.append((0, "Only a top-level page of `docs/content/` can be a `nav_label` section"))
+        if content[content.find("\n---", 4) + len("\n---") :].strip():
+            errors.append((
+                0,
+                "A `nav_label` page must have no body: the site sends its URL to its first page, so move the text there",
+            ))
+
+    section, *rest = filepath.split("docs/content/", 1)[1].split("/")
+    if len(rest) > 1 and section in nav_label_sections():
+        errors.append((
+            0,
+            f"Put this page directly in `docs/content/{section}/`: the sidebar shows only a section and its pages",
+        ))
 
     is_upcoming_changelog = "docs/content/changelog/upcoming/" in filepath
 
@@ -497,11 +556,12 @@ def lint_line(
             )
 
     # Deprecated brand names. Replacement is context-dependent:
-    #   - 'Rerun Hub'      → commercial managed offering
-    #   - 'catalog server' → generic OSS or managed
+    #   - 'Rerun DB'        - any server that implements the Rerun DB API
+    #   - 'hosted Rerun DB' - only the commercial managed offering
+    #   - 'Rerun DB Local'  - the open-source server (`rerun server`), part of the Rerun SDK
     #   - or rephrase to avoid naming the product
     # Matched case-insensitively so that lowercase variants (e.g. 'rerun cloud') are also caught.
-    deprecated_msg = "is a deprecated name. Use 'Rerun Hub' (commercial), 'catalog server' (generic), or rephrase."
+    deprecated_msg = "is a deprecated name. Use 'Rerun DB', 'hosted Rerun DB', 'Rerun DB Local', or rephrase."
     if deprecated_rerun_cloud.search(line):
         return f"'Rerun Cloud' {deprecated_msg}"
     if deprecated_rerun_base.search(line):
@@ -522,10 +582,20 @@ def lint_line(
     if is_in_oss_rerun_repo and deprecated_dataplatform.search(line):
         return f"'dataplatform' {deprecated_msg}"
 
-    # Enforce 'Rerun Hub' capitalization: flag any case variant that isn't exactly 'Rerun Hub'.
-    for m in rerun_hub.finditer(line):
-        if m.group(0) != "Rerun Hub":
-            return "'Rerun Hub' must be properly capitalized."
+    prose = url_pattern.sub("", line)
+    if deprecated_rerun_hub.search(prose):
+        return f"'Rerun Hub' {deprecated_msg}"
+    if deprecated_bare_hub.search(prose):
+        return "'Hub' is a deprecated name. Use 'Rerun DB', or 'Hugging Face Hub' for the model and dataset hub."
+    if m := deprecated_oss_server.search(prose):
+        return f"'{m.group(0)}' {deprecated_msg}"
+    if m := deprecated_catalog_server.search(prose):
+        return f"'{m.group(0)}' {deprecated_msg}"
+
+    for m in rerun_db.finditer(prose):
+        is_slug = m.group(0) in ("rerun-db", "rerun-db-local")
+        if not is_slug and m.group(0) not in ("Rerun DB", "Rerun DB Local"):
+            return f"Write 'Rerun DB' or 'Rerun DB Local', not '{m.group(0)}'."
 
     return None
 
@@ -571,16 +641,25 @@ def test_lint_line() -> None:
         'override-dependencies = ["rerun-sdk[dataplatform]"]',
         'extras = ["dataplatform,extra"]',
         # New approved names.
-        "Connect to Rerun Hub for hosted catalogs.",
-        "Spin up a catalog server locally.",
-        "We use the catalog server in production.",
+        "Connect to Rerun DB for hosted catalogs.",
+        "Run Rerun DB Local with `rerun server`.",
+        "See [Rerun DB](catalog/rerun-db.md) and [Rerun DB Local](catalog/rerun-db-local.md).",
+        "Download it from the Hugging Face Hub.",
+        "Download it from the HuggingFace Hub.",
+        "Pull the image from Docker Hub.",
+        "See https://example.com/Rerun-Hub-Notes for more.",
+        "Use `hub_rrd_manifest.rs` and `min_hub_version`.",
+        "The `OSS-server` label.",
+        "Connect to a Rerun DB server.",
+        "This only works on hosted Rerun DB.",
+        "Call `catalog_server_url()` first.",
         # Spaced em dash is the convention.
         "Use a spaced em dash (` — `) for parenthetical breaks.",
         "foo — bar — baz",
         # En dash is fine in numeric/character ranges (no spaces, or digit-flanked).
         "Range: 2020–2025",
         "pp. 10–15",
-        "100 KB–10 MB",
+        "100 KiB–10 MiB",
         "Chunks 100 – 200",  # digit on right side — allowed range with spaces
         "A–Z and a–z and 0–9",
         # Em dash as a UI placeholder literal in a string (not prose).
@@ -625,7 +704,7 @@ def test_lint_line() -> None:
         'rr.log("/", rr.TextLog("Logging things..."))',
         'logging.info("Detection finished...")',
         "I accidentally wrote the same same word twice",
-        # Deprecated brand names — must use 'Rerun Hub' or 'catalog server' instead.
+        # Deprecated brand names — must use 'Rerun DB' or 'Rerun DB Local' instead.
         # Matched case-insensitively, so lowercase variants must also error.
         "The dataplatform is powerful",
         "Using dataplatform for analytics",
@@ -642,11 +721,28 @@ def test_lint_line() -> None:
         "Rerun Base is the new commercial offering.",
         "rerun base is the new commercial offering.",
         "In practice you'll connect to your cloud instance.",
-        # Wrong 'Rerun Hub' capitalization.
-        "Connect to Rerun hub today.",
-        "Use rerun Hub for catalogs.",
-        "Use rerun hub for catalogs.",
-        "USE RERUN HUB FOR CATALOGS.",
+        "Connect to Rerun Hub today.",
+        "Connect to rerun hub today.",
+        "Connect to Rerun-Hub today.",
+        "Connect to your Hub instead.",
+        "Hub-only test",
+        "Start the OSS server.",
+        "Start an open-source server.",
+        "Start an open source catalog server.",
+        "Start the OSS Rerun server.",
+        "Start the OSS ReDaP server.",
+        "Both OSS servers agree.",
+        "Spin up a catalog server locally.",
+        "Both catalog servers agree.",
+        "A catalog-server-backed dataset.",
+        # Wrong 'Rerun DB' spelling.
+        "Connect to RerunDB today.",
+        "Connect to Rerun Db today.",
+        "Connect to Rerun-DB today.",
+        "Connect to Rerun  DB today.",
+        "Run Rerun DB-Local with `rerun server`.",
+        "Connect to rerun db today.",
+        "Run Rerun DB local with `rerun server`.",
         # Unspaced em dash (should be spaced).
         "the layout—are computed",
         "components—the viewer no longer",
@@ -731,6 +827,80 @@ def test_lint_line() -> None:
     for line in rst_should_pass_in_docstring:
         err = lint_line(line, None, "py", is_in_docstring=True)
         assert err is None, f'expected "{line}" to pass inside a Python docstring, but got: "{err}"'
+
+
+def lint_byte_units(line: str, file_extension: str = "rs") -> str | None:
+    if has_nolint(line):
+        return None
+    if file_extension == "rs" and manual_byte_formatting.search(line):
+        return "Use `re_format::format_bytes` instead of formatting byte sizes by hand. See DESIGN.md."
+    if binary_byte_unit.search(line):
+        return None
+    if m := decimal_byte_unit.search(line):
+        unit = m.group(1)
+        binary_unit = unit[0].upper() + "iB"
+        return (
+            f"Use binary units ('{binary_unit}', not '{unit}'), and `re_format::format_bytes` in Rust. See DESIGN.md."
+        )
+    return None
+
+
+def test_lint_byte_units() -> None:
+    should_pass = [
+        "16GiB",
+        "1.5 MiB",
+        "about 4 KiB",
+        "re_format::format_bytes(num_bytes as _)",
+        "1 Gbit/s and 12.3 Mbit/s",  # bitrates use decimal units
+        "128 kb/s",
+        "{gbps:.3f} GB/s",
+        "Both decimal (`kB`/`MB`/`GB`) and binary units are accepted",
+        "GB10_SOMETHING",
+        "MB_PER_SECOND",
+        "v2.1MB",  # not a number on its own
+        "componentTestsMemoryGB",
+        "Uses 16GB // NOLINT",
+        "Accepts a suffix (`64MB`, `1GiB`, `512KiB`)",
+        'tracing::info!("{NAME}={mib}");',
+        "let num_bytes = 4 * 1024 * 1024;",
+        "let kib = bytes / 1024;",
+        "let gib = 1 << 30;",
+        "let tib = 1024_u64.pow(4);",
+        "let mask = x / (1 << 3);",
+        "expected a bandwidth like '10MB' or '1GiB'",
+    ]
+    should_error = [
+        "Example: `16GB` or `50%`",
+        "about 1 MB",
+        "~3.3 GB",
+        "24 kB",
+        "512KB",
+        "100 mb",
+        "4 TB",
+        'format!("{}MB", size)',
+        'f"{size_mb:.1f} MB"',
+        "10 MB/segment",
+        "1 GB, or GiB",  # a binary unit without a number doesn't count
+        'format!("{:.1} MiB", bytes as f64 / (1024.0 * 1024.0))',
+        "bytes / (1024 * 1024)",
+        "bytes as f64 / 1024.0 / 1024.0",
+        "bytes / 1_048_576",
+        "bytes as f64 / (1024.0 * 1024.0 * 1024.0)",
+        "bytes as f64 / 1024.0 / 1024.0 / 1024.0",
+        "bytes as f64 / 1024_f64.powi(3)",
+        "bytes as f64 / 1024f64.powf(3.0)",
+        "bytes / 1024u64.pow(3)",
+        "bytes / (1 << 30)",
+        "bytes / (1_u64 << 20)",
+        "bytes / 1_073_741_824",
+        "bytes / 1073741824",
+        'tracing::info!("{NAME}={mib}MiB");',
+    ]
+    for line in should_pass:
+        err = lint_byte_units(line)
+        assert err is None, f'expected "{line}" to pass, but got error: "{err}"'
+    for line in should_error:
+        assert lint_byte_units(line) is not None, f'expected "{line}" to fail'
 
 
 # -----------------------------------------------------------------------------
@@ -826,8 +996,8 @@ allow_capitalized = [
     # Referring to the Rerun Viewer as just "the Viewer" is fine, but not all mentions of "viewer" are capitalized.
     "Arrow",
     # Referring to the Apache Arrow project as just "Arrow" is fine, but not all mentions of "arrow" are capitalized.
-    "Hub",
-    # Referring to Rerun Hub as just "Hub" is fine, but "hub" as a common noun isn't capitalized.
+    "Local",
+    # As in "Rerun DB Local".
 ]
 
 force_capitalized_as_lower = [word.lower() for word in force_capitalized]
@@ -893,10 +1063,12 @@ def test_lint_docs_page() -> None:
     # Absolute links to docs pages.
     assert num_errors("See [views](https://rerun.io/docs/viewer/views).\n") == 1
     assert num_errors("See [views](../viewer/views.md).\n") == 0
-    assert num_errors("```python\nprint('https://rerun.io/docs/viewer')\n```\n") == 0
-    assert num_errors("See https://rerun.io/docs/viewer.\n", filepath="README.md") == 0
-    assert num_errors("See https://rerun.io/docs/viewer.\n", filepath="docs/content/changelog/changeset-0-42.md") == 0
-    assert num_errors("See https://rerun.io/docs/viewer.\n", filepath="docs/content/changelog/upcoming/x.md") == 1
+    assert num_errors("```python\nprint('https://rerun.io/docs/visualize')\n```\n") == 0
+    assert num_errors("See https://rerun.io/docs/visualize.\n", filepath="README.md") == 0
+    assert (
+        num_errors("See https://rerun.io/docs/visualize.\n", filepath="docs/content/changelog/changeset-0-42.md") == 0
+    )
+    assert num_errors("See https://rerun.io/docs/visualize.\n", filepath="docs/content/changelog/upcoming/x.md") == 1
 
     # Links to the Python SDK source.
     url = "https://github.com/rerun-io/rerun/blob/main/rerun_py/rerun_sdk/rerun/urdf.py"
@@ -923,7 +1095,7 @@ def test_lint_docs_page() -> None:
     assert lint_docs_page("docs/content/a.md", "<!-- TODO(a) --> TODO(b)\n")[0][0] == 17
 
     # Readers never see HTML comments.
-    assert num_errors("<!-- See https://rerun.io/docs/viewer. -->\n") == 0
+    assert num_errors("<!-- See https://rerun.io/docs/visualize. -->\n") == 0
     assert num_errors("<!--\nSince Rerun 0.28, this works.\n-->\n") == 0
     assert num_errors("TODO(name): add docs link\n", filepath="docs/content/changelog/upcoming/x.md") == 0
     assert num_errors("```html\n<!-- start of embed\n```\nTODO(#1)\n") == 1
@@ -932,6 +1104,15 @@ def test_lint_docs_page() -> None:
     assert num_errors("---\ntitle: Old\nhidden: true\nredirect: viewer/new\n---\n") == 1
     assert num_errors("---\ntitle: Index\nredirect: getting-started\n---\n") == 0
     assert num_errors("---\ntitle: Page\nhidden: true\n---\n") == 0
+
+    # Section labels.
+    assert num_errors("---\ntitle: A\nnav_label: true\n---\n", filepath="docs/content/a.md") == 0
+    assert num_errors("---\ntitle: A\nnav_label: true\n---\n\nIntro.\n", filepath="docs/content/a.md") == 1
+    assert num_errors("---\ntitle: A\nnav_label: true\n---\n") == 1
+    assert num_errors("Text.\n", filepath="docs/content/log/page.md") == 0
+    assert num_errors("Text.\n", filepath="docs/content/log/sub/page.md") == 1
+    assert num_errors("```py\n```\n", filepath="docs/content/reference/types/views/a_view.md") == 0
+    assert num_errors("```py\n```\n", filepath="docs/content/reference/types/_view_guides/_a_view.md") == 1
 
 
 def test_lint_example_app_ids() -> None:
@@ -1284,6 +1465,8 @@ def lint_file(filepath: str, args: Any, content: str | None = None) -> int:
 
     is_in_docstring = False
     is_in_oss_rerun_repo = filepath.startswith(rerun_prefix)
+    # Changelogs quote history, which used decimal byte units.
+    is_changelog = "CHANGELOG" in filepath or "/changelog/" in filepath
 
     docstring_lines = set()
     prev_line = None
@@ -1300,6 +1483,8 @@ def lint_file(filepath: str, args: Any, content: str | None = None) -> int:
             if is_in_docstring:
                 docstring_lines.add(line_nr)
             error = lint_line(line, prev_line, source.ext, is_in_docstring, is_in_oss_rerun_repo)
+            if error is None and not is_changelog:
+                error = lint_byte_units(line, source.ext)
             prev_line = line
         if error is not None:
             num_errors += 1
@@ -1579,6 +1764,7 @@ def main() -> None:
     # Make sure we are bug free before we run:
     test_split_words()
     test_lint_line()
+    test_lint_byte_units()
     test_is_emoji()
     test_lint_docs_redirect_links()
     test_lint_docs_page()

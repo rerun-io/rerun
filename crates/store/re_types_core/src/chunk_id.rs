@@ -162,4 +162,4 @@ impl std::ops::DerefMut for ChunkId {
     }
 }
 
-crate::delegate_arrow_tuid!(ChunkId as "rerun.controls.ChunkId"); // Used in the catalog server
+crate::delegate_arrow_tuid!(ChunkId as "rerun.controls.ChunkId"); // Used in the Rerun DB server

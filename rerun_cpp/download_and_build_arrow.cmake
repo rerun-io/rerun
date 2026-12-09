@@ -110,11 +110,12 @@ function(download_and_build_arrow)
         # Keep Git from discovering the enclosing repository and skipping paths relative to the extracted Arrow source.
         PATCH_COMMAND ${CMAKE_COMMAND} -E env GIT_CEILING_DIRECTORIES=${ARROW_DOWNLOAD_PATH}/src git apply ${MIMALLOC_PATCH} ${MACOS_LIBTOOL_PATCH}
 
-        # LOG_X ON means that the output of the command will
-        # be logged to a file _instead_ of printed to the console.
+        # Log the output of each step to files instead of the console.
+        # If a step fails, print the end of its stdout and stderr logs.
         LOG_CONFIGURE ON
         LOG_BUILD ON
         LOG_INSTALL ON
+        LOG_OUTPUT_ON_FAILURE ON
         CMAKE_ARGS
         --preset ${ARROW_CMAKE_PRESET}
         -DARROW_BOOST_USE_SHARED=OFF

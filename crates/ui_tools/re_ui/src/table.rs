@@ -40,7 +40,7 @@ pub fn header_ui<R>(
         .round_ui();
 
     ui.painter()
-        .rect_filled(rect, 0.0, ui.tokens().table_header_bg_fill);
+        .rect_filled(rect, 0.0, ui.visuals().table.header_fill);
 
     let response = Frame::new()
         .inner_margin(ui.tokens().header_cell_margin(table_style))

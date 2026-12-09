@@ -76,6 +76,8 @@ mod text_log_format;
 mod text_log_rows;
 #[path = "time_axis.def.rs"]
 mod time_axis;
+#[path = "transform_graph_options.def.rs"]
+mod transform_graph_options;
 #[path = "view_blueprint.def.rs"]
 mod view_blueprint;
 #[path = "view_contents.def.rs"]
@@ -129,6 +131,7 @@ pub use self::text_log_columns::*;
 pub use self::text_log_format::*;
 pub use self::text_log_rows::*;
 pub use self::time_axis::*;
+pub use self::transform_graph_options::*;
 pub use self::view_blueprint::*;
 pub use self::view_contents::*;
 pub use self::viewport_blueprint::*;

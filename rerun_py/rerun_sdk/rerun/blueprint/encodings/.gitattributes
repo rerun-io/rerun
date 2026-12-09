@@ -4,6 +4,7 @@
 __init__.py linguist-generated=true
 column_type.py linguist-generated=true
 component_column_selector.py linguist-generated=true
+component_mapping_source.py linguist-generated=true
 component_source_kind.py linguist-generated=true
 filter_by_range.py linguist-generated=true
 filter_is_not_null.py linguist-generated=true

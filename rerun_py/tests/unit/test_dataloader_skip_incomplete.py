@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 import torch
-from rerun.experimental.dataloader import DataloaderMetrics
+from rerun.experimental.dataloader import DataLoaderMetrics
 from rerun.experimental.dataloader._iterable_dataset import _skip_incomplete
 
 if TYPE_CHECKING:
@@ -41,7 +41,7 @@ def test_drops_none_but_keeps_valid_empty_tensors() -> None:
 
 @pytest.mark.filterwarnings("ignore::RuntimeWarning")
 def test_records_one_skipped_sample_when_multiple_fields_are_missing() -> None:
-    metrics = DataloaderMetrics(max_workers=1)
+    metrics = DataLoaderMetrics(max_workers=1)
     try:
         incomplete: DecodedSample = {"image": None, "action": None}
         kept = list(

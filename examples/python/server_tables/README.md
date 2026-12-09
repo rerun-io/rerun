@@ -25,7 +25,7 @@ and status tables.
 
 ### Setup
 
-This example will launch the OSS server which will run on `localhost` with a random port.
+This example will launch Rerun DB Local which will run on `localhost` with a random port.
 
 The example will also create a temporary directory. It will not persist after this script has been executed,
 so you will need to restart your server if you want to run the example multiple times. If you prefer

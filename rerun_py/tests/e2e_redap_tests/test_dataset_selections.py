@@ -210,7 +210,7 @@ def test_dataset_selection_chained_filter_contents_intersect(readonly_test_datas
     assert entity_columns(pa.schema(not_undone.reader(index="time_1").schema())) == []
 
 
-@pytest.mark.min_hub_version("0.20.0")  # the schema of a segment selection needs `/GetSchemas`
+@pytest.mark.min_rerun_db_version("0.20.0")  # the schema of a segment selection needs `/GetSchemas`
 def test_dataset_selection_no_filter_contents(readonly_test_dataset: DatasetEntry, snapshot: SnapshotAssertion) -> None:
     """Test that not using filter_contents returns all data columns."""
 
@@ -226,7 +226,7 @@ def test_dataset_selection_no_filter_contents(readonly_test_dataset: DatasetEntr
     assert str(schema) == snapshot()
 
 
-@pytest.mark.min_hub_version("0.20.0")  # the schema of a segment selection needs `/GetSchemas`
+@pytest.mark.min_rerun_db_version("0.20.0")  # the schema of a segment selection needs `/GetSchemas`
 def test_dataset_selection_filter_segments_schema(entry_factory: EntryFactory, resource_prefix: str) -> None:
     """A segment-filtered schema has only the columns of the selected segments."""
 
@@ -616,7 +616,7 @@ def test_content_filter_exclude_matches_raw(readonly_test_dataset: DatasetEntry,
     assert builder == snapshot()
 
 
-@pytest.mark.min_hub_version("0.20.0")  # the schema of a segment selection needs `/GetSchemas`
+@pytest.mark.min_rerun_db_version("0.20.0")  # the schema of a segment selection needs `/GetSchemas`
 def test_content_filter_on_dataset_selection(readonly_test_dataset: DatasetEntry) -> None:
     """ContentFilter should work when called on a DatasetSelection (chained from filter_segments)."""
     all_segments = sorted(readonly_test_dataset.segment_ids())

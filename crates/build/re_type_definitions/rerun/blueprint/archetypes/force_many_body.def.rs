@@ -6,7 +6,6 @@
 /// If `strength` is smaller than 0, it pushes nodes apart, if it is larger than 0 it pulls them together.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct ForceManyBody {
     /// Whether the many body force is enabled.
     ///

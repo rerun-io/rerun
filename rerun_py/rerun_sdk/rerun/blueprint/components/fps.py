@@ -15,11 +15,7 @@ __all__ = ["Fps", "FpsBatch"]
 
 
 class Fps(encodings.Float64, ComponentMixin):
-    """
-    **Component**: Frames per second for a sequence timeline.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Component**: Frames per second for a sequence timeline."""
 
     _BATCH_TYPE = None
     # You can define your own __init__ function as a member of FpsExt in fps_ext.py

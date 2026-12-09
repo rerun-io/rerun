@@ -135,7 +135,7 @@ pub use self::attributes::{
 };
 pub use self::codegen::{
     CodeGenerator, CppCodeGenerator, DefinitionsCodeGenerator, DocsCodeGenerator,
-    PythonCodeGenerator, RustCodeGenerator, SnippetsRefCodeGenerator,
+    PythonCodeGenerator, RustCodeGenerator, SnippetsRefCodeGenerator, VIEW_GUIDES_DIR,
 };
 pub use self::data_type::AtomicDataType;
 pub use self::docs::Docs;
@@ -240,6 +240,9 @@ pub struct SourceLocations<'a> {
     pub snippets_dir: &'a str,
     pub python_output_dir: &'a str,
     pub cpp_output_dir: &'a str,
+
+    /// Hand-written guides that the docs codegen inlines into the generated view pages.
+    pub docs_view_guides_dir: &'a str,
 }
 
 /// Also triggers a re-build if anything that affects the hash changes.
@@ -262,6 +265,7 @@ pub fn compute_re_types_hash(locations: &SourceLocations<'_>) -> String {
     let cpp_extensions_hash = compute_dir_filtered_hash(locations.cpp_output_dir, |path| {
         path.to_str().unwrap().ends_with("_ext.cpp")
     });
+    let docs_view_guides_hash = compute_dir_hash(locations.docs_view_guides_dir, Some(&["md"]));
 
     let new_hash = compute_strings_hash(&[
         &re_types_builder_hash,
@@ -270,6 +274,7 @@ pub fn compute_re_types_hash(locations: &SourceLocations<'_>) -> String {
         &snippets_index_hash,
         &python_extensions_hash,
         &cpp_extensions_hash,
+        &docs_view_guides_hash,
     ]);
 
     re_log::debug!("re_types_builder_hash: {re_types_builder_hash:?}");

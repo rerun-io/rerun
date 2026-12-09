@@ -186,6 +186,30 @@ Mapping those struct fields into Rerun archetypes is now done with lenses on the
 
 Previously, the `SaveScreenshot` gRPC endpoint was part of the `MessageProxyService`.
 
+### The macOS wheel ships the CLI inside `Rerun.app`
+
+The macOS `rerun-sdk` wheel now wraps the Rerun CLI in an app bundle, so the Dock and the app menu show "Rerun".
+Inside the `rerun_cli` package, the binary moves from `rerun` to `Rerun.app/Contents/MacOS/Rerun`.
+Code that runs `rerun_cli/rerun` directly no longer finds it on macOS.
+The Linux and Windows wheels are unchanged.
+
+To run the CLI, use the `rerun` command or `python -m rerun_cli`.
+Both work on every platform and Rerun version.
+
+If you need the binary itself, for example to bundle it with your app, look for each layout in turn:
+
+```python
+from pathlib import Path
+
+import rerun_cli
+
+cli_dir = Path(rerun_cli.__file__).parent
+candidates = [cli_dir / "Rerun.app/Contents/MacOS/Rerun", cli_dir / "rerun", cli_dir / "rerun.exe"]
+rerun_binary = next(path for path in candidates if path.is_file())
+```
+
+See also [Bundle the Viewer with a Python app](../integrations/distribute-viewer.md#bundle-the-viewer-with-a-python-app).
+
 ---
 
 Looking for an older release? See the [migration guides for 0.33 and earlier](../reference/migration.md).

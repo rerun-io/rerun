@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import subprocess
 import tempfile
 import time
 from typing import TYPE_CHECKING
@@ -10,6 +11,7 @@ import pytest
 import rerun as rr
 from inline_snapshot import snapshot as inline_snapshot
 from rerun.catalog import OnDuplicateSegmentLayer, SegmentRegistrationResult
+from rerun.chunk import RrdReader
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Sequence
@@ -89,7 +91,7 @@ def _dataset_revision(dataset: DatasetEntry) -> int:
     """
     The newest revision of `dataset` this process has observed.
 
-    The reader caches the schema per revision, so a server that reports none (the OSS server) never populates the
+    The reader caches the schema per revision, so a server that reports none (Rerun DB Local) never populates the
     cache and would let every schema-cache test pass without exercising it.
     """
     revision: int | None = dataset._internal._dataset_revision()
@@ -414,7 +416,7 @@ def test_register_unregister_batch(
     assert str(df) == inline_snapshot("""\
 ┌───────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 │ METADATA:                                                                                                         │
-│ * version: 0.1.5                                                                                                  │
+│ * version: 0.1.6                                                                                                  │
 ├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
 │ ┌──────────────────────────────────────┬──────────────────────┬─────────────────────────────────────────────────┐ │
 │ │ rerun_segment_id                     ┆ log_tick             ┆ /points:Points2D:positions                      │ │
@@ -447,7 +449,7 @@ def test_register_unregister_batch(
     assert str(df) == inline_snapshot("""\
 ┌───────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
 │ METADATA:                                                                                                         │
-│ * version: 0.1.5                                                                                                  │
+│ * version: 0.1.6                                                                                                  │
 ├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
 │ ┌──────────────────────────────────────┬──────────────────────┬─────────────────────────────────────────────────┐ │
 │ │ rerun_segment_id                     ┆ log_tick             ┆ /points:Points2D:positions                      │ │
@@ -595,6 +597,234 @@ def test_register_segment_id_length_mismatch(
         ds.register(uris, segment_id=["segment_a", "segment_b"])
     with pytest.raises(TypeError, match="must be a list"):
         ds.register(uris, segment_id="segment_a")  # type: ignore[call-overload]
+
+
+MULTI_STORE_APP_ID = "rerun_example_multi_store"
+
+
+@pytest.fixture(scope="function")
+def multi_store_rrd_factory(tmp_path: Path) -> Callable[[Sequence[tuple[str, str]]], Path]:
+    """
+    Build an RRD that holds one recording per `(application_id, recording_id)`, plus one blueprint.
+
+    Recording number `i` logs the point `[i, i]`.
+    Each store is written to its own file, and `rerun rrd merge` combines the files into one RRD.
+    """
+
+    def create_rrd(recordings: Sequence[tuple[str, str]]) -> Path:
+        paths = []
+        for i, (application_id, recording_id) in enumerate(recordings):
+            path = tmp_path / f"store_{i}.rrd"
+            with rr.RecordingStream(application_id, recording_id=recording_id) as rec:
+                rec.save(path)
+                rec.log("points", rr.Points2D([[i, i]]))
+            paths.append(path)
+
+        blueprint_path = tmp_path / "blueprint.rbl"
+        rr.blueprint.Blueprint(rr.blueprint.Spatial2DView(origin="/points")).save(MULTI_STORE_APP_ID, blueprint_path)
+        paths.append(blueprint_path)
+
+        rrd_path = tmp_path / "multi_store.rrd"
+        subprocess.run(
+            ["rerun", "rrd", "merge", *(str(path) for path in paths), "-o", str(rrd_path)],
+            check=True,
+            capture_output=True,
+        )
+        return rrd_path
+
+    return create_rrd
+
+
+def _points_by_segment(ds: DatasetEntry) -> dict[str, list[list[float]]]:
+    """The points of each segment of a dataset whose segments each hold a single row of `/points`."""
+    column = "/points:Points2D:positions"
+    table = pa.Table.from_batches(ds.reader(index="log_time").select("rerun_segment_id", column).collect())
+    return dict(zip(table.column("rerun_segment_id").to_pylist(), table.column(column).to_pylist(), strict=True))
+
+
+@pytest.mark.min_rerun_db_version("0.21.0")  # `DataSource.store_id` shipped in Rerun DB 0.21
+def test_register_every_store_of_a_resource_file(entry_factory: EntryFactory, resource_prefix: str) -> None:
+    """
+    Naming each recording of a file by its application ID and recording ID registers all of them.
+
+    At most one of the two is the first recording of the file, so a server that ignores `store` fails this test.
+    """
+    uri = resource_prefix + "multi_store/multi_store.rrd"
+    application_id = "rerun_example_e2e_multi_store"
+
+    ds = entry_factory.create_dataset("test_store_resource")
+    result = ds.register(
+        [uri, uri],
+        store=[(application_id, "e2e_multi_store_a"), (application_id, "e2e_multi_store_b")],
+    ).wait()
+
+    assert sorted(result.segment_ids) == ["e2e_multi_store_a", "e2e_multi_store_b"]
+    assert _points_by_segment(ds) == {"e2e_multi_store_a": [[0.0, 0.0]], "e2e_multi_store_b": [[1.0, 1.0]]}
+
+
+@pytest.mark.min_rerun_db_version("0.21.0")  # `DataSource.store_id` shipped in Rerun DB 0.21
+def test_register_store_not_in_a_resource_file(entry_factory: EntryFactory, resource_prefix: str) -> None:
+    """
+    Naming a store that the file does not hold fails the registration, in either kind of dataset.
+
+    Rerun DB Local refuses the call, and Rerun DB fails the registration that the call starts.
+    """
+    uri = resource_prefix + "multi_store/multi_store.rrd"
+    application_id = "rerun_example_e2e_multi_store"
+
+    ds = entry_factory.create_dataset("test_store_resource_missing")
+    with pytest.raises(ValueError):
+        ds.register([uri], store=[(application_id, "no_such_recording")]).wait()
+    assert ds.segment_ids() == []
+
+    # The tuple names a blueprint store there, and the file holds no blueprint of that name.
+    blueprint_ds = ds.blueprint_dataset()
+    assert blueprint_ds is not None
+    with pytest.raises(ValueError):
+        blueprint_ds.register([uri], store=[(application_id, "e2e_multi_store_a")]).wait()
+
+
+@pytest.mark.local_only
+def test_register_with_store(
+    entry_factory: EntryFactory,
+    recording_factory: Callable[[Sequence[str]], list[str]],
+    multi_store_rrd_factory: Callable[[Sequence[tuple[str, str]]], Path],
+) -> None:
+    """`store` registers a recording other than the first one, and `None` keeps the first one."""
+    recording_ids = ["recording_a", "recording_b"]
+    rrd_path = multi_store_rrd_factory([(MULTI_STORE_APP_ID, recording_id) for recording_id in recording_ids])
+    uri = rrd_path.absolute().as_uri()
+
+    first_ds = entry_factory.create_dataset("test_store_first")
+    [first_id] = first_ds.register([uri]).wait().segment_ids
+    assert first_id in recording_ids
+
+    [other] = [recording for recording in RrdReader(rrd_path).recordings() if recording.recording_id != first_id]
+    [single_uri] = recording_factory(["single_recording"])
+
+    ds = entry_factory.create_dataset("test_store_other")
+    result = ds.register([uri, single_uri], store=[other, None]).wait()
+
+    assert sorted(result.segment_ids) == sorted([other.recording_id, "single_recording"])
+    point = float(recording_ids.index(other.recording_id))
+    assert _points_by_segment(ds)[other.recording_id] == [[point, point]]
+
+
+@pytest.mark.local_only
+@pytest.mark.parametrize("as_tuples", [False, True])
+def test_register_every_store_of_a_file(
+    entry_factory: EntryFactory,
+    multi_store_rrd_factory: Callable[[Sequence[tuple[str, str]]], Path],
+    as_tuples: bool,
+) -> None:
+    """Repeating a URI, once per recording, registers every recording of the file."""
+    recording_ids = ["recording_a", "recording_b", "recording_c"]
+    rrd_path = multi_store_rrd_factory([(MULTI_STORE_APP_ID, recording_id) for recording_id in recording_ids])
+    uri = rrd_path.absolute().as_uri()
+
+    recordings = RrdReader(rrd_path).recordings()
+    assert len(recordings) == 3
+
+    ds = entry_factory.create_dataset("test_store_every")
+    if as_tuples:
+        store = [(recording.application_id, recording.recording_id) for recording in recordings]
+        result = ds.register([uri] * 3, store=store).wait()
+    else:
+        result = ds.register([uri] * 3, store=recordings).wait()
+
+    assert sorted(result.segment_ids) == recording_ids
+    assert _points_by_segment(ds) == {
+        "recording_a": [[0.0, 0.0]],
+        "recording_b": [[1.0, 1.0]],
+        "recording_c": [[2.0, 2.0]],
+    }
+
+
+@pytest.mark.local_only
+def test_register_stores_sharing_a_recording_id(
+    entry_factory: EntryFactory,
+    multi_store_rrd_factory: Callable[[Sequence[tuple[str, str]]], Path],
+) -> None:
+    """Two recordings of a file that share a recording ID both register, under distinct segment IDs."""
+    app_ids = ["rerun_example_multi_store_a", "rerun_example_multi_store_b"]
+    rrd_path = multi_store_rrd_factory([(app_id, "shared") for app_id in app_ids])
+    uri = rrd_path.absolute().as_uri()
+    store = [(app_id, "shared") for app_id in app_ids]
+
+    ds = entry_factory.create_dataset("test_store_shared_id")
+
+    with pytest.raises(ValueError, match="duplicate segment layers in request"):
+        ds.register([uri, uri], store=store)
+
+    result = ds.register([uri, uri], store=store, segment_id=["from_a", "from_b"]).wait()
+
+    assert sorted(result.segment_ids) == ["from_a", "from_b"]
+    assert _points_by_segment(ds) == {"from_a": [[0.0, 0.0]], "from_b": [[1.0, 1.0]]}
+
+
+@pytest.mark.local_only
+def test_register_store_not_in_file(
+    entry_factory: EntryFactory,
+    multi_store_rrd_factory: Callable[[Sequence[tuple[str, str]]], Path],
+) -> None:
+    """Naming a store that the file does not hold, or a store of another kind than the dataset, is refused."""
+    rrd_path = multi_store_rrd_factory([(MULTI_STORE_APP_ID, "recording_a")])
+    uri = rrd_path.absolute().as_uri()
+    [blueprint] = RrdReader(rrd_path).blueprints()
+
+    ds = entry_factory.create_dataset("test_store_missing")
+
+    with pytest.raises(ValueError, match="not found in the RRD"):
+        ds.register([uri], store=[(MULTI_STORE_APP_ID, "no_such_recording")])
+    with pytest.raises(ValueError, match="not found in the RRD"):
+        ds.register([uri], store=[("rerun_example_no_such_app", "recording_a")])
+    with pytest.raises(ValueError, match="cannot register store"):
+        ds.register([uri], store=[blueprint])
+
+    assert ds.segment_ids() == []
+
+
+@pytest.mark.local_only
+def test_register_blueprint_store(
+    entry_factory: EntryFactory,
+    multi_store_rrd_factory: Callable[[Sequence[tuple[str, str]]], Path],
+) -> None:
+    """In a blueprint dataset, an `(application_id, recording_id)` tuple names a blueprint store."""
+    rrd_path = multi_store_rrd_factory([(MULTI_STORE_APP_ID, "recording_a")])
+    uri = rrd_path.absolute().as_uri()
+    [blueprint] = RrdReader(rrd_path).blueprints()
+
+    blueprint_ds = entry_factory.create_dataset("test_store_blueprint").blueprint_dataset()
+    assert blueprint_ds is not None
+
+    with pytest.raises(ValueError, match="not found in the RRD"):
+        blueprint_ds.register([uri], store=[(MULTI_STORE_APP_ID, "recording_a")])
+
+    result = blueprint_ds.register([uri], store=[(blueprint.application_id, blueprint.recording_id)]).wait()
+    assert result.segment_ids == [blueprint.recording_id]
+
+
+@pytest.mark.local_only
+def test_register_store_invalid_arguments(
+    entry_factory: EntryFactory,
+    multi_store_rrd_factory: Callable[[Sequence[tuple[str, str]]], Path],
+) -> None:
+    rrd_path = multi_store_rrd_factory([(MULTI_STORE_APP_ID, "recording_a"), (MULTI_STORE_APP_ID, "recording_b")])
+    uri = rrd_path.absolute().as_uri()
+    recordings = RrdReader(rrd_path).recordings()
+
+    ds = entry_factory.create_dataset("test_store_invalid")
+
+    with pytest.raises(ValueError, match="must be the same length"):
+        ds.register([uri], store=recordings)
+    with pytest.raises(TypeError, match="must be a list"):
+        ds.register([uri], store=recordings[0])  # type: ignore[call-overload]
+    with pytest.raises(TypeError, match="each item of `store`"):
+        ds.register([uri], store=["recording_a"])  # type: ignore[list-item]
+    with pytest.raises(TypeError, match="each item of `store`"):
+        ds.register([uri, uri], store=(MULTI_STORE_APP_ID, "recording_a"))  # type: ignore[arg-type]
+
+    assert ds.segment_ids() == []
 
 
 # TODO(RR-3177): we should fix our server implementations such that this test passes
@@ -897,7 +1127,7 @@ def test_registration_crossregion(catalog_client: CatalogClient) -> None:
 
 @pytest.mark.aws_only
 def test_registration_footerless(catalog_client: CatalogClient) -> None:
-    """Tests whether registration of footerless datasets fails as expected on Rerun Hub."""
+    """Tests whether registration of footerless datasets fails as expected on Rerun DB."""
 
     dataset_url = "s3://rerun-datasets-curated-446437544659-us-west-2-an/test-resources/dataset-footerless/"
     expected_msg = "try running `rerun rrd migrate`"

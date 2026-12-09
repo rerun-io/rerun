@@ -64,11 +64,10 @@ use ::std::borrow::Cow;
 /// ```
 /// <center>
 /// <picture>
-///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/pinhole_simple/9af9441a94bcd9fd54e1fea44fb0c59ff381a7f2/480w.png">
-///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/pinhole_simple/9af9441a94bcd9fd54e1fea44fb0c59ff381a7f2/768w.png">
-///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/pinhole_simple/9af9441a94bcd9fd54e1fea44fb0c59ff381a7f2/1024w.png">
-///   <source media="(max-width: 1200px)" srcset="https://static.rerun.io/pinhole_simple/9af9441a94bcd9fd54e1fea44fb0c59ff381a7f2/1200w.png">
-///   <img src="https://static.rerun.io/pinhole_simple/9af9441a94bcd9fd54e1fea44fb0c59ff381a7f2/full.png" width="640">
+///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/pinhole_simple/b2630b1cbf44d4d6a6f1fdb7363ed3ed5cbff09b/480w.png">
+///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/pinhole_simple/b2630b1cbf44d4d6a6f1fdb7363ed3ed5cbff09b/768w.png">
+///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/pinhole_simple/b2630b1cbf44d4d6a6f1fdb7363ed3ed5cbff09b/1024w.png">
+///   <img src="https://static.rerun.io/pinhole_simple/b2630b1cbf44d4d6a6f1fdb7363ed3ed5cbff09b/full.png" width="640">
 /// </picture>
 /// </center>
 ///
@@ -105,11 +104,10 @@ use ::std::borrow::Cow;
 /// ```
 /// <center>
 /// <picture>
-///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/pinhole_perspective/317e2de6d212b238dcdad5b67037e9e2a2afafa0/480w.png">
-///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/pinhole_perspective/317e2de6d212b238dcdad5b67037e9e2a2afafa0/768w.png">
-///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/pinhole_perspective/317e2de6d212b238dcdad5b67037e9e2a2afafa0/1024w.png">
-///   <source media="(max-width: 1200px)" srcset="https://static.rerun.io/pinhole_perspective/317e2de6d212b238dcdad5b67037e9e2a2afafa0/1200w.png">
-///   <img src="https://static.rerun.io/pinhole_perspective/317e2de6d212b238dcdad5b67037e9e2a2afafa0/full.png" width="640">
+///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/pinhole_perspective/bc871745182364acdf5d1b6c3af6902a85163ff6/480w.png">
+///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/pinhole_perspective/bc871745182364acdf5d1b6c3af6902a85163ff6/768w.png">
+///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/pinhole_perspective/bc871745182364acdf5d1b6c3af6902a85163ff6/1024w.png">
+///   <img src="https://static.rerun.io/pinhole_perspective/bc871745182364acdf5d1b6c3af6902a85163ff6/full.png" width="640">
 /// </picture>
 /// </center>
 #[derive(Clone, Debug, PartialEq, Default, ::re_byte_size::SizeBytes)]

@@ -18,7 +18,8 @@ use re_sdk_types::reflection::ComponentDescriptorExt as _;
 use re_ui::filter_widget::format_matching_text;
 use re_ui::text_edit::ReTextEdit;
 use re_ui::{
-    ContextExt as _, DesignTokens, Help, IconText, UiExt as _, filter_widget, icons, list_item,
+    ContextExt as _, DesignTokens, Help, MouseButtonText, ShortcutText, UiExt as _, filter_widget,
+    list_item,
 };
 use re_viewer_context::viewer_url::ViewerUrl;
 use re_viewer_context::{
@@ -242,6 +243,9 @@ impl TimePanel {
 
             // Similarly, let the data get close to the right edge:
             panel_frame.inner_margin.right = 0;
+
+            // Added back inside, so that the separator below the top row spans the whole panel:
+            panel_frame.inner_margin.left = 0;
         }
 
         let window_height = ui.content_rect().height();
@@ -276,9 +280,10 @@ impl TimePanel {
                             &mut time_commands,
                         );
                     } else {
+                        // `horizontal` sizes its row from `interact_size`, so set it first:
+                        ui.spacing_mut().interact_size =
+                            Vec2::splat(tokens.time_panel_toolbar_height());
                         ui.horizontal(|ui| {
-                            ui.spacing_mut().interact_size =
-                                Vec2::splat(tokens.time_panel_toolbar_height());
                             ui.visuals_mut().button_frame = true;
                             self.collapsed_ui(store_ctx, viewer_ctx, ui, &mut time_commands);
                         });
@@ -302,8 +307,9 @@ impl TimePanel {
             viewer_ctx
                 .command_sender()
                 .send_system(SystemCommand::TimeControlCommands {
-                    store_id: store_ctx.db.store_id().clone(),
+                    store_id: Some(store_ctx.db.store_id().clone()),
                     time_commands,
+                    reply: None,
                 });
         }
     }
@@ -321,17 +327,21 @@ impl TimePanel {
         ui.name_panel(self.source.panel_name());
 
         ui.vertical(|ui| {
-            ui.spacing_mut().item_spacing.y = 0.5;
+            ui.spacing_mut().item_spacing.y = 0.0;
             // Add back the margin we removed from the panel:
             let mut top_row_frame = egui::Frame::default();
             let margin = tokens.bottom_panel_margin();
+            top_row_frame.inner_margin.left = margin.left;
             top_row_frame.inner_margin.right = margin.right;
             top_row_frame.inner_margin.bottom = margin.bottom;
-            let top_row_rect = top_row_frame
+            let top_row_rect = egui::Panel::top("top_row")
+                .resizable(false)
+                .frame(top_row_frame)
                 .show(ui, |ui| {
+                    // `horizontal` sizes its row from `interact_size`, so set it first:
+                    ui.spacing_mut().interact_size =
+                        Vec2::splat(tokens.time_panel_toolbar_height());
                     ui.horizontal(|ui| {
-                        ui.spacing_mut().interact_size =
-                            Vec2::splat(tokens.time_panel_toolbar_height());
                         ui.visuals_mut().button_frame = true;
                         self.top_row_ui(store_ctx, ui, time_commands);
                     });
@@ -339,23 +349,23 @@ impl TimePanel {
                 .response
                 .rect;
 
-            // Draw separator between top bar and the rest:
-            ui.painter().hline(
-                0.0..=top_row_rect.right(),
-                top_row_rect.bottom(),
-                ui.visuals().widgets.noninteractive.bg_stroke,
-            );
-
             ui.spacing_mut().scroll.bar_outer_margin = 4.0; // needed, because we have no panel margin on the right side.
 
-            self.expanded_ui(
-                store_ctx,
-                viewer_ctx,
-                viewport_blueprint,
-                ui,
-                time_commands,
-                top_row_rect.bottom(),
-            );
+            egui::Frame::new()
+                .inner_margin(egui::Margin {
+                    left: margin.left,
+                    ..Default::default()
+                })
+                .show(ui, |ui| {
+                    self.expanded_ui(
+                        store_ctx,
+                        viewer_ctx,
+                        viewport_blueprint,
+                        ui,
+                        time_commands,
+                        top_row_rect.bottom(),
+                    );
+                });
         });
     }
 
@@ -1735,24 +1745,24 @@ fn help(os: egui::os::OperatingSystem) -> Help {
     // Should we just assume that every mac user has a trackpad, and nobody else does?
     // But some mac users (like @Wumpf) use a mouse with their mac.
     Help::new("Timeline")
-        .control("Select time segment", "Drag time scale")
-        .control("Snap to grid", icons::SHIFT)
-        .control("Pan", "Middle click drag")
-        .control("Pan vertically", "Scroll")
+        .control("Select time segment", "drag time scale")
         .control(
-            "Pan horizontally",
-            (IconText::from_modifiers(os, Modifiers::SHIFT), " + Scroll"),
+            "Snap to grid",
+            ShortcutText::modifiers(os, Modifiers::SHIFT),
+        )
+        .control("Pan", MouseButtonText::drag(PointerButton::Middle))
+        .control("Vertical pan", "scroll")
+        .control(
+            "Horizontal pan",
+            ShortcutText::modifiers_and(os, Modifiers::SHIFT, "scroll"),
         )
         .control(
             "Zoom",
-            (
-                IconText::from_modifiers(os, Modifiers::COMMAND),
-                " + Scroll",
-            ),
+            ShortcutText::modifiers_and(os, Modifiers::COMMAND, "scroll"),
         )
-        .control("Zoom", "Right click drag")
-        .control("Reset view", "Double click")
-        .control("Play/Pause", "Space")
+        .control("Zoom", MouseButtonText::drag(PointerButton::Secondary))
+        .control("Reset view", "double-click")
+        .control("Play/pause", "Space")
 }
 
 fn help_button(ui: &mut egui::Ui) {

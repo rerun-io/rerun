@@ -5,7 +5,8 @@ mod multipart;
 use re_async::AsyncReadAt;
 use re_protos::cloud::v1alpha1::UploadMethod;
 use re_protos::cloud::v1alpha1::ext::{
-    GetWriteAccessGrantRequest, GetWriteAccessGrantResponse, ObjectKey, Redemption, UrlSigning,
+    GetWriteAccessGrantRequest, GetWriteAccessGrantResponse, ObjectKey, Redemption,
+    StorageLocationAlias, UrlSigning,
 };
 use re_redap_client::ApiError;
 use re_span::Span;
@@ -94,40 +95,47 @@ pub enum StagingError {
 
 impl CatalogClient {
     /// Stages `source` in the catalog's storage under `key` and returns its credential-free URL
-    /// after the upload succeeds.
-    // TODO(RR-6055): Negotiate server support before accepting storage_location in staging options.
+    /// and resolved storage alias after upload.
+    ///
+    /// An explicit alias selects the destination; staging never falls back to another location.
+    /// If omitted, staging uses the server's default location.
+    // TODO(RR-6379): Require the alias once deployments without keychains are retired.
     #[tracing::instrument(level = "info", skip_all)]
     pub async fn stage(
         &self,
         key: ObjectKey,
         source: impl AsyncReadAt,
-    ) -> Result<url::Url, StagingError> {
+        storage_location: Option<StorageLocationAlias>,
+    ) -> Result<(url::Url, Option<StorageLocationAlias>), StagingError> {
         // Keep the upload state machine out of callers' future layouts.
-        Box::pin(self.stage_opt(key, source, StageOpt::default())).await
+        Box::pin(self.stage_opt(key, source, storage_location, StageOpt::default())).await
     }
 
-    /// Stages an object using only the accepted upload methods.
-    /// An unsupported method results in an error from the server.
+    /// Stages an object at the selected location using only the accepted upload methods.
+    /// Storage selection follows the same rules as [`Self::stage`].
     #[tracing::instrument(level = "info", skip_all)]
     pub async fn stage_opt(
         &self,
         key: ObjectKey,
         source: impl AsyncReadAt,
+        storage_location: Option<StorageLocationAlias>,
         opt: StageOpt,
-    ) -> Result<url::Url, StagingError> {
+    ) -> Result<(url::Url, Option<StorageLocationAlias>), StagingError> {
         let StageOpt { upload_methods } = opt;
         // TODO(RR-6198): Accept sequential sources without requiring the total size up front.
         let source_size_bytes = source.size().await?;
         let request = GetWriteAccessGrantRequest {
             key,
-            // TODO(RR-6055): Negotiate server support before sending an explicit storage alias.
-            storage_location: None,
+            storage_location,
             size_bytes: Some(source_size_bytes),
             supported_upload_methods: upload_methods,
             signing: UrlSigning::Signed,
         };
-        let GetWriteAccessGrantResponse { storage_url, grant } =
-            self.client().await?.get_write_access_grant(request).await?;
+        let GetWriteAccessGrantResponse {
+            storage_url,
+            grant,
+            storage_location,
+        } = self.client().await?.get_write_access_grant(request).await?;
 
         let expires_at = grant.expires_at;
         match grant.redemption {
@@ -148,7 +156,7 @@ impl CatalogClient {
                     .await?;
             }
         }
-        Ok(storage_url)
+        Ok((storage_url, storage_location))
     }
 
     async fn send_upload(

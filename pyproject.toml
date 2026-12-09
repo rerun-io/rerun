@@ -24,7 +24,7 @@ dev = [
   # This fixup package points the `rerun` CLI of editable installs at `target/debug/rerun`.
   "rerun-dev-fixup",
   "opentelemetry-exporter-otlp-proto-grpc>=1.45.1",
-  "maturin>=1.14.1",
+  "maturin>=1.16.0",
   "ruff==0.16.9",
   "mypy==1.19.1",
   # Packages needed for running scripts + their type stubs for mypy
@@ -33,15 +33,15 @@ dev = [
   "requests>=2.28",
   "types-requests==2.32.4.20250913",
   "tqdm>=4.60",
-  "ty==0.0.84",
+  "ty~=1.1.0",
   "types-tqdm==4.67.0.20250809",
   "colorama>=0.4",
   "types-colorama>=0.4.15",
   "Pillow>=13.0.0,<14", # has py.typed, no stubs needed
-  "types-psutil>=7.0", # Stubs for `psutil`, used by `rerun.tracing_session()`.
+  "types-psutil>=5.9.5,<6", # Stubs for the psutil floor of rerun-sdk, so type checking rejects newer psutil APIs.
   # Typed packages needed for linting scripts/examples
   "attrs>=23.1.0",
-  "semver>=3.0,<3.1",
+  "semver>=3.1.3,<3.3",
   "tomli>=2.0",
   "tomlkit>=0.12",
   "GitPython>=3.1",
@@ -81,7 +81,7 @@ dev = [
   "tabulate>=0.9.0",
   "types-tabulate>=0.9.0",
 ]
-snippets = ["rerun-sdk[dataloader]", "av", "pandas"]
+snippets = ["rerun-sdk[dataloader]", "av", "pandas", "websockets>=17"]
 examples = [
   # External deps used by examples
   "polars>=0.12.0",
@@ -118,6 +118,7 @@ examples = [
   "log_file",
   "minimal",
   "minimal_options",
+  "mujoco_policy_eval",
   "multiprocess_logging",
   "multithreading",
   "nuscenes_dataset",
@@ -203,6 +204,7 @@ llm_embedding_ner = { workspace = true }
 log_file = { workspace = true }
 minimal = { workspace = true }
 minimal_options = { workspace = true }
+mujoco_policy_eval = { workspace = true }
 multiprocess_logging = { workspace = true }
 multithreading = { workspace = true }
 nuscenes_dataset = { workspace = true }
@@ -261,6 +263,7 @@ members = [
   "examples/python/log_file",
   "examples/python/minimal",
   "examples/python/minimal_options",
+  "examples/python/mujoco_policy_eval",
   "examples/python/multiprocess_logging",
   "examples/python/multithreading",
   "examples/python/nuscenes_dataset",
@@ -434,7 +437,7 @@ allow-star-arg-any = true
 
 [tool.mypy]
 # Force mypy to check against the stdlib of our minimum supported Python, even if pixi runs a newer one.
-python_version = "3.11"
+python_version = "3.10"
 # Examples and docs are managed independently of the SDK.
 # in ini file adjacent to this.
 files = [
@@ -507,6 +510,10 @@ exclude = [
 # Not in the shared `.venv`: optional dependencies of individual examples and tools,
 # and hardware or ROS SDKs that need a system install.
 allowed-unresolved-imports = [
+  # The ABC-DiT example imports the upstream training checkout.
+  "abc_minimal.config",
+  "abc_minimal.dit",
+  "abc_minimal.preprocess",
   "cv_bridge",
   "frontmatter",
   "gitignore_parser",
@@ -522,6 +529,8 @@ allowed-unresolved-imports = [
   "pdf2image",
   "pyrealsense2",
   "rclpy.**",
+  # Only for the `--png` preview of `scripts/docs_diagrams`, which `uv run --with` fetches.
+  "resvg_py",
   "rerun_lerobot.**",
   "sensor_msgs.**",
   "sensor_msgs_py",
@@ -532,10 +541,12 @@ allowed-unresolved-imports = [
 [tool.ty.rules]
 # - invalid-argument-type: tests that pass values typed `object`, and numpy and pyarrow stubs that are
 #   narrower than what we pass at runtime.
-# - unresolved-attribute: largely `pyarrow.compute`, whose functions are created at runtime.
+# - missing-attribute: largely `pyarrow.compute`, whose functions are created at runtime.
+# - missing-union-attribute: attributes on unnarrowed unions (mostly `X | None`) in examples, scripts, and tests.
 # TODO(emilk): burn down.
 invalid-argument-type = "ignore"
-unresolved-attribute = "ignore"
+missing-attribute = "ignore"
+missing-union-attribute = "ignore"
 
 [[tool.ty.overrides]]
 include = ["scripts/ci/crates.py", "scripts/ci/update_rerun_notebook_version.py"]
@@ -575,7 +586,7 @@ unresolved-reference = "ignore"
 include = ["rerun_py/tests/**"]
 
 [tool.ty.overrides.rules]
-unresolved-import = "ignore"
+import-not-found = "ignore"
 
 [[tool.ty.overrides]]
 # ty is the only type checker that sees notebooks, so restore the rules ignored workspace-wide above.
@@ -583,7 +594,8 @@ include = ["examples/notebook/**"]
 
 [tool.ty.overrides.rules]
 invalid-argument-type = "error"
-unresolved-attribute = "error"
+missing-attribute = "error"
+missing-union-attribute = "error"
 
 [[tool.ty.overrides]]
 include = ["rerun_py/rerun_sdk/rerun/encodings/class_description.py"]

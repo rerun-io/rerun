@@ -130,7 +130,7 @@ class Group:
 # Curated overlay: themed tables shown on the landing `index.md`. These never
 # gate coverage — the auto-generated per-package pages are the source of
 # truth. Items are dotted relative paths into the `rerun` package
-# (e.g., `init`, `archetypes.Points3D`, `experimental.send_chunk`).
+# (e.g., `init`, `archetypes.Points3D`, `chunk.RrdReader`).
 CURATED_GROUPS: Final[list[Group]] = [
     Group(
         title="Initialization functions",
@@ -144,6 +144,7 @@ CURATED_GROUPS: Final[list[Group]] = [
             "serve_grpc",
             "serve_web_viewer",
             "spawn",
+            "Viewer",
             "memory_recording",
             "notebook_show",
             "legacy_notebook_show",
@@ -544,13 +545,13 @@ with mkdocs_gen_files.open(index_path, "w") as index_file:
 * [Quick start](https://www.rerun.io/docs/log/tutorial)
 * [Tutorial](https://www.rerun.io/docs/log/tutorial)
 * [Examples on GitHub](https://github.com/rerun-io/rerun/tree/latest/examples/python)
-* [Troubleshooting](https://www.rerun.io/docs/getting-started/install-rerun/troubleshooting)
+* [Troubleshooting](https://www.rerun.io/docs/getting-started/install-rerun#troubleshooting)
 
 There are many different ways of sending data to the Rerun Viewer depending on what you're trying
 to achieve and whether the viewer is running in the same process as your code, in another process,
 or even as a separate web application.
 
-Checkout [SDK Operating Modes](https://www.rerun.io/docs/log/sinks-and-modes/operating-modes) for an
+Checkout [SDK Operating Modes](https://www.rerun.io/docs/log/sinks-and-modes#operating-modes) for an
 overview of what's possible and how.
 
 ## Supported Python Versions
@@ -560,6 +561,8 @@ of Python, you can use the table below to make sure you choose the proper Rerun 
 
 | **Rerun Version** | **Release Date** | **Supported Python Version** |
 |-------------------|------------------|------------------------------|
+| 0.46              | Unreleased       | 3.10+                        |
+| 0.45              | Dec.  3, 2026    | 3.11+                        |
 | 0.44              | Nov. 25, 2026    | 3.11+                        |
 | 0.43              | Nov. 11, 2026    | 3.11+                        |
 | 0.42              | Nov.  4, 2026    | 3.11+                        |

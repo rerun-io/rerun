@@ -43,7 +43,7 @@ namespace rerun::archetypes {
     /// ## Examples
     ///
     /// ### image_simple:
-    /// ![image](https://static.rerun.io/image_simple/06ba7f8582acc1ffb42a7fd0006fad7816f3e4e4/full.png)
+    /// ![image](https://static.rerun.io/image_simple/5dd7f347e94ebd8fe76cd76609a02d0c25a42bf1/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>
@@ -74,7 +74,7 @@ namespace rerun::archetypes {
     /// ```
     ///
     /// ### Logging images with various formats
-    /// ![image](https://static.rerun.io/image_formats/182a233fb4d0680eb31912a82f328ddaaa66324e/full.png)
+    /// ![image](https://static.rerun.io/image_formats/878966ca951339d1b043e5b3d0722ed13b681f73/full.png)
     ///
     /// ```cpp
     /// #include <algorithm>

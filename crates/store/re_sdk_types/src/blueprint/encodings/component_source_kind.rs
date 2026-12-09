@@ -23,14 +23,15 @@ use ::re_types_core::{DeserializationError, DeserializationResult};
 use ::std::borrow::Cow;
 
 /// **Encoding**: What kind of source to use for a visualizer component mapping.
-#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, ::re_byte_size::SizeBytes)]
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, Default, ::re_byte_size::SizeBytes)]
 #[repr(u8)]
 pub enum ComponentSourceKind {
-    /// Use an explicit selection defined by `source_component`.
+    /// Use the component of the entity defined by `source`.
     ///
     /// May or may not make use of a selector string.
     ///
     /// Selecting a source component that is not found on the entity is an error.
+    #[default]
     SourceComponent = 1,
 
     /// Use a timeless override value that is defined in the blueprint.
@@ -55,6 +56,17 @@ pub enum ComponentSourceKind {
     /// This is only available for visualizers that support annotation context.
     /// Selecting it for an unsupported component is an error.
     AnnotationContext = 4,
+
+    /// Use the column of the table the view shows, defined by `source`.
+    ///
+    /// `source` is the physical name of the column, and is required for this kind.
+    /// Every record of the table gives one instance of the target, in the order of the table.
+    /// For example, combining the columns `x` and `y` into the positions of [`archetypes.Points2D`](https://rerun.io/docs/reference/types/archetypes/points2d)
+    /// draws one point per record.
+    ///
+    /// This is only available for views that show the records of a table.
+    /// Selecting it otherwise, or for a column the table doesn't have, is an error.
+    Column = 5,
 }
 
 ::re_types_core::macros::impl_into_cow!(ComponentSourceKind);
@@ -137,6 +149,7 @@ impl std::fmt::Display for ComponentSourceKind {
             Self::Override => write!(f, "Override"),
             Self::Default => write!(f, "Default"),
             Self::AnnotationContext => write!(f, "AnnotationContext"),
+            Self::Column => write!(f, "Column"),
         }
     }
 }
@@ -151,6 +164,7 @@ impl ::re_types_core::reflection::Enum for ComponentSourceKind {
             Self::Override,
             Self::Default,
             Self::AnnotationContext,
+            Self::Column,
         ]
     }
 
@@ -158,7 +172,7 @@ impl ::re_types_core::reflection::Enum for ComponentSourceKind {
     fn docstring_md(self) -> &'static str {
         match self {
             Self::SourceComponent => {
-                "Use an explicit selection defined by `source_component`.\n\nMay or may not make use of a selector string.\n\nSelecting a source component that is not found on the entity is an error."
+                "Use the component of the entity defined by `source`.\n\nMay or may not make use of a selector string.\n\nSelecting a source component that is not found on the entity is an error."
             }
             Self::Override => {
                 "Use a timeless override value that is defined in the blueprint.\n\nThe override value is stored on the same entity as the visualizer instruction\nand uses the `target` as its component name.\n\nSelecting this source without an override value for the target component is an error."
@@ -168,6 +182,9 @@ impl ::re_types_core::reflection::Enum for ComponentSourceKind {
             }
             Self::AnnotationContext => {
                 "Resolve the value from class and keypoint IDs using the recording's annotation context.\n\nIf the annotation context does not provide a value, default values are used instead.\n(Any overlapping recording values for the target component are ignored.)\n\nThis is only available for visualizers that support annotation context.\nSelecting it for an unsupported component is an error."
+            }
+            Self::Column => {
+                "Use the column of the table the view shows, defined by `source`.\n\n`source` is the physical name of the column, and is required for this kind.\nEvery record of the table gives one instance of the target, in the order of the table.\nFor example, combining the columns `x` and `y` into the positions of [`archetypes.Points2D`](https://rerun.io/docs/reference/types/archetypes/points2d)\ndraws one point per record.\n\nThis is only available for views that show the records of a table.\nSelecting it otherwise, or for a column the table doesn't have, is an error."
             }
         }
     }

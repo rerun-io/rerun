@@ -42,7 +42,7 @@ namespace rerun::archetypes {
     /// ## Examples
     ///
     /// ### Variety of 3D transforms
-    /// ![image](https://static.rerun.io/transform3d_simple/141368b07360ce3fcb1553079258ae3f42bdb9ac/full.png)
+    /// ![image](https://static.rerun.io/transform3d_simple/2b368ce1daec4799672786819ceba8654256af56/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>
@@ -79,7 +79,7 @@ namespace rerun::archetypes {
     /// ```
     ///
     /// ### Update a transform over time
-    /// ![image](https://static.rerun.io/transform3d_column_updates/80634e1c7c7a505387e975f25ea8b6bc1d4eb9db/full.png)
+    /// ![image](https://static.rerun.io/transform3d_column_updates/5bedc73c6d818308381e5da2b8862c5d20b60e67/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>
@@ -120,7 +120,7 @@ namespace rerun::archetypes {
     /// ```
     ///
     /// ### Update a transform over time, in a single operation
-    /// ![image](https://static.rerun.io/transform3d_column_updates/80634e1c7c7a505387e975f25ea8b6bc1d4eb9db/full.png)
+    /// ![image](https://static.rerun.io/transform3d_column_updates/5bedc73c6d818308381e5da2b8862c5d20b60e67/full.png)
     ///
     /// ```cpp
     /// #include <cmath>
@@ -174,7 +174,7 @@ namespace rerun::archetypes {
     /// ```
     ///
     /// ### Update specific properties of a transform over time
-    /// ![image](https://static.rerun.io/transform3d_partial_updates/11815bebc69ae400847896372b496cdd3e9b19fb/full.png)
+    /// ![image](https://static.rerun.io/transform3d_partial_updates/78b2d95c3585dcbf90e251bc0d2844ae473e628b/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

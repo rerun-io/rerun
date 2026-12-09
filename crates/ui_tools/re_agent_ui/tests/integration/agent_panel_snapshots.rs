@@ -184,14 +184,14 @@ fn picking_an_agent_that_is_not_installed() {
         .get_by_label("A coding agent on this machine")
         .click();
     harness.run_steps(2);
-    harness.get_by_label("Gemini CLI").click();
+    harness.get_by_label("Antigravity CLI").click();
     harness.run_steps(4);
     assert_eq!(
         harness.state().settings().profile_id,
-        AgentProfileId::new("gemini")
+        AgentProfileId::new("antigravity")
     );
-    harness.get_by_label("Gemini CLI is not installed.");
-    harness.get_by_label("npm install -g @google/gemini-cli");
+    harness.get_by_label("Antigravity CLI is not installed.");
+    harness.get_by_label("Download from https://antigravity.google/download#antigravity-cli");
     assert!(
         harness
             .get_by_label("Finish setup to start")
@@ -1055,10 +1055,12 @@ fn chat_wide_table() {
     session
         .transcript_mut()
         .push_user("List the recordings.".into());
+    // NOLINT_START: agents write decimal units too
     let table = "| Recording | Application | Timelines | Duration | Size on disk | Notes |\n\
                  |-----------|-------------|-----------|----------|--------------|-------|\n\
                  | `episode_000001` | `warehouse_pick` | `frame`, `time` | 2m 13s | 1.2 GB | left camera missing after frame 800 |\n\
                  | `episode_000002` | `warehouse_pick` | `frame`, `time` | 1m 58s | 1.1 GB | ok |\n";
+    // NOLINT_END
     session.handle_event(AgentEvent::Update(SessionUpdate::AgentMessageChunk(
         ContentChunk::new(text(&format!(
             "Two recordings are open:\n\n{table}\nThe first one is the interesting one: the left camera \

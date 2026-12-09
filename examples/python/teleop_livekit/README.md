@@ -32,20 +32,17 @@ The example covers the four parts of collecting an episode:
 1. [Record](#recording-on-the-robot) on the robot, to a file and to the bridge.
 2. [Stream](#streaming-to-the-operator) to the operator's Viewer, optimizing for low latency over fidelity.
 3. [Drive](#driving-the-robot) with commands that go back through the same LiveKit room.
-4. [Register](#both-ends-in-one-segment) both ends as two [layers](https://rerun.io/docs/catalog/layers) of one segment in a [catalog](https://rerun.io/docs/catalog/oss-server).
+4. [Register](#both-ends-in-one-segment) both ends as two [layers](https://rerun.io/docs/manage/layers) of one segment in a [catalog](https://rerun.io/docs/manage/rerun-db-local).
 
 ## Recording on the robot
 
-The robot logs one stream to [two sinks](https://rerun.io/docs/log/sinks-and-modes/sinks#multiple-sinks-tee-pattern): an `.rrd` file with every message as it was logged, and a Rerun proxy (`rerun --serve-grpc`) that the bridge reads from.
+The robot logs one stream to [two sinks](https://rerun.io/docs/log/sinks-and-modes#multiple-sinks-tee-pattern): an `.rrd` file with every message as it was logged, and a Rerun proxy (`rerun --serve-grpc`) that the bridge reads from.
 
-Rerun's [MJCF importer](https://rerun.io/docs/ingest/mjcf) reads the same model file that MuJoCo simulates, so the robot in the Viewer is the robot in the simulation.
+Rerun's [MJCF importer](https://rerun.io/docs/convert/mjcf) reads the same model file that MuJoCo simulates, so the robot in the Viewer is the robot in the simulation.
 
 ## Streaming to the operator
 
-<div class="d2-diagram">
-  <img class="d2-dark" src="https://static.rerun.io/c836105b2bfc212b99c00021a12314b00715e4dc_diagram-teleop-livekit-bridge-dark.svg" alt="On the robot, a Rerun recording stream runs inside your robot code and has two sinks: a file sink that saves the recording, and a gRPC sink to a Rerun proxy that the bridge reads from. Video and data go over WebRTC through a LiveKit room to the operator's side of the bridge, which feeds the Rerun Viewer over gRPC. Commands from the operator's input device travel back through the room to the bridge on the robot, which hands them to your robot code over UDP.">
-  <img class="d2-light" src="https://static.rerun.io/f3483843044fdcaf4a061f5827272125c4473cdc_diagram-teleop-livekit-bridge-light.svg" alt="On the robot, a Rerun recording stream runs inside your robot code and has two sinks: a file sink that saves the recording, and a gRPC sink to a Rerun proxy that the bridge reads from. Video and data go over WebRTC through a LiveKit room to the operator's side of the bridge, which feeds the Rerun Viewer over gRPC. Commands from the operator's input device travel back through the room to the bridge on the robot, which hands them to your robot code over UDP.">
-</div>
+<img class="diagram" src="https://static.rerun.io/f43f3472a118568b9cecc6afc3e40312568fb0fd_diagram-teleop-livekit-bridge.svg" alt="On the robot, a Rerun recording stream runs inside your robot code and has two sinks: a file sink that saves the recording, and a gRPC sink to a Rerun proxy that the bridge reads from. Video and data go over WebRTC through a LiveKit room to the operator's side of the bridge, which feeds the Rerun Viewer over gRPC. Commands from the operator's input device travel back through the room to the bridge on the robot, which hands them to your robot code over UDP.">
 
 The bridge forwards the stream through a LiveKit room, over WebRTC.
 Images travel as video that adapts to the link, other data such as the lidar scans is sent on a lossy channel that skips old messages rather than waiting on them, and blueprints and static data are sent reliably.

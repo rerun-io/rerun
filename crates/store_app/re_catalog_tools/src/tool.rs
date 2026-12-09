@@ -18,13 +18,13 @@ use crate::args::{
 /// [`strum::VariantArray::VARIANTS`] lists them in the order an agent should meet them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, strum::VariantArray)]
 pub enum CatalogTool {
-    /// List the catalog servers the user has added, to pick one to connect to.
+    /// List the Rerun DB servers the user has added, to pick one to connect to.
     ListServers,
 
-    /// Pick the catalog server the other tools act on.
+    /// Pick the Rerun DB server the other tools act on.
     Connect,
 
-    /// Log the user in, for a catalog server that needs it.
+    /// Log the user in, for a Rerun DB server that needs it.
     Login,
 
     /// List the catalog's datasets and tables.
@@ -153,7 +153,7 @@ impl CatalogTool {
             description: self.description().to_owned(),
             input_schema: self.input_schema(),
             effect: self.effect(),
-            // Every tool talks to a catalog server, which may be anywhere.
+            // Every tool talks to a Rerun DB server, which may be anywhere.
             open_world: true,
         }
     }
@@ -228,16 +228,16 @@ impl CatalogTool {
     fn description(self) -> &'static str {
         match self {
             Self::ListServers => {
-                "List the catalog servers the user has added, in the Rerun viewer or with \
+                "List the Rerun DB servers the user has added, in the Rerun viewer or with \
                  `rerun servers add`, and the one the catalog tools act on now. Pass one to \
                  `catalog_connect`."
             }
             Self::Connect => {
-                "Connect to a Rerun catalog server, replacing any previous catalog connection. \
+                "Connect to a Rerun DB server, replacing any previous catalog connection. \
                  The other catalog tools act on this catalog. Returns the server's version."
             }
             Self::Login => {
-                "Log the user in on this machine, for a catalog server that needs a login. The \
+                "Log the user in on this machine, for a Rerun DB server that needs a login. The \
                  first call returns a link: show it to the user and ask them to open it. Call \
                  again to wait until they are done, then call `catalog_connect` again. Returns \
                  `logged_in` at once if the user is already logged in."
@@ -298,13 +298,13 @@ impl CatalogTool {
                  already there. Large files take a while to upload."
             }
             Self::RegisterRecordings => {
-                "Register `.rrd` files that the catalog server can read, e.g. on S3, into a \
+                "Register `.rrd` files that the Rerun DB server can read, e.g. on S3, into a \
                  dataset, without copying them. Waits for the server to register their \
                  recordings as segments, and returns the segment ids, with `skip` also those \
                  already there. For files on this machine, use `catalog_upload_recordings`."
             }
             Self::RegisterTableBlueprint => {
-                "Register an `.rbl` table blueprint that the catalog server can read, e.g. on S3, \
+                "Register an `.rbl` table blueprint that the Rerun DB server can read, e.g. on S3, \
                  for a dataset's segment table, under a new name. With `set_default`, it also \
                  becomes the table's default for everyone who opens the dataset; the previous \
                  default stays registered. Never replaces a registered blueprint."

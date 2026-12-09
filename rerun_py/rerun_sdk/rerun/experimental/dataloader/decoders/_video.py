@@ -11,7 +11,7 @@ import av
 import numpy as np
 import torch
 from av.video.reformatter import VideoReformatter
-from typing_extensions import TypeVar
+from typing_extensions import TypeVar, assert_never
 
 from rerun._tracing import set_current_span_attributes, with_tracing
 
@@ -25,31 +25,43 @@ from ._base import ColumnDecoder, DecodedValue, DecodeRequest, FieldBatch
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
+    from torchcodec.decoders import RawFrame
 
-# AV1 through ``libdav1d`` is faster.
-_CODEC_TO_DECODER = {
-    "av1": "libdav1d",
-    "h264": "h264",
-    "h265": "hevc",
-    "hevc": "hevc",
-}
+    from ._torchcodec import TorchCodecContext
+
+    _Frame = av.VideoFrame | RawFrame
+
 
 _CODEC_NAME_ALIASES = {"avc": "h264", "hevc": "h265"}
 
-# Values mirror FFmpeg's AVColorSpace and AVColorRange enums. Matrix
-# coefficients without an exact conversion below remain explicit as
-# unspecified so callers can provide the correct override.
-_COLOR_SPACE_BY_AV_VALUE: dict[int, ColorSpace] = {
-    1: "bt709",
-    5: "bt601",  # BT.470BG
-    6: "bt601",  # SMPTE 170M
-    9: "bt2020",  # BT.2020 non-constant luminance
-}
-_COLOR_RANGE_BY_AV_VALUE: dict[int, ColorRange] = {
-    1: "limited",
-    2: "full",
-}
+# FFmpeg's name for each public codec name that differs from it.
+_FFMPEG_CODEC_NAMES = {"h265": "hevc"}
+
+# AV1 through ``libdav1d`` is faster.
+_PYAV_DECODER_NAMES = {"av1": "libdav1d"}
+
+# FFmpeg's AVColorSpace and AVColorRange enums, by value (PyAV) and by name
+# (torchcodec). Matrix coefficients without an exact conversion below remain
+# explicit as unspecified so callers can provide the correct override.
+_COLOR_SPACES: list[tuple[int, str, ColorSpace]] = [
+    (1, "bt709", "bt709"),
+    (5, "bt470bg", "bt601"),
+    (6, "smpte170m", "bt601"),
+    (9, "bt2020nc", "bt2020"),
+]
+_COLOR_RANGES: list[tuple[int, str, ColorRange]] = [
+    (1, "tv", "limited"),
+    (2, "pc", "full"),
+]
+_COLOR_SPACE_BY_AV_VALUE = {value: color_space for value, _, color_space in _COLOR_SPACES}
+_COLOR_SPACE_BY_AV_NAME = {name: color_space for _, name, color_space in _COLOR_SPACES}
+_COLOR_RANGE_BY_AV_VALUE = {value: color_range for value, _, color_range in _COLOR_RANGES}
+_COLOR_RANGE_BY_AV_NAME = {name: color_range for _, name, color_range in _COLOR_RANGES}
 _DIRECT_YUV420_FORMATS = {"yuv420p", "yuvj420p"}
+# NVDEC returns 4:2:0 as `nv12`, whose U and V planes are views into one interleaved plane.
+_TORCHCODEC_YUV420_FORMATS = _DIRECT_YUV420_FORMATS | {"nv12"}
+# Bounds the per-segment stream formats a GPU decoder remembers.
+_MAX_STREAM_FORMATS = 1024
 
 _OutputFormatT = TypeVar(
     "_OutputFormatT",
@@ -101,10 +113,47 @@ def _to_video_codec(codec: str) -> VideoCodec | None:
     return getattr(VideoCodec, name.upper(), None)
 
 
-def _decoder_name(codec: str) -> str:
-    """Resolve public codec names and aliases to the FFmpeg decoder name."""
+def _ffmpeg_codec_name(codec: str) -> str:
+    """Resolve public codec names and aliases to the FFmpeg codec name."""
     name = _CODEC_NAME_ALIASES.get(codec.lower(), codec.lower())
-    return _CODEC_TO_DECODER.get(name, name)
+    return _FFMPEG_CODEC_NAMES.get(name, name)
+
+
+def _decoder_name(codec: str) -> str:
+    """Resolve public codec names and aliases to the FFmpeg decoder name used with PyAV."""
+    name = _ffmpeg_codec_name(codec)
+    return _PYAV_DECODER_NAMES.get(name, name)
+
+
+def _decode_sample(
+    context: av.VideoCodecContext | TorchCodecContext, sample: bytes | None, position: int
+) -> Sequence[_Frame]:
+    """Feed the encoded sample at *position* in the session's feed to *context*, or flush it with `None`."""
+    if isinstance(context, av.VideoCodecContext):
+        return context.decode(None if sample is None else av.Packet(sample))
+    return context.decode(sample, position)
+
+
+def _is_reordered(frame: _Frame, position: int) -> bool:
+    """Whether *frame*, emitted at *position*, may come from another sample (decode order != presentation order)."""
+    if isinstance(frame, av.VideoFrame):
+        return frame.pict_type == av.video.frame.PictureType.B
+    return frame.pts != position
+
+
+def _yuv420_planes(frame: _Frame) -> tuple[torch.Tensor, ...]:
+    """The Y, U, and V planes of *frame* as 8-bit 4:2:0 views, excluding FFmpeg's line padding."""
+    if isinstance(frame, av.VideoFrame):
+        planar = frame if frame.format.name in _DIRECT_YUV420_FORMATS else frame.reformat(format="yuv420p")
+        return tuple(
+            torch.frombuffer(plane, dtype=torch.uint8).as_strided((plane.height, plane.width), (plane.line_size, 1))
+            for plane in planar.planes
+        )
+    if frame.pixel_format not in _TORCHCODEC_YUV420_FORMATS:
+        raise NotImplementedError(
+            f"backend='torchcodec' can't output yuv420p for {frame.pixel_format!r} video; use backend='pyav'"
+        )
+    return frame.planes
 
 
 class _DecoderSession:
@@ -112,11 +161,11 @@ class _DecoderSession:
 
     __slots__ = ("context", "fed_samples", "frames_emitted", "last_frame")
 
-    def __init__(self, context: av.VideoCodecContext) -> None:
+    def __init__(self, context: av.VideoCodecContext | TorchCodecContext) -> None:
         self.context = context
         self.fed_samples: list[bytes] = []
         self.frames_emitted = 0
-        self.last_frame: av.VideoFrame | None = None
+        self.last_frame: _Frame | None = None
 
 
 def _starts_with(samples: list[bytes], prefix: list[bytes]) -> bool:
@@ -220,6 +269,8 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
         thread_count: int = 1,
         window_storage: Literal["copy", "view"] = "copy",
         output_format: Literal["rgb"] = "rgb",
+        backend: Literal["pyav", "torchcodec"] = "pyav",
+        device: str | torch.device = "cpu",
     ) -> None: ...
 
     @overload
@@ -231,6 +282,8 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
         thread_count: int = 1,
         window_storage: Literal["copy", "view"] = "copy",
         output_format: Literal["yuv420p"],
+        backend: Literal["pyav", "torchcodec"] = "pyav",
+        device: str | torch.device = "cpu",
     ) -> None: ...
 
     def __init__(
@@ -241,6 +294,8 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
         thread_count: int = 1,
         window_storage: Literal["copy", "view"] = "copy",
         output_format: Literal["rgb", "yuv420p"] = "rgb",
+        backend: Literal["pyav", "torchcodec"] = "pyav",
+        device: str | torch.device = "cpu",
     ) -> None:
         """
         Construct a decoder for a compressed video column.
@@ -272,6 +327,29 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
             RGB conversion in the training process after transfer to the GPU.
             Combine it with `window_storage="view"` to decode overlapping
             windows directly into a shared YUV frame bank.
+        backend:
+            Library that decodes the samples. `"pyav"` uses [PyAV](https://pyav.basswood-io.com/).
+            `"torchcodec"` uses [TorchCodec](https://meta-pytorch.org/torchcodec/)'s
+            packet decoder, which needs `torchcodec>=1.0` (and therefore Python 3.11) and FFmpeg's shared libraries
+            (see [installing TorchCodec](https://github.com/meta-pytorch/torchcodec#installing-torchcodec)).
+            With `"torchcodec"` on the CPU, any `thread_count` other than 1 prevents
+            decoder-session reuse, and `output_format="yuv420p"` supports 8-bit 4:2:0 video only.
+        device:
+            Where `backend="torchcodec"` decodes and returns frames: `"cpu"`, or a CUDA device for
+            the GPU's NVDEC decoder, where `thread_count` has no effect. The GPU pays off for large
+            frames, costly codecs such as AV1 and HEVC, and frames far from their keyframe, and frees
+            CPU cores; for small frames the CPU is faster. On the GPU, video without color tags may
+            report BT.601 and limited range, which `Yuv420Frame.to_rgb` assumes for it anyway. NVDEC
+            holds back a frame, so GPU decoding never reuses decoder sessions. Each DataLoader worker
+            decodes in its own CUDA context and returns CUDA tensors, so use `spawn` workers,
+            `pin_memory=False`, and each rank's own device, e.g. `f"cuda:{local_rank}"`. The GPU
+            switches between those contexts and a model training on it, which can slow training:
+            compare training throughput with and without GPU decoding. PyAV decodes on the CPU only.
+
+        Raises
+        ------
+        ImportError
+            With `backend="torchcodec"`, if `torchcodec>=1.0` or FFmpeg's shared libraries can't be loaded.
 
         """
         if max_decoder_sessions < 0:
@@ -282,9 +360,24 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
             raise ValueError(f"window_storage must be 'copy' or 'view', got {window_storage!r}")
         if output_format not in ("rgb", "yuv420p"):
             raise ValueError(f"output_format must be 'rgb' or 'yuv420p', got {output_format!r}")
+        if backend not in ("pyav", "torchcodec"):
+            raise ValueError(f"backend must be 'pyav' or 'torchcodec', got {backend!r}")
+        device = torch.device(device)
+        if backend == "pyav" and device.type != "cpu":
+            raise ValueError(f"backend='pyav' decodes on the CPU only, got device='{device}'; use backend='torchcodec'")
+        if device.type not in ("cpu", "cuda"):
+            raise ValueError(f"device must be a CPU or CUDA device, got '{device}'")
+        if device.type == "cuda" and not torch.cuda.is_available():
+            raise ValueError(f"device='{device}' needs a CUDA GPU, but none is available")
         self.codec = codec
         self.window_storage = window_storage
         self.output_format = output_format
+        self.backend = backend
+        self.device = device
+        if backend == "torchcodec":
+            from ._torchcodec import check_ffmpeg
+
+            check_ffmpeg()
         # Cached: read per sample in the decode loop.
         self._video_codec = _to_video_codec(codec)
         self._max_decoder_sessions = max_decoder_sessions
@@ -294,6 +387,9 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
         self._sessions: OrderedDict[tuple[str, bytes], _DecoderSession] = OrderedDict()
         # Fields can share a decoder, so each conversion thread needs its own native context.
         self._rgb_reformatters: threading.local | None = None
+        # LRU of each segment's frame size and pixel format, which a GPU decoder must be given up front.
+        # Keyed by segment only: every field this decoder serves must share them within a segment.
+        self._stream_formats: OrderedDict[str, tuple[int, int, str]] = OrderedDict()
         # Lifetime session-cache stats, surfaced as span attributes on every decode.
         self._cache_hits = 0
         self._cache_misses = 0
@@ -306,6 +402,10 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
             options.append("window_storage='view'")
         if self.output_format == "yuv420p":
             options.append("output_format='yuv420p'")
+        if self.backend == "torchcodec":
+            options.append("backend='torchcodec'")
+        if self.device.type != "cpu":
+            options.append(f"device='{self.device}'")
         suffix = f", {', '.join(options)}" if options else ""
         return f"VideoFrameDecoder(codec={self.codec!r}{suffix})"
 
@@ -351,7 +451,15 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
         batch: FieldBatch,
         requests: Sequence[DecodeRequest],
     ) -> Sequence[DecodedValue | None]:
-        """Decode each request's frame or frame window, feeding every GOP once."""
+        """
+        Decode each request's frame or frame window, feeding every GOP once.
+
+        Raises
+        ------
+        NotImplementedError
+            With `backend="torchcodec"` and `output_format="yuv420p"`, if the video is not 8-bit 4:2:0.
+
+        """
         out: list[DecodedValue | None] = [None] * len(requests)
         if batch.select is not None:
             # A selector may change row counts, which breaks the row <-> sample
@@ -441,21 +549,25 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
         captured_frame_bank: DecodedValue | None = None
         captured_frame_bank_compatible = True
         captured_frame_bank_written: set[int] = set()
-        capture_frame_fn: Callable[[int, av.VideoFrame], DecodedValue] | None = None
+        capture_frame_fn: Callable[[int, _Frame], DecodedValue] | None = None
         if use_views and self.output_format == "yuv420p":
             bank_position_by_packet = {packet_position: i for i, packet_position in enumerate(wanted_packet_positions)}
 
-            def capture_yuv420_frame(packet_position: int, frame: av.VideoFrame) -> Yuv420Frame:
+            def capture_yuv420_frame(packet_position: int, frame: _Frame) -> Yuv420Frame:
                 nonlocal captured_frame_bank, captured_frame_bank_compatible
-                planar = self._as_yuv420(frame)
+                planes = _yuv420_planes(frame)
                 color_space = self._frame_color_space(frame)
                 color_range = self._frame_color_range(frame)
-                y_shape: tuple[int, int, int] = (1, planar.planes[0].height, planar.planes[0].width)
-                uv_shape: tuple[int, int, int] = (2, planar.planes[1].height, planar.planes[1].width)
+                y_shape: tuple[int, int, int] = (1, planes[0].shape[0], planes[0].shape[1])
+                uv_shape: tuple[int, int, int] = (2, planes[1].shape[0], planes[1].shape[1])
                 if captured_frame_bank is None:
                     captured_frame_bank = Yuv420Frame(
-                        y=torch.empty((len(wanted_packet_positions), *y_shape), dtype=torch.uint8),
-                        uv=torch.empty((len(wanted_packet_positions), *uv_shape), dtype=torch.uint8),
+                        y=torch.empty(
+                            (len(wanted_packet_positions), *y_shape), dtype=torch.uint8, device=planes[0].device
+                        ),
+                        uv=torch.empty(
+                            (len(wanted_packet_positions), *uv_shape), dtype=torch.uint8, device=planes[0].device
+                        ),
                         color_space=color_space,
                         color_range=color_range,
                     )
@@ -475,7 +587,7 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
                     color_space=color_space,
                     color_range=color_range,
                 )
-                self._copy_yuv420_frame(planar, tensor)
+                self._copy_yuv420_planes(planes, tensor)
                 captured_frame_bank_written.add(packet_position)
                 return tensor
 
@@ -494,7 +606,7 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
             )
             if has_view_window:
 
-                def capture_rgb_frame(packet_position: int, frame: av.VideoFrame) -> torch.Tensor:
+                def capture_rgb_frame(packet_position: int, frame: _Frame) -> torch.Tensor:
                     nonlocal captured_frame_bank, captured_frame_bank_compatible
                     rgb: torch.Tensor = self._frame_to_tensor(frame)
                     if captured_frame_bank is None:
@@ -637,7 +749,7 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
         feed: list[bytes],
         wanted: list[int],
         *,
-        capture_frame: Callable[[int, av.VideoFrame], DecodedValue] | None = None,
+        capture_frame: Callable[[int, _Frame], DecodedValue] | None = None,
     ) -> dict[int, DecodedValue] | None:
         """
         Feed *feed* through a (possibly cached) session, capturing the frames at *wanted* positions.
@@ -663,7 +775,7 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
             self._cache_hits += 1
         else:
             self._cache_misses += 1
-            session = _DecoderSession(self._create_context())
+            session = _DecoderSession(self._create_context(segment_id, feed[0]))
 
         total = self._cache_hits + self._cache_misses
         set_current_span_attributes({
@@ -676,10 +788,10 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
             "rerun.dataloader.video.frames_wanted": len(wanted),
         })
 
-        frame_capture: Callable[[int, av.VideoFrame], DecodedValue]
+        frame_capture: Callable[[int, _Frame], DecodedValue]
         if capture_frame is None:
 
-            def default_capture(_position: int, frame: av.VideoFrame) -> DecodedValue:
+            def default_capture(_position: int, frame: _Frame) -> DecodedValue:
                 return self._frame_to_output(frame)
 
             frame_capture = default_capture
@@ -688,16 +800,16 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
 
         captured: dict[int, DecodedValue] = {}
         wanted_set = set(wanted)
-        saw_b_frame = False
+        saw_reordered_frame = False
         frames_decoded = 0
 
-        def receive_frame(frame: av.VideoFrame) -> None:
-            nonlocal frames_decoded, saw_b_frame
+        def receive_frame(frame: _Frame) -> None:
+            nonlocal frames_decoded, saw_reordered_frame
             frames_decoded += 1
             pos = session.frames_emitted
             session.frames_emitted += 1
             session.last_frame = frame
-            saw_b_frame |= frame.pict_type == av.video.frame.PictureType.B
+            saw_reordered_frame |= _is_reordered(frame, pos)
             if pos in wanted_set:
                 captured[pos] = frame_capture(pos, frame)
 
@@ -708,8 +820,8 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
 
         # The session stays popped while feeding, so a raising packet can't
         # leave a corrupt context behind.
-        for sample in feed[len(session.fed_samples) :]:
-            for frame in session.context.decode(av.Packet(sample)):
+        for position in range(len(session.fed_samples), len(feed)):
+            for frame in _decode_sample(session.context, feed[position], position):
                 receive_frame(frame)
         session.fed_samples = feed
 
@@ -739,17 +851,16 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
             "rerun.dataloader.video.session_kept": False,
             "rerun.dataloader.video.live_sessions": len(self._sessions),
         })
-        for frame in session.context.decode(None):
+        for frame in _decode_sample(session.context, None, len(feed)):
             receive_frame(frame)
 
-        if session.frames_emitted == len(feed) and not saw_b_frame:
+        if session.frames_emitted == len(feed) and not saw_reordered_frame:
             _record_video_frames(decoded=frames_decoded)
             return captured
 
-        # A B-frame stream has decode order != presentation order, while raw
-        # packets carry no timestamps here. Preserve the existing conservative
-        # behavior: replay through the requested position and take the final
-        # displayed frame.
+        # Decode order differs from presentation order, so emitted frames don't
+        # map 1:1 to samples. Replay through the requested position and take
+        # the final displayed frame.
         if wanted != [len(feed) - 1]:
             _record_video_frames(decoded=frames_decoded)
             return None
@@ -766,7 +877,7 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
         segment_id: str,
         feed: list[bytes],
         *,
-        capture_frame: Callable[[int, av.VideoFrame], DecodedValue] | None = None,
+        capture_frame: Callable[[int, _Frame], DecodedValue] | None = None,
     ) -> DecodedValue | None:
         """
         Feed *feed* through a (possibly cached) session and return its final frame, if any.
@@ -809,31 +920,54 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
             # Malformed GOP-start candidate (e.g. unparsable SPS): can't bootstrap from it.
             return False
 
-    def _create_context(self) -> av.VideoCodecContext:
-        """A fresh raw-packet CodecContext (no container)."""
-        decoder_name = _decoder_name(self.codec)
-        context = cast("av.VideoCodecContext", av.CodecContext.create(decoder_name, "r"))
-        context.thread_count = self.thread_count
-        if self.thread_count > 1 and decoder_name in {"h264", "hevc"}:
-            context.thread_type = "FRAME"
-        if decoder_name == "libdav1d":
-            # dav1d delays output for pipelining by default; the session fast
-            # path needs one frame out per packet in.
-            context.options = {"max_frame_delay": "1"}
-        return context
+    def _create_context(self, segment_id: str, keyframe: bytes) -> av.VideoCodecContext | TorchCodecContext:
+        """A fresh raw-packet decoder (no container) for the GOP that starts with `keyframe`."""
+        match self.backend:
+            case "torchcodec":
+                from ._torchcodec import TorchCodecContext, read_stream_format
 
-    def _frame_to_output(self, frame: av.VideoFrame) -> DecodedValue:
+                codec = _ffmpeg_codec_name(self.codec)
+                stream_format = None
+                if self.device.type != "cpu":
+                    stream_format = self._stream_formats.pop(segment_id, None) or read_stream_format(codec, keyframe)
+                    self._stream_formats[segment_id] = stream_format
+                    if len(self._stream_formats) > _MAX_STREAM_FORMATS:
+                        self._stream_formats.popitem(last=False)
+                return TorchCodecContext(
+                    codec, thread_count=self.thread_count, device=self.device, stream_format=stream_format
+                )
+            case "pyav":
+                decoder_name = _decoder_name(self.codec)
+                context = cast("av.VideoCodecContext", av.CodecContext.create(decoder_name, "r"))
+                context.thread_count = self.thread_count
+                if self.thread_count > 1 and decoder_name in {"h264", "hevc"}:
+                    context.thread_type = "FRAME"
+                if decoder_name == "libdav1d":
+                    # dav1d delays output for pipelining by default; the session fast
+                    # path needs one frame out per packet in.
+                    context.options = {"max_frame_delay": "1"}
+                return context
+            case _:
+                assert_never(self.backend)
+
+    def _frame_to_output(self, frame: _Frame) -> DecodedValue:
         """Convert a decoded frame to the configured public representation."""
         if self.output_format == "yuv420p":
             return self._frame_to_yuv420(frame)
         return self._frame_to_tensor(frame)
 
-    def _frame_to_tensor(self, frame: av.VideoFrame) -> torch.Tensor:
-        """Convert a PyAV VideoFrame to a `(3, H, W)` uint8 tensor that never shares memory with `frame`."""
+    def _frame_to_tensor(self, frame: _Frame) -> torch.Tensor:
+        """Convert a decoded frame to a `(3, H, W)` uint8 tensor that never shares memory with `frame`."""
         reformatters = self._rgb_reformatters
         if reformatters is None:
             reformatters = self._rgb_reformatters = threading.local()
         reformatter = getattr(reformatters, "rgb", None)
+        if not isinstance(frame, av.VideoFrame):
+            if reformatter is None:
+                from torchcodec.decoders import ColorConverter
+
+                reformatter = reformatters.rgb = ColorConverter(device=self.device)
+            return reformatter.convert(frame).data
         if reformatter is None:
             reformatter = reformatters.rgb = VideoReformatter()
         rgb = reformatter.reformat(frame, format="rgb24")
@@ -843,49 +977,44 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
             arr = arr.copy()
         return torch.from_numpy(arr).permute(2, 0, 1)
 
-    def _frame_to_yuv420(self, frame: av.VideoFrame) -> Yuv420Frame:
+    def _frame_to_yuv420(self, frame: _Frame) -> Yuv420Frame:
         """Copy a decoded frame's YUV420 planes without performing RGB conversion."""
-        planar = self._as_yuv420(frame)
+        planes = _yuv420_planes(frame)
         out = Yuv420Frame(
-            y=torch.empty((1, planar.planes[0].height, planar.planes[0].width), dtype=torch.uint8),
-            uv=torch.empty((2, planar.planes[1].height, planar.planes[1].width), dtype=torch.uint8),
+            y=torch.empty((1, planes[0].shape[0], planes[0].shape[1]), dtype=torch.uint8, device=planes[0].device),
+            uv=torch.empty((2, planes[1].shape[0], planes[1].shape[1]), dtype=torch.uint8, device=planes[0].device),
             color_space=self._frame_color_space(frame),
             color_range=self._frame_color_range(frame),
         )
-        self._copy_yuv420_frame(planar, out)
+        self._copy_yuv420_planes(planes, out)
         return out
 
     @staticmethod
-    def _frame_color_space(frame: av.VideoFrame) -> ColorSpace:
+    def _frame_color_space(frame: _Frame) -> ColorSpace:
         """Map FFmpeg matrix-coefficient metadata to the conversion helper's supported spaces."""
-        return _COLOR_SPACE_BY_AV_VALUE.get(int(frame.colorspace), "unspecified")
+        if isinstance(frame, av.VideoFrame):
+            return _COLOR_SPACE_BY_AV_VALUE.get(int(frame.colorspace), "unspecified")
+        return _COLOR_SPACE_BY_AV_NAME.get(frame.color_space, "unspecified")
 
     @staticmethod
-    def _frame_color_range(frame: av.VideoFrame) -> ColorRange:
+    def _frame_color_range(frame: _Frame) -> ColorRange:
         """Map FFmpeg range metadata to full, limited, or explicitly unspecified."""
-        color_range = _COLOR_RANGE_BY_AV_VALUE.get(int(frame.color_range))
+        if isinstance(frame, av.VideoFrame):
+            color_range = _COLOR_RANGE_BY_AV_VALUE.get(int(frame.color_range))
+            pixel_format = frame.format.name
+        else:
+            color_range = _COLOR_RANGE_BY_AV_NAME.get(frame.color_range)
+            pixel_format = frame.pixel_format
         if color_range is not None:
             return color_range
         # The deprecated yuvj family encodes full range in the pixel format
         # when AVFrame.color_range itself is unspecified.
-        if frame.format.name.startswith("yuvj"):
+        if pixel_format.startswith("yuvj"):
             return "full"
         return "unspecified"
 
     @staticmethod
-    def _as_yuv420(frame: av.VideoFrame) -> av.VideoFrame:
-        """Return directly copyable 8-bit planar 4:2:0, preserving yuvj full-range samples."""
-        if frame.format.name in _DIRECT_YUV420_FORMATS:
-            return frame
-        return frame.reformat(format="yuv420p")
-
-    @staticmethod
-    def _copy_yuv420_frame(frame: av.VideoFrame, out: Yuv420Frame) -> None:
-        """Copy visible Y, U, and V plane rows while excluding FFmpeg's line padding."""
-        destinations = (out.y[0], out.uv[0], out.uv[1])
-        for plane, destination in zip(frame.planes, destinations, strict=True):
-            source = torch.frombuffer(plane, dtype=torch.uint8).as_strided(
-                (plane.height, plane.width),
-                (plane.line_size, 1),
-            )
-            destination.copy_(source)
+    def _copy_yuv420_planes(planes: Sequence[torch.Tensor], out: Yuv420Frame) -> None:
+        """Copy the Y, U, and V planes from `_yuv420_planes` into `out`."""
+        for plane, destination in zip(planes, (out.y[0], out.uv[0], out.uv[1]), strict=True):
+            destination.copy_(plane)

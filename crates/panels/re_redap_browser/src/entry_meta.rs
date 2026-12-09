@@ -3,20 +3,14 @@
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
-use datafusion::common::TableReference;
-use datafusion::prelude::SessionContext;
-
 use re_async::WasmNotSend;
 use re_catalog_client::{AssetCoverage, CatalogClient, ManifestSegment, RegisteredBlueprint};
-use re_dataframe_ui::StreamingCacheTableProvider;
-use re_datafusion::SegmentTableProvider;
+use re_log_types::EntryId;
 use re_log_types::external::re_types_core::SegmentId;
-use re_log_types::{EntryId, EntryName};
 use re_mutex::Mutex;
 use re_protos::cloud::v1alpha1::ext::{AssetMode, DatasetEntry};
 use re_redap_client::{ApiError, ApiErrorKind, ApiResult};
 use re_ui::{RequestedObject, ServerValue};
-use re_viewer_context::CommandSender;
 
 use crate::dataset_schema::DatasetSchema;
 
@@ -134,7 +128,6 @@ pub struct DatasetRequests(Mutex<Requests>);
 /// behind an `Arc`.
 #[derive(Default)]
 struct Requests {
-    table_session: RequestedObject<Arc<SessionContext>, ApiError>,
     dataset_entry: RequestedObject<Arc<DatasetEntry>, ApiError>,
 
     /// From the dataset's segment table. Only the count is kept, see [`EntryMeta::segments`].
@@ -154,13 +147,6 @@ struct Requests {
 
     /// The combined schema of all layers in the dataset.
     schema: RequestedObject<Arc<DatasetSchema>, ApiError>,
-}
-
-/// Retry on next access. A registered table stays in the session; the widget refreshes its rows.
-fn retry_failed_registration(table_session: &mut RequestedObject<Arc<SessionContext>, ApiError>) {
-    if matches!(table_session, RequestedObject::Unavailable { .. }) {
-        table_session.refresh();
-    }
 }
 
 impl DatasetRequests {
@@ -211,72 +197,6 @@ impl DatasetRequests {
                     blueprints(query.client.clone(), blueprint_dataset),
                 )
             })
-    }
-
-    pub fn table_session(
-        &self,
-        query: EntryMetaQuery<'_>,
-        catalog_session: &Arc<SessionContext>,
-        name: &EntryName,
-        command_sender: &CommandSender,
-    ) -> ServerValue<Arc<SessionContext>, ApiError> {
-        let dataset_entry = match self.dataset_entry(query) {
-            ServerValue::Completed(entry) => entry,
-            ServerValue::Pending { .. } => return ServerValue::Pending { previous: None },
-            ServerValue::Unavailable { err, .. } => {
-                return ServerValue::Unavailable {
-                    err,
-                    previous: None,
-                };
-            }
-        };
-        self.0
-            .lock()
-            .table_session
-            .request_value(query.client.runtime(), query.egui_ctx, || {
-                let catalog = query.client.clone();
-                let session = catalog_session.clone();
-                let table_name = name.to_string();
-                let command_sender = command_sender.clone();
-                async move {
-                    let client = catalog.client().await?;
-                    crate::entries::start_streaming_segment_table_blueprint(
-                        client.clone(),
-                        &dataset_entry,
-                        catalog.origin(),
-                        catalog.runtime(),
-                        &command_sender,
-                    );
-                    let provider = SegmentTableProvider::new(client, dataset_entry.details.id)
-                        .into_provider()
-                        .await
-                        .map_err(|err| {
-                            ApiError::internal_with_source(
-                                catalog.origin(),
-                                None,
-                                err,
-                                "failed creating segment table provider",
-                            )
-                        })?;
-                    let provider =
-                        StreamingCacheTableProvider::new(provider, catalog.runtime().clone());
-                    session
-                        .register_table(TableReference::bare(table_name), Arc::new(provider))
-                        .map_err(|err| {
-                            ApiError::internal_with_source(
-                                catalog.origin(),
-                                None,
-                                err,
-                                "failed registering segment table provider",
-                            )
-                        })?;
-                    Ok(session)
-                }
-            })
-    }
-
-    pub fn loaded_table_session(&self) -> Option<Arc<SessionContext>> {
-        self.0.lock().table_session.get().cloned()
     }
 
     pub fn dataset_entry(
@@ -346,7 +266,6 @@ impl DatasetRequests {
     pub fn refresh(&self) {
         let mut guard = self.0.lock();
         let Requests {
-            table_session,
             dataset_entry,
             segment_count,
             segment_ids,
@@ -355,7 +274,6 @@ impl DatasetRequests {
             asset_coverage,
             schema,
         } = &mut *guard;
-        retry_failed_registration(table_session);
         dataset_entry.refresh();
         segment_count.refresh();
         segment_ids.refresh();

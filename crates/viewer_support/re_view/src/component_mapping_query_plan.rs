@@ -4,12 +4,13 @@ use nohash_hasher::IntSet;
 use re_query::LatestAtResults;
 use re_types_core::ComponentIdentifier;
 use re_viewer_context::{
-    AnnotationContextQuery, VisualizerComponentMappings, VisualizerComponentSource,
+    AnnotationContextQuery, MappingSource, SourceColumn, SourceComponent,
+    VisualizerComponentMappings, VisualizerComponentSource,
 };
 
 use crate::ComponentMappingError;
 use crate::blueprint_resolved_results::{
-    ActiveRemapping, CheckedComponentSource, ComponentSourcesMap,
+    ActiveRemapping, CheckedComponentSource, ComponentSourcesMap, RemappingSource,
 };
 
 /// Recording-query plan after applying a visualizer's explicit component mappings.
@@ -52,26 +53,6 @@ impl<'a> ComponentMappingQueryPlan<'a> {
 
             let checked_source = CheckedComponentSource::new(Cow::Borrowed(source));
             let checked_source = match source {
-                VisualizerComponentSource::SourceComponent {
-                    source_component,
-                    selector,
-                } => {
-                    let selector = if selector.is_empty() {
-                        Ok(None)
-                    } else {
-                        selector.parse::<re_lenses_core::Selector>().map(Some)
-                    };
-
-                    match selector {
-                        Ok(selector) => checked_source.with_remapping(ActiveRemapping {
-                            source: *source_component,
-                            selector,
-                        }),
-                        Err(err) => checked_source
-                            .with_error(ComponentMappingError::SelectorParseFailed(err)),
-                    }
-                }
-
                 VisualizerComponentSource::Override
                     if !has_non_empty_override(overrides, *target_component) =>
                 {
@@ -88,7 +69,16 @@ impl<'a> ComponentMappingQueryPlan<'a> {
                     ))
                 }
 
-                _ => checked_source,
+                VisualizerComponentSource::Override
+                | VisualizerComponentSource::Default
+                | VisualizerComponentSource::AnnotationContext => checked_source,
+
+                VisualizerComponentSource::Sources(sources) => {
+                    match sources.try_mapped_ref(parse_remapping) {
+                        Ok(remappings) => checked_source.with_remappings(remappings),
+                        Err(err) => checked_source.with_error(err),
+                    }
+                }
             };
 
             component_sources.insert(*target_component, checked_source);
@@ -103,11 +93,16 @@ impl<'a> ComponentMappingQueryPlan<'a> {
             }
 
             // Add sources last because a source can also be the target of another mapping.
+            // Column sources read the table instead of the recording.
             recording_queried_components.extend(
                 component_sources
                     .values()
-                    .filter_map(CheckedComponentSource::remapping)
-                    .map(|remapping| remapping.source),
+                    .filter_map(CheckedComponentSource::remappings)
+                    .flatten()
+                    .filter_map(|remapping| match &remapping.source {
+                        RemappingSource::Component(component) => Some(*component),
+                        RemappingSource::Column(_) => None,
+                    }),
             );
 
             recording_queried_components
@@ -118,6 +113,29 @@ impl<'a> ComponentMappingQueryPlan<'a> {
             component_sources,
         }
     }
+}
+
+/// Parses a source component or column, where an empty selector is none.
+fn parse_remapping(source: &MappingSource) -> Result<ActiveRemapping, ComponentMappingError> {
+    let (source, selector) = match source {
+        MappingSource::Component(SourceComponent {
+            component,
+            selector,
+        }) => (RemappingSource::Component(*component), selector),
+        MappingSource::Column(SourceColumn { column, selector }) => {
+            (RemappingSource::Column(column.clone()), selector)
+        }
+    };
+    let selector = if selector.is_empty() {
+        None
+    } else {
+        Some(
+            selector
+                .parse::<re_lenses_core::Selector>()
+                .map_err(ComponentMappingError::SelectorParseFailed)?,
+        )
+    };
+    Ok(ActiveRemapping { source, selector })
 }
 
 /// Returns `true` if the given component is resolved by the annotation context.
@@ -193,7 +211,7 @@ mod tests {
             assert_eq!(
                 plan.component_sources
                     .values()
-                    .filter_map(|source| source.remapping())
+                    .filter_map(|source| source.remappings())
                     .count(),
                 if explicitly_map_source_to_itself {
                     3
@@ -207,8 +225,13 @@ mod tests {
                     .get(&target)
                     .expect("Expected a checked source-component mapping");
                 assert_eq!(actual_source.source(), &source_mapping(source));
-                assert_eq!(actual_source.remapping().unwrap().source, source);
-                assert!(actual_source.remapping().unwrap().selector.is_none());
+                let remappings = actual_source.remappings().unwrap();
+                assert_eq!(remappings.len(), 1);
+                assert_eq!(
+                    remappings.first().source,
+                    crate::blueprint_resolved_results::RemappingSource::Component(source)
+                );
+                assert!(remappings.first().selector.is_none());
                 assert!(actual_source.error().is_none());
             }
 
@@ -221,7 +244,7 @@ mod tests {
                     actual_source.source(),
                     &VisualizerComponentSource::identity(source)
                 );
-                assert!(actual_source.remapping().is_some());
+                assert!(actual_source.remappings().is_some());
                 assert!(actual_source.error().is_none());
             } else {
                 assert!(!plan.component_sources.contains_key(&source));
@@ -251,7 +274,7 @@ mod tests {
         assert_eq!(
             plan.component_sources
                 .values()
-                .filter_map(|source| source.remapping())
+                .filter_map(|source| source.remappings())
                 .count(),
             2
         );

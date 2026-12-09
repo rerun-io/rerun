@@ -6,13 +6,25 @@ title: "AnnotationContext"
 ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
 The annotation context provides additional information on how to display entities.
 
-Entities can use [`components.ClassId`](https://rerun.io/docs/reference/types/components/class_id)s and [`components.KeypointId`](https://rerun.io/docs/reference/types/components/keypoint_id)s to provide annotations, and
-the labels and colors will be looked up in the appropriate
-annotation context. We use the *first* annotation context we find in the
-path-hierarchy when searching up through the ancestors of a given entity
-path.
+An annotation context associates class IDs with labels and colors
+that can be reused across entities.
+Entities refer to a class with [`components.ClassId`](https://rerun.io/docs/reference/types/components/class_id)s,
+and to keypoints within that class with [`components.KeypointId`](https://rerun.io/docs/reference/types/components/keypoint_id)s.
+Log it on an entity or an ancestor of the entities that use it.
+Each entity uses the nearest annotation context in its entity path hierarchy,
+including its own path.
+Annotation contexts are typically logged as static data, but can also change over time.
 
-See also [`encodings.ClassDescription`](https://rerun.io/docs/reference/types/encodings/class_description).
+Each [`encodings.ClassDescription`](https://rerun.io/docs/reference/types/encodings/class_description) can also define keypoint labels,
+colors, and connections.
+Keypoints are supported for 2D and 3D points.
+Keypoint properties override the corresponding class properties.
+
+For fields that support annotation context, the Viewer uses recorded values when available.
+Otherwise it uses the annotation context when class IDs or keypoint IDs are present.
+You can explicitly select annotation context as a visualizer component source.
+When selected explicitly, recorded values for that field are ignored.
+If the context does not define a value, the Viewer uses the view default or visualizer fallback.
 
 ## Fields
 ### Required
@@ -32,16 +44,19 @@ See also [`encodings.ClassDescription`](https://rerun.io/docs/reference/types/en
 
 ## Examples
 
+### Classes and keypoints
+
+snippet: tutorials/annotation_context
+
 ### Rectangles
 
 snippet: archetypes/annotation_context_rects
 
 <picture data-inline-viewer="snippets/archetypes/annotation_context_rects">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/annotation_context_rects/9b446c36011ed30fce7dc6ed03d5fd9557460f70/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/annotation_context_rects/9b446c36011ed30fce7dc6ed03d5fd9557460f70/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/annotation_context_rects/9b446c36011ed30fce7dc6ed03d5fd9557460f70/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/annotation_context_rects/9b446c36011ed30fce7dc6ed03d5fd9557460f70/1200w.png">
-  <img src="https://static.rerun.io/annotation_context_rects/9b446c36011ed30fce7dc6ed03d5fd9557460f70/full.png" alt="Rerun Viewer with a 2D view of overlapping red and green rectangles, and the selection panel listing class ids, labels, and colors">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/annotation_context_rects/1f2cbda13833e90dbd13950702870bac9af3b2f4/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/annotation_context_rects/1f2cbda13833e90dbd13950702870bac9af3b2f4/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/annotation_context_rects/1f2cbda13833e90dbd13950702870bac9af3b2f4/1024w.png">
+  <img src="https://static.rerun.io/annotation_context_rects/1f2cbda13833e90dbd13950702870bac9af3b2f4/full.png" alt="2D view of overlapping red and green rectangle outlines, each labeled with its class name from the annotation context">
 </picture>
 
 ### Segmentation
@@ -49,11 +64,10 @@ snippet: archetypes/annotation_context_rects
 snippet: archetypes/annotation_context_segmentation
 
 <picture data-inline-viewer="snippets/archetypes/annotation_context_segmentation">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/annotation_context_segmentation/6c9e88fc9d44a08031cadd444c2e58a985cc1208/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/annotation_context_segmentation/6c9e88fc9d44a08031cadd444c2e58a985cc1208/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/annotation_context_segmentation/6c9e88fc9d44a08031cadd444c2e58a985cc1208/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/annotation_context_segmentation/6c9e88fc9d44a08031cadd444c2e58a985cc1208/1200w.png">
-  <img src="https://static.rerun.io/annotation_context_segmentation/6c9e88fc9d44a08031cadd444c2e58a985cc1208/full.png" alt="2D view of a segmentation image with a red rectangle and a larger green rectangle on a muted red background">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/annotation_context_segmentation/461ea2c2c7faa49d401ac1e8efb19aa180d6370e/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/annotation_context_segmentation/461ea2c2c7faa49d401ac1e8efb19aa180d6370e/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/annotation_context_segmentation/461ea2c2c7faa49d401ac1e8efb19aa180d6370e/1024w.png">
+  <img src="https://static.rerun.io/annotation_context_segmentation/461ea2c2c7faa49d401ac1e8efb19aa180d6370e/full.png" alt="2D view of a segmentation image with a red rectangle and a larger green rectangle on a muted red background">
 </picture>
 
 ### Connections
@@ -61,10 +75,9 @@ snippet: archetypes/annotation_context_segmentation
 snippet: archetypes/annotation_context_connections
 
 <picture data-inline-viewer="snippets/archetypes/annotation_context_connections">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/annotation_context_connections/4a8422bc154699c5334f574ff01b55c5cd1748e3/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/annotation_context_connections/4a8422bc154699c5334f574ff01b55c5cd1748e3/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/annotation_context_connections/4a8422bc154699c5334f574ff01b55c5cd1748e3/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/annotation_context_connections/4a8422bc154699c5334f574ff01b55c5cd1748e3/1200w.png">
-  <img src="https://static.rerun.io/annotation_context_connections/4a8422bc154699c5334f574ff01b55c5cd1748e3/full.png" alt="3D view with four labeled keypoints (zero, one, two, three) joined by red lines defined in the annotation context">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/annotation_context_connections/64985d1daaa38db0309d0aca1ef8407553161dc3/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/annotation_context_connections/64985d1daaa38db0309d0aca1ef8407553161dc3/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/annotation_context_connections/64985d1daaa38db0309d0aca1ef8407553161dc3/1024w.png">
+  <img src="https://static.rerun.io/annotation_context_connections/64985d1daaa38db0309d0aca1ef8407553161dc3/full.png" alt="3D view of keypoints joined by red lines, with the labels and colors defined in the annotation context">
 </picture>
 

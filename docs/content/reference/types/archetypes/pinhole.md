@@ -30,6 +30,7 @@ directly without needing a [`archetypes.CoordinateFrame`](https://rerun.io/docs/
 ## Can be shown in
 * [Spatial2DView](../views/spatial2d_view.md)
 * [Spatial3DView](../views/spatial3d_view.md)
+* [TransformsView](../views/transforms_view.md)
 * [DataframeView](../views/dataframe_view.md)
 * [RawDataView](../views/raw_data_view.md)
 
@@ -45,11 +46,10 @@ directly without needing a [`archetypes.CoordinateFrame`](https://rerun.io/docs/
 snippet: archetypes/pinhole_simple
 
 <picture data-inline-viewer="snippets/archetypes/pinhole_simple">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/pinhole_simple/9af9441a94bcd9fd54e1fea44fb0c59ff381a7f2/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/pinhole_simple/9af9441a94bcd9fd54e1fea44fb0c59ff381a7f2/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/pinhole_simple/9af9441a94bcd9fd54e1fea44fb0c59ff381a7f2/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/pinhole_simple/9af9441a94bcd9fd54e1fea44fb0c59ff381a7f2/1200w.png">
-  <img src="https://static.rerun.io/pinhole_simple/9af9441a94bcd9fd54e1fea44fb0c59ff381a7f2/full.png" alt="3D view of a pinhole camera frustum with a 3 by 3 grid of colored squares shown on its image plane">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/pinhole_simple/b2630b1cbf44d4d6a6f1fdb7363ed3ed5cbff09b/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/pinhole_simple/b2630b1cbf44d4d6a6f1fdb7363ed3ed5cbff09b/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/pinhole_simple/b2630b1cbf44d4d6a6f1fdb7363ed3ed5cbff09b/1024w.png">
+  <img src="https://static.rerun.io/pinhole_simple/b2630b1cbf44d4d6a6f1fdb7363ed3ed5cbff09b/full.png" alt="3D view of a pinhole camera frustum with a 3 by 3 grid of colored squares on its image plane, next to a 2D view of the same image">
 </picture>
 
 ### Perspective pinhole camera
@@ -57,11 +57,10 @@ snippet: archetypes/pinhole_simple
 snippet: archetypes/pinhole_perspective
 
 <picture data-inline-viewer="snippets/archetypes/pinhole_perspective">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/pinhole_perspective/317e2de6d212b238dcdad5b67037e9e2a2afafa0/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/pinhole_perspective/317e2de6d212b238dcdad5b67037e9e2a2afafa0/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/pinhole_perspective/317e2de6d212b238dcdad5b67037e9e2a2afafa0/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/pinhole_perspective/317e2de6d212b238dcdad5b67037e9e2a2afafa0/1200w.png">
-  <img src="https://static.rerun.io/pinhole_perspective/317e2de6d212b238dcdad5b67037e9e2a2afafa0/full.png" alt="3D view showing a wireframe pinhole camera frustum above three magenta points rendered as spheres">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/pinhole_perspective/bc871745182364acdf5d1b6c3af6902a85163ff6/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/pinhole_perspective/bc871745182364acdf5d1b6c3af6902a85163ff6/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/pinhole_perspective/bc871745182364acdf5d1b6c3af6902a85163ff6/1024w.png">
+  <img src="https://static.rerun.io/pinhole_perspective/bc871745182364acdf5d1b6c3af6902a85163ff6/full.png" alt="3D view showing an orange wireframe pinhole camera frustum above three magenta points rendered as spheres">
 </picture>
 
 ### Projection setup with blueprints
@@ -69,10 +68,9 @@ snippet: archetypes/pinhole_perspective
 snippet: archetypes/pinhole_projections
 
 <picture data-inline-viewer="snippets/archetypes/pinhole_projections">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/pinhole-projections/ceb1b4124e111b5d0a786dd48909a1cbb52eca4c/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/pinhole-projections/ceb1b4124e111b5d0a786dd48909a1cbb52eca4c/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/pinhole-projections/ceb1b4124e111b5d0a786dd48909a1cbb52eca4c/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/pinhole-projections/ceb1b4124e111b5d0a786dd48909a1cbb52eca4c/1200w.png">
-  <img src="https://static.rerun.io/pinhole-projections/ceb1b4124e111b5d0a786dd48909a1cbb52eca4c/full.png" alt="3D view of colored spheres, a red wireframe box and a checkerboard pinhole camera, beside the 2D camera view of their projection">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/pinhole-projections/8842c4886ece37f459dc1995a690bf78eddf3dd0/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/pinhole-projections/8842c4886ece37f459dc1995a690bf78eddf3dd0/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/pinhole-projections/8842c4886ece37f459dc1995a690bf78eddf3dd0/1024w.png">
+  <img src="https://static.rerun.io/pinhole-projections/8842c4886ece37f459dc1995a690bf78eddf3dd0/full.png" alt="3D view of colored spheres, a red box and a checkerboard pinhole camera, beside the 2D camera view of their projection">
 </picture>
 

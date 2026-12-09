@@ -58,7 +58,7 @@ def frame_storage(info: dict) -> str:
 
 
 def repo_bytes(repo_id: str) -> int | None:
-    """Total size of every file in the repo, or None if the Hub does not report it."""
+    """Total size of every file in the repo, or None if the Hugging Face Hub does not report it."""
     try:
         siblings = HfApi().dataset_info(repo_id, files_metadata=True).siblings or []
     except (HfHubHTTPError, OSError):
@@ -67,13 +67,13 @@ def repo_bytes(repo_id: str) -> int | None:
     return sum(sizes) if sizes else None
 
 
-def per_episode_mb(repo_id: str, info: dict) -> str:
-    """Approximate megabytes per episode, as the whole repo divided by its episode count."""
+def per_episode_mib(repo_id: str, info: dict) -> str:
+    """Approximate MiB per episode, as the whole repo divided by its episode count."""
     total = repo_bytes(repo_id)
     episodes = info.get("total_episodes")
     if total is None or not isinstance(episodes, int) or episodes < 1:
         return "?"
-    return f"{total / episodes / 1e6:.0f}"
+    return f"{total / episodes / 2**20:.0f}"
 
 
 def main() -> None:
@@ -96,7 +96,7 @@ def main() -> None:
     with ThreadPoolExecutor(max_workers=8) as pool:
         infos = list(pool.map(dataset_info, [hit.id for hit in hits]))
 
-    print(f"{'repo_id':<55} {'version':<8} {'robot':<12} {'eps':>5} {'fps':>4} {'frames':>7} {'MB/ep':>6}  downloads")
+    print(f"{'repo_id':<55} {'version':<8} {'robot':<12} {'eps':>5} {'fps':>4} {'frames':>7} {'MiB/ep':>6}  downloads")
     matches = 0
     for hit, info in zip(hits, infos):
         if info is None:
@@ -110,7 +110,7 @@ def main() -> None:
         episodes = info.get("total_episodes", "?")
         fps = info.get("fps", "?")
         frames = frame_storage(info)
-        size = per_episode_mb(hit.id, info)
+        size = per_episode_mib(hit.id, info)
         print(
             f"{hit.id:<55} {version:<8} {robot:<12} {episodes:>5} {fps:>4} {frames:>7} {size:>6}  {hit.downloads or 0}"
         )

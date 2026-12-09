@@ -58,7 +58,7 @@ mod rust;
 
 pub use self::cpp::CppCodeGenerator;
 pub use self::definitions::DefinitionsCodeGenerator;
-pub use self::docs::{DocsCodeGenerator, SnippetsRefCodeGenerator};
+pub use self::docs::{DocsCodeGenerator, SnippetsRefCodeGenerator, VIEW_GUIDES_DIR};
 
 pub use self::python::PythonCodeGenerator;
 pub use self::rust::RustCodeGenerator;

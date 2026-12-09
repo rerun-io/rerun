@@ -73,7 +73,7 @@ macro_rules! impl_into_enum {
 
 // ----------------------------------------------------------------------------
 
-/// Either the user-chosen name of a table, or an id that is created by the catalog server.
+/// Either the user-chosen name of a table, or an id that is created by the Rerun DB server.
 #[derive(
     Debug,
     Clone,

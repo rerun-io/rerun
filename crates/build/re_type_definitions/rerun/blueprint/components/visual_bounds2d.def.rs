@@ -6,7 +6,6 @@
 #[rerun(scope = "blueprint")]
 #[rust(derive(Copy, PartialEq, bytemuck::Pod, bytemuck::Zeroable))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct VisualBounds2D {
     /// X and y ranges that should be visible.
     pub range2d: rerun::encodings::Range2D,

@@ -270,7 +270,11 @@ row-aligned).
   `recording_id`; use this to separate base data, model/URDF data, and layers.
 
 **Always use `OptimizationProfile.OBJECT_STORE`** when the RRD is headed for a
-Rerun catalog or Hub, unless explicitly asked otherwise.
+Rerun catalog or Rerun DB, unless explicitly asked otherwise.
+
+Write streams with `dataset.write_segments(stream, segment_id=…).wait()` or
+`dataset.segment(segment_id).write_layer(name, stream).wait()`. These buffer
+the stream in memory; for large streams, write an RRD first and pass its path.
 
 ## Chunk API vs logging API
 
@@ -294,13 +298,14 @@ Rerun catalog or Hub, unless explicitly asked otherwise.
 - Scope lenses with `content=`; the same component name often exists under
   many entities.
 - Preserve Arrow array type and length in `MutateLens` transforms.
-- For catalog layers, the layer `recording_id` must equal the segment id,
-  unless the layer is registered with `register(…, segment_id=[…])`.
+- A segment handle supplies the target ID when writing a catalog layer.
+  When registering a file by URI, its `recording_id` must match the segment ID
+  unless you pass `segment_id=[…]`.
 - This is `rerun.chunk`; pin-check signatures when upgrading.
 
 ## References
 
 - End-to-end example (MCAP + URDF + JSON sidecar, lenses, merge, optimize):
   `https://github.com/rerun-io/rerun/tree/main/examples/python/robot_data_preprocessing`
-- Docs: `https://rerun.io/docs/ingest/chunk-processing-api`,
-  `https://rerun.io/docs/query-and-transform/lenses`
+- Docs: `https://rerun.io/docs/convert/chunk-processing-api`,
+  `https://rerun.io/docs/convert/lenses`

@@ -269,8 +269,8 @@ impl UICommand {
             ),
 
             Self::OpenAddServerDialog => (
-                "Connect to a server…",
-                "Connect to a Redap server (experimental)",
+                "Connect to Rerun DB…",
+                "Connect to hosted Rerun DB or Rerun DB Local",
             ),
         }
     }
@@ -400,12 +400,12 @@ impl UICommand {
     }
 
     /// Return the keyboard shortcut for this command, nicely formatted
-    // TODO(emilk): use Help/IconText instead
     pub fn formatted_kb_shortcut(self, egui_ctx: &egui::Context) -> Option<String> {
         // Note: we only show the primary shortcut to the user.
         // The fallbacks are there for people who have muscle memory for the other shortcuts.
-        self.primary_kb_shortcut(egui_ctx.os())
-            .map(|shortcut| crate::format_shortcut(egui_ctx, &shortcut))
+        let os = egui_ctx.os();
+        self.primary_kb_shortcut(os)
+            .map(|shortcut| crate::ShortcutText::keyboard_shortcut(os, shortcut))
     }
 
     pub fn icon(self) -> Option<&'static crate::Icon> {
@@ -533,7 +533,7 @@ impl UICommand {
 
         if let Some(shortcut) = self.primary_kb_shortcut(os) {
             crate::Help::new_without_title()
-                .control(label, crate::IconText::from_keyboard_shortcut(os, shortcut))
+                .control(label, crate::ShortcutText::keyboard_shortcut(os, shortcut))
                 .ui(ui);
         } else {
             ui.label(label);

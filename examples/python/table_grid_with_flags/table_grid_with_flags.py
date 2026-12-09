@@ -55,7 +55,7 @@ def main() -> None:
         "flagged": [False, False, False, False, False],
     }
 
-    with Server(port=args.port) as srv:
+    with Server(temporary=True, port=args.port) as srv:
         client = srv.client()
         table = client.create_table("flag_demo", schema)
         table.append(**data)

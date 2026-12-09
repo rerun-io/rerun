@@ -2,7 +2,7 @@
 ## Profile log performance
 Start a server:
 ```sh
-pixi run rerun-release --serve-grpc --server-memory-limit 1GB
+pixi run rerun-release --serve-grpc --server-memory-limit 1GiB
 ```
 
 Run the logging:
@@ -13,7 +13,7 @@ cargo run --release -p log_benchmark -- --connect --profile scalars --num-entiti
 ## Profile ingestion performance
 Start a server:
 ```sh
-pixi run rerun-release --serve-grpc --server-memory-limit 1GB
+pixi run rerun-release --serve-grpc --server-memory-limit 1GiB
 ```
 
 Start the viewer with a profiler attached:

@@ -3,13 +3,25 @@
 
 /// The annotation context provides additional information on how to display entities.
 ///
-/// Entities can use [`rerun::components::ClassId`]s and [`rerun::components::KeypointId`]s to provide annotations, and
-/// the labels and colors will be looked up in the appropriate
-/// annotation context. We use the *first* annotation context we find in the
-/// path-hierarchy when searching up through the ancestors of a given entity
-/// path.
+/// An annotation context associates class IDs with labels and colors
+/// that can be reused across entities.
+/// Entities refer to a class with [`rerun::components::ClassId`]s,
+/// and to keypoints within that class with [`rerun::components::KeypointId`]s.
+/// Log it on an entity or an ancestor of the entities that use it.
+/// Each entity uses the nearest annotation context in its entity path hierarchy,
+/// including its own path.
+/// Annotation contexts are typically logged as static data, but can also change over time.
 ///
-/// See also [`rerun::encodings::ClassDescription`].
+/// Each [`rerun::encodings::ClassDescription`] can also define keypoint labels,
+/// colors, and connections.
+/// Keypoints are supported for 2D and 3D points.
+/// Keypoint properties override the corresponding class properties.
+///
+/// For fields that support annotation context, the Viewer uses recorded values when available.
+/// Otherwise it uses the annotation context when class IDs or keypoint IDs are present.
+/// You can explicitly select annotation context as a visualizer component source.
+/// When selected explicitly, recorded values for that field are ignored.
+/// If the context does not define a value, the Viewer uses the view default or visualizer fallback.
 ///
 /// \py In Python, you can pass a list of tuples,
 /// \py [`rerun::encodings::AnnotationInfo`] objects, or
@@ -30,9 +42,10 @@
 /// \py     )
 /// \py ])
 /// \py ```
-/// \example archetypes/annotation_context_rects !api title="Rectangles" image="https://static.rerun.io/annotation_context_rects/9b446c36011ed30fce7dc6ed03d5fd9557460f70/1200w.png" alt="Rerun Viewer with a 2D view of overlapping red and green rectangles, and the selection panel listing class ids, labels, and colors"
-/// \example archetypes/annotation_context_segmentation title="Segmentation" image="https://static.rerun.io/annotation_context_segmentation/6c9e88fc9d44a08031cadd444c2e58a985cc1208/1200w.png" alt="2D view of a segmentation image with a red rectangle and a larger green rectangle on a muted red background"
-/// \example archetypes/annotation_context_connections !api title="Connections" image="https://static.rerun.io/annotation_context_connections/4a8422bc154699c5334f574ff01b55c5cd1748e3/1200w.png" alt="3D view with four labeled keypoints (zero, one, two, three) joined by red lines defined in the annotation context"
+/// \example tutorials/annotation_context !api title="Classes and keypoints"
+/// \example archetypes/annotation_context_rects !api title="Rectangles" image="https://static.rerun.io/annotation_context_rects/1f2cbda13833e90dbd13950702870bac9af3b2f4/1024w.png" alt="2D view of overlapping red and green rectangle outlines, each labeled with its class name from the annotation context"
+/// \example archetypes/annotation_context_segmentation title="Segmentation" image="https://static.rerun.io/annotation_context_segmentation/461ea2c2c7faa49d401ac1e8efb19aa180d6370e/1024w.png" alt="2D view of a segmentation image with a red rectangle and a larger green rectangle on a muted red background"
+/// \example archetypes/annotation_context_connections !api title="Connections" image="https://static.rerun.io/annotation_context_connections/64985d1daaa38db0309d0aca1ef8407553161dc3/1024w.png" alt="3D view of keypoints joined by red lines, with the labels and colors defined in the annotation context"
 #[rerun::rerun_type]
 #[docs(view_types = "Spatial2DView, Spatial3DView")]
 #[rerun(state = "unstable")]

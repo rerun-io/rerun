@@ -53,7 +53,7 @@ impl ProtocolLevel {
     /// * Client: nothing.
     /// * Server: registers the store that `DataSource.store_id` names. A server below this level
     ///   ignores the field or refuses it, so a client sets it only for a server at this level or
-    ///   above. A server that hands out manifest keys, as Rerun Hub does, requires
+    ///   above. A server that hands out manifest keys, as Rerun DB does, requires
     ///   [`Self::MANIFEST_KEY_STORE_ID`] of the dataset's clients from then on: the store may share
     ///   its recording id with another store of its file, and a client below that level picks a
     ///   manifest by recording id.

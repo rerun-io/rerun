@@ -6,6 +6,8 @@ use clap::{CommandFactory as _, Subcommand};
 use itertools::Itertools as _;
 use re_data_source::{AuthErrorHandler, LogDataSource};
 use re_error::{try_eprintln, try_println};
+#[cfg(feature = "server")]
+use re_grpc_server::IfPortInUse;
 use re_log_channel::{DataSourceMessage, LogReceiver, LogReceiverSet, SmartMessagePayload};
 #[cfg(feature = "web_viewer")]
 use re_sdk::web_viewer::WebViewerConfig;
@@ -141,6 +143,10 @@ fn environment_variables_and_examples() -> String {
 
 const DEFAULT_VIEWER_SERVER_PORT: u16 = 9876;
 
+/// Diagnostic for callers still using the retired MCP subcommand.
+#[cfg(feature = "native_viewer")]
+const VIEWER_MCP_MIGRATION: &str = "`rerun viewer-mcp` has moved to `rerun mcp`";
+
 /// Port argument that accepts either a port number or `auto`.
 ///
 /// `auto` will use the default port, but find a free one if it's already in use.
@@ -213,7 +219,7 @@ struct Args {
     /// `rerun --asset mesh.rrd robot.rrd other.rrd --asset urdf.rrd` registers both assets with
     /// the datasets of both recordings.
     ///
-    /// See <https://www.rerun.io/docs/catalog/catalog-object-model#assets>
+    /// See <https://www.rerun.io/docs/manage/catalog-object-model#assets>
     ///
     /// The files are then loaded through the Viewer catalog, which turns on the
     /// "Load files via Viewer catalog" setting if it is off.
@@ -230,7 +236,7 @@ struct Args {
         long,
         long_help = r"An upper limit on how much memory the Rerun Viewer should use.
 When this limit is reached, Rerun will drop the oldest data.
-Example: `16GB` or `50%` (of system total).
+Example: `16GiB` or `50%` (of system total).
 You can also set this in the settings panel."
     )]
     memory_limit: Option<String>,
@@ -241,7 +247,7 @@ You can also set this in the settings panel."
         long_help = r"An upper limit on how much memory the gRPC server (`--serve-web`) should use.
 The server buffers log messages for the benefit of late-arriving viewers.
 When this limit is reached, Rerun will drop the oldest data.
-Example: `16GB` or `50%` (of system total)."
+Example: `16GiB` or `50%` (of system total)."
     )]
     server_memory_limit: String,
 
@@ -363,7 +369,7 @@ When persisted, the state will be stored at the following locations:
 - A path to a Rerun .rrd recording
 - A path to a Rerun .rbl blueprint
 - An HTTP(S) URL to an .rrd or .rbl file to load
-- A path to an image or mesh, or any other file that Rerun can load (see https://www.rerun.io/docs/ingest/importers/overview)
+- A path to an image or mesh, or any other file that Rerun can load (see https://www.rerun.io/docs/convert/open-any-file#importers)
 
 If no arguments are given, a server will be hosted which a Rerun SDK can connect to.")]
     url_or_paths: Vec<String>,
@@ -663,7 +669,7 @@ impl Args {
             // > - A path to a Rerun .rrd recording
             // > - A path to a Rerun .rbl blueprint
             // > - An HTTP(S) URL to an .rrd or .rbl file to load
-            // > - A path to an image or mesh, or any other file that Rerun can load (see https://www.rerun.io/docs/ingest/importers/overview)
+            // > - A path to an image or mesh, or any other file that Rerun can load (see https://www.rerun.io/docs/convert/open-any-file#importers)
             // >
             // > If no arguments are given, a server will be hosted which a Rerun SDK can connect to.
             // """
@@ -758,14 +764,14 @@ enum Command {
     #[command(subcommand)]
     Analytics(AnalyticsCommands),
 
-    /// Log in to Rerun Hub and manage access tokens.
+    /// Log in to Rerun DB and manage access tokens.
     #[cfg(feature = "auth")]
     #[command(subcommand)]
     Auth(AuthCommands),
 
     /// Download recordings and save them as .rrd files.
     ///
-    /// Supports downloading from Rerun Hub as well as any other supported URI.
+    /// Supports downloading from Rerun DB as well as any other supported URI.
     Download(DownloadCommand),
 
     /// Dump a puffin profiler recording (`.puffin` file) as JSON.
@@ -790,7 +796,7 @@ enum Command {
     /// `codex mcp add rerun -- rerun mcp`, or add an `mcp.json` entry with
     /// `"command": "rerun"` and `"args": ["mcp"]`.
     ///
-    /// See <https://rerun.io/docs/viewer/extend/mcp> for details.
+    /// See <https://rerun.io/docs/agents/mcp> for details.
     #[cfg(feature = "native_viewer")]
     #[command(name = "mcp")]
     Mcp(McpCommand),
@@ -807,14 +813,22 @@ enum Command {
     #[command(subcommand)]
     Rrd(RrdCommands),
 
-    /// Local Rerun catalog server
-    #[cfg(feature = "oss_server")]
+    /// Rerun DB Local
+    #[cfg(feature = "db_local")]
     #[command(name = "server")]
-    Server(re_server::Args),
+    Server(re_db_local::Args),
 
-    /// Manage the catalog servers that the Viewer, the CLI, and `rerun mcp` remember.
+    /// Manage the Rerun DB servers that the Viewer, the CLI, and `rerun mcp` remember.
     #[command(subcommand)]
     Servers(ServersCommands),
+
+    /// Catch stale MCP launch commands that would otherwise be parsed as data sources.
+    #[cfg(feature = "native_viewer")]
+    #[command(about = VIEWER_MCP_MIGRATION, hide = true)]
+    ViewerMcp {
+        #[arg(hide = true, trailing_var_arg = true, allow_hyphen_values = true)]
+        _args: Vec<std::ffi::OsString>,
+    },
 }
 
 /// Run the Rerun application and return an exit code.
@@ -861,6 +875,8 @@ where
     I: IntoIterator<Item = T>,
     T: Into<std::ffi::OsString> + Clone,
 {
+    re_tls::install_default_crypto_provider();
+
     if cfg!(feature = "analytics") {
         re_analytics::enable_in_this_process();
     }
@@ -970,10 +986,13 @@ where
 
             Command::Rrd(rrd) => rrd.run(),
 
-            #[cfg(feature = "oss_server")]
+            #[cfg(feature = "db_local")]
             Command::Server(server) => tokio_runtime.block_on(server.run_async(build_info)),
 
             Command::Servers(servers) => servers.run(),
+
+            #[cfg(feature = "native_viewer")]
+            Command::ViewerMcp { .. } => anyhow::bail!(VIEWER_MCP_MIGRATION),
         }
     } else {
         #[cfg(all(not(target_arch = "wasm32"), feature = "perf_telemetry"))]
@@ -1392,7 +1411,7 @@ fn start_native_viewer(
     // may contain port zero.
     #[cfg(feature = "server")]
     let (viewer_server_listener, internal_catalog, connection_registry, connect_hint) = {
-        let listener = re_grpc_server::ServerListener::bind(server_addr)?;
+        let listener = re_grpc_server::ServerListener::bind(server_addr, IfPortInUse::Fail)?;
         let connect_hint = url_or_paths.is_empty().then(|| listener.connect_hint());
         let internal_catalog =
             re_viewer::internal_catalog::build(listener.local_addr(), _build_info.clone());
@@ -1653,7 +1672,7 @@ fn serve_web(
     let spawn_server = !log_receivers.is_empty() || urls_to_pass_on_to_viewer.is_empty();
     if spawn_server {
         // The proxy URL must use the bound address because `server_addr` may contain port zero.
-        let listener = re_grpc_server::ServerListener::bind(server_addr)?;
+        let listener = re_grpc_server::ServerListener::bind(server_addr, IfPortInUse::Fail)?;
         let local_addr = listener.local_addr();
 
         if local_addr.port() == web_viewer_port {
@@ -1693,6 +1712,7 @@ fn serve_web(
     WebViewerConfig {
         bind_ip: server_addr.ip().to_string(),
         web_port: re_web_viewer_server::WebViewerServerPort(web_viewer_port),
+        if_port_in_use: IfPortInUse::Fail,
         connect_to: urls_to_pass_on_to_viewer,
         force_wgpu_backend,
         video_decoder,
@@ -1718,7 +1738,7 @@ fn serve_grpc(
 
     receivers.error_on_unhandled_urls("--serve-grpc")?;
 
-    let listener = re_grpc_server::ServerListener::bind(server_addr)?;
+    let listener = re_grpc_server::ServerListener::bind(server_addr, IfPortInUse::Fail)?;
 
     let (signal, shutdown) = re_grpc_server::shutdown::shutdown();
     // Spawn a server which the Web Viewer can connect to.
@@ -1756,7 +1776,7 @@ fn save_or_test_receive(
     #[cfg(feature = "server")]
     {
         let (log_rx, _handle) = re_grpc_server::spawn_with_recv(
-            re_grpc_server::ServerListener::bind(server_addr)?,
+            re_grpc_server::ServerListener::bind(server_addr, IfPortInUse::Fail)?,
             server_options,
             re_grpc_server::shutdown::never(),
         );
@@ -1789,8 +1809,7 @@ fn connect_proxy_uri(connect: Option<String>) -> anyhow::Result<re_uri::RedapUri
 
 fn is_another_server_already_running(server_addr: std::net::SocketAddr) -> bool {
     // Check if there is already a viewer running and if so, send the data to it.
-    use std::net::TcpStream;
-    if TcpStream::connect_timeout(&server_addr, std::time::Duration::from_secs(1)).is_ok() {
+    if re_tcp::is_anyone_listening(server_addr) {
         re_log::info!(
             %server_addr,
             "A process is already listening at this address. Assuming it's a Rerun Viewer."
@@ -2324,7 +2343,7 @@ fn record_cli_command_analytics(args: &Args, build_info: re_build_info::BuildInf
             ("rrd", Some(subcommand))
         }
 
-        #[cfg(feature = "oss_server")]
+        #[cfg(feature = "db_local")]
         Some(Command::Server(_)) => ("server", None),
 
         Some(Command::Servers(cmd)) => {
@@ -2335,6 +2354,9 @@ fn record_cli_command_analytics(args: &Args, build_info: re_build_info::BuildInf
             };
             ("servers", Some(subcommand))
         }
+
+        #[cfg(feature = "native_viewer")]
+        Some(Command::ViewerMcp { .. }) => ("viewer-mcp", None),
 
         None => ("viewer", None),
     };
@@ -2485,6 +2507,32 @@ mod tests {
     use super::*;
 
     use clap::Parser as _;
+
+    #[test]
+    fn retired_viewer_mcp_is_a_subcommand() {
+        for cli_args in [
+            &["rerun", "viewer-mcp"][..],
+            &[
+                "rerun",
+                "--detach-process",
+                "viewer-mcp",
+                "--from-agent-panel",
+            ],
+        ] {
+            let args = Args::try_parse_from(cli_args).expect("retired subcommand");
+            assert!(matches!(args.command, Some(Command::ViewerMcp { .. })));
+            assert!(!should_relaunch_detached(&args));
+        }
+    }
+
+    #[test]
+    fn viewer_mcp_is_a_path_after_end_of_options() {
+        let args =
+            Args::try_parse_from(["rerun", "--", "viewer-mcp"]).expect("explicit viewer path");
+
+        assert!(args.command.is_none());
+        assert_eq!(args.url_or_paths, ["viewer-mcp"]);
+    }
 
     #[test]
     fn detach_relaunches_a_native_viewer_exactly_once() {

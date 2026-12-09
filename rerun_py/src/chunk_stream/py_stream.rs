@@ -1,12 +1,11 @@
-use std::path::Path;
 use std::sync::Arc;
 
+use anyhow::Context as _;
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
 use re_log::ResultExt as _;
-use re_log_msg::{LogMsg, SetStoreInfo, StoreInfo, StoreSource};
 use re_log_types::{EntityPathFilter, StoreId, StoreKind};
 use re_types_core::ComponentIdentifier;
 
@@ -19,7 +18,9 @@ use super::chunk_store::PyChunkStoreInternal;
 use super::error::ChunkPipelineError;
 use super::stream::{LazyChunkStream, StructuredFilter};
 use crate::chunk::PyChunkInternal;
-use crate::python_bridge::{PyRecordingStream, flush_garbage_queue, get_data_recording};
+use crate::python_bridge::{
+    PyRecordingStream, flush_garbage_queue, get_data_recording, python_version,
+};
 
 /// Internal lazy chunk stream binding.
 ///
@@ -60,7 +61,7 @@ impl PyLazyChunkStreamInternal {
     }
 
     /// Compile the inner stream without consuming it (borrow semantics for terminals).
-    fn compile_inner(&self) -> PyResult<Box<dyn ChunkStream>> {
+    pub fn compile_inner(&self) -> PyResult<Box<dyn ChunkStream>> {
         let guard = self.inner.lock();
         let stream = guard.as_ref().ok_or_else(|| {
             PyValueError::new_err(
@@ -171,12 +172,27 @@ impl PyLazyChunkStreamInternal {
         recording_id: &str,
     ) -> PyResult<()> {
         let mut compiled = self.compile_inner()?;
-        let path = std::path::PathBuf::from(path);
-        let app_id = application_id.to_owned();
-        let rec_id = recording_id.to_owned();
-
-        py.detach(move || write_rrd_compiled(&mut *compiled, &path, &app_id, &rec_id))
-            .map_err(|err| PyRuntimeError::new_err(err.to_string()))
+        let python_version = python_version(py);
+        py.detach(|| -> anyhow::Result<()> {
+            let store_info = super::rrd_writer::store_info(
+                StoreKind::Recording,
+                application_id,
+                recording_id,
+                python_version,
+            )?;
+            let file = std::fs::File::create(path)
+                .with_context(|| format!("Failed to create RRD. File path: {path}"))?;
+            super::rrd_writer::write_rrd(
+                std::io::BufWriter::new(file),
+                store_info,
+                &mut *compiled,
+            )?;
+            Ok(())
+        })
+        .map_err(|err| match err.downcast::<ChunkPipelineError>() {
+            Ok(err) => PyErr::from(err),
+            Err(err) => PyRuntimeError::new_err(format!("{err:#}")),
+        })
     }
 
     /// Run the pipeline and materialize all chunks into a ChunkStore.
@@ -392,41 +408,6 @@ fn build_structured_filter(
         is_static,
         components,
     })
-}
-
-/// Write all chunks from a pre-compiled [`ChunkStream`] to an RRD file.
-fn write_rrd_compiled(
-    stream: &mut dyn ChunkStream,
-    path: &Path,
-    app_id: &str,
-    rec_id: &str,
-) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    let app_id = re_log_types::ApplicationId::try_new(app_id)?;
-    let store_id = StoreId::new(StoreKind::Recording, app_id, rec_id);
-    let store_info = StoreInfo::new(
-        store_id.clone(),
-        StoreSource::Other("rerun-sdk-python-chunk-pipeline".into()),
-    );
-
-    let file = std::fs::File::create(path)?;
-    let mut encoder = re_log_encoding::Encoder::new_eager(
-        re_build_info::CrateVersion::LOCAL,
-        re_log_encoding::EncodingOptions::PROTOBUF_COMPRESSED,
-        file,
-    )?;
-
-    encoder.append(&LogMsg::SetStoreInfo(SetStoreInfo {
-        row_id: re_tuid::Tuid::new(),
-        info: store_info,
-    }))?;
-
-    while let Some(chunk) = stream.next()? {
-        let arrow_msg = chunk.to_arrow_msg()?;
-        encoder.append(&LogMsg::ArrowMsg(store_id.clone(), arrow_msg))?;
-    }
-
-    encoder.finish()?;
-    Ok(())
 }
 
 /// Test-only: return a dict of the Rust `OptimizationProfile::<NAME>` field values.

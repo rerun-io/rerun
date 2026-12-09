@@ -9,6 +9,7 @@
 
 use std::borrow::Cow;
 use std::fmt::Display;
+use std::net::{SocketAddr, TcpListener};
 use std::path::Path;
 use std::str::FromStr;
 use std::sync::Arc;
@@ -20,6 +21,8 @@ pub const DEFAULT_WEB_VIEWER_SERVER_PORT: u16 = 9090;
 #[cfg(all(not(disable_web_viewer_server), trailing_web_viewer))]
 mod trailing_data;
 
+pub use re_tcp::IfPortInUse;
+
 /// Failure to host the web viewer.
 #[derive(thiserror::Error, Debug)]
 pub enum WebViewerServerError {
@@ -29,7 +32,7 @@ pub enum WebViewerServerError {
     #[error("Failed to create server: {source}: ({address})")]
     CreateServerFailed {
         source: Box<dyn std::error::Error + Send + Sync + 'static>,
-        address: String,
+        address: SocketAddr,
     },
 
     #[error(transparent)]
@@ -454,15 +457,18 @@ impl WebViewerServer {
     /// # Ok(()) }
     /// ```
     pub fn new(bind_ip: &str, port: WebViewerServerPort) -> Result<Self, WebViewerServerError> {
-        Self::with_archive(bind_ip, port, None)
+        Self::with_archive(bind_ip, port, IfPortInUse::Fail, None)
     }
 
     /// Like [`WebViewerServer::new`], but if `assets_archive_path` is set,
     /// the web viewer assets are served from the given zip archive
     /// instead of the assets built into the binary.
+    ///
+    /// With [`IfPortInUse::UseFreePort`], a `port` that is already in use is replaced by a free port.
     pub fn with_archive(
         bind_ip: &str,
         port: WebViewerServerPort,
+        if_port_in_use: IfPortInUse,
         assets_archive_path: Option<&Path>,
     ) -> Result<Self, WebViewerServerError> {
         // Load the assets eagerly so that e.g. a missing archive fails server
@@ -470,31 +476,46 @@ impl WebViewerServer {
         cfg_select! {
             disable_web_viewer_server => {
                 let _ = assets_archive_path;
-                Self::with_data(bind_ip, port, WebViewerData::empty())
+                Self::with_data(bind_ip, port, if_port_in_use, WebViewerData::empty())
             }
-            _ => Self::with_data(bind_ip, port, WebViewerData::load(assets_archive_path)?),
+            _ => Self::with_data(
+                bind_ip,
+                port,
+                if_port_in_use,
+                WebViewerData::load(assets_archive_path)?,
+            ),
         }
     }
 
     /// Like [`WebViewerServer::new`], but serving already-loaded assets,
     /// e.g. from [`WebViewerData::from_dir`].
+    ///
+    /// With [`IfPortInUse::UseFreePort`], a `port` that is already in use is replaced by a free port.
     pub fn with_data(
         bind_ip: &str,
         port: WebViewerServerPort,
+        if_port_in_use: IfPortInUse,
         data: WebViewerData,
     ) -> Result<Self, WebViewerServerError> {
         // `disable_web_viewer_server` builds serve nothing, so drop the assets right away.
         #[cfg(disable_web_viewer_server)]
         drop(data);
 
-        let bind_addr = std::net::SocketAddr::new(bind_ip.parse()?, port.0);
+        let bind_addr = SocketAddr::new(bind_ip.parse()?, port.0);
 
-        let server = tiny_http::Server::http(bind_addr).map_err(|err| {
-            WebViewerServerError::CreateServerFailed {
-                address: bind_addr.to_string(),
+        let server = if_port_in_use
+            .bind(
+                "web viewer",
+                bind_addr,
+                TcpListener::bind,
+                TcpListener::local_addr,
+            )
+            .map_err(Into::into)
+            .and_then(|listener| tiny_http::Server::from_listener(listener, None))
+            .map_err(|err| WebViewerServerError::CreateServerFailed {
+                address: bind_addr,
                 source: err,
-            }
-        })?;
+            })?;
         let shutdown = AtomicBool::new(false);
 
         let inner = Arc::new(WebViewerServerInner {
@@ -670,6 +691,38 @@ mod tests {
 
         assert_eq!(server.bound_url(), format!("http://0.0.0.0:{port}"));
         assert_eq!(server.server_url(), format!("http://127.0.0.1:{port}"));
+    }
+
+    #[test]
+    fn busy_port_is_an_error() {
+        let taken = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = taken.local_addr().unwrap().port();
+
+        let Err(WebViewerServerError::CreateServerFailed { source, .. }) =
+            WebViewerServer::new("127.0.0.1", WebViewerServerPort(port))
+        else {
+            panic!("Expected port {port} to be busy");
+        };
+        let err = source.downcast_ref::<std::io::Error>().unwrap();
+        assert_eq!(err.kind(), std::io::ErrorKind::AddrInUse);
+    }
+
+    #[test]
+    fn busy_port_falls_back_to_a_free_port() {
+        let taken = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = taken.local_addr().unwrap().port();
+
+        let server = WebViewerServer::with_archive(
+            "127.0.0.1",
+            WebViewerServerPort(port),
+            IfPortInUse::UseFreePort,
+            None,
+        )
+        .unwrap();
+
+        let free_port = server.inner.server.server_addr().to_ip().unwrap().port();
+        assert_ne!(free_port, port);
+        assert_ne!(free_port, 0);
     }
 
     #[cfg(not(disable_web_viewer_server))]

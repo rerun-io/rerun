@@ -650,6 +650,17 @@ impl ChunkStore {
                     ChunkDeletionReason::Compaction,
                 );
 
+                // A used chunk stays used after it is compacted into a new chunk.
+                let tracker = self.queried_chunk_id_tracker.get_mut();
+                for used in [
+                    &mut tracker.used_physical,
+                    &mut tracker.transient_used_physical,
+                ] {
+                    if used.remove(&elected_chunk.id()) {
+                        used.insert(chunk_or_compacted.id());
+                    }
+                }
+
                 add.direct_lineage = direct_lineage;
             }
 

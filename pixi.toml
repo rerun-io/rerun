@@ -179,7 +179,7 @@ rerun-perf-debug = "cargo run --package rerun-cli --no-default-features --featur
 
 # Compile and run the rerun viewer, with a web view that shows pages natively with CEF.
 #
-# The first build downloads CEF (about 1 GB), and on macOS and Windows needs CMake and Ninja.
+# The first build downloads CEF (about 160 MiB, 1 GiB unpacked), and on macOS and Windows needs CMake and Ninja.
 # This adds CEF to `Cargo.lock`. Don't commit that.
 #
 # You can also give an argument for what to view (e.g. an .rrd file).
@@ -292,7 +292,7 @@ link-check-local = { cmd = "git ls-files -- '*.cpp' '*.hpp' '*.html' '*.md' '*.p
 fast-lint = "python scripts/fast_lint.py"
 lint-codegen = "cargo run --package re_types_builder -- --check"
 lint-clang-tidy-config = "clang-tidy --config-file rerun_cpp/.clang-tidy --verify-config"
-lint-cpp-files = { cmd = "run-clang-tidy -p build/debug -config-file rerun_cpp/.clang-tidy -quiet -use-color -warnings-as-errors '*' 'rerun_cpp/.*'", depends-on = [
+lint-cpp-files = { cmd = "run-clang-tidy -p build/debug -config-file rerun_cpp/.clang-tidy -quiet -use-color -warnings-as-errors '*' 'rerun_cpp/(?!tests/self_contained_headers/)'", depends-on = [
   "lint-clang-tidy-config",
 ] }
 lint-rerun = "python scripts/lint.py"
@@ -413,6 +413,9 @@ update-snapshot-tests = { depends-on = ["rs-update-snapshot-tests", "py-update-s
 
 # Upload image to gcloud storage.
 upload-image = "python scripts/upload_image.py"
+
+# Generate, upload and check the docs diagrams. See `scripts/docs_diagrams/README.md`.
+docs-diagrams = "python scripts/docs_diagrams"
 
 # Upload .rrd to gcloud storage.
 upload-rrd = "python scripts/upload_rrd.py"
@@ -554,6 +557,11 @@ py-build-perf-release = { cmd = "uv run maturin develop --uv --release --manifes
 
 py-test = { cmd = "uvpy -m pytest -vv rerun_py/tests", depends-on = ["py-build"] }
 py-test-no-build = { cmd = "uvpy -m pytest -vv rerun_py/tests" }
+# Tests a built wheel with one extra (`--extra numpy1` or `--extra catalog`). Pass the wheel directory with `--dir`,
+# and optionally `--python`.
+# Runs under pixi's Python, not `uvpy`: the script only orchestrates, and installs the wheel into its own fresh
+# venv (Python 3.12 by default) so the workspace's environment can't leak in.
+py-test-wheel-extra = { cmd = "python scripts/ci/test_wheel_extra.py" }
 py-test-notebook = { cmd = "uvpy -m pytest -vv rerun_notebook/tests", depends-on = [
   "py-build-notebook-fast",
 ] }
@@ -720,12 +728,12 @@ prettier = ">=3.6"
 python = "=3.11" # We use the latest Python version here, so we get the latest mypy etc, EXCEPT 3.12 is too new for some of our examples. We run our CI tests on ALL supported versions though.
 ruff = "0.16.9.*"
 rich = "==14.2.0"
-semver = ">=3.0,<3.1"
+semver = ">=3.1.3,<3.3"
 taplo = "=0.9.1"
 tomli = "=2.3.0"
 tomlkit = "0.12.3.*"
 tqdm = ">=4.66.2,<4.67" # For displaying progress in various utility scripts.
-ty = "==0.0.84" # Keep in sync with `dataplatform/pixi.toml`.
+ty = "1.1.*" # Keep in sync with `dataplatform/pixi.toml`.
 typing_extensions = ">4.5"
 typos = ">=1.45.1"
 wasm-bindgen-cli = "==0.2.130"
@@ -733,7 +741,7 @@ wasm-pack = "0.15.*"
 urllib3 = ">=2.8" # Pinned only to hold a security floor.
 gh = ">=2.79.0,<3"
 nodejs = ">=22.0" # rerun_notebook needs nodejs to build the wheel
-packaging = ">=26.3,<27" # For `publish_wheels.py`
+packaging = ">=26.3,<27" # For `publish_wheels.py` and `test_wheel_extra.py`
 pip = ">=26.2.2"
 wheel = ">=0.38,<0.39"
 

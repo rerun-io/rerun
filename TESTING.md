@@ -118,26 +118,30 @@ pixi run py-test
 
 Creating or updating snapshots is done by adding `--snapshot-update` to the pytest command.
 
+`pixi run py-test-wheel-extra --dir <wheel directory> --extra numpy1` runs the unit tests against a built wheel with the oldest supported NumPy and the psutil that Ubuntu 24.04 ships, in a fresh venv with only the core dependencies and the `numpy1` extra.
+With `--extra catalog`, it installs the `catalog` extra instead, and also runs the catalog tests.
+Add `--python 3.10` to also use the oldest supported Python.
+
 
 ## Redap tests
 
-Redap stands for "Rerun data protocol." It is the interface between clients such as the Rerun viewer or SDK, and servers such as Rerun OSS or Rerun Hub.
+Redap stands for "Rerun data protocol." It is the interface between clients such as the Rerun viewer or SDK, and servers such as Rerun DB Local or Rerun DB.
 
 We have several test harnesses related to redap.
 
 ### `re_redap_tests`
 
-This is a Rust-based compliance test suite that builds directly against the server's service handler. It is run both against the OSS server in this repository, and our Rerun's proprietary implementation Rerun Hub. This test suite does not run through an actual gRPC connection. It directly links to the servers' code.
+This is a Rust-based compliance test suite that builds directly against the server's service handler. It is run both against Rerun DB Local in this repository, and our Rerun's proprietary implementation Rerun DB. This test suite does not run through an actual gRPC connection. It directly links to the servers' code.
 
-This test suite is executed by the OSS server tests, so you can run it locally with:
+This test suite is executed by Rerun DB Local tests, so you can run it locally with:
 
 ```
-cargo nextest run -p re_server --all-features
+cargo nextest run -p re_db_local --all-features
 ```
 
 ### `re_integration_test`
 
-This is a Rust-based test suite that runs both our Rust-based client and the OSS server. The harness spins up a local server and the tests connect to it.
+This is a Rust-based test suite that runs both our Rust-based client and Rerun DB Local. The harness spins up a local server and the tests connect to it.
 
 Run it with:
 
@@ -148,6 +152,6 @@ cargo nextest run -p re_integration_test --all-features
 
 ### `e2e_redap_tests`
 
-This is a python-based end-to-end test suite that uses our Python SDK and connects, by default, to the OSS server. It is executed by `pytest`. More in formation in the [`e2e_redap_tests` README](rerun_py/tests/e2e_redap_tests/README.md).
+This is a python-based end-to-end test suite that uses our Python SDK and connects, by default, to Rerun DB Local. It is executed by `pytest`. More in formation in the [`e2e_redap_tests` README](rerun_py/tests/e2e_redap_tests/README.md).
 
 

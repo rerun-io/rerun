@@ -5,7 +5,6 @@
 #[rerun::rerun_type]
 #[python(aliases = "str | Sequence[str]")]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct VisualizerInstruction {
     /// The type of the visualizer.
     #[rerun(required)]

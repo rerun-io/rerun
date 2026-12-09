@@ -11,9 +11,6 @@
 
 namespace rerun::blueprint::components {
     /// **Component**: Frames per second for a sequence timeline.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct Fps {
         rerun::encodings::Float64 fps;
 

@@ -75,7 +75,7 @@ pub struct RerunArgs {
     /// The server buffers log messages for the benefit of late-arriving viewers.
     ///
     /// When this limit is reached, Rerun will drop the oldest data.
-    /// Example: `16GB` or `50%` (of system total).
+    /// Example: `16GiB` or `50%` (of system total).
     ///
     /// Defaults to `25%`.
     #[clap(long, default_value = "25%")]

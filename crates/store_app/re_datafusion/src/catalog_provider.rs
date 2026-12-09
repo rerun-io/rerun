@@ -21,6 +21,11 @@ const DEFAULT_SCHEMA_NAME: &str = "public";
 
 /// `DataFusion` catalog provider list for interacting with Rerun gRPC services.
 ///
+/// Only available on native targets: synchronous catalog methods use the supplied Tokio runtime
+/// to wait for server lookups.
+/// On the web, open each table with `TableEntryTableProvider::new(client, name, None).into_provider().await`
+/// and register it with [`SessionContext::register_table`](datafusion::prelude::SessionContext::register_table) before running SQL.
+///
 /// Resolves catalog names lazily: no I/O on construction, no I/O in `catalog(name)`. SQL
 /// planning never triggers a wildcard `FindEntries` on the catalog path. The wildcard is only
 /// issued when `catalog_names()` is invoked (e.g. by `SHOW CATALOGS` or
@@ -346,10 +351,7 @@ impl SchemaProvider for RedapSchemaProvider {
         )
         .with_caller(TableQueryCaller::CatalogResolver);
         if let Some(exporter) = self.analytics.clone() {
-            let async_runtime = cfg_select! {
-                target_arch = "wasm32" => AsyncRuntimeHandle::new_web(),
-                _ => AsyncRuntimeHandle::new_native(self.runtime.clone()),
-            };
+            let async_runtime = AsyncRuntimeHandle::new_native(self.runtime.clone());
             provider = provider.with_analytics(exporter, async_runtime);
         }
         provider.into_provider().await.map(Some)

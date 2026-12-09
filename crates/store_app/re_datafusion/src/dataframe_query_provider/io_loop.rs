@@ -661,7 +661,7 @@ async fn fetch_remaining_via_grpc<T: DataframeClientAPI>(
 }
 
 /// This is the function that will run on the IO (main) tokio runtime that will listen
-/// to the gRPC channel for chunks coming in from the catalog server. This loop is started
+/// to the gRPC channel for chunks coming in from the Rerun DB server. This loop is started
 /// up by the execute fn of the physical plan, so we will start one per output DataFusion partition,
 /// which is different from the Rerun `segment_id`. The sorting by time index will happen within
 /// the cpu worker thread.
@@ -1065,7 +1065,7 @@ mod tests {
     #[test]
     fn test_create_request_batches_single_small_segment() {
         let chunk_info = create_test_chunk_info("seg1", &[100, 200, 300]); // 600 bytes total
-        let target_size = 1000; // 1KB target
+        let target_size = 1000;
 
         let (batches, segment_order) =
             create_request_batches(&re_uri::Origin::test(), vec![chunk_info], target_size).unwrap();
@@ -1078,12 +1078,12 @@ mod tests {
     #[test]
     fn test_create_request_batches_single_large_segment() {
         let chunk_info = create_test_chunk_info("seg1", &[300, 400, 500, 600]); // 1800 bytes total
-        let target_size = 1000; // 1KB target
+        let target_size = 1000;
 
         let (batches, segment_order) =
             create_request_batches(&re_uri::Origin::test(), vec![chunk_info], target_size).unwrap();
 
-        // should be split into 3 as each batch should be under 1KB
+        // should be split into 3 as each batch should be under 1000 bytes
         assert_eq!(batches.len(), 3);
         assert_eq!(segment_order_as_strs(&segment_order), vec!["seg1"]);
     }

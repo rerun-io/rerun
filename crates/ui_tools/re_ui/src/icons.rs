@@ -184,6 +184,8 @@ pub const ARROW_LEFT: Icon = icon_from_path!("../data/icons/arrow_left.svg");
 pub const ARROW_RIGHT: Icon = icon_from_path!("../data/icons/arrow_right.svg");
 pub const BACK_SMALL: Icon = icon_from_path!("../data/icons/back-s.svg");
 pub const FORWARD_SMALL: Icon = icon_from_path!("../data/icons/forward-s.svg");
+pub const ARROW_LEFT_SMALL: Icon = icon_from_path!("../data/icons/arrow_left-s.svg");
+pub const ARROW_RIGHT_SMALL: Icon = icon_from_path!("../data/icons/arrow_right-s.svg");
 pub const ARROW_UP: Icon = icon_from_path!("../data/icons/arrow_up.svg");
 pub const ARROW_DOWN: Icon = icon_from_path!("../data/icons/arrow_down.svg");
 pub const COMBO_ARROW: Icon = icon_from_path!("../data/icons/combo_arrow.svg");
@@ -194,8 +196,14 @@ pub const FILTER: Icon = icon_from_path!("../data/icons/filter.svg");
 pub const NOTIFICATION: Icon = icon_from_path!("../data/icons/notification.svg");
 pub const SHARE: Icon = icon_from_path!("../data/icons/share.svg");
 pub const RIGHT_PANEL_TOGGLE: Icon = icon_from_path!("../data/icons/right_panel_toggle.svg");
+pub const RIGHT_PANEL_TOGGLE_COLLAPSED: Icon =
+    icon_from_path!("../data/icons/right_panel_toggle_collapsed.svg");
 pub const BOTTOM_PANEL_TOGGLE: Icon = icon_from_path!("../data/icons/bottom_panel_toggle.svg");
+pub const BOTTOM_PANEL_TOGGLE_COLLAPSED: Icon =
+    icon_from_path!("../data/icons/bottom_panel_toggle_collapsed.svg");
 pub const LEFT_PANEL_TOGGLE: Icon = icon_from_path!("../data/icons/left_panel_toggle.svg");
+pub const LEFT_PANEL_TOGGLE_COLLAPSED: Icon =
+    icon_from_path!("../data/icons/left_panel_toggle_collapsed.svg");
 pub const AGENT: Icon = icon_from_path!("../data/icons/agent.svg");
 
 pub const PLAN_PENDING: Icon = icon_from_path!("../data/icons/plan_pending.svg");
@@ -249,6 +257,7 @@ pub const VIEW_AUDIO: Icon = icon_from_path!("../data/icons/view_audio.svg");
 pub const VIEW_3D: Icon = icon_from_path!("../data/icons/view_3d.svg");
 pub const VIEW_DATAFRAME: Icon = icon_from_path!("../data/icons/view_dataframe.svg");
 pub const VIEW_GRAPH: Icon = icon_from_path!("../data/icons/view_graph.svg");
+pub const VIEW_TRANSFORMS: Icon = icon_from_path!("../data/icons/view_transforms.svg");
 pub const VIEW_GENERIC: Icon = icon_from_path!("../data/icons/view_generic.svg");
 pub const VIEW_HISTOGRAM: Icon = icon_from_path!("../data/icons/view_histogram.svg");
 pub const VIEW_LOG: Icon = icon_from_path!("../data/icons/view_log.svg");
@@ -275,28 +284,15 @@ pub const COMPONENT_STATIC: Icon = icon_from_path!("../data/icons/component_stat
 
 pub const APPLICATION: Icon = icon_from_path!("../data/icons/application.svg");
 pub const DATA_SOURCE: Icon = icon_from_path!("../data/icons/data_source.svg");
+pub const SERVER: Icon = icon_from_path!("../data/icons/server.svg");
 pub const HOME: Icon = icon_from_path!("../data/icons/home.svg");
 pub const TABLE: Icon = icon_from_path!("../data/icons/table.svg");
 pub const DATASET: Icon = icon_from_path!("../data/icons/dataset.svg");
 pub const RECORDING: Icon = icon_from_path!("../data/icons/recording.svg");
 pub const OPEN_RECORDING: Icon = icon_from_path!("../data/icons/open_recording.svg");
 pub const BLUEPRINT: Icon = icon_from_path!("../data/icons/blueprint.svg");
-pub const LAYOUT: Icon = icon_from_path!("../data/icons/layout.svg");
 pub const STAR: Icon = icon_from_path!("../data/icons/star.svg");
 pub const ASSET: Icon = icon_from_path!("../data/icons/asset.svg");
-
-// These link icons have a blue arrow that wouldn't work with the usual tint we do for light/dark,
-// so we have separate icons for the themes:
-pub const LINK_RECORDING_LIGHT: Icon = icon_from_path!("../data/icons/link_recording_light.svg");
-pub const LINK_RECORDING_DARK: Icon = icon_from_path!("../data/icons/link_recording_dark.svg");
-pub const LINK_DATASET_LIGHT: Icon = icon_from_path!("../data/icons/link_dataset_light.svg");
-pub const LINK_DATASET_DARK: Icon = icon_from_path!("../data/icons/link_dataset_dark.svg");
-pub const LINK_TABLE_LIGHT: Icon = icon_from_path!("../data/icons/link_table_light.svg");
-pub const LINK_TABLE_DARK: Icon = icon_from_path!("../data/icons/link_table_dark.svg");
-pub const LINK_FOLDER_LIGHT: Icon = icon_from_path!("../data/icons/link_folder_light.svg");
-pub const LINK_FOLDER_DARK: Icon = icon_from_path!("../data/icons/link_folder_dark.svg");
-pub const LINK_PROXY_LIGHT: Icon = icon_from_path!("../data/icons/link_proxy_light.svg");
-pub const LINK_PROXY_DARK: Icon = icon_from_path!("../data/icons/link_proxy_dark.svg");
 
 pub const GITHUB: Icon = icon_from_path!("../data/icons/github.svg");
 
@@ -323,15 +319,6 @@ pub const SETTINGS: Icon = icon_from_path!("../data/icons/settings.svg");
 pub const SUN: Icon = icon_from_path!("../data/icons/sun.svg");
 pub const MOON: Icon = icon_from_path!("../data/icons/moon.svg");
 pub const SUN_MOON: Icon = icon_from_path!("../data/icons/sun_moon.svg");
-
-// Shortcuts:
-pub const LEFT_MOUSE_CLICK: Icon = icon_from_path!("../data/icons/lmc.svg");
-pub const RIGHT_MOUSE_CLICK: Icon = icon_from_path!("../data/icons/rmc.svg");
-pub const SCROLL: Icon = icon_from_path!("../data/icons/scroll.svg");
-pub const SHIFT: Icon = icon_from_path!("../data/icons/shift.svg");
-pub const CONTROL: Icon = icon_from_path!("../data/icons/control.svg");
-pub const COMMAND: Icon = icon_from_path!("../data/icons/command.svg");
-pub const OPTION: Icon = icon_from_path!("../data/icons/option.svg");
 
 // Action buttons:
 pub const COPY: Icon = icon_from_path!("../data/icons/copy.svg");

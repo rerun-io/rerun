@@ -103,7 +103,9 @@ def main() -> None:
             write_episode(path, episode)
             paths.append(path)
 
-        with rr.server.Server(datasets={"robot_episodes": paths}) as server:
+        with rr.server.Server(
+            temporary=True, datasets={"robot_episodes": paths}
+        ) as server:
             from rerun.experimental.dataloader import DataSource
 
             source = DataSource(server.client().get_dataset("robot_episodes"))

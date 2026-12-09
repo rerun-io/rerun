@@ -1,10 +1,46 @@
 {
   "entryPoints": ["index.ts"],
+  "treatWarningsAsErrors": true,
   "out": "./docs",
   "name": "Web Viewer",
   "readme": "./README.md",
   "includeVersion": true,
-  "plugin": ["./typedoc-used-by.mjs"],
+  "navigation": { "includeCategories": true },
+  "categoryOrder": [
+    "Viewer setup",
+    "Data sources and store IDs",
+    "Viewer state and diagnostics",
+    "Timelines and playback",
+    "Events and selection",
+    "Schemas and transform graphs",
+    "Blueprints",
+    "Viewer UI",
+    "Screenshots",
+    "Command palette"
+  ],
+  "groupOrder": [
+    "Embed the viewer",
+    "Load and save data",
+    "Navigate the viewer",
+    "Inspect viewer state",
+    "Control playback",
+    "Handle events and selection",
+    "Inspect schemas and transform graphs",
+    "Edit blueprints",
+    "Control the viewer UI",
+    "Take screenshots",
+    "Run commands"
+  ],
+  "theme": "viewer-reference",
+  "visibilityFilters": {
+    "protected": false,
+    "private": false,
+    "inherited": true,
+    "external": false,
+    "@deprecated": false
+  },
+  "plugin": ["./typedoc-categories.mjs", "./typedoc-used-by.mjs"],
 
-  "highlightLanguages": ["js", "ts", "jsx"]
+  "customCss": "./typedoc.css",
+  "highlightLanguages": ["js", "json", "jsx", "sh", "ts"]
 }

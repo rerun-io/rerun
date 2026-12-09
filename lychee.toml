@@ -74,7 +74,6 @@ exclude = [
   '^https://app\.rerun\.io/version/$', # `https://app.rerun.io/version/<VERSION>/…`, truncated at the `<`.
   '^https://build\.rerun\.io/commit/$', # `https://build.rerun.io/commit/<7-char-sha>/…`, truncated at the `<`.
   '^https://raw\.githubusercontent\.com/rerun-io/rerun/$', # `…/rerun-io/rerun/<version>/docs/` in the agent preamble, truncated at the `<`.
-  '^https://static\.rerun\.io/%7Buploader\.upload_file', # f-string in `scripts/docs_diagrams.py`.
   '\{\}', # Ignore links with string interpolation.
   '\$relpath\^', # Relative paths as used by rerun_cpp's doc header.
   '%7B.+%7D', # Ignore strings that look like ready to use links but contain a replacement strings. The URL escaping is for '{.+}' (this seems to be needed for html embedded urls since lychee assumes they use this encoding).
@@ -113,20 +112,21 @@ exclude = [
   '^https://github/$',
   'file:///$', # The `file://` root, in a re_data_source test.
   'file:///C:/.*', # Example paths in re_data_source's `file://` URL docs and tests.
+  'file:///data/recordings\.rrd', # Example path in the 0.45 changeset's migration guide for registering multi-recording RRDs.
   'file:///a\.rrd', # Example URL in the `rerun_py` viewer client tests.
   'file:///does/not/exist.rrd',
   'file:///path/to/?$', # Placeholder in re_redap_browser's source field.
   'file:///path/to/file',
   'file:///tmp/.*', # Example paths in re_data_source's `file://` URL docs and tests.
-  'file://cors.json', # AWS CLI `--cors-configuration file://…` syntax in docs/content/catalog/hub/bucket-configuration.md, not a real link.
+  'file://cors.json', # AWS CLI `--cors-configuration file://…` syntax in docs/content/rerun-db/object-stores.md, not a real link.
   'file://foo',
-  'file://lifecycle.json', # AWS CLI `--lifecycle-configuration file://…` syntax in docs/content/catalog/hub/bucket-configuration.md, not a real link.
+  'file://lifecycle.json', # AWS CLI `--lifecycle-configuration file://…` syntax in docs/content/rerun-db/object-stores.md, not a real link.
   'file://localhost/.*', # Example paths in re_data_source's `file://` URL docs and tests.
   'file://path/to/file.rrd',
   'file://server/share.*', # Example UNC path in re_data_source's `file://` URL docs and tests.
   'file://somehost/file/path.rrd',
   'http://foo.*',
-  'http://remote-host:9090.*', # Placeholder host in docs/content/log/sinks-and-modes/remote-viewing.md.
+  'http://remote-host:9090.*', # Placeholder host in docs/content/log/remote-viewing.md.
   'http://x/',
   'https://foo.*',
   'https://github\.com/rerun-io/rerun/n',
@@ -158,6 +158,7 @@ exclude = [
   'file:///uri1.rrd',
   'file:///uri2.rrd',
   'file:///recordings/data.rrd', # Example URL in the url-pill tests.
+  'file:///data/recordings\.rrd', # Example URL in the catalog registration docs.
 
   # Fake URLs in the `extract_standalone_url` tests in `re_ui`'s `ui_layout.rs`.
   'file:///tmp/recording\.rrd',

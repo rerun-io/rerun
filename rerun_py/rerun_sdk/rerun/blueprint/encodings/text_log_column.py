@@ -29,11 +29,7 @@ def _text_log_column__visible__special_field_converter_override(x: encodings.Boo
 
 @define(init=False)
 class TextLogColumn(TextLogColumnExt):
-    """
-    **Encoding**: A text log column.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Encoding**: A text log column."""
 
     # __init__ can be found in text_log_column_ext.py
 

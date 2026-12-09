@@ -539,6 +539,20 @@ impl Object {
         is_testing_fqname(&self.fqname)
     }
 
+    /// Does this object get a page at <https://rerun.io/docs/reference/types>?
+    ///
+    /// False for testing types, blueprint types other than views, and experimental views.
+    pub fn has_website_page(&self) -> bool {
+        if self.is_testing() {
+            return false;
+        }
+        if self.kind == ObjectKind::View {
+            !self.is_attr_set(RerunAttr::Experimental)
+        } else {
+            self.scope().as_deref() != Some("blueprint")
+        }
+    }
+
     /// e.g. `blueprint`
     pub fn scope(&self) -> Option<String> {
         self.try_get_attr::<String>(crate::RerunAttr::Scope)

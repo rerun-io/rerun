@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import io
+import os
 import pickle
+import sys
 import weakref
 from fractions import Fraction
 from itertools import pairwise
-from typing import cast
+from typing import Any, Literal, cast
 from unittest.mock import Mock
 
 import av
@@ -15,6 +17,7 @@ import numpy as np
 import pyarrow as pa
 import pytest
 import torch
+import torchcodec
 from PIL import Image
 from rerun.chunk import Selector
 from rerun.experimental.dataloader import Field, Yuv420Frame, _utils
@@ -38,10 +41,12 @@ from rerun.experimental.dataloader.decoders import (
     ImageDecoder,
     NumericDecoder,
     VideoFrameDecoder,
+    _image,
     _video,
 )
 from rerun.experimental.dataloader.decoders._arrow import _flatten_blob, _unwrap_to_numpy
 from rerun.experimental.dataloader.decoders._video import _decoder_name, _extract_video_samples, _starts_with
+from torchvision.transforms.functional import pil_to_tensor  # type: ignore[import-untyped]
 
 
 def _encoder_available(name: str) -> bool:
@@ -394,6 +399,133 @@ def test_image_decoder_returns_none_for_corrupt_data_without_losing_other_reques
     assert tuple(valid.shape) == (3, 3, 4)
 
 
+def _encode_image(image: Image.Image, format: str, **options: object) -> bytes:
+    buffer = io.BytesIO()
+    image.save(buffer, format=format, **options)
+    return buffer.getvalue()
+
+
+def _image_requests(*output_rows: tuple[int, ...]) -> list[DecodeRequest]:
+    return [
+        DecodeRequest(
+            sample_position=position,
+            segment_id="seg",
+            index_value=rows[-1],
+            decode_row_indices=rows,
+            output_row_indices=rows,
+            starts_at_keyframe=False,
+        )
+        for position, rows in enumerate(output_rows)
+    ]
+
+
+def _test_pixels() -> np.ndarray:
+    return np.random.default_rng(0).integers(0, 256, size=(12, 16, 3), dtype=np.uint8)
+
+
+_IMAGE_ENCODINGS = {
+    "jpeg_rgb": lambda: _encode_image(Image.fromarray(_test_pixels()), "JPEG", quality=90),
+    "jpeg_rgb_progressive": lambda: _encode_image(Image.fromarray(_test_pixels()), "JPEG", progressive=True),
+    "jpeg_grayscale": lambda: _encode_image(Image.fromarray(_test_pixels()[:, :, 0]), "JPEG"),
+    "jpeg_cmyk": lambda: _encode_image(Image.fromarray(_test_pixels()).convert("CMYK"), "JPEG"),
+    "png_rgba": lambda: _encode_image(Image.fromarray(_test_pixels()).convert("RGBA"), "PNG"),
+    "png_grayscale16": lambda: _encode_image(Image.fromarray(_test_pixels()[:, :, 0].astype(np.uint16) * 257), "PNG"),
+    "bmp": lambda: _encode_image(Image.fromarray(_test_pixels()), "BMP"),
+}
+
+
+@pytest.mark.parametrize("encoding", _IMAGE_ENCODINGS)
+def test_image_decoder_matches_pillow(encoding: str) -> None:
+    encoded = _IMAGE_ENCODINGS[encoding]()
+    with Image.open(io.BytesIO(encoded)) as image:
+        expected = pil_to_tensor(image)
+
+    (decoded,) = ImageDecoder().decode(
+        FieldBatch(column=pa.array([[encoded]], type=pa.list_(pa.binary()))),
+        _image_requests((0,)),
+    )
+
+    assert decoded is not None
+    assert decoded.dtype == expected.dtype
+    assert torch.equal(decoded, expected)
+    assert decoded.is_contiguous()
+
+
+def test_image_decoder_warns_and_uses_pillow_without_torchcodec(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "torchcodec.decoders", None)
+    with pytest.warns(RuntimeWarning, match="falls back to the slower Pillow"):
+        monkeypatch.setattr(_image, "_decode_image", _image._import_torchcodec_decode_image())
+    pixels = _test_pixels()
+
+    (decoded,) = ImageDecoder().decode(
+        FieldBatch(column=pa.array([[_encode_image(Image.fromarray(pixels), "PNG")]], type=pa.list_(pa.binary()))),
+        _image_requests((0,)),
+    )
+
+    assert decoded is not None
+    assert torch.equal(decoded, torch.from_numpy(pixels).permute(2, 0, 1))
+
+
+@pytest.mark.parametrize(
+    "blob_type",
+    [pa.list_(pa.binary()), pa.list_(pa.large_binary()), pa.list_(pa.list_(pa.uint8()))],
+    ids=str,
+)
+def test_image_decoder_threads_keep_request_order(blob_type: pa.DataType) -> None:
+    shades = list(range(0, 240, 10))
+    blobs = [_encode_image(Image.new("RGB", (4, 3), (shade, shade, shade)), "PNG") for shade in shades]
+    encoded = [[list(blob) if pa.types.is_list(blob_type.value_type) else blob] for blob in blobs]
+    column = pa.chunked_array([pa.array(encoded[:7], type=blob_type), pa.array(encoded[7:], type=blob_type)])
+    rows = list(reversed(range(len(shades))))
+
+    decoded = ImageDecoder(thread_count=4).decode(FieldBatch(column=column), _image_requests(*((row,) for row in rows)))
+
+    assert [None if frame is None else int(frame[0, 0, 0]) for frame in decoded] == [shades[row] for row in rows]
+
+
+def test_image_decoder_selector_and_null_rows() -> None:
+    encoded = [[_encode_image(Image.new("RGB", (4, 3), (shade, shade, shade)), "PNG")] for shade in (10, 20)]
+    column = pa.array([encoded[0], None, encoded[1]], type=pa.list_(pa.binary()))
+    requests = _image_requests((0, 2), (1, 2), (2, 2))
+
+    for select in (None, Selector(".")):
+        decoded = ImageDecoder().decode(FieldBatch(column=column, select=select, is_windowed=True), requests)
+
+        assert decoded[1] is None
+        assert [[int(frame[0, 0, 0]) for frame in window] for window in decoded if window is not None] == [
+            [10, 20],
+            [20, 20],
+        ]
+
+
+def test_image_decoder_window_of_mixed_shapes_returns_none() -> None:
+    encoded = [[_encode_image(Image.new("RGB", size, (10, 10, 10)), "PNG")] for size in ((4, 3), (5, 3))]
+
+    (decoded,) = ImageDecoder().decode(
+        FieldBatch(column=pa.array(encoded, type=pa.list_(pa.binary())), is_windowed=True),
+        _image_requests((0, 1)),
+    )
+
+    assert decoded is None
+
+
+@pytest.mark.parametrize(("num_workers", "expected"), [(None, 8), (1, 8), (4, 4), (32, 1)])
+def test_image_decoder_automatic_threads_share_cpus_between_workers(
+    monkeypatch: pytest.MonkeyPatch, num_workers: int | None, expected: int
+) -> None:
+    worker_info = None if num_workers is None else Mock(num_workers=num_workers)
+    monkeypatch.setattr(_image, "get_worker_info", lambda: worker_info)
+    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: set(range(16)), raising=False)
+
+    assert _image._automatic_thread_count() == expected
+
+
+def test_image_decoder_thread_count_option() -> None:
+    assert pickle.loads(pickle.dumps(ImageDecoder(thread_count=4))).thread_count == 4
+    with pytest.raises(ValueError, match="thread_count"):
+        ImageDecoder(thread_count=-1)
+
+
 def test_video_frame_decoder_returns_none_without_keyframe() -> None:
     """`decode` returns `None` when the prefetched window contains no keyframe."""
     p_slice_only = _h264_annex_b([(1, b"\xab\xcd\xef\x01\x02\x03")])
@@ -664,20 +796,32 @@ def _decode_window(decoder: VideoFrameDecoder, samples: list[bytes], target: int
     return _decode_one(decoder, samples, len(samples) - 1)
 
 
-def _session_contexts(decoder: VideoFrameDecoder) -> list[av.VideoCodecContext]:
+def _session_contexts(decoder: VideoFrameDecoder) -> list[object]:
     return [session.context for session in decoder._sessions.values()]
 
 
-def test_video_frame_decoder_sequential_reads_reuse_session() -> None:
+_BACKENDS = [
+    "pyav",
+    pytest.param(
+        "torchcodec",
+        marks=pytest.mark.skipif(
+            torchcodec.ffmpeg_major_version is None, reason="torchcodec found no FFmpeg libraries to load"
+        ),
+    ),
+]
+
+
+@pytest.mark.parametrize("backend", _BACKENDS)
+def test_video_frame_decoder_sequential_reads_reuse_session(backend: Literal["pyav", "torchcodec"]) -> None:
     gop = 6
     samples = _encode_h264(num_frames=12, gop=gop)
-    decoder = VideoFrameDecoder(codec="h264")
+    decoder = VideoFrameDecoder(codec="h264", backend=backend)
 
     contexts = []
     for target in range(12):
         keyframe = (target // gop) * gop
         got = _decode_one(decoder, samples, target, window_start=keyframe)
-        expected = _decode_one(VideoFrameDecoder(codec="h264"), samples, target, window_start=keyframe)
+        expected = _decode_one(VideoFrameDecoder(codec="h264", backend=backend), samples, target, window_start=keyframe)
         assert got is not None and expected is not None
         assert torch.equal(got, expected)
         contexts.extend(_session_contexts(decoder))
@@ -724,19 +868,22 @@ def test_video_frame_decoder_segments_get_separate_sessions() -> None:
     assert len(decoder._sessions) == 2
 
 
-def test_video_frame_decoder_delayed_stream_falls_back_to_flush() -> None:
+@pytest.mark.parametrize("backend", _BACKENDS)
+def test_video_frame_decoder_delayed_stream_falls_back_to_flush(backend: Literal["pyav", "torchcodec"]) -> None:
     # B-frames make the decoder hold frames back, so no session can be kept.
     samples = _encode_h264(num_frames=8, gop=8, b_frames=2)
-    decoder = VideoFrameDecoder(codec="h264")
+    decoder = VideoFrameDecoder(codec="h264", backend=backend)
 
     assert _decode_one(decoder, samples, 7) is not None
     assert len(decoder._sessions) == 0
 
 
+@pytest.mark.parametrize("backend", _BACKENDS)
 @pytest.mark.parametrize("thread_count", [2, 4])
 def test_video_frame_decoder_frame_threading_drains_contiguous_run_once(
     monkeypatch: pytest.MonkeyPatch,
     thread_count: int,
+    backend: Literal["pyav", "torchcodec"],
 ) -> None:
     samples = _encode_h264(num_frames=16, gop=16)
     request = DecodeRequest(
@@ -751,11 +898,13 @@ def test_video_frame_decoder_frame_threading_drains_contiguous_run_once(
     expected = VideoFrameDecoder(
         codec="h264",
         window_storage="view",
+        backend=backend,
     ).decode(batch, [request])[0]
     decoder = VideoFrameDecoder(
         codec="h264",
         thread_count=thread_count,
         window_storage="view",
+        backend=backend,
     )
 
     def unexpected_replay(*_args: object, **_kwargs: object) -> torch.Tensor:
@@ -770,7 +919,8 @@ def test_video_frame_decoder_frame_threading_drains_contiguous_run_once(
     assert len(decoder._sessions) == 0
 
 
-def test_video_frame_decoder_yuv420_view_handles_delayed_stream() -> None:
+@pytest.mark.parametrize("backend", _BACKENDS)
+def test_video_frame_decoder_yuv420_view_handles_delayed_stream(backend: Literal["pyav", "torchcodec"]) -> None:
     samples = _encode_h264(num_frames=8, gop=8, b_frames=2)
     request = DecodeRequest(
         sample_position=0,
@@ -787,6 +937,7 @@ def test_video_frame_decoder_yuv420_view_handles_delayed_stream() -> None:
         codec="h264",
         window_storage="view",
         output_format="yuv420p",
+        backend=backend,
     ).decode(batch, [request])
 
     assert isinstance(expected, torch.Tensor)
@@ -795,9 +946,72 @@ def test_video_frame_decoder_yuv420_view_handles_delayed_stream() -> None:
     torch.testing.assert_close(converted, expected.float(), rtol=0, atol=5)
 
 
-def test_video_frame_decoder_pickle_drops_sessions() -> None:
+@pytest.mark.skipif(torchcodec.ffmpeg_major_version is None, reason="torchcodec found no FFmpeg libraries to load")
+def test_video_frame_decoder_gives_gpu_decoder_the_stream_format(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without the frame size and pixel format, torchcodec silently decodes on the CPU instead of NVDEC."""
+    from rerun.experimental.dataloader.decoders import _torchcodec
+
+    class OpenedOnGpu(Exception):
+        pass
+
+    opened_on_gpu: list[tuple[int, int, str] | None] = []
+    cpu_context = _torchcodec.TorchCodecContext
+
+    def context(codec: str, *, thread_count: int, device: torch.device, stream_format: Any) -> Any:
+        if device.type == "cuda":
+            opened_on_gpu.append(stream_format)
+            raise OpenedOnGpu
+        return cpu_context(codec, thread_count=thread_count, device=device, stream_format=stream_format)
+
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(_torchcodec, "TorchCodecContext", context)
+    decoder = VideoFrameDecoder(codec="h264", backend="torchcodec", device="cuda")
+
+    with pytest.raises(OpenedOnGpu):
+        _decode_one(decoder, _encode_h264(num_frames=4, gop=4), 1)
+
+    assert opened_on_gpu == [(64, 64, "yuv420p")]
+
+
+@pytest.mark.skipif(
+    not torch.cuda.is_available() or torchcodec.ffmpeg_major_version is None,
+    reason="needs a CUDA GPU and torchcodec with FFmpeg",
+)
+@pytest.mark.parametrize("output_format", ["rgb", "yuv420p"])
+def test_video_frame_decoder_torchcodec_gpu_windows_match_cpu(output_format: Literal["rgb", "yuv420p"]) -> None:
+    """On the GPU, windows land in a frame bank on the GPU and match decoding on the CPU."""
+    samples = _encode_h264(num_frames=16, gop=8)
+    request = DecodeRequest(
+        sample_position=0,
+        segment_id="seg",
+        index_value=13,
+        decode_row_indices=tuple(range(8, 14)),
+        output_row_indices=(10, 11, 12, 13),
+        starts_at_keyframe=True,
+    )
+    batch = _sample_batch(samples, is_windowed=True)
+    options: dict[str, Any] = {"backend": "torchcodec", "window_storage": "view", "output_format": output_format}
+
+    (cpu,) = VideoFrameDecoder(codec="h264", **options).decode(batch, [request])
+    (gpu,) = VideoFrameDecoder(codec="h264", device="cuda", **options).decode(batch, [request])
+
+    if isinstance(cpu, Yuv420Frame):
+        assert isinstance(gpu, Yuv420Frame)
+        assert gpu.y.device.type == "cuda"
+        assert torch.equal(gpu.y.cpu(), cpu.y)
+        assert torch.equal(gpu.uv.cpu(), cpu.uv)
+    else:
+        assert isinstance(cpu, torch.Tensor) and isinstance(gpu, torch.Tensor)
+        assert gpu.device.type == "cuda"
+        assert gpu.shape == cpu.shape == (4, 3, 64, 64)
+        # The decoded YUV is identical, but GPU and CPU YUV-to-RGB conversions round chroma differently.
+        torch.testing.assert_close(gpu.cpu().int(), cpu.int(), rtol=0, atol=3)
+
+
+@pytest.mark.parametrize("backend", _BACKENDS)
+def test_video_frame_decoder_pickle_drops_sessions(backend: Literal["pyav", "torchcodec"]) -> None:
     samples = _encode_h264(num_frames=4, gop=4)
-    decoder = VideoFrameDecoder(codec="h264")
+    decoder = VideoFrameDecoder(codec="h264", backend=backend)
     assert _decode_one(decoder, samples, 1) is not None
     assert len(decoder._sessions) == 1
 
@@ -1153,11 +1367,32 @@ def test_video_frame_decoder_rejects_unknown_output_format() -> None:
         VideoFrameDecoder(output_format="unknown")  # type: ignore[call-overload]  # ty: ignore[no-matching-overload]
 
 
+def test_video_frame_decoder_pyav_rejects_gpu_device() -> None:
+    with pytest.raises(ValueError, match="CPU only"):
+        VideoFrameDecoder(device="cuda")
+
+
+def test_video_frame_decoder_rejects_unsupported_device() -> None:
+    with pytest.raises(ValueError, match="CPU or CUDA"):
+        VideoFrameDecoder(backend="torchcodec", device="meta")
+
+
+def test_video_frame_decoder_torchcodec_backend_without_ffmpeg_fails_at_construction(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(torchcodec, "ffmpeg_major_version", None)
+
+    with pytest.raises(ImportError, match="FFmpeg"):
+        VideoFrameDecoder(backend="torchcodec")
+
+
 def test_video_frame_decoder_accepts_automatic_thread_count() -> None:
     decoder = VideoFrameDecoder(thread_count=0)
 
     assert decoder.thread_count == 0
-    assert decoder._create_context().thread_count == 0
+    context = decoder._create_context("seg", b"")
+    assert isinstance(context, av.VideoCodecContext)
+    assert context.thread_count == 0
 
 
 @pytest.mark.parametrize(

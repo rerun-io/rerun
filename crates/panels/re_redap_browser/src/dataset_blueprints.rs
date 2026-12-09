@@ -11,7 +11,7 @@ use crate::entry_meta::BlueprintsRef;
 /// Each blueprint is a segment of the dataset's blueprint dataset.
 #[derive(Clone, Debug)]
 pub struct DatasetBlueprints {
-    /// The catalog server the dataset is on.
+    /// The Rerun DB server the dataset is on.
     pub origin: re_uri::Origin,
 
     /// The dataset that holds the blueprints.

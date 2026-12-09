@@ -37,11 +37,18 @@ def serve_web_viewer(*, web_port: int | None = None, open_browser: bool = True, 
     Parameters
     ----------
     web_port:
-        The port to serve the web viewer on (defaults to 9090).
+        The port to serve the web viewer on.
+        Defaults to 9090, or to a free port if 9090 is already in use.
+        Pass `0` to always use a free port; the URL of the web viewer is logged.
     open_browser:
         Open the default browser to the viewer.
     connect_to:
         If `open_browser` is true, then this is the URL the web viewer will connect to.
+
+    Raises
+    ------
+    RuntimeError
+        If you set `web_port` and that port is already in use.
 
     """
 

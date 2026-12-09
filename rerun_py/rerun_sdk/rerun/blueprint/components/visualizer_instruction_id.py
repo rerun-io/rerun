@@ -20,8 +20,6 @@ class VisualizerInstructionId(encodings.Uuid, ComponentMixin):
 
     IDs are only guaranteed to be unique in the scope of a view.
     For details see [`archetypes.ActiveVisualizers`][rerun.blueprint.archetypes.ActiveVisualizers].
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
     """
 
     _BATCH_TYPE = None

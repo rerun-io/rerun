@@ -338,7 +338,7 @@ def serve_grpc(
     """
     Serve log-data over gRPC.
 
-    You can connect to this server with the native viewer using `rerun rerun+http://localhost:{grpc_port}/proxy`.
+    Connect a native viewer to it with `rerun --connect <uri>`, where `<uri>` is the URI this function returns.
 
     The gRPC server will buffer all log data in memory so that late connecting viewers will get all the data.
     You can control the amount of data buffered by the gRPC server with the `server_memory_limit` argument.
@@ -357,7 +357,10 @@ def serve_grpc(
     Parameters
     ----------
     grpc_port:
-        The port to serve the gRPC server on (defaults to 9876)
+        The port to serve the gRPC server on.
+        Defaults to 9876, or to a free port if 9876 is already in use.
+        Pass `0` to always use a free port.
+        Use the returned URI to connect to it.
     default_blueprint:
         Optionally set a default blueprint to use for this application. If the user has edited
         the active blueprint of the application, the new blueprint won't become active until
@@ -369,7 +372,7 @@ def serve_grpc(
         See also: [`rerun.init`][], [`rerun.set_global_data_recording`][].
     server_memory_limit:
         Maximum amount of memory to use for buffering log data for clients that connect late.
-        This can be a percentage of the total ram (e.g. "50%") or an absolute value (e.g. "4GB").
+        This can be a percentage of the total ram (e.g. "50%") or an absolute value (e.g. "4GiB").
     newest_first:
         If `True`, the server will start sending back the newest messages _first_.
         If `False`, the messages will be played back in the order they arrived.
@@ -380,6 +383,11 @@ def serve_grpc(
         using glob-style matching where `*` matches any sequence of characters.
         Examples: `"https://*.example.com"`, `"https://example.com:8080"`,
         `"https://example.com:*"`.
+
+    Raises
+    ------
+    RuntimeError
+        If you set `grpc_port` and that port is already in use.
 
     """
     if not is_recording_enabled(recording):
@@ -490,12 +498,12 @@ def spawn(
     memory_limit:
         An upper limit on how much memory the Rerun Viewer should use.
         When this limit is reached, Rerun will drop the oldest data.
-        Example: `16GB` or `50%` (of system total).
+        Example: `16GiB` or `50%` (of system total).
     server_memory_limit:
         An upper limit on how much memory the gRPC server running
         in the same process as the Rerun Viewer should use.
         When this limit is reached, Rerun will drop the oldest data.
-        Example: `16GB` or `50%` (of system total).
+        Example: `16GiB` or `50%` (of system total).
 
         Defaults to `1GiB`.
     hide_welcome_screen:

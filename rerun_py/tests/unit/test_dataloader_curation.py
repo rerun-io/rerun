@@ -77,6 +77,36 @@ def test_curation_freezes_only_canonical_coordinates(tmp_path: Path, index_type:
     assert _curation([("a", (1 << 63) - 1, (1 << 63) - 1)], index_type=index_type).num_spans() == 1
 
 
+def test_imported_sorted_curation_owns_its_coordinates() -> None:
+    expected = _curation([("a", 0, 3), ("b", 2, 4)])
+    starts = np.array([0, 2], dtype=np.int64)
+    imported = expected.to_arrow().set_column(1, "start", pa.array(starts))
+
+    frozen = Curation.from_arrow(expected.dataset, imported)
+    starts[0] = 1
+
+    assert imported["start"].to_pylist() == [1, 2]
+    assert frozen.to_arrow().equals(expected.to_arrow(), check_metadata=True)
+
+
+def test_filter_and_exclude_export_canonical_rows_across_segments() -> None:
+    datatype = pa.timestamp("ns", "UTC")
+    whole = _curation([("b", 0, 9), ("a", 0, 9)], index_type=datatype)
+    spans = pa.table({
+        "rerun_segment_id": ["b", "a", "b", "a", "a"],
+        "time:start": [6, 4, 6, 0, 2],
+        "time:end": [6, 4, 6, 1, 3],
+    })
+
+    kept = whole.filter_spans(spans).to_arrow()
+    excluded = whole.exclude_spans(spans).to_arrow()
+
+    expected_kept = _curation([("a", 0, 4), ("b", 6, 6)], index_type=datatype)
+    expected_excluded = _curation([("a", 5, 9), ("b", 0, 5), ("b", 7, 9)], index_type=datatype)
+    assert kept.equals(expected_kept.to_arrow(), check_metadata=True)
+    assert excluded.equals(expected_excluded.to_arrow(), check_metadata=True)
+
+
 def test_empty_curation_identity_and_old_format_rejection() -> None:
     curation = _curation([])
     assert curation.num_spans() == SampleIndex.from_curation(curation, {}).total_samples == 0
@@ -166,7 +196,7 @@ def test_seeded_sharding_covers_every_candidate_and_survives_spawn(
     )
 
     def worker_indices() -> np.ndarray:
-        work_order = dataset._worker_order()
+        work_order = dataset._worker_order(dataset._new_progress())
         blocks = list(work_order.fetch_blocks(fetch_block_size=dataset._fetch_block_size))
         return np.concatenate(blocks) if blocks else np.empty(0, dtype=np.int64)
 
@@ -185,7 +215,7 @@ def test_seeded_sharding_covers_every_candidate_and_survives_spawn(
     restored = pickle.loads(pickle.dumps(dataset))
     monkeypatch.setattr(iterable_dataset, "_live_ddp_topology", lambda: None)
     assert restored._ddp_topology() == (1, 2)
-    restored_order = restored._worker_order()
+    restored_order = restored._worker_order(restored._new_progress())
     restored_blocks = list(restored_order.fetch_blocks(fetch_block_size=restored._fetch_block_size))
     assert np.array_equal(np.concatenate(restored_blocks), expected_order)
 
@@ -217,7 +247,7 @@ def test_span_table_to_curation_loads_images_and_skips_missing_values(
         "image": Field("/image:EncodedImage:blob", decode=ImageDecoder()),
     }
     sampling = FixedRateSampling(rate_hz=1)
-    with rr.server.Server(host="127.0.0.1", datasets={"training": [rrd]}) as server:
+    with rr.server.Server(temporary=True, host="127.0.0.1", datasets={"training": [rrd]}) as server:
         entry = server.client().get_dataset("training")
         annotations = SpanTable.create(entry, index="time", schema=pa.schema([("score", pa.float32())]))
         annotations.append(
@@ -228,7 +258,8 @@ def test_span_table_to_curation_loads_images_and_skips_missing_values(
         )
         with query_metrics() as queries:
             selected = annotations.reader().filter(col("score") >= 0.7).to_arrow_table().take([0, 0])
-            Curation.save(entry, annotations.to_curation_arrow(selected, index="time"), tag="training-v1")
+            resolved = Curation.from_source(entry, index="time").filter_spans(selected)
+            Curation.save(entry, resolved.to_arrow(), tag="training-v1")
             curation = Curation.open(entry, tag="training-v1").materialize()
         assert not queries.queries, "Curation authoring must not fetch training fields"
         assert curation.num_spans() == 1

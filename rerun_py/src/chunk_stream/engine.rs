@@ -413,7 +413,7 @@ fn compile_split_branch(
 // PyIteratorSource
 // ---------------------------------------------------------------------------
 
-struct PyIteratorSource {
+pub struct PyIteratorSource {
     iter_obj: Py<PyAny>,
 }
 

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import asdict
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -8,42 +8,45 @@ import pytest
 if TYPE_CHECKING:
     from rerun.catalog import CatalogClient
 
-
-@pytest.mark.local_only
-def test_oss_storage_location_discovery_is_unimplemented(request: pytest.FixtureRequest) -> None:
-    if request.config.getoption("--redap-url"):
-        pytest.skip("requires the local OSS server")
-
-    catalog_client: CatalogClient = request.getfixturevalue("catalog_client")
-    with pytest.raises(RuntimeError, match="storage locations are not supported"):
-        catalog_client._get_storage_locations()
+    from .conftest import StorageRoles
 
 
-def test_storage_location_discovery(request: pytest.FixtureRequest) -> None:
-    if not request.config.getoption("--storage-location-fixture"):
-        pytest.skip("requires Hub with the storage-keychain fixture mounted")
+@pytest.mark.min_rerun_db_version("0.21.0")
+def test_storage_location_discovery(
+    request: pytest.FixtureRequest, catalog_client: CatalogClient, storage_roles: StorageRoles
+) -> None:
+    """Check alias discovery and, for provisioned AWS stacks, the exact storage layout."""
+    locations = catalog_client.get_storage_locations()
+    aliases = [location.alias for location in locations.locations]
+    assert aliases == sorted(set(aliases))
+    assert locations.default_alias in aliases
+    assert not storage_roles.upload.read_only
+    assert not storage_roles.scratch.read_only
+    assert storage_roles.archive.read_only
+    for location in locations.locations:
+        if location.region == "local":
+            assert Path(location.bucket_name).is_dir()
+            assert location.prefix is None
 
-    catalog_client: CatalogClient = request.getfixturevalue("catalog_client")
-    locations = catalog_client._get_storage_locations()
-
-    assert asdict(locations) == {
-        "locations": [
-            {
-                "alias": "archive",
-                "display_name": "Read-only archive",
-                "region": "eu-west-1",
-                "bucket_name": "e2e-archive",
-                "prefix": "recordings",
-                "read_only": True,
-            },
-            {
-                "alias": "uploads",
-                "display_name": None,
-                "region": "us-east-1",
-                "bucket_name": "e2e-uploads",
-                "prefix": None,
-                "read_only": False,
-            },
-        ],
-        "default_alias": "uploads",
-    }
+    stack_id = request.config.getoption("--storage-stack-id")
+    if stack_id is None:
+        return
+    by_alias = {location.alias: location for location in locations.locations}
+    assert locations.default_alias == f"{stack_id}-upload"
+    for role, store in (
+        ("upload", storage_roles.upload),
+        ("scratch", storage_roles.scratch),
+        ("archive", storage_roles.archive),
+    ):
+        assert store.alias == f"{stack_id}-{role}"
+        by_alias.pop(store.alias)
+        assert store.bucket_name == storage_roles.upload.bucket_name
+        assert store.region == storage_roles.upload.region
+        assert store.prefix == f"{role}/{stack_id}"
+        assert store.read_only == (role == "archive")
+    for region in ("eu-west-1", "us-west-2"):
+        store = by_alias.pop(f"ci-fixtures-{region}")
+        assert store.region == region
+        assert store.prefix is None
+        assert store.read_only
+    assert not by_alias, f"unexpected storage locations: {sorted(by_alias)}"

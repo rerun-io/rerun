@@ -1,6 +1,7 @@
 use std::num::NonZeroU64;
 
 use re_chunk::{ComponentIdentifier, ComponentType};
+use re_chunk_store::OptimizationProfile;
 use re_log_types::{EntityPathFilter, TimelineName};
 
 /// The knobs of the chunk optimizer.
@@ -49,6 +50,53 @@ pub struct OptimizationSettings {
     /// wins over temporal ones, as in the store; temporal codecs that disagree are unsupported and
     /// fail the whole optimization.
     pub gop_batching: Vec<GopBatchingRule>,
+}
+
+impl OptimizationSettings {
+    /// The settings that `profile` stands for.
+    ///
+    /// A `chunk_max_bytes` of `0` disables the merge/split optimization. Every component that
+    /// reflection flags as own-chunk gets a chunk of its own, and every video stream is re-cut at
+    /// keyframes when the profile enables GoP batching.
+    pub fn from_profile(profile: &OptimizationProfile) -> Self {
+        let OptimizationProfile {
+            chunk_max_bytes,
+            chunk_max_rows,
+            chunk_max_rows_if_unsorted,
+            num_extra_passes: _,
+            gop_batching,
+            // TODO(RR-5871): Apply the split size ratio once the optimizer supports it.
+            split_size_ratio: _,
+        } = *profile;
+
+        // The profile follows the legacy convention: `0` disables a limit.
+        let merge_split = NonZeroU64::new(chunk_max_bytes).map(|max_bytes| MergeSplitSettings {
+            max_bytes,
+            max_rows: NonZeroU64::new(chunk_max_rows),
+            max_rows_if_unsorted: NonZeroU64::new(chunk_max_rows_if_unsorted),
+        });
+
+        // The reflection set iterates in hash order; sort it so the rule order is stable.
+        let mut own_chunk: Vec<ComponentType> = re_sdk_types::reflection::own_chunk_components()
+            .iter()
+            .copied()
+            .collect();
+        own_chunk.sort();
+
+        Self {
+            merge_split,
+            target_timeline: None,
+            own_chunk: own_chunk
+                .into_iter()
+                .map(|component_type| OwnChunkRule::new(ColumnSelector::Type(component_type)))
+                .collect(),
+            gop_batching: if gop_batching {
+                vec![GopBatchingRule::default()]
+            } else {
+                Vec::new()
+            },
+        }
+    }
 }
 
 /// The single vertical optimization: rechunk rows toward a byte target, with row-count guards on

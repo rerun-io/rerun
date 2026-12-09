@@ -1,6 +1,6 @@
 ## Purpose
 
-These RRDs are an example dataset for testing gRPC calls between rerun and the OSS server.
+These RRDs are an example dataset for testing gRPC calls between rerun and Rerun DB Local.
 
 ## Generating
 

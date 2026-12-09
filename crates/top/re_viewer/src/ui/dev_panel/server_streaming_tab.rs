@@ -114,7 +114,7 @@ fn status_ui(ui: &mut egui::Ui, recording: &re_entity_db::EntityDb) {
         list_item::PropertyContent::new("Connection")
             .value_text(format!("{:?}", recording.redap_connection_state())),
     )
-    .on_hover_text("Connection state to the redap server");
+    .on_hover_text("Connection state to the Rerun DB server");
 }
 
 #[derive(Default)]

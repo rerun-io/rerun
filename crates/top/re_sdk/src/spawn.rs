@@ -24,7 +24,7 @@ pub struct SpawnOptions {
 
     /// An upper limit on how much memory the Rerun Viewer should use.
     /// When this limit is reached, Rerun will drop the oldest data.
-    /// Example: `16GB` or `50%` (of system total).
+    /// Example: `16GiB` or `50%` (of system total).
     ///
     /// Defaults to `75%`.
     pub memory_limit: String,
@@ -32,7 +32,7 @@ pub struct SpawnOptions {
     /// An upper limit on how much memory the gRPC server running
     /// in the same process as the Rerun Viewer should use.
     /// When this limit is reached, Rerun will drop the oldest data.
-    /// Example: `16GB` or `50%` (of system total).
+    /// Example: `16GiB` or `50%` (of system total).
     ///
     /// Defaults to `1GiB`.
     pub server_memory_limit: String,
@@ -203,7 +203,6 @@ pub struct SpawnInfo {
 /// This only starts a Viewer process: if you'd like to connect to it and start sending data, refer
 /// to [`crate::RecordingStream::connect_grpc`] or use [`crate::RecordingStream::spawn`] directly.
 pub fn spawn(opts: &SpawnOptions) -> Result<SpawnInfo, SpawnError> {
-    use std::net::TcpStream;
     #[cfg(target_family = "unix")]
     use std::os::unix::process::CommandExt as _;
     use std::process::Command;
@@ -221,7 +220,7 @@ pub fn spawn(opts: &SpawnOptions) -> Result<SpawnInfo, SpawnError> {
     * Using `pip`: `pip3 install rerun-sdk`
 
     For more information, refer to our complete install documentation over at:
-    https://rerun.io/docs/getting-started/install-rerun/viewer
+    https://rerun.io/docs/getting-started/install-rerun#viewer
     ";
 
     const MSG_INSTALL_HOW_TO_VERSIONED: &str = //
@@ -232,7 +231,7 @@ pub fn spawn(opts: &SpawnOptions) -> Result<SpawnInfo, SpawnError> {
     * Using `pip`: `pip3 install rerun-sdk==__VIEWER_VERSION__`
 
     For more information, refer to our complete install documentation over at:
-    https://rerun.io/docs/getting-started/install-rerun/viewer
+    https://rerun.io/docs/getting-started/install-rerun#viewer
     ";
 
     const MSG_VERSION_MISMATCH: &str = //
@@ -259,7 +258,7 @@ pub fn spawn(opts: &SpawnOptions) -> Result<SpawnInfo, SpawnError> {
     let executable_path = opts.executable_path();
 
     // TODO(#4019): application-level handshake
-    if !opts.new && TcpStream::connect_timeout(&connect_addr, Duration::from_secs(1)).is_ok() {
+    if !opts.new && re_tcp::is_anyone_listening(connect_addr) {
         re_log::info!(
             addr = %opts.listen_addr(),
             "A process is already listening at this address. Assuming it's a Rerun Viewer. \
@@ -272,9 +271,8 @@ pub fn spawn(opts: &SpawnOptions) -> Result<SpawnInfo, SpawnError> {
     }
 
     // When --new is requested and the default port is already taken, find a free one.
-    let port = if opts.new
-        && TcpStream::connect_timeout(&connect_addr, Duration::from_secs(1)).is_ok()
-    {
+    let port = if opts.new && re_tcp::is_anyone_listening(connect_addr) {
+        // The viewer binds this port after we release it, so another process can take it first.
         let listener = std::net::TcpListener::bind(std::net::SocketAddr::new(
             std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST),
             0,
@@ -413,15 +411,14 @@ pub fn spawn(opts: &SpawnOptions) -> Result<SpawnInfo, SpawnError> {
     if opts.wait_for_bind {
         // Give the newly spawned Rerun Viewer some time to bind.
         //
-        // NOTE: The timeout only covers the TCP handshake: if no process is bound to that address
-        // at all, the connection will fail immediately, irrelevant of the timeout configuration.
-        // For that reason we use an extra loop.
+        // NOTE: If no process is bound to that address at all, the connection fails immediately,
+        // without waiting. For that reason we use an extra loop.
         let bind_addr =
             std::net::SocketAddr::new(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST), port);
         let mut bound = false;
         for i in 0..30 {
             re_log::debug!("connection attempt {}", i + 1);
-            if TcpStream::connect_timeout(&bind_addr, Duration::from_secs(1)).is_ok() {
+            if re_tcp::is_anyone_listening(bind_addr) {
                 bound = true;
                 break;
             }

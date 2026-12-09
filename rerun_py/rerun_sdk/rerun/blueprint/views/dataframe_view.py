@@ -29,9 +29,7 @@ class DataframeView(View):
 
     Any data from the store can be shown, using a flexible, user-configurable query.
 
-    See [Dataframe queries](https://rerun.io/docs/query-and-transform/dataframes/dataframe-queries) to learn more about the query model.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
+    See [Dataframe queries](https://rerun.io/docs/process/dataframe-queries) to learn more about the query model.
 
     Example
     -------
@@ -61,13 +59,12 @@ class DataframeView(View):
             query=rrb.archetypes.DataframeQuery(
                 timeline="t",
                 filter_by_range=(rr.TimeInt(seconds=0), rr.TimeInt(seconds=20)),
-                filter_is_not_null="/trig/tan_sparse:Scalar",
+                filter_is_not_null="/trig/tan_sparse:Scalars:scalars",
                 select=[
                     "t",
-                    "log_tick",
-                    "/trig/sin:Scalar",
-                    "/trig/cos:Scalar",
-                    "/trig/tan_sparse:Scalar",
+                    "/trig/sin:Scalars:scalars",
+                    "/trig/cos:Scalars:scalars",
+                    "/trig/tan_sparse:Scalars:scalars",
                 ],
                 entity_order=["/trig/cos", "/trig/sin", "/trig/tan_sparse"],
                 auto_scroll=True,
@@ -79,11 +76,10 @@ class DataframeView(View):
     ```
     <center>
     <picture>
-      <source media="(max-width: 480px)" srcset="https://static.rerun.io/dataframe_view/f89ae330b04baaa9b7576765dce37b5d4e7cef4e/480w.png">
-      <source media="(max-width: 768px)" srcset="https://static.rerun.io/dataframe_view/f89ae330b04baaa9b7576765dce37b5d4e7cef4e/768w.png">
-      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/dataframe_view/f89ae330b04baaa9b7576765dce37b5d4e7cef4e/1024w.png">
-      <source media="(max-width: 1200px)" srcset="https://static.rerun.io/dataframe_view/f89ae330b04baaa9b7576765dce37b5d4e7cef4e/1200w.png">
-      <img src="https://static.rerun.io/dataframe_view/f89ae330b04baaa9b7576765dce37b5d4e7cef4e/full.png" width="640">
+      <source media="(max-width: 480px)" srcset="https://static.rerun.io/dataframe_view/2b03be4415800a6b00e9254134b29d1d32b2f51b/480w.png">
+      <source media="(max-width: 768px)" srcset="https://static.rerun.io/dataframe_view/2b03be4415800a6b00e9254134b29d1d32b2f51b/768w.png">
+      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/dataframe_view/2b03be4415800a6b00e9254134b29d1d32b2f51b/1024w.png">
+      <img src="https://static.rerun.io/dataframe_view/2b03be4415800a6b00e9254134b29d1d32b2f51b/full.png" width="640">
     </picture>
     </center>
 

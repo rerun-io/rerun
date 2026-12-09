@@ -101,11 +101,10 @@ use ::std::borrow::Cow;
 /// ```
 /// <center>
 /// <picture>
-///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/leaf_transform3d/41674f0082d6de489f8a1cd1583f60f6b5820ddf/480w.png">
-///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/leaf_transform3d/41674f0082d6de489f8a1cd1583f60f6b5820ddf/768w.png">
-///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/leaf_transform3d/41674f0082d6de489f8a1cd1583f60f6b5820ddf/1024w.png">
-///   <source media="(max-width: 1200px)" srcset="https://static.rerun.io/leaf_transform3d/41674f0082d6de489f8a1cd1583f60f6b5820ddf/1200w.png">
-///   <img src="https://static.rerun.io/leaf_transform3d/41674f0082d6de489f8a1cd1583f60f6b5820ddf/full.png" width="640">
+///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/leaf_transform3d/0bd6f47a63b632004aa0bfeab457173a41e6fecb/480w.png">
+///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/leaf_transform3d/0bd6f47a63b632004aa0bfeab457173a41e6fecb/768w.png">
+///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/leaf_transform3d/0bd6f47a63b632004aa0bfeab457173a41e6fecb/1024w.png">
+///   <img src="https://static.rerun.io/leaf_transform3d/0bd6f47a63b632004aa0bfeab457173a41e6fecb/full.png" width="640">
 /// </picture>
 /// </center>
 #[derive(Clone, Debug, PartialEq, Default, ::re_byte_size::SizeBytes)]

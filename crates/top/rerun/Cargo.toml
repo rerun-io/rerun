@@ -49,7 +49,7 @@ clap = ["dep:clap"]
 
 ## Support for using Rerun's importers directly from the SDK.
 ##
-## See our `log_file` example and <https://www.rerun.io/docs/ingest/importers/overview>
+## See our `log_file` example and <https://www.rerun.io/docs/convert/open-any-file#importers>
 ## for more information.
 importers = ["dep:comfy-table", "dep:mcap", "dep:memmap2", "dep:re_mcap", "re_sdk?/importers"]
 
@@ -88,7 +88,7 @@ map_view = ["re_viewer?/map_view"]
 
 ## Support the web view, which shows web pages.
 ##
-## Only the web can show pages so far.
+## Native builds need the `egui_webview/cef` feature to show pages.
 ## The app must create a `re_viewer::WebViewRuntime` early in `main`.
 webview = ["re_viewer?/webview"]
 
@@ -116,8 +116,8 @@ native_viewer = [
   "re_viewer?/agent_skills",
 ]
 
-## Enable the local Rerun catalog server.
-oss_server = ["dep:re_server"]
+## Enable Rerun DB Local.
+db_local = ["dep:re_db_local"]
 
 ## Enables integration with `re_perf_telemetry` (OpenTelemetry, Jaeger).
 ##
@@ -203,6 +203,7 @@ re_quota_channel.workspace = true
 re_log_channel.workspace = true
 re_sorbet.workspace = true
 re_span.workspace = true
+re_tcp.workspace = true
 re_tracing.workspace = true
 re_uri.workspace = true
 re_video = { workspace = true, optional = true }
@@ -236,10 +237,11 @@ re_dump_puffin = { workspace = true, optional = true }
 re_grpc_server = { workspace = true, optional = true }
 re_mcap = { workspace = true, optional = true }
 mcap = { workspace = true, optional = true }
+re_db_local = { workspace = true, optional = true }
 re_rerun_mcp = { workspace = true, optional = true }
 re_sdk = { workspace = true, optional = true }
-re_server = { workspace = true, optional = true }
 re_sdk_types = { workspace = true, optional = true }
+re_tls.workspace = true
 re_ui = { workspace = true, optional = true }
 re_viewer = { workspace = true, optional = true }
 re_web_viewer_server = { workspace = true, optional = true }

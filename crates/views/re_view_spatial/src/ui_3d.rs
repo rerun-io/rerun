@@ -11,7 +11,7 @@ use re_sdk_types::blueprint::archetypes::{
 use re_sdk_types::blueprint::components::{Enabled, GridSpacing};
 use re_sdk_types::components::{ViewCoordinates, Visible};
 use re_tf::image_view_coordinates;
-use re_ui::{ContextExt as _, Help, IconText, MouseButtonText, UiExt as _, icons};
+use re_ui::{ContextExt as _, Help, MouseButtonText, ShortcutText, UiExt as _};
 use re_view::controls::{
     DRAG_PAN3D_BUTTON, ROLL_MOUSE_ALT, ROLL_MOUSE_MODIFIER, ROTATE3D_BUTTON, RuntimeModifiers,
     SPEED_UP_3D_MODIFIER, TRACK_ENTITY_3D_MODIFIER, TRACKED_OBJECT_RESTORE_KEY,
@@ -89,37 +89,32 @@ impl View3DState {
 pub fn help(os: egui::os::OperatingSystem) -> Help {
     Help::new("3D view")
         .docs_link("https://rerun.io/docs/reference/types/views/spatial3d_view")
-        .control("Pan", (MouseButtonText(DRAG_PAN3D_BUTTON), "+", "drag"))
-        .control("Zoom", icons::SCROLL)
-        .control("Rotate", (MouseButtonText(ROTATE3D_BUTTON), "+", "drag"))
+        .control("Pan", MouseButtonText::drag(DRAG_PAN3D_BUTTON))
+        .control("Zoom", "scroll")
+        .control("Rotate", MouseButtonText::drag(ROTATE3D_BUTTON))
         .control(
             "Roll",
-            IconText::from_modifiers_and(os, ROLL_MOUSE_MODIFIER, MouseButtonText(ROLL_MOUSE_ALT)),
-        )
-        .control("Navigate", ("WASD", "/", "QE"))
-        .control(
-            "Slow down / speed up",
-            (
-                IconText::from_modifiers(os, RuntimeModifiers::slow_down(&os)),
-                "/",
-                IconText::from_modifiers(os, SPEED_UP_3D_MODIFIER),
+            ShortcutText::modifiers_and(
+                os,
+                ROLL_MOUSE_MODIFIER,
+                &MouseButtonText::drag(ROLL_MOUSE_ALT),
             ),
         )
-        .control("Focus", ("double", icons::LEFT_MOUSE_CLICK, "object"))
+        .control("Navigate", "WASD / QE")
+        .control(
+            "Slow down/speed up",
+            format!(
+                "{} / {}",
+                ShortcutText::modifiers(os, RuntimeModifiers::slow_down(&os)),
+                ShortcutText::modifiers(os, SPEED_UP_3D_MODIFIER),
+            ),
+        )
+        .control("Focus", "double-click object")
         .control(
             "Track",
-            (
-                IconText::from_modifiers(os, TRACK_ENTITY_3D_MODIFIER),
-                "+",
-                "double",
-                icons::LEFT_MOUSE_CLICK,
-                "object",
-            ),
+            ShortcutText::modifiers_and(os, TRACK_ENTITY_3D_MODIFIER, "double-click object"),
         )
-        .control(
-            "Reset view",
-            ("double", icons::LEFT_MOUSE_CLICK, "background"),
-        )
+        .control("Reset view", "double-click background")
 }
 
 impl SpatialView3D {

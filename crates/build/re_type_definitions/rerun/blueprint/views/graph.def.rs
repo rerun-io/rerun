@@ -3,11 +3,10 @@
 
 /// A graph view to display time-variying, directed or undirected graph visualization.
 ///
-/// \example views/graph title="Use a blueprint to create a graph view." image="https://static.rerun.io/graph_lattice/f9169da9c3f35b7260c9d74cd5be5fe710aec6a8/1200w.png" alt="Graph view of a 10 by 10 lattice of nodes labeled with grid coordinates, connected by arrows and colored in a red to green gradient"
+/// \example views/graph title="Use a blueprint to create a graph view." image="https://static.rerun.io/graph_lattice/0fd89bc1aca4920f28cf3b7642b2f34b599cd37f/1024w.png" alt="Graph view of a 10 by 10 lattice of nodes labeled with grid coordinates, connected by arrows and colored in a red to green gradient"
 #[rerun::rerun_type]
 #[docs(keywords = "graph, nodes, edges, network, tree")]
 #[rerun(view_identifier = "Graph")]
-#[rerun(state = "unstable")]
 pub struct GraphView {
     /// Configures the background of the graph.
     pub background: rerun::blueprint::archetypes::GraphBackground,

@@ -9,7 +9,7 @@ Used to display individual video frames from an [`archetypes.AssetVideo`](https:
 To show an entire video, a video frame reference for each frame of the video should be logged.
 References to a [`archetypes.VideoStream`](https://rerun.io/docs/reference/types/archetypes/video_stream) use the active Viewer timeline.
 
-See <https://rerun.io/docs/log/media/video> for details of what is and isn't supported.
+See <https://rerun.io/docs/log/media#video> for details of what is and isn't supported.
 
 ## Fields
 ### Required
@@ -39,11 +39,10 @@ See <https://rerun.io/docs/log/media/video> for details of what is and isn't sup
 snippet: archetypes/video_auto_frames
 
 <picture data-inline-viewer="snippets/archetypes/video_auto_frames">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/video_manual_frames/320a44e1e06b8b3a3161ecbbeae3e04d1ccb9589/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/video_manual_frames/320a44e1e06b8b3a3161ecbbeae3e04d1ccb9589/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/video_manual_frames/320a44e1e06b8b3a3161ecbbeae3e04d1ccb9589/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/video_manual_frames/320a44e1e06b8b3a3161ecbbeae3e04d1ccb9589/1200w.png">
-  <img src="https://static.rerun.io/video_manual_frames/320a44e1e06b8b3a3161ecbbeae3e04d1ccb9589/full.png" alt="Rerun Viewer playing a video in a 2D view, an animated forest scene with a large tree above a burrow in a grassy mound">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/video_manual_frames/7f4263da9ad15b1f5e0f86890289f3e4ae49a216/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/video_manual_frames/7f4263da9ad15b1f5e0f86890289f3e4ae49a216/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/video_manual_frames/7f4263da9ad15b1f5e0f86890289f3e4ae49a216/1024w.png">
+  <img src="https://static.rerun.io/video_manual_frames/7f4263da9ad15b1f5e0f86890289f3e4ae49a216/full.png" alt="Rerun Viewer playing a video in a 2D view, an animated forest scene with a large tree above a burrow in a grassy mound">
 </picture>
 
 ### Demonstrates manual use of video frame references
@@ -51,10 +50,9 @@ snippet: archetypes/video_auto_frames
 snippet: archetypes/video_manual_frames
 
 <picture data-inline-viewer="snippets/archetypes/video_manual_frames">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/video_manual_frames/9f41c00f84a98cc3f26875fba7c1d2fa2bad7151/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/video_manual_frames/9f41c00f84a98cc3f26875fba7c1d2fa2bad7151/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/video_manual_frames/9f41c00f84a98cc3f26875fba7c1d2fa2bad7151/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/video_manual_frames/9f41c00f84a98cc3f26875fba7c1d2fa2bad7151/1200w.png">
-  <img src="https://static.rerun.io/video_manual_frames/9f41c00f84a98cc3f26875fba7c1d2fa2bad7151/full.png" alt="Two side-by-side 2D views named frame_at_one_second and frame_at_two_second, each showing a different frame of the same video">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/video_manual_frames/12dfbb95e9f2e20dd8b70fcd1dbc7c9660db6c78/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/video_manual_frames/12dfbb95e9f2e20dd8b70fcd1dbc7c9660db6c78/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/video_manual_frames/12dfbb95e9f2e20dd8b70fcd1dbc7c9660db6c78/1024w.png">
+  <img src="https://static.rerun.io/video_manual_frames/12dfbb95e9f2e20dd8b70fcd1dbc7c9660db6c78/full.png" alt="Two side-by-side 2D views named frame_1s and frame_2s, each showing a different frame of the same video">
 </picture>
 

@@ -7,6 +7,7 @@ use egui_kittest::kittest::Queryable as _;
 use re_sdk_types::ColormapSelection;
 use re_sdk_types::components::Colormap;
 use re_test_context::TestContext;
+use re_ui::{UiExt as _, list_item};
 use re_viewer::viewer_test_utils::{self, HarnessOptions};
 use re_viewer_context::MaybeMutRef;
 
@@ -29,7 +30,7 @@ async fn menu_hides_commands_without_a_target() {
     assert!(harness.query_by_label("Playback").is_none());
     harness.get_by_label("Data").hover();
     harness.run_ok();
-    harness.get_by_label("Connect to a server…");
+    harness.get_by_label("Connect to Rerun DB…");
     for label in [
         "Edit server…",
         "Copy server URL",
@@ -250,18 +251,21 @@ fn colormap_selector_ui() {
         .setup_kittest_for_rendering_ui([200.0, 250.0])
         .build_ui(|ui| {
             test_context.run_recording(&ui.ctx().clone(), |ctx| {
-                ui.horizontal(|ui| {
-                    ui.label("Colormap");
+                // Laid out like a component editor in the selection panel.
+                list_item::list_item_scope(ui, "colormap_selector", |ui| {
+                    ui.list_item_flat_noninteractive(
+                        list_item::PropertyContent::new("Colormap").value_fn(|ui, _| {
+                            let mut test_colormap = Colormap::Spectral;
+                            let mut colormap_ref = MaybeMutRef::MutRef(&mut test_colormap);
 
-                    let mut test_colormap = Colormap::Spectral;
-                    let mut colormap_ref = MaybeMutRef::MutRef(&mut test_colormap);
-
-                    // Show the full selection of colormaps including the grid map category in this test.
-                    re_viewer_context::gpu_bridge::colormap_edit_or_view_ui_with_selection(
-                        ctx,
-                        ui,
-                        &mut colormap_ref,
-                        ColormapSelection::IncludeGridMap,
+                            // Include the grid map category.
+                            re_viewer_context::gpu_bridge::colormap_edit_or_view_ui_with_selection(
+                                ctx,
+                                ui,
+                                &mut colormap_ref,
+                                ColormapSelection::IncludeGridMap,
+                            );
+                        }),
                     );
                 });
             });
@@ -277,6 +281,7 @@ fn colormap_selector_ui() {
     harness.run();
 
     harness.fit_contents();
+    harness.remove_cursor();
     harness.run();
     harness.snapshot("colormap_selector_open");
 }

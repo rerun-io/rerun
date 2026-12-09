@@ -26,7 +26,7 @@ namespace rerun::archetypes {
     /// ## Example
     ///
     /// ### Simple directed graph
-    /// ![image](https://static.rerun.io/graph_directed/ca29a37b65e1e0b6482251dce401982a0bc568fa/full.png)
+    /// ![image](https://static.rerun.io/graph_directed/4c8c26fac0d3f62b9e96ba5f690ecdfdbe951c26/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

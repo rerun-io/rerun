@@ -129,10 +129,13 @@ def closing_issues(text: str, repository: str) -> set[str]:
     return issues
 
 
-def find_zombies(root: Path, issues: set[str], repository: str) -> list[tuple[str, int, str]]:
-    """Scan tracked text files; never follow symlinks outside the checkout."""
+def tracked_todos(root: Path, repository: str) -> Iterator[tuple[str, int, str]]:
+    """Yield (relative path, one-based line, issue key) from tracked text files.
+
+    Each issue is emitted once per line. Skip fixture paths and honor the NOLINT
+    directives in file_todos; bare GitHub references under rerun/ refer to the OSS repo.
+    """
     paths = subprocess.check_output(["git", "ls-files", "-z"], cwd=root).split(b"\0")
-    findings = []
     for raw_path in paths:
         if not raw_path:
             continue
@@ -142,9 +145,12 @@ def find_zombies(root: Path, issues: set[str], repository: str) -> list[tuple[st
         # Bare references in the exported Rerun subtree retain their upstream meaning.
         todo_repository = "rerun-io/rerun" if path.startswith("rerun/") else repository
         for number, issue, _ in file_todos(root / path, todo_repository):
-            if issue in issues:
-                findings.append((path, number, issue))
-    return findings
+            yield path, number, issue
+
+
+def find_zombies(root: Path, issues: set[str], repository: str) -> list[tuple[str, int, str]]:
+    """Find tracked TODOs referencing the given issues."""
+    return [(path, number, issue) for path, number, issue in tracked_todos(root, repository) if issue in issues]
 
 
 def check_pr(pr_path: Path) -> int:
@@ -324,7 +330,7 @@ def check_linear_issue_closed_api(issue_id: str) -> tuple[bool, str]:
         is_closed = state_name in ["done", "canceled"] or state_type == "completed"
 
         # Get author information
-        creator = issue_data.get("creator", {})
+        creator = issue_data.get("creator") or {}
         author = creator.get("name") or creator.get("email") or "unknown"
 
         return is_closed, author
@@ -531,7 +537,7 @@ def discover() -> None:
     files_to_process = []
     print("Collecting files to process…")
     for root, dirs, files in os.walk(".", topdown=True):
-        dirs[:] = [d for d in dirs if not should_ignore(d)]
+        dirs[:] = [d for d in dirs if not should_ignore(os.path.join(root, d))]
 
         for filename in files:
             extension = filename.split(".")[-1]

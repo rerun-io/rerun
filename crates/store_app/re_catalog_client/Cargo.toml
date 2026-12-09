@@ -53,6 +53,14 @@ tokio-stream.workspace = true
 tracing.workspace = true
 url.workspace = true
 
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+re_chunk_optimizer.workspace = true
+re_chunk_store.workspace = true
+re_log_encoding = { workspace = true, features = ["decoder", "encoder"] }
+re_log_msg.workspace = true
+
+tempfile.workspace = true
+
 [dev-dependencies]
 tokio = { workspace = true, features = ["macros", "rt", "test-util"] }
 

@@ -15,7 +15,7 @@ use super::RedapClient;
 use crate::{ApiError, ApiErrorKind, ApiResult};
 
 /// What [`RedapClient::get_segments_schema`] does against servers without `/GetSchemas`, which
-/// are older than Rerun 0.41 or Rerun Hub 0.20.
+/// are older than Rerun 0.41 or Rerun DB 0.20.
 // TODO(RR-6250): remove once no supported server lacks `/GetSchemas`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OnMissingGetSchemas {
@@ -106,7 +106,7 @@ where
                             &self.origin,
                             format!(
                                 "the schema of layer '{layer_name}' requires a server running \
-                                 Rerun 0.41 or Rerun Hub 0.20 or later"
+                                 Rerun 0.41 or Rerun DB 0.20 or later"
                             ),
                         ));
                     }
@@ -121,7 +121,7 @@ where
                         OnMissingGetSchemas::Fail => Err(ApiError::unimplemented(
                             &self.origin,
                             "the schema of a set of segments requires a server running Rerun 0.41 \
-                             or Rerun Hub 0.20 or later",
+                             or Rerun DB 0.20 or later",
                         )),
                     };
                 }

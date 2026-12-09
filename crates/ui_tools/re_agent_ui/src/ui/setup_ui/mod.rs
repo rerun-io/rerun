@@ -151,10 +151,10 @@ fn setup_ui_inner(
     next_screen
 }
 
-/// Pick what the agent may do with a catalog server.
+/// Pick what the agent may do with a Rerun DB server.
 fn catalog_access_ui(ui: &mut egui::Ui, catalog_access: &mut CatalogAccess) {
     ui.add_space(8.0);
-    ui.label(RichText::new("Catalog servers").strong())
+    ui.label(RichText::new("Rerun DB servers").strong())
         .on_hover_text("A running agent harness picks up a change in its next conversation");
     ui.selectable_toggle(|ui| {
         ui.selectable_value(catalog_access, CatalogAccess::ReadOnly, "Read only")

@@ -20,7 +20,7 @@ The Rerun command-line interface:
 **Commands**
 
 * `analytics`: Configure the behavior of our analytics.
-* `auth`: Log in to Rerun Hub and manage access tokens.
+* `auth`: Log in to Rerun DB and manage access tokens.
 * `download`: Download recordings and save them as .rrd files.
 * `dump-puffin`: Dump a puffin profiler recording (`.puffin` file) as JSON.
 * `man`: Generates the Rerun CLI manual (markdown).
@@ -28,8 +28,8 @@ The Rerun command-line interface:
 * `mcp`: Run an MCP server that lets an agent drive a running Rerun Viewer and read a catalog.
 * `reset`: Reset the memory of the Rerun Viewer.
 * `rrd`: Manipulate the contents of .rrd and .rbl files.
-* `server`: Local Rerun catalog server.
-* `servers`: Manage the catalog servers that the Viewer, the CLI, and `rerun mcp` remember.
+* `server`: Rerun DB Local.
+* `servers`: Manage the Rerun DB servers that the Viewer, the CLI, and `rerun mcp` remember.
 
 **Arguments**
 
@@ -39,7 +39,7 @@ The Rerun command-line interface:
 > - A path to a Rerun .rrd recording
 > - A path to a Rerun .rbl blueprint
 > - An HTTP(S) URL to an .rrd or .rbl file to load
-> - A path to an image or mesh, or any other file that Rerun can load (see https://www.rerun.io/docs/ingest/importers/overview)
+> - A path to an image or mesh, or any other file that Rerun can load (see https://www.rerun.io/docs/convert/open-any-file#importers)
 >
 > If no arguments are given, a server will be hosted which a Rerun SDK can connect to.
 
@@ -50,7 +50,7 @@ The Rerun command-line interface:
 >
 > Assets hold static data, such as a mesh or a robot model, that is shared by every recording in the dataset. Can be specified multiple times. Every asset applies to all local `.rrd` recordings on the command line, regardless of argument order, so `rerun --asset mesh.rrd robot.rrd other.rrd --asset urdf.rrd` registers both assets with the datasets of both recordings.
 >
-> See <https://www.rerun.io/docs/catalog/catalog-object-model#assets>
+> See <https://www.rerun.io/docs/manage/catalog-object-model#assets>
 >
 > The files are then loaded through the Viewer catalog, which turns on the "Load files via Viewer catalog" setting if it is off.
 
@@ -64,14 +64,14 @@ The Rerun command-line interface:
 * `--memory-limit <MEMORY_LIMIT>`
 > An upper limit on how much memory the Rerun Viewer should use.
 > When this limit is reached, Rerun will drop the oldest data.
-> Example: `16GB` or `50%` (of system total).
+> Example: `16GiB` or `50%` (of system total).
 > You can also set this in the settings panel.
 
 * `--server-memory-limit <SERVER_MEMORY_LIMIT>`
 > An upper limit on how much memory the gRPC server (`--serve-web`) should use.
 > The server buffers log messages for the benefit of late-arriving viewers.
 > When this limit is reached, Rerun will drop the oldest data.
-> Example: `16GB` or `50%` (of system total).
+> Example: `16GiB` or `50%` (of system total).
 >
 > [Default: `1GiB`]
 
@@ -316,7 +316,7 @@ Associate an email address with the current user.
 
 ## rerun auth
 
-Log in to Rerun Hub and manage access tokens.
+Log in to Rerun DB and manage access tokens.
 
 **Usage**: `rerun auth <COMMAND>`
 
@@ -331,11 +331,11 @@ Log in to Rerun Hub and manage access tokens.
 
 Log into Rerun.
 
-This command opens a page in your default browser, allowing you to log in to Rerun Hub.
+This command opens a page in your default browser, allowing you to log in to Rerun DB.
 
 Once you've logged in, your credentials are stored on your machine.
 
-To sign up, contact us through the form linked at <https://rerun.io/#open-source-vs-commercial>.
+To sign up, contact us through the form at <https://rerun.io/contact/demo>.
 
 **Usage**: `rerun auth login [OPTIONS]`
 
@@ -370,7 +370,7 @@ This command clears the credentials stored on your machine and ends your session
 
 Generate a fresh access token.
 
-You can use this token to authorize requests to Rerun Hub.
+You can use this token to authorize requests to Rerun DB.
 
 It's closer to an API key than an access token, as it can be revoked before it expires.
 
@@ -395,7 +395,7 @@ It's closer to an API key than an access token, as it can be revoked before it e
 
 Download recordings and save them as .rrd files.
 
-Supports downloading from Rerun Hub as well as any other supported URI.
+Supports downloading from Rerun DB as well as any other supported URI.
 
 **Usage**: `rerun download [OPTIONS] <URLS>…`
 
@@ -585,7 +585,7 @@ Run an MCP server that lets an agent drive a running Rerun Viewer and read a cat
 
 Register it with your agent using `claude mcp add rerun -- rerun mcp` or `codex mcp add rerun -- rerun mcp`, or add an `mcp.json` entry with `"command": "rerun"` and `"args": ["mcp"]`.
 
-See <https://rerun.io/docs/viewer/extend/mcp> for details.
+See <https://rerun.io/docs/agents/mcp> for details.
 
 **Usage**: `rerun mcp [OPTIONS]`
 
@@ -596,8 +596,13 @@ See <https://rerun.io/docs/viewer/extend/mcp> for details.
 >
 > Without it, the server starts unconnected and the agent picks a viewer with its `viewer_connect` tool.
 
+* `--viewer-id <VIEWER_ID>`
+> The id of the only viewer to drive, as its `viewer_get_state` reports it.
+>
+> The server refuses to connect to any other viewer, whatever the endpoint. A viewer gets a new id every time it starts.
+
 * `--catalog-url <CATALOG_URL>`
-> URL of the catalog server for the catalog tools, e.g. `rerun+http://127.0.0.1:51234`.
+> URL of the Rerun DB server for the catalog tools, e.g. `rerun+http://127.0.0.1:51234`.
 >
 > Without it, they act on the catalog of the connected viewer if it runs on this machine, until the agent picks another one with its `catalog_connect` tool.
 
@@ -608,7 +613,7 @@ See <https://rerun.io/docs/viewer/extend/mcp> for details.
 >
 > * `viewer`: Drive a running Rerun Viewer
 > * `egui`: Click, type, and look at the widgets of the Viewer the viewer toolset connects to
-> * `catalog`: Read and add to a Rerun catalog server. Every change asks the user first
+> * `catalog`: Read and add to a Rerun DB server. Every change asks the user first
 >
 > [Default: `viewer`, `egui`, `catalog`]
 
@@ -1080,7 +1085,7 @@ Can be used to ensure that the current Rerun version can load the data.
 
 ## rerun server
 
-Local Rerun catalog server.
+Rerun DB Local.
 
 **Usage**: `rerun server [OPTIONS]`
 
@@ -1096,6 +1101,20 @@ Local Rerun catalog server.
 >
 > [Default: `51234`]
 
+* `--storage <ALIAS=PATH>`
+> Configure a persistent local directory (repeatable). Relative paths use the server's working directory at startup.
+
+* `--read-only-storage <ALIAS=PATH>`
+> Configure an existing local directory as read-only (repeatable). Writes to it are refused; registration still reads from it.
+
+* `--default-storage <PATH>`
+> Override the `default_storage` directory in the viewer's data directory. Equivalent to `--storage default=<PATH>`.
+
+* `--temporary <TEMPORARY>`
+> Use a private temporary directory removed on shutdown. Cannot be combined with --storage, --read-only-storage or --default-storage.
+>
+> [Default: `false`]
+
 * `-d, --dataset <[NAME=]DIR_PATH>`
 > Load a directory of RRD as dataset (can be specified multiple times). You can specify only a path or provide a name such as `-d my_dataset=./path/to/files`.
 
@@ -1108,7 +1127,7 @@ Local Rerun catalog server.
 > [Default: `0`]
 
 * `--bandwidth-limit <BANDWIDTH_LIMIT>`
-> Artificial bandwidth limit for responses (e.g. '10MB' for 10 megabytes per second).
+> Artificial bandwidth limit for responses (e.g. '10MiB' for 10 mebibytes per second).
 
 * `--cors-allow-origin <CORS_ALLOW_ORIGIN>`
 > Additional origin patterns allowed to make cross-origin requests to the server (can be specified multiple times).
@@ -1120,19 +1139,19 @@ Local Rerun catalog server.
 
 ## rerun servers
 
-Manage the catalog servers that the Viewer, the CLI, and `rerun mcp` remember.
+Manage the Rerun DB servers that the Viewer, the CLI, and `rerun mcp` remember.
 
 **Usage**: `rerun servers <COMMAND>`
 
 **Commands**
 
-* `list`: List the catalog servers Rerun remembers.
-* `add`: Remember a catalog server, so `rerun mcp` offers it to agents, and the Viewer shows it the next time it starts.
-* `remove`: Forget a catalog server.
+* `list`: List the Rerun DB servers Rerun remembers.
+* `add`: Remember a Rerun DB server, so `rerun mcp` offers it to agents, and the Viewer shows it the next time it starts.
+* `remove`: Forget a Rerun DB server.
 
 ## rerun servers add
 
-Remember a catalog server, so `rerun mcp` offers it to agents, and the Viewer shows it the next time it starts.
+Remember a Rerun DB server, so `rerun mcp` offers it to agents, and the Viewer shows it the next time it starts.
 
 **Usage**: `rerun servers add <URL>`
 
@@ -1143,7 +1162,7 @@ Remember a catalog server, so `rerun mcp` offers it to agents, and the Viewer sh
 
 ## rerun servers remove
 
-Forget a catalog server.
+Forget a Rerun DB server.
 
 A running Viewer keeps showing it until it restarts. A login the Viewer saved for it stays in the Viewer's settings; remove the server in the Viewer instead to drop that too.
 

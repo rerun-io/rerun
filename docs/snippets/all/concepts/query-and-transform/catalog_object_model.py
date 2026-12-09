@@ -8,7 +8,7 @@ from pathlib import Path
 import rerun as rr
 
 
-def write_rrd(path: Path, recording_id: str, entity: str) -> str:
+def write_rrd(path: Path, recording_id: str, entity: str) -> Path:
     with rr.RecordingStream(
         "rerun_example_catalog_object_model", recording_id=recording_id
     ) as recording:
@@ -18,12 +18,12 @@ def write_rrd(path: Path, recording_id: str, entity: str) -> str:
             indexes=[rr.TimeColumn("frame", sequence=[0, 1, 2])],
             columns=rr.Scalars.columns(scalars=[0.0, 0.5, 1.0]),
         )
-    return path.resolve().as_uri()
+    return path
 
 
-def write_static_rrd(path: Path) -> str:
+def write_static_rrd(path: Path, recording_id: str) -> str:
     with rr.RecordingStream(
-        "rerun_example_catalog_object_model", recording_id="robot_mesh"
+        "rerun_example_catalog_object_model", recording_id=recording_id
     ) as recording:
         recording.save(path)
         recording.log(
@@ -42,14 +42,18 @@ def main() -> None:
             tmp / "a_predictions.rrd", "segment_a", "/robot/prediction"
         )
         base_b = write_rrd(tmp / "b_base.rrd", "segment_b", "/robot/joint")
-        robot_mesh_uri = write_static_rrd(tmp / "robot_mesh.rrd")
+        robot_mesh_path = tmp / "robot_mesh.rrd"
+        gripper_mesh_path = tmp / "gripper_mesh.rrd"
+        robot_mesh_uri = write_static_rrd(robot_mesh_path, "robot_mesh")
+        write_static_rrd(gripper_mesh_path, "gripper_mesh")
 
-        with rr.server.Server() as server:
+        with rr.server.Server(temporary=True) as server:
             client = rr.catalog.CatalogClient(server.url())
             dataset = client.create_dataset("my_dataset")
-            dataset.register(
-                [base_a, base_b, predictions_a],
-                layer_name=["base", "base", "predictions"],
+            dataset.write_segments(base_a).wait()
+            dataset.write_segments(base_b).wait()
+            dataset.segment("segment_a").write_layer(
+                "predictions", predictions_a
             ).wait()
             segment_id = "segment_a"
 
@@ -72,17 +76,29 @@ def main() -> None:
 
             assert set(dataset.segment(segment_id).layers()) == {"base"}
 
-            # region: assets
-            dataset = client.get_dataset("my_dataset")
+            # region: asset_coverage
+            dataset.write_asset(
+                robot_mesh_path,
+                "robot_mesh",
+                mode="opt_in",
+                segments=["segment_a"],
+            ).wait()
+            dataset.write_asset(
+                gripper_mesh_path,
+                "gripper_mesh",
+                mode="opt_in",
+                segments=["segment_b"],
+            ).wait()
 
-            # e.g. "s3://bucket/robot_mesh.rrd"
-            asset_id = dataset.register_asset(robot_mesh_uri)
-            print(dataset.assets())
+            dataset.add_segments_to_asset("gripper_mesh", ["segment_a"])
+            dataset.remove_segments_from_asset("robot_mesh", ["segment_a"])
+            print(dataset.assets_for_segment("segment_a"))  # ["gripper_mesh"]
+            # endregion: asset_coverage
 
-            dataset.unregister_asset(asset_id)
-            # endregion: assets
-
-            assert dataset.assets() == []
+            assert dataset.assets_for_segment("segment_a") == ["gripper_mesh"]
+            assert dataset.assets_for_segment("segment_b") == ["gripper_mesh"]
+            dataset.unregister_asset("robot_mesh")
+            dataset.unregister_asset("gripper_mesh")
             dataset.register_asset(robot_mesh_uri)
 
             # region: segment_store

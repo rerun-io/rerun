@@ -346,9 +346,8 @@ mod tests {
     use re_sdk_types::VisualizableArchetype as _;
     use re_sdk_types::archetypes::{AnnotationContext, Points2D};
     use re_sdk_types::blueprint::{
-        archetypes::VisibleTimeRanges,
-        components as blueprint_components,
-        encodings::{ComponentSourceKind, VisualizerComponentMapping},
+        archetypes::VisibleTimeRanges, components as blueprint_components,
+        encodings::VisualizerComponentMapping,
     };
     use re_sdk_types::components::{ClassId, Color};
     use re_sdk_types::encodings::{self, TimeRange, TimeRangeBoundary, VisibleTimeRange};
@@ -622,12 +621,9 @@ mod tests {
                 view_id,
                 [Points2D::default().visualizer().with_mappings(
                     [Points2D::descriptor_colors(), Points2D::descriptor_labels()].map(|target| {
-                        VisualizerComponentMapping {
-                            target: target.component.as_str().into(),
-                            source_kind: ComponentSourceKind::AnnotationContext,
-                            source_component: None,
-                            selector: None,
-                        }
+                        VisualizerComponentMapping::new_annotation_context(
+                            target.component.as_str(),
+                        )
                         .into()
                     }),
                 )],

@@ -74,7 +74,6 @@
 "VideoStream" = ["howto/dataloader_performance"] # Only used to populate the example data
 # These components will ignore the associated snippets in the snippet index.
 [snippets_ref.components.opt_out]
-"ShowLabels" = ["tutorials/data_out"]
 
 # These arbitrary feature names will be indexed exactly as written down.
 # Add anything you can think about!
@@ -83,12 +82,11 @@
 [snippets_ref]
 features = [
   [
-    "Catalog server",
+    "Rerun DB",
     [
       "concepts/how-does-rerun-work/use-catalog",
       "concepts/query-and-transform/catalog_object_model",
       "howto/catalog_tables",
-      "howto/dataframe_operations",
       "howto/dataframe_performance",
       "howto/dataset_resampling",
       "howto/get_data_out",
@@ -98,9 +96,11 @@ features = [
       "howto/query_video_keyframes",
       "howto/spans",
       "howto/sub_dataset",
+      "howto/tiered_indexing",
       "howto/time_alignment",
-      "howto/view_operations",
       "howto/visualization/configure_table_blueprints",
+      "howto/write_data",
+      "tutorials/rerobot_query",
     ],
   ],
   [
@@ -174,7 +174,7 @@ features = [
     ],
   ],
   [
-    "Experimental Viewer client",
+    "Viewer control",
     [
       "howto/screenshot",
       "howto/send_table",
@@ -202,18 +202,18 @@ backwards_check = [
   "concepts/chunk_processing_query", # Python-only experimental API; queries in-process, generates no rrd
   "concepts/rrd_format", # Python-only experimental API; output rrd may shift across versions
   "howto/optimize_chunks", # Compacts a video-bearing MCAP; chunk layout may shift across optimizer versions
-  # Catalog server examples don't generate rrds
+  # Rerun DB server examples don't generate rrds
   "concepts/how-does-rerun-work/use-catalog",
   "concepts/query-and-transform/catalog_object_model",
   "concepts/query-and-transform/dataframe_query_example",
   "concepts/query-and-transform/segment_properties",
   "howto/catalog_tables",
-  "howto/dataframe_operations",
   "howto/dataframe_performance",
   "howto/dataloader",
   "howto/dataloader_performance",
   "howto/get_data_out",
   "tutorials/getting_started",
+  "tutorials/rerobot_query",
   "howto/dataset_resampling",
   "howto/layers",
   "howto/lerobot_export",
@@ -222,10 +222,11 @@ backwards_check = [
   "howto/query_video_keyframes",
   "howto/spans",
   "howto/sub_dataset",
+  "howto/tiered_indexing",
   "howto/time_alignment",
   "howto/query-and-transform/segment_url",
-  "howto/view_operations",
   "howto/visualization/configure_table_blueprints",
+  "howto/write_data",
 ]
 
 
@@ -246,7 +247,7 @@ backwards_check = [
 ]
 "archetypes/gaussian_splats3d_ply" = [
   # Takes a `.ply` path as an argument. Pointing it at `tests/assets/gaussian_splats/cactus.ply`
-  # would produce an ~18 MB rrd, too big to check in as a backwards-compatibility reference —
+  # would produce an ~18 MiB rrd, too big to check in as a backwards-compatibility reference —
   # and `opt_out.backwards_check` isn't an escape hatch, since it also stops the snippet from
   # saving its output at all (it would then spawn a real Viewer and hang).
   # The `.ply` → `GaussianSplats3D` path is covered end-to-end instead by
@@ -385,6 +386,10 @@ backwards_check = [
   "cpp", # Not implemented
   "rust", # Not implemented
 ]
+"howto/combined_component_mapping" = [
+  "cpp", # Not implemented
+  "rust", # Not implemented
+]
 "howto/component_mapping" = [
   "cpp", # Not implemented
 ]
@@ -430,10 +435,6 @@ backwards_check = [
   "cpp", # Not implemented
   "rust", # Not implemented
 ]
-"howto/dataframe_operations" = [
-  "cpp", # Not implemented
-  "rust", # Not implemented
-]
 "howto/dataloader" = [
   "cpp", # Not implemented
   "rust", # Not implemented
@@ -455,6 +456,10 @@ backwards_check = [
   "rust", # Not implemented
 ]
 "howto/sub_dataset" = [
+  "cpp", # Not implemented
+  "rust", # Not implemented
+]
+"howto/write_data" = [
   "cpp", # Not implemented
   "rust", # Not implemented
 ]
@@ -524,6 +529,10 @@ backwards_check = [
   "rust", # Doesn't exist
 ]
 "howto/query-and-transform/segment_url" = [
+  "cpp", # Not implemented
+  "rust", # Not implemented
+]
+"howto/tiered_indexing" = [
   "cpp", # Not implemented
   "rust", # Not implemented
 ]
@@ -661,12 +670,17 @@ backwards_check = [
   "rust",
   "py",
 ]
-"tutorials/dna" = [ # Calls spawn() with non-deterministic RNG output — see tutorials/dna_connect_grpc for a CI-friendly variant
+"tutorials/rerobot" = [ # Needs the live `re`robot page on rerun.com
   "cpp",
   "rust",
   "py",
 ]
-"tutorials/dna_connect_grpc" = [ # Requires a separately-running viewer
+"tutorials/rerobot_start" = [ # Needs the live `re`robot page on rerun.com
+  "cpp",
+  "rust",
+  "py",
+]
+"tutorials/rerobot_connect_grpc" = [ # Requires a separately-running viewer
   "cpp",
   "rust",
   "py",
@@ -688,17 +702,13 @@ backwards_check = [
   "cpp", # Not implemented
   "rust", # Not implemented
 ]
-"tutorials/data_out" = [
+"tutorials/rerobot_query" = [
   "cpp", # Not implemented
   "rust", # Not implemented
 ]
 "howto/dual_color_point_cloud" = ["cpp"] # Not implemented
 "tutorials/visualization" = [
   "py", # Requires passing RRD as argument
-  "cpp", # Not implemented
-  "rust", # Not implemented
-]
-"howto/view_operations" = [
   "cpp", # Not implemented
   "rust", # Not implemented
 ]
@@ -793,12 +803,12 @@ quick_start = [ # These examples don't have exactly the same implementation.
   "py",
   "rust",
 ]
-"howto/catalog_tables" = [ # Catalog server examples don't generate rrds
+"howto/catalog_tables" = [ # Rerun DB server examples don't generate rrds
   "cpp",
   "py",
   "rust",
 ]
-"howto/dataframe_operations" = [ # Cloud examples don't generate rrds
+"tutorials/rerobot_query" = [ # Rerun DB server examples don't generate rrds
   "cpp",
   "py",
   "rust",
@@ -849,7 +859,12 @@ quick_start = [ # These examples don't have exactly the same implementation.
   "py",
   "rust",
 ]
-"howto/spans" = [ # Catalog server examples don't generate rrds
+"howto/write_data" = [ # Rerun DB examples don't generate rrds
+  "cpp",
+  "py",
+  "rust",
+]
+"howto/spans" = [ # Rerun DB server examples don't generate rrds
   "cpp",
   "py",
   "rust",
@@ -884,12 +899,12 @@ quick_start = [ # These examples don't have exactly the same implementation.
   "py",
   "rust",
 ]
-"howto/time_alignment" = [ # Cloud examples don't generate rrds
+"howto/tiered_indexing" = [ # Rerun DB server examples don't generate rrds
   "cpp",
   "py",
   "rust",
 ]
-"howto/view_operations" = [ # Cloud examples don't generate rrds
+"howto/time_alignment" = [ # Cloud examples don't generate rrds
   "cpp",
   "py",
   "rust",

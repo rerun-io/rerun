@@ -7,7 +7,7 @@ description: Stream Rerun recordings into a PyTorch DataLoader without an export
 Train PyTorch models directly from a Rerun server.
 
 > [!NOTE]
-> The examples on this page use a local open-source server and also run on [Rerun Hub](../catalog/hub.md) ([how to switch](../catalog/hub.md#run-the-examples-on-hub)).
+> The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/onboarding.md#run-the-examples-on-rerun-db)).
 
 The experimental [`dataloader`](https://ref.rerun.io/docs/python/stable/experimental_dataloader/) module exposes Rerun recordings as iterable or map-style PyTorch datasets, decoding compressed video (`h264`/`h265`/`av1`), images, and scalars on the fly. Random access, multi-worker prefetching, and [DDP](https://docs.pytorch.org/tutorials/beginner/ddp_series_theory.html) partitioning all work out of the box.
 
@@ -17,11 +17,11 @@ The experimental [`dataloader`](https://ref.rerun.io/docs/python/stable/experime
 The full code for this guide lives in [`examples/python/dataloader/`](https://github.com/rerun-io/rerun/tree/main/examples/python/dataloader), which trains a [LeRobot ACT](https://tonyzhaozh.github.io/aloha/) policy from a HuggingFace dataset.
 
 <picture>
-  <img src="https://static.rerun.io/howto-dataloader/c635e994f9d1591811816821173813c54fe440ef/full.png" alt="Rerun Viewer showing a robot arm episode with a 3D view, joint and gripper position plots, three camera feeds and a language instruction">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/howto-dataloader/c635e994f9d1591811816821173813c54fe440ef/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/howto-dataloader/c635e994f9d1591811816821173813c54fe440ef/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/howto-dataloader/c635e994f9d1591811816821173813c54fe440ef/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/howto-dataloader/c635e994f9d1591811816821173813c54fe440ef/1200w.png">
+  <img src="https://static.rerun.io/howto-dataloader/d23e007fba96597889319a9320c2086dc389fcae/full.png" alt="Rerun Viewer showing a robot arm episode with a 3D view, joint and gripper position plots, three camera feeds and a language instruction">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/howto-dataloader/d23e007fba96597889319a9320c2086dc389fcae/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/howto-dataloader/d23e007fba96597889319a9320c2086dc389fcae/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/howto-dataloader/d23e007fba96597889319a9320c2086dc389fcae/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/howto-dataloader/d23e007fba96597889319a9320c2086dc389fcae/1200w.png">
 </picture>
 
 ## Training sample construction
@@ -32,21 +32,23 @@ A [vision-language-action policy](https://en.wikipedia.org/wiki/Vision-language-
   <img src="https://rerun.io/blog/data-layer-tax/vla.jpg" alt="A single training sample for a VLA model with camera, task, state, and action columns aligned at the current row">
 </picture>
 
-The dataloader assembles those samples on demand from the per-recording [chunks](../log/chunks-and-rrd/chunks.md) in a Rerun [catalog](../catalog/catalog-object-model.md#catalog), while the PyTorch `DataLoader` drives batching, shuffling, and worker parallelism.
+The dataloader assembles those samples on demand from the per-recording [chunks](../data-model/chunks.md) in a Rerun [catalog](../manage/catalog-object-model.md#catalog), while the PyTorch `DataLoader` drives batching, shuffling, and worker parallelism.
 
 ## How to use it
 
 Install `rerun-sdk[dataloader]` to include the dataloader's dependencies, including PyTorch 2.11 or newer.
 
-### Register data with a catalog
+### Add data to a catalog
 
-The dataloader reads from a Rerun catalog, so you must first register [RRDs](../log/data-model/recordings.md#storage-formats). Start the open-source server in a separate terminal:
+The dataloader reads from a Rerun catalog, so you must first add [RRDs](../data-model/rrd-format.md).
+Start Rerun DB Local in a separate terminal:
 
 ```bash
-rerun server
+rerun server --temporary
 ```
 
-Then register your recordings. Each registered RRD becomes a *segment* in the dataset, typically one episode or trajectory per RRD:
+Then write your recordings to the dataset.
+Each RRD becomes a *segment*, typically one episode or trajectory per RRD:
 
 snippet: howto/dataloader[register]
 
@@ -78,7 +80,7 @@ The decoder turns that column into a training value:
 
 - `NumericDecoder()` for scalar and list-of-scalar columns
 - `ImageDecoder()` for encoded image blobs (JPEG/PNG)
-- `VideoFrameDecoder(codec=…)` for compressed video (`h264`/`h265`/`av1`)
+- `VideoFrameDecoder(codec=…)` for compressed video (`h264`/`h265`/`av1`), decoded with PyAV, or with [TorchCodec](https://meta-pytorch.org/torchcodec/) if you pass `backend="torchcodec"` (needs Python 3.11 or newer; add `device="cuda"` to decode on the GPU)
 
 The dict keys (`"state"`, `"action"`, …) in `fields` become the keys of each sample dict that the dataset yields.
 For timestamp or duration timelines, pass `timeline_sampling=FixedRateSampling(rate_hz=…)` to define the sampling grid.
@@ -103,6 +105,9 @@ With `VideoFrameDecoder`, a window returns one decoded frame per explicit offset
 `VideoFrameDecoder(window_storage="view")` collects decoded RGB frames in a common frame buffer and returns views for contiguous windows.
 Overlapping windows share storage, so treat them as read-only until collation.
 For GPU training, `VideoFrameDecoder(output_format="yuv420p", window_storage="view")` instead returns compact YUV planes, shares decoded storage across overlapping windows, and defers RGB conversion until after device transfer.
+With `ImageDecoder`, a window returns one decoded image per explicit offset as a `[T, C, H, W]` tensor.
+`ImageDecoder` decodes the samples of a fetch block on several threads.
+By default the CPUs available to the process are shared equally between the `DataLoader` workers, up to 8 threads per worker; pass `ImageDecoder(thread_count=…)` to set the number of threads per worker yourself.
 With `NumericDecoder`, every resolved numeric-list row in a window must have the same width, producing a `[T, D]` tensor (including `[T, 1]` for a scalar component).
 Variable-width window rows decode to `None` rather than being flattened and losing their time boundaries; the live iterable dataset treats that sample as missing.
 
@@ -190,6 +195,46 @@ snippet: howto/dataloader_performance[custom_collate]
 
 Call `to_rgb` in the training process rather than inside a `DataLoader` worker when converting on CUDA.
 
+#### Choosing the right decoder
+
+`VideoFrameDecoder` decodes video on the CPU with PyAV by default.
+With `backend="torchcodec", device="cuda"`, it decodes on the GPU's hardware video decoder (NVDEC) instead.
+Which is faster depends on the frame size, the codec, and how frames are read.
+The table shows the GPU's frame rate divided by the CPU's, with 1 and 8 `DataLoader` workers: above 1× the GPU returns more frames per second.
+
+| Video | Frames read | L4, 1 worker | L4, 8 workers | H100, 1 worker | H100, 8 workers | B200, 1 worker | B200, 8 workers |
+|---|---|---|---|---|---|---|---|
+| H.264, 400×300 | In order | 1.2× | 1.1× | 1.0× | 0.9× | 1.3× | 1.1× |
+| H.264, 400×300 | At random | 1.0× | 0.9× | 0.8× | 0.7× | 1.1× | 0.8× |
+| H.264, 1920×1080 | In order | 4.6× | 3.1× | 3.5× | 3.1× | 7.7× | 7.9× |
+| H.264, 1920×1080 | At random | 3.3× | 2.2× | 2.4× | 2.2× | 5.7× | 4.9× |
+| H.264, 3840×2160 | At random | 4.4× | 2.2× | 2.3× | 2.1× | 7.4× | 6.5× |
+| HEVC, 1920×1080 | In order | 8.7× | 6.4× | 4.9× | 4.4× | 5.6× | 4.9× |
+| HEVC, 1920×1080 | At random | 7.3× | 5.4× | 3.9× | 3.6× | 4.3× | 4.6× |
+| AV1, 1920×1080 | In order | 8.6× | 5.8× | 1.1×¹ | 0.9×¹ | 6.3× | 5.4× |
+| AV1, 1920×1080 | At random | 4.6× | 1.9× | 0.9×¹ | 0.9×¹ | 2.8× | 0.8× |
+| AV1, 1920×1440, keyframe every 240 frames | At random | 6.7× | 3.8× | 0.8×¹ | 1.0×¹ | 2.3× | 1.4× |
+
+"In order" reads blocks of consecutive frames, as block shuffle does.
+"At random" decodes each frame from its keyframe, as sample shuffle and spaced-out frame history do.
+Keyframes come every 10 frames at 400×300 and every 30 frames otherwise, unless stated.
+
+¹ The H100's hardware video decoder doesn't support AV1, so torchcodec decodes AV1 on the CPU instead, at CPU speed and without raising an error.
+
+- Keep small frames on the CPU: at 400×300 the GPU gains little or nothing.
+- Use the GPU for 1080p and larger, especially with HEVC and AV1.
+  It also frees the CPU: with 8 workers it keeps about 2–4 cores busy instead of 7–8.
+- Check that your GPU's NVDEC decodes your codec, for example by watching the decoder utilization in `nvidia-smi` while training.
+- On the GPU, each `DataLoader` worker decodes in its own CUDA context: use `spawn` workers, `pin_memory=False`, and each rank's own device.
+
+The table measures decoding alone, with nothing else running on the GPU.
+When a model trains on the same GPU, GPU decoding can slow training down: the GPU switches between the workers' CUDA contexts and the training process's instead of running them together, so the workers' GPU work and the switches take time from training.
+To read frames and transform them with nothing else on the GPU, for example when preprocessing a dataset, the gains above apply.
+Before training with `device="cuda"`, compare training throughput with and without it.
+
+These numbers come from torchcodec 1.0 and PyAV 15.1, both using FFmpeg 7.1, decoding synthetic video and converting each frame to RGB.
+The CPU numbers use one core per worker on the same machine as the GPU, so they vary with that machine's CPU.
+
 ### Train on selected spans
 
 Dataset-level curation chooses segments; span-level curation chooses intervals within them.
@@ -203,9 +248,9 @@ For example, if segments have an `episode.success` property:
 
 snippet: howto/dataloader[curate_sql]
 
-To combine the segment selection with annotated intervals, pass exported span coordinates or another `Curation` as `spans` to `from_source`; see [Select spans for training](../query-and-transform/dataframes/spans.md#select-spans-for-training).
-The resolved intervals are the intersection of the selected segments' ranges and the selected spans.
-Without `spans`, the curation contains the selected segments' full timeline ranges.
+To narrow the curation to annotated intervals, call its `filter_spans` and `exclude_spans` methods; see [Select spans for training](spans.md#select-spans-for-training).
+The resulting intervals are the selected segments' ranges, intersected with every `filter_spans` selection and minus every `exclude_spans` selection.
+Without them, the curation contains the selected segments' full timeline ranges.
 
 Save the resolved output, then reload it against the full same dataset without reconstructing the recording-selection view:
 
@@ -223,20 +268,58 @@ The sampling choice must match the curation's timeline, just as it does for live
 The iterable loader computes sample order and rank/worker assignments deterministically from the curation and run settings.
 Reproducing them requires unchanged source data, loader version, sampling and shuffle settings, seed, epoch, and rank/worker counts.
 Use `set_epoch()` to change the shuffle between epochs.
-Keep `DataLoader(persistent_workers=False)` so workers receive the updated epoch when iteration restarts.
 
-### Iterable vs. Map-style
+### Choosing a dataset style
 
-The dataloader provides both PyTorch dataset styles:
+The dataloader provides both PyTorch dataset styles, `RerunIterableDataset` and `RerunMapDataset`.
+They take the same `DataSource`, `index`, and `fields`, and produce the same sample dictionaries, apart from how they handle [missing values](#missing-values).
 
-- `RerunIterableDataset`: streaming iteration with internal shuffling (on by default) and cross-worker partitioning. Good default. Call `ds.set_epoch(epoch)` to reseed the shuffle between epochs.
-- `RerunMapDataset`: random access by global index, plugs into PyTorch's sampler ecosystem (`DistributedSampler`, `WeightedRandomSampler`, `SubsetRandomSampler`, …).
+Which one to use depends on the server:
 
-Wrap either in `torch.utils.data.DataLoader`:
+- **[Rerun DB](../rerun-db/overview.md):** use `RerunIterableDataset`.
+- **[Rerun DB Local](../manage/rerun-db-local.md):** use `RerunIterableDataset` for faster loading, in particular with [`BlockShuffle`](#shuffling-and-fetch-locality), or `RerunMapDataset` when your `DataLoader` or sampler requires a map-style dataset.
+
+The two differ in who decides which samples are read, and in what order:
+
+- `RerunIterableDataset` decides itself, through its `shuffle_strategy`.
+  Because it knows the whole epoch's order in advance, it can fetch in large blocks, fetch ahead of decoding, and keep reads contiguous.
+- `RerunMapDataset` is told by the `DataLoader`'s sampler, one batch at a time, and fetches each batch when it is asked for.
+
+To choose which segments and time ranges are sampled, pass a `DataSource` built from a filtered dataset, or a [curation](#train-on-selected-spans) to either dataset.
+To change the order, subclass `ShuffleStrategy` and implement `epoch_order()`; the iterable dataset shards that order across workers and DDP ranks as it does for the built-in strategies.
+
+On either server, `RerunMapDataset` also gives you individual samples outside a `DataLoader` (`dataset[i]`), for inspection, debugging, or spot checks.
+
+#### How they differ
+
+|                | `RerunIterableDataset`                                                | `RerunMapDataset`                                |
+| -------------- | --------------------------------------------------------------------- | ------------------------------------------------ |
+| Sample order   | Chosen by the dataset's `shuffle_strategy`                            | Chosen by the `DataLoader`'s sampler             |
+| Fetching       | Blocks of `fetch_block_size` samples, fetched ahead in the background | One batch at a time, when the batch is requested |
+| Missing values | The sample is skipped                                                 | The field is `None` in the returned sample       |
+| DDP            | Shards across ranks itself; needs `join()` when run to exhaustion     | Uses `DistributedSampler`                        |
+
+#### Why the iterable dataset is usually faster
+
+- **It fetches ahead, in blocks.**
+  A block of `fetch_block_size` samples (128 by default) is fetched with one set of queries, while the previous block is still being decoded.
+  The map-style dataset issues those queries for every batch, and its worker waits for them before it can decode.
+- **It can keep reads contiguous.**
+  With [`BlockShuffle`](#shuffling-and-fetch-locality), each fetch typically reads one contiguous span of a segment, so stored data is read about once per epoch and each video GOP is decoded about once.
+  A shuffled map-style batch scatters across all segments, so the same data is fetched again batch after batch, and almost every video frame is decoded from its own preceding keyframe.
+
+This matters most on Rerun DB, where every query goes to a remote service and the data is read from object storage.
+Consider `BlockShuffle(buffer_size=…)` for video-heavy datasets there.
+
+#### Use either with a `DataLoader`
+
+Wrap either dataset in `torch.utils.data.DataLoader`:
 
 snippet: howto/dataloader[dataloader]
 
-For DDP, the iterable dataset partitions the index list across ranks automatically. With the map dataset, swap in `sampler=DistributedSampler(ds)` and call `sampler.set_epoch(epoch)` each epoch.
+Call `ds.set_epoch(epoch)` on the iterable dataset to reseed its shuffle between epochs.
+For DDP, the iterable dataset partitions the index list across ranks automatically.
+With the map dataset, swap in `sampler=DistributedSampler(ds)` and call `sampler.set_epoch(epoch)` each epoch.
 
 > [!WARNING]
 > When a finite `RerunIterableDataset` is consumed to exhaustion under DDP, wrap the training loop in [`DistributedDataParallel.join()`](https://docs.pytorch.org/docs/stable/generated/torch.nn.parallel.DistributedDataParallel.html#torch.nn.parallel.DistributedDataParallel.join):
@@ -252,7 +335,7 @@ For DDP, the iterable dataset partitions the index list across ranks automatical
 >
 > Rank shards can differ slightly in size, and missing samples are skipped after sharding, so one rank may finish before another.
 > Without `join()`, the remaining rank can wait forever in the next DDP collective.
-> This also applies when Ray `TorchTrainer` wraps the model in DDP: call `join()` explicitly inside `train_loop_per_worker`.
+> This also applies when Ray `TorchTrainer` wraps the model in DDP; see [Ray `TorchTrainer`](#ray-torchtrainer) for checkpointing there.
 > `join()` is specific to DDP; FSDP and other distributed strategies need their own uneven-input handling or a training loop that provides the same number of steps to every rank.
 
 ### Missing values
@@ -305,9 +388,9 @@ Skipped samples are counted once even when multiple fields are unresolved.
 `RerunIterableDataset` takes a `shuffle_strategy` argument that controls the order samples are *fetched* in:
 
 - `SampleShuffle()` (the default): every sample lands at an independent random position.
-  Batches are maximally decorrelated, but every fetch scatters across all segments, so the server re-reads shared storage (e.g. video [GOPs](https://en.wikipedia.org/wiki/Group_of_pictures)) on every fetch.
+  A batch can contain samples from several segments, but separate fetches can read the same chunk or decode frames from the same video [group of pictures (GOP)](https://en.wikipedia.org/wiki/Group_of_pictures) several times.
 - `BlockShuffle()`: cuts the sample space into fetch-sized blocks of consecutive samples (never crossing a segment boundary) and shuffles the block order, keeping the sample order within each block.
-  Each fetch then reads one contiguous span, so the server reads each storage chunk about once per epoch instead of once per fetch.
+  Each fetch reads one contiguous span, so neighboring samples can share chunk reads and decoded video frames.
   It is the only strategy that takes a `buffer_size` — see below.
 - `NoShuffle()`: natural order, maximal fetch locality, no randomness.
 
@@ -338,9 +421,205 @@ snippet: howto/dataloader[train]
 
 The full [LeRobot ACT example](https://github.com/rerun-io/rerun/tree/main/examples/python/dataloader) wires this up against three camera streams plus state and action chunks, and trains the policy end-to-end.
 
+### Resume an interrupted epoch
+
+`RerunDataLoader` is a `torch.utils.data.DataLoader` with `state_dict()` and `load_state_dict()`, so an interrupted run can continue the epoch from its last checkpoint.
+It works with both `RerunIterableDataset` and `RerunMapDataset`.
+The resumed run yields exactly the batches the interrupted run had not reached yet, in the same order.
+
+Each `DataLoader` worker runs ahead of the training loop, so only the loader can tell how far training got.
+
+```python
+import torch
+from rerun.experimental.dataloader import RerunDataLoader
+
+loader = RerunDataLoader(ds, batch_size=8, num_workers=4)
+
+start_epoch = 0
+if checkpoint is not None:
+    start_epoch = checkpoint["epoch"]
+    loader.load_state_dict(checkpoint["loader"])
+
+for epoch in range(start_epoch, num_epochs):
+    ds.set_epoch(epoch)
+    for batch in loader:
+        train_step(model, batch)
+        torch.save({"epoch": epoch, "loader": loader.state_dict(), …}, checkpoint_path)
+```
+
+The loader's state does not set the epoch, so save the epoch next to it and call `set_epoch` before resuming.
+Call `load_state_dict` before the loader is first iterated.
+`RerunDataLoader` needs the default `in_order=True`, so that batches reach the training loop in the order they were requested.
+
+Always resume in the epoch the checkpoint was saved in, even if it was taken after that epoch's last batch.
+The resumed loader then yields whatever is left of that epoch, possibly nothing, and the loop moves on to the next one.
+
+Under DDP, every rank's loader has its own state; see [Train across processes](#train-across-processes).
+
+#### With `RerunIterableDataset`
+
+Samples that were waiting in the shuffle buffer when the checkpoint was taken are fetched again.
+
+The resumed run must use the same setup as the interrupted one:
+
+- the same epoch, set with `set_epoch`
+- the same `num_workers` and DDP world size
+- the same `fetch_block_size`, `seed`, and `shuffle_strategy`
+- the same samples: the same recordings, curation, segment selection, and `timeline_sampling`
+
+A mismatched setting raises an error.
+Changes to the recorded data within those samples are not detected and can silently change what the resumed run yields.
+
+A custom `ShuffleStrategy` must be a dataclass or implement `config()` to be resumed; `RerunDataLoader` raises for one that doesn't, so use a plain `DataLoader` for those.
+
+#### With `RerunMapDataset`
+
+The sampler decides the order, so the resumed loader draws the epoch's order from the sampler again and skips the batches the interrupted run had already received, without fetching them.
+
+- A sampler that draws from a `torch.Generator`, such as the `RandomSampler` that `shuffle=True` creates, has that generator's state saved with the loader's.
+  If the sampler has no generator, `RerunDataLoader` gives it one when it first draws, seeded from torch's global RNG.
+- Any other sampler must draw the same order again for the same epoch.
+  For `DistributedSampler`, call `sampler.set_epoch(epoch)` before resuming, as you would before any epoch.
+
+The resumed run must use the same samples, sampler, batch size, and DDP world size; `num_workers` may differ.
+If the sampler doesn't draw the same batches again, or the samples differ, resuming raises an error.
+Changes to the recorded data within those samples are not detected.
+
+### Train across processes
+
+The same rules apply under DDP and the frameworks built on it:
+
+- Each process builds its own dataset and `RerunDataLoader`.
+  Don't hand the loader to the framework's data loader preparation: it would replace the `RerunDataLoader` with a loader that can't resume.
+- `RerunIterableDataset` splits the samples across ranks itself.
+  With `RerunMapDataset`, pass `sampler=DistributedSampler(ds)` to the loader.
+- Each rank's loader is at its own position, so every rank saves and loads its own loader state, next to the framework's checkpoint.
+- Resume with the same number of ranks: a loader state only loads on the rank that saved it.
+
+Either way, the samples are split across all ranks of the default process group.
+That is data parallelism, including FSDP and DeepSpeed ZeRO; under tensor or pipeline parallelism, the ranks of one model-parallel group would need the same batches, which neither dataset provides.
+
+The examples below use `RerunIterableDataset`.
+With `RerunMapDataset`, call `sampler.set_epoch(epoch)` where they call `ds.set_epoch(epoch)`.
+
+A `DistributedSampler` gives every rank the same number of samples, so `RerunMapDataset` needs neither `join()` nor the `in_lockstep` below.
+With `RerunIterableDataset`, rank shards can differ slightly in length.
+Where the framework has no `join()`, or every rank must checkpoint at the same steps, stop all ranks at the same step instead, dropping the few batches by which the longer shards exceed the shortest one:
+
+```python
+import torch
+import torch.distributed as dist
+
+
+def in_lockstep(batches, device):
+    """Yield batches until any rank runs out, so every rank takes the same number of steps."""
+    it = iter(batches)
+    while True:
+        batch = next(it, None)
+        has_batch = torch.tensor(int(batch is not None), device=device)
+        dist.all_reduce(has_batch, op=dist.ReduceOp.MIN)
+        if not has_batch:
+            return
+        yield batch
+```
+
+#### `accelerate`
+
+Pass the model and optimizer to `accelerator.prepare`, but not the loader.
+`accelerator.save_state` doesn't save a loader that skipped `prepare`, and `register_for_checkpointing` only saves the main process's state, so save each process's loader yourself:
+
+```python
+model, optimizer = accelerator.prepare(model, optimizer)
+loader = RerunDataLoader(ds, batch_size=8, num_workers=4)
+loader_file = f"loader_{accelerator.process_index}.pt"
+
+start_epoch = 0
+if resume_dir is not None:
+    accelerator.load_state(resume_dir)
+    checkpoint = torch.load(os.path.join(resume_dir, loader_file))
+    start_epoch = checkpoint["epoch"]
+    loader.load_state_dict(checkpoint["loader"])
+
+for epoch in range(start_epoch, num_epochs):
+    ds.set_epoch(epoch)
+    with accelerator.join_uneven_inputs([model]):
+        for batch in loader:
+            …  # forward, backward, optimizer step
+            if should_checkpoint:
+                accelerator.save_state(checkpoint_dir)
+                torch.save({"epoch": epoch, "loader": loader.state_dict()}, os.path.join(checkpoint_dir, loader_file))
+```
+
+#### DeepSpeed
+
+Don't pass the dataset to `deepspeed.initialize` as `training_data`.
+DeepSpeed has no `join()`, so iterate with `in_lockstep`.
+`engine.save_checkpoint` keeps `client_state` from one rank only, so save each rank's loader to its own file.
+Checkpoint at gradient accumulation boundaries: the loader state covers every micro-batch already received, but the gradients of an unfinished step are not saved.
+
+```python
+engine, *_ = deepspeed.initialize(model=model, …)
+loader = RerunDataLoader(ds, batch_size=8, num_workers=4)
+loader_file = f"loader_{engine.global_rank}.pt"
+
+start_epoch = 0
+if resume_dir is not None:
+    engine.load_checkpoint(resume_dir, tag=tag)
+    checkpoint = torch.load(os.path.join(resume_dir, tag, loader_file))
+    start_epoch = checkpoint["epoch"]
+    loader.load_state_dict(checkpoint["loader"])
+
+for epoch in range(start_epoch, num_epochs):
+    ds.set_epoch(epoch)
+    for batch in in_lockstep(loader, engine.device):
+        …  # forward, engine.backward, engine.step
+        if should_checkpoint:  # at a gradient accumulation boundary
+            engine.save_checkpoint(checkpoint_dir, tag=tag)
+            torch.save({"epoch": epoch, "loader": loader.state_dict()}, os.path.join(checkpoint_dir, tag, loader_file))
+```
+
+#### Ray `TorchTrainer`
+
+`TorchTrainer` runs `train_loop_per_worker` once per GPU, possibly on several machines:
+
+- Build the dataset and loader inside `train_loop_per_worker`, and make sure every machine can reach the catalog: a Rerun DB Local server on `localhost` can't be reached from other machines.
+- Don't pass the loader to `ray.train.torch.prepare_data_loader`.
+- Reserve CPUs for the loader's workers through `ScalingConfig(resources_per_worker=…)`.
+- Keep the number of Ray workers fixed: elastic training can't resume a loader.
+- `ray.train.report` must be called the same number of times on every worker, so iterate with `in_lockstep`.
+
+Every worker writes its loader state to its own file, and Ray merges the workers' directories into one checkpoint:
+
+```python
+def train_loop_per_worker(config: dict) -> None:
+    ds = RerunIterableDataset(…)
+    loader = RerunDataLoader(ds, batch_size=8, num_workers=4)
+    loader_file = f"loader_{ray.train.get_context().get_world_rank()}.pt"
+
+    start_epoch = 0
+    if (checkpoint := ray.train.get_checkpoint()) is not None:
+        with checkpoint.as_directory() as checkpoint_dir:
+            state = torch.load(os.path.join(checkpoint_dir, loader_file))
+        start_epoch = state["epoch"]
+        loader.load_state_dict(state["loader"])
+
+    for epoch in range(start_epoch, num_epochs):
+        ds.set_epoch(epoch)
+        for batch in in_lockstep(loader, ray.train.torch.get_device()):
+            …  # train step
+            if should_checkpoint:
+                with tempfile.TemporaryDirectory() as checkpoint_dir:
+                    torch.save({"epoch": epoch, "loader": loader.state_dict()}, os.path.join(checkpoint_dir, loader_file))
+                    …  # model and optimizer, from rank 0
+                    ray.train.report(metrics, checkpoint=ray.train.Checkpoint.from_directory(checkpoint_dir))
+```
+
+This loads data on the same machines that train.
+Decoding on separate CPU-only machines would need [Ray Data](https://docs.ray.io/en/latest/data/data.html), which `RerunIterableDataset` does not integrate with.
+
 ## Limitations
 
-For large-scale training (hundreds of recordings, multi-node), consider [Rerun Hub](../catalog/hub.md), which offers a higher-performance backend than the OSS catalog. <!-- TODO(RR-6462): update this Rerun Hub description to the new branding -->
+For large-scale training (hundreds of recordings, multi-node), consider [Rerun DB](../rerun-db/overview.md), which offers a higher-performance backend than Rerun DB Local. <!-- TODO(RR-6462): update this Rerun DB description to the new branding -->
 
 ## References
 
@@ -348,3 +627,4 @@ For large-scale training (hundreds of recordings, multi-node), consider [Rerun H
 - [`rerun.experimental.dataloader`](https://ref.rerun.io/docs/python/stable/experimental_dataloader/) API reference
 - [The data layer tax in robot learning](https://rerun.io/blog/data-layer-tax) (figures used in this guide)
 - [Export recordings to LeRobot datasets](lerobot_export.md) (inverse: Rerun → LeRobot dataset)
+- [Comparison with LeRobot](../data-model/lerobot-comparison.md) (how LeRobot datasets map onto the Rerun data model)

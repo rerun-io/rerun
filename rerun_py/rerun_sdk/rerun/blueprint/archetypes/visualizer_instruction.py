@@ -24,11 +24,7 @@ __all__ = ["VisualizerInstruction"]
 
 @define(str=False, repr=False, init=False)
 class VisualizerInstruction(Archetype):
-    """
-    **Archetype**: A visualizer instruction for an entity.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Archetype**: A visualizer instruction for an entity."""
 
     NAME: ClassVar[str] = "rerun.blueprint.archetypes.VisualizerInstruction"
 

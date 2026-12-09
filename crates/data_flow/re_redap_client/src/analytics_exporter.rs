@@ -3,7 +3,7 @@
 //! `re_datafusion` constructs OTLP `ExportTraceServiceRequest`s for query
 //! analytics and hands them to [`ConnectionAnalyticsExporter`]. The exporter
 //! reuses the same authenticated tower service as redap RPCs, so analytics
-//! exports share the HTTP/2 connection to the Hub.
+//! exports share the HTTP/2 connection to Rerun DB.
 
 use opentelemetry_proto::tonic::collector::trace::v1::{
     ExportTraceServiceRequest, ExportTraceServiceResponse,
@@ -39,13 +39,13 @@ impl ConnectionAnalyticsExporter {
         &self.origin
     }
 
-    /// Send a single OTLP `ExportTraceServiceRequest` to the Hub.
+    /// Send a single OTLP `ExportTraceServiceRequest` to Rerun DB.
     ///
     /// Client-side gzip is intentionally not enabled here: a viewer running a
-    /// newer SDK could otherwise send `grpc-encoding: gzip` to a Hub whose
+    /// newer SDK could otherwise send `grpc-encoding: gzip` to a Rerun DB whose
     /// `OtelIngestService` predates `accept_compressed(Gzip)`, causing analytics
     /// events to be silently dropped with an `UNIMPLEMENTED` rejection.
-    // TODO(andrea): Enable gzip support when Hub 0.14.0 or newer is deployed on all stacks.
+    // TODO(andrea): Enable gzip support when Rerun DB 0.14.0 or newer is deployed on all stacks.
     pub async fn export_trace(
         &self,
         request: ExportTraceServiceRequest,

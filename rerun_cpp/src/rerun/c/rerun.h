@@ -124,7 +124,7 @@ typedef struct rr_spawn_options {
 
     /// An upper limit on how much memory the Rerun Viewer should use.
     /// When this limit is reached, Rerun will drop the oldest data.
-    /// Example: `16GB` or `50%` (of system total).
+    /// Example: `16GiB` or `50%` (of system total).
     ///
     /// Defaults to `75%` if null.
     rr_string memory_limit;
@@ -132,7 +132,7 @@ typedef struct rr_spawn_options {
     /// An upper limit on how much memory the gRPC server running
     /// in the same process as the Rerun Viewer should use.
     /// When this limit is reached, Rerun will drop the oldest data.
-    /// Example: `16GB` or `50%` (of system total).
+    /// Example: `16GiB` or `50%` (of system total).
     ///
     /// Defaults to `0B` if null.
     rr_string server_memory_limit;
@@ -533,6 +533,9 @@ extern void rr_recording_stream_free(rr_recording_stream stream);
 
 /// Replaces the currently active recording of the specified type in the global scope with
 /// the specified one.
+///
+/// When the process exits, the global recordings are flushed and disconnected from their sinks.
+/// Data logged to them after that, e.g. from static destructors, is not sent.
 extern void rr_recording_stream_set_global(rr_recording_stream stream, rr_store_kind store_kind);
 
 /// Replaces the currently active recording of the specified type in the thread-local scope
@@ -574,6 +577,8 @@ extern void rr_recording_stream_connect_grpc(
 );
 
 /// Swaps the underlying sink for a gRPC server sink pre-configured to listen on `rerun+http://{bind_ip}:{port}/proxy`.
+///
+/// Fails if the port is already in use.
 ///
 /// The gRPC server will buffer all log data in memory so that late connecting viewers will get all the data.
 /// You can control the amount of data buffered by the gRPC server with the `server_memory_limit` argument.
@@ -695,7 +700,7 @@ extern void rr_recording_stream_log(
 /// This method blocks until either at least one `Importer` starts streaming data in
 /// or all of them fail.
 ///
-/// See <https://www.rerun.io/docs/ingest/importers/overview> for more information.
+/// See <https://www.rerun.io/docs/convert/open-any-file#importers> for more information.
 extern void rr_recording_stream_log_file_from_path(
     rr_recording_stream stream, rr_string path, rr_string entity_path_prefix, bool static_,
     rr_error* error
@@ -708,7 +713,7 @@ extern void rr_recording_stream_log_file_from_path(
 /// This method blocks until either at least one `Importer` starts streaming data in
 /// or all of them fail.
 ///
-/// See <https://www.rerun.io/docs/ingest/importers/overview> for more information.
+/// See <https://www.rerun.io/docs/convert/open-any-file#importers> for more information.
 extern void rr_recording_stream_log_file_from_contents(
     rr_recording_stream stream, rr_string path, rr_bytes contents, rr_string entity_path_prefix,
     bool static_, rr_error* error

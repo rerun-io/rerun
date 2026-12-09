@@ -28,8 +28,6 @@ class TimeSeriesView(View):
     """
     **View**: A time series view for scalars over time, for use with [`archetypes.Scalars`][rerun.archetypes.Scalars].
 
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-
     Example
     -------
     ### Use a blueprint to customize a TimeSeriesView.:
@@ -123,11 +121,10 @@ class TimeSeriesView(View):
     ```
     <center>
     <picture>
-      <source media="(max-width: 480px)" srcset="https://static.rerun.io/timeseries_view/c87150647feb413627fdb8563afe33b39d7dbf57/480w.png">
-      <source media="(max-width: 768px)" srcset="https://static.rerun.io/timeseries_view/c87150647feb413627fdb8563afe33b39d7dbf57/768w.png">
-      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/timeseries_view/c87150647feb413627fdb8563afe33b39d7dbf57/1024w.png">
-      <source media="(max-width: 1200px)" srcset="https://static.rerun.io/timeseries_view/c87150647feb413627fdb8563afe33b39d7dbf57/1200w.png">
-      <img src="https://static.rerun.io/timeseries_view/c87150647feb413627fdb8563afe33b39d7dbf57/full.png" width="640">
+      <source media="(max-width: 480px)" srcset="https://static.rerun.io/timeseries_view/442dab25763088458b40c64f8f79d219fad158ef/480w.png">
+      <source media="(max-width: 768px)" srcset="https://static.rerun.io/timeseries_view/442dab25763088458b40c64f8f79d219fad158ef/768w.png">
+      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/timeseries_view/442dab25763088458b40c64f8f79d219fad158ef/1024w.png">
+      <img src="https://static.rerun.io/timeseries_view/442dab25763088458b40c64f8f79d219fad158ef/full.png" width="640">
     </picture>
     </center>
 

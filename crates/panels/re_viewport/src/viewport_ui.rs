@@ -9,7 +9,7 @@ use egui::{Key, KeyboardShortcut, Modifiers, remap_clamp};
 use egui_tiles::{Behavior as _, EditAction};
 use re_context_menu::{SelectionUpdateBehavior, context_menu_ui_for_item};
 use re_ui::{
-    ContextExt as _, Help, Icon, IconText, UICommandSender as _, UiExt as _,
+    ContextExt as _, Help, Icon, ShortcutText, UICommandSender as _, UiExt as _,
     design_tokens_of_visuals, icons,
 };
 use re_viewer_context::{
@@ -573,8 +573,8 @@ impl<'a> egui_tiles::Behavior<ViewId> for TilesDelegate<'a, '_> {
                 .on_hover_ui(|ui| {
                     Help::new_without_title()
                         .control(
-                            "Restore - show all spaces",
-                            IconText::from_keyboard_shortcut(ui.os(), TOGGLE_MAXIMIZE_VIEW),
+                            "Show all views",
+                            ShortcutText::keyboard_shortcut(ui.os(), TOGGLE_MAXIMIZE_VIEW),
                         )
                         .ui(ui);
                 })
@@ -596,7 +596,7 @@ impl<'a> egui_tiles::Behavior<ViewId> for TilesDelegate<'a, '_> {
                         Help::new_without_title()
                             .control(
                                 "Maximize view",
-                                IconText::from_keyboard_shortcut(ui.os(), TOGGLE_MAXIMIZE_VIEW),
+                                ShortcutText::keyboard_shortcut(ui.os(), TOGGLE_MAXIMIZE_VIEW),
                             )
                             .ui(ui);
                     } else {

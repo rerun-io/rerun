@@ -48,11 +48,10 @@ use ::std::borrow::Cow;
 /// ```
 /// <center>
 /// <picture>
-///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/arrow2d_simple/59f044ccc03f7bc66ee802288f75706618b29a6e/480w.png">
-///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/arrow2d_simple/59f044ccc03f7bc66ee802288f75706618b29a6e/768w.png">
-///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/arrow2d_simple/59f044ccc03f7bc66ee802288f75706618b29a6e/1024w.png">
-///   <source media="(max-width: 1200px)" srcset="https://static.rerun.io/arrow2d_simple/59f044ccc03f7bc66ee802288f75706618b29a6e/1200w.png">
-///   <img src="https://static.rerun.io/arrow2d_simple/59f044ccc03f7bc66ee802288f75706618b29a6e/full.png" width="640">
+///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/arrow2d_simple/00a7b03e5e8b5ed6c32903c29b5bccde6cc78dc5/480w.png">
+///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/arrow2d_simple/00a7b03e5e8b5ed6c32903c29b5bccde6cc78dc5/768w.png">
+///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/arrow2d_simple/00a7b03e5e8b5ed6c32903c29b5bccde6cc78dc5/1024w.png">
+///   <img src="https://static.rerun.io/arrow2d_simple/00a7b03e5e8b5ed6c32903c29b5bccde6cc78dc5/full.png" width="640">
 /// </picture>
 /// </center>
 #[derive(Clone, Debug, PartialEq, Default, ::re_byte_size::SizeBytes)]

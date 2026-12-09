@@ -1,4 +1,4 @@
-"""Map-style Dataset backed by a catalog server."""
+"""Map-style Dataset backed by a Rerun DB server."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import torch.utils.data
 from rerun._tracing import with_tracing
 
 from ._config import TimeAlignedSampling
-from ._metrics import DataloaderMetrics
+from ._metrics import DataLoaderMetrics
 from ._sample_index import SampleIndex
 from ._utils import (
     FetchedBlock,
@@ -40,15 +40,28 @@ if TYPE_CHECKING:
 
 class RerunMapDataset(torch.utils.data.Dataset[DecodedSample]):
     """
-    Map-style dataset backed by a catalog server.
+    Map-style dataset backed by a Rerun DB server, driven by the `DataLoader`'s sampler.
 
-    Supports random access by global index, so it works with PyTorch's
-    sampler ecosystem (`DistributedSampler`, `WeightedRandomSampler`,
-    `SubsetRandomSampler`, ...). Shuffling and cross-worker partitioning
-    are driven by the `DataLoader`'s sampler.
+    !!! note "Use `RerunIterableDataset` on Rerun DB"
+        On Rerun DB, use
+        [`RerunIterableDataset`][rerun.experimental.dataloader.RerunIterableDataset]
+        instead.
+        On Rerun DB Local, choose `RerunMapDataset` when your
+        `DataLoader` or sampler requires a map-style dataset.
 
-    For streaming iteration with internal shuffling, use
-    [`RerunIterableDataset`][rerun.experimental.dataloader.RerunIterableDataset] instead.
+        See [the training guide](https://rerun.io/docs/train/dataloader#choosing-a-dataset-style)
+        for a comparison.
+
+    Each batch is fetched when it is requested, and the worker waits for it
+    before decoding.
+    With a shuffling sampler, every batch scatters across all segments.
+
+    A sample with a field that cannot be resolved is still returned, with that
+    field set to `None`, so use a `collate_fn` that handles `None` if your data
+    has gaps.
+    Under DDP, pass a `DistributedSampler`.
+    To resume an epoch mid-way, load it with
+    [`RerunDataLoader`][rerun.experimental.dataloader.RerunDataLoader].
 
     Parameters
     ----------
@@ -100,19 +113,14 @@ class RerunMapDataset(torch.utils.data.Dataset[DecodedSample]):
         self._index = index
         self._decode_threads = _resolve_decode_threads(decode_threads, fields)
 
-        _validate_source_schema(
-            source,
-            index,
-            fields,
-            expected_index_type=None if source.curation is None else source.curation.index_type,
-        )
+        _validate_source_schema(source, index, fields)
         self._sample_index = SampleIndex.build(
             source,
             index,
             self._fields,
             timeline_sampling=timeline_sampling,
         )
-        self._metrics: DataloaderMetrics | None = DataloaderMetrics()
+        self._metrics: DataLoaderMetrics | None = DataLoaderMetrics()
         self._metrics_publisher = self._metrics._worker_publisher()
 
         self._connection = _WorkerConnection.from_source(source, fields)
@@ -144,7 +152,7 @@ class RerunMapDataset(torch.utils.data.Dataset[DecodedSample]):
         )
 
     @property
-    def metrics(self) -> DataloaderMetrics:
+    def metrics(self) -> DataLoaderMetrics:
         """Cumulative fetch and decode metrics aggregated across this dataset's workers."""
         if self._metrics is None:
             raise RuntimeError("Dataloader metrics are only available from the process that created the dataset")
@@ -165,9 +173,9 @@ class RerunMapDataset(torch.utils.data.Dataset[DecodedSample]):
         state["_metrics"] = None
         return state
 
-    def __getitem__(self, idx: int) -> DecodedSample:  # ty: ignore[invalid-method-override]
+    def __getitem__(self, index: int) -> DecodedSample:
         """Fetch a single sample by global index."""
-        return self.__getitems__([idx])[0]
+        return self.__getitems__([index])[0]
 
     @with_tracing("RerunMapDataset.__getitems__")
     def __getitems__(self, indices: list[int]) -> list[DecodedSample]:

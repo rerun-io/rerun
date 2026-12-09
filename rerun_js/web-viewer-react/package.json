@@ -1,6 +1,6 @@
 {
   "name": "@rerun-io/web-viewer-react",
-  "version": "0.45.0-alpha.1+dev",
+  "version": "0.46.0-alpha.1+dev",
   "description": "Embed the Rerun web viewer in your React app",
   "licenses": [
     {
@@ -43,7 +43,7 @@
     "tsconfig.json"
   ],
   "dependencies": {
-    "@rerun-io/web-viewer": "0.45.0-alpha.1"
+    "@rerun-io/web-viewer": "0.46.0-alpha.1"
   },
   "peerDependencies": {
     "@types/react": "^18.2.33 || ^19.0.0",
@@ -54,7 +54,7 @@
     "typedoc": "^0.28.20",
     "typedoc-github-theme": "^0.4.0",
     "typescript": "^7.0.2",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.3",
     "react": "^19.3.1"
   }
 }

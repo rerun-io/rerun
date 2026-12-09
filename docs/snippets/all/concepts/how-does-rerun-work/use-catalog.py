@@ -1,4 +1,4 @@
-"""Register recordings in a catalog and query them."""
+"""Write recordings to a catalog and query them."""
 
 from __future__ import annotations
 
@@ -8,39 +8,39 @@ from pathlib import Path
 import rerun as rr
 
 
-def write_recording(path: Path, recording_id: str) -> str:
+def write_recording(path: Path, recording_id: str) -> Path:
     with rr.RecordingStream(
         "rerun_example_use_catalog", recording_id=recording_id
     ) as recording:
         recording.save(path)
         for value in (0.1, 0.2, 0.3):
             recording.log("/obs", rr.Scalars(value))
-    return path.resolve().as_uri()
+    return path
 
 
 def main() -> None:
     with (
         tempfile.TemporaryDirectory() as directory,
-        rr.server.Server() as server,
+        rr.server.Server(temporary=True) as server,
     ):
         catalog_url = server.url()
-        recording_uris = [
+        recording_paths = [
             write_recording(Path(directory) / f"{name}.rrd", name)
             for name in ("recording1", "recording2")
         ]
 
-        use_catalog(catalog_url, recording_uris)
+        use_catalog(catalog_url, recording_paths)
 
 
-def use_catalog(catalog_url: str, recording_uris: list[str]) -> None:
+def use_catalog(catalog_url: str, recording_paths: list[Path]) -> None:
     # region: prepare
     import rerun as rr
 
-    # For Rerun Hub, e.g. "rerun://api.example.cloud.rerun.io"
+    # For Rerun DB, e.g. "rerun://api.example.cloud.rerun.io"
     client = rr.catalog.CatalogClient(catalog_url)
     dataset = client.create_dataset("my_data")
-    # For Rerun Hub, e.g. ["s3://my-rrd-files/recording1.rrd", …]
-    dataset.register(recording_uris).wait()
+    for path in recording_paths:
+        dataset.write_segments(path).wait()
     # endregion: prepare
 
     # region: query

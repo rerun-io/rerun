@@ -15,6 +15,7 @@ from .tensor_view import TensorView
 from .text_document_view import TextDocumentView
 from .text_log_view import TextLogView
 from .time_series_view import TimeSeriesView
+from .transforms_view import TransformsView
 from .web_view import WebView
 
 __all__ = [
@@ -31,5 +32,6 @@ __all__ = [
     "TextDocumentView",
     "TextLogView",
     "TimeSeriesView",
+    "TransformsView",
     "WebView",
 ]

@@ -84,10 +84,11 @@ test("set_time seeks, switches timeline, and plays, pauses, or follows", async (
   expect(result.paused).toBe("paused");
 });
 
+test("set_time accepts a seek before timeline data arrives", async ({ viewer }) => {
+  await viewer.evaluate(() => window.viewer.setTime({ timeline: "pending", sequence: 42 }));
+});
+
 test("set_time rejects what it cannot do", async ({ viewer }) => {
-  expect(
-    await errorCode(viewer, 'viewer.setTime({ timeline: "no such timeline", sequence: 0 })'),
-  ).toBe("INVALID_ARGUMENT");
   expect(
     await errorCode(viewer, 'viewer.setTime({ recording: "Recording:nope:nope", sequence: 0 })'),
   ).toBe("INVALID_ARGUMENT");

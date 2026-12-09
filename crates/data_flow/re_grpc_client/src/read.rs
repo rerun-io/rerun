@@ -39,12 +39,13 @@ async fn stream_async(
                 url,
                 tonic_web_wasm_client::options::FetchOptions::new(),
             ),
-            _ => {
+            _ => {{
+                re_tls::install_default_crypto_provider();
                 tonic::transport::Endpoint::new(url)?
                     .http2_adaptive_window(true) // Optimize for throughput
                     .connect()
                     .await?
-            }
+            }}
         };
 
         MessageProxyServiceClient::new(tonic_client)

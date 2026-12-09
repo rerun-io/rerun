@@ -50,7 +50,7 @@ class ChunkIndex:
         """
         The number of columns of the chunk index itself.
 
-        Recordings whose chunk index exceeds the catalog server's column limit fail registration.
+        Recordings whose chunk index exceeds the Rerun DB server's column limit fail registration.
         """
         return int(self._batch.num_columns)
 

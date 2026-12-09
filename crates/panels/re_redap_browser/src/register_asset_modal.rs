@@ -223,7 +223,11 @@ impl RegisterAssetModal {
                         egui::Sides::new().show(
                             ui,
                             |ui| {
-                                ui.weak(egui::RichText::new("APPLIES TO").monospace().size(10.0));
+                                ui.weak(
+                                    egui::RichText::new("APPLIES TO")
+                                        .monospace()
+                                        .size(re_ui::MONOSPACE_LABEL_SIZE),
+                                );
                             },
                             |ui| {
                                 if stores_coverage {

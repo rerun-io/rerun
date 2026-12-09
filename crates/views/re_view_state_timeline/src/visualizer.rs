@@ -55,7 +55,6 @@
 //! open-ended. Where that end lands on screen is the view's business, not this module's, see
 //! [`crate::StateLanePhase`].
 
-use nohash_hasher::IntMap;
 use re_chunk_store::external::arrow::datatypes::DataType;
 use re_chunk_store::{AbsoluteTimeRange, RowId};
 use re_log_types::TimeInt;
@@ -124,27 +123,15 @@ pub fn current_state_value_kind(
     instruction: &re_viewer_context::VisualizerInstruction,
 ) -> Option<StateValueKind> {
     let state_component = StateChange::descriptor_state().component;
-    let rules: IntMap<_, ComponentCastRule> =
-        std::iter::once((state_component, state_cast_rule as ComponentCastRule)).collect();
-    let result = re_view::latest_at_with_blueprint_resolved_data_polymorphic(
+    let result = re_view::latest_at_with_blueprint_resolved_data(
         ctx,
         &ctx.current_query(),
         data_result,
         [state_component],
         Some(instruction),
-        &rules,
     );
     let arr = result.get_raw_cell(state_component)?;
     state_value_kind_from_datatype(arr.data_type())
-}
-
-/// Polymorphic cast rule for the state slot: a thin lookup into [`COMPONENT_CAST_MAP`].
-///
-/// Returning `None` for an unsupported source type causes the query layer to leave the chunk
-/// unchanged (no cast applied). The visualizer then detects this and emits a per-instruction
-/// error from `execute()`.
-pub fn state_cast_rule(source: &DataType) -> Option<DataType> {
-    COMPONENT_CAST_MAP.get(source).cloned()
 }
 
 /// Color palette for state change phases.
@@ -305,6 +292,11 @@ impl VisualizerSystem for StateVisualizer {
             relevant_archetype: StateChange::descriptor_state().archetype,
             constraints,
             queried,
+            component_cast_rules: std::iter::once((
+                StateChange::descriptor_state().component,
+                ComponentCastRule::BySource(&COMPONENT_CAST_MAP),
+            ))
+            .collect(),
             annotation_context: None,
         }
     }
@@ -430,11 +422,6 @@ struct LaneGroupBuilder<'a> {
     ctx: &'a ViewContext<'a>,
     view_query: &'a ViewQuery<'a>,
     output: &'a VisualizerExecutionOutput,
-
-    /// The state slot is polymorphic on the source datatype: numerics collapse to f64,
-    /// strings/bools pass through. The post-cast chunks served by the query layer are
-    /// therefore one of {Utf8, Float64, Boolean}.
-    cast_rules: IntMap<re_sdk_types::ComponentIdentifier, ComponentCastRule>,
 }
 
 impl<'a> LaneGroupBuilder<'a> {
@@ -447,11 +434,6 @@ impl<'a> LaneGroupBuilder<'a> {
             ctx,
             view_query,
             output,
-            cast_rules: std::iter::once((
-                StateChange::descriptor_state().component,
-                state_cast_rule as ComponentCastRule,
-            ))
-            .collect(),
         }
     }
 
@@ -500,25 +482,21 @@ impl<'a> LaneGroupBuilder<'a> {
             .include_extended_bounds(true);
 
         // A state active at the left edge is part of the lane, so we have to bootstrap the state with a latest-at query.
-        let mut range_results = re_view::range_with_blueprint_resolved_data_polymorphic(
+        let mut range_results = re_view::range_with_blueprint_resolved_data(
             self.ctx,
             &query,
             data_result,
             [state_component],
             instruction,
-            &self.cast_rules,
         );
         let bootstrap_query = re_chunk_store::LatestAtQuery::new(query.timeline, query.range.min());
-        range_results.merge_bootstrapped_data(
-            re_view::latest_at_with_blueprint_resolved_data_polymorphic(
-                self.ctx,
-                &bootstrap_query,
-                data_result,
-                [state_component],
-                Some(instruction),
-                &self.cast_rules,
-            ),
-        );
+        range_results.merge_bootstrapped_data(re_view::latest_at_with_blueprint_resolved_data(
+            self.ctx,
+            &bootstrap_query,
+            data_result,
+            [state_component],
+            Some(instruction),
+        ));
         let range_results = re_view::BlueprintResolvedResults::from((query.clone(), range_results));
         let range_results = re_view::VisualizerInstructionQueryResults::new(
             instruction,
@@ -530,13 +508,12 @@ impl<'a> LaneGroupBuilder<'a> {
         // It's expected to not change as the user pans the independently-controlled view window.
         let config_results = re_view::BlueprintResolvedResults::from((
             self.view_query.latest_at_query(),
-            re_view::latest_at_with_blueprint_resolved_data_polymorphic(
+            re_view::latest_at_with_blueprint_resolved_data(
                 self.ctx,
                 &self.view_query.latest_at_query(),
                 data_result,
                 StateConfiguration::all_component_identifiers(),
                 Some(instruction),
-                &self.cast_rules,
             ),
         ));
         let config_results = re_view::VisualizerInstructionQueryResults::new(
@@ -647,10 +624,13 @@ fn lane_group_label(
     let state_component = StateChange::descriptor_state().component;
 
     let mut label = data_result.entity_path.to_string();
-    if let Some(re_viewer_context::VisualizerComponentSource::SourceComponent {
-        source_component,
+    if let Some(re_viewer_context::SourceComponent {
+        component: source_component,
         ..
-    }) = instruction.component_mappings.get(&state_component)
+    }) = instruction
+        .component_mappings
+        .get(&state_component)
+        .and_then(re_viewer_context::VisualizerComponentSource::single_source_component)
         && source_component != &state_component
     {
         label = format!("{label} ({source_component})");
@@ -866,13 +846,7 @@ fn probe_state_shape(
     use re_chunk_store::external::arrow::array::Array as _;
 
     // Component remappings redirect the state slot to another source component.
-    let source_component = match instruction.component_mappings.get(&state_component) {
-        Some(re_viewer_context::VisualizerComponentSource::SourceComponent {
-            source_component,
-            ..
-        }) => *source_component,
-        _ => state_component,
-    };
+    let source_component = instruction.source_component(state_component);
 
     let full_range_query = re_chunk_store::RangeQuery::new(timeline, AbsoluteTimeRange::EVERYTHING);
     let engine = ctx.recording_engine();
@@ -890,7 +864,10 @@ fn probe_state_shape(
                 if array.is_valid(i) {
                     let value_type = array.value_type();
                     return Some(ProbedStateShape {
-                        value_type: state_cast_rule(&value_type).unwrap_or(value_type),
+                        value_type: COMPONENT_CAST_MAP
+                            .get(&value_type)
+                            .cloned()
+                            .unwrap_or(value_type),
                         instance_count: (array.value_length(i) as usize).max(1),
                     });
                 }

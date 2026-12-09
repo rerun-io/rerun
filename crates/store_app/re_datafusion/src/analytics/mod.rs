@@ -1,6 +1,6 @@
 //! Per-connection analytics for dataset queries.
 //!
-//! Each connection to a Rerun Hub instance gets its own analytics sender
+//! Each connection to a Rerun DB instance gets its own analytics sender
 //! that forwards OTLP trace events to that instance's OTEL ingest endpoint.
 //! This ensures analytics go to the correct cloud when the viewer is connected
 //! to multiple clouds simultaneously.
@@ -45,7 +45,7 @@ use web_time::{Duration, Instant, SystemTime};
 use crate::metrics_capture::{QueryMetrics, QuerySnapshot, build_query_snapshot};
 
 /// A per-connection analytics client that sends OTLP traces to a specific
-/// Rerun Hub's OTEL ingest endpoint.
+/// Rerun DB's OTEL ingest endpoint.
 ///
 /// Cheap to clone (wraps an `Arc`).
 ///
@@ -132,7 +132,7 @@ impl ConnectionAnalytics {
         let fut = async move {
             if let Err(err) = this.send_span_impl(span, trace_id).await {
                 re_log::debug_once!(
-                    "Failed to send analytics to Rerun Hub: {} ({})",
+                    "Failed to send analytics to Rerun DB: {} ({})",
                     err.code(),
                     err.message()
                 );
@@ -1200,7 +1200,7 @@ fn escape_sig_str(s: &str) -> String {
 /// Underlying provider variant of a table entry.
 ///
 /// Bounded so the analytics dimension cardinality stays low. Add a variant if
-/// the catalog server exposes a new system or storage backend.
+/// the Rerun DB server exposes a new system or storage backend.
 #[derive(Clone, Copy, Debug)]
 pub enum TableKind {
     /// User-registered Lance-backed table.

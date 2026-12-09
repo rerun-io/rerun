@@ -134,7 +134,7 @@ jobs:
       - name: Rust checks & tests
         run: pixi run rs-check --skip individual_crates docs_slow
 
-      # Only upload snapshots that failed or are new, instead of all ~80 MB of them.
+      # Only upload snapshots that failed or are new, instead of all ~80 MiB of them.
       - name: Prune unchanged snapshots
         if: always()
         run: bash scripts/ci/prune_snapshots_for_upload.sh
@@ -244,8 +244,8 @@ jobs:
       - name: Check docs order
         run: pixi run uvpy ./scripts/ci/check_doc_order.py
 
-  check-no-d2-code-blocks:
-    name: Check for D2 code blocks
+  check-docs-diagrams:
+    name: Check docs diagrams
     timeout-minutes: 60
     runs-on: ubuntu-latest
     steps:
@@ -255,8 +255,8 @@ jobs:
         with:
           pixi-version: v0.82.1
 
-      - name: Check for D2 code blocks
-        run: pixi run uvpy ./scripts/ci/check_d2_diagrams.py
+      - name: Check docs diagrams
+        run: pixi run uvpy ./scripts/docs_diagrams --check
 
   spell-check:
     name: Spell Check

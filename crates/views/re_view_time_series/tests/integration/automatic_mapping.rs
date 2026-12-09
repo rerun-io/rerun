@@ -18,7 +18,7 @@ use re_sdk_types::{
 use re_test_context::TestContext;
 use re_test_viewport::TestContextExt as _;
 use re_view_time_series::TimeSeriesView;
-use re_viewer_context::{ViewClass as _, ViewId};
+use re_viewer_context::{SourceComponent, ViewClass as _, ViewId};
 use re_viewport_blueprint::ViewBlueprint;
 
 #[test]
@@ -487,12 +487,13 @@ fn scalar_mapping_for(
 /// Panics if the mapping is not a `SourceComponent`.
 /// Returns (`component_name`, `selector_str`).
 fn source_component_for(instruction: &re_viewer_context::VisualizerInstruction) -> (&str, &str) {
-    match scalar_mapping_for(instruction) {
-        re_viewer_context::VisualizerComponentSource::SourceComponent {
-            source_component,
+    let mapping = scalar_mapping_for(instruction);
+    match mapping.single_source_component() {
+        Some(SourceComponent {
+            component: source_component,
             selector,
-        } => (source_component.as_str(), selector.as_str()),
-        other => panic!("Expected SourceComponent mapping, got {other:?}"),
+        }) => (source_component.as_str(), selector.as_str()),
+        _ => panic!("Expected SourceComponent mapping, got {mapping:?}"),
     }
 }
 

@@ -37,6 +37,7 @@ egui.workspace = true
 itertools.workspace = true
 
 [dev-dependencies]
+re_chunk_index.workspace = true
 re_component_ui.workspace = true
 re_test_context.workspace = true
 re_test_viewport.workspace = true

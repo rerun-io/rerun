@@ -19,9 +19,6 @@
 
 namespace rerun::blueprint::archetypes {
     /// **Archetype**: Configures spatial view properties.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct SpatialInformation {
         /// The target reference frame for all transformations.
         ///
