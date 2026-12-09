@@ -451,7 +451,7 @@ impl<B> tower_http::trace::OnRequest<B> for GrpcOnRequest {
 
         // NOTE: repeat all these attributes so services such as CloudWatch, which don't really
         // support OTLP, can actually see them.
-        tracing::info!(%endpoint, %client_version, %server_version, %email, %dataset_id, "grpc_on_request");
+        tracing::info!(target: "re_perf_telemetry::grpc::on_request", %endpoint, %client_version, %server_version, %email, %dataset_id, "grpc_on_request");
     }
 }
 
