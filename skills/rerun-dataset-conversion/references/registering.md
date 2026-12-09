@@ -46,6 +46,9 @@ dataset = client.create_dataset("my_dataset", exist_ok=True)
 # Each .rrd registers as one layer of a segment; the segment is keyed by the
 # recording_id stored inside the .rrd, so files sharing an id stack as layers.
 # Pass `segment_id=[…]`, one per URI, to key them by another id instead.
+# Only the first recording of each .rrd registers (Rerun DB Local older than 0.45
+# registers all of them); pass `store=[…]`, one per URI, to pick another one (needs
+# the 0.46 SDK, and Rerun DB Local 0.45 or Rerun DB 0.21).
 dataset.register(
     ["file:///path/to/file.rrd"],
     layer_name="base",

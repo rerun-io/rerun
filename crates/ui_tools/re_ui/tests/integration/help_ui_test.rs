@@ -2,7 +2,7 @@ use egui::os::OperatingSystem;
 use egui::{Modifiers, vec2};
 use egui_kittest::kittest::Queryable as _;
 use egui_kittest::{Harness, SnapshotResults};
-use re_ui::{Help, IconText, MouseButtonText, UiExt as _, icons};
+use re_ui::{Help, MouseButtonText, ShortcutText, UiExt as _};
 
 #[test]
 fn test_help() {
@@ -19,12 +19,12 @@ fn test_help() {
                 ui.help_button(|ui| {
                     let mut help = Help::new("Help example")
                         .docs_link("https://rerun.io/docs/reference/types/views/map_view")
-                        .control("Pan", (icons::LEFT_MOUSE_CLICK, "+", "drag"))
+                        .control("Pan", "drag")
                         .control(
                             "Zoom",
-                            IconText::from_modifiers_and(os, Modifiers::COMMAND, icons::SCROLL),
+                            ShortcutText::modifiers_and(os, Modifiers::COMMAND, "scroll"),
                         )
-                        .control("Reset view", ("double", icons::LEFT_MOUSE_CLICK));
+                        .control("Reset view", "double-click");
 
                     for modifier in [
                         Modifiers::ALT,
@@ -36,7 +36,7 @@ fn test_help() {
                     ] {
                         help = help.control(
                             format!("{modifier:?}"),
-                            IconText::from_modifiers(os, modifier),
+                            ShortcutText::modifiers(os, modifier),
                         );
                     }
 
@@ -47,7 +47,7 @@ fn test_help() {
                         egui::PointerButton::Extra1,
                         egui::PointerButton::Extra2,
                     ] {
-                        help = help.control(format!("{btn:?}"), MouseButtonText(btn));
+                        help = help.control(format!("{btn:?}"), MouseButtonText::click(btn));
                     }
 
                     help.ui(ui);

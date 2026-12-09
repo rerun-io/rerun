@@ -11,11 +11,11 @@ use crate::viewer_control::v1alpha1::{
     GetStateResponse, GetTableSchemaRequest, GetTableSchemaResponse, GetTransformGraphRequest,
     GetTransformGraphResponse, HighlightRectRequest, HighlightRectResponse, ListCommandsRequest,
     ListCommandsResponse, ListViewTypesRequest, ListViewTypesResponse, OpenRequest, OpenResponse,
-    RunCommandRequest, RunCommandResponse, SaveScreenshotRequest, SaveScreenshotResponse,
-    SetBlueprintRequest, SetBlueprintResponse, SetLocationRequest, SetLocationResponse,
-    SetSettingsRequest, SetSettingsResponse, SetTimeCursorRequest, SetTimeCursorResponse,
-    SubmitFeedbackRequest, SubmitFeedbackResponse, ViewerControlRequest, ViewerControlResponse,
-    viewer_control_request, viewer_control_response,
+    QueryViewLatestAtRequest, QueryViewLatestAtResponse, RunCommandRequest, RunCommandResponse,
+    SaveScreenshotRequest, SaveScreenshotResponse, SetBlueprintRequest, SetBlueprintResponse,
+    SetLocationRequest, SetLocationResponse, SetSettingsRequest, SetSettingsResponse,
+    SetTimeCursorRequest, SetTimeCursorResponse, SubmitFeedbackRequest, SubmitFeedbackResponse,
+    ViewerControlRequest, ViewerControlResponse, viewer_control_request, viewer_control_response,
 };
 
 /// The peer answered a `ViewerControlService::ViewerControl` call with the wrong `kind`.
@@ -160,6 +160,7 @@ viewer_control_ops! {
     "list_commands" => ListCommands(ListCommandsRequest, ListCommandsResponse),
     "list_view_types" => ListViewTypes(ListViewTypesRequest, ListViewTypesResponse),
     "open" => Open(OpenRequest, OpenResponse),
+    "query_view_latest_at" => QueryViewLatestAt(QueryViewLatestAtRequest, QueryViewLatestAtResponse),
     "run_command" => RunCommand(RunCommandRequest, RunCommandResponse),
     "save_screenshot" => SaveScreenshot(SaveScreenshotRequest, SaveScreenshotResponse),
     "set_blueprint" => SetBlueprint(SetBlueprintRequest, SetBlueprintResponse),

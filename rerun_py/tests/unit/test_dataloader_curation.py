@@ -77,6 +77,36 @@ def test_curation_freezes_only_canonical_coordinates(tmp_path: Path, index_type:
     assert _curation([("a", (1 << 63) - 1, (1 << 63) - 1)], index_type=index_type).num_spans() == 1
 
 
+def test_imported_sorted_curation_owns_its_coordinates() -> None:
+    expected = _curation([("a", 0, 3), ("b", 2, 4)])
+    starts = np.array([0, 2], dtype=np.int64)
+    imported = expected.to_arrow().set_column(1, "start", pa.array(starts))
+
+    frozen = Curation.from_arrow(expected.dataset, imported)
+    starts[0] = 1
+
+    assert imported["start"].to_pylist() == [1, 2]
+    assert frozen.to_arrow().equals(expected.to_arrow(), check_metadata=True)
+
+
+def test_filter_and_exclude_export_canonical_rows_across_segments() -> None:
+    datatype = pa.timestamp("ns", "UTC")
+    whole = _curation([("b", 0, 9), ("a", 0, 9)], index_type=datatype)
+    spans = pa.table({
+        "rerun_segment_id": ["b", "a", "b", "a", "a"],
+        "time:start": [6, 4, 6, 0, 2],
+        "time:end": [6, 4, 6, 1, 3],
+    })
+
+    kept = whole.filter_spans(spans).to_arrow()
+    excluded = whole.exclude_spans(spans).to_arrow()
+
+    expected_kept = _curation([("a", 0, 4), ("b", 6, 6)], index_type=datatype)
+    expected_excluded = _curation([("a", 5, 9), ("b", 0, 5), ("b", 7, 9)], index_type=datatype)
+    assert kept.equals(expected_kept.to_arrow(), check_metadata=True)
+    assert excluded.equals(expected_excluded.to_arrow(), check_metadata=True)
+
+
 def test_empty_curation_identity_and_old_format_rejection() -> None:
     curation = _curation([])
     assert curation.num_spans() == SampleIndex.from_curation(curation, {}).total_samples == 0
@@ -228,7 +258,8 @@ def test_span_table_to_curation_loads_images_and_skips_missing_values(
         )
         with query_metrics() as queries:
             selected = annotations.reader().filter(col("score") >= 0.7).to_arrow_table().take([0, 0])
-            Curation.save(entry, annotations.to_curation_arrow(selected, index="time"), tag="training-v1")
+            resolved = Curation.from_source(entry, index="time").filter_spans(selected)
+            Curation.save(entry, resolved.to_arrow(), tag="training-v1")
             curation = Curation.open(entry, tag="training-v1").materialize()
         assert not queries.queries, "Curation authoring must not fetch training fields"
         assert curation.num_spans() == 1

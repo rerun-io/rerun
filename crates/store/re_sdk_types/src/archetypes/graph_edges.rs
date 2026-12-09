@@ -54,11 +54,9 @@ use ::std::borrow::Cow;
 /// ```
 /// <center>
 /// <picture>
-///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/graph_directed/ca29a37b65e1e0b6482251dce401982a0bc568fa/480w.png">
-///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/graph_directed/ca29a37b65e1e0b6482251dce401982a0bc568fa/768w.png">
-///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/graph_directed/ca29a37b65e1e0b6482251dce401982a0bc568fa/1024w.png">
-///   <source media="(max-width: 1200px)" srcset="https://static.rerun.io/graph_directed/ca29a37b65e1e0b6482251dce401982a0bc568fa/1200w.png">
-///   <img src="https://static.rerun.io/graph_directed/ca29a37b65e1e0b6482251dce401982a0bc568fa/full.png" width="640">
+///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/graph_directed/4c8c26fac0d3f62b9e96ba5f690ecdfdbe951c26/480w.png">
+///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/graph_directed/4c8c26fac0d3f62b9e96ba5f690ecdfdbe951c26/768w.png">
+///   <img src="https://static.rerun.io/graph_directed/4c8c26fac0d3f62b9e96ba5f690ecdfdbe951c26/full.png" width="640">
 /// </picture>
 /// </center>
 #[derive(Clone, Debug, PartialEq, Default, ::re_byte_size::SizeBytes)]

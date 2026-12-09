@@ -9,9 +9,6 @@ Robotic and sensor data is inherently messy:
 - Data is sparse: not every component has a value at every timestamp
 - Multiple timelines coexist: wall clock time, frame numbers, sensor ticks, etc.
 
-> [!NOTE]
-> The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
-
 Machine learning workloads, on the other hand, rely on aligned rows where each row represents one sample, with a consistent schema and a single index.
 
 Dataframe queries are designed to bridge this gap. They allow you to query arbitrary Rerun data and produce a dataframe as output.
@@ -27,15 +24,12 @@ Dataframe queries can be used in three contexts:
 
 ## Understanding dataframe queries
 
-Let's use an example to illustrate how dataframe queries work.
-
-The example below runs the query against a dataset stored on a [Rerun DB server](../getting-started/how-does-rerun-work.md#rerun-db).
-We can create a demo recording and load it into a temporary local catalog using the following code:
+First, create a sample recording.
 
 snippet: concepts/query-and-transform/dataframe_query_example[setup]
 
-
-We can then perform a dataframe query (against Rerun DB Local included in Rerun):
+Open the recording in Rerun DB Local and query it as a dataframe.
+You can run the same query [against a dataset on Rerun DB](../rerun-db/onboarding.md#run-the-examples-on-rerun-db).
 
 snippet: concepts/query-and-transform/dataframe_query_example[query]
 
@@ -68,16 +62,13 @@ This should produce an output similar to:
 ```
 
 Let's unpack what happened here:
-- **Rerun DB**: We use `rr.server.Server()` to spin up a temporary local catalog. In production, you might connect to a Rerun DB deployment instead. We then obtain the dataset to be queried from the catalog.
+- **Dataset**: `server.client().get_dataset("dataset")` opens the dataset containing the sample recording.
 - **Content filtering**: The `filter_contents()` method restricts the scope of the query to specific entities. This affects which columns are returned, but may also change which rows are returned since rows are only produced where at least one filtered column has data (see [How are rows produced?](#how-are-rows-produced-by-dataframe-queries)).
 - **Reader produces a lazy dataframe**: The `reader(index=…)` method returns a [DataFusion](https://datafusion.apache.org/) dataframe. The `index` parameter specifies which timeline drives row generation: a row is produced for each unique value of this index where data exists. The returned dataframe doesn't execute until it is collected.
 - **Filtering/aggregation/joining/etc.**: The standard suite of dataframe operations is provided by DataFusion. Here we use `filter()` to filter rows based on the data. Again, these are lazy operations that only build a query plan.
 - **Execution**: The `print(df)` implicitly executes the dataframe's query plan and returns the final result. The same would happen when converting to dataframe for other frameworks (Pandas, Polars, PyArrow, etc.).
 
-<div class="d2-diagram">
-  <img class="d2-dark" src="https://static.rerun.io/3a9b017da01ce4fd2b100b1c08aa8aacda1fd967_diagram-dataframe-query-dark.svg" alt="Diagram of a dataframe query: a Dataset, optionally filtered into a Dataset view, read into a DataFusion DataFrame, then collected into rows">
-  <img class="d2-light" src="https://static.rerun.io/44f69e72b9973cda21f25542bd90d970c8cee8d9_diagram-dataframe-query-light.svg" alt="Diagram of a dataframe query: a Dataset, optionally filtered into a Dataset view, read into a DataFusion DataFrame, then collected into rows">
-</div>
+<img class="diagram" src="https://static.rerun.io/93e8aa2bcdfdd70c7bfdb686535d48ecb3417a61_diagram-dataframe-query.svg" alt="A dataframe query: a Dataset, optionally filtered into a Dataset view, read into a DataFusion DataFrame, then collected into rows">
 
 
 ## FAQ

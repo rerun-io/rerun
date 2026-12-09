@@ -45,7 +45,10 @@ import {
   type GetSelectionResponse,
   type GetStateResponse,
   PlayState as ProtoPlayState,
+  type QueryViewLatestAtRequestSchema,
+  type QueryViewLatestAtResponse,
   type RecordingEntitySchema,
+  type TimeCursor as ProtoTimeCursor,
   type ViewerCommand as ProtoViewerCommand,
   type ViewerControlRequest,
   type ViewerControlResponse,
@@ -241,6 +244,29 @@ export interface ViewerView {
 }
 
 /**
+ * What {@link ViewContext.latestAt} read.
+ *
+ * @category Viewer state and diagnostics
+ */
+export interface ViewLatestAt {
+  /** Timeline and time of the read. An unset cursor time means the latest data. */
+  time?: TimeCursor;
+
+  /**
+   * Each requested component name maps to an array of [component values](./component-values.md), even for a single instance.
+   * Components with no value are absent even when `awaitingData` is false.
+   */
+  components: Partial<Record<string, unknown[]>>;
+
+  /**
+   * Whether some of the data isn't loaded yet.
+   * Then components may be missing, or older than they are in the recording.
+   * The viewer starts loading it, so ask again later.
+   */
+  awaitingData: boolean;
+}
+
+/**
  * A warning or an error a view reported.
  *
  * @category Viewer state and diagnostics
@@ -400,11 +426,7 @@ function viewerStateOf(state: GetStateResponse): ViewerState {
       location: recording.location,
       timelines: recording.timelines.map(timelineOf),
       playState: playStateOf(recording.playState),
-      currentTime: recording.currentTime && {
-        timeline: recording.currentTime.timeline?.name ?? "",
-        timeType: timeTypeOf(recording.currentTime.timeType),
-        time: recording.currentTime.time?.time,
-      },
+      currentTime: timeCursorOf(recording.currentTime),
     })),
     views: state.views.map((view) => ({
       viewId: view.viewId,
@@ -472,6 +494,28 @@ function timeTypeOf(timeType: ProtoTimeType | undefined): TimeType | undefined {
   }
 }
 
+function timeCursorOf(cursor: ProtoTimeCursor | undefined): TimeCursor | undefined {
+  if (!cursor) return undefined;
+  return withLegacyFields({
+    timeline: cursor.timeline?.name ?? "",
+    timeType: timeTypeOf(cursor.timeType),
+    time: cursor.time?.time,
+  });
+}
+
+/** The public {@link ViewLatestAt} of a `QueryViewLatestAt` response. */
+function viewLatestAtOf(response: QueryViewLatestAtResponse): ViewLatestAt {
+  const components: ViewLatestAt["components"] = Object.create(null);
+  for (const { component, json } of response.components) {
+    components[component] = parseExactJson(json) as unknown[];
+  }
+  return {
+    time: timeCursorOf(response.time),
+    components,
+    awaitingData: response.awaitingData,
+  };
+}
+
 function entryKindOf(kind: ProtoEntryKind): EntryKind | undefined {
   switch (kind) {
     case ProtoEntryKind.DATASET:
@@ -517,21 +561,24 @@ export interface ViewerLogEntry {
   message: string;
 }
 
-/**
- * What {@link WebViewer.close} closes:
- * the recordings loaded from these URLs, which also stops loading from them,
- * these recordings by store id, the active recording (`"current"`), or every recording (`"all"`).
- */
+/** @inline */
 interface StoreIdsTarget {
   storeIds: StoreId[];
 }
 
+/** @inline */
 interface LegacyStoreIdsTarget {
   /** @deprecated Since 0.43.0. Use `storeIds` instead. */
   "store_ids": StoreId[];
 }
 
-/** @category Data sources and store IDs */
+/**
+ * What {@link WebViewer.close} closes:
+ * the recordings loaded from these URLs, which also stops loading from them,
+ * these recordings by store id, the active recording (`"current"`), or every recording (`"all"`).
+ *
+ * @category Data sources and store IDs
+ */
 export type CloseTarget =
   | (string & {})
   | string[]
@@ -908,14 +955,14 @@ export type BlueprintTarget =
  * A whole blueprint, keyed by blueprint entity path, then archetype, then field.
  * See [Blueprints](https://rerun.io/docs/visualize/inspect-recordings#recording-layout-and-blueprints).
  *
- * An integer is a `number` if a `number` holds it exactly, and a `bigint` if not, such as most nanosecond times.
- * So the same field can be either, depending on its value: handle both, e.g. with `BigInt(value)`.
- * `JSON.stringify` throws on a `bigint`, but {@link WebViewer.setBlueprint} takes them.
+ * A field with one instance holds its [component value](./component-values.md) directly.
+ * A field with several instances holds an array; cleared fields are omitted.
  *
  * ```json
  * { "/table": { "TableBlueprint": { "layout": "Cards" } } }
  * ```
  *
+ * @document ./component-values.md
  * @category Blueprints
  */
 export type BlueprintJson = Record<string, Record<string, Record<string, unknown>>>;
@@ -987,7 +1034,7 @@ export interface TransformGraph {
   /**
    * The query, options, missing chunks, frames, and edges, as the viewer reports them.
    *
-   * Integers are a `number` or a `bigint`, as in {@link BlueprintJson}.
+   * Integers follow the same [safe integer range rule](./component-values.md#integers) as component values.
    */
   graph: Record<string, unknown>;
 }
@@ -1096,6 +1143,25 @@ export type SetTimeOptions = SetTimeTarget &
         "timestamp_nanos"?: never;
       }
   );
+
+/**
+ * The time and visualizer instruction for {@link ViewContext.latestAt}.
+ *
+ * Set at most one of `sequence`, `durationNanos`, and `timestampNanos`.
+ * If omitted, the query reads at the cursor.
+ *
+ * @category Viewer state and diagnostics
+ */
+export type LatestAtOptions = {
+  /** Apply this instruction's mappings, overrides, and annotation context for the entity in this view. */
+  visualizerInstructionId?: Uuid;
+  /** The timeline to read on. If omitted, the viewer uses its active timeline. */
+  timeline?: string;
+} & (
+  | { sequence?: number | bigint; durationNanos?: never; timestampNanos?: never }
+  | { sequence?: never; durationNanos?: number | bigint; timestampNanos?: never }
+  | { sequence?: never; durationNanos?: never; timestampNanos?: number | bigint }
+);
 
 /**
  * The recording and timeline that {@link WebViewer.setTime} acts on.
@@ -1232,14 +1298,14 @@ type OperationResponse<K extends Operation> = Extract<
 >["value"];
 
 /** The time that `options` seeks to, in the timeline's own unit, if any. */
-function timeOf(options: SetTimeOptions): bigint | undefined {
+function timeOf(options: SetTimeOptions | LatestAtOptions, operation: string): bigint | undefined {
   // The type allows only one, but plain JavaScript callers are not type-checked.
   const values = [options.sequence, options.durationNanos, options.timestampNanos].filter(
     (value) => value !== undefined,
   );
   if (1 < values.length) {
     throw new Error(
-      "setTime expects at most one of `sequence`, `durationNanos`, and `timestampNanos`",
+      `${operation} expects at most one of \`sequence\`, \`durationNanos\`, and \`timestampNanos\``,
     );
   }
   const [value] = values;
@@ -1247,7 +1313,7 @@ function timeOf(options: SetTimeOptions): bigint | undefined {
     return undefined;
   }
   if (typeof value === "number" && !Number.isSafeInteger(value)) {
-    throw new Error(`setTime expects an integer time, got ${value}`);
+    throw new Error(`${operation} expects an integer time, got ${value}`);
   }
   return BigInt(value);
 }
@@ -1418,6 +1484,7 @@ export type Backend = "webgpu" | "webgl";
 /** @category Viewer setup */
 export type VideoDecoder = "auto" | "prefer_software" | "prefer_hardware";
 
+/** @inline */
 interface LoginRedirects {
   /** URL to redirect to after successful OAuth login (e.g. "/signed-in" or "https://example.com/signed-in"). */
   signedInUrl?: string;
@@ -1861,6 +1928,79 @@ function resolveAbsoluteUrl(url: string): string {
   return new URL(url, window.location.href).toString();
 }
 
+/**
+ * A handle for operations scoped to a single view.
+ *
+ * Get one with {@link WebViewer.viewContext}.
+ *
+ * This API is experimental, and may change between releases.
+ *
+ * @category Viewer state and diagnostics
+ */
+export class ViewContext {
+  /** The ID of the view this context refers to. */
+  readonly viewId: Uuid;
+
+  #query: (
+    request: MessageInitShape<typeof QueryViewLatestAtRequestSchema>,
+  ) => Promise<QueryViewLatestAtResponse>;
+
+  /** @hidden Use {@link WebViewer.viewContext}. */
+  constructor(
+    viewId: Uuid,
+    query: (
+      request: MessageInitShape<typeof QueryViewLatestAtRequestSchema>,
+    ) => Promise<QueryViewLatestAtResponse>,
+  ) {
+    this.viewId = viewId;
+    this.#query = query;
+  }
+
+  /**
+   * Reads `components` of the entity at `entityPath` in the active recording, with this view's blueprint applied.
+   *
+   * The view's defaults fill in components the recording doesn't have.
+   * Pass `visualizerInstructionId` to apply the instruction's mappings, overrides, and annotation context.
+   * The visualizer may cast mapped values to its input types.
+   *
+   * It reads at the time cursor unless you specify a timeline or a time:
+   *
+   * ```ts
+   * await view.latestAt("/vehicle/speed", ["Scalars:scalars"], { timeline: "frame", sequence: 42 });
+   * ```
+   *
+   * Name components like {@link WebViewer.getRecordingSchema} does, e.g. `Points3D:positions`.
+   * The entity doesn't need to be shown in the view.
+   * Components without a value are left out of the result.
+   * For rendering, request only the components you draw and reuse the result between updates.
+   *
+   * Rejects with `NOT_FOUND` if the view, timeline, or specified instruction for this entity in this view doesn't exist,
+   * `FAILED_PRECONDITION` if no recording is shown,
+   * and `INVALID_ARGUMENT` if the entity path or a component name is malformed.
+   */
+  async latestAt(
+    entityPath: string,
+    components: string[],
+    options: LatestAtOptions = {},
+  ): Promise<ViewLatestAt> {
+    const time = timeOf(options, "latestAt");
+    return viewLatestAtOf(
+      await this.#query({
+        viewId: this.viewId,
+        visualizerInstructionId:
+          options.visualizerInstructionId === undefined
+            ? undefined
+            : { uuid: options.visualizerInstructionId },
+        entityPath,
+        components,
+        timeline: options.timeline === undefined ? undefined : { name: options.timeline },
+        time: time === undefined ? undefined : { time },
+      }),
+    );
+  }
+}
+
+/** Runs operations in the wasm viewer of a {@link WebViewer}. */
 /**
  * Rerun Web Viewer
  *
@@ -2502,6 +2642,19 @@ export class WebViewer {
   }
 
   /**
+   * Returns a context for the view identified by `viewId`.
+   *
+   * Get the ids of the views from {@link WebViewer.getState}.
+   *
+   * This API is experimental, and may change between releases.
+   *
+   * @group Inspect viewer state
+   */
+  viewContext(viewId: Uuid): ViewContext {
+    return new ViewContext(viewId, (request) => this.#viewerControl("queryViewLatestAt", request));
+  }
+
+  /**
    * What the user has selected: entities or instances of them, components, views, containers, and recordings.
    *
    * Other things the user can select, such as servers and catalog entries, are left out.
@@ -2530,7 +2683,7 @@ export class WebViewer {
    */
   async setTime(options: SetTimeOptions): Promise<void> {
     options = normalizeOptions(options);
-    const time = timeOf(options);
+    const time = timeOf(options, "setTime");
     await this.#viewerControl("setTimeCursor", {
       storeId: options.recording,
       timeline: options.timeline === undefined ? undefined : { name: options.timeline },

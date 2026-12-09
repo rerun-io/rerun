@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 from uuid import uuid4
 
+import numpy as np
 import pyarrow as pa
 import pytest
 import requests
@@ -221,7 +222,9 @@ def test_get_write_access_grant(catalog_client: CatalogClient) -> None:
     for _, expires_at, method, url, _ in (first, second):
         assert method == "PUT"
         assert url.startswith(("http://", "https://"))
-        assert datetime.fromisoformat(expires_at) > datetime.now(UTC)
+        # Python 3.10 `fromisoformat` rejects the `Z` suffix and fractions that are not 3 or 6 digits.
+        expires = np.datetime64(expires_at.removesuffix("Z"), "us").astype(datetime).replace(tzinfo=timezone.utc)
+        assert datetime.now(timezone.utc) < expires
 
 
 @pytest.mark.requires_write_access_grants

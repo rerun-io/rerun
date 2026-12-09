@@ -50,10 +50,9 @@ Orienting and placing capsules forms a separate transform that is applied prior 
 snippet: archetypes/capsules3d_batch
 
 <picture data-inline-viewer="snippets/archetypes/capsules3d_batch">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/capsule3d_batch/6e6a4acafcf528359372147d7247f85d84434101/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/capsule3d_batch/6e6a4acafcf528359372147d7247f85d84434101/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/capsule3d_batch/6e6a4acafcf528359372147d7247f85d84434101/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/capsule3d_batch/6e6a4acafcf528359372147d7247f85d84434101/1200w.png">
-  <img src="https://static.rerun.io/capsule3d_batch/6e6a4acafcf528359372147d7247f85d84434101/full.png" alt="3D view with five solid capsules from red to blue, growing longer and tilting further from left to right">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/capsule3d_batch/6742d9ee53af2c9f79b688eb7ec4b7c53c1e4e9d/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/capsule3d_batch/6742d9ee53af2c9f79b688eb7ec4b7c53c1e4e9d/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/capsule3d_batch/6742d9ee53af2c9f79b688eb7ec4b7c53c1e4e9d/1024w.png">
+  <img src="https://static.rerun.io/capsule3d_batch/6742d9ee53af2c9f79b688eb7ec4b7c53c1e4e9d/full.png" alt="3D view with five capsules from red to blue, growing longer and tilting further from left to right">
 </picture>
 

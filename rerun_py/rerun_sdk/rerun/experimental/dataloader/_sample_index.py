@@ -353,7 +353,7 @@ def _build(
     if source.curation is not None:
         from rerun.experimental.spans import Curation
 
-        curation, recording_minima = Curation._from_source(source._selection(), index=index, spans=source.curation)
+        curation, recording_minima = Curation._from_source(source._selection(), index=index, curation=source.curation)
         table = curation.to_arrow()
         return _from_bounds(
             segment_ids=table["segment_id"].to_pylist(),

@@ -63,11 +63,10 @@ class GraphView(View):
     ```
     <center>
     <picture>
-      <source media="(max-width: 480px)" srcset="https://static.rerun.io/graph_lattice/f9169da9c3f35b7260c9d74cd5be5fe710aec6a8/480w.png">
-      <source media="(max-width: 768px)" srcset="https://static.rerun.io/graph_lattice/f9169da9c3f35b7260c9d74cd5be5fe710aec6a8/768w.png">
-      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/graph_lattice/f9169da9c3f35b7260c9d74cd5be5fe710aec6a8/1024w.png">
-      <source media="(max-width: 1200px)" srcset="https://static.rerun.io/graph_lattice/f9169da9c3f35b7260c9d74cd5be5fe710aec6a8/1200w.png">
-      <img src="https://static.rerun.io/graph_lattice/f9169da9c3f35b7260c9d74cd5be5fe710aec6a8/full.png" width="640">
+      <source media="(max-width: 480px)" srcset="https://static.rerun.io/graph_lattice/0fd89bc1aca4920f28cf3b7642b2f34b599cd37f/480w.png">
+      <source media="(max-width: 768px)" srcset="https://static.rerun.io/graph_lattice/0fd89bc1aca4920f28cf3b7642b2f34b599cd37f/768w.png">
+      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/graph_lattice/0fd89bc1aca4920f28cf3b7642b2f34b599cd37f/1024w.png">
+      <img src="https://static.rerun.io/graph_lattice/0fd89bc1aca4920f28cf3b7642b2f34b599cd37f/full.png" width="640">
     </picture>
     </center>
 

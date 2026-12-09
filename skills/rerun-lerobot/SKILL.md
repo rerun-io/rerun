@@ -92,6 +92,7 @@ Each episode arrives as its own recording, with `recording_id` `episode_0`, `epi
 ## Step 2: one RRD per episode
 
 Catalog segments are one-recording-per-file, and `recording_id` becomes the segment id on registration, unless `register(…, segment_id=[…])` names another one.
+Registering a file that holds several recordings takes only the first one (Rerun DB Local older than 0.45 takes all of them), unless `register(…, store=[…])` names another one (needs the 0.46 SDK, and Rerun DB Local 0.45 or Rerun DB 0.21).
 
 `LeRobotReader` goes straight there, without building the combined RRD of Step 1 first:
 

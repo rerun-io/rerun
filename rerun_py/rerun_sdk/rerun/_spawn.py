@@ -1,6 +1,10 @@
 from __future__ import annotations
 
 import os
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 
 def _spawn_viewer(
@@ -13,6 +17,7 @@ def _spawn_viewer(
     executable_name: str = "rerun",
     executable_path: str | None = None,
     headless: bool = False,
+    extra_args: Sequence[str] = (),
 ) -> int | None:
     """
     Internal helper to spawn a Rerun Viewer, listening on the given port.
@@ -21,7 +26,7 @@ def _spawn_viewer(
     viewer's pid, or `None` if spawning was skipped (e.g. when
     `_RERUN_TEST_FORCE_SAVE` is set).
 
-    Used by [rerun.spawn][] and [rerun.experimental.ViewerClient][].
+    Used by [rerun.spawn][] and [rerun.Viewer][].
 
     Parameters
     ----------
@@ -56,11 +61,16 @@ def _spawn_viewer(
         Run the spawned viewer in headless mode (no OS window).
         The viewer still listens for gRPC connections, so the SDK can keep
         logging data and request screenshots via
-        [`rerun.experimental.ViewerClient.save_screenshot`][].
+        [`rerun.Viewer.save_screenshot`][].
+    extra_args:
+        Additional command-line arguments for the viewer.
 
     """
 
     import rerun_bindings
+
+    if isinstance(extra_args, str):
+        raise TypeError("`extra_args` expects a sequence of arguments, not a single string")
 
     # NOTE: If `_RERUN_TEST_FORCE_SAVE` is set, all recording streams will write to disk no matter
     # what, thus spawning a viewer is pointless (and probably not intended).
@@ -74,6 +84,7 @@ def _spawn_viewer(
         detach_process=detach_process,
         executable_name=executable_name,
         executable_path=executable_path,
+        extra_args=list(extra_args),
         # Let the spawned rerun process know it's just an app (skips analytics opt-in etc.).
         extra_env=[("RERUN_APP_ONLY", "true")],
         headless=headless,

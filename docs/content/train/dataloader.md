@@ -7,7 +7,7 @@ description: Stream Rerun recordings into a PyTorch DataLoader without an export
 Train PyTorch models directly from a Rerun server.
 
 > [!NOTE]
-> The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
+> The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/onboarding.md#run-the-examples-on-rerun-db)).
 
 The experimental [`dataloader`](https://ref.rerun.io/docs/python/stable/experimental_dataloader/) module exposes Rerun recordings as iterable or map-style PyTorch datasets, decoding compressed video (`h264`/`h265`/`av1`), images, and scalars on the fly. Random access, multi-worker prefetching, and [DDP](https://docs.pytorch.org/tutorials/beginner/ddp_series_theory.html) partitioning all work out of the box.
 
@@ -78,7 +78,7 @@ The decoder turns that column into a training value:
 
 - `NumericDecoder()` for scalar and list-of-scalar columns
 - `ImageDecoder()` for encoded image blobs (JPEG/PNG)
-- `VideoFrameDecoder(codec=…)` for compressed video (`h264`/`h265`/`av1`)
+- `VideoFrameDecoder(codec=…)` for compressed video (`h264`/`h265`/`av1`), decoded with PyAV, or with [TorchCodec](https://meta-pytorch.org/torchcodec/) if you pass `backend="torchcodec"` (needs Python 3.11 or newer; add `device="cuda"` to decode on the GPU)
 
 The dict keys (`"state"`, `"action"`, …) in `fields` become the keys of each sample dict that the dataset yields.
 For timestamp or duration timelines, pass `timeline_sampling=FixedRateSampling(rate_hz=…)` to define the sampling grid.
@@ -193,6 +193,46 @@ snippet: howto/dataloader_performance[custom_collate]
 
 Call `to_rgb` in the training process rather than inside a `DataLoader` worker when converting on CUDA.
 
+#### Choosing the right decoder
+
+`VideoFrameDecoder` decodes video on the CPU with PyAV by default.
+With `backend="torchcodec", device="cuda"`, it decodes on the GPU's hardware video decoder (NVDEC) instead.
+Which is faster depends on the frame size, the codec, and how frames are read.
+The table shows the GPU's frame rate divided by the CPU's, with 1 and 8 `DataLoader` workers: above 1× the GPU returns more frames per second.
+
+| Video | Frames read | L4, 1 worker | L4, 8 workers | H100, 1 worker | H100, 8 workers | B200, 1 worker | B200, 8 workers |
+|---|---|---|---|---|---|---|---|
+| H.264, 400×300 | In order | 1.2× | 1.1× | 1.0× | 0.9× | 1.3× | 1.1× |
+| H.264, 400×300 | At random | 1.0× | 0.9× | 0.8× | 0.7× | 1.1× | 0.8× |
+| H.264, 1920×1080 | In order | 4.6× | 3.1× | 3.5× | 3.1× | 7.7× | 7.9× |
+| H.264, 1920×1080 | At random | 3.3× | 2.2× | 2.4× | 2.2× | 5.7× | 4.9× |
+| H.264, 3840×2160 | At random | 4.4× | 2.2× | 2.3× | 2.1× | 7.4× | 6.5× |
+| HEVC, 1920×1080 | In order | 8.7× | 6.4× | 4.9× | 4.4× | 5.6× | 4.9× |
+| HEVC, 1920×1080 | At random | 7.3× | 5.4× | 3.9× | 3.6× | 4.3× | 4.6× |
+| AV1, 1920×1080 | In order | 8.6× | 5.8× | 1.1×¹ | 0.9×¹ | 6.3× | 5.4× |
+| AV1, 1920×1080 | At random | 4.6× | 1.9× | 0.9×¹ | 0.9×¹ | 2.8× | 0.8× |
+| AV1, 1920×1440, keyframe every 240 frames | At random | 6.7× | 3.8× | 0.8×¹ | 1.0×¹ | 2.3× | 1.4× |
+
+"In order" reads blocks of consecutive frames, as block shuffle does.
+"At random" decodes each frame from its keyframe, as sample shuffle and spaced-out frame history do.
+Keyframes come every 10 frames at 400×300 and every 30 frames otherwise, unless stated.
+
+¹ The H100's hardware video decoder doesn't support AV1, so torchcodec decodes AV1 on the CPU instead, at CPU speed and without raising an error.
+
+- Keep small frames on the CPU: at 400×300 the GPU gains little or nothing.
+- Use the GPU for 1080p and larger, especially with HEVC and AV1.
+  It also frees the CPU: with 8 workers it keeps about 2–4 cores busy instead of 7–8.
+- Check that your GPU's NVDEC decodes your codec, for example by watching the decoder utilization in `nvidia-smi` while training.
+- On the GPU, each `DataLoader` worker decodes in its own CUDA context: use `spawn` workers, `pin_memory=False`, and each rank's own device.
+
+The table measures decoding alone, with nothing else running on the GPU.
+When a model trains on the same GPU, GPU decoding can slow training down: the GPU switches between the workers' CUDA contexts and the training process's instead of running them together, so the workers' GPU work and the switches take time from training.
+To read frames and transform them with nothing else on the GPU, for example when preprocessing a dataset, the gains above apply.
+Before training with `device="cuda"`, compare training throughput with and without it.
+
+These numbers come from torchcodec 1.0 and PyAV 15.1, both using FFmpeg 7.1, decoding synthetic video and converting each frame to RGB.
+The CPU numbers use one core per worker on the same machine as the GPU, so they vary with that machine's CPU.
+
 ### Train on selected spans
 
 Dataset-level curation chooses segments; span-level curation chooses intervals within them.
@@ -206,9 +246,9 @@ For example, if segments have an `episode.success` property:
 
 snippet: howto/dataloader[curate_sql]
 
-To combine the segment selection with annotated intervals, pass exported span coordinates or another `Curation` as `spans` to `from_source`; see [Select spans for training](spans.md#select-spans-for-training).
-The resolved intervals are the intersection of the selected segments' ranges and the selected spans.
-Without `spans`, the curation contains the selected segments' full timeline ranges.
+To narrow the curation to annotated intervals, call its `filter_spans` and `exclude_spans` methods; see [Select spans for training](spans.md#select-spans-for-training).
+The resulting intervals are the selected segments' ranges, intersected with every `filter_spans` selection and minus every `exclude_spans` selection.
+Without them, the curation contains the selected segments' full timeline ranges.
 
 Save the resolved output, then reload it against the full same dataset without reconstructing the recording-selection view:
 
@@ -346,9 +386,9 @@ Skipped samples are counted once even when multiple fields are unresolved.
 `RerunIterableDataset` takes a `shuffle_strategy` argument that controls the order samples are *fetched* in:
 
 - `SampleShuffle()` (the default): every sample lands at an independent random position.
-  Batches are maximally decorrelated, but every fetch scatters across all segments, so the server re-reads shared storage (e.g. video [GOPs](https://en.wikipedia.org/wiki/Group_of_pictures)) on every fetch.
+  A batch can contain samples from several segments, but separate fetches can read the same chunk or decode frames from the same video [group of pictures (GOP)](https://en.wikipedia.org/wiki/Group_of_pictures) several times.
 - `BlockShuffle()`: cuts the sample space into fetch-sized blocks of consecutive samples (never crossing a segment boundary) and shuffles the block order, keeping the sample order within each block.
-  Each fetch then reads one contiguous span, so the server reads each storage chunk about once per epoch instead of once per fetch.
+  Each fetch reads one contiguous span, so neighboring samples can share chunk reads and decoded video frames.
   It is the only strategy that takes a `buffer_size` — see below.
 - `NoShuffle()`: natural order, maximal fetch locality, no randomness.
 

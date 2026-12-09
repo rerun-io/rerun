@@ -60,11 +60,10 @@ class StateTimelineView(View):
     ```
     <center>
     <picture>
-      <source media="(max-width: 480px)" srcset="https://static.rerun.io/status_view/997ff1c16765374651ba662812a78e53803aba75/480w.png">
-      <source media="(max-width: 768px)" srcset="https://static.rerun.io/status_view/997ff1c16765374651ba662812a78e53803aba75/768w.png">
-      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/status_view/997ff1c16765374651ba662812a78e53803aba75/1024w.png">
-      <source media="(max-width: 1200px)" srcset="https://static.rerun.io/status_view/997ff1c16765374651ba662812a78e53803aba75/1200w.png">
-      <img src="https://static.rerun.io/status_view/997ff1c16765374651ba662812a78e53803aba75/full.png" width="640">
+      <source media="(max-width: 480px)" srcset="https://static.rerun.io/status_view/8368b61acd14bb192faa12602cd4c5d467ce301b/480w.png">
+      <source media="(max-width: 768px)" srcset="https://static.rerun.io/status_view/8368b61acd14bb192faa12602cd4c5d467ce301b/768w.png">
+      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/status_view/8368b61acd14bb192faa12602cd4c5d467ce301b/1024w.png">
+      <img src="https://static.rerun.io/status_view/8368b61acd14bb192faa12602cd4c5d467ce301b/full.png" width="640">
     </picture>
     </center>
 

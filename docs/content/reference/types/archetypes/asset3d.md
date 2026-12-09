@@ -43,10 +43,9 @@ To render an asset unlit instead, give it all-zero vertex normals.
 snippet: archetypes/asset3d_simple
 
 <picture data-inline-viewer="snippets/archetypes/asset3d_simple">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/asset3d_simple/af238578188d3fd0de3e330212120e2842a8ddb2/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/asset3d_simple/af238578188d3fd0de3e330212120e2842a8ddb2/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/asset3d_simple/af238578188d3fd0de3e330212120e2842a8ddb2/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/asset3d_simple/af238578188d3fd0de3e330212120e2842a8ddb2/1200w.png">
-  <img src="https://static.rerun.io/asset3d_simple/af238578188d3fd0de3e330212120e2842a8ddb2/full.png" alt="3D view of a textured mesh asset: a wooden post with a lantern hanging from its crossbeam">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/asset3d_simple/f0678fbacdff0b436f3120ff7372f86a9460a56a/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/asset3d_simple/f0678fbacdff0b436f3120ff7372f86a9460a56a/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/asset3d_simple/f0678fbacdff0b436f3120ff7372f86a9460a56a/1024w.png">
+  <img src="https://static.rerun.io/asset3d_simple/f0678fbacdff0b436f3120ff7372f86a9460a56a/full.png" alt="3D view of a textured mesh asset: a wooden post with a lantern hanging from its crossbeam">
 </picture>
 

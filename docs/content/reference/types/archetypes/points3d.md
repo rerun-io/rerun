@@ -41,11 +41,10 @@ If there are multiple instance poses, the entire point cloud will be repeated fo
 snippet: archetypes/points3d_simple
 
 <picture data-inline-viewer="snippets/archetypes/points3d_simple">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/point3d_simple/32fb3e9b65bea8bd7ffff95ad839f2f8a157a933/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/point3d_simple/32fb3e9b65bea8bd7ffff95ad839f2f8a157a933/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/point3d_simple/32fb3e9b65bea8bd7ffff95ad839f2f8a157a933/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/point3d_simple/32fb3e9b65bea8bd7ffff95ad839f2f8a157a933/1200w.png">
-  <img src="https://static.rerun.io/point3d_simple/32fb3e9b65bea8bd7ffff95ad839f2f8a157a933/full.png" alt="3D view showing two tiny green points on a dark gradient background, logged as a simple Points3D batch">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/point3d_simple/7c4bc338b6210dcaf46b54881d1153d63598f703/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/point3d_simple/7c4bc338b6210dcaf46b54881d1153d63598f703/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/point3d_simple/7c4bc338b6210dcaf46b54881d1153d63598f703/1024w.png">
+  <img src="https://static.rerun.io/point3d_simple/7c4bc338b6210dcaf46b54881d1153d63598f703/full.png" alt="3D view showing two tiny red points above the ground grid, logged as a simple Points3D batch">
 </picture>
 
 ### Randomly distributed 3D points with varying color and radius
@@ -53,11 +52,10 @@ snippet: archetypes/points3d_simple
 snippet: archetypes/points3d_random
 
 <picture data-inline-viewer="snippets/archetypes/points3d_random">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/point3d_random/7e94e1806d2c381943748abbb3bedb68d564de24/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/point3d_random/7e94e1806d2c381943748abbb3bedb68d564de24/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/point3d_random/7e94e1806d2c381943748abbb3bedb68d564de24/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/point3d_random/7e94e1806d2c381943748abbb3bedb68d564de24/1200w.png">
-  <img src="https://static.rerun.io/point3d_random/7e94e1806d2c381943748abbb3bedb68d564de24/full.png" alt="3D view showing ten randomly placed spheres with varying colors and radii">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/point3d_random/c55af8c210b20104779e08c35b5766b8b865ecb0/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/point3d_random/c55af8c210b20104779e08c35b5766b8b865ecb0/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/point3d_random/c55af8c210b20104779e08c35b5766b8b865ecb0/1024w.png">
+  <img src="https://static.rerun.io/point3d_random/c55af8c210b20104779e08c35b5766b8b865ecb0/full.png" alt="3D view showing ten randomly placed spheres with varying colors and radii">
 </picture>
 
 ### Log points with radii given in UI points
@@ -65,11 +63,10 @@ snippet: archetypes/points3d_random
 snippet: archetypes/points3d_ui_radius
 
 <picture data-inline-viewer="snippets/archetypes/points3d_ui_radius">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/point3d_ui_radius/e051a65b4317438bcaea8d0eee016ac9460b5336/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/point3d_ui_radius/e051a65b4317438bcaea8d0eee016ac9460b5336/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/point3d_ui_radius/e051a65b4317438bcaea8d0eee016ac9460b5336/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/point3d_ui_radius/e051a65b4317438bcaea8d0eee016ac9460b5336/1200w.png">
-  <img src="https://static.rerun.io/point3d_ui_radius/e051a65b4317438bcaea8d0eee016ac9460b5336/full.png" alt="3D view with two blue and two red spheres of different sizes, comparing point radii in scene units and UI points">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/point3d_ui_radius/33fe3596cb4200688436cf74866e7be1c9056620/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/point3d_ui_radius/33fe3596cb4200688436cf74866e7be1c9056620/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/point3d_ui_radius/33fe3596cb4200688436cf74866e7be1c9056620/1024w.png">
+  <img src="https://static.rerun.io/point3d_ui_radius/33fe3596cb4200688436cf74866e7be1c9056620/full.png" alt="3D view with two blue and two red spheres of different sizes, comparing point radii in scene units and UI points">
 </picture>
 
 ### Update a point cloud over time
@@ -77,11 +74,10 @@ snippet: archetypes/points3d_ui_radius
 snippet: archetypes/points3d_row_updates
 
 <picture data-inline-viewer="snippets/archetypes/points3d_row_updates">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/points3d_row_updates/fba056871b1ec3fc6978ab605d9a63e44ef1f6de/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/points3d_row_updates/fba056871b1ec3fc6978ab605d9a63e44ef1f6de/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/points3d_row_updates/fba056871b1ec3fc6978ab605d9a63e44ef1f6de/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/points3d_row_updates/fba056871b1ec3fc6978ab605d9a63e44ef1f6de/1200w.png">
-  <img src="https://static.rerun.io/points3d_row_updates/fba056871b1ec3fc6978ab605d9a63e44ef1f6de/full.png" alt="3D view of four cyan points hovering at different heights above the ground grid, at the end of the time timeline">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/points3d_row_updates/95a9c56db693e27da60f125e349e9a6b1468c2f1/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/points3d_row_updates/95a9c56db693e27da60f125e349e9a6b1468c2f1/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/points3d_row_updates/95a9c56db693e27da60f125e349e9a6b1468c2f1/1024w.png">
+  <img src="https://static.rerun.io/points3d_row_updates/95a9c56db693e27da60f125e349e9a6b1468c2f1/full.png" alt="3D view of four cyan points hovering at different heights above the ground grid, at the end of the time timeline">
 </picture>
 
 ### Update a point cloud over time, in a single operation
@@ -89,11 +85,10 @@ snippet: archetypes/points3d_row_updates
 snippet: archetypes/points3d_column_updates
 
 <picture data-inline-viewer="snippets/archetypes/points3d_column_updates">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/points3d_row_updates/fba056871b1ec3fc6978ab605d9a63e44ef1f6de/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/points3d_row_updates/fba056871b1ec3fc6978ab605d9a63e44ef1f6de/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/points3d_row_updates/fba056871b1ec3fc6978ab605d9a63e44ef1f6de/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/points3d_row_updates/fba056871b1ec3fc6978ab605d9a63e44ef1f6de/1200w.png">
-  <img src="https://static.rerun.io/points3d_row_updates/fba056871b1ec3fc6978ab605d9a63e44ef1f6de/full.png" alt="3D view of four cyan points hovering at different heights above the ground grid, at the end of the time timeline">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/points3d_row_updates/95a9c56db693e27da60f125e349e9a6b1468c2f1/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/points3d_row_updates/95a9c56db693e27da60f125e349e9a6b1468c2f1/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/points3d_row_updates/95a9c56db693e27da60f125e349e9a6b1468c2f1/1024w.png">
+  <img src="https://static.rerun.io/points3d_row_updates/95a9c56db693e27da60f125e349e9a6b1468c2f1/full.png" alt="3D view of four cyan points hovering at different heights above the ground grid, at the end of the time timeline">
 </picture>
 
 ### Update specific properties of a point cloud over time
@@ -101,10 +96,9 @@ snippet: archetypes/points3d_column_updates
 snippet: archetypes/points3d_partial_updates
 
 <picture data-inline-viewer="snippets/archetypes/points3d_partial_updates">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/points3d_partial_updates/d8bec9c3388d2bd0fe59dff01ab8cde0bdda135e/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/points3d_partial_updates/d8bec9c3388d2bd0fe59dff01ab8cde0bdda135e/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/points3d_partial_updates/d8bec9c3388d2bd0fe59dff01ab8cde0bdda135e/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/points3d_partial_updates/d8bec9c3388d2bd0fe59dff01ab8cde0bdda135e/1200w.png">
-  <img src="https://static.rerun.io/points3d_partial_updates/d8bec9c3388d2bd0fe59dff01ab8cde0bdda135e/full.png" alt="3D view of a row of ten points above the ground grid, the first six large and green, the last four small and red">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/points3d_partial_updates/b7c1d8abbb1f993b5b8cea549e23a81076640031/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/points3d_partial_updates/b7c1d8abbb1f993b5b8cea549e23a81076640031/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/points3d_partial_updates/b7c1d8abbb1f993b5b8cea549e23a81076640031/1024w.png">
+  <img src="https://static.rerun.io/points3d_partial_updates/b7c1d8abbb1f993b5b8cea549e23a81076640031/full.png" alt="3D view of a row of ten points above the ground grid, the first six large and green, the last four small and red">
 </picture>
 

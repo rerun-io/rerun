@@ -8,7 +8,7 @@ This page lists ways to keep queries on Rerun datasets fast.
 Since Rerun depends on [DataFusion](https://datafusion.apache.org/), some of these approaches are observations from our own usage.
 
 > [!NOTE]
-> The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
+> The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/onboarding.md#run-the-examples-on-rerun-db)).
 
 The [Rerun skill for catalog queries](../agents/skills.md) teaches a coding agent these patterns.
 
@@ -18,6 +18,8 @@ The [Rerun skill for catalog queries](../agents/skills.md) teaches a coding agen
 DataFusion plans the query and asks the provider which filters it can push to the server.
 The provider pushes segment, entity and time filters.
 The server uses the chunk index to return the chunks that can match, and DataFusion runs the rest of the plan on those chunks, on the client.
+
+If Rerun DB reports that your query needs unindexed data, see [how to read data outside the dataset index](../rerun-db/tiered-indexing.md#what-happens-when-you-query-outside-the-index).
 
 The server applies these filters:
 

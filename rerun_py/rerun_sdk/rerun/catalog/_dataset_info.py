@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from enum import StrEnum
 from typing import TYPE_CHECKING, TypeAlias
 
 import numpy as np
 
+from rerun._python_compatibility import StrEnum
 from rerun_bindings import (
     format_bytes,
     format_index_value,

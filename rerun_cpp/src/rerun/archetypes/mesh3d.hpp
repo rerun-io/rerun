@@ -39,7 +39,7 @@ namespace rerun::archetypes {
     /// ## Examples
     ///
     /// ### Simple indexed 3D mesh
-    /// ![image](https://static.rerun.io/mesh3d_indexed/57c70dc992e6dc0bd9c5222ca084f5b6240cea75/full.png)
+    /// ![image](https://static.rerun.io/mesh3d_indexed/3c1e00aeab0089b94fcbc65cf80f60b594deeae3/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>
@@ -72,7 +72,7 @@ namespace rerun::archetypes {
     /// ```
     ///
     /// ### 3D mesh with instancing
-    /// ![image](https://static.rerun.io/mesh3d_leaf_transforms3d/c2d0ee033129da53168f5705625a9b033f3a3d61/full.png)
+    /// ![image](https://static.rerun.io/mesh3d_leaf_transforms3d/593de3816fa163933dedbede4a3b90b5323f9484/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>
@@ -117,7 +117,7 @@ namespace rerun::archetypes {
     /// ```
     ///
     /// ### Image as a 3D quad
-    /// ![image](https://static.rerun.io/mesh3d_image/98ffc9479275c150984959c4cb0a3b2266cf6026/full.png)
+    /// ![image](https://static.rerun.io/mesh3d_image/afe2961ad755db8b5903f8037e461cb6c08948a0/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

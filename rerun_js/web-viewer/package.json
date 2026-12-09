@@ -55,6 +55,7 @@
     "compat.d.ts",
     "compat.d.ts.map",
     "compat.ts",
+    "component-values.md",
     "exact_json.d.ts",
     "exact_json.d.ts.map",
     "exact_json.ts",

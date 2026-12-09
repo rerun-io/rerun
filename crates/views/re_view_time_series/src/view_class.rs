@@ -18,7 +18,7 @@ use re_sdk_types::blueprint::components::{
 use re_sdk_types::components::{Color, Range1D, Visible};
 use re_sdk_types::encodings::TimeRange;
 use re_sdk_types::{ComponentBatch as _, ComponentIdentifier, View as _, ViewClassIdentifier};
-use re_ui::{Help, IconText, MouseButtonText, UiExt as _, icons, list_item};
+use re_ui::{Help, MouseButtonText, ShortcutText, UiExt as _, list_item};
 use re_view::controls::{MOVE_TIME_CURSOR_BUTTON, SELECTION_RECT_ZOOM_BUTTON};
 use re_view::view_property_ui;
 use re_viewer_context::{
@@ -150,45 +150,41 @@ impl ViewClass for TimeSeriesView {
 
         Help::new("Time series view")
             .docs_link("https://rerun.io/docs/reference/types/views/time_series_view")
-            .control("Pan", (icons::LEFT_MOUSE_CLICK, "+", "drag"))
+            .control("Pan", "drag")
             .control(
                 "Horizontal pan",
-                IconText::from_modifiers_and(os, horizontal_scroll_modifier, icons::SCROLL),
+                ShortcutText::modifiers_and(os, horizontal_scroll_modifier, "scroll"),
             )
             .control(
                 "Zoom",
-                IconText::from_modifiers_and(os, zoom_modifier, icons::SCROLL),
+                ShortcutText::modifiers_and(os, zoom_modifier, "scroll"),
             )
             .control(
                 "Zoom X-axis",
-                IconText::from_modifiers_and(
+                ShortcutText::modifiers_and(
                     os,
                     zoom_modifier | horizontal_scroll_modifier,
-                    icons::SCROLL,
+                    "scroll",
                 ),
             )
             .control(
                 "Zoom Y-axis",
-                IconText::from_modifiers_and(
-                    os,
-                    zoom_modifier | vertical_scroll_modifier,
-                    icons::SCROLL,
-                ),
+                ShortcutText::modifiers_and(os, zoom_modifier | vertical_scroll_modifier, "scroll"),
             )
             .control(
                 "Zoom to selection",
-                (MouseButtonText(SELECTION_RECT_ZOOM_BUTTON), "+", "drag"),
+                MouseButtonText::drag(SELECTION_RECT_ZOOM_BUTTON),
             )
-            .control("Move time cursor", MouseButtonText(MOVE_TIME_CURSOR_BUTTON))
-            .control("Reset view", ("double", icons::LEFT_MOUSE_CLICK))
+            .control(
+                "Move time cursor",
+                MouseButtonText::click(MOVE_TIME_CURSOR_BUTTON),
+            )
+            .control("Reset view", "double-click")
             .control_separator()
-            .control("Hide/show series", (icons::LEFT_MOUSE_CLICK, "legend"))
+            .control("Hide/show series", "click legend")
             .control(
                 "Hide/show other series",
-                (
-                    IconText::from_modifiers_and(os, egui::Modifiers::ALT, icons::LEFT_MOUSE_CLICK),
-                    "legend",
-                ),
+                ShortcutText::modifiers_and(os, egui::Modifiers::ALT, "click legend"),
             )
     }
 

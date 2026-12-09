@@ -82,6 +82,6 @@ snippet: howto/clears[manual_clear]
 A `Clear` does not [delete anything](../data-model/conventions.md#clear), and there is no API to delete the data of a single entity from a recording.
 Instead, you can:
 
-- **Close a whole recording** in the Viewer, from the Sources panel, or from code with [`ViewerClient.close`](../visualize/extend.md#drive-a-running-viewer-from-python).
+- **Close a whole recording** in the Viewer, from the Sources panel, or from code with [`Viewer.close`](../visualize/extend.md#drive-a-running-viewer-from-python).
 - **Drop entities from a file** with the Rerun CLI, see [Remove data](../convert/rrd-cli.md#remove-data).
 - **Limit memory use** of the Viewer with `--memory-limit`, see [Limit the viewer's memory usage](../visualize/performance.md#limit-the-viewers-memory-usage).

@@ -67,11 +67,10 @@ class DepthImage(DepthImageExt, Archetype, VisualizableArchetype):
     ```
     <center>
     <picture>
-      <source media="(max-width: 480px)" srcset="https://static.rerun.io/depth_image_3d/924e9d4d6a39d63d4fdece82582855fdaa62d15e/480w.png">
-      <source media="(max-width: 768px)" srcset="https://static.rerun.io/depth_image_3d/924e9d4d6a39d63d4fdece82582855fdaa62d15e/768w.png">
-      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/depth_image_3d/924e9d4d6a39d63d4fdece82582855fdaa62d15e/1024w.png">
-      <source media="(max-width: 1200px)" srcset="https://static.rerun.io/depth_image_3d/924e9d4d6a39d63d4fdece82582855fdaa62d15e/1200w.png">
-      <img src="https://static.rerun.io/depth_image_3d/924e9d4d6a39d63d4fdece82582855fdaa62d15e/full.png" width="640">
+      <source media="(max-width: 480px)" srcset="https://static.rerun.io/depth_image_3d/acda569ebbad6c9e1840c3adb07652d251ba3cd6/480w.png">
+      <source media="(max-width: 768px)" srcset="https://static.rerun.io/depth_image_3d/acda569ebbad6c9e1840c3adb07652d251ba3cd6/768w.png">
+      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/depth_image_3d/acda569ebbad6c9e1840c3adb07652d251ba3cd6/1024w.png">
+      <img src="https://static.rerun.io/depth_image_3d/acda569ebbad6c9e1840c3adb07652d251ba3cd6/full.png" width="640">
     </picture>
     </center>
 

@@ -44,7 +44,7 @@ namespace rerun::archetypes {
     /// ## Example
     ///
     /// ### Regular & instance transforms in tandem
-    /// ![image](https://static.rerun.io/leaf_transform3d/41674f0082d6de489f8a1cd1583f60f6b5820ddf/full.png)
+    /// ![image](https://static.rerun.io/leaf_transform3d/0bd6f47a63b632004aa0bfeab457173a41e6fecb/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

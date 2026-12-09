@@ -488,7 +488,7 @@ def test_curated_curation_matches_live_video_decode(
         if index == "time":
             annotations = SpanTable.create(entry, index="time")
             annotations.append(segment_id="dataloader-video", start=timedelta(seconds=3), end=timedelta(seconds=8))
-            coordinates = annotations.to_curation_arrow(annotations.reader().to_arrow_table(), index="time")
+            coordinates = Curation.from_source(entry, index="time").filter_spans(annotations).to_arrow()
         else:
             coordinates = pa.table(
                 {"segment_id": ["dataloader-video"], "start": [3], "end": [8]},

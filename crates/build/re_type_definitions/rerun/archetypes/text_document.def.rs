@@ -5,7 +5,7 @@
 ///
 /// Supports raw text and markdown.
 ///
-/// \example archetypes/text_document title="Markdown text document" image="https://static.rerun.io/textdocument/babda19558ee32ed8d730495b595aee7a5e2c174/1200w.png" alt="Rerun Viewer with a rendered markdown document view next to a plain text document view, and the raw markdown in the selection panel"
+/// \example archetypes/text_document title="Markdown text document" image="https://static.rerun.io/textdocument/7b2021975379521458ba4c161817c5ded0ac32c4/1024w.png" alt="A rendered markdown document view next to a plain text document view"
 #[rerun::rerun_type]
 #[docs(category = "Text")]
 #[docs(view_types = "TextDocumentView")]

@@ -205,6 +205,15 @@ Constraints:
 * Data access: full dataset (must fit in memory)
 * Operational limits: none -- runs fully offline
 
+### Test chunk optimization on one recording
+
+Before optimizing a collection, choose a recording with a typical duration and mix of sensors.
+Write an optimized copy with `rerun rrd optimize -o optimized.rrd recording.rrd`.
+
+Run `rerun rrd stats` on both files to compare their chunk counts.
+Then time a read your application performs regularly, such as loading the same ten seconds from one camera in each file.
+If the optimized copy is faster for that read, use the same settings for the remaining recordings.
+
 
 ### Video streams
 

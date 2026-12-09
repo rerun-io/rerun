@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from enum import StrEnum
 from threading import Lock
 from typing import TYPE_CHECKING
+
+from rerun._python_compatibility import StrEnum, add_note
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -87,8 +88,9 @@ class WriteOperation:
                 try:
                     self._configure(segment_ids)
                 except Exception as err:
-                    err.add_note(
-                        f"Registration succeeded but configuration failed.\nSegments: {segment_ids!r}\nStorage URL: {storage_url}"
+                    add_note(
+                        err,
+                        f"Registration succeeded but configuration failed.\nSegments: {segment_ids!r}\nStorage URL: {storage_url}",
                     )
                     self._configuration_error = err
                     raise

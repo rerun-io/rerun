@@ -116,9 +116,7 @@ Rerun will interpret this _as-if_ it was logged with the named transform frames 
 
 snippet: concepts/transform_frames[implicit_as_if]
 
-<picture>
-  <img src="https://static.rerun.io/transform_graph_translated/869b741ecce84c6b9af183922d32226a32a500bc/480w.png" alt="Diagram linking entities /robot, /robot/arm and /robot/arm/gripper to implicit tf# frames chained from child to parent">
-</picture>
+<img class="diagram" src="https://static.rerun.io/c9881b889bcef224d3fa377b315f086cd1f67a08_diagram-transform-frames-implicit.svg" alt="Entities /robot, /robot/arm and /robot/arm/gripper, each linked to its implicit tf# frame, with the frames chained from child to parent">
 
 #### Mixing named and implicit transform frames
 
@@ -129,9 +127,7 @@ Example:
 
 snippet: concepts/transform_frames[mixed]
 
-<picture>
-  <img src="https://static.rerun.io/transform_graph_mixed/f01d4a4a5fd39b072dd439e93885e46d9e808825/480w.png" alt="Diagram of /robot linked to implicit frame tf#/robot, with /arm and /gripper both linked to arm_frame, a child of tf#/robot">
-</picture>
+<img class="diagram" src="https://static.rerun.io/033c8d51bf59eb384b09e7603a92b8a0a055905b_diagram-transform-frames-mixed.svg" alt="Entity /robot linked to its implicit frame tf#/robot, and entities /arm and /gripper both linked to the named frame arm_frame, a child of tf#/robot">
 
 ## Other transform types
 
@@ -249,7 +245,7 @@ A [query](query-semantics.md) returns the `Transform3D` and `Pinhole` components
 To get composed poses:
 
 - Query the logged `Transform3D` and `Pinhole` columns with the [dataframe API](../process/get-data-out.md), and compose the transforms yourself.
-- Ask a running Viewer with the experimental `rerun.experimental.ViewerClient.get_transform_graph()`.
+- Ask a running Viewer with `rerun.Viewer.get_transform_graph()`.
   It returns the frames and the latest _direct_ parent-child edges at the Viewer's current time, not composed world poses.
 
 ## Showing and debugging transforms

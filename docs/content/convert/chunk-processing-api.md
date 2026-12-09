@@ -15,10 +15,7 @@ It covers I/O from common robotics file formats, declarative data wrangling prim
 
 The Chunk Processing API is built from three kinds of primitives — readers, stores, and lazy streams — that compose into a pipeline executed by a terminal call:
 
-<div class="d2-diagram">
-  <img class="d2-dark" src="https://static.rerun.io/a262c77d396228d6a4f936d8287bf4ea94c99f62_diagram-chunk-pipeline-dark.svg" alt="Diagram of a chunk pipeline: a reader feeds a store or a LazyChunkStream, shaped by filter, lenses and map, ending in a terminal call">
-  <img class="d2-light" src="https://static.rerun.io/8c905c8bf7e249a92565bc55641978e31684ba87_diagram-chunk-pipeline-light.svg" alt="Diagram of a chunk pipeline: a reader feeds a store or a LazyChunkStream, shaped by filter, lenses and map, ending in a terminal call">
-</div>
+<img class="diagram" src="https://static.rerun.io/4e7ae355cd031ed06e5346ff1beb866f99e7621a_diagram-chunk-pipeline.svg" alt="A chunk pipeline: a reader feeds a store or a LazyChunkStream, shaped by filter, lenses and map, ending in a terminal call">
 
 ### Readers
 
@@ -35,7 +32,7 @@ Internally, such readers typically parse the source file, convert data to chunks
 
 Some readers, called [`IndexedReader`](https://ref.rerun.io/docs/python/stable/chunk#rerun.chunk.IndexedReader), can also provide indexed, random access to chunks via a [`LazyStore`](https://ref.rerun.io/docs/python/stable/chunk#rerun.chunk.LazyStore).
 This is typically implemented on top of an existing chunk index, and is currently available for the following readers:
-- `RrdReader` (relies on the RRD footer index) <!-- TODO(ab) link doc page about that when we have it -->
+- `RrdReader` (relies on the [RRD footer index](../data-model/rrd-format.md#footer))
 - `DatasetEntry.segment_store()` (relies on the chunk index maintained by the Rerun DB server)
 
 Processing chunks through a `LazyStore` is beneficial for pipelines where only a subset of chunks is needed, avoiding the I/O cost of loading unnecessary ones.

@@ -74,11 +74,10 @@ class TensorView(View):
     ```
     <center>
     <picture>
-      <source media="(max-width: 480px)" srcset="https://static.rerun.io/tensor_view/04158807b970c16af7922698389b239b0575c436/480w.png">
-      <source media="(max-width: 768px)" srcset="https://static.rerun.io/tensor_view/04158807b970c16af7922698389b239b0575c436/768w.png">
-      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/tensor_view/04158807b970c16af7922698389b239b0575c436/1024w.png">
-      <source media="(max-width: 1200px)" srcset="https://static.rerun.io/tensor_view/04158807b970c16af7922698389b239b0575c436/1200w.png">
-      <img src="https://static.rerun.io/tensor_view/04158807b970c16af7922698389b239b0575c436/full.png" width="640">
+      <source media="(max-width: 480px)" srcset="https://static.rerun.io/tensor_view/0af3b81ea1b69dcd03ea2c5953ee9a6782c7bff1/480w.png">
+      <source media="(max-width: 768px)" srcset="https://static.rerun.io/tensor_view/0af3b81ea1b69dcd03ea2c5953ee9a6782c7bff1/768w.png">
+      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/tensor_view/0af3b81ea1b69dcd03ea2c5953ee9a6782c7bff1/1024w.png">
+      <img src="https://static.rerun.io/tensor_view/0af3b81ea1b69dcd03ea2c5953ee9a6782c7bff1/full.png" width="640">
     </picture>
     </center>
 

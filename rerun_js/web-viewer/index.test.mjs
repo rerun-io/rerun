@@ -29,6 +29,35 @@ test("constructing a viewer in Node reports the browser requirement", async () =
   });
 });
 
+test("latestAt sends the requested time and preserves exact component values", async () => {
+  const { ViewContext } = await import("./index.js");
+  const viewId = "67e55044-10b1-426f-9247-bb680e5fe0c8";
+  const instructionId = "d7e55044-10b1-426f-9247-bb680e5fe0c8";
+  const view = new ViewContext(viewId, async (request) => {
+    assert.equal(request.viewId, viewId);
+    assert.equal(request.entityPath, "/clock");
+    assert.equal(request.visualizerInstructionId.uuid, instructionId);
+    assert.deepEqual(request.components, ["clock"]);
+    assert.equal(request.timeline.name, "frame");
+    assert.equal(request.time.time, 7n);
+    return {
+      time: { timeline: { name: "frame" }, timeType: 1, time: { time: 7n } },
+      components: [{ component: "clock", json: "[9007199254740993]" }],
+      awaitingData: true,
+    };
+  });
+  const result = await view.latestAt("/clock", ["clock"], {
+    timeline: "frame",
+    sequence: 7,
+    visualizerInstructionId: instructionId,
+  });
+  assert.deepEqual(result.time, { timeline: "frame", timeType: "sequence", time: 7n });
+  assert.equal(result.time["time_type"], result.time.timeType);
+  assert.deepEqual(result.components.clock, [9007199254740993n]);
+  assert.equal(result.components["toString"], undefined);
+  assert.equal(result.awaitingData, true);
+});
+
 test("the bundle has relative imports to check", () => {
   assert.notEqual(relativeImports.length, 0);
 });

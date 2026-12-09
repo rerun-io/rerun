@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 import rerun as rr
-from rerun.experimental import ViewerClient
+from rerun import Viewer
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -61,7 +61,7 @@ def test_save_screenshot(tmp_path: Path) -> None:
     """Log into a spawned headless viewer, then screenshot it to disk."""
     port = _find_free_port()
 
-    with ViewerClient.spawn(headless=True, port=port, hide_welcome_screen=True) as viewer:
+    with Viewer.spawn(headless=True, port=port, hide_welcome_screen=True) as viewer:
         rec = rr.RecordingStream("rerun_example_headless_test")
         rec.connect_grpc(url=viewer.url)
         rec.log("points", rr.Points3D([[0, 0, 0], [1, 1, 1], [2, 0, 1]], colors=[255, 0, 0]))
@@ -77,9 +77,9 @@ def test_save_screenshot(tmp_path: Path) -> None:
 
 
 def test_viewer_dies_on_client_quit() -> None:
-    """Quitting the ViewerClient should kill the viewer it spawned."""
+    """Quitting the Viewer should kill the viewer it spawned."""
     port = _find_free_port()
-    viewer = ViewerClient.spawn(headless=True, port=port, hide_welcome_screen=True)
+    viewer = Viewer.spawn(headless=True, port=port, hide_welcome_screen=True)
 
     _wait_for_port(port, timeout=30.0)
     viewer.quit()
@@ -95,5 +95,5 @@ def test_viewer_dies_on_client_quit() -> None:
 def test_viewer_can_restart_on_same_port() -> None:
     port = _find_free_port()
     for _ in range(4):
-        with ViewerClient.spawn(headless=True, port=port) as viewer:
+        with Viewer.spawn(headless=True, port=port) as viewer:
             assert viewer.get_state().viewer_version is not None

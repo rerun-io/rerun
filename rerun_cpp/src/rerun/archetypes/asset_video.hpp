@@ -30,7 +30,7 @@ namespace rerun::archetypes {
     /// ## Examples
     ///
     /// ### Video with automatically determined frames
-    /// ![image](https://static.rerun.io/video_manual_frames/320a44e1e06b8b3a3161ecbbeae3e04d1ccb9589/full.png)
+    /// ![image](https://static.rerun.io/video_manual_frames/7f4263da9ad15b1f5e0f86890289f3e4ae49a216/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>
@@ -85,7 +85,7 @@ namespace rerun::archetypes {
     /// ```
     ///
     /// ### Demonstrates manual use of video frame references
-    /// ![image](https://static.rerun.io/video_manual_frames/9f41c00f84a98cc3f26875fba7c1d2fa2bad7151/full.png)
+    /// ![image](https://static.rerun.io/video_manual_frames/12dfbb95e9f2e20dd8b70fcd1dbc7c9660db6c78/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

@@ -113,12 +113,7 @@ class RerunMapDataset(torch.utils.data.Dataset[DecodedSample]):
         self._index = index
         self._decode_threads = _resolve_decode_threads(decode_threads, fields)
 
-        _validate_source_schema(
-            source,
-            index,
-            fields,
-            expected_index_type=None if source.curation is None else source.curation.index_type,
-        )
+        _validate_source_schema(source, index, fields)
         self._sample_index = SampleIndex.build(
             source,
             index,

@@ -71,11 +71,10 @@ Configures the background of the plot.
 snippet: views/bar_chart
 
 <picture data-inline-viewer="snippets/views/bar_chart">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/bar_chart_view/74fa45af3c7310b51cd283c37439ed8f8ca9356d/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/bar_chart_view/74fa45af3c7310b51cd283c37439ed8f8ca9356d/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/bar_chart_view/74fa45af3c7310b51cd283c37439ed8f8ca9356d/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/bar_chart_view/74fa45af3c7310b51cd283c37439ed8f8ca9356d/1200w.png">
-  <img src="https://static.rerun.io/bar_chart_view/74fa45af3c7310b51cd283c37439ed8f8ca9356d/full.png" alt="Bar chart view showing purple bars of varying heights for a 1D tensor, with a /tensor entry in the legend">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/bar_chart_view/9fca787ca256b0eaa6224a6ab3753975f9751866/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/bar_chart_view/9fca787ca256b0eaa6224a6ab3753975f9751866/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/bar_chart_view/9fca787ca256b0eaa6224a6ab3753975f9751866/1024w.png">
+  <img src="https://static.rerun.io/bar_chart_view/9fca787ca256b0eaa6224a6ab3753975f9751866/full.png" alt="Bar chart view showing tan bars of varying heights for a 1D tensor on a dark purple background">
 </picture>
 
 

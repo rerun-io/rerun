@@ -26,7 +26,7 @@ namespace rerun::archetypes {
     /// ## Example
     ///
     /// ### Change coordinate frame to different built-in frames
-    /// ![image](https://static.rerun.io/coordinate_frame_builtin_frame/71f941f35cf73c299c6ea7fbc4487a140db8e8f8/full.png)
+    /// ![image](https://static.rerun.io/coordinate_frame_builtin_frame/4365bf84e86e5b4ddc1392eb93b78cff63f12921/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

@@ -26,7 +26,7 @@ namespace rerun::archetypes {
     /// ## Examples
     ///
     /// ### Many strips
-    /// ![image](https://static.rerun.io/line_strip3d_batch/15e8ff18a6c95a3191acb0eae6eb04adea3b4874/full.png)
+    /// ![image](https://static.rerun.io/line_strip3d_batch/e2659fe3ccb1dec537e0ec23ff18ba82a2404e2e/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>
@@ -64,7 +64,7 @@ namespace rerun::archetypes {
     /// ```
     ///
     /// ### Lines with scene & UI radius each
-    /// ![image](https://static.rerun.io/line_strip3d_ui_radius/36b98f47e45747b5a3601511ff39b8d74c61d120/full.png)
+    /// ![image](https://static.rerun.io/line_strip3d_ui_radius/337acb54bd8b78c2c5e96c3bdac3725cfc3239d3/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

@@ -1164,9 +1164,9 @@ class DatasetEntryInternal:
         recording_uris: list[str],
         recording_layers: list[str],
         on_duplicate: str,
-        *,
-        segment_ids: list[str] | None = None,
-        storage_location: str | None = None,
+        segment_ids: list[str] | None,
+        stores: list[StoreEntryInternal | tuple[str, str] | None] | None,
+        storage_location: str | None,
     ) -> RegistrationHandleInternal: ...
     def register_prefix(
         self,
@@ -1632,7 +1632,7 @@ class DatasetPolicyHandleInternal:
 #####################################################################################################################
 
 class ViewerClientInternal:
-    """Internal implementation. Use ViewerClient from rerun.experimental instead."""
+    """Internal implementation. Use rerun.Viewer instead."""
 
     def __init__(self, addr: str) -> None: ...
     def send_table(self, id: str, table: pa.RecordBatch) -> None: ...

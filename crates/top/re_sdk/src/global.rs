@@ -27,7 +27,9 @@ impl std::fmt::Display for RecordingScope {
 
 // ---
 
-/// Required to work-around <https://github.com/rerun-io/rerun/issues/2889>
+/// The thread-local [`RecordingStream`] of one [`StoreKind`].
+///
+/// It is only ever dropped while its thread destroys its thread-locals.
 #[derive(Default)]
 struct ThreadLocalRecording {
     stream: Option<RecordingStream>,
@@ -43,23 +45,15 @@ impl ThreadLocalRecording {
     }
 }
 
-#[cfg(any(target_os = "macos", target_os = "windows"))]
 impl Drop for ThreadLocalRecording {
     fn drop(&mut self) {
         if let Some(stream) = self.stream.take() {
-            // Work-around for https://github.com/rerun-io/rerun/issues/2889
-            // Calling drop on `self.stream` will panic the calling thread.
-            // But we want to make sure we don't loose the data in the stream.
-            // So how?
-            re_log::warn!(
-                "Using thread-local RecordingStream on macOS & Windows can result in data loss because of https://github.com/rerun-io/rerun/issues/3937"
-            );
-
-            // Give the batcher and sink threads a chance to process the data.
-            std::thread::sleep(std::time::Duration::from_millis(500));
-
-            #[expect(clippy::mem_forget)] // Intentionally not calling `drop`
-            std::mem::forget(stream);
+            if cfg!(target_os = "windows") {
+                // The stream is leaked, so give the batcher and sink threads a chance to process
+                // the data first. This covers two flush ticks of the default batcher config.
+                std::thread::sleep(std::time::Duration::from_millis(500));
+            }
+            stream.drop_during_thread_teardown();
         }
     }
 }
@@ -91,7 +85,7 @@ pub fn cleanup_if_forked_child() {
         && global_blueprint.is_forked_child()
     {
         re_log::debug!("Fork detected. Forgetting global blueprint");
-        RecordingStream::forget_global(StoreKind::Recording);
+        RecordingStream::forget_global(StoreKind::Blueprint);
     }
 
     if let Some(thread_recording) = RecordingStream::thread_local(StoreKind::Recording)
@@ -208,6 +202,62 @@ impl RecordingStream {
         Self::forget_any(RecordingScope::ThreadLocal, kind);
     }
 
+    /// Flushes the stream and drops this handle, on a thread that is destroying its thread-locals.
+    ///
+    /// Threads destroy their thread-locals when they exit.
+    /// On macOS, and on Linux with glibc, the main thread does so inside `exit()`, before C++ static
+    /// destructors run.
+    ///
+    /// The flush happens even if other handles keep the stream alive, because those may never be
+    /// dropped, e.g. after `exit()`.
+    ///
+    /// Flushing and dropping use thread-locals (`tracing` formats log messages into one), and
+    /// accessing a destroyed thread-local panics, so this does both on a new thread and waits for it.
+    ///
+    /// On Windows, thread-local destructors run under the loader lock, where waiting for a new
+    /// thread deadlocks, so this leaks the handle instead.
+    /// Data that has not been flushed by then is lost: <https://github.com/rerun-io/rerun/issues/3937>.
+    #[doc(hidden)]
+    pub fn drop_during_thread_teardown(self) {
+        cfg_select! {
+            target_os = "windows" => {
+                // `re_log` would use thread-locals.
+                re_error::try_eprintln!(
+                    "Leaking a RecordingStream during thread shutdown. Data that has not been flushed yet is lost. See https://github.com/rerun-io/rerun/issues/3937"
+                )
+                .ok(); // There is nowhere else to report a broken stderr.
+
+                #[expect(clippy::mem_forget)] // Dropping would use thread-locals.
+                std::mem::forget(self);
+            }
+            _ => {
+                // Dropping the stream on this thread would use thread-locals,
+                // so if spawning fails, `ManuallyDrop` leaks it instead.
+                let stream = std::mem::ManuallyDrop::new(self);
+                let spawn_result = std::thread::Builder::new()
+                    .name("rerun_recording_teardown".to_owned())
+                    .spawn(move || {
+                        let stream = std::mem::ManuallyDrop::into_inner(stream);
+                        if let Err(err) = stream.flush_blocking() {
+                            re_log::error!("Failed to flush RecordingStream during thread shutdown: {err:#}");
+                        }
+                    });
+                match spawn_result {
+                    Ok(handle) => {
+                        handle.join().ok(); // The panic hook has already reported any panic.
+                    }
+                    Err(err) => {
+                        // `re_log` would use thread-locals.
+                        re_error::try_eprintln!(
+                            "Failed to spawn a thread to flush a RecordingStream during thread shutdown. Data that has not been flushed yet is lost: {err}"
+                        )
+                        .ok(); // There is nowhere else to report a broken stderr.
+                    }
+                }
+            }
+        }
+    }
+
     // --- Internal helpers ---
 
     fn get_any(scope: RecordingScope, kind: StoreKind) -> Option<Self> {
@@ -287,8 +337,73 @@ impl RecordingStream {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
+    use parking_lot::Mutex;
+    use re_chunk::{Chunk, ChunkBatcherConfig, EntityPath};
+    use re_log_msg::LogMsg;
+    use re_sdk_types::archetypes::Points3D;
+
     use super::*;
     use crate::RecordingStreamBuilder;
+    use crate::sink::CallbackSink;
+
+    #[test]
+    fn thread_local_recordings_are_flushed_when_their_thread_exits() {
+        // `tracing` formats log messages into a thread-local buffer, which is destroyed together
+        // with the thread-local recordings.
+        re_log::setup_logging();
+
+        let messages = Arc::new(Mutex::new(Vec::<LogMsg>::new()));
+        let new_stream = |builder: RecordingStreamBuilder| {
+            let stream = builder
+                .batcher_config(ChunkBatcherConfig::NEVER)
+                .buffered()
+                .unwrap();
+            let messages = Arc::clone(&messages);
+            stream.set_sink(Box::new(CallbackSink::new(move |msgs| {
+                messages.lock().extend_from_slice(msgs);
+            })));
+            stream
+        };
+        let data = new_stream(RecordingStreamBuilder::new("rerun_example_thread_exit"));
+        let blueprint =
+            new_stream(RecordingStreamBuilder::new("rerun_example_thread_exit").blueprint());
+
+        std::thread::Builder::new()
+            .name("thread_local_recordings".to_owned())
+            .spawn(move || {
+                RecordingStream::set_thread_local(StoreKind::Recording, Some(data));
+                RecordingStream::set_thread_local(StoreKind::Blueprint, Some(blueprint));
+                RecordingStream::get(StoreKind::Recording, None)
+                    .unwrap()
+                    .log("points", &Points3D::new([(1.0, 2.0, 3.0)]))
+                    .unwrap();
+            })
+            .unwrap()
+            .join()
+            .unwrap();
+
+        if cfg!(target_os = "windows") {
+            return; // Leaks thread-local recordings on thread exit.
+        }
+
+        let mut entity_paths = messages
+            .lock()
+            .iter()
+            .filter_map(|msg| match msg {
+                LogMsg::ArrowMsg(_, msg) => {
+                    Some(Chunk::from_arrow_msg(msg).unwrap().entity_path().clone())
+                }
+                LogMsg::BlueprintActivationCommand(_) | LogMsg::SetStoreInfo(_) => None,
+            })
+            .collect::<Vec<_>>();
+        entity_paths.sort();
+        assert_eq!(
+            entity_paths,
+            vec![EntityPath::from("points"), EntityPath::properties()]
+        );
+    }
 
     #[test]
     fn fallbacks() {

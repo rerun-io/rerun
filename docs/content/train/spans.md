@@ -8,7 +8,7 @@ Span tables attach properties to time spans of a dataset's segments.
 This page shows how to create, edit, and query span annotations, and how to use them to curate training data.
 
 > [!NOTE]
-> The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
+> The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/onboarding.md#run-the-examples-on-rerun-db)).
 
 We consider that time spans are a different higher level concept with these properties:
 
@@ -73,6 +73,21 @@ Bulk `append` and `overwrite` generate span IDs; caller-supplied IDs are only ac
 Bulk `upsert` requires nonempty, non-null IDs; uniqueness within the batch is the caller's responsibility.
 Every write rejects segment IDs that are not in the dataset.
 
+## Create spans from a signal
+
+Spans do not have to be entered by hand.
+When a signal already marks the events, a [dataframe query](../process/dataframe-queries.md) can find their boundaries, and `write` stores them in bulk.
+The recordings in this example log the gripper opening on `/gripper` as a fraction, from 0 (closed) to 1 (fully open).
+
+snippet: howto/spans[from_signal]
+
+`lag()` reads the previous row of the same segment, so `changes` keeps only the rows where the gripper closes or opens.
+`lead()` then reads the time of the next change, so each span ends on the row where the gripper opens again.
+A grasp that is under way when a recording starts or ends has only one boundary in the data, so it is left out.
+The query reads only `/gripper`, so every row has a value.
+If yours reads more entities, keep only the rows where the signal `is_not_null()` first.
+The spans go to a second span table here, so the annotations above stay as they are.
+
 ## Query the annotation table
 
 `reader()` returns a DataFusion DataFrame containing span columns and recording properties.
@@ -98,17 +113,18 @@ Each matching grasp is returned once, even if multiple tasks contain it.
 
 ## Select spans for training
 
-Span-level curation filters the annotation table to choose intervals within segments.
-Dataset-level queries choose segments; queries on the annotation table choose intervals within them.
-Combine both selections before saving the training manifest:
+Dataset-level queries choose segments, and `Curation.from_source` freezes their full timeline ranges.
+`filter_spans` then keeps only the time inside the given spans, and `exclude_spans` removes it:
 
 snippet: howto/spans[curation]
 
-`to_curation_arrow` exports segment IDs and typed boundaries, together with dataset and timeline identity.
-`Curation.from_source` resolves their intersection with the view's segment ranges before sampling, without fetching segment data.
-`Curation` removes duplicate intervals and leaves overlapping intervals distinct.
-Without `spans`, `Curation.from_source(view, index="time")` curates the selected segments' full ranges without requiring a span table.
-Pass it through `DataSource(dataset, curation=curation)` to either dataloader; see [Train on selected spans](dataloader.md#train-on-selected-spans).
+Both take a filtered `SpanTable.reader()`, an Arrow table with the same `rerun_segment_id` and `<timeline>:start` / `<timeline>:end` columns, a whole `SpanTable`, or another `Curation`.
+Each call returns a new local curation, so spans from several annotation tables combine as long as they share the curation's timeline.
+Overlapping spans are merged, an excluded span can split an interval in two, and segments with no time left are dropped.
+Only the spans are read; neither segment data nor segment ranges are queried again.
+`from_source` reads the range of every segment in the view, so narrow the view to the spans' segments first: `filter_segments` accepts the same DataFrame.
+`Curation.from_source(view, index="time")` alone curates the selected segments' full ranges without requiring a span table.
+Pass the result through `DataSource(dataset, curation=curation)` to either dataloader; see [Train on selected spans](dataloader.md#train-on-selected-spans).
 Intervals select sample anchors; field windows may extend beyond them. That means depending on the observation history, some observations for given anchors may fall outside of the specified time spans.
 The resolved Arrow rows are the training manifest; the original recording-selection view is not needed to reload it.
 Content filters remain loader configuration, alongside fields, and are not stored in a curation.

@@ -562,10 +562,7 @@ impl App {
                 re_renderer::device_caps::DeviceCapabilityTier::Limited,
             ),
             |render_state| {
-                let egui_renderer = render_state.renderer.read();
-                let render_ctx = egui_renderer
-                    .callback_resources
-                    .get::<re_renderer::RenderContext>();
+                let render_ctx = read_render_context(Some(&render_state.renderer));
 
                 (
                     render_state.adapter.get_info().backend,
@@ -783,6 +780,18 @@ impl std::ops::DerefMut for App {
     fn deref_mut(&mut self) -> &mut AppCore {
         &mut self.core
     }
+}
+
+/// Holds the egui renderer's read lock until the returned context guard is dropped.
+fn read_render_context(
+    renderer: Option<&egui::epaint::mutex::RwLock<egui_wgpu::Renderer>>,
+) -> Option<egui::epaint::mutex::RwLockReadGuard<'_, re_renderer::RenderContext>> {
+    egui::epaint::mutex::RwLockReadGuard::try_map(renderer?.read(), |renderer| {
+        renderer
+            .callback_resources
+            .get::<re_renderer::RenderContext>()
+    })
+    .ok()
 }
 
 impl AppCore {

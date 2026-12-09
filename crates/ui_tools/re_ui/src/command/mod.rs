@@ -52,34 +52,3 @@ pub fn conflicts_with_text_editing(kb_shortcut: &KeyboardShortcut) -> bool {
         || (modifiers.matches_any(egui::Modifiers::COMMAND)
             && matches!(kb_shortcut.logical_key, egui::Key::Z | egui::Key::Y))
 }
-
-/// Like [`egui::Context::format_shortcut`], but spells arrow keys with glyphs our bundled fonts have.
-///
-/// egui's macOS key symbols for the arrow keys (`⏴⏵⏶⏷`) are missing from our bundled fonts,
-/// and egui panics on missing glyphs.
-pub fn format_shortcut(egui_ctx: &egui::Context, shortcut: &KeyboardShortcut) -> String {
-    replace_arrow_symbols(&egui_ctx.format_shortcut(shortcut))
-}
-
-/// Like [`egui::Key::symbol_or_name`], but spells arrow keys with glyphs our bundled fonts have.
-pub fn key_symbol_or_name(key: egui::Key) -> &'static str {
-    match key {
-        egui::Key::ArrowDown => "↓",
-        egui::Key::ArrowLeft => "←",
-        egui::Key::ArrowRight => "→",
-        egui::Key::ArrowUp => "↑",
-        key => key.symbol_or_name(),
-    }
-}
-
-fn replace_arrow_symbols(text: &str) -> String {
-    text.chars()
-        .map(|c| match c {
-            '⏷' => '↓',
-            '⏴' => '←',
-            '⏵' => '→',
-            '⏶' => '↑',
-            c => c,
-        })
-        .collect()
-}

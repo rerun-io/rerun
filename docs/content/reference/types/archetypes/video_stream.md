@@ -44,10 +44,9 @@ Individual frames can be displayed with [`archetypes.VideoFrameReference`](https
 snippet: archetypes/video_stream_synthetic
 
 <picture data-inline-viewer="snippets/archetypes/video_stream_synthetic">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/video_stream_synthetic/4dd34da01980afa5604994fa4cce34d7573b0763/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/video_stream_synthetic/4dd34da01980afa5604994fa4cce34d7573b0763/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/video_stream_synthetic/4dd34da01980afa5604994fa4cce34d7573b0763/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/video_stream_synthetic/4dd34da01980afa5604994fa4cce34d7573b0763/1200w.png">
-  <img src="https://static.rerun.io/video_stream_synthetic/4dd34da01980afa5604994fa4cce34d7573b0763/full.png" alt="Rerun Viewer playing a synthetic video stream of a yellow circle on a blue gradient, with video sample details in the selection panel">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/video_stream_synthetic/3e7611f3fbb561e58c3886e6c27b2d058c747951/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/video_stream_synthetic/3e7611f3fbb561e58c3886e6c27b2d058c747951/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/video_stream_synthetic/3e7611f3fbb561e58c3886e6c27b2d058c747951/1024w.png">
+  <img src="https://static.rerun.io/video_stream_synthetic/3e7611f3fbb561e58c3886e6c27b2d058c747951/full.png" alt="2D view of a synthetic video stream showing a yellow circle on a blue gradient">
 </picture>
 

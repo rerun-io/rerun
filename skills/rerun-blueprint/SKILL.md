@@ -268,11 +268,10 @@ import time
 import rerun as rr
 import rerun.blueprint as rrb
 from rerun.chunk import RrdReader
-from rerun.experimental import ViewerClient
 
 store = RrdReader("segment.rrd").recordings()[0]  # the rrd's application id + recording id
 
-with ViewerClient.spawn(headless=True, port=9879) as viewer:
+with rr.Viewer.spawn(headless=True, port=9879) as viewer:
     rec = rr.RecordingStream(store.application_id, recording_id=store.recording_id)
     rec.connect_grpc(url=viewer.url)
     rec.log_file_from_path("segment.rrd")
@@ -297,8 +296,6 @@ To bake a finished blueprint in instead, pass `default_blueprint=` to `rr.init` 
 - A view back blank? The importer may not have finished (bump the settle) or the
   cursor sits before the data.
   Call `viewer_set_time_cursor` with `play_state: "PLAY_STATE_FOLLOWING"` to follow the latest data.
-- `rerun.experimental.ViewerClient` is unstable.
-  Check `help()` if a constructor argument is rejected.
 
 ## See also
 

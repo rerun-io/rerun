@@ -62,11 +62,10 @@ class ViewCoordinates(ViewCoordinatesExt, Archetype):
     ```
     <center>
     <picture>
-      <source media="(max-width: 480px)" srcset="https://static.rerun.io/viewcoordinates/0833f0dc8616a676b7b2c566f2a6f613363680c5/480w.png">
-      <source media="(max-width: 768px)" srcset="https://static.rerun.io/viewcoordinates/0833f0dc8616a676b7b2c566f2a6f613363680c5/768w.png">
-      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/viewcoordinates/0833f0dc8616a676b7b2c566f2a6f613363680c5/1024w.png">
-      <source media="(max-width: 1200px)" srcset="https://static.rerun.io/viewcoordinates/0833f0dc8616a676b7b2c566f2a6f613363680c5/1200w.png">
-      <img src="https://static.rerun.io/viewcoordinates/0833f0dc8616a676b7b2c566f2a6f613363680c5/full.png" width="640">
+      <source media="(max-width: 480px)" srcset="https://static.rerun.io/viewcoordinates/ff29f5cddbd253ce77dc177297adb6243fd34e3f/480w.png">
+      <source media="(max-width: 768px)" srcset="https://static.rerun.io/viewcoordinates/ff29f5cddbd253ce77dc177297adb6243fd34e3f/768w.png">
+      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/viewcoordinates/ff29f5cddbd253ce77dc177297adb6243fd34e3f/1024w.png">
+      <img src="https://static.rerun.io/viewcoordinates/ff29f5cddbd253ce77dc177297adb6243fd34e3f/full.png" width="640">
     </picture>
     </center>
 

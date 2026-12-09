@@ -20,6 +20,22 @@ use crate::latency_tracker::{LatencyResult, ServerLatencyTrackers};
 
 const NAVIGATION_BUTTON_SIZE: f32 = 24.0;
 
+/// Warnings about the environment the viewer runs in, shown in the top bar.
+///
+/// We show these in the top bar rather than as notifications, because there they are
+/// more visible, and are captured in screenshots in bug reports.
+#[derive(Default)]
+struct TopBarWarnings {
+    /// Rerun was compiled with debug assertions.
+    debug_build: bool,
+
+    /// Summary of the wgpu adapter, if it is a software rasterizer.
+    software_rasterizer: Option<String>,
+
+    /// The viewer runs inside a Docker container.
+    docker: bool,
+}
+
 #[derive(Clone, Copy)]
 enum NavigationButtonsState {
     #[cfg(target_arch = "wasm32")]
@@ -148,8 +164,6 @@ fn top_bar_ui(
     let show_top_bar_diagnostics = app.app_options().show_metrics;
 
     if !app.is_screenshotting() && !app.app_env().is_test() {
-        show_warnings(frame, ui, app.app_env(), show_top_bar_diagnostics); // Fixed width: put first
-
         // Latency is only meaningful for data that could have been logged just now:
         let latency_snapshot = store_context
             .filter(|store_context| {
@@ -164,24 +178,26 @@ fn top_bar_ui(
         let mut show_latency_tab = false;
         let mut show_memory_tab = false;
 
-        if show_top_bar_diagnostics {
-            ui.separator();
+        {
+            // Not a `ui.scope`: an empty scope would still add item spacing.
+            let previous_item_spacing = ui.spacing().item_spacing.x;
+            ui.spacing_mut().item_spacing.x = 12.0;
 
-            ui.scope(|ui| {
-                ui.spacing_mut().item_spacing.x = 12.0;
+            TopBarWarnings::detect(frame).ui(ui); // Fixed width: put first
 
+            if show_top_bar_diagnostics {
                 show_memory_tab |=
-                    fixed_width_diagnostic_ui(ui, "9999.9 GiB", &TextStyle::Monospace, |ui| {
+                    fixed_width_diagnostic_ui(ui, "1023 MiB", &TextStyle::Monospace, |ui| {
                         memory_use_label_ui(
                             ui,
                             gpu_resource_stats,
                             &app.memory.external_memory_users,
                         )
                     });
-                fixed_width_diagnostic_ui(ui, "9999.9 ms", &TextStyle::Monospace, |ui| {
+                fixed_width_diagnostic_ui(ui, "99.9 ms", &TextStyle::Monospace, |ui| {
                     frame_time_label_ui(ui, app);
                 });
-                fixed_width_diagnostic_ui(ui, "9999 FPS", &TextStyle::Monospace, |ui| {
+                fixed_width_diagnostic_ui(ui, "999 FPS", &TextStyle::Monospace, |ui| {
                     fps_ui(ui, app);
                 });
 
@@ -191,11 +207,8 @@ fn top_bar_ui(
                             latency_snapshot_button_ui(ui, &latency_snapshot)
                         });
                 }
-            });
-        } else {
-            // Show latency metrics only if high enough to be "interesting":
-            if let Some(latency_snapshot) = latency_snapshot {
-                // Should we show the e2e latency?
+            } else if let Some(latency_snapshot) = latency_snapshot {
+                // Show latency metrics only if high enough to be "interesting".
 
                 // High enough to be concerning; low enough to be believable (and almost realtime).
                 let is_latency_interesting = latency_snapshot.e2e().is_some_and(|e2e| {
@@ -213,10 +226,11 @@ fn top_bar_ui(
                 });
 
                 if latest_interest.is_some_and(|time| now - time < 1.0) {
-                    ui.separator();
                     show_latency_tab |= latency_snapshot_button_ui(ui, &latency_snapshot);
                 }
             }
+
+            ui.spacing_mut().item_spacing.x = previous_item_spacing;
         }
 
         if show_latency_tab {
@@ -287,8 +301,11 @@ fn fixed_width_diagnostic_ui<R>(
 
     ui.allocate_ui_with_layout(
         egui::vec2(width, ui.available_height()),
-        Layout::right_to_left(Align::Center),
-        contents,
+        Layout::left_to_right(Align::Center),
+        |ui| {
+            ui.set_min_width(width);
+            contents(ui)
+        },
     )
     .inner
 }
@@ -474,88 +491,66 @@ fn navigation_button(
     }
 }
 
-fn show_warnings(
-    frame: &eframe::Frame,
-    ui: &mut egui::Ui,
-    app_env: &crate::AppEnvironment,
-    show_top_bar_diagnostics: bool,
-) {
-    // We could log these as warning instead and relying on the notification panel to show it.
-    // However, there are a few benefits of instead showing it like this:
-    // * it's more visible
-    // * it will be captured in screenshots in bug reports etc
-    // * it let's us customize the message a bit more, with links etc.
+impl TopBarWarnings {
+    fn detect(frame: &eframe::Frame) -> Self {
+        let software_rasterizer = frame
+            .wgpu_render_state()
+            .map(|wgpu| wgpu.adapter.get_info())
+            .filter(|info| info.device_type == wgpu::DeviceType::Cpu)
+            .map(|info| re_renderer::adapter_info_summary(&info));
 
-    // We want to add a separator if there is any warning. This works.
-    let mut has_shown_warning = false;
+        Self {
+            debug_build: cfg!(debug_assertions),
+            software_rasterizer,
+            docker: crate::docker_detection::is_docker(),
+        }
+    }
 
-    fn show_warning(
-        ui: &mut egui::Ui,
-        has_shown_warning: &mut bool,
-        callback: impl FnOnce(&mut egui::Ui),
-    ) {
-        if !*has_shown_warning {
-            #[cfg(target_arch = "wasm32")]
-            ui.separator();
-            *has_shown_warning = true;
+    fn ui(&self, ui: &mut egui::Ui) {
+        let Self {
+            debug_build,
+            software_rasterizer,
+            docker,
+        } = self;
+
+        let warning_text = |ui: &egui::Ui, text: &str| {
+            RichText::new(text)
+                .small()
+                .color(ui.visuals().warn_fg_color)
+        };
+
+        if *debug_build {
+            ui.label(warning_text(ui, "⚠ Debug build"))
+                .on_hover_text("Rerun was compiled with debug assertions enabled.");
         }
 
-        callback(ui);
-    }
-
-    if cfg!(debug_assertions) && show_top_bar_diagnostics {
-        show_warning(ui, &mut has_shown_warning, |ui| {
-            // Warn if in debug build
-            ui.label(
-                egui::RichText::new("⚠ Debug build")
-                    .small()
-                    .color(ui.visuals().warn_fg_color),
+        if let Some(adapter_summary) = software_rasterizer {
+            ui.hyperlink_to(
+                warning_text(ui, "⚠ Software rasterizer"),
+                "https://www.rerun.io/docs/getting-started/install-rerun#graphics-issues",
             )
-            .on_hover_text("Rerun was compiled with debug assertions enabled.");
-        });
-    }
+            .on_hover_ui(|ui| {
+                ui.label("Software rasterizer detected - expect poor performance.");
+                ui.label(
+                    "Rerun requires hardware accelerated graphics (i.e. a GPU) for good performance.",
+                );
+                ui.label("Click for troubleshooting.");
+                ui.add_space(8.0);
+                ui.label(format!("wgpu adapter {adapter_summary}"));
+            });
+        }
 
-    if !app_env.is_test()
-        && let Some(wgpu) = frame.wgpu_render_state()
-        && let info = wgpu.adapter.get_info()
-        && info.device_type == wgpu::DeviceType::Cpu
-    {
-        show_warning(ui, &mut has_shown_warning, |ui| {
-            software_rasterizer_warning_ui(ui, &info);
-        });
-    }
-
-    if crate::docker_detection::is_docker() {
-        show_warning(ui, &mut has_shown_warning, |ui| {
-            let text = egui::RichText::new("⚠ Docker")
-                .small()
-                .color(ui.visuals().warn_fg_color);
-            let url = "https://github.com/rerun-io/rerun/issues/6835";
-            ui.hyperlink_to(text,url).on_hover_ui(|ui| {
+        if *docker {
+            ui.hyperlink_to(
+                warning_text(ui, "⚠ Docker"),
+                "https://github.com/rerun-io/rerun/issues/6835",
+            )
+            .on_hover_ui(|ui| {
                 ui.label("It looks like the Rerun Viewer is running inside a Docker container. This is not officially supported, and may lead to subtle bugs. ");
                 ui.label("Click for more info.");
             });
-        });
+        }
     }
-}
-
-fn software_rasterizer_warning_ui(ui: &mut egui::Ui, info: &wgpu::AdapterInfo) {
-    ui.hyperlink_to(
-        egui::RichText::new("⚠ Software rasterizer")
-            .small()
-            .color(ui.visuals().warn_fg_color),
-        "https://www.rerun.io/docs/getting-started/install-rerun#graphics-issues",
-    )
-    .on_hover_ui(|ui| {
-        ui.label("Software rasterizer detected - expect poor performance.");
-        ui.label("Rerun requires hardware accelerated graphics (i.e. a GPU) for good performance.");
-        ui.label("Click for troubleshooting.");
-        ui.add_space(8.0);
-        ui.label(format!(
-            "wgpu adapter {}",
-            re_renderer::adapter_info_summary(info)
-        ));
-    });
 }
 
 /// Show an orange dot to warn about multi-pass layout in egui.
@@ -1080,4 +1075,28 @@ fn latency_snapshot_button_ui(ui: &mut egui::Ui, latency: &re_entity_db::Latency
     .on_hover_cursor(egui::CursorIcon::PointingHand)
     .on_hover_text("End-to-end latency, from the `log` call in the SDK to ingestion in the viewer.\nClick for a breakdown.")
     .clicked()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::TopBarWarnings;
+
+    #[test]
+    fn top_bar_warnings() {
+        let warnings = TopBarWarnings {
+            debug_build: true,
+            software_rasterizer: Some("llvmpipe".to_owned()),
+            docker: true,
+        };
+
+        let mut harness = egui_kittest::Harness::builder()
+            .with_context_setup(re_ui::apply_style_and_install_loaders)
+            .with_size(egui::vec2(260.0, 24.0))
+            .build_ui(|ui| {
+                ui.horizontal_centered(|ui| warnings.ui(ui));
+            });
+
+        harness.run();
+        harness.snapshot("top_bar_warnings");
+    }
 }

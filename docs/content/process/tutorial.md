@@ -1,296 +1,263 @@
 ---
-title: "Tutorial: analyze a recording"
+title: "Tutorial: query your first dataset"
 order: 100
-description: Explore a recording as a dataframe, export it, and send analysis results back
+description: Count the grasps in every episode of a robot dataset with one dataframe query
 ---
 
 At its core, Rerun is a database. <!-- TODO(RR-6462): update this Rerun description to the new branding -->
-Rerun DB Local is a local catalog that keeps catalog metadata in memory and reads data from RRDs with a footer on demand.
-It can therefore serve datasets larger than RAM, while [Rerun DB](../rerun-db/overview.md), our commercial managed offering for production deployments, provides persistent storage. <!-- TODO(RR-6462): update this Rerun DB description to the new branding -->
 
-In this guide, we explore a query workflow by implementing an "open jaw detector" on top of our [face tracking example](https://github.com/rerun-io/rerun/tree/main/examples/python/face_tracking).
+In this guide, we explore a query workflow by implementing a "grasp counter" on top of recordings of `re`robot, the six-axis robot on the [Rerun homepage](https://rerun.com).
 It has three steps:
 
-1. [Explore a recording with the dataframe view](#explore-a-recording-with-the-dataframe-view)
-2. [Export the dataframe](#export-the-dataframe)
+1. [Explore an episode in the Viewer](#explore-an-episode-in-the-viewer)
+2. [Query the dataset](#query-the-dataset)
 3. [Analyze the data and send back the results](#analyze-the-data-and-send-back-the-results)
 
 > [!NOTE]
-> This guide uses the [Pandas](https://pandas.pydata.org) dataframe package.
-> The same concept applies for alternative dataframe packages such as [Polars](https://pola.rs) or using [Datafusion](https://datafusion.apache.org/python/) directly.
+> The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/onboarding.md#run-the-examples-on-rerun-db)).
 
-> [!NOTE]
-> The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
+If you just want to see the final result, the complete script is [`rerobot_query.py`](https://github.com/rerun-io/rerun/tree/latest/docs/snippets/all/tutorials/rerobot_query.py) in the Rerun source tree.
+That file serves its own copy of the episodes, so it runs without the download and server steps below.
 
-If you just want to see the final result, jump to the [complete script](#complete-script) at the end.
+## Explore an episode in the Viewer
 
-## Explore a recording with the dataframe view
+### Get the episodes
 
-### Create a recording
+Install the SDK with the `catalog` extra, which adds [DataFusion](https://datafusion.apache.org/python/) and [pandas](https://pandas.pydata.org).
 
-The first step is to create a recording in the viewer using the face tracking example. Check the [face tracking installation instruction](https://github.com/rerun-io/rerun/tree/main/examples/python/face_tracking#run-the-code) for more information on how to run this example.
-
-Here is such a recording:
-
-<video width="100%" autoplay loop muted controls>
-    <source src="https://static.rerun.io/getting-started-data-out/data-out-first-look-vp8.webm" type="video/webm" />
-</video>
-
-A person's face is visible and being tracked. Their jaws occasionally open and close. In the middle of the recording, the face is also temporarily hidden and no longer tracked.
-
-### Explore the data
-
-Amongst other things, the [MediaPipe Face Landmark](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) package used by the face tracking example outputs so-called blendshapes signals, which provide information on various aspects of the face expression. These signals are logged under the `/blendshapes` root entity by the face tracking example.
-
-One signal, `jawOpen` (logged under the `/blendshapes/0/jawOpen` entity as a [`Scalar`](../reference/types/components/scalar.md) component), is of particular interest for our purpose. Let's inspect it further using a timeseries view:
-
-<picture>
-  <img src="https://static.rerun.io/data-out-jaw-open-signal/258f5ffe043b8affcc54d5ea1bc864efe7403f2c/full.png" alt="Rerun Viewer with a face tracking video of a man with his mouth open, above a time series plot of the jawOpen signal with four peaks">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/data-out-jaw-open-signal/258f5ffe043b8affcc54d5ea1bc864efe7403f2c/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/data-out-jaw-open-signal/258f5ffe043b8affcc54d5ea1bc864efe7403f2c/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/data-out-jaw-open-signal/258f5ffe043b8affcc54d5ea1bc864efe7403f2c/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/data-out-jaw-open-signal/258f5ffe043b8affcc54d5ea1bc864efe7403f2c/1200w.png">
-</picture>
-
-This signal indeed seems to jump from approximately 0.0 to 0.5 whenever the jaws are open. We also notice a discontinuity in the middle of the recording. This is due to the blendshapes being [`Clear`](../reference/types/archetypes/clear.md)ed when no face is detected.
-
-Let's create a dataframe view to further inspect the data:
-
-<picture>
-  <img src="https://static.rerun.io/data-out-jaw-open-dataframe/bde18eb7b159e3ea1166a61e4a334eaedf2e04f8/full.png" alt="Rerun Viewer with the face tracking video, the jawOpen plot and a dataframe view of jawOpen Scalar values per frame_nr">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/data-out-jaw-open-dataframe/bde18eb7b159e3ea1166a61e4a334eaedf2e04f8/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/data-out-jaw-open-dataframe/bde18eb7b159e3ea1166a61e4a334eaedf2e04f8/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/data-out-jaw-open-dataframe/bde18eb7b159e3ea1166a61e4a334eaedf2e04f8/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/data-out-jaw-open-dataframe/bde18eb7b159e3ea1166a61e4a334eaedf2e04f8/1200w.png">
-</picture>
-
-Here is how this view is configured:
-
--   Its content is set to `/blendshapes/0/jawOpen`. As a result, the table only contains columns pertaining to that entity (along with any timeline(s)). For this entity, a single column exists in the table, corresponding to the entity's single component (a `Scalar`).
--   The `frame_nr` timeline is used as index for the table. This means that the table will contain one row for each distinct value of `frame_nr` for which data is available.
--   The rows can further be filtered by time range. In this case, we keep the default "infinite" boundaries, so no filtering is applied.
--   The dataframe view has other advanced features which we are not using here, including filtering rows based on the existence of data for a given column, or filling empty cells with latest-at data.
-
-Now, let's look at the actual data as represented in the above screenshot. At around frame #140, the jaws are open, and, accordingly, the `jawOpen` signal has values around 0.55. Shortly after, they close again and the signal decreases to below 0.1. Then, the signal becomes empty. This happens in rows corresponding to the period of time when the face cannot be tracked and all the signals are cleared.
-
-### What the exploration tells us
-
-Our exploration of the data in the viewer so far provided us with two important pieces of information useful to implement the jaw open detector.
-
-First, we identified that the `Scalar` value contained in `/blendshapes/0/jawOpen` contains relevant data. In particular, thresholding this signal with a value of 0.15 should provide us with a closed/opened jaw state binary indicator.
-
-Then, we explored the numerical data in a dataframe view.
-The way we configured this view tells us how to query the recording from code to obtain the correct output.
-
-<!-- TODO(#7462): improve the previous paragraph to mention copy-as-code instead -->
-
-Next, we query the recording from code and extract the data as a Pandas dataframe.
-
-## Export the dataframe
-
-We now use the dataframe API of the Rerun SDK to export the same data into a [Pandas](https://pandas.pydata.org) dataframe, to inspect and process it further.
-
-### Load the recording
-
-The dataframe API loads data from an .RRD file.
-The first step is thus to save the recording as RRD, which can be done from the Rerun menu:
-
-<picture style="zoom: 0.5">
-  <img src="https://static.rerun.io/save_recording/ece0f887428b1800a305a3e30faeb57fa3d77cd8/full.png" alt="Rerun menu open in the Viewer with Save recording highlighted, between Open and Save current time selection">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/save_recording/ece0f887428b1800a305a3e30faeb57fa3d77cd8/480w.png">
-</picture>
-
-We can then load the recording in a Python script as follows:
-
-First perform the necessary imports,
-
-snippet: tutorials/data_out[imports]
-
-then launch the server to load the recording
-
-snippet: tutorials/data_out[launch_server]
-
-### Query the data
-
-Once we loaded a recording, we can query it to extract some data. Here is how it is done:
-
-snippet: tutorials/data_out[query_data]
-
-A lot is happening here, let's go step by step:
-
-1. We first create a _view_ into the recording. The view specifies which content we want to use (in this case the `"/blendshapes/0/jawOpen"` entity).
-2. In order to perform queries a view must become a dataframe. We use the `reader()` call to specify this transformation where we specify our index (timeline) of interest.
-3. The object returned by `reader()` is a [`datafusion.Dataframe`](https://datafusion.apache.org/python/autoapi/datafusion/dataframe/index.html#datafusion.dataframe.DataFrame).
-
-[DataFusion](https://datafusion.apache.org/python/) provides a pythonic dataframe interface to your data as well as [SQL](https://datafusion.apache.org/python/user-guide/sql.html) querying.
-
-### Create a Pandas dataframe
-
-Before exploring the data further, let's convert the table to a Pandas dataframe:
-
-snippet: tutorials/data_out[to_pandas]
-
-### Inspect the dataframe
-
-Let's have a first look at this dataframe:
-
-```python
-print(pd_df)
+```sh
+pip install "rerun-sdk[catalog]"
 ```
 
-Here is the result:
+Then download the three episodes into an `episodes` folder.
+
+```sh
+curl -fL --create-dirs --output-dir episodes \
+  -O https://github.com/rerun-io/rerun/raw/latest/tests/assets/rrd/rerobot/episode_1.rrd \
+  -O https://github.com/rerun-io/rerun/raw/latest/tests/assets/rrd/rerobot/episode_2.rrd \
+  -O https://github.com/rerun-io/rerun/raw/latest/tests/assets/rrd/rerobot/episode_3.rrd
+```
+
+Each file is one recording of `re`robot following the cursor, poking and grabbing for 30 to 60 seconds.
+You can also use your own.
+Save a few runs of the [logging tutorial](../log/tutorial.md) to `.rrd` files and put them in the same folder.
+
+### Look at an episode
+
+Serve the folder as a dataset named `rerobot` with [Rerun DB Local](../manage/rerun-db-local.md), and keep it running.
+
+```sh
+rerun server -d rerobot=episodes
+```
+
+In a second terminal, open the server's catalog in the Viewer.
+
+```sh
+rerun rerun+http://127.0.0.1:51234
+```
+
+Select the `rerobot` dataset and click one of its segments.
+A [segment](../manage/catalog-object-model.md#datasets) is one recording in a dataset, so here it is one episode.
+
+<picture>
+  <img src="https://static.rerun.io/process_tutorial_episode/c2933c0f71c5e2a299be4531ff0934daeb0de232/full.png" alt="Rerun Viewer showing one episode with the robot in a 3D view next to plots of the gripper and the joints, and the time cursor on a grasp">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/process_tutorial_episode/c2933c0f71c5e2a299be4531ff0934daeb0de232/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/process_tutorial_episode/c2933c0f71c5e2a299be4531ff0934daeb0de232/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/process_tutorial_episode/c2933c0f71c5e2a299be4531ff0934daeb0de232/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/process_tutorial_episode/c2933c0f71c5e2a299be4531ff0934daeb0de232/1200w.png">
+</picture>
+
+The `/gripper/grip` plot tells us when `re`robot grabs something.
+The signal sits around `0.5` while the arm rests or follows the cursor, rises toward `1.0` when the jaws open wide, and drops to `0` when they close.
+It also dips to about `0.3` for a light poke.
+So the gripper is closed whenever `grip` is below `0.25`, and a grasp starts wherever it goes from open to closed.
+
+## Query the dataset
+
+A query reads many recordings at once into a dataframe, with one row per timestamp in each recording and one column per signal, ready for analysis or training.
+
+### Load the dataset
+
+Create a Python script that connects to the server.
+
+```python
+import rerun as rr
+
+client = rr.catalog.CatalogClient("rerun+http://127.0.0.1:51234")
+```
+
+Open the dataset and print an overview of what it holds.
+
+snippet: tutorials/rerobot_query[info]
+
+```
+DatasetInfo(rerobot: 3 segments, 8.6 MiB)
+  contents: 23 entities, 109 component columns
+  properties: property:RecordingInfo:start_time
+  layers:
+    base: in 3 segments
+  timelines:
+    log_time: timestamp, 2026-12-03 20:48:34.858 257Z … 2026-12-03 20:51:13.349 755Z, in 3 segments
+    robot_time: duration, +0.037 300s … +61.446 900s, in 3 segments
+```
+
+There are three segments, and every one has the `robot_time` timeline that `re`robot logs its data on.
+Each episode starts near zero on that timeline, and the longest runs for a minute.
+
+### Query the gripper and the arm
+
+snippet: tutorials/rerobot_query[query]
+
+```
++------------------+------------+-------------------------------+
+| rerun_segment_id | robot_time | /gripper/grip:Scalars:scalars |
++------------------+------------+-------------------------------+
+| episode_2        | PT0.0373S  | [0.5]                         |
+| episode_2        | PT0.0454S  | [0.5]                         |
+| episode_2        | PT0.0535S  | [0.5]                         |
+| episode_2        | PT0.062S   | [0.5]                         |
+| episode_2        | PT0.0699S  | [0.5]                         |
++------------------+------------+-------------------------------+
+```
+
+`filter_contents()` narrows the dataset to the gripper and the joints of the arm, and `reader()` turns them into a dataframe with one row for each `robot_time` value in each segment.
+`show(5)` prints the first five rows.
+The rows come back in no fixed order, so yours may start with another episode.
+The query covers every segment of the dataset, and the `rerun_segment_id` column says which episode a row comes from.
+
+The result is a [DataFusion dataframe](https://datafusion.apache.org/python/), which is lazy.
+Nothing is fetched until we print or collect it, so we can keep building on `df`.
+Each value of the component column is a list such as `[0.5]`, because [component columns are lists](dataframe-queries.md#why-are-component-columns-lists).
+A component column is named after its entity path, archetype and field, see [Inspecting the schema](get-data-out.md#inspecting-the-schema).
+
+The Viewer can show these rows too.
+Add a [dataframe view](../reference/types/views/dataframe_view.md) to an open episode, and it displays the result of a query on that episode as a table.
+
+## Analyze the data and send back the results
+
+Finally, we find every grasp, link to each one, write the counts back to the dataset, and select episodes by them.
+
+### Find the grasps
+
+A grasp starts on a row where the gripper is closed and was open on the row before.
+
+snippet: tutorials/rerobot_query[find_grasps]
+
+```
++------------------+------------+-----------------------------------------------------------------------------------------------------------------+
+| rerun_segment_id | robot_time | /joints:Scalars:scalars                                                                                         |
++------------------+------------+-----------------------------------------------------------------------------------------------------------------+
+| episode_1        | PT8.0131S  | [0.37689200198041833, -0.6144887334763447, -0.8350584601705631, 0.0, -0.22913362986307617, 0.17757660255287938] |
+| episode_1        | PT10.7475S | [0.3540162369014799, -0.487901276219474, -2.0115769596306485, 0.0, -0.06308357352215044, -0.0372800018440968]   |
+| episode_1        | PT18.6215S | [-0.18943900316071466, -0.7359253287525586, -0.644818098350309, 0.0, -0.2674340492898296, -0.09420004946520541] |
++------------------+------------+-----------------------------------------------------------------------------------------------------------------+
+```
+
+The `closed` column compares the first element of each list with the threshold.
+`lag()` is a window function that reads the previous row's value.
+Partitioning it by `rerun_segment_id` and ordering it by `robot_time` keeps it inside one episode, so the last row of an episode never leaks into the next.
+The filter then keeps only the rows where a grasp starts.
+
+Each grasp row also holds `/joints`, the six joint angles of the arm at that moment.
+`re`robot logs every signal at the same rate, so every row holds all of them.
+For signals at different rates, see [Time-align and resample data](time_alignment.md), and for camera frames, see [Query images and video](query_videos.md).
+
+The same pattern finds any event that is a change in a signal, such as a contact, a mode switch or the start of a sub-episode.
+
+`cache()` runs the query once and keeps the result in memory, because the next two steps both use it.
+Now count the grasps in each episode, and convert that small result to pandas to print it.
+
+snippet: tutorials/rerobot_query[count_grasps]
 
 <!-- NOLINT_START -->
 
 ```
-     frame_nr              frame_time  log_tick                   log_time /blendshapes/0/jawOpen:Scalars:scalars
-0           0 1970-01-01 00:00:00.000        34 2024-10-13 08:26:46.819571         [0.03306490555405617]
-1           1 1970-01-01 00:00:00.040        92 2024-10-13 08:26:46.866358         [0.03812221810221672]
-2           2 1970-01-01 00:00:00.080       150 2024-10-13 08:26:46.899699        [0.027743922546505928]
-3           3 1970-01-01 00:00:00.120       208 2024-10-13 08:26:46.934704        [0.024137917906045914]
-4           4 1970-01-01 00:00:00.160       266 2024-10-13 08:26:46.967762        [0.022867577150464058]
-..        ...                     ...       ...                        ...                           ...
-409       409 1970-01-01 00:00:16.360     21903 2024-10-13 08:27:01.619732         [0.07283800840377808]
-410       410 1970-01-01 00:00:16.400     21961 2024-10-13 08:27:01.656455         [0.07037288695573807]
-411       411 1970-01-01 00:00:16.440     22019 2024-10-13 08:27:01.689784         [0.07556036114692688]
-412       412 1970-01-01 00:00:16.480     22077 2024-10-13 08:27:01.722971         [0.06996039301156998]
-413       413 1970-01-01 00:00:16.520     22135 2024-10-13 08:27:01.757358         [0.07366073131561279]
-[414 rows x 5 columns]
+  rerun_segment_id  grasps
+0        episode_3       9
+1        episode_2       6
+2        episode_1       4
 ```
 
 <!-- NOLINT_END -->
 
-We can make several observations from this output:
+All of the work ran in DataFusion, across every episode at once, and only three rows were converted.
+The script needs no changes for a larger dataset, but it reads every gripper and joints row, so its cost grows with the data.
+[Query performance tuning](query_performance_tuning.md) explains which parts the server filters and which run on the client.
 
--   The first four columns are timeline columns. These are the various timelines the data is logged to in this recording.
--   The last column is named `/blendshapes/0/jawOpen:Scalars:scalars`. This is what we call a _component column_, and it corresponds to the [Scalar](../reference/types/components/scalar.md) component logged to the `/blendshapes/0/jawOpen` entity.
--   Each row in the `/blendshapes/0/jawOpen:Scalars:scalars` column consists of a _list_ of (typically one) scalar.
+### Jump to each grasp
 
-[Component columns are lists](dataframe-queries.md#why-are-component-columns-lists) because Rerun's data model always stores components as arrays.
-This lets you, for example, log an entire point cloud using the [`Points3D`](../reference/types/archetypes/points3d.md) archetype under a single entity and at a single timestamp.
+[`segment_url`](segment_url.md) builds a link that opens an episode in the Viewer at a point in time, so we can make one for every grasp.
 
-Let's explore this further, recalling that, in our recording, no face was detected at around frame #170:
-
-snippet: tutorials/data_out[print_frames]
-
-Here is the result:
+snippet: tutorials/rerobot_query[grasp_links]
 
 ```
-160      [0.0397215373814106]
-161    [0.037685077637434006]
-162      [0.0402931347489357]
-163     [0.04329492896795273]
-164      [0.0394592322409153]
-165    [0.020853394642472267]
-166                        []
-167                        []
-168                        []
-169                        []
-170                        []
-171                        []
-172                        []
-173                        []
-174                        []
-175                        []
-176                        []
-177                        []
-178                        []
-179                        []
-Name: /blendshapes/0/jawOpen:Scalars:scalars, dtype: object
+rerun+http://127.0.0.1:51234/dataset/<DATASET_ID>?segment_id=episode_1#when=robot_time@+8.0131s
+rerun+http://127.0.0.1:51234/dataset/<DATASET_ID>?segment_id=episode_1#when=robot_time@+10.7475s
+rerun+http://127.0.0.1:51234/dataset/<DATASET_ID>?segment_id=episode_1#when=robot_time@+18.6215s
+…
 ```
 
-We note that the data contains empty lists when no face is detected. When the blendshapes entities are [`Clear`](../reference/types/archetypes/clear.md)ed, this happens for the corresponding timestamps and all further timestamps until a new value is logged.
+There is one link for each of the 19 grasps.
+In the Viewer, open the Rerun menu, choose `File`, then `Open from URL…`, and paste one of yours.
+The Viewer opens that episode with the time cursor on the grasp.
 
-While this data representation is in general useful, a flat floating point representation with `NaN` for missing values is typically more convenient for scalar data. This is achieved using the [`explode()`](https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.DataFrame.explode.html) method:
+### Write the result back
 
-snippet: tutorials/data_out[explode_jaw]
+The counts exist only inside this script.
+To keep them with the data, we add them to the dataset as a [layer](../manage/layers.md).
+A layer is a recording with the same recording ID as a segment, registered next to it under a name.
+Ours holds a single property for each episode, the number of grasps.
 
-Here is the result:
+snippet: tutorials/rerobot_query[write_layer]
 
 ```
-160    0.039722
-161    0.037685
-162    0.040293
-163    0.043295
-164    0.039459
-165    0.020853
-166         NaN
-167         NaN
-168         NaN
-169         NaN
-170         NaN
-171         NaN
-172         NaN
-173         NaN
-174         NaN
-175         NaN
-176         NaN
-177         NaN
-178         NaN
-179         NaN
-Name: jawOpen, dtype: float64
++------------------+-------------------+-------------------------+
+| rerun_segment_id | rerun_layer_names | property:episode:grasps |
++------------------+-------------------+-------------------------+
+| episode_1        | [base, grasps]    | [4]                     |
+| episode_2        | [base, grasps]    | [6]                     |
+| episode_3        | [base, grasps]    | [9]                     |
++------------------+-------------------+-------------------------+
 ```
 
-This confirms that the newly created `"jawOpen"` column now contains regular, 64-bit float numbers, and missing values are represented by NaNs.
+Every episode now has a `grasps` layer on top of its `base` layer, and the original files are untouched.
+`send_properties=False` leaves out the [built-in properties](../manage/properties-and-segments.md#can-the-built-in-properties-be-omitted-from-recordings), so the layer does not replace the start time of its episode.
+`REPLACE` overwrites the layer when the script runs again.
+The count is a column of the segment table, so the Viewer shows it next to each segment.
 
-> [!NOTE]
-> Should you want to filter out the NaNs, you may use the [`dropna()`](https://pandas.pydata.org/pandas-docs/stable/reference/api/pandas.DataFrame.dropna.html) method.
+<picture>
+  <img src="https://static.rerun.io/process_tutorial_grasp_counts/b345f08379767066618d21334e87aa2a427729ff/full.png" alt="Rerun Viewer showing the rerobot dataset as a table with a Grasps column next to each episode">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/process_tutorial_grasp_counts/b345f08379767066618d21334e87aa2a427729ff/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/process_tutorial_grasp_counts/b345f08379767066618d21334e87aa2a427729ff/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/process_tutorial_grasp_counts/b345f08379767066618d21334e87aa2a427729ff/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/process_tutorial_grasp_counts/b345f08379767066618d21334e87aa2a427729ff/1200w.png">
+</picture>
 
-## Analyze the data and send back the results
+Rerun DB Local [keeps its catalog in memory](../manage/rerun-db-local.md#the-catalog-is-in-memory), so after a restart the layer files are still on disk but no longer registered.
+Start the server with the same command, then register the `grasps` layer files again with `dataset.register()` to see the grasp counts.
 
-Finally, we analyze the data to extract a "jaw open state" signal and send it back to the viewer.
+### Select episodes by their grasps
 
-### Analyze the data
+With the count stored, a query can select episodes by it, for example to train only on the episodes with the most grasps.
 
-We already identified that thresholding the `jawOpen` signal at 0.15 is all we need to produce a binary "jaw open state" signal.
+snippet: tutorials/rerobot_query[select_episodes]
 
-[Above](#inspect-the-dataframe), we prepared a flat, floating point column with the signal of interest called `"jawOpen"`. Let's add a boolean column to our Pandas dataframe to hold our jaw open state:
+```
+['episode_2', 'episode_3']
+```
 
-snippet: tutorials/data_out[filter_jaw]
+`segment_table()` reads no recording data, so selecting this way stays cheap on a large dataset.
+The selection has the same `reader()` as the dataset, and the [dataloader](../train/dataloader.md) takes it as a source.
 
-### Send the result back to the viewer
+## Next steps
 
-The first step is to initialize the logging SDK targeting the same recording we just analyzed.
-This requires using the exact same application ID and recording ID.
-By using the same identifiers, we're appending new data to an existing recording.
-If the recording is currently open in the viewer and listening for new connections, the new data will appear in the active session in real time.
+- [Query a dataset](get-data-out.md) covers inspecting, selecting and filtering a dataset, along with SQL and conversion to pandas, Polars and DuckDB.
+- The [Rerun and DataFusion skills](../agents/skills.md) teach a coding agent to write queries like these.
+- [How dataframe queries work](dataframe-queries.md) explains how rows are produced, and what happens to static and sparse data.
+- [Time-align and resample data](time_alignment.md) queries rows at the timestamps you choose.
+- [Query images and video](query_videos.md) decodes frames from a query.
+- [Generate segment URLs](segment_url.md) covers the other things a link can select.
+- [Query performance tuning](query_performance_tuning.md) explains what runs on the server, for when a dataset gets large.
 
-snippet: tutorials/data_out[connect_viewer]
-
-<!-- TODO(nick): mention layers? -->
-
-> [!NOTE]
-> When automating data analysis, it is typically preferable to log the results to a distinct RRD file next to the source RRD (using `rr.save()`). In such a situation, it is also valid to use the same app ID and recording ID. This allows opening both the source and result RRDs in the viewer, which will display data from both files under the same recording.
-
-We will send our jaw open state data in two forms:
-
-1. As a standalone [`Scalar`](../reference/types/components/scalar.md) component, to hold the raw data.
-2. As a [`Text`](../reference/types/components/text.md) component on the existing bounding box entity, such that we obtain a textual representation of the state in the visualization.
-
-Here is how to send the data as a scalar:
-
-snippet: tutorials/data_out[send_columns]
-
-We use the [`rr.send_columns()`](../log/send-data.md#send-entire-columns-at-once) API to efficiently send the entire column of data in a single batch.
-
-Next, let's send the same data as `Text` component:
-
-snippet: tutorials/data_out[log_labels]
-
-Here we first log the [`ShowLabels`](../reference/types/components/show_labels.md) component as static to enable the display of the label. Then, we use `rr.send_columns()` again to send an entire batch of text labels. We use [`np.where()`](https://numpy.org/doc/stable/reference/generated/numpy.where.html) to produce a label matching the state for each timestamp.
-
-### Final result
-
-With some adjustments to the viewer blueprint, we obtain the following result:
-
-<video width="100%" autoplay loop muted controls>
-    <source src="https://static.rerun.io/getting-started-data-out/data-out-final-vp8.webm" type="video/webm" />
-</video>
-
-The OPEN/CLOSE label is displayed along the bounding box on the 2D view, and the `/jaw_open_state` signal is visible in both the timeseries and dataframe views.
-
-### Complete script
-
-Here is the complete script used by this guide to load data, analyze it, and send the result back:
-
-snippet: tutorials/data_out
+To annotate time ranges inside an episode, such as sub-episodes, and train from them, see [Curating and training from annotated time spans](../train/spans.md).
+To train a model from a dataset, continue with [Tutorial: train with the dataloader](../train/tutorial.md).

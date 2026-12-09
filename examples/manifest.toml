@@ -19,8 +19,6 @@ examples = [
   "rrd_conversion",
   "teleop_livekit",
   "droid_semantic_search",
-  "annotation_gradio",
-  "rerun_export",
   "abc_dit_dataloader",
   "mujoco_policy_eval",
   "robocap",

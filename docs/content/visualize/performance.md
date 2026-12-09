@@ -205,7 +205,7 @@ If the entity is listed but its data is not visible:
 * **Wrong timeline:** Select the [timeline](../data-model/timelines.md) you logged on, or try `log_time` if it was enabled.
 * **Cursor too early:** Move the cursor to or past the entity's first sample so the Viewer can [show its latest value](../data-model/query-semantics.md#latest-at-queries).
 * **Outside the time range:** Check the [visible time range](customize-views.md#visible-time-ranges) for both the view and the entity in the selection panel.
-* **No view includes the entity:** Check the view's [entity path filter](customize-views.md#entity-path-filter) in the selection panel, or [add the entity to a view](inspect-recordings.md#adding-entities-to-views).
+* **No view includes the entity:** Check the view's [entity path filter](customize-views.md#entity-path-filter) in the selection panel, or [add the entity to a view](inspect-recordings.md#change-the-layout).
 * **Hidden entity:** Use the [eye icon in the blueprint panel](customize-views.md#hide-or-exclude-an-entity) to show it.
 * **Missing labels:** If the shape is visible, check [label visibility](customize-views.md#why-are-my-labels-not-shown).
 

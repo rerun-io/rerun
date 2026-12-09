@@ -27,7 +27,7 @@ namespace rerun::archetypes {
     /// ## Examples
     ///
     /// ### line_strips2d_batch:
-    /// ![image](https://static.rerun.io/line_strip2d_batch/c6f4062bcf510462d298a5dfe9fdbe87c754acee/full.png)
+    /// ![image](https://static.rerun.io/line_strip2d_batch/e3cff3ce60f11333788902c972e6408fb19b685f/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

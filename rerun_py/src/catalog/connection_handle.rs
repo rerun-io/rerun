@@ -7,7 +7,7 @@ use pyo3::{PyResult, Python};
 
 use re_catalog_client::{CatalogClient, DatasetSelection, RegistrationHandle, StageOpt};
 use re_log::external::log::warn;
-use re_log_types::{EntryId, EntryName};
+use re_log_types::{EntryId, EntryName, StoreId};
 use re_protos::cloud::v1alpha1::ext as cloud_ext;
 use re_protos::cloud::v1alpha1::ext::{
     ApplyDatasetPolicyResponse, DataSource, DatasetDetails, DatasetEntry, DatasetPolicy,
@@ -441,7 +441,8 @@ impl PyConnectionHandle {
     /// * If shorter than `recording_uris`, `recording_layers` will be extended by repeating its last value.
     ///   I.e. an empty `recording_layers` will result in `"base"` begin repeated `len(recording_layers)` times.
     ///
-    /// `segment_ids`, when set, must have the same length as `recording_uris`.
+    /// `segment_ids` and `store_ids`, when set, must have the same length as `recording_uris`.
+    /// A `None` in `store_ids` registers the first store of the dataset's kind in that RRD.
     ///
     /// NOTE: The server may pool multiple registrations into a single task. The result always has
     /// the same length as the output, so task ids may be duplicated.
@@ -454,6 +455,7 @@ impl PyConnectionHandle {
         recording_uris: Vec<String>,
         recording_layers: Vec<LayerName>,
         segment_ids: Option<Vec<SegmentId>>,
+        store_ids: Option<Vec<Option<StoreId>>>,
         on_duplicate: IfDuplicateBehavior,
         storage_location: Option<StorageLocationAlias>,
     ) -> PyResult<RegistrationHandle> {
@@ -463,6 +465,15 @@ impl PyConnectionHandle {
             return Err(PyValueError::new_err(format!(
                 "`segment_id` must have the same length as `recording_uri`, got {} and {}",
                 segment_ids.len(),
+                recording_uris.len(),
+            )));
+        }
+        if let Some(store_ids) = &store_ids
+            && store_ids.len() != recording_uris.len()
+        {
+            return Err(PyValueError::new_err(format!(
+                "`store` must have the same length as `recording_uri`, got {} and {}",
+                store_ids.len(),
                 recording_uris.len(),
             )));
         }
@@ -476,6 +487,7 @@ impl PyConnectionHandle {
             Some(ids) => ids.into_iter().map(Some).collect(),
             None => vec![None; recording_uris.len()],
         };
+        let store_ids = store_ids.unwrap_or_else(|| vec![None; recording_uris.len()]);
 
         let data_sources = itertools::izip!(
             &recording_uris,
@@ -484,10 +496,12 @@ impl PyConnectionHandle {
                 std::iter::repeat_with(|| last_layer.clone()),
             ),
             segment_ids,
+            store_ids,
         )
-        .map(|(url, layer, segment_id)| {
+        .map(|(url, layer, segment_id, store_id)| {
             DataSource::new_rrd_layer(layer, url, storage_location.clone()).map(|ds| DataSource {
                 segment_id_override: segment_id,
+                store_id,
                 ..ds
             })
         })

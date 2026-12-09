@@ -17,7 +17,7 @@ use crate::special::special_json_from_batch;
 
 /// Why one component could not be encoded as JSON.
 #[derive(Debug, thiserror::Error)]
-enum ComponentToJsonError {
+pub enum ComponentToJsonError {
     #[error("failed to encode as JSON: {0}")]
     Arrow(#[from] arrow::error::ArrowError),
 
@@ -111,15 +111,26 @@ fn json_from_component_batch(
     batch: ArrayRef,
     components: &ComponentReflectionMap,
 ) -> Result<Value, ComponentToJsonError> {
-    let instances = match special_json_from_batch(descriptor, &batch, components) {
-        Some(special) => special?,
-        None => json_from_arrow(batch)?,
-    };
+    let instances = json_instances_from_component_batch(descriptor, batch, components)?;
 
     Ok(match <[Value; 1]>::try_from(instances) {
         Ok([instance]) => instance,
         Err(instances) => Value::Array(instances),
     })
+}
+
+/// Each instance of a component batch, as JSON.
+///
+/// Uses the same encoding as [`json_from_components`], so a color is a `"#rrggbb"` string.
+pub fn json_instances_from_component_batch(
+    descriptor: &re_sdk_types::ComponentDescriptor,
+    batch: ArrayRef,
+    components: &ComponentReflectionMap,
+) -> Result<Vec<Value>, ComponentToJsonError> {
+    match special_json_from_batch(descriptor, &batch, components) {
+        Some(special) => Ok(special?),
+        None => json_from_arrow(batch),
+    }
 }
 
 /// Each instance of `batch`, encoded by `arrow-json`.

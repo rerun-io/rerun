@@ -15,7 +15,7 @@ This page shows what happens to those rows, and which call to use when your data
 | Chunks from a loaded recording or a processing pipeline | [`send_chunks`](#send-chunks) | Python, Rust |
 
 To import a file of a supported type, use `log_file_from_path` (Python, Rust, C++), see [Importing files](../convert/open-any-file.md#logging-file-contents-from-the-sdk).
-To open a table in a Viewer without logging it, use `ViewerClient.send_table` (Python), see [Browse datasets and tables](../visualize/browse-datasets.md#bring-a-table-into-the-viewer).
+To open a table in a Viewer without logging it, use `Viewer.send_table` (Python), see [Browse datasets and tables](../visualize/browse-datasets.md#bring-a-table-into-the-viewer).
 
 ## Log one row at a time
 
@@ -30,24 +30,12 @@ When you later call `rr.log`, the SDK generates a row ID and a value for the bui
 It also takes the current values of any custom timelines from the time context.
 Any data passed to `rr.log` becomes component batches.
 
-<picture>
-  <img src="https://static.rerun.io/build-row/c617d2b5c233c36ae78f723528c9e0cc3acf1bb0/full.png" alt="A diagram showing how a row gets created in Rerun">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/build-row/c617d2b5c233c36ae78f723528c9e0cc3acf1bb0/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/build-row/c617d2b5c233c36ae78f723528c9e0cc3acf1bb0/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/build-row/c617d2b5c233c36ae78f723528c9e0cc3acf1bb0/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/build-row/c617d2b5c233c36ae78f723528c9e0cc3acf1bb0/1200w.png">
-</picture>
+<img class="diagram" src="https://static.rerun.io/e05acf1fd15a4b7112d0e404fcb756e74a84769e_diagram-build-row.svg" alt="rr.set_time sets the step timeline in the SDK's time context. rr.log then makes a row from a new row ID, the values of the custom and built-in timelines, and the component batches passed to it">
 
 Together these make up a row.
 The row is passed to a batcher, which appends its values to the current chunk for the entity path.
 
-<picture>
-  <img src="https://static.rerun.io/build-chunk/b5a7e1c15a814add0a42c9d77e82f2a44aba585c/full.png" alt="A diagram showing how a chunk gets created in Rerun">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/build-chunk/b5a7e1c15a814add0a42c9d77e82f2a44aba585c/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/build-chunk/b5a7e1c15a814add0a42c9d77e82f2a44aba585c/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/build-chunk/b5a7e1c15a814add0a42c9d77e82f2a44aba585c/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/build-chunk/b5a7e1c15a814add0a42c9d77e82f2a44aba585c/1200w.png">
-</picture>
+<img class="diagram" src="https://static.rerun.io/e1863f3a3ef77dba6172924114c40d692bf8ada6_diagram-build-chunk.svg" alt="The batcher appends each value of a row to the matching column of the current chunk for the row's entity path, and sends the chunk on">
 
 The current chunk is sent to its destination periodically, or as soon as it crosses a size threshold.
 This trades a small amount of latency and memory use for more efficient transfer and ingestion, see [Micro-batching](logging-controls.md#micro-batching) for how to configure the batcher.

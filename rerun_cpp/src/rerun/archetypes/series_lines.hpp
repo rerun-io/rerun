@@ -33,7 +33,7 @@ namespace rerun::archetypes {
     /// ## Example
     ///
     /// ### Line series
-    /// ![image](https://static.rerun.io/series_line_style/d2616d98b1e46bdb85849b8669154fdf058e3453/full.png)
+    /// ![image](https://static.rerun.io/series_line_style/418fb819887fe10289ca7472a0d074aeebbc7b52/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

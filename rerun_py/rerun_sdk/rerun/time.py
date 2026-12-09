@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, overload
 
 import numpy as np
@@ -153,10 +153,10 @@ def to_nanos_since_epoch(
             return int(datetime64.astype("datetime64[ns]").astype("int64"))
 
         if timestamp.tzinfo is None:
-            timestamp = timestamp.replace(tzinfo=UTC)
+            timestamp = timestamp.replace(tzinfo=timezone.utc)
         else:
-            timestamp = timestamp.astimezone(UTC)
-        epoch = datetime(1970, 1, 1, tzinfo=UTC)
+            timestamp = timestamp.astimezone(timezone.utc)
+        epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
 
         # Integer arithmetic keeps the result exact; float seconds round to the nearest ~256 ns at present-day offsets.
         return (timestamp - epoch) // timedelta(microseconds=1) * 1_000

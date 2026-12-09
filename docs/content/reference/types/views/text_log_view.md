@@ -86,11 +86,10 @@ Formatting options for the text log view.
 snippet: views/text_log
 
 <picture data-inline-viewer="snippets/views/text_log">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/text_log/457ab91ec42a481bacae4146c0fc01eee397bb86/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/text_log/457ab91ec42a481bacae4146c0fc01eee397bb86/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/text_log/457ab91ec42a481bacae4146c0fc01eee397bb86/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/text_log/457ab91ec42a481bacae4146c0fc01eee397bb86/1200w.png">
-  <img src="https://static.rerun.io/text_log/457ab91ec42a481bacae4146c0fc01eee397bb86/full.png" alt="Text log view listing INFO and WARN messages with log_tick, log_time, time, entity path, level and body columns">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/text_log/e8dc74f9836ba7eaf37b40074185891095a03f5a/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/text_log/e8dc74f9836ba7eaf37b40074185891095a03f5a/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/text_log/e8dc74f9836ba7eaf37b40074185891095a03f5a/1024w.png">
+  <img src="https://static.rerun.io/text_log/e8dc74f9836ba7eaf37b40074185891095a03f5a/full.png" alt="Text log view listing INFO and WARN messages with time, level, entity path and body columns">
 </picture>
 
 

@@ -8,12 +8,12 @@ use arrow::pyarrow::PyArrowType;
 use parking_lot::Mutex;
 use pyo3::exceptions::{PyOverflowError, PyRuntimeError, PyValueError};
 use pyo3::types::{PyAnyMethods as _, PyTuple};
-use pyo3::{Bound, Py, PyAny, PyRef, PyRefMut, PyResult, Python, pyclass, pymethods};
+use pyo3::{Bound, FromPyObject, Py, PyAny, PyRef, PyRefMut, PyResult, Python, pyclass, pymethods};
 use re_async::AsyncReadAt;
 use re_catalog_client::{BlueprintName, DatasetSelection, Upload, WriteError};
 use re_chunk_store::LazyStore;
 use re_datafusion::{DatasetManifestProvider, SegmentTableProvider};
-use re_log_types::{EntryId, StoreKind};
+use re_log_types::{ApplicationId, EntryId, StoreId, StoreKind};
 use re_protos::cloud::v1alpha1::DatasetQueryScope;
 use re_protos::cloud::v1alpha1::ext::{
     DatasetDetails, DatasetEntry, EntryDetails, ObjectKey, StorageLocationAlias,
@@ -35,6 +35,7 @@ use crate::catalog::policy_handle::PyDatasetPolicyHandleInternal;
 use crate::catalog::unregistration_handle::PyUnregistrationHandleInternal;
 use crate::chunk_stream::error::ChunkPipelineError;
 use crate::chunk_stream::lazy_store::PyLazyStoreInternal;
+use crate::chunk_stream::rrd_reader::PyStoreEntryInternal;
 use crate::chunk_stream::{self, ChunkStream, PyIteratorSource, PyLazyChunkStreamInternal};
 use crate::python_bridge::python_version;
 use crate::trace_context::read_trace_context_from_python;
@@ -105,6 +106,43 @@ impl SchemaCache {
 struct CachedSchema {
     revision: NonZeroU64,
     schema: ArrowSchema,
+}
+
+/// Names the store of an RRD that a registration picks.
+#[derive(FromPyObject)]
+enum PyStoreSelection {
+    /// A store as `RrdReaderInternal.store_entries()` lists it.
+    Entry(PyStoreEntryInternal),
+
+    /// An `(application_id, recording_id)` tuple, naming a store of the kind the dataset holds.
+    Ids {
+        #[pyo3(item(0))]
+        application_id: String,
+
+        #[pyo3(item(1))]
+        recording_id: String,
+    },
+}
+
+impl PyStoreSelection {
+    /// `dataset_store_kind` is the kind of store that the target dataset holds.
+    fn into_store_id(self, dataset_store_kind: StoreKind) -> PyResult<StoreId> {
+        match self {
+            Self::Entry(entry) => Ok(entry.store_id().clone()),
+            Self::Ids {
+                application_id,
+                recording_id,
+            } => {
+                let application_id = ApplicationId::try_new(application_id)
+                    .map_err(|err| PyValueError::new_err(err.to_string()))?;
+                Ok(StoreId::new(
+                    dataset_store_kind,
+                    application_id,
+                    recording_id,
+                ))
+            }
+        }
+    }
 }
 
 impl PyDatasetEntryInternal {
@@ -767,19 +805,22 @@ impl PyDatasetEntryInternal {
     ///     The segment each recording is registered as, instead of its recording id.
     ///     Must be the same length as `recording_uris`.
     ///
+    /// stores: list[StoreEntryInternal | tuple[str, str] | None] | None
+    ///     The store to register out of each RRD, as a store entry or as an
+    ///     `(application_id, recording_id)` tuple. `None` picks the first store of the dataset's
+    ///     kind in that RRD.
+    ///     Must be the same length as `recording_uris`.
+    ///
     /// storage_location: str | None
     ///     The alias of the storage location that holds the data, as configured in the catalog.
     ///     If `None`, the server infers the object store from the URL.
-    #[pyo3(signature = (recording_uris, recording_layers, on_duplicate, *, segment_ids = None, storage_location = None))]
-    #[pyo3(
-        text_signature = "(self, /, recording_uris, recording_layers, on_duplicate, *, segment_ids=None, storage_location=None)"
-    )]
     fn register(
         self_: PyRef<'_, Self>,
         recording_uris: Vec<String>,
         recording_layers: Vec<String>,
         on_duplicate: &str,
         segment_ids: Option<Vec<String>>,
+        stores: Option<Vec<Option<PyStoreSelection>>>,
         storage_location: Option<String>,
     ) -> PyResult<PyRegistrationHandleInternal> {
         let py = self_.py();
@@ -793,12 +834,26 @@ impl PyDatasetEntryInternal {
             .collect::<Result<Vec<_>, _>>()
             .map_err(to_py_err)?;
         let segment_ids = segment_ids.map(|ids| ids.into_iter().map(SegmentId::new).collect());
+        let dataset_store_kind = self_.dataset_handle.dataset_kind.store_kind();
+        let store_ids = stores
+            .map(|stores| {
+                stores
+                    .into_iter()
+                    .map(|store| {
+                        store
+                            .map(|store| store.into_store_id(dataset_store_kind))
+                            .transpose()
+                    })
+                    .collect::<PyResult<Vec<_>>>()
+            })
+            .transpose()?;
         let registration = connection.register_with_dataset(
             py,
             self_.entry_details.id,
             recording_uris,
             recording_layers,
             segment_ids,
+            store_ids,
             on_duplicate,
             parse_storage_location(storage_location)?,
         )?;

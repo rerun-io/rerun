@@ -191,6 +191,7 @@ mod tests {
             r#"{"close": {"store_ids": {"store_ids": []}}}"#,
             r#"{"get_logs": {"after_sequence": 4294967296}}"#,
             r#"{"save_screenshot": {"file_path": "a.png", "view_id": "x"}}"#,
+            r#"{"set_blueprint": {"json": "{}", "mode": "BLUEPRINT_UPDATE_MODE_PARTIAL", "recording": {}}}"#,
         ] {
             assert!(
                 from_json_str::<ViewerControlRequest>(json).is_ok(),

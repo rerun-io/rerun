@@ -9864,6 +9864,7 @@ dependencies = [
  "re_renderer",
  "re_sdk_types",
  "re_sorbet",
+ "re_test_context",
  "re_tracing",
  "re_types_core",
  "re_ui",
@@ -11493,6 +11494,7 @@ dependencies = [
  "re_uri",
  "re_viewer_context",
  "re_workspace_hack",
+ "web-time",
  "wgpu",
 ]
 
@@ -12113,7 +12115,6 @@ name = "re_view_state_timeline"
 version = "0.46.0-alpha.1+dev"
 dependencies = [
  "egui",
- "nohash-hasher",
  "re_chunk_store",
  "re_component_ui",
  "re_log_types",
@@ -13945,10 +13946,11 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.151"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c841b55ecdae098c80dcae9cf767f6f8a0c2cdb3416bbef72181df4d0fe73f14"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
+ "foldhash 0.2.0",
  "indexmap 2.14.0",
  "itoa",
  "memchr",
@@ -15008,9 +15010,9 @@ dependencies = [
 
 [[package]]
 name = "thread_local"
-version = "1.1.9"
+version = "1.1.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f60246a4944f24f6e018aa17cdeffb7818b76356965d03b07d6a9886e8962185"
+checksum = "1ad99c4c6d32803332c548b1af0540b357b3f5fc0be8f6c6bfe8b2e6ae784070"
 dependencies = [
  "cfg-if",
 ]

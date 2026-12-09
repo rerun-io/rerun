@@ -202,7 +202,7 @@ If the tree has a `frame_prefix`, prepend it to both frame IDs.
 
 ### Streaming the model as chunks
 
-`MjcfTree.stream()` returns the chunks of the model as an experimental `rerun.chunk.LazyChunkStream`, for use with the [Chunk Processing API](chunk-processing-api.md).
+`MjcfTree.stream()` returns the chunks of the model as a `rerun.chunk.LazyChunkStream`, for use with the [Chunk Processing API](chunk-processing-api.md).
 Pass `include_joint_transforms=False` to leave out the static joint transforms.
 
 ## References

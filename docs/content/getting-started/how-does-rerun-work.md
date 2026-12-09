@@ -36,43 +36,32 @@ Both viewers can be extended: the Native Viewer through its [Rust API](../visual
 
 ### Rerun DB
 
-The Rerun DB server provides storage and indexing for data.
-Rerun DB provides managed persistent storage, while Rerun DB Local indexes RRD files on disk and keeps catalog metadata in memory.
-It organizes data into:
+Rerun DB groups recordings into datasets so you can query data from multiple recording sessions at once.
 
 - **Datasets**: Named collections of related recordings
 - **Segments**: Individual `.rrd` files registered to a dataset
 
-The Rerun DB server is available as:
-- Rerun DB Local for local development (`rerun server`)
-- **[Rerun DB](../rerun-db/overview.md)**, our commercial managed offering for production deployments <!-- TODO(RR-6462): update this Rerun DB description to the new branding -->
+The Rerun SDK includes [Rerun DB Local](../manage/rerun-db-local.md), which reads RRDs from disk and keeps its catalog in memory. <!-- TODO(RR-6462): update this Rerun SDK and Rerun DB Local description to the new branding -->
+Rerun DB maintains a persistent index of schemas and chunks across your recordings. <!-- TODO(RR-6462): update this Rerun DB description to the new branding -->
+The RRD files stay in your object store.
 
 ### Catalog SDK
 
-The Catalog SDK (`rerun.catalog`) is a Python library for querying and manipulating the data stored on a Rerun DB server. Combined with Rerun DB, it allows building complex data transformation pipelines.
+With the Python Catalog SDK (`rerun.catalog`), you can register recordings, query datasets, and write results to catalog tables.
 
 ## How they connect
 
-<div class="d2-diagram">
-  <img class="d2-dark" src="https://static.rerun.io/04078ca3101b2737cbc5415446d27f99c9b04703_diagram-overview-dark.svg" alt="Diagram of how Rerun connects: the Logging SDK streams to the Viewer or saves .rrd files, which load into the Viewer or a Rerun DB server">
-  <img class="d2-light" src="https://static.rerun.io/1fde559fb6220d5d3b21b7b597f05b027491c5fa_diagram-overview-light.svg" alt="Diagram of how Rerun connects: the Logging SDK streams to the Viewer or saves .rrd files, which load into the Viewer or a Rerun DB server">
-</div>
+<img class="diagram" src="https://static.rerun.io/3f18d44b8aad8472f67a678484cad9629a5a6942_diagram-overview.svg" alt="How Rerun connects: the Logging SDK streams to the Viewer or saves .rrd files, which load into the Viewer or register to a Rerun DB server that the Viewer and the Catalog SDK read over redap">
 
 ## Log and ingest
 Use the [logging API](../log/tutorial.md) to log multimodal data from your code, or [the chunk processing API](../convert/chunk-processing-api.md) to convert your existing data to the [.rrd](../data-model/rrd-format.md) file format to later visualize or query.
-<div class="d2-diagram">
-  <img class="d2-dark" src="https://static.rerun.io/d1e6392a75f1a24b19d3f8776e573466141d25e6_diagram-log-and-ingest-dark.svg" alt="Diagram of two paths into an .rrd file: a data generator writing directly, and existing data (MCAP, LeRobot, etc.) going through a converter">
-  <img class="d2-light" src="https://static.rerun.io/ca2f2ff0e4db51d400c92f64b46cf794025ce1d4_diagram-log-and-ingest-light.svg" alt="Diagram of two paths into an .rrd file: a data generator writing directly, and existing data (MCAP, LeRobot, etc.) going through a converter">
-</div>
+<img class="diagram" src="https://static.rerun.io/7d2ee806e8b2b6031591782c8a06544cffab327d_diagram-log-and-ingest.svg" alt="Two paths into an .rrd file: a data generator writing directly, and existing data (MCAP, LeRobot, etc.) going through a converter">
 
 ### Stream to Viewer
 
 The simplest workflow: stream data directly from your code to the Viewer for live visualization.
 
-<div class="d2-diagram">
-  <img class="d2-dark" src="https://static.rerun.io/815f169557689c1bb1fe1f0d8540e837306b5837_diagram-stream-to-viewer-dark.svg" alt="Diagram of the Logging SDK streaming data directly to the Viewer">
-  <img class="d2-light" src="https://static.rerun.io/204e1e7ca7c57f45a8c0005fd3f7e6b07eb37b42_diagram-stream-to-viewer-light.svg" alt="Diagram of the Logging SDK streaming data directly to the Viewer">
-</div>
+<img class="diagram" src="https://static.rerun.io/7b009c109e993d56b33075a2cfdbbd258ffc6f1b_diagram-stream-to-viewer.svg" alt="The Logging SDK streaming data directly to the Viewer">
 
 Minimal example:
 
@@ -84,10 +73,7 @@ Best for: development, debugging, real-time monitoring.
 
 Log data to `.rrd` files, then open them in the Viewer whenever needed. Files can be loaded from disk or URLs.
 
-<div class="d2-diagram">
-  <img class="d2-dark" src="https://static.rerun.io/4192aaa12b55eb91c7de5bed266c49dedc66c4fb_diagram-save-and-load-dark.svg" alt="Diagram of the Logging SDK saving data to an .rrd file, which is then loaded into the Viewer">
-  <img class="d2-light" src="https://static.rerun.io/52d6755e40c8a3327cf3c390a5395b1242f2cff9_diagram-save-and-load-light.svg" alt="Diagram of the Logging SDK saving data to an .rrd file, which is then loaded into the Viewer">
-</div>
+<img class="diagram" src="https://static.rerun.io/2415307b66ffa9d7cb9e769cb982639d0b1efe3c_diagram-save-and-load.svg" alt="The Logging SDK saving data to an .rrd file, which is then loaded into the Viewer">
 
 Minimal example:
 
@@ -105,10 +91,7 @@ Best for: sharing recordings, offline analysis, archiving.
 Rerun provides an open source pre-built [viewer](../visualize/organization.md) that is [adjustable](../visualize/inspect-recordings.md#panels) and [extensible](../integrations/extend.md).
 You can log directly to the viewer, [open](../convert/open-any-file.md) a range of file formats to get data into the viewer, or even connect the viewer to a Rerun [catalog](../manage/catalog-object-model.md).
 
-<div class="d2-diagram">
-  <img class="d2-dark" src="https://static.rerun.io/271a2a55bab0db15312b80f68f4b5900442b1d0e_diagram-viewer-sources-dark.svg" alt="Diagram of data sources feeding the Rerun Viewer: a data generator, .rrd files, automated importers for other formats, and the Rerun Catalog">
-  <img class="d2-light" src="https://static.rerun.io/7c5d7aa3bb87ed15c53872be27fb3b7a736ae279_diagram-viewer-sources-light.svg" alt="Diagram of data sources feeding the Rerun Viewer: a data generator, .rrd files, automated importers for other formats, and the Rerun Catalog">
-</div>
+<img class="diagram" src="https://static.rerun.io/f1d6c2d6d3246fe64df3c3926d258efdd63a226b_diagram-viewer-sources.svg" alt="Data sources feeding the Rerun Viewer: a data generator, .rrd files, automated importers for other formats, and the Rerun Catalog">
 
 ## Query and transform
 Ask questions across all your recordings at once, down to individual sensor readings:
@@ -120,20 +103,16 @@ Ask questions across all your recordings at once, down to individual sensor read
 
 Results can link straight to the moment in the viewer.
 
-You can use the open source [catalog](../manage/catalog-object-model.md) server for running local [laptop scale examples](../process/tutorial.md).
-We also offer **[Rerun DB](../rerun-db/overview.md)** for teams that need collaborative dataset management, version control, and cloud storage ([reach out](https://5li7zhj98k8.typeform.com/to/a5XDpBkZ?typeform-source=docs) to learn more). <!-- TODO(RR-6462): update this Rerun DB description to the new branding -->
-The two are API compatible, so to run our examples on **Rerun DB** you connect to your deployment instead of launching a server, and register recordings from object storage instead of local paths (see [Run the examples on Rerun DB](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
+Start with [Rerun DB Local](../manage/rerun-db-local.md) to run the [query tutorial](../process/tutorial.md).
+When your team needs to query a shared dataset, the same examples [run on Rerun DB](../rerun-db/onboarding.md#run-the-examples-on-rerun-db) using recordings in your bucket. <!-- TODO(RR-6462): update this Rerun DB description to the new branding -->
 
 ### Prepare catalog
 Before querying or viewing recordings on a Rerun DB server, register them.
 The Viewer can also open an `.rrd` in its built-in catalog without a separate server.
 We group recordings as [datasets](../manage/catalog-object-model.md#datasets).
-Since Rerun indexes existing data in place, registration needs paths to RRDs to index: in object store for **Rerun DB** or on disk for **Rerun DB Local**.
+Register the RRDs by their file URLs on Rerun DB Local or by their object URLs on Rerun DB.
 
-<div class="d2-diagram">
-  <img class="d2-dark" src="https://static.rerun.io/4be085d114fedbc5a3581751786cd9e3b0d457c2_diagram-prepare-catalog-dark.svg" alt="Diagram of preparing a catalog: create_dataset sends a dataset name, the Rerun Catalog returns a handle, handle.register sends .rrd paths">
-  <img class="d2-light" src="https://static.rerun.io/57ce8623fed1c98d2673b9875c7074cef1f15034_diagram-prepare-catalog-light.svg" alt="Diagram of preparing a catalog: create_dataset sends a dataset name, the Rerun Catalog returns a handle, handle.register sends .rrd paths">
-</div>
+<img class="diagram" src="https://static.rerun.io/564556237e524416bea13b82d7f54e39033ee955_diagram-prepare-catalog.svg" alt="Preparing a catalog: create_dataset sends a dataset name, the Rerun Catalog returns a handle, handle.register sends .rrd paths">
 
 Minimal example of creating a dataset and registering files:
 
@@ -146,10 +125,7 @@ At this point a viewer can connect to the prepared catalog or we show the basic 
 We specify what dataset we want to query, get access to a lazy loaded [dataframe](../process/dataframe-queries.md), specify our query, and retrieve the results.
 Queries can be specified with SQL or dataframe APIs allowing the flexibility to investigate anything about your data.
 
-<div class="d2-diagram">
-  <img class="d2-dark" src="https://static.rerun.io/962b9d84bdb3a538d1bb679a6f8485a4a76a3ea5_diagram-query-catalog-dark.svg" alt="Diagram of querying the Rerun Catalog: a dataset handle returns a DataFrame, and a select and where query on it returns the query result">
-  <img class="d2-light" src="https://static.rerun.io/bb93e7dc4a3c42db7a1d3cfa4499f9f0c4bb7825_diagram-query-catalog-light.svg" alt="Diagram of querying the Rerun Catalog: a dataset handle returns a DataFrame, and a select and where query on it returns the query result">
-</div>
+<img class="diagram" src="https://static.rerun.io/dfcfc946b714db7dacbcac1100a293deea7f4105_diagram-query-catalog.svg" alt="Querying the Rerun Catalog: a dataset handle returns a DataFrame, and a select and where query on it returns the query result">
 
 Use the Catalog SDK to query data from a Rerun DB server, process it, and write results back. Visualization is available at any time.
 
@@ -162,10 +138,7 @@ Best for: data pipelines, batch processing, ML training data preparation.
 ## Train
 Use the catalog as a data source for [training](../train/tutorial.md): a dataloader runs a query against the catalog and yields training batches.
 
-<div class="d2-diagram">
-  <img class="d2-dark" src="https://static.rerun.io/e90cccf334dc9d99259df203e0dd4cb07eb9201b_diagram-dataloader-dark.svg" alt="Diagram of a query feeding a dataloader that reads from the Rerun Catalog, which returns training batches">
-  <img class="d2-light" src="https://static.rerun.io/bfd3c5988bee457ca039f62f6b23945a66d7c9ec_diagram-dataloader-light.svg" alt="Diagram of a query feeding a dataloader that reads from the Rerun Catalog, which returns training batches">
-</div>
+<img class="diagram" src="https://static.rerun.io/f7f5edbe6a174be6f2d643c53cea211f29649017_diagram-dataloader.svg" alt="A query feeding a dataloader that reads from the Rerun Catalog, which returns training batches">
 
 ## What ships where?
 

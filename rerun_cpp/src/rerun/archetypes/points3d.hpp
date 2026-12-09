@@ -30,7 +30,7 @@ namespace rerun::archetypes {
     /// ## Examples
     ///
     /// ### Simple 3D points
-    /// ![image](https://static.rerun.io/point3d_simple/32fb3e9b65bea8bd7ffff95ad839f2f8a157a933/full.png)
+    /// ![image](https://static.rerun.io/point3d_simple/7c4bc338b6210dcaf46b54881d1153d63598f703/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>
@@ -47,7 +47,7 @@ namespace rerun::archetypes {
     /// ```
     ///
     /// ### Update a point cloud over time
-    /// ![image](https://static.rerun.io/points3d_row_updates/fba056871b1ec3fc6978ab605d9a63e44ef1f6de/full.png)
+    /// ![image](https://static.rerun.io/points3d_row_updates/95a9c56db693e27da60f125e349e9a6b1468c2f1/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>
@@ -89,7 +89,7 @@ namespace rerun::archetypes {
     /// ```
     ///
     /// ### Update a point cloud over time, in a single operation
-    /// ![image](https://static.rerun.io/points3d_row_updates/fba056871b1ec3fc6978ab605d9a63e44ef1f6de/full.png)
+    /// ![image](https://static.rerun.io/points3d_row_updates/95a9c56db693e27da60f125e349e9a6b1468c2f1/full.png)
     ///
     /// ```cpp
     /// #include <array>
@@ -135,7 +135,7 @@ namespace rerun::archetypes {
     /// ```
     ///
     /// ### Update specific properties of a point cloud over time
-    /// ![image](https://static.rerun.io/points3d_partial_updates/d8bec9c3388d2bd0fe59dff01ab8cde0bdda135e/full.png)
+    /// ![image](https://static.rerun.io/points3d_partial_updates/b7c1d8abbb1f993b5b8cea549e23a81076640031/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

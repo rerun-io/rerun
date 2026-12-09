@@ -61,11 +61,12 @@ See [Catalog tables](catalog-tables.md) for how to create, read, and update them
 Dataset entries model a collection of Rerun data organized in episodes such as recorded runs of a given robotic task.
 These episodes within datasets are called _segments_, which are identified by a segment ID.
 
-Segments are added to datasets by the process of _registering_ a [recording](../data-model/recordings.md) (typically stored in some object store such as S3) to the dataset using the Catalog SDK.
+To add segments to a dataset, [register the recordings](register-recordings.md) using the Catalog SDK.
 By default, the recording ID of the `.rrd` file is used as its segment ID.
 To register it under another segment ID, pass `segment_id` to `register()`: see [How can I register a recording under another segment ID?](layers.md#how-can-i-register-a-recording-under-another-segment-id).
 Keep one recording per registered `.rrd` file.
-Only the first recording of a file is registered, as a single segment named after it.
+By default, only the first recording of a file is registered, as a single segment named after it.
+To register another recording of a file, pass `store` to `register()`: see [How can I register a file that holds several recordings?](layers.md#how-can-i-register-a-file-that-holds-several-recordings).
 
 Recordings registered to a given segment are organized by layers, identified by a layer name.
 By default, the `"base"` layer name is used.
@@ -73,10 +74,7 @@ Registering two `.rrd` files under the same segment ID to the same dataset, and 
 Pass `on_duplicate=OnDuplicateSegmentLayer.REPLACE` to `register()` to overwrite the existing layer, or `SKIP` to leave it in place.
 Additive registration can be achieved by using different layer names for different `.rrd`s registered under the same segment ID.
 
-<div class="d2-diagram">
-  <img class="d2-dark" src="https://static.rerun.io/87994b13acba8b61778eca16b947454f6d4380d9_diagram-catalog-object-model-dark.svg" alt="Diagram of a catalog dataset with segment_a and segment_b, whose base and extra layers each point to an .rrd file in an object store">
-  <img class="d2-light" src="https://static.rerun.io/139785ff1666d48a7caf4ad48a7b4226a6f37011_diagram-catalog-object-model-light.svg" alt="Diagram of a catalog dataset with segment_a and segment_b, whose base and extra layers each point to an .rrd file in an object store">
-</div>
+<img class="diagram" src="https://static.rerun.io/2dd28f2d77208125fcec239ae8207bd49972d628_diagram-catalog-object-model.svg" alt="A catalog dataset with segment_a and segment_b, whose base and extra layers each point to an .rrd file in an object store">
 
 Layers are immutable and can only be overwritten by registering a new `.rrd` file. In other words, datasets support the following mutation operations:
 - _create segment_: by registering a `.rrd` under a "new" segment ID
@@ -87,6 +85,7 @@ Layers are immutable and can only be overwritten by registering a new `.rrd` fil
 
 Use `DatasetEntry.segment()` to get a handle to a segment, inspect its current layers, or get its Viewer URL.
 Call `delete_layer()` to unregister one layer from that segment, then wait for the returned handle to track completion.
+After unregistration completes, you can register a replacement RRD under the same segment ID and layer name.
 Unregistering removes catalog references but does not delete the underlying source objects.
 
 snippet: concepts/query-and-transform/catalog_object_model[segment_layers]
@@ -113,10 +112,7 @@ Use `dataset.layer(name).schema()` to fetch the union of one layer's schemas acr
 
 snippet: concepts/query-and-transform/catalog_object_model[schema]
 
-<div class="d2-diagram">
-  <img class="d2-dark" src="https://static.rerun.io/a2425d9909b1766edff1b2940d66331f8f54d512_diagram-schema-stack-dark.svg" alt="Diagram of my_dataset schema stacked on segment_a schema (base and extra layer schemas) and segment_b schema (base schema)">
-  <img class="d2-light" src="https://static.rerun.io/df137081af950d481ad5b27ae900910d286a2ca3_diagram-schema-stack-light.svg" alt="Diagram of my_dataset schema stacked on segment_a schema (base and extra layer schemas) and segment_b schema (base schema)">
-</div>
+<img class="diagram" src="https://static.rerun.io/bc1a17a0fcf2b80955c08e35b7561641540d0ca3_diagram-schema-stack.svg" alt="my_dataset schema stacked on segment_a schema (base and extra layer schemas) and segment_b schema (base schema)">
 
 Datasets maintain a minimal level of schema self-consistency.
 Registering a `.rrd` whose schema is incompatible with the current dataset schema will result in an error.
@@ -128,7 +124,7 @@ Such an occurrence is rare, and practically impossible when using standard Rerun
 
 You can add blueprints to a dataset by registering `.rbl` blueprint files, typically stored in object storage.
 A dedicated API exists for this in the Catalog SDK: [`DatasetEntry.register_blueprint()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.register_blueprint).
-You can also set one as the default, which is then loaded with each segment of the dataset.
+You can also [share a default blueprint](../visualize/inspect-recordings.md#share-a-default-recording-layout) that applies to every segment in the dataset.
 
 The registered blueprints show up in the Viewer in a [dropdown in the top bar](../visualize/inspect-recordings.md#select-a-recording-blueprint-for-a-dataset).
 

@@ -47,6 +47,6 @@ def test_storage_location_discovery(
     for region in ("eu-west-1", "us-west-2"):
         store = by_alias.pop(f"ci-fixtures-{region}")
         assert store.region == region
-        assert store.prefix == "test-resources"
+        assert store.prefix is None
         assert store.read_only
     assert not by_alias, f"unexpected storage locations: {sorted(by_alias)}"

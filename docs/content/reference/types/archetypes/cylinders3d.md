@@ -47,10 +47,9 @@ Orienting and placing cylinders forms a separate transform that is applied prior
 snippet: archetypes/cylinders3d_batch
 
 <picture data-inline-viewer="snippets/archetypes/cylinders3d_batch">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/cylinders3d_batch/ef642dede2bef23704eaff0f22aa48284d482b23/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/cylinders3d_batch/ef642dede2bef23704eaff0f22aa48284d482b23/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/cylinders3d_batch/ef642dede2bef23704eaff0f22aa48284d482b23/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/cylinders3d_batch/ef642dede2bef23704eaff0f22aa48284d482b23/1200w.png">
-  <img src="https://static.rerun.io/cylinders3d_batch/ef642dede2bef23704eaff0f22aa48284d482b23/full.png" alt="3D view with five wireframe cylinders from red to blue, growing longer and tilting further from left to right">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/cylinders3d_batch/d74a29090ed6fe06e9f763392eec9b2512c78b2f/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/cylinders3d_batch/d74a29090ed6fe06e9f763392eec9b2512c78b2f/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/cylinders3d_batch/d74a29090ed6fe06e9f763392eec9b2512c78b2f/1024w.png">
+  <img src="https://static.rerun.io/cylinders3d_batch/d74a29090ed6fe06e9f763392eec9b2512c78b2f/full.png" alt="3D view with five cylinders from red to blue, growing longer and tilting further from left to right">
 </picture>
 

@@ -199,8 +199,8 @@ jobs:
       - name: Check docs order
         run: pixi run uv run --frozen python ./scripts/ci/check_doc_order.py
 
-  check-no-d2-code-blocks:
-    name: Check for D2 code blocks
+  check-docs-diagrams:
+    name: Check docs diagrams
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -211,11 +211,11 @@ jobs:
         with:
           pixi-version: v0.82.1
 
-      - name: Check for D2 code blocks
+      - name: Check docs diagrams
         # Use uv run --frozen python instead of uvpy.
         # It's nice to get valid checks here even if the uv lockfile is out-of-date
         # uv-lock-check will independently validate the lockfile status.
-        run: pixi run uv run --frozen python ./scripts/ci/check_d2_diagrams.py
+        run: pixi run uv run --frozen python ./scripts/docs_diagrams --check
 
   check-example-manifest-coverage:
     name: Check example manifest coverage

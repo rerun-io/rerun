@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Literal
 from unittest.mock import Mock, patch
 
@@ -223,7 +223,7 @@ def test_table_blueprint_logs_filters(tmp_path: Path) -> None:
 # `column_filters_round_trip_through_sql` snapshot of `re_dataframe_ui`.
 _COLUMN = 'Some "column"'
 _C = '"Some ""column"""'
-_TIMESTAMP = datetime(1973, 3, 3, 9, 46, 40, tzinfo=UTC)
+_TIMESTAMP = datetime(1973, 3, 3, 9, 46, 40, tzinfo=timezone.utc)
 _FILTER_SQL = [
     (rrb.table.col(_COLUMN).is_true(), f"{_C} = true"),
     (rrb.table.col(_COLUMN).is_false(), f"{_C} = false"),

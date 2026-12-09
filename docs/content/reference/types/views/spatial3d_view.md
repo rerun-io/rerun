@@ -328,11 +328,10 @@ If a timeline is specified more than once, the first entry will be used.
 snippet: views/spatial3d
 
 <picture data-inline-viewer="snippets/views/spatial3d">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/spatial3d/4816694fc4176cc284ff30d9c8f06c936a625ac9/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/spatial3d/4816694fc4176cc284ff30d9c8f06c936a625ac9/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/spatial3d/4816694fc4176cc284ff30d9c8f06c936a625ac9/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/spatial3d/4816694fc4176cc284ff30d9c8f06c936a625ac9/1200w.png">
-  <img src="https://static.rerun.io/spatial3d/4816694fc4176cc284ff30d9c8f06c936a625ac9/full.png" alt="3D view of randomly colored spheres of varying sizes inside a black wireframe box on a light blue background">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/spatial3d/698a503a8739bb32d467b755dde33b2902a34e33/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/spatial3d/698a503a8739bb32d467b755dde33b2902a34e33/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/spatial3d/698a503a8739bb32d467b755dde33b2902a34e33/1024w.png">
+  <img src="https://static.rerun.io/spatial3d/698a503a8739bb32d467b755dde33b2902a34e33/full.png" alt="3D view of randomly colored spheres of varying sizes inside a wireframe box on a light blue background">
 </picture>
 
 

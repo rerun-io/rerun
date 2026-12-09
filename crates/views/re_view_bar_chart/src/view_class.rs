@@ -7,7 +7,7 @@ use re_sdk_types::blueprint::components::{Corner2D, Enabled};
 use re_sdk_types::components::{Color, Visible};
 use re_sdk_types::encodings::TensorBuffer;
 use re_sdk_types::{View as _, ViewClassIdentifier};
-use re_ui::{Help, IconText, MouseButtonText, icons};
+use re_ui::{Help, MouseButtonText, ShortcutText};
 use re_view::controls::SELECTION_RECT_ZOOM_BUTTON;
 use re_viewer_context::{
     IdentifiedViewSystem as _, IndicatedEntities, PerVisualizerType, RecommendedVisualizers,
@@ -47,36 +47,32 @@ impl ViewClass for BarChartView {
 
         Help::new("Bar chart view")
             .docs_link("https://rerun.io/docs/reference/types/views/bar_chart_view")
-            .control("Pan", (icons::LEFT_MOUSE_CLICK, "+", "drag"))
+            .control("Pan", "drag")
             .control(
                 "Horizontal pan",
-                IconText::from_modifiers_and(os, horizontal_scroll_modifier, icons::SCROLL),
+                ShortcutText::modifiers_and(os, horizontal_scroll_modifier, "scroll"),
             )
             .control(
                 "Zoom",
-                IconText::from_modifiers_and(os, zoom_modifier, icons::SCROLL),
+                ShortcutText::modifiers_and(os, zoom_modifier, "scroll"),
             )
             .control(
                 "Zoom X-axis",
-                IconText::from_modifiers_and(
+                ShortcutText::modifiers_and(
                     os,
                     zoom_modifier | horizontal_scroll_modifier,
-                    icons::SCROLL,
+                    "scroll",
                 ),
             )
             .control(
                 "Zoom Y-axis",
-                IconText::from_modifiers_and(
-                    os,
-                    zoom_modifier | vertical_scroll_modifier,
-                    icons::SCROLL,
-                ),
+                ShortcutText::modifiers_and(os, zoom_modifier | vertical_scroll_modifier, "scroll"),
             )
             .control(
                 "Zoom to selection",
-                (MouseButtonText(SELECTION_RECT_ZOOM_BUTTON), "+", "drag"),
+                MouseButtonText::drag(SELECTION_RECT_ZOOM_BUTTON),
             )
-            .control("Reset view", ("double", icons::LEFT_MOUSE_CLICK))
+            .control("Reset view", "double-click")
     }
 
     fn on_register(

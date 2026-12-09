@@ -19,6 +19,9 @@ class RrdReader:
     Use `recordings()` or `blueprints()` to discover what stores exist in the file,
     then `stream()` or `store()` to access a specific one. When no store is
     specified, the first recording store is used.
+
+    A truncated file, e.g. from a writer that crashed, has no footer: it warns
+    when opened, and reads up to its last complete message.
     """
 
     _internal: RrdReaderInternal
@@ -58,7 +61,7 @@ class RrdReader:
         Open a specific store as a [`LazyStore`][rerun.chunk.LazyStore].
 
         Reads the manifest immediately; chunk data is loaded on demand.
-        Legacy RRDs without a footer/manifest are not supported here — use
+        RRDs without a footer/manifest, e.g. truncated ones, are not supported here — use
         `RrdReader(...).stream().collect()` for those.
 
         Parameters

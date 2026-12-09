@@ -7,15 +7,12 @@ description: Query images and video streams from a Rerun DB server and decode th
 This page shows how to query [images](#images) and [video streams](#video-streams) from a Rerun DB server and decode them into frames.
 To decode frames for training, use the [dataloader](../train/dataloader.md), which decodes images and compressed video on the fly.
 
-> [!NOTE]
-> The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
-
 The dependencies in these examples require `rerun-sdk[all]`, and `av` for video decoding.
 
 ## Images
 
-Simplified setup to launch the local server for demonstration.
-In practice you'll connect to your Rerun DB server, such as Rerun DB.
+The examples open a sample dataset in Rerun DB Local.
+To query images or video from your own dataset, [connect to your Rerun DB deployment](../rerun-db/onboarding.md#run-the-examples-on-rerun-db) and open the dataset by name.
 
 snippet: howto/query_images[setup]
 

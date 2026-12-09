@@ -324,15 +324,6 @@ pub const SUN: Icon = icon_from_path!("../data/icons/sun.svg");
 pub const MOON: Icon = icon_from_path!("../data/icons/moon.svg");
 pub const SUN_MOON: Icon = icon_from_path!("../data/icons/sun_moon.svg");
 
-// Shortcuts:
-pub const LEFT_MOUSE_CLICK: Icon = icon_from_path!("../data/icons/lmc.svg");
-pub const RIGHT_MOUSE_CLICK: Icon = icon_from_path!("../data/icons/rmc.svg");
-pub const SCROLL: Icon = icon_from_path!("../data/icons/scroll.svg");
-pub const SHIFT: Icon = icon_from_path!("../data/icons/shift.svg");
-pub const CONTROL: Icon = icon_from_path!("../data/icons/control.svg");
-pub const COMMAND: Icon = icon_from_path!("../data/icons/command.svg");
-pub const OPTION: Icon = icon_from_path!("../data/icons/option.svg");
-
 // Action buttons:
 pub const COPY: Icon = icon_from_path!("../data/icons/copy.svg");
 pub const DOWNLOAD: Icon = icon_from_path!("../data/icons/download.svg");

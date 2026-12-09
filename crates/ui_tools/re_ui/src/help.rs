@@ -89,9 +89,9 @@ impl Help {
 
     /// Add a single control row to the last controls section.
     ///
-    /// Split any + or / into an extra `IconTextItem`, like this:
+    /// Build the shortcut text with [`crate::ShortcutText`] and [`crate::MouseButtonText`], so it is spelled like everywhere else:
     /// ```rust
-    /// re_ui::Help::new("Example").control("Pan", ("click", "+", "drag"));
+    /// re_ui::Help::new("Example").control("Pan", "drag");
     /// ```
     #[inline]
     pub fn control(mut self, label: impl Into<String>, items: impl IntoAtoms<'static>) -> Self {
@@ -178,9 +178,10 @@ fn section_ui(ui: &mut Ui, section: HelpSection, horizontal_spacing: f32) {
                         ui.strong(RichText::new(&row.text).size(11.0));
                     },
                     |ui| {
-                        let color = ui.visuals().widgets.inactive.text_color();
+                        // Styled like the shortcut text in menus.
+                        let color = ui.visuals().weak_text_color();
                         ui.set_height(tokens.small_icon_size.y);
-                        ui.style_mut().override_text_style = Some(TextStyle::Monospace);
+                        ui.style_mut().override_text_style = Some(TextStyle::Body);
                         ui.visuals_mut().override_text_color = Some(color);
                         row.items.map_images(|i| i.tint(color));
                         WidgetAtom::new(row.items).gap(2.0).show(ui);

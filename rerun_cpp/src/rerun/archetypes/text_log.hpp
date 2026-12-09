@@ -23,7 +23,7 @@ namespace rerun::archetypes {
     /// ## Example
     ///
     /// ### text_log_integration:
-    /// ![image](https://static.rerun.io/text_log_integration/9737d0c986325802a9885499d6fcc773b1736488/full.png)
+    /// ![image](https://static.rerun.io/text_log_integration/2aaee31b9f4f7047abe0eb59d387de1f9775c224/full.png)
     ///
     /// ```cpp
     /// #include <loguru.hpp>

@@ -4,7 +4,7 @@ import base64
 import json
 import os
 import subprocess
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from typing import Any
 from unittest.mock import Mock, call
 from uuid import UUID
@@ -13,7 +13,9 @@ import datafusion
 import numpy as np
 import pyarrow as pa
 import pytest
+from rerun import Viewer, _viewer
 from rerun._arrow import to_record_batch
+from rerun._viewer import _selection_from_json, _viewer_state_from_json
 from rerun.experimental import (
     OpenResult,
     SelectedComponent,
@@ -22,18 +24,33 @@ from rerun.experimental import (
     SelectedRecording,
     SelectedView,
     Selection,
-    ViewerClient,
-    _viewer_client,
 )
-from rerun.experimental._viewer_client import _selection_from_json, _viewer_state_from_json
 
 import rerun_bindings  # noqa: TID251
+
+
+@pytest.mark.filterwarnings("error")
+def test_viewer_client_is_deprecated_alias() -> None:
+    import rerun as rr
+
+    with pytest.warns(DeprecationWarning, match=r"rerun\.experimental\.ViewerClient.*Use `rerun\.Viewer`"):
+        from rerun.experimental import ViewerClient
+
+    assert ViewerClient is rr.Viewer
+
+
+def test_viewer_client_wildcard_import() -> None:
+    namespace: dict[str, Any] = {}
+    with pytest.warns(DeprecationWarning, match=r"rerun\.experimental\.ViewerClient"):
+        exec("from rerun.experimental import *", namespace)  # noqa: S102
+
+    assert namespace["ViewerClient"] is Viewer
 
 
 def _controlling_viewer(
     monkeypatch: pytest.MonkeyPatch,
     responses: dict[str, Any],
-) -> tuple[ViewerClient, list[Any]]:
+) -> tuple[Viewer, list[Any]]:
     """A viewer whose `viewer_control` answers each operation with `responses[operation]`."""
     requests: list[Any] = []
 
@@ -48,14 +65,30 @@ def _controlling_viewer(
             return json.dumps({operation: responses.get(operation, {})})
 
     monkeypatch.setattr(rerun_bindings, "ViewerClientInternal", ControllingViewerClientInternal)
-    return ViewerClient.connect(), requests
+    return Viewer.connect(), requests
+
+
+def test_spawn_passes_extra_args(monkeypatch: pytest.MonkeyPatch) -> None:
+    spawn = Mock(return_value=None)
+    monkeypatch.setattr(rerun_bindings, "spawn", spawn)
+    monkeypatch.setattr(rerun_bindings, "ViewerClientInternal", Mock())
+    monkeypatch.delenv("_RERUN_TEST_FORCE_SAVE", raising=False)
+
+    Viewer.spawn(extra_args=("--flag", "value"))
+
+    assert spawn.call_args.kwargs["extra_args"] == ["--flag", "value"]
+
+
+def test_spawn_refuses_a_lone_string_as_extra_args() -> None:
+    with pytest.raises(TypeError, match="sequence of arguments"):
+        Viewer.spawn(extra_args="--flag")
 
 
 def test_quit_without_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
     viewer, _requests = _controlling_viewer(monkeypatch, {})
     viewer._pid = 123
     terminate, wait = Mock(), Mock()
-    monkeypatch.setattr(_viewer_client, "_wait_for_processes", wait)
+    monkeypatch.setattr(_viewer, "_wait_for_processes", wait)
     if os.name == "posix":
         monkeypatch.setattr(os, "killpg", terminate)
     else:
@@ -73,9 +106,9 @@ def test_quit_reports_failed_teardown(monkeypatch: pytest.MonkeyPatch) -> None:
     launcher = Mock(pid=123)
     launcher.children.return_value = []
     viewer._pid = launcher.pid
-    monkeypatch.setattr(_viewer_client.psutil, "Process", Mock(return_value=launcher))
+    monkeypatch.setattr(_viewer.psutil, "Process", Mock(return_value=launcher))
     wait = Mock(return_value=[launcher])
-    monkeypatch.setattr(_viewer_client, "_wait_for_processes", wait)
+    monkeypatch.setattr(_viewer, "_wait_for_processes", wait)
     if os.name == "posix":
         monkeypatch.setattr(os, "killpg", Mock())
     else:
@@ -99,12 +132,12 @@ def test_quit_rejects_invalid_timeout(monkeypatch: pytest.MonkeyPatch, timeout: 
 @pytest.mark.parametrize("gone", [False, True])
 def test_wait_for_processes_excludes_terminated_descendants(gone: bool) -> None:
     process = Mock()
-    process.wait.side_effect = _viewer_client.psutil.TimeoutExpired(0)
+    process.wait.side_effect = _viewer.psutil.TimeoutExpired(0)
     if gone:
-        process.status.side_effect = _viewer_client.psutil.NoSuchProcess(123)
+        process.status.side_effect = _viewer.psutil.NoSuchProcess(123)
     else:
-        process.status.return_value = _viewer_client.psutil.STATUS_ZOMBIE
-    assert _viewer_client._wait_for_processes([process], timeout=0) == []
+        process.status.return_value = _viewer.psutil.STATUS_ZOMBIE
+    assert _viewer._wait_for_processes([process], timeout=0) == []
 
 
 def test_to_record_batch_single_record_batch() -> None:
@@ -132,7 +165,7 @@ def test_to_record_batch_datafusion_dataframe() -> None:
     assert result.column("col").to_pylist() == [1, 2, 3]
 
 
-# TODO(andreas): Add a setter/getter round-trip test once ViewerClient has a direct time-cursor getter.
+# TODO(andreas): Add a setter/getter round-trip test once Viewer has a direct time-cursor getter.
 def test_set_time_uses_active_timeline_when_omitted(monkeypatch: pytest.MonkeyPatch) -> None:
     viewer, requests = _controlling_viewer(monkeypatch, {})
     viewer.set_time(sequence=42)
@@ -143,7 +176,7 @@ def test_set_time_uses_active_timeline_when_omitted(monkeypatch: pytest.MonkeyPa
 def test_set_time_converts_temporal_values(monkeypatch: pytest.MonkeyPatch) -> None:
     viewer, requests = _controlling_viewer(monkeypatch, {})
     viewer.set_time("elapsed", duration=1.5, play_state="playing")
-    viewer.set_time("capture_time", timestamp=datetime(1970, 1, 1, tzinfo=UTC))
+    viewer.set_time("capture_time", timestamp=datetime(1970, 1, 1, tzinfo=timezone.utc))
     viewer.set_time("elapsed", duration=np.timedelta64(2, "s"))
 
     assert requests == [
@@ -211,6 +244,18 @@ def test_get_blueprint_picks_its_target(monkeypatch: pytest.MonkeyPatch) -> None
 
     with pytest.raises(ValueError, match="expects"):
         viewer.set_blueprint({})
+
+
+def test_set_blueprint_sends_its_mode(monkeypatch: pytest.MonkeyPatch) -> None:
+    viewer, requests = _controlling_viewer(monkeypatch, {})
+
+    viewer.set_blueprint({}, "recording")
+    viewer.set_blueprint({"/entity": {}}, "table", mode="partial")
+
+    assert requests == [
+        {"set_blueprint": {"json": "{}", "mode": "BLUEPRINT_UPDATE_MODE_FULL", "recording": {}}},
+        {"set_blueprint": {"json": '{"/entity": {}}', "mode": "BLUEPRINT_UPDATE_MODE_PARTIAL", "table": {}}},
+    ]
 
 
 def test_close_picks_its_target(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -305,7 +350,7 @@ def test_viewer_control_rejects_a_mismatched_response(monkeypatch: pytest.Monkey
     monkeypatch.setattr(rerun_bindings, "ViewerClientInternal", MismatchedViewerClientInternal)
 
     with pytest.raises(RuntimeError, match="Expected a list_commands response"):
-        ViewerClient.connect().list_commands()
+        Viewer.connect().list_commands()
 
 
 def test_viewer_state_reads_an_absent_wrapper_as_none() -> None:

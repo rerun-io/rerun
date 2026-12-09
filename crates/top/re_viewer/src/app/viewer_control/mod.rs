@@ -52,6 +52,7 @@ mod commands;
 mod selection;
 mod settings;
 mod transform_graph;
+mod view_query;
 mod view_types;
 
 /// How many entities `get_recording_schema` describes when the request does not say.
@@ -479,6 +480,12 @@ impl AppCore {
                     &self.registries.reflection.read(),
                 )
                 .into()));
+            }
+            Kind::QueryViewLatestAt(request) => {
+                on_done.call(
+                    self.query_view_latest_at(store_hub, egui_ctx, request)
+                        .map(ViewerControlResponse::from),
+                );
             }
             Kind::HighlightRect(request) => {
                 let result = self.apply_highlight_rect(request, egui_ctx);

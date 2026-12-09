@@ -9,15 +9,7 @@ It also covers entity path filters, visible time ranges, and text labels.
 
 ## How a view draws your data
 
-<!-- schematics source: https://excalidraw.com/#json=AZT206K0Tsph5vuZpJHFA,Tc13rWiMnD2ISMWHH7t2QA -->
-
-<picture>
-  <img src="https://static.rerun.io/customize-view-diagram/65d8c5a579c74606d147dfa693a09da9fa734411/full.png" alt="Diagram of a view blueprint: entities and component mappings (fed by overrides and defaults) go into visualizers that render the view">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/customize-view-diagram/65d8c5a579c74606d147dfa693a09da9fa734411/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/customize-view-diagram/65d8c5a579c74606d147dfa693a09da9fa734411/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/customize-view-diagram/65d8c5a579c74606d147dfa693a09da9fa734411/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/customize-view-diagram/65d8c5a579c74606d147dfa693a09da9fa734411/1200w.png">
-</picture>
+<img class="diagram" src="https://static.rerun.io/290343137d3eb5ce2343583b417fa7bcdcc85ad9_diagram-customize-view.svg" alt="A view blueprint: the view's entities, and component mappings fed by overrides and defaults, go into visualizers that draw the view from the recording">
 
 In the Rerun Viewer, visualizations happen within _views_, which are defined by their [_blueprint_](inspect-recordings.md#recording-layout-and-blueprints).
 

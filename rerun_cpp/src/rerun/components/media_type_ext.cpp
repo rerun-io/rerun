@@ -1,5 +1,4 @@
 #include <algorithm>
-#include <optional>
 #include <string>
 #include "media_type.hpp"
 
@@ -7,10 +6,11 @@
 // #define EDIT_EXTENSION
 
 // It's undefined behavior to pre-declare std types, see http://www.gotw.ca/gotw/034.htm
-// We want to use `std::filesystem::path`, so we have it include it in the header.
+// `guess_from_path` uses `std::filesystem::path` and `std::optional`, so the header must include them.
 // <CODEGEN_COPY_TO_HEADER>
 
 #include <filesystem>
+#include <optional>
 
 // </CODEGEN_COPY_TO_HEADER>
 

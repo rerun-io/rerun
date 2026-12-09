@@ -93,11 +93,10 @@ Configuration for the background map of the map view.
 snippet: views/map
 
 <picture data-inline-viewer="snippets/views/map">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/map_view/9d0a5ba3a6e8d4693ba98e1b3cfcc15d166fd41d/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/map_view/9d0a5ba3a6e8d4693ba98e1b3cfcc15d166fd41d/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/map_view/9d0a5ba3a6e8d4693ba98e1b3cfcc15d166fd41d/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/map_view/9d0a5ba3a6e8d4693ba98e1b3cfcc15d166fd41d/1200w.png">
-  <img src="https://static.rerun.io/map_view/9d0a5ba3a6e8d4693ba98e1b3cfcc15d166fd41d/full.png" alt="Map view with two large purple points plotted over an OpenStreetMap street map">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/map_view/a6c5373d3ebf822c44533797789ed69290d6326b/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/map_view/a6c5373d3ebf822c44533797789ed69290d6326b/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/map_view/a6c5373d3ebf822c44533797789ed69290d6326b/1024w.png">
+  <img src="https://static.rerun.io/map_view/a6c5373d3ebf822c44533797789ed69290d6326b/full.png" alt="Map view with two purple points plotted over an OpenStreetMap street map">
 </picture>
 
 

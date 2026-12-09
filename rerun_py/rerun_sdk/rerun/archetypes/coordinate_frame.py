@@ -64,11 +64,10 @@ class CoordinateFrame(Archetype):
     ```
     <center>
     <picture>
-      <source media="(max-width: 480px)" srcset="https://static.rerun.io/coordinate_frame_builtin_frame/71f941f35cf73c299c6ea7fbc4487a140db8e8f8/480w.png">
-      <source media="(max-width: 768px)" srcset="https://static.rerun.io/coordinate_frame_builtin_frame/71f941f35cf73c299c6ea7fbc4487a140db8e8f8/768w.png">
-      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/coordinate_frame_builtin_frame/71f941f35cf73c299c6ea7fbc4487a140db8e8f8/1024w.png">
-      <source media="(max-width: 1200px)" srcset="https://static.rerun.io/coordinate_frame_builtin_frame/71f941f35cf73c299c6ea7fbc4487a140db8e8f8/1200w.png">
-      <img src="https://static.rerun.io/coordinate_frame_builtin_frame/71f941f35cf73c299c6ea7fbc4487a140db8e8f8/full.png" width="640">
+      <source media="(max-width: 480px)" srcset="https://static.rerun.io/coordinate_frame_builtin_frame/4365bf84e86e5b4ddc1392eb93b78cff63f12921/480w.png">
+      <source media="(max-width: 768px)" srcset="https://static.rerun.io/coordinate_frame_builtin_frame/4365bf84e86e5b4ddc1392eb93b78cff63f12921/768w.png">
+      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/coordinate_frame_builtin_frame/4365bf84e86e5b4ddc1392eb93b78cff63f12921/1024w.png">
+      <img src="https://static.rerun.io/coordinate_frame_builtin_frame/4365bf84e86e5b4ddc1392eb93b78cff63f12921/full.png" width="640">
     </picture>
     </center>
 

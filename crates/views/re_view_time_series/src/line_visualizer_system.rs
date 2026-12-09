@@ -47,6 +47,9 @@ impl VisualizerSystem for SeriesLinesSystem {
         _app_options: &re_viewer_context::AppOptions,
     ) -> VisualizerQueryInfo {
         VisualizerQueryInfo {
+            component_cast_rules: util::float64_cast_rules([
+                archetypes::Scalars::descriptor_scalars().component,
+            ]),
             relevant_archetype: archetypes::SeriesLines::name().into(),
             constraints: SingleRequiredComponentConstraint::new::<components::Scalar>(
                 &archetypes::Scalars::descriptor_scalars(),

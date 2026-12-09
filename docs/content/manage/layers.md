@@ -8,7 +8,7 @@ In the [catalog object model](catalog-object-model.md#datasets), a dataset is a 
 Together, layers form one logical segment.
 
 > [!NOTE]
-> The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/overview.md#run-the-examples-on-rerun-db)).
+> The examples on this page use Rerun DB Local and also run on [Rerun DB](../rerun-db/overview.md) ([how to switch](../rerun-db/onboarding.md#run-the-examples-on-rerun-db)).
 
 See [Recordings on Rerun DB](../data-model/recordings.md#recordings-on-rerun-db) for how segments and layers relate to recordings.
 
@@ -188,6 +188,31 @@ This adds a layer to existing segments without rewriting the recording ID of the
 The same recording can be registered as a layer of several segments, as in the example above.
 Setting `segment_id` requires a server running Rerun 0.44 or Rerun DB 0.21 or later.
 Once a dataset has such a segment, the server refuses to serve its data to SDKs and viewers older than 0.44.
+
+### How can I register a file that holds several recordings?
+
+By default, only the first recording of an `.rrd` file is registered.
+To register another one, pass `store`, with one item per URI.
+To register all of them, list the recordings of the file, and repeat its URI once per recording:
+
+```python
+from rerun.chunk import RrdReader
+
+recordings = RrdReader("/data/recordings.rrd").recordings()
+dataset.register(
+    ["file:///data/recordings.rrd"] * len(recordings),
+    store=recordings,
+)
+```
+
+Each recording becomes the segment named after its recording ID.
+Recordings that share a recording ID need distinct segment IDs, which `segment_id` sets.
+An item of `store` can also be an `(application_id, recording_id)` tuple, for a file that `RrdReader` cannot open from where the script runs.
+If a file does not hold the recording named for it, its registration fails with `ValueError`.
+Rerun DB Local refuses the whole call: `register()` raises, and none of the URIs are registered.
+Rerun DB accepts the call and registers the other URIs: `wait()` raises.
+Setting `store` requires Rerun DB Local 0.45 or Rerun DB 0.21 or later.
+Once a store is named in a registration to a dataset, even one that fails, Rerun DB refuses to serve that dataset's data to SDKs and viewers older than 0.44.
 
 ### Can I query a single layer with the dataframe query?
 

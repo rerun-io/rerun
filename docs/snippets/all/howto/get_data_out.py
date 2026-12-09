@@ -4,11 +4,15 @@ from __future__ import annotations
 
 import os
 import tempfile
+from inspect import getsource, signature
 from pathlib import Path
+from runpy import run_path
+from unittest.mock import ANY, patch
 
 import numpy as np
 
 import rerun as rr
+import rerun.blueprint as rrb
 
 NUM_FRAMES = 150
 
@@ -44,7 +48,10 @@ def write_recording(path: Path, recording_id: str) -> None:
 
 def main() -> None:
     previous_dir = Path.cwd()
-    with tempfile.TemporaryDirectory() as directory:
+    with (
+        tempfile.TemporaryDirectory() as directory,
+        tempfile.TemporaryDirectory() as uploads,
+    ):
         os.chdir(directory)
         try:
             write_recording(Path("recording.rrd"), "recording_001")
@@ -54,6 +61,15 @@ def main() -> None:
             write_recording(
                 Path("recordings_dir") / "recording3.rrd", "recording_003"
             )
+            register_recordings()
+            server_options = signature(rr.server.Server).bind(host="127.0.0.1")
+            if "storage" in server_options.signature.parameters:
+                server_options.arguments["storage"] = {
+                    "default": Path(uploads),
+                    "robots": Path(directory),
+                }
+            with rr.server.Server(**server_options.kwargs) as server:
+                check_object_storage_examples(server)
             run_queries()
             convert_to_arrow()
             convert_to_pandas()
@@ -61,6 +77,181 @@ def main() -> None:
             read_without_server()
         finally:
             os.chdir(previous_dir)
+
+
+def register_recordings() -> None:
+    # region: register_recording
+    from pathlib import Path
+
+    import rerun as rr
+
+    server = rr.server.Server(host="127.0.0.1")
+    dataset = server.client().create_dataset("robot_runs")
+    dataset.register([Path("recording1.rrd").resolve().as_uri()]).wait()
+    # endregion: register_recording
+
+    try:
+        # region: inspect_registration
+        segments = dataset.segment_table().select(
+            "rerun_segment_id", "rerun_size_bytes", "rerun_num_chunks"
+        )
+        segments.limit(5).show()
+        # endregion: inspect_registration
+
+        # A pre-existing segment makes just one URL in the batch fail.
+        duplicate = Path("recording2.rrd").resolve().as_uri()
+        dataset.register([duplicate]).wait()
+
+        # region: register_batch
+        urls = [
+            Path("recording2.rrd").resolve().as_uri(),
+            Path("recordings_dir/recording3.rrd").resolve().as_uri(),
+        ]
+        failed = []
+        for result in dataset.register(urls).iter_results():
+            if result.is_error:
+                failed.append(result.uri)
+                print(result.uri, result.error)
+            else:
+                print(result.uri, result.segment_id)
+        # endregion: register_batch
+
+        assert failed == [duplicate], failed
+        dataset.unregister(
+            segments_to_drop=["recording_002"], layers_to_drop=["base"]
+        ).wait()
+
+        # region: retry_failed
+        if failed:
+            dataset.register(failed).wait()
+        # endregion: retry_failed
+
+        assert sorted(dataset.segment_ids()) == [
+            "recording_001",
+            "recording_002",
+            "recording_003",
+        ]
+    finally:
+        server.shutdown()
+
+
+def register_from_object_storage() -> None:
+    # region: rerun_db_onboarding
+    import rerun as rr
+
+    rr.login()
+    client = rr.catalog.CatalogClient("rerun://api.example.cloud.rerun.io")
+    dataset = client.create_dataset("first_recordings")
+    dataset.register(["s3://your-bucket/recordings/first.rrd"]).wait()
+    print(dataset.info())
+    # endregion: rerun_db_onboarding
+
+    # region: register_storage_location
+    dataset.register(
+        ["s3://fleet/run-01.rrd"],
+        storage_location="robots",
+    ).wait()
+    # endregion: register_storage_location
+
+    # region: register_recording_blueprint
+    dataset.register_blueprint(
+        "s3://your-bucket/blueprints/inspection.rbl",
+        "inspection",
+    )
+    # endregion: register_recording_blueprint
+
+
+def upload_local_rrd(
+    deployment_url: str, dataset_name: str, rrd_path: Path, object_key: str
+) -> None:
+    # region: open_upload_dataset
+    from rerun.catalog import CatalogClient
+
+    client = CatalogClient(deployment_url)
+    dataset = client.get_dataset(dataset_name)
+    # endregion: open_upload_dataset
+
+    if hasattr(dataset, "write_segments") and callable(dataset.write_segments):
+        # region: write_local_rrd
+        dataset.write_segments(rrd_path).wait()
+        # endregion: write_local_rrd
+    else:
+        # region: stage_recording
+        url = client.stage(rrd_path, key=object_key)
+        assert isinstance(url, str)
+        dataset.register([url]).wait()
+        # endregion: stage_recording
+
+
+def connect_job(url: str, token: str | None) -> rr.catalog.CatalogClient:
+    # region: job_token
+    from rerun.catalog import CatalogClient
+
+    client = CatalogClient(url, token=token)
+    # endregion: job_token
+
+    return client
+
+
+def check_object_storage_examples(server: rr.server.Server) -> None:
+    """Run the storage examples against a local catalog and real files."""
+    blueprint_path = Path("inspection.rbl").resolve()
+    rrb.Blueprint(auto_views=True).save(
+        "rerun_example_get_data_out", blueprint_path
+    )
+    example = getsource(register_from_object_storage)
+    first_url = Path("recording.rrd").resolve().as_uri()
+    named_store_url = Path("recording2.rrd").resolve().as_uri()
+    local_urls = {
+        "rerun://api.example.cloud.rerun.io": server.url(),
+        "s3://your-bucket/recordings/first.rrd": first_url,
+        "s3://fleet/run-01.rrd": named_store_url,
+        "s3://your-bucket/blueprints/inspection.rbl": blueprint_path.as_uri(),
+    }
+    for placeholder, url in local_urls.items():
+        assert placeholder in example, f"Missing URL in example: {placeholder}"
+        example = example.replace(placeholder, url)
+
+    example_path = Path("register_from_object_storage.py")
+    example_path.write_text(example, encoding="utf-8")
+    register = run_path(str(example_path))[
+        register_from_object_storage.__name__
+    ]
+    with (
+        patch("rerun.auth.init_login_flow", return_value=None) as login,
+        patch.object(
+            rr.catalog.DatasetEntry,
+            "register",
+            autospec=True,
+            side_effect=rr.catalog.DatasetEntry.register,
+        ) as register_urls,
+    ):
+        register()
+        login.assert_called_once_with()
+        register_urls.assert_any_call(
+            ANY, [named_store_url], storage_location="robots"
+        )
+
+    dataset = connect_job(server.url(), token=None).get_dataset(
+        "first_recordings"
+    )
+    assert sorted(dataset.segment_ids()) == ["recording_001", "recording_002"]
+    default = dataset.default_blueprint()
+    assert default is not None and default.name == "inspection"
+
+    destination = server.client().create_dataset("uploads")
+    rrd_path = Path("inspection.rrd")
+    write_recording(rrd_path, "uploaded_recording")
+    upload_local_rrd(
+        server.url(), destination.name, rrd_path, "robot-01/inspection.rrd"
+    )
+    assert destination.segment_ids() == ["uploaded_recording"]
+
+    with patch.object(rr.catalog, "CatalogClient", autospec=True) as connect:
+        connect_job(server.url(), "token-from-secret-store")
+        connect.assert_called_once_with(
+            server.url(), token="token-from-secret-store"
+        )
 
 
 def run_queries() -> None:
