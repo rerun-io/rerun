@@ -68,10 +68,7 @@ Let's unpack what happened here:
 - **Filtering/aggregation/joining/etc.**: The standard suite of dataframe operations is provided by DataFusion. Here we use `filter()` to filter rows based on the data. Again, these are lazy operations that only build a query plan.
 - **Execution**: The `print(df)` implicitly executes the dataframe's query plan and returns the final result. The same would happen when converting to dataframe for other frameworks (Pandas, Polars, PyArrow, etc.).
 
-<div class="d2-diagram">
-  <img class="d2-dark" src="https://static.rerun.io/3a9b017da01ce4fd2b100b1c08aa8aacda1fd967_diagram-dataframe-query-dark.svg" alt="Diagram of a dataframe query: a Dataset, optionally filtered into a Dataset view, read into a DataFusion DataFrame, then collected into rows">
-  <img class="d2-light" src="https://static.rerun.io/44f69e72b9973cda21f25542bd90d970c8cee8d9_diagram-dataframe-query-light.svg" alt="Diagram of a dataframe query: a Dataset, optionally filtered into a Dataset view, read into a DataFusion DataFrame, then collected into rows">
-</div>
+<img class="diagram" src="https://static.rerun.io/93e8aa2bcdfdd70c7bfdb686535d48ecb3417a61_diagram-dataframe-query.svg" alt="A dataframe query: a Dataset, optionally filtered into a Dataset view, read into a DataFusion DataFrame, then collected into rows">
 
 
 ## FAQ

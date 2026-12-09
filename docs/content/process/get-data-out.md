@@ -1,5 +1,5 @@
 ---
-title: Query data out of Rerun
+title: Query a dataset
 order: 500
 description: Query Rerun data from code and load it into Pandas, Polars, or DuckDB
 ---

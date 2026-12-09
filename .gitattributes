@@ -1,5 +1,6 @@
 * text=auto eol=lf
 *.zip -text diff
+*.woff2 binary
 Cargo.lock linguist-generated=false
 crates/ui_tools/re_renderer/src/workspace_shaders.rs linguist-generated=true
 crates/utils/re_workspace_hack/Cargo.toml linguist-generated=true

@@ -8,15 +8,7 @@ Use it to compare recordings in a dataset, inspect a recording in views, and con
 To embed it in a notebook or web page, see [Embed Rerun in notebooks](../integrations/embed-notebooks.md) and [Embed Rerun in Web pages](../integrations/embed-web.md).
 The diagram shows how data reaches the Viewer and the two ways you can explore it.
 
-<div class="d2-diagram">
-  <img class="d2-dark" src="https://static.rerun.io/4d2eab1ca24c2786b174fecc0aa4072d0bed2d3b_viewer_overview_dark.svg" alt="Diagram of how data reaches a recording: a Rerun DB server holds tables and datasets, and the Viewer catalog holds a dataset named after the application ID. A segment or a linked table row opens as a recording, together with the assets of the dataset. A live stream or an imported file opens as a recording directly. A recording contains views, which draw entities with visualizers.">
-  <img class="d2-light" src="https://static.rerun.io/737bb754f81a0c6e2aa58d55bc42b51003ae0d0e_viewer_overview_light.svg" alt="Diagram of how data reaches a recording: a Rerun DB server holds tables and datasets, and the Viewer catalog holds a dataset named after the application ID. A segment or a linked table row opens as a recording, together with the assets of the dataset. A live stream or an imported file opens as a recording directly. A recording contains views, which draw entities with visualizers.">
-</div>
-
-<div class="d2-diagram">
-  <img class="d2-dark" src="https://static.rerun.io/8e19ae56baa1febb9f1b7faeb6cff0cabe561ebb_viewer_overview_legend_dark.svg" alt="Legend: green marks browsing datasets and tables, with many segments or rows at a time and a table blueprint. Purple marks visually inspecting recordings, with one recording at a time and a recording blueprint.">
-  <img class="d2-light" src="https://static.rerun.io/f4cf945481fc6bc369f57ef1339c4077fd22079c_viewer_overview_legend_light.svg" alt="Legend: green marks browsing datasets and tables, with many segments or rows at a time and a table blueprint. Purple marks visually inspecting recordings, with one recording at a time and a recording blueprint.">
-</div>
+<img class="diagram" src="https://static.rerun.io/c705ac4595836d2fb69c388b7afba04b126c8173_diagram-viewer-overview.svg" alt="How data reaches a recording: a Rerun DB server holds tables and datasets, the Viewer catalog holds a dataset named after the application ID, and a live stream or import opens directly as a recording, which contains views that draw entities with visualizers. Green marks browsing datasets and tables, light blue marks inspecting one recording.">
 
 ## Two ways to explore data
 

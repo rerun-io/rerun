@@ -59,13 +59,12 @@ class DataframeView(View):
             query=rrb.archetypes.DataframeQuery(
                 timeline="t",
                 filter_by_range=(rr.TimeInt(seconds=0), rr.TimeInt(seconds=20)),
-                filter_is_not_null="/trig/tan_sparse:Scalar",
+                filter_is_not_null="/trig/tan_sparse:Scalars:scalars",
                 select=[
                     "t",
-                    "log_tick",
-                    "/trig/sin:Scalar",
-                    "/trig/cos:Scalar",
-                    "/trig/tan_sparse:Scalar",
+                    "/trig/sin:Scalars:scalars",
+                    "/trig/cos:Scalars:scalars",
+                    "/trig/tan_sparse:Scalars:scalars",
                 ],
                 entity_order=["/trig/cos", "/trig/sin", "/trig/tan_sparse"],
                 auto_scroll=True,

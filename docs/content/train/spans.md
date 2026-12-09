@@ -73,6 +73,21 @@ Bulk `append` and `overwrite` generate span IDs; caller-supplied IDs are only ac
 Bulk `upsert` requires nonempty, non-null IDs; uniqueness within the batch is the caller's responsibility.
 Every write rejects segment IDs that are not in the dataset.
 
+## Create spans from a signal
+
+Spans do not have to be entered by hand.
+When a signal already marks the events, a [dataframe query](../process/dataframe-queries.md) can find their boundaries, and `write` stores them in bulk.
+The recordings in this example log the gripper opening on `/gripper` as a fraction, from 0 (closed) to 1 (fully open).
+
+snippet: howto/spans[from_signal]
+
+`lag()` reads the previous row of the same segment, so `changes` keeps only the rows where the gripper closes or opens.
+`lead()` then reads the time of the next change, so each span ends on the row where the gripper opens again.
+A grasp that is under way when a recording starts or ends has only one boundary in the data, so it is left out.
+The query reads only `/gripper`, so every row has a value.
+If yours reads more entities, keep only the rows where the signal `is_not_null()` first.
+The spans go to a second span table here, so the annotations above stay as they are.
+
 ## Query the annotation table
 
 `reader()` returns a DataFusion DataFrame containing span columns and recording properties.

@@ -529,6 +529,8 @@ allowed-unresolved-imports = [
   "pdf2image",
   "pyrealsense2",
   "rclpy.**",
+  # Only for the `--png` preview of `scripts/docs_diagrams`, which `uv run --with` fetches.
+  "resvg_py",
   "rerun_lerobot.**",
   "sensor_msgs.**",
   "sensor_msgs_py",

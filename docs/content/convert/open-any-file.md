@@ -107,13 +107,7 @@ From there, it can log data as usual, using the [`stdout` logging sink](../log/s
 
 The Rerun Viewer/SDK will then automatically load the data streamed to the external importer's standard output.
 
-<picture>
-  <img src="https://static.rerun.io/data-loader-external-overview/97e978000c709b78290f50d52c229a91f7543648/full.png" alt="Diagram of an external importer: the Rerun Viewer passes a file path via argv to a rerun-loader executable and reads logged data from stdout">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/data-loader-external-overview/97e978000c709b78290f50d52c229a91f7543648/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/data-loader-external-overview/97e978000c709b78290f50d52c229a91f7543648/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/data-loader-external-overview/97e978000c709b78290f50d52c229a91f7543648/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/data-loader-external-overview/97e978000c709b78290f50d52c229a91f7543648/1200w.png">
-</picture>
+<img class="diagram" src="https://static.rerun.io/eb1c8bc62fac86f8e8b33084eef227bbac8fb446_diagram-external-importer.svg" alt="An external importer: when a file is opened, the Rerun Viewer runs a rerun-importer executable with the file's path as an argument, and reads the data it logs to stdout">
 
 Like any other `Importer`, an external importer will be notified of all file openings, unconditionally.
 To indicate that it does not support a given file, the importer has to exit with a [dedicated status code](https://docs.rs/rerun/latest/rerun/constant.EXTERNAL_IMPORTER_INCOMPATIBLE_EXIT_CODE.html).

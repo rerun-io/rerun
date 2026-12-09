@@ -22,10 +22,7 @@ Training is only one stage of robotics development.
 Rerun covers the whole data lifecycle, from logging and recording on the robot, through curating and querying, to training.
 It also integrates well into the ROS ecosystem, see [Comparison with ROS](ros-comparison.md).
 
-<div class="d2-diagram">
-  <img class="d2-dark" src="https://static.rerun.io/260d3e97b561d2f4c97135b618162fa0b8a6534e_diagram-lerobot-dark.svg" alt="Robot data and LeRobot datasets become one .rrd recording per episode, registered to a catalog that serves queries and the dataloader, and can be exported back to a LeRobot dataset">
-  <img class="d2-light" src="https://static.rerun.io/30c4e9c9be79cd31ef8b8580f77d001796f68363_diagram-lerobot-light.svg" alt="Robot data and LeRobot datasets become one .rrd recording per episode, registered to a catalog that serves queries and the dataloader, and can be exported back to a LeRobot dataset">
-</div>
+<img class="diagram" src="https://static.rerun.io/19ee79f2aa7a089df46315e50dc3bd0da9b80e75_diagram-lerobot.svg" alt="Robot data and LeRobot datasets become one .rrd recording per episode, registered to a catalog that serves queries and the dataloader, and can be exported back to a LeRobot dataset">
 
 ## Concept mapping
 
