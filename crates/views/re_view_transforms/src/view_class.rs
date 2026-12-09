@@ -78,7 +78,7 @@ impl ViewClass for TransformsView {
     }
 
     fn icon(&self) -> &'static re_ui::Icon {
-        &re_ui::icons::VIEW_GRAPH
+        &re_ui::icons::VIEW_TRANSFORMS
     }
 
     fn help(&self, os: egui::os::OperatingSystem) -> Help {

@@ -8,7 +8,7 @@ use ahash::HashMap;
 use egui::{AtomExt as _, Theme};
 
 use re_log_types::{EntryId, EntryName};
-use re_ui::{Icon, LinkButton, icons};
+use re_ui::{LinkButton, icons};
 
 use crate::viewer_url::{INTRA_RECORDING_URL_SCHEME, ViewerUrl};
 
@@ -23,25 +23,21 @@ pub enum LinkKind {
 }
 
 impl LinkKind {
-    /// The themed link icon for this kind. These are full-color (fixed blue arrow), so they come in
-    /// a light and dark variant rather than being tinted to the text color.
-    fn icon(self, theme: Theme) -> Icon {
-        match (self, theme) {
-            (Self::Recording, Theme::Light) => icons::LINK_RECORDING_LIGHT,
-            (Self::Recording, Theme::Dark) => icons::LINK_RECORDING_DARK,
-            (Self::Dataset, Theme::Light) => icons::LINK_DATASET_LIGHT,
-            (Self::Dataset, Theme::Dark) => icons::LINK_DATASET_DARK,
-            (Self::Table, Theme::Light) => icons::LINK_TABLE_LIGHT,
-            (Self::Table, Theme::Dark) => icons::LINK_TABLE_DARK,
-            (Self::Folder, Theme::Light) => icons::LINK_FOLDER_LIGHT,
-            (Self::Folder, Theme::Dark) => icons::LINK_FOLDER_DARK,
-            (Self::Proxy, Theme::Light) => icons::LINK_PROXY_LIGHT,
-            (Self::Proxy, Theme::Dark) => icons::LINK_PROXY_DARK,
-        }
+    /// The icon for this kind, tinted for `theme` so it reads correctly even when the atoms are
+    /// rendered outside a [`LinkButton`].
+    fn icon(self, theme: Theme) -> egui::Image<'static> {
+        let icon = match self {
+            Self::Recording => icons::RECORDING,
+            Self::Dataset => icons::DATASET,
+            Self::Table => icons::TABLE,
+            Self::Folder => icons::FOLDER,
+            Self::Proxy => icons::SERVER,
+        };
+        icon.as_image().tint(icon_tint(theme))
     }
 }
 
-/// Tint for the monochrome single-variant icons.
+/// Tint for link icons, for when they are not tinted to follow the text color.
 fn icon_tint(theme: Theme) -> egui::Color32 {
     match theme {
         Theme::Light => egui::Color32::BLACK,
@@ -76,7 +72,7 @@ pub fn make_url_decorator(
 /// Dataset/entry ids are resolved to catalog names via `lookup`, falling back to a short-id
 /// placeholder on a miss.
 pub fn url_atoms(url: &str, lookup: &UrlNameLookup, theme: Theme) -> Option<LinkButton> {
-    let button = match ViewerUrl::from_str(url).ok()? {
+    match ViewerUrl::from_str(url).ok()? {
         ViewerUrl::RedapDataset(uri) => {
             let (kind, dataset_label) = resolve(lookup, &uri.origin, EntryId::from(uri.dataset_id));
             let atoms = if let Some(segment_id) = &uri.segment_id {
@@ -170,10 +166,7 @@ pub fn url_atoms(url: &str, lookup: &UrlNameLookup, theme: Theme) -> Option<Link
         ViewerUrl::WebEventListener | ViewerUrl::Settings | ViewerUrl::ChunkStoreBrowser { .. } => {
             None
         }
-    };
-
-    // The icons have a blue arrow so we may not tint them:
-    button.map(|b| b.tint_icons(false))
+    }
 }
 
 /// Button atoms for a lone segment, used where the dataset is already implied by context (e.g. a
@@ -188,7 +181,7 @@ fn dataset_segment_button(dataset: &str, segment: &str, theme: Theme) -> egui::A
         icons::DATASET.as_image().tint(tint),
         dataset.to_owned(),
         icons::BREADCRUMBS_SEPARATOR.as_image().tint(tint),
-        LinkKind::Recording.icon(theme).as_image(),
+        LinkKind::Recording.icon(theme),
         segment.to_owned().atom_shrink(true),
     ))
 }

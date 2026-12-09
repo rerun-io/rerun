@@ -418,7 +418,7 @@ fn paint_blueprint_icon(ui: &mut egui::Ui, rect: Rect, tint: Color32, is_loading
     if is_loading {
         paint_loading_indicator(ui, rect, tint, "Loading the picked blueprint");
     } else {
-        re_ui::icons::LAYOUT
+        re_ui::icons::BLUEPRINT
             .as_image()
             .tint(tint)
             .paint_at(ui, rect);

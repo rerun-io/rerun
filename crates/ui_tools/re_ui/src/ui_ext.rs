@@ -286,7 +286,7 @@ pub trait UiExt {
         alt_text: impl Into<String>,
         selected: &mut bool,
     ) -> egui::Response {
-        let size_points = egui::Vec2::splat(16.0); // TODO(emilk): get from design tokens
+        let size_points = egui::Vec2::splat(15.0); // TODO(emilk): get from design tokens
 
         let tokens = self.tokens();
         let tint = if *selected {

@@ -1,4 +1,3 @@
-<!-- Lucide Icons: upload (ISC) -->
-<svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-<path d="M12 3V15M17 8L12 3L7 8M21 15V19C21 20.1046 20.1046 21 19 21H5C3.89543 21 3 20.1046 3 19V15" stroke="white" stroke-width="1.125" stroke-linecap="round" stroke-linejoin="round"/>
+<svg width="15" height="15" viewBox="0 0 15 15" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M7.5 9.10198V1.52246M10.4094 4.43178L7.5 1.52246L4.59271 4.4297M1.5 9.83231V11.5814C1.5 12.0904 1.70214 12.5785 2.06196 12.9384C2.42177 13.2983 2.90979 13.5005 3.41865 13.5005H11.5814C12.0902 13.5005 12.5782 13.2983 12.938 12.9384C13.2979 12.5785 13.5 12.0904 13.5 11.5814V9.83231" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
 </svg>
