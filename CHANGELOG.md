@@ -1,5 +1,84 @@
 # Rerun changelog
 
+## [0.46.0](https://github.com/rerun-io/rerun/compare/0.45.0...0.46.0) - 2026-12-09
+
+### ✨ Overview
+
+- [`rerun.Viewer`](https://rerun.io/docs/changelog/changeset-0-46#python-viewerclient-is-now-rerunviewer-and-no-longer-marked-experimental): the Python API for [controlling a running Viewer](https://rerun.io/docs/visualize/extend#drive-a-running-viewer-from-python) is no longer experimental, and `ViewerClient` is now `rerun.Viewer`
+- [Read component values for a view](https://rerun.io/docs/changelog/changeset-0-46#read-component-values-for-a-view) from the [web Viewer API](https://rerun.io/docs/integrations/embed-web#reading-component-values-for-a-view) and the [MCP server](https://rerun.io/docs/agents/mcp), with the view's blueprint defaults
+- [Choose which recording of an RRD to register](https://rerun.io/docs/changelog/changeset-0-46#choose-which-recording-of-an-rrd-to-register) with `DatasetEntry.register(store=…)`, so [files that hold several recordings](https://rerun.io/docs/manage/layers#how-can-i-register-a-file-that-holds-several-recordings) can be registered in full
+- [Read-only storage for Rerun DB Local](https://rerun.io/docs/changelog/changeset-0-46#read-only-storage-for-rerun-db-local): serve existing directories without writing to them, with [`rerun server --read-only-storage`](https://rerun.io/docs/reference/cli#rerun-server)
+#### 🧪 Experimental and unstable
+
+These may change in future releases.
+
+- [Resume the dataloader mid-epoch](https://rerun.io/docs/changelog/changeset-0-46#resume-the-dataloader-mid-epoch) with [`RerunDataLoader`](https://rerun.io/docs/train/dataloader#resume-an-interrupted-epoch)
+- [Decode dataloader video with TorchCodec](https://rerun.io/docs/changelog/changeset-0-46#decode-dataloader-video-with-torchcodec), on the GPU with NVDEC ([choosing the right decoder](https://rerun.io/docs/train/dataloader#choosing-the-right-decoder))
+
+📖 Release notes: https://rerun.io/docs/changelog/changeset-0-46#new-features
+
+### ⚠️ Breaking changes
+
+- [`oss_server` feature renamed to `db_local`, and the token is now `RERUN_DB_TOKEN`](https://rerun.io/docs/changelog/changeset-0-46#oss_server-feature-renamed-to-db_local-and-the-token-is-now-rerun_db_token)
+- [Python: removed the deprecated `rerun.experimental` chunk API aliases](https://rerun.io/docs/changelog/changeset-0-46#python-removed-the-deprecated-rerunexperimental-chunk-api-aliases)
+- [`Curation.from_source(spans=…)` and `SpanTable.to_curation_arrow()` removed](https://rerun.io/docs/changelog/changeset-0-46#curationfrom_sourcespans-and-spantableto_curation_arrow-removed)
+- [`DataloaderMetrics` renamed to `DataLoaderMetrics`](https://rerun.io/docs/changelog/changeset-0-46#dataloadermetrics-renamed-to-dataloadermetrics)
+
+🧳 Migration guide: https://rerun.io/docs/changelog/changeset-0-46#breaking-changes
+
+### 🔎 Details
+
+#### 🌊 C++ API
+- Fix C++ SDK crash at exit and flush global streams [3716d01](https://github.com/rerun-io/rerun/commit/3716d013057eecc62689edde7b888b690db7ab24)
+- Fix C++ SDK headers that could not be included on their own [90306bb](https://github.com/rerun-io/rerun/commit/90306bba84fb8bf5ac75ad0a25758fd65b7a86ac)
+- Show the real error when the C++ SDK fails to build Arrow [4048289](https://github.com/rerun-io/rerun/commit/4048289d726df7d06cd407240aba16302d0258da)
+- Fix macOS linker warnings when linking the C++ SDK [870cbc8](https://github.com/rerun-io/rerun/commit/870cbc8fced536a6e37c148a6e54dd07eab94622)
+
+#### 🐍 Python API
+- Rename `ViewerClient` to [`Viewer`](https://rerun.io/docs/visualize/extend#drive-a-running-viewer-from-python) in Python and make it no longer experimental [d479794](https://github.com/rerun-io/rerun/commit/d479794e3ea329ed56bbb57134730dde97bc6568)
+- Add a partial mode to `ViewerClient.set_blueprint` [4341246](https://github.com/rerun-io/rerun/commit/434124672d79c20ffa47b4ccc2bd432e31ef8f90)
+- Add `extra_args` to `ViewerClient.spawn` [cc03feb](https://github.com/rerun-io/rerun/commit/cc03feb79525da140902e8dfa50140595521d2e2)
+- Support Python 3.10 again [2b5941a](https://github.com/rerun-io/rerun/commit/2b5941aded871c638a305fe830bec209923e77c2)
+- Relax the psutil and DataFusion requirements of rerun-sdk [540eda9](https://github.com/rerun-io/rerun/commit/540eda94332797d3d7d9eb4167f5e7e7f4e49d85)
+- [Choose which recording of an RRD to register](https://rerun.io/docs/manage/layers#how-can-i-register-a-file-that-holds-several-recordings) from Python [61e4ad9](https://github.com/rerun-io/rerun/commit/61e4ad99275826ddf1b3f65eddcb4afe881600e2)
+- Add [read-only storage locations](https://rerun.io/docs/reference/cli#rerun-server) to Rerun DB Local [1682c97](https://github.com/rerun-io/rerun/commit/1682c97b75af61a2033dd4142f98cd1f5e28a608)
+- Add RERUN_DB_TOKEN and the db_local cargo feature [092bdda](https://github.com/rerun-io/rerun/commit/092bddaef23a40294c02a72b5858fba38645fcf3)
+- [Combine span selections](https://rerun.io/docs/train/spans#select-spans-for-training) on a curation [3456b11](https://github.com/rerun-io/rerun/commit/3456b11049bf858c02e8330b44bf28262caa7cfc)
+- Support [resuming the dataloader mid-epoch](https://rerun.io/docs/train/dataloader#resume-an-interrupted-epoch) [8697f85](https://github.com/rerun-io/rerun/commit/8697f859f2165de381e1377f766ce662f90b7f0b)
+- Add a [TorchCodec backend](https://rerun.io/docs/train/dataloader#choosing-the-right-decoder) to the dataloader's video decoder [af64663](https://github.com/rerun-io/rerun/commit/af64663122ff686d965a3e7c7c7ef1a3d90c0410)
+- dataloader: Decode images concurrently in `ImageDecoder` [4c43f56](https://github.com/rerun-io/rerun/commit/4c43f56c11a28dba3de1f2216b572589c1d7b484)
+- Remove the deprecated rerun.experimental chunk API aliases [ae465a3](https://github.com/rerun-io/rerun/commit/ae465a3e2d86a13c2d32fe4bfa6d337903a2097c)
+- Fix `RrdReader` failing on truncated RRD files [1a1df2e](https://github.com/rerun-io/rerun/commit/1a1df2ef1abb06c7626f850382cf13018968112c)
+- Fix segment URLs losing their time cursor [ea2e087](https://github.com/rerun-io/rerun/commit/ea2e08795661b7dc49be7b4b733a3e785081eb96)
+- Fix selecting dataframe view columns from Python blueprints [da795bf](https://github.com/rerun-io/rerun/commit/da795bf753da49fb733ca83acc094a88af6243fa)
+- Accept numpy scalars as [`Pinhole(focal_length=...)`](https://rerun.io/docs/reference/types/archetypes/pinhole) in the Python SDK [acfb2e7](https://github.com/rerun-io/rerun/commit/acfb2e7957981d9b635844ed0131877ae46f4d67) (thanks [@Faisal-repo](https://github.com/Faisal-repo)!)
+- Fix the `AnyValues` warning for a positional argument [a78e4f1](https://github.com/rerun-io/rerun/commit/a78e4f1ac11e2980ce7d60dbeb4a2c3efa367f2f)
+
+#### 🦀 Rust API
+- Default to post-quantum TLS key exchange [00229e9](https://github.com/rerun-io/rerun/commit/00229e94c78899e7aac4eea1f236c900695385f3)
+- Add RERUN_DB_TOKEN and the db_local cargo feature [092bdda](https://github.com/rerun-io/rerun/commit/092bddaef23a40294c02a72b5858fba38645fcf3)
+
+#### 🪳 Bug fixes
+- Retry chunk fetches that failed [cd852a9](https://github.com/rerun-io/rerun/commit/cd852a9a7b91ba2a492646c1210eb3365592ac10)
+- Avoid fetching temporal clears for static query results [50f054d](https://github.com/rerun-io/rerun/commit/50f054d04bdd03c0715e189b8d273ee35e8ce930)
+- Allow views to change class [1728166](https://github.com/rerun-io/rerun/commit/172816676ca1630c29847a574444363ab3d5e230)
+- Use the selected timeline before a recording is displayed [391f142](https://github.com/rerun-io/rerun/commit/391f142138c719e44cb24d1ddce7ad7e1c2f9655)
+- Fix error for encoded images without a media type [04bcc14](https://github.com/rerun-io/rerun/commit/04bcc14761f6bfebd5ad96783115c9c8af5719c1)
+- Fix `re_renderer` shader loading under `--remap-path-prefix` [c529840](https://github.com/rerun-io/rerun/commit/c52984086dcd44e505a1faab5402148711baf334)
+- Fix TypeDoc warnings in the Web Viewer API reference [9500b50](https://github.com/rerun-io/rerun/commit/9500b5079f3d8cad1e66e388964e2a0c3bac0fbf)
+
+#### 🌁 Viewer improvements
+- [Read view-scoped component values](https://rerun.io/docs/integrations/embed-web#reading-component-values-for-a-view) from JavaScript [30961e3](https://github.com/rerun-io/rerun/commit/30961e3df077048cd55994a1d01b7c83f9316613)
+
+#### 🚀 Performance improvements
+- Load catalog tables only when opened [f447026](https://github.com/rerun-io/rerun/commit/f44702690d8118310e854c1ae05eacefa9be87ae)
+
+#### 📚 Docs
+- Rewrite the [logging tutorial](https://rerun.io/docs/log/tutorial) around the homepage robot arm [bff7b86](https://github.com/rerun-io/rerun/commit/bff7b863adc69a21e4a0069870466aa2e77243ef)
+
+#### 🤷‍ Other
+- Clarify warnings for per-entity time range overrides in Python [#13032](https://github.com/rerun-io/rerun/pull/13032) (thanks [@hugehoo](https://github.com/hugehoo)!)
+
 ## [0.45.0](https://github.com/rerun-io/rerun/compare/0.44.0...0.45.0) - 2026-12-03
 
 ### ✨ Overview & highlights
