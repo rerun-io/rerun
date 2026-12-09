@@ -66,7 +66,7 @@ enum Cmd {
 const COMMAND_QUEUE_CAPACITY: usize = 100;
 
 // `h2` refuses any write larger than the maximum HTTP/2 flow-control window
-// (2³¹ − 1 bytes) with `PayloadTooBig`. set limit to it plus some margin (16 MB, can be changed)
+// (2³¹ − 1 bytes) with `PayloadTooBig`. set limit to it plus some margin (16 MiB, can be changed)
 // for safety.
 const MAX_SEND_MESSAGE_SIZE: usize = (1 << 31) - 1 - 16 * 1024 * 1024;
 
