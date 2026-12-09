@@ -1019,6 +1019,33 @@ impl MessageBuffer {
 
 // -----------------------------------------------------------------------------------
 
+/// Replays `history`, then yields the live `channel`.
+///
+/// The broadcast channel applies backpressure to the event loop, and with it to every producer,
+/// until this client has consumed its messages. So we keep draining it into a local buffer while
+/// the (potentially huge) history is being replayed, instead of leaving it untouched until the end.
+fn replay_history_then_live<T: Send + 'static>(
+    mut history: impl Stream<Item = T> + Send + Unpin + 'static,
+    channel: impl Stream<Item = T> + Send + 'static,
+) -> impl Stream<Item = T> + Send {
+    let mut channel = Box::pin(futures::StreamExt::fuse(channel));
+    async_stream::stream! {
+        let mut live = VecDeque::new();
+        while let Some(msg) = history.next().await {
+            while let Some(Some(live_msg)) = futures::FutureExt::now_or_never(channel.next()) {
+                live.push_back(live_msg);
+            }
+            yield msg;
+        }
+        for msg in live {
+            yield msg;
+        }
+        while let Some(msg) = channel.next().await {
+            yield msg;
+        }
+    }
+}
+
 /// A wrapper that converts an `async_broadcast_channel::Receiver` into a `Stream`.
 ///
 /// This uses `async_stream` internally to bridge the async recv method to Stream.
@@ -1277,7 +1304,7 @@ impl MessageProxy {
         });
 
         match self.options.playback_behavior {
-            PlaybackBehavior::OldestFirst => Box::pin(history.chain(channel)), // relint: allow(zip_chain_method): Stream::chain
+            PlaybackBehavior::OldestFirst => Box::pin(replay_history_then_live(history, channel)),
             PlaybackBehavior::NewestFirst => Box::pin(PriorityMerge::new(channel, history)),
         }
     }
@@ -1834,6 +1861,63 @@ mod tests {
         }
 
         completion.finish();
+    }
+
+    /// A viewer that is slowly replaying a large history must not stall live producers.
+    ///
+    /// The broadcast channel is only drained by the replaying client, so if the client does not
+    /// drain it while it replays history, the event loop blocks and with it every producer.
+    #[tokio::test]
+    async fn slow_history_replay_does_not_stall_producers() {
+        let proxy = super::MessageProxy::new(ServerOptions {
+            playback_behavior: PlaybackBehavior::OldestFirst,
+            memory_limit: MemoryLimit::UNLIMITED,
+            cors_allowed_origins: vec![],
+        });
+        let to_proto =
+            |msg: LogMsg| -> LogMsgProto { msg.to_transport(Compression::Off).unwrap().into() };
+
+        let store_id = StoreId::random(StoreKind::Recording, "test_app");
+        let num_history = 3_000;
+        let num_live = CHANNEL_SIZE_MESSAGES + 200;
+        for msg in generate_log_messages(&store_id, num_history, Temporalness::Temporal) {
+            proxy.push_message(to_proto(msg)).await;
+        }
+
+        let mut stream = proxy.new_client_message_stream().await;
+        let replay_done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let consumer = tokio::spawn({
+            let replay_done = replay_done.clone();
+            async move {
+                let mut n = 0;
+                while let Some(msg) = stream.next().await {
+                    msg.unwrap();
+                    n += 1;
+                    if n == num_history {
+                        replay_done.store(true, std::sync::atomic::Ordering::SeqCst);
+                    }
+                    // A slow viewer: the replay takes at least `num_history` ms.
+                    tokio::time::sleep(Duration::from_millis(1)).await;
+                    if n == num_history + num_live {
+                        break;
+                    }
+                }
+                n
+            }
+        });
+
+        // Live producers must make progress while the replay is still ongoing.
+        let live = generate_log_messages(&store_id, num_live, Temporalness::Temporal);
+        tokio::time::timeout(Duration::from_secs(1), async {
+            for msg in live {
+                proxy.push_message(to_proto(msg)).await;
+            }
+        })
+        .await
+        .expect("producers were stalled by a viewer replaying history");
+        assert!(!replay_done.load(std::sync::atomic::Ordering::SeqCst));
+
+        assert_eq!(consumer.await.unwrap(), num_history + num_live);
     }
 
     #[tokio::test]
