@@ -56,7 +56,7 @@ pub fn header_ui<R>(
 
     ui.painter().hline(
         rect.x_range(),
-        rect.max.y - CELL_SEPARATOR_STROKE_OFFSET, // - 1.0 prevents it from being overdrawn by the following row
+        rect.max.y - CELL_SEPARATOR_STROKE_OFFSET, // Inset so the following row does not overdraw it
         Stroke::new(1.0, ui.tokens().table_header_stroke_color),
     );
 
@@ -89,7 +89,7 @@ pub fn cell_ui<R>(
 
     ui.painter().hline(
         rect.x_range(),
-        rect.max.y - CELL_SEPARATOR_STROKE_OFFSET, // - 1.0 prevents it from being overdrawn by the following row
+        rect.max.y - CELL_SEPARATOR_STROKE_OFFSET, // Inset so the following row does not overdraw it
         Stroke::new(1.0, ui.tokens().table_interaction_noninteractive_bg_stroke),
     );
 
