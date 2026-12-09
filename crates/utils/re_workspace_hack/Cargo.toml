@@ -133,7 +133,7 @@ re_math = { version = "0.33", features = ["serde"] }
 regex = { version = "1" }
 regex-automata = { version = "0.4" }
 regex-syntax = { version = "0.8" }
-reqwest-594e8ee84c453af0 = { package = "reqwest", version = "0.13", default-features = false, features = ["charset", "http2", "json", "multipart", "rustls-no-provider", "stream", "system-proxy"] }
+reqwest-594e8ee84c453af0 = { package = "reqwest", version = "0.13", default-features = false, features = ["charset", "gzip", "http2", "json", "multipart", "rustls-no-provider", "stream", "system-proxy"] }
 reqwest-5ef9efb8ec2df382 = { package = "reqwest", version = "0.12", default-features = false, features = ["charset", "gzip", "http2", "json", "multipart", "rustls-tls-native-roots", "rustls-tls-webpki-roots-no-provider", "stream"] }
 rfd = { version = "0.17", default-features = false, features = ["file-handle-inner", "xdg-portal"] }
 rig-core = { version = "0.45", default-features = false, features = ["test-utils"] }
@@ -296,7 +296,7 @@ re_math = { version = "0.33", features = ["serde"] }
 regex = { version = "1" }
 regex-automata = { version = "0.4" }
 regex-syntax = { version = "0.8" }
-reqwest-594e8ee84c453af0 = { package = "reqwest", version = "0.13", default-features = false, features = ["charset", "http2", "json", "multipart", "rustls-no-provider", "stream", "system-proxy"] }
+reqwest-594e8ee84c453af0 = { package = "reqwest", version = "0.13", default-features = false, features = ["charset", "gzip", "http2", "json", "multipart", "rustls-no-provider", "stream", "system-proxy"] }
 reqwest-5ef9efb8ec2df382 = { package = "reqwest", version = "0.12", default-features = false, features = ["charset", "gzip", "http2", "json", "multipart", "rustls-tls-native-roots", "rustls-tls-webpki-roots-no-provider", "stream"] }
 rfd = { version = "0.17", default-features = false, features = ["file-handle-inner", "xdg-portal"] }
 rig-core = { version = "0.45", default-features = false, features = ["test-utils"] }

@@ -318,6 +318,7 @@ Nothing Rerun-specific in here.
 | re_error            | Helpers for handling errors.                                                                                                                                               |
 | re_format           | Miscellaneous tools to format and parse numbers, durations, etc.                                                                                                           |
 | re_grpc_headers     | Rerun gRPC header conventions: well-known header names, the `RerunVersionInterceptor`, and the tower `Layer` machinery that propagates them across requests and responses. |
+| re_http             | Async HTTP client for native and WebAssembly targets.                                                                                                                      |
 | re_int              | Small numeric helper traits: saturating integer casts and unsigned absolute value                                                                                          |
 | re_log              | Helpers for setting up and doing text logging in the Rerun crates.                                                                                                         |
 | re_memory           | Run-time memory tracking and profiling.                                                                                                                                    |

@@ -10303,6 +10303,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "re_http"
+version = "0.46.0-alpha.1+dev"
+dependencies = [
+ "bytes",
+ "data-url",
+ "futures",
+ "re_async",
+ "re_error",
+ "re_log",
+ "re_tls",
+ "re_workspace_hack",
+ "reqwest 0.13.5",
+ "thiserror 2.0.19",
+ "tiny_http",
+ "tokio",
+ "tokio-util",
+ "wasm-bindgen-test",
+]
+
+[[package]]
 name = "re_importer"
 version = "0.46.0-alpha.1+dev"
 dependencies = [
