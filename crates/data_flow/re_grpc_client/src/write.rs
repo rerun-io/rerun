@@ -481,9 +481,8 @@ async fn message_proxy_client(
                             // we know we've sent all messages before that flush through already.
                             re_log::trace!("Flush requested");
                             if re_quota_channel::send_crossbeam(&on_done, ()).is_err() {
-                                // Flush channel may already be closed for non-blocking flush, so this isn't an error.
+                                // The flusher stopped waiting (e.g. it timed out), so this isn't an error.
                                 re_log::debug!("Failed to respond to flush: flush report channel was closed");
-                                break;
                             }
                         }
 
@@ -621,5 +620,37 @@ mod tests {
             client.request_shutdown();
             sender.join().unwrap();
         });
+    }
+
+    /// Checks that a flush whose caller stopped waiting (e.g. after a timeout) does not end the stream.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn abandoned_flush_does_not_end_stream() {
+        let listener = re_grpc_server::ServerListener::bind(
+            "127.0.0.1:0".parse().unwrap(),
+            re_grpc_server::IfPortInUse::Fail,
+        )
+        .unwrap();
+        let addr = listener.local_addr();
+        let uri = format!("rerun+http://{addr}/proxy").parse().unwrap();
+        let (log_rx, _proxy) = re_grpc_server::spawn_with_recv(
+            listener,
+            re_grpc_server::ServerOptions::default(),
+            re_grpc_server::shutdown::never(),
+        );
+        let client = Client::new(uri, Options::default());
+
+        let (on_done, on_done_rx) = crossbeam::channel::bounded(1);
+        drop(on_done_rx);
+        client.send_cmd_blocking(Cmd::Flush { on_done }).unwrap();
+
+        client.send_blocking(test_log_msg());
+        client.flush_blocking(Duration::from_secs(10)).unwrap();
+        let received = log_rx.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert!(matches!(
+            received.into_data(),
+            Some(re_log_channel::DataSourceMessage::LogMsg(
+                LogMsg::SetStoreInfo(_)
+            ))
+        ));
     }
 }

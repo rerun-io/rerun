@@ -10213,6 +10213,7 @@ dependencies = [
  "re_byte_size",
  "re_chunk",
  "re_error",
+ "re_grpc_server",
  "re_log",
  "re_log_channel",
  "re_log_encoding",

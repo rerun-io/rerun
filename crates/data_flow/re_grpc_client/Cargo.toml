@@ -59,5 +59,10 @@ tonic = { workspace = true, default-features = false, features = [
 tonic-web-wasm-client.workspace = true
 tonic = { workspace = true, default-features = false }
 
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+re_grpc_server.workspace = true
+
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+
 [target.'cfg(rerun_workspace_hack)'.dependencies]
 re_workspace_hack.workspace = true
