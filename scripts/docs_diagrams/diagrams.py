@@ -14,10 +14,8 @@ two things, and a dashed outline or line marks a node or an arrow as optional.
 
 from __future__ import annotations
 
-from diagram import SLANT, Diagram
+from diagram import NH, NW, SLANT, Diagram
 from style import COMPONENT, INDEX, ROW_ID, text_width
-
-NW, NH = 152, 40  # default node size
 
 
 def overview() -> Diagram:

@@ -13,31 +13,9 @@ The Rerun team can help connect your object stores and verify access with a samp
 Once access is in place, a single dataset can include recordings from any of those stores.
 For recordings on your local disk, you can also [upload to S3 with the Rerun SDK](#upload-a-local-rrd-with-the-sdk).
 
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 168" role="img" aria-labelledby="store-links-title" style="display: block; width: 100%; max-width: 29rem; height: auto; margin: 1.5rem 0; font: 16px system-ui, sans-serif; color: var(--color-fg, CanvasText)">
-  <title id="store-links-title">Rerun DB connected to Amazon S3, Google Cloud Storage, and Azure Blob Storage</title>
-  <defs>
-    <symbol id="store-links-cylinder" viewBox="0 0 100 48" preserveAspectRatio="none">
-      <path d="M1 8 A49 7 0 0 1 99 8 V40 A49 7 0 0 1 1 40 Z" vector-effect="non-scaling-stroke"/>
-      <path d="M1 8 A49 7 0 0 0 99 8" fill="none" vector-effect="non-scaling-stroke"/>
-    </symbol>
-  </defs>
-  <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
-    <path d="M172 26 H145 V142 H172 M172 84 H115"/>
-    <path d="M122 79 L115 84 L122 89"/>
-  </g>
-  <use href="#store-links-cylinder" x="2" y="60" width="112" height="48" fill="var(--color-token-keyword, currentColor)" fill-opacity=".08" stroke="var(--color-token-keyword, currentColor)"/>
-  <g fill="var(--color-token-string, currentColor)" fill-opacity=".06" stroke="var(--color-token-string, currentColor)">
-    <use href="#store-links-cylinder" x="170" y="2" width="188" height="48"/>
-    <use href="#store-links-cylinder" x="170" y="60" width="188" height="48"/>
-    <use href="#store-links-cylinder" x="170" y="118" width="188" height="48"/>
-  </g>
-  <g fill="currentColor" text-anchor="middle">
-    <text x="58" y="96" font-weight="650">Rerun DB</text>
-    <text x="264" y="38">Amazon S3</text>
-    <text x="264" y="96">Google Cloud Storage</text>
-    <text x="264" y="154">Azure Blob Storage</text>
-  </g>
-</svg>
+<figure style="width:fit-content;max-width:100%;margin:1.5rem auto">
+<img class="diagram" src="https://static.rerun.io/eb4066a5e65a9b5864256270d14aff1cc642bf51_diagram-object-stores.svg" alt="A Rerun DB deployment reads recordings from Amazon S3, Google Cloud Storage, and Azure Blob Storage.">
+</figure>
 
 During registration, Rerun DB reads recording metadata to build its index without downloading the whole RRD.
 
