@@ -9,7 +9,9 @@ use nohash_hasher::IntSet;
 use re_byte_size::{MemUsageTree, MemUsageTreeCapture};
 use re_chunk::{Chunk, ChunkId, EntityPath, Timeline, TimelineName};
 use re_chunk_index::RrdManifest;
-use re_chunk_store::{ChunkStore, ChunkStoreDiff, ChunkStoreEvent, ChunkStoreGeneration};
+use re_chunk_store::{
+    ChunkDirectLineageReport, ChunkStore, ChunkStoreDiff, ChunkStoreEvent, ChunkStoreGeneration,
+};
 use re_log_encoding::CodecResult;
 use re_log_types::{AbsoluteTimeRange, StoreKind};
 
@@ -466,6 +468,11 @@ impl RrdManifestIndex {
                         &add.chunk_before_processing.id(),
                         LoadState::FullyLoaded,
                     );
+
+                    if let ChunkDirectLineageReport::CompactedFrom(sources) = &add.direct_lineage {
+                        self.chunk_prioritizer
+                            .on_compaction(sources.keys(), add.chunk_after_processing.id());
+                    }
                 }
 
                 ChunkStoreDiff::Deletion(del) => {
