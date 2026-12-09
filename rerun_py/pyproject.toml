@@ -28,6 +28,11 @@ description = "The Rerun Logging SDK"
 readme = "README.md"
 keywords = ["computer-vision", "logging", "rerun"]
 name = "rerun-sdk"
+# Don't raise the minimum Python version without first checking how it affects downstream users.
+# Many of them are stuck on an older Python (e.g. the system Python of their ROS distribution),
+# and dropping it blocks them from upgrading `rerun-sdk`. See these (internal) overviews:
+# * https://app.notion.com/p/rerunio/Rerun-versions-in-external-projects-Dec-2026-430b24554b1981ad936bd683505b8ea4
+# * https://app.notion.com/p/rerunio/Who-builds-on-Rerun-Nov-2026-41eb24554b198155bd8eec7b7bcc502b
 requires-python = ">=3.10"
 dynamic = ["version"]
 license = "MIT OR Apache-2.0"
