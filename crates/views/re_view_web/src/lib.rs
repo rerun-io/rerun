@@ -1,14 +1,29 @@
 //! Rerun Web View
 //!
 //! Shows a web page, loaded from a URL or given as raw HTML in the blueprint.
-//! On the web it shows the page in an `<iframe>`.
-//! Native platforms can't show pages yet: the native backend of `egui_webview` is CEF
-//! (Chromium), which downloads about 160 MiB (1 GiB unpacked) when it is built.
+//! On the web it shows the page in an `<iframe>`, and on macOS in the webview of the system.
+//! On Linux and Windows it uses CEF (Chromium), which the view offers to download when it is missing.
 //!
-//! Create a [`Runtime`] early in `main`.
+//! Create a [`Runtime`] with [`runtime`] early in `main`.
 
+mod backend;
 mod view_class;
 
+cfg_select! {
+    target_arch = "wasm32" => {
+        /// The web has no CEF, so it never shows a CEF install UI.
+        fn cef_install_ui(_ui: &mut egui::Ui) -> bool {
+            false
+        }
+    }
+    _ => {
+        mod cef_install_ui;
+        use cef_install_ui::cef_install_ui;
+    }
+}
+
+pub use backend::runtime;
+use backend::{WebBackendKind, web_backend};
 pub use view_class::WebView;
 
 pub use egui_webview::{Runtime, WebViews, is_supported};

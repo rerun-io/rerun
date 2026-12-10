@@ -104,6 +104,10 @@ pub mod external {
     };
 }
 
+/// Whether a [`WebViewRuntime`] is alive in this process.
+static WEB_VIEW_RUNTIME_IS_ALIVE: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
 /// Keeps the runtime of the web view alive.
 #[must_use = "keep the runtime until the viewer has exited"]
 pub struct WebViewRuntime {
@@ -111,7 +115,21 @@ pub struct WebViewRuntime {
     _runtime: re_view_web::Runtime,
 }
 
+impl Drop for WebViewRuntime {
+    fn drop(&mut self) {
+        WEB_VIEW_RUNTIME_IS_ALIVE.store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
 impl WebViewRuntime {
+    /// Whether a [`WebViewRuntime`] is alive.
+    ///
+    /// Always `true` on the web, where the browser shows the pages without one.
+    pub fn is_alive() -> bool {
+        cfg!(target_arch = "wasm32")
+            || WEB_VIEW_RUNTIME_IS_ALIVE.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
     /// Initializes the web view.
     ///
     /// Call it early in `main`, after logging is set up but before parsing any arguments, and
@@ -121,9 +139,18 @@ impl WebViewRuntime {
     #[expect(clippy::new_without_default, reason = "creating it has side effects")]
     pub fn new() -> Self {
         re_tracing::profile_function!();
+        WEB_VIEW_RUNTIME_IS_ALIVE.store(true, std::sync::atomic::Ordering::SeqCst);
         Self {
             #[cfg(feature = "webview")]
-            _runtime: re_view_web::Runtime::new(),
+            _runtime: re_view_web::runtime(
+                std::env::var_os(crate::env_vars::RERUN_CEF_PATH)
+                    .filter(|path| !path.is_empty())
+                    .map(std::path::PathBuf::from)
+                    .or_else(|| {
+                        re_viewer_context::AppOptions::default_cache_directory()
+                            .map(|dir| dir.join("cef"))
+                    }),
+            ),
         }
     }
 }
