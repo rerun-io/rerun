@@ -78,7 +78,7 @@ Wasm has no access to the host system, except via JS calls (something that may c
 -   Access files
 -   Read environment variables
 -   Get the current time (use [`instant`](https://crates.io/crates/instant) instead)
--   Use networking (use [`ehttp`](https://github.com/emilk/ehttp), [`reqwest`](https://github.com/seanmonstar/reqwest), or [`ewebsock`](https://github.com/rerun-io/ewebsock) instead)
+-   Use networking (use [`re_http`](crates/utils/re_http) or [`ewebsock`](https://github.com/rerun-io/ewebsock) instead)
 -   etc
 
 ## Immediate mode

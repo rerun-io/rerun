@@ -112,19 +112,17 @@ fn describe_provider_error(err: &rig_core::ProviderError) -> String {
 
     let summary = match err.provider_response_status() {
         None => "The model request failed".to_owned(),
-        Some(status) => {
-            let code = status.as_u16();
-            match code {
-                401 => "The API key was rejected".to_owned(),
-                403 => "The API key is not allowed to do this".to_owned(),
-                429 => "The model API is rate limiting requests".to_owned(),
-                500..=599 => format!("The model API had an internal error ({code})"),
-                _ => format!(
-                    "The model request failed with {code} {}",
-                    status.canonical_reason().unwrap_or_default()
-                ),
+        Some(status) => match status {
+            http::StatusCode::UNAUTHORIZED => "The API key was rejected".to_owned(),
+            http::StatusCode::FORBIDDEN => "The API key is not allowed to do this".to_owned(),
+            http::StatusCode::TOO_MANY_REQUESTS => {
+                "The model API is rate limiting requests".to_owned()
             }
-        }
+            _ if status.is_server_error() => {
+                format!("The model API had an internal error ({})", status.as_u16())
+            }
+            _ => format!("The model request failed with {status}"),
+        },
     };
 
     let details = err

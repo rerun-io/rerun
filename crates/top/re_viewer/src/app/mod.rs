@@ -509,9 +509,7 @@ impl App {
                 build_info.version,
                 &app_env,
                 |request, on_response| {
-                    ehttp::fetch(request, move |response| {
-                        on_response(response.map_err(crate::version_check::FetchError));
-                    });
+                    re_http::spawn(async move { on_response(re_http::fetch(request).await) });
                 },
                 move |notification| {
                     command_sender.send_system(SystemCommand::ShowNotification(notification));

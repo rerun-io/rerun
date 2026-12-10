@@ -396,7 +396,6 @@ tokio-stream = { version = "0.1", default-features = false, features = ["io-util
 tokio-util = { version = "0.7", default-features = false, features = ["rt"] }
 tower = { version = "0.5", default-features = false, features = ["retry", "timeout"] }
 tower-http = { version = "0.6", default-features = false, features = ["decompression-gzip", "follow-redirect"] }
-ureq = { version = "3", default-features = false, features = ["platform-verifier"] }
 vello_common = { version = "0.4", default-features = false, features = ["png"] }
 vello_cpu = { version = "0.4", default-features = false, features = ["f32_pipeline", "png", "text", "u8_pipeline"] }
 wgpu-core = { version = "30", default-features = false, features = ["portable-atomic", "renderdoc"] }
@@ -446,7 +445,6 @@ tokio-stream = { version = "0.1", default-features = false, features = ["io-util
 tokio-util = { version = "0.7", default-features = false, features = ["rt"] }
 tower = { version = "0.5", default-features = false, features = ["retry", "timeout"] }
 tower-http = { version = "0.6", default-features = false, features = ["decompression-gzip", "follow-redirect"] }
-ureq = { version = "3", default-features = false, features = ["platform-verifier"] }
 vello_common = { version = "0.4", default-features = false, features = ["png"] }
 vello_cpu = { version = "0.4", default-features = false, features = ["f32_pipeline", "png", "text", "u8_pipeline"] }
 wgpu-core = { version = "30", default-features = false, features = ["portable-atomic", "renderdoc"] }
@@ -489,7 +487,6 @@ tokio-stream = { version = "0.1", default-features = false, features = ["io-util
 tokio-util = { version = "0.7", default-features = false, features = ["rt"] }
 tower = { version = "0.5", default-features = false, features = ["retry", "timeout"] }
 tower-http = { version = "0.6", default-features = false, features = ["decompression-gzip", "follow-redirect"] }
-ureq = { version = "3", default-features = false, features = ["platform-verifier"] }
 vello_common = { version = "0.4", default-features = false, features = ["png"] }
 vello_cpu = { version = "0.4", default-features = false, features = ["f32_pipeline", "png", "text", "u8_pipeline"] }
 wayland-sys = { version = "0.31", default-features = false, features = ["dlopen", "egl"] }
@@ -533,7 +530,6 @@ tokio-stream = { version = "0.1", default-features = false, features = ["io-util
 tokio-util = { version = "0.7", default-features = false, features = ["rt"] }
 tower = { version = "0.5", default-features = false, features = ["retry", "timeout"] }
 tower-http = { version = "0.6", default-features = false, features = ["decompression-gzip", "follow-redirect"] }
-ureq = { version = "3", default-features = false, features = ["platform-verifier"] }
 vello_common = { version = "0.4", default-features = false, features = ["png"] }
 vello_cpu = { version = "0.4", default-features = false, features = ["f32_pipeline", "png", "text", "u8_pipeline"] }
 wayland-sys = { version = "0.31", default-features = false, features = ["dlopen", "egl"] }
@@ -584,7 +580,6 @@ tokio-stream = { version = "0.1", default-features = false, features = ["io-util
 tokio-util = { version = "0.7", default-features = false, features = ["rt"] }
 tower = { version = "0.5", default-features = false, features = ["retry", "timeout"] }
 tower-http = { version = "0.6", default-features = false, features = ["decompression-gzip", "follow-redirect"] }
-ureq = { version = "3", default-features = false, features = ["platform-verifier"] }
 vello_common = { version = "0.4", default-features = false, features = ["png"] }
 vello_cpu = { version = "0.4", default-features = false, features = ["f32_pipeline", "png", "text", "u8_pipeline"] }
 wgpu-core = { version = "30", default-features = false, features = ["portable-atomic", "renderdoc"] }
@@ -634,7 +629,6 @@ tokio-stream = { version = "0.1", default-features = false, features = ["io-util
 tokio-util = { version = "0.7", default-features = false, features = ["rt"] }
 tower = { version = "0.5", default-features = false, features = ["retry", "timeout"] }
 tower-http = { version = "0.6", default-features = false, features = ["decompression-gzip", "follow-redirect"] }
-ureq = { version = "3", default-features = false, features = ["platform-verifier"] }
 vello_common = { version = "0.4", default-features = false, features = ["png"] }
 vello_cpu = { version = "0.4", default-features = false, features = ["f32_pipeline", "png", "text", "u8_pipeline"] }
 wgpu-core = { version = "30", default-features = false, features = ["portable-atomic", "renderdoc"] }
@@ -671,7 +665,6 @@ tokio-stream = { version = "0.1", default-features = false, features = ["io-util
 tokio-util = { version = "0.7", default-features = false, features = ["rt"] }
 tower = { version = "0.5", default-features = false, features = ["retry", "timeout"] }
 tower-http = { version = "0.6", default-features = false, features = ["decompression-gzip", "follow-redirect"] }
-ureq = { version = "3", default-features = false, features = ["platform-verifier"] }
 vello_common = { version = "0.4", default-features = false, features = ["png"] }
 vello_cpu = { version = "0.4", default-features = false, features = ["f32_pipeline", "png", "text", "u8_pipeline"] }
 wgpu-core = { version = "30", default-features = false, features = ["portable-atomic", "renderdoc"] }
@@ -719,7 +712,6 @@ tokio-stream = { version = "0.1", default-features = false, features = ["io-util
 tokio-util = { version = "0.7", default-features = false, features = ["rt"] }
 tower = { version = "0.5", default-features = false, features = ["retry", "timeout"] }
 tower-http = { version = "0.6", default-features = false, features = ["decompression-gzip", "follow-redirect"] }
-ureq = { version = "3", default-features = false, features = ["platform-verifier"] }
 vello_common = { version = "0.4", default-features = false, features = ["png"] }
 vello_cpu = { version = "0.4", default-features = false, features = ["f32_pipeline", "png", "text", "u8_pipeline"] }
 wgpu-core = { version = "30", default-features = false, features = ["portable-atomic", "renderdoc"] }
@@ -773,7 +765,6 @@ tokio-stream = { version = "0.1", default-features = false, features = ["io-util
 tokio-util = { version = "0.7", default-features = false, features = ["rt"] }
 tower = { version = "0.5", default-features = false, features = ["retry", "timeout"] }
 tower-http = { version = "0.6", default-features = false, features = ["decompression-gzip", "follow-redirect"] }
-ureq = { version = "3", default-features = false, features = ["platform-verifier"] }
 vello_common = { version = "0.4", default-features = false, features = ["png"] }
 vello_cpu = { version = "0.4", default-features = false, features = ["f32_pipeline", "png", "text", "u8_pipeline"] }
 wayland-sys = { version = "0.31", default-features = false, features = ["dlopen", "egl"] }
@@ -817,7 +808,6 @@ tokio-stream = { version = "0.1", default-features = false, features = ["io-util
 tokio-util = { version = "0.7", default-features = false, features = ["rt"] }
 tower = { version = "0.5", default-features = false, features = ["retry", "timeout"] }
 tower-http = { version = "0.6", default-features = false, features = ["decompression-gzip", "follow-redirect"] }
-ureq = { version = "3", default-features = false, features = ["platform-verifier"] }
 vello_common = { version = "0.4", default-features = false, features = ["png"] }
 vello_cpu = { version = "0.4", default-features = false, features = ["f32_pipeline", "png", "text", "u8_pipeline"] }
 wayland-sys = { version = "0.31", default-features = false, features = ["dlopen", "egl"] }
