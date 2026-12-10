@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use arrow::array::{Array as _, ArrayData, ListArray, make_array};
 use arrow::pyarrow::{PyArrowType, ToPyArrow as _};
+use numpy::{PyReadonlyArray2, PyUntypedArrayMethods as _};
 use pyo3::exceptions::{PyNotImplementedError, PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
@@ -63,22 +64,39 @@ pub fn joint_transform_dict(py: Python<'_>, transform: JointTransform) -> PyResu
     Ok(dict.into())
 }
 
-/// The transforms of one joint at each of `values`, as columns.
+/// The transforms of one joint at each row of `values`, as columns.
+///
+/// Each row of `values` holds the values of the joint for one transform.
 ///
 /// Returns a dict with `translations`, `quaternions_xyzw`, `warnings`, and the `parent_frame` and
-/// `child_frame` shared by all transforms (empty if there are no values).
+/// `child_frame` shared by all transforms (empty if there are no rows).
 pub fn joint_transform_columns(
     py: Python<'_>,
-    values: &[f64],
-    mut compute: impl FnMut(f64) -> anyhow::Result<JointTransform>,
+    values: &PyReadonlyArray2<'_, f64>,
+    mut compute: impl FnMut(&[f64]) -> anyhow::Result<JointTransform>,
 ) -> PyResult<Py<PyAny>> {
-    let mut translations = Vec::with_capacity(values.len());
-    let mut quaternions = Vec::with_capacity(values.len());
+    let (num_rows, num_values) = values.as_array().dim();
+    if !values.is_c_contiguous() {
+        return Err(PyValueError::new_err(
+            "joint values must be a C-contiguous array",
+        ));
+    }
+    let flat_values = values
+        .as_slice()
+        .map_err(|err| PyValueError::new_err(format!("joint values: {err}")))?;
+    let rows: Vec<&[f64]> = if num_values == 0 {
+        vec![&[]; num_rows]
+    } else {
+        flat_values.chunks_exact(num_values).collect()
+    };
+
+    let mut translations = Vec::with_capacity(num_rows);
+    let mut quaternions = Vec::with_capacity(num_rows);
     let mut warnings = Vec::new();
     let mut frames = None;
 
-    for &value in values {
-        let transform = compute(value).map_err(|err| to_py_err(&err))?;
+    for row in rows {
+        let transform = compute(row).map_err(|err| to_py_err(&err))?;
         translations.push(transform.translation.to_array());
         quaternions.push(transform.quaternion.to_array());
         warnings.extend(transform.warnings);

@@ -142,6 +142,7 @@ Each joint exposes properties from the MJCF file:
 * `axis`, `anchor` (the joint's `pos`), both in the body's frame
 * `reference` (the joint's `ref`)
 * `range` (`None` if the joint is not limited)
+* `num_values` (the size of the joint's slice of MuJoCo's `qpos`: 1 for `hinge` and `slide`, 4 for `ball`, 7 for `free`)
 
 Angles are always in radians, also if the model uses `<compiler angle="degree"/>`.
 
@@ -150,6 +151,7 @@ Use `compute_transform()` to get a [`Transform3D`](../reference/types/archetypes
 ```python
 # For hinge joints: pass the angle in radians
 # For slide joints: pass the distance in meters
+# For ball and free joints: pass the joint's slice of `qpos`, see below
 transform = joint.compute_transform(value)
 rec.log("transforms", transform)
 ```
@@ -158,9 +160,8 @@ The value follows the convention of MuJoCo's `qpos`, so the values of a simulati
 
 ```python
 for joint in mjcf_tree.joints():
-    if joint.joint_type in ("hinge", "slide"):
-        value = data.joint(joint.name).qpos[0]  # `data` is a `mujoco.MjData`
-        rec.log("transforms", joint.compute_transform(value, clamp=False))
+    value = data.joint(joint.name).qpos  # `data` is a `mujoco.MjData`
+    rec.log("transforms", joint.compute_transform(value, clamp=False))
 ```
 
 By default, values outside the joint's `range` are clamped, with a warning.
@@ -179,26 +180,29 @@ rec.send_columns(
 
 #### Ball and free joints
 
-Only hinge and slide joints have a single value, so `compute_transform()` raises `NotImplementedError` for ball and free joints.
-`MjcfTree.compute_joint_transform_batches()` does the same if one of the joint names refers to such a joint, so leave these joints out.
+Ball and free joints take several values, in the layout of MuJoCo's `qpos`:
 
-To move a body with a free joint, such as the floating base of a legged robot, log the transform from its parent to the body yourself.
-The `qpos` of a free joint holds the position, followed by the orientation as a quaternion in `wxyz` order:
+* `ball`: the rotation as a quaternion `qw, qx, qy, qz`
+* `free`: the position `x, y, z`, followed by the rotation as a quaternion `qw, qx, qy, qz`
+
+Pass the joint's slice of `qpos` as it is.
+The quaternion order is converted for you, and the quaternion does not have to be normalized.
+
+`compute_transform_columns()` takes one row per time step for these joints.
+`MjcfTree.joints()` is in the order of MuJoCo's joint ids, so a whole trajectory of `qpos` can be sent like this:
 
 ```python
-x, y, z, qw, qx, qy, qz = data.joint(joint.name).qpos
-rec.log(
-    "transforms",
-    rr.Transform3D(
-        translation=[x, y, z],
-        quaternion=rr.Quaternion(xyzw=[qx, qy, qz, qw]),
-        parent_frame=joint.parent_body,
-        child_frame=joint.body,
-    ),
-)
+# `qpos` has shape `(num_steps, model.nq)`, and `model` is a `mujoco.MjModel`
+for joint_id, joint in enumerate(mjcf_tree.joints()):
+    start = model.jnt_qposadr[joint_id]
+    rec.send_columns(
+        "transforms",
+        indexes=[rr.TimeColumn("step", sequence=range(len(qpos)))],
+        columns=joint.compute_transform_columns(qpos[:, start : start + joint.num_values], clamp=False),
+    )
 ```
 
-If the tree has a `frame_prefix`, prepend it to both frame IDs.
+`MjcfTree.compute_joint_transform_batches()` takes a single value per joint, and raises `NotImplementedError` if one of the joint names refers to a ball or free joint, so leave these joints out there.
 
 ### Streaming the model as chunks
 

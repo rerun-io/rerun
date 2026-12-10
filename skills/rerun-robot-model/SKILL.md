@@ -144,7 +144,7 @@ MJCF differs:
 - `qpos` is not one value per joint (`free` takes 7, `ball` 4): read `data.joint(name).qpos` or index with `model.jnt_qposadr`.
   Hinge and slide values pass as they are, in radians even with `<compiler angle="degree"/>`.
 - `ball` and `free` joints make `compute_joint_transform_batches` fail, so leave them out.
-  Log a floating base yourself as a `Transform3D` from `joint.parent_body` to `joint.body`; its `qpos` is `x y z qw qx qy qz`.
+  Pose them with `joint.compute_transform(qpos_slice)` or `joint.compute_transform_columns(qpos[:, start : start + joint.num_values])` instead: they take the joint's `qpos` slice as it is, `wxyz` quaternion included.
 - There is no `mimic`: coupled joints are `<equality>` constraints in the XML, which `MjcfTree` does not expose.
 
 Get any of these wrong and FK runs and writes a confident, wrong pose.

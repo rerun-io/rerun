@@ -244,10 +244,14 @@ fn convert_joint(
         anchor: DVec3::from_array(joint.pos),
         axis,
         reference: joint.ref_,
-        range: joint
-            .range
-            .filter(|_| limited)
-            .map(|[lower, upper]| lower..=upper),
+        range: joint.range.filter(|_| limited).map(|[lower, upper]| {
+            // The parser converts the range of a hinge joint to radians, but not that of a ball joint.
+            if joint.type_ == MjcfJointType::Ball && model.compiler.angle_is_degree {
+                lower.to_radians()..=upper.to_radians()
+            } else {
+                lower..=upper
+            }
+        }),
     })
 }
 
@@ -548,5 +552,23 @@ mod tests {
         assert!((range.start() + std::f64::consts::FRAC_PI_2).abs() < 1e-9);
         assert!((range.end() - std::f64::consts::FRAC_PI_2).abs() < 1e-9);
         assert!((joint.reference - std::f64::consts::FRAC_PI_4).abs() < 1e-9);
+    }
+
+    /// The range of a ball joint limits its rotation angle, which is in degrees by default like a hinge's.
+    #[test]
+    fn test_ball_range_is_in_degrees_by_default() {
+        let model = parse(
+            r#"
+            <mujoco>
+              <worldbody><body><joint type="ball" range="0 90"/></body></worldbody>
+            </mujoco>"#,
+        );
+
+        let range = model.joints[0]
+            .range
+            .clone()
+            .expect("a joint with a range is limited");
+        assert!(range.start().abs() < 1e-9);
+        assert!((range.end() - std::f64::consts::FRAC_PI_2).abs() < 1e-9);
     }
 }

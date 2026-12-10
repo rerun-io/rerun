@@ -15,6 +15,8 @@ use re_chunk::{Chunk, TimePoint};
 use re_sdk_types::ToArrow as _;
 use re_sdk_types::archetypes::Transform3D;
 use re_sdk_types::encodings::{Quaternion, Vec3D};
+#[cfg(any(feature = "mjcf", feature = "urdf"))]
+use re_sdk_types::external::glam::DQuat;
 use re_sdk_types::external::glam::{Quat, Vec3};
 
 #[cfg(any(feature = "mjcf", feature = "urdf"))]
@@ -65,15 +67,47 @@ impl From<JointTransform> for Transform3D {
     }
 }
 
+/// The unit quaternion along `xyzw`, or the identity if `xyzw` has no direction (zero or not finite).
+#[cfg(any(feature = "mjcf", feature = "urdf"))]
+pub fn unit_quat_or_identity(xyzw: [f64; 4]) -> DQuat {
+    let quaternion = DQuat::from_array(xyzw);
+    let length = quaternion.length();
+    if length.is_finite() && length > 0.0 {
+        quaternion / length
+    } else {
+        DQuat::IDENTITY
+    }
+}
+
 /// The joint's type has no single value to pose it with, e.g. a ball or floating joint.
 #[derive(thiserror::Error, Debug, Clone, PartialEq, Eq)]
-#[error("Joint {joint:?} has type {joint_type}, which is not supported for transform computation")]
+#[error("Joint {joint:?} has type {joint_type}, which cannot be posed with a single value")]
 pub struct UnsupportedJointType {
     /// The name of the joint.
     pub joint: String,
 
     /// The joint's type.
     pub joint_type: MultiDofJointType,
+}
+
+/// A joint was given a different number of values than its type takes.
+#[derive(thiserror::Error, Debug, Clone, PartialEq, Eq)]
+#[error(
+    "Joint {joint:?} takes {expected} value{} ({layout}), got {actual}",
+    if *.expected == 1 { "" } else { "s" }
+)]
+pub struct JointValueCountMismatch {
+    /// The name of the joint.
+    pub joint: String,
+
+    /// The values the joint takes, in order.
+    pub layout: &'static str,
+
+    /// The number of values the joint takes.
+    pub expected: usize,
+
+    /// The number of values that were passed.
+    pub actual: usize,
 }
 
 /// A joint type with more than one degree of freedom, so that no single value can pose it.
@@ -127,7 +161,7 @@ pub trait KinematicTree: Send + Sync {
     /// Values are angles in radians or distances in meters.
     /// Returns one transform per named joint, in order, each moving a frame of its own.
     /// If `clamp` is true, values outside joint limits are clamped and a warning is added to the transform.
-    /// A joint that cannot be posed fails with an [`UnsupportedJointType`] that callers can downcast to.
+    /// A joint that takes several values fails with an [`UnsupportedJointType`] that callers can downcast to.
     fn compute_joint_transforms(
         &self,
         joint_values: &[(&str, f64)],

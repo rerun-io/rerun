@@ -1378,26 +1378,10 @@ class _MjcfJointInternal:
     def reference(self) -> float: ...
     @property
     def range(self) -> tuple[float, float] | None: ...
-    def compute_transform(self, value: float, clamp: bool = False) -> dict[str, Any]:
-        """
-        Compute the transform components for this joint at the given value.
-
-        The result is wrapped in a dictionary for easy conversion to the final types in Python.
-
-        If `clamp` is True, values outside joint limits will be clamped and a warning is generated.
-        If `clamp` is False (default), values outside limits are used as-is without warnings.
-        """
-
-    def compute_transform_columns(self, values: list[float], *, clamp: bool = False) -> dict[str, Any]:
-        """
-        Compute transforms for this joint at multiple values in a single call.
-
-        Returns a dictionary with translations, quaternions, frame names, and warnings
-        for use with columnar APIs like `send_columns`.
-
-        If `clamp` is True, values outside joint limits will be clamped and a warning is generated.
-        If `clamp` is False (default), values outside limits are used as-is without warnings.
-        """
+    @property
+    def num_values(self) -> int: ...
+    def compute_transform(self, values: list[float], clamp: bool = False) -> dict[str, Any]: ...
+    def compute_transform_columns(self, values: npt.NDArray[np.float64], *, clamp: bool = False) -> dict[str, Any]: ...
 
 class _MjcfBodyInternal:
     """Internal Rust representation of an MJCF body."""
@@ -1473,26 +1457,10 @@ class _UrdfJointInternal:
     def mimic(self) -> _UrdfMimicInternal | None:
         """The ``<mimic>`` tag for this joint, or ``None`` if this is not a mimic joint."""
 
-    def compute_transform(self, value: float, clamp: bool = False) -> dict[str, Any]:
-        """
-        Compute the transform components for this joint at the given value.
-
-        The result is wrapped in a dictionary for easy conversion to the final types in Python.
-
-        If `clamp` is True, values outside joint limits will be clamped and a warning is generated.
-        If `clamp` is False (default), values outside limits are used as-is without warnings.
-        """
-
-    def compute_transform_columns(self, values: list[float], *, clamp: bool = False) -> dict[str, Any]:
-        """
-        Compute transforms for this joint at multiple values in a single call.
-
-        Returns a dictionary with translations, quaternions, frame names, and warnings
-        for use with columnar APIs like `send_columns`.
-
-        If `clamp` is True, values outside joint limits will be clamped and a warning is generated.
-        If `clamp` is False (default), values outside limits are used as-is without warnings.
-        """
+    @property
+    def num_values(self) -> int: ...
+    def compute_transform(self, values: list[float], clamp: bool = False) -> dict[str, Any]: ...
+    def compute_transform_columns(self, values: npt.NDArray[np.float64], *, clamp: bool = False) -> dict[str, Any]: ...
 
 class _UrdfMimicInternal:
     """Internal Rust representation of a URDF ``<mimic>`` tag."""

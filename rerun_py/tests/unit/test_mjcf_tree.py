@@ -3,6 +3,7 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
+import numpy as np
 import pyarrow as pa
 import pytest
 import rerun as rr
@@ -113,7 +114,7 @@ def test_mjcf_unsupported_joint_type() -> None:
 
     ball = tree.get_joint_by_name("ball")
     assert ball is not None
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(ValueError, match="takes 4 values"):
         ball.compute_transform(0.0)
 
     with pytest.raises(NotImplementedError):
@@ -298,6 +299,77 @@ def test_objects_from_another_tree(tmp_path: Path) -> None:
     assert only is not None
     with pytest.raises(ValueError, match="not part of"):
         tree.get_joint_body(only)
+
+
+FLOATING_MJCF = """
+<mujoco>
+  <compiler angle="radian"/>
+  <worldbody>
+    <body name="torso" pos="1 2 3">
+      <freejoint name="root"/>
+      <body name="arm">
+        <joint name="socket" type="ball" range="0 1"/>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>
+"""
+
+
+def test_mjcf_free_joint(tmp_path: Path) -> None:
+    """A free joint takes its `qpos` slice as it is, with MuJoCo's `wxyz` quaternion."""
+    path = tmp_path / "floating.xml"
+    path.write_text(FLOATING_MJCF)
+    root = rrm.MjcfTree.from_file_path(path).get_joint_by_name("root")
+    assert root is not None
+    assert root.num_values == 7
+
+    quarter_turn_z = [math.cos(math.pi / 4), 0.0, 0.0, math.sin(math.pi / 4)]
+    transform = root.compute_transform([4.0, 5.0, 6.0, *quarter_turn_z])
+    assert transform.translation is not None
+    assert transform.quaternion is not None
+    assert transform.parent_frame is not None
+    assert transform.child_frame is not None
+    assert_translation_expected(transform.translation, (4.0, 5.0, 6.0))
+    assert_quat_equivalent(transform.quaternion, [0.0, 0.0, math.sin(math.pi / 4), math.cos(math.pi / 4)])
+    assert transform.parent_frame.pa_array.to_pylist() == ["world"]
+    assert transform.child_frame.pa_array.to_pylist() == ["torso"]
+
+    qpos = np.array([[0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0], [4.0, 5.0, 6.0, *quarter_turn_z]])
+    columns = root.compute_transform_columns(qpos)
+    assert isinstance(columns, ComponentColumnList)
+    translations = next(column for column in columns if column.component_descriptor().component.endswith("translation"))
+    assert translations.as_arrow_array().to_pylist() == [
+        [pytest.approx([0.0, 0.0, 0.0])],
+        [pytest.approx([4.0, 5.0, 6.0])],
+    ]
+
+    # A slice of a larger `qpos` matrix is not contiguous.
+    wide_qpos = np.hstack([qpos, np.zeros((2, 4))])
+    assert len(root.compute_transform_columns(wide_qpos[:, :7])) == len(columns)
+
+    with pytest.raises(ValueError, match="takes 7 values"):
+        root.compute_transform(0.0)
+    with pytest.raises(ValueError, match="takes 7 values"):
+        root.compute_transform_columns([0.0, 1.0])
+
+
+def test_mjcf_ball_joint(tmp_path: Path) -> None:
+    path = tmp_path / "floating.xml"
+    path.write_text(FLOATING_MJCF)
+    socket = rrm.MjcfTree.from_file_path(path).get_joint_by_name("socket")
+    assert socket is not None
+    assert socket.num_values == 4
+
+    quarter_turn_z = [math.cos(math.pi / 4), 0.0, 0.0, math.sin(math.pi / 4)]
+    transform = socket.compute_transform(quarter_turn_z, clamp=False)
+    assert transform.quaternion is not None
+    assert_quat_equivalent(transform.quaternion, [0.0, 0.0, math.sin(math.pi / 4), math.cos(math.pi / 4)])
+
+    with pytest.warns(UserWarning, match="outside limits"):
+        transform = socket.compute_transform(quarter_turn_z)
+    assert transform.quaternion is not None
+    assert_quat_equivalent(transform.quaternion, [0.0, 0.0, math.sin(0.5), math.cos(0.5)])
 
 
 def test_mjcf_body_pose(tmp_path: Path) -> None:

@@ -22,6 +22,7 @@ class MjcfJoint(_KinematicJoint):
     `b::j1` and `b::j2`, so that the transforms of its joints chain up from the parent body to `b`.
 
     Its value is an angle in radians for hinge joints, and a distance in meters for slide joints, like MuJoCo's `qpos`.
+    Ball and free joints take their slice of `qpos`, which has `num_values` elements.
     """
 
     _inner: _MjcfJointInternal
