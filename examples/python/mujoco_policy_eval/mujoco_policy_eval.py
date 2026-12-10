@@ -305,7 +305,7 @@ def log_push(rec: rr.RecordingStream, episode: Episode) -> None:
         ),
     )
     rec.set_time("sim_time", duration=float(episode.times[episode.pushing][-1]) + CONTROL_DT)
-    rec.log("push", rr.Clear(recursive=False))
+    rec.log("push", rr.Clear())
 
 
 def run_episodes(push_forces: list[float], num_directions: int, num_seeds: int, preview_rrd: Path | None) -> None:

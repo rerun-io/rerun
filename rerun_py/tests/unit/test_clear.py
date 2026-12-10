@@ -15,8 +15,8 @@ def test_clear() -> None:
 
 
 def test_clear_factory_methods() -> None:
-    assert rr.Clear(recursive=False) == rr.Clear.flat()
-    assert rr.Clear() == rr.Clear.flat()
+    assert rr.Clear(recursive=False) == rr.Clear.flat()  # NOLINT
+    assert rr.Clear() == rr.Clear.flat()  # NOLINT
 
 
 def test_recursive_clears_are_deprecated() -> None:

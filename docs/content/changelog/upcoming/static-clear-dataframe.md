@@ -20,7 +20,7 @@ rr.log("points", rr.Points2D([[1, 1]]))
 rr.log("boxes", rr.Boxes2D(sizes=[[2, 2]]))
 rr.set_time("frame", sequence=2)
 rr.log("points", rr.Points2D([[3, 3]]))
-rr.log("points", rr.Clear(recursive=False), static=True)
+rr.log("points", rr.Clear(), static=True)
 ```
 
 ```

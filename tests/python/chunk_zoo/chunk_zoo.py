@@ -164,7 +164,7 @@ def specimen_archetype_chunk_with_clear() -> None:
     rr.log("/archetype_chunk_with_clear", rr.Points2D.from_fields(radii=2))
 
     set_frame_time(5)
-    rr.log("/archetype_chunk_with_clear", rr.Clear(recursive=False))
+    rr.log("/archetype_chunk_with_clear", rr.Clear())
 
 
 def main() -> None:

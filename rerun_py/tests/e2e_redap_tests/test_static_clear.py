@@ -28,7 +28,7 @@ def create_dataset(entry_factory: EntryFactory, tmp_path: Path) -> DatasetEntry:
             rec.log("/cleared", rr.Points2D([[1, 1]]))
             if frame != 3:
                 rec.log("/other", rr.Points2D([[2, 2]]))
-        rec.log("/cleared", rr.Clear(recursive=False), static=True)
+        rec.log("/cleared", rr.Clear(), static=True)
         rec.flush()
 
     ds = entry_factory.create_dataset("dataset")

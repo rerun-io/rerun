@@ -27,7 +27,7 @@ def write_recording(tmp_path: Path) -> Path:
         rec.set_time("frame_nr", sequence=1)
         rec.log("/points", rr.Points2D([[1, 1]]))
         rec.set_time("frame_nr", sequence=2)
-        rec.log("/points", rr.Clear(recursive=False))
+        rec.log("/points", rr.Clear())
         rec.set_time("frame_nr", sequence=3)
         rec.log("/other", rr.Scalars(1.0))
         rec.flush()

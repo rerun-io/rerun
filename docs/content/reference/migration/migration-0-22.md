@@ -22,6 +22,9 @@ The following snippets give a succinct before/after picture; for more informatio
 #### Python
 
 *Before*:
+
+<!-- NOLINT_START -->
+
 ```python
 positions = [[i, 0, 0] for i in range(0, 10)]
 
@@ -41,6 +44,8 @@ rr.set_time_sequence("frame", 20)
 rr.log("points", rr.Clear.flat())
 rr.log("points", [rr.components.Position3DBatch(positions), rr.components.RadiusBatch(0.3)])
 ```
+
+<!-- NOLINT_END -->
 
 *After*:
 ```python

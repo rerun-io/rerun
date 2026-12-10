@@ -193,7 +193,7 @@ def rrt(
 
         step += 1
         rr.set_time("step", sequence=step)
-        rr.log("map/new/close_nodes", rr.Clear(recursive=False))
+        rr.log("map/new/close_nodes", rr.Clear())
         rr.log(
             "map/tree/edges",
             rr.LineStrips2D(tree.segments(), radii=0.0005, colors=[0, 0, 255, 128]),
