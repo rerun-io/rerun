@@ -277,7 +277,9 @@ Don't issue one query or request per item when one call can fetch them all.
 Don't wrap code in a closure that is called immediately, and don't extract a helper that is only called once unless it names a concept.
 
 Avoid catch-all `_ =>` arms when matching on our own enums, so that the compiler flags every `match` that needs updating when a variant is added.
-For the same reason, branch on our own enums with an exhaustive `match`, not with `==` or `matches!`.
+For the same reason, branch on our own enums with an exhaustive `match` (not `==` or `matches!`), and don't mark our types `#[non_exhaustive]`.
+Outside the defining crate, that attribute forces a catch-all arm on every `match` of an enum, and blocks struct literals and exhaustive destructuring of a struct.
+We are not afraid of breaking changes.
 
 Prefer `if let … else` over a `match … pattern => …, _ => …` when possible.
 

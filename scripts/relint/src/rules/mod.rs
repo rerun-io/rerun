@@ -12,6 +12,7 @@ mod log_sensitive_inline;
 mod map_err_dropped;
 mod map_err_to_string;
 mod metric_total_suffix;
+mod non_exhaustive;
 mod pyclass;
 mod pymethods_str;
 mod result_alias;
@@ -61,6 +62,7 @@ pub const RULES: &[Rule] = &[
     map_err_dropped::RULE,
     map_err_to_string::RULE,
     metric_total_suffix::RULE,
+    non_exhaustive::RULE,
     field_count::POSITIONAL_RULE,
     pyclass::EQ_RULE,
     pyclass::MODULE_RULE,

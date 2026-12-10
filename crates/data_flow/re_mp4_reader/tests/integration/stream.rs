@@ -286,8 +286,10 @@ fn b_frames_without_ffmpeg_reports_missing_ffmpeg() {
     let config = Mp4Config {
         mode: Mode::Stream {
             chunk_by_gop: true,
-            transcode: Mp4TranscodeOptions::default()
-                .with_ffmpeg_override(PathBuf::from("/definitely/not/a/real/ffmpeg")),
+            transcode: Mp4TranscodeOptions {
+                ffmpeg_override: Some(PathBuf::from("/definitely/not/a/real/ffmpeg")),
+                ..Default::default()
+            },
             time_window: None,
         },
         ..Default::default()
@@ -314,7 +316,10 @@ fn av1_source_transcodes_to_h264_output() {
     let config = Mp4Config {
         mode: Mode::Stream {
             chunk_by_gop: true,
-            transcode: Mp4TranscodeOptions::default().with_output_codec(VideoCodec::H264),
+            transcode: Mp4TranscodeOptions {
+                output_codec: Some(VideoCodec::H264),
+                ..Default::default()
+            },
             time_window: None,
         },
         ..Default::default()
@@ -357,9 +362,11 @@ fn requesting_the_source_codec_stays_on_the_direct_path() {
     let config = Mp4Config {
         mode: Mode::Stream {
             chunk_by_gop: true,
-            transcode: Mp4TranscodeOptions::default()
-                .with_output_codec(VideoCodec::H264)
-                .with_ffmpeg_override(PathBuf::from("/definitely/not/a/real/ffmpeg")),
+            transcode: Mp4TranscodeOptions {
+                output_codec: Some(VideoCodec::H264),
+                ffmpeg_override: Some(PathBuf::from("/definitely/not/a/real/ffmpeg")),
+                ..Default::default()
+            },
             time_window: None,
         },
         ..Default::default()
@@ -443,7 +450,10 @@ fn gop_size_forces_keyframe_spacing() {
     let path = fixture_path("Big_Buck_Bunny_1080_1s_h264_nobframes.mp4");
     let Some(chunks) = transcode_or_skip(
         &path,
-        Mp4TranscodeOptions::default().with_gop_size(GOP as u32),
+        Mp4TranscodeOptions {
+            gop_size: Some(GOP as u32),
+            ..Default::default()
+        },
         None,
         "gop_spacing",
     ) else {
@@ -512,7 +522,10 @@ fn transcodes_across_codec_pairs() {
         let path = fixture_path(fixture);
         let Some(chunks) = transcode_or_skip(
             &path,
-            Mp4TranscodeOptions::default().with_output_codec(target),
+            Mp4TranscodeOptions {
+                output_codec: Some(target),
+                ..Default::default()
+            },
             None,
             label,
         ) else {
@@ -557,8 +570,10 @@ fn aligned_window_needs_no_ffmpeg() {
     let config = Mp4Config {
         mode: Mode::Stream {
             chunk_by_gop: true,
-            transcode: Mp4TranscodeOptions::default()
-                .with_ffmpeg_override(PathBuf::from("/definitely/not/a/real/ffmpeg")),
+            transcode: Mp4TranscodeOptions {
+                ffmpeg_override: Some(PathBuf::from("/definitely/not/a/real/ffmpeg")),
+                ..Default::default()
+            },
             time_window: Some(window),
         },
         ..Default::default()
@@ -637,8 +652,10 @@ fn mid_gop_window_requires_ffmpeg() {
     let config = Mp4Config {
         mode: Mode::Stream {
             chunk_by_gop: true,
-            transcode: Mp4TranscodeOptions::default()
-                .with_ffmpeg_override(PathBuf::from("/definitely/not/a/real/ffmpeg")),
+            transcode: Mp4TranscodeOptions {
+                ffmpeg_override: Some(PathBuf::from("/definitely/not/a/real/ffmpeg")),
+                ..Default::default()
+            },
             time_window: Some(window),
         },
         ..Default::default()
