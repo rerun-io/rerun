@@ -10,7 +10,7 @@ enum SendError {
     Serialize(#[source] serde_json::Error),
 
     #[error("HTTP request failed: {0}")]
-    Http(String),
+    Http(re_http::Error),
 }
 
 #[derive(Default, Debug, Clone)]
@@ -33,13 +33,12 @@ impl PostHogSink {
             let analytics_id = analytics_id.clone();
             let session_id = session_id.clone();
             let abort_signal = abort_signal.clone();
-            move |result: Result<ehttp::Response, SendError>| match result {
+            move |result: Result<re_http::BufferedResponse, SendError>| match result {
                 Ok(response) => {
-                    if !response.ok {
+                    if !response.is_success() {
                         let err = format!(
-                            "HTTP request failed: {} {} {}",
+                            "HTTP request failed: {} {}",
                             response.status,
-                            response.status_text,
                             response.text().unwrap_or("")
                         );
                         re_log::debug!("Failed to send analytics down the sink: {err}");
@@ -72,9 +71,13 @@ impl PostHogSink {
             Err(err) => return on_done(Err(SendError::Serialize(err))),
         };
         re_log::trace!("Sending analytics: {json}");
-        ehttp::fetch(
-            ehttp::Request::post(Self::URL, json.into_bytes()),
-            move |result| on_done(result.map_err(SendError::Http)),
-        );
+        let request = re_http::client()
+            .post(Self::URL)
+            .timeout(re_http::SMALL_REQUEST_TIMEOUT)
+            .header(re_http::header::CONTENT_TYPE, "text/plain; charset=utf-8")
+            .body(json);
+        re_http::spawn(async move {
+            on_done(re_http::fetch(request).await.map_err(SendError::Http));
+        });
     }
 }

@@ -363,10 +363,8 @@ bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.8", features = ["json", "native-async", "platform-verifier"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
 errno = { version = "0.3" }
-event-listener = { version = "5" }
 futures-task = { version = "0.3", default-features = false, features = ["std"] }
 getrandom-9fbad63c4bcf4a8f = { package = "getrandom", version = "0.4", default-features = false, features = ["std", "sys_rng"] }
 hashbrown-986da7b5efc2b80e = { package = "hashbrown", version = "0.16" }
@@ -415,10 +413,8 @@ bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.8", features = ["json", "native-async", "platform-verifier"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
 errno = { version = "0.3" }
-event-listener = { version = "5" }
 futures-task = { version = "0.3", default-features = false, features = ["std"] }
 getrandom-9fbad63c4bcf4a8f = { package = "getrandom", version = "0.4", default-features = false, features = ["std", "sys_rng"] }
 hashbrown-986da7b5efc2b80e = { package = "hashbrown", version = "0.16" }
@@ -467,9 +463,7 @@ bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.8", features = ["json", "native-async", "platform-verifier"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
-event-listener = { version = "5" }
 event-listener-strategy = { version = "0.5" }
 fastrand = { version = "2" }
 futures-task = { version = "0.3", default-features = false, features = ["std"] }
@@ -513,9 +507,7 @@ bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.8", features = ["json", "native-async", "platform-verifier"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
-event-listener = { version = "5" }
 event-listener-strategy = { version = "0.5" }
 fastrand = { version = "2" }
 futures-task = { version = "0.3", default-features = false, features = ["std"] }
@@ -559,10 +551,8 @@ bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.8", features = ["json", "native-async", "platform-verifier"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
 errno = { version = "0.3" }
-event-listener = { version = "5" }
 futures-task = { version = "0.3", default-features = false, features = ["std"] }
 getrandom-9fbad63c4bcf4a8f = { package = "getrandom", version = "0.4", default-features = false, features = ["std", "sys_rng"] }
 hashbrown-986da7b5efc2b80e = { package = "hashbrown", version = "0.16" }
@@ -611,10 +601,8 @@ bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.8", features = ["json", "native-async", "platform-verifier"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
 errno = { version = "0.3" }
-event-listener = { version = "5" }
 futures-task = { version = "0.3", default-features = false, features = ["std"] }
 getrandom-9fbad63c4bcf4a8f = { package = "getrandom", version = "0.4", default-features = false, features = ["std", "sys_rng"] }
 hashbrown-986da7b5efc2b80e = { package = "hashbrown", version = "0.16" }
@@ -663,9 +651,7 @@ bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.8", features = ["json", "native-async", "platform-verifier"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
-event-listener = { version = "5" }
 futures-task = { version = "0.3", default-features = false, features = ["std"] }
 getrandom-9fbad63c4bcf4a8f = { package = "getrandom", version = "0.4", default-features = false, features = ["std", "sys_rng"] }
 gpu-allocator = { version = "0.28", default-features = false, features = ["d3d12", "hashbrown", "vulkan"] }
@@ -713,9 +699,7 @@ bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.8", features = ["json", "native-async", "platform-verifier"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
-event-listener = { version = "5" }
 futures-task = { version = "0.3", default-features = false, features = ["std"] }
 getrandom-9fbad63c4bcf4a8f = { package = "getrandom", version = "0.4", default-features = false, features = ["std", "sys_rng"] }
 gpu-allocator = { version = "0.28", default-features = false, features = ["d3d12", "hashbrown", "vulkan"] }
@@ -763,9 +747,7 @@ bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.8", features = ["json", "native-async", "platform-verifier"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
-event-listener = { version = "5" }
 event-listener-strategy = { version = "0.5" }
 fastrand = { version = "2" }
 futures-task = { version = "0.3", default-features = false, features = ["std"] }
@@ -809,9 +791,7 @@ bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.8", features = ["json", "native-async", "platform-verifier"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
-event-listener = { version = "5" }
 event-listener-strategy = { version = "0.5" }
 fastrand = { version = "2" }
 futures-task = { version = "0.3", default-features = false, features = ["std"] }
