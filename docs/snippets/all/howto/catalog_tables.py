@@ -3,7 +3,6 @@
 # region: setup
 from __future__ import annotations
 
-import tempfile
 from pathlib import Path
 
 import pyarrow as pa
@@ -16,8 +15,6 @@ sample_5_path = (
     Path(__file__).parents[4] / "tests" / "assets" / "rrd" / "sample_5"
 )
 
-temp_dir = tempfile.TemporaryDirectory()
-storage_dir = Path(temp_dir.name)
 server = rr.server.Server(
     temporary=True, datasets={"sample_dataset": sample_5_path}
 )
@@ -52,15 +49,7 @@ schema = pa.schema([
     for field in result.schema()
 ])
 
-# A local server can optionally store the table in a specific directory.
-# Omit the url argument when using Rerun DB.
-local_table_storage_url = (storage_dir / "catalog_storage").as_uri()
-
-summary = client.create_table(
-    "observation_summary",
-    schema,
-    url=local_table_storage_url,
-)
+summary = client.create_table("observation_summary", schema)
 result.write_table("observation_summary")
 # endregion: store_result
 

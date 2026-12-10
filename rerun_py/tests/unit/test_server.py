@@ -206,13 +206,15 @@ def test_server_failed_table_creation_does_not_leak_entry(tmp_path: Path) -> Non
 
         schema = pa.schema([])
 
-        try:
-            # This must fail because the URI is unsupported
-            t = client.create_table("test", schema, url="surprise://bucket/does/not/exist")
-        except Exception:
-            pass
+        # TODO(RR-6671): Find another way to make the creation fail once `url` is removed.
+        with pytest.warns(DeprecationWarning, match="`url` argument"):
+            try:
+                # This must fail because the URI is unsupported
+                t = client.create_table("test", schema, url="surprise://bucket/does/not/exist")  # ty: ignore[deprecated]
+            except Exception:
+                pass
 
-        assert "t" not in locals()
+            assert "t" not in locals()
 
-        # We should be free to
-        t = client.create_table("test", schema, url=tmp_path.as_uri())
+            # We should be free to
+            t = client.create_table("test", schema, url=tmp_path.as_uri())  # ty: ignore[deprecated]

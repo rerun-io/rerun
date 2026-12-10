@@ -75,8 +75,9 @@ The `.rrd` files themselves stay on disk.
 Files that have a footer index are read from disk on demand, so a dataset can be larger than RAM; files without one are loaded into memory in full.
 Run [`rerun rrd optimize`](../reference/cli.md#rerun-rrd-optimize) on a file to add a footer before serving it.
 
-Files that you upload or stage through the server, and [tables](catalog-tables.md) that you create without a `url`, are written to its storage directory.
-They stay on disk after a restart, but you must register them again.
+Files that you upload or stage through the server, and [tables](catalog-tables.md) that you create, are written to its storage directory.
+They stay on disk after a restart, but you must register the files again.
+To get a table back, pass its directory (the `storage_url` of its `TableEntry`) at startup with `-t NAME=PATH` (`tables=` in Python).
 Set the directory with `--default-storage PATH`, or add named directories with `--storage ALIAS=PATH`.
 Start the server with `--temporary` (`temporary=True` in Python) to use a directory that is deleted on shutdown.
 

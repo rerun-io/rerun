@@ -11,6 +11,11 @@ use crate::CatalogClient;
 
 impl CatalogClient {
     /// Register a foreign Lance table to a new table entry in the catalog.
+    // TODO(RR-6671): Remove `register_table`.
+    #[deprecated(
+        since = "0.46.0",
+        note = "Will be removed in a future release. It has no replacement yet: if you depend on it, please reach out to the Rerun team."
+    )]
     pub async fn register_table(&self, name: EntryName, url: url::Url) -> ApiResult<TableEntry> {
         self.client().await?.register_table(name, url).await
     }

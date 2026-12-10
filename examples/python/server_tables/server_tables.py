@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import tempfile
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
@@ -26,31 +25,29 @@ STATUS_LOG_TABLE_NAME = "status_log"
 RESULTS_TABLE_NAME = "results"
 
 
-def create_table(client: CatalogClient, directory: Path, table_name: str, schema: pa.Schema) -> DataFrame:
+def create_table(client: CatalogClient, table_name: str, schema: pa.Schema) -> DataFrame:
     """
-    Create a lance table at a specified location and return its DataFrame.
+    Create a table and return its DataFrame.
 
     This is a convenience function for creating the status log and result tables.
     """
     if table_name in client.table_names():
         return client.get_table(name=table_name).reader()
 
-    url = f"file://{directory}/{table_name}"
-
-    return client.create_table(table_name, schema, url).reader()
+    return client.create_table(table_name, schema).reader()
 
 
-def create_status_log_table(client: CatalogClient, directory: Path) -> DataFrame:
+def create_status_log_table(client: CatalogClient) -> DataFrame:
     """Create the status log table."""
     schema = pa.schema([
         pa.field("rerun_segment_id", pa.utf8()).with_metadata({rr.SORBET_IS_TABLE_INDEX: "true"}),
         pa.field("is_complete", pa.bool_()),
         pa.field("update_time", pa.timestamp(unit="ms")),
     ])
-    return create_table(client, directory, STATUS_LOG_TABLE_NAME, schema)
+    return create_table(client, STATUS_LOG_TABLE_NAME, schema)
 
 
-def create_results_table(client: CatalogClient, directory: Path) -> DataFrame:
+def create_results_table(client: CatalogClient) -> DataFrame:
     """Create the results table."""
     schema = pa.schema([
         ("rerun_segment_id", pa.utf8()),
@@ -60,7 +57,7 @@ def create_results_table(client: CatalogClient, directory: Path) -> DataFrame:
         ("first_position_obj2", pa.list_(pa.float32(), 3)),
         ("first_position_obj3", pa.list_(pa.float32(), 3)),
     ])
-    return create_table(client, directory, RESULTS_TABLE_NAME, schema)
+    return create_table(client, RESULTS_TABLE_NAME, schema)
 
 
 def find_missing_segments(segment_table: DataFrame, status_log_table: DataFrame) -> list[str]:
@@ -132,29 +129,22 @@ def process_segments(client: CatalogClient, dataset: DatasetEntry, segment_list:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Process some segments in a dataset.")
-    parser.add_argument("--temp-dir", type=str, default=None, help="Temporary directory to store tables.")
     # TODO(#11760): Remove unneeded args when examples infra is fixed.
     rr.script_add_args(parser)
     args = parser.parse_args()
     # TODO(#11760): Fake output to satisfy examples infra.
     Path(args.save).touch()
-    temp_dir = args.temp_dir
-    if args.temp_dir is not None:
-        run_example(Path(temp_dir))
-    else:
-        with tempfile.TemporaryDirectory() as temp_dir:
-            temp_path = Path(temp_dir)
-            run_example(temp_path)
+    run_example()
 
 
-def run_example(temp_path: Path) -> None:
+def run_example() -> None:
     root_path = Path(__file__).parent.parent.parent.parent.resolve()
     with Server(temporary=True, datasets={DATASET_NAME: root_path / "tests/assets/rrd/dataset"}) as srv:
         client = srv.client()
         dataset = client.get_dataset(name=DATASET_NAME)
 
-        status_log_table = create_status_log_table(client, temp_path)
-        results_table = create_results_table(client, temp_path)
+        status_log_table = create_status_log_table(client)
+        results_table = create_results_table(client)
 
         segment_table = dataset.segment_table().select("rerun_segment_id").distinct()
 

@@ -394,17 +394,24 @@ class EntryFactory:
         self._created_entries.append(entry)
         return entry
 
+    # TODO(RR-6671): Replace `url` with a storage location.
     def create_table(self, name: str, schema: pa.Schema, url: str | None = None) -> TableEntry:
         """Create a table with automatic cleanup. Mirrors CatalogClient.create_table()."""
         prefixed_name = self.apply_prefix(name)
-        entry = self._client.create_table(prefixed_name, schema, url)
+        if url is None:
+            entry = self._client.create_table(prefixed_name, schema)
+        else:
+            with pytest.warns(DeprecationWarning, match="`url` argument"):
+                entry = self._client.create_table(prefixed_name, schema, url)  # ty: ignore[deprecated]
         self._created_entries.append(entry)
         return entry
 
+    # TODO(RR-6671): Replace with whatever succeeds `CatalogClient.register_table()`.
     def register_table(self, name: str, url: str) -> TableEntry:
         """Register a table with automatic cleanup. Mirrors CatalogClient.register_table()."""
         prefixed_name = self.apply_prefix(name)
-        entry = self._client.register_table(prefixed_name, url)
+        with pytest.warns(DeprecationWarning, match="register_table"):
+            entry = self._client.register_table(prefixed_name, url)  # ty: ignore[deprecated]
         self._created_entries.append(entry)
         return entry
 

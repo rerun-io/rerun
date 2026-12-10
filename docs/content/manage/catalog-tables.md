@@ -23,11 +23,9 @@ If you only want to display an ephemeral table in a running Viewer, see [Bring a
 [`CatalogClient.create_table`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.CatalogClient.create_table) creates an empty table from an Arrow schema and returns its [`TableEntry`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.TableEntry).
 In a later session, retrieve the table by name with `get_table`.
 
-On Rerun DB Local, you can pass `url` to `create_table` to choose the storage directory.
-If you omit `url`, the server writes the table to its default storage directory.
-The files remain on disk after shutdown, but the local catalog entry does not.
+The server writes the table to its configured storage.
+On Rerun DB Local, the catalog entry does not survive a restart, see [The catalog is in memory](rerun-db-local.md#the-catalog-is-in-memory).
 <!-- TODO(RR-6376): Update this note when local catalog entries survive restarts. https://linear.app/rerun/issue/RR-6376/persist-oss-server-catalog-state-across-restarts -->
-Rerun DB always uses its configured storage instead, so do not pass `url`.
 
 ## Read a table
 
@@ -69,19 +67,6 @@ schema = pa.schema([
 ```
 
 A [table blueprint](../visualize/browse-datasets.md#configure-table-layouts-and-segment-previews) can override both the component type and whether a column is editable.
-
-## Register an existing table
-
-Use `create_table` to create a new table managed by the catalog.
-If you already have a Lance table, [`CatalogClient.register_table`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.CatalogClient.register_table) makes it available in the catalog without copying its data:
-
-```python
-existing_table_url = "s3://my-bucket/tables/external_metrics.lance"
-external_table = client.register_table("external_metrics", existing_table_url)
-```
-
-The URL must identify the Lance table itself rather than its parent directory.
-The Rerun DB server must have the permissions needed to access it.
 
 ## Remove a table
 

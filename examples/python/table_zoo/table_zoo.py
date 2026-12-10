@@ -11,14 +11,10 @@ By default, behaves as before: sends the table to the Rerun Viewer via Viewer at
 from __future__ import annotations
 
 import argparse
-import shutil
 import sys
 from datetime import datetime, timedelta
-from pathlib import Path
 
-import lancedb
 import pyarrow as pa
-from platformdirs import user_cache_dir
 
 import rerun as rr
 from rerun.catalog import CatalogClient
@@ -269,39 +265,6 @@ def _build_record_batch() -> tuple[str, pa.RecordBatch]:
     return "table_zoo", record_batch
 
 
-def _get_cache_dir() -> Path:
-    """Return an OS-appropriate cache directory for storing Lance tables."""
-    p = Path(user_cache_dir(appname="rerun", appauthor=False))
-    p.mkdir(parents=True, exist_ok=True)
-    return p
-
-
-def _write_recordbatch_to_lance(reader: pa.RecordBatchReader, path: Path | str) -> str:
-    """
-    Write a PyArrow RecordBatchReader to a new Lance DB table and return file:// URI.
-
-    Safe to run multiple times: overwrites any existing Lance table at the same location.
-    """
-    path = Path(path)
-    table_name = path.name
-    db_path = path.parent
-    db_path.mkdir(parents=True, exist_ok=True)
-
-    # Remove any existing Lance table directory to avoid AlreadyExists errors.
-    table_path = db_path / f"{table_name}.lance"
-    if table_path.exists():
-        shutil.rmtree(table_path, ignore_errors=True)
-
-    db = lancedb.connect(str(db_path))
-    # Try using an overwrite-capable API if available; fall back otherwise.
-    try:
-        db.create_table(name=table_name, data=pa.Table.from_batches(reader), mode="overwrite")
-    except TypeError:
-        db.create_table(name=table_name, data=pa.Table.from_batches(reader))
-
-    return f"file://{table_path.absolute().as_posix()}"
-
-
 def _run_viewer_mode(host: str, port: int) -> None:
     name, batch = _build_record_batch()
     url = f"rerun+http://{host}:{port}/proxy"
@@ -309,17 +272,8 @@ def _run_viewer_mode(host: str, port: int) -> None:
     client.send_table(name, batch)
 
 
-def _run_register_mode(host: str, port: int, cache_dir: Path) -> None:
+def _run_register_mode(host: str, port: int) -> None:
     name, batch = _build_record_batch()
-
-    # Build a RecordBatchReader for Lance writing
-    reader = pa.RecordBatchReader.from_batches(batch.schema, [batch])
-
-    cache_root = cache_dir
-    cache_root.mkdir(parents=True, exist_ok=True)
-
-    # Place table under cache_root; last component is table name
-    uri = _write_recordbatch_to_lance(reader, cache_root / name)
 
     c = CatalogClient(f"rerun+http://{host}:{port}")
 
@@ -329,15 +283,13 @@ def _run_register_mode(host: str, port: int, cache_dir: Path) -> None:
     except Exception:
         pass
 
-    c.register_table(name, uri)
+    c.create_table(name, batch.schema).append(batch)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Generate a table with diverse datatypes and either send to Viewer or register on server."
     )
-    # Compute the exact default cache directory used when --cache-dir is not provided.
-    default_cache_dir = _get_cache_dir() / "lancedb"
     parser.add_argument(
         "--host", default="0.0.0.0", help="Server host or IP. Default matches current viewer behavior: 0.0.0.0"
     )
@@ -348,13 +300,7 @@ def main() -> int:
         "--register-to-server",
         "-r",
         action="store_true",
-        help="Register the table to a local redap server using CatalogClient instead of sending to Viewer.",
-    )
-    parser.add_argument(
-        "--cache-dir",
-        type=Path,
-        default=None,
-        help=f"Optional cache directory to store Lance table when registering. Defaults to: {default_cache_dir}",
+        help="Create the table on a local redap server using CatalogClient instead of sending to Viewer.",
     )
 
     args = parser.parse_args()
@@ -363,7 +309,7 @@ def main() -> int:
         # Default port for Rerun DB server if not specified
         port = args.port if args.port is not None else 51234
         try:
-            _run_register_mode(args.host, port, args.cache_dir or default_cache_dir)
+            _run_register_mode(args.host, port)
         except Exception as e:
             print(f"Error in register-to-server mode: {e}", file=sys.stderr)
             return 1

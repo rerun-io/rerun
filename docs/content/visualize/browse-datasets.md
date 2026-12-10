@@ -115,7 +115,7 @@ In a Jupyter notebook, call `send_table` on a `rerun.notebook.Viewer` instead, s
 - Multiple record batches (or a DataFusion DataFrame) can be passed, but they are merged into a single record batch before sending
 - Tables can't be saved to or loaded from files (unlike `.rrd` files for recordings)
 
-To store query results or review data for later use, create or register a [catalog table](../manage/catalog-tables.md).
+To store query results or review data for later use, create a [catalog table](../manage/catalog-tables.md).
 Connect the Viewer to its Rerun DB server and select the table in Sources.
 To log a table as part of a recording instead, use [`rr.send_dataframe`](../log/send-data.md#send-dataframes-to-a-recording).
 
