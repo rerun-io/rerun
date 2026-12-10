@@ -563,7 +563,7 @@ mod tests {
         async fn write_messages(
             &self,
             request: tonic::Request<tonic::Streaming<WriteMessagesRequest>>,
-        ) -> Result<tonic::Response<WriteMessagesResponse>, tonic::Status> {
+        ) -> Result<tonic::Response<WriteMessagesResponse>, tonic::Status> { // relint: allow(tonic_result): it's a test which mocks MessageProxyService
             let mut stream = request.into_inner();
             let mut num_received = 0;
             while stream.message().await?.is_some() {
@@ -573,28 +573,28 @@ mod tests {
             Ok(tonic::Response::new(WriteMessagesResponse {}))
         }
 
-        type ReadMessagesStream = tokio_stream::Empty<Result<ReadMessagesResponse, tonic::Status>>;
+        type ReadMessagesStream = tokio_stream::Empty<Result<ReadMessagesResponse, tonic::Status>>; // relint: allow(tonic_result): it's a test which mocks MessageProxyService
 
         async fn read_messages(
             &self,
             _request: tonic::Request<ReadMessagesRequest>,
-        ) -> Result<tonic::Response<Self::ReadMessagesStream>, tonic::Status> {
+        ) -> Result<tonic::Response<Self::ReadMessagesStream>, tonic::Status> { // relint: allow(tonic_result): it's a test which mocks MessageProxyService
             Err(tonic::Status::unimplemented("not needed by this test"))
         }
 
         async fn write_table(
             &self,
             _request: tonic::Request<WriteTableRequest>,
-        ) -> Result<tonic::Response<WriteTableResponse>, tonic::Status> {
+        ) -> Result<tonic::Response<WriteTableResponse>, tonic::Status> { // relint: allow(tonic_result): it's a test which mocks MessageProxyService
             Err(tonic::Status::unimplemented("not needed by this test"))
         }
 
-        type ReadTablesStream = tokio_stream::Empty<Result<ReadTablesResponse, tonic::Status>>;
+        type ReadTablesStream = tokio_stream::Empty<Result<ReadTablesResponse, tonic::Status>>; // relint: allow(tonic_result): it's a test which mocks MessageProxyService
 
         async fn read_tables(
             &self,
             _request: tonic::Request<ReadTablesRequest>,
-        ) -> Result<tonic::Response<Self::ReadTablesStream>, tonic::Status> {
+        ) -> Result<tonic::Response<Self::ReadTablesStream>, tonic::Status> { // relint: allow(tonic_result): it's a test which mocks MessageProxyService
             Err(tonic::Status::unimplemented("not needed by this test"))
         }
     }
@@ -603,7 +603,7 @@ mod tests {
     /// Checks that a message over the size limit fails the upload with an error, instead of stalling it.
     #[ignore = "message is over 2 GiB — run explicitly with --run-ignored only"]
     fn oversized_message_fails_the_upload() {
-        let server_runtime = runtime::Builder::new_multi_thread() // relint: allow(tokio_runtime): the test hosts its own server
+        let server_runtime = runtime::Builder::new_multi_thread()
             .enable_all()
             .build()
             .unwrap();

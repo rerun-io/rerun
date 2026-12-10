@@ -649,8 +649,8 @@ impl LogSink for GrpcSink {
     }
 
     fn default_batcher_config(&self) -> ChunkBatcherConfig {
-        // respect grpc message limits, see re_grpc_client::write::MAX_SEND_MESSAGE_SIZE
-        // set to 1800 Mb-> number of rows in resulting chunk is
+        // Respect grpc message limits, see `re_grpc_client::write::MAX_SEND_MESSAGE_SIZE`.
+        // Set to 1800 Mib-> number of rows in resulting chunk is
         // deduced and chunks are split. If rows have different size, chunks might be over limit.
         ChunkBatcherConfig {
             chunk_split_options: SplitRowsOptions {

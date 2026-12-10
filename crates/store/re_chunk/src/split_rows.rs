@@ -42,8 +42,11 @@ impl SplitRowsOptions {
     };
 
     pub fn strictest(self, other: Self) -> Self {
-        /// `0` means "no limit", so any real limit wins over it.
+        /// Combine two sets of options, keeping the stricter limit of each field.
+
+
         fn strictest_limit(a: u64, b: u64) -> u64 {
+            // `0` means "no limit", so any real limit wins over it.
             match (a, b) {
                 (0, x) | (x, 0) => x,
                 (a, b) => a.min(b),

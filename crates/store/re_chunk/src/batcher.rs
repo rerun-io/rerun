@@ -128,9 +128,10 @@ impl std::fmt::Debug for BatcherHooks {
 /// See [`Self::default`] and [`Self::from_env`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, re_byte_size::SizeBytes)]
 pub struct ChunkBatcherConfig {
-    // batcher does not only accumulates rows in chunks, but also accepts ready made chunks.
-    // sometimes those chunks are too large to be sent further and option to split them is added.
+    /// Batcher does not only accumulate rows in chunks, but also accepts ready-made chunks.
+    /// Sometimes those chunks are too large to be sent further, hence added option to split them.
     pub chunk_split_options: SplitRowsOptions,
+
     /// Duration of the periodic tick.
     //
     // NOTE: We use `std::time` directly because this library has to deal with `crossbeam` as well
