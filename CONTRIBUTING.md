@@ -101,9 +101,17 @@ In addition:
 
 #### What goes in the changeset?
 
-A changeset entry should link to docs and/or an example, and include a migration guide (breaking changes) or screenshot/GIF (visual features).
+Lead with the benefit: what can users now do, or what takes less work?
+A non-breaking bug fix needs no hand-written entry; the detailed changelog uses the PR title.
+If a fix breaks compatibility for users of a public interface, add a `breaking` entry that explains how to migrate.
+A change that breaks only internal callers does not need a `breaking` entry.
+Keep the entry to a few sentences.
+Link new features to their docs and new SDK functionality to an example as well.
+If possible, show the result with a screenshot, or use a short code snippet for an API change.
+Visual features need a screenshot or GIF, and breaking changes need a migration guide.
+
 Set `type: highlight|misc|breaking|feature` in the entry's frontmatter so the release merge knows which section it belongs in.
-A `misc` entry becomes one list item under `Other`, with no headings or prose outside those items in the release changeset.
+Use `misc` for small, non-breaking changes. Keep the entry extra short because it appears as a single bullet under `Other`.
 A `TODO(name): add link` placeholder is fine while iterating, but the release is **blocked** until it is resolved.
 If a user-facing change is not in the changeset, it should stay behind a feature flag.
 
