@@ -33,9 +33,10 @@ mod zoom_level;
 use encoding_uis::{
     edit_bool, edit_f32_min_to_max_float, edit_f32_zero_to_max, edit_f32_zero_to_one,
     edit_f64_min_to_max_float, edit_f64_zero_to_max, edit_multiline_string, edit_or_view_vec2d,
-    edit_or_view_vec3d, edit_or_view_vec3d_positive, edit_singleline_string, edit_u32_range,
-    edit_u64_range, edit_ui_points, edit_view_enum, edit_view_enum_with_variant_available,
-    edit_view_range1d, view_timestamp, view_uuid, view_view_id,
+    edit_or_view_vec3d, edit_or_view_vec3d_positive, edit_singleline_string,
+    edit_singleline_string_on_commit, edit_u32_range, edit_u64_range, edit_ui_points,
+    edit_view_enum, edit_view_enum_with_variant_available, edit_view_range1d, view_timestamp,
+    view_uuid, view_view_id,
 };
 use re_sdk_types::ColormapSelection;
 use re_sdk_types::blueprint::components::{
@@ -125,6 +126,11 @@ pub fn create_component_ui_registry() -> re_viewer_context::ComponentUiRegistry 
 
     // Text components:
     registry.add_singleline_edit_or_view::<Text>(edit_singleline_string);
+    // The web view loads its URL whenever it changes, so not on every typed character.
+    registry.add_singleline_edit_or_view_for_component::<Text>(
+        re_sdk_types::blueprint::archetypes::WebViewContent::descriptor_url().component,
+        |ctx, ui, _component_descriptor, url| edit_singleline_string_on_commit(ctx, ui, url),
+    );
     registry.add_multiline_edit_or_view::<Text>(edit_multiline_string);
     registry.add_singleline_edit_or_view::<Name>(edit_singleline_string);
     registry.add_multiline_edit_or_view::<Name>(edit_multiline_string);

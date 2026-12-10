@@ -180,6 +180,7 @@ allow = [
   "BSD-2-Clause", # https://tldrlegal.com/license/bsd-2-clause-license-(freebsd)
   "BSD-3-Clause", # https://tldrlegal.com/license/bsd-3-clause-license-(revised)
   "BSL-1.0", # https://tldrlegal.com/license/boost-software-license-1.0-explained
+  "bzip2-1.0.6", # https://spdx.org/licenses/bzip2-1.0.6.html (libbz2-rs-sys, for downloading CEF)
   "CC0-1.0", # https://creativecommons.org/publicdomain/zero/1.0/
   "CDLA-Permissive-2.0", # https://cdla.dev/permissive-2-0/
   "ISC", # https://www.tldrlegal.com/license/isc-license

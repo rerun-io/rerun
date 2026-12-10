@@ -135,7 +135,7 @@ def other_process(
     import subprocess
     import sys
 
-    token = request.config.getoption("--redap-token") or ""
+    token = request.config.getoption("--rerun-db-token") or ""
 
     def run(dataset: DatasetEntry, action: str, target: str) -> int:
         completed = subprocess.run(

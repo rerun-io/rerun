@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use egui_webview::WebViewEvent;
 use egui_webview::url::{Host, ParseError, Url};
 use re_sdk_types::blueprint::archetypes::WebViewContent;
 use re_sdk_types::components::Text;
@@ -75,6 +76,15 @@ impl ViewClass for WebView {
     ) -> Result<re_viewer_context::ViewClassUiOutput, ViewSystemExecutionError> {
         re_tracing::profile_function!();
 
+        // Rerun asks for Chromium in its own way, so `WebView` never shows its own install UI.
+        let showing_cef_install_ui = match crate::web_backend() {
+            crate::WebBackendKind::Cef => crate::cef_install_ui(ui),
+            crate::WebBackendKind::IFrame | crate::WebBackendKind::System => false,
+        };
+        if showing_cef_install_ui {
+            return Ok(Default::default());
+        }
+
         let content = ViewProperty::from_archetype_for_view::<WebViewContent>(ctx, query.view_id);
         let non_empty = |component| -> Result<Option<Text>, ViewSystemExecutionError> {
             Ok(content
@@ -82,33 +92,99 @@ impl ViewClass for WebView {
                 .filter(|text| !text.as_str().is_empty()))
         };
 
+        let url = non_empty(WebViewContent::descriptor_url().component)?;
+        let html = non_empty(WebViewContent::descriptor_html().component)?;
+
         // A page is closed in the first frame in which its view isn't shown, such as when its
         // tab isn't selected. Showing it again loads it from scratch.
         let webview = egui_webview::WebView::new(egui::Id::unique(("re_view_web", query.view_id)));
 
-        if let Some(url) = non_empty(WebViewContent::descriptor_url().component)? {
+        let (response, shown_url) = if let Some(url) = url {
             let parsed =
                 parse_url(url.as_str()).map_err(|err| ViewSystemExecutionError::InvalidUrl {
                     err: Arc::new(err),
                     url: url.as_str().to_owned(),
                 })?;
-            webview.url(&parsed).show(ui);
-        } else if let Some(html) = non_empty(WebViewContent::descriptor_html().component)? {
-            webview.html(html.as_str()).show(ui);
+            (webview.url(&parsed).show(ui), Some(parsed))
+        } else if let Some(html) = html {
+            (webview.html(html.as_str()).show(ui), None)
         } else {
             ui.centered_and_justified(|ui| {
                 ui.weak("No page. Set the URL or HTML of this view in the selection panel.");
             });
+            return Ok(Default::default());
+        };
+
+        let mut loading = None;
+        for event in response.events {
+            if let WebViewEvent::Loading { url } = &event {
+                loading = Some(url.clone());
+            }
+            handle_event(ui.ctx(), event);
+        }
+
+        // When the user follows a link, the blueprint follows the page.
+        if let Some(shown_url) = &shown_url
+            && let Some(loading) = loading
+            && &loading != shown_url
+            && is_web_url(&loading)
+        {
+            content.save_blueprint_component(
+                ctx,
+                &WebViewContent::descriptor_url(),
+                &Text::from(loading.as_str()),
+            );
         }
 
         Ok(Default::default())
     }
 }
 
+/// Acts on what happened in a page since the last frame.
+fn handle_event(egui_ctx: &egui::Context, event: WebViewEvent) {
+    match event {
+        WebViewEvent::Loading { url } => re_log::debug!(%url, "Web view: loading page"),
+        WebViewEvent::Loaded { url } => re_log::debug!(%url, "Web view: loaded page"),
+        WebViewEvent::LoadFailed { url, error } => {
+            re_log::warn!(%url, "Web view: failed to load page: {error}");
+        }
+        WebViewEvent::Crashed { error } => {
+            re_log::warn!("Web view: the page crashed: {error}");
+        }
+        // The page asked for a new tab, such as with a `target="_blank"` link.
+        // The view has only one page, so the system browser opens it.
+        WebViewEvent::NewWindowRequested { url, user_gesture } => {
+            if !is_web_url(&url) {
+                re_log::info!(%url, "Web view: blocked a page from opening a non-web URL");
+            } else if user_gesture {
+                re_log::debug!(%url, "Web view: opening a new tab in the browser");
+                egui_ctx.open_url(egui::OpenUrl::new_tab(url));
+            } else {
+                // Without a click, this is usually an unwanted popup.
+                re_log::info!(%url, "Web view: blocked a page from opening a new window");
+            }
+        }
+        WebViewEvent::Message(message) => {
+            re_log::debug!("Web view: the page sent a message: {message:?}");
+        }
+        WebViewEvent::CommandFailed { command, error } => {
+            re_log::warn!("Web view: {command:?} failed: {error}");
+        }
+        // TODO(rerun-io/egui_crates#263): remove this arm.
+        event => re_log::debug!("Web view: {event:?}"),
+    }
+}
+
+/// Whether `url` is `http` or `https`, the only URLs a web view loads, saves, or opens.
+///
+/// On the web, a `javascript:` URL would run with the viewer's origin.
+fn is_web_url(url: &Url) -> bool {
+    matches!(url.scheme(), "http" | "https")
+}
+
 /// Parses a URL typed by a user.
 ///
-/// Only `http` and `https` URLs are allowed. On the web, a `javascript:` URL would run with the
-/// viewer's origin.
+/// Only [web URLs](is_web_url) are allowed.
 ///
 /// A URL without a scheme gets `https://`, or `http://` if its host is this machine, where
 /// servers rarely have a certificate.
@@ -126,11 +202,12 @@ fn parse_url(url: &str) -> Result<Url, UrlError> {
         }
         Err(err) => return Err(err.into()),
     };
-    match parsed.scheme() {
-        "http" | "https" => Ok(parsed),
-        scheme => Err(UrlError::UnsupportedScheme {
-            scheme: scheme.to_owned(),
-        }),
+    if is_web_url(&parsed) {
+        Ok(parsed)
+    } else {
+        Err(UrlError::UnsupportedScheme {
+            scheme: parsed.scheme().to_owned(),
+        })
     }
 }
 

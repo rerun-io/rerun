@@ -54,12 +54,13 @@ impl Authenticator {
     pub fn new(provider: RedapProvider) -> Self {
         Self { provider }
     }
-}
 
-impl Interceptor for Authenticator {
-    fn call(&mut self, req: Request<()>) -> tonic::Result<Request<()>> {
-        let mut req = req;
-
+    /// The observer receives only claims accepted by this authenticator's configured provider.
+    pub fn authenticate(
+        &self,
+        mut req: Request<()>,
+        verified: impl FnOnce(&crate::VerifiedClaims),
+    ) -> tonic::Result<Request<()>> {
         if let Some(token_metadata) = req.metadata().get(AUTHORIZATION_KEY) {
             let token = Jwt::try_from(token_metadata).map_err(|_err| {
                 Status::unauthenticated(crate::ERROR_MESSAGE_MALFORMED_CREDENTIALS)
@@ -104,6 +105,7 @@ impl Interceptor for Authenticator {
                     Status::unauthenticated(detail)
                 })?;
 
+            verified(&claims);
             req.extensions_mut().insert(UserContext {
                 user_id: claims.sub().to_owned(),
 
@@ -112,5 +114,11 @@ impl Interceptor for Authenticator {
         }
 
         Ok(req)
+    }
+}
+
+impl Interceptor for Authenticator {
+    fn call(&mut self, req: Request<()>) -> tonic::Result<Request<()>> {
+        self.authenticate(req, |_| {})
     }
 }

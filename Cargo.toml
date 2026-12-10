@@ -264,7 +264,7 @@ egui_markdown = { version = "0.2.0", default-features = false, features = ["imag
 egui_plot = "0.39.0" # https://github.com/emilk/egui_plot
 egui_table = "0.12.0" # https://github.com/rerun-io/egui_crates
 egui_tiles = "0.19.0" # https://github.com/rerun-io/egui_crates
-egui_webview = { version = "0.1.0", default-features = false } # https://github.com/rerun-io/egui_crates
+egui_webview = { version = "0.2.0", default-features = false } # https://github.com/rerun-io/egui_crates
 walkers = { package = "re_walkers", version = "0.66.1", default-features = false }
 
 # All of our direct external dependencies should be found here:
