@@ -1945,7 +1945,11 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun DB server (does not 
     "type": "object",
     "properties": {
       "after_sequence": {
-        "type": "integer",
+        "type": [
+          "string",
+          "integer"
+        ],
+        "pattern": "^[0-9]+$",
         "minimum": 0,
         "description": "Only return entries with a sequence number greater than this.\nOmit for everything still buffered."
       }
@@ -2298,7 +2302,11 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun DB server (does not 
         "type": "object",
         "properties": {
           "time": {
-            "type": "integer",
+            "type": [
+              "string",
+              "integer"
+            ],
+            "pattern": "^-?[0-9]+$",
             "description": "The time value. Its meaning depends on the timeline's `TimeType`."
           }
         },
@@ -2544,7 +2552,11 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun DB server (does not 
         "type": "object",
         "properties": {
           "time": {
-            "type": "integer",
+            "type": [
+              "string",
+              "integer"
+            ],
+            "pattern": "^-?[0-9]+$",
             "description": "The time value. Its meaning depends on the timeline's `TimeType`."
           }
         },

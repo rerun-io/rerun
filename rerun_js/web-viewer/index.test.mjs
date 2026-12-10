@@ -82,6 +82,23 @@ test("latestAt sends the requested time and preserves exact component values", a
   assert.equal(result.awaitingData, true);
 });
 
+test("latestAt accepts decimal strings without rounding", async () => {
+  const { ViewContext } = await import("./index.js");
+  const times = [];
+  const view = new ViewContext("67e55044-10b1-426f-9247-bb680e5fe0c8", async (request) => {
+    times.push(request.time.time);
+    return { components: [] };
+  });
+  for (const sequence of [7, "7", 7n, "9007199254740993", "-9007199254740993"]) {
+    await view.latestAt("/clock", [], { sequence });
+  }
+  assert.deepEqual(times, [7n, 7n, 7n, 9007199254740993n, -9007199254740993n]);
+
+  for (const sequence of ["", "0x10", "1.5", 2 ** 53, "9223372036854775808"]) {
+    await assert.rejects(view.latestAt("/clock", [], { sequence }));
+  }
+});
+
 test("the bundle has relative imports to check", () => {
   assert.notEqual(relativeImports.length, 0);
 });

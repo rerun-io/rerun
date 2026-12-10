@@ -85,10 +85,8 @@ pub fn descriptor_pool() -> &'static DescriptorPool {
 
 /// Render a generated message as canonical protobuf JSON.
 ///
-/// Field names stay as spelled in the `.proto` rather than being lower-camel-cased, 64-bit
-/// integers stay numbers rather than becoming strings, and fields holding their default value are
-/// omitted. The first two keep the output readable next to the `.proto`; the third keeps it short,
-/// which matters where the result is fed to a language model.
+/// Field names keep their `.proto` spelling. Protobuf 64-bit integers are decimal strings,
+/// so JS can read them without loss of precision. Default fields are omitted.
 pub fn to_json_value<M>(message: &M) -> Result<serde_json::Value, JsonError>
 where
     M: prost::Message + prost::Name,
@@ -109,7 +107,7 @@ where
 
     let options = SerializeOptions::new()
         .use_proto_field_name(true)
-        .stringify_64_bit_integers(false)
+        .stringify_64_bit_integers(true)
         .skip_default_fields(true);
 
     dynamic
@@ -155,7 +153,7 @@ where
 #[cfg(test)]
 mod tests {
     use crate::viewer_control::v1alpha1::{
-        CloseResponse, SetTimeCursorResponse, ViewerControlRequest, ViewerLogEntry,
+        CloseResponse, GetLogsRequest, SetTimeCursorResponse, ViewerControlRequest,
     };
 
     use super::*;
@@ -168,13 +166,14 @@ mod tests {
                 name: "frame".to_owned(),
             }),
             time_type: crate::common::v1alpha1::TimeType::Sequence as i32,
-            time: Some(crate::common::v1alpha1::TimelineTime { time: 0 }),
+            time: Some(crate::common::v1alpha1::TimelineTime {
+                time: -((1 << 53) + 1),
+            }),
         };
-        let json = to_json_value(&response)
-            .expect("a generated type must have a descriptor")
-            .to_string();
+        let json = to_json_value(&response).expect("a generated type must have a descriptor");
+        assert_eq!(json["time"]["time"], "-9007199254740993");
         assert_eq!(
-            from_json_str::<SetTimeCursorResponse>(&json).ok(),
+            from_json_str::<SetTimeCursorResponse>(&json.to_string()).ok(),
             Some(response)
         );
 
@@ -299,7 +298,7 @@ mod tests {
 
         assert_eq!(json["time_type"], "TIME_TYPE_TIMESTAMP_NS");
         assert_eq!(json["timeline"]["name"], "log_time");
-        assert_eq!(json["time"]["time"], 42);
+        assert_eq!(json["time"]["time"], "42");
     }
 
     #[test]
@@ -311,15 +310,13 @@ mod tests {
     }
 
     #[test]
-    fn keeps_64_bit_integers_as_numbers() {
-        let json = to_json_value(&ViewerLogEntry {
-            sequence: u64::from(u32::MAX) + 1,
-            level: "WARN".to_owned(),
-            target: "re_viewer".to_owned(),
-            message: "something".to_owned(),
-        })
-        .expect("a generated type must have a descriptor");
-
-        assert_eq!(json["sequence"], 4_294_967_296_u64);
+    fn renders_present_64_bit_integers_as_exact_decimal_strings() {
+        for (sequence, expected) in [(0, "0"), ((1 << 53) + 1, "9007199254740993")] {
+            let json = to_json_value(&GetLogsRequest {
+                after_sequence: Some(sequence),
+            })
+            .expect("a generated type must have a descriptor");
+            assert_eq!(json["after_sequence"], expected);
+        }
     }
 }

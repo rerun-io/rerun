@@ -1105,9 +1105,9 @@ export type LatestAtOptions = {
   /** The timeline to read on. If omitted, the viewer uses its active timeline. */
   timeline?: string;
 } & (
-  | { sequence?: number | bigint; durationNanos?: never; timestampNanos?: never }
-  | { sequence?: never; durationNanos?: number | bigint; timestampNanos?: never }
-  | { sequence?: never; durationNanos?: never; timestampNanos?: number | bigint }
+  | { sequence?: IntegerInput; durationNanos?: never; timestampNanos?: never }
+  | { sequence?: never; durationNanos?: IntegerInput; timestampNanos?: never }
+  | { sequence?: never; durationNanos?: never; timestampNanos?: IntegerInput }
 );
 
 /**
@@ -1132,17 +1132,20 @@ export interface SetTimeTarget {
   recording?: RecordingStoreId;
 }
 
+/** @inline */
+type IntegerInput = number | bigint | string;
+
 /**
  * A time on a timeline, as exactly one of a sequence index, a duration, or a timestamp.
  *
- * Integer values only: a fractional `number` is rejected.
+ * Use a safe integer `number`, a `bigint`, or a decimal integer string.
  *
  * @category Timelines and playback
  */
 export type TimeValue =
   | {
       /** A sequence index. */
-      sequence: number | bigint;
+      sequence: IntegerInput;
       durationNanos?: never;
       timestampNanos?: never;
       /** @deprecated Since 0.43.0. Use `durationNanos` instead. */
@@ -1153,10 +1156,10 @@ export type TimeValue =
   | {
       sequence?: never;
       /** A duration, in nanoseconds. */
-      durationNanos: number | bigint;
+      durationNanos: IntegerInput;
       timestampNanos?: never;
       /** @deprecated Since 0.43.0. Use `durationNanos` instead. */
-      "duration_nanos"?: number | bigint;
+      "duration_nanos"?: IntegerInput;
       /** @deprecated Since 0.43.0. Use `timestampNanos` instead. */
       "timestamp_nanos"?: never;
     }
@@ -1166,31 +1169,31 @@ export type TimeValue =
       /**
        * A timestamp, in nanoseconds since the Unix epoch.
        *
-       * A `number` is only exact up to 2^53, which today's timestamps exceed, so prefer a `bigint`.
+       * For nanosecond timestamps, use a `bigint` or a decimal string to preserve precision.
        */
-      timestampNanos: number | bigint;
+      timestampNanos: IntegerInput;
       /** @deprecated Since 0.43.0. Use `durationNanos` instead. */
       "duration_nanos"?: never;
       /** @deprecated Since 0.43.0. Use `timestampNanos` instead. */
-      "timestamp_nanos"?: number | bigint;
+      "timestamp_nanos"?: IntegerInput;
     }
   | {
       sequence?: never;
-      durationNanos?: number | bigint;
+      durationNanos?: IntegerInput;
       timestampNanos?: never;
       /** @deprecated Since 0.43.0. Use `durationNanos` instead. */
-      "duration_nanos": number | bigint;
+      "duration_nanos": IntegerInput;
       /** @deprecated Since 0.43.0. Use `timestampNanos` instead. */
       "timestamp_nanos"?: never;
     }
   | {
       sequence?: never;
       durationNanos?: never;
-      timestampNanos?: number | bigint;
+      timestampNanos?: IntegerInput;
       /** @deprecated Since 0.43.0. Use `durationNanos` instead. */
       "duration_nanos"?: never;
       /** @deprecated Since 0.43.0. Use `timestampNanos` instead. */
-      "timestamp_nanos": number | bigint;
+      "timestamp_nanos": IntegerInput;
     };
 
 /**
@@ -1251,10 +1254,24 @@ function timeOf(options: SetTimeOptions | LatestAtOptions, operation: string): b
   if (value === undefined) {
     return undefined;
   }
-  if (typeof value === "number" && !Number.isSafeInteger(value)) {
-    throw new Error(`${operation} expects an integer time, got ${value}`);
+  return integerInput(value, "int64", `${operation} time`);
+}
+
+function integerInput(value: IntegerInput, kind: "int64" | "uint64", field: string): bigint {
+  if (
+    (typeof value === "number" && !Number.isSafeInteger(value)) ||
+    (typeof value === "string" && !/^-?[0-9]+$/.test(value))
+  ) {
+    throw new Error(
+      `${field} expects a safe integer, bigint, or decimal integer string, got ${value}`,
+    );
   }
-  return BigInt(value);
+  const integer = BigInt(value);
+  const bounded = kind === "int64" ? BigInt.asIntN(64, integer) : BigInt.asUintN(64, integer);
+  if (integer !== bounded) {
+    throw new RangeError(`${field} is outside the ${kind} range: ${value}`);
+  }
+  return integer;
 }
 
 /**
@@ -1445,15 +1462,18 @@ export class ViewerControls {
   /**
    * The viewer's recent log messages, `INFO` and above, oldest first.
    *
-   * Pass the `sequence` of the last entry seen to only get what is new.
+   * Pass the last sequence as a `bigint`, safe integer `number`, or decimal string to get only newer entries.
    *
    * This API is experimental, and may change between releases.
    *
    * @group Inspect viewer state
    */
-  async getLogs(afterSequence?: bigint): Promise<ViewerLogEntry[]> {
+  async getLogs(afterSequence?: IntegerInput): Promise<ViewerLogEntry[]> {
     const { entries } = await this.#viewerControl("getLogs", {
-      afterSequence,
+      afterSequence:
+        afterSequence === undefined
+          ? undefined
+          : integerInput(afterSequence, "uint64", "afterSequence"),
     });
     return entries.map(({ sequence, level, target, message }) => ({
       sequence,

@@ -62,6 +62,8 @@ To keep the agent read-only, start the server with `rerun mcp --catalog-read-onl
 ### Viewer tools
 
 Your agent can use the viewer tools to set up your viewer, or answer questions about the data you are working with.
+Viewer-control JSON results encode 64-bit integers, such as timeline times and log sequence numbers, as decimal strings.
+You can pass those strings back to the tools without converting them to numbers.
 
 <a id="reading-and-writing-the-blueprint"></a>
 

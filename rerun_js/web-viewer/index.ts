@@ -1743,7 +1743,7 @@ export class WebViewer extends ViewerControls {
   }
 
   /** @deprecated Since 0.43.0. Use {@link WebViewer.getLogs} instead. */
-  "get_logs"(afterSequence?: bigint) {
+  "get_logs"(afterSequence?: number | bigint | string) {
     return this.getLogs(afterSequence);
   }
 
