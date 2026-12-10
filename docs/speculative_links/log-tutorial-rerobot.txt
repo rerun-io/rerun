@@ -1,2 +1,0 @@
-# The `re`robot snippets and URDF reach the `latest` branch with the next release.
-^https://github\.com/rerun-io/rerun/(tree|raw)/latest/docs/snippets/all/tutorials/rerobot\.(py|rs|cpp|urdf)$
