@@ -8,13 +8,11 @@ use itertools::Itertools as _;
 use re_chunk_store::ColumnDescriptor;
 use re_dataframe::QueryHandle;
 use re_dataframe::external::re_query::StorageEngineArcReadGuard;
-use re_dataframe_ui::{
-    CELL_SEPARATOR_STROKE_OFFSET, DisplayRecordBatch, DisplayRecordBatchError, TableColumn,
-    apply_table_style_fixes, cell_ui, header_ui,
-};
+use re_dataframe_ui::{DisplayRecordBatch, DisplayRecordBatchError, TableColumn};
 use re_log_types::{EntityPath, TimeInt, TimelineName};
 use re_sdk_types::ComponentDescriptor;
 use re_sdk_types::reflection::ComponentDescriptorExt as _;
+use re_ui::table::{CELL_SEPARATOR_STROKE_OFFSET, apply_table_style_fixes, cell_ui, header_ui};
 use re_ui::{DesignTokens, UiExt as _, UiLayout};
 use re_viewer_context::{StoreViewContext, TimeControlCommand, ViewId};
 
