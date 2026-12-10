@@ -613,9 +613,7 @@ mod tests {
     use arrow::buffer::NullBuffer;
     use arrow::compute::concat_batches;
     use arrow::datatypes::{DataType, SchemaRef};
-    use re_dataframe::external::re_chunk_store::{
-        ChunkStore, ChunkStoreConfig, ChunkStoreSubscriber as _,
-    };
+    use re_dataframe::external::re_chunk_store::{ChunkStore, ChunkStoreConfig};
     use re_dataframe::{QueryCache, QueryEngine, QueryExpression, SparseFillStrategy};
     use re_log_types::{EntityPath, StoreId, StoreKind, TimePoint, TimeType, Timeline};
     use re_sorbet::ColumnDescriptor;
@@ -647,16 +645,15 @@ mod tests {
 
     /// Runs `QueryHandle` over the same chunks, as one batch.
     fn query_handle_batch(chunks: &[Arc<Chunk>], q: &ReferenceQuery) -> RecordBatch {
-        // The cache only learns about `Clear`s through store events, so a
-        // store filled without forwarding them would fill past a clear.
+        // NOTE: The store events are deliberately not forwarded to the cache: the output of
+        // `QueryHandle` must not depend on them.
         let store = ChunkStore::new_handle(
             StoreId::random(StoreKind::Recording, "reference_test"),
             ChunkStoreConfig::ALL_DISABLED,
         );
         let cache = QueryCache::new_handle(store.clone());
         for chunk in chunks {
-            let events = store.write().insert_chunk(chunk).unwrap();
-            cache.write().on_events(&events);
+            store.write().insert_chunk(chunk).unwrap();
         }
         let engine = QueryEngine::new(store, cache);
 

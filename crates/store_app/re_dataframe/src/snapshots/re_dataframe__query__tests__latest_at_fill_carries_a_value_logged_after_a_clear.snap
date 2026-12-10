@@ -1,0 +1,23 @@
+---
+source: crates/store_app/re_dataframe/src/query.rs
+expression: DisplayRB(dataframe)
+---
+┌──────────────────────┬────────────────────────────────────────────────┬────────────────────────────────────────────────┬────────────────────────────────────────────────┐
+│ frame_nr             ┆ /logged_at_the_clear:example.MyPoints:points   ┆ /logged_later:example.MyPoints:points          ┆ /other:example.MyPoints:points                 │
+│ ---                  ┆ ---                                            ┆ ---                                            ┆ ---                                            │
+│ type: Int64          ┆ type: List(Struct("x": non-null Float32, "y":  ┆ type: List(Struct("x": non-null Float32, "y":  ┆ type: List(Struct("x": non-null Float32, "y":  │
+│ index_name: frame_nr ┆ non-null Float32))                             ┆ non-null Float32))                             ┆ non-null Float32))                             │
+│ kind: index          ┆ archetype: example.MyPoints                    ┆ archetype: example.MyPoints                    ┆ archetype: example.MyPoints                    │
+│                      ┆ component: example.MyPoints:points             ┆ component: example.MyPoints:points             ┆ component: example.MyPoints:points             │
+│                      ┆ component_type: example.MyPoint                ┆ component_type: example.MyPoint                ┆ component_type: example.MyPoint                │
+│                      ┆ entity_path: /logged_at_the_clear              ┆ entity_path: /logged_later                     ┆ entity_path: /other                            │
+│                      ┆ kind: data                                     ┆ kind: data                                     ┆ kind: data                                     │
+╞══════════════════════╪════════════════════════════════════════════════╪════════════════════════════════════════════════╪════════════════════════════════════════════════╡
+│ 1                    ┆ [{x: 1.0, y: 1.0}]                             ┆ [{x: 1.0, y: 1.0}]                             ┆ null                                           │
+├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+│ 2                    ┆ [{x: 1.0, y: 1.0}]                             ┆ []                                             ┆ null                                           │
+├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+│ 3                    ┆ [{x: 1.0, y: 1.0}]                             ┆ [{x: 1.0, y: 1.0}]                             ┆ null                                           │
+├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+│ 4                    ┆ [{x: 1.0, y: 1.0}]                             ┆ [{x: 1.0, y: 1.0}]                             ┆ [{x: 1.0, y: 1.0}]                             │
+└──────────────────────┴────────────────────────────────────────────────┴────────────────────────────────────────────────┴────────────────────────────────────────────────┘

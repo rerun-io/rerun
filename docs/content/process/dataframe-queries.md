@@ -159,6 +159,7 @@ df = dataset.reader(
 - `fill_latest_at=True` fills null values with the most recent data (latest-at/forward fill semantics)
 
 There is no staleness limit: a value fills every later row until the next value is logged.
+A `Clear` logged on the entity ends the fill: the rows after it are null until the next value is logged.
 Time filters restrict which rows are returned, not which values fill them, so a row in a filtered range can be filled from before that range.
 The fill applies to all columns at once.
 

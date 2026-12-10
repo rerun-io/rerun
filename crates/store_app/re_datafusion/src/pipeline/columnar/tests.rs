@@ -1203,3 +1203,121 @@ async fn random_segments_match_the_reference() {
         assert!(count >= 10, "only {count} of {CASES} cases have {name}");
     }
 }
+
+/// Latest-at fill stops at a clear even when the clear and the value it
+/// hides land in different emit cycles and GC runs between them.
+#[tokio::test]
+async fn latest_at_fill_stops_at_a_clear_across_emit_cycles() {
+    let value = test_component();
+    // Creation order sets the `RowId` order.
+    let chunks = arcs([
+        scalar_rows_chunk(TEST_ENTITY, INDEX, &[(10, 1)]),
+        clear_chunk(TEST_ENTITY, INDEX, Some(20)),
+        scalar_rows_chunk(TEST_ENTITY, INDEX, &[(40, 4)]),
+        clear_chunk(TEST_ENTITY, INDEX, Some(45)),
+        scalar_rows_chunk(TEST_ENTITY, INDEX, &[(45, 5)]),
+        clear_chunk(TEST_ENTITY, INDEX, Some(55)),
+        scalar_rows_chunk(
+            "/other",
+            INDEX,
+            &[
+                (10, 100),
+                (20, 200),
+                (30, 300),
+                (40, 400),
+                (45, 450),
+                (50, 500),
+                (60, 600),
+                (70, 700),
+            ],
+        ),
+    ]);
+    let time_min = [10, 20, 40, 45, 45, 55, 10];
+
+    let query = QueryExpression {
+        sparse_fill_strategy: SparseFillStrategy::LatestAtGlobal,
+        ..query(
+            &[
+                (TEST_ENTITY, std::slice::from_ref(&value)),
+                ("/other", std::slice::from_ref(&value)),
+            ],
+            None,
+        )
+    };
+    let projected = projected_schema(&chunks, &query);
+
+    let expected = query_handle_rows(&chunks, &query, &projected).await;
+    assert_eq!(
+        emitted_component_values(std::slice::from_ref(&expected), "value"),
+        // 10, 20 (the clear: an empty list), 30, 40, 45, 50, 55 (clear), 60, 70
+        [
+            Some(1),
+            None,
+            None,
+            Some(4),
+            Some(5),
+            Some(5),
+            None,
+            None,
+            None
+        ],
+    );
+
+    let horizon_sets: &[&[i64]] = &[
+        &[15],
+        &[20],
+        &[25],
+        &[20, 30],
+        &[25, 35, 45],
+        &[45],
+        &[50],
+        &[57],
+        &[25, 57],
+        &[10, 20, 30, 40, 45, 50, 60],
+        &[12, 22, 32, 42, 47, 52, 62],
+    ];
+    for &horizons in horizon_sets {
+        let (actual, _) = emit(
+            RowEmitterKind::QueryHandle,
+            &chunks,
+            &query,
+            &projected,
+            horizons,
+            None,
+        )
+        .await;
+        assert_eq!(
+            emitted_component_values(std::slice::from_ref(&actual), "value"),
+            emitted_component_values(std::slice::from_ref(&expected), "value"),
+            "all chunks up front, horizons {horizons:?}"
+        );
+        assert_same_rows(&actual, &expected);
+
+        // Each chunk arrives just before the first flush whose horizon reaches it.
+        let arrivals: Vec<usize> = time_min
+            .iter()
+            .map(|t| {
+                horizons
+                    .iter()
+                    .position(|h| h >= t)
+                    .unwrap_or(horizons.len())
+            })
+            .collect();
+        let (actual, _) = emit_arriving(
+            RowEmitterKind::QueryHandle,
+            &chunks,
+            &arrivals,
+            &query,
+            &projected,
+            horizons,
+            None,
+        )
+        .await;
+        assert_eq!(
+            emitted_component_values(std::slice::from_ref(&actual), "value"),
+            emitted_component_values(std::slice::from_ref(&expected), "value"),
+            "chunks arriving late, horizons {horizons:?}"
+        );
+        assert_same_rows(&actual, &expected);
+    }
+}
