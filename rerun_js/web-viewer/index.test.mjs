@@ -29,24 +29,48 @@ test("constructing a viewer in Node reports the browser requirement", async () =
   });
 });
 
+test("getState reads from the supplied transport without a browser", async () => {
+  const { ViewerControls } = await import("./index.js");
+  const controls = new ViewerControls({
+    async call({ kind }) {
+      assert.equal(kind.case, "getState");
+      return {
+        kind: {
+          case: "getState",
+          value: { viewerVersion: "test", recordings: [], views: [], loading: [], servers: [] },
+        },
+      };
+    },
+  });
+  assert.equal((await controls.getState()).viewerVersion, "test");
+});
+
 test("latestAt sends the requested time and preserves exact component values", async () => {
-  const { ViewContext } = await import("./index.js");
+  const { ViewerControls } = await import("./index.js");
   const viewId = "67e55044-10b1-426f-9247-bb680e5fe0c8";
   const instructionId = "d7e55044-10b1-426f-9247-bb680e5fe0c8";
-  const view = new ViewContext(viewId, async (request) => {
-    assert.equal(request.viewId, viewId);
-    assert.equal(request.entityPath, "/clock");
-    assert.equal(request.visualizerInstructionId.uuid, instructionId);
-    assert.deepEqual(request.components, ["clock"]);
-    assert.equal(request.timeline.name, "frame");
-    assert.equal(request.time.time, 7n);
-    return {
-      time: { timeline: { name: "frame" }, timeType: 1, time: { time: 7n } },
-      components: [{ component: "clock", json: "[9007199254740993]" }],
-      awaitingData: true,
-    };
+  const controls = new ViewerControls({
+    async call({ kind }) {
+      assert.equal(kind.case, "queryViewLatestAt");
+      assert.equal(kind.value.viewId, viewId);
+      assert.equal(kind.value.entityPath, "/clock");
+      assert.equal(kind.value.visualizerInstructionId.uuid, instructionId);
+      assert.deepEqual(kind.value.components, ["clock"]);
+      assert.equal(kind.value.timeline.name, "frame");
+      assert.equal(kind.value.time.time, 7n);
+      return {
+        kind: {
+          case: kind.case,
+          value: {
+            time: { timeline: { name: "frame" }, timeType: 1, time: { time: 7n } },
+            components: [{ component: "clock", json: "[9007199254740993]" }],
+            awaitingData: true,
+          },
+        },
+      };
+    },
   });
-  const result = await view.latestAt("/clock", ["clock"], {
+  const result = await controls.viewContext(viewId).latestAt("/clock", ["clock"], {
     timeline: "frame",
     sequence: 7,
     visualizerInstructionId: instructionId,

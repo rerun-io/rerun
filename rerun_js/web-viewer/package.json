@@ -73,7 +73,10 @@
     "store_id.d.ts",
     "store_id.d.ts.map",
     "store_id.ts",
-    "tsconfig.json"
+    "tsconfig.json",
+    "viewer_controls.d.ts",
+    "viewer_controls.d.ts.map",
+    "viewer_controls.ts"
   ],
   "devDependencies": {
     "@bufbuild/protoc-gen-es": "^2.17.0",
