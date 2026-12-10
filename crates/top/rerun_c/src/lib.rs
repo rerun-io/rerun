@@ -879,6 +879,7 @@ fn rr_recording_stream_set_sinks_impl(
                     re_sdk::grpc_server::GrpcServerSink::new(
                         bind_ip,
                         grpc_server.port,
+                        re_sdk::IfPortInUse::Fail,
                         server_options,
                     )
                     .map_err(|err| {

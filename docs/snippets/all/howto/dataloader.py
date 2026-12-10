@@ -41,10 +41,8 @@ client = rr.catalog.CatalogClient(server.url())
 # client = rr.catalog.CatalogClient("rerun://api.<stack>.cloud.rerun.io")
 dataset = client.create_dataset("my_robot_data", exist_ok=True)
 
-uris = [f"file://{p.resolve()}" for p in rrd_paths]
-# On Rerun DB, register from object storage:
-# dataset.register(["s3://bucket/episode_0.rrd"]).wait()
-dataset.register(uris).wait()
+for path in rrd_paths:
+    dataset.write_segments(path).wait()
 # endregion: register
 
 # region: describe_sample

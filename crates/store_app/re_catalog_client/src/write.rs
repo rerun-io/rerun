@@ -147,11 +147,12 @@ impl CatalogClient {
     ///
     /// Generates a fresh `{storage_prefix}/{write_id}.rrd` key in catalog storage.
     /// Keep the file unchanged until the upload finishes.
-    /// See [`Self::write_segment`] for `segment_id`.
+    /// See [`Self::write_segment`] for `store_kind` and `segment_id`.
     #[cfg(not(target_arch = "wasm32"))]
     pub async fn write_segment_path(
         &self,
         dataset_id: EntryId,
+        store_kind: StoreKind,
         path: PathBuf,
         upload: Upload,
         storage_prefix: Option<&ObjectKey>,
@@ -164,6 +165,7 @@ impl CatalogClient {
             std::fs::File::open(&path).map_err(|source| WriteError::Open { source, path })?;
         self.write_segment(
             dataset_id,
+            store_kind,
             file,
             upload,
             storage_prefix,
@@ -182,12 +184,18 @@ impl CatalogClient {
     /// Dropping the future stops local work but does not cancel submitted registration.
     /// Wait on the returned handle to confirm registration.
     ///
+    /// `store_kind` must be the kind of store that the dataset registers, which is
+    /// [`DatasetKind::store_kind`](re_protos::common::v1alpha1::ext::DatasetKind::store_kind).
+    /// It is not checked against the dataset: [`Upload::Optimized`] uploads a store of that kind,
+    /// which a dataset of another kind then fails to register.
+    ///
     /// With `segment_id`, the recording is registered as that segment instead of its recording
     /// id, which requires a server advertising
     /// [`re_protos::capabilities::CATALOG_WRITE_SEGMENT_ID_OVERRIDE`].
     pub async fn write_segment(
         &self,
         dataset_id: EntryId,
+        store_kind: StoreKind,
         source: impl AsyncReadAt + 'static,
         upload: Upload,
         storage_prefix: Option<&ObjectKey>,
@@ -201,7 +209,7 @@ impl CatalogClient {
             dataset_id,
             source,
             upload,
-            StoreKind::Recording,
+            store_kind,
             key,
             storage_location,
             layer,

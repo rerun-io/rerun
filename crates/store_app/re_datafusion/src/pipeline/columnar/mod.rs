@@ -512,6 +512,7 @@ impl Window {
         };
         let mut grid: Vec<TimeInt> = grid_source
             .iter()
+            .filter(|c| !c.cleared)
             .flat_map(|c| c.per_time.iter().map(|(t, _)| *t))
             .collect();
         grid.sort_unstable();

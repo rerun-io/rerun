@@ -2,9 +2,9 @@
 
 Every diagram in the docs is generated from Python by this script, in one style: the style of the product visuals on rerun.io.
 
-- `diagrams.py` has one function per diagram, listed in `DIAGRAMS`.
-  This is the file to edit.
-- `diagram.py` has the primitives a diagram is drawn with: nodes, groups, arrows, labels, and marks that stand for data (bars, dots, ticks).
+- `diagrams.py` has one function per diagram, listed in `DIAGRAMS`, and `diagrams_db.py` has those of the product introduction and the Rerun DB pages, listed in `DB_DIAGRAMS`.
+  These are the files to edit.
+- `diagram.py` has the primitives a diagram is drawn with: nodes, groups, arrows, labels, icons, and marks that stand for data (bars, dots, ticks).
 - `style.py` has the colors, type and sizes.
   They mirror `src/lib/ds/styles/visuals.css` in the `landing` repository, so change both together.
 - `fonts/` holds Geist and Geist Mono (SIL Open Font License), embedded in every SVG so it renders in the website's fonts wherever it is shown.
@@ -30,15 +30,29 @@ It is drawn for the dark docs page, and the website inverts `img.diagram` on lig
   A dashed outline or line marks a node or an arrow as optional.
 - A diagram is gray.
   Color goes on the one or two things the diagram is there to point at, and nothing else.
-- The one exception is the parts of a chunk, drawn as marks: row IDs are sky (`ROW_ID`), index columns, timelines and times are purple (`INDEX`), and component data is green (`COMPONENT`), in every diagram that draws them.
-  Text and arrows that feed one of these parts take its color: `{purple:42}` in a label, `tone=INDEX` on an arrow.
-  Use these constants from `style.py` for those marks.
+- Colors come from `ACCENTS` in `style.py`, the brand colors of the website: green, sky, yellow, purple, blue and red.
+  Red reads as an error, so keep it for errors.
+- A color means the same thing across a set of diagrams.
+  Reuse a meaning from this list, and add one here when you introduce it:
+
+  | Color | Meaning | Where |
+  | --- | --- | --- |
+  | sky (`ROW_ID`) | Row IDs | Every diagram that draws the parts of a chunk as marks |
+  | purple (`INDEX`) | Index columns, timelines and times | The same |
+  | green (`COMPONENT`) | Component data | The same |
+  | purple (`RERUN`) | What Rerun runs | The Rerun DB pages (`diagrams_db.py`) |
+  | green (`YOURS`) | What you run: your deployment, storage and clients | The same |
+  | sky, green, yellow (`ENTITY_TONES`) | One entity path each | The tiered-indexing chunk tables |
+
+  The parts of a chunk are the one exception to the rule of one or two colors.
+  Text and arrows that feed a colored part take its color: `{purple:42}` in a label, `tone=INDEX` on an arrow.
+  Use the constants, not the color names, so a meaning can be recolored in one place.
 
 The script warns when a label does not fit its node, when an arrow label leaves too short a stub, and when a diagram is too wide.
 
 ## Add or change a diagram
 
-1. Edit or add a function in `diagrams.py`, and list a new one in `DIAGRAMS`.
+1. Edit or add a function in `diagrams.py` or `diagrams_db.py`, and list a new one in `DIAGRAMS` or `DB_DIAGRAMS`.
 2. Render it to PNG and look at it:
    ```sh
    uv run --no-project --with resvg-py --with fonttools --with brotli \

@@ -53,10 +53,12 @@ Define an annotation context to set the color of each class.
 * Python: [`rr.SegmentationImage`](https://ref.rerun.io/docs/python/stable/common/archetypes/#rerun.archetypes.SegmentationImage)
 * Rust: Log a [`rerun::SegmentationImage`](https://docs.rs/rerun/latest/rerun/archetypes/struct.SegmentationImage.html)
 
-<picture>
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/segmentation_image/f48e7db9a1253f35b55205acd55d4b84ab1d8434/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/segmentation_image/f48e7db9a1253f35b55205acd55d4b84ab1d8434/768w.png">
-  <img src="https://static.rerun.io/segmentation_image/f48e7db9a1253f35b55205acd55d4b84ab1d8434/full.png" alt="screenshot of a segmentation image">
+<picture style="zoom: 0.5">
+  <img src="https://static.rerun.io/segmentation_image/96d9cae480a13ab213c6948e5f8c335482f42b15/full.png" alt="screenshot of a segmentation image">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/segmentation_image/96d9cae480a13ab213c6948e5f8c335482f42b15/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/segmentation_image/96d9cae480a13ab213c6948e5f8c335482f42b15/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/segmentation_image/96d9cae480a13ab213c6948e5f8c335482f42b15/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/segmentation_image/96d9cae480a13ab213c6948e5f8c335482f42b15/1200w.png">
 </picture>
 
 ### Overlaying annotations on images

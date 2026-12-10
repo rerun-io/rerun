@@ -19,6 +19,8 @@ HEAD = 7  # arrowhead length
 HEAD_W = 3.5  # arrowhead half width
 CORNER = 6  # arrow corner radius
 LIST_GAP = 4  # extra space between a heading line and the muted list under it
+NW, NH = 152, 40  # default node size
+ICON, ICON_GLYPH = 40, 20  # an icon tile, and the icon on it
 
 Segment = tuple[str, bool]  # (text, is_code)
 
@@ -357,6 +359,22 @@ class Diagram:
         self.back.append(f'<rect class="{cls}" x="{n(x)}" y="{n(y)}" width="{n(w)}" height="{n(h)}" rx="{radius}"/>')
         self._extend(x + w, y + h)
 
+    def icon(self, x: float, y: float, paths: tuple[str, ...], *, accent: str | None = None) -> None:
+        """
+        An icon on a raised tile, `ICON` px square.
+
+        `paths` are SVG path data drawn as strokes on a 24 × 24 grid, like the
+        icons of the website's icon set.
+        """
+        self.box(x, y, ICON, ICON, accent=accent)
+        self.used.add("icon")
+        cls = "ic" + (" " + self._tone(accent, "r") if accent else "")
+        inset = (ICON - ICON_GLYPH) / 2
+        body = "".join(f'<path d="{d}"/>' for d in paths)
+        self.front.append(
+            f'<g class="{cls}" transform="translate({n(x + inset)} {n(y + inset)}) scale({ICON_GLYPH / 24})">{body}</g>'
+        )
+
     def mark(self, x: float, y: float, w: float, h: float = s.BAR, tone: str = "mark") -> None:
         """A bar or a cell. Bars are `style.BAR` tall, wherever they are drawn."""
         self.top.append(
@@ -445,6 +463,10 @@ class Diagram:
             css.append(".d{stroke-dasharray:4 3}")
         if "dotted" in self.used:
             css.append(".p{stroke-dasharray:1 3}")
+        if "icon" in self.used:
+            # The width is in the 24 px grid of the icon, which is scaled down to `ICON_GLYPH`.
+            # Before the accents, so an accent recolors the icon.
+            css.append(f".ic{{fill:none;stroke:{s.TEXT};stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}}")
         for name, (mark, text) in s.ACCENTS.items():
             if f"accent-{name}" in self.used:
                 css.append(

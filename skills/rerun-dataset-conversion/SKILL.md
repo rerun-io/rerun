@@ -159,9 +159,9 @@ See [Guidelines: enrichment](#guidelines-enrichment).
 
 ### Step 7: use the data
 
-Write scripts or provide instructions to help the user to view, register, and query the converted data.
+Write scripts or provide instructions to help the user view, write, and query the converted data.
 
-`references/registering.md` carries the view commands, the registration template, and where querying is covered.
+`references/registering.md` covers writing, registration, and querying.
 
 ## Guidelines: data mapping
 

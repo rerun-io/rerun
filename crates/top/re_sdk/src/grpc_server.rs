@@ -1,9 +1,29 @@
+use std::net::SocketAddr;
 use std::time::Duration;
 
 use re_chunk::ChunkBatcherConfig;
+use re_grpc_server::{IfPortInUse, ServerListener};
 use re_log_msg::LogMsg;
 
 use crate::sink::SinkFlushError;
+
+/// Failure to host a Rerun gRPC server.
+#[derive(thiserror::Error, Debug)]
+pub enum GrpcServerSinkError {
+    /// Invalid bind IP.
+    #[error(transparent)]
+    InvalidAddress(#[from] std::net::AddrParseError),
+
+    /// Failure to listen on the address, e.g. because its port is already in use.
+    #[error("Failed to listen: {err}. Address: {addr}")]
+    Listen {
+        /// The address we tried to listen on.
+        addr: SocketAddr,
+
+        /// Why we could not listen on it.
+        err: std::io::Error,
+    },
+}
 
 /// A [`crate::sink::LogSink`] that hosts a Rerun gRPC server.
 ///
@@ -29,19 +49,28 @@ pub struct GrpcServerSink {
 }
 
 impl GrpcServerSink {
+    /// Hosts a gRPC server on `bind_ip:grpc_port`.
+    ///
     /// A `bind_ip` of `"0.0.0.0"` is a good default.
+    ///
+    /// A `grpc_port` of zero uses any free port.
+    /// In that case, and with [`IfPortInUse::UseFreePort`],
+    /// use [`Self::uri`] to find out which port the server uses.
     pub fn new(
         bind_ip: &str,
         grpc_port: u16,
+        if_port_in_use: IfPortInUse,
         server_options: re_grpc_server::ServerOptions,
-    ) -> Result<Self, std::net::AddrParseError> {
-        let (server_shutdown_signal, shutdown) = re_grpc_server::shutdown::shutdown();
+    ) -> Result<Self, GrpcServerSinkError> {
+        let addr = SocketAddr::new(bind_ip.parse()?, grpc_port);
+        let listener = ServerListener::bind(addr, if_port_in_use)
+            .map_err(|err| GrpcServerSinkError::Listen { addr, err })?;
 
-        let grpc_server_addr = format!("{bind_ip}:{grpc_port}").parse()?;
+        let (server_shutdown_signal, shutdown) = re_grpc_server::shutdown::shutdown();
 
         let uri = re_uri::ProxyUri::new(re_uri::Origin::from_scheme_and_socket_addr(
             re_uri::Scheme::RerunHttp,
-            grpc_server_addr,
+            listener.local_addr(),
         ));
         let (channel_tx, channel_rx) = re_log_channel::log_channel(re_log_channel::LogSource::Sdk);
         let server_handle = std::thread::Builder::new()
@@ -51,17 +80,12 @@ impl GrpcServerSink {
                 builder.enable_all();
                 let rt = builder.build().expect("failed to build tokio runtime");
 
-                match re_grpc_server::ServerListener::bind(grpc_server_addr) {
-                    Ok(listener) => rt.block_on(re_grpc_server::serve_from_channel(
-                        listener,
-                        server_options,
-                        shutdown,
-                        channel_rx,
-                    )),
-                    Err(err) => {
-                        re_log::error!("Failed to listen on {grpc_server_addr}: {err}");
-                    }
-                }
+                rt.block_on(re_grpc_server::serve_from_channel(
+                    listener,
+                    server_options,
+                    shutdown,
+                    channel_rx,
+                ));
             })
             .expect("failed to spawn thread for message proxy server");
 

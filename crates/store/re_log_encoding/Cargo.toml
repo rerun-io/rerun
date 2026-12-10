@@ -31,9 +31,9 @@ encoder = []
 ## Enable streaming of .rrd files from HTTP.
 stream_from_http = [
   "decoder",
-  "dep:ehttp",
   "dep:js-sys",
   "dep:re_async",
+  "dep:re_http",
   "dep:wasm-bindgen",
   "dep:web-sys",
   "dep:web-time",
@@ -48,6 +48,7 @@ re_build_info.workspace = true
 re_byte_size.workspace = true
 re_chunk.workspace = true
 re_chunk_index.workspace = true
+re_http = { workspace = true, optional = true }
 re_log_msg.workspace = true
 re_log_types.workspace = true
 re_log.workspace = true
@@ -76,7 +77,6 @@ url.workspace = true
 xxhash-rust.workspace = true
 
 # Optional external dependencies:
-ehttp = { workspace = true, optional = true, features = ["streaming"] }
 web-time = { workspace = true, optional = true }
 
 # Web dependencies:
@@ -94,6 +94,11 @@ criterion.workspace = true
 insta.workspace = true
 mimalloc.workspace = true
 similar-asserts.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+re_tls.workspace = true
+
+tiny_http.workspace = true
 
 [lib]
 bench = false

@@ -39,11 +39,11 @@ This can be done by using `.` delimiters in the names.
 The screenshot below is an example of a dot-delimited dataset name showing up as a directory tree in the viewer's data source browser:
 
 <picture>
-  <img src="https://static.rerun.io/catalog_dirs/1a7f0c9a24f418857c94b46fa7fa39381155a91b/full.png" alt="Data source browser with the tree hiw_500, episodes, revision_1 and revision_2 beside a table of the two dataset entries">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/catalog_dirs/1a7f0c9a24f418857c94b46fa7fa39381155a91b/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/catalog_dirs/1a7f0c9a24f418857c94b46fa7fa39381155a91b/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/catalog_dirs/1a7f0c9a24f418857c94b46fa7fa39381155a91b/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/catalog_dirs/1a7f0c9a24f418857c94b46fa7fa39381155a91b/1200w.png">
+  <img src="https://static.rerun.io/catalog_dirs/de5e3fd8158d247e1c9c6219ce56ba9915a80568/full.png" alt="Data source browser with the tree hiw_500, episodes, revision_1 and revision_2 beside a table of the two dataset entries">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/catalog_dirs/de5e3fd8158d247e1c9c6219ce56ba9915a80568/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/catalog_dirs/de5e3fd8158d247e1c9c6219ce56ba9915a80568/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/catalog_dirs/de5e3fd8158d247e1c9c6219ce56ba9915a80568/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/catalog_dirs/de5e3fd8158d247e1c9c6219ce56ba9915a80568/1200w.png">
 </picture>
 
 ## Table entries
@@ -61,25 +61,17 @@ See [Catalog tables](catalog-tables.md) for how to create, read, and update them
 Dataset entries model a collection of Rerun data organized in episodes such as recorded runs of a given robotic task.
 These episodes within datasets are called _segments_, which are identified by a segment ID.
 
-To add segments to a dataset, [register the recordings](register-recordings.md) using the Catalog SDK.
+Create segments by [writing recordings or chunks to a dataset](write-data.md), or by [registering recordings](register-recordings.md) already in storage.
 By default, the recording ID of the `.rrd` file is used as its segment ID.
-To register it under another segment ID, pass `segment_id` to `register()`: see [How can I register a recording under another segment ID?](layers.md#how-can-i-register-a-recording-under-another-segment-id).
-Keep one recording per registered `.rrd` file.
-By default, only the first recording of a file is registered, as a single segment named after it.
-To register another recording of a file, pass `store` to `register()`: see [How can I register a file that holds several recordings?](layers.md#how-can-i-register-a-file-that-holds-several-recordings).
+To use another segment ID, pass `segment_id`: see [How can I register a recording under another segment ID?](layers.md#how-can-i-register-a-recording-under-another-segment-id).
+Keep one recording per `.rrd` file.
+A file that holds several recordings yields only its first one, unless you pass `store` to `register()`: see [How can I register a file that holds several recordings?](layers.md#how-can-i-register-a-file-that-holds-several-recordings).
 
-Recordings registered to a given segment are organized by layers, identified by a layer name.
-By default, the `"base"` layer name is used.
-Registering two `.rrd` files under the same segment ID to the same dataset, and using the same layer name, throws an error by default.
-Pass `on_duplicate=OnDuplicateSegmentLayer.REPLACE` to `register()` to overwrite the existing layer, or `SKIP` to leave it in place.
-Additive registration can be achieved by using different layer names for different `.rrd`s registered under the same segment ID.
+Each segment contains named layers, which queries and the Viewer combine into one logical segment.
+Once written, a layer cannot be changed, but you can add a new layer or replace an existing one.
+See [Appending data](layers.md) for examples.
 
 <img class="diagram" src="https://static.rerun.io/2dd28f2d77208125fcec239ae8207bd49972d628_diagram-catalog-object-model.svg" alt="A catalog dataset with segment_a and segment_b, whose base and extra layers each point to an .rrd file in an object store">
-
-Layers are immutable and can only be overwritten by registering a new `.rrd` file. In other words, datasets support the following mutation operations:
-- _create segment_: by registering a `.rrd` under a "new" segment ID
-- _append to segment_: by registering a `.rrd` under a matching segment ID to a new layer name
-- _overwrite segment layer_: by registering a `.rrd` under a matching segment ID to an existing layer name, with `on_duplicate=OnDuplicateSegmentLayer.REPLACE`
 
 ### Managing segment layers with the Python catalog API
 
@@ -115,16 +107,15 @@ snippet: concepts/query-and-transform/catalog_object_model[schema]
 <img class="diagram" src="https://static.rerun.io/bc1a17a0fcf2b80955c08e35b7561641540d0ca3_diagram-schema-stack.svg" alt="my_dataset schema stacked on segment_a schema (base and extra layer schemas) and segment_b schema (base schema)">
 
 Datasets maintain a minimal level of schema self-consistency.
-Registering a `.rrd` whose schema is incompatible with the current dataset schema will result in an error.
-In this context, _incompatible_ means that the schema of the new `.rrd` contains a column for the same entity, archetype, and component, but with a different Arrow type.
+A write fails if the new data has a column with the same entity, archetype, and component as an existing column, but a different Arrow type.
 Such an occurrence is rare, and practically impossible when using standard Rerun archetypes.
 
 
 ### Blueprints
 
-You can add blueprints to a dataset by registering `.rbl` blueprint files, typically stored in object storage.
-A dedicated API exists for this in the Catalog SDK: [`DatasetEntry.register_blueprint()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.register_blueprint).
+You can [write a recording blueprint](write-data.md#write-assets-and-blueprints) from a local `.rbl` file to a dataset.
 You can also [share a default blueprint](../visualize/inspect-recordings.md#share-a-default-recording-layout) that applies to every segment in the dataset.
+To use a file already accessible to the server without uploading it, use [`DatasetEntry.register_blueprint()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.register_blueprint).
 
 The registered blueprints show up in the Viewer in a [dropdown in the top bar](../visualize/inspect-recordings.md#select-a-recording-blueprint-for-a-dataset).
 
@@ -134,15 +125,12 @@ See [Configure table layouts and segment previews](../visualize/browse-datasets.
 
 ### Assets
 
-An asset is static data registered on a dataset and shared by its segments, such as a robot URDF, a room mesh, or a calibration.
-Registering it once as an asset means it does not have to be copied into every recording.
+An asset is static data shared by a dataset's segments, such as a robot URDF, a room mesh, or a calibration.
+Writing it once as an asset means it does not have to be copied into every recording.
+For a file the server can already read, [`register_asset()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.register_asset) registers it without an upload.
 
 Like blueprints, assets live in their own dataset, owned by the dataset they belong to.
 Deleting the dataset also deletes its asset dataset and the asset storage.
-
-Assets are registered from a `.rrd` file that the server can read, using [`DatasetEntry.register_asset()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.register_asset):
-
-snippet: concepts/query-and-transform/catalog_object_model[assets]
 
 Asset datasets have some restrictions to keep them light, and the server rejects registrations that:
 - contain temporal data, since an asset may only contain static data
@@ -150,7 +138,15 @@ Asset datasets have some restrictions to keep them light, and the server rejects
 - would bring the dataset above 12 assets
 
 Assets can apply to all segments except selected ones (`mode="opt_out"`, the default), or only to selected segments (`mode="opt_in"`).
-Choose coverage during registration or change it later using `add_segments_to_asset()` and `remove_segments_from_asset()`.
+With an empty segment list, `opt_out` applies to every segment, including future ones, and `opt_in` to none.
+For example, [write](write-data.md#write-assets-and-blueprints) two robot models from local `.rrd` files for different segments, then change which one applies to `segment_a`:
+
+snippet: concepts/query-and-transform/catalog_object_model[asset_coverage]
+
+`write_asset()` applies the coverage in `wait()`; until then, a new asset applies to all segments.
+[`add_segments_to_asset()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.add_segments_to_asset) and [`remove_segments_from_asset()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.remove_segments_from_asset) change the coverage without changing the mode.
+Registering an asset again under the same ID replaces its data and resets its coverage to the `mode` and `segments` you pass.
+Unregistering an asset leaves its properties stored; remove them with `dataset.asset_dataset().delete_segment_properties(asset_id)`.
 
 When the Rerun Viewer opens a segment, it loads the assets that apply to it along with the segment's own data.
 The asset data is cached, so opening another segment of the same dataset does not download it again.

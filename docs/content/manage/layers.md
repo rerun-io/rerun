@@ -1,7 +1,7 @@
 ---
 title: Appending data
 order: 400
-description: Append data to existing dataset segments by registering named layers
+description: Append data to existing dataset segments by writing named layers
 ---
 
 In the [catalog object model](catalog-object-model.md#datasets), a dataset is a collection of segments, and each segment is a collection of named layers.
@@ -18,7 +18,7 @@ The initial recording is rarely the final form of a segment.
 For example, you may want to augment it with additional data like annotations or model predictions that weren't part of the live recording, or do incremental edits like resizing images.
 
 Layers provide a way to organize and maintain this progression in a structured and composable way.
-You can register the original recording as one base layer of a segment and augment it in a modular way through additional layers.
+You can write the original recording as one base layer of a segment and augment it in a modular way through additional layers.
 
 Consider a simple scenario:
 
@@ -27,9 +27,10 @@ Consider a simple scenario:
 - You also have URDF files describing the robot and scene, along with camera calibration data.
   Using these assets together with the recorded joint states, you can reconstruct the robot's full 3D trajectory.
 
-The outputs from each of these stages can be registered as separate layers — for example, `"base"`, `"tracking_error"`, and `"urdf"`.
+The outputs from each of these stages can be written as separate layers — for example, `"base"`, `"tracking_error"`, and `"urdf"`.
+For static data shared across segments, [assets](catalog-object-model.md#assets) avoid duplicating it and can be restricted to selected segments.
 
-A layer is immutable once created, but a segment can be enriched over time by registering additional layers under the same segment ID and a different layer name.
+A layer is immutable once created, but a segment can be enriched over time by writing additional layers under the same segment ID and a different layer name.
 
 Rerun's visualization and query systems understand layers.
 Viewing or querying a segment automatically includes all its layers, making it work as a single logical unit.
@@ -40,9 +41,9 @@ This how-to page provides examples of two ways to add data to existing datasets 
 
 ## Adding data to existing segments using layers
 
-When registering recordings to a dataset, the recordings are assigned the `"base"` layer name by default.
+When you write a recording to a dataset, it goes into the `"base"` layer by default.
 
-Let's register a few recordings from the [DROID](https://droid-dataset.github.io/) dataset (included in the Rerun repository for testing) to illustrate this:
+This example starts a local server with a few recordings from the [DROID](https://droid-dataset.github.io/) dataset (included in the Rerun repository for testing):
 
 snippet: howto/layers[setup]
 
@@ -66,22 +67,19 @@ Output:
 └───────────────────────────────────────┴───────────────────┘
 ```
 
-It is possible to append data to existing segments by creating new `.rrd` files with matching recording IDs, and registering them to the dataset under new layer names.
-A common workflow is to query existing segment data, compute derived values (such as metrics or embeddings), and add them as new layers.
+To add metrics or embeddings, pass the derived chunks to `segment.write_layer(layer_name, chunks)`.
+The segment handle supplies the recording ID; you do not need to create a recording or manage a local file.
+A derived `.rrd` that is already in storage can be [registered](register-recordings.md) as a layer instead, with `layer_name` set on `register()`.
 
-As an example, we use the dataset registered previously and compute the tracking error (L2 norm between commanded and actual joint positions) of the robotic arm:
+As an example, we use the dataset from above and compute the tracking error (L2 norm between commanded and actual joint positions) of the robotic arm:
 
 snippet: howto/layers[add_tracking_error]
 
 The key steps are:
 1. Query action (commanded) and observation (actual) joint positions from the dataset
 2. For each segment, compute the L2 norm of the difference as tracking error
-3. Create a new `.rrd` file with the same `recording_id` as the original segment
-4. Log the derived data using `send_columns()` for efficient columnar logging
-5. Register all derived `.rrd` files to the dataset with a `"tracking_error"` layer name
-
-If the `recording_id` does not match an existing segment, registration creates a new segment instead.
-To register a recording under a segment other than its recording ID, see [How can I register a recording under another segment ID?](#how-can-i-register-a-recording-under-another-segment-id).
+3. Build a chunk with the original timestamps so the metric aligns with the joint positions
+4. Write it to the segment's `"tracking_error"` layer and wait for registration
 
 The `"rerun_layer_names"` column of the segment table confirms the new layer was added:
 
@@ -124,7 +122,7 @@ The key steps are:
 2. Use DataFusion's `aggregate()` to compute the mean error per segment
 3. Threshold the mean to create a boolean `tracking_good` property
 4. Create new `.rrd` files with `send_property()` to log the property
-5. Register under a separate `"quality"` layer
+5. Write each recording under a separate `"quality"` layer
 
 The property now appears in the segment table:
 
@@ -162,14 +160,16 @@ See [this page](properties-and-segments.md) for a deep dive into properties and 
 No.
 Layers are immutable.
 
-### What happens if I register to an existing layer name?
+### What happens if I write to an existing layer name?
 
-Registering an `.rrd` file to a segment and `layer_name` that already exist fails that segment's registration, which `wait()` reports as an error.
-The existing layer is left untouched.
+By default, writing to a layer that already exists fails and leaves the existing layer untouched.
+Call `wait()` to see the error.
 
 ### How can I replace an existing layer?
 
-You can specify how duplicate segment layers should be handled by passing an [`OnDuplicateSegmentLayer`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.OnDuplicateSegmentLayer) value (ERROR, SKIP, REPLACE) to [`DatasetEntry.register()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.register) or [`DatasetEntry.register_prefix()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.register_prefix). To replace an existing layer, set `on_duplicate = OnDuplicateSegmentLayer.REPLACE`.
+Pass `on_duplicate=rr.catalog.OnDuplicateSegmentLayer.REPLACE` to `write_layer()`, `write_segments()`, `register()`, or `register_prefix()`.
+This replaces the whole layer on that segment; it does not append chunks, overwrite the old storage object, or affect other layers or segments.
+With `SKIP`, the existing layer stays registered, but `write_layer()` can still stage a new object before registration checks for duplicates.
 
 ### How can I register a recording under another segment ID?
 
@@ -209,8 +209,6 @@ Each recording becomes the segment named after its recording ID.
 Recordings that share a recording ID need distinct segment IDs, which `segment_id` sets.
 An item of `store` can also be an `(application_id, recording_id)` tuple, for a file that `RrdReader` cannot open from where the script runs.
 If a file does not hold the recording named for it, its registration fails with `ValueError`.
-Rerun DB Local refuses the whole call: `register()` raises, and none of the URIs are registered.
-Rerun DB accepts the call and registers the other URIs: `wait()` raises.
 Setting `store` requires Rerun DB Local 0.45 or Rerun DB 0.21 or later.
 Once a store is named in a registration to a dataset, even one that fails, Rerun DB refuses to serve that dataset's data to SDKs and viewers older than 0.44.
 
@@ -228,7 +226,7 @@ Some segments may have additional layers that others do not.
 
 ### What is the default layer name?
 
-When you register a recording without specifying a `layer_name`, it is assigned to the `"base"` layer.
+When you write a recording without specifying a `layer_name`, it is assigned to the `"base"` layer.
 
 ### Is it possible to obtain a dataframe with a list of all layers in a dataset?
 

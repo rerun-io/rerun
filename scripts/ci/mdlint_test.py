@@ -2,7 +2,12 @@ from __future__ import annotations
 
 import unittest
 
-from mdlint import Error, check_empty_link_targets, check_upcoming_asset_links  # type: ignore[import-not-found]
+from mdlint import (  # type: ignore[import-not-found]
+    Error,
+    check_empty_link_targets,
+    check_picture_elements,
+    check_upcoming_asset_links,
+)
 
 UPCOMING_PATH = "docs/content/changelog/upcoming/feature.md"
 GITHUB_ATTACHMENT = "https://github.com/user-attachments/assets/01234567-89ab-cdef-0123-456789abcdef"
@@ -94,3 +99,27 @@ class EmptyLinkTargetsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PrecedingBlankLineTest(unittest.TestCase):
+    def check(self, content: str) -> list[Error]:
+        errors: list[Error] = []
+        check_picture_elements(content, errors)
+        return errors
+
+    def test_rejects_picture_after_text(self) -> None:
+        errors = self.check('Some text:\n<picture><img src="a.svg"></picture>\n')
+        self.assertEqual([error.code for error in errors], ["E002"])
+
+    def test_accepts_picture_after_blank_line(self) -> None:
+        self.assertEqual(self.check('Some text:\n\n<picture><img src="a.svg"></picture>\n'), [])
+
+    def test_accepts_picture_inside_figure(self) -> None:
+        content = """Some text.
+
+<figure>
+<figcaption>Caption</figcaption>
+<picture><img src="a.svg"></picture>
+</figure>
+"""
+        self.assertEqual(self.check(content), [])

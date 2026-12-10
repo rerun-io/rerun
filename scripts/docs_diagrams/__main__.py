@@ -1,7 +1,7 @@
 """
 Generate the docs diagrams as SVGs, in the style of the website's product visuals.
 
-Each diagram is a function in `diagrams.py`. See `README.md` for how to add or
+Each diagram is a function in `diagrams.py` or `diagrams_db.py`. See `README.md` for how to add or
 change one.
 
 Usage:
@@ -38,6 +38,7 @@ from xml.sax.saxutils import quoteattr
 
 from diagram import Diagram
 from diagrams import DIAGRAMS
+from diagrams_db import DB_DIAGRAMS
 
 RERUN_ROOT = Path(__file__).resolve().parents[2]
 # Where the docs embed diagrams.
@@ -142,7 +143,7 @@ def check(diagrams: list[Diagram], rendered: dict[str, str]) -> int:
     for msg in warnings:
         print(f"WARNING {msg}")
     if warnings:
-        print("\nFix the warnings above in `scripts/docs_diagrams/diagrams.py`.")
+        print("\nFix the warnings above in `scripts/docs_diagrams/diagrams.py` or `diagrams_db.py`.")
     if stale or unknown or legacy or warnings:
         return 1
     print(f"✔ every diagram in the docs matches its source ({len(rendered)} diagrams)")
@@ -200,7 +201,7 @@ def main() -> None:
     if args.html and (args.fix or args.png):
         ap.error("--html only prints, and cannot be combined with --fix or --png")
 
-    diagrams = [build() for build in DIAGRAMS]
+    diagrams = [build() for build in DIAGRAMS + DB_DIAGRAMS]
     rendered = {file_name(layout): layout.render() for d in diagrams for layout in layouts(d)}
     if args.check:
         sys.exit(check(diagrams, rendered))

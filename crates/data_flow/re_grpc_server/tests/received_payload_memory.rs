@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use re_grpc_server::{MemoryLimit, PlaybackBehavior, ServerListener, ServerOptions};
+use re_grpc_server::{IfPortInUse, MemoryLimit, PlaybackBehavior, ServerListener, ServerOptions};
 use re_log_channel::DataSourceMessage;
 use re_log_encoding::ToTransport as _;
 use re_log_encoding::rrd::Compression;
@@ -45,7 +45,8 @@ fn blob_msg(store_id: &StoreId, len: usize) -> LogMsg {
 /// After the large message is dropped, the small ones the viewer keeps must not hold on to it.
 #[tokio::test(flavor = "multi_thread")]
 async fn small_messages_do_not_pin_a_large_receive_buffer() {
-    let listener = ServerListener::bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let listener =
+        ServerListener::bind((std::net::Ipv4Addr::LOCALHOST, 0).into(), IfPortInUse::Fail).unwrap();
     let addr = listener.local_addr();
     let (receiver, _proxy) = re_grpc_server::spawn_with_recv(
         listener,

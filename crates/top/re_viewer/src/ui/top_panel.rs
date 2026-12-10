@@ -681,12 +681,14 @@ fn panel_buttons_r2l(
     ui.add_enabled_ui(
         route.has_selection_panel() && !app_blueprint.selection_panel_overridden(),
         |ui| {
+            let mut is_expanded = app_blueprint.selection_panel_state().is_expanded();
+            let icon = if is_expanded {
+                &re_ui::icons::RIGHT_PANEL_TOGGLE
+            } else {
+                &re_ui::icons::RIGHT_PANEL_TOGGLE_COLLAPSED
+            };
             if ui
-                .medium_icon_toggle_button(
-                    &re_ui::icons::RIGHT_PANEL_TOGGLE,
-                    "Selection panel toggle",
-                    &mut app_blueprint.selection_panel_state().is_expanded(),
-                )
+                .medium_icon_toggle_button(icon, "Selection panel toggle", &mut is_expanded)
                 .on_hover_ui(|ui| UICommand::ToggleSelectionPanel.tooltip_ui(ui))
                 .clicked()
             {
@@ -699,12 +701,14 @@ fn panel_buttons_r2l(
     ui.add_enabled_ui(
         route.has_time_panel() && !app_blueprint.time_panel_overridden(),
         |ui| {
+            let mut is_expanded = app_blueprint.time_panel_state().is_expanded();
+            let icon = if is_expanded {
+                &re_ui::icons::BOTTOM_PANEL_TOGGLE
+            } else {
+                &re_ui::icons::BOTTOM_PANEL_TOGGLE_COLLAPSED
+            };
             if ui
-                .medium_icon_toggle_button(
-                    &re_ui::icons::BOTTOM_PANEL_TOGGLE,
-                    "Time panel toggle",
-                    &mut app_blueprint.time_panel_state().is_expanded(),
-                )
+                .medium_icon_toggle_button(icon, "Time panel toggle", &mut is_expanded)
                 .on_hover_ui(|ui| RecordingCommandKind::ToggleTimePanel.tooltip_ui(ui))
                 .clicked()
             {
@@ -717,12 +721,14 @@ fn panel_buttons_r2l(
     ui.add_enabled_ui(
         route.has_blueprint_panel() && !app_blueprint.blueprint_panel_overridden(),
         |ui| {
+            let mut is_expanded = app_blueprint.blueprint_panel_state().is_expanded();
+            let icon = if is_expanded {
+                &re_ui::icons::LEFT_PANEL_TOGGLE
+            } else {
+                &re_ui::icons::LEFT_PANEL_TOGGLE_COLLAPSED
+            };
             if ui
-                .medium_icon_toggle_button(
-                    &re_ui::icons::LEFT_PANEL_TOGGLE,
-                    "Blueprint panel toggle",
-                    &mut app_blueprint.blueprint_panel_state().is_expanded(),
-                )
+                .medium_icon_toggle_button(icon, "Blueprint panel toggle", &mut is_expanded)
                 .on_hover_ui(|ui| UICommand::ToggleBlueprintPanel.tooltip_ui(ui))
                 .clicked()
             {

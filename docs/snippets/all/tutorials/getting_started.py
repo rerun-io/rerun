@@ -7,7 +7,6 @@ Logging SDK and is therefore available in Python, Rust, and C++.
 import math
 import os
 import tempfile
-from pathlib import Path
 
 import torch.multiprocessing
 
@@ -50,9 +49,7 @@ client = rr.catalog.CatalogClient(server_url)
 
 # region: ingest
 dataset = client.create_dataset("demo", exist_ok=True)
-# On Rerun DB, register from object storage:
-# dataset.register(["s3://bucket/run-1.rrd"]).wait()
-dataset.register([Path("run-1.rrd").absolute().as_uri()]).wait()
+dataset.write_segments("run-1.rrd").wait()
 # endregion: ingest
 
 
@@ -65,10 +62,8 @@ with rr.RecordingStream(
         "episode", rr.AnyValues(success=True, task="pick_and_place")
     )
 
-# On Rerun DB, register from object storage:
-# dataset.register(["s3://bucket/props.rrd"], layer_name="properties").wait()
-dataset.register(
-    [Path("run-1-properties.rrd").absolute().as_uri()], layer_name="properties"
+dataset.segment("run-1").write_layer(
+    "properties", "run-1-properties.rrd"
 ).wait()
 # endregion: annotate
 

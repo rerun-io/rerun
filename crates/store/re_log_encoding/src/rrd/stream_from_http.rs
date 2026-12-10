@@ -1,10 +1,10 @@
-use std::cell::RefCell;
 use std::ops::ControlFlow;
 use std::sync::Arc;
 
 use re_log_msg::LogMsg;
 
 /// An intermediate message when decoding an rrd file fetched over HTTP.
+#[derive(Debug)]
 pub enum HttpMessage {
     /// The next [`LogMsg`] in the decoding stream.
     LogMsg(LogMsg),
@@ -19,15 +19,18 @@ pub enum HttpMessage {
 /// Error type for HTTP streaming failures.
 #[derive(thiserror::Error, Debug)]
 pub enum Error {
-    #[error("Failed to fetch .rrd file: {status} {status_text}, url: {url}")]
+    #[error("Failed to fetch .rrd file: HTTP {status}, url: {url}")]
     HttpStatus {
-        status: u16,
-        status_text: String,
+        status: re_http::StatusCode,
         url: String,
     },
 
-    #[error("Failed to fetch .rrd file: {reason}, url: {url}")]
-    Fetch { reason: String, url: String },
+    #[error("Failed to fetch .rrd file: {source}, url: {url}")]
+    Fetch {
+        #[source]
+        source: re_http::Error,
+        url: String,
+    },
 
     #[error("Failed to decode .rrd file: {source}, url: {url}")]
     Decode {
@@ -43,67 +46,81 @@ pub enum Error {
 pub type HttpMessageCallback = dyn Fn(HttpMessage) -> ControlFlow<()> + Send + Sync;
 
 pub fn stream_from_http(url: String, on_msg: Arc<HttpMessageCallback>) {
+    stream_from_http_with(re_http::client().clone(), url, on_msg);
+}
+
+/// Like [`stream_from_http`], but sends with `client`.
+fn stream_from_http_with(client: re_http::Client, url: String, on_msg: Arc<HttpMessageCallback>) {
     re_log::debug!("Downloading .rrd file from {url:?}…");
 
-    ehttp::streaming::fetch(ehttp::Request::get(&url), {
-        let decoder = RefCell::new(crate::Decoder::new());
-        move |part| match part {
-            Ok(part) => match part {
-                ehttp::streaming::Part::Response(ehttp::PartialResponse {
-                    url,
-                    ok,
-                    status,
-                    status_text,
-                    headers,
-                }) => {
-                    re_log::trace!("{url} status: {status} - {status_text}");
-                    re_log::trace!("{url} headers: {headers:#?}");
-                    if ok {
-                        re_log::debug!("Decoding .rrd file from {url:?}…");
-                        ControlFlow::Continue(())
-                    } else {
-                        on_msg(HttpMessage::Failure(Error::HttpStatus {
-                            status,
-                            status_text,
-                            url,
-                        }))
-                    }
-                }
-                ehttp::streaming::Part::Chunk(chunk) => {
-                    if chunk.is_empty() {
-                        re_log::debug!("Finished decoding .rrd file from {url:?}…");
-                        return on_msg(HttpMessage::Success);
-                    }
+    let task = async move {
+        let last_message = match download_and_decode(&client, &url, &*on_msg).await {
+            Ok(ControlFlow::Continue(())) => HttpMessage::Success,
+            Ok(ControlFlow::Break(())) => return,
+            Err(err) => HttpMessage::Failure(err),
+        };
+        let _ignored_control_flow = on_msg(last_message);
+    };
 
-                    re_tracing::profile_scope!("decoding_rrd_stream");
-                    decoder.borrow_mut().push_byte_chunk(chunk);
-                    loop {
-                        match decoder.borrow_mut().try_read() {
-                            Ok(message) => match message {
-                                Some(message) => {
-                                    // only return if the callback asks us to
-                                    if on_msg(HttpMessage::LogMsg(message)).is_break() {
-                                        return ControlFlow::Break(());
-                                    }
-                                }
-                                None => return ControlFlow::Continue(()),
-                            },
-                            Err(err) => {
-                                return on_msg(HttpMessage::Failure(Error::Decode {
-                                    source: err,
-                                    url: url.clone(),
-                                }));
-                            }
-                        }
-                    }
-                }
-            },
-            Err(err) => on_msg(HttpMessage::Failure(Error::Fetch {
-                reason: err,
-                url: url.clone(),
-            })),
+    cfg_select! {
+        target_arch = "wasm32" => {
+            re_async::spawn_local(task);
         }
-    });
+        _ => {
+            // `on_msg` may block, so it gets its own thread.
+            if let Err(err) = std::thread::Builder::new()
+                .name("stream_from_http".to_owned())
+                .spawn(move || futures::executor::block_on(task))
+            {
+                re_log::error!("Failed to spawn a thread for decoding the .rrd stream: {err}");
+            }
+        }
+    }
+}
+
+/// Passes each decoded message to `on_msg`.
+///
+/// Returns [`ControlFlow::Break`] if `on_msg` asked to stop before the end of the file.
+async fn download_and_decode(
+    client: &re_http::Client,
+    url: &str,
+    on_msg: &HttpMessageCallback,
+) -> Result<ControlFlow<()>, Error> {
+    let fetch_error = |source| Error::Fetch {
+        source,
+        url: url.to_owned(),
+    };
+
+    let mut response = re_http::fetch_streaming(client.get(url))
+        .await
+        .map_err(fetch_error)?;
+
+    let status = response.status;
+    re_log::trace!("{url} status: {status}");
+    re_log::trace!("{url} headers: {:#?}", response.headers);
+    if !status.is_success() {
+        return Err(Error::HttpStatus {
+            status,
+            url: url.to_owned(),
+        });
+    }
+
+    let mut decoder = crate::Decoder::new();
+    while let Some(chunk) = response.next_chunk().await.map_err(fetch_error)? {
+        re_tracing::profile_scope!("decoding_rrd_stream");
+        decoder.push_byte_chunk(chunk);
+        while let Some(message) = decoder.try_read().map_err(|source| Error::Decode {
+            source,
+            url: url.to_owned(),
+        })? {
+            if on_msg(HttpMessage::LogMsg(message)).is_break() {
+                return Ok(ControlFlow::Break(()));
+            }
+        }
+    }
+
+    re_log::debug!("Finished decoding .rrd file from {url:?}…");
+    Ok(ControlFlow::Continue(()))
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -200,3 +217,88 @@ pub mod web_decode {
 
 #[cfg(target_arch = "wasm32")]
 use web_decode::decode_rrd;
+
+#[cfg(all(test, feature = "encoder", not(target_arch = "wasm32")))]
+mod tests {
+    #![expect(clippy::unwrap_used)] // tests
+
+    use super::*;
+
+    /// Serves `body` with `status` once, and streams it through [`stream_from_http`].
+    fn stream_once(status: u16, body: Vec<u8>) -> Vec<HttpMessage> {
+        let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/test.rrd", server.server_addr().to_ip().unwrap());
+        std::thread::Builder::new()
+            .name("test_rrd_server".to_owned())
+            .spawn(move || {
+                let request = server.recv().unwrap();
+                let response = tiny_http::Response::from_data(body).with_status_code(status);
+                request.respond(response).unwrap();
+            })
+            .unwrap();
+
+        // The request to the local server must not go through a proxy from the environment.
+        re_tls::install_default_crypto_provider();
+        let client = re_http::Client::builder().no_proxy().build().unwrap();
+
+        let (tx, rx) = std::sync::mpsc::sync_channel(16);
+        stream_from_http_with(
+            client,
+            url,
+            Arc::new(move |msg| {
+                let is_last = !matches!(msg, HttpMessage::LogMsg(_));
+                tx.send(msg).unwrap();
+                if is_last {
+                    ControlFlow::Break(())
+                } else {
+                    ControlFlow::Continue(())
+                }
+            }),
+        );
+
+        // A stalled download fails the test, instead of hanging it.
+        let mut messages = Vec::new();
+        while let Ok(msg) = rx.recv_timeout(std::time::Duration::from_secs(10)) {
+            messages.push(msg);
+        }
+        messages
+    }
+
+    #[test]
+    fn decodes_a_served_rrd() {
+        let store_id =
+            re_log_types::StoreId::random(re_log_types::StoreKind::Recording, "test_app");
+        let msg = LogMsg::SetStoreInfo(re_log_msg::SetStoreInfo {
+            row_id: *re_chunk::RowId::new(),
+            info: re_log_msg::StoreInfo::new(store_id, re_log_msg::StoreSource::RustSdk),
+        });
+        let rrd = crate::Encoder::encode(std::iter::once(Ok(&msg))).unwrap();
+
+        let messages = stream_once(200, rrd);
+        assert!(
+            matches!(
+                messages.as_slice(),
+                [
+                    HttpMessage::LogMsg(LogMsg::SetStoreInfo(_)),
+                    HttpMessage::Success
+                ]
+            ),
+            "unexpected messages: {messages:?}"
+        );
+    }
+
+    #[test]
+    fn reports_http_errors() {
+        let messages = stream_once(404, Vec::new());
+        assert!(
+            matches!(
+                messages.as_slice(),
+                [HttpMessage::Failure(Error::HttpStatus {
+                    status: re_http::StatusCode::NOT_FOUND,
+                    ..
+                })]
+            ),
+            "unexpected messages: {messages:?}"
+        );
+    }
+}

@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use egui_inspection::protocol::{self, Request, Response};
-use re_web_viewer_server::{WebViewerData, WebViewerServer, WebViewerServerPort};
+use re_web_viewer_server::{IfPortInUse, WebViewerData, WebViewerServer, WebViewerServerPort};
 
 use super::{CONNECT_TIMEOUT, TestEnv};
 
@@ -29,8 +29,13 @@ impl BrowserConnection {
         // `re_web_viewer_server` embed them, so this crate doesn't need the wasm at compile time.
         let data = WebViewerData::from_dir(&TestEnv::get().resolve_web_viewer_dir())
             .expect("Failed to load the built web viewer assets");
-        let server = WebViewerServer::with_data("127.0.0.1", WebViewerServerPort::AUTO, data)
-            .expect("Failed to start the web viewer server");
+        let server = WebViewerServer::with_data(
+            "127.0.0.1",
+            WebViewerServerPort::AUTO,
+            IfPortInUse::Fail,
+            data,
+        )
+        .expect("Failed to start the web viewer server");
 
         let mut page_url = url::Url::parse(&server.server_url()).expect("valid base URL");
         {

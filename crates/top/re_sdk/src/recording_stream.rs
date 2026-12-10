@@ -133,6 +133,11 @@ pub enum RecordingStreamError {
     #[error(transparent)] // makes bubbling all the way up to main look nice
     SpawnViewer(#[from] crate::SpawnError),
 
+    /// Failure to host a Rerun gRPC server.
+    #[cfg(feature = "server")]
+    #[error(transparent)]
+    GrpcServerSink(#[from] crate::grpc_server::GrpcServerSinkError),
+
     /// Failure to host a web viewer and/or Rerun server.
     #[cfg(feature = "web_viewer")]
     #[error(transparent)]
@@ -150,10 +155,6 @@ pub enum RecordingStreamError {
     /// Invalid endpoint
     #[error("not a `/proxy` endpoint")]
     NotAProxyEndpoint,
-
-    /// Invalid bind IP.
-    #[error(transparent)]
-    InvalidAddress(#[from] std::net::AddrParseError),
 }
 
 /// Results that can occur when creating/manipulating a [`RecordingStream`].
@@ -500,6 +501,8 @@ impl RecordingStreamBuilder {
     /// The server is hosted on the default IP and port, and may be connected to by any SDK or Viewer
     /// at `rerun+http://127.0.0.1:9876/proxy` or by just running `rerun --connect`.
     ///
+    /// Returns an error if port 9876 is already in use.
+    ///
     /// To configure the gRPC server's IP and port, use [`Self::serve_grpc_opts`] instead.
     ///
     /// The gRPC server will buffer in memory so that late connecting viewers will still get all the data.
@@ -529,6 +532,7 @@ impl RecordingStreamBuilder {
     /// at `rerun+http://{bind_ip}:{port}/proxy`.
     ///
     /// `0.0.0.0` is a good default for `bind_ip`.
+    /// Returns an error if `port` is already in use.
     ///
     /// The gRPC server will buffer all log data in memory so that late connecting viewers will get all the data.
     /// You can control the amount of data buffered by the gRPC server with the `server_options` argument.
@@ -545,6 +549,7 @@ impl RecordingStreamBuilder {
             Ok(Box::new(crate::grpc_server::GrpcServerSink::new(
                 bind_ip.as_ref(),
                 port,
+                crate::IfPortInUse::Fail,
                 server_options,
             )?))
         })
@@ -2261,6 +2266,8 @@ impl RecordingStream {
     /// Swaps the underlying sink for a [`crate::grpc_server::GrpcServerSink`] pre-configured to listen on
     /// `rerun+http://127.0.0.1:9876/proxy`.
     ///
+    /// Returns an error if port 9876 is already in use.
+    ///
     /// To configure the gRPC server's IP and port, use [`Self::serve_grpc_opts`] instead.
     ///
     /// You can connect a viewer to it with `rerun --connect`.
@@ -2280,6 +2287,7 @@ impl RecordingStream {
     /// `rerun+http://{bind_ip}:{port}/proxy`.
     ///
     /// `0.0.0.0` is a good default for `bind_ip`.
+    /// Returns an error if `port` is already in use.
     ///
     /// The gRPC server will buffer all log data in memory so that late connecting viewers will get all the data.
     /// You can limit the amount of data buffered by the gRPC server with the `server_options` argument.
@@ -2295,7 +2303,12 @@ impl RecordingStream {
             return Ok(());
         }
 
-        let sink = crate::grpc_server::GrpcServerSink::new(bind_ip.as_ref(), port, server_options)?;
+        let sink = crate::grpc_server::GrpcServerSink::new(
+            bind_ip.as_ref(),
+            port,
+            crate::IfPortInUse::Fail,
+            server_options,
+        )?;
 
         self.set_sink(Box::new(sink));
         Ok(())

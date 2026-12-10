@@ -87,11 +87,11 @@ For a complete working example, you can run the following code:
 snippet: tutorials/fixed_window_plot
 
 <picture>
-  <img src="https://static.rerun.io/fixed_window_example/f76228dc2e1212c148064c2193cdf75ef14bb2b9/full.png" alt="Time series view of a random walk showing only the last 5 seconds, with the visible time range override in the selection panel">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/fixed_window_example/f76228dc2e1212c148064c2193cdf75ef14bb2b9/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/fixed_window_example/f76228dc2e1212c148064c2193cdf75ef14bb2b9/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/fixed_window_example/f76228dc2e1212c148064c2193cdf75ef14bb2b9/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/fixed_window_example/f76228dc2e1212c148064c2193cdf75ef14bb2b9/1200w.png">
+  <img src="https://static.rerun.io/fixed_window_example/f1df1b824617f8d66e276e8ba4423b42ce521741/full.png" alt="Time series view of a random walk showing only the last 5 seconds, with the visible time range override in the selection panel">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/fixed_window_example/f1df1b824617f8d66e276e8ba4423b42ce521741/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/fixed_window_example/f1df1b824617f8d66e276e8ba4423b42ce521741/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/fixed_window_example/f1df1b824617f8d66e276e8ba4423b42ce521741/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/fixed_window_example/f1df1b824617f8d66e276e8ba4423b42ce521741/1200w.png">
 </picture>
 
 Alternatively, you can check out a more full-featured example with multiple plot windows [here](https://github.com/rerun-io/rerun/tree/latest/examples/python/live_scrolling_plot).
@@ -184,20 +184,20 @@ This leads to the following visualizers for the `/plot` entity:
 * 🦀 [Rust](https://github.com/rerun-io/rerun/blob/main/docs/snippets/all/howto/component_mapping.rs)
 
 <picture>
-  <img src="https://static.rerun.io/component-mapping-result/93fb68e03744e5ace721e2a8b49eebf5c39d9076/full.png" alt="Three series plotted from a single entity using different component mapping strategies">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/component-mapping-result/93fb68e03744e5ace721e2a8b49eebf5c39d9076/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/component-mapping-result/93fb68e03744e5ace721e2a8b49eebf5c39d9076/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/component-mapping-result/93fb68e03744e5ace721e2a8b49eebf5c39d9076/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/component-mapping-result/93fb68e03744e5ace721e2a8b49eebf5c39d9076/1200w.png">
+  <img src="https://static.rerun.io/component-mapping-result/10bd5b7755c433685566d840ab79b703dd0753c2/full.png" alt="Three series plotted from a single entity using different component mapping strategies">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/component-mapping-result/10bd5b7755c433685566d840ab79b703dd0753c2/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/component-mapping-result/10bd5b7755c433685566d840ab79b703dd0753c2/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/component-mapping-result/10bd5b7755c433685566d840ab79b703dd0753c2/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/component-mapping-result/10bd5b7755c433685566d840ab79b703dd0753c2/1200w.png">
 </picture>
 
 When the view is selected, the selection panel shows an overview of all configured visualizers:
 
 <picture style="zoom: 0.5">
-  <img src="https://static.rerun.io/component-mapping-visualizer-list/48e05924eac3a4a93847299707132c73fe10609c/full.png" alt="Visualizer list in the selection panel showing the three configured series">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/component-mapping-visualizer-list/48e05924eac3a4a93847299707132c73fe10609c/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/component-mapping-visualizer-list/48e05924eac3a4a93847299707132c73fe10609c/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/component-mapping-visualizer-list/48e05924eac3a4a93847299707132c73fe10609c/1024w.png">
+  <img src="https://static.rerun.io/component-mapping-visualizer-list/812b00235a9c48aba55fcbbe3a4930b3081fd7e5/full.png" alt="Visualizer list in the selection panel showing the three configured series">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/component-mapping-visualizer-list/812b00235a9c48aba55fcbbe3a4930b3081fd7e5/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/component-mapping-visualizer-list/812b00235a9c48aba55fcbbe3a4930b3081fd7e5/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/component-mapping-visualizer-list/812b00235a9c48aba55fcbbe3a4930b3081fd7e5/1024w.png">
 </picture>
 
 ## Related

@@ -231,6 +231,12 @@ A reader can then decode the frames of a chunk without fetching the chunks befor
 See the [CLI reference](../reference/cli.md#rerun-rrd-optimize) for these options.
 
 
+## Optimizing data for a dataset
+
+[`dataset.write_segments()`](../manage/write-data.md) optimizes recordings and chunk sources by default before uploading, so those writes need no separate optimization step.
+For a file you already optimized, pass `optimize=False` to upload it unchanged.
+See [Large recordings](../manage/write-data.md#large-recordings) for the memory and disk requirements.
+
 ## Compacting chunks with the chunk processing API
 
 The same compaction logic that powers `rerun rrd optimize` is exposed in the [Chunk Processing API](chunk-processing-api.md), so you can fold optimization into a Python ingestion or conversion pipeline rather than running it as a separate CLI step:

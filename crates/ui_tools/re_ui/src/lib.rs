@@ -32,6 +32,7 @@ mod section_collapsing_header;
 mod shortcut_text;
 pub mod syntax_highlighting;
 mod tab_bar;
+pub mod table;
 pub mod text_edit;
 pub mod time;
 mod ui_ext;

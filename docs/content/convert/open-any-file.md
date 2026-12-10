@@ -5,6 +5,7 @@ description: File types the Viewer and SDK open out of the box, how importers wo
 ---
 
 The Rerun Viewer and SDK have built-in support for opening many kinds of files, and can be [extended](#importers) to support any other file type without needing to modify the Rerun codebase itself.
+To make logged, converted, or derived data queryable in a dataset in Rerun DB, see [Write data to a dataset](../manage/write-data.md).
 
 The Viewer can load files in 3 different ways:
 

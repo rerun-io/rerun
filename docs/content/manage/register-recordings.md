@@ -4,11 +4,11 @@ order: 175
 description: Register RRDs in a catalog dataset, inspect the resulting segments, and retry failed registrations
 ---
 
-Register recordings in the same dataset when you want to query them together.
+Register recordings that are already in storage to query them together in one dataset.
+To upload a recording from your machine, [write it to the dataset](write-data.md) instead: a write stages the file, registers it in one call, and optimizes its chunks for object storage on the way.
+Registration indexes a file as it is, so [optimize its chunks](../convert/optimize-chunks.md) first for efficient queries.
 Keep one recording per RRD file.
 By default, the catalog uses the recording ID as the [segment](catalog-object-model.md#datasets) ID and registers it in the `base` layer.
-
-<!-- TODO(RR-6055): Once the write API guide lands, revisit this page. Write APIs optimize RRDs already, we should thus steer users away from lower-level APIs. -->
 
 ## Register your first recording
 
@@ -17,7 +17,7 @@ Replace the sample filenames with paths to your recordings.
 
 snippet: howto/get_data_out[register_recording]
 
-On [Rerun DB](../rerun-db/onboarding.md#run-the-examples-on-rerun-db), upload the RRD to your bucket first and register its object URL.
+On [Rerun DB](../rerun-db/onboarding.md#run-the-examples-on-rerun-db), upload the RRD to your bucket first and register its object URL, such as `s3://my-bucket/recordings/recording1.rrd`.
 Keep the file readable and unchanged at that URL for as long as it is registered.
 
 ### Inspect the registered segments

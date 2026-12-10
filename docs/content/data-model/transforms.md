@@ -161,11 +161,11 @@ and 2D image coordinates through pinhole projections.
 snippet: archetypes/pinhole_projections
 
 <picture data-inline-viewer="snippets/archetypes/pinhole_projections">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/pinhole-projections/ceb1b4124e111b5d0a786dd48909a1cbb52eca4c/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/pinhole-projections/ceb1b4124e111b5d0a786dd48909a1cbb52eca4c/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/pinhole-projections/ceb1b4124e111b5d0a786dd48909a1cbb52eca4c/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/pinhole-projections/ceb1b4124e111b5d0a786dd48909a1cbb52eca4c/1200w.png">
-  <img src="https://static.rerun.io/pinhole-projections/ceb1b4124e111b5d0a786dd48909a1cbb52eca4c/full.png" alt="3D view of colored spheres, a red wireframe box and a checkerboard pinhole camera, beside the 2D camera view of their projection">
+  <img src="https://static.rerun.io/pinhole-projections/2d4ceba3d54473baaf77a688ceca434c2af5d1ff/full.png" alt="3D view of colored spheres, a translucent red box and a checkerboard pinhole camera, beside the 2D camera view of their projection">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/pinhole-projections/2d4ceba3d54473baaf77a688ceca434c2af5d1ff/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/pinhole-projections/2d4ceba3d54473baaf77a688ceca434c2af5d1ff/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/pinhole-projections/2d4ceba3d54473baaf77a688ceca434c2af5d1ff/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/pinhole-projections/2d4ceba3d54473baaf77a688ceca434c2af5d1ff/1200w.png">
 </picture>
 
 
@@ -214,10 +214,11 @@ in the respective place.
 snippet: archetypes/mesh3d_instancing
 
 <picture data-inline-viewer="snippets/archetypes/mesh3d_instancing">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/mesh3d_leaf_transforms3d/c2d0ee033129da53168f5705625a9b033f3a3d61/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/mesh3d_leaf_transforms3d/c2d0ee033129da53168f5705625a9b033f3a3d61/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/mesh3d_leaf_transforms3d/c2d0ee033129da53168f5705625a9b033f3a3d61/1024w.png">
-  <img src="https://static.rerun.io/mesh3d_leaf_transforms3d/c2d0ee033129da53168f5705625a9b033f3a3d61/full.png" alt="3D view of a rainbow-colored pyramid mesh instanced four times inside a single magenta wireframe box">
+  <img src="https://static.rerun.io/mesh3d_leaf_transforms3d/f13ff243f0f2c9bc2c21b74b7d991fb9437f8e65/full.png" alt="3D view of a rainbow-colored pyramid mesh instanced four times inside a single translucent magenta box">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/mesh3d_leaf_transforms3d/f13ff243f0f2c9bc2c21b74b7d991fb9437f8e65/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/mesh3d_leaf_transforms3d/f13ff243f0f2c9bc2c21b74b7d991fb9437f8e65/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/mesh3d_leaf_transforms3d/f13ff243f0f2c9bc2c21b74b7d991fb9437f8e65/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/mesh3d_leaf_transforms3d/f13ff243f0f2c9bc2c21b74b7d991fb9437f8e65/1200w.png">
 </picture>
 
 In this example, the mesh at `"shape"` is instantiated four times with different translations and rotations.

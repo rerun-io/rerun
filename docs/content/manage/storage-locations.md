@@ -1,0 +1,59 @@
+---
+title: Storage locations
+order: 275
+description: Find and choose where data is stored
+---
+
+A storage location tells catalogs where to read or write data.
+On [Rerun DB](../rerun-db/overview.md), a location typically points to a bucket and an optional prefix in your object storage.
+On [Rerun DB Local](rerun-db-local.md), it points to a directory on the server's filesystem.
+
+## Find available locations
+
+[Log in to Rerun DB](../rerun-db/onboarding.md#connect-to-rerun-db), then connect and list its locations:
+
+```python
+import rerun as rr
+
+client = rr.catalog.CatalogClient("rerun://api.<stack>.cloud.rerun.io")
+print(client.get_storage_locations())
+```
+
+Replace `<stack>` with the name of your Rerun DB stack.
+For [Rerun DB Local](rerun-db-local.md), connect to `rerun+http://localhost:51234` instead.
+A Rerun DB deployment might return:
+
+<!-- NOLINT_START -->
+```text
+StorageLocations
+  Alias                 Name              Region     Bucket                  Prefix      Access
+  --------------------  ----------------  ---------  ----------------------  ----------  ----------
+  archive               Robot archive     us-east-1  robot-fleet-archive     recordings  read-write
+  recordings (default)  Robot recordings  us-west-1  robot-fleet-recordings  uploads     read-write
+```
+<!-- NOLINT_END -->
+
+The **alias** identifies a location in this deployment.
+Writes use the default location unless an alias is specified.
+A read-only location can be used to read existing data, but cannot receive uploads.
+
+In Python, `client.get_storage_locations().locations` lists the locations, and `.default_alias` identifies the default.
+
+## Choose where to write
+
+Pass a writable alias to `storage_location` when [writing data](write-data.md).
+Omit it to use the default location.
+
+```python
+result = dataset.write_segments("episode.rrd", storage_location="archive").wait()
+print(result.storage_location)
+```
+
+`write_asset()` and `write_blueprint()` also accept a storage location.
+
+## Use data already in a location
+
+When [registering existing data](write-data.md#register-files-already-in-storage), you can pass a location alias explicitly.
+If you omit the alias, the server infers the storage configuration from the URL.
+
+For Rerun DB bucket permissions, direct browser reads, and multipart uploads, see [Object stores](../rerun-db/object-stores.md).

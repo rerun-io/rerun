@@ -32,6 +32,8 @@ rr.serve_grpc()  # Listens on 0.0.0.0:9876
 ```
 
 The server stops when your process exits, so keep the process running while you view the data.
+If port `9876` is already in use, `rr.serve_grpc()` uses a free port instead, logs a warning, and returns a URI with that port.
+In Rust and C++, `serve_grpc` returns an error instead.
 
 On your machine, forward the port over SSH and connect the Viewer to the forwarded port:
 

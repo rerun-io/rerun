@@ -163,7 +163,7 @@ impl LogDataSource {
                 })
                 .ok()?;
 
-            // `data:` and `blob:` URLs are only fetchable through the browser's `fetch`.
+            // `data:` and `blob:` URLs are only supported on the web.
             #[cfg(target_arch = "wasm32")]
             if url.scheme() == "data" || url.scheme() == "blob" {
                 return Some(Self::HttpUrl { url });
@@ -629,9 +629,8 @@ mod tests {
             // be parsed as an http url.
             "example.com/some-file",
             "aaaa",
-            // `data:`/`blob:` URLs are only fetchable on the web (browser `fetch`); on native
-            // they're rejected rather than attempted as real HTTP requests. See the wasm-only
-            // branch in `from_uri`.
+            // `data:`/`blob:` URLs are only supported on the web; on native they're rejected.
+            // See the wasm-only branch in `from_uri`.
             "data:application/octet-stream;base64,UlJEMAo=",
             "data:,inline-text",
             "blob:https://example.com/550e8400-e29b-41d4-a716-446655440000",

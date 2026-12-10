@@ -18,7 +18,7 @@ The view shows the tree structure of the transforms, including trees that are no
 Hovering or selecting a frame or transform highlights the entities it relates to in the other views (e.g. a robot mesh), and hovering or selecting an entity elsewhere highlights its frame and transforms.
 
 <video width="100%" autoplay loop muted controls>
-    <source src="https://static.rerun.io/487536d0ce55dd3eef86f96ad7328db7de47e458_transforms-view.mp4" type="video/mp4" />
+    <source src="https://static.rerun.io/ec87b09b405bb4a11257f99396fed175e0b672b6_transforms-view.mp4" type="video/mp4" />
 </video>
 
 Add the Transforms view with the "+" button in the blueprint panel, or from code with `rrb.TransformsView()`.

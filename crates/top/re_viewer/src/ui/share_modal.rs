@@ -89,7 +89,7 @@ impl ShareModal {
                 ui.image_button_widget(
                     icons::SHARE
                         .as_image()
-                        .fit_to_exact_size(egui::Vec2::splat(16.0)),
+                        .fit_to_exact_size(egui::Vec2::splat(15.0)),
                     "Share",
                 )
                 .image_tint_follows_text_color(true),

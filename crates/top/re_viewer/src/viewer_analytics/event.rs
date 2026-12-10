@@ -1,5 +1,6 @@
 use re_analytics::event::{
-    Id, Identify, OpenRecording, StoreInfo, ViewerRuntimeInformation, ViewerStarted,
+    GraphicsDeviceType, Id, Identify, OpenRecording, StoreInfo, ViewerRuntimeInformation,
+    ViewerStarted,
 };
 use re_analytics::{Config, Property};
 
@@ -32,6 +33,7 @@ pub fn viewer_started(
     app_env: &AppEnvironment,
     egui_ctx: &egui::Context,
     adapter_backend: wgpu::Backend,
+    adapter_device_type: Option<wgpu::DeviceType>,
     device_tier: re_renderer::device_caps::DeviceCapabilityTier,
 ) -> ViewerStarted {
     // Note that some of these things can change at runtime,
@@ -51,6 +53,15 @@ pub fn viewer_started(
             is_docker: crate::docker_detection::is_docker(),
             is_wsl: super::wsl::is_wsl(),
             graphics_adapter_backend: adapter_backend.to_string(),
+            graphics_adapter_device_type: adapter_device_type.map(
+                |device_type| match device_type {
+                    wgpu::DeviceType::Cpu => GraphicsDeviceType::Cpu,
+                    wgpu::DeviceType::DiscreteGpu => GraphicsDeviceType::DiscreteGpu,
+                    wgpu::DeviceType::IntegratedGpu => GraphicsDeviceType::IntegratedGpu,
+                    wgpu::DeviceType::Other => GraphicsDeviceType::Other,
+                    wgpu::DeviceType::VirtualGpu => GraphicsDeviceType::VirtualGpu,
+                },
+            ),
             re_renderer_device_tier: device_tier.to_string(),
             screen_info,
         },

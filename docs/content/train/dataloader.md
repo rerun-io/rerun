@@ -17,11 +17,11 @@ The experimental [`dataloader`](https://ref.rerun.io/docs/python/stable/experime
 The full code for this guide lives in [`examples/python/dataloader/`](https://github.com/rerun-io/rerun/tree/main/examples/python/dataloader), which trains a [LeRobot ACT](https://tonyzhaozh.github.io/aloha/) policy from a HuggingFace dataset.
 
 <picture>
-  <img src="https://static.rerun.io/howto-dataloader/c635e994f9d1591811816821173813c54fe440ef/full.png" alt="Rerun Viewer showing a robot arm episode with a 3D view, joint and gripper position plots, three camera feeds and a language instruction">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/howto-dataloader/c635e994f9d1591811816821173813c54fe440ef/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/howto-dataloader/c635e994f9d1591811816821173813c54fe440ef/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/howto-dataloader/c635e994f9d1591811816821173813c54fe440ef/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/howto-dataloader/c635e994f9d1591811816821173813c54fe440ef/1200w.png">
+  <img src="https://static.rerun.io/howto-dataloader/d23e007fba96597889319a9320c2086dc389fcae/full.png" alt="Rerun Viewer showing a robot arm episode with a 3D view, joint and gripper position plots, three camera feeds and a language instruction">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/howto-dataloader/d23e007fba96597889319a9320c2086dc389fcae/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/howto-dataloader/d23e007fba96597889319a9320c2086dc389fcae/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/howto-dataloader/d23e007fba96597889319a9320c2086dc389fcae/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/howto-dataloader/d23e007fba96597889319a9320c2086dc389fcae/1200w.png">
 </picture>
 
 ## Training sample construction
@@ -38,15 +38,17 @@ The dataloader assembles those samples on demand from the per-recording [chunks]
 
 Install `rerun-sdk[dataloader]` to include the dataloader's dependencies, including PyTorch 2.11 or newer.
 
-### Register data with a catalog
+### Add data to a catalog
 
-The dataloader reads from a Rerun catalog, so you must first register [RRDs](../data-model/rrd-format.md). Start Rerun DB Local in a separate terminal:
+The dataloader reads from a Rerun catalog, so you must first add [RRDs](../data-model/rrd-format.md).
+Start Rerun DB Local in a separate terminal:
 
 ```bash
 rerun server --temporary
 ```
 
-Then register your recordings. Each registered RRD becomes a *segment* in the dataset, typically one episode or trajectory per RRD:
+Then write your recordings to the dataset.
+Each RRD becomes a *segment*, typically one episode or trajectory per RRD:
 
 snippet: howto/dataloader[register]
 

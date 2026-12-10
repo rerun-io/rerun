@@ -480,17 +480,29 @@ impl ExampleApp {
             }
 
             ui.medium_icon_toggle_button(
-                &re_ui::icons::RIGHT_PANEL_TOGGLE,
+                if self.show_right_panel {
+                    &re_ui::icons::RIGHT_PANEL_TOGGLE
+                } else {
+                    &re_ui::icons::RIGHT_PANEL_TOGGLE_COLLAPSED
+                },
                 "Selection panel toggle",
                 &mut self.show_right_panel,
             );
             ui.medium_icon_toggle_button(
-                &re_ui::icons::BOTTOM_PANEL_TOGGLE,
+                if self.show_bottom_panel {
+                    &re_ui::icons::BOTTOM_PANEL_TOGGLE
+                } else {
+                    &re_ui::icons::BOTTOM_PANEL_TOGGLE_COLLAPSED
+                },
                 "Time panel toggle",
                 &mut self.show_bottom_panel,
             );
             ui.medium_icon_toggle_button(
-                &re_ui::icons::LEFT_PANEL_TOGGLE,
+                if self.show_left_panel {
+                    &re_ui::icons::LEFT_PANEL_TOGGLE
+                } else {
+                    &re_ui::icons::LEFT_PANEL_TOGGLE_COLLAPSED
+                },
                 "Blueprint panel toggle",
                 &mut self.show_left_panel,
             );

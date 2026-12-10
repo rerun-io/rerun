@@ -117,11 +117,10 @@ example (References) is a complete working instance. The only model-specific
 part is the `compute_joint_transform_batches` call inside the first lens;
 everything else is generic stream mechanics (`rerun-chunk-processing`).
 
-Merge the model stream and the FK stream, `collect(optimize=OBJECT_STORE)`, and
-`write_rrd(..., recording_id=<segment_id>)`. The `recording_id` must equal the
-base segment id or the layer never attaches, unless it is registered with
-`register(…, segment_id=[<segment_id>])`; `application_id` is discarded on
-registration.
+For standalone files, merge the model and FK streams and write an optimized RRD with the base recording's ID.
+For a catalog, use `dataset.segment(segment_id).write_layer(name, stream).wait()`; for large streams, write an RRD first to avoid buffering in memory.
+Register a server-readable file instead of uploading it again: its `recording_id` must match the segment ID unless you pass `segment_id=[<segment_id>]`.
+Registration discards `application_id`.
 
 ## Mapping joint state to model joints (you supply this; the data will not)
 
@@ -348,21 +347,20 @@ correct.
 
 `urdf.stream()` emits only static chunks — meshes and fixed-joint transforms, with no time index.
 The model does not belong in a per-episode layer, where every segment pays for the same meshes.
-Register it once as a dataset **asset**:
+Write it once as a dataset **asset**:
 
 ```python
-urdf.stream().collect(optimize=OptimizationProfile.OBJECT_STORE).write_rrd(
-    model_rrd, application_id="robot_model", recording_id="so100_model"
-)
-asset_id = dataset.register_asset("s3://bucket/so100_model.rrd")  # uri must be readable by the server
+urdf.stream().write_rrd(model_rrd, application_id="robot_model", recording_id="so100_model")
+dataset.write_asset(model_rrd, "so100_model").wait()
 ```
 
-For a bucket on an S3-compatible provider outside AWS (Cloudflare R2, MinIO, …), also pass `object_store_config=` with the store's name on the Rerun DB deployment.
+For a server-readable RRD, use `dataset.register_asset(uri)` instead to avoid a copy.
+Assets apply to all segments by default; use `mode="opt_in", segments=["episode-001"]` to select segments.
 
 The split is along static vs temporal: the **model** is an asset, and the **FK transforms** stay a per-segment layer keyed by `recording_id`.
 Keeping `include_joint_transforms=True` in the asset costs nothing and gives the rest pose for segments or time ranges the FK layer does not cover.
 
-- The viewer loads a dataset's assets alongside any segment it opens, and caches them across segments.
+- The viewer loads the assets that apply to each segment and caches them across segments.
 - `dataset.segment_store(segment_id)` includes assets; pass `include_assets=False` to skip the extra manifest request per asset.
 - Dataframe queries never see assets — they stay on the dataset's own segments.
 
@@ -372,7 +370,8 @@ Without a catalog, the same split still pays: write the model RRD once and open 
 
 1. Empty layer, no error: dead joint-state source (decoded to zero rows; see the importer skill for your format) or wrong `JOINT_SOURCE_PATH`/component name.
 2. Confident wrong pose: joint count, order, or units wrong.
-3. Layer writes but never attaches: `recording_id != segment_id`, and `register()` got no `segment_id`.
+3. A registered layer never attaches: `recording_id != segment_id`, and `register()` got no `segment_id`.
+   A segment handle supplies the target ID for `write_layer()`.
 4. Frames collide: two robots sharing a `frame_prefix`.
 5. Scene looks merged at the origin: unconnected roots logged as identity without a calibration edge.
 6. Catalog ingest rejects or misorders chunks: `OBJECT_STORE` optimization skipped.
@@ -387,7 +386,7 @@ Without a catalog, the same split still pays: write the model RRD once and open 
 - `https://github.com/rerun-io/rerun/tree/main/examples/python/robot_data_preprocessing` (FK two-lens pattern, two robots + scene URDFs, prefixes, recoloring, calibration offsets)
 - `https://github.com/rerun-io/rerun/tree/main/examples/python/animated_urdf` (classic logging API: `log_to_recording`, per-joint `compute_transform`)
 - [Loading URDF models](https://rerun.io/docs/convert/urdf) and [Loading MJCF models](https://rerun.io/docs/convert/mjcf) (frame naming, geometry paths, the per-joint API)
-- [Catalog object model: assets](https://rerun.io/docs/manage/catalog-object-model#assets) (`register_asset`, the limits, and how assets are read back)
+- [Catalog object model: assets](https://rerun.io/docs/manage/catalog-object-model#assets) (writing, coverage, limits, and how assets are read back)
 - `rerun-data-model` (the mapping table this skill consumes)
 - the importer skill for your joint-state source format (making the source readable)
 - `rerun-chunk-processing` (lens/stream, write/optimize mechanics)

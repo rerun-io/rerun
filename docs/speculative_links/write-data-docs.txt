@@ -1,0 +1,2 @@
+# The skills link the Write data to a dataset page, which is live after the next docs deploy.
+^https://rerun\.io/docs/manage/write-data(#.*)?$

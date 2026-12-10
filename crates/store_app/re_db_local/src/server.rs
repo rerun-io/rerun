@@ -4,7 +4,7 @@
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 
 use re_async::AsyncRuntimeHandle;
-use re_grpc_server::{IncomingConnections, ServerListener};
+use re_grpc_server::{IfPortInUse, IncomingConnections, ServerListener};
 use tokio::sync::oneshot::Sender;
 use tokio::sync::{mpsc, oneshot};
 use tonic::service::{Routes, RoutesBuilder};
@@ -95,7 +95,7 @@ impl Server {
         async_runtime.spawn_future(async move {
             let listener = match listener {
                 Some(listener) => listener,
-                None => match ServerListener::bind(DEFAULT_ADDRESS) {
+                None => match ServerListener::bind(DEFAULT_ADDRESS, IfPortInUse::Fail) {
                     Ok(listener) => listener,
                     Err(err) => {
                         error!("Failed to bind to address {DEFAULT_ADDRESS}: {err}");
@@ -240,10 +240,11 @@ pub struct ServerBuilder {
 
 impl ServerBuilder {
     pub fn bind(addr: SocketAddr) -> Result<Self, ServerError> {
-        let listener =
-            ServerListener::bind(addr).map_err(|err| ServerError::ServerFailedToStart {
+        let listener = ServerListener::bind(addr, IfPortInUse::Fail).map_err(|err| {
+            ServerError::ServerFailedToStart {
                 reason: format!("Failed to bind to address {addr}: {err}"),
-            })?;
+            }
+        })?;
         Ok(Self::default().with_listener(listener))
     }
 

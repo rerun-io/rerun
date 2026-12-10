@@ -10,11 +10,12 @@ The arm is `re`robot, the six-axis robot on the [Rerun homepage](https://rerun.c
 In a few lines of code, we'll go from a blank sheet to a plot of every joint next to a 3D model of `re`robot that moves in sync with the one in your browser.
 
 <video width="100%" autoplay loop muted controls>
-    <source src="https://static.rerun.io/410025ad46a90a7fe42e7e0612254b36ca2fc13f_log_tutorial_rerobot.webm" type="video/webm" />
+    <source src="https://static.rerun.io/c6ad6fa525cbccde8179479839d4510a9d4069fd_log_tutorial_rerobot.mp4" type="video/mp4" />
 </video>
 
 This guide aims to go wide instead of deep.
 There are links to other doc pages where you can learn more about specific topics.
+To make logged data queryable in a dataset via Rerun DB, see [Write data to a dataset](../manage/write-data.md).
 
 The complete code listings for this tutorial live in the Rerun source tree
 ([Python](https://github.com/rerun-io/rerun/tree/latest/docs/snippets/all/tutorials/rerobot.py),
@@ -79,11 +80,11 @@ Run your program.
 An empty Viewer opens, because we haven't logged anything yet.
 
 <picture>
-  <img src="https://static.rerun.io/log_tutorial_rerobot_empty/3c1f074302dd0200c4441bd507d43106eee24fe8/full.png" alt="Empty Rerun Viewer listing the rerun_example_rerobot recording, with no views or data yet">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/log_tutorial_rerobot_empty/3c1f074302dd0200c4441bd507d43106eee24fe8/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/log_tutorial_rerobot_empty/3c1f074302dd0200c4441bd507d43106eee24fe8/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/log_tutorial_rerobot_empty/3c1f074302dd0200c4441bd507d43106eee24fe8/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/log_tutorial_rerobot_empty/3c1f074302dd0200c4441bd507d43106eee24fe8/1200w.png">
+  <img src="https://static.rerun.io/log_tutorial_rerobot_empty/162ddc9c13dac22469263f9309bc5d9c7403e1e3/full.png" alt="Empty Rerun Viewer listing the rerun_example_rerobot recording, with no views or data yet">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/log_tutorial_rerobot_empty/162ddc9c13dac22469263f9309bc5d9c7403e1e3/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/log_tutorial_rerobot_empty/162ddc9c13dac22469263f9309bc5d9c7403e1e3/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/log_tutorial_rerobot_empty/162ddc9c13dac22469263f9309bc5d9c7403e1e3/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/log_tutorial_rerobot_empty/162ddc9c13dac22469263f9309bc5d9c7403e1e3/1200w.png">
 </picture>
 
 ## Logging our first data
@@ -122,11 +123,11 @@ Six lines start scrolling in the Viewer as `re`robot moves.
 Move your mouse close to `re`robot and watch the joints react.
 
 <picture>
-  <img src="https://static.rerun.io/log_tutorial_rerobot_first_data/5d4abc70ccdc1eba264cd27ac9a41f3e6ce455da/full.png" alt="Rerun Viewer time series view with six unnamed lines, one per joint angle">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/log_tutorial_rerobot_first_data/5d4abc70ccdc1eba264cd27ac9a41f3e6ce455da/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/log_tutorial_rerobot_first_data/5d4abc70ccdc1eba264cd27ac9a41f3e6ce455da/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/log_tutorial_rerobot_first_data/5d4abc70ccdc1eba264cd27ac9a41f3e6ce455da/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/log_tutorial_rerobot_first_data/5d4abc70ccdc1eba264cd27ac9a41f3e6ce455da/1200w.png">
+  <img src="https://static.rerun.io/log_tutorial_rerobot_first_data/fb1363c830b170ecae3e1e871ec92052f76cc32c/full.png" alt="Rerun Viewer time series view with six unnamed lines, one per joint angle">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/log_tutorial_rerobot_first_data/fb1363c830b170ecae3e1e871ec92052f76cc32c/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/log_tutorial_rerobot_first_data/fb1363c830b170ecae3e1e871ec92052f76cc32c/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/log_tutorial_rerobot_first_data/fb1363c830b170ecae3e1e871ec92052f76cc32c/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/log_tutorial_rerobot_first_data/fb1363c830b170ecae3e1e871ec92052f76cc32c/1200w.png">
 </picture>
 
 <details>
@@ -196,11 +197,11 @@ If they don't, the layout was probably edited by hand, which stops the Viewer fr
 [Reset the recording blueprint](../visualize/inspect-recordings.md#reset-a-recording-blueprint) to get them back.
 
 <picture>
-  <img src="https://static.rerun.io/log_tutorial_rerobot_gripper/3a90a453cea1865b3e97fed6cb520386d72b9c8a/full.png" alt="Rerun Viewer with three plots: the grip, the jaw angle, and the six joint angles named j1 to j6">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/log_tutorial_rerobot_gripper/3a90a453cea1865b3e97fed6cb520386d72b9c8a/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/log_tutorial_rerobot_gripper/3a90a453cea1865b3e97fed6cb520386d72b9c8a/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/log_tutorial_rerobot_gripper/3a90a453cea1865b3e97fed6cb520386d72b9c8a/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/log_tutorial_rerobot_gripper/3a90a453cea1865b3e97fed6cb520386d72b9c8a/1200w.png">
+  <img src="https://static.rerun.io/log_tutorial_rerobot_gripper/eb56e7f4648bc3f34bd5e68b4989f89a5ce9b01b/full.png" alt="Rerun Viewer with three plots: the grip, the jaw angle, and the six joint angles named j1 to j6">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/log_tutorial_rerobot_gripper/eb56e7f4648bc3f34bd5e68b4989f89a5ce9b01b/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/log_tutorial_rerobot_gripper/eb56e7f4648bc3f34bd5e68b4989f89a5ce9b01b/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/log_tutorial_rerobot_gripper/eb56e7f4648bc3f34bd5e68b4989f89a5ce9b01b/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/log_tutorial_rerobot_gripper/eb56e7f4648bc3f34bd5e68b4989f89a5ce9b01b/1200w.png">
 </picture>
 
 ## Introducing time
@@ -225,11 +226,11 @@ Restart your program.
 The Viewer now shows the data on the `robot_time` timeline, and you can switch between it and `log_time` in the timeline panel.
 
 <picture>
-  <img src="https://static.rerun.io/log_tutorial_rerobot_timeline/12b83103e46c91857eb25cdfcf37a11c0cca42e3/full.png" alt="Rerun Viewer with the same three plots on the robot_time timeline, which is selected in the timeline panel">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/log_tutorial_rerobot_timeline/12b83103e46c91857eb25cdfcf37a11c0cca42e3/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/log_tutorial_rerobot_timeline/12b83103e46c91857eb25cdfcf37a11c0cca42e3/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/log_tutorial_rerobot_timeline/12b83103e46c91857eb25cdfcf37a11c0cca42e3/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/log_tutorial_rerobot_timeline/12b83103e46c91857eb25cdfcf37a11c0cca42e3/1200w.png">
+  <img src="https://static.rerun.io/log_tutorial_rerobot_timeline/645f6f54f121ac83a24057c63a43882d344dfcfe/full.png" alt="Rerun Viewer with the same three plots on the robot_time timeline, which is selected in the timeline panel">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/log_tutorial_rerobot_timeline/645f6f54f121ac83a24057c63a43882d344dfcfe/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/log_tutorial_rerobot_timeline/645f6f54f121ac83a24057c63a43882d344dfcfe/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/log_tutorial_rerobot_timeline/645f6f54f121ac83a24057c63a43882d344dfcfe/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/log_tutorial_rerobot_timeline/645f6f54f121ac83a24057c63a43882d344dfcfe/1200w.png">
 </picture>
 
 Rerun supports concurrent or disjoint timelines, out-of-order insertions, and even data that lives _outside_ the timeline(s), such as the static series names we logged earlier.
@@ -282,11 +283,11 @@ Now pause the Viewer and drag the time cursor back.
 The robot, the plots, and the time cursor all move together, because everything is on the same `robot_time` timeline.
 
 <picture>
-  <img src="https://static.rerun.io/log_tutorial_rerobot_final/6ad0ce4d701a57c2670dcc99913609253eba83d0/full.png" alt="Rerun Viewer paused with the 3D model of the robot mid-reach next to the gripper and joint plots, and the time cursor at the same time in every plot">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/log_tutorial_rerobot_final/6ad0ce4d701a57c2670dcc99913609253eba83d0/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/log_tutorial_rerobot_final/6ad0ce4d701a57c2670dcc99913609253eba83d0/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/log_tutorial_rerobot_final/6ad0ce4d701a57c2670dcc99913609253eba83d0/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/log_tutorial_rerobot_final/6ad0ce4d701a57c2670dcc99913609253eba83d0/1200w.png">
+  <img src="https://static.rerun.io/log_tutorial_rerobot_final/7c37cde68502db0f76a2fc5488c8d1623a8499ac/full.png" alt="Rerun Viewer paused with the 3D model of the robot mid-reach next to the gripper and joint plots, and the time cursor at the same time in every plot">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/log_tutorial_rerobot_final/7c37cde68502db0f76a2fc5488c8d1623a8499ac/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/log_tutorial_rerobot_final/7c37cde68502db0f76a2fc5488c8d1623a8499ac/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/log_tutorial_rerobot_final/7c37cde68502db0f76a2fc5488c8d1623a8499ac/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/log_tutorial_rerobot_final/7c37cde68502db0f76a2fc5488c8d1623a8499ac/1200w.png">
 </picture>
 
 This is "latest-at" semantics, one more important concept in Rerun.

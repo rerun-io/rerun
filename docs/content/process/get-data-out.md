@@ -21,7 +21,7 @@ To follow along with an `.rrd` file, start Rerun DB Local with a dataset that co
 
 snippet: howto/get_data_out[start_server]
 
-[Rerun DB Local](../manage/rerun-db-local.md) covers serving several datasets or a directory, connecting from another process, registering more recordings and connecting a Viewer.
+[Rerun DB Local](../manage/rerun-db-local.md) covers serving several datasets or a directory, connecting from another process, adding more recordings and connecting a Viewer.
 
 ## Getting an overview
 

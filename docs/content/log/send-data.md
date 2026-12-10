@@ -77,11 +77,11 @@ The `log` loop at the top of this page, as a single `send_columns` call:
 snippet: archetypes/scalars_column_updates
 
 <picture data-inline-viewer="snippets/archetypes/scalars_column_updates">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/1200w.png">
-  <img src="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/full.png" alt="Time series view showing one full period of a sine wave of scalars plotted along the step timeline">
+  <img src="https://static.rerun.io/transform3d_column_updates/0674e524351a22927a4f412e631ff4845591e68c/full.png" alt="Time series view showing one full period of a sine wave of scalars plotted along the step timeline">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/transform3d_column_updates/0674e524351a22927a4f412e631ff4845591e68c/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/transform3d_column_updates/0674e524351a22927a4f412e631ff4845591e68c/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/transform3d_column_updates/0674e524351a22927a4f412e631ff4845591e68c/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/transform3d_column_updates/0674e524351a22927a4f412e631ff4845591e68c/1200w.png">
 </picture>
 
 The [`Points3D`](../reference/types/archetypes/points3d.md), [`Arrows3D`](../reference/types/archetypes/arrows3d.md), [`Transform3D`](../reference/types/archetypes/transform3d.md), and [`Image`](../reference/types/archetypes/image.md) pages have the same pair of examples, and so does [custom data](custom-data.md#updating-custom-user-defined-values-over-time-in-a-single-operation).

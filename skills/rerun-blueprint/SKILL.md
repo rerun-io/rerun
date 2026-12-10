@@ -98,9 +98,8 @@ dataset.register_table_blueprint(path.as_uri(), name="segments")
 
 `Column` takes the column's name as the table has it, such as
 `property:episode:uuid`, not its header. Registering makes it the default for
-everyone who opens the table, and the server must be able to read `path`.
-For an `.rbl` in an S3-compatible bucket outside AWS (Cloudflare R2, MinIO, …),
-also pass `object_store_config=` with the store's name on the Rerun DB deployment.
+everyone who opens the table, and the server must be able to read the URI.
+For a local file, [stage it first](https://rerun.io/docs/manage/write-data#stage-a-file-before-registering-it).
 
 Row filters are SQL expressions, one per string, all of which must be true for a
 row: `rrb.TableBlueprint(filters=["\"task\" ILIKE '%pick%'", '"duration" > 10'])`.
@@ -191,9 +190,14 @@ means the robot models can go in a `Spatial3DView`.
 | `Tensor`, `DepthImage` (heatmap)                                                      | `TensorView`                                        |
 | `GeoPoints`, `GeoLineStrings`                                                         | `MapView`                                           |
 | `GraphNodes`, `GraphEdges`                                                            | `GraphView`                                         |
-| tabular / catalog data                                                                | `DataframeView`                                     |
+| raw component values of a single entity at the time cursor                            | `RawDataView`                                       |
+| tabular / multi-entity / time-range inspection                                        | `DataframeView`                                     |
 
 Asset entities, such as `Asset3D` and URDF meshes, go in a `Spatial3DView`.
+
+`RawDataView` displays all components (including nested fields) of one entity at the time cursor by default, optionally filtered via `RawDataRows`.
+It cannot combine multiple entities — use `DataframeView` for a table across multiple entities or across a time range.
+Because `contents` defaults to `"$origin/**"`, scope a `RawDataView` to one entity (e.g. `contents="$origin"` in Python, or `"+ /entity"` in MCP) so it does not match descendants and warn.
 
 ## 3. Group entities into views
 

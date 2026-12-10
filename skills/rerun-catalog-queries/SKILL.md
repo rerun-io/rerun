@@ -264,8 +264,7 @@ df = dataset.reader(index=ts.name).filter(col(ts.name) >= lit(ts.min))
 ```
 
 Properties found here can be filtered via `dataset.segment_table()`,
-and layer names tell you what `register(…, layer_name=…)` already
-attached.
+and layer names tell you which layers have already been written or registered.
 
 ---
 

@@ -318,6 +318,7 @@ Nothing Rerun-specific in here.
 | re_error            | Helpers for handling errors.                                                                                                                                               |
 | re_format           | Miscellaneous tools to format and parse numbers, durations, etc.                                                                                                           |
 | re_grpc_headers     | Rerun gRPC header conventions: well-known header names, the `RerunVersionInterceptor`, and the tower `Layer` machinery that propagates them across requests and responses. |
+| re_http             | Async HTTP client for native and WebAssembly targets.                                                                                                                      |
 | re_int              | Small numeric helper traits: saturating integer casts and unsigned absolute value                                                                                          |
 | re_log              | Helpers for setting up and doing text logging in the Rerun crates.                                                                                                         |
 | re_memory           | Run-time memory tracking and profiling.                                                                                                                                    |
@@ -328,6 +329,7 @@ Nothing Rerun-specific in here.
 | re_rvl              | Support for compressed depth data using the RVL format.                                                                                                                    |
 | re_span             | An integer range that always has a non-negative length                                                                                                                     |
 | re_string_interner  | Yet another string interning library                                                                                                                                       |
+| re_tcp              | Helpers for TCP servers.                                                                                                                                                   |
 | re_tls              | Installs the default TLS crypto provider for Rerun processes                                                                                                               |
 | re_tracing          | Helpers for tracing/spans/flamegraphs and such.                                                                                                                            |
 | re_tuid             | 128-bit Time-based Unique Identifier                                                                                                                                       |

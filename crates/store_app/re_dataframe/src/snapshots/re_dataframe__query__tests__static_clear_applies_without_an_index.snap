@@ -1,0 +1,17 @@
+---
+source: crates/store_app/re_dataframe/src/query.rs
+expression: DisplayRB(dataframe)
+---
+┌──────────────────────────────────────────────────────────────────┬──────────────────────────────────────────────────────────────────┐
+│ /after:example.MyPoints:points                                   ┆ /before:example.MyPoints:points                                  │
+│ ---                                                              ┆ ---                                                              │
+│ type: List(Struct("x": non-null Float32, "y": non-null Float32)) ┆ type: List(Struct("x": non-null Float32, "y": non-null Float32)) │
+│ archetype: example.MyPoints                                      ┆ archetype: example.MyPoints                                      │
+│ component: example.MyPoints:points                               ┆ component: example.MyPoints:points                               │
+│ component_type: example.MyPoint                                  ┆ component_type: example.MyPoint                                  │
+│ entity_path: /after                                              ┆ entity_path: /before                                             │
+│ is_static: true                                                  ┆ is_static: true                                                  │
+│ kind: data                                                       ┆ kind: data                                                       │
+╞══════════════════════════════════════════════════════════════════╪══════════════════════════════════════════════════════════════════╡
+│ [{x: 1.0, y: 1.0}]                                               ┆ null                                                             │
+└──────────────────────────────────────────────────────────────────┴──────────────────────────────────────────────────────────────────┘

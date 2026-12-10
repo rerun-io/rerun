@@ -14,10 +14,8 @@ two things, and a dashed outline or line marks a node or an arrow as optional.
 
 from __future__ import annotations
 
-from diagram import SLANT, Diagram
+from diagram import NH, NW, SLANT, Diagram
 from style import COMPONENT, INDEX, ROW_ID, text_width
-
-NW, NH = 152, 40  # default node size
 
 
 def overview() -> Diagram:
@@ -103,15 +101,20 @@ def viewer_sources() -> Diagram:
 def prepare_catalog() -> Diagram:
     d = Diagram(
         "prepare-catalog",
-        "Preparing a catalog: create_dataset sends a dataset name, the Rerun Catalog returns a handle, handle.register sends .rrd paths",
+        "Create a dataset and write a recording: staging uploads the file, then registration indexes it in the catalog",
     )
     d.node(0, 8, 176, NH, "1. `create_dataset`")
     d.node(0, 64, 176, NH, "2. Dataset handle")
-    d.node(0, 120, 176, NH, "3. `handle.register`")
-    d.node(424, 0, NW, 168, "Rerun Catalog", "cyl")
-    d.arrow([(176, 28), (424, 28)], "Dataset name")
-    d.arrow([(424, 84), (176, 84)], "Returns")
-    d.arrow([(176, 140), (424, 140)], "Path to .rrd(s)")
+    d.node(0, 160, 112, NH, ".rrd file", "page")
+    d.group(128, 112, 360, 112, "3. `dataset.write_*(…)`")
+    d.node(144, 156, 144, 48, "Stage\n~upload file")
+    d.node(328, 156, 144, 48, "Register\n~index file")
+    d.node(528, 0, NW, 224, "Rerun Catalog", "cyl")
+    d.arrow([(176, 28), (528, 28)], "Dataset name")
+    d.arrow([(528, 84), (176, 84)], "Returns")
+    d.arrow([(112, 180), (144, 180)])
+    d.arrow([(288, 180), (328, 180)])
+    d.arrow([(472, 180), (528, 180)])
     return d
 
 

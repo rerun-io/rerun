@@ -140,7 +140,7 @@ pub mod web_viewer;
 pub mod grpc_server;
 
 #[cfg(feature = "server")]
-pub use re_grpc_server::{MemoryLimit, PlaybackBehavior, ServerOptions};
+pub use re_grpc_server::{IfPortInUse, MemoryLimit, PlaybackBehavior, ServerOptions};
 
 /// Re-exports of other crates.
 pub mod external {

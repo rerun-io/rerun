@@ -48,9 +48,7 @@ with rr.RecordingStream("rerun_example_layer", recording_id=segment_id) as rec:
     rec.set_time("log_time", timestamp=second_to_last_timestamp)
     rec.log("/events", rr.AnyValues(flag=True))
 
-# On Rerun DB, register from object storage:
-# dataset.register(["s3://bucket/events.rrd"], layer_name="event_layer")
-dataset.register([Path(RRD_PATH).as_uri()], layer_name="event_layer")
+dataset.segment(segment_id).write_layer("event_layer", RRD_PATH).wait()
 
 # Step 1: read the marker on its own, which fetches no image chunks
 events = (

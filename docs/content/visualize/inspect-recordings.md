@@ -11,11 +11,11 @@ Open a segment, file, or live stream to explore its data in views.
 ### Panels
 
 <picture>
-  <img src="https://static.rerun.io/viewer-layout-recording/4f5429a2b818d1145a8712a83033beb57433632f/full.png" alt="Viewer showing five numbered areas: Sources panel, blueprint panel, viewport, selection panel, and timeline panel">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/viewer-layout-recording/4f5429a2b818d1145a8712a83033beb57433632f/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/viewer-layout-recording/4f5429a2b818d1145a8712a83033beb57433632f/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/viewer-layout-recording/4f5429a2b818d1145a8712a83033beb57433632f/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/viewer-layout-recording/4f5429a2b818d1145a8712a83033beb57433632f/1200w.png">
+  <img src="https://static.rerun.io/viewer-layout-recording/784a94fa007084d7781f5beb56f6563488e3e8ae/full.png" alt="Viewer showing five numbered areas: Sources panel, blueprint panel, viewport, selection panel, and timeline panel">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/viewer-layout-recording/784a94fa007084d7781f5beb56f6563488e3e8ae/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/viewer-layout-recording/784a94fa007084d7781f5beb56f6563488e3e8ae/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/viewer-layout-recording/784a94fa007084d7781f5beb56f6563488e3e8ae/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/viewer-layout-recording/784a94fa007084d7781f5beb56f6563488e3e8ae/1200w.png">
 </picture>
 
 1. **Sources panel** — lists the live streams, imported files, and catalog datasets and tables that the Viewer has open.
@@ -128,7 +128,7 @@ To change the dataset’s segment table or its preview cards, use a [table bluep
 ### Select a recording blueprint for a dataset
 
 <video width="100%" autoplay loop muted controls>
-    <source src="https://static.rerun.io/67cde175cdf0fc8b66c8a54ec42f603d3306936d_blueprint_dropdown.mp4" type="video/mp4" />
+    <source src="https://static.rerun.io/2509ace97f6fa0088710ca781a097f7c9c290e5a_blueprint_dropdown.mp4" type="video/mp4" />
 </video>
 
 For a recording opened from a catalog dataset, there's a dropdown in the top bar to switch between the recording blueprints registered for that dataset.
