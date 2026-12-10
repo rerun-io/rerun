@@ -187,6 +187,10 @@ pub enum ScatterTarget {
 
 impl ScatterTarget {
     /// Body bytes this target takes before the next boundary.
+    #[expect(
+        clippy::len_without_is_empty,
+        reason = "`ScatterSink::target` never returns an empty target"
+    )]
     pub fn len(&self) -> usize {
         match self {
             Self::Chunk(limit) => limit.remaining_mut(),

@@ -21,9 +21,9 @@ use tracing::Instrument as _;
 use crate::ObjectStoreAuthenticator;
 use crate::analytics::{QueryErrorKind, TaskFetchStats};
 use crate::chunk_fetcher::{
-    DIRECT_FETCH_HTTP_CLIENT, SortedChunksWithSegment, batch_byte_size,
-    batch_byte_size_uncompressed, batch_has_any_direct_urls, fetch_batch_direct,
-    fetch_batch_group_via_grpc, split_batch_by_direct_url,
+    SortedChunksWithSegment, batch_byte_size, batch_byte_size_uncompressed,
+    batch_has_any_direct_urls, fetch_batch_direct, fetch_batch_group_via_grpc,
+    split_batch_by_direct_url,
 };
 use crate::dataframe_query_common::{ChunksWithSegment, DataframeClientAPI, force_grpc};
 use crate::metrics_capture::{InflightFetchGuard, QueryMetrics};
@@ -32,6 +32,7 @@ use crate::pipeline_budget::MAX_CONCURRENT_SEGMENTS;
 use crate::pipeline_budget::PipelineBudget;
 use crate::segment_chunk_manifest::SegmentChunkManifest;
 use re_dataframe::external::re_chunk::{Chunk, TimeColumn};
+use re_direct_fetch::DIRECT_FETCH_HTTP_CLIENT;
 
 use super::cpu_worker::CpuWorkerMsg;
 #[cfg(test)]

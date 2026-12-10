@@ -33,10 +33,8 @@ default = []
 re_analytics.workspace = true
 re_arrow_util.workspace = true
 re_async.workspace = true
-re_backoff.workspace = true
 re_byte_size.workspace = true
 re_dataframe.workspace = true
-re_error.workspace = true
 re_format.workspace = true
 re_int.workspace = true
 re_log.workspace = true
@@ -46,7 +44,6 @@ re_protos.workspace = true
 re_redap_client.workspace = true
 re_sorbet.workspace = true
 re_span.workspace = true
-re_tls.workspace = true
 re_tracing.workspace = true
 re_types_core.workspace = true
 re_uri.workspace = true
@@ -73,10 +70,9 @@ tracing.workspace = true
 web-time.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+re_direct_fetch.workspace = true
 re_perf_telemetry.workspace = true
-bytes.workspace = true
-reqwest = { workspace = true, features = ["stream"] }
-thiserror.workspace = true
+reqwest.workspace = true
 tokio-util = { workspace = true, features = ["rt"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
@@ -85,6 +81,7 @@ chrono = { workspace = true, features = ["wasmbind"] }
 
 
 [dev-dependencies]
+bytes.workspace = true
 insta.workspace = true
 re_uri.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "signal"] }

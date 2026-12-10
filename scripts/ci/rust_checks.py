@@ -318,10 +318,10 @@ def denied_sdk_deps(results: list[Result]) -> None:
 
 def wasm(results: list[Result]) -> None:
     results.extend([
-        # Check viewer for wasm32
+        # Check viewer for wasm32, plus crates with web code the viewer does not use yet
         run_cargo(
             "clippy",
-            "--all-features --target wasm32-unknown-unknown --target-dir target/wasm -p re_viewer -- --deny warnings",
+            "--all-features --target wasm32-unknown-unknown --target-dir target/wasm -p re_viewer -p re_direct_fetch -- --deny warnings",
             clippy_conf="scripts/clippy_wasm",  # Use ./scripts/clippy_wasm/clippy.toml
         ),
         # Check re_renderer examples for wasm32.

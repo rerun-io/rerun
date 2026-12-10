@@ -231,6 +231,7 @@ A sibling of `crates/views`: neither depends on the other.
 | Crate           | Description                                                                       |
 | --------------- | --------------------------------------------------------------------------------- |
 | re_data_source  | Handles loading of Rerun data                                                     |
+| re_direct_fetch | Fetch RRD chunks straight from object storage with HTTP range requests            |
 | re_grpc_client  | Client for the legacy StoreHub API (`re_grpc_server`).                            |
 | re_grpc_server  | Server for the legacy StoreHub API                                                |
 | re_hdf5         | Core HDF5-to-chunk loading logic for Rerun                                        |

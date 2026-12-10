@@ -1,36 +1,34 @@
 //! Chunk fetching strategies: direct URL (HTTP Range) and gRPC.
 mod auth;
-mod scatter;
 
 pub use auth::{NoOpObjectStoreAuthenticator, ObjectStoreAuthenticator};
 
 use std::collections::BTreeMap;
-use std::sync::LazyLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
-use std::{error::Error as _, fmt::Write as _};
 
 use arrow::array::{Array as _, RecordBatch};
-use bytes::Bytes;
 use futures::StreamExt as _;
 use itertools::Itertools as _;
 use tonic::IntoRequest as _;
 use tracing::Instrument as _;
 
 use re_dataframe::external::re_chunk::Chunk;
+use re_direct_fetch::{
+    DirectFetchError, DirectFetchErrorKind, FetchedRange, MergedRange, RangeLayout, RetryFailure,
+    build_range_request, calculate_adaptive_concurrency, calculate_optimal_gap_size,
+    decode_chunk_from_bytes, fetch_range_bytes, merge_ranges, retry_direct_fetch,
+};
 use re_protos::cloud::v1alpha1::FetchChunksRequest;
 use re_protos::cloud::v1alpha1::ext::ChunkCandidatesDataframe;
 use re_protos::{
-    cloud::v1alpha1::ext::{
-        ChunkKey, ETag, RrdChunkLocation, SOURCE_CHANGED_MESSAGE, url_strip_query,
-    },
+    cloud::v1alpha1::ext::{ChunkKey, ETag, RrdChunkLocation, url_strip_query},
     common::v1alpha1::ext::SegmentId,
 };
 use re_redap_client::ApiResult;
 use re_span::Span;
 
 use crate::analytics::{DirectFetchFailureReason, PendingQueryAnalytics, TaskFetchStats};
-use crate::chunk_fetcher::scatter::RangeLayout;
 use crate::dataframe_query_common::{ChunkSegments, ChunksWithSegment, DataframeClientAPI};
 
 // --- Telemetry ---
@@ -106,67 +104,13 @@ pub(crate) mod metrics {
 
 pub type SortedChunksWithSegment = (SegmentId, Vec<Chunk>);
 
-/// Maximum size of a single merged HTTP Range request (16 MiB, matching server).
-const MAX_MERGED_RANGE_SIZE: u64 = 16 * 1024 * 1024;
-
-/// Number of times to retry direct fetch on transient errors before returning a hard error.
-const DIRECT_FETCH_MAX_RETRIES: usize = 10;
-
-/// Connect timeout for direct-URL (S3) fetches. Bounds DNS + TCP + TLS
-/// setup so a hung connect cannot indefinitely hold one of the scarce
-/// process-global direct-fetch permits. Mirrors the gRPC client's 10s.
-const DIRECT_FETCH_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
-
-/// Idle read timeout for direct-URL fetches: the max gap between received
-/// bytes. Idle-based (not a total-request cap) so a large-but-progressing
-/// merged range is never falsely cancelled, while a stalled body still
-/// releases its permit.
-const DIRECT_FETCH_READ_TIMEOUT: Duration = Duration::from_secs(30);
-
-/// How long an unused connection stays in the pool before it is closed.
-const DIRECT_FETCH_POOL_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
-
-/// Process-wide HTTP client for direct-URL (presigned object-store) chunk
-/// fetches, so the connection pool stays warm across queries and partitions
-/// instead of paying a cold handshake per partition.
-///
-/// Cloning is a cheap `Arc` bump that shares the same pool.
-pub static DIRECT_FETCH_HTTP_CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
-    re_tls::install_default_crypto_provider();
-    reqwest::Client::builder()
-        .connect_timeout(DIRECT_FETCH_CONNECT_TIMEOUT)
-        .read_timeout(DIRECT_FETCH_READ_TIMEOUT)
-        .pool_idle_timeout(DIRECT_FETCH_POOL_IDLE_TIMEOUT)
-        .http1_only()
-        .build()
-        .expect("static reqwest client config is valid")
-});
-
-/// Maximum number of `Error::source` levels to unwind when building an error
-/// message. A safety bound against a pathological self-referential source chain.
-const MAX_ERROR_SOURCE_DEPTH: usize = 10;
-
-// --- Range merging types ---
-
-/// Where a single chunk lives within a merged range response.
-struct ChunkInMergedRange {
-    /// Index of this chunk in the original `RecordBatch` (used to preserve ordering).
-    original_row_index: usize,
-
-    /// Byte span of this chunk within the merged response body.
-    span_in_merged: Span<u64>,
-}
-
-/// A single HTTP Range request that may cover multiple adjacent chunks.
+/// A [`MergedRange`] of one object, ready to send.
 struct MergedRangeRequest {
     /// The prepared authenticated HTTP request.
     request: reqwest::Request,
 
-    /// Absolute byte span within the file.
-    file_range: Span<u64>,
-
-    /// Individual chunks to extract from the merged response.
-    chunks: Vec<ChunkInMergedRange>,
+    /// The byte span to request, and where each chunk sits in the response.
+    range: MergedRange,
 
     /// Segment ID the chunks in this merged range belong to.
     segment_id: Option<SegmentId>,
@@ -177,93 +121,6 @@ struct MergedRangeRequest {
     /// Wall-clock registration time of the parent segment, when known.
     registration_time: Option<jiff::Timestamp>,
 }
-
-/// Discriminant on [`DirectFetchError`].
-///
-/// Errors of the `Generic` kind are still classified by matching on their message.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DirectFetchErrorKind {
-    Generic,
-    SourceChanged,
-
-    /// The object store rejected the request because of the client's request rate.
-    Throttled,
-}
-
-impl DirectFetchErrorKind {
-    /// S3 answers with 503 (`SlowDown`) when a client exceeds its request rate.
-    fn from_status(status: reqwest::StatusCode) -> Self {
-        match status {
-            reqwest::StatusCode::TOO_MANY_REQUESTS | reqwest::StatusCode::SERVICE_UNAVAILABLE => {
-                Self::Throttled
-            }
-            _ => Self::Generic,
-        }
-    }
-}
-
-/// Error from a direct URL fetch attempt. Retried up to [`DIRECT_FETCH_MAX_RETRIES`] times.
-#[derive(Debug)]
-pub struct DirectFetchError {
-    msg: String,
-    retryable: bool,
-    pub kind: DirectFetchErrorKind,
-}
-
-impl DirectFetchError {
-    fn new(msg: String, retryable: bool) -> Self {
-        Self {
-            msg,
-            retryable,
-            kind: DirectFetchErrorKind::Generic,
-        }
-    }
-
-    /// The URL's query string is stripped, since it may carry presigned credentials.
-    fn with_url(msg: String, source_url: &str, retryable: bool) -> Self {
-        Self::new(
-            re_error::format_with_details(msg, format!("URL: {}", url_strip_query(source_url))),
-            retryable,
-        )
-    }
-
-    /// The error to report once every retry failed with `self`.
-    ///
-    /// Keeps the kind, so that e.g. throttling is still reported as throttling.
-    fn after_retries(self, req_idx: usize) -> Self {
-        Self {
-            msg: format!(
-                "request [{req_idx}] failed after {DIRECT_FETCH_MAX_RETRIES} attempts: {}",
-                self.msg
-            ),
-            retryable: false,
-            kind: self.kind,
-        }
-    }
-
-    /// The source object backing this fetch has changed since the dataset was
-    /// registered. Non-retryable: re-trying produces the same drift.
-    fn source_changed(segment_id: Option<&SegmentId>) -> Self {
-        let msg = if let Some(id) = segment_id {
-            format!("{SOURCE_CHANGED_MESSAGE}: {id}")
-        } else {
-            SOURCE_CHANGED_MESSAGE.to_owned()
-        };
-        Self {
-            msg,
-            retryable: false,
-            kind: DirectFetchErrorKind::SourceChanged,
-        }
-    }
-}
-
-impl std::fmt::Display for DirectFetchError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.msg)
-    }
-}
-
-impl std::error::Error for DirectFetchError {}
 
 /// Returns `true` if the batch contains at least one non-null direct URL.
 pub fn batch_has_any_direct_urls(batch: &RecordBatch) -> bool {
@@ -331,7 +188,7 @@ pub fn batch_byte_size_uncompressed(batch: &RecordBatch) -> Option<u64> {
 
 /// Fetch a batch of chunks via direct URLs.
 ///
-/// Individual requests are retried up to [`DIRECT_FETCH_MAX_RETRIES`] times on transient errors.
+/// Each request is attempted up to [`re_direct_fetch::DIRECT_FETCH_MAX_ATTEMPTS`] times, retrying transient errors.
 ///
 /// `stats` is the caller's per-task accumulator; `pending` is used only for
 /// recording the one-shot terminal failure reason on the shared state.
@@ -391,19 +248,19 @@ pub async fn fetch_batch_direct(
 impl DirectFetchFailureReason {
     /// Classify a `DirectFetchError`.
     ///
-    /// Source-changed and throttling errors are matched on the typed [`DirectFetchErrorKind`]
-    /// discriminant; everything else still falls through to message
-    /// pattern-matching for now.
+    /// Decode, source-changed and throttling errors are classified by their
+    /// [`DirectFetchErrorKind`], and the rest by their message.
     fn classify(err: &DirectFetchError) -> Self {
-        match err.kind {
-            DirectFetchErrorKind::Generic => {}
+        match err.kind() {
             DirectFetchErrorKind::SourceChanged => return Self::SourceChanged,
+            DirectFetchErrorKind::Decode => return Self::Decode,
             DirectFetchErrorKind::Throttled => return Self::Throttled,
+            DirectFetchErrorKind::Permanent | DirectFetchErrorKind::Transient => {}
         }
         // Lowercase before substring matching: reqwest/hyper capitalize their
         // transport errors (e.g. `client error (Connect)`), so a case-sensitive
         // match would misfile connection failures as `Other`.
-        let msg = err.msg.to_lowercase();
+        let msg = err.message().to_lowercase();
         if msg.contains("timed out") || msg.contains("timeout") {
             Self::Timeout
         } else if msg.contains("status 4") {
@@ -412,10 +269,7 @@ impl DirectFetchFailureReason {
             Self::Http5xx
         } else if msg.contains("connection") || msg.contains("dns") || msg.contains("connect") {
             Self::Connection
-        } else if msg.contains("decode")
-            || msg.contains("from_rrd_bytes")
-            || msg.contains("from_record_batch")
-        {
+        } else if msg.contains("decode") {
             Self::Decode
         } else {
             Self::Other
@@ -490,270 +344,43 @@ pub async fn fetch_batch_group_via_grpc<T: DataframeClientAPI>(
     Ok(all_chunks)
 }
 
-fn classify_http_status(status: reqwest::StatusCode) -> DirectFetchError {
-    DirectFetchError {
-        msg: format!("HTTP request returned status {status}"),
-        retryable: status_retryable(status),
-        kind: DirectFetchErrorKind::from_status(status),
-    }
-}
-
-fn status_retryable(status: reqwest::StatusCode) -> bool {
-    !matches!(
-        status,
-        reqwest::StatusCode::BAD_REQUEST
-            | reqwest::StatusCode::UNAUTHORIZED
-            | reqwest::StatusCode::FORBIDDEN
-            | reqwest::StatusCode::METHOD_NOT_ALLOWED
-    )
-}
-
-impl From<reqwest::Error> for DirectFetchError {
-    fn from(err: reqwest::Error) -> Self {
-        let status = err.status();
-        let retryable = status.is_none_or(status_retryable);
-
-        // Strip the query string before the URL enters any error message:
-        // presigned URLs carry credentials (`X-Amz-Security-Token`, signature)
-        // that must not leak into logs.
-        let redacted_url = err.url().map(|u| url_strip_query(u.as_str()).to_owned());
-        let err = err.without_url();
-
-        let mut msg = match status {
-            Some(status) => {
-                format!("HTTP request failed with status {status}: {err}")
-            }
-            None => format!("HTTP request failed: {err}"),
-        };
-
-        // Walk the full source chain, not just the first level: reqwest's
-        // immediate source is often an opaque wrapper (e.g. `client error
-        // (Connect)`) whose own source carries the actionable OS cause
-        // (`connection refused`, `operation timed out`, `no route to host`).
-        // Bounded so a pathological self-referential source chain can't spin
-        // forever while formatting an error.
-        let mut source = err.source();
-        for _ in 0..MAX_ERROR_SOURCE_DEPTH {
-            let Some(cause) = source else { break };
-            // If there is an error on the chain just return what we've seen so far
-            if let Err(err) = write!(msg, " ({cause})") {
-                re_log::debug!("Failed to append error source to message: {err}");
-                break;
-            }
-            source = cause.source();
-        }
-
-        if let Some(url) = redacted_url {
-            msg = re_error::format_with_details(msg, format!("URL: {url}"));
-        }
-
-        Self {
-            msg,
-            retryable,
-            kind: status.map_or(
-                DirectFetchErrorKind::Generic,
-                DirectFetchErrorKind::from_status,
-            ),
-        }
-    }
-}
-
-// --- Range merging helpers (ported from rrd_mapper.rs) ---
-
-/// Returns the optimal gap size for merging adjacent byte ranges.
-/// Uses 25% of average chunk size — merging across a gap "wastes" at most 25% extra bandwidth.
-fn calculate_optimal_gap_size(ranges: &[Span<u64>]) -> u64 {
-    if ranges.len() < 2 {
-        return 0;
-    }
-    let avg_chunk_size: f64 =
-        ranges.iter().map(|span| span.len as f64).sum::<f64>() / ranges.len() as f64;
-    (avg_chunk_size * 0.25) as u64
-}
-
-/// Merge adjacent byte ranges for a single URL into fewer, larger HTTP Range requests.
-///
-/// Ranges are merged when the gap between them is <= `max_gap_size` and the resulting
-/// merged range does not exceed [`MAX_MERGED_RANGE_SIZE`].
+/// Merge byte ranges of a single URL into fewer, larger HTTP Range requests.
 fn merge_ranges_for_url(
     http_client: &reqwest::Client,
     url: &str,
-    mut chunks: Vec<(usize, Span<u64>)>, // (original_row_index, byte span in file)
+    chunks: Vec<(usize, Span<u64>)>, // (original_row_index, byte span in file)
     max_gap_size: u64,
-    segment_id: Option<SegmentId>,
-    expected_etag: Option<ETag>,
+    segment_id: Option<&SegmentId>,
+    expected_etag: Option<&ETag>,
     registration_time: Option<jiff::Timestamp>,
 ) -> Result<Vec<MergedRangeRequest>, DirectFetchError> {
-    if chunks.is_empty() {
-        return Ok(vec![]);
-    }
-
-    // Sort by offset
-    chunks.sort_by_key(|&(_, span)| span.start);
-    // Deduplicate ranges with same offset, keeping the first one
-    chunks.dedup_by_key(|(_, span)| span.start);
-
-    let mut merged_ranges = Vec::new();
-    let (first_row, first_span) = chunks[0];
-    let mut current_span = first_span;
-    let mut chunk_infos = vec![ChunkInMergedRange {
-        original_row_index: first_row,
-        span_in_merged: Span::from_start_len(0, first_span.len),
-    }];
-
-    for (row_idx, span) in chunks.into_iter().skip(1) {
-        // Every chunk is a self-contained message, so two chunks can never share bytes.
-        let Some(gap_size) = span.start.checked_sub(current_span.end()) else {
-            let segment = segment_id.as_ref().map_or("unknown", |id| id.as_str());
-            return Err(DirectFetchError::with_url(
-                format!(
-                    "manifest chunks overlap: a chunk at {span:?} starts before the previous one ends at byte {} (segment {segment})",
-                    current_span.end(),
-                ),
-                url,
-                false,
-            ));
-        };
-
-        // What the merged range would become (chunks are sorted, so the start stays)
-        let candidate = current_span.union(span);
-
-        let should_merge = gap_size <= max_gap_size && candidate.len <= MAX_MERGED_RANGE_SIZE;
-
-        if should_merge {
-            chunk_infos.push(ChunkInMergedRange {
-                original_row_index: row_idx,
-                span_in_merged: Span::from_start_len(span.start - current_span.start, span.len),
-            });
-            current_span = candidate;
-        } else {
-            merged_ranges.push(MergedRangeRequest {
-                request: build_range_request(
-                    http_client,
-                    url,
-                    current_span,
-                    expected_etag.as_ref(),
-                )?,
-                file_range: current_span,
-                chunks: chunk_infos,
-                segment_id: segment_id.clone(),
-                expected_etag: expected_etag.clone(),
-                registration_time,
-            });
-
-            current_span = span;
-            chunk_infos = vec![ChunkInMergedRange {
-                original_row_index: row_idx,
-                span_in_merged: Span::from_start_len(0, span.len),
-            }];
-        }
-    }
-
-    // Don't forget the last range
-    merged_ranges.push(MergedRangeRequest {
-        request: build_range_request(http_client, url, current_span, expected_etag.as_ref())?,
-        file_range: current_span,
-        chunks: chunk_infos,
-        segment_id,
-        expected_etag,
-        registration_time,
-    });
-
-    Ok(merged_ranges)
-}
-
-fn build_range_request(
-    http_client: &reqwest::Client,
-    url: &str,
-    file_range: Span<u64>,
-    expected_etag: Option<&ETag>,
-) -> Result<reqwest::Request, DirectFetchError> {
-    // `Range` headers are inclusive, so an empty span has no end to ask for.
-    let Some(range_end) = file_range.end().checked_sub(1) else {
-        return Err(DirectFetchError::new(
-            "refusing to fetch an empty byte range".to_owned(),
-            false,
-        ));
-    };
-    let range_start = file_range.start;
-
-    let mut request = http_client
-        .get(url)
-        .header("Range", format!("bytes={range_start}-{range_end}"));
-
-    // If-Match header to detect manifest drift at the source.
-    if let Some(etag) = expected_etag.and_then(ETag::as_if_match) {
-        request = request.header(reqwest::header::IF_MATCH, etag);
-    }
-
-    request
-        .build()
-        .map_err(|err| DirectFetchError::new(format!("Request builder error: {err}"), false))
-}
-
-/// Calculate adaptive concurrency based on range sizes and total data volume.
-///
-/// Small ranges are latency-bound (high concurrency helps), large ranges are
-/// bandwidth-bound (fewer concurrent requests avoids contention).
-fn calculate_adaptive_concurrency(ranges: &[Span<u64>]) -> usize {
-    if ranges.is_empty() {
-        return 1;
-    }
-    let total_range_size: usize = ranges.iter().map(|span| span.len as usize).sum();
-    let avg_range_size = total_range_size / ranges.len();
-
-    // Factor 1: range size determines base concurrency
-    let base_concurrency = if avg_range_size <= 128 * 1024 {
-        130
-    } else if avg_range_size <= 2 * 1024 * 1024 {
-        90
-    } else {
-        30
-    };
-
-    // Factor 2: memory pressure limiter based on total data
-    let memory_limit = if total_range_size <= 50 * 1024 * 1024 {
-        base_concurrency
-    } else if total_range_size <= 200 * 1024 * 1024 {
-        25
-    } else {
-        8
-    };
-
-    base_concurrency.min(memory_limit)
-}
-
-/// Decode a single chunk from raw RRD bytes (protobuf-encoded `ArrowMsg`).
-///
-/// An uncompressed chunk keeps `bytes` alive, so it should be the chunk's own buffer rather than
-/// a slice of something larger (see [`re_protos::common::v1alpha1::ext::record_batch_from_ipc_bytes`]).
-#[tracing::instrument(level = "debug", skip_all)]
-fn decode_chunk_from_bytes(bytes: Bytes) -> Result<Chunk, DirectFetchError> {
-    re_tracing::profile_function!();
-    use re_log_encoding::Decodable as _;
-    let raw_msg = Option::<re_protos::log_msg::v1alpha1::log_msg::Msg>::from_rrd_bytes(bytes)
-        .map_err(|err| DirectFetchError::new(format!("Msg::from_rrd_bytes failed: {err}"), false))?
-        .ok_or_else(|| DirectFetchError::new("empty msg".to_owned(), false))?;
-    let re_protos::log_msg::v1alpha1::log_msg::Msg::ArrowMsg(arrow_msg) = raw_msg else {
-        return Err(DirectFetchError::new("invalid msg type".to_owned(), false));
-    };
-
-    use re_log_encoding::ToApplication as _;
-    let app_msg = arrow_msg.to_application(()).map_err(|err| {
-        DirectFetchError::new(format!("ArrowMsg::to_application() failed: {err}"), false)
+    let ranges = merge_ranges(chunks, max_gap_size).map_err(|err| {
+        let segment = segment_id.map_or("unknown", |id| id.as_str());
+        DirectFetchError::permanent(format!(
+            "manifest chunks overlap: {err} (segment {segment})"
+        ))
+        .with_url(url)
     })?;
 
-    Chunk::from_arrow_msg(&app_msg).map_err(|err| {
-        DirectFetchError::new(format!("Chunk::from_record_batch failed: {err}"), false)
-    })
+    ranges
+        .into_iter()
+        .map(|range| {
+            Ok(MergedRangeRequest {
+                request: build_range_request(http_client, url, range.file_range, expected_etag)?,
+                range,
+                segment_id: segment_id.cloned(),
+                expected_etag: expected_etag.cloned(),
+                registration_time,
+            })
+        })
+        .collect()
 }
 
 /// Fetches chunks for a single request batch using direct URLs and HTTP Range requests.
 ///
 /// Adjacent byte ranges targeting the same URL are merged into larger HTTP Range requests
 /// to reduce round-trips. Concurrency is adapted based on range sizes and total data volume.
-/// The bytes at those offsets are protobuf-encoded `ArrowMsg` payloads
-/// (the 16-byte `MessageHeader` has already been excluded from the manifest offsets).
+/// The `chunk_key` spans cover whole RRD messages, `MessageHeader` included.
 #[tracing::instrument(
     level = "info",
     skip_all,
@@ -766,12 +393,12 @@ async fn fetch_batch_via_direct_urls(
     stats: &mut TaskFetchStats,
     object_store_auth: &dyn ObjectStoreAuthenticator,
 ) -> Result<Vec<ChunksWithSegment>, DirectFetchError> {
-    let column = |err: quiver::Error| DirectFetchError::new(err.to_string(), false);
+    let column = |err: quiver::Error| DirectFetchError::permanent(err.to_string());
 
     let mut chunk_segments = ChunkSegments::default();
     let batch = &chunk_segments
         .add_batch(batch)
-        .map_err(|err| DirectFetchError::new(err.to_string(), false))?;
+        .map_err(|err| DirectFetchError::permanent(err.to_string()))?;
 
     // The fetchable URL comes from `direct_url` (presigned `https://`),
     // populated by the server. `chunk_key` carries the canonical source URL
@@ -807,23 +434,18 @@ async fn fetch_batch_via_direct_urls(
     // `chunk_key` is non-nullable, so `extract` has already rejected any nulls there.
     for (i, (chunk_key, direct_url)) in std::iter::zip(&chunk_keys, &direct_urls).enumerate() {
         let Some(direct_url) = direct_url else {
-            return Err(DirectFetchError::new(
-                format!("null direct_url at row {i}"),
-                false,
-            ));
+            return Err(DirectFetchError::permanent(format!(
+                "null direct_url at row {i}"
+            )));
         };
         let chunk_key = ChunkKey::try_from(chunk_key).map_err(|err| {
-            DirectFetchError::new(
-                format!("failed to decode chunk_key at row {i}: {err}"),
-                false,
-            )
+            DirectFetchError::permanent(format!("failed to decode chunk_key at row {i}: {err}"))
         })?;
         let rrd_location =
             RrdChunkLocation::try_from(chunk_key.location.as_slice()).map_err(|err| {
-                DirectFetchError::new(
-                    format!("failed to decode RrdChunkLocation at row {i}: {err}"),
-                    false,
-                )
+                DirectFetchError::permanent(format!(
+                    "failed to decode RrdChunkLocation at row {i}: {err}"
+                ))
             })?;
 
         let url = direct_url.to_owned();
@@ -851,8 +473,8 @@ async fn fetch_batch_via_direct_urls(
                 &url,
                 group.ranges,
                 max_gap_size,
-                group.segment_id,
-                group.expected_etag,
+                group.segment_id.as_ref(),
+                group.expected_etag.as_ref(),
                 group.registration_time,
             )
         })
@@ -878,7 +500,7 @@ async fn fetch_batch_via_direct_urls(
     object_store_auth
         .authenticate_requests(&mut merged_requests.iter_mut().map(|req| &mut req.request))
         .map_err(|err| {
-            DirectFetchError::new(format!("could not authenticate requests: {err}"), false)
+            DirectFetchError::permanent(format!("could not authenticate requests: {err}"))
         })?;
 
     // Step 5: Fetch merged ranges concurrently and extract individual chunks.
@@ -893,75 +515,52 @@ async fn fetch_batch_via_direct_urls(
             async move {
                 request_counter.fetch_add(1, Ordering::Relaxed);
                 let mut local_stats = TaskFetchStats::default();
-                let useful_bytes = request
-                    .chunks
-                    .iter()
-                    .map(|chunk| chunk.span_in_merged.len)
-                    .sum();
+                let useful_bytes = request.range.useful_bytes();
                 re_log::debug!(
                     "Merged fetch [{req_idx}]: {file_range:?} ({} chunks)",
-                    request.chunks.len(),
-                    file_range = request.file_range,
+                    request.range.chunks.len(),
+                    file_range = request.range.file_range,
                 );
 
-                // Backoff matching gRPC retry settings: base 100ms, max 3s, full jitter (`[0, base)`).
-                let mut backoff_gen = re_backoff::BackoffGenerator::new(
-                    Duration::from_millis(100),
-                    Duration::from_secs(3),
-                )
-                .expect("base is less than max");
-
-                let mut last_err: Option<DirectFetchError> = None;
-                for attempt in 1..=DIRECT_FETCH_MAX_RETRIES {
-                    if last_err.is_some() {
-                        let backoff = backoff_gen.gen_next();
-                        let jittered = backoff.jittered();
-                        re_log::debug!(
-                            "Direct fetch [{req_idx}] retry attempt {attempt}/{DIRECT_FETCH_MAX_RETRIES} after {jittered:?}"
-                        );
+                let throttled_attempts = AtomicU64::new(0);
+                let result = retry_direct_fetch(
+                    || async {
+                        let result = fetch_merged_range(http_client, &request).await;
+                        if result
+                            .as_ref()
+                            .is_err_and(|err| err.kind() == DirectFetchErrorKind::Throttled)
+                        {
+                            throttled_attempts.fetch_add(1, Ordering::Relaxed);
+                        }
+                        result
+                    },
+                    |attempt, jittered| {
                         if attempt == 2 {
                             // Count this merged request as "needed a retry" on the first retry only.
                             local_stats.record_direct_request_was_retried();
                         }
                         local_stats.record_direct_retry(jittered, attempt as u64);
-                        backoff.sleep().await;
-                    }
-
-                    let fetch_result = fetch_merged_range(http_client, &request).await;
-                    if let Err(err) = &fetch_result
-                        && err.kind == DirectFetchErrorKind::Throttled
-                    {
-                        local_stats.record_direct_throttled();
-                    }
-
-                    match fetch_result {
-                        Ok((results, decode_elapsed)) => {
-                            if attempt > 1 {
-                                re_log::debug!(
-                                    "Direct fetch [{req_idx}] succeeded on attempt {attempt}"
-                                );
-                            }
-                            local_stats.record_direct_bytes(useful_bytes);
-                            local_stats.record_decode(decode_elapsed);
-                            return (Ok(results), local_stats);
-                        }
-                        Err(err) if err.retryable => {
-                            re_log::debug!(
-                                "Direct fetch [{req_idx}] failure (attempt {attempt}/{DIRECT_FETCH_MAX_RETRIES}): {err}"
-                            );
-                            last_err = Some(err);
-                        }
-                        Err(err) => {
-                            re_log::error!(
-                                "Non-retryable direct fetch failure on attempt {attempt}: {err}"
-                            );
-                            return (Err(err), local_stats);
-                        }
-                    }
+                    },
+                )
+                .await;
+                for _ in 0..throttled_attempts.into_inner() {
+                    local_stats.record_direct_throttled();
                 }
 
-                let err = last_err.expect("at least one attempt was made");
-                (Err(err.after_retries(req_idx)), local_stats)
+                match result {
+                    Ok((results, decode_elapsed)) => {
+                        local_stats.record_direct_bytes(useful_bytes);
+                        local_stats.record_decode(decode_elapsed);
+                        (Ok(results), local_stats)
+                    }
+                    Err(RetryFailure::NonRetryable { attempt, err }) => {
+                        re_log::error!(
+                            "Non-retryable direct fetch failure on attempt {attempt}: {err}"
+                        );
+                        (Err(err), local_stats)
+                    }
+                    Err(RetryFailure::Exhausted(err)) => (Err(err), local_stats),
+                }
             }
             .instrument(tracing::info_span!(
                 "direct_fetch_request",
@@ -1011,8 +610,7 @@ async fn fetch_merged_range(
 ) -> Result<(Vec<DecodedChunk>, Duration), DirectFetchError> {
     let MergedRangeRequest {
         request,
-        file_range,
-        chunks,
+        range: MergedRange { file_range, chunks },
         segment_id,
         expected_etag,
         registration_time,
@@ -1027,11 +625,8 @@ async fn fetch_merged_range(
 
     let layout =
         RangeLayout::new(chunks.iter().map(|chunk| &chunk.span_in_merged)).map_err(|err| {
-            DirectFetchError::with_url(
-                format!("invalid merged range: {err}"),
-                request.url().as_str(),
-                false,
-            )
+            DirectFetchError::permanent(format!("invalid merged range: {err}"))
+                .with_url(request.url().as_str())
         })?;
     re_log::debug_assert_eq!(layout.total_len() as u64, file_range.len);
 
@@ -1055,7 +650,7 @@ async fn fetch_merged_range(
         .map(|(info, bytes)| {
             re_log::debug_assert_eq!(info.span_in_merged.len, bytes.len() as u64);
             match decode_chunk_from_bytes(bytes) {
-                Ok(chunk) => Ok((info.original_row_index, chunk)),
+                Ok(chunk) => Ok((info.row, chunk)),
                 Err(err) => {
                     let logged_url = url_strip_query(source_url.as_str());
                     let drifted = match (expected_etag, returned_etag.as_ref()) {
@@ -1089,22 +684,6 @@ async fn fetch_merged_range(
     Ok((decoded, decode_start.elapsed()))
 }
 
-/// The undecoded bytes and metadata of a fetched merged range.
-struct FetchedRange {
-    /// One buffer per chunk, in [`MergedRangeRequest::chunks`] order.
-    chunk_bytes: Vec<Bytes>,
-
-    /// `ETag` returned by the source, captured for decode-failure attribution
-    /// (RR-4549): compared against `expected_etag` if a chunk fails to decode.
-    returned_etag: Option<ETag>,
-
-    /// `Last-Modified` returned by the source, logged alongside on decode failure.
-    last_modified: Option<String>,
-
-    /// The URL the range was fetched from.
-    source_url: reqwest::Url,
-}
-
 /// Fetch a merged byte range over HTTP, without decoding it.
 ///
 /// Acquires the process-wide direct-fetch concurrency permit and holds it for
@@ -1122,74 +701,7 @@ async fn fetch_merged_range_bytes(
         .await
         .expect("direct-fetch semaphore is never closed");
 
-    let response = http_client.execute(request).await?;
-
-    if response.status() == reqwest::StatusCode::PRECONDITION_FAILED {
-        return Err(DirectFetchError::source_changed(segment_id));
-    }
-
-    if !response.status().is_success() {
-        return Err(classify_http_status(response.status()));
-    }
-
-    let returned_etag: Option<ETag> = response
-        .headers()
-        .get(reqwest::header::ETAG)
-        .and_then(|v| v.to_str().ok())
-        .map(ETag::new);
-    let last_modified = response
-        .headers()
-        .get(reqwest::header::LAST_MODIFIED)
-        .and_then(|v| v.to_str().ok())
-        .map(str::to_owned);
-    let source_url = response.url().clone();
-
-    // A server that ignores `Range` answers `200` with the whole object, which lines up with
-    // the requested bytes only when the range starts at the beginning of the object.
-    // Asking again gets the same answer, and skipping to the range could mean downloading
-    // most of a large object, so this is a non-retryable error.
-    if response.status() == reqwest::StatusCode::OK && range_start != 0 {
-        return Err(DirectFetchError::with_url(
-            format!(
-                "server ignored the Range header: got 200 OK for a range starting at byte {range_start}"
-            ),
-            source_url.as_str(),
-            false,
-        ));
-    }
-
-    // A body of the wrong length means the server did not honor the range: a short one is
-    // worth retrying, a long one will not get better.
-    let body_error = |err: &dyn std::error::Error, retryable: bool| {
-        DirectFetchError::with_url(
-            format!("failed to read body: {err}"),
-            source_url.as_str(),
-            retryable,
-        )
-    };
-
-    if let Some(content_length) = response.content_length() {
-        layout
-            .check_content_length(content_length)
-            .map_err(|err| body_error(&err, false))?;
-    }
-
-    let chunk_bytes = {
-        let mut sink = layout.sink();
-        let mut stream = response.bytes_stream();
-        while let Some(frame) = stream.next().await {
-            let src = frame.map_err(|err| body_error(&err, true))?;
-            sink.write(&src).map_err(|err| body_error(&err, false))?;
-        }
-        sink.finish().map_err(|err| body_error(&err, true))?
-    };
-
-    Ok(FetchedRange {
-        chunk_bytes,
-        returned_etag,
-        last_modified,
-        source_url,
-    })
+    fetch_range_bytes(http_client, request, range_start, layout, segment_id).await
 }
 
 #[cfg(test)]
@@ -1202,6 +714,8 @@ mod tests {
     };
     use tonic::codec::DecodeBuf;
     use tonic::{Request, Response, Status};
+
+    use re_direct_fetch::ChunkInMergedRange;
 
     use super::*;
 
@@ -1318,7 +832,7 @@ mod tests {
     }
 
     fn reason(msg: &str) -> DirectFetchFailureReason {
-        DirectFetchFailureReason::classify(&DirectFetchError::new(msg.to_owned(), false))
+        DirectFetchFailureReason::classify(&DirectFetchError::permanent(msg))
     }
 
     #[test]
@@ -1363,33 +877,34 @@ mod tests {
         );
     }
 
-    /// S3 throttles with 503, so that must not count as a server error.
     #[test]
-    fn classifies_throttling() {
-        let reason = |status| DirectFetchFailureReason::classify(&classify_http_status(status));
+    fn classifies_decode_errors_by_kind() {
         assert_eq!(
-            reason(reqwest::StatusCode::TOO_MANY_REQUESTS),
-            DirectFetchFailureReason::Throttled
-        );
-        assert_eq!(
-            reason(reqwest::StatusCode::SERVICE_UNAVAILABLE),
-            DirectFetchFailureReason::Throttled
-        );
-        assert_eq!(
-            reason(reqwest::StatusCode::INTERNAL_SERVER_ERROR),
-            DirectFetchFailureReason::Http5xx
+            DirectFetchFailureReason::classify(&DirectFetchError::decode("invalid msg type")),
+            DirectFetchFailureReason::Decode,
         );
     }
 
-    /// Throttling is retried, so it is only ever reported after the retries ran out.
-    #[test]
-    fn throttling_survives_running_out_of_retries() {
-        let err = classify_http_status(reqwest::StatusCode::SERVICE_UNAVAILABLE).after_retries(0);
-        assert_eq!(
-            DirectFetchFailureReason::classify(&err),
-            DirectFetchFailureReason::Throttled
-        );
-        assert!(!err.retryable);
+    /// S3 throttles with 503, so that must not count as a server error.
+    #[tokio::test]
+    async fn classifies_throttling() {
+        for status in ["429 Too Many Requests", "503 Service Unavailable"] {
+            let url = serve_once(http_response(status, b"")).await;
+            let chunk = ChunkInMergedRange {
+                row: 0,
+                span_in_merged: Span::from_start_len(0, 3),
+            };
+            let request = merged_request(&url, Span::from_start_len(0, 3), vec![chunk]);
+            let err = fetch_merged_range(&reqwest::Client::new(), &request)
+                .await
+                .err()
+                .unwrap();
+            assert_eq!(
+                DirectFetchFailureReason::classify(&err),
+                DirectFetchFailureReason::Throttled,
+                "{status}"
+            );
+        }
     }
 
     /// Serves `response` to a single connection, written in a few pieces so the body
@@ -1434,109 +949,6 @@ mod tests {
         reqwest::Client::new().get(url).build().unwrap()
     }
 
-    fn layout(spans: &[(u64, u64)]) -> RangeLayout {
-        let spans: Vec<_> = spans
-            .iter()
-            .map(|&(start, len)| Span::from_start_len(start, len))
-            .collect();
-        RangeLayout::new(spans.iter()).unwrap()
-    }
-
-    /// A `Transfer-Encoding: chunked` response, which has no `Content-Length` to check up front.
-    fn chunked_http_response(status: &str, body: &[u8]) -> Vec<u8> {
-        let mut response = format!(
-            "HTTP/1.1 {status}\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n{:x}\r\n",
-            body.len()
-        )
-        .into_bytes();
-        response.extend_from_slice(body);
-        response.extend_from_slice(b"\r\n0\r\n\r\n");
-        response
-    }
-
-    async fn fetch(
-        url: &str,
-        range_start: u64,
-        spans: &[(u64, u64)],
-    ) -> Result<FetchedRange, DirectFetchError> {
-        fetch_merged_range_bytes(
-            &reqwest::Client::new(),
-            get(url),
-            range_start,
-            layout(spans),
-            None,
-        )
-        .await
-    }
-
-    #[tokio::test]
-    async fn merged_range_body_is_split_per_chunk_without_gaps() {
-        let url = serve_once(http_response("206 Partial Content", b"abc__defg")).await;
-
-        let fetched = fetch(&url, 100, &[(0, 3), (5, 4)]).await.unwrap();
-
-        assert_eq!(fetched.chunk_bytes, [&b"abc"[..], &b"defg"[..]]);
-    }
-
-    #[tokio::test]
-    async fn short_merged_range_body_is_retryable() {
-        let url = serve_once(http_response("206 Partial Content", b"abc__de")).await;
-
-        let err = fetch(&url, 100, &[(0, 3), (5, 4)]).await.err().unwrap();
-
-        assert!(err.retryable, "{err:?}");
-        assert!(err.msg.contains("body ended after 7 of 9 bytes"), "{err:?}");
-    }
-
-    /// A range at the start of the object lines up with a `200` body, but only if the
-    /// object is no longer than the range.
-    #[tokio::test]
-    async fn ok_response_for_a_range_at_the_start_of_the_object() {
-        let url = serve_once(http_response("200 OK", b"abc__defg")).await;
-        let fetched = fetch(&url, 0, &[(0, 3), (5, 4)]).await.unwrap();
-        assert_eq!(fetched.chunk_bytes, [&b"abc"[..], &b"defg"[..]]);
-
-        let url = serve_once(http_response("200 OK", b"abc__defg_rest_of_object")).await;
-        let err = fetch(&url, 0, &[(0, 3), (5, 4)]).await.err().unwrap();
-        assert!(!err.retryable, "{err:?}");
-        assert!(
-            err.msg.contains("longer than the 9 requested bytes"),
-            "{err:?}"
-        );
-    }
-
-    #[tokio::test]
-    async fn ok_response_for_a_range_past_the_start_is_not_retryable() {
-        let url = serve_once(http_response("200 OK", b"whole object")).await;
-
-        let err = fetch(&url, 100, &[(0, 3)]).await.err().unwrap();
-
-        assert!(!err.retryable, "{err:?}");
-        assert!(err.msg.contains("ignored the Range header"), "{err:?}");
-    }
-
-    #[tokio::test]
-    async fn chunked_body_longer_than_the_range_is_not_retryable() {
-        let url = serve_once(chunked_http_response("206 Partial Content", b"abc__defg_")).await;
-
-        let err = fetch(&url, 100, &[(0, 3), (5, 4)]).await.err().unwrap();
-
-        assert!(!err.retryable, "{err:?}");
-        assert!(
-            err.msg.contains("longer than the 9 requested bytes"),
-            "{err:?}"
-        );
-    }
-
-    #[tokio::test]
-    async fn precondition_failed_is_source_changed() {
-        let url = serve_once(http_response("412 Precondition Failed", b"")).await;
-
-        let err = fetch(&url, 100, &[(0, 3)]).await.err().unwrap();
-
-        assert_eq!(err.kind, DirectFetchErrorKind::SourceChanged);
-    }
-
     fn merge(spans: &[(u64, u64)], max_gap_size: u64) -> Result<Vec<Span<u64>>, DirectFetchError> {
         let chunks = spans
             .iter()
@@ -1552,19 +964,10 @@ mod tests {
             None,
             None,
         )?;
-        Ok(merged.iter().map(|request| request.file_range).collect())
-    }
-
-    #[test]
-    fn merging_keeps_adjacent_chunks_together() {
-        let merged = merge(&[(10, 5), (0, 10), (20, 5)], 5).unwrap();
-        assert_eq!(merged, [Span::from_start_len(0, 25)]);
-
-        let merged = merge(&[(10, 5), (0, 10), (20, 5)], 0).unwrap();
-        assert_eq!(
-            merged,
-            [Span::from_start_len(0, 15), Span::from_start_len(20, 5)]
-        );
+        Ok(merged
+            .iter()
+            .map(|request| request.range.file_range)
+            .collect())
     }
 
     #[test]
@@ -1572,9 +975,9 @@ mod tests {
         for spans in [&[(0, 10), (5, 10)][..], &[(0, 10), (2, 3)][..]] {
             for max_gap_size in [0, u64::MAX] {
                 let err = merge(spans, max_gap_size).err().unwrap();
-                assert!(!err.retryable, "{err:?}");
-                assert!(err.msg.contains("manifest chunks overlap"), "{err:?}");
-                assert!(!err.msg.contains("secret"), "{err:?}");
+                assert!(!err.is_retryable(), "{err:?}");
+                assert!(err.message().contains("manifest chunks overlap"), "{err:?}");
+                assert!(!err.message().contains("secret"), "{err:?}");
             }
         }
     }
@@ -1622,8 +1025,7 @@ mod tests {
     ) -> MergedRangeRequest {
         MergedRangeRequest {
             request: get(url),
-            file_range,
-            chunks,
+            range: MergedRange { file_range, chunks },
             segment_id: None,
             expected_etag: None,
             registration_time: None,
@@ -1647,11 +1049,11 @@ mod tests {
             Span::from_start_len(100, body.len() as u64),
             vec![
                 ChunkInMergedRange {
-                    original_row_index: 7,
+                    row: 7,
                     span_in_merged: Span::from_start_len(0, first_bytes.len() as u64),
                 },
                 ChunkInMergedRange {
-                    original_row_index: 3,
+                    row: 3,
                     span_in_merged: Span::from_start_len(second_start, second_bytes.len() as u64),
                 },
             ],
@@ -1676,11 +1078,11 @@ mod tests {
             Span::from_start_len(0, 8),
             vec![
                 ChunkInMergedRange {
-                    original_row_index: 0,
+                    row: 0,
                     span_in_merged: Span::from_start_len(0, 5),
                 },
                 ChunkInMergedRange {
-                    original_row_index: 1,
+                    row: 1,
                     span_in_merged: Span::from_start_len(4, 4),
                 },
             ],
@@ -1691,7 +1093,7 @@ mod tests {
             .err()
             .unwrap();
 
-        assert!(!err.retryable, "{err:?}");
-        assert!(err.msg.contains("invalid merged range"), "{err:?}");
+        assert!(!err.is_retryable(), "{err:?}");
+        assert!(err.message().contains("invalid merged range"), "{err:?}");
     }
 }

@@ -1,0 +1,54 @@
+[package]
+name = "re_direct_fetch"
+authors.workspace = true
+description = "Fetch RRD chunks straight from object storage with HTTP range requests"
+edition.workspace = true
+homepage.workspace = true
+include.workspace = true
+license.workspace = true
+publish = true
+readme = "README.md"
+repository.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[lints]
+workspace = true
+
+[package.metadata.docs.rs]
+all-features = true
+
+[dependencies]
+re_backoff.workspace = true
+re_chunk.workspace = true
+re_error.workspace = true
+re_log.workspace = true
+re_log_encoding = { workspace = true, features = ["decoder"] }
+re_protos.workspace = true
+re_span.workspace = true
+re_tls.workspace = true
+re_tracing.workspace = true
+
+bytes.workspace = true
+reqwest.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+# Native dependencies:
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# Not on the web: `stream` pulls in a second `wasm-streams`, whose exports wasm-bindgen rejects.
+reqwest = { workspace = true, features = ["stream"] }
+
+futures.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = [
+  "io-util",
+  "macros",
+  "net",
+  "rt-multi-thread",
+  "test-util",
+] }
+
+[target.'cfg(rerun_workspace_hack)'.dependencies]
+re_workspace_hack.workspace = true

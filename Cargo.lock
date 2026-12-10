@@ -10245,10 +10245,9 @@ dependencies = [
  "re_analytics",
  "re_arrow_util",
  "re_async",
- "re_backoff",
  "re_byte_size",
  "re_dataframe",
- "re_error",
+ "re_direct_fetch",
  "re_format",
  "re_int",
  "re_log",
@@ -10259,13 +10258,11 @@ dependencies = [
  "re_redap_client",
  "re_sorbet",
  "re_span",
- "re_tls",
  "re_tracing",
  "re_types_core",
  "re_uri",
  "re_workspace_hack",
  "reqwest 0.12.28",
- "thiserror 2.0.19",
  "tokio",
  "tokio-stream",
  "tokio-util",
@@ -10368,6 +10365,28 @@ dependencies = [
  "toml",
  "ureq",
  "url",
+]
+
+[[package]]
+name = "re_direct_fetch"
+version = "0.46.0-alpha.1+dev"
+dependencies = [
+ "bytes",
+ "futures",
+ "re_backoff",
+ "re_chunk",
+ "re_error",
+ "re_log",
+ "re_log_encoding",
+ "re_protos",
+ "re_span",
+ "re_tls",
+ "re_tracing",
+ "re_workspace_hack",
+ "reqwest 0.12.28",
+ "thiserror 2.0.19",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
