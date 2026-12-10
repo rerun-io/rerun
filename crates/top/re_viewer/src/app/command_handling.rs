@@ -656,6 +656,9 @@ impl AppCore {
             SystemCommand::DropAfterQueuedCommands(value) => drop(value),
 
             SystemCommand::ResetViewer => self.reset_viewer(store_hub, egui_ctx),
+            SystemCommand::TrustBlueprint(blueprint_id) => {
+                self.state.trusted_blueprints.insert(blueprint_id);
+            }
             SystemCommand::ClearActiveBlueprintAndEnableHeuristics => {
                 re_log::debug!("Clear and generate new blueprint");
                 self.remove_blueprint_to_activate_for_current_app();
@@ -1186,6 +1189,9 @@ impl AppCore {
             }
 
             UICommand::ResetViewer => self.command_sender.send_system(SystemCommand::ResetViewer),
+            UICommand::ForgetTrustedBlueprints => {
+                self.state.trusted_blueprints.clear();
+            }
             #[cfg(not(target_arch = "wasm32"))]
             UICommand::OpenProfiler => {
                 self.profiling.profiler.start();

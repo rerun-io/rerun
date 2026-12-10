@@ -112,6 +112,7 @@ impl MenuGroup {
                 Command(Ui(UICommand::ToggleFullscreen)),
                 Separator,
                 Command(Ui(UICommand::ResetViewer)),
+                Command(Ui(UICommand::ForgetTrustedBlueprints)),
             ],
             Self::Playback => &[
                 Command(Recording(RecordingCommand::TogglePlayPause)),

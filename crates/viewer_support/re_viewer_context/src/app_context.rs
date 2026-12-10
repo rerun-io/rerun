@@ -1,4 +1,4 @@
-use ahash::HashMap;
+use ahash::{HashMap, HashSet};
 use arrow::array::ArrayRef;
 use re_chunk::RowId;
 use re_chunk_store::external::re_chunk::Chunk;
@@ -59,6 +59,9 @@ pub struct AppContext<'a> {
 
     /// Undo state of each blueprint store, keyed by blueprint id.
     pub blueprint_undo_states: &'a HashMap<StoreId, BlueprintUndoState>,
+
+    /// Blueprints whose web views the user lets load pages, for this session only.
+    pub trusted_blueprints: &'a HashSet<StoreId>,
 
     /// The currently active store and blueprint, if any.
     ///

@@ -33,6 +33,7 @@ pub enum UICommand {
     OpenDiscordWebsite,
 
     ResetViewer,
+    ForgetTrustedBlueprints,
 
     #[cfg(not(target_arch = "wasm32"))]
     OpenProfiler,
@@ -156,6 +157,10 @@ impl UICommand {
             Self::ResetViewer => (
                 "Reset Viewer",
                 "Reset the Viewer to how it looked the first time you ran it, forgetting UI state and all stored blueprints, except the ones loaded from *.rbl resources",
+            ),
+            Self::ForgetTrustedBlueprints => (
+                "Forget trusted blueprints",
+                "Ask again before any web view loads a page",
             ),
 
             #[cfg(not(target_arch = "wasm32"))]
@@ -330,6 +335,7 @@ impl UICommand {
             Self::OpenDiscordWebsite => smallvec![],
 
             Self::ResetViewer => smallvec![ctrl_shift(Key::R)],
+            Self::ForgetTrustedBlueprints => smallvec![],
 
             #[cfg(not(target_arch = "wasm32"))]
             Self::OpenProfiler => smallvec![ctrl_shift(Key::P)],

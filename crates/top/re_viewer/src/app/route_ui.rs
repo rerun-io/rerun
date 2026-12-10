@@ -160,6 +160,7 @@ impl AppCore {
             last_loading_error: loading_errors.by_source(),
             storage_context,
             blueprint_undo_states: &stores.blueprint_undo_state,
+            trusted_blueprints: &state.trusted_blueprints,
             active_store_context,
             app_caches,
             audio_output: audio_output.playback(),

@@ -744,6 +744,7 @@ impl TestContext {
 
                 storage_context: &storage_context,
                 blueprint_undo_states: &Default::default(),
+                trusted_blueprints: &Default::default(),
                 active_store_context: Some(&store_context),
                 app_caches: &self.app_caches,
                 audio_output: Some(&self.audio_output),
@@ -1004,6 +1005,7 @@ impl TestContext {
                 | SystemCommand::AddReceiver { .. }
                 | SystemCommand::TimeControlCommands { reply: Some(_), .. }
                 | SystemCommand::ResetViewer
+                | SystemCommand::TrustBlueprint(_)
                 | SystemCommand::SetRoute(_)
                 | SystemCommand::OpenSettings
                 | SystemCommand::TriggerPrompt { .. }

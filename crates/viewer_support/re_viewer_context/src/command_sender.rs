@@ -128,6 +128,9 @@ pub enum SystemCommand {
     /// Reset the `Viewer` to the default state
     ResetViewer,
 
+    /// Let the web views of this blueprint load pages until the viewer restarts.
+    TrustBlueprint(StoreId),
+
     /// Clear the active blueprint.
     ///
     /// This may have two outcomes:

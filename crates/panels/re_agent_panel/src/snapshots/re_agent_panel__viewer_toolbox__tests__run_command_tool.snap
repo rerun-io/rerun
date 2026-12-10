@@ -55,6 +55,7 @@ Ask the user before running a `destructive` command.
         "ui.copy_time_selection_link_to_clipboard",
         "ui.expand_blueprint_panel",
         "ui.expand_selection_panel",
+        "ui.forget_trusted_blueprints",
         "ui.import_file_into_current_recording",
         "ui.navigate_back_in_history",
         "ui.navigate_forward_in_history",

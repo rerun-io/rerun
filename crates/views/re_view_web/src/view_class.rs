@@ -7,8 +7,8 @@ use re_sdk_types::components::Text;
 use re_sdk_types::{View as _, ViewClassIdentifier};
 use re_ui::Help;
 use re_viewer_context::{
-    ViewClass, ViewClassRegistryError, ViewQuery, ViewSpawnHeuristics, ViewState,
-    ViewSystemExecutionError, ViewerContext,
+    SystemCommand, SystemCommandSender as _, ViewClass, ViewClassRegistryError, ViewQuery,
+    ViewSpawnHeuristics, ViewState, ViewSystemExecutionError, ViewerContext,
 };
 use re_viewport_blueprint::ViewProperty;
 
@@ -94,6 +94,35 @@ impl ViewClass for WebView {
 
         let url = non_empty(WebViewContent::descriptor_url().component)?;
         let html = non_empty(WebViewContent::descriptor_html().component)?;
+        if url.is_none() && html.is_none() {
+            ui.centered_and_justified(|ui| {
+                ui.weak("No page. Set the URL or HTML of this view in the selection panel.");
+            });
+            return Ok(Default::default());
+        }
+
+        let blueprint = ctx.blueprint_db();
+        if !ctx
+            .app_ctx
+            .trusted_blueprints
+            .contains(blueprint.store_id())
+        {
+            // The active blueprint is a clone without data sources, so show those of the
+            // blueprint it was cloned from.
+            let sources: Vec<String> = blueprint
+                .cloned_from()
+                .and_then(|source_id| ctx.store_bundle().get(source_id))
+                .unwrap_or(blueprint)
+                .data_sources()
+                .iter()
+                .map(ToString::to_string)
+                .collect();
+            if crate::trust_ui::trust_ui(ui, url.as_ref().map(Text::as_str), &sources) {
+                ctx.command_sender()
+                    .send_system(SystemCommand::TrustBlueprint(blueprint.store_id().clone()));
+            }
+            return Ok(Default::default());
+        }
 
         // A page is closed in the first frame in which its view isn't shown, such as when its
         // tab isn't selected. Showing it again loads it from scratch.
@@ -109,9 +138,6 @@ impl ViewClass for WebView {
         } else if let Some(html) = html {
             (webview.html(html.as_str()).show(ui), None)
         } else {
-            ui.centered_and_justified(|ui| {
-                ui.weak("No page. Set the URL or HTML of this view in the selection panel.");
-            });
             return Ok(Default::default());
         };
 

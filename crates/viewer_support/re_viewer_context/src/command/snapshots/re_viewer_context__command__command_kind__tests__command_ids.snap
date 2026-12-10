@@ -42,6 +42,7 @@ ui.copy_screenshot_to_clipboard: Copy screenshot of the whole app to clipboard
 ui.copy_time_selection_link_to_clipboard: Copy a link to the part of the active recording within the loop selection bounds.
 ui.expand_blueprint_panel: Expand the left panel
 ui.expand_selection_panel: Expand the right panel
+ui.forget_trusted_blueprints: Ask again before any web view loads a page
 ui.import_file_into_current_recording: Import any supported files (.rrd, images, meshes, …) in the current recording
 ui.navigate_back_in_history: Go back in history
 ui.navigate_forward_in_history: Go forward in history
