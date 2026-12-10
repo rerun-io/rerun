@@ -9,7 +9,7 @@
 use std::cmp::Ordering;
 
 use arrow::array::RecordBatch;
-use arrow::datatypes::SchemaRef;
+use arrow::datatypes::{Schema, SchemaRef};
 
 use crate::{BatchType, SorbetSchema};
 
@@ -56,13 +56,9 @@ pub enum Error {
     InvalidSemVer { value: String, err: semver::Error },
 }
 
-/// The Sorbet version that corresponds to this record batch.
-fn get_or_guess_version(batch: &RecordBatch) -> Result<semver::Version, Error> {
-    if let Some(version_found) = batch
-        .schema_ref()
-        .metadata()
-        .get(SorbetSchema::METADATA_KEY_VERSION)
-    {
+/// The Sorbet version that corresponds to this schema.
+fn get_or_guess_version(schema: &Schema) -> Result<semver::Version, Error> {
+    if let Some(version_found) = schema.metadata().get(SorbetSchema::METADATA_KEY_VERSION) {
         // This is the happy path going forward.
         semver::Version::parse(version_found).map_err(|err| Error::InvalidSemVer {
             value: version_found.to_owned(),
@@ -77,8 +73,7 @@ fn get_or_guess_version(batch: &RecordBatch) -> Result<semver::Version, Error> {
         // This means earlier than Rerun `v0.24`.
         re_log::debug_once!("Encountered batch without 'sorbet:version' metadata.");
 
-        if batch
-            .schema()
+        if schema
             .metadata()
             .keys()
             .any(|key| key.starts_with("rerun."))
@@ -87,7 +82,7 @@ fn get_or_guess_version(batch: &RecordBatch) -> Result<semver::Version, Error> {
                 "Found 'rerun.' prefixed metadata. This means Rerun `v0.23` or earlier."
             );
             Ok(semver::Version::new(0, 0, 1))
-        } else if batch.schema().metadata().get("rerun:version").is_some() {
+        } else if schema.metadata().get("rerun:version").is_some() {
             re_log::debug_once!(
                 "Found 'rerun:' prefixed metadata. This means 'nightly' between 'v0.23' and 'v0.24'."
             );
@@ -130,7 +125,7 @@ pub fn migrate_record_batch(mut batch: RecordBatch, batch_type: BatchType) -> Re
 fn migrate_record_batch_impl(mut batch: RecordBatch) -> RecordBatch {
     re_tracing::profile_function!();
 
-    batch = match get_or_guess_version(&batch) {
+    batch = match get_or_guess_version(batch.schema_ref()) {
         Ok(batch_version) => match batch_version.cmp(&SorbetSchema::METADATA_VERSION) {
             Ordering::Equal => {
                 // Provide this code path as an early out to avoid unnecessary comparisons.
@@ -177,6 +172,9 @@ fn migrate_record_batch_impl(mut batch: RecordBatch) -> RecordBatch {
 #[tracing::instrument(level = "debug", skip_all)]
 pub fn migrate_schema_ref(schema: SchemaRef) -> SchemaRef {
     re_tracing::profile_function!();
+    if get_or_guess_version(&schema).is_ok_and(|v| v == SorbetSchema::METADATA_VERSION) {
+        return schema;
+    }
     migrate_record_batch_impl(RecordBatch::new_empty(schema)).schema()
 }
 
@@ -198,7 +196,7 @@ fn maybe_apply_to_rrd_manifest<M: Migration>(
 pub fn migrate_rrd_manifest_data(raw_sorbet_schema: &SchemaRef, data: RecordBatch) -> RecordBatch {
     re_tracing::profile_function!();
 
-    let version = match get_or_guess_version(&RecordBatch::new_empty(raw_sorbet_schema.clone())) {
+    let version = match get_or_guess_version(raw_sorbet_schema) {
         Ok(version) => version,
         Err(err) => {
             re_log::error_once!("Skipping RRD manifest migrations due to error: {err}");
