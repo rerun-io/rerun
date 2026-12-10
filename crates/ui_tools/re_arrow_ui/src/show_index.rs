@@ -11,7 +11,7 @@ use arrow::array::types::{
     Int64Type, RunEndIndexType, UInt8Type, UInt16Type, UInt32Type, UInt64Type,
 };
 use arrow::array::{
-    Array, ArrayAccessor as _, DictionaryArray, FixedSizeListArray, GenericBinaryArray,
+    Array, ArrayAccessor as _, ArrayRef, DictionaryArray, FixedSizeListArray, GenericBinaryArray,
     GenericListArray, MapArray, OffsetSizeTrait, PrimitiveArray, RunArray, StructArray,
     TimestampMicrosecondArray, TimestampMillisecondArray, TimestampNanosecondArray,
     TimestampSecondArray, UnionArray, as_generic_binary_array, downcast_dictionary_array,
@@ -557,29 +557,73 @@ impl<'a, K: RunEndIndexType> ShowIndexState<'a> for &'a RunArray<K> {
 
 fn write_list(
     f: &mut SyntaxHighlightedBuilder,
-    mut range: Range<usize>,
+    range: Range<usize>,
     max_items: usize,
     values: &dyn ShowIndex,
 ) -> EmptyArrowResult {
-    f.append_syntax("[");
-    if max_items == 0 && !range.is_empty() {
-        f.append_truncation_marker();
-    } else {
-        if let Some(idx) = range.next() {
-            values.write(idx, f)?;
-        }
+    write_items(f, range.len(), max_items, &mut |idx, f| {
+        values.write(range.start + idx, f)
+    })
+}
 
-        for (items, idx) in iter::zip(1.., range) {
-            if items >= max_items {
-                f.append_syntax(", ").append_truncation_marker();
-                break;
-            }
+/// Write `len` items as one list, cut off with `…` after `max_items`.
+fn write_items(
+    f: &mut SyntaxHighlightedBuilder,
+    len: usize,
+    max_items: usize,
+    write_item: &mut dyn FnMut(usize, &mut SyntaxHighlightedBuilder) -> EmptyArrowResult,
+) -> EmptyArrowResult {
+    f.append_syntax("[");
+    for idx in 0..len {
+        if 0 < idx {
             f.append_syntax(", ");
-            values.write(idx, f)?;
         }
+        if max_items <= idx {
+            f.append_truncation_marker();
+            break;
+        }
+        write_item(idx, f)?;
     }
     f.append_syntax("]");
     Ok(())
+}
+
+/// Show each of `items` as a row labelled with its index.
+///
+/// Each item must be an array of length 1.
+pub fn items_ui(ui: &mut Ui, items: &[ArrayRef], options: &DisplayOptions<'_>) {
+    list_item_ranges(
+        ui,
+        Span::from_start_len(0, items.len()),
+        &mut |ui, idx| match make_ui(items[idx].as_ref(), options) {
+            Ok(show) => ArrowNode::index(idx, show.as_ref()).show(ui, 0),
+            Err(err) => {
+                ui.error_label(err.to_string());
+            }
+        },
+    );
+}
+
+/// `items` written as one list, like [`ArrayUi::highlighted`] writes the instances of one array.
+///
+/// Each item must be an array of length 1.
+pub fn items_highlighted(
+    items: &[ArrayRef],
+    options: &DisplayOptions<'_>,
+) -> Result<SyntaxHighlightedBuilder, ArrowError> {
+    let options = DisplayOptions {
+        format_options: options.format_options.clone(),
+        max_string_chars: options.max_nested_string_chars,
+        ..*options
+    };
+    let nested = items.iter().any(|item| item.data_type().is_nested());
+    let max_items = options.max_array_items(nested);
+
+    let mut highlighted = SyntaxHighlightedBuilder::new();
+    write_items(&mut highlighted, items.len(), max_items, &mut |idx, f| {
+        make_ui(items[idx].as_ref(), &options)?.write(0, f)
+    })?;
+    Ok(highlighted)
 }
 
 /// Show a list.

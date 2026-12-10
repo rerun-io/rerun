@@ -1,8 +1,10 @@
+use arrow::array::Array;
 use itertools::Itertools as _;
 
 use re_chunk_store::ChunkTrackingMode;
 use re_data_ui::ComponentUiOptions;
 use re_entity_db::InstancePath;
+use re_format::TimestampFormat;
 use re_query::{ComponentState, LatestAllComponentResults};
 use re_sdk_types::ComponentIdentifier;
 use re_sdk_types::blueprint::components::ViewDensity;
@@ -144,48 +146,48 @@ fn component_value_ui(
 ) {
     let timestamp_format = ctx.app_ctx.app_options.timestamp_format;
 
-    if ui_layout.is_single_line() {
-        match hits
-            .latest_row()
-            .and_then(|unit| unit.component_batch_raw(component))
-        {
-            Some(array) => re_arrow_ui::arrow_ui(ui, ui_layout, timestamp_format, array.as_ref()),
-            None => {
-                ui.weak("-");
-            }
+    let arrays = hits
+        .iter_units()
+        .filter_map(|unit| unit.component_batch_raw(component))
+        .collect_vec();
+
+    match arrays.as_slice() {
+        [] => {
+            ui.weak("-");
         }
+        [array] => single_value_ui(ui, ui_layout, timestamp_format, array.as_ref()),
+        _ => re_arrow_ui::arrays_as_list_ui(ui, ui_layout, timestamp_format, &arrays),
+    }
+}
+
+fn single_value_ui(
+    ui: &mut egui::Ui,
+    ui_layout: UiLayout,
+    timestamp_format: TimestampFormat,
+    array: &dyn Array,
+) {
+    if ui_layout.is_single_line() {
+        re_arrow_ui::arrow_ui(ui, ui_layout, timestamp_format, array);
         return;
     }
 
-    let mut any = false;
-    for (unit_index, array) in hits
-        .iter_units()
-        .filter_map(|unit| unit.component_batch_raw(component))
-        .enumerate()
-    {
-        any = true;
-        let options = re_arrow_ui::DisplayOptions {
-            timestamp_format,
-            ..Default::default()
-        };
-        match re_arrow_ui::ArrayUi::try_new(array.as_ref(), &options) {
-            Ok(array_ui) => {
-                ui.list_item_scope(("arrow_ui", unit_index), |ui| {
-                    if array.len() == 1 {
-                        array_ui.show_value(0, ui);
-                    } else {
-                        array_ui.show(ui);
-                    }
-                });
-            }
-            Err(err) => {
-                ui.error_with_details_on_hover(err.to_string());
-            }
+    let options = re_arrow_ui::DisplayOptions {
+        timestamp_format,
+        ..Default::default()
+    };
+    match re_arrow_ui::ArrayUi::try_new(array, &options) {
+        Ok(array_ui) => {
+            ui.list_item_scope("arrow_ui", |ui| {
+                if array.len() == 1 {
+                    array_ui.show_value(0, ui);
+                } else {
+                    array_ui.show(ui);
+                }
+            });
         }
-    }
-
-    if !any {
-        ui.weak("-");
+        Err(err) => {
+            ui.error_with_details_on_hover(err.to_string());
+        }
     }
 }
 

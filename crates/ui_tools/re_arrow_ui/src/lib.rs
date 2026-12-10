@@ -6,7 +6,7 @@ mod datatype_ui;
 mod list_item_ranges;
 mod show_index;
 
-pub use arrow_ui::arrow_ui;
+pub use arrow_ui::{arrays_as_list_ui, arrow_ui};
 pub use datatype_ui::{
     data_type_nesting_depth, data_type_syntax_highlighted, data_type_syntax_highlighted_to_depth,
 };
