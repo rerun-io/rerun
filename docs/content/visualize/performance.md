@@ -25,8 +25,9 @@ Hover any of them for details.
 The numbers only tell you *that* something is slow, so the rest of this section is about finding out *why*.
 
 <picture>
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/performance_metrics/d2a8a0418a5fb4be517c97771c1c71b78c316e20/480w.png">
-  <img src="https://static.rerun.io/performance_metrics/d2a8a0418a5fb4be517c97771c1c71b78c316e20/full.png" alt="performance metrics in the top bar">
+  <img src="https://static.rerun.io/performance_metrics/507ce97b0a0da3af0ffb0cd0b413380224bd8516/full.png" alt="performance metrics in the top bar">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/performance_metrics/507ce97b0a0da3af0ffb0cd0b413380224bd8516/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/performance_metrics/507ce97b0a0da3af0ffb0cd0b413380224bd8516/768w.png">
 </picture>
 
 ### Built-in profiler

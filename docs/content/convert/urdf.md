@@ -127,7 +127,7 @@ In our case, these missing transforms are static links that are stored in URDF m
 To add them, we can simply drag the corresponding URDF files into the viewer where we have loaded the MCAP:
 
 <video width="100%" autoplay loop muted controls>
-    <source src="https://static.rerun.io/69e08d9dcaed77f5f93190ffb9ccf75376c7d1c4_urdf_drag_and_drop.mp4" type="video/mp4" />
+    <source src="https://static.rerun.io/7eead2629026904c057ab16e095860ac04e1a8a4_urdf_drag_and_drop.mp4" type="video/mp4" />
 </video>
 
 ## References

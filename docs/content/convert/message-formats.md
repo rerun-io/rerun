@@ -70,7 +70,7 @@ To see the transforms in the viewer, you can select the entity corresponding to 
 If you have transforms that correspond to joints in a robot model, you can also read more about how to load `URDF` models into a recording [here](urdf.md#load-urdf-into-an-existing-recording).
 
 <video width="100%" autoplay loop muted controls>
-    <source src="https://static.rerun.io/83f26961023d5f554175ebc48d1292e218db1212_add_axes_visualizer.mp4" type="video/mp4" />
+    <source src="https://static.rerun.io/e2f052b1cea672d464c3f3d27d053ed183931170_add_axes_visualizer.mp4" type="video/mp4" />
 </video>
 
 ### Poses and frame IDs

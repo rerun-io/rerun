@@ -236,7 +236,13 @@ embedding custom UI panels alongside the Viewer, adding a custom visualizer to a
 
 ### Embedding custom UI in the Viewer
 
-![The Rerun Viewer, extended with a custom panel to the right](https://github.com/rerun-io/rerun/assets/1148717/cbbad63e-9b18-4e54-bafe-b6ffd723f63e)
+<picture>
+  <img src="https://static.rerun.io/extend_viewer_ui/de0c46d2ebf46139239b72e9a845dc3074b03ad3/full.png" alt="The Rerun Viewer, extended with a custom panel to the right">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/extend_viewer_ui/de0c46d2ebf46139239b72e9a845dc3074b03ad3/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/extend_viewer_ui/de0c46d2ebf46139239b72e9a845dc3074b03ad3/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/extend_viewer_ui/de0c46d2ebf46139239b72e9a845dc3074b03ad3/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/extend_viewer_ui/de0c46d2ebf46139239b72e9a845dc3074b03ad3/1200w.png">
+</picture>
 
 In the above screenshot you see the example [`extend_viewer_ui`](https://github.com/rerun-io/rerun/tree/main/examples/rust/extend_viewer_ui), which contains the Rerun Viewer to the left and a custom panel to the right. In this example the panel contains a hierarchical text view of the loaded data.
 
@@ -261,11 +267,11 @@ To visualize data from a Bevy app, log it with the [Rust SDK](https://docs.rs/re
 ### Custom visualizers for built-in views
 
 <picture>
-  <img src="https://static.rerun.io/custom_visualizer/81fdaf3af887642d0f507039b16aa84ee4970655/full.png" alt="Rerun Viewer 3D view with a custom HeightField visualizer rendering a color-mapped terrain, its settings shown in the selection panel">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/custom_visualizer/81fdaf3af887642d0f507039b16aa84ee4970655/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/custom_visualizer/81fdaf3af887642d0f507039b16aa84ee4970655/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/custom_visualizer/81fdaf3af887642d0f507039b16aa84ee4970655/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/custom_visualizer/81fdaf3af887642d0f507039b16aa84ee4970655/1200w.png">
+  <img src="https://static.rerun.io/custom_visualizer/37e788628964ba6b1272836e38901845516e9d89/full.png" alt="Rerun Viewer 3D view with a custom HeightField visualizer rendering a color-mapped terrain, its settings shown in the selection panel">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/custom_visualizer/37e788628964ba6b1272836e38901845516e9d89/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/custom_visualizer/37e788628964ba6b1272836e38901845516e9d89/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/custom_visualizer/37e788628964ba6b1272836e38901845516e9d89/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/custom_visualizer/37e788628964ba6b1272836e38901845516e9d89/1200w.png">
 </picture>
 
 You can register custom visualizers with existing built-in views (such as the 3D Spatial View) without having to implement an entire view class from scratch. This is the right approach when your data fits naturally into an existing view but needs custom rendering. A custom visualizer typically consists of a custom archetype, a visualizer system, and optionally a custom GPU renderer.
@@ -276,11 +282,11 @@ The [`custom_visualizer`](https://github.com/rerun-io/rerun/tree/main/examples/r
 ### Custom view classes
 
 <picture>
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/custom_view/61089d7178b3bd7f9e3de36ee9c00e5fdf1c6f76/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/custom_view/61089d7178b3bd7f9e3de36ee9c00e5fdf1c6f76/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/custom_view/61089d7178b3bd7f9e3de36ee9c00e5fdf1c6f76/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/custom_view/61089d7178b3bd7f9e3de36ee9c00e5fdf1c6f76/1200w.png">
-  <img src="https://static.rerun.io/custom_view/61089d7178b3bd7f9e3de36ee9c00e5fdf1c6f76/full.png" alt="The Rerun Viewer, extended with a custom View that is shown three times, each time showing points on a colored plane">
+  <img src="https://static.rerun.io/custom_view/3fc04c85ae3e179601c2b006595128fbf83fb27c/full.png" alt="The Rerun Viewer with a 3D view on the left and a custom View on the right, which shows the same points on a colored plane">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/custom_view/3fc04c85ae3e179601c2b006595128fbf83fb27c/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/custom_view/3fc04c85ae3e179601c2b006595128fbf83fb27c/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/custom_view/3fc04c85ae3e179601c2b006595128fbf83fb27c/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/custom_view/3fc04c85ae3e179601c2b006595128fbf83fb27c/1200w.png">
 </picture>
 
 If you need a completely new kind of view (not just a new visualizer within an existing view), you can implement a custom view class.

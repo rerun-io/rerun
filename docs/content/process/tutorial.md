@@ -60,11 +60,11 @@ Select the `rerobot` dataset and click one of its segments.
 A [segment](../manage/catalog-object-model.md#datasets) is one recording in a dataset, so here it is one episode.
 
 <picture>
-  <img src="https://static.rerun.io/process_tutorial_episode/c2933c0f71c5e2a299be4531ff0934daeb0de232/full.png" alt="Rerun Viewer showing one episode with the robot in a 3D view next to plots of the gripper and the joints, and the time cursor on a grasp">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/process_tutorial_episode/c2933c0f71c5e2a299be4531ff0934daeb0de232/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/process_tutorial_episode/c2933c0f71c5e2a299be4531ff0934daeb0de232/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/process_tutorial_episode/c2933c0f71c5e2a299be4531ff0934daeb0de232/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/process_tutorial_episode/c2933c0f71c5e2a299be4531ff0934daeb0de232/1200w.png">
+  <img src="https://static.rerun.io/process_tutorial_episode/e6fcd2e58aff62c89a7c4fa298213666b51fad84/full.png" alt="Rerun Viewer showing one episode with the robot in a 3D view next to plots of the gripper and the joints, and the time cursor on a grasp">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/process_tutorial_episode/e6fcd2e58aff62c89a7c4fa298213666b51fad84/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/process_tutorial_episode/e6fcd2e58aff62c89a7c4fa298213666b51fad84/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/process_tutorial_episode/e6fcd2e58aff62c89a7c4fa298213666b51fad84/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/process_tutorial_episode/e6fcd2e58aff62c89a7c4fa298213666b51fad84/1200w.png">
 </picture>
 
 The `/gripper/grip` plot tells us when `re`robot grabs something.
@@ -226,11 +226,11 @@ Every episode now has a `grasps` layer on top of its `base` layer, and the origi
 The count is a column of the segment table, so the Viewer shows it next to each segment.
 
 <picture>
-  <img src="https://static.rerun.io/process_tutorial_grasp_counts/b345f08379767066618d21334e87aa2a427729ff/full.png" alt="Rerun Viewer showing the rerobot dataset as a table with a Grasps column next to each episode">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/process_tutorial_grasp_counts/b345f08379767066618d21334e87aa2a427729ff/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/process_tutorial_grasp_counts/b345f08379767066618d21334e87aa2a427729ff/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/process_tutorial_grasp_counts/b345f08379767066618d21334e87aa2a427729ff/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/process_tutorial_grasp_counts/b345f08379767066618d21334e87aa2a427729ff/1200w.png">
+  <img src="https://static.rerun.io/process_tutorial_grasp_counts/6574167b09d5fcc47838b0a5db12ea605d0b1742/full.png" alt="Rerun Viewer showing the rerobot dataset as a table with a Grasps column next to each episode">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/process_tutorial_grasp_counts/6574167b09d5fcc47838b0a5db12ea605d0b1742/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/process_tutorial_grasp_counts/6574167b09d5fcc47838b0a5db12ea605d0b1742/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/process_tutorial_grasp_counts/6574167b09d5fcc47838b0a5db12ea605d0b1742/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/process_tutorial_grasp_counts/6574167b09d5fcc47838b0a5db12ea605d0b1742/1200w.png">
 </picture>
 
 Rerun DB Local [keeps its catalog in memory](../manage/rerun-db-local.md#the-catalog-is-in-memory), so after a restart the layer files are still on disk but no longer registered.

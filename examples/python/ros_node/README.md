@@ -11,11 +11,11 @@ A minimal example of creating a ROS node that subscribes to topics and converts 
 The solution here is mostly a toy example to show how ROS concepts can be mapped to Rerun.
 
 <picture>
-  <img src="https://static.rerun.io/ros_node_example_new/e15b81b183ccafd8ee2994a6abf0b06cbdf22741/full.png" alt="Rerun viewer showing data streamed from the example ROS node">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/ros_node_example_new/e15b81b183ccafd8ee2994a6abf0b06cbdf22741/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/ros_node_example_new/e15b81b183ccafd8ee2994a6abf0b06cbdf22741/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/ros_node_example_new/e15b81b183ccafd8ee2994a6abf0b06cbdf22741/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/ros_node_example_new/e15b81b183ccafd8ee2994a6abf0b06cbdf22741/1200w.png">
+  <img src="https://static.rerun.io/ros_node_example_new/562557be8a487e6d1c3fdedcb902f6c4e36c9852/full.png" alt="Rerun viewer showing data streamed from the example ROS node">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/ros_node_example_new/562557be8a487e6d1c3fdedcb902f6c4e36c9852/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/ros_node_example_new/562557be8a487e6d1c3fdedcb902f6c4e36c9852/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/ros_node_example_new/562557be8a487e6d1c3fdedcb902f6c4e36c9852/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/ros_node_example_new/562557be8a487e6d1c3fdedcb902f6c4e36c9852/1200w.png">
 </picture>
 
 ## Used Rerun types

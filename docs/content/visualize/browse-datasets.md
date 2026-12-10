@@ -70,7 +70,7 @@ For example, use the first option for a robot model shared by almost every episo
 You can change the selection later from an asset's menu using **Edit coverage**.
 
 <video width="100%" autoplay loop muted controls>
-  <source src="https://static.rerun.io/ffb69f38b2c182b51bb250ac8d17ee406cec920d_asset_coverage_ui.mp4" type="video/mp4" />
+    <source src="https://static.rerun.io/3bcfd29c8e1ba3e1711c2662d059d2ac247a75be_asset_coverage_ui.mp4" type="video/mp4" />
 </video>
 
 The Python SDK supports the same choices when you [write an asset](../manage/write-data.md#write-assets-and-blueprints).
@@ -134,7 +134,7 @@ Boolean columns can be shown as flags, and editable text columns can hold notes.
 A row can link to a segment, so you can inspect the recording while reviewing it.
 
 <video width="100%" autoplay loop muted controls>
-  <source src="https://static.rerun.io/5f7a1167b2174451397129941509c166b25ef807_table_column_types_v2.mp4" type="video/mp4" />
+    <source src="https://static.rerun.io/1b17d2e15800b7ad7f5c29fb287f01da17c3a4bf_table_column_types_v2.mp4" type="video/mp4" />
 </video>
 
 Configure columns as editable in the table schema or a table blueprint, then edit the cells in the Viewer.

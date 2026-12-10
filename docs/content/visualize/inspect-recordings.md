@@ -128,7 +128,7 @@ To change the dataset’s segment table or its preview cards, use a [table bluep
 ### Select a recording blueprint for a dataset
 
 <video width="100%" autoplay loop muted controls>
-    <source src="https://static.rerun.io/67cde175cdf0fc8b66c8a54ec42f603d3306936d_blueprint_dropdown.mp4" type="video/mp4" />
+    <source src="https://static.rerun.io/2509ace97f6fa0088710ca781a097f7c9c290e5a_blueprint_dropdown.mp4" type="video/mp4" />
 </video>
 
 For a recording opened from a catalog dataset, there's a dropdown in the top bar to switch between the recording blueprints registered for that dataset.
