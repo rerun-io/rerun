@@ -57,6 +57,10 @@ rrb.Spatial3DView(
 
 You can also switch between the two in the Viewer: select the view and change the eye kind in the selection panel.
 
+> [!TIP]
+> In the native Viewer, you can also move the eye with a dual-stick gamepad.
+> Turn it on in the Viewer settings.
+
 #### Follow an entity
 
 Set `tracking_entity` to make the eye follow an entity as it moves:

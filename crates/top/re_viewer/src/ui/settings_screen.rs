@@ -127,6 +127,7 @@ fn settings_screen_ui_impl(
         show_notification_toasts,
         check_for_updates_on_startup,
         custom_window_decorations,
+        gamepad_navigation,
         enable_welcome_screen,
         switch_to_streamed_recordings,
         show_picking_debug_overlay: _, // not yet exposed
@@ -225,6 +226,16 @@ fn settings_screen_ui_impl(
         analytics_checkbox_ui(ui);
     }
 
+    // TODO(RR-4792): the web backend does not read gamepads yet.
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        separator_with_some_space(ui);
+        ui.strong("Input");
+        gamepad_section_ui(ui, gamepad_navigation);
+    }
+    #[cfg(target_arch = "wasm32")]
+    let _ = gamepad_navigation;
+
     separator_with_some_space(ui);
     ui.strong("Map view");
     map_view_section_ui(ui, mapbox_access_token);
@@ -250,7 +261,6 @@ fn settings_screen_ui_impl(
 
     {
         let ExperimentalAppOptions {
-            gamepad_navigation,
             point_cloud_transparency,
         } = experimental;
         separator_with_some_space(ui);
@@ -260,20 +270,39 @@ fn settings_screen_ui_impl(
                 "Alpha-blend semi-transparent point clouds, sorting them back-to-front.\n\n\
                  Sorting happens on the CPU every frame, so this is very slow for large point clouds.",
             );
-        cfg_select! {
-            target_arch = "wasm32" => {
-                let _ = gamepad_navigation;
-            }
-            _ => {
-                let gamepad_navigation_response = ui
-                    .checkbox(gamepad_navigation, "Gamepad navigation")
-                    .on_hover_text("Enable gamepad navigation in 3D spatial views.");
-                if gamepad_navigation_response.changed() && !*gamepad_navigation {
-                    re_gamepad::clear_event_waker();
-                }
-            }
-        }
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn gamepad_section_ui(ui: &mut Ui, gamepad_navigation: &mut bool) {
+    egui::Grid::new("gamepad_navigation")
+        .num_columns(2)
+        .show(ui, |ui| {
+            let response = ui
+                .checkbox(gamepad_navigation, "Enable gamepad navigation")
+                .on_hover_text("Move the camera of the selected 3D view with a gamepad.");
+            if response.changed() && !*gamepad_navigation {
+                re_gamepad::clear_event_waker();
+            }
+
+            ui.help_button(gamepad_mapping_ui);
+            ui.end_row();
+        });
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn gamepad_mapping_ui(ui: &mut Ui) {
+    ui.label("Works with a dual-stick gamepad connected to your computer.");
+    ui.add_space(4.0);
+    egui::Grid::new("gamepad_mapping")
+        .num_columns(2)
+        .show(ui, |ui| {
+            for (input, action) in re_gamepad::StandardGamepadMapping::help_strings() {
+                ui.strong(input);
+                ui.label(action);
+                ui.end_row();
+            }
+        });
 }
 
 #[cfg(target_arch = "wasm32")]
