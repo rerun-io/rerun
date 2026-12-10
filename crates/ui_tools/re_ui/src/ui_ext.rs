@@ -302,9 +302,8 @@ pub trait UiExt {
         alt_text: impl Into<String>,
         selected: &mut bool,
     ) -> egui::Response {
-        let size_points = egui::Vec2::splat(15.0); // TODO(emilk): get from design tokens
-
         let tokens = self.tokens();
+        let size_points = tokens.medium_icon_size;
         let tint = if *selected {
             tokens.text_strong
         } else {
@@ -1192,7 +1191,8 @@ pub trait UiExt {
                 WindowButtonKind::Maximize => &icons::CHROME_MAXIMIZE,
                 WindowButtonKind::Minimize => &icons::CHROME_MINIMIZE,
             };
-            let icon_rect = egui::Rect::from_center_size(rect.center(), vec2(10.0, 10.0));
+            let icon_rect =
+                egui::Rect::from_center_size(rect.center(), ui.tokens().medium_icon_size);
             chrome_icon
                 .as_image()
                 .tint(icon_color)
