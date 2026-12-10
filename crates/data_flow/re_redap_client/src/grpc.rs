@@ -46,7 +46,7 @@ pub async fn channel(origin: Origin) -> ApiResult<PoolChannel> {
 
     let http_url = origin.as_url();
 
-    let tls_config = if let Ok(cert_path) = std::env::var("RERUN_REDAP_LOCAL_CERT_PATH") {
+    let tls_config = if let Ok(cert_path) = std::env::var("RERUN_DB_LOCAL_CERT_PATH") {
         use tonic::transport::{Certificate, ClientTlsConfig};
 
         re_log::info!(cert_path, "starting client with local TLS cert");
@@ -153,12 +153,12 @@ const DEFAULT_CONNECTION_POOL_SIZE: usize = 4;
 
 /// How many HTTP/2 connections to open per origin, for load-balancing concurrent requests.
 ///
-/// Defaults to [`DEFAULT_CONNECTION_POOL_SIZE`]. Override with `RERUN_REDAP_CONNECTION_POOL_SIZE`.
+/// Defaults to [`DEFAULT_CONNECTION_POOL_SIZE`]. Override with `RERUN_DB_CONNECTION_POOL_SIZE`.
 ///
 /// Set it to `1` to disable pooling.
 #[cfg(not(target_arch = "wasm32"))]
 fn connection_pool_size() -> usize {
-    std::env::var("RERUN_REDAP_CONNECTION_POOL_SIZE")
+    std::env::var("RERUN_DB_CONNECTION_POOL_SIZE")
         .ok()
         .and_then(|s| s.parse::<usize>().ok())
         .unwrap_or(DEFAULT_CONNECTION_POOL_SIZE)
