@@ -2299,6 +2299,9 @@ class _QueryMetrics:
     fetch_direct_requests_retried: int
     """Number of distinct direct-fetch requests that needed at least one retry. Always `≤ fetch_direct_retries`; the ratio between them is the average retries per retried request."""
 
+    fetch_direct_throttled: int
+    """Number of direct-fetch attempts that the object store throttled (HTTP 429 or 503), including those that a retry recovered from."""
+
     fetch_direct_retry_sleep: timedelta
     """Total backoff time slept across all direct-fetch retries."""
 

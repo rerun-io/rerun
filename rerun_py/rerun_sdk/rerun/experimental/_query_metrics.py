@@ -119,6 +119,7 @@ class QueryMetrics:
     fetch_direct_bytes: int
     fetch_direct_retries: int
     fetch_direct_requests_retried: int
+    fetch_direct_throttled: int
     fetch_direct_retry_sleep: datetime.timedelta
     fetch_direct_max_attempt: int
     fetch_direct_original_ranges: int
@@ -206,6 +207,7 @@ def _from_rust(m: object) -> QueryMetrics:
         fetch_direct_bytes=m.fetch_direct_bytes,  # type: ignore[attr-defined]
         fetch_direct_retries=m.fetch_direct_retries,  # type: ignore[attr-defined]
         fetch_direct_requests_retried=m.fetch_direct_requests_retried,  # type: ignore[attr-defined]
+        fetch_direct_throttled=m.fetch_direct_throttled,  # type: ignore[attr-defined]
         fetch_direct_retry_sleep=m.fetch_direct_retry_sleep,  # type: ignore[attr-defined]
         fetch_direct_max_attempt=m.fetch_direct_max_attempt,  # type: ignore[attr-defined]
         fetch_direct_original_ranges=m.fetch_direct_original_ranges,  # type: ignore[attr-defined]

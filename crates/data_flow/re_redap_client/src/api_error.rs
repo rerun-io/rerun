@@ -199,10 +199,7 @@ impl ApiError {
 
     /// Convert an unsuccessful HTTP status into an [`ApiError`].
     ///
-    /// Authentication, authorization, missing-resource, precondition, and throttling responses map
-    /// to their corresponding API error kinds.
-    /// Server errors are treated as connection failures so callers may retry them.
-    /// Other statuses indicate that the server did not honor the expected HTTP protocol.
+    /// See [`Self::http_status_with_source`] for how statuses map to error kinds.
     pub fn http_status(
         origin: &re_uri::Origin,
         trace_id: Option<opentelemetry::TraceId>,
@@ -220,6 +217,13 @@ impl ApiError {
 
     /// Convert an unsuccessful HTTP status into an [`ApiError`] with a specific source error.
     ///
+    /// Authentication, authorization, missing-resource, precondition, and throttling responses map
+    /// to their corresponding API error kinds.
+    /// 503 counts as throttling, because S3 sends it when a client exceeds its request rate
+    /// (`SlowDown`).
+    /// Other server errors are treated as connection failures so callers may retry them.
+    /// Other statuses indicate that the server did not honor the expected HTTP protocol.
+    ///
     /// Do NOT include `err` in the `message` - it will be added for you.
     pub fn http_status_with_source(
         origin: &re_uri::Origin,
@@ -233,7 +237,7 @@ impl ApiError {
             403 => ApiErrorKind::PermissionDenied,
             404 => ApiErrorKind::NotFound,
             412 => ApiErrorKind::FailedPrecondition,
-            429 => ApiErrorKind::ResourcesExhausted,
+            429 | 503 => ApiErrorKind::ResourcesExhausted,
             500..=599 => ApiErrorKind::Connection,
             _ => ApiErrorKind::InvalidServer,
         };
@@ -727,5 +731,15 @@ mod tests {
             ApiError::internal(&re_uri::Origin::test(), "something went wrong").to_string(),
             "something went wrong (Internal)\n- Server: rerun://example.com:443"
         );
+    }
+
+    /// 503 is throttling like 429, but the rest of the 5xx range is still a connection failure.
+    #[test]
+    fn test_http_status_503_is_throttling() {
+        let kind = |status| ApiError::http_status(&re_uri::Origin::test(), None, status, "").kind;
+        assert_eq!(kind(429), ApiErrorKind::ResourcesExhausted);
+        assert_eq!(kind(503), ApiErrorKind::ResourcesExhausted);
+        assert_eq!(kind(500), ApiErrorKind::Connection);
+        assert_eq!(kind(599), ApiErrorKind::Connection);
     }
 }

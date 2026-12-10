@@ -84,16 +84,13 @@ pub(crate) mod metrics {
     }
 
     /// Record a direct fetch failure after retries were exhausted.
-    ///
-    /// `reason` should be one of: `"timeout"`, `"http_4xx"`, `"http_5xx"`,
-    /// `"connection"`, `"decode"`, `"other"`.
-    pub fn record_direct_failure(reason: &str) {
+    pub fn record_direct_failure(reason: crate::analytics::DirectFetchFailureReason) {
         let m = get();
         m.direct_result.add(
             1,
             &[
                 KeyValue::new("result", "failure"),
-                KeyValue::new("reason", reason.to_owned()),
+                KeyValue::new("reason", reason.as_str()),
             ],
         );
     }
@@ -183,13 +180,26 @@ struct MergedRangeRequest {
 
 /// Discriminant on [`DirectFetchError`].
 ///
-/// Currently only used for `SourceChanged` errors, but may
-/// be expanded in the future to stop relying on string message
-/// matching for error classification.
+/// Errors of the `Generic` kind are still classified by matching on their message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DirectFetchErrorKind {
     Generic,
     SourceChanged,
+
+    /// The object store rejected the request because of the client's request rate.
+    Throttled,
+}
+
+impl DirectFetchErrorKind {
+    /// S3 answers with 503 (`SlowDown`) when a client exceeds its request rate.
+    fn from_status(status: reqwest::StatusCode) -> Self {
+        match status {
+            reqwest::StatusCode::TOO_MANY_REQUESTS | reqwest::StatusCode::SERVICE_UNAVAILABLE => {
+                Self::Throttled
+            }
+            _ => Self::Generic,
+        }
+    }
 }
 
 /// Error from a direct URL fetch attempt. Retried up to [`DIRECT_FETCH_MAX_RETRIES`] times.
@@ -215,6 +225,20 @@ impl DirectFetchError {
             re_error::format_with_details(msg, format!("URL: {}", url_strip_query(source_url))),
             retryable,
         )
+    }
+
+    /// The error to report once every retry failed with `self`.
+    ///
+    /// Keeps the kind, so that e.g. throttling is still reported as throttling.
+    fn after_retries(self, req_idx: usize) -> Self {
+        Self {
+            msg: format!(
+                "request [{req_idx}] failed after {DIRECT_FETCH_MAX_RETRIES} attempts: {}",
+                self.msg
+            ),
+            retryable: false,
+            kind: self.kind,
+        }
     }
 
     /// The source object backing this fetch has changed since the dataset was
@@ -347,9 +371,15 @@ pub async fn fetch_batch_direct(
             let reason = DirectFetchFailureReason::classify(&err);
             pending.record_direct_terminal_failure(reason);
             #[cfg(not(target_arch = "wasm32"))]
-            metrics::record_direct_failure(reason.as_str());
-            Err(re_redap_client::ApiError::connection_with_source(
+            metrics::record_direct_failure(reason);
+            let kind = if reason == DirectFetchFailureReason::Throttled {
+                re_redap_client::ApiErrorKind::ResourcesExhausted
+            } else {
+                re_redap_client::ApiErrorKind::Connection
+            };
+            Err(re_redap_client::ApiError::with_kind_and_source(
                 origin,
+                kind,
                 None,
                 err,
                 "fetching chunks via direct URLs",
@@ -361,12 +391,14 @@ pub async fn fetch_batch_direct(
 impl DirectFetchFailureReason {
     /// Classify a `DirectFetchError`.
     ///
-    /// Source-changed errors are matched on the typed [`DirectFetchErrorKind`]
+    /// Source-changed and throttling errors are matched on the typed [`DirectFetchErrorKind`]
     /// discriminant; everything else still falls through to message
     /// pattern-matching for now.
     fn classify(err: &DirectFetchError) -> Self {
-        if err.kind == DirectFetchErrorKind::SourceChanged {
-            return Self::SourceChanged;
+        match err.kind {
+            DirectFetchErrorKind::Generic => {}
+            DirectFetchErrorKind::SourceChanged => return Self::SourceChanged,
+            DirectFetchErrorKind::Throttled => return Self::Throttled,
         }
         // Lowercase before substring matching: reqwest/hyper capitalize their
         // transport errors (e.g. `client error (Connect)`), so a case-sensitive
@@ -462,7 +494,7 @@ fn classify_http_status(status: reqwest::StatusCode) -> DirectFetchError {
     DirectFetchError {
         msg: format!("HTTP request returned status {status}"),
         retryable: status_retryable(status),
-        kind: DirectFetchErrorKind::Generic,
+        kind: DirectFetchErrorKind::from_status(status),
     }
 }
 
@@ -518,7 +550,10 @@ impl From<reqwest::Error> for DirectFetchError {
         Self {
             msg,
             retryable,
-            kind: DirectFetchErrorKind::Generic,
+            kind: status.map_or(
+                DirectFetchErrorKind::Generic,
+                DirectFetchErrorKind::from_status,
+            ),
         }
     }
 }
@@ -893,6 +928,11 @@ async fn fetch_batch_via_direct_urls(
                     }
 
                     let fetch_result = fetch_merged_range(http_client, &request).await;
+                    if let Err(err) = &fetch_result
+                        && err.kind == DirectFetchErrorKind::Throttled
+                    {
+                        local_stats.record_direct_throttled();
+                    }
 
                     match fetch_result {
                         Ok((results, decode_elapsed)) => {
@@ -921,15 +961,7 @@ async fn fetch_batch_via_direct_urls(
                 }
 
                 let err = last_err.expect("at least one attempt was made");
-                (
-                    Err(DirectFetchError::new(
-                        format!(
-                            "request [{req_idx}] failed after {DIRECT_FETCH_MAX_RETRIES} attempts: {err}"
-                        ),
-                        false,
-                    )),
-                    local_stats,
-                )
+                (Err(err.after_retries(req_idx)), local_stats)
             }
             .instrument(tracing::info_span!(
                 "direct_fetch_request",
@@ -1326,9 +1358,38 @@ mod tests {
             DirectFetchFailureReason::Http4xx,
         );
         assert_eq!(
-            reason("HTTP request returned status 503 Service Unavailable"),
+            reason("HTTP request returned status 500 Internal Server Error"),
             DirectFetchFailureReason::Http5xx,
         );
+    }
+
+    /// S3 throttles with 503, so that must not count as a server error.
+    #[test]
+    fn classifies_throttling() {
+        let reason = |status| DirectFetchFailureReason::classify(&classify_http_status(status));
+        assert_eq!(
+            reason(reqwest::StatusCode::TOO_MANY_REQUESTS),
+            DirectFetchFailureReason::Throttled
+        );
+        assert_eq!(
+            reason(reqwest::StatusCode::SERVICE_UNAVAILABLE),
+            DirectFetchFailureReason::Throttled
+        );
+        assert_eq!(
+            reason(reqwest::StatusCode::INTERNAL_SERVER_ERROR),
+            DirectFetchFailureReason::Http5xx
+        );
+    }
+
+    /// Throttling is retried, so it is only ever reported after the retries ran out.
+    #[test]
+    fn throttling_survives_running_out_of_retries() {
+        let err = classify_http_status(reqwest::StatusCode::SERVICE_UNAVAILABLE).after_retries(0);
+        assert_eq!(
+            DirectFetchFailureReason::classify(&err),
+            DirectFetchFailureReason::Throttled
+        );
+        assert!(!err.retryable);
     }
 
     /// Serves `response` to a single connection, written in a few pieces so the body

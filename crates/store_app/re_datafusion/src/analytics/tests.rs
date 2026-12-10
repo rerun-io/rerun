@@ -126,6 +126,7 @@ const REQUIRED_KEYS: &[&str] = &[
     "fetch_direct_bytes",
     "fetch_direct_retries",
     "fetch_direct_requests_retried",
+    "fetch_direct_throttled",
     "fetch_direct_retry_sleep_us",
     "fetch_direct_max_attempt",
     "fetch_direct_original_ranges",
@@ -176,6 +177,7 @@ fn snapshot_from_info(query_info: QueryInfo) -> QuerySnapshot {
         fetch_direct_bytes: 0,
         fetch_direct_retries: 0,
         fetch_direct_requests_retried: 0,
+        fetch_direct_throttled: 0,
         fetch_direct_retry_sleep: Duration::ZERO,
         fetch_direct_max_attempt: 0,
         fetch_direct_original_ranges: 0,
@@ -275,6 +277,7 @@ fn build_query_span_records_fetch_stats() {
     snap.fetch_direct_bytes = 10_000;
     snap.fetch_direct_retries = 2;
     snap.fetch_direct_requests_retried = 1;
+    snap.fetch_direct_throttled = 2;
     snap.fetch_direct_retry_sleep = Duration::from_millis(12);
     snap.fetch_direct_max_attempt = 3;
     snap.fetch_direct_original_ranges = 8;
@@ -321,6 +324,7 @@ fn build_query_span_records_fetch_stats() {
     assert_eq!(find_int(&span, "fetch_direct_bytes"), Some(10_000));
     assert_eq!(find_int(&span, "fetch_direct_retries"), Some(2));
     assert_eq!(find_int(&span, "fetch_direct_requests_retried"), Some(1));
+    assert_eq!(find_int(&span, "fetch_direct_throttled"), Some(2));
     assert_eq!(find_int(&span, "fetch_direct_retry_sleep_us"), Some(12_000));
     assert_eq!(find_int(&span, "fetch_direct_max_attempt"), Some(3));
     assert_eq!(find_int(&span, "fetch_direct_original_ranges"), Some(8));
