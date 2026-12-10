@@ -69,7 +69,6 @@ eframe = { version = "0.38", default-features = false, features = ["clipboard", 
 egui = { version = "0.38", default-features = false, features = ["bytemuck", "callstack", "color-hex", "default_fonts", "experimental", "persistence", "rayon"] }
 egui-wgpu = { version = "0.38" }
 egui_extras = { version = "0.38", features = ["http", "image", "serde", "svg"] }
-ehttp = { version = "0.8", features = ["native-async", "platform-verifier"] }
 either = { version = "1", features = ["use_std"] }
 emath = { version = "0.38", features = ["bytemuck", "serde"] }
 epaint = { version = "0.38", default-features = false, features = ["bytemuck", "color-hex", "default_fonts", "rayon", "serde"] }
@@ -232,7 +231,6 @@ eframe = { version = "0.38", default-features = false, features = ["clipboard", 
 egui = { version = "0.38", default-features = false, features = ["bytemuck", "callstack", "color-hex", "default_fonts", "experimental", "persistence", "rayon"] }
 egui-wgpu = { version = "0.38" }
 egui_extras = { version = "0.38", features = ["http", "image", "serde", "svg"] }
-ehttp = { version = "0.8", features = ["native-async", "platform-verifier"] }
 either = { version = "1", features = ["use_std"] }
 emath = { version = "0.38", features = ["bytemuck", "serde"] }
 epaint = { version = "0.38", default-features = false, features = ["bytemuck", "color-hex", "default_fonts", "rayon", "serde"] }
@@ -365,7 +363,7 @@ bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.8", default-features = false, features = ["json"] }
+ehttp = { version = "0.8", features = ["json", "native-async", "platform-verifier"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
 errno = { version = "0.3" }
 event-listener = { version = "5" }
@@ -417,7 +415,7 @@ bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.8", default-features = false, features = ["json"] }
+ehttp = { version = "0.8", features = ["json", "native-async", "platform-verifier"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
 errno = { version = "0.3" }
 event-listener = { version = "5" }
@@ -469,7 +467,7 @@ bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.8", default-features = false, features = ["json"] }
+ehttp = { version = "0.8", features = ["json", "native-async", "platform-verifier"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
 event-listener = { version = "5" }
 event-listener-strategy = { version = "0.5" }
@@ -515,7 +513,7 @@ bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.8", default-features = false, features = ["json"] }
+ehttp = { version = "0.8", features = ["json", "native-async", "platform-verifier"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
 event-listener = { version = "5" }
 event-listener-strategy = { version = "0.5" }
@@ -561,7 +559,7 @@ bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.8", default-features = false, features = ["json"] }
+ehttp = { version = "0.8", features = ["json", "native-async", "platform-verifier"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
 errno = { version = "0.3" }
 event-listener = { version = "5" }
@@ -613,7 +611,7 @@ bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.8", default-features = false, features = ["json"] }
+ehttp = { version = "0.8", features = ["json", "native-async", "platform-verifier"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
 errno = { version = "0.3" }
 event-listener = { version = "5" }
@@ -665,7 +663,7 @@ bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.8", default-features = false, features = ["json"] }
+ehttp = { version = "0.8", features = ["json", "native-async", "platform-verifier"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
 event-listener = { version = "5" }
 futures-task = { version = "0.3", default-features = false, features = ["std"] }
@@ -715,7 +713,7 @@ bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.8", default-features = false, features = ["json"] }
+ehttp = { version = "0.8", features = ["json", "native-async", "platform-verifier"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
 event-listener = { version = "5" }
 futures-task = { version = "0.3", default-features = false, features = ["std"] }
@@ -765,7 +763,7 @@ bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.8", default-features = false, features = ["json"] }
+ehttp = { version = "0.8", features = ["json", "native-async", "platform-verifier"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
 event-listener = { version = "5" }
 event-listener-strategy = { version = "0.5" }
@@ -811,7 +809,7 @@ bitflags = { version = "2", default-features = false, features = ["std"] }
 comfy-table = { version = "7", default-features = false, features = ["tty"] }
 concurrent-queue = { version = "2" }
 egui-winit = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "serde", "wayland", "x11"] }
-ehttp = { version = "0.8", default-features = false, features = ["json"] }
+ehttp = { version = "0.8", features = ["json", "native-async", "platform-verifier"] }
 epaint = { version = "0.38", default-features = false, features = ["color_fonts"] }
 event-listener = { version = "5" }
 event-listener-strategy = { version = "0.5" }

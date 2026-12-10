@@ -84,28 +84,16 @@ async fn fetch_rrd_manifest_via_key(
         ));
     };
 
-    let mut request = ehttp::Request::get(direct_url.as_str()).with_timeout(None);
-    request.headers.insert(
-        http::header::RANGE.as_str(),
+    let mut request = re_http::client().get(direct_url.as_str()).header(
+        http::header::RANGE,
         format!("bytes={}-{range_end}", location.byte_span.start),
     );
     let expected_etag = etag.filter(|etag| !etag.is_empty());
     if let Some(etag) = expected_etag.as_ref().and_then(ETag::as_if_match) {
-        request
-            .headers
-            .insert(http::header::IF_MATCH.as_str(), etag);
+        request = request.header(http::header::IF_MATCH, etag);
     }
 
-    cfg_select! {
-        target_family = "wasm" => {
-            let response = re_async::spawn_local_with_result(ehttp::fetch_async(request))
-                .await
-                .unwrap_or_else(|_| Err("HTTP request was canceled".to_owned()));
-        }
-        _ => {
-            let response = ehttp::fetch_async(request).await;
-        }
-    }
+    let response = re_http::fetch(request).await;
 
     let redacted_url = url_strip_query(direct_url.as_str());
 
@@ -114,11 +102,10 @@ async fn fetch_rrd_manifest_via_key(
     let with_url = |what: &str| re_error::format_with_details(what, format!("URL: {redacted_url}"));
 
     let response = response.map_err(|err| {
-        let err = err.replace(direct_url.as_str(), redacted_url);
         ApiError::connection_with_source(
             origin,
             trace_id,
-            std::io::Error::other(err),
+            err,
             with_url("failed to fetch RRD manifest directly"),
         )
     })?;
@@ -127,7 +114,7 @@ async fn fetch_rrd_manifest_via_key(
         ApiError::http_status_with_source(
             origin,
             trace_id,
-            http::StatusCode::PRECONDITION_FAILED.as_u16(),
+            http::StatusCode::PRECONDITION_FAILED,
             std::io::Error::other(SOURCE_CHANGED_MESSAGE),
             with_url("failed to fetch RRD manifest directly"),
         )
@@ -135,8 +122,8 @@ async fn fetch_rrd_manifest_via_key(
 
     // HTTP permits servers to ignore `Range` and return `200 OK`, but this path requires the
     // requested range to be honored to avoid downloading or decoding the full RRD object.
-    if response.status != http::StatusCode::PARTIAL_CONTENT.as_u16() {
-        return if response.status == http::StatusCode::PRECONDITION_FAILED.as_u16() {
+    if response.status != http::StatusCode::PARTIAL_CONTENT {
+        return if response.status == http::StatusCode::PRECONDITION_FAILED {
             Err(source_changed_error())
         } else {
             let message =
@@ -152,7 +139,7 @@ async fn fetch_rrd_manifest_via_key(
         };
     }
 
-    let content_range = response.headers.get(http::header::CONTENT_RANGE.as_str());
+    let content_range = response.header(http::header::CONTENT_RANGE);
     if !content_range.is_some_and(|content_range| {
         content_range_matches(content_range, location.byte_span.start, range_end)
     }) {
@@ -187,16 +174,15 @@ async fn fetch_rrd_manifest_via_key(
         ));
     }
 
-    let rrd_footer =
-        re_protos::log_msg::v1alpha1::RrdFooter::from_rrd_bytes(Bytes::from(response.bytes))
-            .map_err(|err| {
-                ApiError::deserialization_with_source(
-                    origin,
-                    trace_id,
-                    err,
-                    with_url("failed decoding direct RRD footer"),
-                )
-            })?;
+    let rrd_footer = re_protos::log_msg::v1alpha1::RrdFooter::from_rrd_bytes(response.bytes)
+        .map_err(|err| {
+            ApiError::deserialization_with_source(
+                origin,
+                trace_id,
+                err,
+                with_url("failed decoding direct RRD footer"),
+            )
+        })?;
 
     let rrd_manifest = rrd_footer
         .into_segment_manifest(store_id.as_ref(), segment_id)
@@ -568,8 +554,12 @@ mod tests {
     #[test]
     fn fallback_error_after_throttling_leaves_out_cors() {
         let origin: re_uri::Origin = "rerun+http://localhost:51234".parse().unwrap();
-        let direct_err =
-            ApiError::http_status(&origin, None, 503, "failed to fetch RRD manifest directly");
+        let direct_err = ApiError::http_status(
+            &origin,
+            None,
+            http::StatusCode::SERVICE_UNAVAILABLE,
+            "failed to fetch RRD manifest directly",
+        );
         let fallback_err = ApiError::internal(&origin, "/GetRrdManifest");
 
         let error = after_direct_read_failed(Some("https://rerun.io"), &direct_err, fallback_err)

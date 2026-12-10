@@ -202,8 +202,14 @@ fn part_grant_batch(part_number: u32, part_count: u32) -> Vec<u32> {
     (part_number..=part_count.min(part_number.saturating_add(15))).collect()
 }
 
-fn uploaded_part(part_number: u32, headers: &ehttp::Headers) -> Result<UploadedPart, StagingError> {
-    let etag = headers.get("etag").unwrap_or_default();
+fn uploaded_part(
+    part_number: u32,
+    headers: &re_http::header::HeaderMap,
+) -> Result<UploadedPart, StagingError> {
+    let etag = headers
+        .get(re_http::header::ETAG)
+        .and_then(|etag| etag.to_str().ok())
+        .unwrap_or_default();
     // Browsers hide the header unless the bucket's CORS rule exposes it. That is far more likely
     // than a provider that returns no ETag, so report it before completion fails less clearly.
     if cfg!(target_family = "wasm") && etag.is_empty() {
@@ -222,7 +228,15 @@ fn should_retry(err: &StagingError, attempts: u32) -> bool {
     match err {
         StagingError::Api(err) => err.kind.is_retryable(),
         StagingError::Rejected { status, code, .. } => {
-            matches!(status, 401 | 403 | 408 | 429 | 500..=599)
+            use re_http::StatusCode;
+
+            matches!(
+                *status,
+                StatusCode::UNAUTHORIZED
+                    | StatusCode::FORBIDDEN
+                    | StatusCode::REQUEST_TIMEOUT
+                    | StatusCode::TOO_MANY_REQUESTS
+            ) || status.is_server_error()
                 // S3 and GCS report these with HTTP 400.
                 || matches!(
                     code.as_deref(),
@@ -425,14 +439,17 @@ mod tests {
 
     #[test]
     fn uploaded_part_preserves_the_etag_verbatim_and_accepts_none() {
-        for (headers, etag) in [
-            (
-                ehttp::Headers::new(&[("ETag", "\"opaque-etag\"")]),
-                "\"opaque-etag\"",
-            ),
-            (ehttp::Headers::default(), ""),
-            (ehttp::Headers::new(&[("etag", "")]), ""),
+        use re_http::header::{ETAG, HeaderMap, HeaderValue};
+
+        for (etag_header, etag) in [
+            (Some("\"opaque-etag\""), "\"opaque-etag\""),
+            (None, ""),
+            (Some(""), ""),
         ] {
+            let mut headers = HeaderMap::new();
+            if let Some(etag_header) = etag_header {
+                headers.insert(ETAG, HeaderValue::from_static(etag_header));
+            }
             let part = uploaded_part(7, &headers).unwrap();
             assert_eq!(part.part_number, 7);
             assert_eq!(part.etag, etag);
@@ -443,16 +460,19 @@ mod tests {
     fn retries_transient_errors_with_attempts_remaining() {
         let rejected = |status, code: Option<&str>| StagingError::Rejected {
             status,
-            status_text: String::new(),
             code: code.map(str::to_owned),
         };
-        let unavailable = rejected(503, None);
+        let unavailable = rejected(re_http::StatusCode::SERVICE_UNAVAILABLE, None);
         assert!(should_retry(&unavailable, MAX_ATTEMPTS - 1));
         assert!(!should_retry(&unavailable, MAX_ATTEMPTS));
-        assert!(should_retry(&rejected(400, Some("ExpiredToken")), 1));
-        assert!(!should_retry(&rejected(400, None), 1));
+        let bad_request = re_http::StatusCode::BAD_REQUEST;
         assert!(should_retry(
-            &StagingError::Request("connection reset".to_owned()),
+            &rejected(bad_request, Some("ExpiredToken")),
+            1
+        ));
+        assert!(!should_retry(&rejected(bad_request, None), 1));
+        assert!(should_retry(
+            &StagingError::Request(re_http::Error::Canceled),
             1,
         ));
         assert!(!should_retry(

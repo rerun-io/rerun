@@ -117,13 +117,13 @@ re_web.workspace = true
 re_catalog_client.workspace = true
 re_chunk.workspace = true
 re_chunk_store.workspace = true
+re_http.workspace = true
 re_redap_client.workspace = true
 # `encoder` (decoder comes transitively via re_chunk_store) lets tests author RRDs
 # with and without footers to cross-check store enumeration vs lazy loading.
 re_log_encoding = { workspace = true, features = ["encoder"] }
 re_tuid.workspace = true
 re_uri.workspace = true
-ehttp = { workspace = true, features = ["native-async"] }
 
 [target.'cfg(target_arch = "wasm32")'.dev-dependencies]
 wasm-bindgen-test.workspace = true

@@ -203,7 +203,7 @@ impl ApiError {
     pub fn http_status(
         origin: &re_uri::Origin,
         trace_id: Option<opentelemetry::TraceId>,
-        status: u16,
+        status: http::StatusCode,
         message: impl Into<String>,
     ) -> Self {
         Self::http_status_with_source(
@@ -228,17 +228,19 @@ impl ApiError {
     pub fn http_status_with_source(
         origin: &re_uri::Origin,
         trace_id: Option<opentelemetry::TraceId>,
-        status: u16,
+        status: http::StatusCode,
         err: impl std::error::Error + Send + Sync + 'static,
         message: impl Into<String>,
     ) -> Self {
         let kind = match status {
-            401 => ApiErrorKind::Unauthenticated,
-            403 => ApiErrorKind::PermissionDenied,
-            404 => ApiErrorKind::NotFound,
-            412 => ApiErrorKind::FailedPrecondition,
-            429 | 503 => ApiErrorKind::ResourcesExhausted,
-            500..=599 => ApiErrorKind::Connection,
+            http::StatusCode::UNAUTHORIZED => ApiErrorKind::Unauthenticated,
+            http::StatusCode::FORBIDDEN => ApiErrorKind::PermissionDenied,
+            http::StatusCode::NOT_FOUND => ApiErrorKind::NotFound,
+            http::StatusCode::PRECONDITION_FAILED => ApiErrorKind::FailedPrecondition,
+            http::StatusCode::TOO_MANY_REQUESTS | http::StatusCode::SERVICE_UNAVAILABLE => {
+                ApiErrorKind::ResourcesExhausted
+            }
+            _ if status.is_server_error() => ApiErrorKind::Connection,
             _ => ApiErrorKind::InvalidServer,
         };
         Self::with_kind_and_source(origin, kind, trace_id, err, message)
@@ -736,7 +738,10 @@ mod tests {
     /// 503 is throttling like 429, but the rest of the 5xx range is still a connection failure.
     #[test]
     fn test_http_status_503_is_throttling() {
-        let kind = |status| ApiError::http_status(&re_uri::Origin::test(), None, status, "").kind;
+        let kind = |status| {
+            let status = http::StatusCode::from_u16(status).unwrap();
+            ApiError::http_status(&re_uri::Origin::test(), None, status, "").kind
+        };
         assert_eq!(kind(429), ApiErrorKind::ResourcesExhausted);
         assert_eq!(kind(503), ApiErrorKind::ResourcesExhausted);
         assert_eq!(kind(500), ApiErrorKind::Connection);

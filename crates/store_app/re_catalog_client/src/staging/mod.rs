@@ -78,19 +78,18 @@ pub enum StagingError {
     Read(#[from] std::io::Error),
 
     #[error(
-        "the upload was rejected: HTTP {status} {status_text}{}",
+        "the upload was rejected: HTTP {status}{}",
         code.as_ref().map(|code| format!(" ({code})")).unwrap_or_default()
     )]
     Rejected {
-        status: u16,
-        status_text: String,
+        status: re_http::StatusCode,
 
         /// Storage-service error code from the response body, e.g. S3's `ExpiredToken`.
         code: Option<String>,
     },
 
     #[error("failed to send the source: {0}")]
-    Request(String),
+    Request(re_http::Error),
 }
 
 impl CatalogClient {
@@ -163,7 +162,7 @@ impl CatalogClient {
         &self,
         http_request: re_protos::cloud::v1alpha1::ext::HttpRequest,
         body: Vec<u8>,
-    ) -> Result<ehttp::Response, StagingError> {
+    ) -> Result<re_http::BufferedResponse, StagingError> {
         let (method, url, headers) = match http_request {
             re_protos::cloud::v1alpha1::ext::HttpRequest::External {
                 method,
@@ -182,38 +181,21 @@ impl CatalogClient {
             }
         };
 
-        let mut request = ehttp::Request::post(url.as_str(), body);
-        request.method =
-            ehttp::Method::parse(method.as_str()).map_err(StagingError::InvalidUploadRequest)?;
-        request.headers = ehttp::Headers {
-            headers: headers
-                .iter()
-                .map(|(name, value)| {
-                    (
-                        name.to_string(),
-                        String::from_utf8_lossy(value.as_bytes()).into_owned(),
-                    )
-                })
-                .collect(),
-        };
-
-        cfg_select! {
-            target_family = "wasm" => {
-                let response = re_async::spawn_local_with_result(ehttp::fetch_async(request))
-                    .await
-                    .unwrap_or_else(|_| Err("HTTP request was canceled".to_owned()));
-            }
-            _ => {
-                let response = ehttp::fetch_async(request).await;
-            }
-        }
-        let response = response
-            .map_err(|err| StagingError::Request(err.replace(url.as_str(), "<upload URL>")))?;
-        if !response.ok {
+        // NOTE: `re_http::client()` negotiates HTTP/2 where the server offers it (GCS, not S3),
+        // so all uploads share one connection, and all TLS runs on `re_http`'s single thread.
+        // That is fine while parts upload one at a time. Parallel part uploads should use their
+        // own `http1_only` client, like `DIRECT_FETCH_HTTP_CLIENT` in `re_datafusion`.
+        let request = re_http::client()
+            .request(method, url)
+            .headers(headers)
+            .body(body);
+        let response = re_http::fetch(request)
+            .await
+            .map_err(StagingError::Request)?;
+        if !response.is_success() {
             let code = response.text().and_then(error_code).map(str::to_owned);
             return Err(StagingError::Rejected {
                 status: response.status,
-                status_text: response.status_text,
                 code,
             });
         }

@@ -43,6 +43,7 @@ re_chunk.workspace = true
 re_chunk_index.workspace = true
 re_error.workspace = true
 re_format.workspace = true
+re_http.workspace = true
 re_log_channel.workspace = true
 re_log_encoding = { workspace = true, features = ["encoder", "decoder"] }
 re_log_msg.workspace = true
@@ -60,7 +61,6 @@ ahash.workspace = true
 async-trait.workspace = true
 arrow.workspace = true
 bitflags.workspace = true
-ehttp.workspace = true
 futures.workspace = true
 http.workspace = true
 http-body.workspace = true
