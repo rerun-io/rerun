@@ -559,6 +559,9 @@ py-test-no-build = { cmd = "uvpy -m pytest -vv rerun_py/tests" }
 # Runs under pixi's Python, not `uvpy`: the script only orchestrates, and installs the wheel into its own fresh
 # venv (Python 3.12 by default) so the workspace's environment can't leak in.
 py-test-wheel-extra = { cmd = "python scripts/ci/test_wheel_extra.py" }
+# Tests a built wheel against LeRobot's Rerun integration. Pass the wheel directory with `--dir`.
+# Runs under pixi's Python like `py-test-wheel-extra`: the script installs LeRobot and the wheel into their own venv.
+py-test-lerobot = { cmd = "python scripts/ci/test_lerobot.py" }
 py-test-notebook = { cmd = "uvpy -m pytest -vv rerun_notebook/tests", depends-on = [
   "py-build-notebook-fast",
 ] }
