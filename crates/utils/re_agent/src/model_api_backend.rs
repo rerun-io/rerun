@@ -440,8 +440,9 @@ impl ModelApiConfig {
 
 /// The HTTP client every model of a session sends through.
 ///
-/// Natively it uses ring as the TLS provider. In the browser it goes through `fetch`, and
-/// Anthropic only answers a browser that says it knows the key is exposed to the page.
+/// Natively it uses the TLS crypto provider of `re_tls`.
+/// In the browser it goes through `fetch`, and Anthropic only answers a browser that says it
+/// knows the key is exposed to the page.
 fn http_client() -> Result<reqwest::Client, ModelApiError> {
     let builder = cfg_select! {
         target_arch = "wasm32" => {{

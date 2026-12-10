@@ -184,7 +184,7 @@ impl CatalogClient {
         // NOTE: `re_http::client()` negotiates HTTP/2 where the server offers it (GCS, not S3),
         // so all uploads share one connection, and all TLS runs on `re_http`'s single thread.
         // That is fine while parts upload one at a time. Parallel part uploads should use their
-        // own `http1_only` client, like `DIRECT_FETCH_HTTP_CLIENT` in `re_datafusion`.
+        // own `http1_only` client, like `DIRECT_FETCH_HTTP_CLIENT` in `re_direct_fetch`.
         let request = re_http::client()
             .request(method, url)
             .headers(headers)

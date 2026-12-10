@@ -104,6 +104,8 @@ disallowed-methods = [
   { path = "rayon::spawn", reason = "Cannot spawn threads on wasm" },
   { path = "re_mutex::RwLock::read_upgradable", reason = "See `lock_api::RwLock::upgradable_read`" },
   { path = "re_mutex::RwLock::upgradable_read", reason = "See `lock_api::RwLock::upgradable_read`" },
+  { path = "reqwest::Client::execute", reason = "Send with `re_http::fetch` or `re_http::fetch_streaming`, like on native. A client of your own may send directly." },
+  { path = "reqwest::RequestBuilder::send", reason = "Send with `re_http::fetch` or `re_http::fetch_streaming`, like on native. A client of your own may send directly." },
   { path = "sha1::Digest::new", reason = "SHA1 is cryptographically broken" },
   { path = "std::env::temp_dir", reason = "Use the tempdir crate instead" },
   { path = "std::fs::metadata", reason = "Can't access files on web" },

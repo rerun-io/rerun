@@ -237,13 +237,9 @@ mod tests {
             })
             .unwrap();
 
-        // The request to the local server must not go through a proxy from the environment.
-        re_tls::install_default_crypto_provider();
-        let client = re_http::Client::builder().no_proxy().build().unwrap();
-
         let (tx, rx) = std::sync::mpsc::sync_channel(16);
         stream_from_http_with(
-            client,
+            re_http::test_client(),
             url,
             Arc::new(move |msg| {
                 let is_last = !matches!(msg, HttpMessage::LogMsg(_));

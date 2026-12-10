@@ -565,7 +565,7 @@ pub async fn run_driver_projected_with(
     let pending_analytics = test_pending_analytics();
     let executor = FetchExecutor {
         client: MockFetchClient::new(responses),
-        http_client: reqwest::Client::new(),
+        http_client: re_http::test_client(),
         object_store_auth: Arc::new(crate::chunk_fetcher::NoOpObjectStoreAuthenticator {}),
         io_handle: tokio::runtime::Handle::current(),
         window: Arc::clone(&window),

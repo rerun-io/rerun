@@ -26,7 +26,7 @@ re_error.workspace = true
 bytes.workspace = true
 data-url.workspace = true
 futures.workspace = true
-reqwest013 = { workspace = true, features = ["gzip", "stream"] }
+reqwest = { workspace = true, features = ["gzip", "stream"] }
 thiserror.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
@@ -35,6 +35,7 @@ re_tls.workspace = true
 
 tokio = { workspace = true, features = ["rt-multi-thread"] }
 tokio-util = { workspace = true, features = ["rt"] }
+webpki-root-certs.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 tiny_http.workspace = true

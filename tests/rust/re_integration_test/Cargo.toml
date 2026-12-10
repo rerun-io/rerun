@@ -64,6 +64,7 @@ re_log_types.workspace = true
 re_redap_browser.workspace = true
 re_sorbet.workspace = true
 re_test_context.workspace = true
+re_tls.workspace = true
 re_view_bar_chart.workspace = true
 re_view_state_timeline.workspace = true
 re_view_tensor.workspace = true

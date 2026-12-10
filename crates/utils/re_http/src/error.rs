@@ -1,5 +1,3 @@
-use crate::reqwest;
-
 /// A request failed before a full response was received.
 ///
 /// An HTTP error status, such as 404 or 500, is not an `Error`.

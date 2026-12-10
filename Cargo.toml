@@ -463,18 +463,15 @@ rayon = "1.12"
 re_cdr = "0.1.0"
 re_math = "0.33.0"
 regex-lite = "0.1.9"
-reqwest = { version = "0.12.28", default-features = false, features = [
-  "rustls-tls-webpki-roots-no-provider",
-] } # 0.13 blocked: `lance` still depends on reqwest 0.12 (via `lance-namespace-reqwest-client`). Bump once it moves to reqwest 0.13 (also unblocks tower-http 0.7).
-reqwest013 = { package = "reqwest", version = "0.13.5", default-features = false, features = [
+reqwest = { version = "0.13.5", default-features = false, features = [
   "charset",
   "http2",
   "rustls-no-provider",
-] } # `rig-reqwest` only wraps a reqwest 0.13 client. Merge with `reqwest` once that can move to 0.13 too.
+] }
 rexif = "0.7.5"
 rfd = { version = "0.17.2", default-features = false, features = ["xdg-portal"] }
 rig-core = { version = "0.45.0", default-features = false }
-rig-reqwest = { version = "0.45.0", default-features = false } # No `rustls` feature: TLS goes through `reqwest013`, which uses the provider installed by `re_tls`.
+rig-reqwest = { version = "0.45.0", default-features = false } # No `rustls` feature: TLS goes through `reqwest`, which uses the provider installed by `re_tls`.
 rmcp = { version = "3.11", features = ["macros", "schemars", "server", "transport-io"] }
 ron = { version = "0.12.2", features = ["integer128"] }
 roxmltree = "0.21.1"
@@ -535,10 +532,10 @@ tonic-prost-build = { version = "0.14.6", default-features = false }
 tonic-reflection = { version = "0.14.6", default-features = false, features = ["server"] }
 tonic-web = "0.14.6"
 tonic-types = "0.14.6"
-# tonic-web-wasm-client = "0.8.0" # 0.9 pulls wasm-streams 0.5, duplicating the 0.4 from reqwest 0.12. Update when we update to reqwest 0.13.
+# tonic-web-wasm-client = "0.9" # Upstream. No longer blocked: the web viewer has no reqwest 0.12, and so no wasm-streams 0.4.
 tonic-web-wasm-client = { version = "0.8.3", package = "rerun-tonic-web-wasm-client" } # our fork of 0.8.0 with additional fixes - see https://github.com/rerun-io/tonic-web-wasm-client/tree/release-0.8.3#how-this-fork-differs-from-upstream
 tower = "0.5.3"
-tower-http = "0.6.11" # 0.7 duplicates the 0.6 that reqwest 0.12 (via http-cache-reqwest/walkers) requires. Update when we update to reqwest 0.13.
+tower-http = "0.6.11" # 0.7 duplicates the 0.6 that reqwest requires.
 tower-service = "0.3.3"
 tracing = "0.1.44"
 tracing-log = "0.2.0" # Route `log` through `tracing`.
@@ -583,6 +580,7 @@ wayland-sys = "0.31.11"
 web-sys = "0.3.107"
 web-time = "1.1"
 webbrowser = "1.2"
+webpki-root-certs = "1.0.10"
 windows-core = { version = "0.62.2", default-features = false, features = [
   "std",
 ] } # Ensure `std` is enabled so `windows-result::Error` impls `core::error::Error` (needed by wgpu-hal gles on Windows)

@@ -76,6 +76,7 @@ pub async fn fetch_streaming(request: RequestBuilder) -> Result<StreamingRespons
 
     crate::spawn(async move {
         let download = async move {
+            #[expect(clippy::disallowed_methods)] // This is how `re_http` sends.
             let response = match request.send().await {
                 Ok(response) => response,
                 Err(err) => {

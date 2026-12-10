@@ -41,11 +41,12 @@ mod streaming;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod test_server;
 
-// The workspace has two reqwest versions until it can move to 0.13; see the root `Cargo.toml`.
-pub use reqwest013 as reqwest;
-pub use reqwest013::{Client, IntoUrl, RequestBuilder, StatusCode, Url, header};
+pub use reqwest;
+pub use reqwest::{Client, IntoUrl, RequestBuilder, StatusCode, Url, header};
 
-pub use self::client::{SMALL_REQUEST_TIMEOUT, client};
+#[cfg(not(target_arch = "wasm32"))]
+pub use self::client::test_client;
+pub use self::client::{SMALL_REQUEST_TIMEOUT, build_client, client};
 pub use self::error::Error;
 pub use self::fetch::fetch;
 pub use self::response::BufferedResponse;

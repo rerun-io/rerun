@@ -1,4 +1,4 @@
-use crate::{BufferedResponse, Client, Error, RequestBuilder, reqwest};
+use crate::{BufferedResponse, Client, Error, RequestBuilder};
 
 /// Sends the request and downloads the whole response body.
 ///
@@ -49,6 +49,7 @@ pub async fn fetch(request: RequestBuilder) -> Result<BufferedResponse, Error> {
 }
 
 async fn download(client: Client, request: reqwest::Request) -> Result<BufferedResponse, Error> {
+    #[expect(clippy::disallowed_methods)] // This is how `re_http` sends.
     let response = client.execute(request).await?;
     Ok(BufferedResponse {
         url: response.url().clone(),

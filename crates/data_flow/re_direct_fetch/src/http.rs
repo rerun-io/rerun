@@ -42,19 +42,18 @@ const DIRECT_FETCH_POOL_IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 ///
 /// Cloning is a cheap `Arc` bump that shares the same pool.
 pub static DIRECT_FETCH_HTTP_CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
-    re_tls::install_default_crypto_provider();
-    let builder = reqwest::Client::builder();
+    re_http::build_client(|| {
+        let builder = reqwest::Client::builder();
 
-    #[cfg(not(target_arch = "wasm32"))]
-    let builder = builder
-        .connect_timeout(DIRECT_FETCH_CONNECT_TIMEOUT)
-        .read_timeout(DIRECT_FETCH_READ_TIMEOUT)
-        .pool_idle_timeout(DIRECT_FETCH_POOL_IDLE_TIMEOUT)
-        .http1_only();
+        #[cfg(not(target_arch = "wasm32"))]
+        let builder = builder
+            .connect_timeout(DIRECT_FETCH_CONNECT_TIMEOUT)
+            .read_timeout(DIRECT_FETCH_READ_TIMEOUT)
+            .pool_idle_timeout(DIRECT_FETCH_POOL_IDLE_TIMEOUT)
+            .http1_only();
 
-    builder
-        .build()
-        .expect("static reqwest client config is valid")
+        builder
+    })
 });
 
 /// Build a GET for `file_range` of `url`.
@@ -106,6 +105,8 @@ pub struct FetchedRange {
 ///
 /// `range_start` is where the requested range starts in the object.
 /// `segment_id` names the segment in a [`crate::DirectFetchErrorKind::SourceChanged`] error.
+/// `http_client` must have a connection pool of its own, like [`DIRECT_FETCH_HTTP_CLIENT`],
+/// because the request is sent on the current runtime.
 pub async fn fetch_range_bytes(
     http_client: &reqwest::Client,
     request: reqwest::Request,
@@ -113,6 +114,7 @@ pub async fn fetch_range_bytes(
     layout: RangeLayout,
     segment_id: Option<&SegmentId>,
 ) -> Result<FetchedRange, DirectFetchError> {
+    #[expect(clippy::disallowed_methods)] // The caller guarantees a connection pool of its own.
     let response = http_client.execute(request).await?;
 
     let status = response.status();
@@ -341,7 +343,7 @@ mod tests {
         range_start: u64,
         spans: &[(u64, u64)],
     ) -> Result<FetchedRange, DirectFetchError> {
-        let client = reqwest::Client::new();
+        let client = re_http::test_client();
         let request = client.get(url).build().unwrap();
         fetch_range_bytes(&client, request, range_start, layout(spans), None).await
     }

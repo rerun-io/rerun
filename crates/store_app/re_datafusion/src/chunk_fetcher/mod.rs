@@ -895,7 +895,7 @@ mod tests {
                 span_in_merged: Span::from_start_len(0, 3),
             };
             let request = merged_request(&url, Span::from_start_len(0, 3), vec![chunk]);
-            let err = fetch_merged_range(&reqwest::Client::new(), &request)
+            let err = fetch_merged_range(&re_http::test_client(), &request)
                 .await
                 .err()
                 .unwrap();
@@ -946,7 +946,7 @@ mod tests {
     }
 
     fn get(url: &str) -> reqwest::Request {
-        reqwest::Client::new().get(url).build().unwrap()
+        re_http::test_client().get(url).build().unwrap()
     }
 
     fn merge(spans: &[(u64, u64)], max_gap_size: u64) -> Result<Vec<Span<u64>>, DirectFetchError> {
@@ -956,7 +956,7 @@ mod tests {
             .map(|(row, &(start, len))| (row, Span::from_start_len(start, len)))
             .collect();
         let merged = merge_ranges_for_url(
-            &reqwest::Client::new(),
+            &re_http::test_client(),
             "http://127.0.0.1:9/segment.rrd?X-Sig=secret",
             chunks,
             max_gap_size,
@@ -1059,7 +1059,7 @@ mod tests {
             ],
         );
 
-        let (decoded, _) = fetch_merged_range(&reqwest::Client::new(), &request)
+        let (decoded, _) = fetch_merged_range(&re_http::test_client(), &request)
             .await
             .unwrap();
 
@@ -1088,7 +1088,7 @@ mod tests {
             ],
         );
 
-        let err = fetch_merged_range(&reqwest::Client::new(), &request)
+        let err = fetch_merged_range(&re_http::test_client(), &request)
             .await
             .err()
             .unwrap();

@@ -36,7 +36,7 @@ base64.workspace = true
 futures.workspace = true
 http.workspace = true
 jiff = { workspace = true, features = ["serde"] }
-reqwest013.workspace = true
+reqwest.workspace = true
 rig-core.workspace = true
 rig-reqwest.workspace = true
 serde = { workspace = true, features = ["derive"] }

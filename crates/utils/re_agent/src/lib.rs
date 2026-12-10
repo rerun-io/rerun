@@ -27,9 +27,6 @@
 //! model, [`SessionContext::model_api_preamble`] as its system prompt, and the tools of the host's
 //! [`re_agent_tools::AgentToolbox`].
 
-// The workspace has two reqwest versions until it can move to 0.13; see the root `Cargo.toml`.
-extern crate reqwest013 as reqwest;
-
 mod agent_harness;
 mod backend;
 mod elicitation;
