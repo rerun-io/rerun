@@ -2,9 +2,8 @@ use std::sync::{Arc, OnceLock};
 use std::{collections::BTreeSet, iter::repeat_n};
 
 use arrow::array::{
-    Array as ArrowArray, ArrayData, ArrayRef as ArrowArrayRef, BooleanArray as ArrowBooleanArray,
-    MutableArrayData, PrimitiveArray as ArrowPrimitiveArray, RecordBatch as ArrowRecordBatch,
-    RecordBatchOptions, make_array,
+    Array as ArrowArray, ArrayData, ArrayRef as ArrowArrayRef, MutableArrayData,
+    RecordBatch as ArrowRecordBatch, RecordBatchOptions, make_array,
 };
 use arrow::buffer::{NullBuffer, ScalarBuffer as ArrowScalarBuffer};
 use arrow::datatypes::{
@@ -13,7 +12,7 @@ use arrow::datatypes::{
 };
 use itertools::{Either, Itertools as _};
 use nohash_hasher::{IntMap, IntSet};
-use re_arrow_util::{ArrowArrayDowncastRef as _, into_arrow_ref};
+use re_arrow_util::into_arrow_ref;
 use re_chunk::external::arrow::array::ArrayRef;
 use re_chunk::{
     Chunk, ComponentIdentifier, EntityPath, RangeQuery, RowId, TimeInt, TimelineName,
@@ -1078,7 +1077,7 @@ impl<E: StorageEngineLike> QueryHandle<E> {
                         // NOTE: Ancestors' chunks are only relevant for the rows where `ClearIsRecursive=true`.
                         // A static `Clear` on an ancestor never applies.
                         if !chunk.is_static()
-                            && let Some(chunk) = chunk_filter_recursive_only(&chunk)
+                            && let Some(chunk) = chunk.recursive_clear_rows()
                         {
                             clears.temporal.push(chunk.components_removed());
                         }
@@ -2698,51 +2697,6 @@ impl<E: StorageEngineLike> QueryHandle<E> {
     }
 }
 
-/// Given a [`Chunk`] containing a [`ClearIsRecursive`] column, returns a filtered version
-/// of that chunk where only rows with `ClearIsRecursive=true` are left.
-///
-/// A row counts as recursive when its first value is `true`; null rows and empty lists do not.
-///
-/// Returns `None` if the chunk either doesn't contain a `ClearIsRecursive` column or if
-/// the end result is an empty chunk.
-///
-/// [`ClearIsRecursive`]: re_types_core::components::ClearIsRecursive
-fn chunk_filter_recursive_only(chunk: &Chunk) -> Option<Chunk> {
-    let list_array = chunk
-        .components()
-        .get_array(archetypes::Clear::descriptor_is_recursive().component)?;
-
-    let values = list_array
-        .values()
-        .downcast_array_ref::<ArrowBooleanArray>()?;
-
-    // Offsets index into the full values buffer, which a sliced chunk keeps whole:
-    // positions in `values` are not row indices.
-    let indices = ArrowPrimitiveArray::from(
-        list_array
-            .offsets()
-            .iter()
-            .tuple_windows()
-            .enumerate()
-            .filter_map(|(row, (&start, &end))| {
-                let first = start as usize;
-                let is_recursive = list_array.is_valid(row)
-                    && start < end
-                    && values.is_valid(first)
-                    && values.value(first);
-
-                // can't fail - we're iterating over a 32-bit container
-                #[expect(clippy::cast_possible_wrap)]
-                is_recursive.then_some(row as i32)
-            })
-            .collect_vec(),
-    );
-
-    let chunk = chunk.taken(&indices);
-
-    (!chunk.is_empty()).then_some(chunk)
-}
-
 // ---
 
 #[cfg(test)]
@@ -3544,92 +3498,6 @@ mod tests {
         }
 
         Ok((builder.build()?, row_ids))
-    }
-
-    #[test]
-    fn filter_recursive_clears_of_a_sliced_chunk() -> anyhow::Result<()> {
-        let (chunk, row_ids) = multi_row_clear_chunk(&EntityPath::root())?;
-
-        let recursive_row_ids = |chunk: &Chunk| {
-            chunk_filter_recursive_only(chunk).map(|chunk| chunk.row_ids().collect_vec())
-        };
-
-        assert_eq!(recursive_row_ids(&chunk), Some(vec![row_ids[1]]));
-        assert_eq!(
-            recursive_row_ids(&chunk.row_sliced_shallow(Span { start: 1, len: 2 })),
-            Some(vec![row_ids[1]])
-        );
-        assert_eq!(
-            recursive_row_ids(&chunk.row_sliced_shallow(Span { start: 2, len: 1 })),
-            None
-        );
-
-        Ok(())
-    }
-
-    /// Only a row's first value decides, and null rows, empty lists and null values are not recursive.
-    #[test]
-    fn filter_recursive_clears_of_irregular_rows() -> anyhow::Result<()> {
-        let descriptor = archetypes::Clear::descriptor_is_recursive();
-        let rows: [Option<Vec<Option<bool>>>; 7] = [
-            Some(vec![Some(false), Some(true)]),
-            Some(vec![Some(true)]),
-            None,
-            Some(vec![]),
-            Some(vec![None]),
-            Some(vec![Some(true), Some(false)]),
-            Some(vec![None, Some(true)]),
-        ];
-
-        let row_ids = rows.each_ref().map(|_| RowId::new());
-        let mut builder = Chunk::builder(EntityPath::root());
-        for (row_id, row) in std::iter::zip(row_ids, rows) {
-            let values = row.map(|values| Arc::new(ArrowBooleanArray::from(values)) as _);
-            builder =
-                builder.with_sparse_row(row_id, TimePoint::STATIC, [(descriptor.clone(), values)]);
-        }
-        let chunk = builder.build()?;
-
-        let list_array = chunk
-            .components()
-            .get_array(descriptor.component)
-            .expect("the chunk has a Clear:is_recursive column");
-        assert!(list_array.is_null(2), "row 2 should be a null row");
-        assert!(
-            list_array.is_valid(3) && list_array.value_length(3) == 0,
-            "row 3 should be an empty list, not a null row"
-        );
-        assert!(
-            list_array.value_length(4) == 1 && list_array.value(4).is_null(0),
-            "row 4 should hold a single null value"
-        );
-
-        let recursive_row_ids = |chunk: &Chunk| {
-            chunk_filter_recursive_only(chunk).map(|chunk| chunk.row_ids().collect_vec())
-        };
-
-        assert_eq!(
-            recursive_row_ids(&chunk),
-            Some(vec![row_ids[1], row_ids[5]])
-        );
-        assert_eq!(
-            recursive_row_ids(&chunk.row_sliced_shallow(Span { start: 0, len: 1 })),
-            None
-        );
-        assert_eq!(
-            recursive_row_ids(&chunk.row_sliced_shallow(Span { start: 1, len: 2 })),
-            Some(vec![row_ids[1]])
-        );
-        assert_eq!(
-            recursive_row_ids(&chunk.row_sliced_shallow(Span { start: 2, len: 3 })),
-            None
-        );
-        assert_eq!(
-            recursive_row_ids(&chunk.row_sliced_shallow(Span { start: 3, len: 4 })),
-            Some(vec![row_ids[5]])
-        );
-
-        Ok(())
     }
 
     #[test]
