@@ -487,27 +487,30 @@ impl Literal {
 
         match ty {
             Type::BuiltIn(p) => match p {
-                Bool => match s {
-                    "true" => Ok(Self::Bool(true)),
-                    "false" => Ok(Self::Bool(false)),
+                // Matches `rosidl`, which accepts `true`/`1` and `false`/`0`, case-insensitively.
+                Bool => match s.to_ascii_lowercase().as_str() {
+                    "true" | "1" => Ok(Self::Bool(true)),
+                    "false" | "0" => Ok(Self::Bool(false)),
                     _ => Err(ParseError::Value(format!(
                         "failed to parse bool literal: `{s}`"
                     ))),
                 },
                 // Char is a signed 8-bit integer representing an ASCII character.
-                Char | Int8 | Int16 | Int32 | Int64 => {
-                    s.parse::<i64>().map(Self::Int).map_err(|err| {
-                        ParseError::Value(format!("failed to parse integer literal `{s}`: {err}"))
-                    })
-                }
+                Char | Int8 | Int16 | Int32 | Int64 => parse_integer_literal(s)
+                    .and_then(|value| i64::try_from(value).ok())
+                    .map(Self::Int)
+                    .ok_or_else(|| {
+                        ParseError::Value(format!("failed to parse integer literal: `{s}`"))
+                    }),
                 // Byte is an unsigned 8-bit integer.
-                Byte | UInt8 | UInt16 | UInt32 | UInt64 => {
-                    s.parse::<u64>().map(Self::UInt).map_err(|err| {
+                Byte | UInt8 | UInt16 | UInt32 | UInt64 => parse_integer_literal(s)
+                    .and_then(|value| u64::try_from(value).ok())
+                    .map(Self::UInt)
+                    .ok_or_else(|| {
                         ParseError::Value(format!(
-                            "failed to parse unsigned integer literal `{s}`: {err}"
+                            "failed to parse unsigned integer literal: `{s}`"
                         ))
-                    })
-                }
+                    }),
                 Float32 | Float64 => s.parse::<f64>().map(Self::Float).map_err(|err| {
                     ParseError::Value(format!("failed to parse float literal `{s}`: {err}"))
                 }),
@@ -551,6 +554,36 @@ impl Literal {
             )),
         }
     }
+}
+
+/// Parse an integer literal the way `rosidl` does: decimal, or with a `0x`, `0o` or `0b` prefix.
+fn parse_integer_literal(s: &str) -> Option<i128> {
+    let (is_negative, unsigned) = match s.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, s.strip_prefix('+').unwrap_or(s)),
+    };
+
+    let strip_radix_prefix = |lower: &str, upper: &str| {
+        unsigned
+            .strip_prefix(lower)
+            .or_else(|| unsigned.strip_prefix(upper))
+    };
+    let (radix, digits) = if let Some(digits) = strip_radix_prefix("0x", "0X") {
+        (16, digits)
+    } else if let Some(digits) = strip_radix_prefix("0o", "0O") {
+        (8, digits)
+    } else if let Some(digits) = strip_radix_prefix("0b", "0B") {
+        (2, digits)
+    } else {
+        (10, unsigned)
+    };
+
+    if digits.starts_with(['+', '-']) {
+        return None;
+    }
+
+    let magnitude = i128::try_from(u128::from_str_radix(digits, radix).ok()?).ok()?;
+    Some(if is_negative { -magnitude } else { magnitude })
 }
 
 /// Parse the bounds of the next whitespace-delimited token in a string.
@@ -670,6 +703,65 @@ mod tests {
                 value: Literal::Float(3.1)
             }
         );
+    }
+
+    #[test]
+    fn integer_constants_with_radix_prefix() {
+        let ty = Type::BuiltIn(BuiltInType::UInt8);
+        assert_eq!(
+            Constant::parse(ty.clone(), "FLAG", "=0x1F").unwrap().value,
+            Literal::UInt(0x1F)
+        );
+        assert_eq!(
+            Constant::parse(ty.clone(), "FLAG", "=0o17").unwrap().value,
+            Literal::UInt(0o17)
+        );
+        assert_eq!(
+            Constant::parse(ty, "FLAG", "=0b101").unwrap().value,
+            Literal::UInt(0b101)
+        );
+        assert_eq!(
+            Constant::parse(
+                Type::BuiltIn(BuiltInType::UInt64),
+                "MAX",
+                "=0xFFFFFFFFFFFFFFFF"
+            )
+            .unwrap()
+            .value,
+            Literal::UInt(u64::MAX)
+        );
+        assert_eq!(
+            Constant::parse(Type::BuiltIn(BuiltInType::Int32), "OFFSET", "=-0x10")
+                .unwrap()
+                .value,
+            Literal::Int(-16)
+        );
+
+        assert!(Constant::parse(Type::BuiltIn(BuiltInType::UInt8), "FLAG", "=0x").is_err());
+        assert!(Constant::parse(Type::BuiltIn(BuiltInType::UInt8), "FLAG", "=-0x1").is_err());
+        assert!(Constant::parse(Type::BuiltIn(BuiltInType::Int32), "FLAG", "=0x-1").is_err());
+        assert!(Constant::parse(Type::BuiltIn(BuiltInType::Int32), "FLAG", "=0xZZ").is_err());
+    }
+
+    #[test]
+    fn bool_literals_match_rosidl() {
+        let ty = Type::BuiltIn(BuiltInType::Bool);
+        for (input, expected) in [
+            ("=true", true),
+            ("=True", true),
+            ("=1", true),
+            ("=false", false),
+            ("=FALSE", false),
+            ("=0", false),
+        ] {
+            assert_eq!(
+                Constant::parse(ty.clone(), "ENABLED", input).unwrap().value,
+                Literal::Bool(expected),
+                "{input}"
+            );
+        }
+
+        assert!(Constant::parse(ty, "ENABLED", "=2").is_err());
     }
 
     #[test]
