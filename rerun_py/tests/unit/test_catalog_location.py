@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from unittest.mock import MagicMock
 
 import pytest
@@ -81,6 +82,10 @@ StorageLocations
   west (default)           us-west-1  uploads          read-write\
 """)
     # NOLINT_END
+    assert repr(replace(locations, table_default_alias="west")) == repr(locations)
+    split = repr(replace(locations, table_default_alias="east"))
+    assert "west (file default)" in split
+    assert "east (table default)" in split
     assert locations.locations[0].alias == "west"
     assert repr(StorageLocations(locations=[], default_alias="west")) == snapshot("StorageLocations(empty)")
 
