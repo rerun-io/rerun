@@ -123,9 +123,12 @@ impl WriteError {
     }
 }
 
+/// The directory of a storage location that holds uploaded files, next to `__tables__`.
+const FILES_DIR: &str = "__files__";
+
 /// Generate a fresh object key relative to catalog storage.
 ///
-/// Keys follow `{storage_prefix}/{write_id}.{extension}`.
+/// Keys follow `__files__/{storage_prefix}/{write_id}.{extension}`.
 /// Fails only if the prefix leaves too little room for the write ID within [`ObjectKey::MAX_LEN`].
 ///
 /// Each call generates a new write ID, so replacing a catalog layer need not overwrite
@@ -136,8 +139,8 @@ fn new_write_key(
 ) -> Result<ObjectKey, WriteError> {
     let write_id = re_tuid::Tuid::new();
     let key = match storage_prefix {
-        None => format!("{write_id}.{extension}"),
-        Some(prefix) => format!("{prefix}/{write_id}.{extension}"),
+        None => format!("{FILES_DIR}/{write_id}.{extension}"),
+        Some(prefix) => format!("{FILES_DIR}/{prefix}/{write_id}.{extension}"),
     };
     ObjectKey::try_new(key).map_err(WriteError::Key)
 }
@@ -145,7 +148,7 @@ fn new_write_key(
 impl CatalogClient {
     /// Upload a local RRD file and submit its recordings for registration.
     ///
-    /// Generates a fresh `{storage_prefix}/{write_id}.rrd` key in catalog storage.
+    /// Generates a fresh `__files__/{storage_prefix}/{write_id}.rrd` key in catalog storage.
     /// Keep the file unchanged until the upload finishes.
     /// See [`Self::write_segment`] for `store_kind` and `segment_id`.
     #[cfg(not(target_arch = "wasm32"))]
@@ -180,7 +183,7 @@ impl CatalogClient {
 
     /// Upload an RRD and submit its recordings for registration.
     ///
-    /// Generates a fresh `{storage_prefix}/{write_id}.rrd` key in catalog storage.
+    /// Generates a fresh `__files__/{storage_prefix}/{write_id}.rrd` key in catalog storage.
     /// Dropping the future stops local work but does not cancel submitted registration.
     /// Wait on the returned handle to confirm registration.
     ///
@@ -221,7 +224,7 @@ impl CatalogClient {
 
     /// Upload a local RBL file to the dataset's blueprint dataset.
     ///
-    /// Generates a fresh `{storage_prefix}/{write_id}.rbl` key in catalog storage.
+    /// Generates a fresh `__files__/{storage_prefix}/{write_id}.rbl` key in catalog storage.
     /// This does not change the dataset's default blueprints.
     /// Keep the file unchanged until the upload finishes.
     /// See [`Self::write_segment`] for `segment_id`.
@@ -255,7 +258,7 @@ impl CatalogClient {
 
     /// Upload an RBL to the dataset's blueprint dataset and submit registration.
     ///
-    /// Generates a fresh `{storage_prefix}/{write_id}.rbl` key in catalog storage.
+    /// Generates a fresh `__files__/{storage_prefix}/{write_id}.rbl` key in catalog storage.
     /// This does not change the dataset's default blueprints.
     /// Wait on the returned handle to confirm registration.
     /// See [`Self::write_segment`] for `segment_id`.
@@ -303,7 +306,7 @@ impl CatalogClient {
 
     /// Upload a local RRD file to the dataset's asset dataset.
     ///
-    /// Generates a fresh `{storage_prefix}/{write_id}.rrd` key in catalog storage.
+    /// Generates a fresh `__files__/{storage_prefix}/{write_id}.rrd` key in catalog storage.
     /// This preserves existing asset coverage; new assets apply to every segment.
     /// Keep the file unchanged until the upload finishes.
     /// See [`Self::write_segment`] for `segment_id`.
@@ -337,7 +340,7 @@ impl CatalogClient {
 
     /// Upload an RRD to the dataset's asset dataset and submit registration.
     ///
-    /// Generates a fresh `{storage_prefix}/{write_id}.rrd` key in catalog storage.
+    /// Generates a fresh `__files__/{storage_prefix}/{write_id}.rrd` key in catalog storage.
     /// This preserves existing asset coverage; new assets apply to every segment.
     /// Wait on the returned handle to confirm registration.
     /// See [`Self::write_segment`] for `segment_id`.
