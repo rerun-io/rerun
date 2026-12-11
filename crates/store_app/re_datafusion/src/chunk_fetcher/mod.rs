@@ -344,6 +344,20 @@ pub async fn fetch_batch_group_via_grpc<T: DataframeClientAPI>(
     Ok(all_chunks)
 }
 
+/// The first span that starts before the previous one ends, with where that one ends.
+///
+/// Every chunk is a self-contained message, so a manifest whose spans overlap is corrupt.
+/// Spans with the same start count as one, since only the first of them is fetched.
+fn first_overlap(chunks: &[(usize, Span<u64>)]) -> Option<(Span<u64>, u64)> {
+    let mut spans: Vec<Span<u64>> = chunks.iter().map(|&(_, span)| span).collect();
+    spans.sort_by_key(|span| span.start);
+    spans.dedup_by_key(|span| span.start);
+    spans
+        .windows(2)
+        .find(|pair| pair[1].start < pair[0].end())
+        .map(|pair| (pair[1], pair[0].end()))
+}
+
 /// Merge byte ranges of a single URL into fewer, larger HTTP Range requests.
 fn merge_ranges_for_url(
     http_client: &reqwest::Client,
@@ -354,15 +368,15 @@ fn merge_ranges_for_url(
     expected_etag: Option<&ETag>,
     registration_time: Option<jiff::Timestamp>,
 ) -> Result<Vec<MergedRangeRequest>, DirectFetchError> {
-    let ranges = merge_ranges(chunks, max_gap_size).map_err(|err| {
+    if let Some((span, previous_end)) = first_overlap(&chunks) {
         let segment = segment_id.map_or("unknown", |id| id.as_str());
-        DirectFetchError::permanent(format!(
-            "manifest chunks overlap: {err} (segment {segment})"
+        return Err(DirectFetchError::permanent(format!(
+            "manifest chunks overlap: a chunk at {span:?} starts before the previous one ends at byte {previous_end} (segment {segment})"
         ))
-        .with_url(url)
-    })?;
+        .with_url(url));
+    }
 
-    ranges
+    merge_ranges(chunks, max_gap_size)
         .into_iter()
         .map(|range| {
             Ok(MergedRangeRequest {
@@ -464,7 +478,7 @@ async fn fetch_batch_via_direct_urls(
     }
 
     // Step 2: Merge adjacent ranges per URL.
-    let max_gap_size = calculate_optimal_gap_size(&all_ranges);
+    let max_gap_size = calculate_optimal_gap_size(&all_ranges, None);
     let mut merged_requests: Vec<MergedRangeRequest> = url_groups
         .into_iter()
         .map(|(url, group)| {
@@ -972,7 +986,13 @@ mod tests {
 
     #[test]
     fn merging_rejects_overlapping_chunks() {
-        for spans in [&[(0, 10), (5, 10)][..], &[(0, 10), (2, 3)][..]] {
+        let mib = 1024 * 1024;
+        for spans in [
+            &[(0, 10), (5, 10)][..],
+            &[(0, 10), (2, 3)][..],
+            // Larger together than one merged range, so the planner alone would split them.
+            &[(0, 10 * mib), (2 * mib, 15 * mib)][..],
+        ] {
             for max_gap_size in [0, u64::MAX] {
                 let err = merge(spans, max_gap_size).err().unwrap();
                 assert!(!err.is_retryable(), "{err:?}");

@@ -17,8 +17,8 @@ pub use self::http::{
     build_range_request, fetch_range_bytes, retry_direct_fetch,
 };
 pub use self::plan::{
-    ChunkInMergedRange, MergedRange, OverlappingSpans, calculate_adaptive_concurrency,
-    calculate_optimal_gap_size, merge_ranges,
+    ChunkInMergedRange, MergedRange, calculate_adaptive_concurrency, calculate_optimal_gap_size,
+    merge_ranges,
 };
 pub use self::scatter::{
     Gap, InvalidLayout, RangeLayout, ScatterSink, ScatterTarget, TooManyBytes, UnexpectedEof,
