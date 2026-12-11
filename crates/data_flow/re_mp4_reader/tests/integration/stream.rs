@@ -491,69 +491,68 @@ fn gop_size_forces_keyframe_spacing() {
     }
 }
 
-/// The any→any generalization across a handful of `(source, output)` pairs:
-/// each must produce a normal `VideoStream` (one codec chunk + per-GOP samples)
-/// with strictly increasing PTS (i.e. B-frame-free). Exercises more of the
-/// encoder table than the single AV1→H.264 case.
+/// Verifies that transcoding `fixture` to `target` produces a normal `VideoStream`
+/// (one codec chunk + per-GOP samples) with strictly increasing PTS (i.e. B-frame-free).
 ///
-/// Each pair skips independently when its output encoder is unavailable.
+/// Skips when the requested output encoder is unavailable.
+fn assert_transcodes_codec_pair(fixture: &str, target: VideoCodec, label: &str) {
+    let path = fixture_path(fixture);
+    let Some(chunks) = transcode_or_skip(
+        &path,
+        Mp4TranscodeOptions {
+            output_codec: Some(target),
+            ..Default::default()
+        },
+        None,
+        label,
+    ) else {
+        eprintln!("skipping {label}: output encoder unavailable");
+        return;
+    };
+
+    assert_eq!(
+        chunks.iter().filter(|c| c.is_static()).count(),
+        1,
+        "{label}: expected one static codec chunk"
+    );
+
+    let times = sample_times(&chunks);
+    assert!(!times.is_empty(), "{label}: expected sample chunks");
+    assert!(
+        times.array_windows().all(|[a, b]| a < b),
+        "{label}: transcoded PTS must be strictly increasing: {times:?}"
+    );
+    assert!(
+        !keyframe_marker_times(&chunks, label).is_empty(),
+        "{label}: expected a sparse keyframe marker"
+    );
+}
+
 #[test]
-fn transcodes_across_codec_pairs() {
-    let pairs = [
-        (
-            "Big_Buck_Bunny_1080_1s_h264_nobframes.mp4",
-            VideoCodec::AV1,
-            "h264_to_av1",
-        ),
-        (
-            "Big_Buck_Bunny_1080_1s_h264_nobframes.mp4",
-            VideoCodec::VP9,
-            "h264_to_vp9",
-        ),
-        (
-            "Big_Buck_Bunny_1080_1s_h265_nobframes.mp4",
-            VideoCodec::H264,
-            "h265_to_h264",
-        ),
-    ];
+fn transcodes_h264_to_av1() {
+    assert_transcodes_codec_pair(
+        "Big_Buck_Bunny_1080_1s_h264_nobframes.mp4",
+        VideoCodec::AV1,
+        "h264_to_av1",
+    );
+}
 
-    let mut ran = 0;
-    for (fixture, target, label) in pairs {
-        let path = fixture_path(fixture);
-        let Some(chunks) = transcode_or_skip(
-            &path,
-            Mp4TranscodeOptions {
-                output_codec: Some(target),
-                ..Default::default()
-            },
-            None,
-            label,
-        ) else {
-            continue;
-        };
+#[test]
+fn transcodes_h264_to_vp9() {
+    assert_transcodes_codec_pair(
+        "Big_Buck_Bunny_1080_1s_h264_nobframes.mp4",
+        VideoCodec::VP9,
+        "h264_to_vp9",
+    );
+}
 
-        assert_eq!(
-            chunks.iter().filter(|c| c.is_static()).count(),
-            1,
-            "{label}: expected one static codec chunk"
-        );
-
-        let times = sample_times(&chunks);
-        assert!(!times.is_empty(), "{label}: expected sample chunks");
-        assert!(
-            times.array_windows().all(|[a, b]| a < b),
-            "{label}: transcoded PTS must be strictly increasing: {times:?}"
-        );
-        assert!(
-            !keyframe_marker_times(&chunks, label).is_empty(),
-            "{label}: expected a sparse keyframe marker"
-        );
-        ran += 1;
-    }
-
-    if ran == 0 {
-        eprintln!("skipping transcodes_across_codec_pairs: no output encoders available");
-    }
+#[test]
+fn transcodes_h265_to_h264() {
+    assert_transcodes_codec_pair(
+        "Big_Buck_Bunny_1080_1s_h265_nobframes.mp4",
+        VideoCodec::H264,
+        "h265_to_h264",
+    );
 }
 
 /// A window whose start lands on a keyframe is sliced by the reader itself —

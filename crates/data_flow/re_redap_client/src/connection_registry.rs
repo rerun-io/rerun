@@ -960,18 +960,23 @@ mod tests {
         )
         .expect("token should be well-formed");
 
-        for credentials in [None, Some(Credentials::Token(token))] {
-            let registry = ConnectionRegistry::new_without_stored_credentials();
-            if let Some(credentials) = &credentials {
-                registry.set_credentials(&origin, credentials.clone());
-            }
+        let check = |credentials: Option<Credentials>| {
+            let origin = origin.clone();
+            async move {
+                let registry = ConnectionRegistry::new_without_stored_credentials();
+                if let Some(credentials) = &credentials {
+                    registry.set_credentials(&origin, credentials.clone());
+                }
 
-            let err = registry
-                .connection(origin.clone())
-                .await
-                .expect_err("connection should fail");
-            assert_eq!(err.kind, ApiErrorKind::Connection, "{credentials:?}: {err}");
-        }
+                let err = registry
+                    .connection(origin)
+                    .await
+                    .expect_err("connection should fail");
+                assert_eq!(err.kind, ApiErrorKind::Connection, "{credentials:?}: {err}");
+            }
+        };
+
+        tokio::join!(check(None), check(Some(Credentials::Token(token))));
     }
 
     /// Only a failure that looks like a wrong host, against a `rerun.io` host without the `api.`
