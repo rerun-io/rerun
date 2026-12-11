@@ -8,6 +8,7 @@
 - [Write uploaded files under `__files__`](https://rerun.io/docs/manage/storage-locations#choose-where-to-write) in storage locations [740167a](https://github.com/rerun-io/rerun/commit/740167aa5b815d21ec0ed179802db112aec2ab3e)
 
 #### 🪳 Bug fixes
+- Fix tiny window button icons on Windows and Linux [f139d5d](https://github.com/rerun-io/rerun/commit/f139d5d466a3f987248c1c2e0788f2780b472d0d)
 - Move the settings screen scrollbar to the window edge [9329cb7](https://github.com/rerun-io/rerun/commit/9329cb7188dd824ed5005a30c96604ff121093b9)
 
 ## [0.46.0](https://github.com/rerun-io/rerun/compare/0.45.0...0.46.0) - 2026-12-09
