@@ -26,16 +26,21 @@ A Rerun DB deployment might return:
 <!-- NOLINT_START -->
 ```text
 StorageLocations
-  Alias                 Name              Region     Bucket                  Prefix      Access
-  --------------------  ----------------  ---------  ----------------------  ----------  ----------
-  archive               Robot archive     us-east-1  robot-fleet-archive     recordings  read-write
-  recordings (default)  Robot recordings  us-west-1  robot-fleet-recordings  uploads     read-write
+  Alias                 Name              Region     Bucket                  Prefix        Access
+  --------------------  ----------------  ---------  ----------------------  ------------  ----------
+  archive               Robot archive     us-east-1  robot-fleet-archive     old_episodes  read-only
+  curation              Curated episodes  us-west-1  robot-fleet-recordings  curated       read-write
+  recordings (default)  Robot recordings  us-west-1  robot-fleet-recordings  uploads       read-write
 ```
 <!-- NOLINT_END -->
 
-The **alias** identifies a location in this deployment.
-Writes use the default location unless an alias is specified.
-A read-only location can be used to read existing data, but cannot receive uploads.
+- **Alias** is the short-hand identifier of a storage location that you can pass to SDK functions.
+  Aliases are unique within a Rerun DB deployment.
+- **Name** is the optional human-readable display name for a storage location.
+
+In this example, the `recordings` alias points to the `uploads` prefix in the `robot-fleet-recordings` bucket.
+The `(default)` marker shows which location is used when you write without specifying an alias.
+The `archive` location in this example is read-only: you can read existing data there, but you can't upload new data to it.
 
 In Python, `client.get_storage_locations().locations` lists the locations, and `.default_alias` identifies the default.
 
@@ -45,7 +50,7 @@ Pass a writable alias to `storage_location` when [writing data](write-data.md).
 Omit it to use the default location.
 
 ```python
-result = dataset.write_segments("episode.rrd", storage_location="archive").wait()
+result = dataset.write_segments("episode.rrd", storage_location="curation").wait()
 print(result.storage_location)
 ```
 

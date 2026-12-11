@@ -33,8 +33,11 @@ Writing assets and blueprints follows the same steps.
 Each write uploads a new copy to storage.
 Files already in storage can be [registered](#register-files-already-in-storage) without another upload.
 
-Data in [other formats](../convert/open-any-file.md) is written as the converted recording or [chunk stream](../convert/chunk-processing-api.md).
-Tabular data goes into a [catalog table](catalog-tables.md) instead.
+> [!NOTE]
+> If your data is in a format other than RRD, you can use Rerun's [file importers](../convert/open-any-file.md) to create an RRD file, or use a [reader from the Chunk Processing API](../convert/chunk-processing-api.md#readers) to produce a chunk stream.
+> `write_segments()` accepts either the RRD file or the chunk stream.
+>
+> If you have tabular data, you can write it to a [catalog table](catalog-tables.md) instead.
 
 ## Register files already in storage
 
