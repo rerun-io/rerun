@@ -180,6 +180,9 @@ namespace rerun {
 
         /// Swaps the underlying sink for a gRPC server sink pre-configured to listen on `rerun+http://{bind_ip}:{port}/proxy`.
         ///
+        /// The default `bind_ip`, `127.0.0.1`, only accepts connections from this machine.
+        /// Use `0.0.0.0` to also accept connections from other machines.
+        ///
         /// The gRPC server will buffer all log data in memory so that late connecting viewers will get all the data.
         /// You can control the amount of data buffered by the gRPC server with the `server_memory_limit` argument.
         /// Once reached, the earliest logged data will be dropped. Static data is never dropped.
@@ -189,7 +192,7 @@ namespace rerun {
         ///
         /// This function returns immediately.
         Result<std::string> serve_grpc(
-            std::string_view bind_ip = "0.0.0.0", uint16_t port = 9876,
+            std::string_view bind_ip = "127.0.0.1", uint16_t port = 9876,
             std::string_view server_memory_limit = "1GiB",
             PlaybackBehavior playback_behavior = PlaybackBehavior::OldestFirst,
             std::vector<std::string> cors_allow_origins = {}

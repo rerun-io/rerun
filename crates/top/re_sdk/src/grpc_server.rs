@@ -51,7 +51,7 @@ pub struct GrpcServerSink {
 impl GrpcServerSink {
     /// Hosts a gRPC server on `bind_ip:grpc_port`.
     ///
-    /// A `bind_ip` of `"0.0.0.0"` is a good default.
+    /// Use `127.0.0.1` to accept connections only from this machine, or `0.0.0.0` to also accept them from other machines.
     ///
     /// A `grpc_port` of zero uses any free port.
     /// In that case, and with [`IfPortInUse::UseFreePort`],

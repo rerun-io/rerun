@@ -9,7 +9,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             rerun::sink::GrpcSink::default(),
             // To host a gRPC server instead, replace the sink above with:
             // rerun::grpc_server::GrpcServerSink::new(
-            //     "0.0.0.0",
+            //     "127.0.0.1",
             //     rerun::DEFAULT_SERVER_PORT,
             //     rerun::IfPortInUse::Fail,
             //     rerun::ServerOptions::default(),

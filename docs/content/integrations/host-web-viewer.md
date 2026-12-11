@@ -35,6 +35,7 @@ Experiment trackers such as MLflow or Weights & Biases need nothing special: sto
 
 If you have many recordings, or want users to browse and query them, put them on a Rerun DB server and link to each recording (segment) there.
 The open-source [`rerun server`](../manage/rerun-db-local.md) serves a directory of `.rrd` files; [Rerun DB](../rerun-db/overview.md) is the managed version.
+Start `rerun server` with `--host 0.0.0.0`, so that users on other machines can connect to it.
 
 [Generate segment URLs in dataframes](../process/segment_url.md) shows how to create a link per segment.
 Put the segment URL, URL-encoded, in the `url` parameter of the web Viewer page.
@@ -47,7 +48,7 @@ If you serve the Viewer from your own domain, allow it with `rerun server --cors
 - Use the hosted Viewer at `https://rerun.io/viewer`.
 - Embed it in your own page with an `<iframe>` or the JavaScript package.
   See [Embed Rerun in Web pages](embed-web.md).
-- Serve it yourself with `rerun --serve-web`, which hosts the web Viewer on port `9090` (`--web-viewer-port`).
+- Serve it yourself with `rerun --serve-web --bind 0.0.0.0`, which hosts the web Viewer on port `9090` (`--web-viewer-port`), and accepts connections from other machines.
 
 Use a Viewer version that can read your files.
 See [RRD file backwards compatibility](../log/tutorial.md#rrd-file-backwards-compatibility).

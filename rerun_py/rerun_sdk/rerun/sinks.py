@@ -328,6 +328,7 @@ def disconnect(recording: RecordingStream | None = None) -> None:
 
 def serve_grpc(
     *,
+    bind_ip: str = "127.0.0.1",
     grpc_port: int | None = None,
     default_blueprint: BlueprintLike | None = None,
     recording: RecordingStream | None = None,
@@ -356,6 +357,10 @@ def serve_grpc(
 
     Parameters
     ----------
+    bind_ip:
+        The IP address to listen on.
+        The default, `"127.0.0.1"`, only accepts connections from this machine.
+        Use `"0.0.0.0"` to also accept connections from other machines, or through published container ports.
     grpc_port:
         The port to serve the gRPC server on.
         Defaults to 9876, or to a free port if 9876 is already in use.
@@ -411,6 +416,7 @@ def serve_grpc(
         ).storage
 
     return bindings.serve_grpc(
+        bind_ip,
         grpc_port,
         server_memory_limit=server_memory_limit,
         default_blueprint=blueprint_storage,

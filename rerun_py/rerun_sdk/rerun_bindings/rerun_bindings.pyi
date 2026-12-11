@@ -680,8 +680,7 @@ class GrpcServerSink:
 
     def __init__(
         self,
-        # Binding all interfaces is the intended default; see `rerun.server.Server`.
-        bind_ip: str = "0.0.0.0",  # noqa: S104
+        bind_ip: str = "127.0.0.1",
         port: int = 9876,
         *,
         server_memory_limit: str = "1GiB",
@@ -783,6 +782,7 @@ def set_callback_sink_blueprint(
     """Set callback sink for blueprint."""
 
 def serve_grpc(
+    bind_ip: str,
     grpc_port: int | None,
     server_memory_limit: str,
     newest_first: bool = False,
@@ -797,6 +797,7 @@ def serve_grpc(
     """
 
 def serve_web_viewer(
+    bind_ip: str,
     web_port: int | None = None,
     open_browser: bool = True,
     connect_to: str | None = None,

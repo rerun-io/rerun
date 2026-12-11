@@ -452,7 +452,7 @@ impl WebViewerServer {
     /// ``` no_run
     /// # use re_web_viewer_server::{WebViewerServer, WebViewerServerPort, WebViewerServerError};
     /// # async fn example() -> Result<(), WebViewerServerError> {
-    /// let server = WebViewerServer::new("0.0.0.0", WebViewerServerPort::AUTO)?;
+    /// let server = WebViewerServer::new("127.0.0.1", WebViewerServerPort::AUTO)?;
     /// let server_url = server.server_url();
     /// # Ok(()) }
     /// ```

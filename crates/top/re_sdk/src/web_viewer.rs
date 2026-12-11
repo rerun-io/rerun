@@ -34,7 +34,7 @@ struct WebViewerSink {
 }
 
 impl WebViewerSink {
-    /// A `bind_ip` of `"0.0.0.0"` is a good default.
+    /// Use `127.0.0.1` to accept connections only from this machine, or `0.0.0.0` to also accept them from other machines.
     pub fn new(
         open_browser: bool,
         bind_ip: &str,
@@ -100,7 +100,7 @@ impl Drop for WebViewerSink {
 pub struct WebViewerConfig {
     /// Ip to which the http server is bound.
     ///
-    /// Defaults to 0.0.0.0
+    /// Defaults to `127.0.0.1`, which only accepts connections from this machine.
     pub bind_ip: String,
 
     /// The port to which the webviewer should bind.
@@ -145,7 +145,7 @@ pub struct WebViewerConfig {
 impl Default for WebViewerConfig {
     fn default() -> Self {
         Self {
-            bind_ip: "0.0.0.0".to_owned(),
+            bind_ip: "127.0.0.1".to_owned(),
             web_port: WebViewerServerPort::AUTO,
             if_port_in_use: IfPortInUse::Fail,
             connect_to: Vec::new(),

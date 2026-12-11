@@ -228,8 +228,9 @@ struct Args {
 
     /// What bind address IP to use.
     ///
-    /// `::` will listen on all interfaces, IPv6 and IPv4.
-    #[clap(long, default_value = "0.0.0.0")]
+    /// The default is `127.0.0.1` and only accepts connections from this machine.
+    /// `0.0.0.0` will listen on all IPv4 interfaces, and `::` on all interfaces, IPv6 and IPv4.
+    #[clap(long, default_value = "127.0.0.1")]
     bind: IpAddr,
 
     #[clap(

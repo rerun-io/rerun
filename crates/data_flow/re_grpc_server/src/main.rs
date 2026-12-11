@@ -10,10 +10,7 @@ async fn main() -> anyhow::Result<()> {
 
     serve(
         ServerListener::bind(
-            SocketAddr::V4(SocketAddrV4::new(
-                Ipv4Addr::UNSPECIFIED,
-                DEFAULT_SERVER_PORT,
-            )),
+            SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::LOCALHOST, DEFAULT_SERVER_PORT)),
             IfPortInUse::Fail,
         )?,
         ServerOptions {

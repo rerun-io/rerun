@@ -57,9 +57,9 @@ The Rerun command-line interface:
 * `--bind <BIND>`
 > What bind address IP to use.
 >
-> `::` will listen on all interfaces, IPv6 and IPv4.
+> The default is `127.0.0.1` and only accepts connections from this machine. `0.0.0.0` will listen on all IPv4 interfaces, and `::` on all interfaces, IPv6 and IPv4.
 >
-> [Default: `0.0.0.0`]
+> [Default: `127.0.0.1`]
 
 * `--memory-limit <MEMORY_LIMIT>`
 > An upper limit on how much memory the Rerun Viewer should use.
@@ -1107,7 +1107,9 @@ Rerun DB Local.
 * `--host <HOST>`
 > IP address to listen on.
 >
-> [Default: `0.0.0.0`]
+> The default is `127.0.0.1` and so only accepts connections from this machine. Use `0.0.0.0` to also accept connections from other machines.
+>
+> [Default: `127.0.0.1`]
 
 * `-p, --port <PORT>`
 > Port to bind to.

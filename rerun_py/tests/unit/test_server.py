@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import ipaddress
 import socket
 import sys
 from pathlib import Path
+from urllib.parse import urlparse
 
 import pyarrow as pa
 import pytest
@@ -22,6 +24,18 @@ def _find_free_port() -> int:
         return port
 
 
+def _non_loopback_ip() -> str | None:
+    """Return an IP that other machines could use to reach this one, or `None` if there is none."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        try:
+            # Connecting a UDP socket sends nothing, but picks the interface that routes to TEST-NET-1.
+            s.connect(("192.0.2.1", 9))
+        except OSError:
+            return None
+        ip: str = s.getsockname()[0]
+    return None if ipaddress.ip_address(ip).is_loopback else ip
+
+
 def test_server_starts_and_stops() -> None:
     """Test that a server can be started and stopped."""
     server = Server(temporary=True, host="127.0.0.1")
@@ -32,6 +46,19 @@ def test_server_starts_and_stops() -> None:
 
     server.shutdown()
     assert not server.is_running()
+
+
+def test_server_only_accepts_connections_from_this_machine_by_default() -> None:
+    ip = _non_loopback_ip()
+    if ip is None:
+        pytest.skip("This machine has no non-loopback IP")
+
+    with Server(temporary=True) as server:
+        port = urlparse(server.url()).port
+        assert port is not None
+        socket.create_connection(("127.0.0.1", port), timeout=1).close()
+        with pytest.raises(OSError):
+            socket.create_connection((ip, port), timeout=1).close()
 
 
 @pytest.mark.parametrize("alias", ["default", "archive"])

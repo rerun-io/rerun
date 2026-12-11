@@ -54,7 +54,11 @@ namespace rerun {
     /// Destroying this descriptor has no effect on the server.
     /// Replacing the sinks or destroying the recording shuts the server down.
     struct GrpcServerSink {
-        std::string_view bind_ip = "0.0.0.0";
+        /// The IP address to listen on.
+        ///
+        /// The default, `127.0.0.1`, only accepts connections from this machine.
+        /// Use `0.0.0.0` to also accept connections from other machines.
+        std::string_view bind_ip = "127.0.0.1";
         uint16_t port = 9876;
         std::string_view server_memory_limit = "1GiB";
         PlaybackBehavior playback_behavior = PlaybackBehavior::OldestFirst;

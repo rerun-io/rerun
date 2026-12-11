@@ -20,13 +20,13 @@ See [SDK operating modes](sinks-and-modes.md#operating-modes) for the full list 
 ## Serve from the remote machine
 
 Call `serve_grpc` in your logging code.
-It starts a gRPC server inside your process that listens on `0.0.0.0:9876` and buffers the logged data, so a Viewer can connect at any time and still get the data that was logged before it connected.
+It starts a gRPC server inside your process that listens on `127.0.0.1:9876` and buffers the logged data, so a Viewer can connect at any time and still get the data that was logged before it connected.
 
 ```python
 import rerun as rr
 
 rr.init("rerun_example_remote")
-rr.serve_grpc()  # Listens on 0.0.0.0:9876
+rr.serve_grpc()  # Listens on 127.0.0.1:9876
 
 # … log data as usual …
 ```
@@ -48,7 +48,8 @@ rerun --connect rerun+http://localhost:9876/proxy
 Use `--connect` here, and not a plain `rerun rerun+http://…` argument.
 Without `--connect`, the Viewer tries to start its own server on port `9876`, finds the SSH tunnel listening there, and assumes that another Viewer is already running.
 
-If the remote machine is reachable on your network, you can skip the tunnel and connect directly: `rerun --connect rerun+http://remote-host:9876/proxy`.
+If the remote machine is reachable on your network, you can skip the tunnel.
+Call `rr.serve_grpc(bind_ip="0.0.0.0")`, so that the server also accepts connections from other machines, and connect directly: `rerun --connect rerun+http://remote-host:9876/proxy`.
 
 Instead of `serve_grpc`, you can also run `rerun --serve-grpc` on the remote machine as a standalone server, and let your logging code send to it with `rr.connect_grpc()`.
 The data then stays available after your logging process exits.
@@ -61,7 +62,7 @@ Start the Viewer on your own machine:
 rerun
 ```
 
-It listens on `0.0.0.0:9876` by default.
+It listens on `127.0.0.1:9876` by default.
 Then open a reverse tunnel, so that port `9876` on the remote machine leads to your Viewer:
 
 ```sh
@@ -101,20 +102,22 @@ ssh -L 9090:localhost:9090 -L 9876:localhost:9876 user@remote-host
 
 Then open the printed URL in your browser.
 
-If you open the web Viewer by the remote machine's own address instead (for example `http://remote-host:9090`), two things change:
+If you open the web Viewer by the remote machine's own address instead (for example `http://remote-host:9090`), three things change:
+- Start it with `rerun --serve-web --bind 0.0.0.0`, so that both servers accept connections from other machines.
 - The `url` parameter must point at the remote machine: `http://remote-host:9090?url=rerun%2Bhttp%3A%2F%2Fremote-host%3A9876%2Fproxy`.
 - By default, the gRPC server only accepts browser requests from pages on `localhost`, `127.0.0.1`, and `rerun.io` (and its subdomains).
-  Allow the page's origin with `--cors-allow-origin`, for example `rerun --serve-web --cors-allow-origin "http://remote-host:9090"`.
+  Allow the page's origin with `--cors-allow-origin`, for example `rerun --serve-web --bind 0.0.0.0 --cors-allow-origin "http://remote-host:9090"`.
 
 The web Viewer runs as WebAssembly in your browser, so it has less memory available, and is slower, than the native Viewer.
 
 ## Docker
 
-Inside a container, both `serve_grpc` and the `rerun` CLI listen on all interfaces (`0.0.0.0`) by default, so you only need to publish the ports:
+Published container ports cannot reach a server that listens on `127.0.0.1`, which is the default.
+Inside a container, listen on all interfaces with `rr.serve_grpc(bind_ip="0.0.0.0")` or `rerun --bind 0.0.0.0`, and publish the ports:
 
 ```sh
-docker run -p 9876:9876 my-image            # for serve_grpc or rerun --serve-grpc
-docker run -p 9876:9876 -p 9090:9090 my-image  # for rerun --serve-web
+docker run -p 9876:9876 my-image            # for serve_grpc or rerun --serve-grpc --bind 0.0.0.0
+docker run -p 9876:9876 -p 9090:9090 my-image  # for rerun --serve-web --bind 0.0.0.0
 ```
 
 Then connect from the host as described above, without the SSH tunnel.
@@ -122,9 +125,11 @@ Then connect from the host as described above, without the SSH tunnel.
 To send data from a container to a Viewer that runs on the host, connect to the host's address instead of `127.0.0.1`.
 With Docker Desktop, that is `rr.connect_grpc("rerun+http://host.docker.internal:9876/proxy")`.
 On Linux, add `--add-host=host.docker.internal:host-gateway` to `docker run` for the same name to work.
+The container then connects through a bridge network, and not through `127.0.0.1`, so also start the Viewer with `rerun --bind 0.0.0.0`.
+Alternatively, on Linux, run the container with `--network host`, and keep the default `rr.connect_grpc()`.
 
-The `rerun` CLI uses `--bind` to choose the listening address (default `0.0.0.0`).
-`rr.server.Server`, which runs Rerun DB Local, uses its `host` argument (default `0.0.0.0`).
+The `rerun` CLI uses `--bind` to choose the listening address (default `127.0.0.1`).
+`rr.serve_grpc` and `rr.serve_web_viewer` use their `bind_ip` argument, and `rr.server.Server`, which runs Rerun DB Local, uses its `host` argument (default `127.0.0.1` for all of them).
 
 ## Behind TLS or a reverse proxy
 

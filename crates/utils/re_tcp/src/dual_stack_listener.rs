@@ -28,14 +28,23 @@ impl DualStackListener {
     ///
     /// With [`IfPortInUse::UseFreePort`], a port that is already in use is replaced
     /// by a free port on the same IP, and a warning says which port `server_name` uses.
+    ///
+    /// If the address is a loopback address, this logs how to accept connections from other machines.
     pub fn bind(
         server_name: &str,
         addr: SocketAddr,
         if_port_in_use: IfPortInUse,
     ) -> std::io::Result<Self> {
-        if_port_in_use.bind(server_name, addr, Self::bind_exact, |listener| {
+        let listener = if_port_in_use.bind(server_name, addr, Self::bind_exact, |listener| {
             Ok(listener.local_addr)
-        })
+        })?;
+        if listener.local_addr.ip().is_loopback() {
+            re_log::info!(
+                gui_notification = false,
+                "The {server_name} only accepts connections from this machine. Listen on `0.0.0.0` to also accept connections from other machines, or through published container ports."
+            );
+        }
+        Ok(listener)
     }
 
     fn bind_exact(addr: SocketAddr) -> std::io::Result<Self> {

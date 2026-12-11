@@ -290,9 +290,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Generate a table with diverse datatypes and either send to Viewer or register on server."
     )
-    parser.add_argument(
-        "--host", default="0.0.0.0", help="Server host or IP. Default matches current viewer behavior: 0.0.0.0"
-    )
+    parser.add_argument("--host", default="127.0.0.1", help="Server host or IP.")
     parser.add_argument(
         "--port", type=int, help="Server port. Defaults: 9876 for viewer mode; 51234 for register mode."
     )

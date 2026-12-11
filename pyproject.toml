@@ -417,7 +417,6 @@ allow-star-arg-any = true
   # and each of these would make the example noisier without making it safer:
   "S113", # `requests` without a timeout
   "S108", # fixed `/tmp` paths
-  "S104", # binding all interfaces
 ]
 "scripts/*" = [
   # We don't care about nice APIs in our scripts:
