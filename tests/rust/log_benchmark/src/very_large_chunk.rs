@@ -23,7 +23,11 @@ pub fn run(rec: &rerun::RecordingStream) -> anyhow::Result<()> {
 
     let points: Vec<rerun::Position3D> = (0..NUM_POINTS)
         .map(|_| {
-            rerun::Position3D::new(rng.sample(distrib), rng.sample(distrib), rng.sample(distrib))
+            rerun::Position3D::new(
+                rng.sample(distrib),
+                rng.sample(distrib),
+                rng.sample(distrib),
+            )
         })
         .collect();
     let columns = Points3D::new(points).columns(lengths)?;

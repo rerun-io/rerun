@@ -218,7 +218,6 @@ impl LogSink for MultiSink {
             mut max_bytes_in_flight,
         } = ChunkBatcherConfig::DEFAULT;
 
-
         for sink in self.0.read().iter() {
             let config = sink.default_batcher_config();
             // if default chunk max size is specified in any sink, respect it and take strictest.

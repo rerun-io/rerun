@@ -483,7 +483,7 @@ async fn message_proxy_client(
                             };
 
                             let size = msg.encoded_len();
-                            if size > MAX_SEND_MESSAGE_SIZE{
+                            if size > MAX_SEND_MESSAGE_SIZE {
                                 // Fail the whole upload: dropping the message would silently lose data.
                                 stream_status.store(ClientConnectionState::Disconnected(
                                     Err(ClientConnectionFailure::MessageTooLarge { size }),
@@ -563,7 +563,8 @@ mod tests {
         async fn write_messages(
             &self,
             request: tonic::Request<tonic::Streaming<WriteMessagesRequest>>,
-        ) -> Result<tonic::Response<WriteMessagesResponse>, tonic::Status> { // relint: allow(tonic_result): it's a test which mocks MessageProxyService
+            // relint: allow(tonic_result): it's a test which mocks MessageProxyService
+        ) -> Result<tonic::Response<WriteMessagesResponse>, tonic::Status> {
             let mut stream = request.into_inner();
             let mut num_received = 0;
             while stream.message().await?.is_some() {
@@ -573,28 +574,33 @@ mod tests {
             Ok(tonic::Response::new(WriteMessagesResponse {}))
         }
 
-        type ReadMessagesStream = tokio_stream::Empty<Result<ReadMessagesResponse, tonic::Status>>; // relint: allow(tonic_result): it's a test which mocks MessageProxyService
+        // relint: allow(tonic_result): it's a test which mocks MessageProxyService
+        type ReadMessagesStream = tokio_stream::Empty<Result<ReadMessagesResponse, tonic::Status>>;
 
         async fn read_messages(
             &self,
             _request: tonic::Request<ReadMessagesRequest>,
-        ) -> Result<tonic::Response<Self::ReadMessagesStream>, tonic::Status> { // relint: allow(tonic_result): it's a test which mocks MessageProxyService
+            // relint: allow(tonic_result): it's a test which mocks MessageProxyService
+        ) -> Result<tonic::Response<Self::ReadMessagesStream>, tonic::Status> {
             Err(tonic::Status::unimplemented("not needed by this test"))
         }
 
         async fn write_table(
             &self,
             _request: tonic::Request<WriteTableRequest>,
-        ) -> Result<tonic::Response<WriteTableResponse>, tonic::Status> { // relint: allow(tonic_result): it's a test which mocks MessageProxyService
+            // relint: allow(tonic_result): it's a test which mocks MessageProxyService
+        ) -> Result<tonic::Response<WriteTableResponse>, tonic::Status> {
             Err(tonic::Status::unimplemented("not needed by this test"))
         }
 
-        type ReadTablesStream = tokio_stream::Empty<Result<ReadTablesResponse, tonic::Status>>; // relint: allow(tonic_result): it's a test which mocks MessageProxyService
+        // relint: allow(tonic_result): it's a test which mocks MessageProxyService
+        type ReadTablesStream = tokio_stream::Empty<Result<ReadTablesResponse, tonic::Status>>;
 
         async fn read_tables(
             &self,
             _request: tonic::Request<ReadTablesRequest>,
-        ) -> Result<tonic::Response<Self::ReadTablesStream>, tonic::Status> { // relint: allow(tonic_result): it's a test which mocks MessageProxyService
+            // relint: allow(tonic_result): it's a test which mocks MessageProxyService
+        ) -> Result<tonic::Response<Self::ReadTablesStream>, tonic::Status> {
             Err(tonic::Status::unimplemented("not needed by this test"))
         }
     }

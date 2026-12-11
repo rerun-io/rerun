@@ -41,9 +41,9 @@ impl SplitRowsOptions {
         chunk_max_rows_if_unsorted: u64::MAX,
     };
 
+    /// Combine two sets of options, keeping the stricter limit of each field.
     pub fn strictest(self, other: Self) -> Self {
         /// Combine two sets of options, keeping the stricter limit of each field.
-
 
         fn strictest_limit(a: u64, b: u64) -> u64 {
             // `0` means "no limit", so any real limit wins over it.
@@ -62,7 +62,6 @@ impl SplitRowsOptions {
         }
     }
 }
-
 
 impl Chunk {
     /// Naively splits a chunk if it exceeds the configured thresholds.
