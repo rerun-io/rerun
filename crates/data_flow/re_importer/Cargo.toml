@@ -18,6 +18,9 @@ workspace = true
 [package.metadata.docs.rs]
 all-features = true
 
+[package.metadata.rerun.ci]
+check-no-default-features = true
+
 
 [features]
 default = ["image", "video", "mcap", "mjcf", "lerobot", "parquet", "puffin", "urdf"]

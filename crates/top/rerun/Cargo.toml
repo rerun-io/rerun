@@ -21,6 +21,10 @@ workspace = true
 all-features = true
 targets = ["x86_64-unknown-linux-gnu", "wasm32-unknown-unknown"]
 
+[package.metadata.rerun.ci]
+check-no-default-features = true
+check-all-features = true
+
 [features]
 default = [
   "analytics",

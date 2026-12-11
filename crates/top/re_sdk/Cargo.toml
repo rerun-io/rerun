@@ -20,6 +20,10 @@ workspace = true
 [package.metadata.docs.rs]
 all-features = true
 
+[package.metadata.rerun.ci]
+check-no-default-features = true
+check-all-features = true
+
 
 [features]
 default = []

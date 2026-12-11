@@ -39,6 +39,9 @@ ignored = [
   "getrandom02", # transitive dependency
 ]
 
+[package.metadata.rerun.ci]
+check-no-default-features = true
+
 
 [dependencies]
 re_analytics.workspace = true
