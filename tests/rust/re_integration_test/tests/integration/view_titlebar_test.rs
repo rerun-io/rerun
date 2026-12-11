@@ -1,5 +1,6 @@
 use re_test_context::TestContext;
 use re_test_viewport::TestContextExt as _;
+use re_viewer::external::re_view_spatial;
 use re_viewer_context::ViewClass as _;
 use re_viewport::ViewportUi;
 use re_viewport_blueprint::ViewBlueprint;

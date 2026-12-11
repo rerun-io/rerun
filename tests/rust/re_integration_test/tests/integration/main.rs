@@ -7,11 +7,14 @@
 
 mod add_entity_to_view_test;
 mod add_visualizer_test;
+mod all_component_fallbacks;
+mod app_kittest;
 mod assets;
 mod basic_tests;
 mod blueprint_context_menu_test;
 mod blueprint_dropdown;
 mod blueprint_import_test;
+mod blueprint_test;
 mod cards_view_flagging;
 mod catalog_entry_loading;
 mod check_focus_test;
@@ -41,9 +44,11 @@ mod source_component_test;
 mod spatial_cross_view_interaction;
 mod state_timeline_hover_highlight;
 mod text_log;
+mod time_control_test;
 mod undo_redo_test;
 mod view_defaults_test;
 mod view_entity_picker_test;
+mod view_titlebar_test;
 mod view_visualizers_test;
 mod viewer_events_test;
 mod viewer_interaction_test;

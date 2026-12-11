@@ -1,5 +1,3 @@
-#![cfg(feature = "testing")]
-
 use egui::Role;
 use egui::os::OperatingSystem;
 use egui_kittest::SnapshotResults;
@@ -8,6 +6,8 @@ use re_sdk_types::ColormapSelection;
 use re_sdk_types::components::Colormap;
 use re_test_context::TestContext;
 use re_ui::{UiExt as _, list_item};
+use re_viewer::external::re_data_ui;
+use re_viewer::external::re_renderer::external::wgpu;
 use re_viewer::viewer_test_utils::{self, HarnessOptions};
 use re_viewer_context::MaybeMutRef;
 
