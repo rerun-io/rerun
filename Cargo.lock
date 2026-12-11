@@ -10591,6 +10591,7 @@ dependencies = [
  "arrow",
  "crossbeam",
  "document-features",
+ "futures",
  "image",
  "indexmap 2.14.0",
  "insta",
@@ -10607,6 +10608,7 @@ dependencies = [
  "re_chunk_store",
  "re_error",
  "re_format",
+ "re_http",
  "re_lenses",
  "re_lerobot",
  "re_log",
@@ -10620,7 +10622,6 @@ dependencies = [
  "re_quota_channel",
  "re_sdk_types",
  "re_span",
- "re_tls",
  "re_tracing",
  "re_video",
  "re_workspace_hack",
@@ -10629,7 +10630,6 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.19",
  "urdf-rs",
- "ureq",
  "walkdir",
 ]
 

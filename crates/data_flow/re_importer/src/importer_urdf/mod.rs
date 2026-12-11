@@ -497,10 +497,10 @@ fn load_ros_resource(
         match scheme {
             "file" => std::fs::read(path)
                 .with_context(|| format!("Failed to read file: {path}"))
-                .map_err(|err| RosResourceError::Other(err.to_string())),
+                .map_err(|err| RosResourceError::Other(format!("{err:#}"))),
             "package" => read_ros_package_resource(root_dir, path),
-            "http" | "https" => fetch_http_resource(resource_path)
-                .map_err(|err| RosResourceError::Other(err.to_string())),
+            "http" | "https" => fetch_http_resource(resource_path, MAX_MESH_DOWNLOAD_SIZE)
+                .map_err(|err| RosResourceError::Other(format!("{err:#}"))),
             _ => Err(RosResourceError::Other(format!(
                 "Unknown resource scheme: {scheme:?} in {resource_path}"
             ))),
@@ -511,7 +511,7 @@ fn load_ros_resource(
             let full_path = root_dir.join(resource_path);
             std::fs::read(&full_path)
                 .with_context(|| format!("Failed to read file: {}", full_path.display()))
-                .map_err(|err| RosResourceError::Other(err.to_string()))
+                .map_err(|err| RosResourceError::Other(format!("{err:#}")))
         } else {
             Err(RosResourceError::MissingRootDirectory)
         }
@@ -522,36 +522,32 @@ fn load_ros_resource(
 #[cfg(not(target_arch = "wasm32"))]
 const MAX_MESH_DOWNLOAD_SIZE: u64 = 512 * 1024 * 1024;
 
-/// Fetch a mesh resource over HTTP or HTTPS.
+/// Fetch a mesh resource over HTTP or HTTPS, and block until all of it has arrived.
+///
+/// Fails on an HTTP error status, and on a body larger than `max_size`.
+/// Never call this from a callback of `re_http`: those run on the one thread that sends all
+/// requests, so blocking there would stop every request in the process.
 #[cfg(not(target_arch = "wasm32"))]
-fn fetch_http_resource(url: &str) -> anyhow::Result<Vec<u8>> {
+fn fetch_http_resource(url: &str, max_size: u64) -> anyhow::Result<Vec<u8>> {
     re_log::debug!("Fetching mesh resource from {url}");
 
-    re_tls::install_default_crypto_provider();
+    let bytes = futures::executor::block_on(async {
+        let mut response = re_http::fetch_streaming(re_http::client().get(url))
+            .await
+            .context("Failed to download")?;
+        anyhow::ensure!(response.status.is_success(), "HTTP {}", response.status);
 
-    let agent = ureq::Agent::new_with_config(
-        ureq::config::Config::builder()
-            // Connect-only: a global timeout would abort large meshes mid-download.
-            .timeout_connect(Some(std::time::Duration::from_secs(30)))
-            .build(),
-    );
-
-    let mut response = agent
-        .get(url)
-        .call()
-        .with_context(|| format!("Failed to fetch mesh resource from {url}"))?;
-
-    let bytes = response
-        .body_mut()
-        .with_config()
-        .limit(MAX_MESH_DOWNLOAD_SIZE)
-        .read_to_vec()
-        .with_context(|| {
-            format!(
-                "Failed to read mesh resource from {url} (limit is {})",
-                re_format::format_bytes(MAX_MESH_DOWNLOAD_SIZE as f64)
-            )
-        })?;
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response.next_chunk().await.context("Failed to download")? {
+            anyhow::ensure!(
+                (bytes.len() + chunk.len()) as u64 <= max_size,
+                "Larger than {}",
+                re_format::format_bytes(max_size as f64)
+            );
+            bytes.extend_from_slice(&chunk);
+        }
+        anyhow::Ok(bytes)
+    })?;
 
     re_log::debug!(
         "Fetched {} from {url}",
@@ -715,13 +711,13 @@ fn read_ros_package_resource(
                     resolved_path.display()
                 )
             })
-            .map_err(|err| RosResourceError::Other(err.to_string()))
+            .map_err(|err| RosResourceError::Other(format!("{err:#}")))
     } else if let Some(root_dir) = root_dir {
         // If the path is relative, resolve it relative to the `root_dir`.
         let full_path = root_dir.join(resolved_path);
         std::fs::read(&full_path)
             .with_context(|| format!("Failed to read file: {}", full_path.display()))
-            .map_err(|err| RosResourceError::Other(err.to_string()))
+            .map_err(|err| RosResourceError::Other(format!("{err:#}")))
     } else {
         // If no `root_dir` is provided, we cannot resolve the relative path.
         Err(RosResourceError::MissingRootDirectory)
@@ -773,6 +769,57 @@ fn resolve_package_uri(uri: &str) -> Result<PathBuf, RosResourceError> {
 #[cfg(test)]
 mod tests {
     use super::{RosResourceError, RosResourceErrorTracker, quat_from_rpy};
+
+    /// Answers the first request with the raw HTTP `response`, and returns the URL to request.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn serve_once(response: &'static str) -> String {
+        use std::io::{Read as _, Write as _};
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/mesh.stl", listener.local_addr().unwrap());
+        std::thread::Builder::new()
+            .name("test_http_server".to_owned())
+            .spawn(move || {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut request = Vec::new();
+                let mut buf = [0; 1024];
+                while !request.ends_with(b"\r\n\r\n") {
+                    let n = stream.read(&mut buf).unwrap();
+                    request.extend_from_slice(&buf[..n]);
+                }
+                stream.write_all(response.as_bytes()).unwrap();
+            })
+            .unwrap();
+        url
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn fetch_http_resource_accepts_a_body_of_exactly_max_size() {
+        let url = serve_once("HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\n1234");
+        assert_eq!(super::fetch_http_resource(&url, 4).unwrap(), b"1234");
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn fetch_http_resource_limits_the_sum_of_all_chunks() {
+        let url = serve_once(
+            "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n3\r\ndef\r\n0\r\n\r\n",
+        );
+        let err = super::fetch_http_resource(&url, 4).unwrap_err();
+        assert_eq!(format!("{err:#}"), "Larger than 4 B");
+    }
+
+    /// The reason is the grouping key of [`RosResourceErrorTracker`], so it must not contain the URL.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn http_error_status_is_the_reason() {
+        let url = serve_once("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n");
+        assert_eq!(
+            super::load_ros_resource(None, &url),
+            Err(RosResourceError::Other("HTTP 404 Not Found".to_owned()))
+        );
+    }
 
     /// Checks that repeated ROS resource failures use unique paths in one warning per failure reason.
     #[test]
