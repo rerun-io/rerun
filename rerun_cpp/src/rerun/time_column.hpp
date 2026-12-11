@@ -153,10 +153,15 @@ namespace rerun {
         // -----------
         // Timestamps:
 
-        template <typename TClock>
+        /// Creates a time column of timestamps from `std::chrono::system_clock` time points.
+        ///
+        /// Takes only `std::chrono::system_clock` time points, since those count from the Unix epoch.
+        /// Log a `std::chrono::steady_clock` time point as a duration instead.
+        template <typename TDuration>
         static TimeColumn from_time_points(
             std::string timeline_name,
-            const Collection<std::chrono::time_point<TClock>>& time_points,
+            const Collection<std::chrono::time_point<std::chrono::system_clock, TDuration>>&
+                time_points,
             SortingStatus sorting_status = SortingStatus::Unknown
         ) {
             std::vector<int64_t> nanos_since_epoch;

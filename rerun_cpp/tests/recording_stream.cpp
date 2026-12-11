@@ -2,6 +2,8 @@
 #include <filesystem>
 #include <optional>
 #include <thread>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 #include <arrow/array/array_base.h>
@@ -78,6 +80,33 @@ namespace rerun {
         return os;
     }
 } // namespace rerun
+
+template <typename TimePoint, typename = void>
+struct AcceptsTimestamp : std::false_type {};
+
+template <typename TimePoint>
+struct AcceptsTimestamp<
+    TimePoint, std::void_t<decltype(std::declval<const rerun::RecordingStream&>()
+                                        .set_time_timestamp("", std::declval<TimePoint>()))>>
+    : std::true_type {};
+
+static_assert(AcceptsTimestamp<std::chrono::system_clock::time_point>::value);
+static_assert(AcceptsTimestamp<
+              std::chrono::time_point<std::chrono::system_clock, std::chrono::milliseconds>>::value
+);
+static_assert(!AcceptsTimestamp<std::chrono::steady_clock::time_point>::value);
+
+template <typename TimePoint, typename = void>
+struct AcceptsTimePoints : std::false_type {};
+
+template <typename TimePoint>
+struct AcceptsTimePoints<
+    TimePoint, std::void_t<decltype(rerun::TimeColumn::from_time_points(
+                   "", std::declval<const rerun::Collection<TimePoint>&>()
+               ))>> : std::true_type {};
+
+static_assert(AcceptsTimePoints<std::chrono::system_clock::time_point>::value);
+static_assert(!AcceptsTimePoints<std::chrono::steady_clock::time_point>::value);
 
 SCENARIO("RecordingStream can be created, destroyed and lists correct properties", TEST_TAG) {
     const auto kind = GENERATE(rerun::StoreKind::Recording, rerun::StoreKind::Blueprint);

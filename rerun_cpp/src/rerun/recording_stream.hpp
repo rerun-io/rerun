@@ -315,13 +315,17 @@ namespace rerun {
         /// Used for all subsequent logging performed from this same thread, until the next call
         /// to one of the time setting methods.
         ///
-        /// For example: `rec.set_time_timestamp("capture_time", now())`.
+        /// For example: `rec.set_time_timestamp("capture_time", std::chrono::system_clock::now())`.
+        ///
+        /// Takes only `std::chrono::system_clock` time points, since those count from the Unix epoch.
+        /// Log a `std::chrono::steady_clock` time point with `set_time_duration` instead.
         ///
         /// You can remove a timeline from subsequent log calls again using `rec.disable_timeline`.
         /// @see set_time_sequence, set_time_duration, set_time_duration_secs, set_time_duration_nanos, set_time_timestamp, set_time_timestamp_secs_since_epoch, set_time_timestamp_nanos_since_epoch
-        template <typename TClock>
+        template <typename TDuration>
         void set_time_timestamp(
-            std::string_view timeline_name, std::chrono::time_point<TClock> timestamp
+            std::string_view timeline_name,
+            std::chrono::time_point<std::chrono::system_clock, TDuration> timestamp
         ) const {
             set_time_timestamp_nanos_since_epoch(
                 timeline_name,
