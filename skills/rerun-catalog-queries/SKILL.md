@@ -15,6 +15,8 @@ for `DataFrame` / `SessionContext` / expression-API references. This
 skill focuses on catalog-specific behaviors and the round-trip costs
 that catch teams off guard.
 
+Once per session, before you start, check the Rerun version with the `rerun-update` skill.
+
 ---
 
 ## Install and version

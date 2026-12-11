@@ -34,6 +34,7 @@ Standalone:
 | [`rerun-docs`](rerun-docs/SKILL.md)                       | Where the docs and code snippets live, and how to search them                                                |
 | [`rerun-blueprint`](rerun-blueprint/SKILL.md)             | Designing and editing blueprints, verifying state and appearance, and configuring segment and catalog tables |
 | [`rerun-catalog-queries`](rerun-catalog-queries/SKILL.md) | Performance patterns for querying a catalog from Python                                                      |
+| [`rerun-update`](rerun-update/SKILL.md)                   | Checking for a newer release, updating the SDK and the Viewer, and migrating the code                        |
 | [`investigate-puffin`](investigate-puffin/SKILL.md)       | Finding slow scopes in a Puffin profile of the Viewer, and comparing two profiles                            |
 
 Internal, not aimed at users of the SDK:

@@ -13,6 +13,8 @@ This skill is just the decisions.
 For mechanism details see `rerun-chunk-processing` (pipeline mechanics) and the importer skills it routes to: `rerun-mcap`, `rerun-robot-model`, `rerun-parquet`, `rerun-mp4`, `rerun-lerobot`.
 For exact signatures, see the docs at `rerun.io/docs/log/send-data` and `rerun.io/docs/convert/open-any-file`.
 
+Once per session, before you start, check the Rerun version with the `rerun-update` skill.
+
 **Before writing conversion code, fill in the mapping table below.** It is the design, and a human can review it in seconds.
 
 ## Pick the mechanism before you model the bytes

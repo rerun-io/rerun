@@ -13,6 +13,8 @@ filters and cards. Don't click through the viewer's menus to do it. With the
 viewer MCP, read and write the blueprint with `viewer_get_blueprint` and
 `viewer_set_blueprint` rather than the low-level click tools.
 
+Once per session, before you start, check the Rerun version with the `rerun-update` skill.
+
 A blueprint decides how a recording is shown, and the recording decides what exists.
 Read the data, design a first layout, then **verify state before assessing screenshots** until it reads at a glance.
 The constructors are discoverable (`dir(rrb)`,
