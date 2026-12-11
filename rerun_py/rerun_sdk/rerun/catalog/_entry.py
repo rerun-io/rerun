@@ -1020,7 +1020,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
             position and are not closed. Encoded data is buffered in memory.
 
         storage_prefix:
-            Optional prefix for the generated file name, such as `"robot-01/runs"`, relative to the storage location.
+            Optional prefix for the generated file name, such as `"robot-01/runs"`, under `__files__` in the storage location.
 
         storage_location:
             Alias of the writable location to upload to. Omit it to use the server default.
@@ -1119,7 +1119,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
             position and are not closed. Encoded data is buffered in memory.
 
         storage_prefix:
-            Optional prefix for the generated file name, such as `"robot-01/runs"`, relative to the storage location.
+            Optional prefix for the generated file name, such as `"robot-01/runs"`, under `__files__` in the storage location.
 
         name:
             Name to assign after registration. Requires exactly one registered blueprint.
@@ -1234,7 +1234,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
             Asset ID used for registration and segment coverage.
 
         storage_prefix:
-            Optional prefix for the generated file name, such as `"robot-01/runs"`, relative to the storage location.
+            Optional prefix for the generated file name, such as `"robot-01/runs"`, under `__files__` in the storage location.
 
         mode:
             `"opt_out"` applies the asset to every segment except those in `segments`.

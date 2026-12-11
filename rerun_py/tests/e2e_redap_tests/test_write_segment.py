@@ -54,7 +54,7 @@ def test_write_segment_sources(entry_factory: EntryFactory, recording_file: Path
     operation = dataset.write_segments(source, storage_prefix="write/nested", layer_name="custom")
     result = operation.wait(timeout_secs=30)
     assert result.segment_ids == ["embedded"]
-    assert "/write/nested/" in result.storage_url
+    assert "/__files__/write/nested/" in result.storage_url
     assert result.storage_url.endswith(".rrd")
     assert operation.status() == "succeeded"
     assert dataset.segment("embedded").layers() == {"custom"}
@@ -99,6 +99,7 @@ def test_write_asset_coverage(entry_factory: EntryFactory, recording_file: Path)
     dataset = entry_factory.create_dataset("assets")
     result = dataset.write_asset(recording_file, name="asset", mode="opt_in", segments=["episode"]).wait()
     assert result.segment_ids == ["asset"]
+    assert "/__files__/" in result.storage_url
     assert dataset.assets_for_segment("episode") == ["asset"]
     assert dataset.assets_for_segment("another-episode") == []
     assert dataset.segment_ids() == []
@@ -111,6 +112,7 @@ def test_write_blueprint_default(entry_factory: EntryFactory, tmp_path: Path) ->
     operation = dataset.write_blueprint(path, name="Diagnostics", set_default=True)
     result = operation.wait()
     [layout_id] = result.segment_ids
+    assert "/__files__/" in result.storage_url
     assert dataset.write_blueprint(path).wait().segment_ids != [layout_id]
     default = dataset.default_blueprint()
     assert default is not None and default.id == layout_id and default.name == "Diagnostics"

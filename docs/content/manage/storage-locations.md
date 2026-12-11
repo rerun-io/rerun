@@ -50,6 +50,8 @@ print(result.storage_location)
 ```
 
 `write_asset()` and `write_blueprint()` also accept a storage location.
+These writes land under `__files__/` in the location, followed by the optional `storage_prefix`.
+`client.stage()` writes the exact key you pass instead.
 
 ## Use data already in a location
 
