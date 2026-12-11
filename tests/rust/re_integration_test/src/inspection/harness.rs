@@ -52,6 +52,7 @@ impl InspectionHarness {
                 {
                     Connection::spawn_browser(&config)
                 }
+                // relint: allow(non_additive_feature): panics with helpful message when browser feature is disabled
                 #[cfg(not(feature = "browser"))]
                 {
                     _ = config;
@@ -276,7 +277,7 @@ impl InspectionHarness {
     /// Assert that the browser address bar has the expected `url` query parameter.
     ///
     /// Does nothing when not running in the browser.
-    #[cfg(not(feature = "browser"))]
+    #[cfg(not(feature = "browser"))] // relint: allow(non_additive_feature): no-op stub when browser feature is disabled
     pub fn assert_browser_url_parameter(&self, _expected: &str) {}
 
     /// Assert that the browser address bar has the expected query string, including the leading `?`.
@@ -296,7 +297,7 @@ impl InspectionHarness {
     /// Assert that the browser address bar has the expected query string, including the leading `?`.
     ///
     /// Does nothing when not running in the browser.
-    #[cfg(not(feature = "browser"))]
+    #[cfg(not(feature = "browser"))] // relint: allow(non_additive_feature): no-op stub when browser feature is disabled
     pub fn assert_browser_query_string(&self, _expected: &str) {}
 
     /// Capture the current frame as an image.

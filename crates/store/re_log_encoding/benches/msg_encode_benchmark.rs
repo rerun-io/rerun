@@ -1,7 +1,7 @@
 // Allow unwrap() in benchmarks
 #![expect(clippy::unwrap_used)]
 
-#[cfg(not(all(feature = "decoder", feature = "encoder")))]
+#[cfg(not(all(feature = "decoder", feature = "encoder")))] // relint: allow(non_additive_feature): compile_error guard for required benchmark features
 compile_error!("msg_encode_benchmark requires 'decoder' and 'encoder' features.");
 
 #[global_allocator]

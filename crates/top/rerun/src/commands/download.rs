@@ -204,7 +204,7 @@ fn ensure_credentials(
     Ok(())
 }
 
-#[cfg(not(feature = "auth"))]
+#[cfg(not(feature = "auth"))] // relint: allow(non_additive_feature): no-op stub when auth is disabled
 fn ensure_credentials(
     _tokio_runtime: &tokio::runtime::Handle,
     connection_registry: &re_redap_client::ConnectionRegistryHandle,

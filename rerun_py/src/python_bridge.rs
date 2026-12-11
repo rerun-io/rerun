@@ -1198,11 +1198,11 @@ impl PyGrpcServerSink {
     }
 }
 
-#[cfg(not(feature = "server"))]
+#[cfg(not(feature = "server"))] // relint: allow(non_additive_feature): stub class when server feature is disabled
 #[pyclass(name = "GrpcServerSink", module = "rerun_bindings.rerun_bindings")] // relint: allow(pyclass_eq): stub that always fails to construct
 struct PyGrpcServerSink;
 
-#[cfg(not(feature = "server"))]
+#[cfg(not(feature = "server"))] // relint: allow(non_additive_feature): stub methods when server feature is disabled
 #[pymethods]
 impl PyGrpcServerSink {
     /// Create a hosted gRPC server sink.

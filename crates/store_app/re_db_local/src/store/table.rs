@@ -309,7 +309,7 @@ impl Table {
         ))
     }
 
-    #[cfg(all(not(feature = "lance"), not(target_arch = "wasm32")))]
+    #[cfg(all(not(feature = "lance"), not(target_arch = "wasm32")))] // relint: allow(non_additive_feature): fallback stub returning an error when lance is disabled
     #[expect(clippy::unused_async)]
     pub async fn create_table_entry(
         _id: EntryId,

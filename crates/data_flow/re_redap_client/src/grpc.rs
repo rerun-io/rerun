@@ -492,7 +492,7 @@ pub type RedapClientStack = re_auth::client::AuthService<
     >,
 >;
 
-#[cfg(all(not(target_arch = "wasm32"), not(feature = "perf_telemetry")))]
+#[cfg(all(not(target_arch = "wasm32"), not(feature = "perf_telemetry")))] // relint: allow(non_additive_feature): type alias omits the telemetry layer when disabled
 pub type RedapClientStack = re_auth::client::AuthService<
     tonic::service::interceptor::InterceptedService<
         re_protos::headers::PropagateHeaders<PoolChannel>,

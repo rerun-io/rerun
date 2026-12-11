@@ -73,7 +73,7 @@ pub struct TelemetryArgs {
         )
     )]
     #[cfg_attr(
-        not(feature = "enabled"),
+        not(feature = "enabled"), // relint: allow(non_additive_feature): CLI default when enabled feature is off
         clap(
             long = "telemetry-enabled",
             env = "TELEMETRY_ENABLED",
@@ -95,7 +95,7 @@ pub struct TelemetryArgs {
         clap(long, env = "TRACY_ENABLED", default_value_t = true)
     )]
     #[cfg_attr(
-        not(feature = "tracy_enabled"),
+        not(feature = "tracy_enabled"), // relint: allow(non_additive_feature): CLI default when tracy_enabled feature is off
         clap(long, env = "TRACY_ENABLED", default_value_t = false)
     )]
     pub tracy_enabled: bool,
