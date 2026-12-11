@@ -328,6 +328,7 @@ datafusion = { version = "54.0", default-features = false, features = [
 datafusion-ffi = "54.0"
 directories = "6.0"
 document-features = "0.2.12"
+earcut = "0.4.11"
 econtext = "0.2.0" # Prints error contexts on crashes
 enumset = "1.1"
 env_filter = { version = "2.0", default-features = false }
