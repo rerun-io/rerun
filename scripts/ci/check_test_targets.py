@@ -255,17 +255,41 @@ def macro_invocation(tokens: list[Token], i: int) -> str | None:
     return None
 
 
-def scan_tests_and_invocations(tokens: list[Token], start: int, end: int, parsed: ParsedFile) -> None:
-    for i in range(start, end):
+def scan_tests_and_invocations(
+    tokens: list[Token],
+    start: int,
+    end: int,
+    parsed: ParsedFile,
+    *,
+    skip_macro_defs: bool = False,
+) -> None:
+    i = start
+    while i < end:
+        if (
+            skip_macro_defs
+            and tokens[i].kind == "ident"
+            and tokens[i].text == "macro_rules"
+            and is_punct(tokens, i + 1, "!")
+            and i + 3 < end
+            and tokens[i + 2].kind == "ident"
+            and tokens[i + 3].kind == "punct"
+            and tokens[i + 3].text in OPEN_TO_CLOSE
+        ):
+            # Test attributes inside `macro_rules!` only create tests where the macro is invoked;
+            # `scan_macro_defs` tracks those definitions separately.
+            i = matching_close(tokens, i + 3) + 1
+            continue
         attr = attribute_at(tokens, i)
         if attr is not None:
             body = tokens[attr[0] : attr[1]]
             if is_test_attr(body):
                 parsed.test_attrs.append((tokens[i].line, attr_text(body)))
+            i += 1
             continue
         name = macro_invocation(tokens, i)
         if name is not None:
             parsed.invocations.append((tokens[i].line, name))
+        i += 1
 
 
 def scan_macro_defs(tokens: list[Token], parsed: ParsedFile) -> None:
@@ -279,7 +303,7 @@ def scan_macro_defs(tokens: list[Token], parsed: ParsedFile) -> None:
             continue
         close = matching_close(tokens, open_index)
         body = ParsedFile()
-        scan_tests_and_invocations(tokens, open_index + 1, close, body)
+        scan_tests_and_invocations(tokens, open_index + 1, close, body, skip_macro_defs=True)
         name = tokens[i + 2].text.removeprefix("r#")
         previous = parsed.macros.get(name, MacroDef(False, set()))
         parsed.macros[name] = MacroDef(
@@ -359,7 +383,7 @@ def scan_items(tokens: list[Token], parsed: ParsedFile) -> None:
 def parse_file(src: str) -> ParsedFile:
     tokens = tokenize(src)
     parsed = ParsedFile()
-    scan_tests_and_invocations(tokens, 0, len(tokens), parsed)
+    scan_tests_and_invocations(tokens, 0, len(tokens), parsed, skip_macro_defs=True)
     scan_macro_defs(tokens, parsed)
     scan_items(tokens, parsed)
     return parsed
