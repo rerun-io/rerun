@@ -918,6 +918,7 @@ impl PyDatasetEntryInternal {
             layer,
             on_duplicate,
             None,
+            None,
             storage_location,
             false,
         )
@@ -931,6 +932,7 @@ impl PyDatasetEntryInternal {
         layer: String,
         on_duplicate: &str,
         segment_id: Option<String>,
+        store: Option<PyStoreSelection>,
         storage_location: Option<String>,
         optimize: bool,
     ) -> PyResult<PyWriteOperationInternal> {
@@ -944,6 +946,7 @@ impl PyDatasetEntryInternal {
             layer,
             on_duplicate,
             segment_id,
+            store,
             storage_location,
             optimize,
         )
@@ -957,6 +960,7 @@ impl PyDatasetEntryInternal {
         layer: String,
         on_duplicate: &str,
         segment_id: Option<String>,
+        store: Option<PyStoreSelection>,
         storage_location: Option<String>,
         optimize: bool,
     ) -> PyResult<PyWriteOperationInternal> {
@@ -977,6 +981,7 @@ impl PyDatasetEntryInternal {
             layer,
             on_duplicate,
             segment_id,
+            store,
             storage_location,
             optimize,
         )
@@ -1288,6 +1293,7 @@ impl PyDatasetEntryInternal {
         layer: String,
         on_duplicate: &str,
         segment_id: Option<String>,
+        store: Option<PyStoreSelection>,
         storage_location: Option<String>,
         optimize: bool,
     ) -> PyResult<PyWriteOperationInternal> {
@@ -1299,6 +1305,9 @@ impl PyDatasetEntryInternal {
         let prefix = storage_prefix.map(parse_storage_prefix).transpose()?;
         let location = parse_storage_location(storage_location)?;
         let store_kind = kind.store_kind(self_.dataset_handle.dataset_kind);
+        let store_id = store
+            .map(|store| store.into_store_id(store_kind))
+            .transpose()?;
         let source = prepare_source(store_kind)?;
         let client = self_.client.borrow(self_.py());
         let operation = client
@@ -1308,8 +1317,7 @@ impl PyDatasetEntryInternal {
                 let source = source.await?;
                 let prefix = prefix.as_ref();
                 let upload = if optimize {
-                    // Without a source store ID, upload only the first store of the requested kind.
-                    Upload::Optimized { store_id: None }
+                    Upload::Optimized
                 } else {
                     Upload::Verbatim
                 };
@@ -1319,6 +1327,7 @@ impl PyDatasetEntryInternal {
                             .write_asset(
                                 id,
                                 source,
+                                store_id,
                                 upload,
                                 prefix,
                                 location,
@@ -1333,6 +1342,7 @@ impl PyDatasetEntryInternal {
                             .write_blueprint(
                                 id,
                                 source,
+                                store_id,
                                 upload,
                                 prefix,
                                 location,
@@ -1348,6 +1358,7 @@ impl PyDatasetEntryInternal {
                                 id,
                                 store_kind,
                                 source,
+                                store_id,
                                 upload,
                                 prefix,
                                 location,

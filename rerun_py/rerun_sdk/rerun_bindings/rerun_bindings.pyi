@@ -1145,6 +1145,7 @@ class DatasetEntryInternal:
         layer: str,
         on_duplicate: str,
         segment_id: str | None,
+        store: StoreEntryInternal | tuple[str, str] | None,
         storage_location: str | None,
         optimize: bool,
     ) -> WriteOperationInternal: ...
@@ -1156,6 +1157,7 @@ class DatasetEntryInternal:
         layer: str,
         on_duplicate: str,
         segment_id: str | None,
+        store: StoreEntryInternal | tuple[str, str] | None,
         storage_location: str | None,
         optimize: bool,
     ) -> WriteOperationInternal: ...

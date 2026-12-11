@@ -212,6 +212,10 @@ If a file does not hold the recording named for it, its registration fails with 
 Setting `store` requires Rerun DB Local 0.45 or Rerun DB 0.21 or later.
 Once a store is named in a registration to a dataset, even one that fails, Rerun DB refuses to serve that dataset's data to SDKs and viewers older than 0.44.
 
+`write_segments()`, `write_blueprint()`, `write_asset()` and `Segment.write_layer()`, which upload a local file and register it, take a single `store`: see [Files that hold several recordings](write-data.md#files-that-hold-several-recordings).
+With `optimize=True`, they upload that store alone, so the two requirements above do not apply.
+With `optimize=False`, which is the default of `write_blueprint()` only, they upload the whole file and the server picks the store, so both apply.
+
 ### Can I query a single layer with the dataframe query?
 
 No.

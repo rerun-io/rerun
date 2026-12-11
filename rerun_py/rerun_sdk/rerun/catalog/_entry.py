@@ -155,6 +155,29 @@ def _name_and_set_default(name: str | None, set_default: bool) -> tuple[str | No
     return None, name
 
 
+def _store_selection(
+    store: StoreEntry | tuple[str, str] | None, what: str
+) -> StoreEntryInternal | tuple[str, str] | None:
+    """
+    The store that one data source registers, as the bindings take it.
+
+    `what` names the argument in the error message.
+    """
+    from rerun.chunk import StoreEntry
+
+    match store:
+        case None:
+            return None
+        case StoreEntry():
+            return store._internal
+        case (str() as application_id, str() as recording_id):
+            return (application_id, recording_id)
+        case _:
+            raise TypeError(
+                f"{what} must be a `StoreEntry`, an `(application_id, recording_id)` tuple, or `None`, got {store!r}"
+            )
+
+
 def _store_selections(
     store: Sequence[StoreEntry | tuple[str, str] | None], num_uris: int
 ) -> list[StoreEntryInternal | tuple[str, str] | None]:
@@ -164,20 +187,7 @@ def _store_selections(
     if isinstance(store, (str, StoreEntry)):
         raise TypeError("`store` must be a list with one item per `recording_uri`")
 
-    selections: list[StoreEntryInternal | tuple[str, str] | None] = []
-    for item in store:
-        match item:
-            case None:
-                selections.append(None)
-            case StoreEntry():
-                selections.append(item._internal)
-            case (str() as application_id, str() as recording_id):
-                selections.append((application_id, recording_id))
-            case _:
-                raise TypeError(
-                    "each item of `store` must be a `StoreEntry`, an `(application_id, recording_id)` tuple, "
-                    f"or `None`, got {item!r}"
-                )
+    selections = [_store_selection(item, "each item of `store`") for item in store]
 
     if len(selections) != num_uris:
         raise ValueError("`store` must be the same length as `recording_uri`")
@@ -962,6 +972,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         storage_location: str | None = None,
         layer_name: str = "base",
         segment_id: str | None = None,
+        store: StoreEntry | tuple[str, str] | None = None,
         optimize: bool = True,
         on_duplicate: OnDuplicateSegmentLayer = OnDuplicateSegmentLayer.ERROR,
     ) -> WriteOperation: ...
@@ -988,6 +999,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         storage_location: str | None = None,
         layer_name: str = "base",
         segment_id: str | None = None,
+        store: StoreEntry | tuple[str, str] | None = None,
         optimize: bool = True,
         on_duplicate: OnDuplicateSegmentLayer = OnDuplicateSegmentLayer.ERROR,
     ) -> WriteOperation:
@@ -995,6 +1007,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         Upload a recording or finite chunk source and register it as a dataset segment.
 
         On a blueprint dataset, a file registers its blueprint instead of its recording.
+        If a file contains several recordings, the first is registered unless you pass `store`.
         [`register()`][rerun.catalog.DatasetEntry.register] explains how each server handles multi-recording files.
         To add a layer from a segment handle, use [`Segment.write_layer()`][rerun.catalog.Segment.write_layer].
 
@@ -1019,9 +1032,19 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
             Required for chunk sources. For encoded files, override the recording ID; this requires server support.
             See [`register()`][rerun.catalog.DatasetEntry.register] for file and SDK requirements.
 
+        store:
+            The recording of an encoded file to register, instead of the first: a
+            [`StoreEntry`][rerun.chunk.StoreEntry] or an `(application_id, recording_id)` tuple.
+            Chunk sources do not accept it.
+            With `optimize=False`, the requirements of `store` in
+            [`register()`][rerun.catalog.DatasetEntry.register] apply.
+            `wait()` raises `ValueError` if the file does not contain that recording, or if a `StoreEntry` is of
+            another kind than the dataset holds.
+
         optimize:
             Merge and split chunks for object storage before uploading, as `rerun rrd optimize` does.
-            For a file, only the first recording is uploaded, without its metadata or other stores.
+            For a file, only one recording is uploaded, the first unless `store` names another, without its
+            metadata or other stores.
             To optimize a file without a footer, run `rerun rrd migrate <path>` first.
             `False` uploads a file unchanged and preserves the chunk boundaries of a chunk source.
 
@@ -1040,7 +1063,33 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
             layer_name=layer_name,
             on_duplicate=on_duplicate,
             segment_id=segment_id,
+            store=store,
         )
+
+    @overload
+    def write_blueprint(
+        self,
+        source: _EncodedSource,
+        *,
+        storage_prefix: str | None = None,
+        name: str | None = None,
+        set_default: bool = False,
+        storage_location: str | None = None,
+        store: StoreEntry | tuple[str, str] | None = None,
+        optimize: bool = False,
+    ) -> WriteOperation: ...
+
+    @overload
+    def write_blueprint(
+        self,
+        source: _ChunkSource,
+        *,
+        storage_prefix: str | None = None,
+        name: str | None = None,
+        set_default: bool = False,
+        storage_location: str | None = None,
+        optimize: bool = False,
+    ) -> WriteOperation: ...
 
     @with_tracing("DatasetEntry.write_blueprint")
     def write_blueprint(
@@ -1051,11 +1100,13 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         name: str | None = None,
         set_default: bool = False,
         storage_location: str | None = None,
+        store: StoreEntry | tuple[str, str] | None = None,
         optimize: bool = False,
     ) -> WriteOperation:
         """
         Upload an RBL to the associated blueprint dataset.
 
+        If a file contains several blueprints, the first is registered unless you pass `store`.
         Each write registers a new blueprint ID, even when the file has been uploaded before.
         Call `wait()` to mark the blueprint as a recording blueprint and apply the name or default.
 
@@ -1081,9 +1132,16 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         storage_location:
             Alias of the writable location to upload to. Omit it to use the server default.
 
+        store:
+            The blueprint of an encoded file to register, instead of the first, as in
+            [`write_segments()`][rerun.catalog.DatasetEntry.write_segments]. A tuple names a blueprint.
+            `optimize` is `False` by default here, so the server requirements of `optimize=False` apply unless
+            you set `optimize=True`.
+
         optimize:
             Merge and split chunks for object storage before uploading, as `rerun rrd optimize` does.
-            For a file, only the first blueprint is uploaded, without its metadata or other stores.
+            For a file, only one blueprint is uploaded, the first unless `store` names another, without its
+            metadata or other stores.
             To optimize a file without a footer, run `rerun rrd migrate <path>` first.
             `False` (the default) uploads a file unchanged and preserves the chunk boundaries of a chunk source.
 
@@ -1106,11 +1164,41 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
             kind="blueprint",
             optimize=optimize,
             segment_id=str(uuid4()),
+            store=store,
             storage_location=storage_location,
             layer_name="base",
             on_duplicate=OnDuplicateSegmentLayer.ERROR,
             configure=configure,
         )
+
+    @overload
+    def write_asset(
+        self,
+        source: _EncodedSource,
+        name: str,
+        *,
+        storage_prefix: str | None = None,
+        mode: Literal["opt_out", "opt_in"] | None = None,
+        segments: Sequence[str] | None = None,
+        storage_location: str | None = None,
+        store: StoreEntry | tuple[str, str] | None = None,
+        optimize: bool = True,
+        on_duplicate: OnDuplicateSegmentLayer = OnDuplicateSegmentLayer.ERROR,
+    ) -> WriteOperation: ...
+
+    @overload
+    def write_asset(
+        self,
+        source: _ChunkSource,
+        name: str,
+        *,
+        storage_prefix: str | None = None,
+        mode: Literal["opt_out", "opt_in"] | None = None,
+        segments: Sequence[str] | None = None,
+        storage_location: str | None = None,
+        optimize: bool = True,
+        on_duplicate: OnDuplicateSegmentLayer = OnDuplicateSegmentLayer.ERROR,
+    ) -> WriteOperation: ...
 
     @with_tracing("DatasetEntry.write_asset")
     def write_asset(
@@ -1122,6 +1210,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         mode: Literal["opt_out", "opt_in"] | None = None,
         segments: Sequence[str] | None = None,
         storage_location: str | None = None,
+        store: StoreEntry | tuple[str, str] | None = None,
         optimize: bool = True,
         on_duplicate: OnDuplicateSegmentLayer = OnDuplicateSegmentLayer.ERROR,
     ) -> WriteOperation:
@@ -1129,6 +1218,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         Upload an RRD to the associated asset dataset.
 
         The asset is registered under `name`, regardless of the recording ID in the source.
+        If a file contains several recordings, the first is registered unless you pass `store`.
         Call `wait()` to apply the requested coverage after registration. Until then, a new asset applies to all segments.
         See [`register_asset()`][rerun.catalog.DatasetEntry.register_asset] for the static-data and size limits.
 
@@ -1158,9 +1248,14 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         storage_location:
             Alias of the writable location to upload to. Omit it to use the server default.
 
+        store:
+            The recording of an encoded file to register, instead of the first, as in
+            [`write_segments()`][rerun.catalog.DatasetEntry.write_segments].
+
         optimize:
             Merge and split chunks for object storage before uploading, as `rerun rrd optimize` does.
-            For a file, only the first recording is uploaded, without its metadata or other stores.
+            For a file, only one recording is uploaded, the first unless `store` names another, without its
+            metadata or other stores.
             To optimize a file without a footer, run `rerun rrd migrate <path>` first.
             `False` uploads a file unchanged and preserves the chunk boundaries of a chunk source.
 
@@ -1195,6 +1290,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
             kind="asset",
             optimize=optimize,
             segment_id=name,
+            store=store,
             storage_location=storage_location,
             layer_name="base",
             on_duplicate=on_duplicate,

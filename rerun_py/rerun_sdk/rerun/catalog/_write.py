@@ -8,7 +8,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator
     from typing import BinaryIO
 
-    from rerun.chunk import Chunk, LazyChunkStream
+    from rerun.chunk import Chunk, LazyChunkStream, StoreEntry
     from rerun_bindings import ChunkInternal, LazyChunkStreamInternal
 
     from ._entry import DatasetEntry, OnDuplicateSegmentLayer
@@ -59,14 +59,26 @@ def _write_recording(
     layer_name: str,
     on_duplicate: OnDuplicateSegmentLayer,
     segment_id: str | None = None,
+    store: StoreEntry | tuple[str, str] | None = None,
     configure: Callable[[list[str]], None] | None = None,
 ) -> WriteOperation:
+    from ._entry import _store_selection
     from ._write_operation import WriteOperation
+
+    store_selection = _store_selection(store, "`store`")
 
     if isinstance(source, (str, Path)):
         return WriteOperation(
             dataset._internal.write_path(
-                str(source), storage_prefix, kind, layer_name, on_duplicate, segment_id, storage_location, optimize
+                str(source),
+                storage_prefix,
+                kind,
+                layer_name,
+                on_duplicate,
+                segment_id,
+                store_selection,
+                storage_location,
+                optimize,
             ),
             configure,
         )
@@ -84,6 +96,8 @@ def _write_recording(
         else:
             if segment_id is None:
                 raise ValueError("segment_id is required for chunk sources")
+            if store_selection is not None:
+                raise ValueError("store picks one store of an encoded file, and cannot be used with chunk sources")
             return WriteOperation(
                 dataset._internal.write_chunks(
                     chunks, storage_prefix, kind, layer_name, on_duplicate, segment_id, storage_location, optimize
@@ -92,7 +106,15 @@ def _write_recording(
             )
     return WriteOperation(
         dataset._internal.write_bytes(
-            data, storage_prefix, kind, layer_name, on_duplicate, segment_id, storage_location, optimize
+            data,
+            storage_prefix,
+            kind,
+            layer_name,
+            on_duplicate,
+            segment_id,
+            store_selection,
+            storage_location,
+            optimize,
         ),
         configure,
     )

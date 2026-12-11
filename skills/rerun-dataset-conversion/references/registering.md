@@ -35,7 +35,7 @@ Pick the method by where the data is:
 - On the client: use `dataset.write_segments(path, layer_name=layer).wait()`, or `dataset.segment(segment_id).write_layer(layer, source).wait()` for an existing segment.
 - Already readable by the server: use `register` for a list of URIs, or `register_prefix` for a storage prefix. Neither copies the files.
 
-Writes upload a new object on every call, including retries, and optimize only the first recording by default; use `optimize=False` to upload the entire file unchanged.
+Writes upload a new object on every call, including retries, and by default optimize and upload one recording of a file: the first, unless `store=` names another (needs the 0.46 SDK); use `optimize=False` to upload the entire file unchanged.
 See [Write data to a dataset](https://rerun.io/docs/manage/write-data).
 
 ### Registering a list of files

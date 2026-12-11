@@ -90,21 +90,23 @@ For a file already optimized with [`rerun rrd optimize`](../convert/optimize-chu
 ## Files that hold several recordings
 
 An `.rrd` file can hold [several stores](../data-model/rrd-format.md#stores), such as more than one recording or an embedded blueprint, but a segment layer is [one recording](../data-model/recordings.md#recordings-on-rerun-db).
-With optimization on, `write_segments()` uploads only the file's first recording.
-`optimize=False` uploads the entire file.
-<!-- TODO(RR-6283): update when `write_*()` take `store=` (https://github.com/rerun-io/reality/pull/5773), so a file source can name the recording to upload. -->
-To write another recording, select it as a chunk stream:
+`write_segments()` writes the file's first recording, unless `store` names another one.
+To write every recording of a file, write it once per recording:
 
 ```python
 from rerun.chunk import RrdReader
 
-reader = RrdReader("session.rrd")
-recording = reader.recordings()[1]
-stream = reader.stream(store=recording)
-dataset.write_segments(stream, segment_id=recording.recording_id).wait()
+for recording in RrdReader("session.rrd").recordings():
+    dataset.write_segments("session.rrd", store=recording).wait()
 ```
 
-For a file already in storage, `register()` also takes the first recording unless you pass `store`: see [How can I register a file that holds several recordings?](layers.md#how-can-i-register-a-file-that-holds-several-recordings).
+Each recording becomes the segment named after its recording ID.
+`store` can also be an `(application_id, recording_id)` tuple.
+`write_asset()`, `write_blueprint()` and `Segment.write_layer()` take `store` too; for `write_blueprint()`, it names a blueprint of the file.
+
+With optimization on, a write uploads that one recording, without the file's other stores.
+With `optimize=False`, which is the default of `write_blueprint()`, it uploads the entire file and the server picks the recording, as `register()` does for a file already in storage.
+Naming a `store` then has server and SDK version requirements: see [How can I register a file that holds several recordings?](layers.md#how-can-i-register-a-file-that-holds-several-recordings).
 
 ## Stage a file before registering it
 

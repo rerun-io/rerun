@@ -65,7 +65,7 @@ Create segments by [writing recordings or chunks to a dataset](write-data.md), o
 By default, the recording ID of the `.rrd` file is used as its segment ID.
 To use another segment ID, pass `segment_id`: see [How can I register a recording under another segment ID?](layers.md#how-can-i-register-a-recording-under-another-segment-id).
 Keep one recording per `.rrd` file.
-A file that holds several recordings yields only its first one, unless you pass `store` to `register()`: see [How can I register a file that holds several recordings?](layers.md#how-can-i-register-a-file-that-holds-several-recordings).
+A file that holds several recordings yields only its first one, unless you pass `store`: see [Files that hold several recordings](write-data.md#files-that-hold-several-recordings).
 
 Each segment contains named layers, which queries and the Viewer combine into one logical segment.
 Once written, a layer cannot be changed, but you can add a new layer or replace an existing one.

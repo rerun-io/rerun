@@ -12,7 +12,7 @@ use re_protos::common::v1alpha1::ext::{IfDuplicateBehavior, SegmentId};
 use re_redap_client::ApiError;
 use re_types_core::LayerName;
 
-use crate::registration::check_segment_id_override;
+use crate::registration::{check_segment_id_override, check_server_level_for_store_id};
 use crate::{CatalogClient, RegistrationError, RegistrationHandle, StagingError};
 
 /// An uploaded RRD whose registration may still be running.
@@ -56,15 +56,16 @@ impl WriteHandle {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Upload {
     /// The source bytes unchanged. A multi-store RRD stays multi-store.
+    ///
+    /// The server picks the store to register out of the uploaded object.
     Verbatim,
 
-    /// One store, re-encoded with the object-store optimization profile.
+    /// The registered store alone, re-encoded with the object-store optimization profile.
     ///
-    /// `store_id` selects the source store, or the first store of the write's kind in stream
-    /// order if omitted. Other stores and input control messages are not uploaded.
+    /// Other stores and input control messages are not uploaded.
     /// Requires an RRD footer. Run `rerun rrd migrate <path>` on footerless files first.
     /// Not supported on web.
-    Optimized { store_id: Option<StoreId> },
+    Optimized,
 }
 
 /// A failure uploading or registering an RRD.
@@ -111,9 +112,36 @@ pub enum WriteError {
 
     #[error("cannot write with a segment id: {0}")]
     SegmentIdOverride(#[source] Box<ApiError>),
+
+    /// The server could not be asked to register `store_id` out of an [`Upload::Verbatim`] object.
+    #[error(
+        "cannot register a named store without optimizing the upload: {source}\nStore: {store_id}"
+    )]
+    NameStore {
+        store_id: StoreId,
+
+        #[source]
+        source: Box<ApiError>,
+    },
+
+    /// `store_id` is not of the kind that the target dataset registers, which is `expected`.
+    #[error(
+        "cannot register store {store_id}: the target dataset registers stores of kind {expected}"
+    )]
+    StoreKindMismatch {
+        store_id: StoreId,
+        expected: StoreKind,
+    },
 }
 
 impl WriteError {
+    fn name_store(store_id: &StoreId, source: ApiError) -> Self {
+        Self::NameStore {
+            store_id: store_id.clone(),
+            source: Box::new(source),
+        }
+    }
+
     fn register(dataset_id: EntryId, storage_url: &url::Url, source: ApiError) -> Self {
         Self::Register {
             dataset_id,
@@ -147,13 +175,14 @@ impl CatalogClient {
     ///
     /// Generates a fresh `{storage_prefix}/{write_id}.rrd` key in catalog storage.
     /// Keep the file unchanged until the upload finishes.
-    /// See [`Self::write_segment`] for `store_kind` and `segment_id`.
+    /// See [`Self::write_segment`] for `store_kind`, `store_id` and `segment_id`.
     #[cfg(not(target_arch = "wasm32"))]
     pub async fn write_segment_path(
         &self,
         dataset_id: EntryId,
         store_kind: StoreKind,
         path: PathBuf,
+        store_id: Option<StoreId>,
         upload: Upload,
         storage_prefix: Option<&ObjectKey>,
         storage_location: Option<StorageLocationAlias>,
@@ -167,6 +196,7 @@ impl CatalogClient {
             dataset_id,
             store_kind,
             file,
+            store_id,
             upload,
             storage_prefix,
             storage_location,
@@ -189,6 +219,15 @@ impl CatalogClient {
     /// It is not checked against the dataset: [`Upload::Optimized`] uploads a store of that kind,
     /// which a dataset of another kind then fails to register.
     ///
+    /// With `store_id`, that store of the source is registered instead of the first one of
+    /// `store_kind`.
+    /// A store of another kind is refused before the upload.
+    /// [`Upload::Optimized`] finds the store before the upload, and fails if the source does not
+    /// hold it.
+    /// [`Upload::Verbatim`] names it to the server in [`DataSource::store_id`], whose server
+    /// requirement is checked before the upload. A store that the source does not hold then
+    /// fails registration, which leaves the uploaded object in catalog storage.
+    ///
     /// With `segment_id`, the recording is registered as that segment instead of its recording
     /// id, which requires a server advertising
     /// [`re_protos::capabilities::CATALOG_WRITE_SEGMENT_ID_OVERRIDE`].
@@ -197,6 +236,7 @@ impl CatalogClient {
         dataset_id: EntryId,
         store_kind: StoreKind,
         source: impl AsyncReadAt + 'static,
+        store_id: Option<StoreId>,
         upload: Upload,
         storage_prefix: Option<&ObjectKey>,
         storage_location: Option<StorageLocationAlias>,
@@ -208,6 +248,7 @@ impl CatalogClient {
         self.upload_and_register(
             dataset_id,
             source,
+            store_id,
             upload,
             store_kind,
             key,
@@ -224,12 +265,13 @@ impl CatalogClient {
     /// Generates a fresh `{storage_prefix}/{write_id}.rbl` key in catalog storage.
     /// This does not change the dataset's default blueprints.
     /// Keep the file unchanged until the upload finishes.
-    /// See [`Self::write_segment`] for `segment_id`.
+    /// See [`Self::write_segment`] for `store_id` and `segment_id`.
     #[cfg(not(target_arch = "wasm32"))]
     pub async fn write_blueprint_path(
         &self,
         dataset_id: EntryId,
         path: PathBuf,
+        store_id: Option<StoreId>,
         upload: Upload,
         storage_prefix: Option<&ObjectKey>,
         storage_location: Option<StorageLocationAlias>,
@@ -242,6 +284,7 @@ impl CatalogClient {
         self.write_blueprint(
             dataset_id,
             file,
+            store_id,
             upload,
             storage_prefix,
             storage_location,
@@ -258,11 +301,12 @@ impl CatalogClient {
     /// Generates a fresh `{storage_prefix}/{write_id}.rbl` key in catalog storage.
     /// This does not change the dataset's default blueprints.
     /// Wait on the returned handle to confirm registration.
-    /// See [`Self::write_segment`] for `segment_id`.
+    /// See [`Self::write_segment`] for `store_id` and `segment_id`.
     pub async fn write_blueprint(
         &self,
         dataset_id: EntryId,
         source: impl AsyncReadAt + 'static,
+        store_id: Option<StoreId>,
         upload: Upload,
         storage_prefix: Option<&ObjectKey>,
         storage_location: Option<StorageLocationAlias>,
@@ -290,6 +334,7 @@ impl CatalogClient {
         self.upload_and_register(
             blueprint_dataset,
             source,
+            store_id,
             upload,
             StoreKind::Blueprint,
             key,
@@ -306,12 +351,13 @@ impl CatalogClient {
     /// Generates a fresh `{storage_prefix}/{write_id}.rrd` key in catalog storage.
     /// This preserves existing asset coverage; new assets apply to every segment.
     /// Keep the file unchanged until the upload finishes.
-    /// See [`Self::write_segment`] for `segment_id`.
+    /// See [`Self::write_segment`] for `store_id` and `segment_id`.
     #[cfg(not(target_arch = "wasm32"))]
     pub async fn write_asset_path(
         &self,
         dataset_id: EntryId,
         path: PathBuf,
+        store_id: Option<StoreId>,
         upload: Upload,
         storage_prefix: Option<&ObjectKey>,
         storage_location: Option<StorageLocationAlias>,
@@ -324,6 +370,7 @@ impl CatalogClient {
         self.write_asset(
             dataset_id,
             file,
+            store_id,
             upload,
             storage_prefix,
             storage_location,
@@ -340,11 +387,12 @@ impl CatalogClient {
     /// Generates a fresh `{storage_prefix}/{write_id}.rrd` key in catalog storage.
     /// This preserves existing asset coverage; new assets apply to every segment.
     /// Wait on the returned handle to confirm registration.
-    /// See [`Self::write_segment`] for `segment_id`.
+    /// See [`Self::write_segment`] for `store_id` and `segment_id`.
     pub async fn write_asset(
         &self,
         dataset_id: EntryId,
         source: impl AsyncReadAt + 'static,
+        store_id: Option<StoreId>,
         upload: Upload,
         storage_prefix: Option<&ObjectKey>,
         storage_location: Option<StorageLocationAlias>,
@@ -364,6 +412,7 @@ impl CatalogClient {
         self.upload_and_register(
             asset_dataset,
             source,
+            store_id,
             upload,
             StoreKind::Recording,
             key,
@@ -379,6 +428,7 @@ impl CatalogClient {
         &self,
         dataset_id: EntryId,
         source: impl AsyncReadAt + 'static,
+        store_id: Option<StoreId>,
         upload: Upload,
         kind: StoreKind,
         key: ObjectKey,
@@ -387,18 +437,40 @@ impl CatalogClient {
         segment_id: Option<SegmentId>,
         on_duplicate: IfDuplicateBehavior,
     ) -> Result<WriteHandle, WriteError> {
-        // Checked before uploading, so an unsupported override leaves no orphaned object.
+        if let Some(store_id) = &store_id
+            && store_id.kind() != kind
+        {
+            return Err(WriteError::StoreKindMismatch {
+                store_id: store_id.clone(),
+                expected: kind,
+            });
+        }
+
+        // An optimized upload holds the selected store alone, which leaves the server none to pick.
+        let registered_store_id = match upload {
+            Upload::Verbatim => store_id.clone(),
+            Upload::Optimized => None,
+        };
+
+        // Checked before uploading, so a field that the server does not support leaves no
+        // orphaned object.
         if segment_id.is_some() {
             let connection = self.connection().connection().await;
             connection
                 .and_then(|connection| check_segment_id_override(&connection))
                 .map_err(|err| WriteError::SegmentIdOverride(Box::new(err)))?;
         }
+        if let Some(store_id) = &registered_store_id {
+            let connection = self.connection().connection().await;
+            connection
+                .and_then(|connection| check_server_level_for_store_id(&connection))
+                .map_err(|source| WriteError::name_store(store_id, source))?;
+        }
 
         let (staged_url, storage_location) = match upload {
             Upload::Verbatim => self.stage(key, source, storage_location).await,
             #[cfg(not(target_arch = "wasm32"))]
-            Upload::Optimized { store_id } => {
+            Upload::Optimized => {
                 let file =
                     crate::optimized::optimize_for_upload(&self.runtime, source, kind, store_id)
                         .await?;
@@ -406,7 +478,7 @@ impl CatalogClient {
             }
             // TODO(RR-6602): Use OPFS temporary files to support optimized uploads on web.
             #[cfg(target_arch = "wasm32")]
-            Upload::Optimized { store_id } => {
+            Upload::Optimized => {
                 return Err(WriteError::Prepare(
                     format!(
                         "optimizing a {kind} store for upload is not supported on web: {store_id:?}"
@@ -423,7 +495,7 @@ impl CatalogClient {
             kind: DataSourceKind::Rrd,
             object_store_config: None,
             storage_location: storage_location.clone(),
-            store_id: None,
+            store_id: registered_store_id,
             segment_id_override: segment_id,
         };
         let registration = self

@@ -51,6 +51,7 @@ impl UploadAssetExt for CatalogClient {
             .write_asset_path(
                 dataset_id,
                 path,
+                None,
                 Upload::Verbatim,
                 None,
                 None,
@@ -76,6 +77,7 @@ impl UploadAssetExt for CatalogClient {
             .write_asset(
                 dataset_id,
                 source,
+                None,
                 Upload::Verbatim,
                 None,
                 None,
@@ -108,8 +110,8 @@ async fn wait_for_uploaded_asset(
         })
     })?;
 
-    // TODO(RR-6283): Read the store ids from the file before uploading and pass the chosen one as
-    // the `store_id` of the source. Only the first recording of the file is registered.
+    // TODO(RR-6540): Let the user choose which recording of the file to register.
+    // Only the first recording of the file is registered.
     let asset_id = handle.segment_ids().next().cloned().ok_or_else(|| {
         AssetRegistrationError::without_asset(ApiError::internal(
             origin,

@@ -21,8 +21,7 @@ dataset.segment("episode-001").write_layer("scores", chunks).wait()
 ```
 
 By default, `write_segments()` and `write_asset()` merge and split chunks for object storage before uploading, similar to `rerun rrd optimize`.
-When given a file, they optimize and upload its first recording, without the other stores.
-<!-- TODO(RR-6283): update when `write_*()` take `store=` (https://github.com/rerun-io/reality/pull/5773), so a file source can name the recording to upload. -->
+When given a file, they optimize and upload one recording, without the other stores: the first one, unless [`store` names another](../manage/write-data.md#files-that-hold-several-recordings).
 Pass `optimize=False` to upload the file unchanged.
 
 Writes need Rerun DB 0.20 or Rerun DB Local 0.45 or later.

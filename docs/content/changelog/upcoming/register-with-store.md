@@ -19,5 +19,7 @@ dataset.register(
 ).wait()
 ```
 
+`DatasetEntry.write_segments()`, `write_blueprint()`, `write_asset()` and `Segment.write_layer()`, which upload a local file and register it, take a single `store` too: see [Files that hold several recordings](../manage/write-data.md#files-that-hold-several-recordings).
+
 It requires Rerun DB Local 0.45 or Rerun DB 0.21 or later.
 See [How can I register a file that holds several recordings?](../manage/layers.md#how-can-i-register-a-file-that-holds-several-recordings) for the details, including which older SDKs and Viewers can still read the dataset.
