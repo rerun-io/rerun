@@ -68,8 +68,6 @@ re_tls.workspace = true
 # External
 ahash.workspace = true
 
-[target.'cfg(not(target_os = "freebsd"))'.dependencies]
-memory-stats = { workspace = true, features = ["always_use_statm"] }
 anyhow.workspace = true
 axum.workspace = true
 base64.workspace = true
@@ -101,6 +99,9 @@ tokio.workspace = true
 
 # External (optional)
 tracing-tracy = { workspace = true, optional = true }
+
+[target.'cfg(not(target_os = "freebsd"))'.dependencies]
+memory-stats = { workspace = true, features = ["always_use_statm"] }
 
 [dev-dependencies]
 opentelemetry_sdk = { workspace = true, features = ["testing"] }
