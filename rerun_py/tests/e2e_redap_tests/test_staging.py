@@ -72,7 +72,7 @@ def test_named_storage_location(
 
     dataset = entry_factory.create_dataset("default-write")
     locations = client.get_storage_locations()
-    default = next(location for location in locations.locations if location.alias == locations.default_alias)
+    default = next(location for location in locations.locations if location.alias == locations.file_default_alias)
     if default.read_only:
         with pytest.raises(PermissionError, match="read-only"):
             dataset.write_segments(path).wait(timeout_secs=30)

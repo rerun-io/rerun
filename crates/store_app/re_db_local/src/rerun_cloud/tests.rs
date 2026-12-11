@@ -32,6 +32,31 @@ fn default_storage_survives_handler_shutdown() {
 
 #[cfg(not(target_arch = "wasm32"))]
 #[tokio::test]
+async fn storage_locations_report_the_default_for_every_kind() {
+    let handler = build_handler();
+    let default = handler
+        .settings
+        .storage_locations
+        .default_alias()
+        .to_string();
+
+    let response = handler
+        .get_storage_locations(tonic::Request::new(
+            re_protos::cloud::v1alpha1::GetStorageLocationsRequest {},
+        ))
+        .await
+        .unwrap()
+        .into_inner();
+
+    #[expect(deprecated, reason = "older clients only read `default_alias`")]
+    let single_default = response.default_alias;
+    assert_eq!(single_default, default);
+    assert_eq!(response.file_default_alias, default);
+    assert_eq!(response.table_default_alias, default);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[tokio::test]
 async fn registration_selectors_validate_before_expanding_prefixes() {
     let fixture = tempfile::tempdir().unwrap();
     let root = fixture.path().join("inbox");

@@ -78,4 +78,5 @@ class StorageLocationDict(TypedDict):
 
 class StorageLocationsDict(TypedDict):
     locations: list[StorageLocationDict]
-    default_alias: str
+    file_default_alias: str
+    table_default_alias: str

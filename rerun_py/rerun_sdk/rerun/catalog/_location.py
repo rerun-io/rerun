@@ -3,6 +3,8 @@ from __future__ import annotations
 import warnings
 from dataclasses import dataclass
 
+from typing_extensions import deprecated
+
 
 @dataclass(frozen=True)
 class StorageLocation:
@@ -28,19 +30,26 @@ class StorageLocations:
     """Storage locations and their file and table defaults."""
 
     locations: list[StorageLocation]
-    default_alias: str
-    """Alias used for files when no storage location is specified."""
+    file_default_alias: str
+    """Alias used for files, such as recordings, when no storage location is specified."""
 
-    table_default_alias: str | None = None
-    """Alias used for tables when no storage location is specified, or None when the server reports a single default."""
+    table_default_alias: str
+    """Alias used for tables when no storage location is specified."""
+
+    # TODO(RR-6315): Remove the deprecated property.
+    @property
+    @deprecated("default_alias is deprecated; use file_default_alias or table_default_alias instead.")
+    def default_alias(self) -> str:
+        """Alias used for files, such as recordings, when no storage location is specified."""
+        return self.file_default_alias
 
     def __repr__(self) -> str:
         if not self.locations:
             return "StorageLocations(empty)"
 
-        labels = {self.default_alias: " (default)"}
-        if self.table_default_alias is not None and self.table_default_alias != self.default_alias:
-            labels = {self.default_alias: " (file default)", self.table_default_alias: " (table default)"}
+        labels = {self.file_default_alias: " (default)"}
+        if self.table_default_alias != self.file_default_alias:
+            labels = {self.file_default_alias: " (file default)", self.table_default_alias: " (table default)"}
 
         rows = [("Alias", "Name", "Region", "Bucket", "Prefix", "Access")]
         rows.extend(

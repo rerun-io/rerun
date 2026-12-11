@@ -42,7 +42,7 @@ In this example, the `recordings` alias points to the `uploads` prefix in the `r
 The `(default)` marker shows which location is used when you write without specifying an alias.
 The `archive` location in this example is read-only: you can read existing data there, but you can't upload new data to it.
 
-In Python, `client.get_storage_locations().locations` lists the locations, and `.default_alias` identifies the default.
+In Python, `client.get_storage_locations().locations` lists the locations, and `.file_default_alias` identifies the default for files, such as recordings.
 
 ## Choose where to write
 

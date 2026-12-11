@@ -36,7 +36,8 @@ struct StorageLocationDict {
 #[derive(IntoPyObject)]
 struct StorageLocationsDict {
     locations: Vec<StorageLocationDict>,
-    default_alias: String,
+    file_default_alias: String,
+    table_default_alias: String,
 }
 
 /// (storage URL, expiry, method, request URL, headers).
@@ -255,7 +256,8 @@ impl PyCatalogClientInternal {
         let connection = self_.borrow(py).connection.clone();
         let StorageLocations {
             locations,
-            default_alias,
+            file_default_alias,
+            table_default_alias,
         } = connection.get_storage_locations(py)?;
         Ok(StorageLocationsDict {
             locations: locations
@@ -279,7 +281,8 @@ impl PyCatalogClientInternal {
                     }
                 })
                 .collect(),
-            default_alias: default_alias.into(),
+            file_default_alias: file_default_alias.into(),
+            table_default_alias: table_default_alias.into(),
         })
     }
 

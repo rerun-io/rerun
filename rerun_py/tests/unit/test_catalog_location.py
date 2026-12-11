@@ -29,7 +29,8 @@ def test_storage_location_descriptors() -> None:
                 "read_only": False,
             },
         ],
-        "default_alias": "robot-storage-us",
+        "file_default_alias": "robot-storage-us",
+        "table_default_alias": "robot-storage-eu",
     }
     client = CatalogClient._from_internal(internal)
 
@@ -39,9 +40,12 @@ def test_storage_location_descriptors() -> None:
             StorageLocation("robot-storage-eu", "Read-only storage", "eu-west-1", "eu-bucket", "recordings", True),
             StorageLocation("robot-storage-us", None, "us-east-1", "us-bucket", None, False),
         ],
-        default_alias="robot-storage-us",
+        file_default_alias="robot-storage-us",
+        table_default_alias="robot-storage-eu",
     )
     assert locations.locations[0].bucket_name == "eu-bucket"
+    with pytest.warns(DeprecationWarning, match="file_default_alias"):
+        assert locations.default_alias == "robot-storage-us"  # ty: ignore[deprecated]
     internal.get_storage_locations.assert_called_once_with()
 
 
@@ -59,7 +63,8 @@ def test_local_storage_path_is_preserved(path: str) -> None:
                 "read_only": False,
             }
         ],
-        "default_alias": "default",
+        "file_default_alias": "default",
+        "table_default_alias": "default",
     }
     locations = CatalogClient._from_internal(internal).get_storage_locations()
     assert locations.locations[0].bucket_name == path
@@ -71,7 +76,8 @@ def test_storage_locations_repr() -> None:
             StorageLocation("west", None, "us-west-1", "uploads", None, False),
             StorageLocation("east", "Archive", "us-east-1", "archive", "rrd", True),
         ],
-        default_alias="west",
+        file_default_alias="west",
+        table_default_alias="west",
     )
     # NOLINT_START
     assert repr(locations) == snapshot("""\
@@ -82,12 +88,12 @@ StorageLocations
   west (default)           us-west-1  uploads          read-write\
 """)
     # NOLINT_END
-    assert repr(replace(locations, table_default_alias="west")) == repr(locations)
     split = repr(replace(locations, table_default_alias="east"))
     assert "west (file default)" in split
     assert "east (table default)" in split
     assert locations.locations[0].alias == "west"
-    assert repr(StorageLocations(locations=[], default_alias="west")) == snapshot("StorageLocations(empty)")
+    empty = StorageLocations(locations=[], file_default_alias="west", table_default_alias="west")
+    assert repr(empty) == snapshot("StorageLocations(empty)")
 
 
 def test_deprecated_selector_warns_once_through_wrapper() -> None:

@@ -204,11 +204,12 @@ class CatalogClient:
 
     @with_tracing("CatalogClient.get_storage_locations")
     def get_storage_locations(self) -> StorageLocations:
-        """List storage locations by alias, including the default and which locations are read-only."""
+        """List storage locations by alias, including the file and table defaults and which locations are read-only."""
         raw = self._internal.get_storage_locations()
         return StorageLocations(
             locations=[StorageLocation(**location) for location in raw["locations"]],
-            default_alias=raw["default_alias"],
+            file_default_alias=raw["file_default_alias"],
+            table_default_alias=raw["table_default_alias"],
         )
 
     def version_info(self) -> VersionInfo:

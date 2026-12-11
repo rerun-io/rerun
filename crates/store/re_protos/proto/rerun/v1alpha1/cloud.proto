@@ -764,8 +764,22 @@ message GetStorageLocationsRequest {}
 message GetStorageLocationsResponse {
   // One descriptor per storage location, sorted by alias.
   repeated StorageLocation storage_locations = 1;
-  // Alias used when no storage location is specified.
-  string default_alias = 2;
+
+  // Deprecated: use `file_default_alias` and `table_default_alias` instead.
+  //
+  // Servers keep setting it, to the same alias as `file_default_alias`, for SDK versions 0.46.x and older.
+  // It is the only default that a server that predates the other two fields sets.
+  string default_alias = 2 [deprecated = true];
+
+  // Alias used for files when no storage location is specified.
+  //
+  // Empty if the server predates this field: use `default_alias` instead.
+  string file_default_alias = 3;
+
+  // Alias used for tables when no storage location is specified.
+  //
+  // Empty if the server predates this field: use `default_alias` instead.
+  string table_default_alias = 4;
 }
 
 // A storage location configured in this catalog deployment.
