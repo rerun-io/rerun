@@ -85,8 +85,9 @@ jobs:
 
   rs-tests:
     name: Test on Linux
-    timeout-minutes: 60
-    runs-on: ubuntu-latest-16-cores
+    timeout-minutes: 120
+    # The Mesa software driver from the setup step needs the LLVM 18 runtime of Ubuntu 24.04.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
