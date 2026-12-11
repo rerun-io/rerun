@@ -2,6 +2,7 @@
   "large_button_size": 22,
   "large_button_icon_size": 12,
   "large_button_corner_radius": 6,
+  "medium_icon_size": 15,
   "small_icon_size": 15,
   "color_swatch_size": 14,
   "modal_button_width": 50,
