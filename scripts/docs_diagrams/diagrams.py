@@ -8,8 +8,9 @@ line starting with `~` is muted.
 
 Shapes carry meaning: a rectangle is a component or a step, a cylinder is a
 store, a page is a file, a parallelogram is an input or an output, and a hexagon
-is an entity path. Groups are unfilled frames. A line without an arrowhead links
-two things, and a dashed outline or line marks a node or an arrow as optional.
+is an entity path. Groups are unfilled frames, and a process is a brighter one.
+A line without an arrowhead links two things, and a dashed outline or line marks
+a node or an arrow as optional.
 """
 
 from __future__ import annotations
@@ -718,6 +719,167 @@ def transform_frames_mixed() -> Diagram:
     return d
 
 
+# The gRPC diagrams of the gRPC API reference: which process serves which service, and who calls it.
+# Clients are on the left, and servers on the right, from `GRPC_SERVER_X`.
+GRPC_SERVER_X = 440
+
+
+def grpc_legend() -> Diagram:
+    d = Diagram(
+        "grpc-legend",
+        "Legend of the gRPC diagrams: a bright frame is a process, a dotted frame is a connection or the server that accepts it, a box is a service client or a service server, and an arrow is a request from client to server",
+    )
+    d.process(0, 0, 32, 20, "")
+    d.label(44, 10, "~A process")
+    d.arrow([(0, 42), (32, 42)])
+    d.label(44, 42, "~A request, from client to server")
+    d.group(288, 0, 32, 20, "", dotted=True)
+    d.label(332, 10, "~A connection, or the server that accepts it")
+    d.box(288, 32, 32, 20)
+    d.label(332, 42, "~A service client, or a service server")
+    return d
+
+
+def grpc_sdk_viewer() -> Diagram:
+    d = Diagram(
+        "grpc-sdk-viewer",
+        "A Python script spawns a Viewer. Its logging sink calls WriteMessages, rr.Viewer calls WriteTable and ViewerControl over one connection, and CatalogClient uses the internal catalog. All of them reach the Viewer's gRPC server on port 9876, which serves MessageProxyService, ViewerControlService, and RerunCloudService",
+    )
+    sx = GRPC_SERVER_X
+
+    d.process(0, 0, 296, 400, "Your Python script")
+    d.group(16, 32, 264, 88, "Logging sink: `rr.spawn()`, `rr.log()`", dotted=True)
+    d.node(32, 64, 232, NH, "`MessageProxyService` client")
+    d.group(16, 136, 264, 136, "`rr.Viewer`", dotted=True)
+    d.node(32, 168, 232, NH, "`MessageProxyService` client")
+    d.node(32, 216, 232, NH, "`ViewerControlService` client")
+    d.group(16, 288, 264, 96, "`rr.catalog.CatalogClient`", dotted=True)
+    d.node(32, 320, 232, 48, "`RerunCloudService` client")
+
+    d.process(sx, 0, 304, 400, "`rerun` Viewer, started by `rr.spawn()`")
+    d.group(sx + 16, 32, 272, 352, "gRPC server on `:9876`", dotted=True)
+    d.node(sx + 32, 64, 240, 144, "`MessageProxyService` server")
+    d.node(sx + 32, 216, 240, NH, "`ViewerControlService` server")
+    d.node(sx + 32, 320, 240, 48, "`RerunCloudService` server\n~internal catalog")
+
+    d.arrow([(264, 84), (sx + 32, 84)], "`WriteMessages`")
+    d.arrow([(264, 188), (sx + 32, 188)], "`WriteTable`")
+    d.arrow([(264, 236), (sx + 32, 236)], "`ViewerControl`")
+    d.arrow([(264, 344), (sx + 32, 344)], "catalog API")
+    return d
+
+
+def grpc_mcp() -> Diagram:
+    d = Diagram(
+        "grpc-mcp",
+        "A coding agent starts rerun mcp and talks MCP to it over stdio. rerun mcp calls ViewerControl and EguiInspect on the Viewer's ViewerControlService over one connection, and uses the Viewer's internal catalog over another",
+    )
+    sx = GRPC_SERVER_X
+
+    d.process(0, 0, 296, 96, "Coding agent: Claude Code, …")
+    d.node(32, 32, 232, NH, "MCP client")
+
+    d.process(0, 144, 296, 312, "`rerun mcp`, started by the agent")
+    d.node(32, 176, 232, NH, "MCP server")
+    d.group(16, 232, 264, 88, "Viewer connection", dotted=True)
+    d.node(32, 264, 232, NH, "`ViewerControlService` client")
+    d.group(16, 336, 264, 104, "Catalog connection", dotted=True)
+    d.node(32, 368, 232, 56, "`RerunCloudService` client")
+    d.arrow([(232, 72), (232, 176)], "MCP over stdio", t=48 / 104)
+
+    d.process(sx, 200, 304, 256, "`rerun` Viewer")
+    d.group(sx + 16, 232, 272, 208, "gRPC server on `:9876`", dotted=True)
+    d.node(sx + 32, 264, 240, NH, "`ViewerControlService` server")
+    d.node(sx + 32, 368, 240, 56, "`RerunCloudService` server\n~internal catalog")
+
+    d.arrow([(264, 284), (sx + 32, 284)], "`ViewerControl`\n`EguiInspect`")
+    d.arrow([(264, 396), (sx + 32, 396)], "catalog API")
+    return d
+
+
+def grpc_web_viewer() -> Diagram:
+    d = Diagram(
+        "grpc-web-viewer",
+        "A Python script serves a web Viewer. The browser loads the web Viewer app over HTTP from port 9090, served by rr.serve_web_viewer(). The web Viewer then calls ReadMessages over gRPC-Web on the script's MessageProxyService on port 9876, started by rr.serve_grpc(), which rr.log() writes to in process",
+    )
+    sx = GRPC_SERVER_X
+
+    d.process(0, 0, 296, 272, "Browser")
+    d.group(16, 32, 264, 96, "Page load", dotted=True)
+    d.node(32, 64, 232, 48, "HTTP client")
+    d.group(16, 144, 264, 112, "Web Viewer (Wasm)", dotted=True)
+    d.node(32, 184, 232, 48, "`MessageProxyService` client\n~over gRPC-Web")
+
+    d.process(sx, 0, 304, 272, "Your Python script")
+    d.group(sx + 16, 32, 272, 96, "HTTP server on `:9090`", dotted=True)
+    d.node(sx + 32, 64, 240, 48, "Web Viewer app: HTML, JS, Wasm\n~from `rr.serve_web_viewer()`")
+    d.group(sx + 16, 144, 272, 112, "gRPC server on `:9876`", dotted=True)
+    d.node(
+        sx + 32,
+        176,
+        240,
+        64,
+        "`MessageProxyService` server\n~from `rr.serve_grpc()`\n~`rr.log()` writes to it in process",
+    )
+
+    d.arrow([(264, 88), (sx + 32, 88)], "HTTP `GET`")
+    d.arrow([(264, 208), (sx + 32, 208)], "`ReadMessages`")
+    return d
+
+
+def grpc_relay() -> Diagram:
+    d = Diagram(
+        "grpc-relay",
+        "A gRPC server started with rerun --serve-grpc relays log data. A Python script calls WriteMessages on its MessageProxyService after rr.connect_grpc(), and a Viewer started with rerun --connect calls ReadMessages on it",
+    )
+    sx = GRPC_SERVER_X
+
+    d.process(0, 0, 296, 136, "Your Python script")
+    d.group(16, 32, 264, 88, "Logging sink: `rr.connect_grpc()`", dotted=True)
+    d.node(32, 64, 232, NH, "`MessageProxyService` client")
+
+    d.process(0, 168, 296, 136, "`rerun --connect`: a Viewer")
+    d.group(16, 200, 264, 88, "Data source", dotted=True)
+    d.node(32, 232, 232, NH, "`MessageProxyService` client")
+
+    d.process(sx, 0, 304, 304, "`rerun --serve-grpc`")
+    d.group(sx + 16, 32, 272, 256, "gRPC server on `:9876`", dotted=True)
+    d.node(sx + 32, 64, 240, 208, "`MessageProxyService` server\n~buffers and forwards")
+
+    d.arrow([(264, 84), (sx + 32, 84)], "`WriteMessages`")
+    d.arrow([(264, 252), (sx + 32, 252)], "`ReadMessages`")
+    return d
+
+
+def grpc_rerun_db() -> Diagram:
+    d = Diagram(
+        "grpc-rerun-db",
+        "A Viewer, a web Viewer over gRPC-Web, and rr.catalog.CatalogClient in a Python script each call the catalog API of RerunCloudService, served by Rerun DB over HTTPS, or by Rerun DB Local (rerun server) on port 51234",
+    )
+    sx = GRPC_SERVER_X
+
+    d.process(0, 0, 296, 136, "`rerun` Viewer")
+    d.group(16, 32, 264, 88, "Catalog connection", dotted=True)
+    d.node(32, 64, 232, NH, "`RerunCloudService` client")
+
+    d.process(0, 168, 296, 144, "Browser")
+    d.group(16, 200, 264, 96, "Web Viewer (Wasm)", dotted=True)
+    d.node(32, 232, 232, 48, "`RerunCloudService` client\n~over gRPC-Web")
+
+    d.process(0, 344, 296, 136, "Your Python script")
+    d.group(16, 376, 264, 88, "`rr.catalog.CatalogClient`", dotted=True)
+    d.node(32, 408, 232, NH, "`RerunCloudService` client")
+
+    d.process(sx, 0, 304, 480, "Rerun DB, or Rerun DB Local (`rerun server`)")
+    d.group(sx + 16, 32, 272, 432, "gRPC server: HTTPS, or `:51234`", dotted=True)
+    d.node(sx + 32, 64, 240, 384, "`RerunCloudService` server")
+
+    d.arrow([(264, 84), (sx + 32, 84)], "catalog API")
+    d.arrow([(264, 256), (sx + 32, 256)], "catalog API")
+    d.arrow([(264, 428), (sx + 32, 428)], "catalog API")
+    return d
+
+
 DIAGRAMS = [
     overview,
     log_and_ingest,
@@ -747,4 +909,10 @@ DIAGRAMS = [
     blueprint_sources,
     transform_frames_implicit,
     transform_frames_mixed,
+    grpc_legend,
+    grpc_sdk_viewer,
+    grpc_relay,
+    grpc_web_viewer,
+    grpc_mcp,
+    grpc_rerun_db,
 ]

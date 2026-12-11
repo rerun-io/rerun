@@ -215,16 +215,21 @@ class Diagram:
         shape: str = "rect",
         label_dy: float = 18,
         *,
+        dotted: bool = False,
         accent: str | None = None,
     ) -> None:
         """
         An unfilled frame around other nodes.
 
         Rect groups are labelled top-left, cylinder groups top-center under the rim.
+        A dotted group is brighter, for a level between a process and its nodes.
         """
         ry = 10
         cls = "g"
         tcls = "m"
+        if dotted:
+            cls += " gp"
+            self.used.add("dotted-group")
         if accent:
             cls += f" a-{accent}"
             tcls = f"t-{accent}"
@@ -234,6 +239,13 @@ class Diagram:
             self.back.append(self.text(x + w / 2, y + 2 * ry + 18, label, tcls))
         else:
             self.back.append(self.text(x + 12, y + label_dy, label, tcls, anchor="start"))
+        self._extend(x + w, y + h)
+
+    def process(self, x: float, y: float, w: float, h: float, label: str) -> None:
+        """A process: an unfilled frame, brighter than a group, labelled top-left in full text color."""
+        self.used.add("process")
+        self.back.append(self._shape("rect", x, y, w, h, "pr", 0))
+        self.back.append(self.text(x + 12, y + 18, label, anchor="start"))
         self._extend(x + w, y + h)
 
     def panes(self, x: float, y: float, w: float, h: float) -> None:
@@ -463,6 +475,10 @@ class Diagram:
             css.append(".d{stroke-dasharray:4 3}")
         if "dotted" in self.used:
             css.append(".p{stroke-dasharray:1 3}")
+        if "dotted-group" in self.used:
+            css.append(f".gp,.gp.o{{stroke:{s.MARK};stroke-dasharray:1 3;stroke-linecap:round}}")
+        if "process" in self.used:
+            css.append(f".pr{{fill:none;stroke:{s.MARK};stroke-width:1.5}}")
         if "icon" in self.used:
             # The width is in the 24 px grid of the icon, which is scaled down to `ICON_GLYPH`.
             # Before the accents, so an accent recolors the icon.

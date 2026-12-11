@@ -7,6 +7,9 @@
 //
 // Everything in here is public and versioned. The private endpoints that back it live in
 // `redap/v1alpha1/`.
+//
+// When you add or rename a service or an RPC, or change who serves or calls one, update
+// `docs/content/reference/grpc.md` and its diagrams.
 
 syntax = "proto3";
 
