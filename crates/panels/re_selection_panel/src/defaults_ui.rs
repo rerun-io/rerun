@@ -389,6 +389,7 @@ fn add_new_default(
                 .send_system(SystemCommand::AppendToStore {
                     store_id: ctx.blueprint_db().store_id().clone(),
                     chunks: vec![chunk],
+                    from_heuristics: false,
                 });
         }
         Err(err) => {

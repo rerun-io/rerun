@@ -180,6 +180,11 @@ pub enum SystemCommand {
 
         /// The chunks to append.
         chunks: Vec<Chunk>,
+
+        /// Whether the heuristics wrote the chunks.
+        ///
+        /// A blueprint that isn't edited stays that way when it gets chunks from the heuristics.
+        from_heuristics: bool,
     },
 
     UndoBlueprint {

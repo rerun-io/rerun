@@ -492,6 +492,7 @@ impl AppContext<'_> {
             .send_system(SystemCommand::AppendToStore {
                 store_id,
                 chunks: vec![chunk],
+                from_heuristics: false,
             });
     }
 }

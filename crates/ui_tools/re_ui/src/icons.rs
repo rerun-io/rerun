@@ -291,6 +291,15 @@ pub const DATASET: Icon = icon_from_path!("../data/icons/dataset.svg");
 pub const RECORDING: Icon = icon_from_path!("../data/icons/recording.svg");
 pub const OPEN_RECORDING: Icon = icon_from_path!("../data/icons/open_recording.svg");
 pub const BLUEPRINT: Icon = icon_from_path!("../data/icons/blueprint.svg");
+
+/// [`BLUEPRINT`] with its top right corner left open for [`BLUEPRINT_CHANGED_ASTERISK`].
+pub const BLUEPRINT_CHANGED: Icon = icon_from_path!("../data/icons/blueprint_changed.svg");
+
+/// The asterisk painted over [`BLUEPRINT_CHANGED`], on the same 15 by 15 canvas, so it gets its
+/// own tint.
+pub const BLUEPRINT_CHANGED_ASTERISK: Icon =
+    icon_from_path!("../data/icons/blueprint_changed_asterisk.svg");
+
 pub const STAR: Icon = icon_from_path!("../data/icons/star.svg");
 pub const ASSET: Icon = icon_from_path!("../data/icons/asset.svg");
 

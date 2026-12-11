@@ -927,16 +927,25 @@ impl TestContext {
                         handled = false;
                     }
                 }
-                SystemCommand::AppendToStore { store_id, chunks } => {
+                SystemCommand::AppendToStore {
+                    store_id,
+                    chunks,
+                    from_heuristics,
+                } => {
                     let mut store_hub = self
                         .store_hub
                         .try_lock()
                         .expect("Failed to lock store hub mutex");
 
+                    let records_heuristics_write =
+                        from_heuristics && !store_hub.is_blueprint_edited(&store_id);
                     for chunk in chunks {
                         store_hub
                             .add_chunk_for_tests(&store_id, &Arc::new(chunk))
                             .expect("Updating the chunk store failed");
+                    }
+                    if records_heuristics_write {
+                        store_hub.record_heuristics_wrote_to_blueprint(&store_id);
                     }
 
                     // Want to see the result of adding new data or blueprint immediately.

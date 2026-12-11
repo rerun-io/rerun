@@ -15,7 +15,7 @@ use re_ui::menu::menu_style;
 use re_ui::{ButtonExt as _, OnResponseExt as _, ServerValue, UiExt as _};
 use re_viewer_context::{
     ActiveStoreContext, CommandSender, RecordingCommand, RecordingCommandKind, StoreHub,
-    SystemCommand, SystemCommandSender as _, reset_blueprint_disabled_reason,
+    SystemCommand, SystemCommandSender as _,
 };
 
 use crate::DatasetBlueprints;
@@ -73,6 +73,7 @@ const STAR_SIZE: f32 = 12.0;
 /// A dropdown to switch between the heuristic blueprint and the blueprints of the recording's
 /// dataset.
 ///
+/// A blueprint with local changes shows the blueprint icon with an asterisk.
 /// The active blueprint has a menu to export it to a file, or to revert its changes.
 ///
 /// `loading_blueprint` is the dataset blueprint the user picked that the viewer is still
@@ -129,6 +130,8 @@ pub fn dataset_blueprint_dropdown_ui(
     } else {
         RichText::new(CUSTOM_BLUEPRINT_NAME)
     };
+    let is_active_changed = (is_heuristic || copied_segment.is_some())
+        && store_hub.is_blueprint_edited(active_blueprint.store_id());
 
     let hover_text = format!(
         "{}\n\nSwitch between the blueprints registered for this dataset",
@@ -142,12 +145,18 @@ pub fn dataset_blueprint_dropdown_ui(
         &re_ui::icons::DROPDOWN_ARROW,
     ))
     .gap(tokens.text_to_icon_padding());
+    let button_icon = BlueprintIcon {
+        is_loading,
+        is_changed: is_active_changed,
+        tint: tokens.list_item_default_icon,
+        asterisk_tint: tokens.alert_warning.icon,
+    };
     let response = ui
         .scope(|ui| {
             ui.set_max_width(BUTTON_MAX_WIDTH);
             let button = button.outlined().truncate().atom_ui(ui);
             if let Some(icon_rect) = button.rect(icon_id) {
-                paint_blueprint_icon(ui, icon_rect, tokens.list_item_default_icon, is_loading);
+                button_icon.paint(ui, icon_rect);
             }
             button.response
         })
@@ -165,10 +174,10 @@ pub fn dataset_blueprint_dropdown_ui(
 
     let actions = BlueprintActions {
         store_context,
-        revert_disabled_reason: reset_blueprint_disabled_reason(
-            active_blueprint,
-            store_hub.store_bundle(),
-        ),
+        // Reverting the heuristic blueprint reruns the heuristics, which can change it even
+        // without local changes.
+        revert_disabled_reason: (!is_heuristic && !is_active_changed)
+            .then_some("No modifications have been made"),
         command_sender,
         menu_id: popup_id.with("actions"),
         sent_command: Cell::new(false),
@@ -234,6 +243,7 @@ pub fn dataset_blueprint_dropdown_ui(
                 is_active: is_heuristic,
                 is_loading: false,
                 is_default: false,
+                is_changed: store_hub.is_heuristic_blueprint_edited(application_id),
             };
             if heuristic_item.ui(ui, &actions) {
                 command_sender.send_system(SystemCommand::ActivateHeuristicBlueprint(
@@ -242,7 +252,14 @@ pub fn dataset_blueprint_dropdown_ui(
             }
 
             let shown_segment = shown.map(|shown| &shown.segment_id);
-            dataset_blueprint_items_ui(ui, &actions, dataset_blueprints, shown_segment, is_loading);
+            dataset_blueprint_items_ui(
+                ui,
+                &actions,
+                store_hub,
+                dataset_blueprints,
+                shown_segment,
+                is_loading,
+            );
 
             ui.separator();
             create_blueprint_with_agent_row_ui(ui, &actions);
@@ -267,6 +284,7 @@ pub fn dataset_blueprint_dropdown_ui(
 fn dataset_blueprint_items_ui(
     ui: &mut egui::Ui,
     actions: &BlueprintActions<'_, '_>,
+    store_hub: &StoreHub,
     dataset_blueprints: &DatasetBlueprints,
     shown_segment: Option<&SegmentId>,
     is_loading: bool,
@@ -277,6 +295,7 @@ fn dataset_blueprint_items_ui(
         .get_err()
         .filter(|_| blueprints.is_none());
 
+    let application_id = actions.store_context.application_id();
     for blueprint in blueprints.into_iter().flatten() {
         let segment = &blueprint.segment_id;
         let is_shown = shown_segment == Some(segment);
@@ -286,6 +305,7 @@ fn dataset_blueprint_items_ui(
             is_active: is_shown,
             is_loading: is_shown && is_loading,
             is_default: dataset_blueprints.default_segment.as_ref() == Some(segment),
+            is_changed: store_hub.is_dataset_blueprint_edited(application_id, segment),
         };
 
         if item.ui(ui, actions) {
@@ -412,16 +432,38 @@ fn paint_loading_indicator(ui: &mut egui::Ui, rect: Rect, tint: Color32, reason:
     );
 }
 
-/// Paints the blueprint icon of a row or of the dropdown button, or a loading indicator if
-/// `is_loading`.
-fn paint_blueprint_icon(ui: &mut egui::Ui, rect: Rect, tint: Color32, is_loading: bool) {
-    if is_loading {
-        paint_loading_indicator(ui, rect, tint, "Loading the picked blueprint");
-    } else {
-        re_ui::icons::BLUEPRINT
-            .as_image()
-            .tint(tint)
-            .paint_at(ui, rect);
+/// The blueprint icon of a row or of the dropdown button.
+struct BlueprintIcon {
+    /// Whether the viewer is streaming the blueprint, which shows a loading indicator instead.
+    is_loading: bool,
+
+    /// Whether the blueprint has local changes, which adds an asterisk to the icon.
+    is_changed: bool,
+    tint: Color32,
+
+    /// The tint of the asterisk of a changed blueprint.
+    asterisk_tint: Color32,
+}
+
+impl BlueprintIcon {
+    fn paint(&self, ui: &mut egui::Ui, rect: Rect) {
+        if self.is_loading {
+            paint_loading_indicator(ui, rect, self.tint, "Loading the picked blueprint");
+        } else if self.is_changed {
+            re_ui::icons::BLUEPRINT_CHANGED
+                .as_image()
+                .tint(self.tint)
+                .paint_at(ui, rect);
+            re_ui::icons::BLUEPRINT_CHANGED_ASTERISK
+                .as_image()
+                .tint(self.asterisk_tint)
+                .paint_at(ui, rect);
+        } else {
+            re_ui::icons::BLUEPRINT
+                .as_image()
+                .tint(self.tint)
+                .paint_at(ui, rect);
+        }
     }
 }
 
@@ -442,6 +484,9 @@ struct BlueprintItem<'a> {
     is_loading: bool,
 
     is_default: bool,
+
+    /// Whether the blueprint has local changes.
+    is_changed: bool,
 }
 
 impl BlueprintItem<'_> {
@@ -455,10 +500,21 @@ impl BlueprintItem<'_> {
         let actions_button_id = IdSalt::new("actions_button");
         let has_actions = self.is_active && !self.is_loading;
 
-        let icon_tint = if self.is_active {
-            tokens.selection_bg_fill
+        // The asterisk of a changed blueprint stands out on the active row only.
+        let icon = if self.is_active {
+            BlueprintIcon {
+                is_loading: self.is_loading,
+                is_changed: self.is_changed,
+                tint: tokens.selection_bg_fill,
+                asterisk_tint: tokens.alert_warning.icon,
+            }
         } else {
-            tokens.list_item_default_icon
+            BlueprintIcon {
+                is_loading: self.is_loading,
+                is_changed: self.is_changed,
+                tint: tokens.list_item_default_icon,
+                asterisk_tint: tokens.list_item_default_icon,
+            }
         };
         let name = blueprint_name_text(ui, self.name, |label| {
             if self.is_active {
@@ -506,7 +562,7 @@ impl BlueprintItem<'_> {
         let row = paint_row(ui, row, self.is_active);
 
         if let Some(icon_rect) = row.rect(icon_id) {
-            paint_blueprint_icon(ui, icon_rect, icon_tint, self.is_loading);
+            icon.paint(ui, icon_rect);
         }
 
         row.response.widget_info(|| {

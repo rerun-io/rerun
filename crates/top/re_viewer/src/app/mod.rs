@@ -2119,6 +2119,9 @@ fn blueprint_loader(component_reflection: Arc<ComponentReflectionMap>) -> Bluepr
 
     BlueprintPersistence {
         loader: Some(Box::new(load_blueprint_from_disk)),
+        exists_check: Some(Box::new(|key| {
+            blueprint_path(key).is_ok_and(|path| path.exists())
+        })),
         saver: Some(Box::new(save_blueprint_to_disk)),
         validator: Some(Box::new(move |blueprint| {
             crate::blueprint::validate_blueprint(blueprint, &component_reflection)

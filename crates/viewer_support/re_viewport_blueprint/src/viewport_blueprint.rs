@@ -15,8 +15,8 @@ use re_sdk_types::blueprint::components::{
 };
 use re_sdk_types::{Archetype as _, ViewClassIdentifier};
 use re_viewer_context::{
-    BlueprintContext as _, ContainerId, Contents, Item, MAX_VIEWS_SPAWNED, ViewId, ViewerContext,
-    VisitorControlFlow, blueprint_id_to_tile_id,
+    BlueprintContext, ContainerId, Contents, HeuristicsBlueprintCtx, Item, MAX_VIEWS_SPAWNED,
+    ViewId, ViewerContext, VisitorControlFlow, blueprint_id_to_tile_id,
 };
 use smallvec::SmallVec;
 
@@ -362,7 +362,7 @@ impl ViewportBlueprint {
                     )
                     .collect();
 
-                ctx.save_blueprint_component(
+                HeuristicsBlueprintCtx(ctx).save_blueprint_component(
                     VIEWPORT_PATH.into(),
                     &blueprint_archetypes::ViewportBlueprint::descriptor_past_viewer_recommendations(),
                     &new_viewer_recommendation_hashes,
@@ -408,13 +408,14 @@ impl ViewportBlueprint {
                 })
                 .map(|(_, recommendation)| recommendation);
 
-            self.add_views(
-                final_recommendations.map(|(_, recommendation)| {
-                    ViewBlueprint::new(class_id, recommendation.clone())
-                }),
-                None,
-                None,
-            );
+            for (_, recommendation) in final_recommendations {
+                self.enqueue_command(ViewportCommand::AddView {
+                    view: ViewBlueprint::new(class_id, recommendation.clone()),
+                    parent_container: None,
+                    position_in_parent: None,
+                    from_heuristics: true,
+                });
+            }
         }
     }
 
@@ -435,6 +436,7 @@ impl ViewportBlueprint {
                 view,
                 parent_container,
                 position_in_parent,
+                from_heuristics: false,
             });
         }
     }
@@ -775,7 +777,7 @@ impl ViewportBlueprint {
     ///
     /// Set to `false` the first time the user messes around with the viewport blueprint.
     #[inline]
-    pub fn set_auto_layout(&self, value: bool, ctx: &ViewerContext<'_>) {
+    pub fn set_auto_layout(&self, value: bool, ctx: &impl BlueprintContext) {
         let old_value = self.auto_layout.swap(value, Ordering::SeqCst);
 
         if old_value != value {
@@ -796,7 +798,7 @@ impl ViewportBlueprint {
 
     /// Whether views should be created automatically for entities that are not already in a space.
     #[inline]
-    pub fn set_auto_views(&self, value: bool, ctx: &ViewerContext<'_>) {
+    pub fn set_auto_views(&self, value: bool, ctx: &impl BlueprintContext) {
         let old_value = self.auto_views.swap(value, Ordering::SeqCst);
 
         if old_value != value {
@@ -878,7 +880,7 @@ impl ViewportBlueprint {
 
     /// Save the current state of the viewport to the blueprint store.
     /// This should only be called if the tree was edited.
-    pub fn save_tree_as_containers(&self, ctx: &ViewerContext<'_>) {
+    pub fn save_tree_as_containers(&self, ctx: &impl BlueprintContext) {
         re_tracing::profile_function!();
 
         re_log::trace!("Saving tree: {:#?}", self.tree);
@@ -947,6 +949,8 @@ impl ViewportBlueprint {
             return; // No changes this frame - no need to save to blueprint store.
         }
 
+        let all_from_heuristics = commands.iter().all(ViewportCommand::is_from_heuristics);
+
         let mut run_auto_layout = false;
 
         for command in commands {
@@ -965,7 +969,13 @@ impl ViewportBlueprint {
         // TODO(emilk): consider diffing the tree against the state it was in at the start of the frame,
         // so that we only save it if it actually changed.
 
-        self.save_tree_as_containers(ctx);
+        // The tree write counts as written by the heuristics only if all commands of this frame
+        // are from the heuristics.
+        if all_from_heuristics {
+            self.save_tree_as_containers(&HeuristicsBlueprintCtx(ctx));
+        } else {
+            self.save_tree_as_containers(ctx);
+        }
     }
 }
 
@@ -1001,10 +1011,15 @@ fn apply_viewport_command(
             view,
             parent_container,
             position_in_parent,
+            from_heuristics,
         } => {
             let view_id = view.id;
 
-            view.save_to_blueprint_store(ctx);
+            if from_heuristics {
+                view.save_to_blueprint_store(&HeuristicsBlueprintCtx(ctx));
+            } else {
+                view.save_to_blueprint_store(ctx);
+            }
             bp.views.insert(view_id, view);
 
             if bp.auto_layout() {

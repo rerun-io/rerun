@@ -11282,6 +11282,7 @@ dependencies = [
  "re_auth",
  "re_backoff",
  "re_catalog_client",
+ "re_chunk",
  "re_dataframe_ui",
  "re_datafusion",
  "re_entity_db",

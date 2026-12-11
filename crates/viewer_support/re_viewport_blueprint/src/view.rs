@@ -9,9 +9,9 @@ use re_sdk_types::blueprint::components::{self as blueprint_components, ViewOrig
 use re_sdk_types::components::{Name, Visible};
 use re_types_core::Archetype as _;
 use re_viewer_context::{
-    ActiveStoreContext, BlueprintContext as _, ContentsName, QueryRange, RecommendedView,
-    SystemCommand, SystemCommandSender as _, ViewClass, ViewClassRegistry, ViewContext, ViewId,
-    ViewState, ViewStates, ViewerContext,
+    ActiveStoreContext, BlueprintContext, ContentsName, QueryRange, RecommendedView, ViewClass,
+    ViewClassRegistry, ViewContext, ViewId, ViewState, ViewStates, ViewerContext,
+    blueprint_timepoint_for_writes,
 };
 
 use crate::{ViewContents, ViewProperty};
@@ -230,8 +230,8 @@ impl ViewBlueprint {
     ///
     /// Otherwise, incremental calls to `set_` functions will write just the necessary component
     /// update directly to the store.
-    pub fn save_to_blueprint_store(&self, ctx: &ViewerContext<'_>) {
-        let timepoint = ctx.store_context.blueprint_timepoint_for_writes();
+    pub fn save_to_blueprint_store(&self, ctx: &impl BlueprintContext) {
+        let timepoint = blueprint_timepoint_for_writes(ctx.current_blueprint());
 
         let Self {
             id,
@@ -273,11 +273,7 @@ impl ViewBlueprint {
 
         contents.save_to_blueprint_store(ctx);
 
-        ctx.command_sender()
-            .send_system(SystemCommand::AppendToStore {
-                store_id: ctx.store_context.blueprint.store_id().clone(),
-                chunks: deltas,
-            });
+        ctx.append_to_current_blueprint(deltas);
     }
 
     /// Creates a new [`ViewBlueprint`] with the same contents, but a different [`ViewId`]

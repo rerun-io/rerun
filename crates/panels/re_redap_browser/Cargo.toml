@@ -57,6 +57,7 @@ url.workspace = true
 webbrowser.workspace = true
 
 [dev-dependencies]
+re_chunk.workspace = true
 re_entity_db.workspace = true
 re_log_channel.workspace = true
 re_test_context.workspace = true
