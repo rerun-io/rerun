@@ -842,13 +842,18 @@ pub struct TelemetryLayerOptions {
 /// * Logs all gRPC responses (status, latency, etc).
 /// * Measures all gRPC responses (status, latency, etc).
 ///
-/// Note on callback behavior based on testing:
-/// * unary endpoint success - `on_response` and `on_eos` called
-/// * unary endpoint failure - both `on_response` (error handling path) and `on_failure` called. We currently don't have `on_failure` implemented.
-/// * streaming endpoint success - `on_response` and `on_eos` called
-/// * streaming endpoint immediate error (no stream started)  - `on_response` (error handling path) called and `on_failure` (again, not implemented)
-/// * streaming endpoint mid stream error - `on_response` called (but only initially with OK code, no error detected here), `on_eos` called (and existing error handling logic executed).
-///   `on_failure` is not called here and from code inspection it seems that is only called for immediate failures and polling frame errors (transport errors, although not verified with testing)
+/// Callback behavior, from tower-http's trace layer with its gRPC classifier:
+/// * Success, unary or streaming: `on_response`, then `on_eos`.
+/// * Failure before the body starts, unary or streaming: `on_response` (error path), then
+///   `on_failure`. `on_eos` does not run: the response body is empty, and hyper does not poll it.
+/// * Streaming failure mid-stream: `on_response`, which sees no status yet, then `on_failure` and
+///   `on_eos` when the body yields the error trailers.
+///
+/// `on_failure` is tower-http's `DefaultOnFailure`, which logs `response failed` at `ERROR`.
+///
+/// `on_eos` and the mid-stream `on_failure` need the server to poll the response body up to its
+/// trailers frame. So this layer must wrap the native gRPC response, not a gRPC-Web one: gRPC-Web
+/// encodes the trailers as a data frame, and hyper stops polling the body after it.
 pub fn new_server_telemetry_layer(options: TelemetryLayerOptions) -> ServerTelemetryLayer {
     tower_http::trace::TraceLayer::new_for_grpc()
         .make_span_with(GrpcMakeSpan::new())
