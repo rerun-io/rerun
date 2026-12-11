@@ -22,7 +22,7 @@ class ColorExt:
         from ..chunk import Selector
         from . import Color
 
-        # Uses the same hashing and color generation as the viewer's default colors.
+        # Stable across runs, unlike `hash(str)`.
         colors = Selector("color_for()").execute(pa.array([s], type=pa.string()))
         assert colors is not None
         return Color(colors[0].as_py())
