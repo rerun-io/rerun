@@ -363,16 +363,17 @@ impl AppCore {
     /// setting mid-frame.
     pub(crate) fn custom_window_decorations(&self) -> bool {
         let custom = match self.window_decorations_request {
-            WindowDecorationsRequest::NotSent => re_ui::custom_window_decorations_default(),
+            WindowDecorationsRequest::NotSent => {
+                // Tests have no real window, and the default depends on the machine running them.
+                !self.app_env().is_test() && re_ui::custom_window_decorations_default()
+            }
             WindowDecorationsRequest::Native => false,
             WindowDecorationsRequest::Custom => true,
         };
 
-        custom
-            // A screenshot should show the app, not the frame around it. We leave the
-            // window itself alone: the capture is of our surface, not of the OS chrome.
-            && !self.is_screenshotting()
-            && !self.app_env().is_test()
+        // A screenshot should show the app, not the frame around it. We leave the
+        // window itself alone: the capture is of our surface, not of the OS chrome.
+        custom && !self.is_screenshotting()
     }
 
     pub(crate) fn window_frame_config(&self, ctx: &egui::Context) -> WindowFrameConfig {

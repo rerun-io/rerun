@@ -922,7 +922,7 @@ impl AppCore {
     ///
     /// Not enabled on Windows ever since there the OS puts some margin & frame around the window content either way.
     pub(crate) fn custom_window_frame(&self) -> bool {
-        self.custom_window_decorations() && !cfg!(target_os = "windows")
+        self.custom_window_decorations() && self.egui_ctx.os() != egui::os::OperatingSystem::Windows
     }
 
     /// The active recording [`StoreId`], if any, derived from the current [`Route`].

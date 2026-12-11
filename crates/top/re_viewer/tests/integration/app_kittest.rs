@@ -25,7 +25,7 @@ fn os_snapshot_suffix(os: OperatingSystem) -> &'static str {
 #[tokio::test]
 async fn menu_hides_commands_without_a_target() {
     let mut harness = viewer_test_utils::viewer_harness(&HarnessOptions::default());
-    harness.get_by_label("Menu").click();
+    harness.get_by_label("Rerun menu").click();
     harness.run_ok();
     assert!(harness.query_by_label("Playback").is_none());
     harness.get_by_label("Data").hover();
@@ -45,7 +45,7 @@ async fn menu_hides_commands_without_a_target() {
 #[tokio::test]
 async fn menu_opens_about_from_shared_commands() {
     let mut harness = viewer_test_utils::viewer_harness(&HarnessOptions::default());
-    harness.get_by_label("Menu").click();
+    harness.get_by_label("Rerun menu").click();
     harness.run_ok();
     harness.get_by_label("About Rerun…").click();
     harness.run_ok();
@@ -165,6 +165,38 @@ async fn command_palette_from_top_bar() {
         .click();
     harness.run_ok();
     harness.get_by_role(Role::TextInput);
+}
+
+/// The top bar when we draw the window buttons ourselves, as on Windows, and on Linux
+/// when the compositor wants client-side decorations.
+#[tokio::test]
+async fn top_bar_custom_window_decorations() {
+    let mut snapshot_results = SnapshotResults::new();
+
+    // Maximized windows show the restore button instead of the maximize button.
+    for (theme, maximized) in [(egui::Theme::Dark, false), (egui::Theme::Light, true)] {
+        let mut harness = viewer_test_utils::viewer_harness(&HarnessOptions {
+            window_size: Some(egui::vec2(1024.0, 38.0)),
+            app_options_editor: Some(Box::new(|app_options| {
+                app_options.custom_window_decorations = true;
+            })),
+            ..Default::default()
+        });
+        harness.ctx.set_theme(theme);
+        harness
+            .input_mut()
+            .viewports
+            .entry(egui::ViewportId::ROOT)
+            .or_default()
+            .maximized = Some(maximized);
+        harness.run_ok();
+
+        let theme_name = format!("{theme:?}").to_lowercase();
+        let window_state = if maximized { "_maximized" } else { "" };
+        snapshot_results.add(harness.try_snapshot(format!(
+            "top_bar_custom_window_decorations_{theme_name}{window_state}"
+        )));
+    }
 }
 
 #[cfg(debug_assertions)]

@@ -15,19 +15,14 @@ impl AppCore {
         store_context: Option<&ActiveStoreContext<'_>>,
         ui: &mut egui::Ui,
     ) {
-        let menu = if cfg!(target_arch = "wasm32") || self.app_env().is_test() {
-            let icon_tint = ui.tokens().strong_fg_color;
-            let image = icons::RERUN_WORDMARK
-                .as_image()
-                .max_height(12.0)
-                .tint(icon_tint)
-                .alt_text("Menu");
-            MenuButton::new((image, icons::DROPDOWN_ARROW.as_image().tint(icon_tint)))
-        } else {
-            MenuButton::new("Menu")
-        };
-
-        menu.config(MenuConfig::new().style(re_ui::menu::menu_style()))
+        let icon_tint = ui.tokens().strong_fg_color;
+        let image = icons::RERUN_WORDMARK
+            .as_image()
+            .max_height(12.0)
+            .tint(icon_tint)
+            .alt_text("Rerun menu");
+        MenuButton::new((image, icons::DROPDOWN_ARROW.as_image().tint(icon_tint)))
+            .config(MenuConfig::new().style(re_ui::menu::menu_style()))
             .ui(ui, |ui| {
                 let commands = self.command_context(store_hub, store_context);
                 let command_button = |ui: &mut egui::Ui, command| {
