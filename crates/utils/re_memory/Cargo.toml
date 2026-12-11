@@ -38,8 +38,10 @@ web-time.workspace = true
 # native dependencies:
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 backtrace.workspace = true
-memory-stats = { workspace = true, features = ["always_use_statm"] }
 sysinfo = { workspace = true, features = ["system"] }
+
+[target.'cfg(all(not(target_arch = "wasm32"), not(target_os = "freebsd")))'.dependencies]
+memory-stats = { workspace = true, features = ["always_use_statm"] }
 
 # web dependencies:
 [target.'cfg(target_arch = "wasm32")'.dependencies]
