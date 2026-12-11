@@ -457,8 +457,8 @@ fn error_ui(
                     CredentialSource::Fallback => "The fallback credentials are invalid".into(),
                     CredentialSource::EnvVar => format!(
                         "The credentials in the {} (or {}) environment variable are invalid",
-                        re_redap_client::TOKEN_ENV_VAR,
-                        re_redap_client::LEGACY_TOKEN_ENV_VAR,
+                        re_redap_client::TOKEN_ENV_VAR.name,
+                        re_redap_client::TOKEN_ENV_VAR.legacy_name,
                     )
                     .into(),
                 }

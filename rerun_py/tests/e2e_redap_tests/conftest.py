@@ -41,16 +41,18 @@ PROFILES: dict[str, str] = {
 def pytest_addoption(parser: pytest.Parser) -> None:
     """Add custom command-line options for configuring the test server."""
     parser.addoption(
-        "--redap-url",
+        "--rerun-db-url",
+        "--redap-url",  # Legacy name, still passed by CI to released e2e images.
         action="store",
         default=None,
-        help="URL of an external redap server to connect to. If not provided, Rerun DB Local will be started.",
+        help="URL of an external Rerun DB server to connect to. If not provided, Rerun DB Local will be started.",
     )
     parser.addoption(
-        "--redap-token",
+        "--rerun-db-token",
+        "--redap-token",  # Legacy name, still passed by CI to released e2e images.
         action="store",
         default=None,
-        help="Authentication token for the redap server (optional).",
+        help="Authentication token for the Rerun DB server (optional).",
     )
     parser.addoption(
         "--resource-prefix",
@@ -222,19 +224,19 @@ def catalog_client(request: pytest.FixtureRequest) -> Generator[CatalogClient, N
     This is the core fixture that spins up a test server and returns the corresponding client. All other fixtures and
     tests should directly or indirectly depend on this.
 
-    By default, this fixture starts a Rerun DB Local instance. If the `--redap-url` option is provided, it will connect to
+    By default, this fixture starts a Rerun DB Local instance. If the `--rerun-db-url` option is provided, it will connect to
     the specified external server instead.
 
     This fixture has session scope, meaning a single server/connection is shared across all tests for better
     performance. Test isolation is maintained via the `entry_factory` fixture which uses test-specific prefixes and
     automatic cleanup.
     """
-    redap_url = request.config.getoption("--redap-url")
-    redap_token = request.config.getoption("--redap-token")
+    rerun_db_url = request.config.getoption("--rerun-db-url")
+    rerun_db_token = request.config.getoption("--rerun-db-token")
 
-    if redap_url:
-        # Connect to an external redap server
-        client = CatalogClient(url=redap_url, token=redap_token)
+    if rerun_db_url:
+        # Connect to an external Rerun DB server
+        client = CatalogClient(url=rerun_db_url, token=rerun_db_token)
         yield client
         # No cleanup needed for external server
     else:

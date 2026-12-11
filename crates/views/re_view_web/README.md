@@ -8,14 +8,15 @@ Part of the [`rerun`](https://github.com/rerun-io/rerun) family of crates.
 ![Apache](https://img.shields.io/badge/license-Apache-blue.svg)
 
 A view that shows a web page, using [`egui_webview`](https://github.com/rerun-io/egui_crates/tree/main/crates/egui_webview).
-On the web it shows the page in an `<iframe>`.
-Native builds don't show pages by default.
-The native backend of `egui_webview` is CEF (Chromium), which downloads about 160 MiB (1 GiB unpacked) when it is built, so we plan to download CEF at run time instead.
+On the web it shows the page in an `<iframe>`, and on macOS in the webview of the system.
+On Linux and Windows it uses CEF (Chromium), which the view offers to download when it is missing.
 
-To try the web view natively, build and run the viewer with CEF:
+To try the web view natively, build and run the viewer with it:
 
 ```sh
-pixi run rerun-webview-cef
+pixi run rerun-experimental
 ```
 
-This adds CEF to `Cargo.lock`. Don't commit that.
+The build needs nothing from CEF.
+On Linux and Windows, the viewer downloads CEF into the `cef` folder of Rerun's cache directory, or into `RERUN_CEF_PATH` if set.
+Delete that folder to see the download again.

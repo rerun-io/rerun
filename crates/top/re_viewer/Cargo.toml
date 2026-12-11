@@ -63,7 +63,6 @@ map_view = ["dep:re_view_map"]
 
 ## Enable the web view, which shows web pages.
 ##
-## Native builds need the `egui_webview/cef` feature to show pages.
 ## The app must create a `re_viewer::WebViewRuntime` early in `main`.
 webview = ["dep:re_view_web"]
 
