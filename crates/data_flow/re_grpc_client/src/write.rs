@@ -8,7 +8,7 @@ use re_log_encoding::rrd::Compression;
 use re_log_msg::LogMsg;
 use re_protos::sdk_comms::v1alpha1::WriteMessagesRequest;
 use re_protos::sdk_comms::v1alpha1::message_proxy_service_client::MessageProxyServiceClient;
-use re_quota_channel::async_quota_mpsc;
+use re_quota_channel::async_mpsc_channel;
 use re_uri::ProxyUri;
 use tokio::runtime;
 use tokio::sync::mpsc;
@@ -136,7 +136,7 @@ pub struct Client {
     thread: Option<JoinHandle<()>>,
 
     /// This is the only command sender so dropping it closes the request stream after draining.
-    cmd_tx: Option<async_quota_mpsc::Sender<Cmd>>,
+    cmd_tx: Option<async_mpsc_channel::Sender<Cmd>>,
     shutdown_tx: mpsc::Sender<()>,
     status: Arc<AtomicCell<ClientConnectionState>>,
 }
@@ -144,7 +144,7 @@ pub struct Client {
 impl Client {
     pub fn new(uri: ProxyUri, options: Options) -> Self {
         let (cmd_tx, cmd_rx) =
-            async_quota_mpsc::channel("gRPC client commands", options.max_bytes_in_flight);
+            async_mpsc_channel::channel("gRPC client commands", options.max_bytes_in_flight);
         let (shutdown_tx, shutdown_rx) = mpsc::channel(1);
 
         let status = Arc::new(AtomicCell::new(ClientConnectionState::Connecting {
@@ -366,7 +366,7 @@ impl Drop for Client {
 
 async fn message_proxy_client(
     uri: ProxyUri,
-    mut cmd_rx: async_quota_mpsc::Receiver<Cmd>,
+    mut cmd_rx: async_mpsc_channel::Receiver<Cmd>,
     mut shutdown_rx: mpsc::Receiver<()>,
     compression: Compression,
     connect_timeout_on_flush: Duration,

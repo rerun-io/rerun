@@ -19,18 +19,11 @@ pub mod sync;
 #[cfg(all(not(target_arch = "wasm32"), feature = "tokio"))]
 pub mod async_broadcast_channel;
 
-/// Thin wrapper around [`tokio::sync::mpsc`] that logs a warning if send blocks too long.
-///
-/// Only available on native platforms with the `tokio` feature enabled.
-#[cfg(all(not(target_arch = "wasm32"), feature = "tokio"))]
-#[deprecated = "Use `async_quota_mpsc`, which bounds the channel by bytes instead of messages"]
-pub mod async_mpsc_channel_old;
-
 /// Async mpsc channel with byte-based backpressure.
 ///
 /// Only available on native platforms with the `tokio` feature enabled.
 #[cfg(all(not(target_arch = "wasm32"), feature = "tokio"))]
-pub mod async_quota_mpsc;
+pub mod async_mpsc_channel;
 
 pub use sync::{
     Receiver, RecvError, RecvTimeoutError, Select, SelectTimeoutError, SelectedOperation,

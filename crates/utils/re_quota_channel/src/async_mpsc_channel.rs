@@ -7,9 +7,11 @@ use std::sync::Arc;
 use std::task::{Context, Poll, Wake, Waker};
 use std::time::Instant;
 
-use tokio::sync::{AcquireError, OwnedSemaphorePermit, Semaphore, mpsc};
+use tokio::sync::{AcquireError, OwnedSemaphorePermit, Semaphore, TryAcquireError, mpsc};
 
 pub use tokio::sync::mpsc::error::SendError;
+
+pub use crate::try_send_error::TrySendError;
 
 use crate::{BLOCKED_WARNING_THRESHOLD, BLOCKED_WARNING_THRESHOLD_SECS};
 
@@ -68,6 +70,23 @@ impl<T: re_byte_size::SizeBytes> Sender<T> {
         let acquired = block_on(acquire, || self.log_blocked());
         self.enqueue(msg, acquired)
     }
+
+    /// Send a message only if there is room for it in the channel right now.
+    ///
+    /// Returns [`TrySendError::Full`] if there isn't room, or if another sender is waiting.
+    /// A message larger than the capacity needs an empty channel.
+    ///
+    /// Returns [`TrySendError::Disconnected`] if the [`Receiver`] was dropped.
+    pub fn try_send(&self, msg: T) -> Result<(), TrySendError<T>> {
+        let num_permits = self.num_permits(msg.total_size_bytes());
+        match Arc::clone(&self.budget).try_acquire_many_owned(num_permits) {
+            Ok(permit) => self
+                .enqueue(msg, Ok(permit))
+                .map_err(|SendError(msg)| TrySendError::Disconnected(msg)),
+            Err(TryAcquireError::NoPermits) => Err(TrySendError::Full(msg)),
+            Err(TryAcquireError::Closed) => Err(TrySendError::Disconnected(msg)),
+        }
+    }
 }
 
 impl<T> Sender<T> {
@@ -95,9 +114,12 @@ impl<T> Sender<T> {
         &self,
         size_bytes: u64,
     ) -> impl Future<Output = Result<OwnedSemaphorePermit, AcquireError>> {
+        Arc::clone(&self.budget).acquire_many_owned(self.num_permits(size_bytes))
+    }
+
+    fn num_permits(&self, size_bytes: u64) -> u32 {
         // `channel` keeps the capacity within `u32`, so this never saturates.
-        let num_permits = u32::try_from(size_bytes.min(self.capacity_bytes)).unwrap_or(u32::MAX);
-        Arc::clone(&self.budget).acquire_many_owned(num_permits)
+        u32::try_from(size_bytes.min(self.capacity_bytes)).unwrap_or(u32::MAX)
     }
 
     fn enqueue(
@@ -228,6 +250,17 @@ mod tests {
         assert_eq!(rx.recv().await, Some(1));
         tx.send_with_size(2, 6).await.unwrap();
         assert_eq!(rx.recv().await, Some(2));
+    }
+
+    #[test]
+    fn test_try_send() {
+        let (tx, rx) = channel::<u32>("test", size_of::<u32>() as u64);
+
+        tx.try_send(1).unwrap();
+        assert!(matches!(tx.try_send(2), Err(TrySendError::Full(2))));
+
+        drop(rx);
+        assert!(matches!(tx.try_send(3), Err(TrySendError::Disconnected(3))));
     }
 
     #[tokio::test(start_paused = true)]
