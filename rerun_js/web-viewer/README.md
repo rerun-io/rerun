@@ -57,7 +57,7 @@ Call `viewer.stop()` when you remove the Viewer from your app to release its res
 
 Pass a URL to `start` to open one recording, or an array of URLs to open several.
 Each URL can point to:
-- A hosted `.rrd` file, such as <https://app.rerun.io/version/0.46.0/examples/dna.rrd>
+- A hosted `.rrd` file, such as <https://app.rerun.io/version/0.46.1/examples/dna.rrd>
 - A gRPC server started with the SDK's [`serve_grpc`](https://rerun.io/docs/log/sinks-and-modes#serve_grpc) API, such as `rerun+http://127.0.0.1:9876/proxy`
 
 Pass `null` instead of a URL to start on the welcome screen.

@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING, ParamSpec, TypeVar, cast
 
 import numpy as np
 
-__version__ = "0.46.0"
-__version_info__ = (0, 46, 0, None)
+__version__ = "0.46.1"
+__version_info__ = (0, 46, 1, None)
 
 if sys.version_info < (3, 10):  # noqa: UP036
     raise RuntimeError("Rerun SDK requires Python 3.10 or later.")
