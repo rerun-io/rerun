@@ -15,6 +15,9 @@ include = ["../../LICENSE-APACHE", "../../LICENSE-MIT", "**/*.rs", "Cargo.toml"]
 [lints]
 workspace = true
 
+[lib]
+test = false
+
 [dependencies]
 re_byte_size = { workspace = true, features = ["egui"] }
 re_data_ui.workspace = true

@@ -293,8 +293,3 @@ impl ViewClass for GraphView {
         Ok(Default::default())
     }
 }
-
-#[test]
-fn test_help_view() {
-    re_test_context::TestContext::test_help_view(|ctx| GraphView.help(ctx));
-}

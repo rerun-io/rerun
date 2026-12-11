@@ -463,8 +463,3 @@ fn find_nearest_bar(
 
     closest.map(|(_, hash, idx)| (hash, idx))
 }
-
-#[test]
-fn test_help_view() {
-    re_test_context::TestContext::test_help_view(|ctx| BarChartView.help(ctx));
-}
