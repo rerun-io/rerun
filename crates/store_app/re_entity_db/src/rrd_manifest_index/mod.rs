@@ -16,7 +16,8 @@ use re_log_encoding::CodecResult;
 use re_log_types::{AbsoluteTimeRange, StoreKind};
 
 use crate::chunk_requests::FinishedRequests;
-pub use crate::chunk_requests::{ChunkPromise, ChunkRequests, RequestInfo};
+use crate::chunk_requests::RootChunkLoadFailure;
+pub use crate::chunk_requests::{ChunkLoadErrorKind, ChunkPromise, ChunkRequests, RequestInfo};
 
 mod chunk_prioritizer;
 mod collapsed_time_ranges;
@@ -64,6 +65,11 @@ enum LoadState {
 
     /// We have the whole chunk in memory.
     FullyLoaded,
+
+    /// Loading it failed in a way that fetching it again would not fix.
+    ///
+    /// It is never fetched again, and does not keep the store buffering.
+    Abandoned,
 }
 
 impl LoadState {
@@ -88,6 +94,15 @@ fn retry_delay(failed_fetches: u32) -> Duration {
         .min(MAX_RETRY_DELAY)
 }
 
+/// The chunks of the requests that finished, from [`RrdManifestIndex::receive_finished_requests`].
+pub struct ReceivedChunks {
+    /// The chunks to add to the store.
+    pub chunks: Vec<Chunk>,
+
+    /// The requested root chunks among [`Self::chunks`].
+    pub loaded_root_chunks: Vec<ChunkId>,
+}
+
 /// Info about a single chunk that we know ahead of loading it.
 #[derive(Clone, Debug, re_byte_size::SizeBytes)]
 pub struct RootChunkInfo {
@@ -106,6 +121,13 @@ pub struct RootChunkInfo {
     /// which of the two came first.
     loaded_at: Option<ChunkStoreGeneration>,
 
+    /// Whether to request this chunk in a request of its own.
+    ///
+    /// Set once a request for this and other chunks failed permanently, so that a chunk that
+    /// cannot load does not take the others down with it. Cleared once the chunk loads, so
+    /// that a healthy chunk does not cost a request of its own every time it is loaded again.
+    fetch_alone: bool,
+
     /// Empty for static chunks
     pub temporals: HashMap<TimelineName, TemporalChunkInfo>,
 }
@@ -116,6 +138,7 @@ impl RootChunkInfo {
             entity_path,
             state: LoadState::Unloaded,
             loaded_at: None,
+            fetch_alone: false,
             row_id: row_idx,
             temporals: Default::default(),
         }
@@ -505,6 +528,12 @@ impl RrdManifestIndex {
             for chunk_id in root_chunk_ids {
                 if let Some(chunk_info) = self.root_chunks.get_mut(&chunk_id) {
                     let old_state = chunk_info.state;
+
+                    // Evicting part of an abandoned root must not make it fetchable again.
+                    if old_state == LoadState::Abandoned && new_state == LoadState::Unloaded {
+                        continue;
+                    }
+
                     chunk_info.state = new_state;
 
                     // Only the transition into loaded records the generation.
@@ -512,6 +541,7 @@ impl RrdManifestIndex {
                         chunk_info.loaded_at = None;
                     } else if !old_state.is_fully_loaded() {
                         chunk_info.loaded_at = Some(generation);
+                        chunk_info.fetch_alone = false;
                     }
 
                     // Only update loaded ranges when a chunk actually became loaded or unloaded, to
@@ -582,33 +612,67 @@ impl RrdManifestIndex {
         self.chunk_prioritizer.chunk_requests()
     }
 
-    /// Returns the chunks of the requests that finished since the last call.
+    /// Returns the requests that finished since the last call.
     ///
-    /// The root chunks of a failed request are marked as failed, and are fetched again after
-    /// a delay.
+    /// The root chunks of a request that failed retryably are marked as failed, and are fetched
+    /// again after a delay. Those of a request that failed permanently are abandoned, unless the
+    /// request also asked for other root chunks: then each is fetched again alone.
+    ///
+    /// After adding the returned chunks to the store, pass the returned loaded root chunks to
+    /// [`Self::abandon_roots_not_added`].
     #[must_use = "Returns newly received chunks"]
-    pub fn receive_finished_requests(&mut self, egui_now_time: f64, now: Instant) -> Vec<Chunk> {
+    pub fn receive_finished_requests(
+        &mut self,
+        egui_now_time: f64,
+        now: Instant,
+    ) -> ReceivedChunks {
         let FinishedRequests {
             chunks,
+            loaded_root_chunks,
             failed_root_chunks,
         } = self
             .chunk_prioritizer
             .chunk_requests_mut()
             .receive_finished(egui_now_time);
 
-        for chunk_id in failed_root_chunks {
+        for (chunk_id, failure) in failed_root_chunks {
             if let Some(chunk_info) = self.root_chunks.get_mut(&chunk_id)
                 && let LoadState::InTransit { failed_fetches } = chunk_info.state
             {
-                let failed_fetches = failed_fetches.saturating_add(1);
-                chunk_info.state = LoadState::Failed {
-                    failed_fetches,
-                    retry_time: now + retry_delay(failed_fetches),
+                chunk_info.state = match failure {
+                    RootChunkLoadFailure::Retryable | RootChunkLoadFailure::PermanentInBatch => {
+                        chunk_info.fetch_alone |= failure == RootChunkLoadFailure::PermanentInBatch;
+                        let failed_fetches = failed_fetches.saturating_add(1);
+                        LoadState::Failed {
+                            failed_fetches,
+                            retry_time: now + retry_delay(failed_fetches),
+                        }
+                    }
+                    RootChunkLoadFailure::Permanent => LoadState::Abandoned,
                 };
             }
         }
 
-        chunks
+        ReceivedChunks {
+            chunks,
+            loaded_root_chunks,
+        }
+    }
+
+    /// Abandons the delivered root chunks that the store did not add.
+    ///
+    /// A delivered chunk becomes loaded when the store reports adding it. The store drops some
+    /// chunks without a report, e.g. empty ones, and adding one can fail. Such a chunk would
+    /// otherwise stay in transit, and keep the store buffering.
+    pub fn abandon_roots_not_added(&mut self, loaded_root_chunks: &[ChunkId]) {
+        for chunk_id in loaded_root_chunks {
+            if let Some(chunk_info) = self.root_chunks.get_mut(chunk_id)
+                && matches!(chunk_info.state, LoadState::InTransit { .. })
+            {
+                re_log::warn_once!("A delivered chunk was not added to the store");
+                chunk_info.state = LoadState::Abandoned;
+            }
+        }
     }
 
     /// Cancel all fetches of things that are not currently needed.
@@ -664,7 +728,10 @@ impl RrdManifestIndex {
             if let Some(chunk) = self.root_chunks.get_mut(&chunk_id) {
                 let failed_fetches = match chunk.state {
                     LoadState::Failed { failed_fetches, .. } => failed_fetches,
-                    LoadState::Unloaded | LoadState::InTransit { .. } | LoadState::FullyLoaded => 0,
+                    LoadState::Unloaded
+                    | LoadState::InTransit { .. }
+                    | LoadState::FullyLoaded
+                    | LoadState::Abandoned => 0,
                 };
                 chunk.state = LoadState::InTransit { failed_fetches };
             }

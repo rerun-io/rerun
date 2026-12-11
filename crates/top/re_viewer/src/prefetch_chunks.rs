@@ -171,9 +171,19 @@ fn make_load_fn<'a>(
             let result = async {
                 let mut client = connection.client().await.map_err(|err| {
                     re_log::warn_once!("Failed to connect to server: {err}");
+                    re_entity_db::ChunkLoadErrorKind::Retryable
                 })?;
                 load_chunks(&mut client, &rb).await.map_err(|err| {
-                    re_log::warn_once!("{err}");
+                    let kind = chunk_load_error_kind(err.kind);
+                    match kind {
+                        re_entity_db::ChunkLoadErrorKind::Permanent => {
+                            re_log::error_once!("Failed to load chunks: {err}");
+                        }
+                        re_entity_db::ChunkLoadErrorKind::Retryable => {
+                            re_log::warn_once!("Failed to load chunks, will retry: {err}");
+                        }
+                    }
+                    kind
                 })
             }
             .await;
@@ -185,6 +195,34 @@ fn make_load_fn<'a>(
         });
 
         promise
+    }
+}
+
+/// Whether loading chunks that failed with `kind` may succeed later.
+///
+/// Unlike [`re_redap_client::ApiErrorKind::is_retryable`], which decides whether to resend a
+/// request right away, this decides whether to give up on chunks for the rest of the session.
+/// So refused credentials count as retryable: they may be refreshed in the meantime.
+fn chunk_load_error_kind(kind: re_redap_client::ApiErrorKind) -> re_entity_db::ChunkLoadErrorKind {
+    use re_entity_db::ChunkLoadErrorKind::{Permanent, Retryable};
+    use re_redap_client::ApiErrorKind;
+
+    match kind {
+        ApiErrorKind::Connection
+        | ApiErrorKind::Internal
+        | ApiErrorKind::PermissionDenied
+        | ApiErrorKind::ResourcesExhausted
+        | ApiErrorKind::Timeout
+        | ApiErrorKind::Unauthenticated => Retryable,
+
+        ApiErrorKind::AlreadyExists
+        | ApiErrorKind::Deserialization
+        | ApiErrorKind::FailedPrecondition
+        | ApiErrorKind::InvalidArguments
+        | ApiErrorKind::InvalidServer
+        | ApiErrorKind::NotFound
+        | ApiErrorKind::Serialization
+        | ApiErrorKind::Unimplemented => Permanent,
     }
 }
 

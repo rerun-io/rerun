@@ -806,11 +806,15 @@ impl AppCore {
             if db.can_fetch_chunks_from_redap() {
                 re_tracing::profile_scope!("recording");
 
-                let mut store_events = Vec::new();
-                for chunk in db
+                let re_entity_db::ReceivedChunks {
+                    chunks,
+                    loaded_root_chunks,
+                } = db
                     .rrd_manifest_index_mut()
-                    .receive_finished_requests(self.egui_ctx.time(), web_time::Instant::now())
-                {
+                    .receive_finished_requests(self.egui_ctx.time(), web_time::Instant::now());
+
+                let mut store_events = Vec::new();
+                for chunk in chunks {
                     match db.add_chunk(&std::sync::Arc::new(chunk)) {
                         Ok(events) => {
                             store_events.extend(events);
@@ -825,6 +829,8 @@ impl AppCore {
 
                 // Need to reborrow since we pass `&mut store_hub` above.
                 let db = store_hub.entity_db_entry(&store_id);
+                db.rrd_manifest_index_mut()
+                    .abandon_roots_not_added(&loaded_root_chunks);
 
                 // Note: some of the logic above is duplicated in `fn receive_log_msg`.
                 // Make sure they are kept in sync!
