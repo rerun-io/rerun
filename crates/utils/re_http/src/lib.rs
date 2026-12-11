@@ -46,7 +46,7 @@ pub use reqwest::{Client, IntoUrl, RequestBuilder, StatusCode, Url, header};
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use self::client::test_client;
-pub use self::client::{SMALL_REQUEST_TIMEOUT, build_client, client};
+pub use self::client::{SMALL_REQUEST_TIMEOUT, STALL_TIMEOUT, build_client, client};
 pub use self::error::Error;
 pub use self::fetch::fetch;
 pub use self::response::BufferedResponse;

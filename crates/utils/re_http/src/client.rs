@@ -12,6 +12,15 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// Large downloads and uploads should not use it, since they can take longer on a slow connection.
 pub const SMALL_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
+/// How long a download may get no body data before it fails with [`crate::Error::Stalled`].
+///
+/// A healthy server rarely pauses this long, and a dead connection should fail
+/// before the user gives up on it.
+/// Only the wait for body data counts: not sending the request, not the wait for the
+/// response headers, and not the wait for a slow consumer of the body.
+/// The stall is detected within twice this time.
+pub const STALL_TIMEOUT: Duration = Duration::from_secs(30);
+
 static CLIENT: LazyLock<Client> = LazyLock::new(|| build_client(builder));
 
 fn builder() -> crate::reqwest::ClientBuilder {

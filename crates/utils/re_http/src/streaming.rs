@@ -1,6 +1,9 @@
 use std::convert::Infallible;
+use std::pin::Pin;
+use std::time::Duration;
 
 use futures::channel::{mpsc, oneshot};
+use futures::future::Either;
 use futures::{SinkExt as _, Stream, StreamExt as _, TryStreamExt as _};
 
 use crate::{Error, RequestBuilder, StatusCode, Url, header};
@@ -58,6 +61,15 @@ impl Drop for BodySender {
     }
 }
 
+/// What [`fail_on_stall`] keeps between two chunks.
+struct StallState<Body, Timer> {
+    body: Pin<Box<Body>>,
+    timer: Pin<Box<Timer>>,
+
+    /// Whether a chunk arrived since `timer` was armed.
+    got_chunk: bool,
+}
+
 /// Sends the request, and returns when the response headers have arrived.
 ///
 /// Use this instead of [`crate::fetch()`] for a body that is too large to keep in memory,
@@ -65,6 +77,10 @@ impl Drop for BodySender {
 /// A slow consumer of the body does not block the thread that all requests share.
 ///
 /// Any HTTP status, including 4xx and 5xx, gives `Ok`; see [`Error`].
+/// If no body data arrives for [`crate::STALL_TIMEOUT`], the body ends with [`Error::Stalled`].
+/// Waiting for the consumer of this body does not count.
+/// On HTTP/2, consumers that stop reading can use up the flow-control window of the connection,
+/// and so stall other requests to the same host.
 /// Unlike [`crate::fetch()`], this does not handle `data:` URLs.
 /// The returned future is `Send` on all targets.
 /// Dropping it cancels the request.
@@ -95,7 +111,12 @@ pub async fn fetch_streaming(request: RequestBuilder) -> Result<StreamingRespons
                 return;
             }
 
-            forward_body(response.bytes_stream().err_into(), tx_chunk).await;
+            forward_body(
+                response.bytes_stream().err_into(),
+                crate::STALL_TIMEOUT,
+                tx_chunk,
+            )
+            .await;
         };
 
         let canceled = tx_keep_alive.cancellation();
@@ -113,9 +134,55 @@ pub async fn fetch_streaming(request: RequestBuilder) -> Result<StreamingRespons
     })
 }
 
+/// Ends `body` with [`Error::Stalled`] after a whole `stall_timeout` without a chunk.
+///
+/// One timer serves many chunks: it is re-armed only when it fires,
+/// so a download sets one timer per `stall_timeout` instead of one per chunk,
+/// and a stall is detected after between one and two `stall_timeout`.
+/// On the web, each timer is a `setTimeout` of the browser, which is not free.
+/// Time between polls, e.g. while the consumer is slow, never counts as a stall.
+pub fn fail_on_stall(
+    body: impl Stream<Item = Result<bytes::Bytes, Error>>,
+    stall_timeout: Duration,
+) -> impl Stream<Item = Result<bytes::Bytes, Error>> {
+    let state = StallState {
+        body: Box::pin(body),
+        timer: Box::pin(re_async::sleep(stall_timeout)),
+        got_chunk: false,
+    };
+    futures::stream::unfold(Some(state), move |state| async move {
+        let mut state = state?;
+        loop {
+            let StallState { body, timer, .. } = &mut state;
+            let next = match futures::future::select(body.next(), timer.as_mut()).await {
+                Either::Left((next, _)) => Some(next),
+                Either::Right(((), _)) => None,
+            };
+            match next {
+                Some(Some(chunk)) => {
+                    state.got_chunk = true;
+                    return Some((chunk, Some(state)));
+                }
+                Some(None) => return None,
+                None if state.got_chunk => {
+                    state.got_chunk = false;
+                    state.timer = Box::pin(re_async::sleep(stall_timeout));
+                }
+                None => {
+                    let stalled = Error::Stalled {
+                        timeout: stall_timeout,
+                    };
+                    return Some((Err(stalled), None));
+                }
+            }
+        }
+    })
+}
+
 /// Sends `body` to the consumer, chunk by chunk, and stops after the first error.
 async fn forward_body(
     body: impl Stream<Item = Result<bytes::Bytes, Error>>,
+    stall_timeout: Duration,
     tx_chunk: mpsc::Sender<Result<bytes::Bytes, Error>>,
 ) {
     let mut sender = BodySender {
@@ -123,7 +190,7 @@ async fn forward_body(
         is_complete: false,
     };
 
-    futures::pin_mut!(body);
+    let mut body = std::pin::pin!(fail_on_stall(body, stall_timeout));
     while let Some(chunk) = body.next().await {
         let is_last = chunk.is_err();
         if sender.tx_chunk.send(chunk).await.is_err() || is_last {
@@ -164,11 +231,82 @@ mod tests {
             Ok(bytes::Bytes::from_static(b"chunk"))
         });
         let (tx_chunk, chunks) = mpsc::channel(MAX_PENDING_CHUNKS);
-        crate::spawn(forward_body(body, tx_chunk));
+        crate::spawn(forward_body(body, crate::STALL_TIMEOUT, tx_chunk));
 
         let chunks: Vec<_> = futures::executor::block_on(chunks.collect());
         assert!(
             matches!(chunks.as_slice(), [Ok(_), Err(Error::Canceled)]),
+            "unexpected chunks: {chunks:?}"
+        );
+    }
+
+    #[test]
+    fn a_stalled_body_is_an_error() {
+        let body = futures::stream::iter([Ok(bytes::Bytes::from_static(b"chunk"))])
+            .chain(futures::stream::pending());
+        let (tx_chunk, chunks) = mpsc::channel(MAX_PENDING_CHUNKS);
+        crate::spawn(forward_body(body, Duration::from_millis(100), tx_chunk));
+
+        let chunks: Vec<_> = futures::executor::block_on(chunks.collect());
+        assert!(
+            matches!(chunks.as_slice(), [Ok(_), Err(Error::Stalled { .. })]),
+            "unexpected chunks: {chunks:?}"
+        );
+    }
+
+    /// Chunks that keep coming, each well within the timeout, are no stall, however long it takes.
+    #[test]
+    fn a_trickling_body_is_not_a_stall() {
+        let stall_timeout = Duration::from_millis(200);
+        let num_chunks = 25;
+        let body = futures::stream::iter(0..num_chunks).then(|_| async {
+            re_async::sleep(Duration::from_millis(20)).await;
+            Ok(bytes::Bytes::from_static(b"chunk"))
+        });
+        let (tx_chunk, chunks) = mpsc::channel(MAX_PENDING_CHUNKS);
+        crate::spawn(forward_body(body, stall_timeout, tx_chunk));
+
+        let chunks: Vec<_> = futures::executor::block_on(chunks.collect());
+        assert_eq!(chunks.len(), num_chunks);
+        assert!(
+            chunks.iter().all(Result::is_ok),
+            "unexpected chunks: {chunks:?}"
+        );
+    }
+
+    /// While the consumer is slow, the download waits for it, and that is not a stall.
+    #[test]
+    fn a_slow_consumer_is_not_a_stall() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        let stall_timeout = Duration::from_millis(100);
+        let num_chunks = 2 * MAX_PENDING_CHUNKS;
+        let num_produced = std::sync::Arc::new(AtomicUsize::new(0));
+        let body = futures::stream::repeat_with({
+            let num_produced = num_produced.clone();
+            move || {
+                num_produced.fetch_add(1, Ordering::Relaxed);
+                Ok(bytes::Bytes::from_static(b"chunk"))
+            }
+        })
+        .take(num_chunks);
+        let (tx_chunk, chunks) = mpsc::channel(MAX_PENDING_CHUNKS);
+        crate::spawn(forward_body(body, stall_timeout, tx_chunk));
+
+        // The download fills the channel, then waits with the next chunk.
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        while num_produced.load(Ordering::Relaxed) <= MAX_PENDING_CHUNKS {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "the download never filled the channel"
+            );
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        std::thread::sleep(3 * stall_timeout);
+        let chunks: Vec<_> = futures::executor::block_on(chunks.collect());
+        assert_eq!(chunks.len(), num_chunks);
+        assert!(
+            chunks.iter().all(Result::is_ok),
             "unexpected chunks: {chunks:?}"
         );
     }
@@ -188,10 +326,8 @@ mod tests {
     async fn assert_drop_closes_connection(
         drop_after_head: bool,
     ) -> Result<(), Box<dyn std::error::Error>> {
-        use std::time::Duration;
-
         use futures::FutureExt as _;
-        use tokio::io::{AsyncBufReadExt as _, AsyncReadExt as _, AsyncWriteExt as _, BufReader};
+        use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 
         re_async::timeout(Duration::from_secs(10), async {
             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
@@ -199,12 +335,7 @@ mod tests {
             let mut request = Box::pin(fetch_streaming(crate::client::loopback_client()?.get(url)));
             assert!(request.as_mut().now_or_never().is_none());
 
-            let (connection, _) = listener.accept().await?;
-            let mut reader = BufReader::new(connection);
-            let mut line = String::new();
-            while 2 < reader.read_line(&mut line).await? {
-                line.clear();
-            }
+            let mut reader = crate::test_server::accept_request(&listener).await?;
 
             if drop_after_head {
                 // The head promises more of the body than the server sends.

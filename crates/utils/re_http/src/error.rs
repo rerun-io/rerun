@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 /// A request failed before a full response was received.
 ///
 /// An HTTP error status, such as 404 or 500, is not an `Error`.
@@ -26,6 +28,13 @@ pub enum Error {
     /// [`reqwest::Error`] message rarely says what went wrong.
     #[error("{}", re_error::format_ref(.0))]
     Reqwest(reqwest::Error),
+
+    /// The server stopped sending the response body; see [`crate::STALL_TIMEOUT`].
+    #[error("HTTP download stalled: no data arrived for {timeout:?}")]
+    Stalled {
+        /// How long the download waited for more data.
+        timeout: Duration,
+    },
 }
 
 impl From<reqwest::Error> for Error {
