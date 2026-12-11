@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use futures::{Stream, StreamExt as _, TryStreamExt as _};
+use tracing::Instrument as _;
 
 use crate::STALL_TIMEOUT;
 use crate::streaming::fail_on_stall;
@@ -15,11 +16,13 @@ use crate::{BufferedResponse, Client, Error, RequestBuilder};
 /// On the web, the same goes for a `blob:` URL that is not of an HTTP origin.
 /// The returned future is `Send` on all targets.
 /// Dropping it cancels network I/O. A native `data:` URL decode already in progress finishes.
+// No fields: request URLs can carry credentials, such as presigned query parameters.
+#[tracing::instrument(level = "info", skip_all)]
 pub async fn fetch(request: RequestBuilder) -> Result<BufferedResponse, Error> {
     let (client, request) = request.build_split();
     cfg_select! {
         target_arch = "wasm32" => {
-            re_async::spawn_local_with_result(async move {
+            let future = async move {
                 let request = match request {
                     Ok(request) => request,
                     Err(err) => match err.url() {
@@ -31,15 +34,18 @@ pub async fn fetch(request: RequestBuilder) -> Result<BufferedResponse, Error> {
                     },
                 };
                 download(client, request, STALL_TIMEOUT).await
-            })
-            .await
-            .unwrap_or(Err(Error::Canceled))
+            };
+            re_async::spawn_local_with_result(future.in_current_span())
+                .await
+                .unwrap_or(Err(Error::Canceled))
         }
         _ => {
             use crate::runtime::RUNTIME;
 
             let task = match request {
-                Ok(request) => RUNTIME.spawn(download(client, request, STALL_TIMEOUT)),
+                Ok(request) => {
+                    RUNTIME.spawn(download(client, request, STALL_TIMEOUT).in_current_span())
+                }
                 // reqwest returns a hostless URL in the builder error.
                 Err(err) => RUNTIME.spawn_blocking(move || match err.url() {
                     Some(url) if url.scheme() == "data" => crate::data::decode_data_url(url),

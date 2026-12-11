@@ -13,8 +13,8 @@
 //!
 //! Drawbacks:
 //! * One more thread, started on the first request.
-//! * Each [`fetch()`] hops between runtimes, so task-locals and the current tracing span
-//!   do not follow the request.
+//! * Each [`fetch()`] hops between runtimes, so task-locals do not follow the request.
+//!   [`fetch()`], [`fetch_streaming()`], and [`spawn()`] carry the current `tracing` span over.
 //! * See [Concurrency](#concurrency) for the single worker thread.
 //!
 //! ## Concurrency

@@ -10578,6 +10578,7 @@ dependencies = [
  "tiny_http",
  "tokio",
  "tokio-util",
+ "tracing",
  "wasm-bindgen-test",
  "webpki-root-certs",
 ]

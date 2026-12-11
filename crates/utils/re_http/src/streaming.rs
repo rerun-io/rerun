@@ -84,6 +84,9 @@ struct StallState<Body, Timer> {
 /// Unlike [`crate::fetch()`], this does not handle `data:` URLs.
 /// The returned future is `Send` on all targets.
 /// Dropping it cancels the request.
+/// Its `tracing` span lasts until the body ends or the [`StreamingResponse`] is dropped.
+// No fields: request URLs can carry credentials, such as presigned query parameters.
+#[tracing::instrument(level = "info", skip_all)]
 pub async fn fetch_streaming(request: RequestBuilder) -> Result<StreamingResponse, Error> {
     let (tx_head, rx_head) = oneshot::channel();
     // The channel holds one message per sender more than its buffer.
