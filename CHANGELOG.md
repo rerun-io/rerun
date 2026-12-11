@@ -1,5 +1,15 @@
 # Rerun changelog
 
+## [0.46.1](https://github.com/rerun-io/rerun/compare/0.46.0...0.46.1) - 2026-12-11
+
+### 🔎 Details
+
+#### 🐍 Python API
+- [Write uploaded files under `__files__`](https://rerun.io/docs/manage/storage-locations#choose-where-to-write) in storage locations [740167a](https://github.com/rerun-io/rerun/commit/740167aa5b815d21ec0ed179802db112aec2ab3e)
+
+#### 🪳 Bug fixes
+- Move the settings screen scrollbar to the window edge [9329cb7](https://github.com/rerun-io/rerun/commit/9329cb7188dd824ed5005a30c96604ff121093b9)
+
 ## [0.46.0](https://github.com/rerun-io/rerun/compare/0.45.0...0.46.0) - 2026-12-09
 
 ### ✨ Overview

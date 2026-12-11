@@ -130,6 +130,7 @@ Like the rest of the [dataloader](../train/dataloader.md), it is experimental an
 - **Native AV1 decoding on Linux ARM64**: The native viewer on Linux ARM64 now includes the [AV1 software decoder](../log/media.md#av1).
 - **Web view asks before loading pages**: Web views no longer load a page until you trust their blueprint. Trust lasts until the Viewer restarts, and is asked for again whenever a different blueprint becomes active. Like the rest of the [web view](changeset-0-45.md#experimental-web-view), it is experimental and may change.
 - **Looser Python dependency requirements**: `rerun-sdk` now requires psutil 5.9 or newer (instead of 7.0 or newer). The `catalog` and `all` extras accept any DataFusion 54 release (instead of only 54.0.0).
+- **Writes land under `__files__` in the storage location (0.46.1)**: `write_segments()`, `write_asset()`, and `write_blueprint()` now store uploaded files under `__files__/` in the storage location, so `storage_prefix="robot-01"` writes to `__files__/robot-01/<id>.rrd`. Data you stage with `client.stage()` keeps the exact key you pass. See [Storage locations](../manage/storage-locations.md#choose-where-to-write).
 
 ## Breaking changes
 
