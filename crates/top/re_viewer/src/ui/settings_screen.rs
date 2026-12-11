@@ -1,6 +1,6 @@
 use std::str::FromStr as _;
 
-use egui::{NumExt as _, Ui};
+use egui::Ui;
 use re_entity_db::FetchStage;
 use re_log_types::{Timestamp, TimestampFormat};
 use re_memory::MemoryLimit;
@@ -10,35 +10,38 @@ use re_viewer_context::{AppOptions, ExperimentalAppOptions, VideoOptions};
 
 use crate::StartupOptions;
 
+const MAX_WIDTH: f32 = 600.0;
+const MIN_WIDTH: f32 = 300.0;
+const MIN_SIDE_MARGIN: f32 = 16.0;
+
 pub fn settings_screen_ui(
     ui: &mut egui::Ui,
     app_options: &mut AppOptions,
     startup_options: &StartupOptions,
     keep_open: &mut bool,
 ) {
-    egui::Frame {
-        inner_margin: egui::Margin::same(5),
-        ..Default::default()
-    }
-    .show(ui, |ui| {
-        const MAX_WIDTH: f32 = 600.0;
-        const MIN_WIDTH: f32 = 300.0;
-
-        let centering_margin = ((ui.available_width() - MAX_WIDTH) / 2.0).at_least(0.0);
-        let max_rect = ui.max_rect().expand2(-centering_margin * egui::Vec2::X);
-        let mut child_ui = ui.new_child(egui::UiBuilder::new().max_rect(max_rect));
-
-        egui::ScrollArea::both()
-            .auto_shrink(false)
-            .show(&mut child_ui, |ui| {
-                ui.set_min_width(MIN_WIDTH);
-                settings_screen_ui_impl(ui, app_options, startup_options, keep_open);
-            });
-
-        if ui.input_mut(|ui| ui.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
-            *keep_open = false;
-        }
+    egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
+        let side_margin = side_margin(ui.available_width());
+        let max_rect = ui.max_rect().shrink2(side_margin * egui::Vec2::X);
+        ui.scope_builder(egui::UiBuilder::new().max_rect(max_rect), |ui| {
+            ui.set_min_width(MIN_WIDTH);
+            settings_screen_ui_impl(ui, app_options, startup_options, keep_open);
+        });
     });
+
+    if ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+        *keep_open = false;
+    }
+}
+
+/// Margin on each side of the settings column.
+///
+/// Narrow screens shrink both margins evenly, so the column never touches the scrollbar
+/// on only one side.
+fn side_margin(available_width: f32) -> f32 {
+    let centering_margin = (available_width - MAX_WIDTH) / 2.0;
+    let narrow_margin = ((available_width - MIN_WIDTH) / 2.0).clamp(0.0, MIN_SIDE_MARGIN);
+    centering_margin.max(narrow_margin)
 }
 
 /// The user's analytics opt-out.
@@ -698,4 +701,17 @@ fn theme_preference_button(
         response.mark_changed();
     }
     response
+}
+
+#[cfg(test)]
+mod tests {
+    use super::side_margin;
+
+    #[test]
+    fn side_margin_on_narrow_and_wide_screens() {
+        assert_eq!(side_margin(1024.0), 212.0); // centered
+        assert_eq!(side_margin(400.0), 16.0); // minimum margin
+        assert_eq!(side_margin(320.0), 10.0); // shrinks evenly
+        assert_eq!(side_margin(200.0), 0.0); // scrolls horizontally instead
+    }
 }
