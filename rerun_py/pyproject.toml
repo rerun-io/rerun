@@ -50,6 +50,7 @@ tests = [
   "pandas>=2",
   "polars==2.2.0",
   "pytest==9.2.0",
+  "pytest-xdist==3.9.0",
   "semver>=3.0,<3.3",
   "syrupy==6.1.1; python_version < '3.11'", # syrupy 7 needs Python 3.11
   "syrupy==7.0.3; python_version >= '3.11'",

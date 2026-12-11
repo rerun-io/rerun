@@ -15,11 +15,13 @@ from __future__ import annotations
 
 import argparse
 import os
+import socket
 import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-PORT = 9752
+BASE_PORT = 9752
 
 
 def main() -> None:
@@ -66,20 +68,36 @@ def main() -> None:
         print(f"uv sync in {elapsed:.1f} seconds")
         print()
 
-    for example in examples:
-        print("----------------------------------------------------------")
-        print(f"Testing {example}…\n")
-        start_time = time.time()
-        run_example(Path(example).name, [])
-        elapsed = time.time() - start_time
-        print(f"{example} done in {elapsed:.1f} seconds")
-        print()
+    print("----------------------------------------------------------")
+    print(f"Testing {', '.join(examples)}…\n")
+    start_time = time.time()
+    with ThreadPoolExecutor(max_workers=len(examples)) as pool:
+        futures = [
+            pool.submit(run_example, Path(example).name, [], BASE_PORT + i) for i, example in enumerate(examples)
+        ]
+        for future in futures:
+            future.result()
+    elapsed = time.time() - start_time
+    print(f"Examples done in {elapsed:.1f} seconds")
+    print()
 
     print()
     print("All tests passed successfully!")
 
 
-def run_example(example: str, extra_args: list[str]) -> None:
+def wait_for_server(process: subprocess.Popen[bytes], port: int, timeout: float = 30.0) -> None:
+    deadline = time.monotonic() + timeout
+    while True:
+        assert process.poll() is None, f"the rerun server on port {port} exited with code {process.returncode}"
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=1.0):
+                return
+        except OSError:
+            assert time.monotonic() < deadline, f"the rerun server on port {port} did not start within {timeout}s"
+            time.sleep(0.1)
+
+
+def run_example(example: str, extra_args: list[str], port: int) -> None:
     env = os.environ.copy()
 
     # raise exception on warnings, e.g. when using a @deprecated function:
@@ -88,20 +106,20 @@ def run_example(example: str, extra_args: list[str]) -> None:
     env["RERUN_STRICT"] = "1"
     env["RERUN_PANIC_ON_WARN"] = "1"
 
-    cmd = ["uvpy", "-m", "rerun", "--port", str(PORT), "--test-receive"]
+    cmd = ["uvpy", "-m", "rerun", "--port", str(port), "--test-receive"]
     rerun_process = subprocess.Popen(cmd, env=env)
-    time.sleep(0.5)  # Wait for rerun server to start to remove a logged warning
+    wait_for_server(rerun_process, port)
 
-    cmd = ["uvpy", "-m", example, "--connect", "--url", f"rerun+http://127.0.0.1:{PORT}/proxy", *extra_args]
+    cmd = ["uvpy", "-m", example, "--connect", "--url", f"rerun+http://127.0.0.1:{port}/proxy", *extra_args]
     python_process = subprocess.Popen(cmd, env=env)
 
-    print("Waiting for python process to finish…")
+    print(f"Waiting for {example} to finish…")
     returncode = python_process.wait(timeout=30)
-    assert returncode == 0, f"python process exited with error code {returncode}"
+    assert returncode == 0, f"{example} exited with error code {returncode}"
 
-    print("Waiting for rerun process to finish…")
+    print(f"Waiting for the rerun process of {example} to finish…")
     returncode = rerun_process.wait(timeout=30)
-    assert returncode == 0, f"rerun process exited with error code {returncode}"
+    assert returncode == 0, f"the rerun process of {example} exited with error code {returncode}"
 
 
 if __name__ == "__main__":

@@ -46,6 +46,8 @@ def test_visible_time_ranges_from_single() -> None:
 
 
 def test_visible_time_ranges_invalid_parameters() -> None:
+    rr.set_strict_mode(True)
+
     time_range = rr.VisibleTimeRange(
         "timeline",
         start=rr.TimeRangeBoundary.cursor_relative(),
