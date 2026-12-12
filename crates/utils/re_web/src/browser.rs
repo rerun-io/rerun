@@ -43,6 +43,61 @@ pub fn set_url_parameter_and_refresh(key: &str, value: &str) -> Result<(), crate
         .map_err(|err| crate::Error::from_js_value("failed to navigate to the updated URL", &err))
 }
 
+/// Starts a browser download of `bytes`, saved under the name `file_name`.
+///
+/// The browser decides where the file ends up, usually in the downloads folder,
+/// and may ask the user first, depending on their browser settings.
+/// Returns once the browser has been asked to download the file: it may still ask the user,
+/// block the download, or fail, and there is no way to find out.
+#[cfg(target_arch = "wasm32")]
+pub fn download_file(file_name: &str, bytes: &[u8]) -> Result<(), crate::Error> {
+    // Browsers used to fail the download if the blob URL was revoked right after `click()`
+    // (e.g. https://bugs.webkit.org/show_bug.cgi?id=185531), and there is no event for when
+    // the browser is done with the URL. So we revoke it later:
+    // 40 seconds is what FileSaver.js uses.
+    const REVOKE_URL_DELAY: std::time::Duration = std::time::Duration::from_secs(40);
+
+    let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(bytes));
+    let options = web_sys::BlobPropertyBag::new();
+    options.set_type("application/octet-stream");
+    let blob = web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &options)
+        .map_err(|err| crate::Error::from_js_value("failed to create a blob to download", &err))?;
+    let url = web_sys::Url::create_object_url_with_blob(&blob)
+        .map_err(|err| crate::Error::from_js_value("failed to create a download URL", &err))?;
+
+    let result = click_download_link(&url, file_name);
+
+    // The URL keeps the blob in memory until it is revoked.
+    re_async::spawn_local(async move {
+        re_async::sleep(REVOKE_URL_DELAY).await;
+        web_sys::Url::revoke_object_url(&url).ok(); // `revokeObjectURL` never throws.
+    });
+
+    result
+}
+
+/// Clicks a temporary `<a download>` link to `url`, which makes the browser download it.
+#[cfg(target_arch = "wasm32")]
+fn click_download_link(url: &str, file_name: &str) -> Result<(), crate::Error> {
+    use wasm_bindgen::JsCast as _;
+
+    let document = window()?
+        .document()
+        .ok_or_else(|| crate::Error::new("browser document is unavailable"))?;
+    let link = document
+        .create_element("a")
+        .map_err(|err| crate::Error::from_js_value("failed to create a download link", &err))?
+        .dyn_into::<web_sys::HtmlAnchorElement>()
+        .map_err(|element| {
+            crate::Error::from_js_value("created element is not a link", &element)
+        })?;
+    link.set_href(url);
+    link.set_download(file_name);
+    link.click();
+
+    Ok(())
+}
+
 /// Whether the browser identifies as Chromium, including Android web views.
 /// Returns false on native targets and for unrecognized browsers.
 pub fn is_chromium() -> bool {

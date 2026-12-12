@@ -31,7 +31,10 @@ re_span.workspace = true
 wasm-bindgen.workspace = true
 web-sys = { workspace = true, features = [
   "Blob",
+  "BlobPropertyBag",
+  "Document",
   "DomException",
+  "Element",
   "File",
   "FileSystemDirectoryHandle",
   "FileSystemFileHandle",
@@ -40,6 +43,8 @@ web-sys = { workspace = true, features = [
   "FileSystemRemoveOptions",
   "FileSystemWritableFileStream",
   "History",
+  "HtmlAnchorElement",
+  "HtmlElement",
   "Location",
   "Navigator",
   "ReadableStream",
