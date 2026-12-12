@@ -330,8 +330,6 @@ impl ChunkStore {
             }
         }
 
-        self.insert_id += 1;
-
         let chunk_before_processing = Arc::clone(chunk); // we'll need it to create the store event
 
         //TODO(RR-4887): we should NEVER delete chunks
@@ -342,6 +340,8 @@ impl ChunkStore {
             let row_id_range_per_component = chunk.row_id_range_per_component();
 
             let mut overwritten_chunk_ids = HashMap::default();
+            let mut is_referenced = false;
+            let mut preserves_any_transform = false;
 
             for (component, column) in chunk.components().iter() {
                 let is_empty = column
@@ -359,6 +359,7 @@ impl ChunkStore {
                 };
 
                 let is_transform = preserves_static_transforms(column.descriptor.archetype);
+                preserves_any_transform |= is_transform;
 
                 self.static_chunk_ids_per_entity
                     .entry(chunk.entity_path().clone())
@@ -402,9 +403,30 @@ impl ChunkStore {
                             }
 
                             *cur_chunk_id = chunk.id();
+                            is_referenced = true;
                         }
                     })
-                    .or_insert_with(|| chunk.id());
+                    .or_insert_with(|| {
+                        is_referenced = true;
+                        chunk.id()
+                    });
+            }
+
+            if !is_referenced && !preserves_any_transform {
+                // Every component in this static chunk is already superseded by a newer RowId
+                // (or empty), so retaining it would leave an unreferenced physical chunk in the
+                // store.
+                debug_assert!(overwritten_chunk_ids.is_empty());
+                Self::drop_lineage_reference(
+                    &mut LineageDroppingCtx {
+                        chunks_lineage: &mut self.chunks_lineage,
+                        leaky_compactions: &mut self.leaky_compactions,
+                        split_on_ingest: &mut self.split_on_ingest,
+                        dangling_splits: &mut self.dangling_splits,
+                    },
+                    &chunk.id(),
+                );
+                return Ok(all_diffs);
             }
 
             self.static_chunks_stats += ChunkStoreChunkStats::from_chunk(chunk);
@@ -666,6 +688,8 @@ impl ChunkStore {
 
             (chunk_or_compacted, vec![add.into()])
         };
+
+        self.insert_id += 1;
 
         self.physical_chunks_per_chunk_id
             .insert(chunk_after_processing.id(), chunk_after_processing.clone());
@@ -1117,6 +1141,206 @@ mod tests {
             num_rows, 1,
             "non-transform static data should be deduplicated to the latest value, \
              but {num_rows} rows survived",
+        );
+
+        Ok(())
+    }
+
+    /// Regression test for <https://github.com/rerun-io/rerun/issues/13062>:
+    /// an incoming static chunk whose components are already superseded by a newer `RowId`
+    /// must not be retained physically or leak stats / lineage entries.
+    #[test]
+    fn static_out_of_order_superseded_chunk_is_not_retained() -> anyhow::Result<()> {
+        re_log::setup_logging();
+
+        let mut store = ChunkStore::new(
+            re_log_types::StoreId::random(re_log_types::StoreKind::Recording, "test_app"),
+            Default::default(),
+        );
+
+        let entity_path = EntityPath::from("mesh");
+        let points = &[MyPoint::new(1.0, 1.0)];
+        let empty_points: &[MyPoint; 0] = &[];
+
+        let mut last_clear_id = None;
+        for _ in 0..16 {
+            let older_row_id = RowId::new();
+            let newer_row_id = RowId::new();
+
+            let older_update = Arc::new(
+                Chunk::builder(entity_path.clone())
+                    .with_component_batches(
+                        older_row_id,
+                        TimePoint::STATIC,
+                        [(MyPoints::descriptor_points(), points as _)],
+                    )
+                    .build()?,
+            );
+            let newer_clear = Arc::new(
+                Chunk::builder(entity_path.clone())
+                    .with_component_batches(
+                        newer_row_id,
+                        TimePoint::STATIC,
+                        [(MyPoints::descriptor_points(), empty_points as _)],
+                    )
+                    .build()?,
+            );
+
+            // Insert the newer chunk first, then the already-superseded older chunk.
+            let _ = store.insert_chunk(&newer_clear)?;
+            let gen_before = store.generation();
+
+            let events = store.insert_chunk(&older_update)?;
+            assert!(
+                events.is_empty(),
+                "superseded static chunk should not emit store events"
+            );
+            assert_eq!(
+                store.generation(),
+                gen_before,
+                "superseded static chunk should not advance store generation"
+            );
+            assert!(
+                store.physical_chunk(&older_update.id()).is_none(),
+                "superseded static chunk should not be stored physically"
+            );
+            assert!(
+                !store.chunks_lineage.contains_key(&older_update.id()),
+                "superseded volatile static chunk should not leak lineage metadata"
+            );
+
+            last_clear_id = Some(newer_clear.id());
+        }
+
+        let last_clear_id = last_clear_id.unwrap();
+        assert_eq!(store.num_physical_chunks(), 1);
+        assert_eq!(store.stats().static_chunks.num_chunks, 1);
+        assert_eq!(store.physical_chunk_ids_per_min_row_id.len(), 1);
+        assert_eq!(store.chunks_lineage.len(), 1);
+        assert!(store.physical_chunk(&last_clear_id).is_some());
+
+        Ok(())
+    }
+
+    /// An out-of-order static chunk that is superseded on some components but still supplies
+    /// another component must be retained until that remaining component is overwritten.
+    #[test]
+    fn static_out_of_order_partial_supersede_is_retained_until_overwritten() -> anyhow::Result<()> {
+        re_log::setup_logging();
+
+        let mut store = ChunkStore::new(
+            re_log_types::StoreId::random(re_log_types::StoreKind::Recording, "test_app"),
+            Default::default(),
+        );
+
+        let entity_path = EntityPath::from("this/that");
+
+        let row_id_1 = RowId::new();
+        let row_id_2 = RowId::new();
+        let row_id_3 = RowId::new();
+
+        let points1 = &[MyPoint::new(1.0, 1.0)];
+        let colors1 = &[MyColor::from_rgb(1, 1, 1)];
+        let points2 = &[MyPoint::new(2.0, 2.0)];
+        let colors3 = &[MyColor::from_rgb(3, 3, 3)];
+
+        let older_both = Arc::new(
+            Chunk::builder(entity_path.clone())
+                .with_component_batches(
+                    row_id_1,
+                    TimePoint::STATIC,
+                    [
+                        (MyPoints::descriptor_points(), points1 as _),
+                        (MyPoints::descriptor_colors(), colors1 as _),
+                    ],
+                )
+                .build()?,
+        );
+        let newer_points = Arc::new(
+            Chunk::builder(entity_path.clone())
+                .with_component_batches(
+                    row_id_2,
+                    TimePoint::STATIC,
+                    [(MyPoints::descriptor_points(), points2 as _)],
+                )
+                .build()?,
+        );
+        let newest_colors = Arc::new(
+            Chunk::builder(entity_path.clone())
+                .with_component_batches(
+                    row_id_3,
+                    TimePoint::STATIC,
+                    [(MyPoints::descriptor_colors(), colors3 as _)],
+                )
+                .build()?,
+        );
+
+        store.insert_chunk(&newer_points)?;
+        store.insert_chunk(&older_both)?;
+
+        assert_eq!(store.num_physical_chunks(), 2);
+        assert_eq!(store.stats().static_chunks.num_chunks, 2);
+        let per_component = &store.static_chunk_ids_per_entity[&entity_path];
+        assert_eq!(
+            per_component[&MyPoints::descriptor_points().component],
+            newer_points.id()
+        );
+        assert_eq!(
+            per_component[&MyPoints::descriptor_colors().component],
+            older_both.id()
+        );
+
+        let events = store.insert_chunk(&newest_colors)?;
+        assert_eq!(events.len(), 2);
+        assert!(events[0].is_addition());
+        assert_eq!(events[0].delta_chunk().unwrap().id(), newest_colors.id());
+        assert!(events[1].is_deletion());
+        assert_eq!(events[1].delta_chunk().unwrap().id(), older_both.id());
+
+        assert_eq!(store.num_physical_chunks(), 2);
+        assert_eq!(store.stats().static_chunks.num_chunks, 2);
+        assert!(store.physical_chunk(&older_both.id()).is_none());
+        assert!(!store.chunks_lineage.contains_key(&older_both.id()));
+
+        Ok(())
+    }
+
+    /// Out-of-order static transforms must still be preserved in full, matching in-order behavior.
+    #[test]
+    fn static_transforms_out_of_order_are_preserved() -> anyhow::Result<()> {
+        re_log::setup_logging();
+
+        let mut store = ChunkStore::new(
+            re_log_types::StoreId::random(re_log_types::StoreKind::Recording, "test_app"),
+            Default::default(),
+        );
+
+        let entity_path = EntityPath::from("tf_static");
+        let child_frames = ["child0", "child1", "child2"];
+
+        let chunks: Vec<Arc<Chunk>> = child_frames
+            .iter()
+            .enumerate()
+            .map(|(i, child_frame)| {
+                let transform = archetypes::Transform3D::default()
+                    .with_child_frame(*child_frame)
+                    .with_translation([i as f32, i as f32, i as f32]);
+                Chunk::builder(entity_path.clone())
+                    .with_archetype(RowId::new(), TimePoint::STATIC, &transform)
+                    .build()
+                    .map(Arc::new)
+            })
+            .collect::<Result<_, _>>()?;
+
+        // Insert in reverse RowId order.
+        for chunk in chunks.iter().rev() {
+            store.insert_chunk(chunk)?;
+        }
+
+        assert_eq!(store.num_physical_chunks(), child_frames.len());
+        assert_eq!(
+            store.stats().static_chunks.num_rows,
+            child_frames.len() as u64
         );
 
         Ok(())
