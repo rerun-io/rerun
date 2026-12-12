@@ -6,6 +6,7 @@ use re_chunk::external::crossbeam::atomic::AtomicCell;
 use re_log_encoding::ToTransport as _;
 use re_log_encoding::rrd::Compression;
 use re_log_msg::LogMsg;
+use re_protos::external::prost::Message as _;
 use re_protos::sdk_comms::v1alpha1::WriteMessagesRequest;
 use re_protos::sdk_comms::v1alpha1::message_proxy_service_client::MessageProxyServiceClient;
 use re_quota_channel::async_mpsc_channel;
@@ -65,6 +66,11 @@ enum Cmd {
     },
 }
 
+// `h2` refuses any write larger than the maximum HTTP/2 flow-control window
+// (2³¹ − 1 bytes) with `PayloadTooBig`. set limit to it plus some margin (16 MiB, can be changed)
+// for safety.
+const MAX_SEND_MESSAGE_SIZE: usize = (1 << 31) - 1 - 16 * 1024 * 1024;
+
 #[derive(Clone)]
 pub struct Options {
     /// Requested compression for each message. The sink stores a message uncompressed when
@@ -109,6 +115,9 @@ pub enum ClientConnectionFailure {
 
     #[error("Failed to encode message")]
     FailedToEncodeMessage,
+
+    #[error("Message of {size} bytes exceeds the gRPC message size limit of {limit} bytes", limit = MAX_SEND_MESSAGE_SIZE)]
+    MessageTooLarge { size: usize },
 
     #[error("Failed to send messages: {0}")]
     FailedToSendMessages(tonic::Code),
@@ -473,6 +482,19 @@ async fn message_proxy_client(
                                 log_msg: Some(msg.into()),
                             };
 
+                            let size = msg.encoded_len();
+                            if size > MAX_SEND_MESSAGE_SIZE {
+                                // Fail the whole upload: dropping the message would silently lose data.
+                                stream_status.store(ClientConnectionState::Disconnected(
+                                    Err(ClientConnectionFailure::MessageTooLarge { size }),
+                                ));
+                                re_log::error!(
+                                    "Failed to send a message of {size} bytes: gRPC messages are \
+                                    limited to {MAX_SEND_MESSAGE_SIZE} bytes. Split data."
+                                );
+                                break;
+                            }
+
                             yield msg;
                         }
 
@@ -519,13 +541,170 @@ async fn message_proxy_client(
 mod tests {
     use re_byte_size::SizeBytes as _;
 
+    use re_chunk::external::re_log_types::{StoreId, StoreKind};
+    use re_chunk::{Chunk, ChunkId, TimeColumn};
+    use re_protos::sdk_comms::v1alpha1::message_proxy_service_server::{
+        MessageProxyService, MessageProxyServiceServer,
+    };
+    use re_protos::sdk_comms::v1alpha1::{
+        ReadMessagesRequest, ReadMessagesResponse, ReadTablesRequest, ReadTablesResponse,
+        WriteMessagesResponse, WriteTableRequest, WriteTableResponse,
+    };
+
     use super::*;
+
+    /// A message proxy server that only reports how many messages each upload delivered.
+    struct CountingServer {
+        num_received_tx: crossbeam::channel::Sender<usize>,
+    }
+
+    #[tonic::async_trait]
+    impl MessageProxyService for CountingServer {
+        async fn write_messages(
+            &self,
+            request: tonic::Request<tonic::Streaming<WriteMessagesRequest>>,
+            // relint: allow(tonic_result): it's a test which mocks MessageProxyService
+        ) -> Result<tonic::Response<WriteMessagesResponse>, tonic::Status> {
+            let mut stream = request.into_inner();
+            let mut num_received = 0;
+            while stream.message().await?.is_some() {
+                num_received += 1;
+            }
+            re_quota_channel::send_crossbeam(&self.num_received_tx, num_received).ok();
+            Ok(tonic::Response::new(WriteMessagesResponse {}))
+        }
+
+        // relint: allow(tonic_result): it's a test which mocks MessageProxyService
+        type ReadMessagesStream = tokio_stream::Empty<Result<ReadMessagesResponse, tonic::Status>>;
+
+        async fn read_messages(
+            &self,
+            _request: tonic::Request<ReadMessagesRequest>,
+            // relint: allow(tonic_result): it's a test which mocks MessageProxyService
+        ) -> Result<tonic::Response<Self::ReadMessagesStream>, tonic::Status> {
+            Err(tonic::Status::unimplemented("not needed by this test"))
+        }
+
+        async fn write_table(
+            &self,
+            _request: tonic::Request<WriteTableRequest>,
+            // relint: allow(tonic_result): it's a test which mocks MessageProxyService
+        ) -> Result<tonic::Response<WriteTableResponse>, tonic::Status> {
+            Err(tonic::Status::unimplemented("not needed by this test"))
+        }
+
+        // relint: allow(tonic_result): it's a test which mocks MessageProxyService
+        type ReadTablesStream = tokio_stream::Empty<Result<ReadTablesResponse, tonic::Status>>;
+
+        async fn read_tables(
+            &self,
+            _request: tonic::Request<ReadTablesRequest>,
+            // relint: allow(tonic_result): it's a test which mocks MessageProxyService
+        ) -> Result<tonic::Response<Self::ReadTablesStream>, tonic::Status> {
+            Err(tonic::Status::unimplemented("not needed by this test"))
+        }
+    }
+
+    #[test]
+    /// Checks that a message over the size limit fails the upload with an error, instead of stalling it.
+    #[ignore = "message is over 2 GiB — run explicitly with --run-ignored only"]
+    fn oversized_message_fails_the_upload() {
+        let server_runtime = runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let listener = server_runtime
+            .block_on(tokio::net::TcpListener::bind("127.0.0.1:0"))
+            .unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (num_received_tx, num_received_rx) = crossbeam::channel::bounded(1);
+        let _server_task = server_runtime.spawn(
+            tonic::transport::Server::builder()
+                .add_service(MessageProxyServiceServer::new(CountingServer {
+                    num_received_tx,
+                }))
+                .serve_with_incoming(tonic::transport::server::TcpIncoming::from(listener)),
+        );
+
+        // The large message is over `MAX_SEND_MESSAGE_SIZE`, so the upload stops there.
+        let uri = format!("rerun+http://{addr}/proxy").parse().unwrap();
+        let client = Client::new(uri, Options::default());
+        client.send_blocking(test_log_msg());
+        client.send_blocking(test_large_log_msg());
+        client.send_blocking(test_log_msg());
+        client.send_blocking(test_log_msg());
+
+        let err = client
+            .flush_blocking(Duration::from_secs(600))
+            .expect_err("flushing after an oversized message must fail");
+        assert!(
+            matches!(
+                err,
+                GrpcFlushError::ErrorDisconnect {
+                    err: ClientConnectionFailure::MessageTooLarge { .. },
+                    ..
+                }
+            ),
+            "unexpected flush error: {err}"
+        );
+
+        // Ending the upload makes the server report what it received: only the message before the large one.
+        drop(client);
+        assert_eq!(num_received_rx.recv_timeout(Duration::from_secs(60)), Ok(1));
+    }
 
     fn test_log_msg() -> LogMsg {
         LogMsg::SetStoreInfo(re_log_msg::SetStoreInfo {
             row_id: *re_chunk::RowId::ZERO,
             info: re_log_msg::StoreInfo::testing(),
         })
+    }
+
+    /// A chunk with about 2.25 GiB of Arrow data, more than [`MAX_SEND_MESSAGE_SIZE`].
+    ///
+    /// The values are pseudo-random, so LZ4 cannot shrink the encoded message below the limit.
+    fn large_chunk() -> Chunk {
+        use re_chunk::external::arrow::array::{ListArray, UInt64Array};
+        use re_chunk::external::arrow::buffer::OffsetBuffer;
+        use re_chunk::external::arrow::datatypes::{DataType, Field};
+        use re_chunk::external::re_log_types::external::re_types_core::ComponentDescriptor;
+
+        const NUM_ROWS: usize = 9;
+        const VALUES_PER_ROW: usize = 32 * 1024 * 1024; // 256 MiB of `u64` per row
+
+        // SplitMix64: cheap to compute, and its output does not compress.
+        let mut state = 0_u64;
+        let values: Vec<u64> = (0..NUM_ROWS * VALUES_PER_ROW)
+            .map(|_| {
+                state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+                let mut z = state;
+                z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+                z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+                z ^ (z >> 31)
+            })
+            .collect();
+
+        let list_array = ListArray::new(
+            Arc::new(Field::new_list_field(DataType::UInt64, true)),
+            OffsetBuffer::from_lengths(std::iter::repeat_n(VALUES_PER_ROW, NUM_ROWS)),
+            Arc::new(UInt64Array::from(values)),
+            None,
+        );
+
+        let time_column = TimeColumn::new_sequence("frame", (0_i64..).take(NUM_ROWS));
+
+        Chunk::from_auto_row_ids(
+            ChunkId::new(),
+            "two_gb".into(),
+            std::iter::once((*time_column.timeline().name(), time_column)).collect(),
+            std::iter::once((ComponentDescriptor::partial("values"), list_array)).collect(),
+        )
+        .unwrap()
+    }
+
+    fn test_large_log_msg() -> LogMsg {
+        let arrow_msg = large_chunk().to_arrow_msg().unwrap();
+        LogMsg::ArrowMsg(StoreId::random(StoreKind::Recording, "test_app"), arrow_msg)
     }
 
     /// Checks that a full queue preserves backpressure until shutdown times out while connecting.

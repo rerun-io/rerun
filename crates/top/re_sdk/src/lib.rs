@@ -98,7 +98,8 @@ pub mod sink {
 pub mod log {
     pub use re_chunk::{
         Chunk, ChunkBatcher, ChunkBatcherConfig, ChunkBatcherError, ChunkBatcherResult,
-        ChunkComponents, ChunkError, ChunkId, ChunkResult, PendingRow, RowId, TimeColumn,
+        ChunkComponents, ChunkError, ChunkId, ChunkResult, PendingRow, RowId, SplitRowsOptions,
+        TimeColumn,
     };
     pub use re_log_msg::LogMsg;
 }

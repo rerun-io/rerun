@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use parking_lot::{Mutex, RwLock};
-use re_chunk::ChunkBatcherConfig;
+use re_chunk::{ChunkBatcherConfig, SplitRowsOptions};
 use re_grpc_client::write::{Client as MessageProxyClient, GrpcFlushError, Options};
 use re_log_encoding::{EncodeError, Encoder};
 use re_log_msg::{BlueprintActivationCommand, LogMsg};
@@ -210,6 +210,7 @@ impl LogSink for MultiSink {
 
     fn default_batcher_config(&self) -> ChunkBatcherConfig {
         let ChunkBatcherConfig {
+            mut chunk_split_options,
             mut flush_tick,
             mut flush_num_bytes,
             mut flush_num_rows,
@@ -217,11 +218,13 @@ impl LogSink for MultiSink {
             mut max_bytes_in_flight,
         } = ChunkBatcherConfig::DEFAULT;
 
-        // Use a mix of the existing sinks thus that we flush *less* often.
-        // Prefer less flushing since it leads to better chunks.
         for sink in self.0.read().iter() {
             let config = sink.default_batcher_config();
-
+            // if default chunk max size is specified in any sink, respect it and take strictest.
+            // For instance with FileSink and GrpcSink, by default chunks will be limited.
+            chunk_split_options = chunk_split_options.strictest(config.chunk_split_options);
+            // Use a mix of the existing sinks thus that we flush *less* often.
+            // Prefer less flushing since it leads to better chunks.
             flush_tick = flush_tick.max(config.flush_tick);
             flush_num_bytes = flush_num_bytes.max(config.flush_num_bytes);
             flush_num_rows = flush_num_rows.max(config.flush_num_rows);
@@ -231,6 +234,7 @@ impl LogSink for MultiSink {
         }
 
         ChunkBatcherConfig {
+            chunk_split_options,
             flush_tick,
             flush_num_bytes,
             flush_num_rows,
@@ -644,8 +648,17 @@ impl LogSink for GrpcSink {
     }
 
     fn default_batcher_config(&self) -> ChunkBatcherConfig {
-        // The GRPC sink is typically used for live streams.
-        ChunkBatcherConfig::LOW_LATENCY
+        // Respect grpc message limits, see `re_grpc_client::write::MAX_SEND_MESSAGE_SIZE`.
+        // Set to 1800 Mib-> number of rows in resulting chunk is
+        // deduced and chunks are split. If rows have different size, chunks might be over limit.
+        ChunkBatcherConfig {
+            chunk_split_options: SplitRowsOptions {
+                chunk_max_bytes: 1800 * 1024 * 1024,
+                ..SplitRowsOptions::DEFAULT
+            },
+            // The GRPC sink is typically used for live streams.
+            ..ChunkBatcherConfig::LOW_LATENCY
+        }
     }
 
     fn request_shutdown(&self) {

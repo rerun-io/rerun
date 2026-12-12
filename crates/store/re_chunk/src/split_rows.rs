@@ -10,22 +10,57 @@ use re_span::Span;
 use crate::Chunk;
 
 /// How [`Chunk::split_rows`] should break a chunk up.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, re_byte_size::SizeBytes)]
 pub struct SplitRowsOptions {
     /// Split chunks larger than this.
+    ///
+    /// `0` means no limit, same as `u64::MAX`.
     pub chunk_max_bytes: u64,
 
     /// Split chunks with more rows than this.
     ///
     /// This specifically applies to time-sorted chunks.
     /// See also [`Self::chunk_max_rows_if_unsorted`].
+    ///
+    /// `0` means no limit, same as `u64::MAX`.
     pub chunk_max_rows: u64,
 
     /// Split chunks with more rows than this.
     ///
     /// This specifically applies to _non_ time-sorted chunks.
     /// See also [`Self::chunk_max_rows`].
+    ///
+    /// `0` means no limit, same as `u64::MAX`.
     pub chunk_max_rows_if_unsorted: u64,
+}
+
+impl SplitRowsOptions {
+    pub const DEFAULT: Self = Self {
+        chunk_max_rows: u64::MAX,
+        chunk_max_bytes: u64::MAX,
+        chunk_max_rows_if_unsorted: u64::MAX,
+    };
+
+    /// Combine two sets of options, keeping the stricter limit of each field.
+    pub fn strictest(self, other: Self) -> Self {
+        /// Combine two sets of options, keeping the stricter limit of each field.
+
+        fn strictest_limit(a: u64, b: u64) -> u64 {
+            // `0` means "no limit", so any real limit wins over it.
+            match (a, b) {
+                (0, x) | (x, 0) => x,
+                (a, b) => a.min(b),
+            }
+        }
+        Self {
+            chunk_max_bytes: strictest_limit(self.chunk_max_bytes, other.chunk_max_bytes),
+            chunk_max_rows: strictest_limit(self.chunk_max_rows, other.chunk_max_rows),
+            chunk_max_rows_if_unsorted: strictest_limit(
+                self.chunk_max_rows_if_unsorted,
+                other.chunk_max_rows_if_unsorted,
+            ),
+        }
+    }
 }
 
 impl Chunk {
@@ -100,5 +135,45 @@ impl Chunk {
         );
 
         result
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SplitRowsOptions;
+
+    #[test]
+    fn test_strictest() {
+        let a = SplitRowsOptions {
+            chunk_max_bytes: 1000,
+            chunk_max_rows: 20,
+            chunk_max_rows_if_unsorted: 0,
+        };
+        let b = SplitRowsOptions {
+            chunk_max_bytes: 2000,
+            chunk_max_rows: 10,
+            chunk_max_rows_if_unsorted: 400,
+        };
+
+        let expected = SplitRowsOptions {
+            chunk_max_bytes: 1000,
+            chunk_max_rows: 10,
+            chunk_max_rows_if_unsorted: 400,
+        };
+        assert_eq!(a.strictest(b), expected);
+        assert_eq!(b.strictest(a), expected);
+        let c = SplitRowsOptions {
+            chunk_max_bytes: 0,
+            chunk_max_rows: 0,
+            chunk_max_rows_if_unsorted: 100,
+        };
+        assert_eq!(
+            c.strictest(SplitRowsOptions::DEFAULT),
+            SplitRowsOptions {
+                chunk_max_bytes: u64::MAX,
+                chunk_max_rows: u64::MAX,
+                chunk_max_rows_if_unsorted: 100
+            }
+        );
     }
 }
