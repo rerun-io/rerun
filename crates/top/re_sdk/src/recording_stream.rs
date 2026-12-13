@@ -720,12 +720,12 @@ impl RecordingStreamBuilder {
         let (enabled, store_info, properties, batcher_config, batcher_hooks, blueprint_opts) =
             self.into_args();
         if enabled {
-            let stream = RecordingStream::new(
+            let stream = RecordingStream::new_with_sink_factory(
                 store_info,
                 properties,
                 batcher_config,
                 batcher_hooks,
-                sink_factory()?,
+                sink_factory,
             )?;
             if let Some(blueprint_opts) = blueprint_opts {
                 blueprint_opts.send(&stream)?;
@@ -1191,18 +1191,30 @@ impl RecordingStream {
         batcher_hooks: BatcherHooks,
         sink: Box<dyn LogSink>,
     ) -> RecordingStreamResult<Self> {
-        let sink = store_info
-            .store_id
-            .is_recording()
-            .then(forced_sink_path)
-            .flatten()
-            .map_or(sink, |path| {
-                re_log::info!("Forcing FileSink because of env-var {ENV_FORCE_SAVE}={path:?}");
-                Box::new(
-                    crate::sink::FileSink::new(path)
-                        .expect("Failed to create FileSink for forced test path"),
-                ) as Box<dyn LogSink>
-            });
+        Self::new_with_sink_factory(
+            store_info,
+            recording_info,
+            batcher_config,
+            batcher_hooks,
+            || Ok(sink),
+        )
+    }
+
+    fn new_with_sink_factory(
+        store_info: StoreInfo,
+        recording_info: Option<RecordingInfo>,
+        batcher_config: Option<ChunkBatcherConfig>,
+        batcher_hooks: BatcherHooks,
+        sink_factory: impl FnOnce() -> RecordingStreamResult<Box<dyn LogSink>>,
+    ) -> RecordingStreamResult<Self> {
+        let sink = if store_info.store_id.is_recording()
+            && let Some(path) = forced_sink_path()
+        {
+            re_log::info!("Forcing FileSink because of env-var {ENV_FORCE_SAVE}={path:?}");
+            Box::new(crate::sink::FileSink::new(path)?) as Box<dyn LogSink>
+        } else {
+            sink_factory()?
+        };
 
         let stream = RecordingStreamInner::new(
             store_info,
