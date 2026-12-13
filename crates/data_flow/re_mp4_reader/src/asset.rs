@@ -45,7 +45,7 @@ impl AssetChunkIter {
     /// and is meant to be paired with a downstream retag step.
     pub(crate) fn new(
         bytes: Vec<u8>,
-        entity_path: &EntityPath,
+        entity_path: EntityPath,
         timeline_name: TimelineName,
         timeline_type: TimeType,
         timepoint: TimePoint,
@@ -56,7 +56,7 @@ impl AssetChunkIter {
         }
 
         Ok(Self {
-            entity_path: entity_path.clone(),
+            entity_path,
             timeline: Timeline::new(timeline_name, timeline_type),
             state: State::Asset { bytes, timepoint },
         })

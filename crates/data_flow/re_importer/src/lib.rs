@@ -22,6 +22,7 @@ mod importer_archetype;
 mod importer_directory;
 #[cfg(feature = "mjcf")]
 mod importer_mjcf;
+mod importer_ply;
 #[cfg(feature = "puffin")]
 mod importer_puffin;
 mod importer_rrd;

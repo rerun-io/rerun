@@ -1,7 +1,7 @@
 use re_chunk::{Chunk, RowId};
 use re_log_types::{ApplicationId, EntityPath, TimePoint};
 
-use crate::{ImportedData, Importer, ImporterError};
+use crate::{ImportedData, Importer, ImporterError, importer_ply::load_ply};
 
 // ---
 
@@ -59,11 +59,6 @@ impl Importer for ArchetypeImporter {
         contents: std::borrow::Cow<'_, [u8]>,
         tx: crossbeam::channel::Sender<ImportedData>,
     ) -> Result<(), crate::ImporterError> {
-        let extension = crate::extension(&filepath);
-        if !crate::is_supported_file_extension(&extension) {
-            return Err(crate::ImporterError::Incompatible(filepath.clone()));
-        }
-
         re_tracing::profile_function!(filepath.display().to_string());
 
         let entity_path = settings
@@ -113,131 +108,109 @@ impl Importer for ArchetypeImporter {
             )
         });
 
-        // We stream chunks to `tx` as each loader produces them, rather than
-        // collecting into a `Vec` first: that way the bounded channel's
-        // backpressure actually limits how much is held in memory at once.
-        let chunks_sent = if crate::SUPPORTED_IMAGE_EXTENSIONS.contains(&extension.as_str()) {
-            re_log::debug!(?filepath, importer = self.name(), "Loading image…",);
-            cfg_select! {
-                feature = "image" => {
-                    load_image(&filepath, timepoint, entity_path, contents.into_owned())
-                        .map(|chunks| self.send_chunks(&tx, &store_id, chunks))
-                }
-                _ => Err(crate::ImporterError::Incompatible(filepath.clone())),
-            }
-        } else if crate::SUPPORTED_DEPTH_IMAGE_EXTENSIONS.contains(&extension.as_str()) {
-            re_log::debug!(?filepath, importer = self.name(), "Loading depth image…",);
-            cfg_select! {
-                feature = "image" => {
-                    load_depth_image(&filepath, timepoint, entity_path, contents.into_owned())
-                        .map(|chunks| self.send_chunks(&tx, &store_id, chunks))
-                }
-                _ => Err(crate::ImporterError::Incompatible(filepath.clone())),
-            }
-        } else if crate::SUPPORTED_VIDEO_EXTENSIONS.contains(&extension.as_str()) {
-            re_log::debug!(?filepath, importer = self.name(), "Loading video…",);
-            cfg_select! {
-                feature = "video" => {
-                    load_video(&filepath, timepoint, &entity_path, contents.into_owned())
-                        .map(|chunks| self.send_chunks(&tx, &store_id, chunks))
-                }
-                _ => Err(crate::ImporterError::Incompatible(filepath.clone())),
-            }
-        } else if crate::SUPPORTED_AUDIO_EXTENSIONS.contains(&extension.as_str()) {
-            re_log::debug!(?filepath, importer = self.name(), "Loading audio…",);
-            load_audio(&filepath, timepoint, entity_path, contents.into_owned())
-                .map(|chunks| self.send_chunks(&tx, &store_id, chunks))
-        } else if extension == "ply" {
-            // `.ply` is in both the mesh and the point-cloud extension lists, so it needs to come
-            // first: only the header tells us which of the two a given file actually holds.
-            re_log::debug!(?filepath, importer = self.name(), "Loading .ply geometry…",);
-            load_ply(&filepath, timepoint, entity_path, &contents)
-                .map(|chunks| self.send_chunks(&tx, &store_id, chunks))
-        } else if crate::SUPPORTED_MESH_EXTENSIONS.contains(&extension.as_str()) {
-            re_log::debug!(?filepath, importer = self.name(), "Loading 3D model…",);
-            load_mesh(
-                filepath.clone(),
-                timepoint,
-                entity_path,
-                contents.into_owned(),
-            )
-            .map(|chunks| self.send_chunks(&tx, &store_id, chunks))
-        } else if crate::SUPPORTED_TEXT_EXTENSIONS.contains(&extension.as_str()) {
-            re_log::debug!(?filepath, importer = self.name(), "Loading text document…",);
-            load_text_document(
-                filepath.clone(),
-                timepoint,
-                entity_path,
-                contents.into_owned(),
-            )
-            .map(|chunks| self.send_chunks(&tx, &store_id, chunks))
-        } else {
-            return Err(crate::ImporterError::Incompatible(filepath.clone()));
-        };
-        let num_chunks = chunks_sent.map_err(|err| err.with_path(&filepath))?;
+        type LoadResult = Result<Box<dyn Iterator<Item = Chunk>>, ImporterError>;
+        type Loader = fn(&std::path::Path, TimePoint, EntityPath, Vec<u8>) -> LoadResult;
+        type Candidate = (&'static [&'static str], &'static str, Loader);
 
-        if num_chunks == 0 {
-            re_log::warn!("{} is empty", filepath.display());
-        }
+        static CANDIDATES: &[Candidate] = &[
+            (
+                crate::SUPPORTED_AUDIO_EXTENSIONS,
+                "Loading audio...",
+                load_audio,
+            ),
+            (&["ply"], "Loading PLY...", load_ply),
+            (
+                crate::SUPPORTED_MESH_EXTENSIONS,
+                "Loading 3D model...",
+                load_mesh,
+            ),
+            (
+                crate::SUPPORTED_TEXT_EXTENSIONS,
+                "Loading text document...",
+                load_text_document,
+            ),
+            #[cfg(feature = "video")]
+            (
+                crate::SUPPORTED_VIDEO_EXTENSIONS,
+                "Loading video...",
+                load_video,
+            ),
+            #[cfg(feature = "image")]
+            (
+                crate::SUPPORTED_IMAGE_EXTENSIONS,
+                "Loading image...",
+                load_image,
+            ),
+            #[cfg(feature = "image")]
+            (
+                crate::SUPPORTED_DEPTH_IMAGE_EXTENSIONS,
+                "Loading depth image...",
+                load_depth_image,
+            ),
+        ];
 
-        Ok(())
-    }
-}
-
-impl ArchetypeImporter {
-    /// Streams `chunks` to `tx`, returning the number actually sent.
-    ///
-    /// Stops early (without erroring) if the receiver has hung up — that just
-    /// means the import is being torn down, which is not our problem.
-    fn send_chunks(
-        &self,
-        tx: &crossbeam::channel::Sender<ImportedData>,
-        store_id: &re_log_types::StoreId,
-        chunks: impl Iterator<Item = Chunk>,
-    ) -> usize {
-        let mut num_sent = 0;
-        for chunk in chunks {
-            let data = ImportedData::Chunk {
-                importer_name: self.name(),
-                store_id: store_id.clone(),
-                chunk,
-            };
-            if re_quota_channel::send_crossbeam(tx, data).is_err() {
-                break;
-            }
-            num_sent += 1;
-        }
-        num_sent
+        let extension = crate::extension(&filepath);
+        CANDIDATES
+            .iter()
+            .find_map(|(extensions, msg, loader)| {
+                extensions.contains(&extension.as_str()).then(|| {
+                    re_log::debug!(?filepath, importer = self.name(), msg);
+                    loader(
+                        &filepath,
+                        timepoint.clone(),
+                        entity_path.clone(),
+                        contents.clone().into_owned(),
+                    )
+                })
+            })
+            .ok_or_else(|| crate::ImporterError::Incompatible(filepath.clone()))?
+            .map(|chunks| {
+                chunks
+                    .into_iter()
+                    .map_while(|chunk| {
+                        re_quota_channel::send_crossbeam(
+                            &tx,
+                            ImportedData::Chunk {
+                                importer_name: self.name(),
+                                store_id: store_id.clone(),
+                                chunk,
+                            },
+                        )
+                        .ok()
+                    })
+                    .count()
+            })
+            .inspect(|&num_sent| {
+                if num_sent == 0 {
+                    re_log::warn!("{} is empty", filepath.display());
+                }
+            })
+            .map(|_| ())
     }
 }
 
 // ---
-
 #[cfg(feature = "image")]
 fn load_image(
     filepath: &std::path::Path,
     timepoint: TimePoint,
     entity_path: EntityPath,
     contents: Vec<u8>,
-) -> Result<impl ExactSizeIterator<Item = Chunk> + use<>, ImporterError> {
+) -> Result<Box<dyn Iterator<Item = Chunk>>, ImporterError> {
     re_tracing::profile_function!();
 
-    let rows = [
-        {
-            let mut arch = re_sdk_types::archetypes::EncodedImage::from_file_contents(contents);
+    let mut arch = re_sdk_types::archetypes::EncodedImage::from_file_contents(contents);
 
-            if let Ok(format) = image::ImageFormat::from_path(filepath) {
-                arch = arch.with_media_type(format.to_mime_type());
-            }
+    if let Ok(format) = image::ImageFormat::from_path(filepath) {
+        arch = arch.with_media_type(format.to_mime_type());
+    }
 
-            Chunk::builder(entity_path)
-                .with_archetype(RowId::new(), timepoint, &arch)
-                .build()?
-        },
-        //
-    ];
-
-    Ok(rows.into_iter())
+    Chunk::builder(entity_path)
+        .with_archetype(RowId::new(), timepoint, &arch)
+        .build()
+        .map_err(ImporterError::from)
+        .map(std::iter::once)
+        .map(|chunks| Box::new(chunks) as Box<dyn Iterator<Item = Chunk>>)
 }
 
 #[cfg(feature = "image")]
@@ -246,37 +219,36 @@ fn load_depth_image(
     timepoint: TimePoint,
     entity_path: EntityPath,
     contents: Vec<u8>,
-) -> Result<impl ExactSizeIterator<Item = Chunk> + use<>, ImporterError> {
+) -> Result<Box<dyn Iterator<Item = Chunk>>, ImporterError> {
     re_tracing::profile_function!();
 
-    let rows = [{
-        let mut arch = re_sdk_types::archetypes::EncodedDepthImage::from_file_contents(contents);
+    let mut arch = re_sdk_types::archetypes::EncodedDepthImage::from_file_contents(contents);
 
-        if let Ok(format) = image::ImageFormat::from_path(filepath) {
-            arch = arch.with_media_type(format.to_mime_type());
-        } else if filepath
-            .extension()
-            .and_then(|ext| ext.to_str())
-            .is_some_and(|ext| ext.to_lowercase() == "rvl")
-        {
-            arch = arch.with_media_type(re_sdk_types::components::MediaType::RVL);
-        }
+    if let Ok(format) = image::ImageFormat::from_path(filepath) {
+        arch = arch.with_media_type(format.to_mime_type());
+    } else if filepath
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ext.to_lowercase() == "rvl")
+    {
+        arch = arch.with_media_type(re_sdk_types::components::MediaType::RVL);
+    }
 
-        Chunk::builder(entity_path)
-            .with_archetype(RowId::new(), timepoint, &arch)
-            .build()?
-    }];
-
-    Ok(rows.into_iter())
+    Chunk::builder(entity_path)
+        .with_archetype(RowId::new(), timepoint, &arch)
+        .build()
+        .map_err(ImporterError::from)
+        .map(std::iter::once)
+        .map(|chunks| Box::new(chunks) as Box<dyn Iterator<Item = Chunk>>)
 }
 
 #[cfg(feature = "video")]
 fn load_video(
     filepath: &std::path::Path,
     mut timepoint: TimePoint,
-    entity_path: &EntityPath,
+    entity_path: EntityPath,
     contents: Vec<u8>,
-) -> Result<impl Iterator<Item = Chunk> + use<>, ImporterError> {
+) -> Result<Box<dyn Iterator<Item = Chunk>>, ImporterError> {
     re_tracing::profile_function!();
 
     let video_timeline = re_log_types::Timeline::new_duration("video");
@@ -312,6 +284,7 @@ fn load_video(
             None
         }
     }))
+    .map(|chunks| Box::new(chunks) as Box<dyn Iterator<Item = Chunk>>)
 }
 
 /// The audio starts playing at the time it is logged, so it is placed at zero on
@@ -321,7 +294,7 @@ fn load_audio(
     mut timepoint: TimePoint,
     entity_path: EntityPath,
     contents: Vec<u8>,
-) -> Result<impl ExactSizeIterator<Item = Chunk>, ImporterError> {
+) -> Result<Box<dyn Iterator<Item = Chunk>>, ImporterError> {
     re_tracing::profile_function!();
 
     let audio_timeline = re_log_types::Timeline::new_duration("audio");
@@ -334,106 +307,52 @@ fn load_audio(
         contents,
         re_sdk_types::components::MediaType::guess_from_path(filepath),
     );
-    let chunk = Chunk::builder(entity_path)
+    Chunk::builder(entity_path)
         .with_archetype(RowId::new(), timepoint, &arch)
-        .build()?;
-
-    Ok(std::iter::once(chunk))
+        .build()
+        .map_err(ImporterError::from)
+        .map(std::iter::once)
+        .map(|chunks| Box::new(chunks) as Box<dyn Iterator<Item = Chunk>>)
 }
 
 fn load_mesh(
-    filepath: std::path::PathBuf,
-    timepoint: TimePoint,
-    entity_path: EntityPath,
-    contents: Vec<u8>,
-) -> Result<impl ExactSizeIterator<Item = Chunk>, ImporterError> {
-    re_tracing::profile_function!();
-
-    let rows = [
-        {
-            let arch = re_sdk_types::archetypes::Asset3D::from_file_contents(
-                contents,
-                re_sdk_types::components::MediaType::guess_from_path(filepath),
-            );
-            Chunk::builder(entity_path)
-                .with_archetype(RowId::new(), timepoint, &arch)
-                .build()?
-        },
-        //
-    ];
-
-    Ok(rows.into_iter())
-}
-
-fn load_ply(
     filepath: &std::path::Path,
     timepoint: TimePoint,
     entity_path: EntityPath,
-    contents: &[u8],
-) -> Result<impl ExactSizeIterator<Item = Chunk> + use<>, ImporterError> {
-    use re_sdk_types::ply::PlyGeometryClass;
-
+    contents: Vec<u8>,
+) -> Result<Box<dyn Iterator<Item = Chunk>>, ImporterError> {
     re_tracing::profile_function!();
 
-    let rows = [
-        {
-            use re_sdk_types::archetypes::{Asset3D, GaussianSplats3D, Points2D, Points3D};
-
-            let builder = Chunk::builder(entity_path);
-            let row_id = RowId::new();
-
-            let builder = match re_sdk_types::ply::classify_geometry_from_bytes(contents)? {
-                PlyGeometryClass::GaussianSplats3D => {
-                    let gaussians =
-                        GaussianSplats3D::from_ply_file_contents(contents, Some(filepath))?;
-                    builder.with_archetype(row_id, timepoint, &gaussians)
-                }
-                PlyGeometryClass::Points2D => {
-                    let points2d = Points2D::from_file_contents(contents)?;
-                    builder.with_archetype(row_id, timepoint, &points2d)
-                }
-                PlyGeometryClass::Points3D => {
-                    let points3d = Points3D::from_file_contents(contents)?;
-                    builder.with_archetype(row_id, timepoint, &points3d)
-                }
-                PlyGeometryClass::MeshOrAsset3D => {
-                    let asset3d = Asset3D::from_file_contents(
-                        contents.to_vec(),
-                        Some(re_sdk_types::components::MediaType::ply()),
-                    );
-                    builder.with_archetype(row_id, timepoint, &asset3d)
-                }
-            };
-
-            builder.build()?
-        },
-        //
-    ];
-
-    Ok(rows.into_iter())
+    let arch = re_sdk_types::archetypes::Asset3D::from_file_contents(
+        contents,
+        re_sdk_types::components::MediaType::guess_from_path(filepath),
+    );
+    Chunk::builder(entity_path)
+        .with_archetype(RowId::new(), timepoint, &arch)
+        .build()
+        .map_err(ImporterError::from)
+        .map(std::iter::once)
+        .map(|chunks| Box::new(chunks) as Box<dyn Iterator<Item = Chunk>>)
 }
 
 fn load_text_document(
-    filepath: std::path::PathBuf,
+    filepath: &std::path::Path,
     timepoint: TimePoint,
     entity_path: EntityPath,
     contents: Vec<u8>,
-) -> Result<impl ExactSizeIterator<Item = Chunk>, ImporterError> {
+) -> Result<Box<dyn Iterator<Item = Chunk>>, ImporterError> {
     re_tracing::profile_function!();
 
-    let rows = [
-        {
-            let arch = re_sdk_types::archetypes::TextDocument::from_file_contents(
-                contents,
-                re_sdk_types::components::MediaType::guess_from_path(filepath),
-            )
-            .map_err(anyhow::Error::from)?;
-            Chunk::builder(entity_path)
-                .with_archetype(RowId::new(), timepoint, &arch)
-                .build()?
-        },
-        //
-    ];
+    let arch = re_sdk_types::archetypes::TextDocument::from_file_contents(
+        contents,
+        re_sdk_types::components::MediaType::guess_from_path(filepath),
+    )
+    .map_err(anyhow::Error::from)?;
 
-    Ok(rows.into_iter())
+    Chunk::builder(entity_path)
+        .with_archetype(RowId::new(), timepoint, &arch)
+        .build()
+        .map_err(ImporterError::from)
+        .map(std::iter::once)
+        .map(|chunks| Box::new(chunks) as Box<dyn Iterator<Item = Chunk>>)
 }

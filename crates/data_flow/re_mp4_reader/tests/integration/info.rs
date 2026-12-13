@@ -38,7 +38,7 @@ fn streamed_chunks(file_name: &str) -> Vec<Chunk> {
     load_mp4(
         &fixture_path(file_name),
         &config,
-        &EntityPath::from("video"),
+        EntityPath::from("video"),
     )
     .unwrap()
     .map(|chunk| chunk.unwrap())

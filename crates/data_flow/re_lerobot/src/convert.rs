@@ -377,7 +377,7 @@ fn stream_video_chunks(
 
     let file = file.clone();
     let fps = *fps;
-    let iter = match load_mp4(&file, &config, &emit.entity) {
+    let iter = match load_mp4(&file, &config, emit.entity.clone()) {
         Ok(iter) => iter,
         Err(err) => return Either::Left(std::iter::once(Err(video_error(err, &file)))),
     };
