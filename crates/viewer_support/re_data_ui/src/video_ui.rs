@@ -4,6 +4,7 @@ use egui::NumExt as _;
 use egui_extras::Column;
 use re_chunk_store::ChunkTrackingMode;
 use re_format::time::format_relative_timestamp_secs;
+use re_query::ComponentState;
 use re_renderer::external::re_video::VideoLoadError;
 use re_renderer::resource_managers::SourceImageDataFormat;
 use re_renderer::video::VideoFrameTexture;
@@ -79,7 +80,17 @@ pub fn video_stream_result_ui(
                 });
             }
         }
-        Err(err) => {
+        Err(VideoStreamProcessingError::UnloadedCodec) => {
+            ui.loading_indicator("Fetching codec");
+        }
+        Err(
+            err @ (VideoStreamProcessingError::NoVideoSamplesFound
+            | VideoStreamProcessingError::InvalidVideoSampleType(_)
+            | VideoStreamProcessingError::MissingCodec { .. }
+            | VideoStreamProcessingError::FailedReadingCodec(_)
+            | VideoStreamProcessingError::OutOfOrderSamples
+            | VideoStreamProcessingError::UnexpectedChunkChanges),
+        ) => {
             let error_message = format!("Failed to process {stream_kind} stream: {err}");
             if ui_layout.is_single_line() {
                 ui.error_with_details_on_hover(error_message);
@@ -760,16 +771,31 @@ impl StreamKind {
 }
 
 pub enum VideoUi {
-    Stream(
-        Result<SharablePlayableVideoStream, VideoStreamProcessingError>,
-        ComponentIdentifier,
-        StreamKind,
-    ),
-    Asset(
-        Arc<Result<re_renderer::video::Video, VideoLoadError>>,
-        Option<VideoTimestamp>,
-        re_sdk_types::encodings::Blob,
-    ),
+    /// A video or image sequence logged sample by sample.
+    Stream {
+        /// The stream decoded from the entity's samples, or why that failed.
+        video_stream_result: Result<SharablePlayableVideoStream, VideoStreamProcessingError>,
+
+        /// The component that holds the samples.
+        sample_component: ComponentIdentifier,
+
+        /// Whether the samples are video frames or images.
+        stream_kind: StreamKind,
+    },
+
+    /// A complete video file stored in a blob.
+    Asset {
+        /// The parsed video, or why parsing failed.
+        video_result: Arc<Result<re_renderer::video::Video, VideoLoadError>>,
+
+        /// The frame to show.
+        ///
+        /// If `None`, the video loops over time.
+        timestamp: Option<VideoTimestamp>,
+
+        /// The encoded video file.
+        blob: re_sdk_types::encodings::Blob,
+    },
 }
 
 impl VideoUi {
@@ -808,7 +834,11 @@ impl VideoUi {
             return None;
         }
 
-        Some(Self::Asset(result, video_timestamp, blob.clone()))
+        Some(Self::Asset {
+            video_result: result,
+            timestamp: video_timestamp,
+            blob: blob.clone(),
+        })
     }
 
     pub fn from_components(
@@ -832,86 +862,76 @@ impl VideoUi {
 
             (res, StreamKind::Video)
         } else if descr.component == archetypes::EncodedImage::descriptor_blob().component {
-            let res = ctx.memoizer(|c: &mut VideoStreamCache| {
-                let codec_component = archetypes::EncodedImage::descriptor_media_type().component;
-                let query_result = ctx.db.storage_engine().cache().latest_at(
-                    ChunkTrackingMode::ReportTransient,
-                    // Get the last logged codec. Should be unchanging so if correctly
-                    // logged it doesn't matter which one we get.
-                    &re_chunk_store::LatestAtQuery::new(
-                        ctx.timeline_name(),
-                        re_log_types::TimeInt::MAX,
-                    ),
-                    entity_path,
-                    [codec_component],
-                );
-
-                let codec_chunk = query_result
-                    .get_required(codec_component)
-                    .map_err(|_err| VideoStreamProcessingError::MissingCodec)?;
-
-                let last_codec = codec_chunk
-                    .component_mono::<MediaType>(codec_component)
-                    .transpose()
-                    .map_err(|err| VideoStreamProcessingError::FailedReadingCodec(Box::new(err)))?;
-
-                c.entry(
-                    ctx.db,
-                    entity_path,
-                    ctx.timeline_name(),
-                    ctx.app_ctx.app_options.video_decoder_settings(),
-                    descr.component,
-                    re_video::VideoCodec::ImageSequence(last_codec.map(|s| s.to_string())),
-                )
-            });
-
+            let media_type_component = archetypes::EncodedImage::descriptor_media_type().component;
+            let res =
+                Self::encoded_image_stream(ctx, entity_path, descr.component, media_type_component);
             (res, StreamKind::Image)
         } else if descr.component == archetypes::EncodedDepthImage::descriptor_blob().component {
-            let res = ctx.memoizer(|c: &mut VideoStreamCache| {
-                let codec_component =
-                    archetypes::EncodedDepthImage::descriptor_media_type().component;
-                let query_result = ctx.db.storage_engine().cache().latest_at(
-                    ChunkTrackingMode::ReportTransient,
-                    &re_chunk_store::LatestAtQuery::new(
-                        ctx.timeline_name(),
-                        re_log_types::TimeInt::MAX,
-                    ),
-                    entity_path,
-                    [codec_component],
-                );
-
-                let last_codec = query_result.get(codec_component).and_then(|chunk| {
-                    chunk
-                        .component_mono::<MediaType>(codec_component)
-                        .transpose()
-                        .ok()?
-                });
-
-                c.entry(
-                    ctx.db,
-                    entity_path,
-                    ctx.timeline_name(),
-                    ctx.app_ctx.app_options.video_decoder_settings(),
-                    descr.component,
-                    re_video::VideoCodec::ImageSequence(last_codec.map(|s| s.to_string())),
-                )
-            });
-
+            let media_type_component =
+                archetypes::EncodedDepthImage::descriptor_media_type().component;
+            let res =
+                Self::encoded_image_stream(ctx, entity_path, descr.component, media_type_component);
             (res, StreamKind::Image)
         } else {
             return None;
         };
 
-        Some(Self::Stream(
+        Some(Self::Stream {
             video_stream_result,
             sample_component,
             stream_kind,
-        ))
+        })
+    }
+
+    /// Looks up the stream of encoded images in `blob_component`.
+    ///
+    /// The media type is optional: without one, the format is detected from the image data.
+    fn encoded_image_stream(
+        ctx: &StoreViewContext<'_>,
+        entity_path: &re_log_types::EntityPath,
+        blob_component: ComponentIdentifier,
+        media_type_component: ComponentIdentifier,
+    ) -> Result<SharablePlayableVideoStream, VideoStreamProcessingError> {
+        ctx.memoizer(|c: &mut VideoStreamCache| {
+            let query_result = ctx.db.storage_engine().cache().latest_at(
+                ChunkTrackingMode::ReportTransient,
+                // Get the last logged media type. Should be unchanging so if correctly
+                // logged it doesn't matter which one we get.
+                &re_chunk_store::LatestAtQuery::new(
+                    ctx.timeline_name(),
+                    re_log_types::TimeInt::MAX,
+                ),
+                entity_path,
+                [media_type_component],
+            );
+
+            let media_type = match query_result.get(media_type_component) {
+                ComponentState::Loaded(chunk) => chunk
+                    .component_mono::<MediaType>(media_type_component)
+                    .transpose()
+                    .map_err(|err| VideoStreamProcessingError::FailedReadingCodec(Box::new(err)))?,
+                ComponentState::Absent => None,
+                ComponentState::NotLoaded => return Err(VideoStreamProcessingError::UnloadedCodec),
+            };
+
+            c.entry(
+                ctx.db,
+                entity_path,
+                ctx.timeline_name(),
+                ctx.app_ctx.app_options.video_decoder_settings(),
+                blob_component,
+                re_video::VideoCodec::ImageSequence(media_type.map(|s| s.to_string())),
+            )
+        })
     }
 
     pub fn data_ui(&self, ctx: &StoreViewContext<'_>, ui: &mut egui::Ui, ui_layout: UiLayout) {
         match self {
-            Self::Stream(video_stream_result, sample_component, stream_kind) => {
+            Self::Stream {
+                video_stream_result,
+                sample_component,
+                stream_kind,
+            } => {
                 video_stream_result_ui(ui, ui_layout, video_stream_result, *stream_kind);
 
                 let storage_engine = ctx.db.storage_engine();
@@ -934,7 +954,11 @@ impl VideoUi {
                     );
                 }
             }
-            Self::Asset(video_result, timestamp, blob) => {
+            Self::Asset {
+                video_result,
+                timestamp,
+                blob,
+            } => {
                 video_asset_result_ui(ui, ui_layout, video_result);
 
                 // Show a mini video player for video blobs:
@@ -971,5 +995,50 @@ impl VideoUi {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use re_log_types::{TimePoint, Timeline};
+    use re_test_context::TestContext;
+
+    use super::*;
+
+    const GRINDA_JPEG: &[u8] = include_bytes!("../../../../tests/assets/image/grinda.jpg");
+
+    /// The format of an `EncodedImage` without a media type is detected from its data.
+    #[test]
+    fn encoded_image_without_media_type_has_stream() {
+        let timeline = Timeline::new_sequence("frame");
+        let mut test_context = TestContext::new();
+        test_context.log_entity("img", |builder| {
+            builder.with_archetype(
+                RowId::new(),
+                TimePoint::from([(timeline, 0)]),
+                &archetypes::EncodedImage::new(GRINDA_JPEG.to_vec()),
+            )
+        });
+        test_context.set_active_timeline(*timeline.name());
+
+        test_context.run_recording(&egui::Context::default(), |ctx| {
+            let video_ui = VideoUi::from_components(
+                ctx,
+                &"img".into(),
+                &archetypes::EncodedImage::descriptor_blob(),
+            );
+            let Some(VideoUi::Stream {
+                video_stream_result,
+                ..
+            }) = video_ui
+            else {
+                panic!("Expected an image stream");
+            };
+            let video_stream = video_stream_result.unwrap();
+            assert_eq!(
+                video_stream.read().video_descr().image_codec_mime_type(),
+                Some("image/jpeg")
+            );
+        });
     }
 }

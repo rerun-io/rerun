@@ -4,7 +4,6 @@
 /// Tries to move the center of mass of the graph to the origin.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct ForceCenter {
     /// Whether the center force is enabled.
     ///

@@ -355,7 +355,10 @@ def check_preceding_newline(tagname: str, content: str, spans: ElementSpans, err
             ws_start += 1
         ws_span = Span(ws_start, spans.element.start)
 
-        if len(ws_span.slice(content).strip()) != 0:
+        preceding_line = ws_span.slice(content).strip()
+        # A preceding HTML tag line, such as `<figure>` or `<figcaption>`, opens an HTML block
+        # that already contains the element, so no blank line is needed.
+        if len(preceding_line) != 0 and not preceding_line.startswith("<"):
             errors.append(NoPrecedingBlankLineError(tagname, ws_start, spans.line.end))
 
 

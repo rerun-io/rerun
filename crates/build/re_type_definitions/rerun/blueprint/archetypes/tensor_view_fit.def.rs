@@ -6,7 +6,6 @@
 #[python(aliases = "blueprint_components.ViewFitLike")]
 #[rerun(scope = "blueprint")]
 #[rust(derive(Default))]
-#[rerun(state = "unstable")]
 pub struct TensorViewFit {
     /// How the image is scaled to fit the view.
     #[rerun(optional)]

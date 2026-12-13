@@ -18,7 +18,7 @@ This is an external example, check the [repository](https://github.com/rerun-io/
 
 You can try the example on Rerun's HuggingFace space [here](https://huggingface.co/spaces/rerun/Vista).
 
-If you have a GPU with ~20GB of memory you can run the example locally. To do so, clone the repo and run:
+If you have a GPU with ~20 GiB of memory you can run the example locally. To do so, clone the repo and run:
 ```
 pixi run example
 ```

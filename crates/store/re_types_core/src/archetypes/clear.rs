@@ -36,6 +36,10 @@ use ::std::borrow::Cow;
 /// Scalar plots are an exception: they track clears and use them to represent holes in the
 /// data (i.e. discontinuous lines).
 ///
+/// Recursive clears, which also clear all the entities below the one they are logged to, are
+/// deprecated and will be removed in a future release.
+/// Log a flat clear on each entity instead.
+///
 /// ## Example
 ///
 /// ### Flat
@@ -77,11 +81,10 @@ use ::std::borrow::Cow;
 /// ```
 /// <center>
 /// <picture>
-///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/clear_simple/2f5df95fcc53e9f0552f65670aef7f94830c5c1a/480w.png">
-///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/clear_simple/2f5df95fcc53e9f0552f65670aef7f94830c5c1a/768w.png">
-///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/clear_simple/2f5df95fcc53e9f0552f65670aef7f94830c5c1a/1024w.png">
-///   <source media="(max-width: 1200px)" srcset="https://static.rerun.io/clear_simple/2f5df95fcc53e9f0552f65670aef7f94830c5c1a/1200w.png">
-///   <img src="https://static.rerun.io/clear_simple/2f5df95fcc53e9f0552f65670aef7f94830c5c1a/full.png" width="640">
+///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/clear_simple/fd121c832360f29e7a673cc990f10e491738ed10/480w.png">
+///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/clear_simple/fd121c832360f29e7a673cc990f10e491738ed10/768w.png">
+///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/clear_simple/fd121c832360f29e7a673cc990f10e491738ed10/1024w.png">
+///   <img src="https://static.rerun.io/clear_simple/fd121c832360f29e7a673cc990f10e491738ed10/full.png" width="640">
 /// </picture>
 /// </center>
 #[derive(Clone, Debug, PartialEq, Default, ::re_byte_size::SizeBytes)]

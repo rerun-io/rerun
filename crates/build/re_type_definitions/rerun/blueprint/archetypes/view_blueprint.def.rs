@@ -4,7 +4,6 @@
 /// The description of a single view.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct ViewBlueprint {
     /// The class of the view.
     #[rerun(required)]
@@ -39,4 +38,12 @@ pub struct ViewBlueprint {
     /// Defaults to true if not specified.
     #[rerun(optional)]
     pub titlebar: Option<rerun::blueprint::components::Enabled>,
+
+    /// Whether this view shows tooltips for the data under the pointer.
+    ///
+    /// Hovering still highlights the data in this view and in the rest of the viewer.
+    ///
+    /// Defaults to true if not specified.
+    #[rerun(optional)]
+    pub tooltips: Option<rerun::blueprint::components::Enabled>,
 }

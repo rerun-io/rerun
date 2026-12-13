@@ -10,10 +10,12 @@ mod annotation_map_cache;
 mod blueprint_resolved_results;
 mod chunks_with_component;
 mod clears;
+mod combined_sources;
 mod component_drop;
 mod component_mapping_error;
 mod component_mapping_query_plan;
 mod instance_hash_conversions;
+mod max_radii;
 mod outlines;
 mod pan_zoom_2d;
 mod query;
@@ -44,14 +46,14 @@ pub use component_mapping_error::ComponentMappingError;
 pub use instance_hash_conversions::{
     instance_path_hash_from_picking_layer_id, picking_layer_id_from_instance_path_hash,
 };
+pub use max_radii::MaxRadii;
 pub use outlines::{
     SIZE_BOOST_IN_POINTS_FOR_LINE_OUTLINES, SIZE_BOOST_IN_POINTS_FOR_POINT_OUTLINES, outline_config,
 };
 pub use pan_zoom_2d::{VisualBoundsFit, pan_zoom_visual_bounds_2d};
 pub use query::{
     ComponentCastRule, DataResultQuery, latest_at_with_blueprint_resolved_data,
-    latest_at_with_blueprint_resolved_data_polymorphic, range_with_blueprint_resolved_data,
-    range_with_blueprint_resolved_data_polymorphic, resolve_visible_time_range,
+    range_with_blueprint_resolved_data, resolve_visible_time_range,
 };
 pub use source_selector::{
     SourceMappingContext, SourceSelectorContext, raw_default_or_fallback,
@@ -67,8 +69,9 @@ pub use time_axis::{
 pub use view_highlights::highlights_for_view;
 pub use view_loading_indicator::paint_view_loading_indicator;
 pub use view_property_ui::{
-    view_properties_ui, view_property_component_ui, view_property_component_ui_custom,
-    view_property_ui, view_property_ui_with_hidden_components, view_property_ui_with_redirect,
+    CustomComponentEditor, view_properties_ui, view_property_component_ui,
+    view_property_component_ui_custom, view_property_ui, view_property_ui_with_custom_editors,
+    view_property_ui_with_hidden_components, view_property_ui_with_redirect,
 };
 pub use visualizer_query::VisualizerInstructionQueryResults;
 pub use zoomed_texture_region::{

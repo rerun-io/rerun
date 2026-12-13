@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import logging
 import os
+import warnings
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import TYPE_CHECKING, overload
 
+from typing_extensions import deprecated
+
 from rerun._tracing import with_tracing
-from rerun.error_utils import _send_warning_or_raise
 from rerun_bindings import (
     CatalogClientInternal,
     format_bytes,
@@ -24,6 +26,11 @@ if TYPE_CHECKING:
     from ..experimental import ObjectStoreAuth
     from . import ChunkIndexingPolicy, DatasetEntry, TableEntry
 
+_CREATE_TABLE_URL_DEPRECATION = (
+    "The `url` argument of CatalogClient.create_table() is deprecated and will be removed in a future release. "
+    "It has no replacement yet: if you depend on it, please reach out to the Rerun team."
+)
+
 # Known FFI compatible releases of Datafusion.
 DATAFUSION_MAJOR_VERSION_COMPATIBILITY_SETS = [
     {52},
@@ -34,7 +41,7 @@ def _are_datafusion_versions_compatible(v1: int, v2: int) -> bool:
     """
     Determine compatibility between two DataFusion versions.
 
-    In some rare cases, we may need to have a mismatch, e.g. in some deployed Rerun Hub docker images. So we have a
+    In some rare cases, we may need to have a mismatch, e.g. in some deployed Rerun DB docker images. So we have a
     carefully crafted compatibility allowlist for known-to-be-ffi-compatible DataFusion releases.
     """
 
@@ -114,7 +121,7 @@ def _format_bandwidth(bps: float | None) -> str:
 
 class CatalogClient:
     """
-    Client for a remote Rerun catalog server.
+    Client for a remote Rerun DB server.
 
     Note: the `datafusion` package is required to use this client. Initialization will fail with an error if the package
     is not installed.
@@ -128,32 +135,23 @@ class CatalogClient:
         *,
         token: str | None = None,
         object_store_auth: ObjectStoreAuth | None = None,
-        addr: str | None = None,
     ) -> None:
         """
-        Connect to a remote Rerun catalog server.
+        Connect to a remote Rerun DB server.
 
         Parameters
         ----------
         url:
-            The URL of the catalog server to connect to.
+            The URL of the Rerun DB server to connect to.
         token:
             An optional authentication token to use when connecting to the server.
+            If `None`, the token is read from the `RERUN_DB_TOKEN` environment variable,
+            and then from the credentials stored by `rerun auth login`.
         object_store_auth:
             Authentication for fetching chunks directly from object storage, see
             [`ObjectStoreAuth`][rerun.experimental.ObjectStoreAuth].
-        addr:
-            Deprecated: Renamed to `url`
 
         """
-
-        if addr is not None:
-            url = addr
-            _send_warning_or_raise(
-                "The `addr` parameter is deprecated in Rerun 0.29, and has been renamed to `url`.",
-                depth_to_user_code=1,
-                warning_type=DeprecationWarning,
-            )
 
         from importlib.metadata import version
         from importlib.util import find_spec
@@ -205,12 +203,13 @@ class CatalogClient:
         return self._internal.url
 
     @with_tracing("CatalogClient.get_storage_locations")
-    def _get_storage_locations(self) -> StorageLocations:
-        """List storage locations, sorted by alias."""
+    def get_storage_locations(self) -> StorageLocations:
+        """List storage locations by alias, including the file and table defaults and which locations are read-only."""
         raw = self._internal.get_storage_locations()
         return StorageLocations(
             locations=[StorageLocation(**location) for location in raw["locations"]],
-            default_alias=raw["default_alias"],
+            file_default_alias=raw["file_default_alias"],
+            table_default_alias=raw["table_default_alias"],
         )
 
     def version_info(self) -> VersionInfo:
@@ -258,19 +257,17 @@ class CatalogClient:
     # - Upload sources of unknown length with multipart; S3 rejects chunked PUT bodies.
     # - Bound read-ahead/retry buffers; hold the GIL only for Python reads.
     # - Keep multipart handling in Rust and return only after completion.
+    # TODO(RR-6379): Remove the optional return alias once all supported servers name their default location.
     @with_tracing("CatalogClient.stage")
-    def stage(self, source: str | os.PathLike[str] | bytes, *, key: str) -> str:
+    def stage(
+        self, source: str | os.PathLike[str] | bytes, *, key: str, storage_location: str | None = None
+    ) -> tuple[str, str | None]:
         """
-        Upload one object to the catalog's storage and return its storage URL.
+        Upload a file without registering it in a dataset.
 
-        !!! note
-            ⚠️ This API is experimental and may change in future versions! ⚠️
-
-        This call blocks until the upload succeeds.
-        It does not validate recording contents, create a dataset, or register the object.
-        Pass the returned URL to [`DatasetEntry.register`][rerun.catalog.DatasetEntry.register] to register it separately.
-        Registration does not move or consume the object, and a failed registration does not remove it.
-        Staging does not provide automatic cleanup.
+        This call waits for the upload but does not validate the file's contents.
+        To register the file later, pass the returned URL and alias to [`DatasetEntry.register`][rerun.catalog.DatasetEntry.register].
+        The uploaded file stays in storage even if registration fails.
 
         Parameters
         ----------
@@ -281,11 +278,13 @@ class CatalogClient:
             The object's key within catalog storage, for example `project/run-001/recording.rrd`.
             Existing objects cannot be overwritten.
             Use a unique key for each upload.
+        storage_location:
+            Alias of the writable location to upload to. Omit it to use the server default.
 
         Returns
         -------
-        str
-            The credential-free storage URL of the uploaded object.
+        tuple[str, str | None]
+            The storage URL (without credentials) and the alias used for the upload.
 
         Raises
         ------
@@ -293,20 +292,24 @@ class CatalogClient:
             If the key or upload size is invalid.
         OSError
             If the source cannot be opened or read.
+        PermissionError
+            If the storage location is read-only.
         RuntimeError
-            If the upload fails or staging is unavailable on the server.
+            If staging is unavailable or the upload fails.
 
         Examples
         --------
         ```python
-        uri = client.stage("recording.rrd", key="project/run-001/recording.rrd")
-        dataset.register([uri]).wait()
+        uri, alias = client.stage("recording.rrd", key="project/run-001/recording.rrd")
+        dataset.register([uri], storage_location=alias).wait()
         ```
 
         """
         if isinstance(source, bytes):
-            return self._internal.stage_bytes(source, key=key, upload_method="auto")
-        return self._internal.stage_file(os.fspath(source), key=key, upload_method="auto")
+            return self._internal.stage_bytes(source, key=key, upload_method="auto", storage_location=storage_location)
+        return self._internal.stage_file(
+            os.fspath(source), key=key, upload_method="auto", storage_location=storage_location
+        )
 
     def entries(self, *, include_hidden: bool = False) -> list[DatasetEntry | TableEntry]:
         """
@@ -458,7 +461,7 @@ class CatalogClient:
             Entity path rules such as `/world/**` raise `ValueError`.
             A new dataset has no schema to match them against.
             `None` indexes everything.
-            Only Rerun Hub applies the policy. The OSS server stores it and ignores it.
+            Only Rerun DB applies the policy. Rerun DB Local stores it and ignores it.
             With `exist_ok=True`, an existing dataset keeps its policy.
 
         Raises
@@ -482,6 +485,11 @@ class CatalogClient:
                 raise
             return self.get_dataset(name)
 
+    # TODO(RR-6671): Remove `register_table`.
+    @deprecated(
+        "CatalogClient.register_table() is deprecated and will be removed in a future release. "
+        "It has no replacement yet: if you depend on it, please reach out to the Rerun team.",
+    )
     def register_table(self, name: str, url: str) -> TableEntry:
         """
         Registers a foreign Lance table (identified by its URL) as a new table entry with the given name.
@@ -503,9 +511,19 @@ class CatalogClient:
 
         return TableEntry(self._internal.register_table(name, url))
 
+    @overload
+    def create_table(self, name: str, schema: pa.Schema) -> TableEntry: ...
+
+    # TODO(RR-6671): Remove the deprecated overload and the `url` argument.
+    @overload
+    @deprecated(_CREATE_TABLE_URL_DEPRECATION, category=None)
+    def create_table(self, name: str, schema: pa.Schema, url: str | None) -> TableEntry: ...
+
     def create_table(self, name: str, schema: pa.Schema, url: str | None = None) -> TableEntry:
         """
         Create and register a new table.
+
+        The server stores the table in its configured writable storage.
 
         Parameters
         ----------
@@ -520,13 +538,14 @@ class CatalogClient:
             The schema of the table to create.
 
         url
-            The URL of the directory for where to store the Lance table. If provided, the table will be stored in a
-            globally unique subdirectory. If not provided, the server will use an automatically generated URL based on
-            its configured writable storage. On Rerun Hub, custom table URLs are currently not supported: the request
-            will be rejected unless this parameter is None.
+            Deprecated. The URL of the directory for where to store the Lance table, in a globally unique
+            subdirectory. Rerun DB rejects the request unless this parameter is None.
 
         """
         from . import TableEntry
+
+        if url is not None:
+            warnings.warn(_CREATE_TABLE_URL_DEPRECATION, DeprecationWarning, stacklevel=2)
 
         return TableEntry(self._internal.create_table(name, schema, url))
 

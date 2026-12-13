@@ -25,8 +25,6 @@ use ::re_types_core::{partition_batches, partition_batches_of_unit_length};
 use ::std::borrow::Cow;
 
 /// **Archetype**: Aims to achieve a target distance between two nodes that are connected by an edge.
-///
-/// ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
 #[derive(Clone, Debug, Default, ::re_byte_size::SizeBytes)]
 pub struct ForceLink {
     /// Whether the link force is enabled.

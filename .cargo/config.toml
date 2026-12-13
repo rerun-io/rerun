@@ -19,6 +19,20 @@ rustflags = ["--cfg", "rerun_workspace_hack"]
 # so that we don't run them on cargo publish or on users machines.
 IS_IN_RERUN_WORKSPACE = "yes"
 
+# Build `aws-lc-sys` (TLS crypto, see `re_tls`) with the `cc` crate and never with CMake.
+# Unset, it falls back to CMake when the `cc` build is not possible, which is slow and needs a CMake install.
+# With "0" that case is a build error instead.
+AWS_LC_SYS_CMAKE_BUILDER = "0"
+
+# The minimum macOS version of our binaries and of `librerun_c`.
+# Without it, `cc` builds the C dependencies for the macOS version of the Xcode SDK,
+# and the C++ SDK prints one linker warning per C object for anyone who links for an older macOS.
+# 11.0 is the lowest that rustc supports for aarch64-apple-darwin.
+# maturin and cargo-zigbuild read it from their own environment, not from `[env]`.
+# So `scripts/ci/build_and_upload_wheels.py` passes it to maturin,
+# and Buildkite exports it (`.buildkite/jobs/rerun/_cross.ts` in the reality repo).
+MACOSX_DEPLOYMENT_TARGET = "11.0"
+
 # Use a stable pyo3 config file to prevent cargo cache invalidation when building
 # via different tools (maturin develop vs uv sync). The config file pins the Python
 # executable to .venv/bin/python, ensuring consistent builds regardless of whether

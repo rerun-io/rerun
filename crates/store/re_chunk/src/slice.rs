@@ -1755,9 +1755,9 @@ mod tests {
         let row_id3 = RowId::new();
 
         // Create blob data of different sizes
-        let blob_size_1 = 10_000; // 10KB
-        let blob_size_2 = 20_000; // 20KB
-        let blob_size_3 = 30_000; // 30KB
+        let blob_size_1 = 10_000;
+        let blob_size_2 = 20_000;
+        let blob_size_3 = 30_000;
 
         let blob_data_1: Vec<u8> = (0..blob_size_1 as u8).cycle().take(blob_size_1).collect();
         let blob_data_2: Vec<u8> = (0..blob_size_2 as u8).cycle().take(blob_size_2).collect();
@@ -1830,7 +1830,7 @@ mod tests {
         );
 
         // Each slice should be proportional to its data size
-        // The slice with 30KB should be larger than the slice with 10KB
+        // The slice with the largest blob should be larger than the slice with the smallest blob
         assert!(
             slice3_size > slice1_size,
             "Slice 3 with {blob_size_3} bytes ({slice3_size} total bytes) should be larger than slice 1 with {blob_size_1} bytes ({slice1_size} total bytes)",

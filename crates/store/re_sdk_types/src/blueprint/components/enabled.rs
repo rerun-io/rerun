@@ -23,8 +23,6 @@ use ::re_types_core::{DeserializationError, DeserializationResult};
 use ::std::borrow::Cow;
 
 /// **Component**: Whether a procedure is enabled.
-///
-/// ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
 #[derive(
     Clone, Debug, Copy, Default, PartialEq, Eq, PartialOrd, Ord, ::re_byte_size::SizeBytes,
 )]

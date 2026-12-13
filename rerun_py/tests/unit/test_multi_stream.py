@@ -53,7 +53,7 @@ def test_isolated_streams(tmp_path: Path) -> None:
     rec2.log("/data2", rr.TextLog("Data2"))
     rec2.save(rec2_path)
 
-    server = rr.server.Server(datasets={"test_dataset": tmp_path})
+    server = rr.server.Server(temporary=True, datasets={"test_dataset": tmp_path})
     ds = server.client().get_dataset("test_dataset")
     assert ds.filter_segments("rec1").filter_contents("/data1").reader(index="log_time").count() == 1
     assert ds.filter_segments("rec2").filter_contents("/data2").reader(index="log_time").count() == 1

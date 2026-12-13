@@ -6,7 +6,6 @@
 #[python(aliases = "blueprint_components.Corner2D")]
 #[rerun(scope = "blueprint")]
 #[rust(derive(Default))]
-#[rerun(state = "unstable")]
 pub struct PlotLegend {
     /// To what corner the legend is aligned.
     ///

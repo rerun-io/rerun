@@ -1,5 +1,6 @@
 """Use a blueprint to customize a Spatial3DView."""
 
+import numpy as np
 from numpy.random import default_rng
 
 import rerun as rr
@@ -10,7 +11,7 @@ rr.init("rerun_example_spatial_3d", spawn=True)
 # Create some random points.
 rng = default_rng(12345)
 positions = rng.uniform(-5, 5, size=[50, 3])
-colors = rng.uniform(0, 255, size=[50, 3])
+colors = rng.integers(0, 256, size=[50, 3], dtype=np.uint8)
 radii = rng.uniform(0.1, 0.5, size=[50])
 
 rr.log("points", rr.Points3D(positions, colors=colors, radii=radii))

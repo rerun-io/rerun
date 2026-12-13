@@ -6,7 +6,6 @@
 #[python(aliases = "npt.NDArray[np.uint8] | npt.ArrayLike | Sequence[int] | bytes")]
 #[rerun(scope = "blueprint")]
 #[rust(derive(Default))]
-#[rerun(state = "unstable")]
 pub struct ViewMaximized {
     pub view_id: rerun::encodings::Uuid,
 }

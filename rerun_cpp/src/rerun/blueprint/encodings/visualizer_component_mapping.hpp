@@ -3,14 +3,13 @@
 
 #pragma once
 
+#include "../../collection.hpp"
 #include "../../encodings/utf8.hpp"
 #include "../../result.hpp"
-#include "component_source_kind.hpp"
+#include "component_mapping_source.hpp"
 
 #include <cstdint>
 #include <memory>
-#include <optional>
-#include <string>
 
 namespace arrow {
     class Array;
@@ -20,29 +19,46 @@ namespace arrow {
 
 namespace rerun::blueprint::encodings {
     /// **Encoding**: Associate components of an entity to components of a visualizer.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct VisualizerComponentMapping {
         /// Target component name which is being mapped to.
         ///
         /// This represents a "slot" on the visualizer.
         rerun::encodings::Utf8 target;
 
-        /// What kind of source to pick.
-        rerun::blueprint::encodings::ComponentSourceKind source_kind;
-
-        /// Component selector for mapping.
+        /// Where the values of the target come from.
         ///
-        /// Defaults to `target` if not specified.
-        std::optional<std::string> source_component;
-
-        /// Optional selector string using jq-like syntax to pick a specific field on `source_component`.
+        /// With one source, the target reads its values.
+        /// Several sources are combined into one value per instance, with one source per element in element order.
+        /// Source components and columns can be combined.
         ///
-        /// Example: ".x" picks a field called "x" from the `source_component` if present.
+        /// When combining sources:
         ///
-        /// Defaults to empty string if not specified.
-        std::optional<std::string> selector;
+        /// - The target datatype must be a fixed size list with as many elements as there are sources.
+        /// - Each source instance is cast to the element type of the target datatype.
+        /// - The sources must have the same number of instances in each row.
+        /// - The source components must have the same rows, with identical row ids or all static data.
+        /// - A source component that is null or not logged in a row does not have that row.
+        /// - A column is static data, so it can't be combined with a temporal source component.
+        /// - If a selector finds nothing in a row, the target row is null.
+        /// - If any source instance is null, the target instance is null.
+        /// - The elements under a null instance are NaN for float element types and zero for integer element types.
+        ///
+        /// Breaking these rules is an error.
+        ///
+        /// For example, this Python mapping builds 2D positions from two scalar components:
+        ///
+        /// ```python
+        /// from rerun.blueprint.encodings import ComponentMappingSource, ComponentSourceKind, VisualizerComponentMapping
+        ///
+        /// mapping = VisualizerComponentMapping(
+        ///     "Points2D:positions",
+        ///     sources=[
+        ///         ComponentMappingSource(ComponentSourceKind.SourceComponent, source="coordinates:x"),
+        ///         ComponentMappingSource(ComponentSourceKind.SourceComponent, source="coordinates:y"),
+        ///     ],
+        /// )
+        /// ```
+        rerun::Collection<rerun::blueprint::encodings::ComponentMappingSource> sources;
 
       public:
         VisualizerComponentMapping() = default;

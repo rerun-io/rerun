@@ -15,8 +15,8 @@ use re_sdk_types::blueprint::components::{
 };
 use re_sdk_types::{Archetype as _, ViewClassIdentifier};
 use re_viewer_context::{
-    BlueprintContext as _, ContainerId, Contents, Item, MAX_VIEWS_SPAWNED, ViewId, ViewerContext,
-    VisitorControlFlow, blueprint_id_to_tile_id,
+    BlueprintContext, ContainerId, Contents, HeuristicsBlueprintCtx, Item, MAX_VIEWS_SPAWNED,
+    ViewId, ViewerContext, VisitorControlFlow, blueprint_id_to_tile_id,
 };
 use smallvec::SmallVec;
 
@@ -286,7 +286,7 @@ impl ViewportBlueprint {
         }
     }
 
-    fn enqueue_command(&self, action: ViewportCommand) {
+    pub(super) fn enqueue_command(&self, action: ViewportCommand) {
         self.deferred_commands.lock().push(action);
     }
 
@@ -362,7 +362,7 @@ impl ViewportBlueprint {
                     )
                     .collect();
 
-                ctx.save_blueprint_component(
+                HeuristicsBlueprintCtx(ctx).save_blueprint_component(
                     VIEWPORT_PATH.into(),
                     &blueprint_archetypes::ViewportBlueprint::descriptor_past_viewer_recommendations(),
                     &new_viewer_recommendation_hashes,
@@ -408,13 +408,14 @@ impl ViewportBlueprint {
                 })
                 .map(|(_, recommendation)| recommendation);
 
-            self.add_views(
-                final_recommendations.map(|(_, recommendation)| {
-                    ViewBlueprint::new(class_id, recommendation.clone())
-                }),
-                None,
-                None,
-            );
+            for (_, recommendation) in final_recommendations {
+                self.enqueue_command(ViewportCommand::AddView {
+                    view: ViewBlueprint::new(class_id, recommendation.clone()),
+                    parent_container: None,
+                    position_in_parent: None,
+                    from_heuristics: true,
+                });
+            }
         }
     }
 
@@ -435,6 +436,7 @@ impl ViewportBlueprint {
                 view,
                 parent_container,
                 position_in_parent,
+                from_heuristics: false,
             });
         }
     }
@@ -641,7 +643,10 @@ impl ViewportBlueprint {
             return;
         }
 
-        self.enqueue_command(ViewportCommand::SetContainerKind(container_id, kind));
+        self.enqueue_command(ViewportCommand::SetContainerKind {
+            container_id,
+            container_kind: kind,
+        });
     }
 
     /// Simplify the container tree with the provided options.
@@ -650,10 +655,10 @@ impl ViewportBlueprint {
         container_id: &ContainerId,
         simplification_options: SimplificationOptions,
     ) {
-        self.enqueue_command(ViewportCommand::SimplifyContainer(
-            *container_id,
-            simplification_options,
-        ));
+        self.enqueue_command(ViewportCommand::SimplifyContainer {
+            container_id: *container_id,
+            options: simplification_options,
+        });
     }
 
     /// Make all children of the given container the same size.
@@ -772,7 +777,7 @@ impl ViewportBlueprint {
     ///
     /// Set to `false` the first time the user messes around with the viewport blueprint.
     #[inline]
-    pub fn set_auto_layout(&self, value: bool, ctx: &ViewerContext<'_>) {
+    pub fn set_auto_layout(&self, value: bool, ctx: &impl BlueprintContext) {
         let old_value = self.auto_layout.swap(value, Ordering::SeqCst);
 
         if old_value != value {
@@ -793,7 +798,7 @@ impl ViewportBlueprint {
 
     /// Whether views should be created automatically for entities that are not already in a space.
     #[inline]
-    pub fn set_auto_views(&self, value: bool, ctx: &ViewerContext<'_>) {
+    pub fn set_auto_views(&self, value: bool, ctx: &impl BlueprintContext) {
         let old_value = self.auto_views.swap(value, Ordering::SeqCst);
 
         if old_value != value {
@@ -818,13 +823,8 @@ impl ViewportBlueprint {
         }
     }
 
-    /// Save the current state of the viewport to the blueprint store.
-    /// This should only be called if the tree was edited.
-    pub fn save_tree_as_containers(&self, ctx: &ViewerContext<'_>) {
-        re_tracing::profile_function!();
-
-        re_log::trace!("Saving tree: {:#?}", self.tree);
-
+    /// Map live tiles to blueprint contents, including new containers and temporary tab wrappers.
+    pub(super) fn contents_from_tile_id(&self) -> HashMap<TileId, Contents> {
         // First, update the mapping for all the previously known containers.
         // These were inserted with their ids, so we want to keep these
         // constant if we find them again.
@@ -874,6 +874,18 @@ impl ViewportBlueprint {
                 }
             }
         }
+
+        contents_from_tile_id
+    }
+
+    /// Save the current state of the viewport to the blueprint store.
+    /// This should only be called if the tree was edited.
+    pub fn save_tree_as_containers(&self, ctx: &impl BlueprintContext) {
+        re_tracing::profile_function!();
+
+        re_log::trace!("Saving tree: {:#?}", self.tree);
+
+        let contents_from_tile_id = self.contents_from_tile_id();
 
         // Clear any existing container blueprints that aren't referenced by any tiles,
         // allowing the GC to remove the previous (non-clear) data from the store (saving RAM).
@@ -937,6 +949,8 @@ impl ViewportBlueprint {
             return; // No changes this frame - no need to save to blueprint store.
         }
 
+        let all_from_heuristics = commands.iter().all(ViewportCommand::is_from_heuristics);
+
         let mut run_auto_layout = false;
 
         for command in commands {
@@ -955,7 +969,13 @@ impl ViewportBlueprint {
         // TODO(emilk): consider diffing the tree against the state it was in at the start of the frame,
         // so that we only save it if it actually changed.
 
-        self.save_tree_as_containers(ctx);
+        // The tree write counts as written by the heuristics only if all commands of this frame
+        // are from the heuristics.
+        if all_from_heuristics {
+            self.save_tree_as_containers(&HeuristicsBlueprintCtx(ctx));
+        } else {
+            self.save_tree_as_containers(ctx);
+        }
     }
 }
 
@@ -983,14 +1003,23 @@ fn apply_viewport_command(
             bp.tree = new_tree;
         }
 
+        ViewportCommand::DuplicateContainer { source, target } => {
+            bp.apply_duplicate_container(ctx, source, target);
+        }
+
         ViewportCommand::AddView {
             view,
             parent_container,
             position_in_parent,
+            from_heuristics,
         } => {
             let view_id = view.id;
 
-            view.save_to_blueprint_store(ctx);
+            if from_heuristics {
+                view.save_to_blueprint_store(&HeuristicsBlueprintCtx(ctx));
+            } else {
+                view.save_to_blueprint_store(ctx);
+            }
             bp.views.insert(view_id, view);
 
             if bp.auto_layout() {
@@ -1051,7 +1080,10 @@ fn apply_viewport_command(
             }
         }
 
-        ViewportCommand::SetContainerKind(container_id, container_kind) => {
+        ViewportCommand::SetContainerKind {
+            container_id,
+            container_kind,
+        } => {
             if let Some(egui_tiles::Tile::Container(container)) = bp
                 .tree
                 .tiles
@@ -1107,7 +1139,10 @@ fn apply_viewport_command(
             }
         }
 
-        ViewportCommand::SimplifyContainer(container_id, options) => {
+        ViewportCommand::SimplifyContainer {
+            container_id,
+            options,
+        } => {
             re_log::trace!("Simplifying tree with options: {options:?}");
             let tile_id = blueprint_id_to_tile_id(&container_id);
             bp.tree.simplify_children_of_tile(tile_id, &options);
@@ -1142,7 +1177,7 @@ fn apply_viewport_command(
             // TODO(ab): the `rev()` is better preserve ordering when moving a group of items. There
             // remains some ordering (and possibly insertion point error) edge cases when dragging
             // multiple item within the same container. This should be addressed by egui_tiles:
-            // https://github.com/rerun-io/egui_tiles/issues/90
+            // https://github.com/rerun-io/egui_crates/issues/90
             for contents in contents_to_move.iter().rev() {
                 let contents_tile_id = contents.as_tile_id();
                 let target_container_tile_id = blueprint_id_to_tile_id(&target_container);

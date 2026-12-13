@@ -34,13 +34,14 @@ use super::window::IssuanceWindow;
 use super::{FetchConfig, RowEmitterKind};
 use crate::IntoDfError as _;
 use crate::analytics::QueryErrorKind;
-use crate::chunk_fetcher::{DIRECT_FETCH_HTTP_CLIENT, ObjectStoreAuthenticator};
+use crate::chunk_fetcher::ObjectStoreAuthenticator;
 use crate::dataframe_query_common::{DataframeClientAPI, IndexValuesMap};
 use crate::dataframe_query_provider::fetch_plan::TARGET_BATCH_SIZE_BYTES;
 use crate::dataframe_query_provider::{
     CpuRuntime, attach_trace_context, emit_snapshot_drop_fallback, emit_snapshot_if_last_partition,
     fail_partition_setup,
 };
+use re_direct_fetch::DIRECT_FETCH_HTTP_CLIENT;
 
 /// Everything `execute_partition` needs from `SegmentStreamExec::execute`.
 pub struct V2PartitionCtx<T> {

@@ -62,7 +62,7 @@ def test_send_dataframe_roundtrip(tmp_path: Path, snapshot: SnapshotAssertion) -
         rec.log("points", rr.Points3D([[10, 11, 12]], colors=[[255, 0, 0]]))
 
     # Load via Server + Catalog API and read as Arrow table
-    with rr.server.Server(datasets={"test_dataset": original_dir}) as server:
+    with rr.server.Server(temporary=True, datasets={"test_dataset": original_dir}) as server:
         ds = server.client().get_dataset("test_dataset")
         original_table = _filter_rerun_columns(ds.reader(index="my_index").to_arrow_table())
 
@@ -75,7 +75,7 @@ def test_send_dataframe_roundtrip(tmp_path: Path, snapshot: SnapshotAssertion) -
         rr.send_dataframe(original_table, recording=rec2)
 
     # Verify roundtrip via catalog API - data should be identical
-    with rr.server.Server(datasets={"roundtrip_dataset": roundtrip_dir}) as server:
+    with rr.server.Server(temporary=True, datasets={"roundtrip_dataset": roundtrip_dir}) as server:
         ds = server.client().get_dataset("roundtrip_dataset")
         roundtrip_table = _filter_rerun_columns(ds.reader(index="my_index").to_arrow_table())
 

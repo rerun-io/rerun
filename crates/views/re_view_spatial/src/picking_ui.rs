@@ -8,7 +8,7 @@ use re_ui::list_item::{PropertyContent, list_item_scope};
 use re_view::{AnnotationMapCache, TextureInteractionId};
 use re_viewer_context::{
     DataResultInteractionAddress, IdentifiedViewSystem as _, Item, ItemCollection, ItemContext,
-    UiLayout, ViewQuery, ViewSystemExecutionError, ViewerContext,
+    UiLayout, ViewContext, ViewQuery, ViewSystemExecutionError, ViewerContext,
 };
 
 use crate::TransformTreeContext;
@@ -72,6 +72,15 @@ pub fn picking(
     );
     state.previous_picking_result = Some(picking_result.clone());
 
+    let view_ctx = ViewContext {
+        viewer_ctx: ctx,
+        view_id: query.view_id,
+        view_class_identifier: spatial_kind.view_class_identifier(),
+        space_origin: query.space_origin,
+        view_state: &*state,
+        query_result: ctx.lookup_query_result(query.view_id),
+    };
+
     let mut hovered_image_items = Vec::new();
     let mut hovered_non_image_items = Vec::new();
 
@@ -86,8 +95,8 @@ pub fn picking(
             continue;
         };
 
-        let query_result = ctx.lookup_query_result(query.view_id);
-        let Some(data_result) = query_result
+        let Some(data_result) = view_ctx
+            .query_result
             .tree
             .lookup_result_by_path(instance_path.entity_path.hash())
         else {
@@ -104,7 +113,7 @@ pub fn picking(
             instance_path.instance = Instance::ALL;
         }
 
-        response = if let Some(picked_pixel) = get_pixel_picking_info(system_output, hit) {
+        if let Some(picked_pixel) = get_pixel_picking_info(system_output, hit) {
             match &picked_pixel.source_data {
                 PickableRectSourceData::Image {
                     depth_meter: Some(meter),
@@ -140,9 +149,9 @@ pub fn picking(
                 _ => {}
             }
 
-            response
-                .on_hover_cursor(egui::CursorIcon::Crosshair)
-                .on_hover_ui_at_pointer(|ui| {
+            response = response.on_hover_cursor(egui::CursorIcon::Crosshair);
+            view_ctx.show_view_tooltip(|| {
+                response.clone().on_hover_ui_at_pointer(|ui| {
                     ui.set_max_width(320.0);
                     ui.vertical(|ui| {
                         textured_rect_hover_ui(
@@ -157,26 +166,29 @@ pub fn picking(
                             hit_idx as _,
                         );
                     });
-                })
+                });
+            });
         } else {
             // Hover ui for everything else
-            response.on_hover_ui_at_pointer(|ui| {
-                list_item_scope(ui, "spatial_hover", |ui| {
-                    hit_ui(ui, hit);
-                    item_ui::instance_path_button(
-                        &ctx.active_recording_store_view_context(),
-                        ui,
-                        Some(query.view_id),
-                        &instance_path,
-                    );
-                    instance_path.data_ui(
-                        &ctx.active_recording_store_view_context(),
-                        ui,
-                        UiLayout::Tooltip,
-                    );
+            view_ctx.show_view_tooltip(|| {
+                response.clone().on_hover_ui_at_pointer(|ui| {
+                    list_item_scope(ui, "spatial_hover", |ui| {
+                        hit_ui(ui, hit);
+                        item_ui::instance_path_button(
+                            &ctx.active_recording_store_view_context(),
+                            ui,
+                            Some(query.view_id),
+                            &instance_path,
+                        );
+                        instance_path.data_ui(
+                            &ctx.active_recording_store_view_context(),
+                            ui,
+                            UiLayout::Tooltip,
+                        );
+                    });
                 });
-            })
-        };
+            });
+        }
 
         // TODO(andreas): GPU picking doesn't tell us which visualizer produced the result.
         // We need to add the ability to look up the visualizer id when using GPU-based picking.

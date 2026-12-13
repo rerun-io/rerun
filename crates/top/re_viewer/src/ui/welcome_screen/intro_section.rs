@@ -66,19 +66,19 @@ impl IntroItem {
             Self::DocItem {
                 icon: &SEND_DATA_ICON,
                 title: "Send data in",
-                url: "https://rerun.io/docs/logging-and-ingestion/tutorial",
+                url: "https://rerun.io/docs/log/tutorial",
                 body: "Ingest multi-rate, multimodal data from robot logs, sensors, simulation, or video.",
             },
             Self::DocItem {
                 icon: &EXPLORE_DATA_ICON,
                 title: "Explore data",
-                url: "https://rerun.io/docs/viewer/tutorial",
+                url: "https://rerun.io/docs/visualize/inspect-recordings#navigate-a-recording-layout",
                 body: "Visualize and explore multi-rate, multimodal data across every stage of the pipeline.",
             },
             Self::DocItem {
                 icon: &QUERY_DATA_ICON,
                 title: "Query data out",
-                url: "https://rerun.io/docs/query-and-transform/tutorial",
+                url: "https://rerun.io/docs/process/tutorial",
                 body: "Query raw, intermediate, and derived data with dataframes or SQL, and stream to training.",
             },
         ];
@@ -149,7 +149,7 @@ impl IntroItem {
                     }
                 }
                 Self::CloudLoginItem => {
-                    self.header(ui, "Rerun Hub");
+                    self.header(ui, "Rerun DB");
                     ui.add_space(11.0);
                     ui.label(
                         RichText::new(

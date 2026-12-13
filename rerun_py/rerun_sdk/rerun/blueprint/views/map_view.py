@@ -28,8 +28,6 @@ class MapView(View):
     """
     **View**: A 2D map view to display geospatial primitives.
 
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-
     Example
     -------
     ### Use a blueprint to create a map view.:
@@ -47,7 +45,7 @@ class MapView(View):
         ),
     )
 
-    # Create a map view to display the chart.
+    # Create a map view to display the map.
     blueprint = rrb.Blueprint(
         rrb.MapView(
             origin="points",
@@ -62,11 +60,10 @@ class MapView(View):
     ```
     <center>
     <picture>
-      <source media="(max-width: 480px)" srcset="https://static.rerun.io/map_view/9d0a5ba3a6e8d4693ba98e1b3cfcc15d166fd41d/480w.png">
-      <source media="(max-width: 768px)" srcset="https://static.rerun.io/map_view/9d0a5ba3a6e8d4693ba98e1b3cfcc15d166fd41d/768w.png">
-      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/map_view/9d0a5ba3a6e8d4693ba98e1b3cfcc15d166fd41d/1024w.png">
-      <source media="(max-width: 1200px)" srcset="https://static.rerun.io/map_view/9d0a5ba3a6e8d4693ba98e1b3cfcc15d166fd41d/1200w.png">
-      <img src="https://static.rerun.io/map_view/9d0a5ba3a6e8d4693ba98e1b3cfcc15d166fd41d/full.png" width="640">
+      <source media="(max-width: 480px)" srcset="https://static.rerun.io/map_view/a6c5373d3ebf822c44533797789ed69290d6326b/480w.png">
+      <source media="(max-width: 768px)" srcset="https://static.rerun.io/map_view/a6c5373d3ebf822c44533797789ed69290d6326b/768w.png">
+      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/map_view/a6c5373d3ebf822c44533797789ed69290d6326b/1024w.png">
+      <img src="https://static.rerun.io/map_view/a6c5373d3ebf822c44533797789ed69290d6326b/full.png" width="640">
     </picture>
     </center>
 
@@ -80,6 +77,7 @@ class MapView(View):
         name: Utf8Like | None = None,
         visible: encodings.BoolLike | None = None,
         titlebar: encodings.BoolLike | None = None,
+        tooltips: encodings.BoolLike | None = None,
         defaults: Iterable[AsComponents | Iterable[DescribedComponentBatch]] | None = None,
         overrides: Mapping[EntityPathLike, VisualizerLike | Iterable[VisualizerLike]] | None = None,
         zoom: blueprint_archetypes.MapZoom | encodings.Float64Like | None = None,
@@ -107,6 +105,12 @@ class MapView(View):
             Whether this view shows its title bar.
 
             The title bar is always shown when the view shares a tab container with other views.
+
+            Defaults to true if not specified.
+        tooltips:
+            Whether this view shows tooltips for the data under the pointer.
+
+            Hovering still highlights the data in this view and in the rest of the viewer.
 
             Defaults to true if not specified.
         defaults:
@@ -153,6 +157,7 @@ class MapView(View):
             name=name,
             visible=visible,
             titlebar=titlebar,
+            tooltips=tooltips,
             properties=properties,
             defaults=defaults,
             overrides=overrides,

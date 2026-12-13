@@ -112,6 +112,7 @@ pub(crate) struct QueryMetrics {
     pub fetch_direct_bytes: AtomicU64,
     pub fetch_direct_retries: AtomicU64,
     pub fetch_direct_requests_retried: AtomicU64,
+    pub fetch_direct_throttled: AtomicU64,
     pub fetch_direct_retry_sleep_us: AtomicU64,
     pub fetch_direct_max_attempt: AtomicU64,
     pub fetch_direct_original_ranges: AtomicU64,
@@ -160,6 +161,7 @@ impl QueryMetrics {
             fetch_direct_bytes: AtomicU64::new(0),
             fetch_direct_retries: AtomicU64::new(0),
             fetch_direct_requests_retried: AtomicU64::new(0),
+            fetch_direct_throttled: AtomicU64::new(0),
             fetch_direct_retry_sleep_us: AtomicU64::new(0),
             fetch_direct_max_attempt: AtomicU64::new(0),
             fetch_direct_original_ranges: AtomicU64::new(0),
@@ -307,6 +309,10 @@ pub struct QuerySnapshot {
     /// average retries per retried request.
     pub fetch_direct_requests_retried: u64,
 
+    /// Number of direct-fetch attempts that the object store throttled
+    /// (HTTP 429 or 503), including those that a retry recovered from.
+    pub fetch_direct_throttled: u64,
+
     /// Total backoff time slept across all direct-fetch retries
     pub fetch_direct_retry_sleep: Duration,
 
@@ -442,6 +448,7 @@ pub(crate) fn build_query_snapshot(
         fetch_direct_bytes: load(&metrics.fetch_direct_bytes),
         fetch_direct_retries: load(&metrics.fetch_direct_retries),
         fetch_direct_requests_retried: load(&metrics.fetch_direct_requests_retried),
+        fetch_direct_throttled: load(&metrics.fetch_direct_throttled),
         fetch_direct_retry_sleep: Duration::from_micros(load(&metrics.fetch_direct_retry_sleep_us)),
         fetch_direct_max_attempt: load(&metrics.fetch_direct_max_attempt),
         fetch_direct_original_ranges: load(&metrics.fetch_direct_original_ranges),

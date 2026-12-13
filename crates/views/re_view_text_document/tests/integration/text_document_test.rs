@@ -35,6 +35,11 @@ fn run_test_with_origin(
 }
 
 #[test]
+fn test_help_view() {
+    TestContext::test_help_view(|ctx| TextDocumentView.help(ctx));
+}
+
+#[test]
 fn test_text_documents() {
     let mut test_context = TestContext::new_with_view_class::<TextDocumentView>();
 

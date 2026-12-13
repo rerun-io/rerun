@@ -18,12 +18,15 @@ workspace = true
 [package.metadata.docs.rs]
 all-features = true
 
+[package.metadata.rerun.ci]
+check-no-default-features = true
+
 
 [features]
-default = ["image", "video", "mcap", "lerobot", "parquet", "puffin", "urdf"]
+default = ["image", "video", "mcap", "mjcf", "lerobot", "parquet", "puffin", "urdf"]
 
 ## Every importer feature.
-all = ["image", "lerobot", "mcap", "parquet", "puffin", "urdf", "video"]
+all = ["image", "lerobot", "mcap", "mjcf", "parquet", "puffin", "urdf", "video"]
 
 ## Import of common image formats (PNG, JPEG, …) as `EncodedImage`/`EncodedDepthImage`.
 image = ["dep:image", "re_sdk_types/image"]
@@ -36,6 +39,9 @@ lerobot = ["dep:re_lerobot"]
 ## decoded via the URDF importer's XML parser.
 mcap = ["dep:mcap", "dep:memmap2", "dep:re_mcap", "dep:re_lenses", "urdf"]
 
+## MJCF (MuJoCo model) file import.
+mjcf = ["dep:mjcf-rs"]
+
 ## Parquet file import.
 parquet = ["dep:parquet", "dep:re_parquet"]
 
@@ -44,7 +50,7 @@ parquet = ["dep:parquet", "dep:re_parquet"]
 puffin = ["dep:puffin"]
 
 ## URDF file import.
-urdf = ["dep:urdf-rs", "dep:ureq"]
+urdf = ["dep:futures", "dep:re_http", "dep:urdf-rs"]
 
 ## Import of MP4 video as `AssetVideo`.
 video = ["dep:re_mp4_reader", "re_sdk_types/video"]
@@ -73,6 +79,7 @@ anyhow.workspace = true
 arrow.workspace = true
 document-features.workspace = true
 memmap2 = { workspace = true, optional = true }
+mjcf-rs = { workspace = true, optional = true }
 crossbeam.workspace = true
 image = { workspace = true, optional = true }
 indexmap.workspace = true
@@ -82,20 +89,22 @@ parking_lot.workspace = true
 puffin = { workspace = true, features = ["serialization"], optional = true }
 rayon.workspace = true
 serde.workspace = true
+strum = { workspace = true, features = ["derive"] }
 thiserror.workspace = true
 urdf-rs = { workspace = true, optional = true }
 walkdir.workspace = true
 
 [target.'cfg(not(any(target_arch = "wasm32")))'.dependencies]
+futures = { workspace = true, optional = true }
 parquet = { workspace = true, features = ["arrow", "snap", "zstd"], optional = true }
+re_http = { workspace = true, optional = true }
 re_lerobot = { workspace = true, optional = true }
 re_parquet = { workspace = true, optional = true }
-# Used by importer_urdf for http(s):// mesh resource references.
-ureq = { workspace = true, optional = true }
 
 [dev-dependencies]
 re_chunk_store.workspace = true
 re_log_encoding = { workspace = true, features = ["decoder", "encoder"] }
+re_video = { workspace = true, features = ["ffmpeg"] }
 
 insta = { workspace = true, features = ["filters", "glob"] }
 tempfile.workspace = true

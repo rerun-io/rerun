@@ -33,6 +33,12 @@ from .force_distance import ForceDistance, ForceDistanceBatch
 from .force_iterations import ForceIterations, ForceIterationsBatch
 from .force_strength import ForceStrength, ForceStrengthBatch
 from .fps import Fps, FpsBatch
+from .graph_layout_direction import (
+    GraphLayoutDirection,
+    GraphLayoutDirectionArrayLike,
+    GraphLayoutDirectionBatch,
+    GraphLayoutDirectionLike,
+)
 from .grid_columns import GridColumns, GridColumnsBatch
 from .grid_spacing import GridSpacing, GridSpacingBatch
 from .included_content import IncludedContent, IncludedContentBatch
@@ -60,6 +66,18 @@ from .timeline_column import TimelineColumn, TimelineColumnBatch
 from .timeline_fraction import TimelineFraction, TimelineFractionBatch
 from .timeline_name import TimelineName, TimelineNameBatch
 from .tooltip_mode import TooltipMode, TooltipModeArrayLike, TooltipModeBatch, TooltipModeLike
+from .transform_edge_filter import (
+    TransformEdgeFilter,
+    TransformEdgeFilterArrayLike,
+    TransformEdgeFilterBatch,
+    TransformEdgeFilterLike,
+)
+from .transform_frame_filter import (
+    TransformFrameFilter,
+    TransformFrameFilterArrayLike,
+    TransformFrameFilterBatch,
+    TransformFrameFilterLike,
+)
 from .view_class import ViewClass, ViewClassBatch
 from .view_density import ViewDensity, ViewDensityArrayLike, ViewDensityBatch, ViewDensityLike
 from .view_fit import ViewFit, ViewFitArrayLike, ViewFitBatch, ViewFitLike
@@ -139,6 +157,10 @@ __all__ = [
     "ForceStrengthBatch",
     "Fps",
     "FpsBatch",
+    "GraphLayoutDirection",
+    "GraphLayoutDirectionArrayLike",
+    "GraphLayoutDirectionBatch",
+    "GraphLayoutDirectionLike",
     "GridColumns",
     "GridColumnsBatch",
     "GridSpacing",
@@ -209,6 +231,14 @@ __all__ = [
     "TooltipModeArrayLike",
     "TooltipModeBatch",
     "TooltipModeLike",
+    "TransformEdgeFilter",
+    "TransformEdgeFilterArrayLike",
+    "TransformEdgeFilterBatch",
+    "TransformEdgeFilterLike",
+    "TransformFrameFilter",
+    "TransformFrameFilterArrayLike",
+    "TransformFrameFilterBatch",
+    "TransformFrameFilterLike",
     "ViewClass",
     "ViewClassBatch",
     "ViewDensity",

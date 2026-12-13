@@ -494,6 +494,7 @@ fn test_format_large_number() {
 /// assert_eq!(format_bytes(123_456_789.0), "118 MiB");
 /// ```
 pub fn format_bytes(number_of_bytes: f64) -> String {
+    // NOLINT_START: this is where we format bytes by hand
     if number_of_bytes < 0.0 {
         format!("{MINUS}{}", format_bytes(-number_of_bytes))
     } else if number_of_bytes == 0.0 {
@@ -519,6 +520,7 @@ pub fn format_bytes(number_of_bytes: f64) -> String {
         let decimals = (10.0 * number_of_bytes < 40.0_f64.exp2()) as usize;
         format!("{:.*} GiB", decimals, number_of_bytes / 30.0_f64.exp2())
     }
+    // NOLINT_END
 }
 
 /// Pretty format a bitrate (bits per second) using decimal SI notation (base 10).
@@ -627,6 +629,7 @@ fn test_parse_bytes_base10() {
         ("-1B", -1),
         ("999B", 999),
         ("1000B", 1_000),
+        // NOLINT_START: decimal units are valid input
         ("1kB", 1_000),
         ("1000kB", 1_000_000),
         ("1MB", 1_000_000),
@@ -638,6 +641,7 @@ fn test_parse_bytes_base10() {
         ("123B", 123),
         ("12kB", 12_000),
         ("123MB", 123_000_000),
+        // NOLINT_END
         ("-10B", -10), // hyphen-minus
         ("−10B", -10), // proper minus
     ];
@@ -710,6 +714,7 @@ fn test_parse_bytes() {
         ("-1B", -1),
         ("999B", 999),
         ("1000B", 1_000),
+        // NOLINT_START: decimal units are valid input
         ("1kB", 1_000),
         ("1000kB", 1_000_000),
         ("1MB", 1_000_000),
@@ -721,6 +726,7 @@ fn test_parse_bytes() {
         ("123B", 123),
         ("12kB", 12_000),
         ("123MB", 123_000_000),
+        // NOLINT_END
         // base2
         ("999B", 999),
         ("1023B", 1_023),
@@ -744,10 +750,35 @@ fn test_parse_bytes() {
 
 // --- Durations ---
 
-pub fn parse_duration(duration: &str) -> Result<f32, String> {
-    fn parse_num(s: &str) -> Result<f32, String> {
-        s.parse()
-            .map_err(|_ignored| format!("Expected a number, got {s:?}"))
+/// Failed to parse a duration with [`parse_duration`].
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum ParseDurationError {
+    /// The number in front of the unit suffix is invalid.
+    #[error("Expected a number, got {number:?}: {source}")]
+    InvalidNumber {
+        /// The text that should have been a number.
+        number: String,
+
+        /// Why it is not a number.
+        source: std::num::ParseFloatError,
+    },
+
+    /// The duration does not end with a known unit suffix.
+    #[error("Expected a suffix of 'ms', 's', 'm' or 'h' in string {duration:?}")]
+    UnknownSuffix {
+        /// The full input.
+        duration: String,
+    },
+}
+
+pub fn parse_duration(duration: &str) -> Result<f32, ParseDurationError> {
+    fn parse_num(number: &str) -> Result<f32, ParseDurationError> {
+        number
+            .parse()
+            .map_err(|source| ParseDurationError::InvalidNumber {
+                number: number.to_owned(),
+                source,
+            })
     }
 
     if let Some(ms) = duration.strip_suffix("ms") {
@@ -759,9 +790,9 @@ pub fn parse_duration(duration: &str) -> Result<f32, String> {
     } else if let Some(s) = duration.strip_suffix('h') {
         Ok(parse_num(s)? * 60.0 * 60.0)
     } else {
-        Err(format!(
-            "Expected a suffix of 'ms', 's', 'm' or 'h' in string {duration:?}"
-        ))
+        Err(ParseDurationError::UnknownSuffix {
+            duration: duration.to_owned(),
+        })
     }
 }
 

@@ -36,11 +36,7 @@ def _timeline_column__timeline__special_field_converter_override(x: encodings.Ut
 
 @define(init=False)
 class TimelineColumn(TimelineColumnExt):
-    """
-    **Encoding**: A timeline column in a table.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Encoding**: A timeline column in a table."""
 
     # __init__ can be found in timeline_column_ext.py
 

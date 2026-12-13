@@ -22,8 +22,6 @@ use ::re_types_core::{DeserializationError, DeserializationResult};
 use ::std::borrow::Cow;
 
 /// **Encoding**: A timeline column in a table.
-///
-/// ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
 #[derive(Clone, Debug, PartialEq, Eq, Hash, ::re_byte_size::SizeBytes)]
 pub struct TimelineColumn {
     /// Is this column visible?

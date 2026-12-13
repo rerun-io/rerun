@@ -17,10 +17,10 @@ use agent_client_protocol_schema::v1::{
     ToolCallId, ToolCallStatus, ToolKind,
 };
 
+use re_agent_tools::AgentToolbox;
 use re_async::{AsyncRuntimeHandle, UiWaker};
 use web_time::Instant;
 
-use crate::AgentToolbox;
 use crate::agent_harness::McpStdioServer;
 use crate::backend::{AgentCommand, AgentConnection, AgentEvent, LineDirection, SessionOrigin};
 use crate::elicitation::response_note;
@@ -542,6 +542,11 @@ impl AgentSession {
     /// The working directory of an agent harness. Agents find a session to load by it.
     pub fn cwd(&self) -> &Path {
         &self.launch.cwd
+    }
+
+    /// Directories the host put there for the agent to read, e.g. skills.
+    pub fn readable_directories(&self) -> &[PathBuf] {
+        &self.launch.readable_directories
     }
 
     /// How many items at the start of the transcript were replayed from a loaded session.
@@ -1248,7 +1253,7 @@ impl AgentSession {
                     }
                     Ok(_) => TurnOutcome::Completed,
                     Err(err) => {
-                        self.push_agent_error(FailedRequest::Prompt, err);
+                        self.push_agent_error(FailedRequest::Prompt, err.to_string());
                         TurnOutcome::Error
                     }
                 };
@@ -1817,14 +1822,15 @@ mod tests {
     #[cfg(agent_harness_backend)]
     #[test]
     fn question_answers_and_cancellation_reach_the_agent() {
-        use agent_client_protocol::{Agent, Channel, Client, ConnectionTo};
+        use agent_client_protocol::v1::ConnectionTo;
+        use agent_client_protocol::{Agent, Channel, Client};
         use agent_client_protocol_schema::v1::{ElicitationAcceptAction, ElicitationContentValue};
 
         let (client_channel, agent_channel) = Channel::duplex();
         let (done_tx, done_rx) = futures::channel::oneshot::channel();
         futures::executor::block_on(async {
             let client = Client
-                .builder()
+                .v1()
                 .on_receive_request(
                     async |request: CreateElicitationRequest, acp_responder, cx| {
                         let (responder, task) = crate::agent_harness::forward_answer(acp_responder);
@@ -1856,27 +1862,27 @@ mod tests {
                     done_rx.await.expect("agent finished");
                     Ok::<_, agent_client_protocol::Error>(())
                 });
-            let agent = Agent.builder().connect_with(
-                agent_channel,
-                async move |cx: ConnectionTo<Client>| {
-                    let answer = cx.send_request(form_question()).block_task().await?;
-                    assert_eq!(
-                        serde_json::to_value(answer).expect("response"),
-                        serde_json::json!({
-                            "action": "accept", "content": { "environment": "existing" }
-                        })
-                    );
-                    let mut request = form_question();
-                    request.message = "Cancel this question".to_owned();
-                    let answer = cx.send_request(request).block_task().await?;
-                    assert_eq!(
-                        serde_json::to_value(answer).expect("response"),
-                        serde_json::json!({ "action": "cancel" })
-                    );
-                    done_tx.send(()).expect("client waiting");
-                    Ok::<_, agent_client_protocol::Error>(())
-                },
-            );
+            let agent =
+                Agent
+                    .v1()
+                    .connect_with(agent_channel, async move |cx: ConnectionTo<Client>| {
+                        let answer = cx.send_request(form_question()).block_task().await?;
+                        assert_eq!(
+                            serde_json::to_value(answer).expect("response"),
+                            serde_json::json!({
+                                "action": "accept", "content": { "environment": "existing" }
+                            })
+                        );
+                        let mut request = form_question();
+                        request.message = "Cancel this question".to_owned();
+                        let answer = cx.send_request(request).block_task().await?;
+                        assert_eq!(
+                            serde_json::to_value(answer).expect("response"),
+                            serde_json::json!({ "action": "cancel" })
+                        );
+                        done_tx.send(()).expect("client waiting");
+                        Ok::<_, agent_client_protocol::Error>(())
+                    });
             let (client, agent) = futures::join!(client, agent);
             client.expect("client connection");
             agent.expect("agent connection");
@@ -1947,7 +1953,9 @@ mod tests {
             "a failed setting change is not a failed prompt"
         );
 
-        session.handle_event(AgentEvent::TurnFinished(Err("boom".to_owned())));
+        session.handle_event(AgentEvent::TurnFinished(Err(crate::TurnError::Agent {
+            message: "boom".to_owned(),
+        })));
         let (error_index, prompt) = session
             .retryable_prompt()
             .expect("the failed prompt can be retried");
@@ -2152,7 +2160,7 @@ mod tests {
         let requested = McpStdioServer {
             name: "rerun".to_owned(),
             command: PathBuf::from("/Applications/Rerun.app/Contents/MacOS/rerun"),
-            args: vec!["viewer-mcp".to_owned()],
+            args: vec!["mcp".to_owned()],
         };
         let mut session = AgentSession::default();
         session.launch.mcp_servers = vec![requested.clone()];
@@ -2182,7 +2190,7 @@ mod tests {
         );
         let markdown = session.transcript.to_markdown();
         assert!(markdown.contains("MCP startup failure"));
-        assert!(markdown.contains("viewer-mcp"));
+        assert!(markdown.contains("rerun mcp"));
         assert!(markdown.contains("~/.codex/config.toml"));
 
         let failures = session.take_reports().mcp_startup_failures;
@@ -2220,7 +2228,8 @@ mod tests {
         assert_eq!(
             text,
             "Codex uses the `rerun` MCP server from `[mcp_servers.rerun]` in your Codex config \
-             instead of the one Rerun provides."
+             instead of the one Rerun provides, so the agent may accidentally drive another viewer than this \
+             one. Remove or rename that entry to fix this."
         );
 
         let failures = session.take_reports().mcp_startup_failures;
@@ -2262,7 +2271,7 @@ mod tests {
         let requested = McpStdioServer {
             name: "rerun".to_owned(),
             command: PathBuf::from("/Applications/Rerun.app/Contents/MacOS/rerun"),
-            args: vec!["viewer-mcp".to_owned()],
+            args: vec!["mcp".to_owned()],
         };
         let mut session = AgentSession::default();
         session.launch.mcp_servers = vec![requested.clone()];
@@ -2331,7 +2340,7 @@ mod tests {
     struct TestToolbox;
 
     impl AgentToolbox for TestToolbox {
-        fn definitions(&self) -> Vec<crate::ToolDefinition> {
+        fn definitions(&self) -> Vec<re_agent_tools::ToolDefinition> {
             Vec::new()
         }
 
@@ -2353,7 +2362,7 @@ mod tests {
             _arguments: serde_json::Map<String, serde_json::Value>,
         ) -> futures::future::BoxFuture<
             'static,
-            Result<Vec<crate::ToolOutput>, Box<dyn std::error::Error + Send + Sync>>,
+            Result<Vec<re_agent_tools::ToolOutput>, Box<dyn std::error::Error + Send + Sync>>,
         > {
             Box::pin(std::future::ready(Ok(Vec::new())))
         }
@@ -2366,7 +2375,7 @@ mod tests {
                 .iter()
                 .map(|name| McpStdioServer {
                     name: (*name).to_owned(),
-                    command: PathBuf::from("viewer-mcp"),
+                    command: PathBuf::from("rerun"),
                     args: Vec::new(),
                 })
                 .collect::<Vec<_>>()

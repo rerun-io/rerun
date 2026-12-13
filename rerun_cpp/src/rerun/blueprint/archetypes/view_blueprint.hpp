@@ -21,9 +21,6 @@
 
 namespace rerun::blueprint::archetypes {
     /// **Archetype**: The description of a single view.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct ViewBlueprint {
         /// The class of the view.
         std::optional<ComponentBatch> class_identifier;
@@ -54,6 +51,13 @@ namespace rerun::blueprint::archetypes {
         /// Defaults to true if not specified.
         std::optional<ComponentBatch> titlebar;
 
+        /// Whether this view shows tooltips for the data under the pointer.
+        ///
+        /// Hovering still highlights the data in this view and in the rest of the viewer.
+        ///
+        /// Defaults to true if not specified.
+        std::optional<ComponentBatch> tooltips;
+
       public:
         /// The name of the archetype as used in `ComponentDescriptor`s.
         static constexpr const char ArchetypeName[] = "rerun.blueprint.archetypes.ViewBlueprint";
@@ -81,6 +85,11 @@ namespace rerun::blueprint::archetypes {
         /// `ComponentDescriptor` for the `titlebar` field.
         static constexpr auto Descriptor_titlebar = ComponentDescriptor(
             ArchetypeName, "ViewBlueprint:titlebar",
+            Loggable<rerun::blueprint::components::Enabled>::ComponentType
+        );
+        /// `ComponentDescriptor` for the `tooltips` field.
+        static constexpr auto Descriptor_tooltips = ComponentDescriptor(
+            ArchetypeName, "ViewBlueprint:tooltips",
             Loggable<rerun::blueprint::components::Enabled>::ComponentType
         );
 
@@ -158,6 +167,17 @@ namespace rerun::blueprint::archetypes {
             return std::move(*this);
         }
 
+        /// Whether this view shows tooltips for the data under the pointer.
+        ///
+        /// Hovering still highlights the data in this view and in the rest of the viewer.
+        ///
+        /// Defaults to true if not specified.
+        ViewBlueprint with_tooltips(const rerun::blueprint::components::Enabled& _tooltips) && {
+            tooltips =
+                ComponentBatch::from_loggable(_tooltips, Descriptor_tooltips).value_or_throw();
+            return std::move(*this);
+        }
+
         /// Partitions the component data into multiple sub-batches.
         ///
         /// Specifically, this transforms the existing `ComponentBatch` data into `ComponentColumn`s
@@ -168,7 +188,12 @@ namespace rerun::blueprint::archetypes {
         /// The specified `lengths` must sum to the total length of the component batch.
         Collection<ComponentColumn> columns(const Collection<uint32_t>& lengths_) {
             return detail::partition_batches(
-                       {&class_identifier, &display_name, &space_origin, &visible, &titlebar},
+                       {&class_identifier,
+                        &display_name,
+                        &space_origin,
+                        &visible,
+                        &titlebar,
+                        &tooltips},
                        lengths_
             )
                 .value_or_throw();
@@ -179,9 +204,12 @@ namespace rerun::blueprint::archetypes {
         /// This is semantically similar to calling `columns` with `std::vector<uint32_t>(n, 1)`,
         /// where `n` is automatically guessed.
         Collection<ComponentColumn> columns() {
-            return detail::partition_batches_of_unit_length(
-                       {&class_identifier, &display_name, &space_origin, &visible, &titlebar}
-            )
+            return detail::partition_batches_of_unit_length({&class_identifier,
+                                                             &display_name,
+                                                             &space_origin,
+                                                             &visible,
+                                                             &titlebar,
+                                                             &tooltips})
                 .value_or_throw();
         }
     };
@@ -205,7 +233,8 @@ namespace rerun {
                  &archetype.display_name,
                  &archetype.space_origin,
                  &archetype.visible,
-                 &archetype.titlebar}
+                 &archetype.titlebar,
+                 &archetype.tooltips}
             );
         }
     };

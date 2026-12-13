@@ -15,11 +15,7 @@ __all__ = ["ZoomLevel", "ZoomLevelBatch"]
 
 
 class ZoomLevel(encodings.Float64, ComponentMixin):
-    """
-    **Component**: A zoom level determines how much of the world is visible on a map.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Component**: A zoom level determines how much of the world is visible on a map."""
 
     _BATCH_TYPE = None
     # You can define your own __init__ function as a member of ZoomLevelExt in zoom_level_ext.py

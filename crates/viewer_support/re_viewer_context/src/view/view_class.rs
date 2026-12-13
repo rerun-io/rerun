@@ -210,13 +210,13 @@ impl ViewClassUiOutput {
 
 /// Defines a class of view without any concrete types making it suitable for storage and interfacing.
 ///
-/// Each View in the viewer's viewport has a single class assigned immutable at its creation time.
+/// Each View in the viewer's viewport has a single class, read from the blueprint.
 /// The class defines all aspects of its behavior.
 /// It determines which entities are queried, how they are rendered, and how the user can interact with them.
 //
 // TODO(andreas): Consider formulating a view instance context object that is passed to all
 // methods that operate on concrete views as opposed to be about general information on the class.
-pub trait ViewClass: Send + Sync {
+pub trait ViewClass: Send + Sync + ViewClassIdentity {
     /// Identifier string of this view class.
     ///
     /// By convention we use `PascalCase`.
@@ -251,7 +251,7 @@ pub trait ViewClass: Send + Sync {
         system_registry: &mut ViewSystemRegistrator<'_>,
     ) -> Result<(), ViewClassRegistryError>;
 
-    /// Called once for every new view instance of this class.
+    /// Called for every new view instance of this class, and when a view changes to this class.
     ///
     /// The state is *not* persisted across viewer sessions, only shared frame-to-frame.
     fn new_state(&self) -> Box<dyn ViewState> {
@@ -401,6 +401,19 @@ pub trait ViewClass: Send + Sync {
     ) -> Result<ViewClassUiOutput, ViewSystemExecutionError>;
 }
 
+/// Gives the [`ViewClass::identifier`] of a `dyn ViewClass`.
+///
+/// Implemented for every [`ViewClass`].
+pub trait ViewClassIdentity {
+    fn class_identifier(&self) -> ViewClassIdentifier;
+}
+
+impl<T: ViewClass> ViewClassIdentity for T {
+    fn class_identifier(&self) -> ViewClassIdentifier {
+        T::identifier()
+    }
+}
+
 pub trait ViewClassExt<'a>: ViewClass + 'a {
     fn view_context<'b>(
         &self,
@@ -499,7 +512,7 @@ impl ViewStateExt for dyn ViewState {}
 mod tests {
     use super::*;
     use crate::{
-        ComponentMatch, SingleRequiredComponentMatch, ViewClassPlaceholder,
+        ComponentMatch, SingleRequiredComponentMatch, SourceComponent, ViewClassPlaceholder,
         VisualizerComponentSource,
     };
     use nohash_hasher::IntMap;
@@ -516,10 +529,11 @@ mod tests {
             .map(|source| {
                 RecommendedMappings::new(
                     target,
-                    VisualizerComponentSource::SourceComponent {
-                        source_component: source.into(),
+                    SourceComponent {
+                        component: source.into(),
                         selector: ".data".into(),
-                    },
+                    }
+                    .into(),
                 )
             })
             .into();
@@ -537,10 +551,11 @@ mod tests {
                             component_type: None,
                             mappings: RecommendedMappings::new(
                                 target,
-                                VisualizerComponentSource::SourceComponent {
-                                    source_component: source.into(),
+                                SourceComponent {
+                                    component: source.into(),
                                     selector: ".data".into(),
-                                },
+                                }
+                                .into(),
                             ),
                         },
                     );

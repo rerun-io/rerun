@@ -23,4 +23,4 @@ for i, (vector, origin, color) in enumerate(
 
 # Now clear them, one by one on each tick.
 for i in range(len(vectors)):
-    rr.log(f"arrows/{i}", rr.Clear(recursive=False))  # or `rr.Clear.flat()`
+    rr.log(f"arrows/{i}", rr.Clear())

@@ -1,7 +1,8 @@
 //! Uploading an `.rrd` from the user's machine and registering it as an asset.
 
 use re_catalog_client::{
-    AssetCoverage, AssetRegistrationError, CatalogClient, StagingError, WriteError, WriteHandle,
+    AssetCoverage, AssetRegistrationError, CatalogClient, StagingError, Upload, WriteError,
+    WriteHandle,
 };
 use re_log_types::EntryId;
 use re_log_types::external::re_types_core::{LayerName, SegmentId};
@@ -31,7 +32,7 @@ pub trait UploadAssetExt {
     fn upload_asset(
         &self,
         dataset_id: EntryId,
-        source: impl re_async::AsyncReadAt,
+        source: impl re_async::AsyncReadAt + 'static,
         coverage: Option<&AssetCoverage>,
         timeout: std::time::Duration,
     ) -> impl Future<Output = Result<SegmentId, AssetRegistrationError>>;
@@ -51,7 +52,11 @@ impl UploadAssetExt for CatalogClient {
                 dataset_id,
                 path,
                 None,
+                Upload::Verbatim,
+                None,
+                None,
                 LayerName::base(),
+                None,
                 IfDuplicateBehavior::Overwrite,
             )
             .await
@@ -64,7 +69,7 @@ impl UploadAssetExt for CatalogClient {
     async fn upload_asset(
         &self,
         dataset_id: EntryId,
-        source: impl re_async::AsyncReadAt,
+        source: impl re_async::AsyncReadAt + 'static,
         coverage: Option<&AssetCoverage>,
         timeout: std::time::Duration,
     ) -> Result<SegmentId, AssetRegistrationError> {
@@ -73,7 +78,11 @@ impl UploadAssetExt for CatalogClient {
                 dataset_id,
                 source,
                 None,
+                Upload::Verbatim,
+                None,
+                None,
                 LayerName::base(),
+                None,
                 IfDuplicateBehavior::Overwrite,
             )
             .await;
@@ -101,9 +110,8 @@ async fn wait_for_uploaded_asset(
         })
     })?;
 
-    // TODO(RR-6283): Read the store ids from the file before uploading and pass the chosen one as
-    // the `store_id` of the source. The OSS server registers every recording of the file, and only
-    // the first one gets the coverage.
+    // TODO(RR-6540): Let the user choose which recording of the file to register.
+    // Only the first recording of the file is registered.
     let asset_id = handle.segment_ids().next().cloned().ok_or_else(|| {
         AssetRegistrationError::without_asset(ApiError::internal(
             origin,

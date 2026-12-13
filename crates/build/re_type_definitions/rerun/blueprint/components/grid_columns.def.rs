@@ -6,7 +6,6 @@
 #[python(aliases = "int")]
 #[rerun(scope = "blueprint")]
 #[rust(derive(Default, PartialEq, Eq, PartialOrd, Ord))]
-#[rerun(state = "unstable")]
 pub struct GridColumns {
     /// The number of columns.
     pub columns: rerun::encodings::UInt32,

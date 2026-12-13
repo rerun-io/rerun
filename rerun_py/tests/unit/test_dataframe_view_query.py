@@ -21,6 +21,13 @@ def test_component_column_selector_spec() -> None:
     assert selector.component == rr.encodings.Utf8("Component")
 
 
+def test_component_column_selector_spec_with_archetype() -> None:
+    selector = blueprint_components.ComponentColumnSelector("/entity/path:Scalars:scalars")
+
+    assert selector.entity_path == rr.encodings.EntityPath("/entity/path")
+    assert selector.component == rr.encodings.Utf8("Scalars:scalars")
+
+
 def test_component_column_selector_fail() -> None:
     with pytest.raises(ValueError):
         blueprint_components.ComponentColumnSelector(entity_path="entity/path", component=None)
@@ -36,9 +43,6 @@ def test_component_column_selector_fail() -> None:
 
     with pytest.raises(ValueError):
         blueprint_components.ComponentColumnSelector(spec="hello")
-
-    with pytest.raises(ValueError):
-        blueprint_components.ComponentColumnSelector(spec="hello:world:extra")
 
 
 def test_component_column_selector_batch() -> None:
@@ -69,6 +73,15 @@ def test_selected_columns() -> None:
     assert columns.component_columns == [
         blueprint_components.ComponentColumnSelector("/entity/path:Component"),
         blueprint_components.ComponentColumnSelector("/world/robot:Position3D"),
+    ]
+
+
+def test_selected_columns_with_archetype() -> None:
+    columns = blueprint_components.SelectedColumns(["t", "/trig/sin:Scalars:scalars"])
+
+    assert columns.time_columns == [encodings.Utf8("t")]
+    assert columns.component_columns == [
+        blueprint_components.ComponentColumnSelector(entity_path="/trig/sin", component="Scalars:scalars"),
     ]
 
 

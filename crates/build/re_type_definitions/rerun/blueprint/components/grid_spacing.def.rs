@@ -6,7 +6,6 @@
 #[python(aliases = "float")]
 #[python(array_aliases = "npt.ArrayLike")]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct GridSpacing {
     /// Space between grid lines of one line to the next in scene units.
     pub distance: rerun::encodings::Float32,

@@ -50,12 +50,17 @@ pub fn paint_time_ranges_gaps(
         max: bottom,
     } = y_range;
 
+    // The 45° edges are only sharp if their corners are on pixel centers:
+    let top = painter.round_to_pixel_center(top);
+
     let fill_color = ui.visuals().widgets.noninteractive.bg_fill;
     let stroke = ui.visuals().widgets.noninteractive.bg_stroke;
 
     let paint_time_gap = |gap_left: f32, gap_right: f32| {
+        let gap_left = painter.round_to_pixel_center(gap_left);
+        let gap_right = painter.round_to_pixel_center(gap_right);
         let gap_width = gap_right - gap_left;
-        let zig_width = MAX_ZIG_WIDTH.at_most(gap_width / 3.0).at_least(1.0);
+        let zig_width = MAX_ZIG_WIDTH.at_most(gap_width / 3.0).round().at_least(1.0);
         let zig_height = zig_width;
         let shadow_width = 12.0;
 

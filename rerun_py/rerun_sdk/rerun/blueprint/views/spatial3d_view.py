@@ -28,12 +28,11 @@ class Spatial3DView(View):
     """
     **View**: For viewing spatial 3D data.
 
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-
     Example
     -------
     ### Use a blueprint to customize a Spatial3DView.:
     ```python
+    import numpy as np
     from numpy.random import default_rng
 
     import rerun as rr
@@ -44,7 +43,7 @@ class Spatial3DView(View):
     # Create some random points.
     rng = default_rng(12345)
     positions = rng.uniform(-5, 5, size=[50, 3])
-    colors = rng.uniform(0, 255, size=[50, 3])
+    colors = rng.integers(0, 256, size=[50, 3], dtype=np.uint8)
     radii = rng.uniform(0.1, 0.5, size=[50])
 
     rr.log("points", rr.Points3D(positions, colors=colors, radii=radii))
@@ -95,11 +94,10 @@ class Spatial3DView(View):
     ```
     <center>
     <picture>
-      <source media="(max-width: 480px)" srcset="https://static.rerun.io/spatial3d/4816694fc4176cc284ff30d9c8f06c936a625ac9/480w.png">
-      <source media="(max-width: 768px)" srcset="https://static.rerun.io/spatial3d/4816694fc4176cc284ff30d9c8f06c936a625ac9/768w.png">
-      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/spatial3d/4816694fc4176cc284ff30d9c8f06c936a625ac9/1024w.png">
-      <source media="(max-width: 1200px)" srcset="https://static.rerun.io/spatial3d/4816694fc4176cc284ff30d9c8f06c936a625ac9/1200w.png">
-      <img src="https://static.rerun.io/spatial3d/4816694fc4176cc284ff30d9c8f06c936a625ac9/full.png" width="640">
+      <source media="(max-width: 480px)" srcset="https://static.rerun.io/spatial3d/698a503a8739bb32d467b755dde33b2902a34e33/480w.png">
+      <source media="(max-width: 768px)" srcset="https://static.rerun.io/spatial3d/698a503a8739bb32d467b755dde33b2902a34e33/768w.png">
+      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/spatial3d/698a503a8739bb32d467b755dde33b2902a34e33/1024w.png">
+      <img src="https://static.rerun.io/spatial3d/698a503a8739bb32d467b755dde33b2902a34e33/full.png" width="640">
     </picture>
     </center>
 
@@ -113,6 +111,7 @@ class Spatial3DView(View):
         name: Utf8Like | None = None,
         visible: encodings.BoolLike | None = None,
         titlebar: encodings.BoolLike | None = None,
+        tooltips: encodings.BoolLike | None = None,
         defaults: Iterable[AsComponents | Iterable[DescribedComponentBatch]] | None = None,
         overrides: Mapping[EntityPathLike, VisualizerLike | Iterable[VisualizerLike]] | None = None,
         background: blueprint_archetypes.Background
@@ -149,6 +148,12 @@ class Spatial3DView(View):
             Whether this view shows its title bar.
 
             The title bar is always shown when the view shares a tab container with other views.
+
+            Defaults to true if not specified.
+        tooltips:
+            Whether this view shows tooltips for the data under the pointer.
+
+            Hovering still highlights the data in this view and in the rest of the viewer.
 
             Defaults to true if not specified.
         defaults:
@@ -219,6 +224,7 @@ class Spatial3DView(View):
             name=name,
             visible=visible,
             titlebar=titlebar,
+            tooltips=tooltips,
             properties=properties,
             defaults=defaults,
             overrides=overrides,

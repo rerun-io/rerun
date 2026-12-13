@@ -6,7 +6,6 @@
 /// These options only apply to plain text documents and have no effect on Markdown documents.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct TextDocumentFormat {
     /// Whether to use a monospace font for the document body.
     ///

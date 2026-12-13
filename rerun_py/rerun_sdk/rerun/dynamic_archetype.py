@@ -13,6 +13,15 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
 
+def _check_drop_untyped_nones(drop_untyped_nones: object) -> None:
+    """Raise if a component was passed positionally, landing in the `drop_untyped_nones` slot."""
+    if not isinstance(drop_untyped_nones, bool) and drop_untyped_nones is not None:
+        raise ValueError(
+            f"drop_untyped_nones must be a bool or None, got {type(drop_untyped_nones).__name__}. "
+            "Pass components by keyword."
+        )
+
+
 class DynamicArchetype(AsComponents):
     """
     Helper to log data as a dynamically defined archetype.
@@ -119,12 +128,7 @@ class DynamicArchetype(AsComponents):
         self._archetype = archetype
 
         with catch_and_log_exceptions(self._name):
-            if not isinstance(drop_untyped_nones, bool) and drop_untyped_nones is not None:
-                raise ValueError(
-                    f"{self._name} components must be set using the components argument, "
-                    "you've provided a positional argument of type {type(drop_untyped_nones)} "
-                    "to our boolean flag."
-                )
+            _check_drop_untyped_nones(drop_untyped_nones)
 
             if components is not None:
                 for name, value in components.items():
@@ -141,20 +145,17 @@ class DynamicArchetype(AsComponents):
 
     @classmethod
     def _default_without_archetype(
-        cls, drop_untyped_nones: bool = True, **kwargs: ComponentValueLike | None
+        cls,
+        name: str,
+        components: Mapping[str, ComponentValueLike | None],
+        *,
+        drop_untyped_nones: bool,
     ) -> DynamicArchetype:
-        """Directly construct an DynamicArchetype without the Archetype."""
-        # Create an empty archetype
-        archetype = cls(archetype="placeholder", drop_untyped_nones=drop_untyped_nones, components={})
-        # Clear the archetype name
-        archetype._archetype = None
-        # populate
-        archetype._optional_archetype(None, drop_untyped_nones, components=kwargs)
+        """Construct a `DynamicArchetype` with no archetype, whose errors are reported as `name`."""
+        archetype = cls(archetype="placeholder")
+        archetype._name = name
+        archetype._optional_archetype(None, drop_untyped_nones, components)
         return archetype
-
-    def _with_name(self, name: str) -> None:
-        """Override the name in errors if contained elsewhere."""
-        self._name = name
 
     def _with_descriptor_internal(
         self, descriptor: ComponentDescriptor, value: ComponentValueLike | None, *, drop_untyped_nones: bool = True
@@ -249,6 +250,7 @@ class DynamicArchetype(AsComponents):
         """
         columns: list[ComponentColumn] = []
         with catch_and_log_exceptions("DynamicArchetype.columns"):
+            _check_drop_untyped_nones(drop_untyped_nones)
             if components is not None:
                 for name, value in components.items():
                     descriptor = ComponentDescriptor(component=name).with_builtin_archetype(archetype)

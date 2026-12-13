@@ -75,7 +75,7 @@ pub async fn login(options: LoginOptions) -> Result<(), Error> {
                 progress_bar.println(format!(
                     "Alternatively, manually open this url: {login_url}"
                 ));
-                webbrowser::open(login_url).ok(); // Ok to ignore error here. The user can just open the above url themselves.
+                webbrowser::open(login_url.as_str()).ok(); // Ok to ignore error here. The user can just open the above url themselves.
             } else {
                 progress_bar.println("Open the following page in your browser:");
                 progress_bar.println(login_url);
@@ -121,7 +121,7 @@ pub fn logout(options: &LogoutOptions) -> Result<(), Error> {
         Ok(Some(outcome)) => {
             if options.open_browser {
                 try_println!("Opening browser to end your session…").map_err(Error::Stdout)?;
-                webbrowser::open(&outcome.logout_url).ok();
+                webbrowser::open(outcome.logout_url.as_str()).ok();
             } else {
                 try_println!("Open the following URL in your browser to end your session:")
                     .map_err(Error::Stdout)?;

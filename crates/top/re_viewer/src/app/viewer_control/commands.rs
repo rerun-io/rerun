@@ -170,6 +170,7 @@ fn describe_command(
     egui_ctx: &egui::Context,
 ) -> ViewerCommand {
     let bound = kind.bind(env);
+    let os = egui_ctx.os();
     ViewerCommand {
         id: kind.id(),
         title: kind.text().to_owned(),
@@ -182,9 +183,9 @@ fn describe_command(
         }
         .to_owned(),
         shortcuts: kind
-            .kb_shortcuts(egui_ctx.os())
+            .kb_shortcuts(os)
             .iter()
-            .map(|shortcut| re_ui::format_shortcut(egui_ctx, shortcut))
+            .map(|shortcut| re_ui::ShortcutText::keyboard_shortcut(os, *shortcut))
             .collect(),
         available: bound.is_some(),
         blocking_native_modal: kind.opens_blocking_native_modal(),
@@ -251,11 +252,6 @@ mod tests {
     fn a_recording_command_targets_the_active_recording() {
         let kind = CommandKind::from_id("recording.toggle_play_pause").unwrap();
         let egui_ctx = egui::Context::default();
-        // Formatting a shortcut needs the fonts, which the first frame loads.
-        egui_ctx
-            .run_ui(egui::RawInput::default(), |_| {})
-            .textures_delta
-            .clear();
 
         let described = describe_command(kind, &empty_command_environment(), &egui_ctx);
         assert!(!described.available);

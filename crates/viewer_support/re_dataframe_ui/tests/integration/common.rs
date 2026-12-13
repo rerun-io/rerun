@@ -33,7 +33,7 @@ pub fn register_test_table(
     (session_context, table_ref)
 }
 
-/// Run the harness until no loading indicators are present.
+/// Run the harness until a frame without loading indicators completes in a single pass.
 ///
 /// Polls the harness and yields to tokio between steps so datafusion can make progress.
 pub async fn run_async_harness<State>(
@@ -56,7 +56,9 @@ pub async fn run_async_harness<State>(
         // let datafusion do some work!
         tokio::task::yield_now().await;
 
-        if harness.query_by_role(Role::ProgressIndicator).is_none() {
+        if harness.query_by_role(Role::ProgressIndicator).is_none()
+            && !harness.output().platform_output.requested_discard()
+        {
             break;
         }
     }

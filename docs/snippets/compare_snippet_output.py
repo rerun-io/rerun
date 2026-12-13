@@ -233,70 +233,18 @@ def main() -> None:
     print(f"Active languages: {active_languages}")
     print(f"Comparing {len(examples)} examples…")
 
-    errors = []
+    with multiprocessing.Pool() as pool:
+        results = pool.starmap(compare_example, [(example, active_languages, args) for example in examples])
 
-    for example in examples:
+    errors = []
+    for example, (messages, example_errors, new_backwards_path) in zip(examples, results, strict=True):
         print()
         print(f"Comparing '{example}'…")
-
-        example_opt_out_entirely = example.opt_out_entirely()
-        example_opt_out_compare = example.opt_out_compare()
-
-        backwards_path = example.backwards_compatibility_path()
-        cpp_output_path = example.output_path("cpp")
-        python_output_path = example.output_path("python")
-        rust_output_path = example.output_path("rust")
-
-        if "rust" in example_opt_out_entirely and "py" in example_opt_out_entirely:
-            print("SKIPPED: Missing Rust or Python baseline to compare against")
-            continue
-
-        if "rust" in example_opt_out_entirely:
-            baseline_path = python_output_path
-        else:
-            baseline_path = rust_output_path
-
-        if str(example) not in OPT_OUT_BACKWARDS_CHECK:
-            # Compare old snippet files checked in to git lfs, to the newly generated ones.
-            # They should be the same!
-            try:
-                if backwards_path.exists():
-                    # Older backward-compatibility assets were recorded back when `log_tick` was
-                    # injected by default. It is now opt-in, so ignore it in the comparison.
-                    run_comparison(backwards_path, baseline_path, args.full_dump, ignore_timelines=["log_tick"])
-                elif args.write_missing_backward_assets:
-                    print(f"Writing new backwards-compatibility file to {backwards_path}…")
-                    backwards_path.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copyfile(baseline_path, backwards_path)
-                    subprocess.call(["git", "add", "-f", backwards_path])
-                else:
-                    raise RuntimeError(
-                        f"Missing {backwards_path}. Run compare_snippet_output.py --write-missing-backward-assets to create it"
-                    )
-            except Exception as e:
-                errors.append((example, "old-rrd-files", e))
-
-        if "cpp" in active_languages:
-            if "cpp" in example_opt_out_entirely:
-                print("Skipping cpp completely")
-            elif "cpp" in example_opt_out_compare:
-                print("Skipping cpp compare")
-            else:
-                try:
-                    run_comparison(cpp_output_path, baseline_path, args.full_dump)
-                except Exception as e:
-                    errors.append((example, "C++", e))
-
-        if "py" in active_languages:
-            if "py" in example_opt_out_entirely:
-                print("Skipping py completely")
-            elif "py" in example_opt_out_compare or python_output_path == baseline_path:
-                print("Skipping py compare")
-            else:
-                try:
-                    run_comparison(python_output_path, baseline_path, args.full_dump)
-                except Exception as e:
-                    errors.append((example, "Python", e))
+        for message in messages:
+            print(message)
+        if new_backwards_path is not None:
+            subprocess.call(["git", "add", "-f", new_backwards_path])
+        errors += [(example, comparison, error) for comparison, error in example_errors]
 
     if len(errors) == 0:
         print("All tests passed!")
@@ -320,6 +268,77 @@ def main() -> None:
             print(f"❌ {example} - {comparison} differs")
 
         sys.exit(1)
+
+
+def compare_example(
+    example: Example,
+    active_languages: list[str],
+    args: argparse.Namespace,
+) -> tuple[list[str], list[tuple[str, Exception]], Path | None]:
+    messages: list[str] = []
+    errors: list[tuple[str, Exception]] = []
+    new_backwards_path = None
+
+    example_opt_out_entirely = example.opt_out_entirely()
+    example_opt_out_compare = example.opt_out_compare()
+
+    backwards_path = example.backwards_compatibility_path()
+    cpp_output_path = example.output_path("cpp")
+    python_output_path = example.output_path("python")
+    rust_output_path = example.output_path("rust")
+
+    if "rust" in example_opt_out_entirely and "py" in example_opt_out_entirely:
+        messages.append("SKIPPED: Missing Rust or Python baseline to compare against")
+        return messages, errors, None
+
+    if "rust" in example_opt_out_entirely:
+        baseline_path = python_output_path
+    else:
+        baseline_path = rust_output_path
+
+    if str(example) not in OPT_OUT_BACKWARDS_CHECK:
+        # Compare old snippet files checked in to git lfs, to the newly generated ones.
+        # They should be the same!
+        try:
+            if backwards_path.exists():
+                # Older backward-compatibility assets were recorded back when `log_tick` was
+                # injected by default. It is now opt-in, so ignore it in the comparison.
+                run_comparison(backwards_path, baseline_path, args.full_dump, ignore_timelines=["log_tick"])
+            elif args.write_missing_backward_assets:
+                messages.append(f"Writing new backwards-compatibility file to {backwards_path}…")
+                backwards_path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(baseline_path, backwards_path)
+                new_backwards_path = backwards_path
+            else:
+                raise RuntimeError(
+                    f"Missing {backwards_path}. Run compare_snippet_output.py --write-missing-backward-assets to create it"
+                )
+        except Exception as e:
+            errors.append(("old-rrd-files", e))
+
+    if "cpp" in active_languages:
+        if "cpp" in example_opt_out_entirely:
+            messages.append("Skipping cpp completely")
+        elif "cpp" in example_opt_out_compare:
+            messages.append("Skipping cpp compare")
+        else:
+            try:
+                run_comparison(cpp_output_path, baseline_path, args.full_dump)
+            except Exception as e:
+                errors.append(("C++", e))
+
+    if "py" in active_languages:
+        if "py" in example_opt_out_entirely:
+            messages.append("Skipping py completely")
+        elif "py" in example_opt_out_compare or python_output_path == baseline_path:
+            messages.append("Skipping py compare")
+        else:
+            try:
+                run_comparison(python_output_path, baseline_path, args.full_dump)
+            except Exception as e:
+                errors.append(("Python", e))
+
+    return messages, errors, new_backwards_path
 
 
 def run_example(example: Example, language: str, args: argparse.Namespace) -> None:

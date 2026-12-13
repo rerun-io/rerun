@@ -180,8 +180,6 @@ impl Size {
             Self::CLASS_NORMAL => Some(Self::Normal),
             Self::CLASS_SMALL => Some(Self::Small),
             Self::CLASS_TINY => Some(Self::Tiny),
-            // Only allowed in `theme::class::UNCONTROLLED_EXTERNAL_UI`.
-            _ if name == Button::CLASS_SMALL.as_str() => Some(Self::Small),
             _ => None,
         }
     }

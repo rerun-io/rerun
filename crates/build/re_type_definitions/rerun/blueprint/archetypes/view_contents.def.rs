@@ -42,7 +42,6 @@
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
 #[rust(derive(Default))]
-#[rerun(state = "unstable")]
 pub struct ViewContents {
     /// The `QueryExpression` that populates the contents for the view.
     ///

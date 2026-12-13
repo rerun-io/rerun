@@ -1,5 +1,13 @@
 use std::ops::RangeInclusive;
 
+use jiff::fmt::friendly::{Direction, FractionalUnit, Spacing, SpanPrinter};
+
+/// Prints ASCII only, in a form that `Duration`'s `FromStr` reads back exactly, e.g. `+1h30m10.5s`.
+const URL_PRINTER: SpanPrinter = SpanPrinter::new()
+    .spacing(Spacing::None)
+    .direction(Direction::ForceSign)
+    .fractional(Some(FractionalUnit::Second));
+
 /// A signed duration represented as nanoseconds since unix epoch
 #[derive(
     Copy, Clone, PartialOrd, Ord, PartialEq, Eq, Hash, serde::Deserialize, serde::Serialize,
@@ -69,15 +77,7 @@ impl Duration {
 
     /// Special format which avoids forbidden & special characters in a url.
     pub fn format_url(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(
-            &re_format::DurationFormatOptions::default()
-                .with_spaces(false)
-                .with_always_sign(true)
-                .with_only_seconds(false)
-                .with_min_decimals(0)
-                .with_max_decimals(9)
-                .format_nanos(self.as_nanos()),
-        )
+        f.write_str(&URL_PRINTER.duration_to_string(&jiff::SignedDuration::from_nanos(self.0)))
     }
 
     /// Useful when showing dates/times on a timeline and you want it compact.
@@ -240,5 +240,33 @@ mod tests {
         // Test invalid formats
         assert!(Duration::from_str("invalid").is_err());
         assert!(Duration::from_str("123").is_err());
+    }
+
+    #[test]
+    fn url_format_is_ascii_and_parses_back() {
+        struct UrlFormat(Duration);
+
+        impl std::fmt::Display for UrlFormat {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                self.0.format_url(f)
+            }
+        }
+
+        let test_cases = [
+            (0, "+0s"),
+            (1_096_000_000, "+1.096s"),
+            (8_013_100_000, "+8.0131s"),
+            (-8_013_100_001, "-8.013100001s"),
+            (5_410_500_000_000, "+1h30m10.5s"),
+            (93_784_000_000_000, "+26h3m4s"),
+        ];
+
+        for (nanos, expected) in test_cases {
+            let duration = Duration::from_nanos(nanos);
+            let formatted = UrlFormat(duration).to_string();
+
+            assert_eq!(formatted, expected);
+            assert_eq!(Duration::from_str(&formatted).unwrap(), duration);
+        }
     }
 }

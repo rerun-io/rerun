@@ -4,7 +4,6 @@
 /// Similar to gravity, this force pulls nodes towards a specific position.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct ForcePosition {
     /// Whether the position force is enabled.
     ///

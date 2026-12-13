@@ -148,7 +148,8 @@ impl TableCommandKind {
 
     /// The primary keyboard shortcut, nicely formatted.
     pub fn formatted_kb_shortcut(self, egui_ctx: &egui::Context) -> Option<String> {
-        self.primary_kb_shortcut(egui_ctx.os())
-            .map(|shortcut| re_ui::format_shortcut(egui_ctx, &shortcut))
+        let os = egui_ctx.os();
+        self.primary_kb_shortcut(os)
+            .map(|shortcut| re_ui::ShortcutText::keyboard_shortcut(os, shortcut))
     }
 }

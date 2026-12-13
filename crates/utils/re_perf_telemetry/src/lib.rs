@@ -4,7 +4,7 @@
 //! including all log output.
 //!
 //! This sort of telemetry is always disabled on our OSS binaries, and is only used for
-//! * The Rerun Hub infrastructure
+//! * The Rerun DB infrastructure
 //! * Profiling by Rerun developer
 //!
 //! Logging strategy

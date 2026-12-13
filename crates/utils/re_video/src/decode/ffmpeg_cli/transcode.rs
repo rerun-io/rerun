@@ -17,6 +17,7 @@ use ffmpeg_sidecar::iter::FfmpegIterator;
 
 use super::FFmpegVersion;
 use super::ffmpeg::{Error, check_ffmpeg_version};
+use super::version::{FFmpegVersionParseError, FfmpegVersionResult};
 use crate::{HwAccel, Mp4TranscodeOptions, TimeWindow, VideoCodec};
 
 /// How many trailing error/fatal stderr lines to keep for error reporting.
@@ -143,13 +144,8 @@ pub fn transcode_mp4(
 
     let ffmpeg_path = options.ffmpeg_override.as_deref();
 
-    // Surfaces `Error::FFmpegNotInstalled` / `Error::UnsupportedFFmpegVersion`,
-    // exactly like the decoder, and before the encoder probe below so a bogus
-    // override fails here deterministically. Safe to block: we're off the GUI thread.
-    check_ffmpeg_version(FFmpegVersion::for_executable_blocking(ffmpeg_path))?;
-
     let target = options.output_codec.clone().unwrap_or(source_codec);
-    let available = available_encoders(ffmpeg_path);
+    let available = available_encoders(ffmpeg_path)?;
     let spec = resolve_encoder(&target, options.hardware_acceleration, &available)?;
 
     let mut command = build_transcode_command(ffmpeg_path, input_path, &spec, options, window);
@@ -355,22 +351,40 @@ fn ffmpeg_command(ffmpeg_path: Option<&Path>) -> FfmpegCommand {
 
 /// The set of encoder names this ffmpeg build reports via `ffmpeg -encoders`.
 ///
-/// Returns an empty set if ffmpeg can't be run.
-fn available_encoders(ffmpeg_path: Option<&Path>) -> BTreeSet<String> {
-    // `new_with_path` already pipes stdout; silence stderr (the `-loglevel` line).
-    let output = match ffmpeg_command(ffmpeg_path)
+/// Also checks the version that the same run prints in its banner, so that a transcode
+/// never waits for a separate `ffmpeg -version` process.
+///
+/// Returns [`Error::FFmpegNotInstalled`] if there is no such executable, and
+/// [`Error::UnsupportedFFmpegVersion`] if it is too old.
+fn available_encoders(ffmpeg_path: Option<&Path>) -> Result<BTreeSet<String>, Error> {
+    let output = ffmpeg_command(ffmpeg_path)
         .as_inner_mut()
-        .args(["-hide_banner", "-encoders"])
-        .stderr(std::process::Stdio::null())
+        .arg("-encoders")
         .output()
-    {
-        Ok(output) => output,
-        Err(err) => {
-            re_log::warn_once!("Failed to probe FFmpeg encoders: {err}");
-            return BTreeSet::new();
-        }
-    };
-    parse_encoder_names(&String::from_utf8_lossy(&output.stdout))
+        .map_err(|err| {
+            if err.kind() == std::io::ErrorKind::NotFound {
+                Error::FFmpegNotInstalled
+            } else {
+                Error::FailedToStartFfmpeg(err)
+            }
+        })?;
+
+    let banner = String::from_utf8_lossy(&output.stderr);
+    check_ffmpeg_version(parse_banner_version(&banner))?;
+
+    let encoders = String::from_utf8_lossy(&output.stdout);
+    Ok(parse_encoder_names(&encoders))
+}
+
+/// Parse the version out of the banner that ffmpeg prints to stderr.
+fn parse_banner_version(banner: &str) -> FfmpegVersionResult {
+    let raw_version = banner
+        .lines()
+        .find_map(ffmpeg_sidecar::log_parser::try_parse_version)
+        .ok_or_else(|| FFmpegVersionParseError::ParseVersion {
+            raw_version: "No version found".to_owned(),
+        })?;
+    FFmpegVersion::parse(&raw_version).ok_or(FFmpegVersionParseError::ParseVersion { raw_version })
 }
 
 /// Parse the encoder names out of `ffmpeg -encoders` stdout.
@@ -400,7 +414,9 @@ mod tests {
     use std::path::Path;
     use std::time::Duration;
 
-    use super::{build_transcode_command, parse_encoder_names, resolve_encoder};
+    use super::{
+        build_transcode_command, parse_banner_version, parse_encoder_names, resolve_encoder,
+    };
     use crate::{HwAccel, Mp4TranscodeOptions, TimeWindow, VideoCodec};
 
     fn available_set(names: &[&str]) -> std::collections::BTreeSet<String> {
@@ -536,6 +552,18 @@ mod tests {
                 codec: VideoCodec::VP9
             })
         );
+    }
+
+    #[test]
+    fn parse_banner_version_reads_the_version_line() {
+        let banner = "[info] ffmpeg version 7.1.1-essentials_build Copyright (c) 2000-2025\n\
+                      [info]   built with gcc 14.2.0\n";
+        assert!(parse_banner_version(banner).is_ok_and(|version| version.is_compatible()));
+
+        let old_banner = "ffmpeg version 4.4.5 Copyright (c) 2000-2024\n";
+        assert!(parse_banner_version(old_banner).is_ok_and(|version| !version.is_compatible()));
+
+        assert!(parse_banner_version("[info]   built with gcc 14.2.0\n").is_err());
     }
 
     #[test]

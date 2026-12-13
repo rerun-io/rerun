@@ -6,7 +6,6 @@
 #[python(aliases = "blueprint_encodings.TextLogColumnKindLike")]
 #[rerun(scope = "blueprint")]
 #[rust(derive(PartialEq, Eq, Hash))]
-#[rerun(state = "unstable")]
 pub struct TextLogColumn {
     /// Is this column visible?
     ///

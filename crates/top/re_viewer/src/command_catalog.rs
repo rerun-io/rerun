@@ -98,6 +98,7 @@ impl MenuGroup {
                 Command(Recording(RecordingCommand::OpenAddViewOrContainerDialog)),
                 Command(Recording(RecordingCommand::ResetBlueprintToDefault)),
                 Command(Recording(RecordingCommand::ResetBlueprintToHeuristic)),
+                Command(Recording(RecordingCommand::ResetBlueprint)),
                 Command(Table(TableCommandKind::ResetBlueprintToDefault)),
                 #[cfg(not(target_arch = "wasm32"))]
                 Separator,
@@ -111,6 +112,7 @@ impl MenuGroup {
                 Command(Ui(UICommand::ToggleFullscreen)),
                 Separator,
                 Command(Ui(UICommand::ResetViewer)),
+                Command(Ui(UICommand::ForgetTrustedBlueprints)),
             ],
             Self::Playback => &[
                 Command(Recording(RecordingCommand::TogglePlayPause)),

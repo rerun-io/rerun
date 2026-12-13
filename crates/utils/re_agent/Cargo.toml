@@ -25,31 +25,33 @@ default = []
 testing = []
 
 [dependencies]
+re_agent_tools.workspace = true
 re_async.workspace = true
 re_error.workspace = true
 re_log.workspace = true
+re_tls.workspace = true
 
 agent-client-protocol-schema.workspace = true
 base64.workspace = true
 futures.workspace = true
+http.workspace = true
 jiff = { workspace = true, features = ["serde"] }
-reqwest013.workspace = true
+reqwest.workspace = true
 rig-core.workspace = true
 rig-reqwest.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 shell-words.workspace = true
 thiserror.workspace = true
+url.workspace = true
 web-time.workspace = true
 
 [dev-dependencies]
-http.workspace = true
 rig-core = { workspace = true, features = ["test-utils"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-agent-client-protocol.workspace = true
+agent-client-protocol = { workspace = true, features = ["process"] }
 crossbeam.workspace = true
-rustls = { workspace = true, features = ["ring", "std"] }
 tempfile.workspace = true
 
 [build-dependencies]

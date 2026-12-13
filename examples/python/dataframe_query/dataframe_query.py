@@ -22,7 +22,7 @@ The results can be filtered further by specifying an entity filter expression:
 
 
 def query(path_to_rrd: str, entity_path_filter: str) -> None:
-    with rr.server.Server(datasets={"recording": [path_to_rrd]}) as server:
+    with rr.server.Server(temporary=True, datasets={"recording": [path_to_rrd]}) as server:
         dataset = server.client().get_dataset("recording")
 
         # Query the data

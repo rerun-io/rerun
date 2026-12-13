@@ -157,7 +157,9 @@ impl WebHandle {
 
         reply_rx
             .await
-            .map_err(|_err| JsValue::from_str("Inspection request produced no reply"))?
+            .map_err(|futures::channel::oneshot::Canceled| {
+                JsValue::from_str("Inspection request produced no reply")
+            })?
             .map_err(|err| {
                 JsValue::from_str(&format!("Failed to encode inspection response: {err}"))
             })
@@ -702,6 +704,17 @@ impl From<PanelStateOverrides> for crate::app_blueprint::PanelStateOverrides {
     }
 }
 
+/// Parses a URL given to the web viewer, and warns if it is invalid.
+fn parse_url_or_warn(what: &str, url: &str) -> Option<url::Url> {
+    match url::Url::parse(url) {
+        Ok(url) => Some(url),
+        Err(err) => {
+            re_log::warn!(?url, "Invalid {what}: {err}");
+            None
+        }
+    }
+}
+
 fn create_app(
     main_thread_token: crate::MainThreadToken,
     cc: &eframe::CreationContext<'_>,
@@ -716,8 +729,9 @@ fn create_app(
     let app_env = if integration_test {
         crate::AppEnvironment::Test
     } else {
+        let href = &cc.integration_info.web_info.location.url;
         crate::AppEnvironment::Web {
-            url: cc.integration_info.web_info.location.url.clone(),
+            url: parse_url_or_warn("page URL", href),
         }
     };
 
@@ -788,7 +802,7 @@ fn create_app(
         panel_state_overrides: panel_state_overrides.unwrap_or_default().into(),
 
         enable_history,
-        viewer_base_url,
+        viewer_base_url: viewer_base_url.and_then(|url| parse_url_or_warn("viewer_base_url", &url)),
         login,
         analytics_mode,
     };

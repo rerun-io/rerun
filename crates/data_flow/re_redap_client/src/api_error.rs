@@ -199,14 +199,11 @@ impl ApiError {
 
     /// Convert an unsuccessful HTTP status into an [`ApiError`].
     ///
-    /// Authentication, authorization, missing-resource, precondition, and throttling responses map
-    /// to their corresponding API error kinds.
-    /// Server errors are treated as connection failures so callers may retry them.
-    /// Other statuses indicate that the server did not honor the expected HTTP protocol.
+    /// See [`Self::http_status_with_source`] for how statuses map to error kinds.
     pub fn http_status(
         origin: &re_uri::Origin,
         trace_id: Option<opentelemetry::TraceId>,
-        status: u16,
+        status: http::StatusCode,
         message: impl Into<String>,
     ) -> Self {
         Self::http_status_with_source(
@@ -220,21 +217,30 @@ impl ApiError {
 
     /// Convert an unsuccessful HTTP status into an [`ApiError`] with a specific source error.
     ///
+    /// Authentication, authorization, missing-resource, precondition, and throttling responses map
+    /// to their corresponding API error kinds.
+    /// 503 counts as throttling, because S3 sends it when a client exceeds its request rate
+    /// (`SlowDown`).
+    /// Other server errors are treated as connection failures so callers may retry them.
+    /// Other statuses indicate that the server did not honor the expected HTTP protocol.
+    ///
     /// Do NOT include `err` in the `message` - it will be added for you.
     pub fn http_status_with_source(
         origin: &re_uri::Origin,
         trace_id: Option<opentelemetry::TraceId>,
-        status: u16,
+        status: http::StatusCode,
         err: impl std::error::Error + Send + Sync + 'static,
         message: impl Into<String>,
     ) -> Self {
         let kind = match status {
-            401 => ApiErrorKind::Unauthenticated,
-            403 => ApiErrorKind::PermissionDenied,
-            404 => ApiErrorKind::NotFound,
-            412 => ApiErrorKind::FailedPrecondition,
-            429 => ApiErrorKind::ResourcesExhausted,
-            500..=599 => ApiErrorKind::Connection,
+            http::StatusCode::UNAUTHORIZED => ApiErrorKind::Unauthenticated,
+            http::StatusCode::FORBIDDEN => ApiErrorKind::PermissionDenied,
+            http::StatusCode::NOT_FOUND => ApiErrorKind::NotFound,
+            http::StatusCode::PRECONDITION_FAILED => ApiErrorKind::FailedPrecondition,
+            http::StatusCode::TOO_MANY_REQUESTS | http::StatusCode::SERVICE_UNAVAILABLE => {
+                ApiErrorKind::ResourcesExhausted
+            }
+            _ if status.is_server_error() => ApiErrorKind::Connection,
             _ => ApiErrorKind::InvalidServer,
         };
         Self::with_kind_and_source(origin, kind, trace_id, err, message)
@@ -505,32 +511,6 @@ impl ApiError {
         }
     }
 
-    /// Raised when `GET /version` against the requested origin returns a non-2xx response.
-    ///
-    /// The included status line and body snippet usually tell the user whether the path is
-    /// wrong (404 from a non-Rerun HTTP server), the server is down (5xx), or they hit a
-    /// reverse proxy that redirected somewhere unexpected. Connection-refused (wrong port
-    /// or server not running) hits a different error path above.
-    pub fn invalid_server_with_response(
-        origin: &re_uri::Origin,
-        status: u16,
-        status_text: &str,
-        body_snippet: Option<&str>,
-        hint: Option<&str>,
-    ) -> Self {
-        let mut msg =
-            format!("not a valid Rerun server (GET /version returned HTTP {status} {status_text})");
-        if let Some(body) = body_snippet.filter(|s| !s.is_empty()) {
-            msg.push_str(": ");
-            msg.push_str(body);
-        }
-        if let Some(hint) = hint {
-            msg.push_str(". ");
-            msg.push_str(hint);
-        }
-        Self::new(origin, ApiErrorKind::InvalidServer, msg)
-    }
-
     /// Helper method to downcast the source error to a `ClientCredentialsError` if possible.
     #[inline]
     pub fn as_client_credentials_error(&self) -> Option<&ClientCredentialsError> {
@@ -551,7 +531,7 @@ impl ApiError {
 ///
 /// The leading `/` and the absence of any prose is what distinguishes the two. Call sites that
 /// have something to say beyond the endpoint keep saying it in the summary.
-fn endpoint_only(message: &str) -> Option<&str> {
+pub fn endpoint_only(message: &str) -> Option<&str> {
     let message = message.trim();
     (message.starts_with('/') && !message.contains(char::is_whitespace)).then_some(message)
 }
@@ -753,5 +733,18 @@ mod tests {
             ApiError::internal(&re_uri::Origin::test(), "something went wrong").to_string(),
             "something went wrong (Internal)\n- Server: rerun://example.com:443"
         );
+    }
+
+    /// 503 is throttling like 429, but the rest of the 5xx range is still a connection failure.
+    #[test]
+    fn test_http_status_503_is_throttling() {
+        let kind = |status| {
+            let status = http::StatusCode::from_u16(status).unwrap();
+            ApiError::http_status(&re_uri::Origin::test(), None, status, "").kind
+        };
+        assert_eq!(kind(429), ApiErrorKind::ResourcesExhausted);
+        assert_eq!(kind(503), ApiErrorKind::ResourcesExhausted);
+        assert_eq!(kind(500), ApiErrorKind::Connection);
+        assert_eq!(kind(599), ApiErrorKind::Connection);
     }
 }

@@ -35,3 +35,8 @@ pub(crate) mod window;
 
 pub use bridge::{V2PartitionCtx, execute_partition};
 pub use config::{DataframePipeline, FetchConfig, RowEmitterKind};
+#[cfg(test)]
+pub use test_support::{
+    FetchBehavior, MockFetchClient, chunk_info_batch, scalar_chunk, segment_id_only_schema,
+    test_pending_analytics,
+};

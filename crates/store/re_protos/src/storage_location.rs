@@ -51,12 +51,20 @@ macro_rules! storage_string {
 }
 
 storage_string!(
-    /// A non-empty bucket name, without a URI scheme or object path.
+    /// A cloud bucket name or an absolute local directory path on the server.
     ///
-    /// Provider-specific naming rules are not enforced.
+    /// Provider-specific bucket naming rules are not enforced.
     StorageBucketName,
-    |value: &str| !value.is_empty() && !value.contains(['/', ':']),
-    "storage bucket name must be non-empty and contain neither '/' nor ':'"
+    |value: &str| {
+        let is_bucket = !value.is_empty() && !value.contains(['/', ':']);
+        let is_rooted = value.starts_with('/') || value.starts_with(r"\\");
+        let has_drive_root = matches!(
+            value.as_bytes(),
+            [drive, b':', b'/' | b'\\', ..] if drive.is_ascii_alphabetic()
+        );
+        is_bucket || is_rooted || has_drive_root
+    },
+    "expected a bucket name or an absolute local directory path"
 );
 
 storage_string!(
@@ -81,7 +89,7 @@ mod tests {
 
     #[test]
     fn rejects_invalid_storage_fields_during_deserialization() {
-        for bucket in ["", "s3://bucket", "bucket/object"] {
+        for bucket in ["", "s3://bucket", "bucket/object", "C:relative"] {
             assert!(
                 serde_json::from_value::<StorageBucketName>(serde_json::json!(bucket)).is_err(),
                 "{bucket:?}"
@@ -94,6 +102,21 @@ mod tests {
             );
         }
         assert!(serde_json::from_value::<StorageRegion>(serde_json::json!("")).is_err());
+    }
+
+    #[test]
+    fn preserves_server_paths() {
+        for path in [
+            "/srv/my recordings",
+            r"C:\My recordings\archive",
+            "D:/recordings",
+            r"\\?\C:\recordings",
+        ] {
+            let value = serde_json::json!(path);
+            let bucket: StorageBucketName = serde_json::from_value(value.clone()).unwrap();
+            assert_eq!(bucket.as_str(), path);
+            assert_eq!(serde_json::to_value(bucket).unwrap(), value);
+        }
     }
 
     #[test]

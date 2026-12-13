@@ -37,7 +37,10 @@ impl TextureInteractionId<'_> {
 
 /// Draws a border on the original image around the area zoomed in by [`zoomed_texture_region_ui`].
 ///
-/// `image_rect` is where the whole texture is painted on screen, and `ui_clip_rect` clips the border.
+/// `image_rect` is where the whole texture is painted on screen.
+/// `ui_clip_rect` clips the border.
+/// The `min` of `image_rect` is where the texel origin is painted, so `image_rect` has a negative
+/// size along axes on which the texture is painted mirrored.
 pub fn paint_zoomed_texture_region_outline(
     egui_ctx: &egui::Context,
     ui_clip_rect: egui::Rect,
@@ -62,7 +65,7 @@ pub fn paint_zoomed_texture_region_outline(
     let top = remap(top, 0.0..=height, image_rect.y_range());
     let bottom = remap(bottom, 0.0..=height, image_rect.y_range());
 
-    let sample_rect = Rect::from_min_max(pos2(left, top), pos2(right, bottom));
+    let sample_rect = Rect::from_two_pos(pos2(left, top), pos2(right, bottom));
     // TODO(emilk): use `parent_ui.painter()` and put it in a high Z layer, when https://github.com/emilk/egui/issues/1516 is done
     let painter = egui_ctx.debug_painter().with_clip_rect(ui_clip_rect);
     painter.rect_stroke(
@@ -83,12 +86,15 @@ pub fn paint_zoomed_texture_region_outline(
 ///
 /// If `center_texel` lies inside the texture, `value_ui` is shown next to the magnified view,
 /// followed by a large swatch of the center texel's color.
+///
+/// The magnified view shows the texture flipped along the axes set in `mirror`.
 pub fn zoomed_texture_region_ui(
     render_ctx: &re_renderer::RenderContext,
     ui: &mut egui::Ui,
     colormapped_texture: ColormappedTexture,
     interaction_id: &TextureInteractionId<'_>,
     center_texel: [i64; 2],
+    mirror: re_mirror::Mirror,
     value_ui: &dyn Fn(&mut egui::Ui),
 ) {
     let [width, height] = colormapped_texture.width_height();
@@ -108,9 +114,11 @@ pub fn zoomed_texture_region_ui(
 
     // Paint the zoomed in region:
     {
+        // The texel origin is at `min`, so the rect has a negative size along mirrored axes.
+        let sign = mirror.sign();
         let image_rect_on_screen = egui::Rect::from_min_size(
-            zoom_rect.center() - POINTS_PER_TEXEL * center_of_center_texel,
-            POINTS_PER_TEXEL * egui::vec2(width as f32, height as f32),
+            zoom_rect.center() - sign * POINTS_PER_TEXEL * center_of_center_texel,
+            sign * POINTS_PER_TEXEL * egui::vec2(width as f32, height as f32),
         );
 
         if let Err(err) = gpu_bridge::render_image(

@@ -29,7 +29,7 @@ namespace rerun::archetypes {
     /// ## Example
     ///
     /// ### Encoded image
-    /// ![image](https://static.rerun.io/encoded_image/6e92868b6533be5fb2dfd9e26938eb7a256bfb01/full.png)
+    /// ![image](https://static.rerun.io/encoded_image/c5343f1f28ec38ee335dee376a4cb426362e5375/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

@@ -5,7 +5,7 @@
 
 #include "../../arrow_serialization.hpp"
 #include "../../encodings/utf8.hpp"
-#include "component_source_kind.hpp"
+#include "component_mapping_source.hpp"
 
 #include <arrow/builder.h>
 #include <arrow/type_fwd.h>
@@ -18,12 +18,15 @@ namespace rerun {
         static const auto datatype = arrow::struct_({
             arrow::field("target", Loggable<rerun::encodings::Utf8>::arrow_data_type(), false),
             arrow::field(
-                "source_kind",
-                Loggable<rerun::blueprint::encodings::ComponentSourceKind>::arrow_data_type(),
+                "sources",
+                arrow::list(arrow::field(
+                    "item",
+                    Loggable<rerun::blueprint::encodings::ComponentMappingSource>::arrow_data_type(
+                    ),
+                    false
+                )),
                 false
             ),
-            arrow::field("source_component", arrow::utf8(), true),
-            arrow::field("selector", arrow::utf8(), true),
         });
         return datatype;
     }
@@ -54,36 +57,21 @@ namespace rerun {
             }
         }
         {
-            auto field_builder = static_cast<arrow::UInt8Builder*>(builder->field_builder(1));
+            auto field_builder = static_cast<arrow::ListBuilder*>(builder->field_builder(1));
+            auto value_builder = static_cast<arrow::StructBuilder*>(field_builder->value_builder());
             ARROW_RETURN_NOT_OK(field_builder->Reserve(static_cast<int64_t>(num_elements)));
-            for (size_t elem_idx = 0; elem_idx < num_elements; elem_idx += 1) {
-                RR_RETURN_NOT_OK(
-                    Loggable<rerun::blueprint::encodings::ComponentSourceKind>::
-                        fill_arrow_array_builder(field_builder, &elements[elem_idx].source_kind, 1)
-                );
-            }
-        }
-        {
-            auto field_builder = static_cast<arrow::StringBuilder*>(builder->field_builder(2));
-            ARROW_RETURN_NOT_OK(field_builder->Reserve(static_cast<int64_t>(num_elements)));
+            ARROW_RETURN_NOT_OK(value_builder->Reserve(static_cast<int64_t>(num_elements) * 2));
+
             for (size_t elem_idx = 0; elem_idx < num_elements; elem_idx += 1) {
                 const auto& element = elements[elem_idx];
-                if (element.source_component.has_value()) {
-                    ARROW_RETURN_NOT_OK(field_builder->Append(element.source_component.value()));
-                } else {
-                    ARROW_RETURN_NOT_OK(field_builder->AppendNull());
-                }
-            }
-        }
-        {
-            auto field_builder = static_cast<arrow::StringBuilder*>(builder->field_builder(3));
-            ARROW_RETURN_NOT_OK(field_builder->Reserve(static_cast<int64_t>(num_elements)));
-            for (size_t elem_idx = 0; elem_idx < num_elements; elem_idx += 1) {
-                const auto& element = elements[elem_idx];
-                if (element.selector.has_value()) {
-                    ARROW_RETURN_NOT_OK(field_builder->Append(element.selector.value()));
-                } else {
-                    ARROW_RETURN_NOT_OK(field_builder->AppendNull());
+                ARROW_RETURN_NOT_OK(field_builder->Append());
+                if (element.sources.data()) {
+                    RR_RETURN_NOT_OK(Loggable<rerun::blueprint::encodings::ComponentMappingSource>::
+                                         fill_arrow_array_builder(
+                                             value_builder,
+                                             element.sources.data(),
+                                             element.sources.size()
+                                         ));
                 }
             }
         }

@@ -6,7 +6,6 @@
 #[rerun(scope = "blueprint")]
 #[rust(derive(Default, PartialEq, Eq))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct FilterIsNotNull {
     pub filter_is_not_null: rerun::blueprint::encodings::FilterIsNotNull,
 }

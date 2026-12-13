@@ -8,7 +8,6 @@
 #[rerun(scope = "blueprint")]
 #[rust(derive(Default, PartialEq, Eq))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct VisibleTimeRange {
     pub value: rerun::encodings::VisibleTimeRange,
 }

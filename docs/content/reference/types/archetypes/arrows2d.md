@@ -29,7 +29,7 @@ title: "Arrows2D"
 
 ## API reference links
  * 🌊 [C++ API docs for `Arrows2D`](https://ref.rerun.io/docs/cpp/stable/structrerun_1_1archetypes_1_1Arrows2D.html)
- * 🐍 [Python API docs for `Arrows2D`](https://ref.rerun.io/docs/python/stable/common/archetypes#rerun.archetypes.Arrows2D)
+ * 🐍 [Python API docs for `Arrows2D`](https://ref.rerun.io/docs/python/stable/archetypes#rerun.archetypes.Arrows2D)
  * 🦀 [Rust API docs for `Arrows2D`](https://docs.rs/rerun/latest/rerun/archetypes/struct.Arrows2D.html)
 
 ## Example
@@ -39,10 +39,9 @@ title: "Arrows2D"
 snippet: archetypes/arrows2d_simple
 
 <picture data-inline-viewer="snippets/archetypes/arrows2d_simple">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/arrow2d_simple/59f044ccc03f7bc66ee802288f75706618b29a6e/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/arrow2d_simple/59f044ccc03f7bc66ee802288f75706618b29a6e/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/arrow2d_simple/59f044ccc03f7bc66ee802288f75706618b29a6e/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/arrow2d_simple/59f044ccc03f7bc66ee802288f75706618b29a6e/1200w.png">
-  <img src="https://static.rerun.io/arrow2d_simple/59f044ccc03f7bc66ee802288f75706618b29a6e/full.png" alt="2D view with three thick arrows: a green one pointing up, a red one pointing right, and a purple one pointing down-left">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/arrow2d_simple/00a7b03e5e8b5ed6c32903c29b5bccde6cc78dc5/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/arrow2d_simple/00a7b03e5e8b5ed6c32903c29b5bccde6cc78dc5/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/arrow2d_simple/00a7b03e5e8b5ed6c32903c29b5bccde6cc78dc5/1024w.png">
+  <img src="https://static.rerun.io/arrow2d_simple/00a7b03e5e8b5ed6c32903c29b5bccde6cc78dc5/full.png" alt="2D view with three thick arrows: a green one pointing up, a red one pointing right, and a purple one pointing down-left">
 </picture>
 

@@ -21,7 +21,7 @@ const MAX_OBSERVATION_BYTES: usize = 10_000;
 
 /// Largest trajectory JSON sent with the analytics event.
 ///
-/// `PostHog` drops events larger than about 1 MB. This leaves room for the other event properties.
+/// `PostHog` drops events larger than about 1 MiB. This leaves room for the other event properties.
 const MAX_TRAJECTORY_BYTES: usize = 900_000;
 
 /// Where this feedback comes from, as the `source` of the analytics event.
@@ -426,7 +426,7 @@ mod tests {
     #[test]
     fn trajectory_snapshot() {
         let mut transcript = Transcript::default();
-        transcript.push_user("What redap servers do we have?".into());
+        transcript.push_user("What Rerun DB servers do we have?".into());
         transcript.apply(SessionUpdate::AgentThoughtChunk(ContentChunk::new(text(
             "The saved state lists them.",
         ))));

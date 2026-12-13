@@ -9,9 +9,7 @@ use re_log_types::TimeInt;
 use re_sdk_types::components::{AggregationPolicy, InterpolationMode, StrokeWidth};
 use re_sdk_types::reflection::Enum as _;
 use re_sdk_types::{ComponentDescriptor, ComponentIdentifier, archetypes};
-use re_view::{
-    ChunksWithComponent, collect_recursive_clears, range_with_blueprint_resolved_data_polymorphic,
-};
+use re_view::{ChunksWithComponent, collect_recursive_clears, range_with_blueprint_resolved_data};
 use re_viewer_context::external::re_entity_db::InstancePath;
 use re_viewer_context::{ViewContext, ViewQuery, ViewerReportSeverity, typed_fallback_for};
 
@@ -132,18 +130,12 @@ pub(crate) fn load_line_series_with_styling(
         // cut-off the data early at the edge of the view.
         .include_extended_bounds(true);
 
-    let cast_rules = util::float64_cast_rules(std::iter::chain(
-        [source.value_descriptor.component],
-        source.variance_descriptor.iter().map(|d| d.component),
-    ));
-    let mut results = range_with_blueprint_resolved_data_polymorphic(
+    let mut results = range_with_blueprint_resolved_data(
         ctx,
-        None,
         &query,
         data_result,
         source.queried_components.iter().copied(),
         instruction,
-        &cast_rules,
     );
 
     // The plot view visualizes scalar data within a specific time range, without any kind
@@ -166,7 +158,6 @@ pub(crate) fn load_line_series_with_styling(
 
     results.merge_bootstrapped_data(re_view::latest_at_with_blueprint_resolved_data(
         ctx,
-        None,
         &re_chunk_store::LatestAtQuery::new(query.timeline, query.range.min()),
         data_result,
         bootstrap_components,
@@ -174,7 +165,10 @@ pub(crate) fn load_line_series_with_styling(
     ));
 
     // Wrap results for convenient error-reporting iteration
-    let results = re_view::BlueprintResolvedResults::Range(query.clone(), results);
+    let results = re_view::BlueprintResolvedResults::Range {
+        query: query.clone(),
+        results,
+    };
     let results = re_view::VisualizerInstructionQueryResults::new(instruction, &results, output);
 
     // If we have no scalars, we can't do anything.

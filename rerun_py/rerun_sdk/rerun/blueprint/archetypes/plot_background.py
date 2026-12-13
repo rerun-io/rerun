@@ -22,11 +22,7 @@ __all__ = ["PlotBackground"]
 
 @define(str=False, repr=False, init=False)
 class PlotBackground(Archetype):
-    """
-    **Archetype**: Configuration of a background in a plot view.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Archetype**: Configuration of a background in a plot view."""
 
     NAME: ClassVar[str] = "rerun.blueprint.archetypes.PlotBackground"
 

@@ -29,8 +29,12 @@ sample_5_path = (
     Path(__file__).parents[4] / "tests" / "assets" / "rrd" / "sample_5"
 )
 
-server = rr.server.Server(datasets={"robot_dataset": sample_5_path})
+server = rr.server.Server(
+    temporary=True, datasets={"robot_dataset": sample_5_path}
+)
 client = server.client()
+# On Rerun DB, connect to your deployment instead:
+# client = rr.catalog.CatalogClient("rerun://api.<stack>.cloud.rerun.io")
 dataset = client.get_dataset(name="robot_dataset")
 # endregion: setup
 
@@ -107,6 +111,16 @@ lerobot_dataset = LeRobotDataset.create(
 )
 # endregion: create_dataset
 
+# region: multi_episode_export
+# Create a new LeRobot dataset for multiple episodes
+lerobot_dataset = LeRobotDataset.create(
+    repo_id="rerun/droid_lerobot_full",
+    fps=config.fps,
+    features=features,
+    root=TMP_DIR / "lerobot_dataset_full",
+    use_videos=config.use_videos,
+)
+
 # region: export_episode
 # Convert the recording to a LeRobot episode
 # This aligns all time series to the target frame rate, extracts video frames,
@@ -124,16 +138,6 @@ convert_dataframe_to_episode(
 # Finalize the dataset (write metadata, close files, etc.)
 lerobot_dataset.finalize()
 # endregion: export_episode
-
-# region: multi_episode_export
-# Create a new LeRobot dataset for multiple episodes
-lerobot_dataset = LeRobotDataset.create(
-    repo_id="rerun/droid_lerobot_full",
-    fps=config.fps,
-    features=features,
-    root=TMP_DIR / "lerobot_dataset_full",
-    use_videos=config.use_videos,
-)
 
 # To export multiple recordings, repeat the filtering and conversion steps
 for segment_id in dataset.segment_ids():

@@ -1,5 +1,5 @@
-<svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-<path d="M11 0C12.6569 0 14 1.34315 14 3V11C14 12.6569 12.6569 14 11 14H3C1.34315 14 0 12.6569 0 11V3C1.28851e-07 1.34315 1.34315 0 3 0H11ZM3 0.75C1.75736 0.75 0.75 1.75736 0.75 3V11C0.75 12.2426 1.75736 13.25 3 13.25H11C12.2426 13.25 13.25 12.2426 13.25 11V3C13.25 1.75736 12.2426 0.75 11 0.75H3Z" fill="white"/>
-<path d="M3 6L4.5 4.5L3 3" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
-<path d="M5.5 6.5H9.5" stroke-width="0.75" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
+<svg width="15" height="15" viewBox="0 0 15 15" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M5.3 14.5H9.7C11.3802 14.5 12.2202 14.5 12.862 14.173C13.4265 13.8854 13.8854 13.4265 14.173 12.862C14.5 12.2202 14.5 11.3802 14.5 9.7V5.3C14.5 3.61984 14.5 2.77976 14.173 2.13803C13.8854 1.57354 13.4265 1.1146 12.862 0.82698C12.2202 0.5 11.3802 0.5 9.7 0.5H5.3C3.61984 0.5 2.77976 0.5 2.13803 0.82698C1.57354 1.1146 1.1146 1.57354 0.82698 2.13803C0.5 2.77976 0.5 3.61984 0.5 5.3V9.7C0.5 11.3802 0.5 12.2202 0.82698 12.862C1.1146 13.4265 1.57354 13.8854 2.13803 14.173C2.77976 14.5 3.61984 14.5 5.3 14.5Z" stroke="white"/>
+<path d="M3.5 3.5L5.5 5.5L3.5 7.5" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
+<path d="M7.5 7.5H11.5" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
 </svg>

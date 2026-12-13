@@ -21,12 +21,8 @@ async fn get_table_batches(
     service: &impl RerunCloudService,
     entry: &EntryDetails,
 ) -> Vec<RecordBatch> {
-    let scan_request = ScanTableRequest {
-        table_id: Some(entry.id.into()),
-    };
-
     let table_resp: Vec<_> = service
-        .scan_table(tonic::Request::new(scan_request))
+        .scan_table(tonic::Request::new(ScanTableRequest::default()).with_entry_id(entry.id))
         .await
         .expect("Failed to scan table")
         .into_inner()
@@ -310,7 +306,7 @@ pub async fn write_table_rejects_bad_batches(service: impl RerunCloudService) {
             Some("Cannot insert rows with a partial-schema source"),
         ),
         (
-            // The Hub and OSS servers word this one differently.
+            // Rerun DB and Rerun DB Local word this one differently.
             "missing merge key",
             TableInsertMode::Replace,
             missing_merge_key.into(),

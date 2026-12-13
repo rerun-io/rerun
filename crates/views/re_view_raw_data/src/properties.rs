@@ -166,10 +166,11 @@ pub fn components_section_ui(
     );
 
     let configured = data_rows(ctx.viewer_ctx, ctx.view_id);
-    let alt = ui.ctx().format_modifiers(egui::Modifiers::ALT);
-    let solo_hint = format!("{alt}+Click to show only this component, and again to show all");
+    let alt_click =
+        re_ui::ShortcutText::modifiers_and(ui.ctx().os(), egui::Modifiers::ALT, "click");
+    let solo_hint = format!("{alt_click} to show only this component, and again to show all");
     let last_visible_hint =
-        format!("At least one component must be shown.\n{alt}+Click to show all");
+        format!("At least one component must be shown.\n{alt_click} to show all");
 
     // An empty list reads back as unset, which shows everything, so the last tick box stays ticked.
     let num_visible = by_archetype
@@ -196,7 +197,7 @@ pub fn components_section_ui(
             let is_last_visible = visible && num_visible == 1;
 
             ui.list_item_flat_noninteractive(list_item::CustomContent::new(|ui, _| {
-                let solo = ui.input(|i| i.modifiers.alt);
+                let solo = ui.input(|i| i.modifiers.matches_logically(re_ui::SOLO_MODIFIER));
                 let response = ui
                     .add_enabled_ui(!is_last_visible || solo, |ui| {
                         ui.checkbox(&mut visible, descr.archetype_field_name())
@@ -207,7 +208,10 @@ pub fn components_section_ui(
                     if solo {
                         toggled = Some(Toggled::Only(descr.component));
                     } else if !is_last_visible {
-                        toggled = Some(Toggled::One(descr.component, visible));
+                        toggled = Some(Toggled::One {
+                            component: descr.component,
+                            visible,
+                        });
                     }
                 }
 
@@ -239,7 +243,10 @@ fn is_shown(configured: Option<&[ComponentIdentifier]>, component: ComponentIden
 #[derive(Clone, Copy)]
 enum Toggled {
     /// Show or hide this one component, leaving the rest as they were.
-    One(ComponentIdentifier, bool),
+    One {
+        component: ComponentIdentifier,
+        visible: bool,
+    },
 
     /// Solo this component, or show all if it is already the only visible component.
     Only(ComponentIdentifier),
@@ -267,8 +274,11 @@ fn toggled_rows(
     Some(
         available
             .filter(|&component| match toggled {
-                Toggled::One(toggled, visible) if component == toggled => visible,
-                Toggled::One(..) => was_shown(component),
+                Toggled::One {
+                    component: toggled,
+                    visible,
+                } if component == toggled => visible,
+                Toggled::One { .. } => was_shown(component),
                 Toggled::Only(solo) => component == solo,
             })
             .collect(),
@@ -312,7 +322,10 @@ mod tests {
         let rows = toggled_rows(
             Some(&components(&["c"])),
             available(),
-            Toggled::One("a".into(), true),
+            Toggled::One {
+                component: "a".into(),
+                visible: true,
+            },
         );
         assert_eq!(
             rows,

@@ -25,8 +25,6 @@ use ::re_types_core::{partition_batches, partition_batches_of_unit_length};
 use ::std::borrow::Cow;
 
 /// **Archetype**: The description of a single view.
-///
-/// ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
 #[derive(Clone, Debug, Default, ::re_byte_size::SizeBytes)]
 pub struct ViewBlueprint {
     /// The class of the view.
@@ -57,6 +55,13 @@ pub struct ViewBlueprint {
     ///
     /// Defaults to true if not specified.
     pub titlebar: Option<SerializedComponentBatch>,
+
+    /// Whether this view shows tooltips for the data under the pointer.
+    ///
+    /// Hovering still highlights the data in this view and in the rest of the viewer.
+    ///
+    /// Defaults to true if not specified.
+    pub tooltips: Option<SerializedComponentBatch>,
 }
 
 impl ViewBlueprint {
@@ -129,6 +134,20 @@ impl ViewBlueprint {
             });
         (*DESCRIPTOR).clone()
     }
+
+    /// Returns the [`ComponentDescriptor`] for [`Self::tooltips`].
+    ///
+    /// The corresponding component is [`crate::blueprint::components::Enabled`].
+    #[inline]
+    pub fn descriptor_tooltips() -> ComponentDescriptor {
+        static DESCRIPTOR: std::sync::LazyLock<ComponentDescriptor> =
+            std::sync::LazyLock::new(|| ComponentDescriptor {
+                archetype: Some("rerun.blueprint.archetypes.ViewBlueprint".into()),
+                component: "ViewBlueprint:tooltips".into(),
+                component_type: Some("rerun.blueprint.components.Enabled".into()),
+            });
+        (*DESCRIPTOR).clone()
+    }
 }
 
 static REQUIRED_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 1usize]> =
@@ -137,17 +156,18 @@ static REQUIRED_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 1usize]> =
 static RECOMMENDED_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 0usize]> =
     std::sync::LazyLock::new(|| []);
 
-static OPTIONAL_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 4usize]> =
+static OPTIONAL_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 5usize]> =
     std::sync::LazyLock::new(|| {
         [
             ViewBlueprint::descriptor_display_name(),
             ViewBlueprint::descriptor_space_origin(),
             ViewBlueprint::descriptor_visible(),
             ViewBlueprint::descriptor_titlebar(),
+            ViewBlueprint::descriptor_tooltips(),
         ]
     });
 
-static ALL_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 5usize]> =
+static ALL_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 6usize]> =
     std::sync::LazyLock::new(|| {
         [
             ViewBlueprint::descriptor_class_identifier(),
@@ -155,12 +175,13 @@ static ALL_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 5usize]> =
             ViewBlueprint::descriptor_space_origin(),
             ViewBlueprint::descriptor_visible(),
             ViewBlueprint::descriptor_titlebar(),
+            ViewBlueprint::descriptor_tooltips(),
         ]
     });
 
 impl ViewBlueprint {
-    /// The total number of components in the archetype: 1 required, 0 recommended, 4 optional
-    pub const NUM_COMPONENTS: usize = 5usize;
+    /// The total number of components in the archetype: 1 required, 0 recommended, 5 optional
+    pub const NUM_COMPONENTS: usize = 6usize;
 }
 
 impl ::re_types_core::Archetype for ViewBlueprint {
@@ -227,12 +248,16 @@ impl ::re_types_core::Archetype for ViewBlueprint {
         let titlebar = arrays_by_descr
             .get(&Self::descriptor_titlebar())
             .map(|array| SerializedComponentBatch::new(array.clone(), Self::descriptor_titlebar()));
+        let tooltips = arrays_by_descr
+            .get(&Self::descriptor_tooltips())
+            .map(|array| SerializedComponentBatch::new(array.clone(), Self::descriptor_tooltips()));
         Ok(Self {
             class_identifier,
             display_name,
             space_origin,
             visible,
             titlebar,
+            tooltips,
         })
     }
 }
@@ -247,6 +272,7 @@ impl ::re_types_core::AsComponents for ViewBlueprint {
             self.space_origin.clone(),
             self.visible.clone(),
             self.titlebar.clone(),
+            self.tooltips.clone(),
         ]
         .into_iter()
         .flatten()
@@ -269,6 +295,7 @@ impl ViewBlueprint {
             space_origin: None,
             visible: None,
             titlebar: None,
+            tooltips: None,
         }
     }
 
@@ -302,6 +329,10 @@ impl ViewBlueprint {
             titlebar: Some(SerializedComponentBatch::new(
                 crate::blueprint::components::Enabled::arrow_empty(),
                 Self::descriptor_titlebar(),
+            )),
+            tooltips: Some(SerializedComponentBatch::new(
+                crate::blueprint::components::Enabled::arrow_empty(),
+                Self::descriptor_tooltips(),
             )),
         }
     }
@@ -362,6 +393,20 @@ impl ViewBlueprint {
         titlebar: impl Into<crate::blueprint::components::Enabled>,
     ) -> Self {
         self.titlebar = try_serialize_field(Self::descriptor_titlebar(), [titlebar]);
+        self
+    }
+
+    /// Whether this view shows tooltips for the data under the pointer.
+    ///
+    /// Hovering still highlights the data in this view and in the rest of the viewer.
+    ///
+    /// Defaults to true if not specified.
+    #[inline]
+    pub fn with_tooltips(
+        mut self,
+        tooltips: impl Into<crate::blueprint::components::Enabled>,
+    ) -> Self {
+        self.tooltips = try_serialize_field(Self::descriptor_tooltips(), [tooltips]);
         self
     }
 }

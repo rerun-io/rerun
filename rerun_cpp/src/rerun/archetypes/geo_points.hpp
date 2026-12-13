@@ -24,7 +24,7 @@ namespace rerun::archetypes {
     /// ## Example
     ///
     /// ### Log a geospatial point
-    /// ![image](https://static.rerun.io/geopoint_simple/b86ce83e5871837587bd33a0ad639358b96e9010/full.png)
+    /// ![image](https://static.rerun.io/geopoint_simple/6102e2df19075bc72778787e4a0943959030681d/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

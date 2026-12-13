@@ -170,14 +170,16 @@ class CheckTestTargetsTest(unittest.TestCase):
             "unrelated",
             {"src/lib.rs": "macro_rules! m { () => { #[inline] fn f() {} }; }\nm!();\n"},
         )
-        errors = self.workspace.errors()
-        self.assertEqual(len(errors), 1, errors)
-        self.assertIn("unrelated/Cargo.toml: lib target `unrelated` contains no tests", errors[0])
+        errors = sorted(self.workspace.errors())
+        self.assertEqual(len(errors), 2, errors)
+        self.assertIn("generator/Cargo.toml: lib target `generator` contains no tests", errors[0])
+        self.assertIn("unrelated/Cargo.toml: lib target `unrelated` contains no tests", errors[1])
 
     def test_generated_tests_with_test_false_fails(self) -> None:
         self.workspace.crate(
             "generator",
             {"src/lib.rs": "#[macro_export]\nmacro_rules! gen { () => { #[test] fn t() {} }; }\n"},
+            "[lib]\ntest = false\n",
         )
         self.workspace.crate("user", {"src/lib.rs": "generator::gen!();\n"}, "[lib]\ntest = false\n")
         errors = self.workspace.errors()

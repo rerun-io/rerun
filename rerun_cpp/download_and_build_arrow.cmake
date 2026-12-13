@@ -68,9 +68,10 @@ function(download_and_build_arrow)
     endif()
 
     if(CMAKE_VERSION VERSION_GREATER_EQUAL "4.0")
-        # TODO(apache/arrow#45985): Arrow can't support CMake 4.0 yet
-        # See arrow issue linked from our internal issue above for more details.
-        # See here for what this does https://cmake.org/cmake/help/latest/variable/CMAKE_POLICY_VERSION_MINIMUM.html
+        # Arrow 18's bundled dependencies require this policy override to build with CMake 4.
+        # Upstream policy handling was added in Arrow 20: https://github.com/apache/arrow/issues/45987.
+        # See https://github.com/apache/arrow/issues/45985 and
+        # https://cmake.org/cmake/help/latest/variable/CMAKE_POLICY_VERSION_MINIMUM.html.
         set(VERSION_PATCH -DCMAKE_POLICY_VERSION_MINIMUM=3.5)
     else()
         set(VERSION_PATCH "")
@@ -81,7 +82,9 @@ function(download_and_build_arrow)
         set(VERSION_PATCH "-DCMAKE_POLICY_VERSION_MINIMUM=${CMAKE_POLICY_VERSION_MINIMUM}")
     endif()
 
-    # TODO(apache/arrow#45985): Arrow can't support CMake 4.0 yet
+    # Forward the policy override to Arrow 18's bundled mimalloc build for CMake 4 compatibility.
+    # Arrow 21 updates bundled mimalloc: https://github.com/apache/arrow/issues/45978.
+    # See https://github.com/apache/arrow/issues/45985.
     set(MIMALLOC_PATCH ${CMAKE_CURRENT_LIST_DIR}/patches/mimalloc_cmake4.patch)
 
     # Arrow 18 only recognizes Apple's older `cctools-<version>` libtool version string.
@@ -107,11 +110,12 @@ function(download_and_build_arrow)
         # Keep Git from discovering the enclosing repository and skipping paths relative to the extracted Arrow source.
         PATCH_COMMAND ${CMAKE_COMMAND} -E env GIT_CEILING_DIRECTORIES=${ARROW_DOWNLOAD_PATH}/src git apply ${MIMALLOC_PATCH} ${MACOS_LIBTOOL_PATCH}
 
-        # LOG_X ON means that the output of the command will
-        # be logged to a file _instead_ of printed to the console.
+        # Log the output of each step to files instead of the console.
+        # If a step fails, print the end of its stdout and stderr logs.
         LOG_CONFIGURE ON
         LOG_BUILD ON
         LOG_INSTALL ON
+        LOG_OUTPUT_ON_FAILURE ON
         CMAKE_ARGS
         --preset ${ARROW_CMAKE_PRESET}
         -DARROW_BOOST_USE_SHARED=OFF

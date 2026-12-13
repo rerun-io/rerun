@@ -6,7 +6,6 @@
 #[rerun(scope = "blueprint")]
 #[rust(derive(PartialEq, Eq, Default, Hash))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct TimelineColumn {
     /// The timeline column.
     pub timeline_column: rerun::blueprint::encodings::TimelineColumn,

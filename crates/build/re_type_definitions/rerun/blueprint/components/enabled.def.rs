@@ -7,7 +7,6 @@
 #[rerun(scope = "blueprint")]
 #[rust(derive(Copy, Default, PartialEq, Eq, PartialOrd, Ord))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct Enabled {
     pub visible: rerun::encodings::Bool,
 }

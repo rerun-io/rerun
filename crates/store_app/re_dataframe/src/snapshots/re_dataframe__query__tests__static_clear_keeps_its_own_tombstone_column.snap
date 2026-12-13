@@ -1,0 +1,20 @@
+---
+source: crates/store_app/re_dataframe/src/query.rs
+expression: DisplayRB(dataframe)
+---
+┌──────────────────────┬────────────────────────────────────────────────┬──────────────────────────────────┬────────────────────────────────────────────────┐
+│ frame_nr             ┆ /entity:example.MyPoints:points                ┆ /entity:Clear:is_recursive       ┆ /other:example.MyPoints:points                 │
+│ ---                  ┆ ---                                            ┆ ---                              ┆ ---                                            │
+│ type: Int64          ┆ type: List(Struct("x": non-null Float32, "y":  ┆ type: List(Boolean)              ┆ type: List(Struct("x": non-null Float32, "y":  │
+│ index_name: frame_nr ┆ non-null Float32))                             ┆ archetype: Clear                 ┆ non-null Float32))                             │
+│ kind: index          ┆ archetype: example.MyPoints                    ┆ component: Clear:is_recursive    ┆ archetype: example.MyPoints                    │
+│                      ┆ component: example.MyPoints:points             ┆ component_type: ClearIsRecursive ┆ component: example.MyPoints:points             │
+│                      ┆ component_type: example.MyPoint                ┆ entity_path: /entity             ┆ component_type: example.MyPoint                │
+│                      ┆ entity_path: /entity                           ┆ is_static: true                  ┆ entity_path: /other                            │
+│                      ┆ kind: data                                     ┆ is_tombstone: true               ┆ kind: data                                     │
+│                      ┆                                                ┆ kind: data                       ┆                                                │
+╞══════════════════════╪════════════════════════════════════════════════╪══════════════════════════════════╪════════════════════════════════════════════════╡
+│ 2                    ┆ null                                           ┆ [false]                          ┆ [{x: 1.0, y: 1.0}]                             │
+├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+│ 3                    ┆ null                                           ┆ [false]                          ┆ [{x: 1.0, y: 1.0}]                             │
+└──────────────────────┴────────────────────────────────────────────────┴──────────────────────────────────┴────────────────────────────────────────────────┘

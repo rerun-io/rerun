@@ -5,7 +5,6 @@
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
 #[rust(derive(PartialEq, Eq))]
-#[rerun(state = "unstable")]
 pub struct FilterByRange {
     /// Beginning of the time range.
     pub start: rerun::encodings::TimeInt,

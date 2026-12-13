@@ -18,9 +18,6 @@
 
 namespace rerun::blueprint::archetypes {
     /// **Archetype**: Configuration for plot interaction behavior.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct PlotInteraction {
         /// How the tooltip behaves when hovering over the plot.
         std::optional<ComponentBatch> tooltip_mode;

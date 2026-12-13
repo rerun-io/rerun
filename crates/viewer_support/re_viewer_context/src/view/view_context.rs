@@ -47,6 +47,12 @@ impl BlueprintContext for ViewContext<'_> {
 }
 
 impl<'a> ViewContext<'a> {
+    /// The columns of the table whose records the view shows, if it shows one.
+    #[inline]
+    pub fn table_columns(&self) -> Option<&dyn crate::TableColumns> {
+        self.viewer_ctx.lookup_table_columns(self.view_id)
+    }
+
     #[inline]
     pub fn query_context(
         &'a self,
@@ -138,6 +144,47 @@ impl<'a> ViewContext<'a> {
     #[inline]
     pub fn selection_state(&self) -> &crate::ApplicationSelectionState {
         self.viewer_ctx.selection_state()
+    }
+
+    /// Runs `add_tooltip` if the view shows tooltips for the data under the pointer.
+    ///
+    /// The view shows them if the `tooltips` of its blueprint, or its fallback, is true.
+    /// Each call queries the blueprint, so only call it when something is hovered.
+    /// For a tooltip attached to a single [`egui::Response`], use [`Self::show_view_tooltip_for`].
+    pub fn show_view_tooltip<R>(&self, add_tooltip: impl FnOnce() -> R) -> Option<R> {
+        use re_sdk_types::Archetype as _;
+        use re_sdk_types::blueprint::{archetypes::ViewBlueprint, components::Enabled};
+
+        let component = ViewBlueprint::descriptor_tooltips().component;
+        let view_path = self.view_id.as_entity_path();
+        let tooltips = self
+            .blueprint_db()
+            .latest_at(self.blueprint_query(), &view_path, [component])
+            .component_mono::<Enabled>(component)
+            .unwrap_or_else(|| {
+                let query_context = QueryContext {
+                    view_ctx: self,
+                    target_entity_path: &view_path,
+                    instruction_id: None,
+                    archetype_name: Some(ViewBlueprint::name()),
+                    query: self.blueprint_query().clone(),
+                    annotation_context: None,
+                };
+                crate::typed_fallback_for(&query_context, component)
+            });
+
+        bool::from(tooltips).then(add_tooltip)
+    }
+
+    /// Runs `add_tooltip` if `response` is hovered or its tooltip is open,
+    /// and the view shows tooltips.
+    ///
+    /// Use this for tooltips like [`egui::Response::on_hover_ui`] on one widget.
+    /// The tooltip may be interactive, so it stays open while the pointer is over it.
+    pub fn show_view_tooltip_for(&self, response: &egui::Response, add_tooltip: impl FnOnce()) {
+        if response.hovered() || response.is_tooltip_open() {
+            self.show_view_tooltip(add_tooltip);
+        }
     }
 
     /// The current time query, based on the current time control.

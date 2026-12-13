@@ -33,7 +33,7 @@ namespace rerun::archetypes {
     /// ## Example
     ///
     /// ### Batch of 3D boxes
-    /// ![image](https://static.rerun.io/box3d_batch/5aac5b5d29c9f2ecd572c93f6970fcec17f4984b/full.png)
+    /// ![image](https://static.rerun.io/box3d_batch/0e01c41689aa4561d3201f8e0540107af20175ce/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

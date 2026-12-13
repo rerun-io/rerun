@@ -6,7 +6,6 @@
 #[rerun(scope = "blueprint")]
 #[rust(derive(Default, PartialEq, Eq, Hash))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct ComponentIdentifier {
     pub value: rerun::encodings::Utf8,
 }

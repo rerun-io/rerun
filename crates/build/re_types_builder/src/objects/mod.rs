@@ -39,6 +39,20 @@ impl Objects {
                     "`#[docs(archetype_agnostic)]` is only valid on views",
                 );
             }
+            if obj.is_attr_set(RerunAttr::Experimental) && obj.kind != ObjectKind::View {
+                reporter.error(
+                    &obj.virtpath,
+                    &obj.fqname,
+                    "`#[rerun(experimental)]` is only valid on views",
+                );
+            }
+            if obj.is_attr_set(DocsAttr::NoData) && obj.kind != ObjectKind::View {
+                reporter.error(
+                    &obj.virtpath,
+                    &obj.fqname,
+                    "`#[docs(no_data)]` is only valid on views",
+                );
+            }
 
             for field in &obj.fields {
                 let virtpath = &field.virtpath;
@@ -234,8 +248,31 @@ pub enum State {
     Deprecated { since: String, notice: String },
 }
 
+/// Why the [`RerunAttr::State`] attribute of an object is invalid.
+#[derive(Debug, thiserror::Error)]
+pub enum StateAttrError {
+    /// The [`RerunAttr::State`] attribute is missing.
+    #[error("Missing attribute `{}`", RerunAttr::State)]
+    Missing,
+
+    /// The [`RerunAttr::State`] attribute has an unknown value.
+    #[error("Unknown value for `{attr}`: {value}", attr = RerunAttr::State)]
+    UnknownValue {
+        /// The unrecognized value.
+        value: String,
+    },
+
+    /// A deprecated object lacks a deprecation version or notice.
+    #[error(
+        "Deprecated object must have `{}` and `{}` set",
+        RerunAttr::DeprecatedSince,
+        RerunAttr::DeprecatedNotice
+    )]
+    MissingDeprecationInfo,
+}
+
 impl State {
-    pub fn from_attrs(attrs: &Attributes) -> Result<Self, String> {
+    pub fn from_attrs(attrs: &Attributes) -> Result<Self, StateAttrError> {
         if let Some(state) = attrs.get_string(RerunAttr::State) {
             match state.as_str() {
                 "unstable" => Ok(Self::Unstable),
@@ -250,20 +287,15 @@ impl State {
                             notice: notice.clone(),
                         })
                     } else {
-                        Err(format!(
-                            "Deprecated object must have `{}` and `{}` set",
-                            RerunAttr::DeprecatedSince,
-                            RerunAttr::DeprecatedNotice
-                        ))
+                        Err(StateAttrError::MissingDeprecationInfo)
                     }
                 }
-                unknown => Err(format!(
-                    "Unknown value for `{}`: {unknown}",
-                    RerunAttr::State
-                )),
+                unknown => Err(StateAttrError::UnknownValue {
+                    value: unknown.to_owned(),
+                }),
             }
         } else {
-            Err(format!("Missing attribute `{}`", RerunAttr::State))
+            Err(StateAttrError::Missing)
         }
     }
 
@@ -505,6 +537,20 @@ impl Object {
     /// Returns true if this object is part of testing and not to be used in the production SDK.
     pub fn is_testing(&self) -> bool {
         is_testing_fqname(&self.fqname)
+    }
+
+    /// Does this object get a page at <https://rerun.io/docs/reference/types>?
+    ///
+    /// False for testing types, blueprint types other than views, and experimental views.
+    pub fn has_website_page(&self) -> bool {
+        if self.is_testing() {
+            return false;
+        }
+        if self.kind == ObjectKind::View {
+            !self.is_attr_set(RerunAttr::Experimental)
+        } else {
+            self.scope().as_deref() != Some("blueprint")
+        }
     }
 
     /// e.g. `blueprint`
@@ -760,7 +806,7 @@ impl std::fmt::Display for FieldKind {
 /// The type of an [`ObjectField`], as the definition wrote it.
 ///
 /// This is the definition half of the type system, so the variants are the things a definition may
-/// spell: `f32`, `String`, `Vec<f32>`, `[f32; 3]`, `rerun::datatypes::Vec3D`. They are named after
+/// spell: `f32`, `String`, `Vec<f32>`, `[f32; 3]`, `rerun::encodings::Vec3D`. They are named after
 /// their arrow counterparts because that is what they become —
 /// [`TypeRegistry`](crate::TypeRegistry) derives a [`DataType`](crate::data_type::DataType) from
 /// each one — but they are not the same thing: a `Type` says what the author asked for, a
@@ -790,7 +836,7 @@ pub enum Type {
     /// the frontend rejects both.
     List { elem_type: Box<Self> },
 
-    /// Another definition, referred to by fully-qualified name, e.g. `rerun::datatypes::Vec3D`.
+    /// Another definition, referred to by fully-qualified name, e.g. `rerun::encodings::Vec3D`.
     Object { fqname: String },
 }
 

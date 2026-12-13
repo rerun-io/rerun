@@ -6,7 +6,6 @@
 #[rerun(scope = "blueprint")]
 #[rust(derive(Copy, PartialEq, bytemuck::Pod, bytemuck::Zeroable))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct NearClipPlane {
     /// Distance to the near clip plane in 3D scene units.
     pub near_clip_plane: rerun::encodings::Float32,

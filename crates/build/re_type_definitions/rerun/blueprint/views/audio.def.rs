@@ -9,7 +9,6 @@
 #[rerun::rerun_type]
 #[docs(keywords = "audio, sound, waveform, playback")]
 #[rerun(view_identifier = "Audio")]
-#[rerun(state = "unstable")]
 pub struct AudioView {
     /// Playback settings, such as volume and muting.
     pub playback: rerun::blueprint::archetypes::AudioPlayback,

@@ -4,7 +4,6 @@
 /// Formatting options for a raw data view.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct RawDataViewFormat {
     /// Show the bar carrying the time cursor and the step-to-next-event buttons.
     ///

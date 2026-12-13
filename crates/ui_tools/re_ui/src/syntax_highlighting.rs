@@ -247,11 +247,10 @@ impl SyntaxHighlightedBuilder {
 
         for part in &self.parts {
             let format = part.style.to_format(style);
-            job.sections.push(egui::text::LayoutSection {
-                byte_range: part.byte_range.clone(),
+            job.sections.push(egui::text::LayoutSection::new(
+                part.byte_range.clone(),
                 format,
-                leading_space: 0.0,
-            });
+            ));
         }
 
         job

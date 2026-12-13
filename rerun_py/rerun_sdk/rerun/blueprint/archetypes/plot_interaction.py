@@ -21,11 +21,7 @@ __all__ = ["PlotInteraction"]
 
 @define(str=False, repr=False, init=False)
 class PlotInteraction(Archetype):
-    """
-    **Archetype**: Configuration for plot interaction behavior.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Archetype**: Configuration for plot interaction behavior."""
 
     NAME: ClassVar[str] = "rerun.blueprint.archetypes.PlotInteraction"
 

@@ -17,7 +17,7 @@ If the crate then needs something from a folder above it, either it belongs high
 4. [`viewer_support`](viewer_support) — UI and rendering machinery that any view or panel may use: widgets that know about Rerun data, and viewer state. Knows about egui, but not about a specific view.
 5. Two siblings:
    * [`store_app`](store_app), [`data_flow`](data_flow), and [`store`](store), stacked in that order:
-     * [`store_app`](store_app) — the queryable state a viewer or a server works with: entity databases, query engines, and the local catalog server.
+     * [`store_app`](store_app) — the queryable state a viewer or a server works with: entity databases, query engines, and Rerun DB Local.
      * [`data_flow`](data_flow) — moving data in and out of Rerun: gRPC clients and servers, and readers for the file formats we import.
      * [`store`](store) — the data model and the store that holds it: chunks, components, encodings, and the protobuf types they travel as.
    * [`ui_tools`](ui_tools) — generic widgets, UI helpers, and the renderer, knowing nothing about Rerun's data.
@@ -34,3 +34,19 @@ Adding a whole new layer means editing [`../scripts/crate_layers.py`](../scripts
 [`../scripts/check_crate_dependencies.py`](../scripts/check_crate_dependencies.py) fails in CI on a dependency that points up, and [`../ARCHITECTURE.md`](../ARCHITECTURE.md) draws the layering, one band per folder.
 
 To fix a dependency that points the wrong way, move a crate — do not reorder the layers.
+
+## Feature checks in CI
+
+CI checks the workspace with `--all-features` and with `--workspace --exclude rerun_py --no-default-features`.
+Workspace feature unification can still mask missing dependency features or keep a crate's features enabled when another workspace member requests them.
+
+Crates that need isolated feature checks opt in via `[package.metadata.rerun.ci]` in their `Cargo.toml`:
+
+```toml
+[package.metadata.rerun.ci]
+check-no-default-features = true
+check-all-features = true
+```
+
+* Set `check-no-default-features = true` and `check-all-features = true` on top-level public API crates that users depend on directly (such as `rerun`, `re_sdk`, `re_viewer`, and `rerun-cli`).
+* Set `check-no-default-features = true` on published crates with feature gates that are not already compiled with features disabled by the workspace check or by another opted-in crate.

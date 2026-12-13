@@ -193,7 +193,7 @@ fn per_segment_segment_ids() -> Vec<re_types_core::SegmentId> {
 ///    actually narrowed).
 ///
 /// This is the regression-guard for the per-segment chunk filter on every
-/// backend: the OSS server's per-row filter and the Rerun Hub's
+/// backend: Rerun DB Local's per-row filter and Rerun DB's
 /// manifest-based virtual `ChunkStore` resolution both have to honor it.
 pub async fn query_dataset_per_segment_values_wire_level(service: impl RerunCloudService) {
     let service = Arc::new(service);
@@ -465,12 +465,10 @@ async fn query_dataset_emits_per_segment_pushdown_by_time_type<T: RerunCloudServ
                          sample times"
                     );
                     for (segment_id, values) in segments {
-                        if !values.is_empty() {
-                            emitted.insert(
-                                segment_id.clone(),
-                                values.iter().map(|value| value.as_i64()).collect(),
-                            );
-                        }
+                        emitted.insert(
+                            segment_id.clone(),
+                            values.iter().map(|value| value.as_i64()).collect(),
+                        );
                     }
                 }
                 RecordedRequest::QueryDataset(request) => {
@@ -663,9 +661,9 @@ pub async fn query_dataset_per_segment_values_validation_rejected(service: impl 
 /// entity_paths=[])` truth-table case from `cloud.proto`.
 ///
 /// Per the proto: `(false, [])` is a valid query that yields no results
-/// regardless of the rest of the filter. Both the Rerun Hub and OSS
-/// `re_server` honor this — the Rerun Hub via the per-segment
-/// short-circuit added in this PR, OSS via the entity-filter check in
+/// regardless of the rest of the filter. Both Rerun DB and Rerun DB Local
+/// honor this — Rerun DB via the per-segment short-circuit added in this
+/// PR, Rerun DB Local via the entity-filter check in
 /// `get_chunks_for_query_results`.
 pub async fn query_dataset_per_segment_values_empty_entity_paths_short_circuits(
     service: impl RerunCloudService,

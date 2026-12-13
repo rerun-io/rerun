@@ -159,7 +159,6 @@ impl re_byte_size::SizeBytes for SolidMesh {
 ///
 /// Currently, this type is private because errors are only logged.
 #[derive(thiserror::Error, Debug)]
-#[non_exhaustive]
 enum GenError {
     /// Either the GPU mesh could not be allocated,
     /// or the generated mesh was not well-formed.

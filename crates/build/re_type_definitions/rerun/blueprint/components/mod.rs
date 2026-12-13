@@ -52,6 +52,8 @@ mod force_iterations;
 mod force_strength;
 #[path = "fps.def.rs"]
 mod fps;
+#[path = "graph_layout_direction.def.rs"]
+mod graph_layout_direction;
 #[path = "grid_columns.def.rs"]
 mod grid_columns;
 #[path = "grid_spacing.def.rs"]
@@ -106,6 +108,10 @@ mod timeline_fraction;
 mod timeline_name;
 #[path = "tooltip_mode.def.rs"]
 mod tooltip_mode;
+#[path = "transform_edge_filter.def.rs"]
+mod transform_edge_filter;
+#[path = "transform_frame_filter.def.rs"]
+mod transform_frame_filter;
 #[path = "view_class.def.rs"]
 mod view_class;
 #[path = "view_density.def.rs"]
@@ -159,6 +165,7 @@ pub use self::force_distance::*;
 pub use self::force_iterations::*;
 pub use self::force_strength::*;
 pub use self::fps::*;
+pub use self::graph_layout_direction::*;
 pub use self::grid_columns::*;
 pub use self::grid_spacing::*;
 pub use self::included_content::*;
@@ -186,6 +193,8 @@ pub use self::timeline_column::*;
 pub use self::timeline_fraction::*;
 pub use self::timeline_name::*;
 pub use self::tooltip_mode::*;
+pub use self::transform_edge_filter::*;
+pub use self::transform_frame_filter::*;
 pub use self::view_class::*;
 pub use self::view_density::*;
 pub use self::view_fit::*;

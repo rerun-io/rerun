@@ -1,15 +1,15 @@
 <!--[metadata]
 title = "Custom view UI"
-thumbnail = "https://static.rerun.io/custom_view/61089d7178b3bd7f9e3de36ee9c00e5fdf1c6f76/480w.png"
+thumbnail = "https://static.rerun.io/custom_view/3fc04c85ae3e179601c2b006595128fbf83fb27c/480w.png"
 thumbnail_dimensions = [480, 264]
 -->
 
 <picture>
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/custom_view/61089d7178b3bd7f9e3de36ee9c00e5fdf1c6f76/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/custom_view/61089d7178b3bd7f9e3de36ee9c00e5fdf1c6f76/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/custom_view/61089d7178b3bd7f9e3de36ee9c00e5fdf1c6f76/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/custom_view/61089d7178b3bd7f9e3de36ee9c00e5fdf1c6f76/1200w.png">
-  <img src="https://static.rerun.io/custom_view/61089d7178b3bd7f9e3de36ee9c00e5fdf1c6f76/full.png" alt="Custom View UI example screenshot">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/custom_view/3fc04c85ae3e179601c2b006595128fbf83fb27c/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/custom_view/3fc04c85ae3e179601c2b006595128fbf83fb27c/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/custom_view/3fc04c85ae3e179601c2b006595128fbf83fb27c/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/custom_view/3fc04c85ae3e179601c2b006595128fbf83fb27c/1200w.png">
+  <img src="https://static.rerun.io/custom_view/3fc04c85ae3e179601c2b006595128fbf83fb27c/full.png" alt="Custom View UI example screenshot">
 </picture>
 
 Example showing how to add custom View classes to extend the Rerun Viewer.

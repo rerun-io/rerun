@@ -2,6 +2,8 @@
 
 Guidance for LLMs working in this repo.
 
+Read [`CODE_STYLE.md`](CODE_STYLE.md) before editing code.
+
 ## Project overview
 
 Rerun is a time-aware multimodal data stack and visualizations tool used in robotics, spatial AI, computer vision, and similar domains. It provides SDKs (Python, Rust, C++) for logging rich data (images, point clouds, tensors, etc.) and a Viewer for visualization.
@@ -60,7 +62,7 @@ Start the build, do something else, and read its output once the notification ar
 
 Two MCP servers let an agent see and click a running UI instead of guessing from code:
 
-- `rerun viewer-mcp` drives a running Rerun Viewer over gRPC. See `docs/content/viewer/extend/mcp.md`.
+- `rerun mcp` drives a running Rerun Viewer over gRPC. See `docs/content/agents/mcp.md`.
 - `egui-mcp` drives *any* egui app started with `EGUI_INSPECTION=1`, including our example apps and headless `egui_kittest` harnesses.
   It exposes `attach`, `widget_tree`, `click`, `type_text`, `screenshot`, `wait_for`, and friends.
   Both are configured in the repo-root `.mcp.json`; install with `cargo install egui_mcp`.
@@ -101,6 +103,7 @@ To add custom functionality to generated types, create `_ext` files:
 
 - use `…` instead of `...` <!-- NOLINT -->
 - validate various custom conventions via `pixi run lint-rerun <file>` (not passing any file will check everything)
+- validate Rust conventions via `pixi run relint <file>` (see [`scripts/relint/README.md`](scripts/relint/README.md))
 - lint JS and TS code with `pixi run js-lint` (oxlint, needs a built web-viewer)
 - Use `format!("{x}")` over `format!("{}, x)` (same in log calls etc)
 - Don't write trivial comments that add nothing new
@@ -127,6 +130,7 @@ For more details about the architecture see `ARCHITECTURE.md`.
 **When adding, removing, or renaming a crate**, run `pixi run crate-graph`.
 It regenerates both the crate dependency diagram (`crate_graph.svg`) and the crate tables in `ARCHITECTURE.md` from `cargo metadata`.
 A crate's one-line description comes from the `description` field of its `Cargo.toml`.
+If a new crate is a top-level public API crate or has feature gates not otherwise compiled disabled in CI, configure `[package.metadata.rerun.ci]` in its `Cargo.toml` (see `crates/README.md`).
 
 ### Type system hierarchy
 

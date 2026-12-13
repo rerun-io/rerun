@@ -39,7 +39,7 @@ fn flag_button(ui: &mut egui::Ui, is_flagged: bool) -> egui::Response {
     use re_ui::UiExt as _;
 
     /// Largest the flag icon gets.
-    const ICON_SIZE: f32 = 16.0;
+    const ICON_SIZE: f32 = 15.0;
 
     /// Room between the icon and the edge of the button.
     const ICON_MARGIN: f32 = 3.0;

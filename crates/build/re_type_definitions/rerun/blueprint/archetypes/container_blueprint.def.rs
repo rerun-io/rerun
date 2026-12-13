@@ -4,7 +4,6 @@
 /// The description of a container.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct ContainerBlueprint {
     /// The class of the view.
     #[rerun(required)]

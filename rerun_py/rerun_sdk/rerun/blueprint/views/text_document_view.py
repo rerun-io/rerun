@@ -27,8 +27,6 @@ class TextDocumentView(View):
     """
     **View**: A view of a single text document, for use with [`archetypes.TextDocument`][rerun.archetypes.TextDocument].
 
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-
     Example
     -------
     ### Use a blueprint to show a text document.:
@@ -87,11 +85,10 @@ class TextDocumentView(View):
     ```
     <center>
     <picture>
-      <source media="(max-width: 480px)" srcset="https://static.rerun.io/text_log/27f15235fe9639ff42b6ea0d2f0ce580685c021c/480w.png">
-      <source media="(max-width: 768px)" srcset="https://static.rerun.io/text_log/27f15235fe9639ff42b6ea0d2f0ce580685c021c/768w.png">
-      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/text_log/27f15235fe9639ff42b6ea0d2f0ce580685c021c/1024w.png">
-      <source media="(max-width: 1200px)" srcset="https://static.rerun.io/text_log/27f15235fe9639ff42b6ea0d2f0ce580685c021c/1200w.png">
-      <img src="https://static.rerun.io/text_log/27f15235fe9639ff42b6ea0d2f0ce580685c021c/full.png" width="640">
+      <source media="(max-width: 480px)" srcset="https://static.rerun.io/text_log/3e563282ec2aaabd925efb21ac6c903d8f3bc52d/480w.png">
+      <source media="(max-width: 768px)" srcset="https://static.rerun.io/text_log/3e563282ec2aaabd925efb21ac6c903d8f3bc52d/768w.png">
+      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/text_log/3e563282ec2aaabd925efb21ac6c903d8f3bc52d/1024w.png">
+      <img src="https://static.rerun.io/text_log/3e563282ec2aaabd925efb21ac6c903d8f3bc52d/full.png" width="640">
     </picture>
     </center>
 
@@ -105,6 +102,7 @@ class TextDocumentView(View):
         name: Utf8Like | None = None,
         visible: encodings.BoolLike | None = None,
         titlebar: encodings.BoolLike | None = None,
+        tooltips: encodings.BoolLike | None = None,
         defaults: Iterable[AsComponents | Iterable[DescribedComponentBatch]] | None = None,
         overrides: Mapping[EntityPathLike, VisualizerLike | Iterable[VisualizerLike]] | None = None,
         format_options: blueprint_archetypes.TextDocumentFormat | None = None,
@@ -131,6 +129,12 @@ class TextDocumentView(View):
             Whether this view shows its title bar.
 
             The title bar is always shown when the view shares a tab container with other views.
+
+            Defaults to true if not specified.
+        tooltips:
+            Whether this view shows tooltips for the data under the pointer.
+
+            Hovering still highlights the data in this view and in the rest of the viewer.
 
             Defaults to true if not specified.
         defaults:
@@ -170,6 +174,7 @@ class TextDocumentView(View):
             name=name,
             visible=visible,
             titlebar=titlebar,
+            tooltips=tooltips,
             properties=properties,
             defaults=defaults,
             overrides=overrides,

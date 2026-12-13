@@ -27,7 +27,7 @@ namespace rerun::archetypes {
     /// ## Example
     ///
     /// ### State changes over time
-    /// ![image](https://static.rerun.io/state_change/6654a13e984702b96547750469c368ce6e900c0f/full.png)
+    /// ![image](https://static.rerun.io/state_change/2939acca35c94f94be7722bb9ad29b0cd21018fc/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

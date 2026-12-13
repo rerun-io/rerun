@@ -23,6 +23,9 @@ namespace rerun::blueprint::archetypes {
         archetype.titlebar =
             ComponentBatch::empty<rerun::blueprint::components::Enabled>(Descriptor_titlebar)
                 .value_or_throw();
+        archetype.tooltips =
+            ComponentBatch::empty<rerun::blueprint::components::Enabled>(Descriptor_tooltips)
+                .value_or_throw();
         return archetype;
     }
 } // namespace rerun::blueprint::archetypes

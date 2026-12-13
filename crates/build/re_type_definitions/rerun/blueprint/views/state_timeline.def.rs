@@ -4,11 +4,10 @@
 /// A view for displaying state transitions over time, for use with [`rerun::archetypes::StateChange`].
 // TODO(RR-4240): Add a proper snippet and update screenshot.
 ///
-/// \example views/state_timeline title="Use a blueprint to show a StateTimelineView." image="https://static.rerun.io/status_view/997ff1c16765374651ba662812a78e53803aba75/1200w.png" alt="State timeline view titled Status Transitions with a /door lane switching from open to closed and back to open"
+/// \example views/state_timeline title="Use a blueprint to show a StateTimelineView." image="https://static.rerun.io/status_view/8368b61acd14bb192faa12602cd4c5d467ce301b/1024w.png" alt="State timeline view titled State Transitions with a /door lane switching from open to closed and back to open"
 #[rerun::rerun_type]
 #[docs(keywords = "state, timeline, transitions, events")]
 #[rerun(view_identifier = "StateTimeline")]
-#[rerun(state = "unstable")]
 pub struct StateTimelineView {
     /// Configures the horizontal time axis of the state timeline.
     pub time_view: rerun::blueprint::archetypes::TimeAxis,

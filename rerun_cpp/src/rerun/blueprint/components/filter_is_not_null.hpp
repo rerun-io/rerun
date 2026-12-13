@@ -12,9 +12,6 @@
 
 namespace rerun::blueprint::components {
     /// **Component**: Configuration for the filter is not null feature of the dataframe view.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct FilterIsNotNull {
         rerun::blueprint::encodings::FilterIsNotNull filter_is_not_null;
 

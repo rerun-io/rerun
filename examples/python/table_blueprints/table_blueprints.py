@@ -383,7 +383,7 @@ def main() -> None:
         )
     else:
         local_dataset = args.dataset or str(DEFAULT_LOCAL_DATASET)
-        with Server(port=args.port, datasets={"local": local_dataset}) as srv:
+        with Server(temporary=True, port=args.port, datasets={"local": local_dataset}) as srv:
             print(srv.url())
             client = srv.client()
             run_with_client(

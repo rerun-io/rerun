@@ -60,6 +60,7 @@ def _fake_query_metrics(**overrides: Any) -> SimpleNamespace:
         "fetch_direct_bytes": 0,
         "fetch_direct_retries": 0,
         "fetch_direct_requests_retried": 0,
+        "fetch_direct_throttled": 0,
         "fetch_direct_retry_sleep": datetime.timedelta(0),
         "fetch_direct_max_attempt": 0,
         "fetch_direct_original_ranges": 0,

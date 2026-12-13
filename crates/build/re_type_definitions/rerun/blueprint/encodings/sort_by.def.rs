@@ -4,8 +4,8 @@
 /// The column and direction a table's rows are sorted by.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rust(derive(PartialEq, Eq, Hash))]
 #[rerun(state = "unstable")]
+#[rust(derive(PartialEq, Eq, Hash))]
 pub struct SortBy {
     /// The name of the column the rows are sorted by.
     ///

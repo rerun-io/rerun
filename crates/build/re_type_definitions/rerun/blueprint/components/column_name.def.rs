@@ -9,6 +9,7 @@
 #[python(aliases = "str")]
 #[python(array_aliases = "str | Sequence[str]")]
 #[rerun(scope = "blueprint")]
+#[rerun(state = "unstable")]
 #[rust(derive(
     PartialEq,
     Eq,
@@ -19,7 +20,6 @@
     ::serde::Deserialize
 ))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct ColumnName {
     pub value: rerun::encodings::Utf8,
 }

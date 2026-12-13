@@ -1,6 +1,6 @@
 ---
 title: Share recordings with people who don't code
-order: 150
+order: 600
 description: Share recordings as links or ship the Viewer to people who don't code
 ---
 
@@ -23,7 +23,7 @@ For example, `https://app.rerun.io/version/0.41.0/?url=…` for data written wit
 `https://rerun.io/viewer?url=…` always uses the latest version.
 
 The web server must allow cross-origin requests (CORS) for the file, because the browser loads it from another domain.
-See [Viewer URLs](../viewer/extend/urls.md#in-the-web-viewer) and [Embed Rerun in web pages](embed-web.md).
+See [Viewer URLs](../visualize/extend.md#in-the-web-viewer) and [Embed Rerun in web pages](embed-web.md).
 
 ## Send them the Viewer binary
 

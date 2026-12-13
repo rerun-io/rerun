@@ -869,7 +869,7 @@ pub async fn query_dataset_foreign_selection_timeline_matches_oracle(
     service
         .register_with_dataset_name_blocking(dataset_name, data_sources_def.to_data_sources())
         .await;
-    // Keep the temp RRD files alive: the OSS server re-reads them while serving candidates.
+    // Keep the temp RRD files alive: Rerun DB Local re-reads them while serving candidates.
     let _data_sources = data_sources_def;
 
     // The foreign-timeline pruning cases need each segment's temporal chunks to stay separate.
@@ -990,7 +990,7 @@ pub async fn query_dataset_entity_without_filtered_timeline_reads_null(
     service
         .register_with_dataset_name_blocking(dataset_name, data_sources_def.to_data_sources())
         .await;
-    // Keep the temp RRD files alive: the OSS server re-reads them while serving candidates.
+    // Keep the temp RRD files alive: Rerun DB Local re-reads them while serving candidates.
     let _data_sources = data_sources_def;
 
     let query = re_chunk_store::QueryExpression {

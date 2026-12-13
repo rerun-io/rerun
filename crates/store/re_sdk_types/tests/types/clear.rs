@@ -2,6 +2,7 @@ use re_sdk_types::archetypes::Clear;
 use re_sdk_types::{Archetype as _, AsComponents as _, ComponentBatch as _};
 
 #[test]
+#[expect(deprecated)]
 fn roundtrip() {
     let all_expected = [
         Clear {

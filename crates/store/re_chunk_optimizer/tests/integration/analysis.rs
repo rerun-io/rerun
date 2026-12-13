@@ -11,7 +11,7 @@ use re_log_types::example_components::{MyColor, MyPoints};
 use re_log_types::{StoreId, StoreKind, TimePoint, Timeline};
 use re_types_core::ComponentBatch as _;
 
-/// The byte target the catalog server story is built around; owned by the profile.
+/// The byte target the Rerun DB server story is built around; owned by the profile.
 const OBJECT_STORE_CHUNK_MAX_BYTES: u64 =
     re_chunk_store::OptimizationProfile::OBJECT_STORE.chunk_max_bytes;
 

@@ -16,9 +16,9 @@ use crate::typed_entity_collections::{
     BufferAndFormatMatch, ComponentMatch, SingleRequiredComponentMatch, VisualizableReason,
 };
 use crate::{
-    IndicatedEntities, RecommendedMappings, SharedReflection, ViewSystemIdentifier,
-    VisualizabilityConstraints, VisualizableEntities, VisualizerComponentMappings,
-    VisualizerComponentSource, VisualizerQueryInfo,
+    IndicatedEntities, RecommendedMappings, SharedReflection, SourceComponent,
+    ViewSystemIdentifier, VisualizabilityConstraints, VisualizableEntities,
+    VisualizerComponentMappings, VisualizerQueryInfo,
 };
 
 /// Configuration data needed to build a [`VisualizerEntitySubscriber`].
@@ -269,10 +269,11 @@ fn process_entity_components(
                         {
                             mappings.insert(
                                 component,
-                                VisualizerComponentSource::SourceComponent {
-                                    source_component: c.descriptor.component,
+                                SourceComponent {
+                                    component: c.descriptor.component,
                                     selector: mapping.selector.clone(),
-                                },
+                                }
+                                .into(),
                             );
                         }
                     }
@@ -531,10 +532,10 @@ mod tests {
                 assert_eq!(mappings.len(), 1);
                 assert_eq!(
                     mappings[0].mappings()[&target.component],
-                    crate::VisualizerComponentSource::SourceComponent {
-                        source_component: source.component,
+                    crate::VisualizerComponentSource::from(SourceComponent {
+                        component: source.component,
                         selector: ".data".to_owned(),
-                    }
+                    })
                 );
             }
         }
@@ -599,10 +600,10 @@ mod tests {
             .into_iter()
             .map(|(target, selector)| (
                 target.component,
-                VisualizerComponentSource::SourceComponent {
-                    source_component: source.component,
+                crate::VisualizerComponentSource::from(SourceComponent {
+                    component: source.component,
                     selector: selector.to_owned(),
-                },
+                }),
             ))
             .collect()
         );

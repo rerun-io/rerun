@@ -15,11 +15,7 @@ __all__ = ["RootContainer", "RootContainerBatch"]
 
 
 class RootContainer(encodings.Uuid, ComponentMixin):
-    """
-    **Component**: The container that sits at the root of a viewport.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Component**: The container that sits at the root of a viewport."""
 
     _BATCH_TYPE = None
     # You can define your own __init__ function as a member of RootContainerExt in root_container_ext.py

@@ -8,7 +8,6 @@
 #[rerun(scope = "blueprint")]
 #[rust(derive(Default, Copy, PartialEq, Eq))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct ForceIterations {
     pub distance: rerun::encodings::UInt64,
 }

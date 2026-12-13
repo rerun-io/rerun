@@ -17,7 +17,8 @@ pub fn column_header_tooltip_ui(
         extras_column_descriptor_ui(ui, desc, migrated_column_field);
     } else {
         ui.separator();
-        ui.weak("Hold `Alt` to see extras");
+        let alt = re_ui::ShortcutText::modifiers(ui.ctx().os(), egui::Modifiers::ALT);
+        ui.weak(format!("Hold {alt} to see extras"));
     }
 }
 

@@ -13,9 +13,6 @@
 
 namespace rerun::blueprint::components {
     /// **Component**: Identifies a component by fully qualified name.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct ComponentIdentifier {
         rerun::encodings::Utf8 value;
 

@@ -24,9 +24,6 @@ namespace rerun::blueprint::archetypes {
     /// **Archetype**: The controls for the 3D eye in a spatial 3D view.
     ///
     /// This configures the camera through which the 3D scene is viewed.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct EyeControls3D {
         /// The kind of the eye for the spatial 3D view.
         ///

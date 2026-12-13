@@ -1,3 +1,5 @@
+use re_format::format_bytes;
+
 /// Represents a limit in how much RAM to use.
 ///
 /// Different systems can chose to heed the memory limit in different ways,
@@ -18,10 +20,36 @@ pub struct MemoryLimit {
     max_bytes: Option<u64>,
 }
 
+/// Failed to parse a [`MemoryLimit`] with [`MemoryLimit::parse`].
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
+pub enum MemoryLimitParseError {
+    /// A percentage limit has an invalid number.
+    #[error("expected e.g. '50%', got {limit:?}: {source}")]
+    InvalidPercentage {
+        /// The limit that was parsed.
+        limit: String,
+
+        /// Why the number is invalid.
+        source: std::num::ParseFloatError,
+    },
+
+    /// A percentage limit is outside `[0, 100]`.
+    #[error("percentage must be between 0 and 100, got {0}")]
+    PercentageOutOfRange(f32),
+
+    /// An absolute limit is not a valid byte size.
+    #[error("expected e.g. '16GiB', got {0:?}")]
+    InvalidSize(String),
+
+    /// An absolute limit is negative.
+    #[error("memory limit must be non-negative, got {0}")]
+    Negative(i64),
+}
+
 impl std::fmt::Display for MemoryLimit {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self.max_bytes {
-            Some(max_bytes) => write!(f, "{}", re_format::format_bytes(max_bytes as _)),
+            Some(max_bytes) => write!(f, "{}", format_bytes(max_bytes as _)),
             None => write!(f, "unlimited"),
         }
     }
@@ -63,9 +91,9 @@ impl MemoryLimit {
 
             re_log::debug_once!(
                 "Setting memory limit to {}, which is {}% of total available memory ({}).",
-                re_format::format_bytes(max_bytes),
+                format_bytes(max_bytes),
                 100.0 * fraction,
-                re_format::format_bytes(total_memory as _),
+                format_bytes(total_memory as _),
             );
 
             Self {
@@ -79,8 +107,8 @@ impl MemoryLimit {
         }
     }
 
-    /// The limit can either be absolute (e.g. "16GB") or relative (e.g. "50%").
-    pub fn parse(limit: &str) -> Result<Self, String> {
+    /// The limit can either be absolute (e.g. "16GiB") or relative (e.g. "50%").
+    pub fn parse(limit: &str) -> Result<Self, MemoryLimitParseError> {
         if limit == "0" {
             // Let's be explicit: zero means zero,
             // not "unlimited" or any such shenanigans.
@@ -88,26 +116,25 @@ impl MemoryLimit {
         } else if matches!(limit, "unlimited" | "none" | "max" | "∞") {
             Ok(Self::UNLIMITED)
         } else if let Some(percentage) = limit.strip_suffix('%') {
-            let percentage = percentage
-                .parse::<f32>()
-                .map_err(|_err| format!("expected e.g. '50%', got {limit:?}"))?;
+            let percentage = percentage.parse::<f32>().map_err(|source| {
+                MemoryLimitParseError::InvalidPercentage {
+                    limit: limit.to_owned(),
+                    source,
+                }
+            })?;
 
             if percentage < 0.0 || 100.0 < percentage {
-                return Err(format!(
-                    "percentage must be between 0 and 100, got {percentage}"
-                ));
+                return Err(MemoryLimitParseError::PercentageOutOfRange(percentage));
             }
 
             let fraction = percentage / 100.0;
             Ok(Self::from_fraction_of_total(fraction))
         } else {
             let num_bytes = re_format::parse_bytes(limit)
-                .ok_or_else(|| format!("expected e.g. '16GB', got {limit:?}"))?;
+                .ok_or_else(|| MemoryLimitParseError::InvalidSize(limit.to_owned()))?;
 
             if num_bytes < 0 {
-                return Err(format!(
-                    "memory limit must be non-negative, got {num_bytes}"
-                ));
+                return Err(MemoryLimitParseError::Negative(num_bytes));
             }
 
             Ok(Self {
@@ -216,7 +243,7 @@ impl MemoryLimit {
 }
 
 impl std::str::FromStr for MemoryLimit {
-    type Err = String;
+    type Err = MemoryLimitParseError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         Self::parse(s)
@@ -243,6 +270,7 @@ mod tests {
     #[test]
     fn test_parse_bytes() {
         assert_eq!(MemoryLimit::parse("123B"), Ok(MemoryLimit::from_bytes(123)));
+        // NOLINT_START: decimal units are valid input
         assert_eq!(MemoryLimit::parse("1kB"), Ok(MemoryLimit::from_bytes(1000)));
         assert_eq!(
             MemoryLimit::parse("1KiB"),
@@ -256,6 +284,7 @@ mod tests {
             MemoryLimit::parse("1GB"),
             Ok(MemoryLimit::from_bytes(1000 * 1000 * 1000))
         );
+        // NOLINT_END
         assert_eq!(
             MemoryLimit::parse("1GiB"),
             Ok(MemoryLimit::from_bytes(1024 * 1024 * 1024))
@@ -276,7 +305,7 @@ mod tests {
         assert!(MemoryLimit::parse("foobar").is_err());
         assert!(MemoryLimit::parse("1023").is_err(), "Missing unit");
         assert!(MemoryLimit::parse("-1").is_err());
-        assert!(MemoryLimit::parse("-1GB").is_err());
+        assert!(MemoryLimit::parse("-1GiB").is_err());
         assert!(MemoryLimit::parse("-10%").is_err());
     }
 }

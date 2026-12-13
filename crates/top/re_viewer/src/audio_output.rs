@@ -39,6 +39,15 @@ impl AudioOutput {
 }
 
 impl AudioOutput {
+    /// Returns `None` when built without audio support. Borrowing the output does not open the device.
+    #[cfg_attr(feature = "audio", expect(clippy::unnecessary_wraps))]
+    pub fn playback(&self) -> Option<&dyn re_viewer_context::AudioOutput> {
+        cfg_select! {
+            feature = "audio" => Some(self),
+            _ => None,
+        }
+    }
+
     /// Commit audio requested by this pass, or discard it with the rest of the pass.
     pub fn finish_ui_pass(&self, will_discard: bool) {
         cfg_select! {

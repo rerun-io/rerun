@@ -4,8 +4,8 @@
 /// Overrides the component a table column's values are shown as.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rust(derive(Default, PartialEq, Eq, Hash))]
 #[rerun(state = "unstable")]
+#[rust(derive(Default, PartialEq, Eq, Hash))]
 pub struct ColumnType {
     /// The component identifier, e.g. `GridMap:colormap`.
     ///

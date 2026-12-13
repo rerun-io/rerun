@@ -39,8 +39,8 @@ pub use system_execution_output::{
 };
 pub use view_class::{
     BlueprintPropertiesUi, RecommendedVisualizers, SelectionSection, SelectionSectionUi, ViewClass,
-    ViewClassExt, ViewClassLayoutPriority, ViewClassUiOutput, ViewSelectionUi, ViewState,
-    ViewStateExt, VisualizersSectionOutput, VisualizersSectionUi,
+    ViewClassExt, ViewClassIdentity, ViewClassLayoutPriority, ViewClassUiOutput, ViewSelectionUi,
+    ViewState, ViewStateExt, VisualizersSectionOutput, VisualizersSectionUi,
 };
 pub use view_class_placeholder::ViewClassPlaceholder;
 pub use view_class_registry::{ViewClassRegistry, ViewClassRegistryError, ViewSystemRegistrator};
@@ -49,16 +49,19 @@ pub use view_context_system::{
     ViewContextCollection, ViewContextSystem, ViewContextSystemOncePerFrameResult, ViewSystemState,
 };
 pub use view_query::{
-    DataResult, RecommendedMappings, ViewQuery, VisualizerComponentMappings,
-    VisualizerComponentSource, VisualizerInstruction, VisualizerInstructionsPerType,
+    DataResult, InvalidComponentMappingError, MappingSource, RecommendedMappings, SourceColumn,
+    SourceComponent, ViewQuery, VisualizerComponentMappings, VisualizerComponentSource,
+    VisualizerInstruction, VisualizerInstructionsPerType,
 };
-pub use view_states::{ActivePreview, PreviewState, ViewStates};
+pub use view_states::{
+    ALL_PREVIEWS_MODIFIER, ActivePreview, PreviewState, ScrubAllState, ViewStates,
+};
 pub use visualizability_constraints::{
     BufferAndFormatConstraint, SingleRequiredComponentConstraint, VisualizabilityConstraints,
 };
 pub use visualizer_system::{
-    VisualizerCollection, VisualizerExecutionOutput, VisualizerInstructionReport,
-    VisualizerQueryInfo, VisualizerReportContext, VisualizerSystem,
+    ComponentCastRule, VisualizerCollection, VisualizerExecutionOutput,
+    VisualizerInstructionReport, VisualizerQueryInfo, VisualizerReportContext, VisualizerSystem,
 };
 
 // ---------------------------------------------------------------------------
@@ -86,6 +89,12 @@ pub enum ViewSystemExecutionError {
 
     #[error("Error accessing map view tiles.")]
     MapTilesError,
+
+    #[error("Invalid URL: {err}\nURL: {url:?}")]
+    InvalidUrl {
+        err: Arc<dyn std::error::Error + Send + Sync>,
+        url: String,
+    },
 
     #[error(transparent)]
     GpuTransferError(#[from] re_renderer::CpuWriteGpuReadError),

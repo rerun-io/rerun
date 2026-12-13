@@ -83,10 +83,10 @@ def download_and_upload_vulkan_sdk(version: str, platform: str) -> None:
         print(f"ERROR: Downloaded file not found: {local_file}")
         sys.exit(1)
 
-    file_size_mb = local_file.stat().st_size / (1024 * 1024)
-    print(f"   File size: {file_size_mb:.2f} MB")
+    file_size_mib = local_file.stat().st_size / (1024 * 1024)
+    print(f"   File size: {file_size_mib:.2f} MiB")
 
-    if file_size_mb < 1:
+    if file_size_mib < 1:
         print("ERROR: File size is suspiciously small, download may have failed")
         sys.exit(1)
 

@@ -6,7 +6,6 @@
 #[rerun(scope = "blueprint")]
 #[rust(derive(Copy, PartialEq, Eq))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct TimeRange {
     pub time_range: rerun::encodings::TimeRange,
 }

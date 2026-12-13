@@ -218,8 +218,8 @@ impl MockPostHog {
     }
 
     /// Convenience: `http://127.0.0.1:PORT`, suitable for `PostHogClient::with_url`.
-    pub fn endpoint(&self) -> String {
-        format!("http://{}", self.addr)
+    pub fn endpoint(&self) -> url::Url {
+        url::Url::parse(&format!("http://{}", self.addr)).expect("socket address is a valid host")
     }
 
     /// Snapshot of all buffered events (cloned out, buffer untouched).
@@ -311,9 +311,10 @@ impl Drop for MockPostHog {
 mod tests {
     use super::*;
 
-    async fn post_json(url: &str, json: serde_json::Value) -> reqwest::Response {
-        reqwest::Client::new()
-            .post(url)
+    #[expect(clippy::disallowed_methods)] // The tests talk to the mock with a client of their own.
+    async fn post_json(url: &url::Url, json: serde_json::Value) -> reqwest::Response {
+        re_http::test_client()
+            .post(url.clone())
             .header("Content-Type", "application/json")
             .body(serde_json::to_string(&json).unwrap())
             .send()
@@ -349,9 +350,10 @@ mod tests {
     }
 
     #[tokio::test]
+    #[expect(clippy::disallowed_methods)] // The tests talk to the mock with a client of their own.
     async fn records_request_headers_on_every_flattened_event() {
         let collector = MockPostHog::spawn().await;
-        let resp = reqwest::Client::new()
+        let resp = re_http::test_client()
             .post(collector.endpoint())
             .header("Content-Type", "application/json")
             .header("X-Custom-Header", "value-123")
@@ -381,9 +383,10 @@ mod tests {
     }
 
     #[tokio::test]
+    #[expect(clippy::disallowed_methods)] // The tests talk to the mock with a client of their own.
     async fn records_malformed_json_as_bad_request() {
         let collector = MockPostHog::spawn().await;
-        let resp = reqwest::Client::new()
+        let resp = re_http::test_client()
             .post(collector.endpoint())
             .header("Content-Type", "application/json")
             .body("not-json")
@@ -425,9 +428,10 @@ mod tests {
     }
 
     #[tokio::test]
+    #[expect(clippy::disallowed_methods)] // The tests talk to the mock with a client of their own.
     async fn rejects_non_post_methods() {
         let collector = MockPostHog::spawn().await;
-        let resp = reqwest::Client::new()
+        let resp = re_http::test_client()
             .get(collector.endpoint())
             .send()
             .await
@@ -561,9 +565,10 @@ mod tests {
 
     #[tokio::test]
     #[should_panic(expected = "expected a parsed PostHog batch entry, got BadRequest")]
+    #[expect(clippy::disallowed_methods)] // The tests talk to the mock with a client of their own.
     async fn expect_parsed_panics_on_bad_request() {
         let collector = MockPostHog::spawn().await;
-        reqwest::Client::new()
+        re_http::test_client()
             .post(collector.endpoint())
             .body("not-json")
             .send()

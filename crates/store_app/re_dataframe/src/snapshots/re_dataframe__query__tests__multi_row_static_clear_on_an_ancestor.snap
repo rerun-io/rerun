@@ -1,0 +1,16 @@
+---
+source: crates/store_app/re_dataframe/src/query.rs
+expression: DisplayRB(dataframe)
+---
+┌──────────────────────┬──────────────────────────────────────────────────────────────────┐
+│ frame_nr             ┆ /a/b:example.MyPoints:points                                     │
+│ ---                  ┆ ---                                                              │
+│ type: Int64          ┆ type: List(Struct("x": non-null Float32, "y": non-null Float32)) │
+│ index_name: frame_nr ┆ archetype: example.MyPoints                                      │
+│ kind: index          ┆ component: example.MyPoints:points                               │
+│                      ┆ component_type: example.MyPoint                                  │
+│                      ┆ entity_path: /a/b                                                │
+│                      ┆ kind: data                                                       │
+╞══════════════════════╪══════════════════════════════════════════════════════════════════╡
+│ 2                    ┆ [{x: 0.0, y: 0.0}]                                               │
+└──────────────────────┴──────────────────────────────────────────────────────────────────┘

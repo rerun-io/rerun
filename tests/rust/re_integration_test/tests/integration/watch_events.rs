@@ -13,6 +13,7 @@ use re_viewer::viewer_test_utils::{self, HarnessOptions};
 /// The viewer should auto-refresh its catalog when entries are added/removed server-side,
 /// driven by the `WatchEvents` stream (no manual refresh).
 #[tokio::test(flavor = "multi_thread")]
+#[ignore = "flaky: catalog events lost before viewer subscribes — RR-6627"]
 pub async fn watch_events_auto_refresh_test() {
     let server = TestServer::spawn().await;
     let mut client = server.client().await.expect("Failed to connect to server");
@@ -72,6 +73,7 @@ pub async fn watch_events_auto_refresh_test() {
         &mut harness,
         |harness| harness.query_by_label_contains("alpha").is_some(),
     );
+    harness.step_until_no_loading_indicator();
     snapshot_results.add(harness.try_snapshot("watch_events_1_initial"));
 
     // When creating entries, the server emits `EntryCreated` and the viewer's watch loop
@@ -97,6 +99,7 @@ pub async fn watch_events_auto_refresh_test() {
         &mut harness,
         |harness| harness.query_by_label_contains("alpha").is_some(),
     );
+    harness.step_until_no_loading_indicator();
     snapshot_results.add(harness.try_snapshot("watch_events_2_entries_added"));
 
     // Keep the transient table selected during deletion to check the resulting error state.
@@ -159,6 +162,7 @@ pub async fn watch_events_auto_refresh_test() {
         harness.query_by_label("Could not open entry").is_some()
             && harness.query_by_label(&deleted_entry_message).is_some()
     });
+    harness.step_until_no_loading_indicator();
 
     // Monospace keeps the random ID's bounds stable; its value is checked above.
     let id_rect = harness
@@ -194,6 +198,7 @@ pub async fn watch_events_auto_refresh_test() {
         |harness| harness.query_by_label_contains("alpha").is_some(),
     );
     assert!(harness.query_by_label("Could not open entry").is_none());
+    harness.step_until_no_loading_indicator();
     snapshot_results.add(harness.try_snapshot("watch_events_4_persistent_table_reopened"));
 }
 

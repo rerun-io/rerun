@@ -21,9 +21,6 @@ namespace arrow {
 
 namespace rerun::blueprint::components {
     /// **Component**: Controls how the plot tooltip behaves when hovering over data.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     enum class TooltipMode : uint8_t {
 
         /// Show only the nearest data point to the cursor.

@@ -167,13 +167,11 @@ impl SnippetsRefCodeGenerator {
 
             let link_docs =
                 format!("https://rerun.io/docs/reference/types/{obj_kind}/{obj_name_snake}");
-            let obj_name_rendered =
-                if obj.kind != ObjectKind::View && obj.scope().as_deref() == Some("blueprint") {
-                    // Blueprint types have no website pages yet.
-                    format!("`{obj_name}`")
-                } else {
-                    format!("[`{obj_name}`]({link_docs})")
-                };
+            let obj_name_rendered = if obj.has_website_page() {
+                format!("[`{obj_name}`]({link_docs})")
+            } else {
+                format!("`{obj_name}`")
+            };
 
             let snippet_name_qualified = &snippet.name_qualified;
             let snippet_descr = snippet.description.clone().unwrap_or_default();

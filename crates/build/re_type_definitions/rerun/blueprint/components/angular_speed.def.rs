@@ -7,7 +7,6 @@
 #[python(array_aliases = "npt.ArrayLike")]
 #[rerun(scope = "blueprint")]
 #[rust(derive(Default))]
-#[rerun(state = "unstable")]
 pub struct AngularSpeed {
     /// Speed value in radians per second.
     pub speed: rerun::encodings::Float64,

@@ -5,6 +5,15 @@ import { expect, test } from "@playwright/test";
 /** A short recording of the DNA example, served locally so the test doesn't need the network. */
 const RRD_PATH = fileURLToPath(new URL("../../../assets/example.rrd", import.meta.url));
 
+test("reads the point cloud color in each view", async ({ page }) => {
+  await page.goto("/?view_queries");
+  const legend = page
+    .locator("#legend")
+    .filter({ hasText: "View A: #ffbf00" })
+    .filter({ hasText: "View B: #0000ff" });
+  await expect(legend).toBeVisible({ timeout: 120_000 });
+});
+
 test("controls playback and logs viewer events", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push(err.message));

@@ -21,11 +21,7 @@ __all__ = ["SelectedColumns", "SelectedColumnsArrayLike", "SelectedColumnsBatch"
 
 @define(init=False)
 class SelectedColumns(SelectedColumnsExt):
-    """
-    **Encoding**: List of selected columns in a dataframe.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Encoding**: List of selected columns in a dataframe."""
 
     # __init__ can be found in selected_columns_ext.py
 

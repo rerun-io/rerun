@@ -66,23 +66,16 @@ where
         entry_id: EntryId,
         scope: DatasetQueryScope,
     ) -> ApiResult<DatasetSchema> {
-        let client = self.inner().clone();
         let (inner, trace_id) = TonicResponseExt::into_inner_and_trace_id(
-            crate::rpc_retry::retry(|| {
-                let mut client = client.clone();
-                async move {
-                    client
-                        .get_dataset_schema(
-                            tonic::Request::new(GetDatasetSchemaRequest {
-                                scope: scope.into(),
-                            })
-                            .with_entry_id(entry_id),
-                        )
-                        .await
-                }
-            })
-            .await
-            .map_err(|err| ApiError::tonic(&self.origin, err, "/GetDatasetSchema"))?,
+            self.inner()
+                .get_dataset_schema(
+                    tonic::Request::new(GetDatasetSchemaRequest {
+                        scope: scope.into(),
+                    })
+                    .with_entry_id(entry_id),
+                )
+                .await
+                .map_err(|err| ApiError::tonic(&self.origin, err, "/GetDatasetSchema"))?,
         );
         crate::dataset_revisions().observe_meta(inner.meta.as_ref());
         let revision = inner
@@ -219,21 +212,15 @@ where
     //TODO(ab): accept entry name
     #[tracing::instrument(level = "info", skip_all)]
     pub async fn get_segment_table_schema(&mut self, entry_id: EntryId) -> ApiResult<ArrowSchema> {
-        let client = self.inner().clone();
         let (inner, trace_id) = TonicResponseExt::into_inner_and_trace_id(
-            crate::rpc_retry::retry(|| {
-                let mut client = client.clone();
-                async move {
-                    client
-                        .get_segment_table_schema(
-                            tonic::Request::new(GetSegmentTableSchemaRequest {})
-                                .with_entry_id(entry_id),
-                        )
-                        .await
-                }
-            })
-            .await
-            .map_err(|err| ApiError::tonic(&self.origin, err, "GetSegmentTableSchema failed"))?,
+            self.inner()
+                .get_segment_table_schema(
+                    tonic::Request::new(GetSegmentTableSchemaRequest {}).with_entry_id(entry_id),
+                )
+                .await
+                .map_err(|err| {
+                    ApiError::tonic(&self.origin, err, "GetSegmentTableSchema failed")
+                })?,
         );
         crate::dataset_revisions().observe_meta(inner.meta.as_ref());
         inner
@@ -281,35 +268,12 @@ where
         .into_parts()
         .0;
 
-        // Retry only the *open*: the server rejects `ScanSegmentTable` with `ResourceExhausted`
-        // fail-fast at admission control, before the stream exists, so re-opening is idempotent.
-        // Consumption by the caller is intentionally outside the retry.
-        // Once the stream is open it can't return `ResourceExhausted`.
-        let response = crate::with_retry_resource_exhausted("/ScanSegmentTable", || {
-            let client = self.clone();
-            let request = request.clone();
-            let metadata = &metadata;
-            async move {
-                crate::rpc_retry::retry(|| {
-                    let mut client = client.clone();
-                    let request = request.clone();
-                    async move {
-                        crate::rpc_retry::open_stream(
-                            client
-                                .inner()
-                                .scan_segment_table(
-                                    tonic::Request::new(request).with_metadata(metadata),
-                                )
-                                .await?,
-                        )
-                        .await
-                    }
-                })
-                .await
-                .map_err(|err| ApiError::tonic(&self.origin, err, "/ScanSegmentTable"))
-            }
-        })
-        .await?;
+        let response = self
+            .clone()
+            .inner()
+            .scan_segment_table(tonic::Request::new(request).with_metadata(&metadata))
+            .await
+            .map_err(|err| ApiError::tonic(&self.origin, err, "/ScanSegmentTable"))?;
 
         let stream = ApiResponseStream::from_tonic_response(
             self.origin.clone(),
@@ -382,21 +346,13 @@ where
         &mut self,
         entry_id: EntryId,
     ) -> ApiResult<ArrowSchema> {
-        let client = self.inner().clone();
         let (inner, trace_id) = TonicResponseExt::into_inner_and_trace_id(
-            crate::rpc_retry::retry(|| {
-                let mut client = client.clone();
-                async move {
-                    client
-                        .get_dataset_manifest_schema(
-                            tonic::Request::new(GetDatasetManifestSchemaRequest {})
-                                .with_entry_id(entry_id),
-                        )
-                        .await
-                }
-            })
-            .await
-            .map_err(|err| ApiError::tonic(&self.origin, err, "/GetDatasetManifestSchema"))?,
+            self.inner()
+                .get_dataset_manifest_schema(
+                    tonic::Request::new(GetDatasetManifestSchemaRequest {}).with_entry_id(entry_id),
+                )
+                .await
+                .map_err(|err| ApiError::tonic(&self.origin, err, "/GetDatasetManifestSchema"))?,
         );
         crate::dataset_revisions().observe_meta(inner.meta.as_ref());
         inner
@@ -444,23 +400,11 @@ where
                 layer_names: layer_names.iter().map(ToString::to_string).collect(),
             })),
         });
-        let client = self.inner().clone();
-        let response = crate::rpc_retry::retry(|| {
-            let mut client = client.clone();
-            let request = request.clone();
-            async move {
-                crate::rpc_retry::open_stream(
-                    client
-                        .scan_dataset_manifest(
-                            tonic::Request::new(request.clone()).with_entry_id(entry_id),
-                        )
-                        .await?,
-                )
-                .await
-            }
-        })
-        .await
-        .map_err(|err| ApiError::tonic(&self.origin, err, "/ScanDatasetManifest"))?;
+        let response = self
+            .inner()
+            .scan_dataset_manifest(tonic::Request::new(request).with_entry_id(entry_id))
+            .await
+            .map_err(|err| ApiError::tonic(&self.origin, err, "/ScanDatasetManifest"))?;
 
         let mut stream = ApiResponseStream::from_tonic_response(
             self.origin.clone(),

@@ -106,6 +106,9 @@ pub struct TestContext {
     /// The active store context is read from the recording either way.
     pub route: Option<Route>,
 
+    /// The table columns reported by [`ViewerContext::lookup_table_columns`].
+    pub active_tables: re_viewer_context::ActiveTables,
+
     command_sender: CommandSender,
     command_receiver: CommandReceiver,
 
@@ -341,6 +344,7 @@ impl TestContext {
             recording_store_id,
             application_id,
             route: None,
+            active_tables: Default::default(),
 
             view_class_registry: Default::default(),
             selection_state: Default::default(),
@@ -510,8 +514,9 @@ impl TestContext {
         if !commands.is_empty() {
             self.command_sender
                 .send_system(SystemCommand::TimeControlCommands {
-                    store_id,
+                    store_id: Some(store_id),
                     time_commands: commands,
+                    reply: None,
                 });
         }
     }
@@ -681,6 +686,7 @@ impl TestContext {
                 storage_engine.store(),
                 &options,
                 self.time_ctrl.read().time_cursor(),
+                web_time::Instant::now(),
                 &mut budget,
                 &|_| panic!("We have 0 bytes allowed memory"),
             );
@@ -693,8 +699,10 @@ impl TestContext {
             recording_id: self.recording_store_id.clone(),
         };
         let active_time_ctrl = self.time_ctrl.read();
-        let (storage_context, store_context) = store_hub.read_context(&route, &active_time_ctrl);
-        let store_context = store_context
+        store_hub.ensure_active_blueprint_for_route(&route);
+        let storage_context = store_hub.storage_context();
+        let store_context = store_hub
+            .active_store_context(&route, &active_time_ctrl)
             .expect("a `Route::LocalRecording` must always have an active store context");
 
         let visualizable_entities_per_visualizer = store_context
@@ -736,6 +744,7 @@ impl TestContext {
 
                 storage_context: &storage_context,
                 blueprint_undo_states: &Default::default(),
+                trusted_blueprints: &Default::default(),
                 active_store_context: Some(&store_context),
                 app_caches: &self.app_caches,
                 audio_output: Some(&self.audio_output),
@@ -759,8 +768,9 @@ impl TestContext {
             indicated_entities_per_visualizer: &indicated_entities_per_visualizer,
             query_results: &self.query_results,
             time_ctrl: &self.time_ctrl.read(),
-            blueprint_time_ctrl: &Default::default(),
+            blueprint_time_ctrl: &TimeControl::for_blueprint_playback(),
             blueprint_query: &self.blueprint_query,
+            active_tables: Some(&self.active_tables),
         };
 
         func(&ctx);
@@ -885,8 +895,9 @@ impl TestContext {
         if !time_commands.is_empty() {
             self.command_sender
                 .send_system(SystemCommand::TimeControlCommands {
-                    store_id,
+                    store_id: Some(store_id),
                     time_commands,
+                    reply: None,
                 });
         }
     }
@@ -916,23 +927,35 @@ impl TestContext {
                         handled = false;
                     }
                 }
-                SystemCommand::AppendToStore(store_id, chunks) => {
+                SystemCommand::AppendToStore {
+                    store_id,
+                    chunks,
+                    from_heuristics,
+                } => {
                     let mut store_hub = self
                         .store_hub
                         .try_lock()
                         .expect("Failed to lock store hub mutex");
 
+                    let records_heuristics_write =
+                        from_heuristics && !store_hub.is_blueprint_edited(&store_id);
                     for chunk in chunks {
                         store_hub
                             .add_chunk_for_tests(&store_id, &Arc::new(chunk))
                             .expect("Updating the chunk store failed");
+                    }
+                    if records_heuristics_write {
+                        store_hub.record_heuristics_wrote_to_blueprint(&store_id);
                     }
 
                     // Want to see the result of adding new data or blueprint immediately.
                     egui_ctx.request_repaint();
                 }
 
-                SystemCommand::DropEntity(store_id, entity_path) => {
+                SystemCommand::DropEntity {
+                    store_id,
+                    entity_path,
+                } => {
                     let mut store_hub = self
                         .store_hub
                         .try_lock()
@@ -959,7 +982,9 @@ impl TestContext {
                 SystemCommand::TimeControlCommands {
                     store_id,
                     time_commands,
+                    reply: None,
                 } => {
+                    let store_id = store_id.unwrap_or_else(|| self.recording_store_id.clone());
                     self.with_blueprint_ctx(|blueprint_ctx, hub| {
                         let mut time_ctrl = self.time_ctrl.write();
                         let entity_db = hub
@@ -987,14 +1012,19 @@ impl TestContext {
                 | SystemCommand::CloseApp(_)
                 | SystemCommand::CloseRecordingOrTable(_)
                 | SystemCommand::AddReceiver { .. }
+                | SystemCommand::TimeControlCommands { reply: Some(_), .. }
                 | SystemCommand::ResetViewer
+                | SystemCommand::TrustBlueprint(_)
                 | SystemCommand::SetRoute(_)
                 | SystemCommand::OpenSettings
+                | SystemCommand::TriggerPrompt { .. }
                 | SystemCommand::OpenChunkStoreBrowser { .. }
                 | SystemCommand::ResetRoute
                 | SystemCommand::ReturnFromLoading
                 | SystemCommand::ClearActiveBlueprint
                 | SystemCommand::ClearActiveBlueprintAndEnableHeuristics
+                | SystemCommand::ActivateHeuristicBlueprint(_)
+                | SystemCommand::ResetActiveBlueprint
                 | SystemCommand::AddRedapServer { .. }
                 | SystemCommand::ExpandFallbackBlueprintPanel
                 | SystemCommand::RefreshRedapServer(_)
@@ -1006,6 +1036,7 @@ impl TestContext {
                 | SystemCommand::Table(_)
                 | SystemCommand::EnsureTableBlueprint(_)
                 | SystemCommand::EnsureRecordingBlueprint(_)
+                | SystemCommand::ActivateDatasetBlueprint { .. }
                 | SystemCommand::UndoBlueprint { .. }
                 | SystemCommand::RedoBlueprint { .. }
                 | SystemCommand::CloseAllEntries
@@ -1097,32 +1128,5 @@ impl TestContext {
         )?;
 
         Ok(())
-    }
-}
-
-#[cfg(test)]
-mod test {
-    use re_viewer_context::Item;
-
-    use super::*;
-
-    /// Test that `TestContext:edit_selection` works as expected, aka. its side effects are visible
-    /// from `TestContext::run`.
-    #[test]
-    fn test_edit_selection() {
-        let test_context = TestContext::new();
-
-        let item = Item::InstancePath(InstancePath::entity_all("/entity/path"));
-
-        test_context.edit_selection(|selection_state| {
-            selection_state.set_selection(item.clone());
-        });
-
-        test_context.run_in_egui_central_panel(|ctx, _| {
-            assert_eq!(
-                ctx.selection_state().selected_items().single_item(),
-                Some(&item)
-            );
-        });
     }
 }

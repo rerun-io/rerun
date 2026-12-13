@@ -16,14 +16,20 @@ pub fn edit_or_view_columns_singleline(
     ui: &mut egui::Ui,
     columns: &mut MaybeMutRef<'_, Vec<TimelineColumn>>,
 ) -> egui::Response {
-    ui.horizontal(|ui| {
-        for col in columns.iter() {
-            if *col.visible
-                && let Some(timeline) = column_timeline_name(col)
-            {
-                timeline_button(ctx, ui, &timeline);
+    ui.scope(|ui| {
+        // `ui.horizontal` makes its row `interact_size.y` tall. The row is as tall as the timeline
+        // buttons, so they are centered in a centered layout.
+        ui.spacing_mut().interact_size.y = re_ui::Size::inherited(ui).height();
+
+        ui.horizontal(|ui| {
+            for col in columns.iter() {
+                if *col.visible
+                    && let Some(timeline) = column_timeline_name(col)
+                {
+                    timeline_button(ctx, ui, &timeline);
+                }
             }
-        }
+        });
     })
     .response
 }

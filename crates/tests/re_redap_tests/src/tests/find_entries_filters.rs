@@ -1,7 +1,7 @@
 //! Conformance tests for `FindEntries` kind filtering (`EntryFilter.entry_kinds`).
 //!
-//! Assertions are deliberately robust to the two servers under test (`re_server` and the
-//! Rerun Hub frontend) returning different overall entry counts (e.g. the virtual
+//! Assertions are deliberately robust to the two servers under test (`re_db_local` and the
+//! Rerun DB frontend) returning different overall entry counts (e.g. the virtual
 //! `__entries` system table, which has kind `Table`): we check "all returned kinds are within
 //! the requested set" and "the entries we created are present", rather than exact totals.
 

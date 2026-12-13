@@ -21,9 +21,6 @@ namespace arrow {
 
 namespace rerun::blueprint::components {
     /// **Component**: Controls when data point markers are displayed on line series.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     enum class PointsDisplay : uint8_t {
 
         /// Show data point markers only when hovering near them.

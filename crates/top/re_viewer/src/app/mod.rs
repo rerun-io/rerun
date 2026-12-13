@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use egui::{FocusDirection, Key};
@@ -13,6 +14,7 @@ use re_entity_db::entity_db::EntityDb;
 use re_log_channel::{LogReceiverSet, RecordingOpenBehavior};
 use re_log_msg::FileSource;
 use re_log_types::{ApplicationId, RecordingId, StoreId};
+use re_protos::viewer_control::v1alpha1::ViewerId;
 use re_redap_client::ConnectionRegistryHandle;
 use re_sdk_types::blueprint::components::PlayState;
 use re_types_core::reflection::ComponentReflectionMap;
@@ -22,7 +24,7 @@ use re_viewer_context::viewer_url::{OpenUrlOptions, ViewerUrl};
 use re_viewer_context::{
     AppBlueprintCtx, AppOptions, AuthContext, CommandEnvironment, CommandReceiver, CommandSender,
     ComponentUiRegistry, EditRedapServerModalCommand, Item, NeedsRepaint, RecordingCommandKind,
-    Route, SystemCommand, SystemCommandSender as _, TimeControlCommand, ViewClass,
+    Route, SystemCommand, SystemCommandSender as _, TimeControl, TimeControlCommand, ViewClass,
     ViewClassRegistryError, command_channel,
 };
 
@@ -118,6 +120,16 @@ enum WindowDecorationsRequest {
     Custom,
 }
 
+/// The latest stream of a blueprint from a Rerun DB server.
+struct BlueprintStream {
+    source: re_log_channel::LogSource,
+
+    /// Whether the stream has sent all of the blueprint.
+    ///
+    /// A stream that fails part-way ends without this being set.
+    is_complete: bool,
+}
+
 /// The Rerun Viewer as an [`eframe`] application.
 ///
 /// The [`StoreHub`] lives beside [`AppCore`] rather than inside it,
@@ -136,6 +148,9 @@ struct Startup {
     app_env: crate::AppEnvironment,
     options: StartupOptions,
     start_time: web_time::Instant,
+
+    /// Tells this viewer apart from every other running viewer.
+    viewer_id: ViewerId,
 
     /// How many times the viewer has been launched, including this launch.
     ///
@@ -229,6 +244,10 @@ pub struct AppCore {
     /// [`re_viewport::ViewportUi`] and [`re_selection_panel::SelectionPanel`].
     pub(crate) view_states: re_viewer_context::ViewStates,
 
+    /// The pages of the web views.
+    #[cfg(feature = "webview")]
+    webviews: re_view_web::WebViews,
+
     /// Where the user is, and where they have been.
     pub(crate) navigation: crate::navigation::NavigationState,
 
@@ -257,10 +276,18 @@ pub struct AppCore {
 
     pub(crate) table_blueprints: re_dataframe_ui::TableBlueprints,
 
-    /// For each blueprint streamed from a catalog server, the source of its latest stream.
+    /// For each blueprint streamed from a Rerun DB server, its latest stream.
     ///
     /// Only that stream writes to the blueprint's store.
-    latest_blueprint_streams: ahash::HashMap<StoreId, re_log_channel::LogSource>,
+    latest_blueprint_streams: ahash::HashMap<StoreId, BlueprintStream>,
+
+    /// For each app, the dataset blueprint that becomes its active blueprint once the stream of
+    /// that blueprint ends.
+    ///
+    /// The entry of an app is the blueprint that the user picked last, if the viewer is still
+    /// streaming it. The stream of any other blueprint from a Rerun DB server ends without a
+    /// change to the active blueprint.
+    pub(crate) blueprints_to_activate: ahash::HashMap<ApplicationId, StoreId>,
 
     /// Notification panel.
     pub(crate) notifications: notifications::NotificationUi,
@@ -346,11 +373,7 @@ impl App {
             re_analytics::enable_in_this_process();
         }
 
-        // Install ring as the default provider for reqwest 0.13.
-        #[cfg(not(target_arch = "wasm32"))]
-        rustls::crypto::ring::default_provider()
-            .install_default()
-            .ok();
+        re_tls::install_default_crypto_provider();
 
         let is_test = app_env.is_test();
         let egui_renderer = creation_context
@@ -410,6 +433,16 @@ impl App {
         } else {
             AppState::default()
         };
+
+        // Not in tests: the list is shared by every Rerun program on the machine.
+        #[cfg(not(target_arch = "wasm32"))]
+        if startup_options.persist_state
+            && !is_test
+            && let Some(known) = re_redap_client::KnownServers::in_config_dir()
+            && let Err(err) = state.redap_servers.set_known_servers(known)
+        {
+            re_log::warn!("{err}");
+        }
 
         if startup_options.persist_state {
             // Check if the user has recently upgraded Rerun.
@@ -475,7 +508,9 @@ impl App {
             crate::version_check::check_for_new_version(
                 build_info.version,
                 &app_env,
-                ehttp::fetch,
+                |request, on_response| {
+                    re_http::spawn(async move { on_response(re_http::fetch(request).await) });
+                },
                 move |notification| {
                     command_sender.send_system(SystemCommand::ShowNotification(notification));
                     egui_ctx.request_repaint();
@@ -525,10 +560,7 @@ impl App {
                 re_renderer::device_caps::DeviceCapabilityTier::Limited,
             ),
             |render_state| {
-                let egui_renderer = render_state.renderer.read();
-                let render_ctx = egui_renderer
-                    .callback_resources
-                    .get::<re_renderer::RenderContext>();
+                let render_ctx = read_render_context(Some(&render_state.renderer));
 
                 (
                     render_state.adapter.get_info().backend,
@@ -553,6 +585,10 @@ impl App {
                 &app_env,
                 &creation_context.egui_ctx,
                 adapter_backend,
+                creation_context
+                    .wgpu_render_state
+                    .as_ref()
+                    .map(|render_state| render_state.adapter.get_info().device_type),
                 _device_tier,
             ));
         }
@@ -633,6 +669,7 @@ impl App {
                 app_env,
                 options: startup_options,
                 start_time: web_time::Instant::now(),
+                viewer_id: ViewerId::new_unique(),
                 launch_count,
                 adapter_backend,
             },
@@ -659,6 +696,11 @@ impl App {
             state,
             stores: Default::default(),
             view_states: Default::default(),
+            #[cfg(feature = "webview")]
+            webviews: re_view_web::WebViews::new(
+                &creation_context.egui_ctx,
+                creation_context.embedded_views(),
+            ),
             navigation: Default::default(),
             selection_state: Default::default(),
             focused_item: None,
@@ -669,6 +711,7 @@ impl App {
             background_tasks: Default::default(),
             table_blueprints: Default::default(),
             latest_blueprint_streams: Default::default(),
+            blueprints_to_activate: Default::default(),
             notifications: notifications::NotificationUi::new(creation_context.egui_ctx.clone()),
             viewer_control: Default::default(),
 
@@ -739,6 +782,18 @@ impl std::ops::DerefMut for App {
     fn deref_mut(&mut self) -> &mut AppCore {
         &mut self.core
     }
+}
+
+/// Holds the egui renderer's read lock until the returned context guard is dropped.
+fn read_render_context(
+    renderer: Option<&egui::epaint::mutex::RwLock<egui_wgpu::Renderer>>,
+) -> Option<egui::epaint::mutex::RwLockReadGuard<'_, re_renderer::RenderContext>> {
+    egui::epaint::mutex::RwLockReadGuard::try_map(renderer?.read(), |renderer| {
+        renderer
+            .callback_resources
+            .get::<re_renderer::RenderContext>()
+    })
+    .ok()
 }
 
 impl AppCore {
@@ -829,6 +884,24 @@ impl AppCore {
         self.state.agent_panel_ever_opened
     }
 
+    /// Open the agent panel and submit `prompt` to its agent.
+    fn ask_agent(&mut self, prompt: impl Into<String>) {
+        self.state.agent_panel_open = true;
+        self.agent_panel.submit_prompt(prompt.into());
+    }
+
+    /// Open the agent panel and send `prompt` in a new conversation that preselects
+    /// `model_preselect`.
+    fn ask_agent_in_new_conversation(
+        &mut self,
+        model_preselect: re_agent::ModelPreselect,
+        prompt: impl Into<re_agent::Prompt>,
+    ) {
+        self.state.agent_panel_open = true;
+        self.agent_panel
+            .start_conversation_with_model(model_preselect, prompt);
+    }
+
     pub fn toggle_agent_panel(&mut self) {
         self.state.agent_panel_open ^= true;
         if self.state.agent_panel_open {
@@ -849,7 +922,7 @@ impl AppCore {
     ///
     /// Not enabled on Windows ever since there the OS puts some margin & frame around the window content either way.
     pub(crate) fn custom_window_frame(&self) -> bool {
-        self.custom_window_decorations() && !cfg!(target_os = "windows")
+        self.custom_window_decorations() && self.egui_ctx.os() != egui::os::OperatingSystem::Windows
     }
 
     /// The active recording [`StoreId`], if any, derived from the current [`Route`].
@@ -947,7 +1020,33 @@ impl AppCore {
         self.capture.screenshotter.is_screenshotting()
     }
 
-    /// Update the active [`re_viewer_context::TimeControl`]. And if the blueprint inspection
+    /// Borrow the recording's controller if playback has been initialized. Otherwise,
+    /// resolve the blueprint or automatic timeline without creating a cursor or starting playback.
+    /// Use this when the recording is known; use [`Self::route_time_snapshot`] for a UI route.
+    fn recording_time_control(&self, store_hub: &StoreHub, db: &EntityDb) -> Cow<'_, TimeControl> {
+        if let Some(ctrl) = self.stores.time_control(db.store_id()) {
+            return Cow::Borrowed(ctrl);
+        }
+        let blueprint = store_hub
+            .active_blueprint_for_app(db.application_id())
+            .or_else(|| store_hub.default_blueprint_for_app(db.application_id()));
+        let ctx = blueprint.map(|bp| {
+            self.stores.blueprint_ctx_for_viewer(
+                &self.state.app_options,
+                &self.command_sender,
+                store_hub,
+                bp,
+            )
+        });
+        Cow::Owned(TimeControl::for_recording(db, ctx.as_ref()))
+    }
+
+    fn route_time_snapshot(&self, hub: &StoreHub, route: &Route) -> Option<TimeControl> {
+        let db = hub.entity_db(route.recording_id()?)?;
+        Some(self.recording_time_control(hub, db).into_owned())
+    }
+
+    /// Update the active [`TimeControl`]. And if the blueprint inspection
     /// panel is open, also open that time control.
     fn move_time(&mut self, store_hub: &StoreHub) {
         let stable_dt = self.egui_ctx.input(|i| i.stable_dt);
@@ -955,21 +1054,12 @@ impl AppCore {
         if let Some(store_id) = self.active_recording_id()
             && let Some(blueprint) = store_hub.active_blueprint_for_app(store_id.application_id())
         {
-            let default_blueprint = store_hub.default_blueprint_for_app(store_id.application_id());
-
-            let blueprint_query = self
-                .stores
-                .get_blueprint_query_for_viewer(&self.state.app_options, blueprint)
-                .unwrap_or_else(|| {
-                    re_chunk::LatestAtQuery::latest(re_viewer_context::blueprint_timeline())
-                });
-
-            let bp_ctx = AppBlueprintCtx {
-                command_sender: &self.command_sender,
-                current_blueprint: blueprint,
-                default_blueprint,
-                blueprint_query,
-            };
+            let bp_ctx = self.stores.blueprint_ctx_for_viewer(
+                &self.state.app_options,
+                &self.command_sender,
+                store_hub,
+                blueprint,
+            );
 
             if let Some(recording) = store_hub.entity_db(store_id) {
                 // Are we still connected to the data source for the current store?
@@ -1300,8 +1390,9 @@ impl AppCore {
         if !time_commands.is_empty() {
             self.command_sender
                 .send_system(SystemCommand::TimeControlCommands {
-                    store_id,
+                    store_id: Some(store_id),
                     time_commands,
+                    reply: None,
                 });
         }
     }
@@ -1350,8 +1441,10 @@ impl AppCore {
         let mut force_store_info = false;
 
         for file in dropped_files {
-            // TODO(rust-windowing/winit#1550): pick the target from where the file is dropped
-            // instead of from its type, once winit tells us the cursor position during a drag.
+            // Dropped files carry no position, so routing uses the file type.
+            // On native platforms, position-based routing needs egui to expose winit 0.31's drag-position API.
+            // See https://github.com/rust-windowing/winit/issues/1550 and
+            // https://github.com/rust-windowing/winit/pull/4571.
             if let Some(agent_drop_target) = agent_drop_target
                 && ui::is_agent_image_path(file.path())
             {
@@ -1512,6 +1605,17 @@ impl eframe::App for App {
         core.logic_impl(ctx, frame, store_hub);
     }
 
+    fn output_hook(&mut self, ctx: &egui::Context, output: &mut egui::FullOutput) {
+        cfg_select! {
+            feature = "webview" => {
+                self.core.webviews.update(ctx, output);
+            }
+            _ => {
+                _ = (ctx, output);
+            }
+        }
+    }
+
     /// Called when application need to be repainted
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         // NOTE: Memory stats can be very costly to compute, so only do so if the dev panel is opened.
@@ -1668,8 +1772,6 @@ impl AppCore {
 
         ui::file_saver_progress_ui(ui, &mut self.background_tasks); // toasts for background file saver
 
-        // Make sure some app is active
-        // Must be called before `read_context` below.
         if let Route::Loading(source) = self.navigation.routes.current() {
             if !self.msg_receive_set().contains(source) {
                 // The stream finished and may have produced a recording without triggering
@@ -1746,16 +1848,15 @@ impl AppCore {
                 re_log::error_once!("Failed to ensure an active table blueprint: {err}");
             }
 
-            // Read-only copy of time control state (to avoid borrow checker issues with mutable state access).
-            let active_time_ctrl = active_route
-                .recording_id()
-                .and_then(|id| self.stores.time_controls.get(id).cloned())
-                .unwrap_or_default();
+            store_hub.ensure_active_blueprint_for_route(active_route);
+            let active_time_ctrl = self.route_time_snapshot(store_hub, active_route);
 
-            let (storage_context, store_context) =
-                store_hub.read_context(active_route, &active_time_ctrl);
+            let storage_context = store_hub.storage_context();
+            let store_context = active_time_ctrl
+                .as_ref()
+                .and_then(|time_ctrl| store_hub.active_store_context(active_route, time_ctrl));
 
-            let blueprint = store_context.as_ref().map(|ctx| ctx.blueprint);
+            let blueprint = store_hub.active_blueprint_for_route(active_route);
             let blueprint_query = self
                 .stores
                 .blueprint_query_for_viewer(&self.state.app_options, blueprint);
@@ -1831,10 +1932,7 @@ impl AppCore {
             };
             if let Some(cmd) = self.cmd_palette.show(ui.ctx(), &mut cmd_palette_provider) {
                 match cmd {
-                    CommandPaletteAction::AskAgent(prompt) => {
-                        self.state.agent_panel_open = true;
-                        self.agent_panel.submit_prompt(prompt);
-                    }
+                    CommandPaletteAction::AskAgent(prompt) => self.ask_agent(prompt),
                     CommandPaletteAction::SetUpAgent => {
                         self.state.agent_panel_open = true;
                     }
@@ -2021,6 +2119,9 @@ fn blueprint_loader(component_reflection: Arc<ComponentReflectionMap>) -> Bluepr
 
     BlueprintPersistence {
         loader: Some(Box::new(load_blueprint_from_disk)),
+        exists_check: Some(Box::new(|key| {
+            blueprint_path(key).is_ok_and(|path| path.exists())
+        })),
         saver: Some(Box::new(save_blueprint_to_disk)),
         validator: Some(Box::new(move |blueprint| {
             crate::blueprint::validate_blueprint(blueprint, &component_reflection)

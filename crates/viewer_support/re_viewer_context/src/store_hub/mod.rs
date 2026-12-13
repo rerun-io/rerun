@@ -20,9 +20,10 @@ use re_sdk_types::components::Timestamp;
 
 use self::blueprint_persistence::DatasetBlueprintCopy;
 pub use self::blueprint_persistence::{
-    AppBlueprintClearer, BlueprintDeleter, BlueprintLoader, BlueprintPersistence,
-    BlueprintPersistenceKey, BlueprintSaver, BlueprintValidator, CachedBlueprintSource,
-    LegacyPathBlueprintDeleter, LegacyPathBlueprintLoader, TableBlueprintClearer,
+    AppBlueprintClearer, BlueprintDeleter, BlueprintExistsCheck, BlueprintLoader,
+    BlueprintPersistence, BlueprintPersistenceKey, BlueprintSaver, BlueprintValidator,
+    CachedBlueprintSource, LegacyPathBlueprintDeleter, LegacyPathBlueprintLoader,
+    TableBlueprintClearer,
 };
 use self::store_hub_blueprints::StoreHubBlueprints;
 use crate::{
@@ -109,7 +110,7 @@ impl EntityDbUsages {
 /// to store both blueprints and recordings.
 ///
 /// What is currently "active" (which recording, which app) is determined by [`Route`],
-/// not by the [`StoreHub`] itself. See [`StoreHub::read_context`].
+/// not by the [`StoreHub`] itself. See [`StoreHub::active_store_context`].
 ///
 /// ## Blueprints
 /// For each [`ApplicationId`], the [`StoreHub`] also keeps track of two blueprints:
@@ -208,6 +209,8 @@ impl StoreHub {
         setup_welcome_screen_blueprint: &dyn Fn(&mut EntityDb),
     ) -> Self {
         re_tracing::profile_function!();
+        // Chunk subscribers do not receive events for chunks added before registration.
+        crate::annotations::AnnotationContextStoreSubscriber::subscription_handle();
         let mut blueprints = StoreHubBlueprints::new(persistence);
         let mut store_bundle = StoreBundle::default();
 
@@ -306,94 +309,45 @@ impl StoreHub {
         &mut self.store_bundle
     }
 
-    /// Get a read-only [`StorageContext`] and [`ActiveStoreContext`] from the [`StoreHub`].
-    ///
-    /// The [`ActiveStoreContext`] is only returned for routes that have an associated [`ApplicationId`]
-    /// with an active blueprint — otherwise, `None` is returned and callers are expected to handle the absence explicitly.
-    ///
-    /// When returned, all of the references to blueprints and recordings will
-    /// have a matching [`ApplicationId`].
-    ///
-    /// The caller must provide the `active_time_ctrl` for the route's recording (if any).
-    /// It's only used to populate [`ActiveStoreContext::time_ctrl`] when a context is returned;
-    /// for routes without a recording it's ignored, so passing a default is fine there.
-    pub fn read_context<'a>(
-        &'a mut self,
-        route: &Route,
-        active_time_ctrl: &'a TimeControl,
-    ) -> (StorageContext<'a>, Option<ActiveStoreContext<'a>>) {
-        // Used as stand-ins within the `Some` branch when only parts of a
-        // context are available (e.g. we have a blueprint but no recording).
-        static EMPTY_RECORDING: LazyLock<EntityDb> =
-            LazyLock::new(|| EntityDb::new(re_log_types::StoreId::empty_recording()));
-        static EMPTY_CACHES: LazyLock<StoreCache> = LazyLock::new(|| {
-            StoreCache::empty(
-                &ViewClassRegistry::default(),
-                re_log_types::StoreId::empty_recording(),
-            )
-        });
-
-        let store_context = 'ctx: {
-            // If we have an app-id, then use it to look up the blueprint.
-            let Some(app_id) = route.app_id() else {
-                break 'ctx None;
-            };
-
-            // The welcome/example screen has an app-id and a blueprint, but no
-            // real recording. It must never surface as an active store context,
-            // or downstream UI (menus, panels, …) will treat it as if a
-            // recording is active.
-            if app_id == Self::welcome_screen_app_id() {
-                break 'ctx None;
-            }
-
+    pub fn ensure_active_blueprint_for_route(&mut self, route: &Route) {
+        if let Some(app_id) = route
+            .app_id()
+            .filter(|id| *id != Self::welcome_screen_app_id())
+        {
             self.ensure_active_blueprint_for_app(app_id);
-            let should_enable_heuristics = self.blueprints.take_should_enable_heuristics(app_id);
+        }
+    }
 
-            let active_blueprint = {
-                let Some(active_blueprint) = self.active_blueprint_for_app(app_id) else {
-                    break 'ctx None;
-                };
-                active_blueprint
-            };
+    /// Read-only access to all stores, regardless of route.
+    pub fn storage_context(&self) -> StorageContext<'_> {
+        StorageContext {
+            hub: self,
+            bundle: &self.store_bundle,
+            tables: &self.table_stores,
+        }
+    }
 
-            let default_blueprint = self
-                .blueprints
-                .default_blueprint_id(app_id)
-                .and_then(|id| self.store_bundle.get(id));
+    /// Access the route's recording if its store, cache, and active blueprint are loaded.
+    ///
+    /// A route can have an app blueprint without displaying a recording; use
+    /// [`Self::active_blueprint_for_route`] to access that blueprint.
+    pub fn active_store_context<'a>(
+        &'a self,
+        route: &Route,
+        time_ctrl: &'a TimeControl,
+    ) -> Option<ActiveStoreContext<'a>> {
+        let id = route.recording_id()?;
+        if id.application_id() == Self::welcome_screen_app_id() {
+            return None;
+        }
 
-            let recording = route
-                .recording_id()
-                .and_then(|store_id| self.store_bundle.get(store_id));
-            let caches = route
-                .recording_id()
-                .and_then(|store_id| self.store_caches.get(store_id));
-
-            let caches = caches.unwrap_or_else(|| {
-                if recording.is_some() {
-                    re_log::debug_warn!("Active recording is missing cache");
-                }
-                &EMPTY_CACHES
-            });
-
-            Some(ActiveStoreContext {
-                blueprint: active_blueprint,
-                default_blueprint,
-                recording: recording.unwrap_or(&EMPTY_RECORDING),
-                caches,
-                time_ctrl: active_time_ctrl,
-                should_enable_heuristics,
-            })
-        };
-
-        (
-            StorageContext {
-                hub: self,
-                bundle: &self.store_bundle,
-                tables: &self.table_stores,
-            },
-            store_context,
-        )
+        Some(ActiveStoreContext {
+            recording: self.store_bundle.get(id)?,
+            caches: self.store_caches.get(id)?,
+            blueprint: self.active_blueprint_for_app(id.application_id())?,
+            default_blueprint: self.default_blueprint_for_app(id.application_id()),
+            time_ctrl,
+        })
     }
 
     /// Mutable access to a [`EntityDb`] by id.
@@ -414,6 +368,84 @@ impl StoreHub {
     /// Read-only access to a [`EntityDb`] by id
     pub fn entity_db(&self, store_id: &StoreId) -> Option<&EntityDb> {
         self.store_bundle.get(store_id)
+    }
+
+    /// Whether the blueprint `blueprint_id` is in the store bundle and has data that the
+    /// heuristics didn't write and that the blueprint it was copied from doesn't have.
+    pub fn is_blueprint_edited(&self, blueprint_id: &StoreId) -> bool {
+        self.store_bundle
+            .get(blueprint_id)
+            .is_some_and(|blueprint| self.blueprints.is_edited(blueprint))
+    }
+
+    /// Records that the data the blueprint `blueprint_id` has now was written by the heuristics,
+    /// so the blueprint isn't edited until it gets more data.
+    pub fn record_heuristics_wrote_to_blueprint(&mut self, blueprint_id: &StoreId) {
+        if let Some(blueprint) = self.store_bundle.get(blueprint_id) {
+            self.blueprints.record_heuristics_wrote(blueprint);
+        }
+    }
+
+    /// The segment id of the dataset blueprint that the blueprint `blueprint_id` is a copy of.
+    ///
+    /// Returns `None` if `blueprint_id` isn't a copy of a dataset blueprint.
+    pub fn copied_dataset_blueprint(
+        &self,
+        blueprint_id: &StoreId,
+    ) -> Option<re_types_core::SegmentId> {
+        match self.blueprints.cached_blueprint_source(blueprint_id)? {
+            CachedBlueprintSource::Dataset(segment) => Some(segment),
+            CachedBlueprintSource::Local => None,
+        }
+    }
+
+    /// Whether the dataset blueprint in segment `segment_id` of `app_id` has local edits.
+    ///
+    /// If a copy of it is in the store bundle, returns whether a copy is edited. Otherwise
+    /// returns whether persisted storage has its cache entry.
+    pub fn is_dataset_blueprint_edited(
+        &self,
+        app_id: &ApplicationId,
+        segment_id: &re_types_core::SegmentId,
+    ) -> bool {
+        let mut copies = self
+            .blueprints
+            .dataset_blueprint_copies(app_id, segment_id)
+            .filter(|copy_id| self.store_bundle.contains(copy_id))
+            .peekable();
+        if copies.peek().is_some() {
+            copies.any(|copy_id| self.is_blueprint_edited(copy_id))
+        } else {
+            self.blueprints
+                .is_persisted(&BlueprintPersistenceKey::recording(
+                    app_id.clone(),
+                    CachedBlueprintSource::Dataset(segment_id.clone()),
+                ))
+        }
+    }
+
+    /// Whether the heuristic blueprint of `app_id` has local edits.
+    ///
+    /// If the heuristic blueprint is in the store bundle, returns whether it is edited. If
+    /// another blueprint in the store bundle has the [`CachedBlueprintSource::Local`] cache
+    /// entry, returns false. Otherwise returns whether persisted storage has that cache entry.
+    pub fn is_heuristic_blueprint_edited(&self, app_id: &ApplicationId) -> bool {
+        let heuristic_id = StoreId::heuristic_blueprint(app_id.clone());
+        if self.store_bundle.contains(&heuristic_id) {
+            return self.is_blueprint_edited(&heuristic_id);
+        }
+
+        let other_has_cache_entry = self
+            .blueprints
+            .local_entry_blueprint(app_id)
+            .is_some_and(|blueprint_id| self.store_bundle.contains(blueprint_id));
+        !other_has_cache_entry
+            && self
+                .blueprints
+                .is_persisted(&BlueprintPersistenceKey::recording(
+                    app_id.clone(),
+                    CachedBlueprintSource::Local,
+                ))
     }
 
     pub fn data_source_order(&self, data_source: &LogSource) -> u64 {
@@ -845,7 +877,8 @@ impl StoreHub {
         };
 
         let store_size_before = entity_db.total_size_bytes();
-        let store_events = entity_db.gc_with_target(target, time_cursor);
+        let store_events =
+            entity_db.gc_with_target(target, time_cursor, re_entity_db::DEFAULT_GC_TIME_BUDGET);
         let store_size_after = entity_db.total_size_bytes();
 
         if let Some(cache) = self.store_caches.get_mut(store_id) {
@@ -1074,7 +1107,7 @@ fn catalog_source() -> Arc<LogSource> {
 }
 
 /// Adds the blueprint in `segment` of a dataset's blueprint dataset with one chunk, the way
-/// the viewer gets it from a catalog server, and makes it the default of `app_id`.
+/// the viewer gets it from a Rerun DB server, and makes it the default of `app_id`.
 #[cfg(test)]
 fn add_dataset_blueprint(hub: &mut StoreHub, app_id: &ApplicationId, segment: &str) -> StoreId {
     let segment = re_types_core::SegmentId::from(segment);

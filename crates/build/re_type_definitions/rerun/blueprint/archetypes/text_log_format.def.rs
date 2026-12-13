@@ -4,7 +4,6 @@
 /// Configuration of the text log rows.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct TextLogFormat {
     /// Whether to use a monospace font for the log message body.
     ///

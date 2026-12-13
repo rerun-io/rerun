@@ -15,11 +15,7 @@ __all__ = ["VisualizerType", "VisualizerTypeBatch"]
 
 
 class VisualizerType(encodings.Utf8, ComponentMixin):
-    """
-    **Component**: The type of the visualizer.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Component**: The type of the visualizer."""
 
     _BATCH_TYPE = None
     # You can define your own __init__ function as a member of VisualizerTypeExt in visualizer_type_ext.py

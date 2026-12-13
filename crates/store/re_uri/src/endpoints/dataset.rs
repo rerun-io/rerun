@@ -1,7 +1,17 @@
+use percent_encoding::{AsciiSet, CONTROLS, percent_decode_str, utf8_percent_encode};
 use re_log_types::StoreId;
 use re_types_core::SegmentId;
 
 use crate::{Error, Fragment, Origin, RedapUri};
+
+/// What [`url::Url`] percent-encodes in a fragment, plus `%` so that decoding is unambiguous.
+const FRAGMENT_ENCODE_SET: &AsciiSet = &CONTROLS
+    .add(b' ')
+    .add(b'"')
+    .add(b'<')
+    .add(b'>')
+    .add(b'`')
+    .add(b'%');
 
 /// Which resource of a dataset a [`DatasetUri`] points at.
 #[derive(
@@ -54,6 +64,7 @@ impl std::str::FromStr for DatasetResource {
 /// Without `segment_id` the uri points at the dataset as a whole.
 /// The optional `#$FRAGMENT` sets what the viewer focuses on (selection, time, time range)
 /// and does not affect what data is returned, see [`Fragment`].
+/// It is percent-encoded in the uri.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, re_byte_size::SizeBytes)]
 pub struct DatasetUri {
     pub origin: Origin,
@@ -92,6 +103,7 @@ impl std::fmt::Display for DatasetUri {
         // #fragment:
         let fragment = fragment.to_string();
         if !fragment.is_empty() {
+            let fragment = utf8_percent_encode(&fragment, FRAGMENT_ENCODE_SET);
             write!(f, "#{fragment}")?;
         }
 
@@ -135,11 +147,11 @@ impl DatasetUri {
             }
         };
 
-        let fragment = if let Some(string) = url.fragment() {
-            Fragment::parse_forgiving(string)
-        } else {
-            Fragment::default()
-        };
+        let fragment = url
+            .fragment()
+            .and_then(|percent_encoded| percent_decode_str(percent_encoded).decode_utf8().ok())
+            .map(|fragment| Fragment::parse_forgiving(&fragment))
+            .unwrap_or_default();
 
         Ok(Self {
             origin,

@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use re_types_core::ComponentIdentifier;
+use re_viewer_context::ColumnName;
 
 /// Error that can occur when mapping components.
 #[derive(thiserror::Error, Debug, Clone)]
@@ -39,9 +40,76 @@ pub enum ComponentMappingError {
     // Note that we don't know whether we're actively fetching data for it.
     #[error("Component '{0}' exists on the entity but data for it hasn't been loaded yet.")]
     NoComponentDataForQueryButIsFetchable(ComponentIdentifier),
+
+    #[error("Combining sources needs a fixed size list target, but '{target}' is {}.",
+        .datatype.as_ref().map_or_else(|| "of unknown type".to_owned(), ToString::to_string))]
+    CombinedTargetNotFixedSizeList {
+        target: ComponentIdentifier,
+        datatype: Option<arrow::datatypes::DataType>,
+    },
+
+    #[error(
+        "Each instance of '{target}' has {expected} elements, but the mapping has {actual} sources."
+    )]
+    CombinedSourceCountMismatch {
+        target: ComponentIdentifier,
+        expected: usize,
+        actual: usize,
+    },
+
+    #[error(
+        "Source '{first}' has {first_count} instances in a row where source '{other}' has {other_count}."
+    )]
+    CombinedInstanceCountMismatch {
+        first: String,
+        first_count: usize,
+        other: String,
+        other_count: usize,
+    },
+
+    #[error(
+        "Sources '{first}' and '{other}' don't have the same rows. Log them together to give them the same row."
+    )]
+    CombinedRowsDiffer { first: String, other: String },
+
+    #[error(
+        "'{column}' is static, so it can only be combined with other columns and static components, not with '{other}'."
+    )]
+    ColumnRowsDiffer { column: String, other: String },
+
+    #[error("Failed to combine sources into '{target}': {err}")]
+    CombiningFailed {
+        target: ComponentIdentifier,
+        err: Arc<re_chunk::ChunkError>,
+    },
+
+    #[error("Column '{0}' can only be read in a view that shows the records of a table.")]
+    NoTable(ColumnName),
+
+    #[error("The table has no column '{0}'.")]
+    ColumnNotFound(ColumnName),
+
+    #[error("The chunk of a column has {0} components instead of one.")]
+    ColumnChunkComponents(usize),
+
+    #[error("Failed to read column '{column}': {err}")]
+    ColumnFailed {
+        column: ColumnName,
+        err: Arc<dyn std::error::Error + Send + Sync>,
+    },
 }
 
 impl ComponentMappingError {
+    pub fn combining_failed(
+        target: ComponentIdentifier,
+        err: impl Into<re_chunk::ChunkError>,
+    ) -> Self {
+        Self::CombiningFailed {
+            target,
+            err: Arc::new(err.into()),
+        }
+    }
+
     /// Whether the mapping is valid but its source data is unavailable for the current query.
     pub fn is_data_temporarily_unavailable(&self) -> bool {
         matches!(
@@ -82,7 +150,19 @@ impl ComponentMappingError {
             | Self::OverrideUnavailable(_)
             | Self::ComponentNotPresentOnEntity { .. }
             | Self::NoComponentDataForQuery(_)
-            | Self::NoComponentDataForQueryButIsFetchable(_) => self.to_string(),
+            | Self::NoComponentDataForQueryButIsFetchable(_)
+            | Self::CombinedTargetNotFixedSizeList { .. }
+            | Self::CombinedSourceCountMismatch { .. }
+            | Self::CombinedInstanceCountMismatch { .. }
+            | Self::CombinedRowsDiffer { .. }
+            | Self::ColumnRowsDiffer { .. }
+            | Self::NoTable(_)
+            | Self::ColumnNotFound(_)
+            | Self::ColumnChunkComponents(_) => self.to_string(),
+            Self::CombiningFailed { target, .. } => {
+                format!("Failed to combine sources into '{target}'.")
+            }
+            Self::ColumnFailed { column, .. } => format!("Failed to read column '{column}'."),
         }
     }
 
@@ -92,6 +172,8 @@ impl ComponentMappingError {
                 Some(err.to_string())
             }
             Self::CastFailed { err, .. } => Some(err.to_string()),
+            Self::CombiningFailed { err, .. } => Some(err.to_string()),
+            Self::ColumnFailed { err, .. } => Some(err.to_string()),
             Self::ComponentNotPresentOnEntity {
                 components_with_same_suffix: similar_components,
                 ..
@@ -115,7 +197,15 @@ impl ComponentMappingError {
             | Self::OverrideUnavailable(_)
             | Self::ComponentNotPresentOnEntity { .. }
             | Self::NoComponentDataForQuery(_)
-            | Self::NoComponentDataForQueryButIsFetchable(_) => None,
+            | Self::NoComponentDataForQueryButIsFetchable(_)
+            | Self::CombinedTargetNotFixedSizeList { .. }
+            | Self::CombinedSourceCountMismatch { .. }
+            | Self::CombinedInstanceCountMismatch { .. }
+            | Self::CombinedRowsDiffer { .. }
+            | Self::ColumnRowsDiffer { .. }
+            | Self::NoTable(_)
+            | Self::ColumnNotFound(_)
+            | Self::ColumnChunkComponents(_) => None,
         }
     }
 }

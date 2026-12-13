@@ -217,7 +217,6 @@ impl AppCore {
                     gpu_resource_stats,
                     store_stats,
                     store_context,
-                    &self.stores.time_controls,
                     storage_context,
                 );
                 close_requested = response.close_requested;
@@ -235,11 +234,6 @@ impl AppCore {
         ui: &mut egui::Ui,
         active_store_context: Option<&ActiveStoreContext<'_>>,
     ) {
-        let viewer_endpoint = self
-            .connections
-            .registry
-            .internal_origin()
-            .map(|origin| origin.as_url());
         let cache_dir = cfg_select! {
             target_arch = "wasm32" => None::<std::path::PathBuf>,
             _ => self.app_options().cache_directory.clone(),
@@ -265,15 +259,19 @@ impl AppCore {
             state,
             startup,
             async_runtime,
+            connections,
             ..
         } = self;
 
+        #[cfg(not(target_arch = "wasm32"))]
+        agent_panel.set_known_servers(state.redap_servers.known_servers());
         agent_panel.show(
             ui,
             &mut state.agent_panel_open,
             &mut state.agent_settings,
             async_runtime,
-            viewer_endpoint.as_deref(),
+            &connections.registry,
+            &startup.viewer_id,
             cache_dir.as_deref(),
             startup.build_info.is_in_rerun_workspace,
             shown_content,
@@ -365,16 +363,17 @@ impl AppCore {
     /// setting mid-frame.
     pub(crate) fn custom_window_decorations(&self) -> bool {
         let custom = match self.window_decorations_request {
-            WindowDecorationsRequest::NotSent => re_ui::custom_window_decorations_default(),
+            WindowDecorationsRequest::NotSent => {
+                // Tests have no real window, and the default depends on the machine running them.
+                !self.app_env().is_test() && re_ui::custom_window_decorations_default()
+            }
             WindowDecorationsRequest::Native => false,
             WindowDecorationsRequest::Custom => true,
         };
 
-        custom
-            // A screenshot should show the app, not the frame around it. We leave the
-            // window itself alone: the capture is of our surface, not of the OS chrome.
-            && !self.is_screenshotting()
-            && !self.app_env().is_test()
+        // A screenshot should show the app, not the frame around it. We leave the
+        // window itself alone: the capture is of our surface, not of the OS chrome.
+        custom && !self.is_screenshotting()
     }
 
     pub(crate) fn window_frame_config(&self, ctx: &egui::Context) -> WindowFrameConfig {

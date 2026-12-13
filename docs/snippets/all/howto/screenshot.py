@@ -2,10 +2,9 @@
 
 import rerun as rr
 import rerun.blueprint as rrb
-from rerun.experimental import ViewerClient
 
 # Spawn a headless viewer; the client owns its lifetime.
-with ViewerClient.spawn(headless=True) as viewer:
+with rr.Viewer.spawn(headless=True) as viewer:
     rec = rr.RecordingStream("rerun_example_screenshot")
     rec.connect_grpc(url=viewer.url)
 

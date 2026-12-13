@@ -236,9 +236,9 @@ def sdk_variations(results: list[Result]) -> None:
         # Check a few important permutations of the feature flags for our `rerun` library:
         run_cargo("check", "-p rerun --no-default-features"),
         run_cargo("check", "-p rerun --no-default-features --features sdk"),
-        # `re_server` is built without the optional `lance` feature in many configurations
-        # (e.g. when pulled in by `rerun`'s `--all-features`, which does not propagate `re_server/lance`).
-        run_cargo("check", "-p re_server"),
+        # `re_db_local` is built without the optional `lance` feature in many configurations
+        # (e.g. when pulled in by `rerun`'s `--all-features`, which does not propagate `re_db_local/lance`).
+        run_cargo("check", "-p re_db_local"),
     ])
 
 
@@ -303,7 +303,7 @@ def denied_sdk_deps(results: list[Result]) -> None:
 
         return None
 
-    for features in ["default", "default,auth,oss_server,perf_telemetry,web_viewer"]:
+    for features in ["default", "default,auth,db_local,perf_telemetry,web_viewer"]:
         for target in sdk_dep_targets:
             result = run_cargo(
                 "tree",
@@ -318,10 +318,10 @@ def denied_sdk_deps(results: list[Result]) -> None:
 
 def wasm(results: list[Result]) -> None:
     results.extend([
-        # Check viewer for wasm32
+        # Check viewer for wasm32, plus crates with web code the viewer does not use yet
         run_cargo(
             "clippy",
-            "--all-features --target wasm32-unknown-unknown --target-dir target/wasm -p re_viewer -- --deny warnings",
+            "--all-features --target wasm32-unknown-unknown --target-dir target/wasm -p re_viewer -p re_direct_fetch -- --deny warnings",
             clippy_conf="scripts/clippy_wasm",  # Use ./scripts/clippy_wasm/clippy.toml
         ),
         # Check re_renderer examples for wasm32.

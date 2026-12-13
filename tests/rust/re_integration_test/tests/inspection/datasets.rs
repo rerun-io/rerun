@@ -24,7 +24,7 @@ pub async fn dataset_ui_test() {
 
     harness.get_by_label("Add…").click();
     harness.run();
-    harness.get_by_label_contains("Connect to a server").click();
+    harness.get_by_label_contains("Connect to Rerun DB").click();
     harness.run();
 
     snapshot_results.add(harness.try_snapshot("dataset_ui_empty_form"));
@@ -41,11 +41,13 @@ pub async fn dataset_ui_test() {
     harness.get_by_label("No authentication").click();
     harness.run();
 
-    harness.get_by_label("Add").click();
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Connect")
+        .click();
     harness.run_ok();
 
     // Wait for both datasets to appear.
-    harness.step_until("Redap server datasets appear", |harness| {
+    harness.step_until("Rerun DB datasets appear", |harness| {
         harness.query_all_by_label_contains("my_dataset").count() == 2
     });
 
@@ -57,14 +59,16 @@ pub async fn dataset_ui_test() {
         .click();
 
     harness.step_until("Dataset recording loaded", |harness| {
-        harness
-            .query_all_by_label_contains("new_recording_id")
-            .next()
-            .is_some()
-            && !harness.is_loading()
+        harness.has_label_contains("new_recording_id") && !harness.is_loading()
     });
 
     snapshot_results.add(harness.try_snapshot("dataset_ui_table"));
+
+    // The dataset has no card layout, so the cards view offers to set one up.
+    harness.get_by_label("Cards view").click();
+    harness.run();
+    harness.get_by_label("Set up cards with agent");
+    snapshot_results.add(harness.try_snapshot("dataset_ui_no_cards"));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -80,11 +84,7 @@ pub async fn start_with_dataset_url() {
     });
 
     harness.step_until("Dataset recording loaded", |harness| {
-        harness
-            .query_all_by_label_contains("new_recording_id")
-            .next()
-            .is_some()
-            && !harness.is_loading()
+        harness.has_label_contains("new_recording_id") && !harness.is_loading()
     });
 
     let back_button = harness

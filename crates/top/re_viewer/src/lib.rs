@@ -104,6 +104,57 @@ pub mod external {
     };
 }
 
+/// Whether a [`WebViewRuntime`] is alive in this process.
+static WEB_VIEW_RUNTIME_IS_ALIVE: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Keeps the runtime of the web view alive.
+#[must_use = "keep the runtime until the viewer has exited"]
+pub struct WebViewRuntime {
+    #[cfg(feature = "webview")]
+    _runtime: re_view_web::Runtime,
+}
+
+impl Drop for WebViewRuntime {
+    fn drop(&mut self) {
+        WEB_VIEW_RUNTIME_IS_ALIVE.store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+impl WebViewRuntime {
+    /// Whether a [`WebViewRuntime`] is alive.
+    ///
+    /// Always `true` on the web, where the browser shows the pages without one.
+    pub fn is_alive() -> bool {
+        cfg!(target_arch = "wasm32")
+            || WEB_VIEW_RUNTIME_IS_ALIVE.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// Initializes the web view.
+    ///
+    /// Call it early in `main`, after logging is set up but before parsing any arguments, and
+    /// keep the runtime until the viewer has exited.
+    /// A native backend can run helper processes from this executable: in such a process this
+    /// runs the helper and then exits the process.
+    #[expect(clippy::new_without_default, reason = "creating it has side effects")]
+    pub fn new() -> Self {
+        re_tracing::profile_function!();
+        WEB_VIEW_RUNTIME_IS_ALIVE.store(true, std::sync::atomic::Ordering::SeqCst);
+        Self {
+            #[cfg(feature = "webview")]
+            _runtime: re_view_web::runtime(
+                std::env::var_os(crate::env_vars::RERUN_CEF_PATH)
+                    .filter(|path| !path.is_empty())
+                    .map(std::path::PathBuf::from)
+                    .or_else(|| {
+                        re_viewer_context::AppOptions::default_cache_directory()
+                            .map(|dir| dir.join("cef"))
+                    }),
+            ),
+        }
+    }
+}
+
 // ----------------------------------------------------------------------------
 // When compiling for native:
 
@@ -142,10 +193,7 @@ pub enum AppEnvironment {
     PythonSdk(re_log_msg::PythonVersion),
 
     /// Created from the Rerun Rust SDK.
-    RustSdk {
-        rustc_version: String,
-        llvm_version: String,
-    },
+    RustSdk,
 
     /// Running the Rust `rerun` binary from the CLI.
     RerunCli {
@@ -154,7 +202,10 @@ pub enum AppEnvironment {
     },
 
     /// We are a web-viewer running in a browser as Wasm.
-    Web { url: String },
+    Web {
+        /// The URL of the page, or `None` if it could not be parsed.
+        url: Option<url::Url>,
+    },
 
     /// Some custom application wrapping `re_viewer`.
     Custom(String),
@@ -171,13 +222,7 @@ impl AppEnvironment {
 
             StoreSource::PythonSdk(python_version) => Self::PythonSdk(python_version.clone()),
 
-            StoreSource::RustSdk {
-                rustc_version,
-                llvm_version,
-            } => Self::RustSdk {
-                rustc_version: rustc_version.clone(),
-                llvm_version: llvm_version.clone(),
-            },
+            StoreSource::RustSdk => Self::RustSdk,
 
             StoreSource::File { .. }
             | StoreSource::Unknown
@@ -188,10 +233,7 @@ impl AppEnvironment {
                 #[cfg(debug_assertions)]
                 re_log::warn_once!("Asked to create an AppEnvironment from {source:?}");
 
-                Self::RustSdk {
-                    rustc_version: "unknown".into(),
-                    llvm_version: "unknown".into(),
-                }
+                Self::RustSdk
             }
         }
     }
@@ -200,7 +242,7 @@ impl AppEnvironment {
         match self {
             Self::CSdk => "c_sdk",
             Self::PythonSdk(_) => "python_sdk",
-            Self::RustSdk { .. } => "rust_sdk",
+            Self::RustSdk => "rust_sdk",
             Self::RerunCli { .. } => "rerun_cli",
             Self::Web { .. } => "web_viewer",
             Self::Custom(_) => "custom",
@@ -208,9 +250,9 @@ impl AppEnvironment {
         }
     }
 
-    pub fn url(&self) -> Option<&String> {
+    pub fn url(&self) -> Option<&url::Url> {
         match self {
-            Self::Web { url, .. } => Some(url),
+            Self::Web { url } => url.as_ref(),
             _ => None,
         }
     }
@@ -237,6 +279,8 @@ pub(crate) fn wgpu_options(force_wgpu_backend: Option<&str>) -> egui_wgpu::WgpuC
             // Should ideally produce structured reasoning of why which one was picked in the process.
             native_adapter_selector: Some(std::sync::Arc::new(move |adapters, surface| {
                 re_renderer::device_caps::select_adapter(adapters, backends, surface)
+                    // relint: allow(map_err_to_string): `egui_wgpu`'s adapter selector returns `Result<_, String>`
+                    .map_err(|err| err.to_string())
             })),
             device_descriptor: std::sync::Arc::new(|adapter| {
                 re_renderer::device_caps::DeviceCaps::from_adapter_without_validation(adapter)
@@ -315,22 +359,11 @@ pub fn reset_viewer_persistence() -> anyhow::Result<()> {
                 anyhow::bail!("Failed to figure out where Rerun stores its data.")
             };
 
-            // Note: `remove_dir_all` fails if the directory doesn't exist.
             if data_dir.exists() {
-                // Keep analytics, because it is used to uniquely identify users over time.
-                let analytics_file_path = data_dir.join("analytics.json");
-                let analytics = std::fs::read(&analytics_file_path);
-
-                if let Err(err) = std::fs::remove_dir_all(&data_dir) {
-                    anyhow::bail!("Failed to remove {data_dir:?}: {err}");
+                if let Err(err) = clear_dir_except(&data_dir, KEPT_ON_RESET) {
+                    anyhow::bail!("Failed to clear {data_dir:?}: {err}");
                 }
                 re_log::info!("Cleared {data_dir:?}.");
-
-                if let Ok(analytics) = analytics {
-                    // Restore analytics.json:
-                    std::fs::create_dir(&data_dir).ok();
-                    std::fs::write(&analytics_file_path, analytics).ok();
-                }
             } else {
                 re_log::info!("Rerun state was already cleared.");
             }
@@ -352,8 +385,54 @@ pub fn reset_viewer_persistence() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Entries in the viewer’s data directory that a reset keeps.
+///
+/// `analytics.json` identifies users over time. `servers.json` is the Rerun DB server list that the
+/// `rerun` CLI and `rerun mcp` share, which on macOS is in this same directory. The catalog’s
+/// default storage contains user recordings, not viewer state.
+#[cfg(not(target_arch = "wasm32"))]
+const KEPT_ON_RESET: &[&str] = &["analytics.json", "default_storage", "servers.json"];
+
+/// Remove everything in `dir` except the entries named in `keep`.
+#[cfg(not(target_arch = "wasm32"))]
+fn clear_dir_except(dir: &std::path::Path, keep: &[&str]) -> std::io::Result<()> {
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        if keep.iter().any(|name| entry.file_name() == *name) {
+            continue;
+        }
+        if entry.file_type()?.is_dir() {
+            std::fs::remove_dir_all(entry.path())?;
+        } else {
+            std::fs::remove_file(entry.path())?;
+        }
+    }
+    Ok(())
+}
+
 /// Hook into [`re_log`] to receive copies of text log messages on a channel,
 /// which we will then show in the notification panel.
 pub fn register_text_log_receiver() -> crossbeam::channel::Receiver<re_log::LogMsg> {
     re_log::add_log_msg_receiver(re_log::LevelFilter::INFO)
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod reset_tests {
+    #[test]
+    fn a_reset_keeps_analytics_and_the_server_list() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        for name in ["analytics.json", "servers.json", "app.ron"] {
+            std::fs::write(dir.path().join(name), name).expect("write");
+        }
+        std::fs::create_dir(dir.path().join("blueprints")).expect("create dir");
+
+        super::clear_dir_except(dir.path(), super::KEPT_ON_RESET).expect("clear");
+
+        let mut left: Vec<_> = std::fs::read_dir(dir.path())
+            .expect("read dir")
+            .map(|entry| entry.expect("entry").file_name())
+            .collect();
+        left.sort();
+        assert_eq!(left, ["analytics.json", "servers.json"]);
+    }
 }

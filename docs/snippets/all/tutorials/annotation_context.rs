@@ -9,8 +9,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )
     .spawn()?;
 
-    // Annotation context with two classes, using two labeled classes, of which ones defines a
-    // color.
+    // Annotation context with two labeled classes, one of which defines a color.
     rec.log_static(
         "masks", // Applies to all entities below "masks".
         &AnnotationContext::new([

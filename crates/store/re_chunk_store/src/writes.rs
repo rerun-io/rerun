@@ -64,7 +64,9 @@ impl ChunkStore {
         let lineage: ChunkDirectLineage = lineage.into();
 
         let descends_from_manifest = match &lineage {
-            ChunkDirectLineage::SplitFrom(chunk_id, _) => self.descends_from_manifest(chunk_id),
+            ChunkDirectLineage::SplitFrom { parent_id, .. } => {
+                self.descends_from_manifest(parent_id)
+            }
             ChunkDirectLineage::CompactedFrom(chunks) => {
                 chunks.iter().any(|c| self.descends_from_manifest(c))
             }
@@ -305,7 +307,10 @@ impl ChunkStore {
                         .filter(|c| c.id() != split_chunk.id())
                         .cloned()
                         .collect_vec();
-                    let lineage = ChunkDirectLineageReport::SplitFrom(chunk.clone(), siblings);
+                    let lineage = ChunkDirectLineageReport::SplitFrom {
+                        parent: chunk.clone(),
+                        siblings,
+                    };
 
                     let mut diffs = self.insert_chunk_impl(split_chunk, lineage)?;
                     for diff in &mut diffs {
@@ -644,6 +649,17 @@ impl ChunkStore {
                     None,
                     ChunkDeletionReason::Compaction,
                 );
+
+                // A used chunk stays used after it is compacted into a new chunk.
+                let tracker = self.queried_chunk_id_tracker.get_mut();
+                for used in [
+                    &mut tracker.used_physical,
+                    &mut tracker.transient_used_physical,
+                ] {
+                    if used.remove(&elected_chunk.id()) {
+                        used.insert(chunk_or_compacted.id());
+                    }
+                }
 
                 add.direct_lineage = direct_lineage;
             }

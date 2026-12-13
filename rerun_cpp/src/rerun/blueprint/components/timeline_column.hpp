@@ -12,9 +12,6 @@
 
 namespace rerun::blueprint::components {
     /// **Component**: A timeline column in a text log table.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct TimelineColumn {
         /// The timeline column.
         rerun::blueprint::encodings::TimelineColumn timeline_column;

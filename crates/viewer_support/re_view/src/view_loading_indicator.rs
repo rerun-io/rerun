@@ -16,9 +16,9 @@ pub fn paint_view_loading_indicator(
 
     if 0.0 < loading_indicator_opacity {
         let reason = if recording.is_downloading_manifest() {
-            "Downloading manifest from redap"
+            "Downloading manifest from Rerun DB"
         } else {
-            "Fetching chunks from redap"
+            "Fetching chunks from Rerun DB"
         };
 
         re_ui::loading_indicator::paint_loading_indicator_inside(

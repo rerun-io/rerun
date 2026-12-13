@@ -1,0 +1,15 @@
+[project]
+name = "mujoco_policy_eval"
+version = "0.1.0"
+readme = "README.md"
+dependencies = ["datafusion", "mujoco", "numpy", "onnxruntime", "rerun-sdk"]
+
+[project.scripts]
+mujoco_policy_eval = "mujoco_policy_eval:main"
+
+[tool.rerun-example]
+skip = true
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

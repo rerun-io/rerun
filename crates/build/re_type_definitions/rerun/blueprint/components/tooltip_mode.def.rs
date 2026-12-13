@@ -5,7 +5,6 @@
 #[rerun::rerun_type]
 #[repr(u8)]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub enum TooltipMode {
     /// Show only the nearest data point to the cursor.
     #[default]

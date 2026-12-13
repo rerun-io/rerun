@@ -4,7 +4,6 @@
 /// Aims to achieve a target distance between two nodes that are connected by an edge.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct ForceLink {
     /// Whether the link force is enabled.
     ///

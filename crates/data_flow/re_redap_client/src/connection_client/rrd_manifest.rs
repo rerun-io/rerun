@@ -14,6 +14,12 @@ use tonic::codegen::{Body, StdError};
 use super::RedapClient;
 use crate::{ApiError, ApiErrorKind, ApiResponseStream, ApiResult, TraceId};
 
+#[cfg(any(target_arch = "wasm32", test))]
+const BUCKET_CORS_FIX: &str = "Fix: add the Web Viewer's origin to the bucket's allowed CORS origins \
+    (see https://rerun.io/docs/rerun-db/object-stores#cors). \
+    If you opened the dataset from another site, opening it in the Web Viewer of your Rerun DB \
+    may also work.";
+
 /// Checks that a `Content-Range` value describes the exact inclusive byte range expected by the
 /// request and, when present, a complete object length greater than the range end.
 fn content_range_matches(value: &str, expected_start: u64, expected_end: u64) -> bool {
@@ -78,28 +84,16 @@ async fn fetch_rrd_manifest_via_key(
         ));
     };
 
-    let mut request = ehttp::Request::get(direct_url.as_str()).with_timeout(None);
-    request.headers.insert(
-        http::header::RANGE.as_str(),
+    let mut request = re_http::client().get(direct_url.as_str()).header(
+        http::header::RANGE,
         format!("bytes={}-{range_end}", location.byte_span.start),
     );
     let expected_etag = etag.filter(|etag| !etag.is_empty());
     if let Some(etag) = expected_etag.as_ref().and_then(ETag::as_if_match) {
-        request
-            .headers
-            .insert(http::header::IF_MATCH.as_str(), etag);
+        request = request.header(http::header::IF_MATCH, etag);
     }
 
-    cfg_select! {
-        target_family = "wasm" => {
-            let response = re_async::spawn_local_with_result(ehttp::fetch_async(request))
-                .await
-                .unwrap_or_else(|_| Err("HTTP request was canceled".to_owned()));
-        }
-        _ => {
-            let response = ehttp::fetch_async(request).await;
-        }
-    }
+    let response = re_http::fetch(request).await;
 
     let redacted_url = url_strip_query(direct_url.as_str());
 
@@ -108,11 +102,10 @@ async fn fetch_rrd_manifest_via_key(
     let with_url = |what: &str| re_error::format_with_details(what, format!("URL: {redacted_url}"));
 
     let response = response.map_err(|err| {
-        let err = err.replace(direct_url.as_str(), redacted_url);
         ApiError::connection_with_source(
             origin,
             trace_id,
-            std::io::Error::other(err),
+            err,
             with_url("failed to fetch RRD manifest directly"),
         )
     })?;
@@ -121,7 +114,7 @@ async fn fetch_rrd_manifest_via_key(
         ApiError::http_status_with_source(
             origin,
             trace_id,
-            http::StatusCode::PRECONDITION_FAILED.as_u16(),
+            http::StatusCode::PRECONDITION_FAILED,
             std::io::Error::other(SOURCE_CHANGED_MESSAGE),
             with_url("failed to fetch RRD manifest directly"),
         )
@@ -129,8 +122,8 @@ async fn fetch_rrd_manifest_via_key(
 
     // HTTP permits servers to ignore `Range` and return `200 OK`, but this path requires the
     // requested range to be honored to avoid downloading or decoding the full RRD object.
-    if response.status != http::StatusCode::PARTIAL_CONTENT.as_u16() {
-        return if response.status == http::StatusCode::PRECONDITION_FAILED.as_u16() {
+    if response.status != http::StatusCode::PARTIAL_CONTENT {
+        return if response.status == http::StatusCode::PRECONDITION_FAILED {
             Err(source_changed_error())
         } else {
             let message =
@@ -146,7 +139,7 @@ async fn fetch_rrd_manifest_via_key(
         };
     }
 
-    let content_range = response.headers.get(http::header::CONTENT_RANGE.as_str());
+    let content_range = response.header(http::header::CONTENT_RANGE);
     if !content_range.is_some_and(|content_range| {
         content_range_matches(content_range, location.byte_span.start, range_end)
     }) {
@@ -181,7 +174,7 @@ async fn fetch_rrd_manifest_via_key(
         ));
     }
 
-    let rrd_footer = re_protos::log_msg::v1alpha1::RrdFooter::from_rrd_bytes(&response.bytes)
+    let rrd_footer = re_protos::log_msg::v1alpha1::RrdFooter::from_rrd_bytes(response.bytes)
         .map_err(|err| {
             ApiError::deserialization_with_source(
                 origin,
@@ -250,6 +243,58 @@ async fn fetch_rrd_manifest_via_key(
     Ok(hub.into_raw())
 }
 
+/// The likely reason a browser could not read the bucket directly.
+///
+/// Only browsers enforce CORS, so this only applies to the Web Viewer.
+#[cfg(any(target_arch = "wasm32", test))]
+fn direct_read_failure_reason(direct_err: &ApiError, web_viewer_origin: Option<&str>) -> String {
+    if direct_err.kind == ApiErrorKind::ResourcesExhausted {
+        return "the bucket is throttling requests".to_owned();
+    }
+    let origin = web_viewer_origin.map_or_else(
+        || "this Web Viewer's origin".to_owned(),
+        |origin| format!("`{origin}`"),
+    );
+    format!("is {origin} missing from the bucket's CORS configuration?")
+}
+
+/// The CORS fix, unless the bucket read failed because of throttling.
+#[cfg(any(target_arch = "wasm32", test))]
+fn bucket_cors_fix(direct_err: &ApiError) -> Option<&'static str> {
+    (direct_err.kind != ApiErrorKind::ResourcesExhausted).then_some(BUCKET_CORS_FIX)
+}
+
+/// Adds the failed direct read from the bucket to an error from the server fallback.
+///
+/// Without this, the user sees only the fallback's error,
+/// but the fix is usually in the bucket's CORS configuration.
+#[cfg(any(target_arch = "wasm32", test))]
+fn after_direct_read_failed(
+    web_viewer_origin: Option<&str>,
+    direct_err: &ApiError,
+    mut fallback_err: ApiError,
+) -> ApiError {
+    let previous = re_error::StructuredError::parse(&fallback_err.message);
+    let previous_summary = match crate::api_error::endpoint_only(&previous.summary) {
+        Some(endpoint) => format!("Endpoint: {endpoint}"),
+        None => previous.summary,
+    };
+    let direct_summary = re_error::StructuredError::parse(direct_err.to_string()).summary;
+
+    let message = re_error::StructuredError::from_summary(format!(
+        "Failed to read the RRD manifest directly from the bucket ({}), \
+         and then through Rerun DB",
+        direct_read_failure_reason(direct_err, web_viewer_origin)
+    ))
+    .with_detail(previous_summary)
+    .with_details(previous.details)
+    .with_details(bucket_cors_fix(direct_err))
+    .with_detail(format!("Bucket read error: {direct_summary}"));
+
+    fallback_err.message = message.to_string();
+    fallback_err
+}
+
 impl<T> RedapClient<T>
 where
     T: tonic::client::GrpcService<tonic::body::Body> + Clone,
@@ -265,23 +310,35 @@ where
     /// The server may answer with manifest keys instead of inline manifests, in which case each
     /// part is fetched directly from the object store. In a browser that direct fetch only works
     /// when the bucket has a CORS configuration that allows it (see
-    /// <https://rerun.io/docs/hub/bucket-configuration#cors>), so wasm clients fall back to
-    /// server-provided manifests when the first part fails.
+    /// <https://rerun.io/docs/rerun-db/object-stores#cors>), so wasm clients fall back to
+    /// server-provided manifests when the first part fails on the network or is throttled.
     #[tracing::instrument(level = "info", skip_all)]
     pub async fn get_rrd_manifest_stream(
         &mut self,
         dataset_id: EntryId,
         segment_id: SegmentId,
     ) -> ApiResult<ApiResponseStream<RawRrdManifest>> {
-        if !cfg!(target_family = "wasm") {
-            return self
-                .get_rrd_manifest_stream_impl(dataset_id, segment_id, true)
-                .await;
+        cfg_select! {
+            target_arch = "wasm32" => {
+                self.get_rrd_manifest_stream_with_fallback(dataset_id, segment_id)
+                    .await
+            }
+            _ => {
+                self.get_rrd_manifest_stream_impl(dataset_id, segment_id, true)
+                    .await
+            }
         }
+    }
 
-        // In a browser, direct object-store reads only work when the bucket's CORS
-        // configuration allows them, which cannot be assumed: if it fails,
-        // ask for server-provided manifests instead.
+    /// In a browser, direct object-store reads only work when the bucket's CORS configuration
+    /// allows them, which cannot be assumed: if the first one fails, ask for server-provided
+    /// manifests instead.
+    #[cfg(target_arch = "wasm32")]
+    async fn get_rrd_manifest_stream_with_fallback(
+        &mut self,
+        dataset_id: EntryId,
+        segment_id: SegmentId,
+    ) -> ApiResult<ApiResponseStream<RawRrdManifest>> {
         let mut stream = self
             .get_rrd_manifest_stream_impl(dataset_id, segment_id.clone(), true)
             .await?;
@@ -289,26 +346,51 @@ where
         match stream.next().await {
             Some(Ok(first)) => Ok(ApiResponseStream::new(
                 self.origin.clone(),
-                futures::stream::iter([Ok(first)]).chain(stream), // NOLINT: Stream::chain, not Iterator::chain
+                futures::stream::iter([Ok(first)]).chain(stream),
                 trace_id,
             )),
             // Browsers report a CORS block as an opaque network failure, so `Connection` is
             // the narrowest kind that covers it. This costs a fallback even on other
             // types of network failures.
-            Some(Err(err)) if err.kind == ApiErrorKind::Connection => {
+            // A throttled bucket falls back too: server-provided manifests need no bucket read.
+            // TODO(emilk): retry the direct read with backoff, natively too, and fall back only
+            // on `Connection`, so that throttling does not move the load onto the server.
+            Some(Err(direct_err))
+                if matches!(
+                    direct_err.kind,
+                    ApiErrorKind::Connection | ApiErrorKind::ResourcesExhausted
+                ) =>
+            {
+                // `None` outside a window, e.g. in a web worker.
+                let web_viewer_origin =
+                    web_sys::window().and_then(|window| window.location().origin().ok());
                 re_log::warn_once!(
                     "{}",
-                    re_error::format_with_details(
-                        "Failed to fetch an RRD footer directly from the object store, \
-                         falling back to slower server-provided manifests. \
-                         This usually means the bucket is missing a CORS configuration that \
-                         allows the Web Viewer to read it — see \
-                         https://rerun.io/docs/hub/bucket-configuration#cors for how to set it up.",
-                        err.to_string(),
-                    )
+                    re_error::StructuredError::from_summary(format!(
+                        "Failed to read an RRD footer directly from the bucket ({}), \
+                         falling back to slower server-provided manifests",
+                        direct_read_failure_reason(&direct_err, web_viewer_origin.as_deref())
+                    ))
+                    .with_details(bucket_cors_fix(&direct_err))
+                    .with_detail(direct_err.to_string())
                 );
-                self.get_rrd_manifest_stream_impl(dataset_id, segment_id, false)
+
+                let fallback = self
+                    .get_rrd_manifest_stream_impl(dataset_id, segment_id, false)
                     .await
+                    .map_err(|err| {
+                        after_direct_read_failed(web_viewer_origin.as_deref(), &direct_err, err)
+                    })?;
+                let trace_id = fallback.trace_id();
+                Ok(ApiResponseStream::new(
+                    self.origin.clone(),
+                    fallback.map(move |part| {
+                        part.map_err(|err| {
+                            after_direct_read_failed(web_viewer_origin.as_deref(), &direct_err, err)
+                        })
+                    }),
+                    trace_id,
+                ))
             }
             Some(Err(err)) => Err(err),
             None => Ok(stream),
@@ -321,33 +403,18 @@ where
         segment_id: SegmentId,
         generate_direct_urls: bool,
     ) -> ApiResult<ApiResponseStream<RawRrdManifest>> {
-        let request_segment_id = segment_id.clone();
-        let client = self.inner().clone();
-        let response = crate::rpc_retry::retry(|| {
-            let mut client = client.clone();
-            let request_segment_id = request_segment_id.clone();
-            async move {
-                crate::rpc_retry::open_stream(
-                    client
-                        .get_rrd_manifest(
-                            tonic::Request::new(
-                                re_protos::cloud::v1alpha1::GetRrdManifestRequest {
-                                    segment_id: Some(request_segment_id.clone().into()),
-                                    generate_direct_urls,
-                                    client_meta: Some(
-                                        re_protos::cloud::v1alpha1::ClientMeta::current(),
-                                    ),
-                                },
-                            )
-                            .with_entry_id(dataset_id),
-                        )
-                        .await?,
-                )
-                .await
-            }
-        })
-        .await
-        .map_err(|err| ApiError::tonic(&self.origin, err, "/GetRrdManifest"))?;
+        let response = self
+            .inner()
+            .get_rrd_manifest(
+                tonic::Request::new(re_protos::cloud::v1alpha1::GetRrdManifestRequest {
+                    segment_id: Some(segment_id.clone().into()),
+                    generate_direct_urls,
+                    client_meta: Some(re_protos::cloud::v1alpha1::ClientMeta::current()),
+                })
+                .with_entry_id(dataset_id),
+            )
+            .await
+            .map_err(|err| ApiError::tonic(&self.origin, err, "/GetRrdManifest"))?;
 
         let stream = ApiResponseStream::from_tonic_response(
             self.origin.clone(),
@@ -446,6 +513,63 @@ mod tests {
     use re_types_core::LayerName;
 
     use super::*;
+
+    #[test]
+    fn fallback_error_names_the_bucket_read_failure() {
+        let origin: re_uri::Origin = "rerun+http://localhost:51234".parse().unwrap();
+        let direct_err = ApiError::connection(&origin, "failed to fetch RRD manifest directly");
+        let fallback_err = ApiError::tonic(
+            &origin,
+            tonic::Status::out_of_range(
+                "Error, encoded message length too large: found 15548167 bytes, the limit is: 8388608 bytes",
+            ),
+            "/GetRrdManifest",
+        );
+
+        let error = after_direct_read_failed(Some("https://rerun.io"), &direct_err, fallback_err)
+            .to_string();
+        let mut lines = error.lines();
+        assert_eq!(
+            lines.next(),
+            Some(
+                "Failed to read the RRD manifest directly from the bucket \
+                 (is `https://rerun.io` missing from the bucket's CORS configuration?), \
+                 and then through Rerun DB: \
+                 Error, encoded message length too large: found 15548167 bytes, the limit is: 8388608 bytes (OutOfRange)"
+            )
+        );
+        for expected in [
+            "Endpoint: /GetRrdManifest",
+            "object-stores#cors",
+            "Bucket read error: failed to fetch RRD manifest directly",
+        ] {
+            assert!(
+                error.contains(expected),
+                "missing {expected:?} in:\n{error}"
+            );
+        }
+    }
+
+    /// Throttling is not a CORS problem, so the error must not send the user to the CORS docs.
+    #[test]
+    fn fallback_error_after_throttling_leaves_out_cors() {
+        let origin: re_uri::Origin = "rerun+http://localhost:51234".parse().unwrap();
+        let direct_err = ApiError::http_status(
+            &origin,
+            None,
+            http::StatusCode::SERVICE_UNAVAILABLE,
+            "failed to fetch RRD manifest directly",
+        );
+        let fallback_err = ApiError::internal(&origin, "/GetRrdManifest");
+
+        let error = after_direct_read_failed(Some("https://rerun.io"), &direct_err, fallback_err)
+            .to_string();
+        assert!(
+            error.contains("the bucket is throttling requests"),
+            "{error}"
+        );
+        assert!(!error.contains("CORS"), "{error}");
+    }
 
     #[test]
     fn direct_rrd_manifest_response_metadata_is_validated() {

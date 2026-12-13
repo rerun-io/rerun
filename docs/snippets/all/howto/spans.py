@@ -10,24 +10,36 @@ import rerun as rr
 
 def main() -> None:
     with tempfile.TemporaryDirectory() as directory:
+        # Gripper opening as a fraction, from 0 (closed) to 1 (fully open).
+        gripper_signals = {
+            "episode_1": ([0.0, 1.0, 3.0, 10.0], [1.0, 0.0, 1.0, 1.0]),
+            "episode_2": (
+                [0.0, 0.5, 1.0, 3.0, 9.0, 10.0],
+                [0.0, 1.0, 0.0, 1.0, 0.0, 0.0],
+            ),
+        }
         paths = []
-        for segment_id in ("episode_1", "episode_2"):
+        for segment_id, (times, opening) in gripper_signals.items():
             path = Path(directory) / f"{segment_id}.rrd"
             with rr.RecordingStream(
                 "rerun_example_spans", recording_id=segment_id
             ) as recording:
                 recording.save(path)
                 recording.send_columns(
-                    "value",
-                    indexes=[rr.TimeColumn("time", duration=[0.0, 10.0])],
-                    columns=rr.Scalars.columns(scalars=[0.0, 1.0]),
+                    "/gripper",
+                    indexes=[rr.TimeColumn("time", duration=times)],
+                    columns=rr.Scalars.columns(scalars=opening),
                 )
             paths.append(path)
 
         with rr.server.Server(
-            host="127.0.0.1", datasets={"robot_recordings": paths}
+            temporary=True,
+            host="127.0.0.1",
+            datasets={"robot_recordings": paths},
         ) as server:
             catalog = server.client()
+            # On Rerun DB, connect to your deployment instead:
+            # catalog = rr.catalog.CatalogClient("rerun://api.<stack>.cloud.rerun.io")
 
             # region: create
             import pyarrow as pa
@@ -86,6 +98,66 @@ def main() -> None:
                 data={"state": "grasp"},
             )
 
+            # region: from_signal
+            from datafusion import col
+            from datafusion import functions as F
+
+            closed = col("/gripper:Scalars:scalars")[0] < 0.5
+            changes = (
+                dataset
+                .filter_contents("/gripper")
+                .reader(index="time")
+                .with_column("closed", closed)
+                .with_column(
+                    "was_closed",
+                    F.lag(
+                        col("closed"),
+                        partition_by=[col("rerun_segment_id")],
+                        order_by=[col("time")],
+                    ),
+                )
+                .filter(col("closed") != col("was_closed"))
+            )
+            grasp_spans = (
+                changes
+                .with_column(
+                    "next_change",
+                    F.lead(
+                        col("time"),
+                        partition_by=[col("rerun_segment_id")],
+                        order_by=[col("time")],
+                    ),
+                )
+                .filter(col("closed") & col("next_change").is_not_null())
+                .select(
+                    "rerun_segment_id",
+                    col("time").alias("time:start"),
+                    col("next_change").alias("time:end"),
+                )
+            )
+
+            detected = SpanTable.create(
+                dataset, index="time", name="detected_grasps"
+            )
+            detected.write(grasp_spans.to_arrow_table())
+            # endregion: from_signal
+
+            detected_rows = (
+                detected.reader().sort("rerun_segment_id").to_arrow_table()
+            )
+            assert detected_rows["rerun_segment_id"].to_pylist() == [
+                "episode_1",
+                "episode_2",
+            ]
+            assert detected_rows["time:start"].cast(pa.int64()).to_pylist() == [
+                1_000_000_000,
+                1_000_000_000,
+            ]
+            assert detected_rows["time:end"].cast(pa.int64()).to_pylist() == [
+                3_000_000_000,
+                3_000_000_000,
+            ]
+
             # region: query
             from datafusion import col
 
@@ -134,6 +206,39 @@ def main() -> None:
             # endregion: hierarchy
 
             assert nested_grasps["rerun_span_id"].to_pylist() == [span_id]
+
+            annotations.append(
+                segment_id="episode_1",
+                start=timedelta(seconds=4),
+                end=timedelta(seconds=5),
+                data={"state": "idle"},
+            )
+
+            # region: curation
+            from rerun.experimental.spans import Curation
+
+            ctx = dataset.catalog.ctx
+            ctx.register_view("training_recordings", dataset.segment_table())
+            recordings = ctx.sql(
+                "SELECT rerun_segment_id FROM training_recordings"
+                " WHERE rerun_segment_id = 'episode_1'"
+            )
+            spans = annotations.reader()
+            tasks = spans.filter(col("state") == "pick_and_place")
+            view = dataset.filter_segments(recordings).filter_segments(tasks)
+            curation = (
+                Curation
+                .from_source(view, index="time")
+                .filter_spans(tasks)
+                .exclude_spans(spans.filter(col("state") == "idle"))
+            )
+            # endregion: curation
+
+            coordinates = curation.to_arrow()
+            assert coordinates["segment_id"].to_pylist() == ["episode_1"]
+            assert coordinates["start"].cast(pa.int64()).to_pylist() == [0]
+            ends = coordinates["end"].cast(pa.int64()).to_pylist()
+            assert ends == [3_999_999_999]
 
             # region: delete
             annotations = SpanTable.open(dataset)

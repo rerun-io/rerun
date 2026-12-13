@@ -28,8 +28,6 @@ class TextDocumentFormat(Archetype):
     **Archetype**: Formatting options for the text document view.
 
     These options only apply to plain text documents and have no effect on Markdown documents.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
     """
 
     NAME: ClassVar[str] = "rerun.blueprint.archetypes.TextDocumentFormat"

@@ -44,12 +44,10 @@ fn multiple_instructions_map_distinct_components_on_the_same_entity() {
                 .map(|(source, color)| {
                     Visualizer::new("TextLog")
                         .with_overrides(&TextLog::update_fields().with_color(color))
-                        .with_mappings([VisualizerComponentMapping {
-                            target: TextLog::descriptor_text().component.as_str().into(),
-                            source_kind: ComponentSourceKind::SourceComponent,
-                            source_component: Some(source.component.as_str().into()),
-                            selector: None,
-                        }
+                        .with_mappings([VisualizerComponentMapping::new_source_component(
+                            TextLog::descriptor_text().component.as_str(),
+                            source.component.as_str(),
+                        )
                         .into()])
                 }),
             );
@@ -90,17 +88,15 @@ fn failed_selectors_and_empty_text_batches_settle_without_rows() {
                     ctx.save_visualizers(
                         &EntityPath::from("logs"),
                         test.view,
-                        [
-                            Visualizer::new("TextLog").with_mappings([
-                                VisualizerComponentMapping {
-                                    target: TextLog::descriptor_text().component.as_str().into(),
-                                    source_kind: ComponentSourceKind::SourceComponent,
-                                    source_component: None,
-                                    selector: Some(".missing_field".into()),
-                                }
-                                .into(),
-                            ]),
-                        ],
+                        [Visualizer::new("TextLog").with_mappings([
+                            VisualizerComponentMapping::new(
+                                TextLog::descriptor_text().component.as_str(),
+                                ComponentSourceKind::SourceComponent,
+                                None::<&str>,
+                                Some(".missing_field"),
+                            )
+                            .into(),
+                        ])],
                     );
                 });
                 test.refresh_blueprint();
@@ -203,17 +199,13 @@ fn level_mapped_from_text_does_not_duplicate_rows() {
             ctx.save_visualizers(
                 &EntityPath::from("logs"),
                 test.view,
-                [
-                    Visualizer::new("TextLog").with_mappings([VisualizerComponentMapping {
-                        target: TextLog::descriptor_level().component.as_str().into(),
-                        source_kind: ComponentSourceKind::SourceComponent,
-                        source_component: Some(
-                            TextLog::descriptor_text().component.as_str().into(),
-                        ),
-                        selector: None,
-                    }
-                    .into()]),
-                ],
+                [Visualizer::new("TextLog").with_mappings([
+                    VisualizerComponentMapping::new_source_component(
+                        TextLog::descriptor_level().component.as_str(),
+                        TextLog::descriptor_text().component.as_str(),
+                    )
+                    .into(),
+                ])],
             );
         });
         test.refresh_blueprint();

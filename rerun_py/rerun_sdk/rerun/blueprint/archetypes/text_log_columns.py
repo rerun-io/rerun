@@ -21,11 +21,7 @@ __all__ = ["TextLogColumns"]
 
 @define(str=False, repr=False, init=False)
 class TextLogColumns(Archetype):
-    """
-    **Archetype**: Configuration of the text log columns.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Archetype**: Configuration of the text log columns."""
 
     NAME: ClassVar[str] = "rerun.blueprint.archetypes.TextLogColumns"
 

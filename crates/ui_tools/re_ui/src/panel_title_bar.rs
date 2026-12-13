@@ -67,30 +67,26 @@ impl PanelTitleBar {
         let height = crate::DesignTokens::list_item_height(crate::ListItemDensity::Spacious);
         let background = tokens.section_header_color;
 
+        ui.add_space(tokens.section_header_top_margin());
+
         let shape_idx = ui.painter().add(Shape::Noop);
 
         let InnerResponse {
             response,
             inner: (left, right),
-        } = egui::Frame::new()
-            .inner_margin(egui::Margin {
-                top: tokens.section_header_top_padding() as i8,
-                ..Default::default()
-            })
-            .show(ui, |ui| {
-                egui::Sides::new().height(height).show(
-                    ui,
-                    |ui| {
-                        let label_response =
-                            ui.label(tokens.eyebrow_text(ui.style(), label.text()));
-                        if let Some(hover_text) = hover_text {
-                            label_response.on_hover_text(hover_text);
-                        }
-                        add_left_buttons(ui)
-                    },
-                    add_right_buttons,
-                )
-            });
+        } = ui.scope(|ui| {
+            egui::Sides::new().height(height).show(
+                ui,
+                |ui| {
+                    let label_response = ui.label(tokens.eyebrow_text(ui.style(), label.text()));
+                    if let Some(hover_text) = hover_text {
+                        label_response.on_hover_text(hover_text);
+                    }
+                    add_left_buttons(ui)
+                },
+                add_right_buttons,
+            )
+        });
 
         ui.painter().set(
             shape_idx,

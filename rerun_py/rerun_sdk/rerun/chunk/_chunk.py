@@ -25,6 +25,13 @@ if TYPE_CHECKING:
     DataframeLike: TypeAlias = "pa.Table | pa.RecordBatch | pa.RecordBatchReader | datafusion.DataFrame"
 
 
+def _chunk_internals(chunks: Iterable[Chunk]) -> Iterator[ChunkInternal]:
+    for chunk in chunks:
+        if not isinstance(chunk, Chunk):
+            raise TypeError("chunk sources must contain only Chunk objects")
+        yield chunk._internal
+
+
 def _resolve_index(index: str | list[str] | _AutoIndex | None) -> tuple[str, list[str]]:
     """Map the Python `index` argument to the binding's `(index_mode, index_columns)` arguments."""
 

@@ -77,31 +77,11 @@ where
         let request = GetSchemasRequest::from(cloud_ext::GetSchemasRequest {
             schema_ids: schema_ids.clone(),
         });
-        let client = self.inner().clone();
-        let origin = &self.origin;
-
-        // Retry only the open: admission control rejects the call before the stream exists.
-        let response = crate::with_retry_resource_exhausted("/GetSchemas", || {
-            let client = client.clone();
-            let request = request.clone();
-            async move {
-                crate::rpc_retry::retry(|| {
-                    let mut client = client.clone();
-                    let request = request.clone();
-                    async move {
-                        crate::rpc_retry::open_stream(
-                            client
-                                .get_schemas(tonic::Request::new(request).with_entry_id(entry_id))
-                                .await?,
-                        )
-                        .await
-                    }
-                })
-                .await
-                .map_err(|err| ApiError::tonic(origin, err, "/GetSchemas"))
-            }
-        })
-        .await?;
+        let response = self
+            .inner()
+            .get_schemas(tonic::Request::new(request).with_entry_id(entry_id))
+            .await
+            .map_err(|err| ApiError::tonic(&self.origin, err, "/GetSchemas"))?;
 
         let mut stream =
             ApiResponseStream::from_tonic_response(self.origin.clone(), response, "/GetSchemas")

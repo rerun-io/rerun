@@ -7,7 +7,6 @@
 #[python(array_aliases = "npt.ArrayLike")]
 #[rerun(scope = "blueprint")]
 #[rust(derive(Default))]
-#[rerun(state = "unstable")]
 pub struct ZoomLevel {
     /// Zoom level: 0 being the lowest zoom level (fully zoomed out) and 22 being the highest (fully zoomed in).
     pub zoom: rerun::encodings::Float64,

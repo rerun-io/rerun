@@ -25,8 +25,6 @@ use ::std::borrow::Cow;
 /// **Component**: The strength of a given force.
 ///
 /// Allows to assign different weights to the individual forces, prioritizing one over the other.
-///
-/// ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
 #[derive(Clone, Debug, Default, Copy, PartialEq, ::re_byte_size::SizeBytes)]
 #[repr(transparent)]
 pub struct ForceStrength(pub crate::encodings::Float64);

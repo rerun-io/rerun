@@ -11,7 +11,6 @@
 #[rerun(scope = "blueprint")]
 #[rust(derive(Copy, PartialEq, PartialOrd))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct Volume {
     pub volume: rerun::encodings::Float32,
 }

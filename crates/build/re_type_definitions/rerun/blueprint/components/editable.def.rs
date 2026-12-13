@@ -5,9 +5,9 @@
 #[rerun::rerun_type]
 #[python(aliases = "bool")]
 #[rerun(scope = "blueprint")]
+#[rerun(state = "unstable")]
 #[rust(derive(Copy, PartialEq, Eq, PartialOrd, Ord))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct Editable {
     pub editable: rerun::encodings::Bool,
 }

@@ -18,5 +18,5 @@ expression: fields_without_placeholder
     "TimePanelBlueprint:playback_speed (Float64)",
     "TimePanelBlueprint:fps (Float64)",
     "TimePanelBlueprint:time_selection (Struct(\"min\": non-null Int64, \"max\": non-null Int64))",
-    "VisualizerInstruction:component_map (Struct(\"target\": non-null Utf8, \"source_kind\": non-null UInt8, \"source_component\": Utf8, \"selector\": Utf8))",
+    "VisualizerInstruction:component_map (Struct(\"target\": non-null Utf8, \"sources\": non-null List(non-null Struct(\"kind\": non-null UInt8, \"source\": Utf8, \"selector\": Utf8))))",
 ]

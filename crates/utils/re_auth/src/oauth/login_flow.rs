@@ -70,7 +70,7 @@ impl OauthLoginFlow {
         })))
     }
 
-    pub fn get_login_url(&self) -> &str {
+    pub fn get_login_url(&self) -> &url::Url {
         self.server.get_login_url()
     }
 
@@ -93,6 +93,7 @@ impl OauthLoginFlow {
 
         // Store and return credentials
         let credentials = Credentials::from_auth_response(auth.into())?.ensure_stored()?;
+        crate::credentials::oauth::clear_cache_async().await;
         Ok(Some(credentials))
     }
 }
@@ -105,7 +106,7 @@ pub enum DeviceCodeFlowState {
 pub struct DeviceCodeFlow {
     device_code: String,
     user_code: String,
-    verification_uri: String,
+    verification_uri: url::Url,
     interval: Duration,
 }
 
@@ -157,7 +158,7 @@ impl DeviceCodeFlow {
     }
 
     /// The URL the user should open in their browser to authenticate.
-    pub fn login_url(&self) -> &str {
+    pub fn login_url(&self) -> &url::Url {
         &self.verification_uri
     }
 
@@ -182,13 +183,15 @@ impl DeviceCodeFlow {
                     access_token,
                     refresh_token,
                 } => {
-                    return Ok(Credentials::from_auth_response(RefreshResponse {
+                    let credentials = Credentials::from_auth_response(RefreshResponse {
                         user,
                         organization_id,
                         access_token,
                         refresh_token,
                     })?
-                    .ensure_stored()?);
+                    .ensure_stored()?;
+                    crate::credentials::oauth::clear_cache_async().await;
+                    return Ok(credentials);
                 }
                 AuthenticateWithDeviceCodeResponse::Error {
                     error,

@@ -12,9 +12,6 @@
 
 namespace rerun::blueprint::components {
     /// **Component**: Whether a view is maximized.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct ViewMaximized {
         rerun::encodings::Uuid view_id;
 

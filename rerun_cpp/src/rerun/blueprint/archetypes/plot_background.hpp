@@ -18,9 +18,6 @@
 
 namespace rerun::blueprint::archetypes {
     /// **Archetype**: Configuration of a background in a plot view.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct PlotBackground {
         /// Color used for the background.
         std::optional<ComponentBatch> color;

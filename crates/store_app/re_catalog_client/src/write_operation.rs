@@ -2,6 +2,7 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use re_async::WasmNotSend;
+use re_protos::cloud::v1alpha1::ext::StorageLocationAlias;
 use re_protos::common::v1alpha1::ext::SegmentId;
 use re_redap_client::ApiError;
 use tokio::sync::watch;
@@ -12,7 +13,7 @@ use crate::{CatalogClient, RegistrationError, WriteError, WriteHandle};
 #[derive(Clone, Debug)]
 enum WriteState {
     Uploading,
-    Registering(WriteHandle),
+    Registering(Box<WriteHandle>),
     Failed(Arc<WriteError>),
 }
 
@@ -30,6 +31,7 @@ pub enum WriteStatus {
 pub struct WriteResult {
     pub segment_ids: Vec<SegmentId>,
     pub storage_url: url::Url,
+    pub storage_location: Option<StorageLocationAlias>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -73,7 +75,7 @@ impl CatalogClient {
         self.runtime.spawn_future(
             async move {
                 sender.send_replace(match upload.await {
-                    Ok(write) => WriteState::Registering(write),
+                    Ok(write) => WriteState::Registering(Box::new(write)),
                     Err(err) => WriteState::Failed(Arc::from(err)),
                 });
             }
@@ -136,6 +138,7 @@ impl WriteOperation {
                         Ok(segment_ids) => Ok(WriteResult {
                             segment_ids,
                             storage_url: write.storage_url,
+                            storage_location: write.storage_location,
                         }),
                         Err(RegistrationError::Query(err)) => {
                             return Err(WriteOperationError::RegistrationQuery(err));
@@ -152,6 +155,7 @@ impl WriteOperation {
             state
                 .changed()
                 .await
+                // relint: allow(map_err_dropped): `watch::error::RecvError` only says the sender was dropped
                 .map_err(|_err| WriteOperationError::WorkerStopped)?;
         }
     }

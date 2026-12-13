@@ -48,9 +48,11 @@ from ._segment import Segment as Segment
 from ._unregistration_handle import (
     UnregistrationHandle as UnregistrationHandle,
 )
+from ._write_operation import WriteOperation as WriteOperation, WriteResult as WriteResult, WriteStatus as WriteStatus
 
 
-def __getattr__(name: str) -> Any:
+# Type checkers give every forwarded name this return type, so it must be `Any` (PEP 562).
+def __getattr__(name: str) -> Any:  # noqa: ANN401
     """Lazy module-level attribute lookup for deprecated aliases (see PEP 562)."""
     if name == "RegistrationHandle":
         import warnings

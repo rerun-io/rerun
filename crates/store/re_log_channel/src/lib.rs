@@ -21,7 +21,7 @@ pub use self::receiver_set::LogReceiverSet;
 pub use self::sender::LogSender;
 pub use self::viewer_control::{
     CloseRecordingTarget, InspectError, SaveScreenshotError, UiCallback, VIEWER_CONTROL_TIMEOUT,
-    ViewerControlCommand, ViewerControlError, ViewerControlErrorCode,
+    ViewerControlCommand, ViewerControlError, ViewerControlErrorCode, ViewerControlReply,
 };
 
 // --- Source ---
@@ -89,7 +89,7 @@ pub enum LogSource {
     /// The data is streaming in from standard input.
     Stdin,
 
-    /// The data is streaming in directly from a catalog server,
+    /// The data is streaming in directly from a Rerun DB server,
     /// over `rerun://` gRPC interface.
     RedapGrpcStream {
         uri: re_uri::DatasetUri,

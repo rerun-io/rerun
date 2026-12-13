@@ -103,6 +103,8 @@ pub use draw_phases::{
     OutlineMaskProcessor, PickingLayerId, PickingLayerInstanceId, PickingLayerObjectId,
     PickingLayerProcessor, ScreenshotProcessor,
 };
+#[doc(hidden)]
+pub use file_server::crate_relative_path;
 pub use label::Label;
 pub use renderers::{RendererRegistrationError, RendererTypeId, Renderers};
 pub use resource_managers::AlphaChannelUsage;

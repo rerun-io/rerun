@@ -24,7 +24,7 @@ def query_with_scalar_index_values(path_to_dataset: Path) -> None:
     Segments that don't overlap the requested timestamps are automatically
     excluded, avoiding unnecessary null rows.
     """
-    with Server(datasets={DATASET_NAME: path_to_dataset}) as server:
+    with Server(temporary=True, datasets={DATASET_NAME: path_to_dataset}) as server:
         dataset = server.client().get_dataset(DATASET_NAME)
 
         # Pick timestamps to sample at.
@@ -56,7 +56,7 @@ def query_with_per_segment_index_values(path_to_dataset: Path) -> None:
     Pass a dict mapping segment IDs to index values when each segment
     needs its own set of sample points.
     """
-    with Server(datasets={DATASET_NAME: path_to_dataset}) as server:
+    with Server(temporary=True, datasets={DATASET_NAME: path_to_dataset}) as server:
         dataset = server.client().get_dataset(DATASET_NAME)
 
         # Get available segment IDs
@@ -100,7 +100,7 @@ def query_with_dataframe_index_values(path_to_dataset: Path) -> None:
     and index columns lets you specify exactly which (segment, timestamp)
     pairs to query.
     """
-    with Server(datasets={DATASET_NAME: path_to_dataset}) as server:
+    with Server(temporary=True, datasets={DATASET_NAME: path_to_dataset}) as server:
         client = server.client()
         dataset = client.get_dataset(DATASET_NAME)
 

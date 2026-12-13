@@ -12,7 +12,7 @@ use re_sdk_types::ArrowString;
 use re_ui::list_item;
 use re_viewer_context::{
     DataResultInteractionAddress, HoverHighlight, InteractionHighlight, Item, SelectionHighlight,
-    StoreViewContext, SystemCommand, SystemCommandSender as _, UiLayout, ViewHighlights, ViewQuery,
+    SystemCommand, SystemCommandSender as _, UiLayout, ViewContext, ViewHighlights, ViewQuery,
 };
 
 use crate::graph::{Graph, Node};
@@ -324,13 +324,14 @@ pub fn draw_entity_rect(
 /// Draws the graph using the layout.
 pub fn draw_graph(
     ui: &mut Ui,
-    ctx: &StoreViewContext<'_>,
+    view_ctx: &ViewContext<'_>,
     graph: &Graph,
     layout: &Layout,
     query: &ViewQuery<'_>,
     lod: LevelOfDetail,
     hover_click_item: &mut Option<(Item, Response)>,
 ) -> Rect {
+    let ctx = view_ctx.viewer_ctx;
     let entity_path = graph.entity();
     let entity_highlights = query.highlights.entity_highlight(entity_path.hash());
 
@@ -355,16 +356,24 @@ pub fn draw_graph(
             } => {
                 let highlight = entity_highlights
                     .index_highlight(instance.instance_index, *visualizer_instruction_id);
-                let mut response = draw_node(ui, center, node.label(), highlight, lod);
+                let response = draw_node(ui, center, node.label(), highlight, lod);
 
                 let instance_path =
                     InstancePath::instance(entity_path.clone(), instance.instance_index);
 
-                response = response.on_hover_ui(|ui| {
-                    list_item::list_item_scope(ui, "graph_node_hover", |ui| {
-                        item_ui::instance_path_button(ctx, ui, Some(query.view_id), &instance_path);
+                view_ctx.show_view_tooltip_for(&response, || {
+                    response.clone().on_hover_ui(|ui| {
+                        let store_ctx = ctx.active_recording_store_view_context();
+                        list_item::list_item_scope(ui, "graph_node_hover", |ui| {
+                            item_ui::instance_path_button(
+                                &store_ctx,
+                                ui,
+                                Some(query.view_id),
+                                &instance_path,
+                            );
 
-                        instance_path.data_ui(ctx, ui, UiLayout::Tooltip);
+                            instance_path.data_ui(&store_ctx, ui, UiLayout::Tooltip);
+                        });
                     });
                 });
 
@@ -388,10 +397,14 @@ pub fn draw_graph(
                 response
             }
             Node::Implicit { graph_node, .. } => {
-                draw_node(ui, center, node.label(), Default::default(), lod).on_hover_text(format!(
-                    "Implicit node {} created via a reference in a GraphEdge component",
-                    graph_node.as_str(),
-                ))
+                let response = draw_node(ui, center, node.label(), Default::default(), lod);
+                view_ctx.show_view_tooltip_for(&response, || {
+                    response.clone().on_hover_text(format!(
+                        "Implicit node {} created via a reference in a GraphEdge component",
+                        graph_node.as_str(),
+                    ));
+                });
+                response
             }
         };
 

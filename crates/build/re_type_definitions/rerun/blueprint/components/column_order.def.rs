@@ -9,7 +9,6 @@
 #[python(aliases = "Sequence[encodings.EntityPathLike]")]
 #[rerun(scope = "blueprint")]
 #[rust(derive(Default, PartialEq, Eq))]
-#[rerun(state = "unstable")]
 pub struct ColumnOrder {
     pub entity_paths: Vec<rerun::encodings::EntityPath>,
 }

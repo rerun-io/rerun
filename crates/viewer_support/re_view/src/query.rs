@@ -1,6 +1,7 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
+use itertools::Itertools as _;
 use nohash_hasher::{IntMap, IntSet};
 use re_arrow_util::ArrowArrayDowncastRef as _;
 use re_chunk_store::{LatestAtQuery, RangeQuery, RowId};
@@ -18,8 +19,9 @@ use re_viewer_context::{
 
 use crate::blueprint_resolved_results::{
     ActiveRemapping, BlueprintResolvedLatestAtResults, BlueprintResolvedRangeResults,
-    CheckedComponentSource, ComponentSourcesMap,
+    CheckedComponentSource, ComponentSourcesMap, RemappingSource,
 };
+use crate::combined_sources::{combine_latest_at, combine_range};
 use crate::component_mapping_query_plan::{
     ComponentMappingQueryPlan, annotation_context_resolves, has_non_empty_override,
 };
@@ -38,18 +40,7 @@ pub fn resolve_visible_time_range(
     re_log_types::AbsoluteTimeRange::from_relative_time_range(time_range, cursor)
 }
 
-/// A rule that decides the cast destination for a polymorphic target slot based on the
-/// source's element datatype.
-///
-/// Returning `Some(dt)` requests that the source array be cast to `dt`.
-/// Returning `None` leaves the source array unchanged.
-/// If the cast fails, the surrounding query reports a [`ComponentMappingError::CastFailed`].
-///
-/// This is the per-slot override consulted by [`range_with_blueprint_resolved_data_polymorphic`]
-/// and [`latest_at_with_blueprint_resolved_data_polymorphic`]. When no rule is provided for a
-/// target, the existing behavior (cast to the target component's reflection-registered datatype)
-/// applies.
-pub type ComponentCastRule = fn(&arrow::datatypes::DataType) -> Option<arrow::datatypes::DataType>;
+pub use re_viewer_context::ComponentCastRule;
 
 /// Casts to a `ListArray` with values matching `target_value_datatype`.
 ///
@@ -91,12 +82,13 @@ impl CastTarget {
     ) -> Option<arrow::datatypes::DataType> {
         match self {
             Self::Fixed(dt) => dt.clone(),
-            Self::Polymorphic(rule) => rule(value_type),
+            Self::Polymorphic(rule) => rule.datatype_for(value_type).cloned(),
         }
     }
 }
 
-fn recording_chunks_hash(chunks: &[re_chunk_store::Chunk]) -> Hash64 {
+/// Hash of the ids of `chunks`, in order.
+pub fn recording_chunks_hash(chunks: &[re_chunk_store::Chunk]) -> Hash64 {
     use std::hash::{BuildHasher as _, Hash as _, Hasher as _};
 
     let mut hasher = re_log_types::hash::HASH_RANDOM_STATE.build_hasher();
@@ -107,6 +99,25 @@ fn recording_chunks_hash(chunks: &[re_chunk_store::Chunk]) -> Hash64 {
     Hash64::from_u64(hasher.finish())
 }
 
+/// Applies the selector of `mapping` to every row of `arr`, if it has one.
+pub fn apply_selector(
+    mapping: &ActiveRemapping,
+    arr: arrow::array::ListArray,
+) -> Result<arrow::array::ListArray, ComponentMappingError> {
+    let Some(selector) = &mapping.selector else {
+        return Ok(arr);
+    };
+    Ok(re_lenses::default_runtime()
+        .execute_per_row(selector, &arr)
+        .map_err(ComponentMappingError::SelectorExecutionFailed)?
+        .unwrap_or_else(|| {
+            arrow::array::ListArray::new_null(
+                arrow::datatypes::Field::new_list_field(arr.value_type(), true).into(),
+                arr.len(),
+            )
+        }))
+}
+
 /// Applies the component mapping's selector, then casts to the target datatype.
 fn transform_chunk(
     target: ComponentIdentifier,
@@ -114,9 +125,23 @@ fn transform_chunk(
     cast: &CastTarget,
     chunk: &re_chunk_store::Chunk,
 ) -> Result<re_chunk_store::Chunk, ComponentMappingError> {
+    let source = match mapping.source_component() {
+        Some(component) => component,
+        None => {
+            chunk
+                .components()
+                .component_descriptors()
+                .exactly_one()
+                .map_err(|descriptors| {
+                    ComponentMappingError::ColumnChunkComponents(descriptors.count())
+                })?
+                .component
+        }
+    };
+
     // Keep the chunk (and its id) when an identity mapping would not change its datatype.
     if mapping.is_identity(target)
-        && let Some(arr) = chunk.components().get_array(mapping.source)
+        && let Some(arr) = chunk.components().get_array(source)
     {
         let value_type = arr.value_type();
         if cast
@@ -127,39 +152,33 @@ fn transform_chunk(
         }
     }
 
-    chunk.with_shadowed_component(mapping.source, target, |arr| {
-        let transformed = if let Some(selector) = &mapping.selector {
-            re_lenses::default_runtime()
-                .execute_per_row(selector, &arr)
-                .map_err(ComponentMappingError::SelectorExecutionFailed)?
-                .unwrap_or_else(|| {
-                    arrow::array::ListArray::new_null(
-                        arrow::datatypes::Field::new_list_field(arr.value_type(), true).into(),
-                        arr.len(),
-                    )
-                })
-        } else {
-            arr
-        };
+    chunk.with_shadowed_component(source, target, |arr| {
+        let transformed = apply_selector(mapping, arr)?;
 
         // Apply casting if target datatype is known.
         if let Some(dt) = cast.datatype_for(&transformed.value_type()) {
-            let target_list_datatype = arrow::datatypes::DataType::List(Arc::new(
-                // TODO(grtlr): Ideally we'd make a more informed guess about nullability here.
-                // But in the context of components setting the `ListArray` to nullable is the safe choice.
-                arrow::datatypes::Field::new_list_field(dt.clone(), true),
-            ));
-
-            cast_list_array(&transformed, &target_list_datatype).map_err(|err| {
-                ComponentMappingError::CastFailed {
-                    source_datatype: transformed.data_type().clone(),
-                    target_datatype: target_list_datatype,
-                    err: Arc::new(err),
-                }
-            })
+            cast_list_values(&transformed, dt)
         } else {
             Ok(transformed)
         }
+    })
+}
+
+/// Casts `array` to a list of `value_datatype`.
+pub fn cast_list_values(
+    array: &arrow::array::ListArray,
+    value_datatype: arrow::datatypes::DataType,
+) -> Result<arrow::array::ListArray, ComponentMappingError> {
+    let target_list_datatype = arrow::datatypes::DataType::List(Arc::new(
+        // TODO(grtlr): Ideally we'd make a more informed guess about nullability here.
+        // But in the context of components setting the `ListArray` to nullable is the safe choice.
+        arrow::datatypes::Field::new_list_field(value_datatype, true),
+    ));
+
+    cast_list_array(array, &target_list_datatype).map_err(|err| ComponentMappingError::CastFailed {
+        source_datatype: array.data_type().clone(),
+        target_datatype: target_list_datatype,
+        err: Arc::new(err),
     })
 }
 
@@ -177,6 +196,102 @@ fn cast_target_for_remapping(
         Some(rule) => CastTarget::Polymorphic(rule),
         None => CastTarget::Fixed(reflection.lookup_datatype(*target).cloned()),
     }
+}
+
+/// Whether the chunks of `remapping`'s source are used for `target` as they are.
+///
+/// That is the case for a source component that is the target, without a selector or cast rule.
+/// A table column is never used as it is: its chunks always go through the selector and cast, and
+/// are added to the query results.
+fn uses_source_as_is(
+    target: ComponentIdentifier,
+    remapping: &ActiveRemapping,
+    cast_rule: Option<ComponentCastRule>,
+) -> bool {
+    remapping.is_identity(target) && cast_rule.is_none()
+}
+
+/// Applies `remapping` to the range query chunks of its source for `target`.
+///
+/// Returns `None` if the chunks are used as they are.
+fn transform_range_chunks(
+    target: ComponentIdentifier,
+    remapping: &ActiveRemapping,
+    cast_rule: Option<ComponentCastRule>,
+    reflection: &re_types_core::reflection::Reflection,
+    chunks: &[re_chunk_store::Chunk],
+) -> Result<Option<Vec<re_chunk_store::Chunk>>, ComponentMappingError> {
+    if uses_source_as_is(target, remapping, cast_rule) {
+        return Ok(None);
+    }
+    let cast = cast_target_for_remapping(cast_rule, &target, reflection);
+    chunks
+        .iter()
+        .map(|chunk| transform_chunk(target, remapping, &cast, chunk))
+        .collect::<Result<Vec<_>, _>>()
+        .map(Some)
+}
+
+/// Applies `remapping` to the latest-at unit chunk of its source for `target`.
+///
+/// Returns `None` if the chunk is used as it is.
+fn transform_unit_chunk(
+    target: ComponentIdentifier,
+    remapping: &ActiveRemapping,
+    cast_rule: Option<ComponentCastRule>,
+    reflection: &re_types_core::reflection::Reflection,
+    chunk: &re_chunk_store::UnitChunkShared,
+) -> Result<Option<re_chunk_store::UnitChunkShared>, ComponentMappingError> {
+    if uses_source_as_is(target, remapping, cast_rule) {
+        return Ok(None);
+    }
+    let cast = cast_target_for_remapping(cast_rule, &target, reflection);
+    let chunk = transform_chunk(target, remapping, &cast, chunk)?;
+    Ok(Some(
+        Arc::new(chunk)
+            .to_unit()
+            .expect("The source chunk was a unit chunk."),
+    ))
+}
+
+/// The values of `column` in the table of the view, as a static unit chunk of `entity_path` that
+/// has them as the component `target`.
+///
+/// The chunk shares the Arrow buffers of the column values, so they are not copied.
+/// The chunk id follows the row id of the values, so it stays the same as long as they do.
+fn table_column_chunk(
+    ctx: &ViewContext<'_>,
+    entity_path: &re_log_types::EntityPath,
+    target: ComponentIdentifier,
+    column: &re_viewer_context::ColumnName,
+) -> Result<re_chunk_store::UnitChunkShared, ComponentMappingError> {
+    let column_failed = |err| ComponentMappingError::ColumnFailed {
+        column: column.clone(),
+        err,
+    };
+    let table_columns = ctx
+        .table_columns()
+        .ok_or_else(|| ComponentMappingError::NoTable(column.clone()))?;
+    let re_viewer_context::ColumnValues { row_id, values } = table_columns
+        .column(column)
+        .ok_or_else(|| ComponentMappingError::ColumnNotFound(column.clone()))?
+        .map_err(|err| column_failed(Arc::from(err)))?;
+
+    let chunk = re_chunk::Chunk::builder_with_id(
+        re_chunk::ChunkId::from_tuid(row_id.as_tuid()),
+        entity_path.clone(),
+    )
+    .with_row(
+        row_id,
+        // Table rows are always static.
+        re_log_types::TimePoint::STATIC,
+        [(re_types_core::ComponentDescriptor::partial(target), values)],
+    )
+    .build()
+    .map_err(|err| column_failed(Arc::new(err)))?;
+    Ok(Arc::new(chunk)
+        .to_unit()
+        .expect("The column chunk has exactly one row."))
 }
 
 /// Determines the exact reason why a component was not found.
@@ -246,6 +361,7 @@ fn component_not_found_error(
 }
 
 /// Queries for the given `components` using range semantics with blueprint support.
+/// All rows use the annotations in effect at the start of the range.
 ///
 /// Data will be resolved, in order of priority:
 /// - Data overrides from the blueprint
@@ -259,43 +375,10 @@ fn component_not_found_error(
 /// [`crate::BlueprintResolvedResults`].
 pub fn range_with_blueprint_resolved_data<'a>(
     ctx: &'a ViewContext<'a>,
-    annotation_context: Option<&re_viewer_context::Annotations>,
     range_query: &RangeQuery,
     data_result: &'a re_viewer_context::DataResult,
     components: impl IntoIterator<Item = ComponentIdentifier>,
     visualizer_instruction: &'a re_viewer_context::VisualizerInstruction,
-) -> BlueprintResolvedRangeResults<'a> {
-    range_with_blueprint_resolved_data_polymorphic(
-        ctx,
-        annotation_context,
-        range_query,
-        data_result,
-        components,
-        visualizer_instruction,
-        &IntMap::default(),
-    )
-}
-
-/// Like [`range_with_blueprint_resolved_data`] but with per-target polymorphic cast rules.
-///
-/// For each target component listed in `cast_rules`, the cast destination is decided per-chunk
-/// from the chunk's actual source element datatype via the supplied [`ComponentCastRule`],
-/// instead of being read from the target component's reflection-registered datatype.
-///
-/// Cast rules are not included in query-result hashes. Callers must keep them fixed for a given
-/// query, or separately invalidate caches when the rules change.
-///
-/// This lets a single mapping slot accept heterogeneous source types (e.g. ints, floats, bools,
-/// strings) and canonicalize them according to caller-defined rules without coercing everything
-/// to the target's nominal datatype.
-pub fn range_with_blueprint_resolved_data_polymorphic<'a>(
-    ctx: &'a ViewContext<'a>,
-    annotation_context: Option<&re_viewer_context::Annotations>,
-    range_query: &RangeQuery,
-    data_result: &'a re_viewer_context::DataResult,
-    components: impl IntoIterator<Item = ComponentIdentifier>,
-    visualizer_instruction: &'a re_viewer_context::VisualizerInstruction,
-    cast_rules: &IntMap<ComponentIdentifier, ComponentCastRule>,
 ) -> BlueprintResolvedRangeResults<'a> {
     re_tracing::profile_function!(data_result.entity_path.to_string());
 
@@ -304,6 +387,13 @@ pub fn range_with_blueprint_resolved_data_polymorphic<'a>(
         .view_class_registry()
         .visualizer_query_info(visualizer_instruction.visualizer_type);
     let annotation_query = query_info.and_then(|info| info.annotation_context.as_ref());
+    let annotation_map = annotation_query.map(|_| {
+        let range_start = LatestAtQuery::new(range_query.timeline, range_query.range.min);
+        crate::AnnotationMapCache::for_query(ctx.viewer_ctx, &range_start)
+    });
+    let annotation_context = annotation_map
+        .as_ref()
+        .and_then(|map| map.find(&data_result.entity_path));
     let visualizer_constraints = query_info.map(|info| &info.constraints);
 
     // TODO(andreas): It would be great to avoid querying for overrides & store values that aren't used due to explicit source components.
@@ -357,56 +447,68 @@ pub fn range_with_blueprint_resolved_data_polymorphic<'a>(
             continue;
         }
 
-        let source = match checked_source.source() {
-            VisualizerComponentSource::SourceComponent {
-                source_component, ..
-            } => *source_component,
-            VisualizerComponentSource::Override
-            | VisualizerComponentSource::Default
-            | VisualizerComponentSource::AnnotationContext => continue,
-        };
-
-        // Do we have the source component in the store results?
-        let Some(chunks) = store_results.components.get(&source) else {
-            checked_source.set_error(component_not_found_error(
-                source,
-                &data_result.entity_path,
-                &store_results.missing_virtual,
-                ctx.recording(),
-                &engine,
-                Some(range_query.timeline),
-            ));
+        // Sources that don't read values have no remappings.
+        let Some(remappings) = checked_source.remappings() else {
             continue;
         };
 
-        // Preserve source identity before transformations allocate new chunk IDs.
-        checked_source.recording_result_hash = recording_chunks_hash(chunks);
-
-        let Some(mapping) = checked_source.remapping() else {
-            continue;
-        };
-        if mapping.is_identity(*target) && !cast_rules.contains_key(target) {
-            continue;
-        }
-
-        // Clone instead of removing because multiple mappings may reference the same source.
-        let mut chunks = chunks.clone();
-        let cast = cast_target_for_remapping(
-            cast_rules.get(target).copied(),
-            target,
-            ctx.viewer_ctx.reflection(),
-        );
-        'ctx: {
-            for chunk in &mut chunks {
-                match transform_chunk(*target, mapping, &cast, chunk) {
-                    Ok(modified_chunk) => *chunk = modified_chunk,
-                    Err(err) => {
-                        checked_source.set_error(err);
-                        break 'ctx;
-                    }
-                }
+        // The chunks of a source from the recording or the table.
+        // Borrow instead of removing because multiple mappings may reference the same source.
+        let lookup = |remapping: &ActiveRemapping| match &remapping.source {
+            RemappingSource::Component(component) => store_results
+                .components
+                .get(component)
+                .map(Cow::Borrowed)
+                .ok_or_else(|| {
+                    component_not_found_error(
+                        *component,
+                        &data_result.entity_path,
+                        store_results.missing_chunks(),
+                        ctx.recording(),
+                        &engine,
+                        Some(range_query.timeline),
+                    )
+                }),
+            RemappingSource::Column(column) => {
+                table_column_chunk(ctx, &data_result.entity_path, *target, column)
+                    .map(|unit| Cow::Owned(vec![Arc::unwrap_or_clone(unit.into_chunk())]))
             }
-            remapped_store_results.push((*target, chunks));
+        };
+
+        let cast_rule = query_info
+            .and_then(|info| info.component_cast_rules.get(target))
+            .copied();
+        let result = if let [remapping] = remappings.as_slice() {
+            lookup(remapping).map(|chunks| {
+                // Preserve source identity before transformations allocate new chunk IDs.
+                let recording_result_hash = recording_chunks_hash(&chunks);
+                let chunks = transform_range_chunks(
+                    *target,
+                    remapping,
+                    cast_rule,
+                    ctx.viewer_ctx.reflection(),
+                    &chunks,
+                );
+                (recording_result_hash, chunks)
+            })
+        } else {
+            combine_range(
+                *target,
+                remappings,
+                cast_rule,
+                ctx.viewer_ctx.reflection(),
+                lookup,
+            )
+            .map(|(recording_result_hash, chunks)| (recording_result_hash, Ok(Some(chunks))))
+        };
+
+        let source_hash = result.as_ref().map_or(Hash64::ZERO, |(hash, _)| *hash);
+        checked_source.recording_result_hash =
+            cast_rule.map_or(source_hash, |rule| Hash64::hash((source_hash, rule)));
+        match result.and_then(|(_, chunks)| chunks) {
+            Ok(Some(chunks)) => remapped_store_results.push((*target, chunks)),
+            Ok(None) => {}
+            Err(err) => checked_source.set_error(err),
         }
     }
     store_results.components.extend(remapped_store_results);
@@ -416,7 +518,6 @@ pub fn range_with_blueprint_resolved_data_polymorphic<'a>(
         target_entity_path: &data_result.entity_path,
         instruction_id: Some(visualizer_instruction.id),
         archetype_name: None,
-        // TODO(andreas): Rather strange to have a latest-at query in here.
         query: LatestAtQuery::new(range_query.timeline, range_query.range.min),
         annotation_context: None,
     };
@@ -449,37 +550,37 @@ pub fn range_with_blueprint_resolved_data_polymorphic<'a>(
 /// [`crate::BlueprintResolvedResults`].
 pub fn latest_at_with_blueprint_resolved_data<'a>(
     ctx: &'a ViewContext<'a>,
-    annotation_context: Option<&re_viewer_context::Annotations>,
     latest_at_query: &LatestAtQuery,
     data_result: &'a re_viewer_context::DataResult,
     components: impl IntoIterator<Item = ComponentIdentifier>,
     visualizer_instruction: Option<&'a re_viewer_context::VisualizerInstruction>,
 ) -> BlueprintResolvedLatestAtResults<'a> {
-    latest_at_with_blueprint_resolved_data_polymorphic(
+    latest_at_with_blueprint_resolved_data_and_cast_policy(
         ctx,
-        annotation_context,
         latest_at_query,
         data_result,
         components,
         visualizer_instruction,
-        &IntMap::default(),
+        CastPolicy::Visualizer,
     )
 }
 
-/// Like [`latest_at_with_blueprint_resolved_data`] but with per-target polymorphic cast rules.
-///
-/// See [`range_with_blueprint_resolved_data_polymorphic`] for the cast-rule semantics.
-///
-/// Note that cast rules are not included in query-result hashes.
-/// Callers must keep them fixed for a given query, or separately invalidate caches when the rules change.
-pub fn latest_at_with_blueprint_resolved_data_polymorphic<'a>(
+#[derive(Clone, Copy)]
+pub enum CastPolicy {
+    /// Apply the visualizer's per-component rules, if any.
+    Visualizer,
+
+    /// Use ordinary component remapping so typed editors read values without visualizer-specific casts.
+    Component,
+}
+
+pub fn latest_at_with_blueprint_resolved_data_and_cast_policy<'a>(
     ctx: &'a ViewContext<'a>,
-    annotation_context: Option<&re_viewer_context::Annotations>,
     latest_at_query: &LatestAtQuery,
     data_result: &'a re_viewer_context::DataResult,
     components: impl IntoIterator<Item = ComponentIdentifier>,
     visualizer_instruction: Option<&'a re_viewer_context::VisualizerInstruction>,
-    cast_rules: &IntMap<ComponentIdentifier, ComponentCastRule>,
+    cast_policy: CastPolicy,
 ) -> BlueprintResolvedLatestAtResults<'a> {
     // This is called very frequently, don't put a profile scope here.
 
@@ -489,6 +590,11 @@ pub fn latest_at_with_blueprint_resolved_data_polymorphic<'a>(
             .visualizer_query_info(instruction.visualizer_type)
     });
     let annotation_query = query_info.and_then(|info| info.annotation_context.as_ref());
+    let annotation_map = annotation_query
+        .map(|_| crate::AnnotationMapCache::for_query(ctx.viewer_ctx, latest_at_query));
+    let annotation_context = annotation_map
+        .as_ref()
+        .and_then(|map| map.find(&data_result.entity_path));
     let visualizer_constraints = query_info.map(|info| &info.constraints);
 
     // TODO(andreas): It would be great to avoid querying for overrides & store values that aren't used due to explicit source components.
@@ -549,49 +655,67 @@ pub fn latest_at_with_blueprint_resolved_data_polymorphic<'a>(
             continue;
         }
 
-        let source = match checked_source.source() {
-            VisualizerComponentSource::SourceComponent {
-                source_component, ..
-            } => *source_component,
-            VisualizerComponentSource::Override
-            | VisualizerComponentSource::Default
-            | VisualizerComponentSource::AnnotationContext => continue,
-        };
-
-        let Some(chunk) = store_results.components.get(&source) else {
-            checked_source.set_error(component_not_found_error(
-                source,
-                &data_result.entity_path,
-                &store_results.missing_virtual,
-                ctx.viewer_ctx.recording(),
-                &engine,
-                latest_at_query.timeline(),
-            ));
+        // Sources that don't read values have no remappings.
+        let Some(remappings) = checked_source.remappings() else {
             continue;
         };
 
-        checked_source.recording_result_hash = Hash64::hash(chunk.row_id());
-
-        // Process mapping if necessary.
-        let Some(mapping) = checked_source.remapping() else {
-            continue;
-        };
-        if mapping.is_identity(*target) && !cast_rules.contains_key(target) {
-            continue;
-        }
-
-        let cast = cast_target_for_remapping(
-            cast_rules.get(target).copied(),
-            target,
-            ctx.viewer_ctx.reflection(),
-        );
-        match transform_chunk(*target, mapping, &cast, chunk) {
-            Ok(modified_chunk) => {
-                let chunk = std::sync::Arc::new(modified_chunk)
-                    .to_unit()
-                    .expect("The source chunk was a unit chunk.");
-                remapped_store_results.push((*target, chunk));
+        // The unit chunk of a source from the recording or the table.
+        let lookup = |remapping: &ActiveRemapping| match &remapping.source {
+            RemappingSource::Component(component) => store_results
+                .components
+                .get(component)
+                .map(Cow::Borrowed)
+                .ok_or_else(|| {
+                    component_not_found_error(
+                        *component,
+                        &data_result.entity_path,
+                        store_results.missing_chunks(),
+                        ctx.viewer_ctx.recording(),
+                        &engine,
+                        latest_at_query.timeline(),
+                    )
+                }),
+            RemappingSource::Column(column) => {
+                table_column_chunk(ctx, &data_result.entity_path, *target, column).map(Cow::Owned)
             }
+        };
+
+        let cast_rule = match cast_policy {
+            CastPolicy::Visualizer => query_info
+                .and_then(|info| info.component_cast_rules.get(target))
+                .copied(),
+            CastPolicy::Component => None,
+        };
+        let result = if let [remapping] = remappings.as_slice() {
+            lookup(remapping).map(|chunk| {
+                let recording_result_hash = Hash64::hash(chunk.row_id());
+                let chunk = transform_unit_chunk(
+                    *target,
+                    remapping,
+                    cast_rule,
+                    ctx.viewer_ctx.reflection(),
+                    &chunk,
+                );
+                (recording_result_hash, chunk)
+            })
+        } else {
+            combine_latest_at(
+                *target,
+                remappings,
+                cast_rule,
+                ctx.viewer_ctx.reflection(),
+                lookup,
+            )
+            .map(|(recording_result_hash, chunk)| (recording_result_hash, Ok(Some(chunk))))
+        };
+
+        let source_hash = result.as_ref().map_or(Hash64::ZERO, |(hash, _)| *hash);
+        checked_source.recording_result_hash =
+            cast_rule.map_or(source_hash, |rule| Hash64::hash((source_hash, rule)));
+        match result.and_then(|(_, chunk)| chunk) {
+            Ok(Some(chunk)) => remapped_store_results.push((*target, chunk)),
+            Ok(None) => {}
             Err(err) => checked_source.set_error(err),
         }
     }
@@ -651,10 +775,10 @@ fn auto_determine_remaining_sources(
             CheckedComponentSource::new(Cow::Owned(VisualizerComponentSource::simple_map(
                 component,
             )))
-            .with_remapping(ActiveRemapping {
-                source: component,
+            .with_remappings(vec1::vec1![ActiveRemapping {
+                source: RemappingSource::Component(component),
                 selector: None,
-            })
+            }])
         } else if annotation_context_resolves(annotation_context, component) && has_annotation_ids {
             CheckedComponentSource::new(Cow::Owned(VisualizerComponentSource::AnnotationContext))
         } else {
@@ -715,7 +839,7 @@ fn query_overrides_at_path(
         );
 
         // If we successfully find a non-empty override, add it to our results.
-        if let Some(value) = component_override_result.get(component) {
+        if let Some(value) = component_override_result.get_if_loaded(component) {
             let index = value.index(ctx.blueprint_query.timeline().as_ref());
 
             // NOTE: This can never happen, but I'd rather it happens than an unwrap.
@@ -754,7 +878,6 @@ pub trait DataResultQuery {
         view_query: &ViewQuery<'_>,
         components: impl IntoIterator<Item = ComponentIdentifier>,
         visualizer_instruction: &'a re_viewer_context::VisualizerInstruction,
-        annotation_context: Option<&re_viewer_context::Annotations>,
     ) -> BlueprintResolvedResults<'a>;
 
     /// Queries for all components of an archetype, taking into account:
@@ -765,14 +888,12 @@ pub trait DataResultQuery {
         ctx: &'a ViewContext<'a>,
         view_query: &ViewQuery<'_>,
         visualizer_instruction: &'a re_viewer_context::VisualizerInstruction,
-        annotation_context: Option<&re_viewer_context::Annotations>,
     ) -> BlueprintResolvedResults<'a> {
         self.query_components_with_history(
             ctx,
             view_query,
             A::all_component_identifiers(),
             visualizer_instruction,
-            annotation_context,
         )
     }
 }
@@ -786,7 +907,6 @@ impl DataResultQuery for DataResult {
     ) -> BlueprintResolvedLatestAtResults<'a> {
         latest_at_with_blueprint_resolved_data(
             ctx,
-            None,
             latest_at_query,
             self,
             A::all_component_identifiers(),
@@ -803,7 +923,6 @@ impl DataResultQuery for DataResult {
     ) -> BlueprintResolvedLatestAtResults<'a> {
         latest_at_with_blueprint_resolved_data(
             ctx,
-            None,
             latest_at_query,
             self,
             std::iter::once(component),
@@ -817,7 +936,6 @@ impl DataResultQuery for DataResult {
         view_query: &ViewQuery<'_>,
         components: impl IntoIterator<Item = ComponentIdentifier>,
         visualizer_instruction: &'a re_viewer_context::VisualizerInstruction,
-        annotation_context: Option<&re_viewer_context::Annotations>,
     ) -> BlueprintResolvedResults<'a> {
         match self.query_range() {
             QueryRange::TimeRange(time_range) => {
@@ -830,7 +948,6 @@ impl DataResultQuery for DataResult {
                 );
                 let results = range_with_blueprint_resolved_data(
                     ctx,
-                    annotation_context,
                     &range_query,
                     self,
                     components,
@@ -842,7 +959,6 @@ impl DataResultQuery for DataResult {
                 let latest_query = LatestAtQuery::new(view_query.timeline, view_query.latest_at);
                 let results = latest_at_with_blueprint_resolved_data(
                     ctx,
-                    annotation_context,
                     &latest_query,
                     self,
                     components,
@@ -861,7 +977,6 @@ pub use tests::{run_with_test_view_context, test_data_result, test_instruction};
 mod tests {
     use std::sync::Arc;
 
-    use nohash_hasher::IntMap;
     use re_chunk_store::{LatestAtQuery, RangeQuery, RowId};
     use re_log_types::{
         AbsoluteTimeRange, EntityPath, TimePoint, TimelineName, build_frame_nr,
@@ -876,15 +991,14 @@ mod tests {
         Component as _, ComponentDescriptor, ComponentIdentifier, ViewClassIdentifier,
     };
     use re_viewer_context::{
-        Annotations, DataQueryResult, DataResult, QueryRange, SingleRequiredComponentConstraint,
-        ViewContext, ViewId, ViewSystemIdentifier, VisualizerComponentMappings,
+        DataQueryResult, DataResult, QueryRange, SingleRequiredComponentConstraint,
+        SourceComponent, ViewContext, ViewId, ViewSystemIdentifier, VisualizerComponentMappings,
         VisualizerComponentSource, VisualizerInstruction,
     };
 
     use super::{
         ComponentCastRule, auto_determine_remaining_sources,
-        latest_at_with_blueprint_resolved_data, latest_at_with_blueprint_resolved_data_polymorphic,
-        range_with_blueprint_resolved_data, range_with_blueprint_resolved_data_polymorphic,
+        latest_at_with_blueprint_resolved_data, range_with_blueprint_resolved_data,
     };
     use crate::blueprint_resolved_results::ComponentSourcesMap;
     use crate::{BlueprintResolvedResults, ComponentMappingError};
@@ -949,10 +1063,11 @@ mod tests {
         }
         let instruction = test_instruction(VisualizerComponentMappings::from([(
             target,
-            VisualizerComponentSource::SourceComponent {
-                source_component: source.component,
+            SourceComponent {
+                component: source.component,
                 selector: ".data".into(),
-            },
+            }
+            .into(),
         )]));
 
         run_with_test_view_context(&test_context, |ctx| {
@@ -960,7 +1075,6 @@ mod tests {
                 let data_result = test_data_result(entity);
                 let latest = latest_at_with_blueprint_resolved_data(
                     ctx,
-                    None,
                     &LatestAtQuery::new_static(),
                     &data_result,
                     [target],
@@ -997,17 +1111,17 @@ mod tests {
         let data_result = test_data_result(entity_path);
         let instruction = test_instruction(VisualizerComponentMappings::from([(
             target,
-            VisualizerComponentSource::SourceComponent {
-                source_component: source,
+            SourceComponent {
+                component: source,
                 selector: String::new(),
-            },
+            }
+            .into(),
         )]));
 
         run_with_test_view_context(&test_context, move |ctx| {
             let latest_query = LatestAtQuery::new(TimelineName::log_tick(), 0);
             let latest_results = latest_at_with_blueprint_resolved_data(
                 ctx,
-                None,
                 &latest_query,
                 &data_result,
                 [target],
@@ -1033,7 +1147,6 @@ mod tests {
                 RangeQuery::new(TimelineName::log_tick(), AbsoluteTimeRange::new(0, 0));
             let range_results = range_with_blueprint_resolved_data(
                 ctx,
-                None,
                 &range_query,
                 &data_result,
                 [target],
@@ -1058,7 +1171,6 @@ mod tests {
         });
     }
 
-    /// Selects which annotation identifier is logged by [`static_annotation_data`].
     #[derive(Default)]
     struct AnnotationTestVisualizer;
 
@@ -1077,6 +1189,7 @@ mod tests {
                 relevant_archetype: None,
                 constraints: re_viewer_context::VisualizabilityConstraints::None,
                 queried: Default::default(),
+                component_cast_rules: Default::default(),
                 annotation_context: Some(
                     re_viewer_context::AnnotationContextQuery::new(
                         Points3D::descriptor_class_ids().component,
@@ -1108,15 +1221,61 @@ mod tests {
     }
 
     #[derive(Default)]
-    struct AnnotationTestView;
+    struct CastTestVisualizer<const USE_FLOAT64: bool>;
 
-    impl re_viewer_context::ViewClass for AnnotationTestView {
+    impl<const USE_FLOAT64: bool> re_viewer_context::IdentifiedViewSystem
+        for CastTestVisualizer<USE_FLOAT64>
+    {
+        fn identifier() -> ViewSystemIdentifier {
+            ViewSystemIdentifier::from_static_str("CastTest")
+        }
+    }
+
+    impl<const USE_FLOAT64: bool> re_viewer_context::VisualizerSystem
+        for CastTestVisualizer<USE_FLOAT64>
+    {
+        fn visualizer_query_info(
+            &self,
+            _app_options: &re_viewer_context::AppOptions,
+        ) -> re_viewer_context::VisualizerQueryInfo {
+            let colors = Points3D::descriptor_colors();
+            let rule = ComponentCastRule::Fixed(if USE_FLOAT64 {
+                &DataType::Float64
+            } else {
+                &DataType::Float32
+            });
+            re_viewer_context::VisualizerQueryInfo {
+                component_cast_rules: std::iter::once((colors.component, rule)).collect(),
+                ..re_viewer_context::VisualizerQueryInfo::single_required_component::<Color>(
+                    &colors,
+                    std::slice::from_ref(&colors),
+                )
+            }
+        }
+
+        fn execute(
+            &self,
+            _ctx: &ViewContext<'_>,
+            _query: &re_viewer_context::ViewQuery<'_>,
+            _context_systems: &re_viewer_context::ViewContextCollection,
+        ) -> Result<
+            re_viewer_context::VisualizerExecutionOutput,
+            re_viewer_context::ViewSystemExecutionError,
+        > {
+            Ok(Default::default())
+        }
+    }
+
+    #[derive(Default)]
+    struct BlueprintQueryTestView<const USE_FLOAT64: bool = true>;
+
+    impl<const USE_FLOAT64: bool> re_viewer_context::ViewClass for BlueprintQueryTestView<USE_FLOAT64> {
         fn identifier() -> ViewClassIdentifier {
-            "AnnotationTest".into()
+            "BlueprintQueryTest".into()
         }
 
         fn display_name(&self) -> &'static str {
-            "Annotation test"
+            "Blueprint query test"
         }
 
         fn icon(&self) -> &'static re_ui::Icon {
@@ -1131,6 +1290,7 @@ mod tests {
             &self,
             registry: &mut re_viewer_context::ViewSystemRegistrator<'_>,
         ) -> Result<(), re_viewer_context::ViewClassRegistryError> {
+            registry.register_visualizer::<CastTestVisualizer<USE_FLOAT64>>()?;
             registry.register_visualizer::<AnnotationTestVisualizer>()
         }
 
@@ -1167,13 +1327,14 @@ mod tests {
         Keypoint,
     }
 
-    /// Builds a static `Points3D` fixture for testing annotation-context component resolution.
-    fn static_annotation_data(
+    /// Logs a static point with optional IDs and color, but no `AnnotationContext`.
+    /// Tests that need class definitions must log them separately.
+    fn static_point_fixture(
         annotation_ids: StaticAnnotationIds,
         with_recorded_color: bool,
-    ) -> StaticAnnotationData {
+    ) -> StaticPointFixture {
         let mut test_context = TestContext::new();
-        test_context.register_view_class::<AnnotationTestView>();
+        test_context.register_view_class::<BlueprintQueryTestView>();
         let entity_path = EntityPath::from("entity");
         test_context.log_entity(entity_path.clone(), |builder| {
             let builder = builder.with_component_batches(
@@ -1217,24 +1378,21 @@ mod tests {
             }
         });
 
-        let annotations = Arc::new(Annotations::missing());
         let data_result = test_data_result(entity_path);
 
-        StaticAnnotationData {
+        StaticPointFixture {
             test_context,
             data_result,
-            annotations: Some(annotations),
         }
     }
 
     /// Owns the test data needed to run equivalent latest-at and range annotation queries.
-    struct StaticAnnotationData {
+    struct StaticPointFixture {
         test_context: TestContext,
         data_result: DataResult,
-        annotations: Option<Arc<Annotations>>,
     }
 
-    impl StaticAnnotationData {
+    impl StaticPointFixture {
         /// Runs latest-at and range queries for `target` so tests can compare their component sources.
         fn annotation_outcomes(
             &self,
@@ -1245,7 +1403,6 @@ mod tests {
                 let instruction = test_instruction(mappings);
                 let latest = latest_at_with_blueprint_resolved_data(
                     ctx,
-                    self.annotations.as_deref(),
                     &LatestAtQuery::new_static(),
                     &self.data_result,
                     [target],
@@ -1253,7 +1410,6 @@ mod tests {
                 );
                 let range = range_with_blueprint_resolved_data(
                     ctx,
-                    self.annotations.as_deref(),
                     &RangeQuery::new(TimelineName::log_tick(), AbsoluteTimeRange::EVERYTHING),
                     &self.data_result,
                     [target],
@@ -1306,7 +1462,7 @@ mod tests {
     #[test]
     fn missing_annotation_context_preserves_generated_colors() {
         for ids in [StaticAnnotationIds::Class, StaticAnnotationIds::Keypoint] {
-            let mut data = static_annotation_data(ids, false);
+            let mut data = static_point_fixture(ids, false);
             let target = Points3D::descriptor_colors().component;
             let expected = data.annotation_outcomes(target, Default::default());
             assert!(
@@ -1322,18 +1478,60 @@ mod tests {
                     .is_some_and(|colors| !colors.is_empty())
             );
 
-            data.annotations = None;
+            data.test_context.log_entity("/", |builder| {
+                builder.with_archetype(
+                    RowId::new(),
+                    TimePoint::STATIC,
+                    &archetypes::AnnotationContext::new(components::AnnotationContext::default()),
+                )
+            });
             let actual = data.annotation_outcomes(target, Default::default());
             assert_eq!(actual.latest_colors, expected.latest_colors);
             assert_eq!(actual.range_colors, expected.range_colors);
         }
     }
 
+    /// A point with a class ID but no logged color inherits its parent's class color at the query time.
+    /// A later change to that color must not affect an earlier query, even when the cursor is at the later frame.
+    #[test]
+    fn inherited_annotation_colors_follow_the_latest_at_query() {
+        let mut data = static_point_fixture(StaticAnnotationIds::Class, false);
+        let early = Color::from_rgb(255, 0, 0);
+        let late = Color::from_rgb(0, 255, 0);
+        for (frame, color) in [(1, early), (5, late)] {
+            data.test_context.log_entity("/", |builder| {
+                builder.with_archetype_auto_row(
+                    [build_frame_nr(frame)],
+                    &archetypes::AnnotationContext::new([(42, "class", color.0)]),
+                )
+            });
+        }
+        data.test_context.set_active_timeline("frame_nr");
+        data.test_context.set_time(5);
+        run_with_test_view_context(&data.test_context, |ctx| {
+            let instruction = test_instruction(Default::default());
+            let target = Points3D::descriptor_colors().component;
+            for (query, expected) in [
+                (LatestAtQuery::new("frame_nr".into(), 2), early),
+                (ctx.current_query(), late),
+            ] {
+                let result = latest_at_with_blueprint_resolved_data(
+                    ctx,
+                    &query,
+                    &data.data_result,
+                    [target],
+                    Some(&instruction),
+                );
+                assert_eq!(result.get_mono::<Color>(target), Some(expected));
+            }
+        });
+    }
+
     /// Static IDs must materialize annotation colors in both latest-at and range queries when no colors are recorded.
     #[test]
     fn static_queries_resolve_annotations_without_recorded_colors() {
         for ids in [StaticAnnotationIds::Class, StaticAnnotationIds::Keypoint] {
-            let data = static_annotation_data(ids, false);
+            let data = static_point_fixture(ids, false);
             let outcomes = data.annotation_outcomes(
                 Points3D::descriptor_colors().component,
                 VisualizerComponentMappings::default(),
@@ -1358,7 +1556,7 @@ mod tests {
     fn recorded_colors_win_unless_annotations_are_explicitly_selected() {
         let color = Points3D::descriptor_colors().component;
         for ids in [StaticAnnotationIds::Class, StaticAnnotationIds::Keypoint] {
-            let data = static_annotation_data(ids, true);
+            let data = static_point_fixture(ids, true);
             let automatic = data.annotation_outcomes(color, VisualizerComponentMappings::default());
             for source in [automatic.latest_source, automatic.range_source] {
                 assert_eq!(source, VisualizerComponentSource::simple_map(color));
@@ -1373,7 +1571,7 @@ mod tests {
                     VisualizerComponentSource::AnnotationContext,
                 )]),
             );
-            let without_recorded = static_annotation_data(ids, false)
+            let without_recorded = static_point_fixture(ids, false)
                 .annotation_outcomes(color, VisualizerComponentMappings::default());
             for source in [explicit.latest_source, explicit.range_source] {
                 assert_eq!(source, VisualizerComponentSource::AnnotationContext);
@@ -1388,7 +1586,7 @@ mod tests {
     /// A recorded color does not prevent an unrecorded label from independently selecting annotation context.
     #[test]
     fn selected_annotation_context_uses_defaults_for_missing_values() {
-        let data = static_annotation_data(StaticAnnotationIds::Class, true);
+        let data = static_point_fixture(StaticAnnotationIds::Class, true);
         let automatic = data.annotation_outcomes(
             Points3D::descriptor_labels().component,
             VisualizerComponentMappings::default(),
@@ -1403,7 +1601,7 @@ mod tests {
     #[test]
     fn annotation_context_only_resolves_when_annotation_ids_are_present() {
         let color = Points3D::descriptor_colors().component;
-        let data = static_annotation_data(StaticAnnotationIds::None, true);
+        let data = static_point_fixture(StaticAnnotationIds::None, true);
         let automatic = data.annotation_outcomes(color, VisualizerComponentMappings::default());
         for source in [automatic.latest_source, automatic.range_source] {
             assert_eq!(source, VisualizerComponentSource::simple_map(color));
@@ -1506,7 +1704,6 @@ mod tests {
                 let instruction = test_instruction(mappings);
                 let latest = latest_at_with_blueprint_resolved_data(
                     ctx,
-                    None,
                     &LatestAtQuery::new_static(),
                     &data_result,
                     [a, b],
@@ -1516,7 +1713,6 @@ mod tests {
 
                 let range = range_with_blueprint_resolved_data(
                     ctx,
-                    None,
                     &range_query,
                     &data_result,
                     [a, b],
@@ -1532,18 +1728,12 @@ mod tests {
         });
     }
 
-    // Make sure that even if there's an identity mapping (which looks like no mapping at all in many regards!),
-    // we still apply the cast rules.
-    #[test]
-    fn identity_mapping_applies_cast_rule() {
-        fn cast_to_float64(datatype: &DataType) -> Option<DataType> {
-            (datatype == &DataType::UInt32).then_some(DataType::Float64)
-        }
+    fn identity_cast_fixture() -> (TestContext, DataResult, VisualizerInstruction) {
+        use re_viewer_context::IdentifiedViewSystem as _;
 
-        let mut test_context = TestContext::new();
+        let mut test_context = TestContext::new_with_view_class::<BlueprintQueryTestView>();
         let entity_path = EntityPath::from("entity");
-        let descriptor =
-            ComponentDescriptor::partial("identity").with_component_type(Color::name());
+        let descriptor = Points3D::descriptor_colors();
         let component = descriptor.component;
 
         test_context.log_entity(entity_path.clone(), |builder| {
@@ -1555,36 +1745,73 @@ mod tests {
         });
 
         let data_result = test_data_result(entity_path);
-        let instruction = test_instruction(VisualizerComponentMappings::from([(
-            component,
-            VisualizerComponentSource::identity(component),
-        )]));
-        let cast_rules: IntMap<_, ComponentCastRule> =
-            std::iter::once((component, cast_to_float64 as ComponentCastRule)).collect();
+        let cast_instruction = VisualizerInstruction {
+            visualizer_type: CastTestVisualizer::<true>::identifier(),
+            ..test_instruction(VisualizerComponentMappings::from([(
+                component,
+                VisualizerComponentSource::identity(component),
+            )]))
+        };
 
+        (test_context, data_result, cast_instruction)
+    }
+
+    #[test]
+    fn query_result_hashes_track_cast_rule_changes() {
+        let (mut test_context, data_result, instruction) = identity_cast_fixture();
+        let component = Points3D::descriptor_colors().component;
+        let hashes = |test_context: &TestContext| {
+            run_with_test_view_context(test_context, |ctx| {
+                let latest = latest_at_with_blueprint_resolved_data(
+                    ctx,
+                    &LatestAtQuery::new_static(),
+                    &data_result,
+                    [component],
+                    Some(&instruction),
+                );
+                let range = range_with_blueprint_resolved_data(
+                    ctx,
+                    &RangeQuery::new(TimelineName::log_tick(), AbsoluteTimeRange::EVERYTHING),
+                    &data_result,
+                    [component],
+                    &instruction,
+                );
+                (latest.query_result_hash(), range.query_result_hash())
+            })
+        };
+
+        let (latest_f64, range_f64) = hashes(&test_context);
+        // Keep the recording and instruction unchanged; register the same visualizer with a Float32 rule.
+        test_context.view_class_registry = Default::default();
+        test_context.register_view_class::<BlueprintQueryTestView<false>>();
+        let (latest_f32, range_f32) = hashes(&test_context);
+        assert_ne!(latest_f64, latest_f32, "latest-at hash");
+        assert_ne!(range_f64, range_f32, "range hash");
+    }
+
+    #[test]
+    fn identity_mapping_applies_cast_rule() {
+        let (test_context, data_result, cast_instruction) = identity_cast_fixture();
+        let component = Points3D::descriptor_colors().component;
         run_with_test_view_context(&test_context, move |ctx| {
-            let latest = latest_at_with_blueprint_resolved_data_polymorphic(
+            let latest = latest_at_with_blueprint_resolved_data(
                 ctx,
-                None,
                 &LatestAtQuery::new_static(),
                 &data_result,
                 [component],
-                Some(&instruction),
-                &cast_rules,
+                Some(&cast_instruction),
             );
             assert_eq!(
                 latest.get_raw_cell(component).unwrap().data_type(),
                 &DataType::Float64
             );
 
-            let range = range_with_blueprint_resolved_data_polymorphic(
+            let range = range_with_blueprint_resolved_data(
                 ctx,
-                None,
                 &RangeQuery::new(TimelineName::log_tick(), AbsoluteTimeRange::EVERYTHING),
                 &data_result,
                 [component],
-                &instruction,
-                &cast_rules,
+                &cast_instruction,
             );
             assert_eq!(
                 range.store_results.components[&component][0]
@@ -1593,29 +1820,6 @@ mod tests {
                     .unwrap()
                     .value_type(),
                 DataType::Float64
-            );
-
-            // Cast rules are excluded from cache identity; callers must invalidate when they change.
-            let uncast = range_with_blueprint_resolved_data(
-                ctx,
-                None,
-                &RangeQuery::new(TimelineName::log_tick(), AbsoluteTimeRange::EVERYTHING),
-                &data_result,
-                [component],
-                &instruction,
-            );
-            assert_eq!(range.query_result_hash(), uncast.query_result_hash());
-            let latest_uncast = latest_at_with_blueprint_resolved_data(
-                ctx,
-                None,
-                &LatestAtQuery::new_static(),
-                &data_result,
-                [component],
-                Some(&instruction),
-            );
-            assert_eq!(
-                latest.query_result_hash(),
-                latest_uncast.query_result_hash()
             );
         });
     }
@@ -1680,7 +1884,6 @@ mod tests {
                 let query = LatestAtQuery::new("frame_nr".into(), time);
                 latest_at_with_blueprint_resolved_data(
                     ctx,
-                    None,
                     &query,
                     &data_result,
                     [target],
@@ -1723,14 +1926,7 @@ mod tests {
         run_with_test_view_context(&test_context, |ctx| {
             let query = RangeQuery::new("frame_nr".into(), AbsoluteTimeRange::EVERYTHING);
             let resolve = |query: &RangeQuery| {
-                range_with_blueprint_resolved_data(
-                    ctx,
-                    None,
-                    query,
-                    &data_result,
-                    [target],
-                    &instruction,
-                )
+                range_with_blueprint_resolved_data(ctx, query, &data_result, [target], &instruction)
             };
             let first = resolve(&query);
             let second = resolve(&query);
@@ -1759,7 +1955,6 @@ mod tests {
                 .insert("unused".into(), VisualizerComponentSource::Default);
             let unrelated_mapping = range_with_blueprint_resolved_data(
                 ctx,
-                None,
                 &query,
                 &data_result,
                 [target],
@@ -1790,7 +1985,6 @@ mod tests {
             run_with_test_view_context(test_context, |ctx| {
                 range_with_blueprint_resolved_data(
                     ctx,
-                    None,
                     &RangeQuery::new("frame_nr".into(), AbsoluteTimeRange::EVERYTHING),
                     &data_result,
                     [component],
@@ -1849,7 +2043,6 @@ mod tests {
             let query = RangeQuery::new(TimelineName::log_tick(), AbsoluteTimeRange::EVERYTHING);
             let mut results = range_with_blueprint_resolved_data(
                 ctx,
-                None,
                 &query,
                 &data_result,
                 [component],
@@ -1918,30 +2111,33 @@ mod tests {
                 "selector",
                 VisualizerComponentMappings::from([(
                     target_a,
-                    VisualizerComponentSource::SourceComponent {
-                        source_component: source_a,
+                    SourceComponent {
+                        component: source_a,
                         selector: "$.field".to_owned(),
-                    },
+                    }
+                    .into(),
                 )]),
             ),
             (
                 "other source",
                 VisualizerComponentMappings::from([(
                     target_a,
-                    VisualizerComponentSource::SourceComponent {
-                        source_component: source_b,
+                    SourceComponent {
+                        component: source_b,
                         selector: "$.field".to_owned(),
-                    },
+                    }
+                    .into(),
                 )]),
             ),
             (
                 "other target",
                 VisualizerComponentMappings::from([(
                     target_b,
-                    VisualizerComponentSource::SourceComponent {
-                        source_component: source_b,
+                    SourceComponent {
+                        component: source_b,
                         selector: "$.field".to_owned(),
-                    },
+                    }
+                    .into(),
                 )]),
             ),
         ];
@@ -1959,7 +2155,6 @@ mod tests {
                 );
                 let latest_results = latest_at_with_blueprint_resolved_data(
                     ctx,
-                    None,
                     &ctx.current_query(),
                     &data_result,
                     [target_a, target_b],
@@ -1967,7 +2162,6 @@ mod tests {
                 );
                 let range_results = range_with_blueprint_resolved_data(
                     ctx,
-                    None,
                     &range_query,
                     &data_result,
                     [target_a, target_b],

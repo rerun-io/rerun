@@ -236,6 +236,13 @@ impl PyQueryMetrics {
         self.snap.fetch_direct_requests_retried
     }
 
+    /// Number of direct-fetch attempts that the object store throttled
+    /// (HTTP 429 or 503), including those that a retry recovered from.
+    #[getter]
+    fn fetch_direct_throttled(&self) -> u64 {
+        self.snap.fetch_direct_throttled
+    }
+
     /// Total backoff time slept across all direct-fetch retries.
     #[getter]
     fn fetch_direct_retry_sleep(&self) -> Duration {
@@ -451,7 +458,7 @@ impl PyQueryMetrics {
 /// Cheap to clone — the inner `MetricsCollector` is itself an `Arc` wrapper,
 /// so each attached `DataframeQueryTableProvider` and the Python-side handle
 /// share the same buffer.
-#[pyclass( // NOLINT: ignore[py-cls-eq] opaque handle — eq would be the same as `is`
+#[pyclass( // relint: allow(pyclass_eq): opaque handle — eq would be the same as `is`
     name = "_MetricsCollectorHandle",
     module = "rerun_bindings.rerun_bindings"
 )]
@@ -459,7 +466,7 @@ pub struct PyMetricsCollectorHandle {
     pub(crate) collector: MetricsCollector,
 }
 
-#[pymethods] // NOLINT: ignore[py-mthd-str] opaque handle
+#[pymethods] // relint: allow(pymethods_str): opaque handle
 impl PyMetricsCollectorHandle {
     /// Non-destructive copy of all snapshots received so far.
     ///

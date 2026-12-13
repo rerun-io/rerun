@@ -1,6 +1,7 @@
 //! Datasets for the redap test suite, registered through [`RerunCloudService`], so each one is
-//! set up the same way on every implementation: the OSS server and the Rerun Hub.
+//! set up the same way on every implementation: Rerun DB Local and Rerun DB.
 
+use re_chunk::Chunk;
 use re_log_types::TimeType;
 use re_protos::cloud::v1alpha1::rerun_cloud_service_server::RerunCloudService;
 
@@ -77,7 +78,7 @@ pub async fn register_mixed_timelines_dataset(
 /// Registers three segments of `my/entity`, starting at 1000, 2000, and 3000 on `time_type`. Each
 /// has four single-frame temporal chunks, at offsets 10, 20, 30, and 40, and one static chunk.
 ///
-/// Hold the returned [`DataSourcesDefinition`] until the last query: the Hub re-reads the RRD files
+/// Hold the returned [`DataSourcesDefinition`] until the last query: Rerun DB re-reads the RRD files
 /// lazily, and dropping them early surfaces as a `NotFound` error.
 pub async fn register_per_segment_dataset(
     service: &impl RerunCloudService,
@@ -107,6 +108,25 @@ pub async fn register_per_segment_dataset(
                 time_type,
             ),
         ],
+    );
+
+    create_and_register(service, dataset_name, data_sources_def).await
+}
+
+/// Registers one segment, `segment_id`, holding exactly `chunks`.
+///
+/// Hold the returned [`DataSourcesDefinition`] until the last query, as for
+/// [`register_per_segment_dataset`].
+pub async fn register_chunks_dataset(
+    service: &impl RerunCloudService,
+    dataset_name: &str,
+    segment_id: &'static str,
+    chunks: impl IntoIterator<Item = Chunk>,
+) -> DataSourcesDefinition {
+    // The prefix only numbers generated chunks, and this layer has none.
+    let data_sources_def = DataSourcesDefinition::new_with_tuid_prefix(
+        1,
+        [LayerDefinition::chunks(segment_id, chunks)],
     );
 
     create_and_register(service, dataset_name, data_sources_def).await

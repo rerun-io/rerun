@@ -43,7 +43,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     import datetime
-    from collections.abc import Iterator
+    from collections.abc import Generator
 
 logger = logging.getLogger("rerun")
 
@@ -119,6 +119,7 @@ class QueryMetrics:
     fetch_direct_bytes: int
     fetch_direct_retries: int
     fetch_direct_requests_retried: int
+    fetch_direct_throttled: int
     fetch_direct_retry_sleep: datetime.timedelta
     fetch_direct_max_attempt: int
     fetch_direct_original_ranges: int
@@ -168,7 +169,7 @@ class QueryMetrics:
         Bytes fetched per byte delivered — the over-fetch signal.
 
         A large value means the query pulled far more data than it handed back
-        (e.g. "fetched 4 GB, delivered 200 rows"). `None` when nothing was
+        (e.g. "fetched 4 GiB, delivered 200 rows"). `None` when nothing was
         delivered, so the ratio is undefined.
         """
         if self.delivered_bytes == 0:
@@ -206,6 +207,7 @@ def _from_rust(m: object) -> QueryMetrics:
         fetch_direct_bytes=m.fetch_direct_bytes,  # type: ignore[attr-defined]
         fetch_direct_retries=m.fetch_direct_retries,  # type: ignore[attr-defined]
         fetch_direct_requests_retried=m.fetch_direct_requests_retried,  # type: ignore[attr-defined]
+        fetch_direct_throttled=m.fetch_direct_throttled,  # type: ignore[attr-defined]
         fetch_direct_retry_sleep=m.fetch_direct_retry_sleep,  # type: ignore[attr-defined]
         fetch_direct_max_attempt=m.fetch_direct_max_attempt,  # type: ignore[attr-defined]
         fetch_direct_original_ranges=m.fetch_direct_original_ranges,  # type: ignore[attr-defined]
@@ -285,7 +287,7 @@ class MetricsCollector:
 
 
 @contextlib.contextmanager
-def query_metrics() -> Iterator[MetricsCollector]:
+def query_metrics() -> Generator[MetricsCollector]:
     """
     Capture DataFusion query metrics for every query that runs inside the `with` block.
 

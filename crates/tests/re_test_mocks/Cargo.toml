@@ -24,9 +24,12 @@ serde_json.workspace = true
 tokio.workspace = true
 tokio-stream = { workspace = true, features = ["net"] }
 tonic = { workspace = true, features = ["router", "transport", "gzip"] }
+url.workspace = true
 
 
 [dev-dependencies]
+re_http.workspace = true
+
 reqwest.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 

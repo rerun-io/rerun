@@ -34,8 +34,8 @@ pub enum AudioDecodeError {
     Empty,
 
     #[error(
-        "The decoded audio would take more than {} MiB of memory; longer recordings are not supported yet",
-        MAX_DECODED_BYTES / (1024 * 1024)
+        "The decoded audio would take more than {} of memory; longer recordings are not supported yet",
+        re_format::format_bytes(MAX_DECODED_BYTES as _)
     )]
     TooLong,
 }

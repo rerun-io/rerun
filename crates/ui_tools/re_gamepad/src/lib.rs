@@ -111,6 +111,30 @@ impl Default for StandardGamepadMapping {
 }
 
 impl StandardGamepadMapping {
+    /// Describes this mapping for users as `(control, action)` strings,
+    /// intended for help UIs.
+    ///
+    /// Must be updated whenever inputs are added or changed.
+    pub fn help_strings() -> [(&'static str, &'static str); 6] {
+        let GamepadInput {
+            left_stick: _,
+            right_stick: _,
+            left_trigger: _,
+            right_trigger: _,
+            slow_down: _,
+            speed_up: _,
+        } = GamepadInput::default();
+
+        [
+            ("Left stick", "Move forward, back, and sideways"),
+            ("Right stick", "Look around (orbit with the orbital camera)"),
+            ("Right trigger", "Move up"),
+            ("Left trigger", "Move down"),
+            ("Right bumper (hold)", "Move faster"),
+            ("Left bumper (hold)", "Move slower"),
+        ]
+    }
+
     /// Maps raw input to a navigation command for a single frame.
     #[inline]
     pub fn map_input(self, input: GamepadInput, dt: f32) -> GamepadNavigation {

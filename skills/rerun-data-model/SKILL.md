@@ -1,6 +1,6 @@
 ---
 name: rerun-data-model
-description: "How raw multimodal robot data maps onto the Rerun data model. Read FIRST, before modeling or converting a dataset — and whenever you are about to convert/ingest/preprocess robot data into an .rrd or build a Rerun recording, even if not asked for the data model. Resolves the entity-vs-component, property-vs-component-vs-layer, and static-vs-temporal decisions and routes to the mechanism (do it with readers and lenses, not hand-built chunks or per-message rr.log): rerun-chunk-processing and the importer skills rerun-mcap, rerun-urdf, rerun-parquet, rerun-mp4, rerun-lerobot."
+description: "How raw multimodal robot data maps onto the Rerun data model. Read FIRST, before modeling or converting a dataset — and whenever you are about to convert/ingest/preprocess robot data into an .rrd or build a Rerun recording, even if not asked for the data model. Resolves the entity-vs-component, property-vs-component-vs-layer, and static-vs-temporal decisions and routes to the mechanism (do it with readers and lenses, not hand-built chunks or per-message rr.log): rerun-chunk-processing and the importer skills rerun-mcap, rerun-robot-model, rerun-parquet, rerun-mp4, rerun-lerobot."
 user_invocable: true
 allowed-tools: Read, Grep, Bash, WebFetch
 ---
@@ -10,8 +10,10 @@ allowed-tools: Read, Grep, Bash, WebFetch
 The hard part of ingesting a dataset is the **modeling decision**, not the API call.
 Get the model right and any mechanism works; get it wrong and queries, views, and training all break.
 This skill is just the decisions.
-For mechanism details see `rerun-chunk-processing` (pipeline mechanics) and the importer skills it routes to: `rerun-mcap`,`rerun-urdf`,`rerun-parquet`, `rerun-mp4`, `rerun-lerobot`.
-For exact signatures, the docs at `rerun.io/docs/logging-and-ingestion`.
+For mechanism details see `rerun-chunk-processing` (pipeline mechanics) and the importer skills it routes to: `rerun-mcap`, `rerun-robot-model`, `rerun-parquet`, `rerun-mp4`, `rerun-lerobot`.
+For exact signatures, see the docs at `rerun.io/docs/log/send-data` and `rerun.io/docs/convert/open-any-file`.
+
+Once per session, before you start, check the Rerun version with the `rerun-update` skill.
 
 **Before writing conversion code, fill in the mapping table below.** It is the design, and a human can review it in seconds.
 
@@ -32,10 +34,11 @@ Dataset → Segment → Layer → Recording → Entity → Component → Chunk
 ```
 
 - **Entity** = a thing, named by a path (`/robot/arm/camera`).
-  **Component** = one typed field on it (positions, image, a scalar).
-  **Archetype** = a standard bundle of components that log and render together (`Points3D`, `Image`, `Transform3D`).
+- **Component** = one typed field on it (positions, image, a scalar).
+- **Archetype** = a standard bundle of components that log and render together (`Points3D`, `Image`, `Transform3D`).
 - Every value you log sits on two axes: **where** (entity path + component) and **when** (which timeline, or _static_ = all time).
-- **Segment** = one episode; on registration its `recording_id` becomes the `segment_id`. **Layer** = an extra `.rrd` on top of a segment. It attaches by matching the segment's `recording_id` and nothing else: that shared id is the whole layering mechanism.
+- **Segment** = one episode; a recording's `recording_id` becomes its `segment_id` by default, unless a write or registration specifies another ID (see [segment ID requirements](https://rerun.io/docs/manage/layers#how-can-i-register-a-recording-under-another-segment-id)).
+- **Layer** = a named part of a segment, such as derived data on top of a base recording. Attach it with `dataset.segment(segment_id).write_layer(name, source).wait()`.
 
 ## The decisions
 
@@ -47,7 +50,7 @@ Use `AnyValues` for non-standard fields.
 
 - **Component**: per-timestamp signal on the timeline (joint angle, image).
 - **Segment property**: one-per-episode metadata for catalog filter/search (operator, robot, site, task, date). Not per timestamp.
-- **Layer**: a whole derived `.rrd` over a base segment (FK transforms, point clouds, gripper state, labels, quality scores). Queryable as if part of base.
+- **Layer**: derived data over a base segment (FK transforms, point clouds, gripper state, labels, quality scores). Queryable as if part of base.
 
 **Static vs temporal**
 Static belongs to all timelines and shadows any temporal value of the same component on the same entity. Use it for invariants (calibration, coordinate frames, robot meshes, annotation context, a video asset). Never make per-frame data static.
@@ -59,7 +62,7 @@ A `timestamp` timeline (ns since epoch) for cross-sensor clock alignment, a `seq
 **Base vs layer**
 Base = faithful conversion of the raw streams, nothing computed.
 Layer = anything derived (FK from URDF + joint states, clouds from depth + intrinsics).
-Keep them separate `.rrd`s.
+Keep them in separate layers, or separate `.rrd` files when working without a catalog.
 
 ## The mapping table (produce before coding)
 
@@ -82,9 +85,11 @@ Keep them separate `.rrd`s.
 ## Gotchas that cause real failures
 
 1. Component columns come back as `ListArray` in queries: index `[0]`/`[0][0]` (0-based DataFrame, 1-based SQL). See `rerun-catalog-queries`.
-2. A layer must share the segment's `recording_id`, or it won't attach. `application_id` is discarded on registration.
+2. A segment handle supplies the ID when writing a layer.
+   When registering a file, its `recording_id` must match the segment ID unless you pass `register(…, segment_id=[…])`.
+   `application_id` is discarded on registration.
 3. `send_columns`/`send_chunks` add no `log_time`/`log_tick`; only the timelines you pass exist.
 4. Static shadows all temporal data of that component for all time; static is overwritten in the viewer but every write stays on disk until `rerun rrd optimize`.
 5. One `Transform3D`/`Pinhole` relation per frame pair; logging the same relation on a second entity is rejected.
 6. Entity paths are not file paths (`..` is meaningless, `__` is reserved).
-7. A catalog **layer** written with a default `RecordingStream` injects a `/__properties` (`RecordingInfo`) chunk that can collide with the base segment's properties when the catalog merges layers by `recording_id`; the dataset's default blueprint then stops applying on open. Construct the layer's stream with `send_properties=False`.
+7. A catalog **layer** written with a default `RecordingStream` injects a `/__properties` (`RecordingInfo`) chunk that can collide with the base segment's properties when the catalog merges layers into one segment; the dataset's default blueprint then stops applying on open. Construct the layer's stream with `send_properties=False`.

@@ -18,12 +18,15 @@ workspace = true
 [package.metadata.docs.rs]
 all-features = true
 
+[package.metadata.rerun.ci]
+check-no-default-features = true
+
 
 [features]
 default = []
 
 ## Enable loading data from an .rrd file.
-decoder = ["dep:bytes", "dep:re_async"]
+decoder = ["dep:re_async"]
 
 ## Enable encoding of log messages to an .rrd file/stream.
 encoder = []
@@ -31,9 +34,9 @@ encoder = []
 ## Enable streaming of .rrd files from HTTP.
 stream_from_http = [
   "decoder",
-  "dep:ehttp",
   "dep:js-sys",
   "dep:re_async",
+  "dep:re_http",
   "dep:wasm-bindgen",
   "dep:web-sys",
   "dep:web-time",
@@ -48,6 +51,7 @@ re_build_info.workspace = true
 re_byte_size.workspace = true
 re_chunk.workspace = true
 re_chunk_index.workspace = true
+re_http = { workspace = true, optional = true }
 re_log_msg.workspace = true
 re_log_types.workspace = true
 re_log.workspace = true
@@ -61,6 +65,7 @@ re_types_core.workspace = true
 # External:
 arrow = { workspace = true, features = ["ipc"] }
 async-trait.workspace = true
+bytes.workspace = true
 crossbeam.workspace = true
 futures.workspace = true
 itertools.workspace = true
@@ -75,8 +80,6 @@ url.workspace = true
 xxhash-rust.workspace = true
 
 # Optional external dependencies:
-bytes = { workspace = true, optional = true }
-ehttp = { workspace = true, optional = true, features = ["streaming"] }
 web-time = { workspace = true, optional = true }
 
 # Web dependencies:
@@ -94,6 +97,9 @@ criterion.workspace = true
 insta.workspace = true
 mimalloc.workspace = true
 similar-asserts.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+tiny_http.workspace = true
 
 [lib]
 bench = false

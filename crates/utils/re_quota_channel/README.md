@@ -23,8 +23,8 @@ When the byte capacity is exceeded:
 ```rust
 use re_quota_channel::channel;
 
-// Create a channel with 1MB capacity
-let (tx, rx) = channel::<Vec<u8>>("my_channel", 1_000_000);
+// Create a channel with 1 MiB capacity
+let (tx, rx) = channel::<Vec<u8>>("my_channel", 1024 * 1024);
 
 // Send a message with its size
 let data = vec![0u8; 1000];

@@ -31,7 +31,7 @@ def create_dataset(entry_factory: EntryFactory, tmp_path: Path) -> DatasetEntry:
     return ds
 
 
-# The OSS server ignores the chunk indexing policy, so both scopes cover the same data.
+# Rerun DB Local ignores the chunk indexing policy, so both scopes cover the same data.
 @pytest.mark.local_only
 def test_scopes_without_policy(entry_factory: EntryFactory, tmp_path: Path) -> None:
     ds = create_dataset(entry_factory, tmp_path)

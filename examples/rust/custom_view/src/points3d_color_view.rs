@@ -10,9 +10,9 @@ use rerun::external::re_viewer_context::{
     DataResultInteractionAddress, HoverHighlight, IdentifiedViewSystem as _, IndicatedEntities,
     Item, MissingChunkReporter, PerVisualizerType, RecommendedVisualizers, SelectionHighlight,
     SystemExecutionOutput, UiLayout, ViewClass, ViewClassExt as _, ViewClassLayoutPriority,
-    ViewClassRegistryError, ViewClassUiOutput, ViewQuery, ViewSpawnContext, ViewSpawnHeuristics,
-    ViewState, ViewSystemExecutionError, ViewSystemIdentifier, ViewSystemRegistrator,
-    ViewerContext, VisualizableReason,
+    ViewClassRegistryError, ViewClassUiOutput, ViewContext, ViewQuery, ViewSpawnContext,
+    ViewSpawnHeuristics, ViewState, ViewSystemExecutionError, ViewSystemIdentifier,
+    ViewSystemRegistrator, ViewerContext, VisualizableReason,
 };
 use rerun::external::re_viewport_blueprint::ViewProperty;
 
@@ -149,7 +149,7 @@ impl ViewClass for ColorCoordinatesView {
                     (rgba.r(), rgba.g())
                 },
             };
-            color_space_ui(ui, ctx, colors.as_ref(), query, color_at, position_at);
+            color_space_ui(ui, &view_ctx, colors.as_ref(), query, color_at, position_at);
         });
 
         Ok(Default::default())
@@ -160,12 +160,14 @@ impl ViewClass for ColorCoordinatesView {
 // Inspired by https://github.com/emilk/egui/blob/0.22.0/crates/egui/src/widgets/color_picker.rs
 fn color_space_ui(
     ui: &mut egui::Ui,
-    ctx: &ViewerContext<'_>,
+    view_ctx: &ViewContext<'_>,
     colors: &crate::points3d_color_visualizer::Points3DColorVisualizerOutput,
     query: &ViewQuery<'_>,
     color_at: impl Fn(f32, f32) -> egui::Color32,
     position_at: impl Fn(egui::Color32) -> (f32, f32),
 ) -> egui::Response {
+    let ctx = view_ctx.viewer_ctx;
+
     // Number of vertices per dimension.
     // We need at least 6 for hues, and more for smooth 2D areas.
     // Should always be a multiple of 6 to hit the peak hues in HSV/HSL (every 60°).
@@ -232,12 +234,18 @@ fn color_space_ui(
 
             // Update the global selection state if the user interacts with a point and show hover ui for the entire keypoint.
             let instance = InstancePath::instance(ent_path.clone(), *instance);
-            let interact = interact.on_hover_ui_at_pointer(|ui| {
-                let store_view_ctx = ctx.active_recording_store_view_context();
-                item_ui::instance_path_button(&store_view_ctx, ui, Some(query.view_id), &instance);
-                instance.data_ui(&store_view_ctx, ui, UiLayout::Tooltip);
-
-                hovering_any_point = true;
+            hovering_any_point |= interact.hovered();
+            view_ctx.show_view_tooltip_for(&interact, || {
+                interact.clone().on_hover_ui_at_pointer(|ui| {
+                    let store_view_ctx = ctx.active_recording_store_view_context();
+                    item_ui::instance_path_button(
+                        &store_view_ctx,
+                        ui,
+                        Some(query.view_id),
+                        &instance,
+                    );
+                    instance.data_ui(&store_view_ctx, ui, UiLayout::Tooltip);
+                });
             });
             ctx.handle_select_hover_drag_interactions(
                 &interact,

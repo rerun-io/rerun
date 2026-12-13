@@ -1,5 +1,6 @@
 use re_analytics::event::{
-    Id, Identify, OpenRecording, StoreInfo, ViewerRuntimeInformation, ViewerStarted,
+    GraphicsDeviceType, Id, Identify, OpenRecording, StoreInfo, ViewerRuntimeInformation,
+    ViewerStarted,
 };
 use re_analytics::{Config, Property};
 
@@ -11,11 +12,7 @@ pub fn identify(
     app_env: &AppEnvironment,
 ) -> Identify {
     let (rust_version, llvm_version, python_version) = match app_env {
-        AppEnvironment::RustSdk {
-            rustc_version,
-            llvm_version,
-        }
-        | AppEnvironment::RerunCli {
+        AppEnvironment::RerunCli {
             rustc_version,
             llvm_version,
         } => (Some(rustc_version), Some(llvm_version), None),
@@ -36,6 +33,7 @@ pub fn viewer_started(
     app_env: &AppEnvironment,
     egui_ctx: &egui::Context,
     adapter_backend: wgpu::Backend,
+    adapter_device_type: Option<wgpu::DeviceType>,
     device_tier: re_renderer::device_caps::DeviceCapabilityTier,
 ) -> ViewerStarted {
     // Note that some of these things can change at runtime,
@@ -55,6 +53,15 @@ pub fn viewer_started(
             is_docker: crate::docker_detection::is_docker(),
             is_wsl: super::wsl::is_wsl(),
             graphics_adapter_backend: adapter_backend.to_string(),
+            graphics_adapter_device_type: adapter_device_type.map(
+                |device_type| match device_type {
+                    wgpu::DeviceType::Cpu => GraphicsDeviceType::Cpu,
+                    wgpu::DeviceType::DiscreteGpu => GraphicsDeviceType::DiscreteGpu,
+                    wgpu::DeviceType::IntegratedGpu => GraphicsDeviceType::IntegratedGpu,
+                    wgpu::DeviceType::Other => GraphicsDeviceType::Other,
+                    wgpu::DeviceType::VirtualGpu => GraphicsDeviceType::VirtualGpu,
+                },
+            ),
             re_renderer_device_tier: device_tier.to_string(),
             screen_info,
         },
@@ -102,7 +109,7 @@ pub fn open_recording(
             S::Unknown => "unknown".to_owned(),
             S::CSdk => "c_sdk".to_owned(),
             S::PythonSdk(_version) => "python_sdk".to_owned(),
-            S::RustSdk { .. } => "rust_sdk".to_owned(),
+            S::RustSdk => "rust_sdk".to_owned(),
             S::File { file_source } => match file_source {
                 re_log_msg::FileSource::Cli => "file_cli".to_owned(),
                 re_log_msg::FileSource::Uri => "file_uri".to_owned(),
@@ -130,18 +137,11 @@ pub fn open_recording(
                 rust_version_preprocessed = Some(env!("RE_BUILD_RUSTC_VERSION").to_owned());
                 llvm_version_preprocessed = Some(env!("RE_BUILD_LLVM_VERSION").to_owned());
             }
-            S::RustSdk {
-                rustc_version: rustc,
-                llvm_version: llvm,
-            } => {
-                rust_version_preprocessed = Some(rustc.clone());
-                llvm_version_preprocessed = Some(llvm.clone());
-            }
             S::PythonSdk(version) => {
                 python_version_preprocessed = Some(version.to_string());
             }
             // TODO(andreas): Send C SDK version and set it.
-            S::CSdk | S::Unknown | S::Viewer | S::Other(_) => {}
+            S::RustSdk | S::CSdk | S::Unknown | S::Viewer | S::Other(_) => {}
         }
 
         StoreInfo {

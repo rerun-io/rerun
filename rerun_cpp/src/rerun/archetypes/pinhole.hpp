@@ -35,7 +35,7 @@ namespace rerun::archetypes {
     /// ## Examples
     ///
     /// ### Simple pinhole camera
-    /// ![image](https://static.rerun.io/pinhole_simple/9af9441a94bcd9fd54e1fea44fb0c59ff381a7f2/full.png)
+    /// ![image](https://static.rerun.io/pinhole_simple/b2630b1cbf44d4d6a6f1fdb7363ed3ed5cbff09b/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>
@@ -63,7 +63,7 @@ namespace rerun::archetypes {
     /// ```
     ///
     /// ### Perspective pinhole camera
-    /// ![image](https://static.rerun.io/pinhole_perspective/317e2de6d212b238dcdad5b67037e9e2a2afafa0/full.png)
+    /// ![image](https://static.rerun.io/pinhole_perspective/bc871745182364acdf5d1b6c3af6902a85163ff6/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

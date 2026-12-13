@@ -1,0 +1,55 @@
+:root {
+  --light-color-background: #fff;
+  --light-color-background-secondary: #fafafa;
+  --light-color-background-active: #e5e5e5;
+  --light-color-accent: #d4d4d4;
+  --light-color-text: #0a0a0a;
+  --light-color-text-aside: #525252;
+  --light-color-link: #171717;
+  --light-color-ts-keyword: #7e22ce;
+  --light-code-background: #fafafa;
+
+  --dark-color-background: #000;
+  --dark-color-background-secondary: #0a0a0a;
+  --dark-color-background-active: #262626;
+  --dark-color-accent: #404040;
+  --dark-color-text: #f5f5f5;
+  --dark-color-text-aside: #a3a3a3;
+  --dark-color-link: #e5e5e5;
+  --dark-color-ts-keyword: #d8b4fe;
+  --dark-code-background: #0a0a0a;
+
+  --rerun-font-mono:
+    "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    "Liberation Mono", monospace;
+}
+
+code,
+pre,
+.tsd-signature,
+.tsd-index-heading {
+  font-family: var(--rerun-font-mono);
+}
+
+pre,
+.tsd-signature {
+  border: 1px solid var(--color-accent);
+  border-radius: 0.375rem;
+  background: var(--color-background-secondary);
+}
+
+.tsd-typography a:not(.tsd-anchor-icon),
+.tsd-signature a {
+  color: var(--color-link);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.tsd-filter-input input:enabled + svg .tsd-checkbox-background {
+  stroke: var(--color-text-aside);
+  stroke-width: 2px;
+}
+
+.tsd-page-title h1 {
+  letter-spacing: -0.035em;
+}

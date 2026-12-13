@@ -8,7 +8,6 @@
 #[rerun(scope = "blueprint")]
 #[rust(arrow_opt)]
 #[rust(derive(Default, PartialEq, Eq, Hash))]
-#[rerun(state = "unstable")]
 pub struct ComponentColumnSelector {
     /// The entity path for this component.
     pub entity_path: rerun::encodings::EntityPath,

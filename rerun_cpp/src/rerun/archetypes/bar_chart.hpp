@@ -25,7 +25,7 @@ namespace rerun::archetypes {
     /// ## Example
     ///
     /// ### Simple bar chart
-    /// ![image](https://static.rerun.io/bar_chart/ba274527813ccb9049f6760d82f36c8da6a6f2ff/full.png)
+    /// ![image](https://static.rerun.io/bar_chart/35ca1009f1e00efde91c386961fb0eae750616a7/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

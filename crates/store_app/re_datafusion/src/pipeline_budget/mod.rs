@@ -37,15 +37,15 @@
 //! pin the budget at full before the segment-finalization `release`
 //! fires, with no path to forward progress. Reproduced on PR #1736
 //! against `rerun-synthetic-structs-10k` at 50 segments — adaptive
-//! sizing produced a 283 MB total budget that pinned at 282/283 with
+//! sizing produced a 283 MiB total budget that pinned at 282/283 with
 //! 72 IO tasks parked at wait #1 and zero `release` calls.
 //!
 //! Once the follow-up CPU-worker streaming-release refactor lands —
 //! which releases chunks as the safe time horizon advances rather than
 //! at segment boundaries — dial these back to realistic host RSS
 //! budgets (originally targeted: `FRACTION=0.25`, `MIN=64 MiB`, `MAX=1 GiB`).
-//! With those values, for a 4 GB query at most ~1 GB of decoded chunks
-//! live in RAM while the remaining ~3 GB are still on the wire, on disk,
+//! With those values, for a 4 GiB query at most ~1 GiB of decoded chunks
+//! live in RAM while the remaining ~3 GiB are still on the wire, on disk,
 //! or already flushed downstream — small queries still stream (no reason
 //! to buffer everything when the working set is tiny) and large queries
 //! stay well clear of the host RSS limit. Tighter fractions trade memory
@@ -229,6 +229,7 @@ use std::sync::atomic::{
     Ordering::{AcqRel, Acquire, Relaxed, Release},
 };
 
+use re_format::format_bytes;
 use re_int::SaturatingInto as _;
 use re_log_types::TimeInt;
 
@@ -247,7 +248,7 @@ use crate::metrics_capture::{
 // deadlock: a segment's chunks pin the budget at full before that segment's
 // release fires at finalization, with no way to make forward progress.
 // Empirically reproduced on PR #1736 against `rerun-synthetic-structs-10k`
-// at 50 segments — adaptive sizing produced a 283 MB total budget that
+// at 50 segments — adaptive sizing produced a 283 MiB total budget that
 // pinned at 282/283 with 72 IO tasks parked at wait #1, no `release` ever
 // fired (zero `remote materialize` lines after 22 min stall).
 //
@@ -862,7 +863,7 @@ fn parse_bytes_or_default(key: &str, raw: &str, default_bytes: usize) -> usize {
         Some(_) => {
             re_log::error!(
                 "{key}={raw:?} must be > 0; falling back to default {}",
-                re_format::format_bytes(default_bytes as f64),
+                format_bytes(default_bytes as f64),
             );
             default_bytes
         }
@@ -870,7 +871,7 @@ fn parse_bytes_or_default(key: &str, raw: &str, default_bytes: usize) -> usize {
             re_log::error!(
                 "{key}={raw:?} could not be parsed as a byte size (e.g. \"64MB\", \"1GiB\", \
                  or a bare integer number of bytes); falling back to default {}",
-                re_format::format_bytes(default_bytes as f64),
+                format_bytes(default_bytes as f64),
             );
             default_bytes
         }
@@ -1098,8 +1099,8 @@ impl PipelineBudget {
             re_log::error!(
                 "{ENV_BUDGET_MIN} ({}) must not exceed {ENV_BUDGET_MAX} ({}); \
                  falling back to defaults for both.",
-                re_format::format_bytes(min_per_partition as f64),
-                re_format::format_bytes(max_per_partition as f64),
+                format_bytes(min_per_partition as f64),
+                format_bytes(max_per_partition as f64),
             );
             min_per_partition = MIN_BUDGET_PER_PARTITION;
             max_per_partition = MAX_BUDGET_PER_PARTITION;
@@ -1110,7 +1111,7 @@ impl PipelineBudget {
             / num_partitions.max(1) as f64) as usize;
         let budget = per_partition.clamp(min_per_partition, max_per_partition) * num_partitions;
 
-        re_log::debug!("Pipeline budget: {}MB", budget / (1024 * 1024));
+        re_log::debug!("Pipeline budget: {}", format_bytes(budget as _));
 
         ResolvedPipelineBudget { bytes: budget }
     }
@@ -1490,12 +1491,12 @@ impl PipelineBudget {
 
         if reserved_bytes > self.budget {
             re_log::warn!(
-                "Single fetch reservation ({}MB, raw estimate {}MB) exceeds entire \
-                 pipeline budget ({}MB across all partitions) — allowing it through \
+                "Single fetch reservation ({}, raw estimate {}) exceeds entire \
+                 pipeline budget ({} across all partitions) — allowing it through \
                  to avoid deadlock.",
-                reserved_bytes / (1024 * 1024),
-                estimated_bytes / (1024 * 1024),
-                self.budget / (1024 * 1024),
+                format_bytes(reserved_bytes as _),
+                format_bytes(estimated_bytes as _),
+                format_bytes(self.budget as _),
             );
             let new_cur = self.current.fetch_add(reserved_bytes, AcqRel) + reserved_bytes;
             self.record_peak_decoded_bytes(new_cur);
@@ -1550,10 +1551,10 @@ impl PipelineBudget {
                 if wait_count > 0 {
                     re_log::debug!(
                         "Budget reserve succeeded after {wait_count} waits: \
-                         reserved {}MB, current {}MB / {}MB",
-                        reserved_bytes / (1024 * 1024),
-                        new_cur / (1024 * 1024),
-                        self.budget / (1024 * 1024),
+                         reserved {}, current {} / {}",
+                        format_bytes(reserved_bytes as _),
+                        format_bytes(new_cur as _),
+                        format_bytes(self.budget as _),
                     );
                 }
                 return reserved_bytes;
@@ -1617,11 +1618,11 @@ impl PipelineBudget {
                 // without needing a RUST_LOG=debug setup.
                 let segments = self.active_segments.lock();
                 re_log::info!(
-                    "Budget backpressure (wait #{wait_count}): want {}MB, \
-                     current {}MB / {}MB budget, active_segments={} (bypass={})",
-                    reserved_bytes / (1024 * 1024),
-                    self.current.load(Acquire) / (1024 * 1024),
-                    self.budget / (1024 * 1024),
+                    "Budget backpressure (wait #{wait_count}): want {}, \
+                     current {} / {} budget, active_segments={} (bypass={})",
+                    format_bytes(reserved_bytes as _),
+                    format_bytes(self.current.load(Acquire) as _),
+                    format_bytes(self.budget as _),
                     segments.all.len(),
                     segments.bypass.len(),
                 );
@@ -1692,11 +1693,11 @@ impl PipelineBudget {
         // the `Drop` summary below, so the per-call line is no longer
         // info-worthy in production.
         re_log::debug!(
-            "Budget release: freed {}MB, {}MB → {}MB / {}MB",
-            bytes / (1024 * 1024),
-            prev / (1024 * 1024),
-            prev.saturating_sub(bytes) / (1024 * 1024),
-            self.budget / (1024 * 1024),
+            "Budget release: freed {}, {} → {} / {}",
+            format_bytes(bytes as _),
+            format_bytes(prev as _),
+            format_bytes(prev.saturating_sub(bytes) as _),
+            format_bytes(self.budget as _),
         );
         // Wake the highest-priority waiter so it can retry.
         self.wake_next();
@@ -1909,7 +1910,6 @@ impl Drop for PipelineBudget {
         if n_releases == 0 {
             return;
         }
-        const MB: usize = 1024 * 1024;
         let peak = self.peak_current.load(Acquire);
         let total_released = self.total_released_bytes.load(Acquire);
         let pct = if self.budget > 0 {
@@ -1920,11 +1920,11 @@ impl Drop for PipelineBudget {
             0.0
         };
         re_log::info!(
-            "PipelineBudget summary: peak={}MB / {}MB ({pct:.0}%), \
-             released_total={}MB across {n_releases} calls",
-            peak / MB,
-            self.budget / MB,
-            total_released / MB,
+            "PipelineBudget summary: peak={} / {} ({pct:.0}%), \
+             released_total={} across {n_releases} calls",
+            format_bytes(peak as _),
+            format_bytes(self.budget as _),
+            format_bytes(total_released as _),
         );
     }
 }

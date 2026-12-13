@@ -7,9 +7,7 @@ use re_test_context::VisualizerBlueprintContext as _;
 use re_view_time_series::TimeSeriesView;
 use re_viewer::external::re_sdk_types::VisualizableArchetype as _;
 use re_viewer::external::re_sdk_types::archetypes::{Scalars, SeriesLines, SeriesPoints};
-use re_viewer::external::re_sdk_types::blueprint::encodings::{
-    ComponentSourceKind, VisualizerComponentMapping,
-};
+use re_viewer::external::re_sdk_types::blueprint::encodings::VisualizerComponentMapping;
 use re_viewer::external::re_viewer_context::{RecommendedView, ViewClass as _};
 use re_viewer::viewer_test_utils::{self, HarnessOptions};
 use re_viewport_blueprint::ViewBlueprint;
@@ -37,12 +35,10 @@ pub async fn per_visualizer_instruction_errors() {
     });
 
     // Add a visualizer with a warning (invalid mapping for optional component)
-    let broken_color_mapping = VisualizerComponentMapping {
-        target: SeriesPoints::descriptor_colors().component.as_str().into(),
-        source_kind: ComponentSourceKind::SourceComponent,
-        source_component: Some("non_existent_color".into()),
-        selector: None,
-    };
+    let broken_color_mapping = VisualizerComponentMapping::new_source_component(
+        SeriesPoints::descriptor_colors().component.as_str(),
+        "non_existent_color",
+    );
     {
         let broken_color_mapping = broken_color_mapping.clone();
         harness.setup_viewport_blueprint(move |viewer_context, _blueprint| {
@@ -64,12 +60,10 @@ pub async fn per_visualizer_instruction_errors() {
     harness.snapshot_app("per_visualizer_instruction_errors_1b_warnings_only_menu");
 
     // Now add a visualizer with an error and keep the warning.
-    let missing_scalar_mapping = VisualizerComponentMapping {
-        target: Scalars::descriptor_scalars().component.as_str().into(),
-        source_kind: ComponentSourceKind::SourceComponent,
-        source_component: Some("non_existent_scalars".into()),
-        selector: None,
-    };
+    let missing_scalar_mapping = VisualizerComponentMapping::new_source_component(
+        Scalars::descriptor_scalars().component.as_str(),
+        "non_existent_scalars",
+    );
     {
         let missing_scalar_mapping = missing_scalar_mapping.clone();
         harness.setup_viewport_blueprint(move |viewer_context, _blueprint| {
@@ -126,12 +120,11 @@ pub async fn per_visualizer_instruction_errors() {
     harness.snapshot_app("per_visualizer_instruction_errors_3b_errors_only_menu");
 
     // Replace the missing component error with a malformed selector error.
-    let malformed_selector_mapping = VisualizerComponentMapping {
-        target: Scalars::descriptor_scalars().component.as_str().into(),
-        source_kind: ComponentSourceKind::SourceComponent,
-        source_component: Some(Scalars::descriptor_scalars().component.as_str().into()),
-        selector: Some(".foo @".into()),
-    };
+    let malformed_selector_mapping = VisualizerComponentMapping::new_source_component_with_selector(
+        Scalars::descriptor_scalars().component.as_str(),
+        Scalars::descriptor_scalars().component.as_str(),
+        ".foo @",
+    );
     harness.setup_viewport_blueprint(move |viewer_context, _blueprint| {
         viewer_context.save_visualizers(
             &"scalars".into(),
@@ -246,12 +239,10 @@ pub async fn series_count_exceeds_max() {
     }
 
     // Set up a non-identity mapping: source `my_values` → target `rerun.components.Scalar`.
-    let remapped_scalar = VisualizerComponentMapping {
-        target: Scalars::descriptor_scalars().component.as_str().into(),
-        source_kind: ComponentSourceKind::SourceComponent,
-        source_component: Some("my_values".into()),
-        selector: None,
-    };
+    let remapped_scalar = VisualizerComponentMapping::new_source_component(
+        Scalars::descriptor_scalars().component.as_str(),
+        "my_values",
+    );
 
     let view_id = harness.setup_viewport_blueprint(|_viewer_context, blueprint| {
         blueprint.add_view_at_root(ViewBlueprint::new(

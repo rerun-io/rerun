@@ -152,9 +152,9 @@ impl TableEntryTableProvider {
                                 id: None,
                                 name: Some(table_name_copy),
                                 // Pass both `entry_kind` (deprecated) and `entry_kinds`
-                                // to be compatible with old Hub versions.
+                                // to be compatible with old Rerun DB versions.
                                 // Drop `entry_kind` when no customer has a 0.14 deployment
-                                // or older of Rerun Hub.
+                                // or older of Rerun DB.
                                 entry_kind: Some(EntryKind::Table as i32),
                                 entry_kinds: vec![EntryKind::Table as i32],
                             }),
@@ -207,10 +207,7 @@ impl GrpcStreamToTable for TableEntryTableProvider {
     #[instrument(skip(self), err, parent = &self.parent_span)]
     async fn fetch_schema(&mut self) -> ApiResult<SchemaRef> {
         let table_id = self.table_id().await?;
-        let request = tonic::Request::new(GetTableSchemaRequest {
-            table_id: Some(table_id.into()),
-        })
-        .with_entry_id(table_id);
+        let request = tonic::Request::new(GetTableSchemaRequest::default()).with_entry_id(table_id);
 
         let mut client = self.client.clone();
         let origin = client.origin().clone();
@@ -254,10 +251,7 @@ impl GrpcStreamToTable for TableEntryTableProvider {
         _params: &ScanParams,
     ) -> ApiResult<re_redap_client::ApiResponseStream<Self::GrpcStreamData>> {
         let table_id = self.table_id().await?;
-        let request = tonic::Request::new(ScanTableRequest {
-            table_id: Some(table_id.into()),
-        })
-        .with_entry_id(table_id);
+        let request = tonic::Request::new(ScanTableRequest::default()).with_entry_id(table_id);
 
         let mut client = self.client.clone();
         let origin = client.origin().clone();

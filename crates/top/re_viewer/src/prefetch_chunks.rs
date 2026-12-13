@@ -4,9 +4,7 @@ use arrow::array::RecordBatch;
 use itertools::chain;
 use re_async::AsyncRuntimeHandle;
 use re_chunk::Chunk;
-use re_entity_db::{
-    ChunkFetcher, ChunkPrefetchOptions, FetchStage, RemainingByteBudget, StoreBundle,
-};
+use re_entity_db::{ChunkFetcher, ChunkPrefetchOptions, RemainingByteBudget, StoreBundle};
 use re_log_types::StoreId;
 use re_redap_client::{ApiResult, ConnectionClient};
 
@@ -37,6 +35,8 @@ pub fn prefetch_chunks_for_recordings(
     options: &ChunkPrefetchOptions,
 ) {
     re_tracing::profile_function!();
+
+    let now = web_time::Instant::now();
 
     struct FetchState<'a> {
         store_id: StoreId,
@@ -74,6 +74,7 @@ pub fn prefetch_chunks_for_recordings(
     );
 
     // Early out if the budget is full already.
+    // The chunks protected by the last pass stay protected.
     if budget.full() {
         return;
     }
@@ -87,6 +88,7 @@ pub fn prefetch_chunks_for_recordings(
             storage_engine.store(),
             options,
             info.time_cursor,
+            now,
             &mut budget,
         ) {
             let fetch_state = FetchState {
@@ -104,77 +106,21 @@ pub fn prefetch_chunks_for_recordings(
         }
     }
 
-    let mut fetch_states = |states: &mut [FetchState<'_>], stage| {
-        if states.is_empty() || budget.full() {
-            return;
-        }
-        let mut states: Vec<_> = states.iter_mut().collect();
-
-        while !states.is_empty() && !budget.full() {
-            // Evenly distribute bytes on wire between the states.
-            let on_wire_bytes_per_state =
-                budget.remaining_bytes_on_wire / states.len().cast_signed() as i64;
-
-            budget.remaining_bytes_on_wire %= states.len().cast_signed() as i64;
-
-            states.retain_mut(|state| {
-                // Don't set to `on_wire_bytes_per_state`, as both
-                // positive and negative number of bytes could remain from
-                // the last iteration.
-                //
-                // We add this `states.len()` times, so in total we add back
-                // as much memory as the `%=` above removed.
-                budget.remaining_bytes_on_wire += on_wire_bytes_per_state;
-
-                if budget.full() {
-                    return true;
-                }
-
-                if let Err(err) = state.fetcher.fetch(&mut budget, stage) {
-                    re_log::warn_once!("prefetch_chunks failed: {err}");
-                }
-
-                // If we've used the on wire budget, there are possibly more
-                // chunks to fetch in this fetch stage, so keep it for the
-                // next iteration.
-                budget.remaining_bytes_on_wire <= 0
-            });
-        }
-    };
-
-    // Fetches all stages in a specific order:
-    // 1. `Required` for active recordings.
-    // 2. `Required` for preview recordings.
-    // 3. `Similar(MAX_PREVIEW_FETCH_STAGE)` for active recordings.
-    // 4. `Similar(MAX_PREVIEW_FETCH_STAGE)` for preview recordings.
-    // 3. `max_fetch_stage` for active recordings.
-    // 6. If `max_fetch_stage == Everything`, `Everything` for background recordings.
-    //
-    // (Preview recordings intentionally skip above `Similar(MAX_PREVIEW_FETCH_STAGE)` stage)
-    //
-    // Stages above `max_fetch_stage` are skipped entirely.
-    //
-    // If any budget (on wire, or memory) gets filled here we stop and don't
-    // request/prioritize further.
     {
-        const MAX_PREVIEW_FETCH_STAGE: FetchStage =
-            FetchStage::Similar(Some(std::time::Duration::from_secs(10)));
-
-        for stage in [
-            FetchStage::Required,
-            MAX_PREVIEW_FETCH_STAGE.min(options.max_fetch_stage),
-        ] {
-            fetch_states(&mut active_states, stage);
-
-            fetch_states(&mut preview_states, stage);
-        }
-
-        fetch_states(&mut active_states, options.max_fetch_stage);
-
-        if options.max_fetch_stage == FetchStage::Everything {
-            fetch_states(&mut background_states, FetchStage::Everything);
-        }
-    };
+        let mut active: Vec<_> = active_states.iter_mut().map(|s| &mut s.fetcher).collect();
+        let mut previews: Vec<_> = preview_states.iter_mut().map(|s| &mut s.fetcher).collect();
+        let mut background: Vec<_> = background_states
+            .iter_mut()
+            .map(|s| &mut s.fetcher)
+            .collect();
+        ChunkFetcher::fetch_for_recordings(
+            &mut active,
+            &mut previews,
+            &mut background,
+            &mut budget,
+            options.max_fetch_stage,
+        );
+    }
 
     // Then finish fetching for all
     let results = chain!(active_states, preview_states, background_states)
@@ -198,6 +144,9 @@ pub fn prefetch_chunks_for_recordings(
 
         match result {
             Ok(res) => {
+                if let Some(retry_time) = res.next_retry_time {
+                    egui_ctx.request_repaint_after(retry_time.saturating_duration_since(now));
+                }
                 recording.rrd_manifest_index_mut().handle_fetch_result(res);
             }
             Err(err) => {
@@ -222,9 +171,19 @@ fn make_load_fn<'a>(
             let result = async {
                 let mut client = connection.client().await.map_err(|err| {
                     re_log::warn_once!("Failed to connect to server: {err}");
+                    re_entity_db::ChunkLoadErrorKind::Retryable
                 })?;
                 load_chunks(&mut client, &rb).await.map_err(|err| {
-                    re_log::warn_once!("{err}");
+                    let kind = chunk_load_error_kind(err.kind);
+                    match kind {
+                        re_entity_db::ChunkLoadErrorKind::Permanent => {
+                            re_log::error_once!("Failed to load chunks: {err}");
+                        }
+                        re_entity_db::ChunkLoadErrorKind::Retryable => {
+                            re_log::warn_once!("Failed to load chunks, will retry: {err}");
+                        }
+                    }
+                    kind
                 })
             }
             .await;
@@ -239,6 +198,34 @@ fn make_load_fn<'a>(
     }
 }
 
+/// Whether loading chunks that failed with `kind` may succeed later.
+///
+/// Unlike [`re_redap_client::ApiErrorKind::is_retryable`], which decides whether to resend a
+/// request right away, this decides whether to give up on chunks for the rest of the session.
+/// So refused credentials count as retryable: they may be refreshed in the meantime.
+fn chunk_load_error_kind(kind: re_redap_client::ApiErrorKind) -> re_entity_db::ChunkLoadErrorKind {
+    use re_entity_db::ChunkLoadErrorKind::{Permanent, Retryable};
+    use re_redap_client::ApiErrorKind;
+
+    match kind {
+        ApiErrorKind::Connection
+        | ApiErrorKind::Internal
+        | ApiErrorKind::PermissionDenied
+        | ApiErrorKind::ResourcesExhausted
+        | ApiErrorKind::Timeout
+        | ApiErrorKind::Unauthenticated => Retryable,
+
+        ApiErrorKind::AlreadyExists
+        | ApiErrorKind::Deserialization
+        | ApiErrorKind::FailedPrecondition
+        | ApiErrorKind::InvalidArguments
+        | ApiErrorKind::InvalidServer
+        | ApiErrorKind::NotFound
+        | ApiErrorKind::Serialization
+        | ApiErrorKind::Unimplemented => Permanent,
+    }
+}
+
 /// Takes a dataframe that looks like an [`re_chunk_index::RrdManifest`] (has a `chunk_key` column).
 async fn load_chunks(client: &mut ConnectionClient, batch: &RecordBatch) -> ApiResult<Vec<Chunk>> {
     use tokio_stream::StreamExt as _;
@@ -250,7 +237,11 @@ async fn load_chunks(client: &mut ConnectionClient, batch: &RecordBatch) -> ApiR
     re_log::trace!("Requesting {} chunk(s) from server…", batch.num_rows());
 
     let chunk_stream = client.fetch_segment_chunks_by_id(batch).await?;
-    let mut chunk_stream = re_redap_client::fetch_chunks_response_to_chunks(chunk_stream, None);
+    let mut chunk_stream = re_redap_client::fetch_chunks_response_to_chunks(
+        chunk_stream,
+        re_redap_client::FetchedPayloads::Copied,
+        None,
+    );
     let mut all_chunks = Vec::new();
     while let Some(chunks) = chunk_stream.next().await {
         all_chunks.extend(chunks?);

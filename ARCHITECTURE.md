@@ -78,7 +78,7 @@ Wasm has no access to the host system, except via JS calls (something that may c
 -   Access files
 -   Read environment variables
 -   Get the current time (use [`instant`](https://crates.io/crates/instant) instead)
--   Use networking (use [`ehttp`](https://github.com/emilk/ehttp), [`reqwest`](https://github.com/seanmonstar/reqwest), or [`ewebsock`](https://github.com/rerun-io/ewebsock) instead)
+-   Use networking (use [`re_http`](crates/utils/re_http) or [`ewebsock`](https://github.com/rerun-io/ewebsock) instead)
 -   etc
 
 ## Immediate mode
@@ -144,9 +144,9 @@ Pass `--edges all` to `scripts/generate_crate_graph.py` for a version with every
 
 | Crate                | Description                                                                        |
 | -------------------- | ---------------------------------------------------------------------------------- |
+| re_rerun_mcp         | MCP server that lets LLM agents use Rerun.                                         |
 | re_sdk               | Rerun logging SDK                                                                  |
 | re_viewer            | The Rerun viewer                                                                   |
-| re_viewer_mcp        | MCP server that allows llm agents to use the Rerun Viewer.                         |
 | re_web_viewer_server | Serves the Rerun web viewer (Wasm and HTML) over HTTP                              |
 | rerun                | The Rerun Rust SDK: log images, point clouds, etc, and visualize them effortlessly |
 | rerun-cli            | The Rerun command-line tool: the `rerun` binary, including the native Viewer       |
@@ -158,20 +158,22 @@ Pass `--edges all` to `scripts/generate_crate_graph.py` for a version with every
 [`crates/views`](./crates/views) — the visualizations a user can put in the viewport.
 A sibling of `crates/panels`: neither depends on the other.
 
-| Crate                  | Description                                                                 |
-| ---------------------- | --------------------------------------------------------------------------- |
-| re_view_audio          | A view that shows the waveform of an audio asset and plays it back.         |
-| re_view_bar_chart      | A view that shows a single bar chart.                                       |
-| re_view_dataframe      | A view that shows the data contained in entities in a table.                |
-| re_view_graph          | A view that shows a graph (node-link diagram).                              |
-| re_view_map            | A view that shows a map.                                                    |
-| re_view_raw_data       | A view that shows the raw component data of a single entity.                |
-| re_view_spatial        | Views that show entities in a 2D or 3D spatial relationship.                |
-| re_view_state_timeline | A view that shows state transitions as horizontal lanes over time.          |
-| re_view_tensor         | A view dedicated to visualizing tensors with arbitrary dimensionality.      |
-| re_view_text_document  | A simple view that shows a single text box.                                 |
-| re_view_text_log       | A view that shows text entries in a table and scrolls with the active time. |
-| re_view_time_series    | A view that shows plots over Rerun timelines.                               |
+| Crate                  | Description                                                                                    |
+| ---------------------- | ---------------------------------------------------------------------------------------------- |
+| re_view_audio          | A view that shows the waveform of an audio asset and plays it back.                            |
+| re_view_bar_chart      | A view that shows a single bar chart.                                                          |
+| re_view_dataframe      | A view that shows the data contained in entities in a table.                                   |
+| re_view_graph          | A view that shows a graph (node-link diagram).                                                 |
+| re_view_map            | A view that shows a map.                                                                       |
+| re_view_raw_data       | A view that shows the raw component data of a single entity.                                   |
+| re_view_spatial        | Views that show entities in a 2D or 3D spatial relationship.                                   |
+| re_view_state_timeline | A view that shows state transitions as horizontal lanes over time.                             |
+| re_view_tensor         | A view dedicated to visualizing tensors with arbitrary dimensionality.                         |
+| re_view_text_document  | A simple view that shows a single text box.                                                    |
+| re_view_text_log       | A view that shows text entries in a table and scrolls with the active time.                    |
+| re_view_time_series    | A view that shows plots over Rerun timelines.                                                  |
+| re_view_transforms     | A view that shows the transform graph, with transform frames as nodes and transforms as edges. |
+| re_view_web            | A view that shows a web page.                                                                  |
 
 ### Panels
 
@@ -185,7 +187,7 @@ A sibling of `crates/views`: neither depends on the other.
 | re_chunk_store_ui  | Display the contents of chunk stores.                                                     |
 | re_memory_view     | Flamegraph visualization for memory usage trees                                           |
 | re_recording_panel | The UI for the recording panel.                                                           |
-| re_redap_browser   | The UI and communication to implement the in-viewer redap server browser.                 |
+| re_redap_browser   | The UI and communication to implement the in-viewer Rerun DB browser.                     |
 | re_selection_panel | The UI for the selection panel.                                                           |
 | re_time_panel      | The time panel of the Rerun Viewer, allowing to control the displayed timeline & time.    |
 | re_viewport        | The central viewport panel of the Rerun viewer.                                           |
@@ -211,15 +213,16 @@ A sibling of `crates/views`: neither depends on the other.
 
 [`crates/store_app`](./crates/store_app) — the queryable state a viewer or a server works with.
 
-| Crate             | Description                             |
-| ----------------- | --------------------------------------- |
-| re_catalog_client | High-level client for Rerun catalogs    |
-| re_dataframe      | High-level query APIs                   |
-| re_datafusion     | High-level query APIs                   |
-| re_entity_db      | In-memory storage of Rerun entities     |
-| re_query          | High-level query APIs                   |
-| re_server         | An ephemeral local Rerun catalog server |
-| re_tf             | Rerun spatial transform processing      |
+| Crate             | Description                                       |
+| ----------------- | ------------------------------------------------- |
+| re_catalog_client | High-level client for Rerun catalogs              |
+| re_catalog_tools  | Rerun catalog operations as tools for LLM agents. |
+| re_dataframe      | High-level query APIs                             |
+| re_datafusion     | High-level query APIs                             |
+| re_db_local       | An ephemeral Rerun DB Local                       |
+| re_entity_db      | In-memory storage of Rerun entities               |
+| re_query          | High-level query APIs                             |
+| re_tf             | Rerun spatial transform processing                |
 
 ### Data flow
 
@@ -228,6 +231,7 @@ A sibling of `crates/views`: neither depends on the other.
 | Crate           | Description                                                                       |
 | --------------- | --------------------------------------------------------------------------------- |
 | re_data_source  | Handles loading of Rerun data                                                     |
+| re_direct_fetch | Fetch RRD chunks straight from object storage with HTTP range requests            |
 | re_grpc_client  | Client for the legacy StoreHub API (`re_grpc_server`).                            |
 | re_grpc_server  | Server for the legacy StoreHub API                                                |
 | re_hdf5         | Core HDF5-to-chunk loading logic for Rerun                                        |
@@ -271,6 +275,7 @@ Nothing Rerun-specific in here.
 | re_agent_ui          | Chat UI for driving a coding agent (Claude Code, Codex, …) over the Agent Client Protocol |
 | re_arrow_ui          | Show arrow data in a tree of rerun list_items and format arrow with syntax highlighting.  |
 | re_gamepad           | Gamepad input handling for the Rerun viewer.                                              |
+| re_mirror            | The axes along which a 2D scene is mirrored when it is shown in the ui                    |
 | re_plot              | Shared utilities for plot-based views.                                                    |
 | re_renderer          | A wgpu based renderer for all your visualization needs.                                   |
 | re_renderer_examples | Examples for the re_renderer crate.                                                       |
@@ -297,6 +302,7 @@ Nothing Rerun-specific in here.
 | Crate               | Description                                                                                                                                                                |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | re_agent            | Talk to a coding agent (Claude Code, Codex, …) over the Agent Client Protocol, or run an agent loop against a model API                                                    |
+| re_agent_tools      | The interface between an LLM agent and the tools a host offers it.                                                                                                         |
 | re_analytics        | Rerun's analytics SDK                                                                                                                                                      |
 | re_arrow_util       | Helpers for working with arrow.                                                                                                                                            |
 | re_async            | Async runtime abstractions for native and WebAssembly targets.                                                                                                             |
@@ -313,6 +319,7 @@ Nothing Rerun-specific in here.
 | re_error            | Helpers for handling errors.                                                                                                                                               |
 | re_format           | Miscellaneous tools to format and parse numbers, durations, etc.                                                                                                           |
 | re_grpc_headers     | Rerun gRPC header conventions: well-known header names, the `RerunVersionInterceptor`, and the tower `Layer` machinery that propagates them across requests and responses. |
+| re_http             | Async HTTP client for native and WebAssembly targets.                                                                                                                      |
 | re_int              | Small numeric helper traits: saturating integer casts and unsigned absolute value                                                                                          |
 | re_log              | Helpers for setting up and doing text logging in the Rerun crates.                                                                                                         |
 | re_memory           | Run-time memory tracking and profiling.                                                                                                                                    |
@@ -323,6 +330,8 @@ Nothing Rerun-specific in here.
 | re_rvl              | Support for compressed depth data using the RVL format.                                                                                                                    |
 | re_span             | An integer range that always has a non-negative length                                                                                                                     |
 | re_string_interner  | Yet another string interning library                                                                                                                                       |
+| re_tcp              | Helpers for TCP servers.                                                                                                                                                   |
+| re_tls              | Installs the default TLS crypto provider for Rerun processes                                                                                                               |
 | re_tracing          | Helpers for tracing/spans/flamegraphs and such.                                                                                                                            |
 | re_tuid             | 128-bit Time-based Unique Identifier                                                                                                                                       |
 | re_video            | Rerun video processing utilities.                                                                                                                                          |

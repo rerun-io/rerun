@@ -1,4 +1,4 @@
-use std::io::Write as _;
+use std::io::{BufRead as _, Write as _};
 use std::net::TcpListener;
 use std::sync::mpsc;
 
@@ -22,6 +22,19 @@ fn delayed_failing_http_url() -> DelayedFailingHttpUrl {
         .name("delayed_failing_http_server".to_owned())
         .spawn(move || {
             let (mut stream, _) = listener.accept().expect("Failed to accept HTTP request");
+
+            // Closing a socket with unread data resets the connection on Windows,
+            // which would turn the bad body into a connection error.
+            let mut request = std::io::BufReader::new(&stream);
+            let mut line = String::new();
+            while request
+                .read_line(&mut line)
+                .expect("Failed to read HTTP request")
+                > 2
+            {
+                line.clear();
+            }
+
             fail_rx
                 .recv()
                 .expect("Test ended before releasing the HTTP response");
@@ -60,10 +73,7 @@ pub async fn rejected_startup_url_does_not_create_history() {
     harness.assert_browser_query_string("");
 
     assert!(
-        harness
-            .query_all_by_label("Loading data source")
-            .next()
-            .is_none(),
+        !harness.has_label("Loading data source"),
         "An unsupported S3 URI should not be treated as a local file"
     );
 }
@@ -88,10 +98,7 @@ pub async fn failed_loading_returns_to_the_previous_route_without_history() {
     }
 
     harness.step_until("Loading screen appears", |harness| {
-        harness
-            .query_all_by_label("Loading data source")
-            .next()
-            .is_some()
+        harness.has_label("Loading data source")
     });
     assert_back_is_disabled(&harness);
     harness.assert_browser_url_parameter(&url);
@@ -103,12 +110,7 @@ pub async fn failed_loading_returns_to_the_previous_route_without_history() {
     harness.step_until("Loading error appears", |harness| {
         harness.query_by_label("Go Back").is_some()
     });
-    assert!(
-        harness
-            .query_all_by_label("Loading data source")
-            .next()
-            .is_none()
-    );
+    assert!(!harness.has_label("Loading data source"));
     assert_back_is_disabled(&harness);
 
     let mut snapshot_results = SnapshotResults::new();

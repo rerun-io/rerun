@@ -51,6 +51,7 @@ fn previous_minor_version() -> MinorVersion {
 /// Probe `app.rerun.io` to find the latest patch for a given `major.minor`.
 ///
 /// Tries `major.minor.0`, `major.minor.1`, … until a HEAD request returns 404.
+#[expect(clippy::disallowed_methods)] // The downloads use a client of their own.
 async fn resolve_latest_patch(client: &reqwest::Client, major: u32, minor: u32) -> String {
     let mut patch = 0u32;
     loop {
@@ -133,6 +134,7 @@ struct ManifestEntry {
 /// Fetch the example manifest for a given version from `app.rerun.io`.
 ///
 /// This returns only the stable examples shown on `rerun.io/viewer`.
+#[expect(clippy::disallowed_methods)] // The downloads use a client of their own.
 async fn fetch_example_manifest(client: &reqwest::Client, version: &str) -> Vec<ManifestEntry> {
     let url = format!("https://app.rerun.io/version/{version}/examples_manifest.json");
     let resp = client
@@ -140,23 +142,24 @@ async fn fetch_example_manifest(client: &reqwest::Client, version: &str) -> Vec<
         .send()
         .await
         .and_then(|r| r.error_for_status())
-        .unwrap_or_else(|e| panic!("Failed to fetch example manifest at {url}: {e}"));
+        .unwrap_or_else(|err| panic!("Failed to fetch example manifest at {url}: {err}"));
     resp.json()
         .await
-        .unwrap_or_else(|e| panic!("Failed to parse example manifest: {e}"))
+        .unwrap_or_else(|err| panic!("Failed to parse example manifest: {err}"))
 }
 
 /// Download a URL to a local path, streaming chunks to disk.
 ///
 /// Writes go to a sibling temp file that is `fsync`'d and then renamed into place,
 /// so a partial download from an aborted run can never be observed at `path`.
+#[expect(clippy::disallowed_methods)] // The downloads use a client of their own.
 async fn download(client: &reqwest::Client, url: &str, path: &Path) {
     let mut resp = client
         .get(url)
         .send()
         .await
         .and_then(|r| r.error_for_status())
-        .unwrap_or_else(|e| panic!("Failed to download {url}: {e}"));
+        .unwrap_or_else(|err| panic!("Failed to download {url}: {err}"));
     // NOTE: We currently store `gzip`-ed versions on GCS, so this will always be `None`.
     // If we ever decide to store and serve them unzipped, we'd benefit from additional
     // checks, so I think it is worth leaving in.
@@ -167,20 +170,20 @@ async fn download(client: &reqwest::Client, url: &str, path: &Path) {
     let mut tmp = tempfile::Builder::new()
         .prefix(DOWNLOAD_TEMP_PREFIX)
         .tempfile_in(parent_dir)
-        .unwrap_or_else(|e| panic!("Failed to create temp file in {parent_dir:?}: {e}"));
+        .unwrap_or_else(|err| panic!("Failed to create temp file in {parent_dir:?}: {err}"));
     let mut written: u64 = 0;
     while let Some(chunk) = resp
         .chunk()
         .await
-        .unwrap_or_else(|e| panic!("Failed to read from {url}: {e}"))
+        .unwrap_or_else(|err| panic!("Failed to read from {url}: {err}"))
     {
         tmp.write_all(&chunk)
-            .unwrap_or_else(|e| panic!("Failed to write to temp file for {path:?}: {e}"));
+            .unwrap_or_else(|err| panic!("Failed to write to temp file for {path:?}: {err}"));
         written += chunk.len() as u64;
     }
     tmp.as_file()
         .sync_all()
-        .unwrap_or_else(|e| panic!("Failed to sync temp file for {path:?}: {e}"));
+        .unwrap_or_else(|err| panic!("Failed to sync temp file for {path:?}: {err}"));
     if let Some(expected) = expected_len {
         assert_eq!(
             written, expected,
@@ -188,7 +191,7 @@ async fn download(client: &reqwest::Client, url: &str, path: &Path) {
         );
     }
     tmp.persist(path)
-        .unwrap_or_else(|e| panic!("Failed to persist download to {path:?}: {e}"));
+        .unwrap_or_else(|err| panic!("Failed to persist download to {path:?}: {err}"));
 }
 
 /// Ensure a single example is cached at `path`, downloading it if missing.
@@ -213,6 +216,7 @@ async fn ensure_rrd_cached(
 /// - A snapshot is saved for each example (for visual review)
 #[tokio::test(flavor = "multi_thread")]
 async fn test_old_rrds_in_current_viewer() {
+    re_tls::install_default_crypto_provider();
     let client = reqwest::Client::new();
     let MinorVersion { major, minor } = previous_minor_version();
     let version = resolve_latest_patch(&client, major, minor).await;
@@ -236,7 +240,7 @@ async fn test_old_rrds_in_current_viewer() {
         {
             let path = entry.path();
             std::fs::remove_file(&path)
-                .unwrap_or_else(|e| panic!("Failed to remove stale temp file {path:?}: {e}"));
+                .unwrap_or_else(|err| panic!("Failed to remove stale temp file {path:?}: {err}"));
         }
     }
 

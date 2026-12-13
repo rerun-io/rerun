@@ -9,9 +9,9 @@ use re_sdk_types::blueprint::components::{self as blueprint_components, ViewOrig
 use re_sdk_types::components::{Name, Visible};
 use re_types_core::Archetype as _;
 use re_viewer_context::{
-    ActiveStoreContext, BlueprintContext as _, ContentsName, QueryRange, RecommendedView,
-    SystemCommand, SystemCommandSender as _, ViewClass, ViewClassRegistry, ViewContext, ViewId,
-    ViewState, ViewStates, ViewerContext,
+    ActiveStoreContext, BlueprintContext, ContentsName, QueryRange, RecommendedView, ViewClass,
+    ViewClassRegistry, ViewContext, ViewId, ViewState, ViewStates, ViewerContext,
+    blueprint_timepoint_for_writes,
 };
 
 use crate::{ViewContents, ViewProperty};
@@ -44,6 +44,11 @@ pub struct ViewBlueprint {
 
     /// True if this view shows its title bar, unless it shares a tab container with other views.
     pub titlebar: bool,
+
+    /// Whether this view shows tooltips for the data under the pointer.
+    ///
+    /// `None` uses the fallback.
+    pub tooltips: Option<bool>,
 
     /// Path where these views defaults can be found.
     pub defaults_path: EntityPath,
@@ -115,6 +120,7 @@ impl ViewBlueprint {
             contents: ViewContents::new(id, view_class, query_filter),
             visible: true,
             titlebar: true,
+            tooltips: None,
             defaults_path: Self::defaults_path(id),
             pending_writes: Default::default(),
         }
@@ -187,6 +193,9 @@ impl ViewBlueprint {
         let titlebar = results.component_mono::<blueprint_components::Enabled>(
             blueprint_archetypes::ViewBlueprint::descriptor_titlebar().component,
         );
+        let tooltips = results.component_mono::<blueprint_components::Enabled>(
+            blueprint_archetypes::ViewBlueprint::descriptor_tooltips().component,
+        );
 
         let space_origin = space_origin.map_or_else(EntityPath::root, |origin| origin.0.into());
         let class_identifier = ViewClassIdentifier::try_new(class_identifier.0.as_str()).ok()?;
@@ -198,6 +207,7 @@ impl ViewBlueprint {
             ViewContents::from_db_or_default(id, blueprint_db, query, class_identifier, &space_env);
         let visible = visible.is_none_or(|v| *v.0);
         let titlebar = titlebar.is_none_or(bool::from);
+        let tooltips = tooltips.map(bool::from);
         let defaults_path = id.as_entity_path().join(&"defaults".into());
 
         Some(Self {
@@ -208,6 +218,7 @@ impl ViewBlueprint {
             contents,
             visible,
             titlebar,
+            tooltips,
             defaults_path,
             pending_writes: Default::default(),
         })
@@ -219,8 +230,8 @@ impl ViewBlueprint {
     ///
     /// Otherwise, incremental calls to `set_` functions will write just the necessary component
     /// update directly to the store.
-    pub fn save_to_blueprint_store(&self, ctx: &ViewerContext<'_>) {
-        let timepoint = ctx.store_context.blueprint_timepoint_for_writes();
+    pub fn save_to_blueprint_store(&self, ctx: &impl BlueprintContext) {
+        let timepoint = blueprint_timepoint_for_writes(ctx.current_blueprint());
 
         let Self {
             id,
@@ -230,6 +241,7 @@ impl ViewBlueprint {
             contents,
             visible,
             titlebar,
+            tooltips,
             defaults_path: _,
             pending_writes,
         } = self;
@@ -238,6 +250,10 @@ impl ViewBlueprint {
             .with_space_origin(space_origin)
             .with_visible(*visible)
             .with_titlebar(*titlebar);
+
+        if let Some(tooltips) = tooltips {
+            arch = arch.with_tooltips(*tooltips);
+        }
 
         if let Some(display_name) = display_name {
             arch = arch.with_display_name(display_name.clone());
@@ -257,11 +273,7 @@ impl ViewBlueprint {
 
         contents.save_to_blueprint_store(ctx);
 
-        ctx.command_sender()
-            .send_system(SystemCommand::AppendToStore(
-                ctx.store_context.blueprint.store_id().clone(),
-                deltas,
-            ));
+        ctx.append_to_current_blueprint(deltas);
     }
 
     /// Creates a new [`ViewBlueprint`] with the same contents, but a different [`ViewId`]
@@ -335,11 +347,13 @@ impl ViewBlueprint {
             contents,
             visible: self.visible,
             titlebar: self.titlebar,
+            tooltips: self.tooltips,
             defaults_path: self.defaults_path.clone(),
             pending_writes,
         }
     }
 
+    #[expect(deprecated)]
     pub fn clear(&self, ctx: &ViewerContext<'_>) {
         // We can't delete the entity, because we need to support undo.
         // TODO(#8249): configure blueprint GC to remove this entity if all that remains is the recursive clear.
@@ -481,8 +495,6 @@ impl ViewBlueprint {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
-
     use ahash::HashSet;
     use re_log_types::TimePoint;
     use re_log_types::example_components::{MyLabel, MyPoint, MyPoints};
@@ -493,6 +505,29 @@ mod tests {
     };
 
     use super::*;
+
+    #[test]
+    fn view_defaults_include_components_without_visualizers() {
+        let mut test_ctx = TestContext::new();
+        test_ctx.register_view_class::<ViewClassPlaceholder>();
+        let view = ViewBlueprint::new_with_root_wildcard(ViewClassPlaceholder::identifier());
+        let label = MyLabel("default label".to_owned());
+        test_ctx.with_blueprint_ctx(|ctx, _| {
+            ctx.save_blueprint_archetype(
+                view.defaults_path.clone(),
+                &MyPoints::default().with_labels([label.clone()]),
+            );
+        });
+        test_ctx.handle_system_commands(&egui::Context::default());
+
+        let result = update_overrides(&test_ctx, &view, &PerVisualizerType::default());
+        assert_eq!(
+            result
+                .view_defaults
+                .component_mono::<MyLabel>(MyPoints::descriptor_labels().component),
+            Some(label),
+        );
+    }
 
     #[test]
     fn test_visible_interactive_overrides() {
@@ -533,9 +568,7 @@ mod tests {
                 });
         }
 
-        // Basic blueprint - a single view that queries everything.
         test_ctx.register_view_class::<ViewClassPlaceholder>();
-        let view = ViewBlueprint::new_with_root_wildcard(ViewClassPlaceholder::identifier());
 
         struct Scenario {
             base_overrides: Vec<(EntityPath, Box<dyn re_types_core::AsComponents>)>,
@@ -638,35 +671,16 @@ mod tests {
             },
         ) in scenarios.into_iter().enumerate()
         {
-            let blueprint_store = test_ctx.active_blueprint();
-
-            // Reset blueprint store for each scenario.
-            {
-                let blueprint_entities = blueprint_store
-                    .sorted_entity_paths()
-                    .map(|path| (*path).clone())
-                    .collect::<Vec<_>>();
-                for entity_path in blueprint_entities {
-                    blueprint_store.drop_entity_path(&entity_path);
+            let view = ViewBlueprint::new_with_root_wildcard(ViewClassPlaceholder::identifier());
+            test_ctx.with_blueprint_ctx(|ctx, _| {
+                for (entity_path, batch) in base_overrides {
+                    ctx.save_blueprint_archetype(
+                        ViewContents::base_override_path_for_entity(view.id, &entity_path),
+                        batch.as_ref(),
+                    );
                 }
-            };
-
-            let mut add_to_blueprint =
-                |path: &EntityPath, archetype: &dyn re_types_core::AsComponents| {
-                    let chunk = Chunk::builder(path.clone())
-                        .with_archetype(RowId::new(), TimePoint::STATIC, archetype)
-                        .build()
-                        .unwrap();
-
-                    blueprint_store.add_chunk(&Arc::new(chunk)).unwrap();
-                };
-
-            // log override components as instructed.
-            for (entity_path, batch) in base_overrides {
-                let base_override_path =
-                    ViewContents::base_override_path_for_entity(view.id, &entity_path);
-                add_to_blueprint(&base_override_path, batch.as_ref());
-            }
+            });
+            test_ctx.handle_system_commands(&egui::Context::default());
 
             let query_result = update_overrides(&test_ctx, &view, &visualizable_entities.as_ref());
 
@@ -724,7 +738,6 @@ mod tests {
                 &query_range,
                 visualizable_entities,
                 ctx.indicated_entities_per_visualizer,
-                ctx.app_options(),
             ));
         });
 

@@ -10,6 +10,7 @@ use re_test_context::TestContext;
 use re_test_context::external::egui_kittest;
 use re_test_context::external::egui_kittest::kittest::Queryable as _;
 use re_test_viewport::TestContextExt as _;
+use re_ui::ContextExt as _;
 use re_view_raw_data::RawDataView;
 use re_viewer_context::{RecommendedView, ViewClass as _, ViewClassExt as _, ViewId};
 use re_viewport_blueprint::{ViewBlueprint, ViewProperty};
@@ -137,7 +138,10 @@ fn view_harness_with_size(
 ) -> Harness<'_> {
     let mut harness = test_context
         .setup_kittest_for_rendering_ui(size)
-        .build_ui(move |ui| test_context.run_with_single_view(ui, view_id));
+        .build_ui(move |ui| {
+            ui.ctx().mark_as_test();
+            test_context.run_with_single_view(ui, view_id);
+        });
     harness.run();
     harness
 }
@@ -193,7 +197,7 @@ fn alt_click_first_checkbox(harness: &mut Harness<'_>) {
 }
 
 /// A deeply nested message, of the shape an MCAP/ROS recording produces.
-fn nested_message_context(copies: usize) -> (TestContext, EntityPath) {
+fn nested_message_context() -> (TestContext, EntityPath) {
     use arrow::array::{Array as _, ArrayRef, Float64Array, Int32Array, StringArray, StructArray};
     use arrow::datatypes::{Field, Fields};
 
@@ -231,18 +235,16 @@ fn nested_message_context(copies: usize) -> (TestContext, EntityPath) {
     let timeline = frame_timeline();
 
     let message: ArrayRef = Arc::new(message);
-    for _ in 0..copies {
-        test_context.log_entity(entity_path.clone(), |builder| {
-            builder.with_row(
-                RowId::new(),
-                TimePoint::from([(timeline, 1)]),
-                [(
-                    re_sdk_types::ComponentDescriptor::partial("message"),
-                    message.clone(),
-                )],
-            )
-        });
-    }
+    test_context.log_entity(entity_path.clone(), |builder| {
+        builder.with_row(
+            RowId::new(),
+            TimePoint::from([(timeline, 1)]),
+            [(
+                re_sdk_types::ComponentDescriptor::partial("message"),
+                message,
+            )],
+        )
+    });
 
     test_context.set_active_timeline(*timeline.name());
     (test_context, entity_path)
@@ -281,11 +283,104 @@ fn test_configured_rows_hide_the_rest() {
     assert_eq!(shown_components(&harness), ["colors"]);
 }
 
+/// Raw point coordinates can be displayed without their colors. When only the points row is
+/// configured and its chunk is loaded, requesting the separate color chunk would waste a fetch
+/// and show a loading indicator even though the reader has all the data they asked to see.
+#[test]
+fn points_only_view_does_not_load_colors() {
+    let mut test_context = TestContext::new_with_view_class::<RawDataView>();
+    let chunk = |points| {
+        re_chunk::Chunk::builder(ENTITY)
+            .with_archetype_auto_row([(frame_timeline(), 10)], &points)
+            .build()
+            .unwrap()
+    };
+    let points_chunk = chunk(MyPoints::new([MyPoint::new(1.0, 2.0)]));
+    let colors_chunk = chunk(MyPoints::update_fields().with_colors([MyColor::from_rgb(255, 0, 0)]));
+    test_context.add_rrd_manifest(
+        re_chunk_index::RrdManifest::build_in_memory_from_chunks(
+            test_context.active_store_id(),
+            [&points_chunk, &colors_chunk].into_iter(),
+        )
+        .unwrap(),
+    );
+    let points_id = points_chunk.id();
+    test_context.add_chunks(std::iter::once(points_chunk));
+    test_context.set_active_timeline(*frame_timeline().name());
+    let view_id = setup_view_with_rows(&mut test_context, &[points()]);
+    test_context.set_time(10);
+
+    let harness = view_harness(&test_context, view_id);
+    assert_eq!(shown_components(&harness), ["points"]);
+    assert!(
+        harness
+            .query_by_role(egui::accesskit::Role::ProgressIndicator)
+            .is_none()
+    );
+
+    let hub = test_context.store_hub.lock();
+    let db = hub.entity_db(&test_context.recording_store_id).unwrap();
+    let tracked = db.storage_engine().store().tracked_chunk_ids();
+    assert!(
+        tracked.used_physical.contains(&points_id),
+        "the displayed points are required"
+    );
+    assert!(
+        tracked.missing_virtual.is_empty(),
+        "the points-only view must not request the colors chunk"
+    );
+    assert!(
+        tracked.transient_missing_virtual.is_empty(),
+        "displaying points does not need colors"
+    );
+}
+
+/// Copy and Save must use the logged image format and depth range even when only the buffer row is shown.
+#[test]
+fn image_actions_use_hidden_format_and_depth_range() {
+    use re_sdk_types::archetypes::DepthImage;
+    use re_sdk_types::encodings::ChannelDatatype;
+
+    let mut test_context = TestContext::new_with_view_class::<RawDataView>();
+    let image = DepthImage::from_data_type_and_bytes(
+        50_f32.to_le_bytes().to_vec(),
+        [1, 1],
+        ChannelDatatype::F32,
+    )
+    .with_depth_range([0.0, 100.0]);
+    test_context.log_entity(ENTITY, |builder| {
+        builder.with_archetype_auto_row([(frame_timeline(), 10)], &image)
+    });
+    test_context.set_active_timeline(*frame_timeline().name());
+    let view_id = setup_view_with_rows(
+        &mut test_context,
+        &[DepthImage::descriptor_buffer().component],
+    );
+    test_context.set_time(10);
+
+    let mut harness = view_harness(&test_context, view_id);
+    harness.get_by_label("Save image");
+    harness.get_by_label("Copy image").click();
+    harness.step();
+    let image = harness
+        .output()
+        .platform_output
+        .commands
+        .iter()
+        .find_map(|cmd| match cmd {
+            egui::OutputCommand::CopyImage(image) => Some(image),
+            _ => None,
+        })
+        .expect("copy should export an image");
+    assert_eq!(image.resolution(), [1, 1]);
+    assert_eq!(image.pixels()[0].to_array(), [128, 128, 128, 255]);
+}
+
 /// The sole row of a view is what the reader came for, so a nested one opens by itself.
 /// An open row drops its summary, a shut one keeps it.
 #[test]
 fn test_sole_nested_component_opens_by_default() {
-    let (mut test_context, entity_path) = nested_message_context(1);
+    let (mut test_context, entity_path) = nested_message_context();
     let view_id = setup_view(
         &mut test_context,
         RecommendedView::new_single_entity(entity_path),
@@ -534,34 +629,90 @@ fn test_clicking_a_scalar_row_selects_the_component() {
     );
 }
 
-/// Values logged onto the same time point are listed separately, and each opens on its own.
+/// Values logged onto the same time point are listed as one indexed row each when expanded,
+/// and a collapsed row summarizes all of them.
 #[test]
-fn test_values_on_one_time_point_expand_independently() {
-    let (mut test_context, entity_path) = nested_message_context(2);
-    let view_id = setup_view(
-        &mut test_context,
-        RecommendedView::new_single_entity(entity_path),
-        |_, _| {},
-    );
+fn test_values_on_one_time_point_are_listed_by_index() {
+    use arrow::array::{ArrayRef, FixedSizeListArray, Int32Array, StringArray};
+    use arrow::datatypes::{DataType, Field};
 
-    let mut harness = view_harness(&test_context, view_id);
-    assert_eq!(harness.query_all_by_label("header").count(), 2);
-    assert_eq!(harness.query_all_by_label("stamp").count(), 0);
+    let mut test_context = TestContext::new_with_view_class::<RawDataView>();
+    let timeline = frame_timeline();
+    let time_point = TimePoint::from([(timeline, 1)]);
 
-    harness.get_all_by_label("header").next().unwrap().click();
+    // Shaped like several quaternions logged onto one timestamp.
+    for value in 0..5 {
+        let quaternion: ArrayRef = Arc::new(FixedSizeListArray::new(
+            Arc::new(Field::new_list_field(DataType::Int32, false)),
+            4,
+            Arc::new(Int32Array::from_iter_values(value * 4..value * 4 + 4)),
+            None,
+        ));
+        test_context.log_entity(ENTITY, |builder| {
+            builder.with_row(
+                RowId::new(),
+                time_point.clone(),
+                [(
+                    re_sdk_types::ComponentDescriptor::partial("quaternion"),
+                    quaternion,
+                )],
+            )
+        });
+    }
+
+    // A second row, so that the `quaternion` row does not open by itself.
+    let frame_id: ArrayRef = Arc::new(StringArray::from(vec!["map"]));
+    test_context.log_entity(ENTITY, |builder| {
+        builder.with_row(
+            RowId::new(),
+            time_point.clone(),
+            [(
+                re_sdk_types::ComponentDescriptor::partial("frame_id"),
+                frame_id,
+            )],
+        )
+    });
+    test_context.set_active_timeline(*timeline.name());
+    let view_id = setup_default_view(&mut test_context);
+
+    let mut harness = view_harness_with_size(&test_context, view_id, egui::vec2(500.0, 230.0));
+    harness.get_by_label("[[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11], …]");
+
+    harness.get_by_label("quaternion").click();
     harness.run();
+    for summary in [
+        "[0, 1, 2, 3]",
+        "[4, 5, 6, 7]",
+        "[8, 9, 10, 11]",
+        "[12, 13, 14, 15]",
+        "[16, 17, 18, 19]",
+    ] {
+        assert!(
+            harness.query_by_label(summary).is_some(),
+            "each value should be a row of its own, summarized as `{summary}`"
+        );
+    }
 
-    assert_eq!(
-        harness.query_all_by_label("stamp").count(),
-        1,
-        "only the clicked value should open"
+    harness.event(egui::Event::PointerGone);
+    harness.run();
+    harness.snapshot("raw_data_values_on_one_time_point");
+
+    harness.get_by_label("1").click();
+    harness.run();
+    assert!(
+        harness.query_by_label("[4, 5, 6, 7]").is_none(),
+        "the clicked value should open, dropping its summary"
+    );
+    assert!(
+        harness.query_by_label("[0, 1, 2, 3]").is_some(),
+        "the other values should stay shut"
     );
 }
 
 /// Ensure we can copy out arrow-ui values easily here. That's a general property, but it's particularly important for the raw view!
 #[test]
 fn test_nested_value_can_be_selected_and_copied() {
-    let (mut test_context, entity_path) = nested_message_context(1);
+    let (mut test_context, entity_path) = nested_message_context();
     let view_id = setup_view(
         &mut test_context,
         RecommendedView::new_single_entity(entity_path),

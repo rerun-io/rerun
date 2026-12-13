@@ -19,9 +19,6 @@
 
 namespace rerun::blueprint::archetypes {
     /// **Archetype**: Configures spatial view properties.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct SpatialInformation {
         /// The target reference frame for all transformations.
         ///
@@ -34,20 +31,31 @@ namespace rerun::blueprint::archetypes {
         /// Whether axes should be shown at the origin.
         std::optional<ComponentBatch> show_axes;
 
-        /// Controls the orientation of the axes in a 3D view; it has no effect in a 2D view.
+        /// Controls the orientation of the axes.
         ///
-        /// This determines the 3D eye orientation, navigation, and default grid plane.
+        /// The three directions are always ordered as [x, y, z]
+        /// and specify where each positive axis points.
+        /// For example, [Right, Down, Forward] means that
+        /// +X points right, +Y points down, and +Z points forward.
         ///
-        /// The three directions are always ordered as [x, y, z] and specify where each positive axis points.
-        /// For example, [Right, Down, Forward] means that +X points right, +Y points down, and +Z points forward.
-        ///
-        /// When this property is unset, a 3D view first uses `archetypes::ViewCoordinates` logged at its origin entity or the closest ancestor.
-        /// If none is found, it uses the camera orientation from the closest ancestor `archetypes::Pinhole`.
+        /// In a 3D view, this determines the eye orientation, navigation, and default grid plane.
+        /// When this property is unset, a 3D view first uses `archetypes::ViewCoordinates`
+        /// logged at its origin entity or the closest ancestor.
+        /// If none is found, it uses the camera orientation
+        /// from the closest ancestor `archetypes::Pinhole`.
         /// If neither is found, the fallback is RFU.
         ///
-        /// This property is hidden from the selection panel for 2D views.
+        /// In a 2D view, only the directions of X and Y are used,
+        /// which determine where the axes point on screen.
+        /// X points either left or right, and Y points either up or down.
+        /// For example, [Right, Up, Back] shows +Y pointing up, like in a plot.
+        /// When this property is unset, a 2D view uses `archetypes::ViewCoordinates`
+        /// logged on the entity of its target frame,
+        /// if X points left or right and Y points up or down.
+        /// Otherwise it uses [Right, Down, Forward], like image coordinates.
         ///
-        /// ⚠ [Rerun does not yet support left-handed coordinate systems](https://github.com/rerun-io/rerun/issues/5032).
+        /// ⚠ Rerun does not yet support left-handed coordinate systems in 3D views,
+        /// see [#5032](https://github.com/rerun-io/rerun/issues/5032).
         std::optional<ComponentBatch> axes;
 
       public:
@@ -126,20 +134,31 @@ namespace rerun::blueprint::archetypes {
             return std::move(*this);
         }
 
-        /// Controls the orientation of the axes in a 3D view; it has no effect in a 2D view.
+        /// Controls the orientation of the axes.
         ///
-        /// This determines the 3D eye orientation, navigation, and default grid plane.
+        /// The three directions are always ordered as [x, y, z]
+        /// and specify where each positive axis points.
+        /// For example, [Right, Down, Forward] means that
+        /// +X points right, +Y points down, and +Z points forward.
         ///
-        /// The three directions are always ordered as [x, y, z] and specify where each positive axis points.
-        /// For example, [Right, Down, Forward] means that +X points right, +Y points down, and +Z points forward.
-        ///
-        /// When this property is unset, a 3D view first uses `archetypes::ViewCoordinates` logged at its origin entity or the closest ancestor.
-        /// If none is found, it uses the camera orientation from the closest ancestor `archetypes::Pinhole`.
+        /// In a 3D view, this determines the eye orientation, navigation, and default grid plane.
+        /// When this property is unset, a 3D view first uses `archetypes::ViewCoordinates`
+        /// logged at its origin entity or the closest ancestor.
+        /// If none is found, it uses the camera orientation
+        /// from the closest ancestor `archetypes::Pinhole`.
         /// If neither is found, the fallback is RFU.
         ///
-        /// This property is hidden from the selection panel for 2D views.
+        /// In a 2D view, only the directions of X and Y are used,
+        /// which determine where the axes point on screen.
+        /// X points either left or right, and Y points either up or down.
+        /// For example, [Right, Up, Back] shows +Y pointing up, like in a plot.
+        /// When this property is unset, a 2D view uses `archetypes::ViewCoordinates`
+        /// logged on the entity of its target frame,
+        /// if X points left or right and Y points up or down.
+        /// Otherwise it uses [Right, Down, Forward], like image coordinates.
         ///
-        /// ⚠ [Rerun does not yet support left-handed coordinate systems](https://github.com/rerun-io/rerun/issues/5032).
+        /// ⚠ Rerun does not yet support left-handed coordinate systems in 3D views,
+        /// see [#5032](https://github.com/rerun-io/rerun/issues/5032).
         SpatialInformation with_axes(const rerun::components::ViewCoordinates& _axes) && {
             axes = ComponentBatch::from_loggable(_axes, Descriptor_axes).value_or_throw();
             return std::move(*this);

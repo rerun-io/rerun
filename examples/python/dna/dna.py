@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The example from our Getting Started page."""
+"""Simple example of logging point and line primitives to draw a 3D helix."""
 
 from __future__ import annotations
 

@@ -33,6 +33,7 @@ pub enum UICommand {
     OpenDiscordWebsite,
 
     ResetViewer,
+    ForgetTrustedBlueprints,
 
     #[cfg(not(target_arch = "wasm32"))]
     OpenProfiler,
@@ -157,6 +158,10 @@ impl UICommand {
                 "Reset Viewer",
                 "Reset the Viewer to how it looked the first time you ran it, forgetting UI state and all stored blueprints, except the ones loaded from *.rbl resources",
             ),
+            Self::ForgetTrustedBlueprints => (
+                "Forget trusted blueprints",
+                "Ask again before any web view loads a page",
+            ),
 
             #[cfg(not(target_arch = "wasm32"))]
             Self::OpenProfiler => (
@@ -269,8 +274,8 @@ impl UICommand {
             ),
 
             Self::OpenAddServerDialog => (
-                "Connect to a server…",
-                "Connect to a Redap server (experimental)",
+                "Connect to Rerun DB…",
+                "Connect to hosted Rerun DB or Rerun DB Local",
             ),
         }
     }
@@ -330,6 +335,7 @@ impl UICommand {
             Self::OpenDiscordWebsite => smallvec![],
 
             Self::ResetViewer => smallvec![ctrl_shift(Key::R)],
+            Self::ForgetTrustedBlueprints => smallvec![],
 
             #[cfg(not(target_arch = "wasm32"))]
             Self::OpenProfiler => smallvec![ctrl_shift(Key::P)],
@@ -400,12 +406,12 @@ impl UICommand {
     }
 
     /// Return the keyboard shortcut for this command, nicely formatted
-    // TODO(emilk): use Help/IconText instead
     pub fn formatted_kb_shortcut(self, egui_ctx: &egui::Context) -> Option<String> {
         // Note: we only show the primary shortcut to the user.
         // The fallbacks are there for people who have muscle memory for the other shortcuts.
-        self.primary_kb_shortcut(egui_ctx.os())
-            .map(|shortcut| crate::format_shortcut(egui_ctx, &shortcut))
+        let os = egui_ctx.os();
+        self.primary_kb_shortcut(os)
+            .map(|shortcut| crate::ShortcutText::keyboard_shortcut(os, shortcut))
     }
 
     pub fn icon(self) -> Option<&'static crate::Icon> {
@@ -533,7 +539,7 @@ impl UICommand {
 
         if let Some(shortcut) = self.primary_kb_shortcut(os) {
             crate::Help::new_without_title()
-                .control(label, crate::IconText::from_keyboard_shortcut(os, shortcut))
+                .control(label, crate::ShortcutText::keyboard_shortcut(os, shortcut))
                 .ui(ui);
         } else {
             ui.label(label);

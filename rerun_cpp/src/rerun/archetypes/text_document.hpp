@@ -24,7 +24,7 @@ namespace rerun::archetypes {
     /// ## Example
     ///
     /// ### Markdown text document
-    /// ![image](https://static.rerun.io/textdocument/babda19558ee32ed8d730495b595aee7a5e2c174/full.png)
+    /// ![image](https://static.rerun.io/textdocument/7b2021975379521458ba4c161817c5ded0ac32c4/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

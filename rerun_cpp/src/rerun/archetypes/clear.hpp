@@ -29,10 +29,14 @@ namespace rerun::archetypes {
     /// Scalar plots are an exception: they track clears and use them to represent holes in the
     /// data (i.e. discontinuous lines).
     ///
+    /// Recursive clears, which also clear all the entities below the one they are logged to, are
+    /// deprecated and will be removed in a future release.
+    /// Log a flat clear on each entity instead.
+    ///
     /// ## Example
     ///
     /// ### Flat
-    /// ![image](https://static.rerun.io/clear_simple/2f5df95fcc53e9f0552f65670aef7f94830c5c1a/full.png)
+    /// ![image](https://static.rerun.io/clear_simple/fd121c832360f29e7a673cc990f10e491738ed10/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>
@@ -99,8 +103,13 @@ namespace rerun::archetypes {
       public: // START of extensions from clear_ext.cpp:
         RERUN_SDK_EXPORT static const Clear FLAT;
 
+        [[deprecated("Recursive clears are deprecated. Log `Clear::FLAT` on each entity instead.")]]
         RERUN_SDK_EXPORT static const Clear RECURSIVE;
 
+        /// Creates a clear, which is flat unless `_is_recursive` is `true`.
+        ///
+        /// Recursive clears are deprecated and will be removed in a future release.
+        /// Log a flat clear on each entity instead.
         Clear(bool _is_recursive = false) : Clear(components::ClearIsRecursive(_is_recursive)) {}
 
         // END of extensions from clear_ext.cpp, start of generated code:

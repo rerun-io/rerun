@@ -29,6 +29,11 @@ fn test_bar_chart() {
         .unwrap();
 }
 
+#[test]
+fn test_help_view() {
+    TestContext::test_help_view(|ctx| BarChartView.help(ctx));
+}
+
 fn setup_blueprint(test_context: &mut TestContext) -> ViewId {
     test_context.setup_viewport_blueprint(|_ctx, blueprint| {
         blueprint.add_view_at_root(ViewBlueprint::new_with_root_wildcard(

@@ -4,9 +4,9 @@
 /// Overrides the component a table column's values are shown as.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
+#[rerun(state = "unstable")]
 #[rust(derive(Default, PartialEq, Eq, Hash))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct ColumnType {
     pub column_type: rerun::blueprint::encodings::ColumnType,
 }

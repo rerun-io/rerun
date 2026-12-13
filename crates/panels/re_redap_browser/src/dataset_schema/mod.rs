@@ -590,7 +590,11 @@ struct ComponentTable<'a> {
 impl egui_table::TableDelegate for ComponentTable<'_> {
     fn header_cell_ui(&mut self, ui: &mut egui::Ui, cell: &HeaderCellInfo) {
         if let Some(column) = self.columns.get(cell.group_index) {
-            ui.label(RichText::new(column.header()).monospace().size(10.0));
+            ui.label(
+                RichText::new(column.header())
+                    .monospace()
+                    .size(re_ui::MONOSPACE_LABEL_SIZE),
+            );
         }
     }
 

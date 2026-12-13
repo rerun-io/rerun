@@ -11,9 +11,6 @@
 
 namespace rerun::blueprint::components {
     /// **Component**: A text log column
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct TextLogColumn {
         /// The text log column.
         rerun::blueprint::encodings::TextLogColumn text_log_column;

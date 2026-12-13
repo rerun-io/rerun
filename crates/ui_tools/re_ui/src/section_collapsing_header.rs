@@ -53,11 +53,13 @@ impl SectionCollapsingHeader<'_> {
         let mut content = list_item::LabelContent::new(label);
         *content.buttons_mut() = buttons;
 
+        // The divider goes above the margin, not on the header itself.
+        let separator_y = ui.cursor().top().round_to_pixels(ui.pixels_per_point());
+        ui.add_space(ui.tokens().section_header_top_margin());
         let resp = list_item::ListItem::new()
             .interactive(true)
             .force_background(ui.tokens().section_header_color)
             .with_density(crate::ListItemDensity::Spacious)
-            .with_top_padding(ui.tokens().section_header_top_padding())
             .with_collapse_button_placement(CollapseButtonPlacement::AfterLabel)
             .show_hierarchical_with_children_unindented(ui, id, default_open, content, |ui| {
                 //TODO(ab): this space is not desirable when the content actually is list items
@@ -66,12 +68,7 @@ impl SectionCollapsingHeader<'_> {
                 ui.add_space(4.0); // Same here
             });
 
-        if ui.is_rect_visible(resp.item_response.rect) {
-            let separator_y = resp
-                .item_response
-                .rect
-                .top()
-                .round_to_pixels(ui.pixels_per_point());
+        if ui.is_rect_visible(resp.item_response.rect.with_min_y(separator_y)) {
             ui.painter()
                 .hline(ui.full_span(), separator_y, ui.tokens().divider_stroke);
         }

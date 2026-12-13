@@ -89,6 +89,9 @@ pub type LegacyPathBlueprintDeleter = dyn Fn(&ApplicationId) -> anyhow::Result<(
 pub type BlueprintLoader =
     dyn Fn(&BlueprintPersistenceKey) -> anyhow::Result<Option<StoreBundle>> + Send + Sync;
 
+/// Whether persisted storage has a blueprint, without loading it.
+pub type BlueprintExistsCheck = dyn Fn(&BlueprintPersistenceKey) -> bool + Send + Sync;
+
 /// Save a blueprint to persisted storage, e.g. disk.
 pub type BlueprintSaver =
     dyn Fn(&BlueprintPersistenceKey, &EntityDb) -> anyhow::Result<()> + Send + Sync;
@@ -106,6 +109,7 @@ pub type TableBlueprintClearer = dyn Fn() -> anyhow::Result<()> + Send + Sync;
 #[derive(Default)]
 pub struct BlueprintPersistence {
     pub loader: Option<Box<BlueprintLoader>>,
+    pub exists_check: Option<Box<BlueprintExistsCheck>>,
     pub saver: Option<Box<BlueprintSaver>>,
     pub validator: Option<Box<BlueprintValidator>>,
     pub deleter: Option<Box<BlueprintDeleter>>,
@@ -200,14 +204,6 @@ impl StoreHub {
         }
     }
 
-    /// Whether `blueprint_id` is in the store bundle and has data that the blueprint it was
-    /// copied from doesn't have.
-    fn is_edited(&self, blueprint_id: &StoreId) -> bool {
-        self.store_bundle
-            .get(blueprint_id)
-            .is_some_and(|blueprint| self.blueprints.is_edited(blueprint))
-    }
-
     /// Saves `blueprint_id` to its cache entry if it is edited.
     ///
     /// Does nothing if `blueprint_id` has no cache entry. If `blueprint_id` isn't edited, its
@@ -224,7 +220,7 @@ impl StoreHub {
             return Ok(());
         };
 
-        if self.is_edited(blueprint_id) {
+        if self.is_blueprint_edited(blueprint_id) {
             return self.save_persisted_blueprint_if_changed(&key, blueprint_id);
         }
 
@@ -264,7 +260,7 @@ impl StoreHub {
         source: &CachedBlueprintSource,
     ) -> anyhow::Result<bool> {
         if let Some(blueprint_id) = self.cached_blueprint_id(app_id, source) {
-            if !self.is_edited(&blueprint_id) {
+            if !self.is_blueprint_edited(&blueprint_id) {
                 self.remove_store(&blueprint_id);
                 return Ok(false);
             }
@@ -410,7 +406,11 @@ impl StoreHub {
             return Ok(());
         }
 
-        (saver)(key, blueprint)?;
+        if let Err(err) = (saver)(key, blueprint) {
+            self.blueprints.forget_persisted(key);
+            return Err(err);
+        }
+        self.blueprints.record_persisted(key, true);
         self.blueprints
             .mark_saved(store_id.clone(), blueprint.generation());
         Ok(())
@@ -421,7 +421,13 @@ impl StoreHub {
         let Some(deleter) = &self.blueprints.persistence().deleter else {
             return Ok(());
         };
-        (deleter)(key)
+        let result = (deleter)(key);
+        if result.is_ok() {
+            self.blueprints.record_persisted(key, false);
+        } else {
+            self.blueprints.forget_persisted(key);
+        }
+        result
     }
 
     /// Delete all persisted table blueprints, including blueprints for unopened tables.
@@ -429,6 +435,7 @@ impl StoreHub {
         let Some(clearer) = &self.blueprints.persistence().table_blueprint_clearer else {
             return Ok(());
         };
+        self.blueprints.forget_all_persisted();
         (clearer)()
     }
 
@@ -569,7 +576,7 @@ mod tests {
         }
     }
 
-    /// Adds a blueprint with data to the hub, as a blueprint that didn't come from a catalog server.
+    /// Adds a blueprint with data to the hub, as a blueprint that didn't come from a Rerun DB server.
     fn add_blueprint_with_data(hub: &mut StoreHub, app_id: &ApplicationId) -> StoreId {
         let blueprint_id = StoreId::random(StoreKind::Blueprint, app_id.clone());
         hub.store_bundle.blueprint_entry(&blueprint_id);
@@ -614,6 +621,7 @@ mod tests {
     /// Two hubs with the same `persisted` act like the viewer before and after a restart.
     fn hub_with_persistence(persisted: &Persisted) -> StoreHub {
         let loader_state = persisted.clone();
+        let exists_state = persisted.clone();
         let saver_state = persisted.clone();
         let deleter_state = persisted.clone();
         let clearer_state = persisted.clone();
@@ -627,6 +635,9 @@ mod tests {
                     .blueprints
                     .get(key)
                     .map(|blueprint| bundle_of(copy_blueprint(blueprint))))
+            })),
+            exists_check: Some(Box::new(move |key| {
+                exists_state.lock().blueprints.contains_key(key)
             })),
             saver: Some(Box::new(move |key, blueprint| {
                 saver_state
@@ -698,32 +709,65 @@ mod tests {
         BlueprintPersistenceKey::recording(app_id.clone(), CachedBlueprintSource::Local)
     }
 
-    /// The user edits the copy of a dataset's default blueprint and restarts the viewer. Once the
-    /// dataset blueprint is streamed again, its edited copy becomes active, and further edits are
-    /// saved to the same cache entry.
+    /// The user edits the copy of a dataset's default blueprint and restarts the viewer. The
+    /// dataset blueprint counts as edited before it is streamed again. Once it is streamed, its
+    /// edited copy becomes active with the same store id and counts as a copy of that dataset
+    /// blueprint. A save keeps the cache entry, and further edits are saved to the same cache
+    /// entry.
     #[test]
     fn restart_loads_cached_copies() {
         let persisted = Persisted::default();
         let app_id = ApplicationId::from("test_app");
 
-        let edited_row_id = {
+        let (edited_id, edited_row_id) = {
             let mut hub = hub_with_persistence(&persisted);
             add_dataset_blueprint(&mut hub, &app_id, "a");
             hub.ensure_active_blueprint_for_app(&app_id);
+            let edited_id = hub.active_blueprint_id_for_app(&app_id).unwrap().clone();
             let edited_row_id = edit_active_blueprint(&mut hub, &app_id);
             hub.save_app_blueprints().unwrap();
-            edited_row_id
+            (edited_id, edited_row_id)
         };
 
         let mut hub = hub_with_persistence(&persisted);
         hub.load_legacy_path_blueprint_for_app(&app_id);
+        assert!(
+            hub.is_dataset_blueprint_edited(&app_id, &SegmentId::from("a")),
+            "the dataset blueprint should count as edited before it is streamed"
+        );
         add_dataset_blueprint(&mut hub, &app_id, "a");
         hub.ensure_active_blueprint_for_app(&app_id);
         assert_eq!(
+            hub.active_blueprint_id_for_app(&app_id),
+            Some(&edited_id),
+            "the edited copy should be active with its store id"
+        );
+        assert_eq!(
             active_latest_row_id(&hub, &app_id),
             edited_row_id,
-            "the edited copy should be active"
+            "the edited copy should have the edits"
         );
+        assert_eq!(
+            hub.copied_dataset_blueprint(&edited_id),
+            Some(SegmentId::from("a")),
+            "the edited copy should be a copy of the dataset blueprint"
+        );
+
+        hub.save_app_blueprints().unwrap();
+        {
+            let persisted = persisted.lock();
+            let cached = &persisted.blueprints[&dataset_key(&app_id, "a")];
+            assert_eq!(
+                cached.store_id(),
+                &edited_id,
+                "a save without new edits should keep the edited copy in the cache entry"
+            );
+            assert_eq!(
+                cached.latest_row_id(),
+                edited_row_id,
+                "a save without new edits should keep the edits in the cache entry"
+            );
+        }
 
         let new_edit_row_id = edit_active_blueprint(&mut hub, &app_id);
         hub.save_app_blueprints().unwrap();
@@ -736,6 +780,155 @@ mod tests {
             persisted.lock().blueprints[&dataset_key(&app_id, "a")].latest_row_id(),
             new_edit_row_id,
             "the cache entry should have the new edits"
+        );
+    }
+
+    /// The dataset blueprint `a` isn't edited, then the user edits its copy and picks dataset
+    /// blueprint `b`, so the copy is only in persisted storage. Then its cache entry is deleted.
+    /// Whether `a` counts as edited follows each step.
+    #[test]
+    fn edited_marker_follows_saves_and_deletes() {
+        let persisted = Persisted::default();
+        let app_id = ApplicationId::from("test_app");
+        let segment_a = SegmentId::from("a");
+        let mut hub = hub_with_persistence(&persisted);
+        let a_id = add_dataset_blueprint(&mut hub, &app_id, "a");
+        let b_id = add_dataset_blueprint(&mut hub, &app_id, "b");
+        assert!(
+            !hub.is_dataset_blueprint_edited(&app_id, &segment_a),
+            "`a` should not be edited before it is copied"
+        );
+
+        hub.activate_blueprint(&a_id).unwrap();
+        edit_active_blueprint(&mut hub, &app_id);
+        hub.activate_blueprint(&b_id).unwrap();
+        hub.save_app_blueprints().unwrap();
+        assert!(
+            hub.is_dataset_blueprint_edited(&app_id, &segment_a),
+            "`a` should be edited once its edited copy is saved"
+        );
+
+        hub.delete_persisted_blueprint(&dataset_key(&app_id, "a"))
+            .unwrap();
+        assert!(
+            !hub.is_dataset_blueprint_edited(&app_id, &segment_a),
+            "`a` should not be edited once its cache entry is deleted"
+        );
+    }
+
+    /// The user edits the heuristic blueprint, then picks dataset blueprint `a` and edits it, then
+    /// picks dataset blueprint `b`.
+    /// Picking the heuristic blueprint again brings back its edits, and so does picking `a` again.
+    #[test]
+    fn activating_blueprint_again_keeps_edits() {
+        let mut hub = StoreHub::test_hub();
+        let app_id = ApplicationId::from("test_app");
+        let heuristic_id = StoreId::heuristic_blueprint(app_id.clone());
+
+        hub.ensure_active_blueprint_for_app(&app_id);
+        let heuristic_row_id = edit_active_blueprint(&mut hub, &app_id);
+        let a_id = add_dataset_blueprint(&mut hub, &app_id, "a");
+        let b_id = add_dataset_blueprint(&mut hub, &app_id, "b");
+
+        hub.activate_blueprint(&a_id).unwrap();
+        let a_copy_id = hub.active_blueprint_id_for_app(&app_id).unwrap().clone();
+        let a_row_id = edit_active_blueprint(&mut hub, &app_id);
+        hub.activate_blueprint(&b_id).unwrap();
+
+        hub.activate_heuristic_blueprint(&app_id);
+        assert_eq!(
+            hub.active_blueprint_id_for_app(&app_id),
+            Some(&heuristic_id),
+            "the heuristic blueprint should be active"
+        );
+        assert_eq!(
+            active_latest_row_id(&hub, &app_id),
+            heuristic_row_id,
+            "the heuristic blueprint should have its edits"
+        );
+
+        hub.activate_blueprint(&a_id).unwrap();
+        assert_eq!(
+            hub.active_blueprint_id_for_app(&app_id),
+            Some(&a_copy_id),
+            "the edited copy of the dataset blueprint should be active"
+        );
+        assert_eq!(
+            active_latest_row_id(&hub, &app_id),
+            a_row_id,
+            "the copy should have its edits"
+        );
+    }
+
+    /// The user edits the heuristic blueprint and restarts the viewer, and a copy of a dataset's
+    /// default blueprint becomes active. Activating the heuristic blueprint loads the edited
+    /// heuristic blueprint from its cache entry.
+    #[test]
+    fn activating_heuristic_loads_cached_heuristic_blueprint() {
+        let persisted = Persisted::default();
+        let app_id = ApplicationId::from("test_app");
+        let heuristic_id = StoreId::heuristic_blueprint(app_id.clone());
+
+        let edited_row_id = {
+            let mut hub = hub_with_persistence(&persisted);
+            hub.ensure_active_blueprint_for_app(&app_id);
+            let edited_row_id = edit_active_blueprint(&mut hub, &app_id);
+            hub.save_app_blueprints().unwrap();
+            edited_row_id
+        };
+
+        let mut hub = hub_with_persistence(&persisted);
+        let a_id = add_dataset_blueprint(&mut hub, &app_id, "a");
+        hub.ensure_active_blueprint_for_app(&app_id);
+        assert_eq!(
+            hub.active_blueprint_for_app(&app_id).unwrap().cloned_from(),
+            Some(&a_id),
+            "a copy of the dataset blueprint should be active after the restart"
+        );
+
+        hub.activate_heuristic_blueprint(&app_id);
+        assert_eq!(
+            hub.active_blueprint_id_for_app(&app_id),
+            Some(&heuristic_id),
+            "the heuristic blueprint should be active"
+        );
+        assert_eq!(
+            active_latest_row_id(&hub, &app_id),
+            edited_row_id,
+            "the heuristic blueprint should have the edits from its cache entry"
+        );
+    }
+
+    /// The SDK makes a blueprint active, the user edits it, and a save writes it to the local
+    /// cache entry. Activating the heuristic blueprint makes a new heuristic blueprint active
+    /// instead of the SDK blueprint, and keeps the local cache entry.
+    #[test]
+    fn activating_heuristic_over_sdk_blueprint_generates() {
+        let persisted = Persisted::default();
+        let mut hub = hub_with_persistence(&persisted);
+        let app_id = ApplicationId::from("test_app");
+        let heuristic_id = StoreId::heuristic_blueprint(app_id.clone());
+        let sdk_id = add_blueprint_with_data(&mut hub, &app_id);
+
+        hub.set_cloned_blueprint_active_for_app(&sdk_id).unwrap();
+        edit_active_blueprint(&mut hub, &app_id);
+        hub.save_app_blueprints().unwrap();
+
+        hub.activate_heuristic_blueprint(&app_id);
+        assert_eq!(
+            hub.active_blueprint_id_for_app(&app_id),
+            Some(&heuristic_id),
+            "the heuristic blueprint should be active"
+        );
+        assert_eq!(
+            active_latest_row_id(&hub, &app_id),
+            None,
+            "the heuristic blueprint should be empty"
+        );
+        assert_eq!(
+            persisted_keys(&persisted),
+            HashSet::from([local_key(&app_id)]),
+            "the local cache entry should be kept"
         );
     }
 
@@ -834,9 +1027,6 @@ mod tests {
         let edited_row_id = {
             let mut hub = hub_with_persistence(&persisted);
             hub.clear_active_blueprint_and_generate(&route);
-            hub.ensure_active_blueprint_for_app(&app_id);
-            // `read_context` takes this flag on the next frame.
-            hub.blueprints.take_should_enable_heuristics(&app_id);
             assert_eq!(
                 hub.active_blueprint_id_for_app(&app_id),
                 Some(&heuristic_id),
@@ -1216,8 +1406,6 @@ mod tests {
         hub.ensure_active_blueprint_for_app(&app_id);
 
         hub.clear_active_blueprint_and_generate(&route);
-        hub.ensure_active_blueprint_for_app(&app_id);
-        hub.blueprints.take_should_enable_heuristics(&app_id);
         assert_eq!(
             hub.active_blueprint_id_for_app(&app_id),
             Some(&StoreId::heuristic_blueprint(app_id.clone())),
@@ -1260,7 +1448,7 @@ mod tests {
         );
     }
 
-    /// Removing the catalog server of an app's recording deletes the blueprint at the app's legacy
+    /// Removing the Rerun DB server of an app's recording deletes the blueprint at the app's legacy
     /// path.
     #[test]
     fn removing_server_deletes_legacy_path_blueprint() {
@@ -1319,5 +1507,88 @@ mod tests {
                 "the edited copy should have the edits"
             );
         }
+    }
+
+    /// The user edits a clone of a blueprint and then resets it. The active blueprint becomes a
+    /// new clone of the same source without the edits.
+    #[test]
+    fn reset_active_blueprint_clones_source_again() {
+        let mut hub = StoreHub::test_hub();
+        let app_id = ApplicationId::from("test_app");
+        let source_id = add_blueprint_with_data(&mut hub, &app_id);
+
+        hub.set_cloned_blueprint_active_for_app(&source_id).unwrap();
+        let edited_id = hub.active_blueprint_id_for_app(&app_id).unwrap().clone();
+        edit_active_blueprint(&mut hub, &app_id);
+
+        hub.reset_active_blueprint(&recording_route(&app_id));
+
+        let active = hub.active_blueprint_for_app(&app_id).unwrap();
+        assert_ne!(
+            active.store_id(),
+            &edited_id,
+            "a new clone should replace the edited one"
+        );
+        assert_eq!(
+            active.cloned_from(),
+            Some(&source_id),
+            "the active blueprint should be a clone of the same source"
+        );
+        assert_eq!(
+            active.latest_row_id(),
+            hub.store_bundle.get(&source_id).unwrap().latest_row_id(),
+            "the clone should not have the edits"
+        );
+    }
+
+    /// The user edits the copy of a dataset blueprint and restarts the viewer, so the edited copy
+    /// is loaded from its cache entry. The user then resets it. The active blueprint becomes a new
+    /// clone of the dataset blueprint without the edits.
+    #[test]
+    fn reset_cached_copy_clones_dataset_blueprint() {
+        let persisted = Persisted::default();
+        let app_id = ApplicationId::from("test_app");
+
+        {
+            let mut hub = hub_with_persistence(&persisted);
+            add_dataset_blueprint(&mut hub, &app_id, "a");
+            hub.ensure_active_blueprint_for_app(&app_id);
+            edit_active_blueprint(&mut hub, &app_id);
+            hub.save_app_blueprints().unwrap();
+        }
+
+        let mut hub = hub_with_persistence(&persisted);
+        let a_id = add_dataset_blueprint(&mut hub, &app_id, "a");
+        hub.ensure_active_blueprint_for_app(&app_id);
+
+        hub.reset_active_blueprint(&recording_route(&app_id));
+
+        let active = hub.active_blueprint_for_app(&app_id).unwrap();
+        assert_eq!(
+            active.cloned_from(),
+            Some(&a_id),
+            "the active blueprint should be a clone of the dataset blueprint"
+        );
+        assert_eq!(
+            active.latest_row_id(),
+            hub.entity_db(&a_id).unwrap().latest_row_id(),
+            "the clone should not have the edits"
+        );
+    }
+
+    /// The active blueprint is a clone of a blueprint from the SDK whose source is gone.
+    /// Resetting generates a new blueprint with the heuristics.
+    #[test]
+    fn reset_active_blueprint_without_source_generates() {
+        let mut hub = StoreHub::test_hub();
+        let app_id = ApplicationId::from("test_app");
+        let source_id = add_blueprint_with_data(&mut hub, &app_id);
+
+        hub.set_cloned_blueprint_active_for_app(&source_id).unwrap();
+        hub.remove_store(&source_id);
+
+        let id = StoreId::heuristic_blueprint(app_id.clone());
+        hub.reset_active_blueprint(&recording_route(&app_id));
+        assert_eq!(hub.active_blueprint_id_for_app(&app_id), Some(&id));
     }
 }

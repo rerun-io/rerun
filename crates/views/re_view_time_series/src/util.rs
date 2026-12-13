@@ -38,7 +38,7 @@ pub fn series_supported_encodings() -> impl IntoIterator<Item = arrow::datatypes
 pub fn float64_cast_rules(
     components: impl IntoIterator<Item = ComponentIdentifier>,
 ) -> IntMap<ComponentIdentifier, ComponentCastRule> {
-    let cast_to_float64: ComponentCastRule = |_| Some(arrow::datatypes::DataType::Float64);
+    let cast_to_float64 = ComponentCastRule::Fixed(&arrow::datatypes::DataType::Float64);
     components
         .into_iter()
         .map(|component| (component, cast_to_float64))
@@ -186,7 +186,6 @@ pub fn apply_aggregation(
     // MinMax does zig-zag between min and max, which causes a very jagged look.
     // It can be mitigated by lowering the aggregation duration, but that causes
     // a lot more work for the tessellator and renderer.
-    // TODO(#4969): output a thicker line instead of zig-zagging.
     let aggregation_duration = time_per_pixel; // aggregate all points covering one physical pixel
 
     // So it can be displayed in the UI by the ViewClass.

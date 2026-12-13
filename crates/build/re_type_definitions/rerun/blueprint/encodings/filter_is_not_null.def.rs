@@ -6,7 +6,6 @@
 #[python(aliases = "blueprint_encodings.ComponentColumnSelectorLike")]
 #[rerun(scope = "blueprint")]
 #[rust(derive(Default, PartialEq, Eq))]
-#[rerun(state = "unstable")]
 pub struct FilterIsNotNull {
     /// Whether the filter by event feature is active.
     pub active: rerun::encodings::Bool,

@@ -46,6 +46,18 @@ impl SeriesInfo {
             component_with_selector,
         }
     }
+
+    /// A series that reads `column` of the table with `selector`, and is named after both.
+    pub fn column(
+        entity_path: EntityPath,
+        column: &re_viewer_context::ColumnName,
+        selector: &str,
+    ) -> Self {
+        Self {
+            entity_path,
+            component_with_selector: format!("{column}{selector}"),
+        }
+    }
 }
 
 impl SeriesNamesContext {
@@ -282,5 +294,25 @@ mod tests {
 
         // Unique should not be disambiguated
         assert_eq!(result.get(&id3).map(|s| s.as_str()), Some("status.code"));
+    }
+
+    /// Series on one entity that read different columns are named after the full column name
+    /// and selector.
+    #[test]
+    fn column_series_are_named_after_their_column() {
+        let mut series_names = SeriesNamesContext::default();
+        let id1 = VisualizerInstructionId::new_random();
+        let id2 = VisualizerInstructionId::new_random();
+        let entity = EntityPath::from("robot");
+
+        series_names.insert(
+            id1,
+            SeriesInfo::column(entity.clone(), &"joint:angle".into(), ""),
+        );
+        series_names.insert(id2, SeriesInfo::column(entity, &"pose".into(), ".x"));
+
+        let result = series_names.dissambiguated_names();
+        assert_eq!(result.get(&id1).map(|s| s.as_str()), Some("joint:angle"));
+        assert_eq!(result.get(&id2).map(|s| s.as_str()), Some("pose.x"));
     }
 }

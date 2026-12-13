@@ -8,11 +8,12 @@
 #[rerun(state = "stable")]
 #[rust(arrow_opt)]
 pub enum ComponentSourceKind {
-    /// Use an explicit selection defined by `source_component`.
+    /// Use the component of the entity defined by `source`.
     ///
     /// May or may not make use of a selector string.
     ///
     /// Selecting a source component that is not found on the entity is an error.
+    #[default]
     SourceComponent = 1,
 
     /// Use a timeless override value that is defined in the blueprint.
@@ -37,6 +38,50 @@ pub enum ComponentSourceKind {
     /// This is only available for visualizers that support annotation context.
     /// Selecting it for an unsupported component is an error.
     AnnotationContext = 4,
+
+    /// Use the column of the table the view shows, defined by `source`.
+    ///
+    /// `source` is the physical name of the column, and is required for this kind.
+    /// Every record of the table gives one instance of the target, in the order of the table.
+    /// For example, combining the columns `x` and `y` into the positions of [`archetypes.Points2D`](https://rerun.io/docs/reference/types/archetypes/points2d)
+    /// draws one point per record.
+    ///
+    /// This is only available for views that show the records of a table.
+    /// Selecting it otherwise, or for a column the table doesn't have, is an error.
+    Column = 5,
+}
+
+/// One source of a visualizer component mapping.
+#[rerun::rerun_type]
+#[rerun(scope = "blueprint")]
+#[rust(derive(Default, PartialEq, Eq))]
+#[rust(arrow_opt)]
+pub struct ComponentMappingSource {
+    /// What kind of source to pick.
+    pub kind: rerun::blueprint::encodings::ComponentSourceKind,
+
+    /// The component or column to read, depending on `kind`.
+    ///
+    /// For a source component it defaults to the `target` of the mapping if not specified.
+    /// A column requires it, and the other kinds don't use it.
+    // Uses `String` instead of `Utf8` to allow nulls.
+    pub source: Option<String>,
+
+    /// Optional selector string using jq-like syntax to pick a specific field on `source`.
+    ///
+    /// Example: ".x" picks a field called "x" from the `source` if present.
+    ///
+    /// Defaults to empty string if not specified.
+    // Uses `String` instead of `Utf8` to allow nulls.
+    pub selector: Option<String>,
+    // Motivation for separating `source` and `selector`:
+    // Component names may have dots in them, making parsing hard.
+    // Example:
+    // * component name: "andreas.position"  (where the selector is empty!)
+    // * component query: "andreas.position.x" (where "x" is the selector)
+    //
+    // Counter argument:
+    // May cause some UI complexity because we have now to make the distinction there on the fly.
 }
 
 /// Associate components of an entity to components of a visualizer.
@@ -45,35 +90,44 @@ pub enum ComponentSourceKind {
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
 #[rust(derive(PartialEq, Eq))]
-#[rerun(state = "unstable")]
 pub struct VisualizerComponentMapping {
     /// Target component name which is being mapped to.
     ///
     /// This represents a "slot" on the visualizer.
     pub target: rerun::encodings::Utf8,
 
-    /// What kind of source to pick.
-    pub source_kind: rerun::blueprint::encodings::ComponentSourceKind,
-
-    /// Component selector for mapping.
+    /// Where the values of the target come from.
     ///
-    /// Defaults to `target` if not specified.
-    // Uses `String` instead of `Utf8` to allow nulls.
-    pub source_component: Option<String>,
-
-    /// Optional selector string using jq-like syntax to pick a specific field on `source_component`.
+    /// With one source, the target reads its values.
+    /// Several sources are combined into one value per instance, with one source per element in element order.
+    /// Source components and columns can be combined.
     ///
-    /// Example: ".x" picks a field called "x" from the `source_component` if present.
+    /// When combining sources:
     ///
-    /// Defaults to empty string if not specified.
-    // Uses `String` instead of `Utf8` to allow nulls.
-    pub selector: Option<String>,
-    // Motivation for separating `source_component` and `selector`:
-    // Component names may have dots in them, making parsing hard.
-    // Example:
-    // * component name: "andreas.position"  (where the selector is empty!)
-    // * component query: "andreas.position.x" (where "x" is the selector)
-    //
-    // Counter argument:
-    // May cause some UI complexity because we have now to make the distinction there on the fly.
+    /// - The target datatype must be a fixed size list with as many elements as there are sources.
+    /// - Each source instance is cast to the element type of the target datatype.
+    /// - The sources must have the same number of instances in each row.
+    /// - The source components must have the same rows, with identical row ids or all static data.
+    /// - A source component that is null or not logged in a row does not have that row.
+    /// - A column is static data, so it can't be combined with a temporal source component.
+    /// - If a selector finds nothing in a row, the target row is null.
+    /// - If any source instance is null, the target instance is null.
+    /// - The elements under a null instance are NaN for float element types and zero for integer element types.
+    ///
+    /// Breaking these rules is an error.
+    ///
+    /// For example, this Python mapping builds 2D positions from two scalar components:
+    ///
+    /// ```python
+    /// from rerun.blueprint.encodings import ComponentMappingSource, ComponentSourceKind, VisualizerComponentMapping
+    ///
+    /// mapping = VisualizerComponentMapping(
+    ///     "Points2D:positions",
+    ///     sources=[
+    ///         ComponentMappingSource(ComponentSourceKind.SourceComponent, source="coordinates:x"),
+    ///         ComponentMappingSource(ComponentSourceKind.SourceComponent, source="coordinates:y"),
+    ///     ],
+    /// )
+    /// ```
+    pub sources: Vec<rerun::blueprint::encodings::ComponentMappingSource>,
 }

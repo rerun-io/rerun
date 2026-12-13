@@ -18,7 +18,7 @@ timestamps.
 
 ### Setup
 
-This example will launch the OSS server which will run on `localhost` with a random port.
+This example will launch Rerun DB Local which will run on `localhost` with a random port.
 
 ### Running
 

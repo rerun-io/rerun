@@ -28,8 +28,6 @@ class TensorView(View):
     """
     **View**: A view on a tensor of any dimensionality.
 
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-
     Example
     -------
     ### Use a blueprint to create a TensorView.:
@@ -50,18 +48,17 @@ class TensorView(View):
             name="Tensor",
             # Explicitly pick which dimensions to show.
             slice_selection=rrb.TensorSliceSelection(
-                # Use the first dimension as width.
+                # Width and height select axes; indices select slices on the
+                # remaining axes.
                 width=1,
-                # Use the second dimension as height and invert it.
                 height=rr.TensorDimensionSelection(dimension=2, invert=True),
                 # Set which indices to show for the other dimensions.
                 indices=[
-                    rr.TensorDimensionIndexSelection(dimension=2, index=4),
-                    rr.TensorDimensionIndexSelection(dimension=3, index=5),
+                    rr.TensorDimensionIndexSelection(dimension=0, index=4),
+                    rr.TensorDimensionIndexSelection(dimension=3, index=2),
                 ],
-                # Show a slider for dimension 2 only. If not specified, all
-                # dimensions in `indices` will have sliders.
-                slider=[2],
+                # Dimensions omitted from `slider` keep a fixed index.
+                slider=[0],
             ),
             # Set a scalar mapping with a custom colormap, gamma and
             # magnification filter.
@@ -77,11 +74,10 @@ class TensorView(View):
     ```
     <center>
     <picture>
-      <source media="(max-width: 480px)" srcset="https://static.rerun.io/tensor_view/04158807b970c16af7922698389b239b0575c436/480w.png">
-      <source media="(max-width: 768px)" srcset="https://static.rerun.io/tensor_view/04158807b970c16af7922698389b239b0575c436/768w.png">
-      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/tensor_view/04158807b970c16af7922698389b239b0575c436/1024w.png">
-      <source media="(max-width: 1200px)" srcset="https://static.rerun.io/tensor_view/04158807b970c16af7922698389b239b0575c436/1200w.png">
-      <img src="https://static.rerun.io/tensor_view/04158807b970c16af7922698389b239b0575c436/full.png" width="640">
+      <source media="(max-width: 480px)" srcset="https://static.rerun.io/tensor_view/0af3b81ea1b69dcd03ea2c5953ee9a6782c7bff1/480w.png">
+      <source media="(max-width: 768px)" srcset="https://static.rerun.io/tensor_view/0af3b81ea1b69dcd03ea2c5953ee9a6782c7bff1/768w.png">
+      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/tensor_view/0af3b81ea1b69dcd03ea2c5953ee9a6782c7bff1/1024w.png">
+      <img src="https://static.rerun.io/tensor_view/0af3b81ea1b69dcd03ea2c5953ee9a6782c7bff1/full.png" width="640">
     </picture>
     </center>
 
@@ -95,6 +91,7 @@ class TensorView(View):
         name: Utf8Like | None = None,
         visible: encodings.BoolLike | None = None,
         titlebar: encodings.BoolLike | None = None,
+        tooltips: encodings.BoolLike | None = None,
         defaults: Iterable[AsComponents | Iterable[DescribedComponentBatch]] | None = None,
         overrides: Mapping[EntityPathLike, VisualizerLike | Iterable[VisualizerLike]] | None = None,
         slice_selection: blueprint_archetypes.TensorSliceSelection | None = None,
@@ -124,6 +121,12 @@ class TensorView(View):
             Whether this view shows its title bar.
 
             The title bar is always shown when the view shares a tab container with other views.
+
+            Defaults to true if not specified.
+        tooltips:
+            Whether this view shows tooltips for the data under the pointer.
+
+            Hovering still highlights the data in this view and in the rest of the viewer.
 
             Defaults to true if not specified.
         defaults:
@@ -187,6 +190,7 @@ class TensorView(View):
             name=name,
             visible=visible,
             titlebar=titlebar,
+            tooltips=tooltips,
             properties=properties,
             defaults=defaults,
             overrides=overrides,

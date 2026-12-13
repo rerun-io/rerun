@@ -40,7 +40,7 @@ Analysis of DataFusion 54 planning plus a survey of every in-tree consumer showe
   With `LIMIT k` it additionally early-exits and cancels upstream fetches instead of downloading the whole dataset.
   Hash partitioning is no obstacle: SPM only needs each input stream individually sorted.
 - **Window functions `PARTITION BY rerun_segment_id ORDER BY time`** plan as `BoundedWindowAggExec(Sorted)` with bounded frame state instead of a per-partition full sort.
-  This is the flagship documented pattern (`dataframe_operations.py` sub-episode detection, the `llm.ipynb` notebook) and has dedicated A/B benchmarks in `component-tests` (`light_window_with_ordering` vs `light_window_requires_reordering`, `droid.py::segment_time_ordering`).
+  This is the flagship documented pattern (`rerobot_query.py` grasp detection in the Data processing tutorial, the `llm.ipynb` notebook) and has dedicated A/B benchmarks in `component-tests` (`light_window_with_ordering` vs `light_window_requires_reordering`, `droid.py::segment_time_ordering`).
 - `GROUP BY segment_id` / `DISTINCT` gains are modest (group cardinality is small); joins benefit from the Hash *partitioning* claim, not the ordering.
 - No in-tree consumer reads global row order positionally; every order-sensitive consumer applies its own `.sort()` — which the claim turns from a spill-sort into a streaming merge.
 - **A violated claim is silently wrong, not slow.**

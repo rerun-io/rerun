@@ -11,7 +11,6 @@
 #[rerun(scope = "blueprint")]
 #[rust(derive(PartialEq, Eq, PartialOrd, Ord, Default, Hash, Copy))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct VisualizerInstructionId {
     /// IDs of a single visualizer instruction.
     pub visualizer: rerun::encodings::Uuid,

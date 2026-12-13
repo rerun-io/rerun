@@ -4,7 +4,6 @@
 /// Configuration of the rows shown by a raw data view.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct RawDataRows {
     /// The components to display.
     ///

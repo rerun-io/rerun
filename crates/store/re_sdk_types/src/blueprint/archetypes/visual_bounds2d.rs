@@ -31,8 +31,6 @@ use ::std::borrow::Cow;
 ///
 /// If no visual bounds are set, it will be determined automatically,
 /// based on the bounding-box of the data or other camera information present in the view.
-///
-/// ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
 #[derive(Clone, Debug, Default, ::re_byte_size::SizeBytes)]
 pub struct VisualBounds2D {
     /// Controls the visible range of a 2D view.

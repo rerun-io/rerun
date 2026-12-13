@@ -17,6 +17,7 @@ fn saturated_unconnected_grpc_recording(
     let uri = "rerun+http://127.0.0.1:0/proxy".parse()?;
     let options = Options {
         connect_timeout_on_flush: Duration::from_millis(50),
+        max_bytes_in_flight: 100 * 1024, // Fits the backlog of `set_sink`, but not all the chunks.
         ..Default::default()
     };
     rec.set_sink(Box::new(GrpcSink::new_with_options(uri, options)));

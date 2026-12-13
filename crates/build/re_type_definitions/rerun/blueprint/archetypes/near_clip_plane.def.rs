@@ -4,7 +4,6 @@
 /// Controls the distance to the near clip plane in 3D scene units.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct NearClipPlane {
     /// Controls the distance to the near clip plane in 3D scene units.
     ///

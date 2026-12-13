@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="720" height="480" viewBox="0 0 720 480" role="img" aria-labelledby="title description">
+<title id="title">Action reconstruction error (MSE)</title>
+<desc id="description">Mean squared error of the predicted action chunk at five held-out validation checkpoints for each policy.</desc>
+<style>text{font-family:Arial,Helvetica,sans-serif}.wide{display:inline}.compact{display:none}@media(max-width:540px){.wide{display:none}.compact{display:inline}}</style>
+<defs>
+<path id="series-0" d="M 107.50358 224.021984 L 251.830852 260.8232 L 396.158125 309.42858 L 540.485398 307.345492 L 684.81267 283.042802" fill="none" stroke="#59635e" stroke-width="1.85" stroke-dasharray="6 3" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>
+<path id="series-1" d="M 107.50358 185.736935 L 251.830852 272.205886 L 396.158125 221.620495 L 540.485398 329.04 L 684.81267 287.872532" fill="none" stroke="#bd4927" stroke-width="1.85" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>
+<path id="series-2" d="M 107.50358 113.04 L 251.830852 279.468466 L 396.158125 295.831608 L 540.485398 307.27823 L 684.81267 328.454785" fill="none" stroke="#984a83" stroke-width="1.85" stroke-dasharray="6 2 1 2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>
+<path id="series-3" d="M 107.50358 144.559121 L 251.830852 280.943404 L 396.158125 265.353686 L 540.485398 319.530352 L 684.81267 325.934949" fill="none" stroke="#2d766e" stroke-width="1.85" stroke-dasharray="2 2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>
+</defs>
+<rect width="720" height="480" fill="white"/>
+<svg class="wide" width="100%" height="100%" viewBox="0 0 630 420">
+<text x="14.00" y="30.00" text-anchor="start" font-size="24" font-weight="600" fill="#202a24">Action reconstruction error (MSE)</text>
+<line x1="14.000" y1="59.000" x2="36.000" y2="59.000" stroke="#59635e" stroke-width="2.3" stroke-dasharray="6 3"/><text x="42.00" y="63.00" text-anchor="start" font-size="15" font-weight="400" fill="#334139">ABC cache</text>
+<line x1="158.000" y1="59.000" x2="180.000" y2="59.000" stroke="#bd4927" stroke-width="2.3"/><text x="186.00" y="63.00" text-anchor="start" font-size="15" font-weight="400" fill="#334139">Rerun seed 123</text>
+<line x1="302.000" y1="59.000" x2="324.000" y2="59.000" stroke="#984a83" stroke-width="2.3" stroke-dasharray="6 2 1 2"/><text x="330.00" y="63.00" text-anchor="start" font-size="15" font-weight="400" fill="#334139">Rerun seed 124</text>
+<line x1="446.000" y1="59.000" x2="468.000" y2="59.000" stroke="#2d766e" stroke-width="2.3" stroke-dasharray="2 2"/><text x="474.00" y="63.00" text-anchor="start" font-size="15" font-weight="400" fill="#334139">Rerun seed 125</text>
+<line x1="66.000" y1="328.728" x2="610.000" y2="328.728" stroke="#d8ded9" stroke-width="0.9"/>
+<text x="59.00" y="333.03" text-anchor="end" font-size="16" font-weight="400" fill="#334139">0.050</text>
+<line x1="66.000" y1="290.006" x2="610.000" y2="290.006" stroke="#d8ded9" stroke-width="0.9"/>
+<text x="59.00" y="294.31" text-anchor="end" font-size="16" font-weight="400" fill="#334139">0.055</text>
+<line x1="66.000" y1="251.285" x2="610.000" y2="251.285" stroke="#d8ded9" stroke-width="0.9"/>
+<text x="59.00" y="255.58" text-anchor="end" font-size="16" font-weight="400" fill="#334139">0.060</text>
+<line x1="66.000" y1="212.563" x2="610.000" y2="212.563" stroke="#d8ded9" stroke-width="0.9"/>
+<text x="59.00" y="216.86" text-anchor="end" font-size="16" font-weight="400" fill="#334139">0.065</text>
+<line x1="66.000" y1="173.841" x2="610.000" y2="173.841" stroke="#d8ded9" stroke-width="0.9"/>
+<text x="59.00" y="178.14" text-anchor="end" font-size="16" font-weight="400" fill="#334139">0.070</text>
+<line x1="66.000" y1="135.119" x2="610.000" y2="135.119" stroke="#d8ded9" stroke-width="0.9"/>
+<text x="59.00" y="139.42" text-anchor="end" font-size="16" font-weight="400" fill="#334139">0.075</text>
+<line x1="66.000" y1="96.397" x2="610.000" y2="96.397" stroke="#d8ded9" stroke-width="0.9"/>
+<text x="59.00" y="100.70" text-anchor="end" font-size="16" font-weight="400" fill="#334139">0.080</text>
+<line x1="66.000" y1="358.000" x2="610.000" y2="358.000" stroke="#b4bdb6" stroke-width="0.9"/>
+<text x="90.73" y="381.00" text-anchor="middle" font-size="16" font-weight="400" fill="#334139">5k</text>
+<text x="214.36" y="381.00" text-anchor="middle" font-size="16" font-weight="400" fill="#334139">10k</text>
+<text x="338.00" y="381.00" text-anchor="middle" font-size="16" font-weight="400" fill="#334139">15k</text>
+<text x="461.64" y="381.00" text-anchor="middle" font-size="16" font-weight="400" fill="#334139">20k</text>
+<text x="585.27" y="381.00" text-anchor="middle" font-size="16" font-weight="400" fill="#334139">25k</text>
+<text x="338.00" y="408.00" text-anchor="middle" font-size="17" font-weight="400" fill="#334139">Checkpoint (training step)</text>
+<svg x="66" y="93" width="544" height="265" viewBox="78.638125 102.24 635.04 237.59999999999997" preserveAspectRatio="none">
+<use xlink:href="#series-0"/>
+<use xlink:href="#series-1"/>
+<use xlink:href="#series-2"/>
+<use xlink:href="#series-3"/>
+</svg>
+<circle cx="90.727" cy="228.826" r="3.7" fill="#59635e"/>
+<circle cx="214.364" cy="269.871" r="3.7" fill="#59635e"/>
+<circle cx="338.000" cy="324.082" r="3.7" fill="#59635e"/>
+<circle cx="461.636" cy="321.758" r="3.7" fill="#59635e"/>
+<circle cx="585.273" cy="294.653" r="3.7" fill="#59635e"/>
+<circle cx="90.727" cy="186.126" r="3.7" fill="#bd4927"/>
+<circle cx="214.364" cy="282.566" r="3.7" fill="#bd4927"/>
+<circle cx="338.000" cy="226.147" r="3.7" fill="#bd4927"/>
+<circle cx="461.636" cy="345.955" r="3.7" fill="#bd4927"/>
+<circle cx="585.273" cy="300.040" r="3.7" fill="#bd4927"/>
+<circle cx="90.727" cy="105.045" r="3.7" fill="#984a83"/>
+<circle cx="214.364" cy="290.666" r="3.7" fill="#984a83"/>
+<circle cx="338.000" cy="308.917" r="3.7" fill="#984a83"/>
+<circle cx="461.636" cy="321.683" r="3.7" fill="#984a83"/>
+<circle cx="585.273" cy="345.302" r="3.7" fill="#984a83"/>
+<circle cx="90.727" cy="140.199" r="3.7" fill="#2d766e"/>
+<circle cx="214.364" cy="292.311" r="3.7" fill="#2d766e"/>
+<circle cx="338.000" cy="274.924" r="3.7" fill="#2d766e"/>
+<circle cx="461.636" cy="335.348" r="3.7" fill="#2d766e"/>
+<circle cx="585.273" cy="342.491" r="3.7" fill="#2d766e"/>
+</svg>
+<svg class="compact" width="100%" height="100%" viewBox="0 0 360 240">
+<text x="6.00" y="21.00" text-anchor="start" font-size="18" font-weight="600" fill="#202a24">Action reconstruction error (MSE)</text>
+<line x1="6.000" y1="41.000" x2="23.000" y2="41.000" stroke="#59635e" stroke-width="2.3" stroke-dasharray="6 3"/><text x="29.00" y="45.00" text-anchor="start" font-size="13.5" font-weight="400" fill="#334139">ABC cache</text>
+<line x1="183.000" y1="41.000" x2="200.000" y2="41.000" stroke="#bd4927" stroke-width="2.3"/><text x="206.00" y="45.00" text-anchor="start" font-size="13.5" font-weight="400" fill="#334139">Rerun seed 123</text>
+<line x1="6.000" y1="61.000" x2="23.000" y2="61.000" stroke="#984a83" stroke-width="2.3" stroke-dasharray="6 2 1 2"/><text x="29.00" y="65.00" text-anchor="start" font-size="13.5" font-weight="400" fill="#334139">Rerun seed 124</text>
+<line x1="183.000" y1="61.000" x2="200.000" y2="61.000" stroke="#2d766e" stroke-width="2.3" stroke-dasharray="2 2"/><text x="206.00" y="65.00" text-anchor="start" font-size="13.5" font-weight="400" fill="#334139">Rerun seed 125</text>
+<line x1="49.000" y1="182.297" x2="345.000" y2="182.297" stroke="#d8ded9" stroke-width="0.9"/>
+<text x="42.00" y="186.60" text-anchor="end" font-size="13" font-weight="400" fill="#334139">0.050</text>
+<line x1="49.000" y1="148.690" x2="345.000" y2="148.690" stroke="#d8ded9" stroke-width="0.9"/>
+<text x="42.00" y="152.99" text-anchor="end" font-size="13" font-weight="400" fill="#334139">0.060</text>
+<line x1="49.000" y1="115.082" x2="345.000" y2="115.082" stroke="#d8ded9" stroke-width="0.9"/>
+<text x="42.00" y="119.38" text-anchor="end" font-size="13" font-weight="400" fill="#334139">0.070</text>
+<line x1="49.000" y1="81.474" x2="345.000" y2="81.474" stroke="#d8ded9" stroke-width="0.9"/>
+<text x="42.00" y="85.77" text-anchor="end" font-size="13" font-weight="400" fill="#334139">0.080</text>
+<line x1="49.000" y1="195.000" x2="345.000" y2="195.000" stroke="#b4bdb6" stroke-width="0.9"/>
+<text x="62.45" y="212.00" text-anchor="middle" font-size="13" font-weight="400" fill="#334139">5k</text>
+<text x="129.73" y="212.00" text-anchor="middle" font-size="13" font-weight="400" fill="#334139">10k</text>
+<text x="197.00" y="212.00" text-anchor="middle" font-size="13" font-weight="400" fill="#334139">15k</text>
+<text x="264.27" y="212.00" text-anchor="middle" font-size="13" font-weight="400" fill="#334139">20k</text>
+<text x="331.55" y="212.00" text-anchor="middle" font-size="13" font-weight="400" fill="#334139">25k</text>
+<text x="197.00" y="233.00" text-anchor="middle" font-size="14" font-weight="400" fill="#334139">Checkpoint (training step)</text>
+<svg x="49" y="80" width="296" height="115" viewBox="78.638125 102.24 635.04 237.59999999999997" preserveAspectRatio="none">
+<use xlink:href="#series-0"/>
+<use xlink:href="#series-1"/>
+<use xlink:href="#series-2"/>
+<use xlink:href="#series-3"/>
+</svg>
+<circle cx="62.455" cy="138.943" r="2.65" fill="#59635e"/>
+<circle cx="129.727" cy="156.755" r="2.65" fill="#59635e"/>
+<circle cx="197.000" cy="180.281" r="2.65" fill="#59635e"/>
+<circle cx="264.273" cy="179.272" r="2.65" fill="#59635e"/>
+<circle cx="331.545" cy="167.510" r="2.65" fill="#59635e"/>
+<circle cx="62.455" cy="120.413" r="2.65" fill="#bd4927"/>
+<circle cx="129.727" cy="162.265" r="2.65" fill="#bd4927"/>
+<circle cx="197.000" cy="137.781" r="2.65" fill="#bd4927"/>
+<circle cx="264.273" cy="189.773" r="2.65" fill="#bd4927"/>
+<circle cx="331.545" cy="169.847" r="2.65" fill="#bd4927"/>
+<circle cx="62.455" cy="85.227" r="2.65" fill="#984a83"/>
+<circle cx="129.727" cy="165.780" r="2.65" fill="#984a83"/>
+<circle cx="197.000" cy="173.700" r="2.65" fill="#984a83"/>
+<circle cx="264.273" cy="179.240" r="2.65" fill="#984a83"/>
+<circle cx="331.545" cy="189.489" r="2.65" fill="#984a83"/>
+<circle cx="62.455" cy="100.483" r="2.65" fill="#2d766e"/>
+<circle cx="129.727" cy="166.494" r="2.65" fill="#2d766e"/>
+<circle cx="197.000" cy="158.948" r="2.65" fill="#2d766e"/>
+<circle cx="264.273" cy="185.170" r="2.65" fill="#2d766e"/>
+<circle cx="331.545" cy="188.270" r="2.65" fill="#2d766e"/>
+</svg>
+</svg>

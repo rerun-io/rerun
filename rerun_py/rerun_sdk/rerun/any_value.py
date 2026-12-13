@@ -3,7 +3,7 @@ from __future__ import annotations
 from ._baseclasses import ComponentColumn, ComponentColumnList, DescribedComponentBatch
 from ._log import AsComponents
 from .any_batch_value import AnyBatchValue, ComponentValueLike
-from .dynamic_archetype import DynamicArchetype
+from .dynamic_archetype import DynamicArchetype, _check_drop_untyped_nones
 from .error_utils import catch_and_log_exceptions
 
 
@@ -72,8 +72,9 @@ class AnyValues(AsComponents):
             The components to be logged.
 
         """
-        self._builder = DynamicArchetype._default_without_archetype(drop_untyped_nones, **kwargs)
-        self._builder._with_name(self.__class__.__name__)
+        self._builder = DynamicArchetype._default_without_archetype(
+            self.__class__.__name__, kwargs, drop_untyped_nones=drop_untyped_nones
+        )
 
     def with_component_from_data(
         self, descriptor: str, value: ComponentValueLike | None, *, drop_untyped_nones: bool = True
@@ -145,6 +146,7 @@ class AnyValues(AsComponents):
         """
         columns: list[ComponentColumn] = []
         with catch_and_log_exceptions("AnyValues.columns"):
+            _check_drop_untyped_nones(drop_untyped_nones)
             for name, value in kwargs.items():
                 col = AnyBatchValue.column(name, value, drop_untyped_nones=drop_untyped_nones)
                 if col is not None:

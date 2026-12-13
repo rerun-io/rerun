@@ -13,9 +13,6 @@ namespace rerun::blueprint::components {
     /// **Component**: Indicate whether the range should be locked when zooming in on the data.
     ///
     /// Default is `false`, i.e. zoom will change the visualized range.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct LockRangeDuringZoom {
         rerun::encodings::Bool lock_range;
 

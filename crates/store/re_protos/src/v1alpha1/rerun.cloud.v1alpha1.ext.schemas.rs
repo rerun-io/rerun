@@ -297,7 +297,7 @@ impl ScanDatasetManifestDataframe {
     /// One row per (layer, segment) pair; all columns must have the same length.
     ///
     /// This convenience constructor is for callers whose rows are all fully
-    /// processed (e.g. the in-memory OSS server, where a registration only exists
+    /// processed (e.g. Rerun DB Local, where a registration only exists
     /// once it has succeeded), so `num_chunks` / `size_bytes` / `schema_sha256`
     /// are always present. They are wrapped as `Some` into the nullable columns.
     /// Callers that need to emit null (errored rows) build the columns

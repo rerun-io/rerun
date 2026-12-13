@@ -55,9 +55,9 @@ def set_sinks(
         See [`rerun.GrpcSink`][], [`rerun.GrpcServerSink`][], [`rerun.FileSink`][],
         [`rerun.BinaryStream`][].
     default_blueprint:
-        Optionally set a default blueprint to use for this application. If the application
-        already has an active blueprint, the new blueprint won't become active until the user
-        clicks the "reset blueprint" button. If you want to activate the new blueprint
+        Optionally set a default blueprint to use for this application. If the user has edited
+        the active blueprint of the application, the new blueprint won't become active until
+        the user resets to the default blueprint. If you want to activate the new blueprint
         immediately, instead use the [`rerun.send_blueprint`][] API.
     recording:
         Specifies the [`rerun.RecordingStream`][] to use.
@@ -92,7 +92,7 @@ def set_sinks(
         logging.warning("Rerun is disabled - set_sinks() call ignored")
         return
 
-    application_id = get_application_id(recording)  # NOLINT
+    application_id = get_application_id(recording)
     if application_id is None:
         raise ValueError(
             "No application id found. You must call rerun.init before connecting to a viewer, or provide a recording.",
@@ -134,9 +134,9 @@ def connect_grpc(
 
         The default is `rerun+http://127.0.0.1:9876/proxy`.
     default_blueprint:
-        Optionally set a default blueprint to use for this application. If the application
-        already has an active blueprint, the new blueprint won't become active until the user
-        clicks the "reset blueprint" button. If you want to activate the new blueprint
+        Optionally set a default blueprint to use for this application. If the user has edited
+        the active blueprint of the application, the new blueprint won't become active until
+        the user resets to the default blueprint. If you want to activate the new blueprint
         immediately, instead use the [`rerun.send_blueprint`][] API.
     recording:
         Specifies the [`rerun.RecordingStream`][] to use.
@@ -150,7 +150,7 @@ def connect_grpc(
 
     from rerun.recording_stream import get_application_id
 
-    application_id = get_application_id(recording)  # NOLINT
+    application_id = get_application_id(recording)
     if application_id is None:
         raise ValueError(
             "No application id found. You must call rerun.init before connecting to a viewer, or provide a recording.",
@@ -192,9 +192,9 @@ def save(
     path:
         The path to save the data to.
     default_blueprint
-        Optionally set a default blueprint to use for this application. If the application
-        already has an active blueprint, the new blueprint won't become active until the user
-        clicks the "reset blueprint" button. If you want to activate the new blueprint
+        Optionally set a default blueprint to use for this application. If the user has edited
+        the active blueprint of the application, the new blueprint won't become active until
+        the user resets to the default blueprint. If you want to activate the new blueprint
         immediately, instead use the [`rerun.send_blueprint`][] API.
     recording:
         Specifies the [`rerun.RecordingStream`][] to use.
@@ -261,9 +261,9 @@ def stdout(
     Parameters
     ----------
     default_blueprint
-        Optionally set a default blueprint to use for this application. If the application
-        already has an active blueprint, the new blueprint won't become active until the user
-        clicks the "reset blueprint" button. If you want to activate the new blueprint
+        Optionally set a default blueprint to use for this application. If the user has edited
+        the active blueprint of the application, the new blueprint won't become active until
+        the user resets to the default blueprint. If you want to activate the new blueprint
         immediately, instead use the [`rerun.send_blueprint`][] API.
     recording:
         Specifies the [`rerun.RecordingStream`][] to use.
@@ -328,6 +328,7 @@ def disconnect(recording: RecordingStream | None = None) -> None:
 
 def serve_grpc(
     *,
+    bind_ip: str = "127.0.0.1",
     grpc_port: int | None = None,
     default_blueprint: BlueprintLike | None = None,
     recording: RecordingStream | None = None,
@@ -338,7 +339,7 @@ def serve_grpc(
     """
     Serve log-data over gRPC.
 
-    You can connect to this server with the native viewer using `rerun rerun+http://localhost:{grpc_port}/proxy`.
+    Connect a native viewer to it with `rerun --connect <uri>`, where `<uri>` is the URI this function returns.
 
     The gRPC server will buffer all log data in memory so that late connecting viewers will get all the data.
     You can control the amount of data buffered by the gRPC server with the `server_memory_limit` argument.
@@ -356,12 +357,19 @@ def serve_grpc(
 
     Parameters
     ----------
+    bind_ip:
+        The IP address to listen on.
+        The default, `"127.0.0.1"`, only accepts connections from this machine.
+        Use `"0.0.0.0"` to also accept connections from other machines, or through published container ports.
     grpc_port:
-        The port to serve the gRPC server on (defaults to 9876)
+        The port to serve the gRPC server on.
+        Defaults to 9876, or to a free port if 9876 is already in use.
+        Pass `0` to always use a free port.
+        Use the returned URI to connect to it.
     default_blueprint:
-        Optionally set a default blueprint to use for this application. If the application
-        already has an active blueprint, the new blueprint won't become active until the user
-        clicks the "reset blueprint" button. If you want to activate the new blueprint
+        Optionally set a default blueprint to use for this application. If the user has edited
+        the active blueprint of the application, the new blueprint won't become active until
+        the user resets to the default blueprint. If you want to activate the new blueprint
         immediately, instead use the [`rerun.send_blueprint`][] API.
     recording:
         Specifies the [`rerun.RecordingStream`][] to use.
@@ -369,7 +377,7 @@ def serve_grpc(
         See also: [`rerun.init`][], [`rerun.set_global_data_recording`][].
     server_memory_limit:
         Maximum amount of memory to use for buffering log data for clients that connect late.
-        This can be a percentage of the total ram (e.g. "50%") or an absolute value (e.g. "4GB").
+        This can be a percentage of the total ram (e.g. "50%") or an absolute value (e.g. "4GiB").
     newest_first:
         If `True`, the server will start sending back the newest messages _first_.
         If `False`, the messages will be played back in the order they arrived.
@@ -380,6 +388,11 @@ def serve_grpc(
         using glob-style matching where `*` matches any sequence of characters.
         Examples: `"https://*.example.com"`, `"https://example.com:8080"`,
         `"https://example.com:*"`.
+
+    Raises
+    ------
+    RuntimeError
+        If you set `grpc_port` and that port is already in use.
 
     """
     if not is_recording_enabled(recording):
@@ -403,6 +416,7 @@ def serve_grpc(
         ).storage
 
     return bindings.serve_grpc(
+        bind_ip,
         grpc_port,
         server_memory_limit=server_memory_limit,
         default_blueprint=blueprint_storage,
@@ -429,13 +443,13 @@ def send_blueprint(
     make_active:
         Immediately make this the active blueprint for the associated `app_id`.
         Note that setting this to `false` does not mean the blueprint may not still end
-        up becoming active. In particular, if `make_default` is true and there is no other
-        currently active blueprint.
+        up becoming active. In particular, if `make_default` is true and the user has not
+        edited the active blueprint.
     make_default:
         Make this the default blueprint for the `app_id`.
         The default blueprint will be used as the template when the user resets the
-        blueprint for the app. It will also become the active blueprint if no other
-        blueprint is currently active.
+        blueprint for the app. It also replaces the active blueprint, unless the user has
+        edited the active blueprint.
     recording:
         Specifies the [`rerun.RecordingStream`][] to use.
         If left unspecified, defaults to the current active data recording, if there is one.
@@ -490,12 +504,12 @@ def spawn(
     memory_limit:
         An upper limit on how much memory the Rerun Viewer should use.
         When this limit is reached, Rerun will drop the oldest data.
-        Example: `16GB` or `50%` (of system total).
+        Example: `16GiB` or `50%` (of system total).
     server_memory_limit:
         An upper limit on how much memory the gRPC server running
         in the same process as the Rerun Viewer should use.
         When this limit is reached, Rerun will drop the oldest data.
-        Example: `16GB` or `50%` (of system total).
+        Example: `16GiB` or `50%` (of system total).
 
         Defaults to `1GiB`.
     hide_welcome_screen:
@@ -517,9 +531,9 @@ def spawn(
         If left unspecified, defaults to the current active data recording, if there is one.
         See also: [`rerun.init`][], [`rerun.set_global_data_recording`][].
     default_blueprint
-        Optionally set a default blueprint to use for this application. If the application
-        already has an active blueprint, the new blueprint won't become active until the user
-        clicks the "reset blueprint" button. If you want to activate the new blueprint
+        Optionally set a default blueprint to use for this application. If the user has edited
+        the active blueprint of the application, the new blueprint won't become active until
+        the user resets to the default blueprint. If you want to activate the new blueprint
         immediately, instead use the [`rerun.send_blueprint`][] API.
 
     """

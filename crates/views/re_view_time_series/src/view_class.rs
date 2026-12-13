@@ -18,16 +18,16 @@ use re_sdk_types::blueprint::components::{
 use re_sdk_types::components::{Color, Range1D, Visible};
 use re_sdk_types::encodings::TimeRange;
 use re_sdk_types::{ComponentBatch as _, ComponentIdentifier, View as _, ViewClassIdentifier};
-use re_ui::{Help, IconText, MouseButtonText, UiExt as _, icons, list_item};
+use re_ui::{Help, MouseButtonText, ShortcutText, UiExt as _, list_item};
 use re_view::controls::{MOVE_TIME_CURSOR_BUTTON, SELECTION_RECT_ZOOM_BUTTON};
 use re_view::view_property_ui;
 use re_viewer_context::{
     BlueprintContext as _, ComponentMatch, DataResultInteractionAddress, DragAndDropFeedback,
     DragAndDropPayload, IdentifiedViewSystem as _, IndicatedEntities, PerVisualizerType,
     QueryRange, RecommendedMappings, RecommendedView, RecommendedVisualizers,
-    SingleRequiredComponentMatch, SystemExecutionOutput, ViewClass, ViewClassExt as _,
-    ViewClassRegistryError, ViewContext, ViewQuery, ViewSpawnHeuristics, ViewState,
-    ViewStateExt as _, ViewSystemExecutionError, ViewSystemIdentifier, ViewerContext,
+    SingleRequiredComponentMatch, SourceComponent, SystemExecutionOutput, ViewClass,
+    ViewClassExt as _, ViewClassRegistryError, ViewContext, ViewQuery, ViewSpawnHeuristics,
+    ViewState, ViewStateExt as _, ViewSystemExecutionError, ViewSystemIdentifier, ViewerContext,
     VisualizableReason, VisualizerComponentSource, default_view_entity_drop,
 };
 use re_viewport_blueprint::ViewProperty;
@@ -150,45 +150,41 @@ impl ViewClass for TimeSeriesView {
 
         Help::new("Time series view")
             .docs_link("https://rerun.io/docs/reference/types/views/time_series_view")
-            .control("Pan", (icons::LEFT_MOUSE_CLICK, "+", "drag"))
+            .control("Pan", "drag")
             .control(
                 "Horizontal pan",
-                IconText::from_modifiers_and(os, horizontal_scroll_modifier, icons::SCROLL),
+                ShortcutText::modifiers_and(os, horizontal_scroll_modifier, "scroll"),
             )
             .control(
                 "Zoom",
-                IconText::from_modifiers_and(os, zoom_modifier, icons::SCROLL),
+                ShortcutText::modifiers_and(os, zoom_modifier, "scroll"),
             )
             .control(
                 "Zoom X-axis",
-                IconText::from_modifiers_and(
+                ShortcutText::modifiers_and(
                     os,
                     zoom_modifier | horizontal_scroll_modifier,
-                    icons::SCROLL,
+                    "scroll",
                 ),
             )
             .control(
                 "Zoom Y-axis",
-                IconText::from_modifiers_and(
-                    os,
-                    zoom_modifier | vertical_scroll_modifier,
-                    icons::SCROLL,
-                ),
+                ShortcutText::modifiers_and(os, zoom_modifier | vertical_scroll_modifier, "scroll"),
             )
             .control(
                 "Zoom to selection",
-                (MouseButtonText(SELECTION_RECT_ZOOM_BUTTON), "+", "drag"),
+                MouseButtonText::drag(SELECTION_RECT_ZOOM_BUTTON),
             )
-            .control("Move time cursor", MouseButtonText(MOVE_TIME_CURSOR_BUTTON))
-            .control("Reset view", ("double", icons::LEFT_MOUSE_CLICK))
+            .control(
+                "Move time cursor",
+                MouseButtonText::click(MOVE_TIME_CURSOR_BUTTON),
+            )
+            .control("Reset view", "double-click")
             .control_separator()
-            .control("Hide/show series", (icons::LEFT_MOUSE_CLICK, "legend"))
+            .control("Hide/show series", "click legend")
             .control(
                 "Hide/show other series",
-                (
-                    IconText::from_modifiers_and(os, egui::Modifiers::ALT, icons::LEFT_MOUSE_CLICK),
-                    "legend",
-                ),
+                ShortcutText::modifiers_and(os, egui::Modifiers::ALT, "click legend"),
             )
     }
 
@@ -471,27 +467,24 @@ impl ViewClass for TimeSeriesView {
                             Scalars::descriptor_scalars().component
                         };
 
-                    let (component, selector) = instruction
+                    let entity_path = data_result.entity_path.clone();
+                    let info = match instruction
                         .component_mappings
                         .get(&value_component)
-                        .and_then(|mapping| match mapping {
-                            re_viewer_context::VisualizerComponentSource::SourceComponent {
-                                source_component,
+                        .and_then(re_viewer_context::VisualizerComponentSource::single_source)
+                    {
+                        Some(re_viewer_context::MappingSource::Component(
+                            re_viewer_context::SourceComponent {
+                                component,
                                 selector,
-                            } => Some((*source_component, selector.clone())),
-                            _ => None,
-                        })
-                        .unwrap_or((value_component, String::new()));
-
-                    series_names.insert(
-                        instruction_id,
-                        SeriesInfo::new(
-                            data_result.entity_path.clone(),
-                            component,
-                            &selector,
-                            value_component,
-                        ),
-                    );
+                            },
+                        )) => SeriesInfo::new(entity_path, *component, selector, value_component),
+                        Some(re_viewer_context::MappingSource::Column(
+                            re_viewer_context::SourceColumn { column, selector },
+                        )) => SeriesInfo::column(entity_path, column, selector),
+                        None => SeriesInfo::new(entity_path, value_component, "", value_component),
+                    };
+                    series_names.insert(instruction_id, info);
                 }
 
                 state
@@ -700,7 +693,7 @@ impl ViewClass for TimeSeriesView {
                 .custom_y_axes(vec![
                     egui_plot::AxisHints::new_y()
                         .min_thickness(min_axis_thickness)
-                        .formatter(move |mark, _| format_y_axis(mark)),
+                        .formatter(|mark, _| re_plot::format_axis_tick(mark.value, mark.step_size)),
                 ])
                 // Suppress egui_plot's built-in tooltip so we can render our own.
                 .show_x(false)
@@ -810,9 +803,11 @@ impl ViewClass for TimeSeriesView {
             )?;
 
             // Render the configured tooltip and use its closest series for interaction.
+            let view_ctx = self.view_context(ctx, query.view_id, state, query.space_origin);
             let hovered_data_result = (!legend_hovered)
                 .then(|| {
                     show_time_series_tooltip(
+                        &view_ctx,
                         ui,
                         &response,
                         &transform,
@@ -1020,10 +1015,11 @@ fn all_scalar_mappings_for(
                     Either::Right(field_accessors.iter().map(|(selector, _datatype)| {
                         RecommendedMappings::new(
                             target,
-                            VisualizerComponentSource::SourceComponent {
-                                source_component: *source_component,
+                            SourceComponent {
+                                component: *source_component,
                                 selector: selector.to_string(),
-                            },
+                            }
+                            .into(),
                         )
                     }))
                 }
@@ -1231,10 +1227,11 @@ fn all_scalar_mappings(
             .map(move |(_, _, _, source_component, _, selector)| {
                 (
                     target_component,
-                    VisualizerComponentSource::SourceComponent {
-                        source_component,
+                    SourceComponent {
+                        component: source_component,
                         selector,
-                    },
+                    }
+                    .into(),
                 )
             }),
     )
@@ -1246,6 +1243,7 @@ fn all_scalar_mappings(
 /// no data point is close enough.
 #[expect(clippy::too_many_arguments)]
 fn show_time_series_tooltip(
+    ctx: &ViewContext<'_>,
     ui: &egui::Ui,
     response: &egui::Response,
     transform: &egui_plot::PlotTransform,
@@ -1258,6 +1256,7 @@ fn show_time_series_tooltip(
 ) -> Option<re_viewer_context::Item> {
     match tooltip_mode {
         TooltipMode::Nearest => nearest_data_point_tooltip(
+            ctx,
             ui,
             response,
             transform,
@@ -1268,6 +1267,7 @@ fn show_time_series_tooltip(
             plot_item_id_to_data_result_address,
         ),
         TooltipMode::All => all_series_tooltip(
+            ctx,
             ui,
             response,
             transform,
@@ -1282,6 +1282,7 @@ fn show_time_series_tooltip(
 
 #[expect(clippy::too_many_arguments)]
 fn nearest_data_point_tooltip(
+    ctx: &ViewContext<'_>,
     ui: &egui::Ui,
     response: &egui::Response,
     transform: &egui_plot::PlotTransform,
@@ -1350,31 +1351,33 @@ fn nearest_data_point_tooltip(
     let series_color = series.color;
     painter.circle_filled(point_screen_pos, 3.0, series_color);
 
-    // Strip the date to keep the tooltip compact — most recordings don't span midnight.
-    // Formatting still auto-trims trailing zeros (ms → 3 digits, µs → 6, etc.).
-    let time_label = {
-        let tooltip_format = if time_type == TimeType::TimestampNs {
-            timestamp_format.with_date_visibility(re_log_types::DateVisibility::HideDate)
-        } else {
-            timestamp_format
+    ctx.show_view_tooltip(|| {
+        // Strip the date to keep the tooltip compact, since most recordings don't span midnight.
+        // Formatting still auto-trims trailing zeros (ms → 3 digits, µs → 6, etc.).
+        let time_label = {
+            let tooltip_format = if time_type == TimeType::TimestampNs {
+                timestamp_format.with_date_visibility(re_log_types::DateVisibility::HideDate)
+            } else {
+                timestamp_format
+            };
+            time_type.format(
+                re_log_types::TimeInt::new_temporal(closest_time),
+                tooltip_format,
+            )
         };
-        time_type.format(
-            re_log_types::TimeInt::new_temporal(closest_time),
-            tooltip_format,
-        )
-    };
-    let y_value_text = tooltip_series_value(series, closest_value);
-    let display_label = tooltip_series_label(series);
+        let y_value_text = tooltip_series_value(series, closest_value);
+        let display_label = tooltip_series_label(series);
 
-    re_plot::tooltip::show_plot_tooltip(
-        ui,
-        response,
-        series.id(),
-        &time_label,
-        &display_label,
-        &y_value_text,
-        series_color,
-    );
+        re_plot::tooltip::show_plot_tooltip(
+            ui,
+            response,
+            series.id(),
+            &time_label,
+            &display_label,
+            &y_value_text,
+            series_color,
+        );
+    });
 
     // Map the hovered series to a data result for selection/highlighting.
     plot_item_id_to_data_result_address
@@ -1553,6 +1556,7 @@ fn tooltip_series_value(series: &crate::PlotSeries, value: f64) -> String {
 
 #[expect(clippy::too_many_arguments)]
 fn all_series_tooltip(
+    ctx: &ViewContext<'_>,
     ui: &egui::Ui,
     response: &egui::Response,
     transform: &egui_plot::PlotTransform,
@@ -1617,17 +1621,19 @@ fn all_series_tooltip(
         return None;
     }
 
-    let time_label = format_time_for_tooltip(hover_time, time_type, timestamp_format);
-    let num_omitted_rows = num_displayed_series.saturating_sub(rows.len());
-    re_plot::tooltip::show_plot_tooltip_rows(
-        ui,
-        response,
-        response.id.with("all_series"),
-        &time_label,
-        rows.iter()
-            .map(|(label, value, color)| (label.as_str(), value.as_str(), *color)),
-        num_omitted_rows,
-    );
+    ctx.show_view_tooltip(|| {
+        let time_label = format_time_for_tooltip(hover_time, time_type, timestamp_format);
+        let num_omitted_rows = num_displayed_series.saturating_sub(rows.len());
+        re_plot::tooltip::show_plot_tooltip_rows(
+            ui,
+            response,
+            response.id.with("all_series"),
+            &time_label,
+            rows.iter()
+                .map(|(label, value, color)| (label.as_str(), value.as_str(), *color)),
+            num_omitted_rows,
+        );
+    });
 
     const LINE_PROXIMITY_RADIUS_SQ: f32 = 48.0 * 48.0;
     let (_, series_idx) =
@@ -1897,15 +1903,6 @@ pub(crate) fn to_stepped_points(points: &[[f64; 2]], mode: crate::StepMode) -> V
         stepped.push(*last);
     }
     stepped
-}
-
-fn format_y_axis(mark: egui_plot::GridMark) -> String {
-    // Example: If the step to the next tick is `0.01`, we should use 2 decimals of precision:
-    let num_decimals = -mark.step_size.log10().round() as usize;
-
-    re_format::FloatFormatOptions::DEFAULT_f64
-        .with_decimals(num_decimals)
-        .format(mark.value)
 }
 
 fn nanos_grid_spacer(
@@ -2251,10 +2248,11 @@ mod tests {
         let target = Scalars::descriptor_scalars().component;
         let heuristic = RecommendedMappings::new(
             target,
-            VisualizerComponentSource::SourceComponent {
-                source_component: "message".into(),
+            SourceComponent {
+                component: "message".into(),
                 selector: ".data".into(),
-            },
+            }
+            .into(),
         );
         let direct = RecommendedMappings::new(
             target,
@@ -2389,10 +2387,11 @@ mod tests {
                 |(source, selector)| {
                     RecommendedMappings::new(
                         target,
-                        VisualizerComponentSource::SourceComponent {
-                            source_component: source.into(),
+                        SourceComponent {
+                            component: source.into(),
                             selector: selector.into(),
-                        },
+                        }
+                        .into(),
                     )
                 },
             );

@@ -740,7 +740,6 @@ fn coordinate_frame_ui(ui: &mut egui::Ui, ctx: &ViewContext<'_>, data_result: &D
     let component = component_descr.component;
     let query_result = latest_at_with_blueprint_resolved_data(
         ctx,
-        None,
         &ctx.current_query(),
         data_result,
         [component],
@@ -793,7 +792,7 @@ fn coordinate_frame_ui(ui: &mut egui::Ui, ctx: &ViewContext<'_>, data_result: &D
             ui.markdown_ui(
                 "The coordinate frame this entity is associated with.
 
-To learn more about coordinate frames, see the [Spaces & Transforms](https://rerun.io/docs/logging-and-ingestion/data-model/transforms) in the manual.",
+To learn more about coordinate frames, see the [Spaces & Transforms](https://rerun.io/docs/data-model/transforms) in the manual.",
             );
         });
 
@@ -902,7 +901,7 @@ fn entity_selection_ui(
         let store_id = ctx.store_id();
         view_states.ensure_state_exists(store_id, *view_id, class);
         let view_state = view_states
-            .get(store_id, *view_id)
+            .get(store_id, *view_id, class)
             .expect("State got created just now"); // Convince borrow checker we're not mutating `view_states` anymore.
         let view_ctx = view.bundle_context_with_state(ctx, view_state);
 
@@ -1029,7 +1028,7 @@ fn entity_path_filter_ui(
     }
     if query.num_matching_entities != 0 && query.num_visualized_entities == 0 {
         // TODO(andreas): Talk about this root bit only if it's a spatial view.
-        // `NOLINT`: `EntityPath`'s debug impl doesn't quote the result.
+        // NOLINT: `EntityPath`'s debug impl doesn't quote the result.
         ui.warning_label(
             format!("This view is not able to visualize any of the matched entities using the current root \"{origin:?}\"."), // NOLINT
         );
@@ -1167,7 +1166,7 @@ fn component_layers_ui(
         ui,
         "Layer",
         &sources.iter().map(ComponentSource::name).join(", "),
-        Some("https://rerun.io/docs/query-and-transform/catalog/layers".to_owned()),
+        Some("https://rerun.io/docs/manage/layers".to_owned()),
         |ui| {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 0.0;

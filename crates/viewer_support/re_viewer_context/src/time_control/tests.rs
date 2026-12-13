@@ -88,7 +88,7 @@ fn playing(
     start_time: impl Into<TimeReal>,
     speed: f32,
 ) -> TimeControl {
-    let mut time_ctrl = TimeControl::default();
+    let mut time_ctrl = TimeControl::for_recording(db, None);
 
     send(
         &mut time_ctrl,
@@ -426,7 +426,7 @@ fn removing_the_time_selection_turns_off_selection_looping() {
 #[test]
 fn looping_and_follow_mode_are_mutually_exclusive() {
     let db = sequence_recording();
-    let mut time_ctrl = TimeControl::default();
+    let mut time_ctrl = TimeControl::for_recording(&db, None);
     send(
         &mut time_ctrl,
         &db,
@@ -462,7 +462,7 @@ fn looping_and_follow_mode_are_mutually_exclusive() {
 fn test_time_extents_extend_the_timeline() {
     let timeline = duration_timeline();
     let db = dummy_recording(timeline, [0]);
-    let mut time_ctrl = TimeControl::default();
+    let mut time_ctrl = TimeControl::for_recording(&db, None);
     send(
         &mut time_ctrl,
         &db,

@@ -25,7 +25,7 @@ class ComponentSourceKind(Enum):
 
     SourceComponent = 1
     """
-    Use an explicit selection defined by `source_component`.
+    Use the component of the entity defined by `source`.
 
     May or may not make use of a selector string.
 
@@ -61,6 +61,19 @@ class ComponentSourceKind(Enum):
     Selecting it for an unsupported component is an error.
     """
 
+    Column = 5
+    """
+    Use the column of the table the view shows, defined by `source`.
+
+    `source` is the physical name of the column, and is required for this kind.
+    Every record of the table gives one instance of the target, in the order of the table.
+    For example, combining the columns `x` and `y` into the positions of [`archetypes.Points2D`](https://rerun.io/docs/reference/types/archetypes/points2d)
+    draws one point per record.
+
+    This is only available for views that show the records of a table.
+    Selecting it otherwise, or for a column the table doesn't have, is an error.
+    """
+
     @classmethod
     def auto(cls, val: str | int | ComponentSourceKind) -> ComponentSourceKind:
         """Best-effort converter, including a case-insensitive string matcher."""
@@ -86,10 +99,12 @@ ComponentSourceKindLike = (
     ComponentSourceKind
     | Literal[
         "AnnotationContext",
+        "Column",
         "Default",
         "Override",
         "SourceComponent",
         "annotationcontext",
+        "column",
         "default",
         "override",
         "sourcecomponent",
@@ -102,10 +117,12 @@ ComponentSourceKindArrayLike = (
     ComponentSourceKind
     | Literal[
         "AnnotationContext",
+        "Column",
         "Default",
         "Override",
         "SourceComponent",
         "annotationcontext",
+        "column",
         "default",
         "override",
         "sourcecomponent",

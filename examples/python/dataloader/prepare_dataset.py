@@ -5,7 +5,7 @@ This script:
 2. Loads it into Rerun via the built-in LeRobot importer (`log_file_from_path`).
 3. Splits the resulting archive into one optimized RRD per episode, deriving video keyframe markers.
 4. Writes the dataset-wide metadata (feature shapes, normalization stats) to its own static RRD.
-5. Registers the per-episode RRDs to a catalog server instance, and the metadata RRD as an asset shared by all of them.
+5. Registers the per-episode RRDs to a Rerun DB server instance, and the metadata RRD as an asset shared by all of them.
 
 """
 
@@ -84,7 +84,7 @@ def split_into_episode_rrds(combined_rrd: Path, rrd_dir: Path) -> list[Path]:
             recording_id=episode_id,
         )
         episode_paths.append(rrd_path)
-        print(f"  wrote {rrd_path} ({rrd_path.stat().st_size / (1024 * 1024):.1f} MB)")
+        print(f"  wrote {rrd_path} ({rrd_path.stat().st_size / (1024 * 1024):.1f} MiB)")
 
     return episode_paths
 
@@ -106,7 +106,7 @@ def register_to_catalog(
     catalog_url: str,
     dataset_name: str,
 ) -> None:
-    """Register per-episode RRDs to a catalog server instance, with the metadata as a dataset asset.
+    """Register per-episode RRDs to a Rerun DB server instance, with the metadata as a dataset asset.
 
     Uses absolute file:// URIs so the catalog can read the RRDs directly from the local filesystem.
     """

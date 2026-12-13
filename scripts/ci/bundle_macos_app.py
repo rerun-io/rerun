@@ -3,7 +3,7 @@
 
 Produces `<output>/Rerun.app/` with:
     Contents/
-        Info.plist            (with __VERSION__ substituted)
+        Info.plist            (with __VERSION__ and __MINIMUM_SYSTEM_VERSION__ substituted)
         MacOS/rerun           (the binary, executable bit set)
         Resources/Rerun.icns  (multi-resolution icns derived from the PNG)
 
@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -30,6 +31,20 @@ def build_icns(png: Path, out: Path) -> None:
     """Build a multi-resolution .icns from a square source PNG."""
     with Image.open(png) as image:
         image.convert("RGBA").save(out, format="ICNS")
+
+
+def minimum_macos_version(binary: Path) -> str:
+    """The minimum macOS version in the Mach-O header of `binary`."""
+    readobj = subprocess.run(
+        ["llvm-readobj", "--macho-version-min", str(binary)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    match = re.search(r"^\s*Version: (\S+)$", readobj.stdout, re.MULTILINE)
+    if match is None:
+        raise ValueError(f"llvm-readobj found no minimum macOS version\nFile path: {binary}")
+    return match.group(1)
 
 
 def main() -> int:
@@ -64,7 +79,12 @@ def main() -> int:
     # Info.plist with version substituted (sanitized to Apple's x.y.z form)
     match = _VERSION_PREFIX.match(args.version)
     short_version = match.group(1) if match else "0.0.0"
-    plist_text = args.info_plist.read_text(encoding="utf-8").replace("__VERSION__", short_version)
+    plist_text = (
+        args.info_plist
+        .read_text(encoding="utf-8")
+        .replace("__VERSION__", short_version)
+        .replace("__MINIMUM_SYSTEM_VERSION__", minimum_macos_version(args.binary))
+    )
     (app / "Contents" / "Info.plist").write_text(plist_text, encoding="utf-8")
 
     # Icon

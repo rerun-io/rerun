@@ -15,6 +15,9 @@ version.workspace = true
 [lints]
 workspace = true
 
+[lib]
+test = false
+
 [package.metadata.docs.rs]
 all-features = true
 
@@ -26,6 +29,7 @@ re_chunk_store.workspace = true
 re_datafusion.workspace = true
 re_log_types.workspace = true
 re_protos.workspace = true
+re_query.workspace = true
 re_redap_client.workspace = true
 re_sdk_types.workspace = true
 re_sdk.workspace = true

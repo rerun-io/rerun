@@ -3,6 +3,7 @@
 #[cfg(feature = "testing")]
 pub mod data;
 
+// relint: allow(non_additive_feature): widens module visibility for tests only
 #[cfg(not(feature = "testing"))]
 mod data;
 mod recording_panel_ui;

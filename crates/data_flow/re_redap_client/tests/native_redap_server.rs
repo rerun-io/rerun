@@ -1,5 +1,7 @@
 #![cfg(target_arch = "wasm32")]
 
+use re_protos::cloud::v1alpha1::VersionRequest;
+use re_protos::cloud::v1alpha1::rerun_cloud_service_client::RerunCloudServiceClient;
 use wasm_bindgen_test::wasm_bindgen_test;
 
 wasm_bindgen_test::wasm_bindgen_test_configure!(run_in_browser);
@@ -18,22 +20,18 @@ fn redap_port() -> u16 {
 async fn check_native_redap_server_version_endpoint() {
     re_log::setup_logging();
 
-    let port = redap_port();
-    let url = format!("http://127.0.0.1:{port}/version");
-
-    let response = ehttp::fetch_async(ehttp::Request::get(url.clone()))
+    let origin = re_uri::Origin::http_local_host(redap_port());
+    let channel = re_redap_client::channel(origin)
         .await
-        .unwrap_or_else(|err| panic!("failed to get {url}: {err}"));
-    let text = response.text();
-    assert!(
-        response.ok,
-        "failed to get {url}: {} {} {text:?}",
-        response.status, response.status_text
-    );
+        .expect("failed to create gRPC channel");
+    let response = RerunCloudServiceClient::new(channel)
+        .version(VersionRequest {})
+        .await
+        .expect("failed to call gRPC Version")
+        .into_inner();
 
-    let text = text.expect("/version response should be valid UTF-8");
-    assert!(
-        text.starts_with("re_web_tests "),
-        "unexpected /version response: {text:?}"
-    );
+    let build_info = response
+        .build_info
+        .expect("server should report build info");
+    assert_eq!(build_info.crate_name.as_deref(), Some("re_web_tests"));
 }

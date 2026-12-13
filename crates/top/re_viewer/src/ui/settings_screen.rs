@@ -1,6 +1,6 @@
 use std::str::FromStr as _;
 
-use egui::{NumExt as _, Ui};
+use egui::Ui;
 use re_entity_db::FetchStage;
 use re_log_types::{Timestamp, TimestampFormat};
 use re_memory::MemoryLimit;
@@ -10,35 +10,38 @@ use re_viewer_context::{AppOptions, ExperimentalAppOptions, VideoOptions};
 
 use crate::StartupOptions;
 
+const MAX_WIDTH: f32 = 600.0;
+const MIN_WIDTH: f32 = 300.0;
+const MIN_SIDE_MARGIN: f32 = 16.0;
+
 pub fn settings_screen_ui(
     ui: &mut egui::Ui,
     app_options: &mut AppOptions,
     startup_options: &StartupOptions,
     keep_open: &mut bool,
 ) {
-    egui::Frame {
-        inner_margin: egui::Margin::same(5),
-        ..Default::default()
-    }
-    .show(ui, |ui| {
-        const MAX_WIDTH: f32 = 600.0;
-        const MIN_WIDTH: f32 = 300.0;
-
-        let centering_margin = ((ui.available_width() - MAX_WIDTH) / 2.0).at_least(0.0);
-        let max_rect = ui.max_rect().expand2(-centering_margin * egui::Vec2::X);
-        let mut child_ui = ui.new_child(egui::UiBuilder::new().max_rect(max_rect));
-
-        egui::ScrollArea::both()
-            .auto_shrink(false)
-            .show(&mut child_ui, |ui| {
-                ui.set_min_width(MIN_WIDTH);
-                settings_screen_ui_impl(ui, app_options, startup_options, keep_open);
-            });
-
-        if ui.input_mut(|ui| ui.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
-            *keep_open = false;
-        }
+    egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
+        let side_margin = side_margin(ui.available_width());
+        let max_rect = ui.max_rect().shrink2(side_margin * egui::Vec2::X);
+        ui.scope_builder(egui::UiBuilder::new().max_rect(max_rect), |ui| {
+            ui.set_min_width(MIN_WIDTH);
+            settings_screen_ui_impl(ui, app_options, startup_options, keep_open);
+        });
     });
+
+    if ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+        *keep_open = false;
+    }
+}
+
+/// Margin on each side of the settings column.
+///
+/// Narrow screens shrink both margins evenly, so the column never touches the scrollbar
+/// on only one side.
+fn side_margin(available_width: f32) -> f32 {
+    let centering_margin = (available_width - MAX_WIDTH) / 2.0;
+    let narrow_margin = ((available_width - MIN_WIDTH) / 2.0).clamp(0.0, MIN_SIDE_MARGIN);
+    centering_margin.max(narrow_margin)
 }
 
 /// The user's analytics opt-out.
@@ -127,6 +130,7 @@ fn settings_screen_ui_impl(
         show_notification_toasts,
         check_for_updates_on_startup,
         custom_window_decorations,
+        gamepad_navigation,
         enable_welcome_screen,
         switch_to_streamed_recordings,
         show_picking_debug_overlay: _, // not yet exposed
@@ -225,6 +229,16 @@ fn settings_screen_ui_impl(
         analytics_checkbox_ui(ui);
     }
 
+    // TODO(RR-4792): the web backend does not read gamepads yet.
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        separator_with_some_space(ui);
+        ui.strong("Input");
+        gamepad_section_ui(ui, gamepad_navigation);
+    }
+    #[cfg(target_arch = "wasm32")]
+    let _ = gamepad_navigation;
+
     separator_with_some_space(ui);
     ui.strong("Map view");
     map_view_section_ui(ui, mapbox_access_token);
@@ -250,7 +264,6 @@ fn settings_screen_ui_impl(
 
     {
         let ExperimentalAppOptions {
-            gamepad_navigation,
             point_cloud_transparency,
         } = experimental;
         separator_with_some_space(ui);
@@ -260,20 +273,39 @@ fn settings_screen_ui_impl(
                 "Alpha-blend semi-transparent point clouds, sorting them back-to-front.\n\n\
                  Sorting happens on the CPU every frame, so this is very slow for large point clouds.",
             );
-        cfg_select! {
-            target_arch = "wasm32" => {
-                let _ = gamepad_navigation;
-            }
-            _ => {
-                let gamepad_navigation_response = ui
-                    .checkbox(gamepad_navigation, "Gamepad navigation")
-                    .on_hover_text("Enable gamepad navigation in 3D spatial views.");
-                if gamepad_navigation_response.changed() && !*gamepad_navigation {
-                    re_gamepad::clear_event_waker();
-                }
-            }
-        }
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn gamepad_section_ui(ui: &mut Ui, gamepad_navigation: &mut bool) {
+    egui::Grid::new("gamepad_navigation")
+        .num_columns(2)
+        .show(ui, |ui| {
+            let response = ui
+                .checkbox(gamepad_navigation, "Enable gamepad navigation")
+                .on_hover_text("Move the camera of the selected 3D view with a gamepad.");
+            if response.changed() && !*gamepad_navigation {
+                re_gamepad::clear_event_waker();
+            }
+
+            ui.help_button(gamepad_mapping_ui);
+            ui.end_row();
+        });
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn gamepad_mapping_ui(ui: &mut Ui) {
+    ui.label("Works with a dual-stick gamepad connected to your computer.");
+    ui.add_space(4.0);
+    egui::Grid::new("gamepad_mapping")
+        .num_columns(2)
+        .show(ui, |ui| {
+            for (input, action) in re_gamepad::StandardGamepadMapping::help_strings() {
+                ui.strong(input);
+                ui.label(action);
+                ui.end_row();
+            }
+        });
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -669,4 +701,17 @@ fn theme_preference_button(
         response.mark_changed();
     }
     response
+}
+
+#[cfg(test)]
+mod tests {
+    use super::side_margin;
+
+    #[test]
+    fn side_margin_on_narrow_and_wide_screens() {
+        assert_eq!(side_margin(1024.0), 212.0); // centered
+        assert_eq!(side_margin(400.0), 16.0); // minimum margin
+        assert_eq!(side_margin(320.0), 10.0); // shrinks evenly
+        assert_eq!(side_margin(200.0), 0.0); // scrolls horizontally instead
+    }
 }

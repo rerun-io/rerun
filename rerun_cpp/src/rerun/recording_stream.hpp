@@ -55,7 +55,7 @@ namespace rerun {
     ///
     /// Internally, the stream will automatically micro-batch multiple log calls to optimize
     /// transport.
-    /// See [SDK Micro Batching](https://www.rerun.io/docs/logging-and-ingestion/sinks-and-modes/micro-batching) for
+    /// See [SDK Micro Batching](https://www.rerun.io/docs/log/logging-controls#micro-batching) for
     /// more information.
     ///
     /// The data will be timestamped automatically based on the `RecordingStream`'s
@@ -122,6 +122,9 @@ namespace rerun {
         ///
         /// Afterwards, destroying this recording stream will *not* change the global recording
         /// stream, as it increases an internal ref-count.
+        ///
+        /// When the process exits, the global recording streams are flushed and disconnected from
+        /// their sinks. Data logged to them after that, e.g. from static destructors, is not sent.
         void set_global() const;
 
         /// Replaces the currently active recording for this stream's store kind in the thread-local
@@ -177,15 +180,19 @@ namespace rerun {
 
         /// Swaps the underlying sink for a gRPC server sink pre-configured to listen on `rerun+http://{bind_ip}:{port}/proxy`.
         ///
+        /// The default `bind_ip`, `127.0.0.1`, only accepts connections from this machine.
+        /// Use `0.0.0.0` to also accept connections from other machines.
+        ///
         /// The gRPC server will buffer all log data in memory so that late connecting viewers will get all the data.
         /// You can control the amount of data buffered by the gRPC server with the `server_memory_limit` argument.
         /// Once reached, the earliest logged data will be dropped. Static data is never dropped.
         ///
         /// Returns the URI of the gRPC server so you can connect to it from a viewer.
+        /// Returns an error if the port is already in use.
         ///
         /// This function returns immediately.
         Result<std::string> serve_grpc(
-            std::string_view bind_ip = "0.0.0.0", uint16_t port = 9876,
+            std::string_view bind_ip = "127.0.0.1", uint16_t port = 9876,
             std::string_view server_memory_limit = "1GiB",
             PlaybackBehavior playback_behavior = PlaybackBehavior::OldestFirst,
             std::vector<std::string> cors_allow_origins = {}
@@ -308,13 +315,17 @@ namespace rerun {
         /// Used for all subsequent logging performed from this same thread, until the next call
         /// to one of the time setting methods.
         ///
-        /// For example: `rec.set_time_timestamp("capture_time", now())`.
+        /// For example: `rec.set_time_timestamp("capture_time", std::chrono::system_clock::now())`.
+        ///
+        /// Takes only `std::chrono::system_clock` time points, since those count from the Unix epoch.
+        /// Log a `std::chrono::steady_clock` time point with `set_time_duration` instead.
         ///
         /// You can remove a timeline from subsequent log calls again using `rec.disable_timeline`.
         /// @see set_time_sequence, set_time_duration, set_time_duration_secs, set_time_duration_nanos, set_time_timestamp, set_time_timestamp_secs_since_epoch, set_time_timestamp_nanos_since_epoch
-        template <typename TClock>
+        template <typename TDuration>
         void set_time_timestamp(
-            std::string_view timeline_name, std::chrono::time_point<TClock> timestamp
+            std::string_view timeline_name,
+            std::chrono::time_point<std::chrono::system_clock, TDuration> timestamp
         ) const {
             set_time_timestamp_nanos_since_epoch(
                 timeline_name,
@@ -352,76 +363,13 @@ namespace rerun {
         void set_time_timestamp_nanos_since_epoch(std::string_view timeline_name, int64_t nanos)
             const;
 
-        /// Set the current time of the recording, for the current calling thread.
-        ///
-        /// Used for all subsequent logging performed from this same thread, until the next call
-        /// to one of the time setting methods.
-        ///
-        /// For example: `rec.set_time("sim_time", sim_time_secs)`.
-        ///
-        /// You can remove a timeline from subsequent log calls again using `rec.disable_timeline`.
-        /// @see set_time_sequence, set_time_seconds, set_time_nanos, reset_time, disable_timeline
-        template <typename TClock>
-        [[deprecated("Renamed to `set_time_timestamp`")]] void set_time(
-            std::string_view timeline_name, std::chrono::time_point<TClock> time
-        ) const {
-            set_time(timeline_name, time.time_since_epoch());
-        }
-
-        /// Set the current time of the recording, for the current calling thread.
-        ///
-        /// Used for all subsequent logging performed from this same thread, until the next call
-        /// to one of the time setting methods.
-        ///
-        /// For example: `rec.set_time("sim_time", sim_time_secs)`.
-        ///
-        /// You can remove a timeline from subsequent log calls again using `rec.disable_timeline`.
-        /// @see set_time_sequence, set_time_seconds, set_time_nanos, reset_time, disable_timeline
-        template <typename TRep, typename TPeriod>
-        [[deprecated("Renamed `set_time_duration`")]] void set_time(
-            std::string_view timeline_name, std::chrono::duration<TRep, TPeriod> time
-        ) const {
-            set_time_duration(timeline_name, time);
-        }
-
-        /// Set the current time of the recording, for the current calling thread.
-        ///
-        /// Used for all subsequent logging performed from this same thread, until the next call
-        /// to one of the time setting methods.
-        ///
-        /// For example: `rec.set_time_seconds("sim_time", sim_time_secs)`.
-        ///
-        /// You can remove a timeline from subsequent log calls again using `rec.disable_timeline`.
-        /// @see set_time_sequence, set_time_nanos, reset_time, set_time, disable_timeline
-        [[deprecated("Use either `set_time_duration_secs` or `set_time_timestamp_secs_since_epoch`"
-        )]] void
-            set_time_seconds(std::string_view timeline_name, double seconds) const {
-            set_time_duration_secs(timeline_name, seconds);
-        }
-
-        /// Set the current time of the recording, for the current calling thread.
-        ///
-        /// Used for all subsequent logging performed from this same thread, until the next call
-        /// to one of the time setting methods.
-        ///
-        /// For example: `rec.set_time_nanos("sim_time", sim_time_nanos)`.
-        ///
-        /// You can remove a timeline from subsequent log calls again using `rec.disable_timeline`.
-        /// @see set_time_sequence, set_time_seconds, reset_time, set_time, disable_timeline
-        [[deprecated(
-            "Use either `set_time_duration_nanos` or `set_time_timestamp_nanos_since_epoch`"
-        )]] void
-            set_time_nanos(std::string_view timeline_name, int64_t nanos) const {
-            set_time_duration_nanos(timeline_name, nanos);
-        }
-
         /// Stops logging to the specified timeline for subsequent log calls.
         ///
         /// The timeline is still there, but will not be updated with any new data.
         ///
         /// No-op if the timeline doesn't exist.
         ///
-        /// @see set_time_sequence, set_time_seconds, set_time, reset_time
+        /// @see set_time_sequence, set_time_duration, set_time_timestamp, reset_time
         void disable_timeline(std::string_view timeline_name) const;
 
         /// Clears out the current time of the recording, for the current calling thread.
@@ -430,7 +378,7 @@ namespace rerun {
         /// to one of the time setting methods.
         ///
         /// For example: `rec.reset_time()`.
-        /// @see set_time_sequence, set_time_seconds, set_time_nanos, disable_timeline
+        /// @see set_time_sequence, set_time_duration, set_time_timestamp, disable_timeline
         void reset_time() const;
 
         /// Enable or disable automatic injection of the `log_tick` timeline into logged data.
@@ -462,7 +410,7 @@ namespace rerun {
         /// This is the main entry point for logging data to rerun. It can be used to log anything
         /// that implements the `AsComponents<T>` trait.
         ///
-        /// When logging data, you must always provide an [entity_path](https://www.rerun.io/docs/logging-and-ingestion/data-model/entity-path)
+        /// When logging data, you must always provide an [entity_path](https://www.rerun.io/docs/data-model/entities)
         /// for identifying the data. Note that paths prefixed with "__" are considered reserved for use by the Rerun SDK
         /// itself and should not be used for logging user data. This is where Rerun will log additional information
         /// such as properties and warnings.
@@ -684,7 +632,7 @@ namespace rerun {
         /// This method blocks until either at least one `Importer` starts streaming data in
         /// or all of them fail.
         ///
-        /// See <https://www.rerun.io/docs/logging-and-ingestion/import/importers/overview> for more information.
+        /// See <https://www.rerun.io/docs/convert/open-any-file#importers> for more information.
         ///
         /// \param filepath Path to the file to be logged.
         /// \param entity_path_prefix What should the logged entity paths be prefixed with?
@@ -709,7 +657,7 @@ namespace rerun {
         /// This method blocks until either at least one `Importer` starts streaming data in
         /// or all of them fail.
         ///
-        /// See <https://www.rerun.io/docs/logging-and-ingestion/import/importers/overview> for more information.
+        /// See <https://www.rerun.io/docs/convert/open-any-file#importers> for more information.
         ///
         /// \param filepath Path to the file to be logged.
         /// \param entity_path_prefix What should the logged entity paths be prefixed with?
@@ -732,7 +680,7 @@ namespace rerun {
         /// This method blocks until either at least one `Importer` starts streaming data in
         /// or all of them fail.
         ///
-        /// See <https://www.rerun.io/docs/logging-and-ingestion/import/importers/overview> for more information.
+        /// See <https://www.rerun.io/docs/convert/open-any-file#importers> for more information.
         ///
         /// \param filepath Path to the file that the `contents` belong to.
         /// \param contents Contents to be logged.
@@ -766,7 +714,7 @@ namespace rerun {
         /// This method blocks until either at least one `Importer` starts streaming data in
         /// or all of them fail.
         ///
-        /// See <https://www.rerun.io/docs/logging-and-ingestion/import/importers/overview> for more information.
+        /// See <https://www.rerun.io/docs/convert/open-any-file#importers> for more information.
         ///
         /// \param filepath Path to the file that the `contents` belong to.
         /// \param contents Contents to be logged.

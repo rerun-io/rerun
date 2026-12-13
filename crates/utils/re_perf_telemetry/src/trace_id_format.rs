@@ -285,7 +285,7 @@ mod tests {
         );
     }
 
-    /// Verifies the `OTel` mechanism used by the catalog server async tasks to suppress
+    /// Verifies the `OTel` mechanism used by the Rerun DB server async tasks to suppress
     /// span export while keeping `trace_id` in logs: setting an unsampled parent
     /// context on a child span causes the `parentbased_traceidratio` sampler to mark
     /// the child (and its subtree) as not-sampled, so spans are not exported, but the
@@ -394,7 +394,7 @@ mod tests {
 
         let output = writer.output();
         let parsed: serde_json::Value = serde_json::from_str(output.trim())
-            .unwrap_or_else(|e| panic!("output should be valid JSON: {e}\noutput: {output}"));
+            .unwrap_or_else(|err| panic!("output should be valid JSON: {err}\noutput: {output}"));
         assert!(parsed["trace_id"].as_str().is_some());
         assert!(parsed["fields"]["message"].as_str().is_some());
     }

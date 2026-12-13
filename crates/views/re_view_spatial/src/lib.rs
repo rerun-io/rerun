@@ -48,6 +48,18 @@ pub enum SpaceKind {
     ThreeD,
 }
 
+impl SpaceKind {
+    /// The view class that shows this kind of space.
+    pub fn view_class_identifier(self) -> re_sdk_types::ViewClassIdentifier {
+        use re_viewer_context::ViewClass as _;
+
+        match self {
+            Self::TwoD => SpatialView2D::identifier(),
+            Self::ThreeD => SpatialView3D::identifier(),
+        }
+    }
+}
+
 pub fn configure_background(
     ctx: &ViewContext<'_>,
     background: &ViewProperty,

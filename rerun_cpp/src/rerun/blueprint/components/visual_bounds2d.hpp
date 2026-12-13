@@ -11,9 +11,6 @@
 
 namespace rerun::blueprint::components {
     /// **Component**: Visual bounds in 2D space used for `Spatial2DView`.
-    ///
-    /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    ///
     struct VisualBounds2D {
         /// X and y ranges that should be visible.
         rerun::encodings::Range2D range2d;

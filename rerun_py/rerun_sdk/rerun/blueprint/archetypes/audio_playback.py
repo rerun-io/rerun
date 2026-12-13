@@ -24,11 +24,7 @@ __all__ = ["AudioPlayback"]
 
 @define(str=False, repr=False, init=False)
 class AudioPlayback(Archetype):
-    """
-    **Archetype**: Playback settings for an audio view.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Archetype**: Playback settings for an audio view."""
 
     NAME: ClassVar[str] = "rerun.blueprint.archetypes.AudioPlayback"
 

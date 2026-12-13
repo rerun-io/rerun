@@ -1,7 +1,8 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::ops::ControlFlow;
 
 use re_async::AsyncReadAt;
-use re_log_msg::LogMsg;
+use re_log_msg::{LogMsg, StoreInfo};
 use re_log_types::{ApplicationId, StoreId};
 use re_span::Span;
 
@@ -23,7 +24,7 @@ pub async fn read_rrd_footer<R: AsyncReadAt>(reader: &R) -> Result<Option<RrdFoo
         return Ok(None);
     };
 
-    let transport_footer = re_protos::log_msg::v1alpha1::RrdFooter::from_rrd_bytes(&payload)?;
+    let transport_footer = re_protos::log_msg::v1alpha1::RrdFooter::from_rrd_bytes(payload)?;
     Ok(Some(transport_footer.to_application(())?))
 }
 
@@ -44,21 +45,22 @@ pub(super) async fn read_rrd_footer_payload<R: AsyncReadAt>(
             StreamHeader::ENCODED_SIZE_BYTES as u64,
         ))
         .await?;
-    StreamHeader::from_rrd_bytes(&header_buf)?; // validates FourCC + version
+    StreamHeader::from_rrd_bytes(&header_buf[..])?; // validates FourCC + version
 
     // 2. Read the StreamFooter from the end of the file.
     if file_len < StreamFooter::ENCODED_SIZE_BYTES as u64 {
         return Ok(None); // File too small to have a footer.
     }
     // SAFETY: The preceding size check prevents the subtraction from underflowing.
+    let trailer_start = file_len - StreamFooter::ENCODED_SIZE_BYTES as u64;
     let footer_buf = reader
         .read_exact_at(Span::from_start_len(
-            file_len - StreamFooter::ENCODED_SIZE_BYTES as u64,
+            trailer_start,
             StreamFooter::ENCODED_SIZE_BYTES as u64,
         ))
         .await?;
 
-    let Ok(stream_footer) = StreamFooter::from_rrd_bytes(&footer_buf) else {
+    let Ok(stream_footer) = StreamFooter::from_rrd_bytes(&footer_buf[..]) else {
         return Ok(None); // Valid RRD, but no footer (legacy).
     };
 
@@ -75,15 +77,20 @@ pub(super) async fn read_rrd_footer_payload<R: AsyncReadAt>(
     }
 
     // Sanity check: payload must fit within the file without overflowing its end offset.
-    if span
+    let Some(payload_end) = span
         .start
         .checked_add(span.len)
-        .is_none_or(|end| end > file_len)
-    {
+        .filter(|&end| end <= file_len)
+    else {
         return Err(CodecError::FrameDecoding(format!(
             "RrdFooter payload span (start {start}, length {len}) exceeds file size ({file_len})",
             start = span.start,
             len = span.len,
+        )));
+    };
+    if payload_end != trailer_start {
+        return Err(CodecError::FrameDecoding(format!(
+            "RrdFooter payload ends at {payload_end}, but the trailer starts at {trailer_start}"
         )));
     }
 
@@ -106,9 +113,11 @@ pub(super) async fn read_rrd_footer_payload<R: AsyncReadAt>(
 ///
 /// - **With footer** (modern RRDs): reads the footer and returns the keys of its manifests map.
 ///   Cheap: a few small reads, no chunk data read. All stores are visible regardless of message ordering.
-/// - **Without footer** (legacy RRDs): walks message frames, decoding only `SetStoreInfo`
-///   payloads and skipping past everything else. All `SetStoreInfo`s are discovered regardless
-///   of how they interleave with `ArrowMsg`s.
+/// - **Without footer** (legacy or truncated RRDs): walks message frames, decoding only
+///   `SetStoreInfo` payloads and skipping past everything else. All `SetStoreInfo`s are
+///   discovered regardless of how they interleave with `ArrowMsg`s.
+///   A file that ends in the middle of a message is read up to its last complete message, with
+///   a warning.
 ///
 /// The returned list is sorted by [`StoreId`]'s natural order for determinism.
 pub async fn enumerate_rrd_stores<R: AsyncReadAt>(reader: &R) -> Result<Vec<StoreId>, CodecError> {
@@ -121,13 +130,13 @@ pub async fn enumerate_rrd_stores<R: AsyncReadAt>(reader: &R) -> Result<Vec<Stor
 
     enumerate_legacy_metadata(reader)
         .await
-        .map(|metadata| metadata.store_ids)
+        .map(|metadata| metadata.store_ids.into_iter().collect())
 }
 
 /// Metadata collected from RRD message frames without decoding chunk data.
 pub struct RrdMetadata {
-    /// All store ids announced by `SetStoreInfo` messages, sorted and deduplicated.
-    pub store_ids: Vec<StoreId>,
+    /// All store ids announced by `SetStoreInfo` messages.
+    pub store_ids: BTreeSet<StoreId>,
 
     /// The last default-blueprint activation for each application id.
     pub default_blueprint_by_app_id: BTreeMap<ApplicationId, StoreId>,
@@ -140,92 +149,32 @@ pub struct RrdMetadata {
 /// happens.
 ///
 /// This does not inspect the footer. Store ids therefore come only from `SetStoreInfo` messages and
-/// may be incomplete for footer-backed RRDs. The same `StoreId` can appear in multiple
-/// `SetStoreInfo` messages, so the returned list is sorted and deduplicated.
+/// may be incomplete for footer-backed RRDs.
+///
+/// A file without a footer that ends in the middle of a message is read up to its last complete
+/// message, with a warning.
 pub async fn enumerate_legacy_metadata<R: AsyncReadAt>(
     reader: &R,
 ) -> Result<RrdMetadata, CodecError> {
-    // TODO(grtlr): Profile this scan without holding a Puffin scope across `.await` points.
-    // `ProfilerScope` must end on its starting thread and therefore makes the future non-`Send`.
-
-    // Read and validate the StreamHeader; it also carries the crate version we need when
-    // decoding individual message payloads (for version-dependent migrations).
-    let stream_header_buf = reader
-        .read_exact_at(Span::from_start_len(
-            0,
-            StreamHeader::ENCODED_SIZE_BYTES as u64,
-        ))
-        .await?;
-    let stream_header = StreamHeader::from_rrd_bytes(&stream_header_buf)?;
-    let (version, _options) = stream_header.to_version_and_options()?;
-
-    let file_len = reader.size().await?;
-    let mut store_ids = Vec::new();
+    let mut store_ids = BTreeSet::new();
     let mut default_blueprint_by_app_id = BTreeMap::new();
-    let mut app_id_cache = CachingApplicationIdInjector::default();
 
-    let mut offset = StreamHeader::ENCODED_SIZE_BYTES as u64;
-    loop {
-        let msg_header_buf = match reader
-            .read_exact_at(Span::from_start_len(
-                offset,
-                MessageHeader::ENCODED_SIZE_BYTES as u64,
-            ))
-            .await
-        {
-            Ok(buf) => buf,
-            Err(err) if err.kind() == std::io::ErrorKind::UnexpectedEof => break,
-            Err(err) => return Err(CodecError::Io(err)),
-        };
-        offset += MessageHeader::ENCODED_SIZE_BYTES as u64;
-        let header = MessageHeader::from_rrd_bytes(&msg_header_buf)?;
-        if offset
-            .checked_add(header.len)
-            .is_none_or(|end| end > file_len)
-        {
-            return Err(CodecError::FrameDecoding(format!(
-                "Message payload (start {offset}, length {}) exceeds file size ({file_len})",
-                header.len,
-            )));
-        }
-
-        match header.kind {
-            MessageKind::End => break,
-
-            MessageKind::SetStoreInfo | MessageKind::BlueprintActivationCommand => {
-                let payload = reader
-                    .read_exact_at(Span::from_start_len(offset, header.len))
-                    .await?;
-                offset += header.len;
-                let byte_span = re_chunk::Span::from_start_len(0, header.len);
-                match LogMsg::decode(
-                    payload,
-                    byte_span,
-                    header.kind,
-                    &mut app_id_cache,
-                    Some(version),
-                )? {
-                    Some(LogMsg::SetStoreInfo(set_store_info)) => {
-                        store_ids.push(set_store_info.info.store_id);
-                    }
-                    Some(LogMsg::BlueprintActivationCommand(command)) if command.make_default => {
-                        default_blueprint_by_app_id.insert(
-                            command.blueprint_id.application_id().clone(),
-                            command.blueprint_id,
-                        );
-                    }
-                    _ => {}
-                }
+    visit_control_messages(reader, |msg| {
+        match msg {
+            LogMsg::SetStoreInfo(set_store_info) => {
+                store_ids.insert(set_store_info.info.store_id);
             }
-
-            MessageKind::ArrowMsg => {
-                offset += header.len;
+            LogMsg::BlueprintActivationCommand(command) if command.make_default => {
+                default_blueprint_by_app_id.insert(
+                    command.blueprint_id.application_id().clone(),
+                    command.blueprint_id,
+                );
             }
+            LogMsg::BlueprintActivationCommand(_) | LogMsg::ArrowMsg(..) => {}
         }
-    }
-
-    store_ids.sort();
-    store_ids.dedup();
+        ControlFlow::Continue(())
+    })
+    .await?;
 
     // From a server-perspective, it does not make sense to keep
     // former blueprint activation commands, if they are not part
@@ -238,6 +187,138 @@ pub async fn enumerate_legacy_metadata<R: AsyncReadAt>(
     })
 }
 
+/// The info of the first store that a `SetStoreInfo` message announces and that `is_match`
+/// accepts, in stream order.
+///
+/// Walks the message frames from the start and stops at the first match, without decoding chunk
+/// data. An RRD usually announces a store before its data, so a match costs a few small reads.
+/// Without a match, every message header of the file is read.
+///
+/// A file without a footer that ends in the middle of a message is read up to its last complete
+/// message, with a warning.
+pub async fn find_first_rrd_store<R: AsyncReadAt>(
+    reader: &R,
+    mut is_match: impl FnMut(&StoreId) -> bool,
+) -> Result<Option<StoreInfo>, CodecError> {
+    let mut first = None;
+
+    visit_control_messages(reader, |msg| {
+        if let LogMsg::SetStoreInfo(set_store_info) = msg
+            && is_match(&set_store_info.info.store_id)
+        {
+            first = Some(set_store_info.info);
+            ControlFlow::Break(())
+        } else {
+            ControlFlow::Continue(())
+        }
+    })
+    .await?;
+
+    Ok(first)
+}
+
+/// Calls `visit` with each `SetStoreInfo` and `BlueprintActivationCommand` message of an RRD, in
+/// stream order, until it breaks or the stream ends.
+///
+/// A stream that ends in the middle of a message, e.g. because its writer crashed, ends at its last
+/// complete message, with a warning.
+/// In a file with a [`StreamFooter`], which was completely written, that is an error instead.
+async fn visit_control_messages<R: AsyncReadAt>(
+    reader: &R,
+    mut visit: impl FnMut(LogMsg) -> ControlFlow<()>,
+) -> Result<(), CodecError> {
+    // TODO(grtlr): Profile this scan without holding a Puffin scope across `.await` points.
+    // `ProfilerScope` must end on its starting thread and therefore makes the future non-`Send`.
+
+    // Read and validate the StreamHeader; it also carries the crate version we need when
+    // decoding individual message payloads (for version-dependent migrations).
+    let stream_header_buf = reader
+        .read_exact_at(Span::from_start_len(
+            0,
+            StreamHeader::ENCODED_SIZE_BYTES as u64,
+        ))
+        .await?;
+    let stream_header = StreamHeader::from_rrd_bytes(&stream_header_buf[..])?;
+    let (version, _options) = stream_header.to_version_and_options()?;
+
+    let file_len = reader.size().await?;
+    let mut app_id_cache = CachingApplicationIdInjector::default();
+
+    let msg_header_size = MessageHeader::ENCODED_SIZE_BYTES as u64;
+    let mut offset = StreamHeader::ENCODED_SIZE_BYTES as u64;
+    loop {
+        let remaining = file_len.saturating_sub(offset);
+        if remaining == 0 {
+            break; // The stream ends without an `End` message.
+        }
+        if remaining < msg_header_size {
+            return end_at_incomplete_message(reader, offset, file_len).await;
+        }
+
+        let msg_header_buf = reader
+            .read_exact_at(Span::from_start_len(offset, msg_header_size))
+            .await?;
+        let header = MessageHeader::from_rrd_bytes(&msg_header_buf[..])?;
+        let msg_offset = offset;
+        offset += msg_header_size;
+        let payload_fits = header.len <= remaining - msg_header_size;
+
+        match header.kind {
+            // The scan never reads the `End` payload, which holds the footer.
+            MessageKind::End => break,
+
+            MessageKind::SetStoreInfo | MessageKind::BlueprintActivationCommand if payload_fits => {
+                let payload = reader
+                    .read_exact_at(Span::from_start_len(offset, header.len))
+                    .await?;
+                offset += header.len;
+                let byte_span = re_chunk::Span::from_start_len(0, header.len);
+                if let Some(msg) = LogMsg::decode(
+                    payload,
+                    byte_span,
+                    header.kind,
+                    &mut app_id_cache,
+                    Some(version),
+                )? && visit(msg).is_break()
+                {
+                    break;
+                }
+            }
+
+            MessageKind::ArrowMsg if payload_fits => {
+                offset += header.len;
+            }
+
+            MessageKind::SetStoreInfo
+            | MessageKind::BlueprintActivationCommand
+            | MessageKind::ArrowMsg => {
+                return end_at_incomplete_message(reader, msg_offset, file_len).await;
+            }
+        }
+    }
+
+    Ok(())
+}
+
+/// Ends a scan at the message at `msg_offset`, which runs past the end of the stream, following the
+/// rules of [`visit_control_messages`].
+async fn end_at_incomplete_message<R: AsyncReadAt>(
+    reader: &R,
+    msg_offset: u64,
+    file_len: u64,
+) -> Result<(), CodecError> {
+    if read_rrd_footer_payload(reader).await?.is_some() {
+        return Err(CodecError::FrameDecoding(format!(
+            "Message at byte offset {msg_offset} runs past the end of the file ({file_len} bytes)"
+        )));
+    }
+    let num_ignored_bytes = file_len.saturating_sub(msg_offset);
+    re_log::warn_once!(
+        "Ignoring the incomplete last message of a truncated RRD: {num_ignored_bytes} bytes at byte offset {msg_offset}"
+    );
+    Ok(())
+}
+
 #[cfg(test)]
 #[cfg(not(target_arch = "wasm32"))]
 mod tests {
@@ -248,29 +329,52 @@ mod tests {
     use super::*;
     use crate::rrd::test_util::{encode_test_rrd, encode_test_rrd_to_file, make_test_chunks};
 
+    /// An RRD cut short at any offset lists the stores announced before the cut.
     #[test]
-    fn legacy_metadata_rejects_payload_past_eof_before_reading() {
-        use std::io::{Seek as _, SeekFrom, Write as _};
+    fn truncated_rrd_lists_the_stores_announced_before_the_cut() {
+        let (file, store_id) = encode_test_rrd(&make_test_chunks(2));
+        let rrd = bytes::Bytes::from(std::fs::read(file.path()).unwrap());
 
-        let file = tempfile::NamedTempFile::new().unwrap();
-        encode_test_rrd_to_file(file.path(), &make_test_chunks(1), false);
-        let mut file = File::options()
-            .read(true)
-            .write(true)
-            .open(file.path())
-            .unwrap();
-        file.set_len((StreamHeader::ENCODED_SIZE_BYTES + MessageHeader::ENCODED_SIZE_BYTES) as u64)
-            .unwrap();
-        file.seek(SeekFrom::Start(
-            (StreamHeader::ENCODED_SIZE_BYTES + size_of::<u64>()) as u64,
-        ))
-        .unwrap();
-        file.write_all(&(1024_u64 * 1024).to_le_bytes()).unwrap();
+        let first_msg_offset = StreamHeader::ENCODED_SIZE_BYTES;
+        let payload_offset = first_msg_offset + MessageHeader::ENCODED_SIZE_BYTES;
+        let first_msg_header =
+            MessageHeader::from_rrd_bytes(&rrd[first_msg_offset..payload_offset]).unwrap();
+        assert_eq!(first_msg_header.kind, MessageKind::SetStoreInfo);
+        let set_store_info_end = payload_offset + usize::try_from(first_msg_header.len).unwrap();
 
-        assert!(matches!(
-            futures::executor::block_on(enumerate_legacy_metadata(&file)),
+        for cut in first_msg_offset..rrd.len() {
+            let store_ids = futures::executor::block_on(enumerate_rrd_stores(&rrd.slice(..cut)))
+                .unwrap_or_else(|err| panic!("cut at byte {cut} of {}: {err}", rrd.len()));
+            let expected = if cut < set_store_info_end {
+                vec![]
+            } else {
+                vec![store_id.clone()]
+            };
+            assert_eq!(store_ids, expected, "cut at byte {cut} of {}", rrd.len());
+        }
+    }
+
+    /// In a completely written RRD, a message that runs past the end is corruption.
+    #[test]
+    fn message_past_the_end_of_an_rrd_with_footer_is_an_error() {
+        let (file, _store_id) = encode_test_rrd(&make_test_chunks(1));
+        let mut rrd = std::fs::read(file.path()).unwrap();
+        let first_msg_len_offset = StreamHeader::ENCODED_SIZE_BYTES + size_of::<u64>();
+        let past_the_end = (rrd.len() as u64).to_le_bytes();
+        rrd[first_msg_len_offset..first_msg_len_offset + past_the_end.len()]
+            .copy_from_slice(&past_the_end);
+        let rrd = bytes::Bytes::from(rrd);
+        assert!(
+            futures::executor::block_on(read_rrd_footer(&rrd))
+                .unwrap()
+                .is_some(),
+            "the footer should be intact"
+        );
+
+        assert_matches!(
+            futures::executor::block_on(find_first_rrd_store(&rrd, |_| true)),
             Err(CodecError::FrameDecoding(_))
-        ));
+        );
     }
 
     fn set_store_info(store_id: StoreId) -> LogMsg {
@@ -293,6 +397,17 @@ mod tests {
             !footer.manifests.is_empty(),
             "Should have at least one manifest"
         );
+    }
+
+    #[test]
+    fn test_read_footer_rejects_identical_concatenated_rrds() {
+        let (file, _store_id) = encode_test_rrd(&make_test_chunks(1));
+        let read_footer = || futures::executor::block_on(read_rrd_footer(file.as_file()));
+        assert!(read_footer().unwrap().is_some());
+
+        let bytes = std::fs::read(file.path()).unwrap();
+        std::fs::write(file.path(), bytes.repeat(2)).unwrap();
+        assert_matches!(read_footer(), Err(CodecError::FrameDecoding(_)));
     }
 
     #[test]
@@ -679,5 +794,46 @@ mod tests {
             Err(CodecError::CrcMismatch { .. }),
             "Expected CRC mismatch, got: {result:?}"
         );
+    }
+
+    /// The first store is the first one announced in the stream, not the first in store id
+    /// order, and stores that the predicate refuses are passed over.
+    #[test]
+    fn test_find_first_rrd_store_follows_stream_order() {
+        use re_log_types::{StoreId, StoreKind};
+
+        let blueprint = StoreId::new(StoreKind::Blueprint, "app", "blueprint");
+        let recording_z = StoreId::recording("app", "z");
+        let recording_a = StoreId::recording("app", "a");
+        assert!(recording_a < recording_z);
+
+        let file = tempfile::NamedTempFile::new().unwrap();
+        {
+            let mut out = std::fs::File::create(file.path()).unwrap();
+            let mut encoder = crate::Encoder::new_eager(
+                re_build_info::CrateVersion::LOCAL,
+                crate::EncodingOptions::PROTOBUF_COMPRESSED,
+                &mut out,
+            )
+            .unwrap();
+            for store_id in [&blueprint, &recording_z, &recording_a] {
+                encoder.append(&set_store_info(store_id.clone())).unwrap();
+            }
+            encoder.finish().unwrap();
+        }
+        let file = File::open(file.path()).unwrap();
+
+        let first = |kind| {
+            futures::executor::block_on(find_first_rrd_store(&file, |store_id| {
+                store_id.kind() == kind
+            }))
+            .unwrap()
+            .map(|info| info.store_id)
+        };
+        assert_eq!(first(StoreKind::Recording), Some(recording_z));
+        assert_eq!(first(StoreKind::Blueprint), Some(blueprint));
+
+        let none = futures::executor::block_on(find_first_rrd_store(&file, |_| false)).unwrap();
+        assert_eq!(none, None);
     }
 }

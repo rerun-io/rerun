@@ -4,7 +4,6 @@
 /// Configuration of the text log rows.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct TextLogRows {
     /// Log levels to display.
     ///

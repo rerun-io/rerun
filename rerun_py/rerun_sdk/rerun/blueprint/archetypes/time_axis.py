@@ -24,11 +24,7 @@ __all__ = ["TimeAxis"]
 
 @define(str=False, repr=False, init=False)
 class TimeAxis(Archetype):
-    """
-    **Archetype**: Configuration for the horizontal time axis of time series and state timeline views.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Archetype**: Configuration for the horizontal time axis of time series and state timeline views."""
 
     NAME: ClassVar[str] = "rerun.blueprint.archetypes.TimeAxis"
 

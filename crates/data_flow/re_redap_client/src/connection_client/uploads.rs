@@ -22,31 +22,13 @@ where
                 .await
                 .map_err(|err| ApiError::tonic(&self.origin, err, "/GetStorageLocations failed"))?,
         );
-        let locations = inner
-            .storage_locations
-            .into_iter()
-            .map(TryInto::try_into)
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|err| {
-                ApiError::deserialization_with_source(
-                    &self.origin,
-                    trace_id,
-                    err,
-                    "failed parsing /GetStorageLocations response",
-                )
-            })?;
-        let default_alias =
-            cloud_ext::StorageLocationAlias::try_new(inner.default_alias).map_err(|err| {
-                ApiError::deserialization_with_source(
-                    &self.origin,
-                    trace_id,
-                    err,
-                    "failed parsing /GetStorageLocations default alias",
-                )
-            })?;
-        Ok(cloud_ext::StorageLocations {
-            locations,
-            default_alias,
+        inner.try_into().map_err(|err| {
+            ApiError::deserialization_with_source(
+                &self.origin,
+                trace_id,
+                err,
+                "failed parsing /GetStorageLocations response",
+            )
         })
     }
 
@@ -60,13 +42,7 @@ where
         &mut self,
         request: cloud_ext::GetWriteAccessGrantRequest,
     ) -> ApiResult<GetWriteAccessGrantResponse> {
-        // TODO(RR-6055): Negotiate explicit-location support; older servers ignore the selector.
-        if request.storage_location.is_some() {
-            return Err(ApiError::unimplemented(
-                &self.origin,
-                "explicit storage locations are not supported for uploads",
-            ));
-        }
+        let requested_location = request.storage_location.clone();
 
         let supported_upload_methods = request.supported_upload_methods.clone();
         let signing = request.signing;
@@ -94,7 +70,17 @@ where
                 re_protos::cloud::v1alpha1::UploadMethod::Multipart
             }
         };
-        let err = if !supported_upload_methods.contains(&method) {
+        let err = if let Some(requested) = requested_location
+            && response.storage_location.as_ref() != Some(&requested)
+        {
+            // Older servers may ignore the requested location.
+            ApiError::failed_precondition(
+                &self.origin,
+                format!(
+                    "/GetWriteAccessGrant did not confirm requested storage location '{requested}'"
+                ),
+            )
+        } else if !supported_upload_methods.contains(&method) {
             ApiError::failed_precondition(
                 &self.origin,
                 format!(

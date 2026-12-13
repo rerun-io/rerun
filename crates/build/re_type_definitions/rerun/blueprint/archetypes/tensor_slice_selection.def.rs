@@ -4,7 +4,6 @@
 /// Specifies a 2D slice of a tensor.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct TensorSliceSelection {
     /// Which dimension to map to width.
     ///

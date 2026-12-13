@@ -28,7 +28,7 @@ class ComponentColumnSelectorExt:
         Parameters
         ----------
         spec:
-            A string in the format "/entity/path:Component". If used, `entity_path` and `component` must be `None`.
+            A string in the format "/entity/path:Archetype:component". If used, `entity_path` and `component` must be `None`.
 
         entity_path:
             The column's entity path. If used, `spec` must be `None` and `component` must be provided.
@@ -81,7 +81,7 @@ def _parse_spec(spec: str) -> tuple[encodings.EntityPath, encodings.Utf8]:
     """
 
     try:
-        entity_path, component = spec.split(":")
+        entity_path, component = spec.split(":", 1)
     except ValueError as e:
         raise ValueError(f"Invalid component column specifier: {spec}") from e
 

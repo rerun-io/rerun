@@ -9,6 +9,17 @@ use crate::{Claims, Error, Jwt, Permission, RedapClaims};
 /// Identifies who should be the consumer of a token. In our case, this is the Rerun storage node.
 const AUDIENCE: &str = "redap";
 
+pub struct VerifiedClaims(Claims);
+
+impl std::ops::Deref for VerifiedClaims {
+    type Target = Claims;
+
+    #[inline]
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
 /// A secret key that is used to generate and verify tokens.
 ///
 /// This represents a symmetric authentication scheme, which means that the
@@ -164,7 +175,7 @@ impl RedapProvider {
     }
 
     /// Allow users from the given organization to authenticate via
-    /// their Rerun Hub credentials.
+    /// their Rerun DB credentials.
     #[cfg(feature = "oauth")]
     pub async fn with_rerun_cloud_provider(self, org_id: impl Into<String>) -> Result<Self, Error> {
         use crate::oauth::api;
@@ -226,8 +237,12 @@ impl RedapProvider {
         Ok(Jwt(token))
     }
 
-    /// Checks if a provided `token` is valid for a given `scope`.
-    pub fn verify(&self, token: &Jwt, options: VerificationOptions) -> Result<Claims, Error> {
+    /// Verifies the token and returns its authenticated claims.
+    pub fn verify(
+        &self,
+        token: &Jwt,
+        options: VerificationOptions,
+    ) -> Result<VerifiedClaims, Error> {
         #[cfg(feature = "oauth")]
         let (key, validation) = if let Some(kid) = jsonwebtoken::decode_header(token.as_str())?.kid
         {
@@ -249,6 +264,7 @@ impl RedapProvider {
             (key, validation)
         };
 
+        // relint: allow(non_additive_feature): secret-key fallback when oauth is disabled
         #[cfg(not(feature = "oauth"))]
         let (key, validation) = {
             let key = DecodingKey::from_secret(self.secret_key.reveal());
@@ -278,6 +294,6 @@ impl RedapProvider {
             }
         }
 
-        Ok(token_data.claims)
+        Ok(VerifiedClaims(token_data.claims))
     }
 }

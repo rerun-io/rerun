@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="720" height="480" viewBox="0 0 720 480" role="img" aria-labelledby="title description">
+<title id="title">One training sample at frame 27</title>
+<desc id="description">Video decoding starts at keyframe 20. The camera images and state at frame 27 are paired with the 30 actions from frames 27 through 56.</desc>
+<style>text{font-family:Arial,Helvetica,sans-serif}.wide{display:inline}.compact{display:none}@media(max-width:540px){.wide{display:none}.compact{display:inline}}</style>
+<defs>
+</defs>
+<rect width="720" height="480" fill="white"/>
+<svg class="wide" width="100%" height="100%" viewBox="0 0 630 420">
+<text x="14.00" y="31.00" text-anchor="start" font-size="24" font-weight="600" fill="#202a24">One training sample at frame 27</text>
+<rect x="14.000" y="58.000" width="12.000" height="10.000" fill="#858f89"/>
+<text x="32.00" y="68.00" text-anchor="start" font-size="16" font-weight="400" fill="#334139">Decode history</text>
+<rect x="242.000" y="58.000" width="12.000" height="10.000" fill="#bd4927"/>
+<text x="260.00" y="68.00" text-anchor="start" font-size="16" font-weight="400" fill="#334139">Returned sample</text>
+<text x="14.00" y="126.50" text-anchor="start" font-size="17" font-weight="400" fill="#334139">Video decode</text>
+<rect x="148.736" y="115.500" width="463.528" height="13.000" fill="#eef1ee"/>
+<text x="14.00" y="187.50" text-anchor="start" font-size="17" font-weight="400" fill="#334139">Camera frames</text>
+<rect x="148.736" y="176.500" width="463.528" height="13.000" fill="#eef1ee"/>
+<text x="14.00" y="248.50" text-anchor="start" font-size="17" font-weight="400" fill="#334139">Robot state</text>
+<rect x="148.736" y="237.500" width="463.528" height="13.000" fill="#eef1ee"/>
+<text x="14.00" y="309.50" text-anchor="start" font-size="17" font-weight="400" fill="#334139">Action targets</text>
+<rect x="148.736" y="298.500" width="463.528" height="13.000" fill="#eef1ee"/>
+<line x1="242.694" y1="105.000" x2="242.694" y2="323.000" stroke="#b45e43" stroke-width="1" stroke-dasharray="2 3"/>
+<rect x="149.363" y="115.500" width="87.694" height="13.000" fill="#858f89"/>
+<rect x="237.057" y="115.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="237.057" y="176.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="237.057" y="237.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="237.057" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="249.585" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="262.113" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="274.640" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="287.168" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="299.696" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="312.224" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="324.751" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="337.279" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="349.807" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="362.335" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="374.863" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="387.390" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="399.918" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="412.446" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="424.974" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="437.501" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="450.029" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="462.557" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="475.085" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="487.613" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="500.140" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="512.668" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="525.196" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="537.724" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="550.251" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="562.779" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="575.307" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="587.835" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<rect x="600.362" y="298.500" width="11.275" height="13.000" fill="#bd4927"/>
+<text x="155.00" y="373.00" text-anchor="middle" font-size="16" font-weight="400" fill="#334139">20</text>
+<text x="242.69" y="373.00" text-anchor="middle" font-size="16" font-weight="600" fill="#334139">27</text>
+<text x="405.56" y="373.00" text-anchor="middle" font-size="16" font-weight="400" fill="#334139">40</text>
+<text x="606.00" y="373.00" text-anchor="middle" font-size="16" font-weight="400" fill="#334139">56</text>
+<text x="380.50" y="408.00" text-anchor="middle" font-size="17" font-weight="400" fill="#334139">Frame index</text>
+</svg>
+<svg class="compact" width="100%" height="100%" viewBox="0 0 360 240">
+<text x="6.00" y="21.00" text-anchor="start" font-size="18" font-weight="600" fill="#202a24">One training sample at frame 27</text>
+<rect x="6.000" y="35.000" width="12.000" height="10.000" fill="#858f89"/>
+<text x="24.00" y="45.00" text-anchor="start" font-size="13.5" font-weight="400" fill="#334139">Decode history</text>
+<rect x="163.000" y="35.000" width="12.000" height="10.000" fill="#bd4927"/>
+<text x="181.00" y="45.00" text-anchor="start" font-size="13.5" font-weight="400" fill="#334139">Returned sample</text>
+<text x="6.00" y="80.50" text-anchor="start" font-size="13.5" font-weight="400" fill="#334139">Video decode</text>
+<rect x="106.764" y="72.000" width="239.472" height="8.000" fill="#eef1ee"/>
+<text x="6.00" y="116.50" text-anchor="start" font-size="13.5" font-weight="400" fill="#334139">Camera frames</text>
+<rect x="106.764" y="108.000" width="239.472" height="8.000" fill="#eef1ee"/>
+<text x="6.00" y="152.50" text-anchor="start" font-size="13.5" font-weight="400" fill="#334139">Robot state</text>
+<rect x="106.764" y="144.000" width="239.472" height="8.000" fill="#eef1ee"/>
+<text x="6.00" y="188.50" text-anchor="start" font-size="13.5" font-weight="400" fill="#334139">Action targets</text>
+<rect x="106.764" y="180.000" width="239.472" height="8.000" fill="#eef1ee"/>
+<line x1="155.306" y1="64.000" x2="155.306" y2="197.000" stroke="#b45e43" stroke-width="1" stroke-dasharray="2 3"/>
+<rect x="107.088" y="72.000" width="45.306" height="8.000" fill="#858f89"/>
+<rect x="152.393" y="72.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="152.393" y="108.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="152.393" y="144.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="152.393" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="158.865" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="165.338" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="171.810" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="178.282" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="184.754" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="191.226" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="197.699" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="204.171" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="210.643" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="217.115" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="223.588" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="230.060" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="236.532" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="243.004" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="249.476" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="255.949" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="262.421" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="268.893" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="275.365" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="281.837" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="288.310" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="294.782" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="301.254" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="307.726" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="314.199" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="320.671" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="327.143" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="333.615" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<rect x="340.087" y="180.000" width="5.825" height="8.000" fill="#bd4927"/>
+<text x="110.00" y="214.00" text-anchor="middle" font-size="13" font-weight="400" fill="#334139">20</text>
+<text x="155.31" y="214.00" text-anchor="middle" font-size="13" font-weight="600" fill="#334139">27</text>
+<text x="239.44" y="214.00" text-anchor="middle" font-size="13" font-weight="400" fill="#334139">40</text>
+<text x="343.00" y="214.00" text-anchor="middle" font-size="13" font-weight="400" fill="#334139">56</text>
+<text x="226.50" y="234.00" text-anchor="middle" font-size="14" font-weight="400" fill="#334139">Frame index</text>
+</svg>
+</svg>

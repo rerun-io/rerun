@@ -10,8 +10,7 @@ fn should_run() -> bool {
         // The code (which is committed) should hopefully already be up-to-date.
         Environment::PublishingCrates => false,
 
-        // No need to run this on CI (which means setting up `protoc` etc)
-        // since the code is committed anyway.
+        // No need to run this on CI, since the code is committed anyway.
         Environment::RerunCI | Environment::CondaBuild => false,
 
         // Sure - let's keep it up-to-date.
@@ -22,28 +21,20 @@ fn should_run() -> bool {
     }
 }
 
-fn main() -> Result<(), std::io::Error> {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     if !should_run() {
         return Ok(());
     }
 
-    match protoc_bin_vendored::protoc_bin_path() {
-        Ok(protoc_bin) => {
-            unsafe { std::env::set_var("PROTOC", protoc_bin) };
-        }
-        Err(err) => {
-            eprintln!("Failed to locate vendored protoc: {err} - falling back to system 'protoc'");
-        }
-    }
-
-    prost_build::compile_protos(
-        &[
+    let file_descriptors = protox::compile(
+        [
             "proto/a_r_capture_metadata.proto",
             "proto/annotation_data.proto",
             "proto/object.proto",
         ],
-        &["proto"],
+        ["proto"],
     )?;
+    prost_build::Config::new().compile_fds(file_descriptors)?;
 
     let out_dir = re_build_tools::get_and_track_env_var("OUT_DIR").unwrap();
     let src_path = PathBuf::from(out_dir).join("objectron.proto.rs");
@@ -67,5 +58,6 @@ fn main() -> Result<(), std::io::Error> {
     // Make sure to _not_ rewrite identical data, so as to avoid being stuck in an infinite build
     // loop when using tools like e.g. `bacon` that watch the filesystem for any changes to the
     // project's files.
-    write_file_if_necessary(dst_path, &bytes)
+    write_file_if_necessary(dst_path, &bytes)?;
+    Ok(())
 }

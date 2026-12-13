@@ -67,7 +67,6 @@ pub struct ListItem {
     render_offscreen: bool,
     corner_radius: Option<egui::CornerRadius>,
     collapse_button_placement: Option<CollapseButtonPlacement>,
-    content_top_padding: f32,
     collapse_temporary: bool,
 }
 
@@ -88,7 +87,6 @@ impl Default for ListItem {
             render_offscreen: true,
             corner_radius: None,
             collapse_button_placement: None,
-            content_top_padding: 0.0,
             collapse_temporary: false,
         }
     }
@@ -295,14 +293,6 @@ impl ListItem {
         collapse_button_placement: CollapseButtonPlacement,
     ) -> Self {
         self.collapse_button_placement = Some(collapse_button_placement);
-        self
-    }
-
-    /// Add padding above the item's content, increasing its total height beyond the density's row height.
-    /// The background and interaction area include this padding.
-    #[inline]
-    pub fn with_top_padding(mut self, top_padding: f32) -> Self {
-        self.content_top_padding = top_padding;
         self
     }
 
@@ -556,7 +546,6 @@ impl ListItem {
             render_offscreen,
             corner_radius,
             collapse_button_placement,
-            content_top_padding,
             collapse_temporary: _,
         } = self;
 
@@ -564,8 +553,7 @@ impl ListItem {
         let is_first_item = LayoutInfoStack::take_is_first_item(ui.ctx());
         let layout_info = LayoutInfoStack::top(ui.ctx());
         let mut height =
-            DesignTokens::list_item_height(density.unwrap_or(layout_info.style.density))
-                + content_top_padding;
+            DesignTokens::list_item_height(density.unwrap_or(layout_info.style.density));
 
         if y_offset != 0.0 && !is_first_item {
             ui.add_space(y_offset);
@@ -738,7 +726,6 @@ impl ListItem {
         {
             content_rect.min.x += extra_indent + collapse_extra;
         }
-        content_rect.min.y = (content_rect.min.y + content_top_padding).at_most(content_rect.max.y);
 
         let content_ctx = ContentContext {
             rect: content_rect,

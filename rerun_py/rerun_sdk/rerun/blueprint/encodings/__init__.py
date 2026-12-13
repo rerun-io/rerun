@@ -9,6 +9,12 @@ from .component_column_selector import (
     ComponentColumnSelectorBatch,
     ComponentColumnSelectorLike,
 )
+from .component_mapping_source import (
+    ComponentMappingSource,
+    ComponentMappingSourceArrayLike,
+    ComponentMappingSourceBatch,
+    ComponentMappingSourceLike,
+)
 from .component_source_kind import (
     ComponentSourceKind,
     ComponentSourceKindArrayLike,
@@ -50,6 +56,10 @@ __all__ = [
     "ComponentColumnSelectorArrayLike",
     "ComponentColumnSelectorBatch",
     "ComponentColumnSelectorLike",
+    "ComponentMappingSource",
+    "ComponentMappingSourceArrayLike",
+    "ComponentMappingSourceBatch",
+    "ComponentMappingSourceLike",
     "ComponentSourceKind",
     "ComponentSourceKindArrayLike",
     "ComponentSourceKindBatch",

@@ -596,7 +596,7 @@ def main() -> None:
     print_section("🦀 Rust API", rust)
     print_section("🪳 Bug fixes", bugs)
     print_section("🌁 Viewer improvements", viewer)
-    print_section("🗄️ OSS server", oss_server)
+    print_section("🗄️ Rerun DB Local", oss_server)
     print_section("🚀 Performance improvements", performance)
     print_section("🧑‍🏫 Examples", examples)
     print_section("📚 Docs", docs)

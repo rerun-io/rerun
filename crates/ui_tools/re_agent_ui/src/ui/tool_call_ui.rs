@@ -5,12 +5,21 @@ use re_ui::{UiExt as _, icons};
 use re_agent::{AgentSession, ToolCallState};
 
 use super::conversation_list::status_dot_ui;
+use super::tool_call_title::short_tool_title;
 
-/// A collapsible row for one tool call: status, kind, title, and the details underneath.
+/// A collapsible row for one tool call: status, kind, title, and the details underneath (if present).
 ///
 /// Only running and failed calls show a status indicator, so the transcript stays quiet.
 /// `id` keeps the open state, so it must not change when the row moves into a group.
 pub fn tool_call_ui(ui: &mut egui::Ui, session: &AgentSession, call: &ToolCallState, id: egui::Id) {
+    if !has_details(call) {
+        ui.horizontal(|ui| {
+            ui.add_space(ui.spacing().indent);
+            header_ui(ui, session, call, true);
+        });
+        return;
+    }
+
     let default_open = call.status == ToolCallStatus::Failed;
 
     let state = egui::collapsing_header::CollapsingState::load_with_default_open(
@@ -59,7 +68,8 @@ pub fn subdued_triangle(ui: &mut egui::Ui, openness: f32, response: &egui::Respo
     ui.visuals_mut().widgets.inactive.fg_stroke.color = default;
 }
 
-/// The title is truncated while collapsed and wraps when expanded, so no tooltip is needed.
+/// The title is truncated while collapsed and wraps when expanded.
+/// Shortened paths in it show in full on hover.
 fn header_ui(ui: &mut egui::Ui, session: &AgentSession, call: &ToolCallState, is_open: bool) {
     ui.spacing_mut().item_spacing.x = 6.0;
 
@@ -90,12 +100,24 @@ fn header_ui(ui: &mut egui::Ui, session: &AgentSession, call: &ToolCallState, is
     } else {
         egui::TextWrapMode::Truncate
     };
-    ui.add(
-        egui::Label::new(RichText::new(title).color(tokens.text_subdued))
+    let short_title = short_tool_title(session, &title);
+    let response = ui.add(
+        egui::Label::new(RichText::new(&short_title).color(tokens.text_subdued))
             .wrap_mode(wrap_mode)
             .show_tooltip_when_elided(false)
             .selectable(false),
     );
+    if short_title != title {
+        response.on_hover_text(title);
+    }
+}
+
+/// Whether [`body_ui`] has anything to show.
+fn has_details(call: &ToolCallState) -> bool {
+    !call.locations.is_empty()
+        || !call.content.is_empty()
+        || call.raw_input.is_some()
+        || call.raw_output.is_some()
 }
 
 fn body_ui(ui: &mut egui::Ui, call: &ToolCallState) {
@@ -114,7 +136,7 @@ fn body_ui(ui: &mut egui::Ui, call: &ToolCallState) {
     }
 
     for (index, content) in call.content.iter().enumerate() {
-        match content {
+        ui.push_id(index, |ui| match content {
             ToolCallContent::Content(content) => {
                 content_block_ui(ui, &content.content, ui.make_persistent_id(index));
             }
@@ -126,7 +148,7 @@ fn body_ui(ui: &mut egui::Ui, call: &ToolCallState) {
                 );
             }
             _ => {}
-        }
+        });
     }
 
     if let Some(raw_input) = &call.raw_input {
@@ -167,11 +189,11 @@ const MAX_INLINE_CHARS: usize = 120;
 /// Anything else is pretty-printed JSON.
 pub fn tool_input_ui(ui: &mut egui::Ui, value: &serde_json::Value) {
     match value {
-        serde_json::Value::String(text) => code_ui(ui, text, None),
+        serde_json::Value::String(text) => code_ui(ui, "code", text, None),
         serde_json::Value::Object(fields) => tool_fields_ui(ui, fields),
         other => {
             let json = serde_json::to_string_pretty(other).unwrap_or_else(|_| other.to_string());
-            code_ui(ui, &json, None);
+            code_ui(ui, "code", &json, None);
         }
     }
 }
@@ -200,9 +222,9 @@ pub fn tool_fields_ui<'a>(
                     .default_open(false)
                     .show(ui, |ui| {
                         if MARKDOWN_FIELDS.contains(&key.as_str()) {
-                            markdown_ui(ui, text);
+                            ui.markdown_ui_with_id(ui.make_persistent_id("markdown"), text);
                         } else {
-                            code_ui(ui, text, None);
+                            code_ui(ui, "code", text, None);
                         }
                     });
             }
@@ -223,7 +245,7 @@ pub fn tool_fields_ui<'a>(
                 egui::CollapsingHeader::new(RichText::new(key).small())
                     .id_salt(key)
                     .default_open(false)
-                    .show(ui, |ui| code_ui(ui, &json, None));
+                    .show(ui, |ui| code_ui(ui, "code", &json, None));
             }
         }
     }
@@ -250,65 +272,11 @@ fn file_url(path: &str) -> String {
     format!("file://{path}")
 }
 
-/// Markdown where each table sits in its own horizontal scroll area, so a wide table scrolls
-/// instead of widening the transcript and re-wrapping everything below it.
-///
-/// TODO(emilk): render plainly once we ship an `egui_commonmark` with
-/// <https://github.com/lampsitter/egui_commonmark/pull/103>, which does the same internally.
-pub fn markdown_ui(ui: &mut egui::Ui, markdown: &str) {
-    for (index, segment) in split_at_tables(markdown).into_iter().enumerate() {
-        match segment {
-            MarkdownSegment::Text(text) => ui.markdown_ui(text),
-            MarkdownSegment::Table(table) => {
-                egui::ScrollArea::horizontal()
-                    .id_salt(("markdown_table", index))
-                    .auto_shrink([false, true])
-                    .show(ui, |ui| ui.markdown_ui(table));
-            }
-        }
-    }
-}
-
-/// A run of Markdown that is either one table or everything between tables.
-#[derive(Debug, PartialEq, Eq)]
-enum MarkdownSegment<'a> {
-    Text(&'a str),
-    Table(&'a str),
-}
-
-/// Splits `markdown` so that every table is its own segment.
-fn split_at_tables(markdown: &str) -> Vec<MarkdownSegment<'_>> {
-    use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
-
-    let mut segments = Vec::new();
-    let mut cursor = 0;
-    let mut table_start = None;
-    for (event, range) in Parser::new_ext(markdown, Options::ENABLE_TABLES).into_offset_iter() {
-        match event {
-            Event::Start(Tag::Table(_)) => table_start = Some(range.start),
-            Event::End(TagEnd::Table) => {
-                if let Some(start) = table_start.take() {
-                    if cursor < start && !markdown[cursor..start].trim().is_empty() {
-                        segments.push(MarkdownSegment::Text(&markdown[cursor..start]));
-                    }
-                    segments.push(MarkdownSegment::Table(&markdown[start..range.end]));
-                    cursor = range.end;
-                }
-            }
-            _ => {}
-        }
-    }
-    if cursor < markdown.len() && !markdown[cursor..].trim().is_empty() {
-        segments.push(MarkdownSegment::Text(&markdown[cursor..]));
-    }
-    segments
-}
-
 /// Renders a content block coming from a tool result or an agent message.
 pub fn content_block_ui(ui: &mut egui::Ui, block: &ContentBlock, id: egui::Id) {
     match block {
         ContentBlock::Text(text) => {
-            markdown_ui(ui, &super::linkify::linkify_bare_urls(&text.text));
+            ui.markdown_ui_with_id(id, &super::linkify::linkify_bare_urls(&text.text));
         }
         ContentBlock::Image(image) => {
             use base64::Engine as _;
@@ -354,13 +322,15 @@ fn diff_ui(ui: &mut egui::Ui, diff: &Diff) {
     if let Some(old_text) = &diff.old_text
         && !old_text.is_empty()
     {
-        code_ui(ui, old_text, Some(removed));
+        code_ui(ui, "old_text", old_text, Some(removed));
     }
-    code_ui(ui, &diff.new_text, Some(added));
+    code_ui(ui, "new_text", &diff.new_text, Some(added));
 }
 
 /// Read-only monospace block that keeps long lines scrollable instead of wrapping the whole panel.
-pub fn code_ui(ui: &mut egui::Ui, text: &str, fill: Option<Color32>) {
+///
+/// `id_salt` must be unique among the code blocks in the same parent `ui`.
+pub fn code_ui(ui: &mut egui::Ui, id_salt: impl egui::AsIdSalt, text: &str, fill: Option<Color32>) {
     let tokens = ui.tokens();
     egui::Frame::new()
         .fill(fill.unwrap_or(tokens.extreme_bg_color))
@@ -368,7 +338,7 @@ pub fn code_ui(ui: &mut egui::Ui, text: &str, fill: Option<Color32>) {
         .inner_margin(6)
         .show(ui, |ui| {
             egui::ScrollArea::horizontal()
-                .id_salt("code")
+                .id_salt(id_salt)
                 .show(ui, |ui| {
                     ui.add(
                         egui::Label::new(RichText::new(text).monospace())
@@ -407,37 +377,5 @@ fn kind_name(kind: ToolKind) -> &'static str {
         ToolKind::Fetch => "Fetch",
         ToolKind::SwitchMode => "Switch mode",
         _ => "Tool call",
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{MarkdownSegment, split_at_tables};
-
-    #[test]
-    fn tables_get_their_own_segment() {
-        assert_eq!(split_at_tables(""), vec![]);
-        assert_eq!(
-            split_at_tables("just text"),
-            vec![MarkdownSegment::Text("just text")]
-        );
-
-        let markdown =
-            "Intro\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nMiddle\n\n| c |\n|---|\n| 3 |\n";
-        assert_eq!(
-            split_at_tables(markdown),
-            vec![
-                MarkdownSegment::Text("Intro\n\n"),
-                MarkdownSegment::Table("| a | b |\n|---|---|\n| 1 | 2 |\n"),
-                MarkdownSegment::Text("\nMiddle\n\n"),
-                MarkdownSegment::Table("| c |\n|---|\n| 3 |\n"),
-            ]
-        );
-
-        // A pipe in prose is not a table.
-        assert_eq!(
-            split_at_tables("a | b\n"),
-            vec![MarkdownSegment::Text("a | b\n")]
-        );
     }
 }

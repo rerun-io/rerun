@@ -5,8 +5,7 @@ int main(int argc, char* argv[]) {
         rerun::RecordingStream("rerun_example_annotation_context_connections");
     rec.spawn().exit_on_failure();
 
-    // Annotation context with two classes, using two labeled classes, of which ones defines a
-    // color.
+    // Annotation context with two labeled classes, one of which defines a color.
     rec.log_static(
         "masks",
         rerun::AnnotationContext({

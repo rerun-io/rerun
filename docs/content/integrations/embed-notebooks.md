@@ -1,11 +1,10 @@
 ---
 title: Embed Rerun in notebooks
-order: 0
+order: 300
 description: How to embed Rerun in notebooks like Jupyter, Colab, or marimo
 ---
 
-Rerun can embed the Rerun Viewer directly within IPython-style notebooks.
-This makes it easy to iterate on API calls as well as to share data with others.
+This page shows how to embed the Rerun Viewer in IPython-style notebooks, stream data to it, and react to its events from Python.
 
 Rerun has been tested with:
 
@@ -27,7 +26,7 @@ This installs both [rerun-sdk](https://pypi.org/project/rerun-sdk/) and [rerun-n
 When using the Rerun logging APIs, by default, the logged messages are buffered in-memory until
 you send them to a sink such as via `rr.connect_grpc()` or `rr.save()`.
 
-When using Rerun in a notebook, rather than using the other sinks, you have the option to use [`rr.notebook_show()`](https://ref.rerun.io/docs/python/stable/common/initialization_functions/#rerun.notebook_show). This method embeds the [web viewer](./embed-web.md) using the IPython `display` mechanism in the cell output, and sends the current recording data to it.
+When using Rerun in a notebook, rather than using the other sinks, you have the option to use [`rr.notebook_show()`](https://ref.rerun.io/docs/python/stable/common/initialization_functions/#rerun.notebook_show). This method embeds the [web viewer](embed-web.md) using the IPython `display` mechanism in the cell output, and sends the current recording data to it.
 
 Once the viewer is open, any subsequent `rr.log()` calls will send their data directly to the viewer,
 without any intermediate buffering.
@@ -52,18 +51,19 @@ rr.notebook_show()
 ```
 
 <picture>
-  <img src="https://static.rerun.io/notebook_example/e47920b7ca7988aba305d73b2aea2da7b81c93e3/full.png" alt="Notebook cell logging random 3D points and calling rr.notebook_show, with the embedded Rerun Viewer showing colored spheres below">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/notebook_example/e47920b7ca7988aba305d73b2aea2da7b81c93e3/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/notebook_example/e47920b7ca7988aba305d73b2aea2da7b81c93e3/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/notebook_example/e47920b7ca7988aba305d73b2aea2da7b81c93e3/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/notebook_example/e47920b7ca7988aba305d73b2aea2da7b81c93e3/1200w.png">
+  <img src="https://static.rerun.io/notebook_example/d8f87b1943b987665b2e75487d6f7815c957cc42/full.png" alt="Notebook cell logging random 3D points and calling rr.notebook_show, with the embedded Rerun Viewer showing colored spheres below">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/notebook_example/d8f87b1943b987665b2e75487d6f7815c957cc42/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/notebook_example/d8f87b1943b987665b2e75487d6f7815c957cc42/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/notebook_example/d8f87b1943b987665b2e75487d6f7815c957cc42/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/notebook_example/d8f87b1943b987665b2e75487d6f7815c957cc42/1200w.png">
 </picture>
 
 This is similar to calling `rr.connect_grpc()` or `rr.serve_grpc()` in that it configures the Rerun SDK to send data to a viewer instance.
 
-Note that the call to `rr.notebook_show()` drains the recording of its data. This means that any subsequent calls to `rr.notebook_show()`
-will not result in the same data being displayed, because it has already been removed from the recording.
-Support for this is tracked in [#6612](https://github.com/rerun-io/rerun/issues/6612).
+> [!NOTE]
+> The call to `rr.notebook_show()` drains the recording of its data. This means that any subsequent calls to `rr.notebook_show()`
+> will not result in the same data being displayed, because it has already been removed from the recording.
+> Support for this is tracked in [#6612](https://github.com/rerun-io/rerun/issues/6612).
 
 If you wish to start a new recording, you can call `rr.init()` again.
 
@@ -108,7 +108,7 @@ For a more complete example, see [callbacks.ipynb](https://github.com/rerun-io/r
 
 ## Working with blueprints
 
-[Blueprints](../viewer/tutorial/navigating-the-viewer.md#programmatic-blueprints) can also be used with `notebook_show()` by providing a `blueprint`
+[Blueprints](../visualize/inspect-recordings.md#configure-a-recording-layout-from-code) can also be used with `notebook_show()` by providing a `blueprint`
 parameter.
 
 For example
@@ -142,11 +142,11 @@ rrb.Vertical(rrb.Spatial2DView(origin="/image1"), rrb.Spatial2DView(origin="/ima
 ```
 
 <picture>
-  <img src="https://static.rerun.io/notebook_blueprint_example/eb0663a9a8a0de8276390667a774acc1bc86148e/full.png" alt="Notebook cell ending with a Vertical blueprint, with the embedded Rerun Viewer showing two random-noise images stacked in 2D views">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/notebook_blueprint_example/eb0663a9a8a0de8276390667a774acc1bc86148e/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/notebook_blueprint_example/eb0663a9a8a0de8276390667a774acc1bc86148e/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/notebook_blueprint_example/eb0663a9a8a0de8276390667a774acc1bc86148e/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/notebook_blueprint_example/eb0663a9a8a0de8276390667a774acc1bc86148e/1200w.png">
+  <img src="https://static.rerun.io/notebook_blueprint_example/4dfa19f2d81c77373faab7f3ef22991e18e3468b/full.png" alt="Notebook cell ending with a Vertical blueprint, with the embedded Rerun Viewer showing two random-noise images stacked in 2D views">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/notebook_blueprint_example/4dfa19f2d81c77373faab7f3ef22991e18e3468b/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/notebook_blueprint_example/4dfa19f2d81c77373faab7f3ef22991e18e3468b/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/notebook_blueprint_example/4dfa19f2d81c77373faab7f3ef22991e18e3468b/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/notebook_blueprint_example/4dfa19f2d81c77373faab7f3ef22991e18e3468b/1200w.png">
 </picture>
 
 ## Streaming data
@@ -175,6 +175,26 @@ for t in range(STEPS):
     cube = build_color_grid(10, 10, 10, twist=twists[t])
     rr.log("cube", rr.Points3D(cube.positions, colors=cube.colors, radii=0.5))
 ```
+
+## Sending tables
+
+A notebook viewer can also show a table that is not part of a recording.
+Create the viewer with `rerun.notebook.Viewer`, and call its [`send_table`](../visualize/browse-datasets.md#bring-a-table-into-the-viewer) method:
+
+```python
+import pyarrow as pa
+from rerun.notebook import Viewer
+
+viewer = Viewer(width="auto", height="auto")
+viewer.display()
+
+viewer.send_table(
+    "My Table",
+    pa.RecordBatch.from_pydict({"Column A": [1, 2, 3], "Column B": ["https://www.rerun.io", "Hello", "World"]}),
+)
+```
+
+The [`send_table` notebook](https://github.com/rerun-io/rerun/blob/main/examples/notebook/notebook/send_table.ipynb) is a complete example.
 
 ## Some working examples
 
@@ -249,7 +269,3 @@ To host the files yourself, `python -m rerun_notebook serve` starts a server for
 Browsers have limitations in the amount of memory usable by a single tab. If you are working with large datasets,
 you may run into browser tab crashes due to out-of-memory errors.
 If you encounter the issue, you can try to use the `save()` API to save the data to a file and share it as a standalone asset.
-
-## Future work
-
-We are actively working on improving the notebook experience and welcome any [feedback or suggestions](https://rerun.io/feedback).

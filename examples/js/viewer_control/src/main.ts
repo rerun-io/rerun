@@ -5,6 +5,8 @@ import {
   type ViewerTimeline,
 } from "@rerun-io/web-viewer";
 
+import { readSwatches } from "./swatches";
+
 const DEFAULT_RRD_URL = "https://app.rerun.io/version/0.39.0/examples/dna.rrd";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -19,8 +21,10 @@ const screenshotLink = $<HTMLAnchorElement>("screenshot-link");
 const screenshotImage = $<HTMLImageElement>("screenshot-image");
 
 // Resolve relative URLs, which the viewer doesn't accept.
+const params = new URLSearchParams(location.search);
+const showSwatches = params.has("view_queries");
 const rrdUrl = new URL(
-  new URLSearchParams(location.search).get("url") ?? DEFAULT_RRD_URL,
+  showSwatches ? "./view_queries.rrd" : (params.get("url") ?? DEFAULT_RRD_URL),
   location.href,
 ).href;
 
@@ -30,6 +34,25 @@ await viewer.start(rrdUrl, $("viewer"), {
   height: "100%",
   hideWelcomeScreen: true,
 });
+
+if (showSwatches) {
+  const legend = $("legend");
+  $("swatches-panel").hidden = false;
+  const refreshLegend = async () => {
+    try {
+      if (document.hidden) return;
+      const rows = await readSwatches(viewer);
+      legend.replaceChildren(...rows);
+      if (!rows.length) legend.textContent = "Waiting for views…";
+    } catch (err) {
+      legend.textContent = String(err);
+    } finally {
+      // Wait for the previous read before polling again, even when playback is paused.
+      window.setTimeout(refreshLegend, 500);
+    }
+  };
+  void refreshLegend();
+}
 
 function logEvent(text: string) {
   log.textContent += `${text}\n`;

@@ -7,7 +7,6 @@
 #[rerun(scope = "blueprint")]
 #[rust(derive(Default, PartialEq, Eq))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct SelectedColumns {
     pub selected_columns: rerun::blueprint::encodings::SelectedColumns,
 }

@@ -43,7 +43,7 @@ namespace rerun::archetypes {
     /// ## Examples
     ///
     /// ### image_simple:
-    /// ![image](https://static.rerun.io/image_simple/06ba7f8582acc1ffb42a7fd0006fad7816f3e4e4/full.png)
+    /// ![image](https://static.rerun.io/image_simple/5dd7f347e94ebd8fe76cd76609a02d0c25a42bf1/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>
@@ -74,7 +74,7 @@ namespace rerun::archetypes {
     /// ```
     ///
     /// ### Logging images with various formats
-    /// ![image](https://static.rerun.io/image_formats/182a233fb4d0680eb31912a82f328ddaaa66324e/full.png)
+    /// ![image](https://static.rerun.io/image_formats/878966ca951339d1b043e5b3d0722ed13b681f73/full.png)
     ///
     /// ```cpp
     /// #include <algorithm>
@@ -298,23 +298,6 @@ namespace rerun::archetypes {
         /// The length of the data should be `W * H`.
         /// @param resolution The resolution of the image as {width, height}.
         static Image from_grayscale8(Collection<uint8_t> bytes, WidthHeight resolution) {
-            return Image(
-                bytes,
-                resolution,
-                encodings::ColorModel::L,
-                encodings::ChannelDatatype::U8
-            );
-        }
-
-        /// Assumes single channel grayscale/luminance with 8-bit per value.
-        ///
-        /// @param bytes Pixel data as a `rerun::Collection`.
-        /// If the data does not outlive the image, use `std::move` or create the `rerun::Collection`
-        /// explicitly ahead of time with `rerun::Collection::take_ownership`.
-        /// The length of the data should be `W * H`.
-        /// @param resolution The resolution of the image as {width, height}.
-        [[deprecated("Renamed `from_grayscale8`")]]
-        static Image from_greyscale8(Collection<uint8_t> bytes, WidthHeight resolution) {
             return Image(
                 bytes,
                 resolution,

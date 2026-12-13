@@ -153,10 +153,12 @@ fn scalar_memory_overhead() {
         "scalars_on_one_timeline_new",
         [
             format!("{NUM_SCALARS} scalars"),
+            // NOLINT_START: rounded to whole MiB for a stable snapshot
             format!(
                 "{} MiB in total",
                 (total_mem_use_global as f64 / 1024.0 / 1024.0).round() // Round to nearest megabyte - we get fluctuations on the kB depending on platform
             ),
+            // NOLINT_END
             format!(
                 "{} per row",
                 re_format::format_bytes(total_mem_use_global as f64 / NUM_SCALARS as f64)

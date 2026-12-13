@@ -96,11 +96,16 @@ fn main() {
     let cur_hash = read_versioning_hash(&re_types_source_hash_path);
     re_log::debug!("cur_hash: {cur_hash:?}");
 
+    let docs_view_guides_dir = format!(
+        "{DOCS_CONTENT_DIR_PATH}/{}",
+        re_types_builder::VIEW_GUIDES_DIR
+    );
     let new_hash = compute_re_types_hash(&SourceLocations {
         definitions_dir: DEFINITIONS_DIR_PATH,
         snippets_dir: SNIPPETS_DIR_PATH,
         python_output_dir: PYTHON_OUTPUT_DIR_PATH,
         cpp_output_dir: CPP_OUTPUT_DIR_PATH,
+        docs_view_guides_dir: &docs_view_guides_dir,
     });
 
     if let Some(cur_hash) = cur_hash {

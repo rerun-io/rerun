@@ -414,8 +414,8 @@ impl Parser<'_> {
 
     /// How far along the type is: experimental, stable or deprecated.
     ///
-    /// It reaches the SDKs as doc-comment banners and `#[deprecated]` attributes. Written as
-    /// `#[rerun(state = "…")]`; without it, the default depends on the kind and the scope.
+    /// The SDKs use this state for doc-comment banners and `#[deprecated]` attributes.
+    /// Types default to stable. Non-blueprint, non-testing archetypes must set `#[rerun(state = "…")]`.
     fn parse_state(
         &self,
         attrs: &Attributes,
@@ -430,26 +430,14 @@ impl Parser<'_> {
             });
         }
 
-        let scope = attrs
-            .get_string(crate::RerunAttr::Scope)
-            .or_else(|| (kind == ObjectKind::View).then(|| "blueprint".to_owned()));
-
-        if super::is_testing_fqname(fqname) {
-            State::Stable
-        } else if scope.as_deref() == Some("blueprint") {
-            // All blueprint APIs are considered unstable unless otherwise specified.
-            State::Unstable
-        } else {
-            match kind {
-                // TODO(#9427): make the `attr.rerun.state` attribute mandatory
-                ObjectKind::Encoding | ObjectKind::Component => State::Stable,
-                ObjectKind::Archetype => {
-                    self.error(span, format!("Missing attribute `{}`", RerunAttr::State));
-                    State::Stable
-                }
-                ObjectKind::View => State::Unstable,
-            }
+        // TODO(#9427): make the `attr.rerun.state` attribute mandatory
+        if kind == ObjectKind::Archetype
+            && !super::is_testing_fqname(fqname)
+            && attrs.get_string(RerunAttr::Scope).as_deref() != Some("blueprint")
+        {
+            self.error(span, format!("Missing attribute `{}`", RerunAttr::State));
         }
+        State::Stable
     }
 
     // --- Fields ---
@@ -1487,7 +1475,7 @@ mod tests {
             "rerun.blueprint.encodings",
             r#"#[rerun_type] #[rerun(scope = "blueprint")] pub struct A(pub f32);"#,
         );
-        assert_eq!(blueprint[0].state, State::Unstable);
+        assert_eq!(blueprint[0].state, State::Stable);
 
         let deprecated = parse_ok(
             "rerun.encodings",

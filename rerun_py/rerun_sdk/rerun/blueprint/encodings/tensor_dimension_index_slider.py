@@ -28,11 +28,7 @@ __all__ = [
 
 @define(init=False)
 class TensorDimensionIndexSlider(TensorDimensionIndexSliderExt):
-    """
-    **Encoding**: Defines a slider for the index of some dimension.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Encoding**: Defines a slider for the index of some dimension."""
 
     def __init__(self: Any, dimension: TensorDimensionIndexSliderLike) -> None:
         """

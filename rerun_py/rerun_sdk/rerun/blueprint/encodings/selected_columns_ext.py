@@ -26,7 +26,7 @@ class SelectedColumnsExt:
 
         Example:
         ```python
-        SelectedColumns(["timeline", "/entity/path:Component"])
+        SelectedColumns(["timeline", "/entity/path:Points3D:positions"])
         ```
 
         Parameters
@@ -36,7 +36,7 @@ class SelectedColumnsExt:
 
             The column must be either of the timeline, or component kind. Timeline columns can be specified using a
             `str` without any `:`, or an `Utf8`. Component columns can be specified using either a `str` in the form of
-            `"/entity/path:Component"`, or a `ComponentColumnSelector`.
+            `"/entity/path:Archetype:component"`, or a `ComponentColumnSelector`.
 
         """
 

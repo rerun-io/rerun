@@ -304,7 +304,11 @@ impl SourceField {
         // the text by one frame.
         let previous_source_is_invalid = !matches!(self.status(sources), SourceStatus::Valid);
 
-        let label = ui.weak(egui::RichText::new("SOURCE URI").monospace().size(10.0));
+        let label = ui.weak(
+            egui::RichText::new("SOURCE URI")
+                .monospace()
+                .size(re_ui::MONOSPACE_LABEL_SIZE),
+        );
         ui.add_space(4.0);
 
         let show_invalid = previous_source_is_invalid && !self.text.is_empty();

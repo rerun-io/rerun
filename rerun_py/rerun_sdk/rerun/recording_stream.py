@@ -6,7 +6,9 @@ import inspect
 import math
 import uuid
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, Self, TypeVar, cast, overload
+from typing import TYPE_CHECKING, Any, TypeVar, cast, overload
+
+from typing_extensions import Self
 
 from rerun import bindings
 from rerun_bindings import ChunkBatcherConfig as ChunkBatcherConfig  # noqa: TC001
@@ -16,6 +18,7 @@ from ._send_dataframe import AUTO_INDEX, _AutoIndex
 if TYPE_CHECKING:
     from collections.abc import Iterable
     from datetime import datetime, timedelta
+    from os import PathLike
     from pathlib import Path
     from types import TracebackType
 
@@ -426,7 +429,7 @@ class RecordingStream:
 
             # At this point if there aren't other references to this recording, it's considered
             # orphaned. Do a sweep to clean up any orphaned recordings.
-            self._disconnect_orphaned_recordings()  # NOLINT
+            self._disconnect_orphaned_recordings()
 
     # any free function taking a `RecordingStream` as the first argument can also be a method
     binary_stream = binary_stream
@@ -473,9 +476,9 @@ class RecordingStream:
 
             See [`rerun.GrpcSink`][], [`rerun.GrpcServerSink`][], [`rerun.FileSink`][].
         default_blueprint:
-            Optionally set a default blueprint to use for this application. If the application
-            already has an active blueprint, the new blueprint won't become active until the user
-            clicks the "reset blueprint" button. If you want to activate the new blueprint
+            Optionally set a default blueprint to use for this application. If the user has edited
+            the active blueprint of the application, the new blueprint won't become active until
+            the user resets to the default blueprint. If you want to activate the new blueprint
             immediately, instead use the [`rerun.send_blueprint`][] API.
 
         Example
@@ -516,9 +519,9 @@ class RecordingStream:
 
             The default is `rerun+http://127.0.0.1:9876/proxy`.
         default_blueprint
-            Optionally set a default blueprint to use for this application. If the application
-            already has an active blueprint, the new blueprint won't become active until the user
-            clicks the "reset blueprint" button. If you want to activate the new blueprint
+            Optionally set a default blueprint to use for this application. If the user has edited
+            the active blueprint of the application, the new blueprint won't become active until
+            the user resets to the default blueprint. If you want to activate the new blueprint
             immediately, instead use the [`rerun.send_blueprint`][] API.
 
         """
@@ -548,9 +551,9 @@ class RecordingStream:
         path:
             The path to save the data to.
         default_blueprint
-            Optionally set a default blueprint to use for this application. If the application
-            already has an active blueprint, the new blueprint won't become active until the user
-            clicks the "reset blueprint" button. If you want to activate the new blueprint
+            Optionally set a default blueprint to use for this application. If the user has edited
+            the active blueprint of the application, the new blueprint won't become active until
+            the user resets to the default blueprint. If you want to activate the new blueprint
             immediately, instead use the [`rerun.send_blueprint`][] API.
         write_footer:
             Whether to emit a complete RRD footer (including a manifest of every chunk) at the
@@ -585,9 +588,9 @@ class RecordingStream:
         Parameters
         ----------
         default_blueprint
-            Optionally set a default blueprint to use for this application. If the application
-            already has an active blueprint, the new blueprint won't become active until the user
-            clicks the "reset blueprint" button. If you want to activate the new blueprint
+            Optionally set a default blueprint to use for this application. If the user has edited
+            the active blueprint of the application, the new blueprint won't become active until
+            the user resets to the default blueprint. If you want to activate the new blueprint
             immediately, instead use the [`rerun.send_blueprint`][] API.
         write_footer:
             Whether to emit a complete RRD footer (including a manifest of every chunk) at the
@@ -636,6 +639,7 @@ class RecordingStream:
     def serve_grpc(
         self,
         *,
+        bind_ip: str = "127.0.0.1",
         grpc_port: int | None = None,
         default_blueprint: BlueprintLike | None = None,
         server_memory_limit: str = "1GiB",
@@ -645,7 +649,7 @@ class RecordingStream:
         """
         Serve log-data over gRPC.
 
-        You can to this server with the native viewer using `rerun rerun+http://localhost:{grpc_port}/proxy`.
+        Connect a native viewer to it with `rerun --connect <uri>`, where `<uri>` is the URI this function returns.
 
         The gRPC server will buffer all log data in memory so that late connecting viewers will get all the data.
         You can control the amount of data buffered by the gRPC server with the `server_memory_limit` argument.
@@ -660,16 +664,23 @@ class RecordingStream:
 
         Parameters
         ----------
+        bind_ip:
+            The IP address to listen on.
+            The default, `"127.0.0.1"`, only accepts connections from this machine.
+            Use `"0.0.0.0"` to also accept connections from other machines, or through published container ports.
         grpc_port:
-            The port to serve the gRPC server on (defaults to 9876)
+            The port to serve the gRPC server on.
+            Defaults to 9876, or to a free port if 9876 is already in use.
+            Pass `0` to always use a free port.
+            Use the returned URI to connect to it.
         default_blueprint:
-            Optionally set a default blueprint to use for this application. If the application
-            already has an active blueprint, the new blueprint won't become active until the user
-            clicks the "reset blueprint" button. If you want to activate the new blueprint
+            Optionally set a default blueprint to use for this application. If the user has edited
+            the active blueprint of the application, the new blueprint won't become active until
+            the user resets to the default blueprint. If you want to activate the new blueprint
             immediately, instead use the [`rerun.RecordingStream.send_blueprint`][] API.
         server_memory_limit:
             Maximum amount of memory to use for buffering log data for clients that connect late.
-            This can be a percentage of the total ram (e.g. "50%") or an absolute value (e.g. "4GB").
+            This can be a percentage of the total ram (e.g. "50%") or an absolute value (e.g. "4GiB").
         newest_first:
             If `True`, the server will start sending back the newest messages _first_.
             If `False`, the messages will be played back in the order they arrived.
@@ -681,11 +692,17 @@ class RecordingStream:
             Examples: `"https://*.example.com"`, `"https://example.com:8080"`,
             `"https://example.com:*"`.
 
+        Raises
+        ------
+        RuntimeError
+            If you set `grpc_port` and that port is already in use.
+
         """
 
         from .sinks import serve_grpc
 
         return serve_grpc(
+            bind_ip=bind_ip,
             grpc_port=grpc_port,
             default_blueprint=default_blueprint,
             server_memory_limit=server_memory_limit,
@@ -711,13 +728,13 @@ class RecordingStream:
         make_active:
             Immediately make this the active blueprint for the associated `app_id`.
             Note that setting this to `false` does not mean the blueprint may not still end
-            up becoming active. In particular, if `make_default` is true and there is no other
-            currently active blueprint.
+            up becoming active. In particular, if `make_default` is true and the user has not
+            edited the active blueprint.
         make_default:
             Make this the default blueprint for the `app_id`.
             The default blueprint will be used as the template when the user resets the
-            blueprint for the app. It will also become the active blueprint if no other
-            blueprint is currently active.
+            blueprint for the app. It also replaces the active blueprint, unless the user has
+            edited the active blueprint.
 
         """
 
@@ -749,15 +766,15 @@ class RecordingStream:
         memory_limit:
             An upper limit on how much memory the Rerun Viewer should use.
             When this limit is reached, Rerun will drop the oldest data.
-            Example: `16GB` or `50%` (of system total).
+            Example: `16GiB` or `50%` (of system total).
         hide_welcome_screen:
             Hide the normal Rerun welcome screen.
         detach_process:
             Detach Rerun Viewer process from the application process.
         default_blueprint
-            Optionally set a default blueprint to use for this application. If the application
-            already has an active blueprint, the new blueprint won't become active until the user
-            clicks the "reset blueprint" button. If you want to activate the new blueprint
+            Optionally set a default blueprint to use for this application. If the user has edited
+            the active blueprint of the application, the new blueprint won't become active until
+            the user resets to the default blueprint. If you want to activate the new blueprint
             immediately, instead use the [`rerun.RecordingStream.send_blueprint`][] API.
 
         """
@@ -1017,7 +1034,7 @@ class RecordingStream:
         This is the main entry point for logging data to rerun. It can be used to log anything
         that implements the [`rerun.AsComponents`][] interface, or a collection of [`rerun.ComponentBatchLike`][] objects.
 
-        When logging data, you must always provide an [entity_path](https://www.rerun.io/docs/logging-and-ingestion/data-model/entity-path)
+        When logging data, you must always provide an [entity_path](https://www.rerun.io/docs/data-model/entities)
         for identifying the data. Note that paths prefixed with "__" are considered reserved for use by the Rerun SDK
         itself and should not be used for logging user data. This is where Rerun will log additional information
         such as properties and warnings.
@@ -1054,7 +1071,7 @@ class RecordingStream:
             This means that logging to `"world/my\ image\!"` is the same as logging
             to ["world", "my image!"].
 
-            See <https://www.rerun.io/docs/logging-and-ingestion/data-model/entity-path> for more on entity paths.
+            See <https://www.rerun.io/docs/data-model/entities> for more on entity paths.
 
         entity:
             Anything that implements the [`rerun.AsComponents`][] interface, usually an archetype.
@@ -1099,7 +1116,7 @@ class RecordingStream:
         This method blocks until either at least one `Importer` starts
         streaming data in or all of them fail.
 
-        See <https://www.rerun.io/docs/logging-and-ingestion/import/open-any-file> for more information.
+        See <https://www.rerun.io/docs/convert/open-any-file> for more information.
 
         Parameters
         ----------
@@ -1135,25 +1152,23 @@ class RecordingStream:
 
     def log_file_from_path(
         self,
-        file_path: str | Path,
+        file_path: str | PathLike[str] | Iterable[str | PathLike[str]],
         *,
         entity_path_prefix: str | None = None,
         static: bool = False,
     ) -> None:
         r"""
-        Logs the file at the given `path` using all `Importer`s available.
+        Import one or more local files using the available importers.
 
-        A single `path` might be handled by more than one importer.
+        Pass multiple MCAP paths to import the files into this recording with their original timestamps.
+        For each path, the call waits until an importer starts streaming data or all importers fail.
 
-        This method blocks until either at least one `Importer` starts
-        streaming data in or all of them fail.
-
-        See <https://www.rerun.io/docs/logging-and-ingestion/import/open-any-file> for more information.
+        See <https://www.rerun.io/docs/convert/open-any-file> for more information.
 
         Parameters
         ----------
         file_path:
-            Path to the file to be logged.
+            A path or an iterable of paths to the files to import.
 
         entity_path_prefix:
             What should the logged entity paths be prefixed with?
@@ -1203,7 +1218,7 @@ class RecordingStream:
         entity_path:
             Path to the entity in the space hierarchy.
 
-            See <https://www.rerun.io/docs/logging-and-ingestion/data-model/entity-path> for more on entity paths.
+            See <https://www.rerun.io/docs/data-model/entities> for more on entity paths.
         indexes:
             The time values of this batch of data. Each `TimeColumnLike` object represents a single column
             of timestamps. Generally, you should use one of the provided class [`TimeColumn`][rerun.TimeColumn].
@@ -1492,9 +1507,9 @@ def thread_local_stream(application_id: str) -> Callable[[_TFunc], _TFunc]:
 
     def decorator(func: _TFunc) -> _TFunc:
         if inspect.isgeneratorfunction(func):
-
+            # Cast back to `_TFunc` below, so callers never see this return type.
             @functools.wraps(func)
-            def generator_wrapper(*args: Any, **kwargs: Any) -> Any:
+            def generator_wrapper(*args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
                 # The following code is structured to avoid leaking the recording stream
                 # context when yielding from the generator.
                 # See: https://github.com/rerun-io/rerun/issues/6238
@@ -1517,9 +1532,9 @@ def thread_local_stream(application_id: str) -> Callable[[_TFunc], _TFunc]:
 
             return cast("_TFunc", generator_wrapper)
         else:
-
+            # Cast back to `_TFunc` below, so callers never see this return type.
             @functools.wraps(func)
-            def wrapper(*args: Any, **kwargs: Any) -> Any:
+            def wrapper(*args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
                 with RecordingStream(application_id, recording_id=uuid.uuid4()):
                     gen = func(*args, **kwargs)
                     return gen
@@ -1562,9 +1577,9 @@ def recording_stream_generator_ctx(func: _TFunc) -> _TFunc:
 
     """
     if inspect.isgeneratorfunction(func):
-
+        # Cast back to `_TFunc` below, so callers never see this return type.
         @functools.wraps(func)
-        def generator_wrapper(*args: Any, **kwargs: Any) -> Any:
+        def generator_wrapper(*args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
             # The following code is structured to avoid leaking the recording stream
             # context when yielding from the generator.
             # See: https://github.com/rerun-io/rerun/issues/6238

@@ -10,7 +10,6 @@
 /// based on the bounding-box of the data or other camera information present in the view.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub struct VisualBounds2D {
     /// Controls the visible range of a 2D view.
     ///

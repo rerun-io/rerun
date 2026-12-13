@@ -1,5 +1,6 @@
 use egui::emath::RectTransform;
 use egui::{Rect, Vec2};
+use re_mirror::Mirror;
 use re_sdk_types::blueprint::archetypes::VisualBounds2D;
 use re_sdk_types::blueprint::components;
 use re_viewer_context::ViewerContext;
@@ -34,7 +35,11 @@ pub enum VisualBoundsFit {
 ///
 /// `content_size` is the scene size of what the view shows, which caps how far it can zoom out.
 ///
+/// By default, scene X points right and scene Y points down in the ui.
+/// `mirror` flips these directions per axis.
+///
 /// Returns the transform from scene coordinates to ui coordinates for `bounds`.
+/// With `mirror` set, its scale is negative along the mirrored axes.
 pub fn pan_zoom_visual_bounds_2d(
     ctx: &ViewerContext<'_>,
     response: &egui::Response,
@@ -42,13 +47,14 @@ pub fn pan_zoom_visual_bounds_2d(
     bounds: components::VisualBounds2D,
     fit: VisualBoundsFit,
     content_size: Option<Vec2>,
+    mirror: Mirror,
 ) -> RectTransform {
     let bounds_rect = Rect::from(bounds);
     let shown_bounds = match fit {
         VisualBoundsFit::Letterbox => letterboxed(bounds_rect, response.rect),
         VisualBoundsFit::Stretch => bounds_rect,
     };
-    let ui_from_scene = RectTransform::from_to(shown_bounds, response.rect);
+    let ui_from_scene = RectTransform::from_to(mirror.flip_rect(shown_bounds), response.rect);
 
     let updated_bounds: components::VisualBounds2D =
         pan_and_zoom(response, bounds_rect, &ui_from_scene, content_size).into();

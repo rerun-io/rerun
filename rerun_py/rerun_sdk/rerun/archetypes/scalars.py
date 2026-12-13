@@ -58,11 +58,10 @@ class Scalars(Archetype):
     ```
     <center>
     <picture>
-      <source media="(max-width: 480px)" srcset="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/480w.png">
-      <source media="(max-width: 768px)" srcset="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/768w.png">
-      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/1024w.png">
-      <source media="(max-width: 1200px)" srcset="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/1200w.png">
-      <img src="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/full.png" width="640">
+      <source media="(max-width: 480px)" srcset="https://static.rerun.io/transform3d_column_updates/c1f495235c9853f5a3c1e2782304d763f554371e/480w.png">
+      <source media="(max-width: 768px)" srcset="https://static.rerun.io/transform3d_column_updates/c1f495235c9853f5a3c1e2782304d763f554371e/768w.png">
+      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/transform3d_column_updates/c1f495235c9853f5a3c1e2782304d763f554371e/1024w.png">
+      <img src="https://static.rerun.io/transform3d_column_updates/c1f495235c9853f5a3c1e2782304d763f554371e/full.png" width="640">
     </picture>
     </center>
 
@@ -87,11 +86,10 @@ class Scalars(Archetype):
     ```
     <center>
     <picture>
-      <source media="(max-width: 480px)" srcset="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/480w.png">
-      <source media="(max-width: 768px)" srcset="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/768w.png">
-      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/1024w.png">
-      <source media="(max-width: 1200px)" srcset="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/1200w.png">
-      <img src="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/full.png" width="640">
+      <source media="(max-width: 480px)" srcset="https://static.rerun.io/transform3d_column_updates/c1f495235c9853f5a3c1e2782304d763f554371e/480w.png">
+      <source media="(max-width: 768px)" srcset="https://static.rerun.io/transform3d_column_updates/c1f495235c9853f5a3c1e2782304d763f554371e/768w.png">
+      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/transform3d_column_updates/c1f495235c9853f5a3c1e2782304d763f554371e/1024w.png">
+      <img src="https://static.rerun.io/transform3d_column_updates/c1f495235c9853f5a3c1e2782304d763f554371e/full.png" width="640">
     </picture>
     </center>
 

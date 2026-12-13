@@ -5,7 +5,6 @@
 #[rerun::rerun_type]
 #[repr(u8)]
 #[rerun(scope = "blueprint")]
-#[rerun(state = "unstable")]
 pub enum PointsDisplay {
     /// Show data point markers only when hovering near them.
     #[default]

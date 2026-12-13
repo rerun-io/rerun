@@ -2,6 +2,7 @@
 
 use image::{ExtendedColorType, ImageEncoder as _};
 use re_renderer::{external::wgpu::TextureFormat, texture_readback::TextureReadbackId};
+use re_ui::UiExt as _;
 use re_viewer_context::{CommandSender, DownloadAction};
 
 /// Keeps track of textures we're reading back, and prompts the user to save them
@@ -59,7 +60,7 @@ impl TextureReadbacks {
                             re_log::error!("Failed to encode preview image as PNG: {err}");
                         } else {
                             command_sender.save_file_dialog(
-                                re_capabilities::MainThreadToken::from_egui_ui(ui),
+                                ui.main_thread_token(),
                                 "preview.png",
                                 "Preview Image".to_owned(),
                                 png_bytes,

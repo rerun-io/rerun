@@ -21,11 +21,7 @@ __all__ = ["GraphBackground"]
 
 @define(str=False, repr=False, init=False)
 class GraphBackground(Archetype):
-    """
-    **Archetype**: Configuration of a background in a graph view.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Archetype**: Configuration of a background in a graph view."""
 
     NAME: ClassVar[str] = "rerun.blueprint.archetypes.GraphBackground"
 

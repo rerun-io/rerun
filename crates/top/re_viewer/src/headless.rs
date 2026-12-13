@@ -1,6 +1,6 @@
 //! Headless viewer driven by [`egui_kittest`] instead of a real eframe window.
 //!
-//! Used for things like CI screenshot generation via `ViewerClient::save_screenshot`.
+//! Used for things like CI screenshot generation via `Viewer::save_screenshot`.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};

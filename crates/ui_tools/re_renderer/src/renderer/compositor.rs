@@ -26,7 +26,9 @@ mod gpu_data {
         pub outline_color_layer_b: wgpu_buffer_types::Vec4,
         pub outline_radius_pixel: f32,
         pub blend_with_background: u32,
-        pub padding: [u32; 2],
+
+        /// Nonzero for each axis along which the image is flipped.
+        pub mirror: [u32; 2],
         pub end_padding: [wgpu_buffer_types::PaddingRow; 16 - 3],
     }
 }
@@ -74,6 +76,7 @@ impl CompositorDrawData {
         outline_final_voronoi: Option<&GpuTexture>,
         outline_config: Option<&OutlineConfig>,
         blend_with_background: BlendWithBackground,
+        mirror: re_mirror::Mirror,
     ) -> Result<Self, crate::RendererRegistrationError> {
         let compositor = ctx.renderer::<Compositor>()?;
 
@@ -91,7 +94,7 @@ impl CompositorDrawData {
                 outline_color_layer_b: outline_config.color_layer_b.into(),
                 outline_radius_pixel: outline_config.outline_radius_pixel,
                 blend_with_background: blend_with_background as u32,
-                padding: Default::default(),
+                mirror: [u32::from(mirror.x), u32::from(mirror.y)],
                 end_padding: Default::default(),
             },
         );

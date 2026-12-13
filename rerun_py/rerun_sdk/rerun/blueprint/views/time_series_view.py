@@ -28,8 +28,6 @@ class TimeSeriesView(View):
     """
     **View**: A time series view for scalars over time, for use with [`archetypes.Scalars`][rerun.archetypes.Scalars].
 
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-
     Example
     -------
     ### Use a blueprint to customize a TimeSeriesView.:
@@ -79,7 +77,7 @@ class TimeSeriesView(View):
                     ),
                     # Configure the legend.
                     plot_legend=rrb.PlotLegend(visible=False),
-                    # Set time different time ranges for different timelines.
+                    # Set different time ranges for different timelines.
                     time_ranges=[
                         # Sliding window depending on the time cursor for the
                         # first timeline.
@@ -123,11 +121,10 @@ class TimeSeriesView(View):
     ```
     <center>
     <picture>
-      <source media="(max-width: 480px)" srcset="https://static.rerun.io/timeseries_view/c87150647feb413627fdb8563afe33b39d7dbf57/480w.png">
-      <source media="(max-width: 768px)" srcset="https://static.rerun.io/timeseries_view/c87150647feb413627fdb8563afe33b39d7dbf57/768w.png">
-      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/timeseries_view/c87150647feb413627fdb8563afe33b39d7dbf57/1024w.png">
-      <source media="(max-width: 1200px)" srcset="https://static.rerun.io/timeseries_view/c87150647feb413627fdb8563afe33b39d7dbf57/1200w.png">
-      <img src="https://static.rerun.io/timeseries_view/c87150647feb413627fdb8563afe33b39d7dbf57/full.png" width="640">
+      <source media="(max-width: 480px)" srcset="https://static.rerun.io/timeseries_view/442dab25763088458b40c64f8f79d219fad158ef/480w.png">
+      <source media="(max-width: 768px)" srcset="https://static.rerun.io/timeseries_view/442dab25763088458b40c64f8f79d219fad158ef/768w.png">
+      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/timeseries_view/442dab25763088458b40c64f8f79d219fad158ef/1024w.png">
+      <img src="https://static.rerun.io/timeseries_view/442dab25763088458b40c64f8f79d219fad158ef/full.png" width="640">
     </picture>
     </center>
 
@@ -141,6 +138,7 @@ class TimeSeriesView(View):
         name: Utf8Like | None = None,
         visible: encodings.BoolLike | None = None,
         titlebar: encodings.BoolLike | None = None,
+        tooltips: encodings.BoolLike | None = None,
         defaults: Iterable[AsComponents | Iterable[DescribedComponentBatch]] | None = None,
         overrides: Mapping[EntityPathLike, VisualizerLike | Iterable[VisualizerLike]] | None = None,
         axis_x: blueprint_archetypes.TimeAxis | None = None,
@@ -175,6 +173,12 @@ class TimeSeriesView(View):
             Whether this view shows its title bar.
 
             The title bar is always shown when the view shares a tab container with other views.
+
+            Defaults to true if not specified.
+        tooltips:
+            Whether this view shows tooltips for the data under the pointer.
+
+            Hovering still highlights the data in this view and in the rest of the viewer.
 
             Defaults to true if not specified.
         defaults:
@@ -252,6 +256,7 @@ class TimeSeriesView(View):
             name=name,
             visible=visible,
             titlebar=titlebar,
+            tooltips=tooltips,
             properties=properties,
             defaults=defaults,
             overrides=overrides,

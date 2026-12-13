@@ -24,11 +24,7 @@ __all__ = ["ForceLink"]
 
 @define(str=False, repr=False, init=False)
 class ForceLink(Archetype):
-    """
-    **Archetype**: Aims to achieve a target distance between two nodes that are connected by an edge.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Archetype**: Aims to achieve a target distance between two nodes that are connected by an edge."""
 
     NAME: ClassVar[str] = "rerun.blueprint.archetypes.ForceLink"
 

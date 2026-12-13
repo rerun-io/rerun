@@ -131,6 +131,39 @@ impl Properties for Identify {
 
 // ---------------------------------------------------------------
 
+/// What kind of device a graphics adapter is.
+///
+/// Mirrors [`wgpu::DeviceType`](https://docs.rs/wgpu/latest/wgpu/enum.DeviceType.html).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GraphicsDeviceType {
+    /// A software rasterizer, e.g. llvmpipe or WARP.
+    Cpu,
+
+    /// A GPU with its own memory.
+    DiscreteGpu,
+
+    /// A GPU that shares memory with the CPU.
+    IntegratedGpu,
+
+    /// Unknown, or none of the others.
+    Other,
+
+    /// A GPU that a virtual machine exposes to its guest.
+    VirtualGpu,
+}
+
+impl GraphicsDeviceType {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Cpu => "cpu",
+            Self::DiscreteGpu => "discrete_gpu",
+            Self::IntegratedGpu => "integrated_gpu",
+            Self::Other => "other",
+            Self::VirtualGpu => "virtual_gpu",
+        }
+    }
+}
+
 /// Some sparse information about the runtime environment the viewer is running in.
 pub struct ViewerRuntimeInformation {
     /// Does it look like the viewer is running inside a Docker container?
@@ -143,6 +176,13 @@ pub struct ViewerRuntimeInformation {
     ///
     /// For possible values see [`wgpu::Backend`](https://docs.rs/wgpu/latest/wgpu/enum.Backend.html).
     pub graphics_adapter_backend: String,
+
+    /// What kind of device the graphics adapter is, or `None` without a graphics adapter.
+    ///
+    /// Vulkan, Metal, and DX12 get it from the driver.
+    /// GL guesses it from the renderer name, so it can miss a software rasterizer.
+    /// WebGPU reports every hardware GPU as `other`.
+    pub graphics_adapter_device_type: Option<GraphicsDeviceType>,
 
     /// The device tier `re_renderer` identified for the graphics adapter.
     ///
@@ -162,6 +202,7 @@ impl Properties for ViewerRuntimeInformation {
             is_docker,
             is_wsl,
             graphics_adapter_backend,
+            graphics_adapter_device_type,
             re_renderer_device_tier,
             screen_info,
         } = self;
@@ -169,6 +210,10 @@ impl Properties for ViewerRuntimeInformation {
         event.insert("is_docker", is_docker);
         event.insert("is_wsl", is_wsl);
         event.insert("graphics_adapter_backend", graphics_adapter_backend);
+        event.insert_opt(
+            "graphics_adapter_device_type",
+            graphics_adapter_device_type.map(GraphicsDeviceType::as_str),
+        );
         event.insert("re_renderer_device_tier", re_renderer_device_tier);
         screen_info.serialize(event);
     }
@@ -278,7 +323,7 @@ pub struct ViewerStarted {
     /// The URL on which the web viewer is running.
     ///
     /// Sent as the `web_host` category, and as `rerun_url` on Rerun's own sites.
-    pub url: Option<String>,
+    pub url: Option<Url>,
 
     /// The environment in which the viewer is running.
     pub app_env: &'static str,
@@ -293,7 +338,7 @@ impl Event for ViewerStarted {
 
 /// The only hosts whose page URL is sent, as `rerun_url`.
 ///
-/// Must not match other `*.rerun.io` hosts: Rerun Hub viewers are served from
+/// Must not match other `*.rerun.io` hosts: Rerun DB viewers are served from
 /// `<stack>.cloud.rerun.io`, where the stack name identifies a customer.
 const RERUN_URL_HOSTS: [&str; 3] = ["rerun.io", "www.rerun.io", "app.rerun.io"];
 
@@ -302,7 +347,7 @@ const RERUN_URL_HOSTS: [&str; 3] = ["rerun.io", "www.rerun.io", "app.rerun.io"];
 /// They say where a web viewer runs without identifying who runs it.
 /// A host matches an entry if it is the entry or one of its subdomains.
 const PUBLIC_WEB_HOSTS: [&str; 12] = [
-    "cloud.rerun.io", // Rerun Hub; the subdomain is the stack, which is never sent
+    "cloud.rerun.io", // Rerun DB; the subdomain is the stack, which is never sent
     "cloudfront.net",
     "github.dev",
     "github.io",
@@ -319,9 +364,9 @@ const PUBLIC_WEB_HOSTS: [&str; 12] = [
 /// Where a web viewer runs, coarse enough to never identify a site or its owner.
 ///
 /// One of [`PUBLIC_WEB_HOSTS`], `"local"` for this machine or a private network, or `"other"`.
-fn web_host(url: &str) -> Option<&'static str> {
+fn web_host(url: &Url) -> Option<&'static str> {
     // `Url` lowercases the host of `http` and `https` URLs.
-    let host = Url::parse(url).ok()?.host()?.to_owned();
+    let host = url.host()?.to_owned();
     let is_local = match &host {
         url::Host::Domain(domain) => {
             matches!(domain.rsplit('.').next(), Some("localhost" | "local"))
@@ -338,7 +383,7 @@ fn web_host(url: &str) -> Option<&'static str> {
         return Some("other");
     };
 
-    // The longest match wins, so that Rerun Hub is not counted as `rerun.io`.
+    // The longest match wins, so that Rerun DB is not counted as `rerun.io`.
     let public = PUBLIC_WEB_HOSTS
         .into_iter()
         .filter(|public| {
@@ -353,17 +398,17 @@ fn web_host(url: &str) -> Option<&'static str> {
 
 /// The page URL to send as `rerun_url`: only for [`RERUN_URL_HOSTS`], and without the query or
 /// fragment, which can name the data being viewed.
-fn sanitized_rerun_url(url: &str) -> Option<String> {
-    let mut parsed = Url::parse(url).ok()?;
-    if !RERUN_URL_HOSTS.contains(&parsed.domain()?) {
+fn sanitized_rerun_url(url: &Url) -> Option<String> {
+    if !RERUN_URL_HOSTS.contains(&url.domain()?) {
         return None;
     }
-    parsed.set_query(None);
-    parsed.set_fragment(None);
-    Some(parsed.into())
+    let mut sanitized = url.clone();
+    sanitized.set_query(None);
+    sanitized.set_fragment(None);
+    Some(sanitized.into())
 }
 
-fn add_sanitized_url_properties(event: &mut AnalyticsEvent, url: Option<String>) {
+fn add_sanitized_url_properties(event: &mut AnalyticsEvent, url: Option<Url>) {
     let Some(url) = url else {
         return;
     };
@@ -395,7 +440,7 @@ pub struct OpenRecording {
     /// The URL on which the web viewer is running.
     ///
     /// Sent as the `web_host` category, and as `rerun_url` on Rerun's own sites.
-    pub url: Option<String>,
+    pub url: Option<Url>,
 
     /// The environment in which the viewer is running.
     pub app_env: &'static str,
@@ -528,7 +573,7 @@ impl Properties for AgentStartup {
 /// Which MCP server an [`AgentMcpStartupFailure`] is about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Server {
-    /// `rerun viewer-mcp`, through which the agent drives the viewer.
+    /// `rerun mcp`, through which the agent drives the viewer.
     Rerun,
 
     /// Any other server, e.g. one the user configured.
@@ -796,11 +841,28 @@ pub struct SessionFeedback {
 /// Feedback from an agent about Rerun, modeled after the feedback.now protocol.
 ///
 /// The fields and their limits use the names of the protocol, flattened into event properties:
-/// `signal.category`, `signal.severity`, `subject.surface`, `content.title`, and `content.summary`.
+/// `signal.category`, `signal.severity`, `signal.reproducibility`, `signal.confidence`,
+/// `subject.surface`, `subject.kind`, `content.title`, and `content.summary`.
 pub struct ProductFeedback {
+    /// What kind of problem it is.
     pub category: Option<FeedbackCategory>,
+
+    /// How much the problem got in the way.
     pub severity: Option<FeedbackSeverity>,
-    pub surface: Option<String>,
+
+    /// How often the problem happens.
+    pub reproducibility: Option<FeedbackReproducibility>,
+
+    /// How sure the author is of the report.
+    pub confidence: Option<Confidence>,
+
+    /// The tool, command, or API that the feedback is about.
+    pub surface: Surface,
+
+    /// What kind of thing [`Self::surface`] names.
+    pub kind: Option<FeedbackSurfaceKind>,
+
+    /// The free text, only sent after redaction.
     pub content: Option<ProductFeedbackContent>,
 }
 
@@ -810,7 +872,6 @@ pub struct ProductFeedbackContent {
 }
 
 impl ProductFeedback {
-    pub const MAX_SURFACE_CHARS: usize = 64;
     pub const MAX_TITLE_CHARS: usize = 256;
     pub const MAX_SUMMARY_CHARS: usize = 4096;
 
@@ -818,12 +879,21 @@ impl ProductFeedback {
         let Self {
             category,
             severity,
+            reproducibility,
+            confidence,
             surface,
+            kind,
             content,
         } = self;
         event.insert_opt("category", category.map(FeedbackCategory::as_str));
         event.insert_opt("severity", severity.map(FeedbackSeverity::as_str));
-        event.insert_opt("surface", surface.filter(|name| is_surface(name)));
+        event.insert_opt(
+            "reproducibility",
+            reproducibility.map(FeedbackReproducibility::as_str),
+        );
+        event.insert_opt("confidence", confidence.map(Confidence::get));
+        event.insert("surface", surface.0);
+        event.insert_opt("kind", kind.map(FeedbackSurfaceKind::as_str));
         if let Some(ProductFeedbackContent { title, summary }) = content {
             event.insert("title", truncate(title, Self::MAX_TITLE_CHARS));
             event.insert_opt(
@@ -834,12 +904,63 @@ impl ProductFeedback {
     }
 }
 
-fn is_surface(name: &str) -> bool {
-    !name.is_empty()
-        && name.chars().count() <= ProductFeedback::MAX_SURFACE_CHARS
-        && name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | ':' | '-'))
+/// The tool, command, or API that the feedback is about, such as `rr.log`.
+///
+/// It is sent without redaction. [`Self::new`] keeps it an identifier, never free text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Surface(String);
+
+/// Why a name is not a [`Surface`].
+#[derive(thiserror::Error, Debug)]
+#[error(
+    "must be 1 to {} characters: letters, digits, `_`, `.`, `:`, and `-`",
+    Surface::MAX_CHARS
+)]
+pub struct InvalidSurface;
+
+impl Surface {
+    /// The longest a surface can be, in characters.
+    pub const MAX_CHARS: usize = 64;
+
+    pub fn new(name: String) -> Result<Self, InvalidSurface> {
+        let is_valid = !name.is_empty()
+            && name.chars().count() <= Self::MAX_CHARS
+            && name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | ':' | '-'));
+        if is_valid {
+            Ok(Self(name))
+        } else {
+            Err(InvalidSurface)
+        }
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// How sure the author is of the feedback. Always from 0 to 1 inclusive, never NaN.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Confidence(f64);
+
+/// Why a number is not a [`Confidence`].
+#[derive(thiserror::Error, Debug)]
+#[error("must be from 0 to 1")]
+pub struct InvalidConfidence;
+
+impl Confidence {
+    pub fn new(value: f64) -> Result<Self, InvalidConfidence> {
+        if (0.0..=1.0).contains(&value) {
+            Ok(Self(value))
+        } else {
+            Err(InvalidConfidence)
+        }
+    }
+
+    pub fn get(self) -> f64 {
+        self.0
+    }
 }
 
 fn truncate(text: String, max_chars: usize) -> String {
@@ -887,6 +1008,48 @@ impl FeedbackSeverity {
             Self::High => "high",
             Self::Medium => "medium",
             Self::Low => "low",
+        }
+    }
+}
+
+/// How often the problem of a [`ProductFeedback`] happens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FeedbackReproducibility {
+    Always,
+    Sometimes,
+    Intermittent,
+    Once,
+}
+
+impl FeedbackReproducibility {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Always => "always",
+            Self::Sometimes => "sometimes",
+            Self::Intermittent => "intermittent",
+            Self::Once => "once",
+        }
+    }
+}
+
+/// What kind of thing the [`Surface`] names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FeedbackSurfaceKind {
+    ApiEndpoint,
+    DocsPage,
+    CliCommand,
+    SdkMethod,
+    Other,
+}
+
+impl FeedbackSurfaceKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::ApiEndpoint => "api_endpoint",
+            Self::DocsPage => "docs_page",
+            Self::CliCommand => "cli_command",
+            Self::SdkMethod => "sdk_method",
+            Self::Other => "other",
         }
     }
 }
@@ -1091,7 +1254,7 @@ pub struct CliCommandInvoked {
     pub detach_process: bool,
     pub test_receive: bool,
 
-    /// `Some` only for the `viewer-mcp` command.
+    /// `Some` only for the `mcp` command.
     pub mcp_launcher: Option<McpLauncher>,
 }
 
@@ -1141,7 +1304,7 @@ impl Properties for CliCommandInvoked {
     }
 }
 
-/// What started a `rerun viewer-mcp` process.
+/// What started a `rerun mcp` process.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum McpLauncher {
     /// The process got `--from-agent-panel`, which only the viewer's agent panel passes.
@@ -1165,14 +1328,14 @@ impl McpLauncher {
 
 // -----------------------------------------------
 
-/// Sent by `rerun viewer-mcp` for each tool call it answers with a tool result.
+/// Sent by `rerun mcp` for each tool call it answers with a tool result.
 ///
 /// Only calls to this server's own tools are sent.
 /// An agent calls other MCP servers, such as a Linear integration, directly, so those calls never reach this event.
 /// A tool call that ends in a JSON-RPC error sends no event.
 /// This event contains no tool arguments, tool output, or error text.
 pub struct McpToolCalled {
-    /// A name from [`ViewerMcpServer::all_tools`](https://github.com/rerun-io/rerun/blob/main/crates/top/re_viewer_mcp/src/lib.rs), or `unknown`.
+    /// A name from [`RerunMcpServer::all_tools`](https://github.com/rerun-io/rerun/blob/main/crates/top/re_rerun_mcp/src/lib.rs), or `unknown`.
     ///
     /// A client can send any text as a tool name, so other names are replaced.
     pub tool: String,
@@ -1206,7 +1369,7 @@ pub struct WelcomeScreenNavigation {
     /// Empty string if the click was on a CTA that opened a modal instead.
     pub destination: String,
 
-    /// Whether this was a click on a cloud modal CTA (e.g. "Add server", "Login").
+    /// Whether this was a click on a cloud modal CTA (e.g. "Connect", "Login").
     pub cta_cloud: bool,
 
     /// Whether the user is logged in.
@@ -1273,8 +1436,8 @@ mod tests {
     }
 
     #[test]
-    fn viewer_mcp_reports_its_launcher() {
-        let event = cli_event("viewer-mcp", Some(McpLauncher::AgentPanel));
+    fn mcp_reports_its_launcher() {
+        let event = cli_event("mcp", Some(McpLauncher::AgentPanel));
         assert_matches!(&event.props["mcp_launcher"],
             Property::String(launcher) if launcher == "agent_panel");
     }
@@ -1287,6 +1450,31 @@ mod tests {
             "expected no mcp_launcher, got {:?}",
             event.props.get("mcp_launcher")
         );
+    }
+
+    #[test]
+    fn viewer_started_reports_a_software_rasterizer() {
+        let mut event = AnalyticsEvent::new(ViewerStarted::NAME, ViewerStarted::KIND);
+        ViewerStarted {
+            url: None,
+            app_env: "test",
+            runtime_info: ViewerRuntimeInformation {
+                is_docker: false,
+                is_wsl: false,
+                graphics_adapter_backend: "vulkan".to_owned(),
+                graphics_adapter_device_type: Some(GraphicsDeviceType::Cpu),
+                re_renderer_device_tier: "full_webgpu_support".to_owned(),
+                screen_info: ScreenInfo {
+                    pixels_per_point: 1.0,
+                    native_pixels_per_point: None,
+                    zoom_factor: 1.0,
+                },
+            },
+        }
+        .serialize(&mut event);
+
+        assert_matches!(&event.props["graphics_adapter_device_type"],
+            Property::String(device_type) if device_type == "cpu");
     }
 
     /// The text fields must not overwrite the counts that [`AgentTurnUsage`] already inserted.
@@ -1341,15 +1529,21 @@ mod tests {
         let event = product_event(ProductFeedback {
             category: Some(FeedbackCategory::DocsMismatch),
             severity: None,
-            surface: Some("rerun_set_blueprint".to_owned()),
+            reproducibility: None,
+            confidence: None,
+            surface: surface("viewer_set_blueprint"),
+            kind: None,
             content: None,
         });
         assert!(matches!(&event.props["subject"], Property::String(s) if s == "product"));
         assert!(matches!(&event.props["category"], Property::String(s) if s == "docs_mismatch"));
         assert!(
-            matches!(&event.props["surface"], Property::String(s) if s == "rerun_set_blueprint")
+            matches!(&event.props["surface"], Property::String(s) if s == "viewer_set_blueprint")
         );
         assert!(!event.props.contains_key("severity"));
+        assert!(!event.props.contains_key("reproducibility"));
+        assert!(!event.props.contains_key("confidence"));
+        assert!(!event.props.contains_key("kind"));
         assert!(!event.props.contains_key("title"));
         assert!(!event.props.contains_key("summary"));
     }
@@ -1359,7 +1553,10 @@ mod tests {
         let event = product_event(ProductFeedback {
             category: None,
             severity: Some(FeedbackSeverity::Low),
-            surface: None,
+            reproducibility: None,
+            confidence: None,
+            surface: surface("rr.log"),
+            kind: None,
             content: Some(ProductFeedbackContent {
                 title: "é".repeat(ProductFeedback::MAX_TITLE_CHARS + 1),
                 summary: Some("x".repeat(ProductFeedback::MAX_SUMMARY_CHARS + 1)),
@@ -1376,16 +1573,54 @@ mod tests {
     }
 
     #[test]
-    fn a_surface_that_is_not_a_name_is_left_out() {
-        for surface in ["", "rr.log(\"/home/me/data\")", "a tool", &"x".repeat(65)] {
-            let event = product_event(ProductFeedback {
-                category: None,
-                severity: None,
-                surface: Some(surface.to_owned()),
-                content: None,
-            });
-            assert!(!event.props.contains_key("surface"), "{surface}");
+    fn product_feedback_sends_reproducibility_kind_and_confidence() {
+        let event = product_event(ProductFeedback {
+            category: None,
+            severity: None,
+            reproducibility: Some(FeedbackReproducibility::Intermittent),
+            confidence: Some(Confidence::new(0.1).expect("in range")),
+            surface: surface("rr.log"),
+            kind: Some(FeedbackSurfaceKind::SdkMethod),
+            content: None,
+        });
+        assert!(
+            matches!(&event.props["reproducibility"], Property::String(s) if s == "intermittent")
+        );
+        assert!(matches!(&event.props["kind"], Property::String(s) if s == "sdk_method"));
+        assert!(matches!(event.props["confidence"], Property::Float(c) if c == 0.1));
+    }
+
+    fn surface(name: &str) -> Surface {
+        Surface::new(name.to_owned()).expect("a valid surface")
+    }
+
+    #[test]
+    fn only_a_short_name_is_a_surface() {
+        for name in [
+            "viewer_set_blueprint",
+            "rr.log",
+            "rerun::RecordingStream",
+            &"x".repeat(64),
+        ] {
+            assert!(Surface::new(name.to_owned()).is_ok(), "{name}");
         }
+        for name in ["", "rr.log(\"/home/me/data\")", "a tool", &"x".repeat(65)] {
+            assert!(Surface::new(name.to_owned()).is_err(), "{name}");
+        }
+    }
+
+    #[test]
+    fn only_zero_to_one_is_a_confidence() {
+        for value in [0.0, 0.1, 1.0] {
+            assert!(Confidence::new(value).is_ok(), "{value}");
+        }
+        for value in [-0.1, 1.1, f64::NAN, f64::INFINITY] {
+            assert!(Confidence::new(value).is_err(), "{value}");
+        }
+    }
+
+    fn parse(url: &str) -> Url {
+        Url::parse(url).expect("test URL is valid")
     }
 
     #[test]
@@ -1404,14 +1639,16 @@ mod tests {
             ("https://viewer.example.com/", Some("other")),
             ("https://notrerun.io/", Some("other")),
             ("http://8.8.8.8/", Some("other")),
-            ("not a url", None),
+            ("data:text/plain,no-host", None),
         ] {
-            assert_eq!(web_host(url), expected, "{url}");
+            assert_eq!(web_host(&parse(url)), expected, "{url}");
         }
     }
 
     #[test]
     fn rerun_url_is_only_sent_for_rerun_hosts_and_without_the_query() {
+        let sanitized_rerun_url = |url| sanitized_rerun_url(&parse(url));
+
         assert_eq!(
             sanitized_rerun_url(
                 "https://rerun.io/viewer?url=rerun://api.example.cloud.rerun.io/dataset/1#frag"
@@ -1423,7 +1660,7 @@ mod tests {
             Some("https://app.rerun.io/version/0.15.1/".to_owned())
         );
 
-        // Hub viewers, other domains and local servers send no page URL.
+        // Rerun DB viewers, other domains and local servers send no page URL.
         assert_eq!(
             sanitized_rerun_url("https://example.cloud.rerun.io/?url=rerun://example"),
             None

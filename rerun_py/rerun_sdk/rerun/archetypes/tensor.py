@@ -58,11 +58,10 @@ class Tensor(TensorExt, Archetype, VisualizableArchetype):
     ```
     <center>
     <picture>
-      <source media="(max-width: 480px)" srcset="https://static.rerun.io/tensor_simple/baacb07712f7b706e3c80e696f70616c6c20b367/480w.png">
-      <source media="(max-width: 768px)" srcset="https://static.rerun.io/tensor_simple/baacb07712f7b706e3c80e696f70616c6c20b367/768w.png">
-      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/tensor_simple/baacb07712f7b706e3c80e696f70616c6c20b367/1024w.png">
-      <source media="(max-width: 1200px)" srcset="https://static.rerun.io/tensor_simple/baacb07712f7b706e3c80e696f70616c6c20b367/1200w.png">
-      <img src="https://static.rerun.io/tensor_simple/baacb07712f7b706e3c80e696f70616c6c20b367/full.png" width="640">
+      <source media="(max-width: 480px)" srcset="https://static.rerun.io/tensor_simple/b5a6d21d2425422546fb699ba3d84fa3e6c8198e/480w.png">
+      <source media="(max-width: 768px)" srcset="https://static.rerun.io/tensor_simple/b5a6d21d2425422546fb699ba3d84fa3e6c8198e/768w.png">
+      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/tensor_simple/b5a6d21d2425422546fb699ba3d84fa3e6c8198e/1024w.png">
+      <img src="https://static.rerun.io/tensor_simple/b5a6d21d2425422546fb699ba3d84fa3e6c8198e/full.png" width="640">
     </picture>
     </center>
 

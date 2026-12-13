@@ -10,12 +10,11 @@ use re_viewer_context::{
     VisualizerQueryInfo, VisualizerSystem, typed_fallback_for,
 };
 
-use super::utilities::{LabeledBatch, process_labels};
+use super::utilities::{LabeledBatch, process_labels_2d, spatial_view_kind_from_view_class};
 use super::{SpatialViewVisualizerData, process_radius_slice};
 use crate::SpatialViewState;
 use crate::contexts::SpatialSceneVisualizerInstructionContext;
 use crate::ui::ScreenSpace2D;
-use crate::visualizers::UiLabelTarget;
 
 // ---
 
@@ -67,6 +66,7 @@ fn ellipse_segment_count_in_view(
     let Some(ScreenSpace2D {
         pixels_per_scene_unit,
         visible_scene_rect,
+        ..
     }) = screen_space
     else {
         return Some(FIXED_ELLIPSE_SEGMENTS_IN_3D);
@@ -225,23 +225,22 @@ impl Ellipses2DVisualizer {
                 world_from_obj,
             );
 
-            view_data.ui_labels.extend(process_labels(
+            view_data.ui_labels.extend(process_labels_2d(
                 LabeledBatch {
                     entity_path,
                     visualizer_instruction: ent_context.visualizer_instruction,
                     num_instances,
-                    overall_position: UiLabelTarget::Point2D(
-                        <[f32; 2]>::from(obj_space_bounding_box.center().truncate()).into(),
-                    ),
+                    overall_position: obj_space_bounding_box.center().truncate(),
                     instance_positions: clamped_or(data.centers, &Position2D::ZERO)
-                        .map(|center| UiLabelTarget::Point2D(egui::pos2(center.x(), center.y()))),
+                        .map(|center| glam::vec2(center.x(), center.y())),
                     labels: &data.labels,
                     colors: &colors,
                     show_labels: data.show_labels.unwrap_or_else(|| {
                         typed_fallback_for(ctx, Ellipses2D::descriptor_show_labels().component)
                     }),
                 },
-                std::convert::identity,
+                world_from_obj,
+                spatial_view_kind_from_view_class(ent_context.view_class_identifier),
             ));
         }
     }
@@ -403,6 +402,7 @@ mod tests {
     fn screen_space() -> ScreenSpace2D {
         ScreenSpace2D {
             pixels_per_scene_unit: 10.0,
+            viewport_size: egui::vec2(1000.0, 1000.0),
             visible_scene_rect: egui::Rect::from_min_max(
                 egui::pos2(-50.0, -50.0),
                 egui::pos2(50.0, 50.0),

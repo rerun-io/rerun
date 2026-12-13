@@ -248,7 +248,8 @@ def serve_files() -> None:
 
         rr.init("rerun_example_screenshot_compare")
         connect_to = rr.serve_grpc()
-        rr.serve_web_viewer(open_browser=False, connect_to=connect_to)
+        # `assets/templates/example.html` loads the web viewer from port 9090.
+        rr.serve_web_viewer(web_port=9090, open_browser=False, connect_to=connect_to)
 
     threading.Thread(target=serve, daemon=True).start()
 

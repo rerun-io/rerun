@@ -7,8 +7,8 @@ use re_sdk_types::blueprint::archetypes::{ActiveVisualizers, ViewContents};
 use re_sdk_types::blueprint::components::VisualizerInstructionId;
 use re_viewer_context::ComponentMatch;
 use re_viewer_context::{
-    BlueprintContext as _, RecommendedMappings, ViewId, ViewSystemIdentifier, ViewerContext,
-    VisualizableReason, VisualizerComponentSource, VisualizerInstruction,
+    BlueprintContext as _, RecommendedMappings, SourceComponent, ViewId, ViewSystemIdentifier,
+    ViewerContext, VisualizableReason, VisualizerComponentSource, VisualizerInstruction,
 };
 use re_viewport_blueprint::ViewBlueprint;
 
@@ -122,15 +122,16 @@ impl ComponentDropHandler<'_> {
                                 MappingPriority::PhysicalDatatype,
                                 RecommendedMappings::new(
                                     target_component,
-                                    VisualizerComponentSource::SourceComponent {
-                                        source_component: *component_path.component(),
+                                    SourceComponent {
+                                        component: *component_path.component(),
                                         // TODO(andreas): Offer a choice when several fields match.
                                         selector: field_accessors
                                             .first()
                                             .map_or(String::new(), |(selector, _datatype)| {
                                                 selector.to_string()
                                             }),
-                                    },
+                                    }
+                                    .into(),
                                 ),
                             ),
                         }

@@ -15,11 +15,7 @@ __all__ = ["ComponentIdentifier", "ComponentIdentifierBatch"]
 
 
 class ComponentIdentifier(encodings.Utf8, ComponentMixin):
-    """
-    **Component**: Identifies a component by fully qualified name.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Component**: Identifies a component by fully qualified name."""
 
     _BATCH_TYPE = None
     # You can define your own __init__ function as a member of ComponentIdentifierExt in component_identifier_ext.py

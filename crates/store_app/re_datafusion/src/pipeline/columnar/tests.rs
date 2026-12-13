@@ -845,22 +845,25 @@ const RANDOM_TIMES: std::ops::RangeInclusive<i64> = 1..=6;
 /// One logged row of a random segment, kept so the generator can count
 /// which edge cases a case contains.
 enum RandomRow {
-    Data {
-        entity: EntityPath,
-        component: ComponentDescriptor,
-        time: Option<i64>,
-
-        /// Neither null nor an empty list.
-        has_value: bool,
-
-        /// The same row also logs a `Clear` on `entity`.
-        with_clear: bool,
-    },
+    Data(RandomDataRow),
     Clear {
         entity: EntityPath,
         time: Option<i64>,
         recursive: bool,
     },
+}
+
+/// A logged row of a random segment that holds a component value.
+struct RandomDataRow {
+    entity: EntityPath,
+    component: ComponentDescriptor,
+    time: Option<i64>,
+
+    /// Neither null nor an empty list.
+    has_value: bool,
+
+    /// The same row also logs a `Clear` on `entity`.
+    with_clear: bool,
 }
 
 struct RandomSegment {
@@ -955,13 +958,13 @@ fn random_segment(rng: &mut SplitMix) -> (RandomSegment, Vec<RandomRow>) {
                         (clear_descr.clone(), with_clear.then(|| flag(recursive))),
                     ],
                 );
-                rows.push(RandomRow::Data {
+                rows.push(RandomRow::Data(RandomDataRow {
                     entity: entity.clone(),
                     component: component.clone(),
                     time,
                     has_value,
                     with_clear,
-                });
+                }));
                 if with_clear {
                     rows.push(RandomRow::Clear {
                         entity: entity.clone(),
@@ -1003,13 +1006,13 @@ fn random_segment(rng: &mut SplitMix) -> (RandomSegment, Vec<RandomRow>) {
     let mut logged: Vec<ComponentColumnSelector> = rows
         .iter()
         .filter_map(|row| match row {
-            RandomRow::Data {
+            RandomRow::Data(RandomDataRow {
                 entity,
                 component,
                 has_value: true,
                 ..
-            } => Some(column(&entity.to_string(), component)),
-            RandomRow::Data { .. } | RandomRow::Clear { .. } => None,
+            }) => Some(column(&entity.to_string(), component)),
+            RandomRow::Data(_) | RandomRow::Clear { .. } => None,
         })
         .collect();
     logged.sort_by_key(|c| (c.entity_path.clone(), c.component.clone()));
@@ -1093,12 +1096,12 @@ fn edge_cases(segment: &RandomSegment, rows: &[RandomRow]) -> Vec<&'static str> 
     let mut times_per_column: BTreeMap<(&EntityPath, &str), Vec<i64>> = BTreeMap::new();
     let mut has_static = BTreeSet::new();
     for row in rows {
-        if let RandomRow::Data {
+        if let RandomRow::Data(RandomDataRow {
             entity,
             component,
             time,
             ..
-        } = row
+        }) = row
         {
             let key = (entity, component.component.as_str());
             match time {
@@ -1140,7 +1143,7 @@ fn edge_cases(segment: &RandomSegment, rows: &[RandomRow]) -> Vec<&'static str> 
             .iter()
             .any(|key| has_static.contains(key) && times_per_column.contains_key(key)),
         rows.iter().any(|row| {
-            matches!(row, RandomRow::Data { entity, component, with_clear: true, .. }
+            matches!(row, RandomRow::Data(RandomDataRow { entity, component, with_clear: true, .. })
                 if selected.contains(&(entity, component.component.as_str())))
         }),
         segment.rq.filtered_is_not_null.is_some(),
@@ -1198,5 +1201,123 @@ async fn random_segments_match_the_reference() {
 
     for (name, count) in counts {
         assert!(count >= 10, "only {count} of {CASES} cases have {name}");
+    }
+}
+
+/// Latest-at fill stops at a clear even when the clear and the value it
+/// hides land in different emit cycles and GC runs between them.
+#[tokio::test]
+async fn latest_at_fill_stops_at_a_clear_across_emit_cycles() {
+    let value = test_component();
+    // Creation order sets the `RowId` order.
+    let chunks = arcs([
+        scalar_rows_chunk(TEST_ENTITY, INDEX, &[(10, 1)]),
+        clear_chunk(TEST_ENTITY, INDEX, Some(20)),
+        scalar_rows_chunk(TEST_ENTITY, INDEX, &[(40, 4)]),
+        clear_chunk(TEST_ENTITY, INDEX, Some(45)),
+        scalar_rows_chunk(TEST_ENTITY, INDEX, &[(45, 5)]),
+        clear_chunk(TEST_ENTITY, INDEX, Some(55)),
+        scalar_rows_chunk(
+            "/other",
+            INDEX,
+            &[
+                (10, 100),
+                (20, 200),
+                (30, 300),
+                (40, 400),
+                (45, 450),
+                (50, 500),
+                (60, 600),
+                (70, 700),
+            ],
+        ),
+    ]);
+    let time_min = [10, 20, 40, 45, 45, 55, 10];
+
+    let query = QueryExpression {
+        sparse_fill_strategy: SparseFillStrategy::LatestAtGlobal,
+        ..query(
+            &[
+                (TEST_ENTITY, std::slice::from_ref(&value)),
+                ("/other", std::slice::from_ref(&value)),
+            ],
+            None,
+        )
+    };
+    let projected = projected_schema(&chunks, &query);
+
+    let expected = query_handle_rows(&chunks, &query, &projected).await;
+    assert_eq!(
+        emitted_component_values(std::slice::from_ref(&expected), "value"),
+        // 10, 20 (the clear: an empty list), 30, 40, 45, 50, 55 (clear), 60, 70
+        [
+            Some(1),
+            None,
+            None,
+            Some(4),
+            Some(5),
+            Some(5),
+            None,
+            None,
+            None
+        ],
+    );
+
+    let horizon_sets: &[&[i64]] = &[
+        &[15],
+        &[20],
+        &[25],
+        &[20, 30],
+        &[25, 35, 45],
+        &[45],
+        &[50],
+        &[57],
+        &[25, 57],
+        &[10, 20, 30, 40, 45, 50, 60],
+        &[12, 22, 32, 42, 47, 52, 62],
+    ];
+    for &horizons in horizon_sets {
+        let (actual, _) = emit(
+            RowEmitterKind::QueryHandle,
+            &chunks,
+            &query,
+            &projected,
+            horizons,
+            None,
+        )
+        .await;
+        assert_eq!(
+            emitted_component_values(std::slice::from_ref(&actual), "value"),
+            emitted_component_values(std::slice::from_ref(&expected), "value"),
+            "all chunks up front, horizons {horizons:?}"
+        );
+        assert_same_rows(&actual, &expected);
+
+        // Each chunk arrives just before the first flush whose horizon reaches it.
+        let arrivals: Vec<usize> = time_min
+            .iter()
+            .map(|t| {
+                horizons
+                    .iter()
+                    .position(|h| h >= t)
+                    .unwrap_or(horizons.len())
+            })
+            .collect();
+        let (actual, _) = emit_arriving(
+            RowEmitterKind::QueryHandle,
+            &chunks,
+            &arrivals,
+            &query,
+            &projected,
+            horizons,
+            None,
+        )
+        .await;
+        assert_eq!(
+            emitted_component_values(std::slice::from_ref(&actual), "value"),
+            emitted_component_values(std::slice::from_ref(&expected), "value"),
+            "chunks arriving late, horizons {horizons:?}"
+        );
+        assert_same_rows(&actual, &expected);
     }
 }

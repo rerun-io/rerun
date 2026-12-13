@@ -107,7 +107,7 @@ def _vector_dim(vectors: pa.Array) -> int:
     """Embedding dimensionality of a (variable- or fixed-size) list array."""
     if pa.types.is_fixed_size_list(vectors.type):
         return int(vectors.type.list_size)
-    return int(pc.max(pc.list_value_length(vectors)).as_py())  # ty: ignore[unresolved-attribute]
+    return int(pc.max(pc.list_value_length(vectors)).as_py())  # ty: ignore[missing-attribute]
 
 
 def _embedding_table(role: str, segment_ids: pa.Array, timestamps_ms: pa.Array, vectors: pa.Array) -> pa.Table:
@@ -159,7 +159,7 @@ def read_embedding_table(dataset: DatasetEntry, segments: list[str], role: str) 
         raise RuntimeError(f"Expected 'rerun_segment_id' and '{TIMELINE}' columns, got {table.schema.names}")
 
     # Columnar equivalent of the per-row `if vec is None or seg is None: continue`.
-    keep = pc.and_(pc.is_valid(table.column(emb_col)), pc.is_valid(table.column("rerun_segment_id")))  # ty: ignore[unresolved-attribute]
+    keep = pc.and_(pc.is_valid(table.column(emb_col)), pc.is_valid(table.column("rerun_segment_id")))  # ty: ignore[missing-attribute]
     table = table.filter(keep)
     if table.num_rows == 0:
         print(f"  [{role}] no pre-computed embeddings")

@@ -14,6 +14,7 @@ from rerun.chunk import Chunk, DeriveLens, LazyChunkStream, MutateLens, RrdReade
 from .conftest import TEST_APP_ID as APP_ID, TEST_RECORDING_ID as RECORDING_ID
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from pathlib import Path
 
 
@@ -73,6 +74,42 @@ def test_collect_returns_chunk_store(test_rrd_path: Path) -> None:
     assert "/robots/arm" in paths
     assert "/cameras/front" in paths
     assert "/config" in paths
+
+
+# ---------------------------------------------------------------------------
+# write_rrd
+# ---------------------------------------------------------------------------
+
+
+def test_write_rrd_filtered_generator(tmp_path: Path) -> None:
+    def chunks() -> Iterator[Chunk]:
+        for i in range(6):
+            yield Chunk.from_columns(
+                "/keep" if i % 2 == 0 else "/drop",
+                indexes=[rr.TimeColumn("frame", sequence=[i])],
+                columns=rr.Scalars.columns(scalars=[i]),
+            )
+
+    filtered = LazyChunkStream.from_iter(chunks()).filter(content="/keep")
+    path = tmp_path / "out.rrd"
+    filtered.write_rrd(path, application_id=APP_ID, recording_id=RECORDING_ID)
+
+    result = RrdReader(path).stream().to_chunks()
+    assert [chunk.num_rows for chunk in result] == [1, 1, 1]
+    assert all(chunk.entity_path == "/keep" for chunk in result)
+    assert [i for chunk in result for i in chunk.to_record_batch().column("frame").to_pylist()] == [0, 2, 4]
+
+
+def test_write_rrd_propagates_callback_error(tmp_path: Path) -> None:
+    def fail(chunk: Chunk) -> Chunk:
+        raise LookupError(chunk.entity_path)
+
+    chunk = Chunk.from_columns("/err", indexes=[], columns=rr.Scalars.columns(scalars=[0]))
+    stream = LazyChunkStream.from_iter([chunk]).map(fail)
+    path = tmp_path / "out.rrd"
+
+    with pytest.raises(LookupError, match="/err"):
+        stream.write_rrd(path, application_id=APP_ID, recording_id=RECORDING_ID)
 
 
 # ---------------------------------------------------------------------------

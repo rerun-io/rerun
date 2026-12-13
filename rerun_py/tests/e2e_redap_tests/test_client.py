@@ -50,7 +50,7 @@ def test_network_unreachable() -> None:
         raise TimeoutError("the operation did not time out on time")
 
     signal.signal(signal.SIGALRM, timeout_handler)
-    signal.alarm(60)  # Our connection timeout is 30 seconds (ehttp default). Let's be generous to avoid flakiness
+    signal.alarm(60)  # Our connection timeout is 30 seconds. Let's be generous to avoid flakiness
 
     try:
         with pytest.raises(ConnectionError, match=r"failed to connect to server"):  # Adjust exception type as needed

@@ -374,13 +374,19 @@ fn navigation_ui(
 
         let prev_clicked = step_button(
             ui,
-            &re_ui::icons::ARROW_LEFT,
+            &re_ui::icons::ARROW_LEFT_SMALL,
             "Previous event",
             "previous",
             prev,
         );
 
-        let next_clicked = step_button(ui, &re_ui::icons::ARROW_RIGHT, "Next event", "next", next);
+        let next_clicked = step_button(
+            ui,
+            &re_ui::icons::ARROW_RIGHT_SMALL,
+            "Next event",
+            "next",
+            next,
+        );
 
         ui.add_space(tokens.text_to_icon_padding());
 

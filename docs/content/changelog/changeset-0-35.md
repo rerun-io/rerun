@@ -25,11 +25,11 @@ catalog or dataset.
 
 ### Experimental Viewer catalog
 
-The Viewer now includes an experimental built-in catalog for working with local recordings without starting a separate catalog server.
+The Viewer now includes an experimental built-in catalog for working with local recordings without starting a separate Rerun DB server.
 For now, it has to be activated through the settings menu since there's still some rough edges.
 The main advantage of this is that it allows you to stream arbitrary large rrd files from disk with ease!
 
-The internal Viewer catalog implements the entire functionality of the OSS redap server protocol and can be connected to via the Python SDK.
+The internal Viewer catalog implements the entire functionality of the redap protocol and can be connected to via the Python SDK.
 For security reasons, we limit this to connections from the same machine.
 
 It also is a first step in a series of changes that make the Viewer more streamlined & explicit
@@ -44,7 +44,7 @@ Rerun now detects links known url formats (links to rrds, hub datasets, etc.) an
 </picture>
 
 Previously these all would all be shown as a plain link.
-The Rerun Hub dataset open button has been reworked as well:
+The Rerun DB dataset open button has been reworked as well:
 
 <picture>
   <img src="https://static.rerun.io/hub_dataset_open_button/071a7a84e68f25ce1392af1fda2b79437782f96f/full.png" alt="Table with a recording link column showing each AUTOLab recording as a compact open button, with extra action icons on the hovered row">
@@ -149,7 +149,7 @@ ParquetReader(path, index_columns=[IndexColumn.sequence("frame"), IndexColumn.ti
 Rerun no longer supports tailing `.rrd`.
 If you previously used this for live workflows, tee the data to multiple sinks instead, e.g. log to both the viewer and an `.rrd` file from the producing process.
 
-See [the sink documentation page](../logging-and-ingestion/sinks-and-modes/sinks.md#multiple-sinks-tee-pattern) for more information on how to set up teeing.
+See [the sink documentation page](../log/sinks-and-modes.md#multiple-sinks-tee-pattern) for more information on how to set up teeing.
 
 ---
 

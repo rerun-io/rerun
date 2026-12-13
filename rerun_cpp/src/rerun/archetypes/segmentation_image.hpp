@@ -36,7 +36,7 @@ namespace rerun::archetypes {
     /// ## Example
     ///
     /// ### Simple segmentation image
-    /// ![image](https://static.rerun.io/segmentation_image_simple/f8aac62abcf4c59c5d62f9ebc2d86fd0285c1736/full.png)
+    /// ![image](https://static.rerun.io/segmentation_image_simple/1688dc062346154794892936b5582c535214e36b/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

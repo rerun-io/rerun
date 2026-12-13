@@ -5,7 +5,7 @@ Part of the [`rerun`](https://github.com/rerun-io/rerun) family of crates.
 ![MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Apache](https://img.shields.io/badge/license-Apache-blue.svg)
 
-Runs a coding agent (Claude Code, Codex, Gemini CLI, …) as a subprocess and talks to it over the
+Runs a coding agent (Claude Code, Codex, Antigravity CLI, …) as a subprocess and talks to it over the
 [Agent Client Protocol](https://agentclientprotocol.com/): sessions, prompts, permissions, and a
 transcript model. No UI; see `re_agent_ui` for the egui chat panel built on top.
 

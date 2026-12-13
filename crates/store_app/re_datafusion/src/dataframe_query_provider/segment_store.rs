@@ -631,7 +631,7 @@ impl SegmentStore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dataframe_query_provider::test_utils::temporal_chunk;
+    use crate::dataframe_query_provider::test_utils::{temporal_chunk, temporal_clear_chunk};
 
     fn store_with_timeline(segment_id: &str, timeline_name: &str) -> SegmentStore {
         let query_expression = QueryExpression {
@@ -736,6 +736,36 @@ mod tests {
         assert_eq!(
             gc.removed_chunks, superseded,
             "the two superseded chunks (@10, @20) must be reported by id",
+        );
+    }
+
+    /// A `Clear` ends latest-at fill for its entity, so GC must keep the
+    /// clear that is latest at the horizon, like any other carry-forward
+    /// value. Without it, a later emit would fill the cleared value back in.
+    ///
+    /// Setup:
+    /// - `/a` has values at `t=10, 15` and a `Clear` at `t=20`.
+    ///   Horizon=50 → `/a@10` is superseded and GC'd; `/a@15` and the
+    ///   `Clear@20` are latest-at for their components and kept.
+    #[test]
+    fn gc_up_to_horizon_keeps_the_latest_clear() {
+        let mut segment = store_with_timeline("seg", "frame");
+        let superseded = temporal_chunk("/a", "frame", 10);
+        let superseded_id = superseded.id();
+        for chunk in [
+            superseded,
+            temporal_chunk("/a", "frame", 15),
+            temporal_clear_chunk("/a", "frame", 20),
+        ] {
+            segment.insert_chunk(&Arc::new(chunk)).unwrap();
+        }
+
+        let gc = segment.gc_up_to_horizon(TimeInt::new_temporal(50));
+
+        assert_eq!(
+            gc.removed_chunks,
+            vec![superseded_id],
+            "only `/a@10` is superseded; the clear must survive",
         );
     }
 

@@ -23,11 +23,7 @@ __all__ = ["LineGrid3D"]
 
 @define(str=False, repr=False, init=False)
 class LineGrid3D(LineGrid3DExt, Archetype):
-    """
-    **Archetype**: Configuration for the 3D line grid.
-
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-    """
+    """**Archetype**: Configuration for the 3D line grid."""
 
     NAME: ClassVar[str] = "rerun.blueprint.archetypes.LineGrid3D"
 

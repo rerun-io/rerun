@@ -285,19 +285,16 @@ fn setup_blueprint_with_explicit_mapping(test_context: &mut TestContext) -> View
                 .with_colors([components::Color::from_rgb(255, 0, 255)])
                 .visualizer()
                 .with_mappings([
-                    VisualizerComponentMapping {
-                        target: Scalars::descriptor_scalars().component.as_str().into(),
-                        source_kind: ComponentSourceKind::SourceComponent,
-                        source_component: None,
-                        selector: None,
-                    }
+                    VisualizerComponentMapping::new(
+                        Scalars::descriptor_scalars().component.as_str(),
+                        ComponentSourceKind::SourceComponent,
+                        None::<&str>,
+                        None::<&str>,
+                    )
                     .into(),
-                    VisualizerComponentMapping {
-                        target: SeriesLines::descriptor_colors().component.as_str().into(),
-                        source_kind: ComponentSourceKind::Default,
-                        source_component: None,
-                        selector: None,
-                    }
+                    VisualizerComponentMapping::new_default(
+                        SeriesLines::descriptor_colors().component.as_str(),
+                    )
                     .into(),
                 ])],
         );
@@ -311,24 +308,21 @@ fn setup_blueprint_with_explicit_mapping(test_context: &mut TestContext) -> View
         //    * scalar - map to `LinearSpeed` component.
         //    * color - explicitly use Override
         //    * … everything else is auto, which will pick up the SeriesLines name from the store.
-        let scalar_mapping = VisualizerComponentMapping {
-            target: Scalars::descriptor_scalars().component.as_str().into(),
-            source_kind: ComponentSourceKind::SourceComponent,
-            source_component: Some("custom:custom_component".into()),
-            selector: None,
-        };
+        let scalar_mapping = VisualizerComponentMapping::new_source_component(
+            Scalars::descriptor_scalars().component.as_str(),
+            "custom:custom_component",
+        );
         ctx.save_visualizers(
             &EntityPath::from("plots/speed"),
             view.id,
             [
                 SeriesPoints::new().visualizer().with_mappings([
                     blueprint::components::VisualizerComponentMapping(scalar_mapping.clone()),
-                    blueprint::components::VisualizerComponentMapping(VisualizerComponentMapping {
-                        target: SeriesPoints::descriptor_colors().component.as_str().into(),
-                        source_kind: ComponentSourceKind::Default,
-                        source_component: None,
-                        selector: None,
-                    }),
+                    blueprint::components::VisualizerComponentMapping(
+                        VisualizerComponentMapping::new_default(
+                            SeriesPoints::descriptor_colors().component.as_str(),
+                        ),
+                    ),
                 ]),
                 SeriesLines::new()
                     .with_colors([components::Color::from_rgb(0, 255, 0)])
@@ -336,12 +330,9 @@ fn setup_blueprint_with_explicit_mapping(test_context: &mut TestContext) -> View
                     .with_mappings([
                         blueprint::components::VisualizerComponentMapping(scalar_mapping),
                         blueprint::components::VisualizerComponentMapping(
-                            VisualizerComponentMapping {
-                                target: SeriesLines::descriptor_colors().component.as_str().into(),
-                                source_kind: ComponentSourceKind::Override,
-                                source_component: None,
-                                selector: None,
-                            },
+                            VisualizerComponentMapping::new_override(
+                                SeriesLines::descriptor_colors().component.as_str(),
+                            ),
                         ),
                     ]),
             ],
@@ -535,7 +526,7 @@ pub fn test_builtin_enum_not_visualizable_as_scalar() {
 
     // Explicitly set up a SeriesLines visualizer that maps the MarkerShape component to scalar.
     let view_id = test_context.setup_viewport_blueprint(|ctx, blueprint| {
-        use re_sdk_types::blueprint::encodings::{ComponentSourceKind, VisualizerComponentMapping};
+        use re_sdk_types::blueprint::encodings::VisualizerComponentMapping;
 
         let view = ViewBlueprint::new_with_root_wildcard(TimeSeriesView::identifier());
 
@@ -543,12 +534,12 @@ pub fn test_builtin_enum_not_visualizable_as_scalar() {
             &EntityPath::from("plots/markers_only"),
             view.id,
             [SeriesLines::new().visualizer().with_mappings([
-                blueprint::components::VisualizerComponentMapping(VisualizerComponentMapping {
-                    target: Scalars::descriptor_scalars().component.as_str().into(),
-                    source_kind: ComponentSourceKind::SourceComponent,
-                    source_component: Some("custom:markers".into()),
-                    selector: None,
-                }),
+                blueprint::components::VisualizerComponentMapping(
+                    VisualizerComponentMapping::new_source_component(
+                        Scalars::descriptor_scalars().component.as_str(),
+                        "custom:markers",
+                    ),
+                ),
             ])],
         );
 
@@ -575,7 +566,7 @@ pub fn test_builtin_enum_not_visualizable_as_scalar() {
 
 fn setup_blueprint_with_explicit_mapping_nested(test_context: &mut TestContext) -> ViewId {
     test_context.setup_viewport_blueprint(|ctx, blueprint| {
-        use re_sdk_types::blueprint::encodings::{ComponentSourceKind, VisualizerComponentMapping};
+        use re_sdk_types::blueprint::encodings::VisualizerComponentMapping;
 
         let view = ViewBlueprint::new_with_root_wildcard(TimeSeriesView::identifier());
 
@@ -594,47 +585,41 @@ fn setup_blueprint_with_explicit_mapping_nested(test_context: &mut TestContext) 
         // * Lines (for .toggle field):
         //    * scalar - map to data.toggle (Boolean, tests bool-to-scalar casting)
         //    * explicit green color, square wave toggling every 4 ticks
-        let single_mapping = VisualizerComponentMapping {
-            target: Scalars::descriptor_scalars().component.as_str().into(),
-            source_kind: ComponentSourceKind::SourceComponent,
-            source_component: Some("custom:data".into()),
-            selector: Some(".single".into()),
-        };
+        let single_mapping = VisualizerComponentMapping::new_source_component_with_selector(
+            Scalars::descriptor_scalars().component.as_str(),
+            "custom:data",
+            ".single",
+        );
 
-        let color_mapping = VisualizerComponentMapping {
-            target: SeriesPoints::descriptor_colors().component.as_str().into(),
-            source_kind: ComponentSourceKind::SourceComponent,
-            source_component: Some("custom:data".into()),
-            selector: Some(".properties.color[]".into()),
-        };
+        let color_mapping = VisualizerComponentMapping::new_source_component_with_selector(
+            SeriesPoints::descriptor_colors().component.as_str(),
+            "custom:data",
+            ".properties.color[]",
+        );
 
-        let name_mapping = VisualizerComponentMapping {
-            target: SeriesPoints::descriptor_names().component.as_str().into(),
-            source_kind: ComponentSourceKind::SourceComponent,
-            source_component: Some("custom:data".into()),
-            selector: Some(".properties.name".into()),
-        };
+        let name_mapping = VisualizerComponentMapping::new_source_component_with_selector(
+            SeriesPoints::descriptor_names().component.as_str(),
+            "custom:data",
+            ".properties.name",
+        );
 
-        let multiple_mapping = VisualizerComponentMapping {
-            target: Scalars::descriptor_scalars().component.as_str().into(),
-            source_kind: ComponentSourceKind::SourceComponent,
-            source_component: Some("custom:data".into()),
-            selector: Some(".multiple[]".into()),
-        };
+        let multiple_mapping = VisualizerComponentMapping::new_source_component_with_selector(
+            Scalars::descriptor_scalars().component.as_str(),
+            "custom:data",
+            ".multiple[]",
+        );
 
-        let stairstep_mapping = VisualizerComponentMapping {
-            target: Scalars::descriptor_scalars().component.as_str().into(),
-            source_kind: ComponentSourceKind::SourceComponent,
-            source_component: Some("custom:data".into()),
-            selector: Some(".stairstep".into()),
-        };
+        let stairstep_mapping = VisualizerComponentMapping::new_source_component_with_selector(
+            Scalars::descriptor_scalars().component.as_str(),
+            "custom:data",
+            ".stairstep",
+        );
 
-        let toggle_mapping = VisualizerComponentMapping {
-            target: Scalars::descriptor_scalars().component.as_str().into(),
-            source_kind: ComponentSourceKind::SourceComponent,
-            source_component: Some("custom:data".into()),
-            selector: Some(".toggle".into()),
-        };
+        let toggle_mapping = VisualizerComponentMapping::new_source_component_with_selector(
+            Scalars::descriptor_scalars().component.as_str(),
+            "custom:data",
+            ".toggle",
+        );
 
         let visualizers = vec![
             SeriesPoints::new()
@@ -726,7 +711,7 @@ fn log_data_transform3d(test_context: &mut TestContext, timeline: re_log_types::
 
 fn setup_blueprint_transform3d(test_context: &mut TestContext) -> ViewId {
     test_context.setup_viewport_blueprint(|ctx, blueprint| {
-        use re_sdk_types::blueprint::encodings::{ComponentSourceKind, VisualizerComponentMapping};
+        use re_sdk_types::blueprint::encodings::VisualizerComponentMapping;
 
         let view = ViewBlueprint::new_with_root_wildcard(TimeSeriesView::identifier());
 
@@ -738,22 +723,25 @@ fn setup_blueprint_transform3d(test_context: &mut TestContext) -> ViewId {
             view.id,
             [
                 SeriesLines::new().visualizer().with_mappings([
-                    blueprint::components::VisualizerComponentMapping(VisualizerComponentMapping {
-                        target: Scalars::descriptor_scalars().component.as_str().into(),
-                        source_kind: ComponentSourceKind::SourceComponent,
-                        source_component: Some(translation_source.into()),
-                        // TODO(RR-3435): Once we can index into `FixedSizeListArray` using selectors,
-                        // we should unroll the translation components via `[0]` to test that too.
-                        selector: Some("[]".into()),
-                    }),
+                    blueprint::components::VisualizerComponentMapping(
+                        VisualizerComponentMapping::new_source_component_with_selector(
+                            Scalars::descriptor_scalars().component.as_str(),
+                            translation_source,
+                            // TODO(RR-3435): Once we can index into `FixedSizeListArray` using
+                            // selectors, we should unroll the translation components via `[0]`
+                            // to test that too.
+                            "[]",
+                        ),
+                    ),
                 ]),
                 SeriesLines::new().visualizer().with_mappings([
-                    blueprint::components::VisualizerComponentMapping(VisualizerComponentMapping {
-                        target: Scalars::descriptor_scalars().component.as_str().into(),
-                        source_kind: ComponentSourceKind::SourceComponent,
-                        source_component: Some(quaternion_source.into()),
-                        selector: Some("[]".into()),
-                    }),
+                    blueprint::components::VisualizerComponentMapping(
+                        VisualizerComponentMapping::new_source_component_with_selector(
+                            Scalars::descriptor_scalars().component.as_str(),
+                            quaternion_source,
+                            "[]",
+                        ),
+                    ),
                 ]),
             ],
         );

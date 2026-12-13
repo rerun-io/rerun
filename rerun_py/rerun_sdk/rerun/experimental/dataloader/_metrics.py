@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 import torch
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Generator
 
 # PyTorch worker IDs are dense from zero, so 256 worker slots cover unusually large loaders while keeping the table small.
 _DEFAULT_MAX_WORKERS = 256
@@ -310,12 +310,12 @@ def _cleanup_metrics_resources(shm: shared_memory.SharedMemory) -> None:
             pass
 
 
-class DataloaderMetrics:
+class DataLoaderMetrics:
     """
     Live cumulative metrics for a Rerun dataset.
 
     Access this object through `dataset.metrics`. Calling
-    [`summary`][rerun.experimental.dataloader.DataloaderMetrics.summary] returns
+    [`summary`][rerun.experimental.dataloader.DataLoaderMetrics.summary] returns
     a flat dictionary of available derived metrics, suitable for experiment
     trackers. The values are a best-effort aggregate of completed worker
     measurements, not an atomic boundary with concurrently running workers.
@@ -378,7 +378,7 @@ class DataloaderMetrics:
 
 
 @contextmanager
-def _worker_metrics_scope(metrics: _WorkerMetricsPublisher | None) -> Iterator[None]:
+def _worker_metrics_scope(metrics: _WorkerMetricsPublisher | None) -> Generator[None]:
     """Make a dataset's worker publisher available to decoder internals on this thread."""
     token = _active_worker_metrics.set(metrics)
     try:

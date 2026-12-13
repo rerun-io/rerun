@@ -27,8 +27,6 @@ class TextLogView(View):
     """
     **View**: A view of a text log, for use with [`archetypes.TextLog`][rerun.archetypes.TextLog].
 
-    ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
-
     Example
     -------
     ### Use a blueprint to show a TextLogView.:
@@ -74,11 +72,10 @@ class TextLogView(View):
     ```
     <center>
     <picture>
-      <source media="(max-width: 480px)" srcset="https://static.rerun.io/text_log/457ab91ec42a481bacae4146c0fc01eee397bb86/480w.png">
-      <source media="(max-width: 768px)" srcset="https://static.rerun.io/text_log/457ab91ec42a481bacae4146c0fc01eee397bb86/768w.png">
-      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/text_log/457ab91ec42a481bacae4146c0fc01eee397bb86/1024w.png">
-      <source media="(max-width: 1200px)" srcset="https://static.rerun.io/text_log/457ab91ec42a481bacae4146c0fc01eee397bb86/1200w.png">
-      <img src="https://static.rerun.io/text_log/457ab91ec42a481bacae4146c0fc01eee397bb86/full.png" width="640">
+      <source media="(max-width: 480px)" srcset="https://static.rerun.io/text_log/e8dc74f9836ba7eaf37b40074185891095a03f5a/480w.png">
+      <source media="(max-width: 768px)" srcset="https://static.rerun.io/text_log/e8dc74f9836ba7eaf37b40074185891095a03f5a/768w.png">
+      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/text_log/e8dc74f9836ba7eaf37b40074185891095a03f5a/1024w.png">
+      <img src="https://static.rerun.io/text_log/e8dc74f9836ba7eaf37b40074185891095a03f5a/full.png" width="640">
     </picture>
     </center>
 
@@ -92,6 +89,7 @@ class TextLogView(View):
         name: Utf8Like | None = None,
         visible: encodings.BoolLike | None = None,
         titlebar: encodings.BoolLike | None = None,
+        tooltips: encodings.BoolLike | None = None,
         defaults: Iterable[AsComponents | Iterable[DescribedComponentBatch]] | None = None,
         overrides: Mapping[EntityPathLike, VisualizerLike | Iterable[VisualizerLike]] | None = None,
         columns: blueprint_archetypes.TextLogColumns | None = None,
@@ -120,6 +118,12 @@ class TextLogView(View):
             Whether this view shows its title bar.
 
             The title bar is always shown when the view shares a tab container with other views.
+
+            Defaults to true if not specified.
+        tooltips:
+            Whether this view shows tooltips for the data under the pointer.
+
+            Hovering still highlights the data in this view and in the rest of the viewer.
 
             Defaults to true if not specified.
         defaults:
@@ -173,6 +177,7 @@ class TextLogView(View):
             name=name,
             visible=visible,
             titlebar=titlebar,
+            tooltips=tooltips,
             properties=properties,
             defaults=defaults,
             overrides=overrides,

@@ -8,7 +8,6 @@
 #[rerun(scope = "blueprint")]
 #[rust(derive(Copy, PartialEq, PartialOrd))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct Fps {
     pub fps: rerun::encodings::Float64,
 }

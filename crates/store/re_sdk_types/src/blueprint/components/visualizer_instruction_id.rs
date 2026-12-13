@@ -26,8 +26,6 @@ use ::std::borrow::Cow;
 ///
 /// IDs are only guaranteed to be unique in the scope of a view.
 /// For details see [`archetypes::ActiveVisualizers`][crate::blueprint::archetypes::ActiveVisualizers].
-///
-/// ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
 #[derive(
     Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Default, Hash, Copy, ::re_byte_size::SizeBytes,
 )]

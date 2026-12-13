@@ -7,7 +7,6 @@
 #[rerun(scope = "blueprint")]
 #[rust(derive(PartialEq, Eq))]
 #[rust(repr = "transparent")]
-#[rerun(state = "unstable")]
 pub struct FilterByRange {
     pub range: rerun::blueprint::encodings::FilterByRange,
 }
