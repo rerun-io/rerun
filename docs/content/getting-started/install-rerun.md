@@ -21,9 +21,10 @@ Conda always comes with support for all features but if using pip you may need t
 
 ### Requirements
 
--   Python 3.11 or newer.
+-   Python 3.10 or newer.
 -   NumPy 1.26 or newer for the logging and chunk processing APIs.
     With NumPy 1, for example on ROS 2 Jazzy, run `pip install 'rerun-sdk[numpy1]'`, which also picks a pyarrow that works with NumPy 1.
+    Ubuntu 22.04 and ROS 2 Humble ship NumPy 1.21, so there run `pip install 'rerun-sdk[numpy1]' 'numpy<2'` to get the newest NumPy 1 instead of NumPy 2.
     The catalog and dataloader APIs require NumPy 2 or newer, so the `catalog`, `dataloader` and `all` extras that install them do too.
 -   One of the platforms that we publish wheels for on PyPI:
     -   Linux on x86_64 or aarch64, with glibc 2.28 or newer (the wheels are `manylinux_2_28`).
@@ -174,7 +175,7 @@ ERROR: No matching distribution found for rerun-sdk
 Then `pip` could not find a wheel for your Python version and platform.
 Check these, in order:
 
-1. Your Python version: `rerun-sdk` needs Python 3.11 or newer.
+1. Your Python version: `rerun-sdk` needs Python 3.10 or newer.
    Check with `python --version`.
 2. Your platform: there are wheels for Linux (x86_64 and aarch64, glibc 2.28 or newer), Windows (x86_64), and macOS on Apple silicon.
    There are no wheels for Intel Macs, or for Linux distributions with an older glibc, such as Ubuntu 18.04.
@@ -400,7 +401,10 @@ If you use `rr.serve_grpc()` together with `rr.serve_web_viewer()`, and the web 
   With `open_browser=False`, or if you open the page yourself, add the gRPC server to the page URL as the `url` parameter:
   `http://localhost:9090/?url=rerun%2Bhttp%3A%2F%2Flocalhost%3A9876%2Fproxy`.
   See [Viewer URLs](../visualize/extend.md#in-the-web-viewer).
-* If the browser runs on another machine, use the host name of the machine that runs your program instead of `localhost`, and make sure that both the web Viewer port (9090) and the gRPC port (9876) are reachable from the browser.
+  If port 9090 or 9876 is already in use, Rerun uses a free port instead, and logs a warning with that port.
+  Use that port in the URL.
+* If the browser runs on another machine, pass `bind_ip="0.0.0.0"` to both `rr.serve_grpc` and `rr.serve_web_viewer`, so that they accept connections from other machines.
+  Use the host name of the machine that runs your program instead of `localhost`, and make sure that both the web Viewer port (9090) and the gRPC port (9876) are reachable from the browser.
 * Keep your program running.
   Both servers stop when the Python process exits.
 

@@ -50,6 +50,7 @@ For CI and other unattended jobs, see [Users and access](users-and-access.md).
 
 For examples that start [Rerun DB Local](../manage/rerun-db-local.md) on your laptop, connect to your [deployment URL](#connect-to-rerun-db) to use the same dataset API.
 Choose a new dataset name and replace the example object URL with the URL of a recording your deployment can read.
+To upload a recording from your machine instead, [write it to the dataset](../manage/write-data.md).
 
 If sign-in is needed, `rr.login()` prints a URL and a code.
 Open the URL in your browser and confirm the code.
@@ -65,6 +66,12 @@ Open your deployment in the Web Viewer and select the dataset you just created (
 On the **Segments** tab, open your recording and scrub the timeline to check playback.
 In this [ARKitScenes room scan](https://rerun.io/blog/arkitscenes-data-layer), scrubbing moves the camera images, depth map, and motion sensor plots to the same point in time.
 
-![An ARKitScenes recording open in the Rerun Viewer, with a 3D room scan on the left, cameras and depth on the right, and motion sensor plots above the timeline.](https://rerun.io/blog/arkitscenes-data-layer/hero.jpg)
+<picture>
+  <img src="https://static.rerun.io/onboarding_arkitscenes/ce42b154cc13b395fb7f189fd307b246d03ec618/full.png" alt="An ARKitScenes recording open in the Rerun Viewer, with a 3D room scan on the left, cameras and depth on the right, and motion sensor plots above the timeline.">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/onboarding_arkitscenes/ce42b154cc13b395fb7f189fd307b246d03ec618/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/onboarding_arkitscenes/ce42b154cc13b395fb7f189fd307b246d03ec618/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/onboarding_arkitscenes/ce42b154cc13b395fb7f189fd307b246d03ec618/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/onboarding_arkitscenes/ce42b154cc13b395fb7f189fd307b246d03ec618/1200w.png">
+</picture>
 
 From here, you can use [dataframe queries](../process/dataframe-queries.md), share [segment URLs](../process/segment_url.md), or read batches with the [training dataloader](../train/dataloader.md).

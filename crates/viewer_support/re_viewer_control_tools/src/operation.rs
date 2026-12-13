@@ -33,6 +33,7 @@ pub enum Operation {
     ListCommands,
     ListViewTypes,
     Open,
+    QueryViewLatestAt,
     RunCommand,
     SaveScreenshot,
     SetBlueprint,
@@ -75,7 +76,8 @@ impl Operation {
             | Self::GetTableSchema
             | Self::GetTransformGraph
             | Self::ListCommands
-            | Self::ListViewTypes => ToolEffect::ReadOnly,
+            | Self::ListViewTypes
+            | Self::QueryViewLatestAt => ToolEffect::ReadOnly,
 
             // Writing the image to a file may overwrite another one.
             Self::SaveScreenshot => match screenshot {
@@ -123,6 +125,7 @@ impl Operation {
             | Self::HighlightRect
             | Self::ListCommands
             | Self::ListViewTypes
+            | Self::QueryViewLatestAt
             | Self::SaveScreenshot
             | Self::SetBlueprint
             | Self::SetLocation

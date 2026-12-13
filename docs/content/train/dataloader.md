@@ -17,11 +17,11 @@ The experimental [`dataloader`](https://ref.rerun.io/docs/python/stable/experime
 The full code for this guide lives in [`examples/python/dataloader/`](https://github.com/rerun-io/rerun/tree/main/examples/python/dataloader), which trains a [LeRobot ACT](https://tonyzhaozh.github.io/aloha/) policy from a HuggingFace dataset.
 
 <picture>
-  <img src="https://static.rerun.io/howto-dataloader/c635e994f9d1591811816821173813c54fe440ef/full.png" alt="Rerun Viewer showing a robot arm episode with a 3D view, joint and gripper position plots, three camera feeds and a language instruction">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/howto-dataloader/c635e994f9d1591811816821173813c54fe440ef/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/howto-dataloader/c635e994f9d1591811816821173813c54fe440ef/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/howto-dataloader/c635e994f9d1591811816821173813c54fe440ef/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/howto-dataloader/c635e994f9d1591811816821173813c54fe440ef/1200w.png">
+  <img src="https://static.rerun.io/howto-dataloader/d23e007fba96597889319a9320c2086dc389fcae/full.png" alt="Rerun Viewer showing a robot arm episode with a 3D view, joint and gripper position plots, three camera feeds and a language instruction">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/howto-dataloader/d23e007fba96597889319a9320c2086dc389fcae/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/howto-dataloader/d23e007fba96597889319a9320c2086dc389fcae/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/howto-dataloader/d23e007fba96597889319a9320c2086dc389fcae/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/howto-dataloader/d23e007fba96597889319a9320c2086dc389fcae/1200w.png">
 </picture>
 
 ## Training sample construction
@@ -38,15 +38,17 @@ The dataloader assembles those samples on demand from the per-recording [chunks]
 
 Install `rerun-sdk[dataloader]` to include the dataloader's dependencies, including PyTorch 2.11 or newer.
 
-### Register data with a catalog
+### Add data to a catalog
 
-The dataloader reads from a Rerun catalog, so you must first register [RRDs](../data-model/rrd-format.md). Start Rerun DB Local in a separate terminal:
+The dataloader reads from a Rerun catalog, so you must first add [RRDs](../data-model/rrd-format.md).
+Start Rerun DB Local in a separate terminal:
 
 ```bash
 rerun server --temporary
 ```
 
-Then register your recordings. Each registered RRD becomes a *segment* in the dataset, typically one episode or trajectory per RRD:
+Then write your recordings to the dataset.
+Each RRD becomes a *segment*, typically one episode or trajectory per RRD:
 
 snippet: howto/dataloader[register]
 
@@ -78,7 +80,7 @@ The decoder turns that column into a training value:
 
 - `NumericDecoder()` for scalar and list-of-scalar columns
 - `ImageDecoder()` for encoded image blobs (JPEG/PNG)
-- `VideoFrameDecoder(codec=…)` for compressed video (`h264`/`h265`/`av1`), decoded with PyAV, or with [TorchCodec](https://meta-pytorch.org/torchcodec/) if you pass `backend="torchcodec"` (add `device="cuda"` to decode on the GPU)
+- `VideoFrameDecoder(codec=…)` for compressed video (`h264`/`h265`/`av1`), decoded with PyAV, or with [TorchCodec](https://meta-pytorch.org/torchcodec/) if you pass `backend="torchcodec"` (needs Python 3.11 or newer; add `device="cuda"` to decode on the GPU)
 
 The dict keys (`"state"`, `"action"`, …) in `fields` become the keys of each sample dict that the dataset yields.
 For timestamp or duration timelines, pass `timeline_sampling=FixedRateSampling(rate_hz=…)` to define the sampling grid.
@@ -580,7 +582,8 @@ for epoch in range(start_epoch, num_epochs):
 
 `TorchTrainer` runs `train_loop_per_worker` once per GPU, possibly on several machines:
 
-- Build the dataset and loader inside `train_loop_per_worker`, and make sure every machine can reach the catalog: a Rerun DB Local server on `localhost` can't be reached from other machines.
+- Build the dataset and loader inside `train_loop_per_worker`, and make sure every machine can reach the catalog.
+  Rerun DB Local only accepts connections from its own machine by default, so start it with `rerun server --host 0.0.0.0` or `rr.server.Server(host="0.0.0.0")`.
 - Don't pass the loader to `ray.train.torch.prepare_data_loader`.
 - Reserve CPUs for the loader's workers through `ScalingConfig(resources_per_worker=…)`.
 - Keep the number of Ray workers fixed: elastic training can't resume a loader.

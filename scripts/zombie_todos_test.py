@@ -105,14 +105,19 @@ class CheckoutTests(unittest.TestCase):
             check=False,
         )
 
-    def test_scans_tracked_text_and_resolves_subtree_references(self) -> None:
+    def test_scans_tracked_text_and_filters_deduplicated_references(self) -> None:
+        (self.root / "rerun/code.rs").write_text(f"{todo('#42, RR-2, RR-2')}\n", encoding="utf-8")
         self.assertEqual(
-            zombie_todos.find_zombies(self.root, {"rerun-io/rerun#42", f"{REPOSITORY}#42", "RR-2"}, REPOSITORY),
+            list(zombie_todos.tracked_todos(self.root, REPOSITORY)),
             [
                 ("code.rs", 1, f"{REPOSITORY}#42"),
+                ("rerun/code.rs", 1, "RR-2"),
                 ("rerun/code.rs", 1, "rerun-io/rerun#42"),
-                ("rerun/code.rs", 2, "RR-2"),
             ],
+        )
+        self.assertEqual(
+            zombie_todos.find_zombies(self.root, {"RR-2"}, REPOSITORY),
+            [("rerun/code.rs", 1, "RR-2")],
         )
 
     def test_fixture_paths_are_excluded(self) -> None:

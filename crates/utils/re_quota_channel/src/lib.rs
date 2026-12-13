@@ -19,7 +19,7 @@ pub mod sync;
 #[cfg(all(not(target_arch = "wasm32"), feature = "tokio"))]
 pub mod async_broadcast_channel;
 
-/// Thin wrapper around [`tokio::sync::mpsc`] that logs a warning if send blocks too long.
+/// Async mpsc channel with byte-based backpressure.
 ///
 /// Only available on native platforms with the `tokio` feature enabled.
 #[cfg(all(not(target_arch = "wasm32"), feature = "tokio"))]

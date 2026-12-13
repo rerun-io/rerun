@@ -1157,9 +1157,9 @@ struct PyGrpcServerSink {
 #[pymethods]
 impl PyGrpcServerSink {
     #[new]
-    #[pyo3(signature = (bind_ip="0.0.0.0".to_owned(), port=9876, *, server_memory_limit="1GiB".to_owned(), newest_first=false, cors_allow_origin=None))]
+    #[pyo3(signature = (bind_ip="127.0.0.1".to_owned(), port=9876, *, server_memory_limit="1GiB".to_owned(), newest_first=false, cors_allow_origin=None))]
     #[pyo3(
-        text_signature = "(self, bind_ip='0.0.0.0', port=9876, *, server_memory_limit='1GiB', newest_first=False, cors_allow_origin=None)"
+        text_signature = "(self, bind_ip='127.0.0.1', port=9876, *, server_memory_limit='1GiB', newest_first=False, cors_allow_origin=None)"
     )]
     fn new(
         bind_ip: String,
@@ -1198,18 +1198,18 @@ impl PyGrpcServerSink {
     }
 }
 
-#[cfg(not(feature = "server"))]
+#[cfg(not(feature = "server"))] // relint: allow(non_additive_feature): stub class when server feature is disabled
 #[pyclass(name = "GrpcServerSink", module = "rerun_bindings.rerun_bindings")] // relint: allow(pyclass_eq): stub that always fails to construct
 struct PyGrpcServerSink;
 
-#[cfg(not(feature = "server"))]
+#[cfg(not(feature = "server"))] // relint: allow(non_additive_feature): stub methods when server feature is disabled
 #[pymethods]
 impl PyGrpcServerSink {
     /// Create a hosted gRPC server sink.
     #[new]
-    #[pyo3(signature = (bind_ip="0.0.0.0".to_owned(), port=9876, *, server_memory_limit="1GiB".to_owned(), newest_first=false, cors_allow_origin=None))]
+    #[pyo3(signature = (bind_ip="127.0.0.1".to_owned(), port=9876, *, server_memory_limit="1GiB".to_owned(), newest_first=false, cors_allow_origin=None))]
     #[pyo3(
-        text_signature = "(self, bind_ip='0.0.0.0', port=9876, *, server_memory_limit='1GiB', newest_first=False, cors_allow_origin=None)"
+        text_signature = "(self, bind_ip='127.0.0.1', port=9876, *, server_memory_limit='1GiB', newest_first=False, cors_allow_origin=None)"
     )]
     fn new(
         bind_ip: String,
@@ -1306,6 +1306,7 @@ fn set_sinks<'py>(
                     let sink = re_sdk::grpc_server::GrpcServerSink::new(
                         &sink.bind_ip,
                         sink.port,
+                        re_sdk::IfPortInUse::Fail,
                         server_options,
                     )
                     .map_err(|err| PyRuntimeError::new_err(err.to_string()))?;
@@ -1843,8 +1844,9 @@ fn server_options(
 ///
 /// Returns the URI of the server so you can connect the viewer to it.
 #[pyfunction]
-#[pyo3(signature = (grpc_port, server_memory_limit, newest_first = false, default_blueprint = None, recording = None, cors_allow_origin = vec![]))]
+#[pyo3(signature = (bind_ip, grpc_port, server_memory_limit, newest_first = false, default_blueprint = None, recording = None, cors_allow_origin = vec![]))]
 fn serve_grpc(
+    bind_ip: String,
     grpc_port: Option<u16>,
     server_memory_limit: String,
     newest_first: bool,
@@ -1871,9 +1873,17 @@ fn serve_grpc(
 
             // The server thread drops messages whose buffers Python owns, and that takes the GIL.
             py.detach(|| {
+                let (grpc_port, if_port_in_use) = match grpc_port {
+                    Some(grpc_port) => (grpc_port, re_sdk::IfPortInUse::Fail),
+                    None => (
+                        re_grpc_server::DEFAULT_SERVER_PORT,
+                        re_sdk::IfPortInUse::UseFreePort,
+                    ),
+                };
                 let sink = re_sdk::grpc_server::GrpcServerSink::new(
-                    "0.0.0.0",
-                    grpc_port.unwrap_or(re_grpc_server::DEFAULT_SERVER_PORT),
+                    &bind_ip,
+                    grpc_port,
+                    if_port_in_use,
                     server_options,
                 )
                 .map_err(|err| PyRuntimeError::new_err(err.to_string()))?;
@@ -1899,6 +1909,7 @@ fn serve_grpc(
                 default_blueprint,
                 recording,
                 cors_allow_origin,
+                bind_ip,
                 py,
             );
 
@@ -1914,8 +1925,9 @@ fn serve_grpc(
 /// This only serves HTML+JS+Wasm, but does NOT host a gRPC server.
 #[allow(clippy::allow_attributes, clippy::unnecessary_wraps)] // False positive
 #[pyfunction]
-#[pyo3(signature = (web_port = None, open_browser = true, connect_to = None, assets_archive_path = None))]
+#[pyo3(signature = (bind_ip, web_port = None, open_browser = true, connect_to = None, assets_archive_path = None))]
 fn serve_web_viewer(
+    bind_ip: String,
     web_port: Option<u16>,
     open_browser: bool,
     connect_to: Option<String>,
@@ -1923,10 +1935,19 @@ fn serve_web_viewer(
 ) -> PyResult<()> {
     cfg_select! {
         feature = "web_viewer" => {
+            let (web_port, if_port_in_use) = match web_port {
+                Some(web_port) => (WebViewerServerPort(web_port), re_sdk::IfPortInUse::Fail),
+                None => (
+                    WebViewerServerPort::default(),
+                    re_sdk::IfPortInUse::UseFreePort,
+                ),
+            };
             re_sdk::web_viewer::WebViewerConfig {
+                bind_ip,
                 open_browser,
                 connect_to: connect_to.into_iter().collect(),
-                web_port: web_port.map(WebViewerServerPort).unwrap_or_default(),
+                web_port,
+                if_port_in_use,
                 assets_archive_path,
                 ..Default::default()
             }
@@ -1941,6 +1962,7 @@ fn serve_web_viewer(
             _ = open_browser;
             _ = connect_to;
             _ = assets_archive_path;
+            _ = bind_ip;
             Err(PyRuntimeError::new_err(
                 "The Rerun SDK was not compiled with the 'web_viewer' feature",
             ))
@@ -1987,7 +2009,7 @@ fn serve_web(
             py.detach(|| {
                 let sink = re_sdk::web_viewer::new_sink(
                     open_browser,
-                    "0.0.0.0",
+                    "127.0.0.1",
                     web_port.map(WebViewerServerPort).unwrap_or_default(),
                     assets_archive_path.as_deref(),
                     grpc_port.unwrap_or(re_grpc_server::DEFAULT_SERVER_PORT),
@@ -2602,8 +2624,9 @@ fn start_web_viewer_server(
 
             *web_handle = Some(
                 re_web_viewer_server::WebViewerServer::with_archive(
-                    "0.0.0.0",
+                    "127.0.0.1",
                     WebViewerServerPort(port),
+                    re_sdk::IfPortInUse::Fail,
                     assets_archive_path.as_deref(),
                 )
                 .map_err(|err| {

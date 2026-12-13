@@ -5,13 +5,14 @@ from __future__ import annotations
 import json
 from datetime import datetime, timedelta
 from hashlib import sha256
-from typing import TYPE_CHECKING, Any, Literal, TypeGuard, assert_never, overload
+from typing import TYPE_CHECKING, Any, Literal, TypeGuard, overload
 from uuid import uuid4
 
 import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
+from typing_extensions import assert_never
 
 from rerun._tracing import tracing_scope
 from rerun.catalog import TimelineKind
@@ -330,7 +331,6 @@ class SpanTable:
         *,
         name: str | None = None,
         schema: pa.Schema | None = None,
-        url: str | None = None,
     ) -> SpanTable:
         """
         Create an empty table on the timeline `index`; `schema` declares data columns.
@@ -346,7 +346,7 @@ class SpanTable:
 
         """
         columns = _span_schema(schema, index, _dataset_index_type(dataset, index))
-        table = dataset.catalog.create_table(cls._default_table_name(dataset) if name is None else name, columns, url)
+        table = dataset.catalog.create_table(cls._default_table_name(dataset) if name is None else name, columns)
         return cls(dataset, table)
 
     @classmethod

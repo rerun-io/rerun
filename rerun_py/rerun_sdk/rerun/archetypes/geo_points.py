@@ -51,11 +51,10 @@ class GeoPoints(GeoPointsExt, Archetype, VisualizableArchetype):
     ```
     <center>
     <picture>
-      <source media="(max-width: 480px)" srcset="https://static.rerun.io/geopoint_simple/b86ce83e5871837587bd33a0ad639358b96e9010/480w.png">
-      <source media="(max-width: 768px)" srcset="https://static.rerun.io/geopoint_simple/b86ce83e5871837587bd33a0ad639358b96e9010/768w.png">
-      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/geopoint_simple/b86ce83e5871837587bd33a0ad639358b96e9010/1024w.png">
-      <source media="(max-width: 1200px)" srcset="https://static.rerun.io/geopoint_simple/b86ce83e5871837587bd33a0ad639358b96e9010/1200w.png">
-      <img src="https://static.rerun.io/geopoint_simple/b86ce83e5871837587bd33a0ad639358b96e9010/full.png" width="640">
+      <source media="(max-width: 480px)" srcset="https://static.rerun.io/geopoint_simple/6102e2df19075bc72778787e4a0943959030681d/480w.png">
+      <source media="(max-width: 768px)" srcset="https://static.rerun.io/geopoint_simple/6102e2df19075bc72778787e4a0943959030681d/768w.png">
+      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/geopoint_simple/6102e2df19075bc72778787e4a0943959030681d/1024w.png">
+      <img src="https://static.rerun.io/geopoint_simple/6102e2df19075bc72778787e4a0943959030681d/full.png" width="640">
     </picture>
     </center>
 

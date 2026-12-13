@@ -12,7 +12,7 @@ use re_sdk_types::blueprint::components::{
 use re_sdk_types::components::{Name, Visible};
 use re_sdk_types::{Archetype as _, ArrowDataType as _};
 use re_viewer_context::{
-    BlueprintContext as _, ContainerId, Contents, ContentsName, ViewId, ViewerContext,
+    BlueprintContext, ContainerId, Contents, ContentsName, ViewId, ViewerContext,
 };
 
 /// The native version of a [`re_sdk_types::blueprint::archetypes::ContainerBlueprint`].
@@ -174,7 +174,7 @@ impl ContainerBlueprint {
     ///
     /// Otherwise, incremental calls to `set_` functions will write just the necessary component
     /// update directly to the store.
-    pub fn save_to_blueprint_store(&self, ctx: &ViewerContext<'_>) {
+    pub fn save_to_blueprint_store(&self, ctx: &impl BlueprintContext) {
         let Self {
             id,
             container_kind,
@@ -393,7 +393,7 @@ impl ContainerBlueprint {
 
     /// Clears the blueprint component for this container.
     #[expect(deprecated)]
-    pub fn clear(&self, ctx: &ViewerContext<'_>) {
+    pub fn clear(&self, ctx: &impl BlueprintContext) {
         // We can't delete the entity, because we need to support undo.
         // TODO(#8249): configure blueprint GC to remove this entity if all that remains is the recursive clear.
         ctx.save_blueprint_archetype(

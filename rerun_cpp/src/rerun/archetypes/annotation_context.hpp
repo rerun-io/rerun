@@ -41,7 +41,7 @@ namespace rerun::archetypes {
     /// ## Example
     ///
     /// ### Segmentation
-    /// ![image](https://static.rerun.io/annotation_context_segmentation/6c9e88fc9d44a08031cadd444c2e58a985cc1208/full.png)
+    /// ![image](https://static.rerun.io/annotation_context_segmentation/461ea2c2c7faa49d401ac1e8efb19aa180d6370e/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

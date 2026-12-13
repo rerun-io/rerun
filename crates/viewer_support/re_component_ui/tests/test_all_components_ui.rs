@@ -230,29 +230,106 @@ fn test_cases(reflection: &Reflection) -> Vec<TestCase> {
 
 // ---
 
-/// Test all components UI as list items, in both narrow/wide and dark/light variants.
+const NUM_SHARDS: usize = 4;
+
 #[test]
-pub fn test_all_components_ui_as_list_items() {
-    let test_cases = [
-        (200.0, "narrow", egui::Theme::Dark, "dark"),
-        (600.0, "wide", egui::Theme::Light, "light"),
-    ];
-    for (width, width_name, theme, theme_name) in test_cases {
-        run_all_component_tests(
-            width,
-            theme,
-            &format!("tests/snapshots/all_components_list_item_{width_name}_{theme_name}"),
-        );
-    }
+pub fn test_all_components_ui_narrow_dark_0() {
+    run_component_tests_shard(
+        200.0,
+        egui::Theme::Dark,
+        "tests/snapshots/all_components_list_item_narrow_dark",
+        0,
+    );
 }
 
-fn run_all_component_tests(width: f32, theme: egui::Theme, output_dir: &str) {
+#[test]
+pub fn test_all_components_ui_narrow_dark_1() {
+    run_component_tests_shard(
+        200.0,
+        egui::Theme::Dark,
+        "tests/snapshots/all_components_list_item_narrow_dark",
+        1,
+    );
+}
+
+#[test]
+pub fn test_all_components_ui_narrow_dark_2() {
+    run_component_tests_shard(
+        200.0,
+        egui::Theme::Dark,
+        "tests/snapshots/all_components_list_item_narrow_dark",
+        2,
+    );
+}
+
+#[test]
+pub fn test_all_components_ui_narrow_dark_3() {
+    run_component_tests_shard(
+        200.0,
+        egui::Theme::Dark,
+        "tests/snapshots/all_components_list_item_narrow_dark",
+        3,
+    );
+}
+
+#[test]
+pub fn test_all_components_ui_wide_light_0() {
+    run_component_tests_shard(
+        600.0,
+        egui::Theme::Light,
+        "tests/snapshots/all_components_list_item_wide_light",
+        0,
+    );
+}
+
+#[test]
+pub fn test_all_components_ui_wide_light_1() {
+    run_component_tests_shard(
+        600.0,
+        egui::Theme::Light,
+        "tests/snapshots/all_components_list_item_wide_light",
+        1,
+    );
+}
+
+#[test]
+pub fn test_all_components_ui_wide_light_2() {
+    run_component_tests_shard(
+        600.0,
+        egui::Theme::Light,
+        "tests/snapshots/all_components_list_item_wide_light",
+        2,
+    );
+}
+
+#[test]
+pub fn test_all_components_ui_wide_light_3() {
+    run_component_tests_shard(
+        600.0,
+        egui::Theme::Light,
+        "tests/snapshots/all_components_list_item_wide_light",
+        3,
+    );
+}
+
+fn run_component_tests_shard(width: f32, theme: egui::Theme, output_dir: &str, shard: usize) {
     let test_context = get_test_context();
-    let test_cases = test_cases(&test_context.reflection.read());
+    let all_test_cases = test_cases(&test_context.reflection.read());
     let snapshot_options =
         re_ui::testing::default_snapshot_options_for_ui().output_path(output_dir);
 
-    let results = test_cases
+    if shard == 0 {
+        check_for_unused_snapshots(&all_test_cases, &snapshot_options);
+    }
+
+    let shard_cases = all_test_cases
+        .into_iter()
+        .enumerate()
+        .filter(|(index, _)| index % NUM_SHARDS == shard)
+        .map(|(_, test_case)| test_case)
+        .collect_vec();
+
+    let results = shard_cases
         .iter()
         .map(|test_case| {
             test_single_component_ui_as_list_item(
@@ -265,8 +342,7 @@ fn run_all_component_tests(width: f32, theme: egui::Theme, output_dir: &str) {
         })
         .collect_vec();
 
-    check_for_unused_snapshots(&test_cases, &snapshot_options);
-    check_and_print_results(&test_cases, &results);
+    check_and_print_results(&shard_cases, &results);
 }
 
 fn test_single_component_ui_as_list_item(

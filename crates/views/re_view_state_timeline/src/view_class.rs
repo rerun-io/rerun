@@ -6,7 +6,7 @@ use re_sdk_types::blueprint::archetypes::TimeAxis;
 use re_sdk_types::blueprint::components::{LinkAxis, LockRangeDuringZoom};
 use re_sdk_types::encodings::{TimeRange, TimeRangeBoundary};
 use re_time_ruler::{MAX_ZIG_WIDTH, TimeRangesUi};
-use re_ui::{DesignTokens, Help, IconText, MouseButtonText, UiExt as _, icons, list_item};
+use re_ui::{DesignTokens, Help, ShortcutText, UiExt as _, icons, list_item};
 use re_viewer_context::{
     DataResultInteractionAddress, DragAndDropFeedback, DragAndDropPayload, GLOBAL_VIEW_ID,
     IdentifiedViewSystem as _, Item, QueryRange, TimeControlCommand, TimeView, ViewClass,
@@ -107,20 +107,17 @@ impl ViewClass for StateTimelineView {
 
         Help::new("State timeline view")
             .markdown("Shows state transitions as horizontal colored lanes over time.")
-            .control("Move time cursor", icons::RIGHT_MOUSE_CLICK)
+            .control("Move time cursor", "right-click")
+            .control("Horizontal pan", "drag")
             .control(
-                "Pan",
-                (MouseButtonText(egui::PointerButton::Primary), "+", "drag"),
-            )
-            .control(
-                "Pan",
-                IconText::from_modifiers_and(os, horizontal_scroll_modifier, icons::SCROLL),
+                "Horizontal pan",
+                ShortcutText::modifiers_and(os, horizontal_scroll_modifier, "scroll"),
             )
             .control(
                 "Zoom",
-                IconText::from_modifiers_and(os, zoom_modifier, icons::SCROLL),
+                ShortcutText::modifiers_and(os, zoom_modifier, "scroll"),
             )
-            .control("Reset view", ("double", icons::LEFT_MOUSE_CLICK))
+            .control("Reset view", "double-click")
     }
 
     fn on_register(

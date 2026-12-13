@@ -15,6 +15,8 @@ for `DataFrame` / `SessionContext` / expression-API references. This
 skill focuses on catalog-specific behaviors and the round-trip costs
 that catch teams off guard.
 
+Once per session, before you start, check the Rerun version with the `rerun-update` skill.
+
 ---
 
 ## Install and version
@@ -264,8 +266,7 @@ df = dataset.reader(index=ts.name).filter(col(ts.name) >= lit(ts.min))
 ```
 
 Properties found here can be filtered via `dataset.segment_table()`,
-and layer names tell you what `register(…, layer_name=…)` already
-attached.
+and layer names tell you which layers have already been written or registered.
 
 ---
 

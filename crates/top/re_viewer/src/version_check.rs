@@ -1,7 +1,7 @@
 use std::time::Duration;
 
-use ehttp::{Request, Response};
 use re_build_info::CrateVersion;
+use re_http::{BufferedResponse, RequestBuilder};
 use re_ui::notifications::{Notification, NotificationLevel};
 
 use crate::AppEnvironment;
@@ -15,12 +15,7 @@ struct LatestRelease {
     tag_name: String,
 }
 
-/// A failed HTTP request, as reported by [`ehttp`].
-#[derive(Debug, thiserror::Error)]
-#[error("{0}")]
-pub struct FetchError(pub String);
-
-type OnResponse = Box<dyn FnOnce(Result<Response, FetchError>) + Send>;
+type OnResponse = Box<dyn FnOnce(Result<BufferedResponse, re_http::Error>) + Send>;
 
 /// Checks GitHub for a newer stable Rerun release without blocking viewer startup.
 ///
@@ -37,17 +32,18 @@ type OnResponse = Box<dyn FnOnce(Result<Response, FetchError>) + Send>;
 pub fn check_for_new_version(
     current_version: CrateVersion<'static>,
     app_env: &AppEnvironment,
-    fetch: impl FnOnce(Request, OnResponse),
+    fetch: impl FnOnce(RequestBuilder, OnResponse),
     notify: impl FnOnce(Notification) + Send + 'static,
 ) {
     if app_env.is_test() {
         return;
     }
 
-    let request = Request::get(LATEST_RELEASE_URL)
-        .with_header("Accept", "application/vnd.github+json")
-        .with_header("X-GitHub-Api-Version", "2022-11-28")
-        .with_timeout(Some(Duration::from_secs(5)));
+    let request = re_http::client()
+        .get(LATEST_RELEASE_URL)
+        .header("Accept", "application/vnd.github+json")
+        .header("X-GitHub-Api-Version", "2022-11-28")
+        .timeout(Duration::from_secs(5));
 
     let download_url = match app_env {
         AppEnvironment::PythonSdk(_) => PYTHON_SDK_URL,
@@ -67,15 +63,14 @@ pub fn check_for_new_version(
 fn handle_response(
     current_version: CrateVersion<'static>,
     download_url: &'static str,
-    response: Result<Response, FetchError>,
+    response: Result<BufferedResponse, re_http::Error>,
 ) -> Option<Notification> {
     let response = match response {
-        Ok(response) if response.ok => response,
+        Ok(response) if response.is_success() => response,
         Ok(response) => {
             re_log::debug!(
-                "Failed to check for a new Rerun version: {} {}",
-                response.status,
-                response.status_text
+                "Failed to check for a new Rerun version: {}",
+                response.status
             );
             return None;
         }
@@ -122,21 +117,17 @@ mod tests {
     use super::*;
 
     /// A successful response from the latest-release API.
-    fn release_response(url: String, tag: &str) -> Response {
-        Response {
+    fn release_response(url: re_http::Url, tag: &str) -> BufferedResponse {
+        BufferedResponse {
             url,
-            ok: true,
-            status: 200,
-            status_text: "OK".to_owned(),
-            headers: ehttp::Headers::default(),
-            bytes: serde_json::json!({ "tag_name": tag })
-                .to_string()
-                .into_bytes(),
+            status: re_http::StatusCode::OK,
+            headers: re_http::header::HeaderMap::default(),
+            bytes: serde_json::json!({ "tag_name": tag }).to_string().into(),
         }
     }
 
     fn new_version_notice(tag: &str) -> Notification {
-        let response = release_response(LATEST_RELEASE_URL.to_owned(), tag);
+        let response = release_response(LATEST_RELEASE_URL.parse().unwrap(), tag);
         handle_response(CrateVersion::new(0, 35, 0), INSTALL_RERUN_URL, Ok(response))
             .expect("a newer release should produce a notification")
     }
@@ -174,8 +165,9 @@ mod tests {
                 &app_env,
                 |request, on_response| {
                     fetched = true;
-                    assert_eq!(request.url, LATEST_RELEASE_URL);
-                    on_response(Ok(release_response(request.url, "0.36.3")));
+                    let url = request.build().unwrap().url().clone();
+                    assert_eq!(url.as_str(), LATEST_RELEASE_URL);
+                    on_response(Ok(release_response(url, "0.36.3")));
                 },
                 {
                     let notified = notified.clone();

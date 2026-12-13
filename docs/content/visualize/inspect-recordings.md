@@ -11,11 +11,11 @@ Open a segment, file, or live stream to explore its data in views.
 ### Panels
 
 <picture>
-  <img src="https://static.rerun.io/viewer-layout-recording/4f5429a2b818d1145a8712a83033beb57433632f/full.png" alt="Viewer showing five numbered areas: Sources panel, blueprint panel, viewport, selection panel, and timeline panel">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/viewer-layout-recording/4f5429a2b818d1145a8712a83033beb57433632f/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/viewer-layout-recording/4f5429a2b818d1145a8712a83033beb57433632f/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/viewer-layout-recording/4f5429a2b818d1145a8712a83033beb57433632f/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/viewer-layout-recording/4f5429a2b818d1145a8712a83033beb57433632f/1200w.png">
+  <img src="https://static.rerun.io/viewer-layout-recording/784a94fa007084d7781f5beb56f6563488e3e8ae/full.png" alt="Viewer showing five numbered areas: Sources panel, blueprint panel, viewport, selection panel, and timeline panel">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/viewer-layout-recording/784a94fa007084d7781f5beb56f6563488e3e8ae/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/viewer-layout-recording/784a94fa007084d7781f5beb56f6563488e3e8ae/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/viewer-layout-recording/784a94fa007084d7781f5beb56f6563488e3e8ae/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/viewer-layout-recording/784a94fa007084d7781f5beb56f6563488e3e8ae/1200w.png">
 </picture>
 
 1. **Sources panel** — lists the live streams, imported files, and catalog datasets and tables that the Viewer has open.
@@ -81,10 +81,7 @@ When a recording has no current recording blueprint yet, the Viewer takes the fi
 
 The Viewer keeps the default, so you can go back to it after you edit the current recording blueprint.
 
-<div class="d2-diagram">
-  <img class="d2-dark" src="https://static.rerun.io/fe1fcf086752f5d7cdd64b195fb3a6cb99c50737_current_default_heuristic.png" width="550px" alt="Current, default, and heuristic blueprints">
-  <img class="d2-light" src="https://static.rerun.io/current_default_heuristic_invert/f1f07f49b7e90cfeeb6a0c8bbe47004a9d7593ff/full.png" width="550px" alt="Diagram of how heuristics, user edits and a default blueprint from code or .rrd/.rbl files feed the current blueprint shown in the viewport">
-</div>
+<img class="diagram" src="https://static.rerun.io/8306c07905002be699ebe9bcd8650e92176a55a8_diagram-blueprint-sources.svg" alt="Where the current recording blueprint comes from: heuristics generated from the recording, your edits, and a default blueprint from code or an .rrd or .rbl file. Resetting goes back to the default, or to the heuristics when there is none">
 
 For live streams and directly imported recordings, the Viewer associates recording blueprints with the [application ID](../data-model/recordings.md#application-ids).
 Recordings with the same application ID can share a layout.
@@ -131,15 +128,18 @@ To change the dataset’s segment table or its preview cards, use a [table bluep
 ### Select a recording blueprint for a dataset
 
 <video width="100%" autoplay loop muted controls>
-    <source src="https://static.rerun.io/67cde175cdf0fc8b66c8a54ec42f603d3306936d_blueprint_dropdown.mp4" type="video/mp4" />
+    <source src="https://static.rerun.io/2509ace97f6fa0088710ca781a097f7c9c290e5a_blueprint_dropdown.mp4" type="video/mp4" />
 </video>
 
 For a recording opened from a catalog dataset, there's a dropdown in the top bar to switch between the recording blueprints registered for that dataset.
 The default recording blueprint is marked with a star.
 
 The dropdown also has **Heuristic** to switch to the automatic heuristic recording blueprint.
+A recording blueprint with local changes shows an asterisk on its icon, on the dropdown button and in the list.
 
 In the list, the "…" button of the current recording blueprint has **Export .rbl…**, which saves it to a file, and **Revert changes**, which reverts local changes to the recording blueprint.
+**Revert changes** is disabled while a dataset recording blueprint has no changes.
+For **Heuristic** it is always enabled, and generates a new heuristic recording blueprint from your data.
 
 <span id="reset-behavior"></span>
 
@@ -152,6 +152,7 @@ In the list, the "…" button of the current recording blueprint has **Export .r
 
 All three commands are in the **View** menu and the command palette.
 **Reset current blueprint** is also a button at the top of the blueprint panel.
+The reset button is disabled if you haven't changed a recording blueprint that was sent from code or loaded from a file.
 
 <span id="3-programmatically"></span>
 

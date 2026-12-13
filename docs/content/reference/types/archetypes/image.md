@@ -47,11 +47,10 @@ row-major, interleaved-pixel image format.
 snippet: archetypes/image_simple
 
 <picture data-inline-viewer="snippets/archetypes/image_simple">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/image_simple/06ba7f8582acc1ffb42a7fd0006fad7816f3e4e4/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/image_simple/06ba7f8582acc1ffb42a7fd0006fad7816f3e4e4/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/image_simple/06ba7f8582acc1ffb42a7fd0006fad7816f3e4e4/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/image_simple/06ba7f8582acc1ffb42a7fd0006fad7816f3e4e4/1200w.png">
-  <img src="https://static.rerun.io/image_simple/06ba7f8582acc1ffb42a7fd0006fad7816f3e4e4/full.png" alt="2D view of a red image with a green square, with a hover tooltip showing the pixel position and RGB value">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/image_simple/5dd7f347e94ebd8fe76cd76609a02d0c25a42bf1/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/image_simple/5dd7f347e94ebd8fe76cd76609a02d0c25a42bf1/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/image_simple/5dd7f347e94ebd8fe76cd76609a02d0c25a42bf1/1024w.png">
+  <img src="https://static.rerun.io/image_simple/5dd7f347e94ebd8fe76cd76609a02d0c25a42bf1/full.png" alt="2D view of a red image with a green square, with a hover tooltip showing the pixel position and RGB value">
 </picture>
 
 ### Logging images with various formats
@@ -59,11 +58,10 @@ snippet: archetypes/image_simple
 snippet: archetypes/image_formats
 
 <picture data-inline-viewer="snippets/archetypes/image_formats">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/image_formats/182a233fb4d0680eb31912a82f328ddaaa66324e/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/image_formats/182a233fb4d0680eb31912a82f328ddaaa66324e/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/image_formats/182a233fb4d0680eb31912a82f328ddaaa66324e/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/image_formats/182a233fb4d0680eb31912a82f328ddaaa66324e/1200w.png">
-  <img src="https://static.rerun.io/image_formats/182a233fb4d0680eb31912a82f328ddaaa66324e/full.png" alt="Four 2D views named image_bgr, image_green_only, image_rgb, and image_yuv422, each showing a color gradient image">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/image_formats/878966ca951339d1b043e5b3d0722ed13b681f73/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/image_formats/878966ca951339d1b043e5b3d0722ed13b681f73/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/image_formats/878966ca951339d1b043e5b3d0722ed13b681f73/1024w.png">
+  <img src="https://static.rerun.io/image_formats/878966ca951339d1b043e5b3d0722ed13b681f73/full.png" alt="Four 2D views named image_bgr, image_green_only, image_rgb, and image_yuv422, each showing a color gradient image">
 </picture>
 
 ### Image from file, PIL & OpenCV
@@ -71,11 +69,10 @@ snippet: archetypes/image_formats
 snippet: archetypes/image_advanced
 
 <picture data-inline-viewer="snippets/archetypes/image_advanced">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/image_advanced/7ea3e3876858879bf16d6efe6de313f7b2403881/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/image_advanced/7ea3e3876858879bf16d6efe6de313f7b2403881/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/image_advanced/7ea3e3876858879bf16d6efe6de313f7b2403881/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/image_advanced/7ea3e3876858879bf16d6efe6de313f7b2403881/1200w.png">
-  <img src="https://static.rerun.io/image_advanced/7ea3e3876858879bf16d6efe6de313f7b2403881/full.png" alt="Four 2D views named from_file, from_opencv, from_pillow_rgb, and from_pillow_rgba, all showing the same green rounded square in a red frame">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/image_advanced/bb45fb4b13ef5981381b5a7fd3b2d33b5687a1ee/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/image_advanced/bb45fb4b13ef5981381b5a7fd3b2d33b5687a1ee/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/image_advanced/bb45fb4b13ef5981381b5a7fd3b2d33b5687a1ee/1024w.png">
+  <img src="https://static.rerun.io/image_advanced/bb45fb4b13ef5981381b5a7fd3b2d33b5687a1ee/full.png" alt="Four 2D views named from_file, from_opencv, from_pillow_rgb, and from_pillow_rgba, all showing the same green rounded square in a red frame">
 </picture>
 
 ### Update an image over time
@@ -83,11 +80,10 @@ snippet: archetypes/image_advanced
 snippet: archetypes/image_row_updates
 
 <picture data-inline-viewer="snippets/archetypes/image_row_updates">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/image_column_updates/8edcdc512f7b97402f03c24d7dcbe01b3651f86d/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/image_column_updates/8edcdc512f7b97402f03c24d7dcbe01b3651f86d/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/image_column_updates/8edcdc512f7b97402f03c24d7dcbe01b3651f86d/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/image_column_updates/8edcdc512f7b97402f03c24d7dcbe01b3651f86d/1200w.png">
-  <img src="https://static.rerun.io/image_column_updates/8edcdc512f7b97402f03c24d7dcbe01b3651f86d/full.png" alt="2D view of a solid blue image with a cyan square on its right side, at the last step of the timeline">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/image_column_updates/dbb533e02fd83837129754bc4377471f62472fb3/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/image_column_updates/dbb533e02fd83837129754bc4377471f62472fb3/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/image_column_updates/dbb533e02fd83837129754bc4377471f62472fb3/1024w.png">
+  <img src="https://static.rerun.io/image_column_updates/dbb533e02fd83837129754bc4377471f62472fb3/full.png" alt="2D view of a solid blue image with a cyan square on its right side, at the last step of the timeline">
 </picture>
 
 ### Update an image over time, in a single operation
@@ -95,10 +91,9 @@ snippet: archetypes/image_row_updates
 snippet: archetypes/image_column_updates
 
 <picture data-inline-viewer="snippets/archetypes/image_column_updates">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/image_column_updates/8edcdc512f7b97402f03c24d7dcbe01b3651f86d/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/image_column_updates/8edcdc512f7b97402f03c24d7dcbe01b3651f86d/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/image_column_updates/8edcdc512f7b97402f03c24d7dcbe01b3651f86d/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/image_column_updates/8edcdc512f7b97402f03c24d7dcbe01b3651f86d/1200w.png">
-  <img src="https://static.rerun.io/image_column_updates/8edcdc512f7b97402f03c24d7dcbe01b3651f86d/full.png" alt="2D view of a solid blue image with a cyan square on its right side, at the last step of the timeline">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/image_column_updates/bac63f96b569a5cec4d28c3334d0ecee00348957/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/image_column_updates/bac63f96b569a5cec4d28c3334d0ecee00348957/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/image_column_updates/bac63f96b569a5cec4d28c3334d0ecee00348957/1024w.png">
+  <img src="https://static.rerun.io/image_column_updates/bac63f96b569a5cec4d28c3334d0ecee00348957/full.png" alt="2D view of a solid blue image with a cyan square on its right side, at the last step of the timeline">
 </picture>
 

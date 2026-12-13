@@ -28,6 +28,8 @@ url.workspace = true
 
 
 [dev-dependencies]
+re_http.workspace = true
+
 reqwest.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 

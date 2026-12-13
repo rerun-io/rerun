@@ -272,6 +272,10 @@ row-aligned).
 **Always use `OptimizationProfile.OBJECT_STORE`** when the RRD is headed for a
 Rerun catalog or Rerun DB, unless explicitly asked otherwise.
 
+Write streams with `dataset.write_segments(stream, segment_id=…).wait()` or
+`dataset.segment(segment_id).write_layer(name, stream).wait()`. These buffer
+the stream in memory; for large streams, write an RRD first and pass its path.
+
 ## Chunk API vs logging API
 
 - Logging (`rr.log`, `rr.send_columns`, `RecordingStream`) is for live logging
@@ -294,8 +298,9 @@ Rerun catalog or Rerun DB, unless explicitly asked otherwise.
 - Scope lenses with `content=`; the same component name often exists under
   many entities.
 - Preserve Arrow array type and length in `MutateLens` transforms.
-- For catalog layers, the layer `recording_id` must equal the segment id,
-  unless the layer is registered with `register(…, segment_id=[…])`.
+- A segment handle supplies the target ID when writing a catalog layer.
+  When registering a file by URI, its `recording_id` must match the segment ID
+  unless you pass `segment_id=[…]`.
 - This is `rerun.chunk`; pin-check signatures when upgrading.
 
 ## References

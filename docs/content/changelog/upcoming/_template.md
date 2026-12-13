@@ -16,8 +16,8 @@ type: feature # highlight | misc | breaking | feature
    title  — your entry's heading (the docs build requires every page under
             docs/content/ to have one).
    type   — which section the entry belongs in. One of:
-              highlight  — a flagship change worth selling at the top of the notes
-              misc       — concise user-facing information, rendered as one list item
+              highlight  — a flagship change to feature at the top of the notes
+              misc       — a small, non-breaking change; keep it extra short because it renders as one bullet
               breaking   — a breaking change; the entry is its migration guide
               feature    — a user-facing feature; SHOULD link docs and/or an example
 
@@ -26,7 +26,9 @@ type: feature # highlight | misc | breaking | feature
  A `misc` entry becomes one list item under `## Other`, combining its heading and body;
  the release changeset has no headings or prose outside those list items.
 
- Keep it short: one to three sentences on what the user can now do.
+ A non-breaking bug fix needs no hand-written entry; the detailed changelog uses the PR title.
+ If a fix breaks compatibility for users of a public interface, add a `breaking` entry that explains how to migrate.
+ In a few sentences, describe a task the feature makes possible or easier.
  Leave out implementation details and anything the user doesn't need to know.
  Stick to facts, not sales copy, and reserve `highlight` for flagship changes.
  Features that only work against Rerun DB, and not against Rerun DB Local, don't get an entry.
@@ -36,6 +38,7 @@ type: feature # highlight | misc | breaking | feature
 
  For each entry, consider:
    * Before/after      — required in any `breaking` entry.
+   * Illustration      — prefer a screenshot of the result when useful, or a short code snippet for an API change.
    * Visual media      — required for any visual feature. Use permanent website
                          assets with normal Markdown or HTML markup. Do not use
                          GitHub-hosted assets or paste a URL on its own line.

@@ -10,6 +10,22 @@
   />
 
   <head>
+    <!-- The browser may fetch resources before the script below strips `token` from the URL,
+         so keep the path and query out of the `Referer` of every request. -->
+    <meta name="referrer" content="strict-origin" />
+    <script>
+      // Take the `token` query parameter out of the address bar in the page's first script,
+      // long before the viewer starts, so that links copied from it and screenshots do not leak it.
+      // `on_wasm_loaded` hands it to the viewer.
+      const fallbackToken = new URLSearchParams(window.location.search).get(
+        "token",
+      );
+      if (fallbackToken != null) {
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete("token");
+        history.replaceState(history.state, "", cleanUrl);
+      }
+    </script>
     <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 
@@ -545,7 +561,7 @@
           enableHistory: true,
           notebook: get_query_bool(query, "notebook", false),
           persist: get_query_bool(query, "persist", true),
-          fallbackToken: query.get("token"),
+          fallbackToken,
           theme: query.get("theme"),
           // A local server (`rerun --web-viewer`) sets the mode in a meta tag, which survives
           // reloads; otherwise the `analytics` query parameter, else the viewer's default.

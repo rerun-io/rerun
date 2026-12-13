@@ -5,13 +5,13 @@ from __future__ import annotations
 import threading
 from collections import OrderedDict
 from itertools import pairwise
-from typing import TYPE_CHECKING, Any, Generic, Literal, assert_never, cast, overload
+from typing import TYPE_CHECKING, Any, Generic, Literal, cast, overload
 
 import av
 import numpy as np
 import torch
 from av.video.reformatter import VideoReformatter
-from typing_extensions import TypeVar
+from typing_extensions import TypeVar, assert_never
 
 from rerun._tracing import set_current_span_attributes, with_tracing
 
@@ -330,7 +330,7 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
         backend:
             Library that decodes the samples. `"pyav"` uses [PyAV](https://pyav.basswood-io.com/).
             `"torchcodec"` uses [TorchCodec](https://meta-pytorch.org/torchcodec/)'s
-            packet decoder, which needs `torchcodec>=1.0` and FFmpeg's shared libraries
+            packet decoder, which needs `torchcodec>=1.0` (and therefore Python 3.11) and FFmpeg's shared libraries
             (see [installing TorchCodec](https://github.com/meta-pytorch/torchcodec#installing-torchcodec)).
             With `"torchcodec"` on the CPU, any `thread_count` other than 1 prevents
             decoder-session reuse, and `output_format="yuv420p"` supports 8-bit 4:2:0 video only.

@@ -9,6 +9,8 @@ This skill guides the conversion of a multi-modal robotics dataset into layered 
 It covers the high-level workflow guidelines: surveying the source, building layers, designing the default blueprint, registering a catalog, and validating the result.
 It also provides DOs and DON'Ts for each stage of the conversion process.
 
+Once per session, before you start, check the Rerun version with the `rerun-update` skill.
+
 ## Terms
 
 The skill and its references use these terms throughout:
@@ -159,9 +161,9 @@ See [Guidelines: enrichment](#guidelines-enrichment).
 
 ### Step 7: use the data
 
-Write scripts or provide instructions to help the user to view, register, and query the converted data.
+Write scripts or provide instructions to help the user view, write, and query the converted data.
 
-`references/registering.md` carries the view commands, the registration template, and where querying is covered.
+`references/registering.md` covers writing, registration, and querying.
 
 ## Guidelines: data mapping
 

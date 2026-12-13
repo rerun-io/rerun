@@ -53,8 +53,7 @@ pub use outlines::{
 pub use pan_zoom_2d::{VisualBoundsFit, pan_zoom_visual_bounds_2d};
 pub use query::{
     ComponentCastRule, DataResultQuery, latest_at_with_blueprint_resolved_data,
-    latest_at_with_blueprint_resolved_data_polymorphic, range_with_blueprint_resolved_data,
-    range_with_blueprint_resolved_data_polymorphic, resolve_visible_time_range,
+    range_with_blueprint_resolved_data, resolve_visible_time_range,
 };
 pub use source_selector::{
     SourceMappingContext, SourceSelectorContext, raw_default_or_fallback,

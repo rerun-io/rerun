@@ -28,7 +28,7 @@ namespace rerun::archetypes {
     /// ## Examples
     ///
     /// ### Randomly distributed 2D points with varying color and radius
-    /// ![image](https://static.rerun.io/point2d_random/8e8ac75373677bd72bd3f56a15e44fcab309a168/full.png)
+    /// ![image](https://static.rerun.io/point2d_random/a861de9bdf973b94bf0c89037ca74c4f0323e4fe/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>
@@ -72,7 +72,7 @@ namespace rerun::archetypes {
     /// ```
     ///
     /// ### Log points with radii given in UI points
-    /// ![image](https://static.rerun.io/point2d_ui_radius/ce804fc77300d89c348b4ab5960395171497b7ac/full.png)
+    /// ![image](https://static.rerun.io/point2d_ui_radius/4d465a92a8675a347f1ae4c3e865eae781935c8d/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

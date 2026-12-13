@@ -2372,11 +2372,73 @@ impl std::fmt::Display for StorageLocationAlias {
     }
 }
 
-/// Storage locations and the alias selected when none is specified.
+/// Storage locations and the aliases selected when none is specified.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StorageLocations {
     pub locations: Vec<StorageLocation>,
-    pub default_alias: StorageLocationAlias,
+
+    /// Alias used for files, such as recordings, when no storage location is specified.
+    pub file_default_alias: StorageLocationAlias,
+
+    /// Alias used for tables when no storage location is specified.
+    pub table_default_alias: StorageLocationAlias,
+}
+
+// TODO(RR-6315): Stop reading and writing the deprecated `default_alias`.
+impl TryFrom<crate::cloud::v1alpha1::GetStorageLocationsResponse> for StorageLocations {
+    type Error = TypeConversionError;
+
+    fn try_from(
+        value: crate::cloud::v1alpha1::GetStorageLocationsResponse,
+    ) -> Result<Self, Self::Error> {
+        #[expect(
+            deprecated,
+            reason = "the only default of a server without per-kind defaults"
+        )]
+        let crate::cloud::v1alpha1::GetStorageLocationsResponse {
+            storage_locations,
+            default_alias,
+            file_default_alias,
+            table_default_alias,
+        } = value;
+
+        let default = |alias: String, field: &'static str| {
+            let (alias, field) = if alias.is_empty() {
+                (default_alias.clone(), "default_alias")
+            } else {
+                (alias, field)
+            };
+            StorageLocationAlias::try_new(alias).map_err(|err| {
+                invalid_field!(
+                    crate::cloud::v1alpha1::GetStorageLocationsResponse,
+                    field,
+                    err.to_string()
+                )
+            })
+        };
+
+        Ok(Self {
+            file_default_alias: default(file_default_alias, "file_default_alias")?,
+            table_default_alias: default(table_default_alias, "table_default_alias")?,
+            locations: storage_locations
+                .into_iter()
+                .map(TryInto::try_into)
+                .collect::<Result<_, _>>()?,
+        })
+    }
+}
+
+impl From<StorageLocations> for crate::cloud::v1alpha1::GetStorageLocationsResponse {
+    fn from(value: StorageLocations) -> Self {
+        let file_default_alias: String = value.file_default_alias.into();
+        #[expect(deprecated, reason = "older clients only read `default_alias`")]
+        Self {
+            storage_locations: value.locations.into_iter().map(Into::into).collect(),
+            default_alias: file_default_alias.clone(),
+            file_default_alias,
+            table_default_alias: value.table_default_alias.into(),
+        }
+    }
 }
 
 /// A storage location configured in this catalog deployment.
@@ -3687,6 +3749,49 @@ mod tests {
                 "{input:?}"
             );
         }
+    }
+
+    #[test]
+    #[expect(deprecated)]
+    fn storage_locations_defaults_cross_server_versions() {
+        use crate::cloud::v1alpha1::GetStorageLocationsResponse;
+
+        let alias = |alias: &str| StorageLocationAlias::try_new(alias).unwrap();
+
+        let wire: GetStorageLocationsResponse = StorageLocations {
+            locations: vec![],
+            file_default_alias: alias("files"),
+            table_default_alias: alias("tables"),
+        }
+        .into();
+        assert_eq!(wire.default_alias, "files");
+        assert_eq!(wire.file_default_alias, "files");
+        assert_eq!(wire.table_default_alias, "tables");
+        let decoded = StorageLocations::try_from(wire).unwrap();
+        assert_eq!(decoded.file_default_alias, alias("files"));
+        assert_eq!(decoded.table_default_alias, alias("tables"));
+
+        let single_default = StorageLocations::try_from(GetStorageLocationsResponse {
+            storage_locations: vec![],
+            default_alias: "only".to_owned(),
+            file_default_alias: String::new(),
+            table_default_alias: String::new(),
+        })
+        .unwrap();
+        assert_eq!(single_default.file_default_alias, alias("only"));
+        assert_eq!(single_default.table_default_alias, alias("only"));
+
+        let files_only = StorageLocations::try_from(GetStorageLocationsResponse {
+            storage_locations: vec![],
+            default_alias: "files".to_owned(),
+            file_default_alias: "files".to_owned(),
+            table_default_alias: String::new(),
+        })
+        .unwrap();
+        assert_eq!(files_only.file_default_alias, alias("files"));
+        assert_eq!(files_only.table_default_alias, alias("files"));
+
+        assert!(StorageLocations::try_from(GetStorageLocationsResponse::default()).is_err());
     }
 
     #[test]

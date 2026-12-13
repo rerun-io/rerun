@@ -686,6 +686,7 @@ impl TestContext {
                 storage_engine.store(),
                 &options,
                 self.time_ctrl.read().time_cursor(),
+                web_time::Instant::now(),
                 &mut budget,
                 &|_| panic!("We have 0 bytes allowed memory"),
             );
@@ -743,6 +744,7 @@ impl TestContext {
 
                 storage_context: &storage_context,
                 blueprint_undo_states: &Default::default(),
+                trusted_blueprints: &Default::default(),
                 active_store_context: Some(&store_context),
                 app_caches: &self.app_caches,
                 audio_output: Some(&self.audio_output),
@@ -925,16 +927,25 @@ impl TestContext {
                         handled = false;
                     }
                 }
-                SystemCommand::AppendToStore { store_id, chunks } => {
+                SystemCommand::AppendToStore {
+                    store_id,
+                    chunks,
+                    from_heuristics,
+                } => {
                     let mut store_hub = self
                         .store_hub
                         .try_lock()
                         .expect("Failed to lock store hub mutex");
 
+                    let records_heuristics_write =
+                        from_heuristics && !store_hub.is_blueprint_edited(&store_id);
                     for chunk in chunks {
                         store_hub
                             .add_chunk_for_tests(&store_id, &Arc::new(chunk))
                             .expect("Updating the chunk store failed");
+                    }
+                    if records_heuristics_write {
+                        store_hub.record_heuristics_wrote_to_blueprint(&store_id);
                     }
 
                     // Want to see the result of adding new data or blueprint immediately.
@@ -1003,6 +1014,7 @@ impl TestContext {
                 | SystemCommand::AddReceiver { .. }
                 | SystemCommand::TimeControlCommands { reply: Some(_), .. }
                 | SystemCommand::ResetViewer
+                | SystemCommand::TrustBlueprint(_)
                 | SystemCommand::SetRoute(_)
                 | SystemCommand::OpenSettings
                 | SystemCommand::TriggerPrompt { .. }
@@ -1116,32 +1128,5 @@ impl TestContext {
         )?;
 
         Ok(())
-    }
-}
-
-#[cfg(test)]
-mod test {
-    use re_viewer_context::Item;
-
-    use super::*;
-
-    /// Test that `TestContext:edit_selection` works as expected, aka. its side effects are visible
-    /// from `TestContext::run`.
-    #[test]
-    fn test_edit_selection() {
-        let test_context = TestContext::new();
-
-        let item = Item::InstancePath(InstancePath::entity_all("/entity/path"));
-
-        test_context.edit_selection(|selection_state| {
-            selection_state.set_selection(item.clone());
-        });
-
-        test_context.run_in_egui_central_panel(|ctx, _| {
-            assert_eq!(
-                ctx.selection_state().selected_items().single_item(),
-                Some(&item)
-            );
-        });
     }
 }

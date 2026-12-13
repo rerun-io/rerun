@@ -85,7 +85,7 @@ pub fn set_settings(
         )));
     }
 
-    if app_options.experimental.gamepad_navigation && !new_options.experimental.gamepad_navigation {
+    if app_options.gamepad_navigation && !new_options.gamepad_navigation {
         re_gamepad::clear_event_waker();
     }
 

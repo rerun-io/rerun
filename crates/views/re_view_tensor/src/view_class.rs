@@ -13,7 +13,7 @@ use re_sdk_types::components::{
 };
 use re_sdk_types::encodings::TensorData;
 use re_sdk_types::{View as _, ViewClassIdentifier};
-use re_ui::{Help, IconText, MouseButtonText, UiExt as _, icons, list_item};
+use re_ui::{Help, MouseButtonText, ShortcutText, UiExt as _, list_item};
 use re_view::controls::DRAG_PAN2D_BUTTON;
 use re_view::{VisualBoundsFit, pan_zoom_visual_bounds_2d, view_property_ui};
 use re_viewer_context::{
@@ -93,12 +93,12 @@ impl ViewClass for TensorView {
 
 Set the displayed dimensions in a selection panel.",
             )
-            .control("Pan", (MouseButtonText(DRAG_PAN2D_BUTTON), "+", "drag"))
+            .control("Pan", MouseButtonText::drag(DRAG_PAN2D_BUTTON))
             .control(
                 "Zoom",
-                IconText::from_modifiers_and(os, zoom_modifier, icons::SCROLL),
+                ShortcutText::modifiers_and(os, zoom_modifier, "scroll"),
             )
-            .control("Reset view", ("double", icons::LEFT_MOUSE_CLICK))
+            .control("Reset view", "double-click")
     }
 
     fn on_register(

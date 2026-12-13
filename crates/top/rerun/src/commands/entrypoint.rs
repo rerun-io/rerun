@@ -6,6 +6,8 @@ use clap::{CommandFactory as _, Subcommand};
 use itertools::Itertools as _;
 use re_data_source::{AuthErrorHandler, LogDataSource};
 use re_error::{try_eprintln, try_println};
+#[cfg(feature = "server")]
+use re_grpc_server::IfPortInUse;
 use re_log_channel::{DataSourceMessage, LogReceiver, LogReceiverSet, SmartMessagePayload};
 #[cfg(feature = "web_viewer")]
 use re_sdk::web_viewer::WebViewerConfig;
@@ -226,8 +228,9 @@ struct Args {
 
     /// What bind address IP to use.
     ///
-    /// `::` will listen on all interfaces, IPv6 and IPv4.
-    #[clap(long, default_value = "0.0.0.0")]
+    /// The default is `127.0.0.1` and only accepts connections from this machine.
+    /// `0.0.0.0` will listen on all IPv4 interfaces, and `::` on all interfaces, IPv6 and IPv4.
+    #[clap(long, default_value = "127.0.0.1")]
     bind: IpAddr,
 
     #[clap(
@@ -930,6 +933,7 @@ where
             "Video features: {}",
             re_video::enabled_features().iter().join(" ")
         )?;
+        // relint: allow(non_additive_feature): prints disabled-feature status message
         #[cfg(not(feature = "video"))]
         try_println!("Video features: (video support disabled in this build)")?;
         return Ok(0);
@@ -1278,10 +1282,10 @@ fn run_impl(
         }
     } else if args.serve_web {
         cfg_select! {
-            not(feature = "server") => Err(anyhow::anyhow!(
+            not(feature = "server") => Err(anyhow::anyhow!( // relint: allow(non_additive_feature): returns error when server feature is disabled
                 "Can't host server - rerun was not compiled with the 'server' feature"
             )),
-            not(feature = "web_viewer") => Err(anyhow::anyhow!(
+            not(feature = "web_viewer") => Err(anyhow::anyhow!( // relint: allow(non_additive_feature): returns error when web_viewer feature is disabled
                 "Can't host web-viewer - rerun was not compiled with the 'web_viewer' feature"
             )),
             _ => {
@@ -1409,7 +1413,7 @@ fn start_native_viewer(
     // may contain port zero.
     #[cfg(feature = "server")]
     let (viewer_server_listener, internal_catalog, connection_registry, connect_hint) = {
-        let listener = re_grpc_server::ServerListener::bind(server_addr)?;
+        let listener = re_grpc_server::ServerListener::bind(server_addr, IfPortInUse::Fail)?;
         let connect_hint = url_or_paths.is_empty().then(|| listener.connect_hint());
         let internal_catalog =
             re_viewer::internal_catalog::build(listener.local_addr(), _build_info.clone());
@@ -1670,7 +1674,7 @@ fn serve_web(
     let spawn_server = !log_receivers.is_empty() || urls_to_pass_on_to_viewer.is_empty();
     if spawn_server {
         // The proxy URL must use the bound address because `server_addr` may contain port zero.
-        let listener = re_grpc_server::ServerListener::bind(server_addr)?;
+        let listener = re_grpc_server::ServerListener::bind(server_addr, IfPortInUse::Fail)?;
         let local_addr = listener.local_addr();
 
         if local_addr.port() == web_viewer_port {
@@ -1710,6 +1714,7 @@ fn serve_web(
     WebViewerConfig {
         bind_ip: server_addr.ip().to_string(),
         web_port: re_web_viewer_server::WebViewerServerPort(web_viewer_port),
+        if_port_in_use: IfPortInUse::Fail,
         connect_to: urls_to_pass_on_to_viewer,
         force_wgpu_backend,
         video_decoder,
@@ -1735,7 +1740,7 @@ fn serve_grpc(
 
     receivers.error_on_unhandled_urls("--serve-grpc")?;
 
-    let listener = re_grpc_server::ServerListener::bind(server_addr)?;
+    let listener = re_grpc_server::ServerListener::bind(server_addr, IfPortInUse::Fail)?;
 
     let (signal, shutdown) = re_grpc_server::shutdown::shutdown();
     // Spawn a server which the Web Viewer can connect to.
@@ -1773,7 +1778,7 @@ fn save_or_test_receive(
     #[cfg(feature = "server")]
     {
         let (log_rx, _handle) = re_grpc_server::spawn_with_recv(
-            re_grpc_server::ServerListener::bind(server_addr)?,
+            re_grpc_server::ServerListener::bind(server_addr, IfPortInUse::Fail)?,
             server_options,
             re_grpc_server::shutdown::never(),
         );
@@ -1806,8 +1811,7 @@ fn connect_proxy_uri(connect: Option<String>) -> anyhow::Result<re_uri::RedapUri
 
 fn is_another_server_already_running(server_addr: std::net::SocketAddr) -> bool {
     // Check if there is already a viewer running and if so, send the data to it.
-    use std::net::TcpStream;
-    if TcpStream::connect_timeout(&server_addr, std::time::Duration::from_secs(1)).is_ok() {
+    if re_tcp::is_anyone_listening(server_addr) {
         re_log::info!(
             %server_addr,
             "A process is already listening at this address. Assuming it's a Rerun Viewer."

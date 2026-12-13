@@ -130,7 +130,7 @@ class Group:
 # Curated overlay: themed tables shown on the landing `index.md`. These never
 # gate coverage — the auto-generated per-package pages are the source of
 # truth. Items are dotted relative paths into the `rerun` package
-# (e.g., `init`, `archetypes.Points3D`, `experimental.send_chunk`).
+# (e.g., `init`, `archetypes.Points3D`, `chunk.RrdReader`).
 CURATED_GROUPS: Final[list[Group]] = [
     Group(
         title="Initialization functions",
@@ -561,6 +561,7 @@ of Python, you can use the table below to make sure you choose the proper Rerun 
 
 | **Rerun Version** | **Release Date** | **Supported Python Version** |
 |-------------------|------------------|------------------------------|
+| 0.46              | Unreleased       | 3.10+                        |
 | 0.45              | Dec.  3, 2026    | 3.11+                        |
 | 0.44              | Nov. 25, 2026    | 3.11+                        |
 | 0.43              | Nov. 11, 2026    | 3.11+                        |

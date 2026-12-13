@@ -11,7 +11,7 @@
 use std::collections::VecDeque;
 use std::time::Duration;
 
-use egui::{NumExt as _, Widget as _};
+use egui::{NumExt as _, Widget as _, emath::GuiRounding as _};
 use jiff::Timestamp;
 pub use re_log::Level;
 
@@ -686,7 +686,26 @@ impl NotificationUi {
                 NotificationLevel::Tip | NotificationLevel::Info => ui.tokens().attention_dot_color,
                 _ => level.color(ui),
             };
-            ui.paint_button_dot(button_response.rect, color);
+            // The dot overlaps the bell's top-right shoulder; the 1px ring in the color
+            // behind the button cuts it out of the bell's stroke.
+            let icon_rect = egui::Rect::from_center_size(
+                button_response.rect.center(),
+                egui::Vec2::splat(15.0),
+            )
+            .round_to_pixels(ui.pixels_per_point());
+            let pos = icon_rect.left_top() + egui::vec2(11.5, 3.5);
+            let radius = 2.5;
+            let ring = 1.0;
+            let painter = ui.painter();
+            painter.circle_filled(pos, radius + ring, ui.tokens().top_bar_color);
+            if button_response.hovered() {
+                painter.circle_filled(
+                    pos,
+                    radius + ring,
+                    ui.visuals().widgets.hovered.weak_bg_fill,
+                );
+            }
+            painter.circle_filled(pos, radius, color);
             crate::discovery::report_notification_dot(ui.ctx());
         }
 

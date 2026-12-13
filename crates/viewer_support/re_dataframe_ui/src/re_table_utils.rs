@@ -1,103 +1,13 @@
 use egui::containers::menu::MenuConfig;
-use egui::emath::GuiRounding as _;
-use egui::{Color32, Frame, IdSalt, Label, Link, PopupCloseBehavior, RichText, Stroke, Style};
+use egui::{IdSalt, Label, Link, PopupCloseBehavior, RichText};
 use re_sdk_types::blueprint::components::{ColumnDisplayMode, ColumnName, TableLayoutKind};
 use re_ui::menu::menu_style;
 use re_ui::text_edit::{ReTextEdit, TextEditVariant};
-use re_ui::{ButtonExt as _, Size, UiExt as _, design_tokens_of, icons};
+use re_ui::{ButtonExt as _, Size, UiExt as _, icons};
 use re_viewer_context::AppBlueprintCtx;
 
 use crate::blueprint::TableBlueprint;
 use crate::blueprint::TableColumn;
-
-pub const CELL_SEPARATOR_STROKE_OFFSET: f32 = 0.5;
-
-/// This applies some fixes so that the column resize bar is correctly displayed.
-///
-/// Remember to revert the styling within the cells!
-pub fn apply_table_style_fixes(style: &mut Style) {
-    let theme = if style.visuals.dark_mode {
-        egui::Theme::Dark
-    } else {
-        egui::Theme::Light
-    };
-
-    let design_tokens = design_tokens_of(theme);
-
-    style.visuals.widgets.hovered.bg_stroke =
-        Stroke::new(1.0, design_tokens.table_interaction_hovered_bg_stroke);
-    style.visuals.widgets.active.bg_stroke =
-        Stroke::new(1.0, design_tokens.table_interaction_active_bg_stroke);
-    // regular vertical lines are drawn in cell_ui to allow cells to be connected
-    style.visuals.widgets.noninteractive.bg_stroke = Stroke::new(0.0, Color32::TRANSPARENT);
-}
-
-pub fn header_ui<R>(
-    ui: &mut egui::Ui,
-    table_style: re_ui::TableStyle,
-    connected_to_next_cell: bool,
-    content: impl FnOnce(&mut egui::Ui) -> R,
-) -> egui::InnerResponse<R> {
-    let rect = ui
-        .max_rect()
-        .round_to_pixels(ui.pixels_per_point())
-        .round_ui();
-
-    ui.painter()
-        .rect_filled(rect, 0.0, ui.visuals().table.header_fill);
-
-    let response = Frame::new()
-        .inner_margin(ui.tokens().header_cell_margin(table_style))
-        .show(ui, content);
-
-    if !connected_to_next_cell {
-        ui.painter().vline(
-            rect.max.x - CELL_SEPARATOR_STROKE_OFFSET,
-            rect.y_range(),
-            Stroke::new(1.0, ui.tokens().table_header_stroke_color),
-        );
-    }
-
-    ui.painter().hline(
-        rect.x_range(),
-        rect.max.y - CELL_SEPARATOR_STROKE_OFFSET, // - 1.0 prevents it from being overdrawn by the following row
-        Stroke::new(1.0, ui.tokens().table_header_stroke_color),
-    );
-
-    response
-}
-
-pub fn cell_ui<R>(
-    ui: &mut egui::Ui,
-    table_style: re_ui::TableStyle,
-    connected_to_next_cell: bool,
-    content: impl FnOnce(&mut egui::Ui) -> R,
-) -> egui::InnerResponse<R> {
-    let response = Frame::new()
-        .inner_margin(ui.tokens().table_cell_margin(table_style))
-        .show(ui, content);
-
-    let rect = ui
-        .max_rect()
-        .round_to_pixels(ui.pixels_per_point())
-        .round_ui();
-
-    if !connected_to_next_cell {
-        ui.painter().vline(
-            rect.max.x - CELL_SEPARATOR_STROKE_OFFSET,
-            rect.y_range(),
-            Stroke::new(1.0, ui.tokens().table_interaction_noninteractive_bg_stroke),
-        );
-    }
-
-    ui.painter().hline(
-        rect.x_range(),
-        rect.max.y - CELL_SEPARATOR_STROKE_OFFSET, // - 1.0 prevents it from being overdrawn by the following row
-        Stroke::new(1.0, ui.tokens().table_interaction_noninteractive_bg_stroke),
-    );
-
-    response
-}
 
 struct UiColumnConfig<'a> {
     column: &'a TableColumn<'a>,

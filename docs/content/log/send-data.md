@@ -30,24 +30,12 @@ When you later call `rr.log`, the SDK generates a row ID and a value for the bui
 It also takes the current values of any custom timelines from the time context.
 Any data passed to `rr.log` becomes component batches.
 
-<picture>
-  <img src="https://static.rerun.io/build-row/c617d2b5c233c36ae78f723528c9e0cc3acf1bb0/full.png" alt="A diagram showing how a row gets created in Rerun">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/build-row/c617d2b5c233c36ae78f723528c9e0cc3acf1bb0/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/build-row/c617d2b5c233c36ae78f723528c9e0cc3acf1bb0/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/build-row/c617d2b5c233c36ae78f723528c9e0cc3acf1bb0/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/build-row/c617d2b5c233c36ae78f723528c9e0cc3acf1bb0/1200w.png">
-</picture>
+<img class="diagram" src="https://static.rerun.io/e05acf1fd15a4b7112d0e404fcb756e74a84769e_diagram-build-row.svg" alt="rr.set_time sets the step timeline in the SDK's time context. rr.log then makes a row from a new row ID, the values of the custom and built-in timelines, and the component batches passed to it">
 
 Together these make up a row.
 The row is passed to a batcher, which appends its values to the current chunk for the entity path.
 
-<picture>
-  <img src="https://static.rerun.io/build-chunk/b5a7e1c15a814add0a42c9d77e82f2a44aba585c/full.png" alt="A diagram showing how a chunk gets created in Rerun">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/build-chunk/b5a7e1c15a814add0a42c9d77e82f2a44aba585c/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/build-chunk/b5a7e1c15a814add0a42c9d77e82f2a44aba585c/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/build-chunk/b5a7e1c15a814add0a42c9d77e82f2a44aba585c/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/build-chunk/b5a7e1c15a814add0a42c9d77e82f2a44aba585c/1200w.png">
-</picture>
+<img class="diagram" src="https://static.rerun.io/e1863f3a3ef77dba6172924114c40d692bf8ada6_diagram-build-chunk.svg" alt="The batcher appends each value of a row to the matching column of the current chunk for the row's entity path, and sends the chunk on">
 
 The current chunk is sent to its destination periodically, or as soon as it crosses a size threshold.
 This trades a small amount of latency and memory use for more efficient transfer and ingestion, see [Micro-batching](logging-controls.md#micro-batching) for how to configure the batcher.
@@ -89,11 +77,11 @@ The `log` loop at the top of this page, as a single `send_columns` call:
 snippet: archetypes/scalars_column_updates
 
 <picture data-inline-viewer="snippets/archetypes/scalars_column_updates">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/1200w.png">
-  <img src="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/full.png" alt="Time series view showing one full period of a sine wave of scalars plotted along the step timeline">
+  <img src="https://static.rerun.io/transform3d_column_updates/0674e524351a22927a4f412e631ff4845591e68c/full.png" alt="Time series view showing one full period of a sine wave of scalars plotted along the step timeline">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/transform3d_column_updates/0674e524351a22927a4f412e631ff4845591e68c/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/transform3d_column_updates/0674e524351a22927a4f412e631ff4845591e68c/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/transform3d_column_updates/0674e524351a22927a4f412e631ff4845591e68c/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/transform3d_column_updates/0674e524351a22927a4f412e631ff4845591e68c/1200w.png">
 </picture>
 
 The [`Points3D`](../reference/types/archetypes/points3d.md), [`Arrows3D`](../reference/types/archetypes/arrows3d.md), [`Transform3D`](../reference/types/archetypes/transform3d.md), and [`Image`](../reference/types/archetypes/image.md) pages have the same pair of examples, and so does [custom data](custom-data.md#updating-custom-user-defined-values-over-time-in-a-single-operation).

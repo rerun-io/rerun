@@ -19,7 +19,8 @@ def test_storage_location_discovery(
     locations = catalog_client.get_storage_locations()
     aliases = [location.alias for location in locations.locations]
     assert aliases == sorted(set(aliases))
-    assert locations.default_alias in aliases
+    assert locations.file_default_alias in aliases
+    assert locations.table_default_alias in aliases
     assert not storage_roles.upload.read_only
     assert not storage_roles.scratch.read_only
     assert storage_roles.archive.read_only
@@ -32,7 +33,8 @@ def test_storage_location_discovery(
     if stack_id is None:
         return
     by_alias = {location.alias: location for location in locations.locations}
-    assert locations.default_alias == f"{stack_id}-upload"
+    assert locations.file_default_alias == f"{stack_id}-upload"
+    assert locations.table_default_alias == f"{stack_id}-upload"
     for role, store in (
         ("upload", storage_roles.upload),
         ("scratch", storage_roles.scratch),

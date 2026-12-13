@@ -79,8 +79,8 @@ pub use self::app_context::{AppContext, AuthContext};
 pub use self::app_options::{AppOptions, ExperimentalAppOptions, VideoOptions};
 pub use self::audio_output::AudioOutput;
 pub use self::blueprint_helpers::{
-    AppBlueprintCtx, BlueprintContext, blueprint_timeline, blueprint_timepoint_for_writes,
-    entity_path_for_view_property, reset_blueprint_disabled_reason,
+    AppBlueprintCtx, BlueprintContext, HeuristicsBlueprintCtx, blueprint_timeline,
+    blueprint_timepoint_for_writes, entity_path_for_view_property, reset_blueprint_disabled_reason,
 };
 pub use self::blueprint_id::{
     BlueprintId, BlueprintIdRegistry, ContainerId, GLOBAL_VIEW_ID, ViewId,
@@ -166,21 +166,22 @@ pub use self::utils::{
 };
 pub use self::view::{
     ALL_PREVIEWS_MODIFIER, ActivePreview, BlueprintPropertiesUi, BufferAndFormatConstraint,
-    DataResult, IdentifiedViewSystem, InvalidComponentMappingError, MAX_VIEWS_SPAWNED,
-    MappingSource, NoopVisualizer, OptionalViewEntityHighlight, PerSystemEntities, PreviewState,
-    RecommendedMappings, RecommendedView, RecommendedVisualizers, ScrubAllState, SelectionSection,
-    SelectionSectionUi, SingleRequiredComponentConstraint, SourceColumn, SourceComponent,
-    SystemExecutionOutput, ViewClass, ViewClassExt, ViewClassIdentity, ViewClassLayoutPriority,
-    ViewClassPlaceholder, ViewClassRegistry, ViewClassRegistryError, ViewClassUiOutput,
-    ViewContext, ViewContextCollection, ViewContextSystem, ViewContextSystemOncePerFrameResult,
-    ViewEntityHighlight, ViewHighlights, ViewOutlineMasks, ViewQuery, ViewSelectionUi,
-    ViewSpawnContext, ViewSpawnHeuristics, ViewState, ViewStateExt, ViewStates,
-    ViewSystemExecutionError, ViewSystemIdentifier, ViewSystemRegistrator, ViewSystemState,
-    ViewerDiagnostic, ViewerReportSeverity, VisualizabilityConstraints, VisualizerCollection,
-    VisualizerComponentMappings, VisualizerComponentSource, VisualizerExecutionOutput,
-    VisualizerInstruction, VisualizerInstructionReport, VisualizerInstructionsPerType,
-    VisualizerQueryInfo, VisualizerReportContext, VisualizerSystem, VisualizerTypeReport,
-    VisualizerViewReport, VisualizersSectionOutput, VisualizersSectionUi, default_view_entity_drop,
+    ComponentCastRule, DataResult, IdentifiedViewSystem, InvalidComponentMappingError,
+    MAX_VIEWS_SPAWNED, MappingSource, NoopVisualizer, OptionalViewEntityHighlight,
+    PerSystemEntities, PreviewState, RecommendedMappings, RecommendedView, RecommendedVisualizers,
+    ScrubAllState, SelectionSection, SelectionSectionUi, SingleRequiredComponentConstraint,
+    SourceColumn, SourceComponent, SystemExecutionOutput, ViewClass, ViewClassExt,
+    ViewClassIdentity, ViewClassLayoutPriority, ViewClassPlaceholder, ViewClassRegistry,
+    ViewClassRegistryError, ViewClassUiOutput, ViewContext, ViewContextCollection,
+    ViewContextSystem, ViewContextSystemOncePerFrameResult, ViewEntityHighlight, ViewHighlights,
+    ViewOutlineMasks, ViewQuery, ViewSelectionUi, ViewSpawnContext, ViewSpawnHeuristics, ViewState,
+    ViewStateExt, ViewStates, ViewSystemExecutionError, ViewSystemIdentifier,
+    ViewSystemRegistrator, ViewSystemState, ViewerDiagnostic, ViewerReportSeverity,
+    VisualizabilityConstraints, VisualizerCollection, VisualizerComponentMappings,
+    VisualizerComponentSource, VisualizerExecutionOutput, VisualizerInstruction,
+    VisualizerInstructionReport, VisualizerInstructionsPerType, VisualizerQueryInfo,
+    VisualizerReportContext, VisualizerSystem, VisualizerTypeReport, VisualizerViewReport,
+    VisualizersSectionOutput, VisualizersSectionUi, default_view_entity_drop,
 };
 pub use self::viewer_context::ViewerContext;
 pub use self::visitor_flow_control::VisitorControlFlow; // Historical reasons

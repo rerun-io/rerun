@@ -1,7 +1,9 @@
 """
+Restores the process-global strict mode after every test.
+
 Skips tests that need packages from the `catalog` or `dataloader` extras when those packages are missing.
 
-Only active when `RERUN_TEST_CORE_DEPS_ONLY=1`, which `scripts/ci/test_numpy1.py` sets.
+Only active when `RERUN_TEST_SKIP_MISSING_EXTRAS=1`, which `scripts/ci/test_wheel_extra.py` sets.
 Everywhere else a missing extra must fail loudly instead of shrinking the test suite.
 """
 
@@ -13,9 +15,10 @@ from importlib.machinery import ModuleSpec, PathFinder
 from typing import TYPE_CHECKING
 
 import pytest
+import rerun as rr
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Iterator, Sequence
 
 # Import names of the packages that only the `catalog` and `dataloader` extras install.
 EXTRAS_ONLY_PACKAGES = ("av", "datafusion", "torchvision")
@@ -44,6 +47,13 @@ class _SkipOnMissingExtra:
         return None
 
 
-if os.environ.get("RERUN_TEST_CORE_DEPS_ONLY") == "1":
+if os.environ.get("RERUN_TEST_SKIP_MISSING_EXTRAS") == "1":
     missing = {package for package in EXTRAS_ONLY_PACKAGES if PathFinder.find_spec(package) is None}
     sys.meta_path.insert(0, _SkipOnMissingExtra(missing))
+
+
+@pytest.fixture(autouse=True)
+def _restore_strict_mode() -> Iterator[None]:
+    saved = rr.strict_mode()
+    yield
+    rr.set_strict_mode(saved)

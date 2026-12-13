@@ -509,9 +509,7 @@ impl App {
                 build_info.version,
                 &app_env,
                 |request, on_response| {
-                    ehttp::fetch(request, move |response| {
-                        on_response(response.map_err(crate::version_check::FetchError));
-                    });
+                    re_http::spawn(async move { on_response(re_http::fetch(request).await) });
                 },
                 move |notification| {
                     command_sender.send_system(SystemCommand::ShowNotification(notification));
@@ -562,10 +560,7 @@ impl App {
                 re_renderer::device_caps::DeviceCapabilityTier::Limited,
             ),
             |render_state| {
-                let egui_renderer = render_state.renderer.read();
-                let render_ctx = egui_renderer
-                    .callback_resources
-                    .get::<re_renderer::RenderContext>();
+                let render_ctx = read_render_context(Some(&render_state.renderer));
 
                 (
                     render_state.adapter.get_info().backend,
@@ -590,6 +585,10 @@ impl App {
                 &app_env,
                 &creation_context.egui_ctx,
                 adapter_backend,
+                creation_context
+                    .wgpu_render_state
+                    .as_ref()
+                    .map(|render_state| render_state.adapter.get_info().device_type),
                 _device_tier,
             ));
         }
@@ -785,6 +784,18 @@ impl std::ops::DerefMut for App {
     }
 }
 
+/// Holds the egui renderer's read lock until the returned context guard is dropped.
+fn read_render_context(
+    renderer: Option<&egui::epaint::mutex::RwLock<egui_wgpu::Renderer>>,
+) -> Option<egui::epaint::mutex::RwLockReadGuard<'_, re_renderer::RenderContext>> {
+    egui::epaint::mutex::RwLockReadGuard::try_map(renderer?.read(), |renderer| {
+        renderer
+            .callback_resources
+            .get::<re_renderer::RenderContext>()
+    })
+    .ok()
+}
+
 impl AppCore {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn set_profiler(&mut self, profiler: re_tracing::Profiler) {
@@ -911,7 +922,7 @@ impl AppCore {
     ///
     /// Not enabled on Windows ever since there the OS puts some margin & frame around the window content either way.
     pub(crate) fn custom_window_frame(&self) -> bool {
-        self.custom_window_decorations() && !cfg!(target_os = "windows")
+        self.custom_window_decorations() && self.egui_ctx.os() != egui::os::OperatingSystem::Windows
     }
 
     /// The active recording [`StoreId`], if any, derived from the current [`Route`].
@@ -2108,6 +2119,9 @@ fn blueprint_loader(component_reflection: Arc<ComponentReflectionMap>) -> Bluepr
 
     BlueprintPersistence {
         loader: Some(Box::new(load_blueprint_from_disk)),
+        exists_check: Some(Box::new(|key| {
+            blueprint_path(key).is_ok_and(|path| path.exists())
+        })),
         saver: Some(Box::new(save_blueprint_to_disk)),
         validator: Some(Box::new(move |blueprint| {
             crate::blueprint::validate_blueprint(blueprint, &component_reflection)

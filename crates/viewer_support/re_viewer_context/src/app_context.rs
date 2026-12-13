@@ -1,4 +1,4 @@
-use ahash::HashMap;
+use ahash::{HashMap, HashSet};
 use arrow::array::ArrayRef;
 use re_chunk::RowId;
 use re_chunk_store::external::re_chunk::Chunk;
@@ -60,6 +60,9 @@ pub struct AppContext<'a> {
     /// Undo state of each blueprint store, keyed by blueprint id.
     pub blueprint_undo_states: &'a HashMap<StoreId, BlueprintUndoState>,
 
+    /// Blueprints whose web views the user lets load pages, for this session only.
+    pub trusted_blueprints: &'a HashSet<StoreId>,
+
     /// The currently active store and blueprint, if any.
     ///
     /// This is `None` if the current [`Route`] is not pointing to a recording.
@@ -92,7 +95,7 @@ pub struct AppContext<'a> {
     /// that last several frames.
     pub focused_item: &'a Option<FocusTarget>,
 
-    /// Helper object to manage drag-and-drop operations.
+    /// Use only during the UI pass. Logic steps have no access to the UI's drag-and-drop manager.
     pub drag_and_drop_manager: &'a DragAndDropManager,
 
     /// Where we are getting our data from.
@@ -489,6 +492,7 @@ impl AppContext<'_> {
             .send_system(SystemCommand::AppendToStore {
                 store_id,
                 chunks: vec![chunk],
+                from_heuristics: false,
             });
     }
 }

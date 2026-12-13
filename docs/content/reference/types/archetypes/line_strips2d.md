@@ -38,11 +38,10 @@ title: "LineStrips2D"
 snippet: archetypes/line_strips2d_simple
 
 <picture data-inline-viewer="snippets/archetypes/line_strips2d_simple">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/line_strip2d_simple/c4e6ce937544e66b497450fd64ac3ac2f244f0e1/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/line_strip2d_simple/c4e6ce937544e66b497450fd64ac3ac2f244f0e1/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/line_strip2d_simple/c4e6ce937544e66b497450fd64ac3ac2f244f0e1/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/line_strip2d_simple/c4e6ce937544e66b497450fd64ac3ac2f244f0e1/1200w.png">
-  <img src="https://static.rerun.io/line_strip2d_simple/c4e6ce937544e66b497450fd64ac3ac2f244f0e1/full.png" alt="2D view showing a single green line strip that zigzags through four points">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/line_strip2d_simple/c078c929e466c28dae23796dad674cff630637f9/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/line_strip2d_simple/c078c929e466c28dae23796dad674cff630637f9/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/line_strip2d_simple/c078c929e466c28dae23796dad674cff630637f9/1024w.png">
+  <img src="https://static.rerun.io/line_strip2d_simple/c078c929e466c28dae23796dad674cff630637f9/full.png" alt="2D view showing a single blue line strip that zigzags through four points">
 </picture>
 
 ### line_strips2d_segments_simple
@@ -50,11 +49,10 @@ snippet: archetypes/line_strips2d_simple
 snippet: archetypes/line_strips2d_segments_simple
 
 <picture data-inline-viewer="snippets/archetypes/line_strips2d_segments_simple">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/line_segment2d_simple/53df596662dd9ffaaea5d09d091ef95220346c83/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/line_segment2d_simple/53df596662dd9ffaaea5d09d091ef95220346c83/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/line_segment2d_simple/53df596662dd9ffaaea5d09d091ef95220346c83/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/line_segment2d_simple/53df596662dd9ffaaea5d09d091ef95220346c83/1200w.png">
-  <img src="https://static.rerun.io/line_segment2d_simple/53df596662dd9ffaaea5d09d091ef95220346c83/full.png" alt="2D view showing two separate, parallel green line segments instead of one connected strip">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/line_segment2d_simple/6ca810b46ebb31feca8bb62679659cd80abacb59/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/line_segment2d_simple/6ca810b46ebb31feca8bb62679659cd80abacb59/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/line_segment2d_simple/6ca810b46ebb31feca8bb62679659cd80abacb59/1024w.png">
+  <img src="https://static.rerun.io/line_segment2d_simple/6ca810b46ebb31feca8bb62679659cd80abacb59/full.png" alt="2D view showing two separate, parallel magenta line segments instead of one connected strip">
 </picture>
 
 ### line_strips2d_batch
@@ -62,11 +60,10 @@ snippet: archetypes/line_strips2d_segments_simple
 snippet: archetypes/line_strips2d_batch
 
 <picture data-inline-viewer="snippets/archetypes/line_strips2d_batch">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/line_strip2d_batch/c6f4062bcf510462d298a5dfe9fdbe87c754acee/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/line_strip2d_batch/c6f4062bcf510462d298a5dfe9fdbe87c754acee/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/line_strip2d_batch/c6f4062bcf510462d298a5dfe9fdbe87c754acee/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/line_strip2d_batch/c6f4062bcf510462d298a5dfe9fdbe87c754acee/1200w.png">
-  <img src="https://static.rerun.io/line_strip2d_batch/c6f4062bcf510462d298a5dfe9fdbe87c754acee/full.png" alt="2D view with a thick red line strip labeled one strip here above a thin green zigzag strip labeled and one strip there">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/line_strip2d_batch/e3cff3ce60f11333788902c972e6408fb19b685f/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/line_strip2d_batch/e3cff3ce60f11333788902c972e6408fb19b685f/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/line_strip2d_batch/e3cff3ce60f11333788902c972e6408fb19b685f/1024w.png">
+  <img src="https://static.rerun.io/line_strip2d_batch/e3cff3ce60f11333788902c972e6408fb19b685f/full.png" alt="2D view with a thick red line strip labeled one strip here above a thin green zigzag strip labeled and one strip there">
 </picture>
 
 ### Lines with scene & UI radius each

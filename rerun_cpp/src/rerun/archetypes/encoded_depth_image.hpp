@@ -30,7 +30,7 @@ namespace rerun::archetypes {
     /// ## Example
     ///
     /// ### Encoded depth image
-    /// ![image](https://static.rerun.io/encoded_depth_image/d8180f8167278f9601808c360ba52eafaab52839/full.png)
+    /// ![image](https://static.rerun.io/encoded_depth_image/4d8f70d70bfd30498637fa67e76b4da74fbaeb2d/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

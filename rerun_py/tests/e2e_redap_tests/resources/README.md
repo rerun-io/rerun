@@ -45,7 +45,7 @@ pixi run uvpy rerun_py/tests/e2e_redap_tests/resources/schema_change/generate_sc
 Keep the filenames and recording ids stable and make sure remote test resource mirrors are updated as well.
 
 ### `multi_store/`
-`multi_store.rrd` holds two recordings, used by the `store` tests in `test_registration.py` that also run against remote servers.
+`multi_store.rrd` holds two recordings, used by the `store` tests in `test_registration.py` and `test_write_segment.py` that also run against remote servers.
 Regenerate it from the repository root, with the `rerun` CLI of the same build on the `PATH`:
 
 ```bash

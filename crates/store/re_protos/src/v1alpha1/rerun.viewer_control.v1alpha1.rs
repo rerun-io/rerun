@@ -5,7 +5,7 @@ pub struct ViewerControlRequest {
     /// Which operation to perform. A request with no `kind` set is `INVALID_ARGUMENT`.
     #[prost(
         oneof = "viewer_control_request::Kind",
-        tags = "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, 18, 19, 20, 15, 21, 22, 23, 24, 25, 26"
+        tags = "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, 18, 19, 20, 15, 21, 22, 23, 24, 25, 26, 27"
     )]
     pub kind: ::core::option::Option<viewer_control_request::Kind>,
 }
@@ -351,6 +351,12 @@ pub mod viewer_control_request {
         /// The FFmpeg path and the cache directory are read-only.
         #[prost(message, tag = "26")]
         SetSettings(super::SetSettingsRequest),
+        /// Read an entity's components as a view sees them at a point in time.
+        /// The query resolves view defaults and starts streaming missing recording data.
+        /// Specify a visualizer instruction to apply its component mappings, overrides, and annotation context.
+        /// The query does not synthesize visualizer fallback values for missing components.
+        #[prost(message, tag = "27")]
+        QueryViewLatestAt(super::QueryViewLatestAtRequest),
     }
 }
 impl ::prost::Name for ViewerControlRequest {
@@ -369,7 +375,7 @@ pub struct ViewerControlResponse {
     /// Always the same variant as the request's `kind`.
     #[prost(
         oneof = "viewer_control_response::Kind",
-        tags = "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, 18, 19, 20, 15, 21, 22, 23, 24, 25, 26"
+        tags = "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, 18, 19, 20, 15, 21, 22, 23, 24, 25, 26, 27"
     )]
     pub kind: ::core::option::Option<viewer_control_response::Kind>,
 }
@@ -453,6 +459,9 @@ pub mod viewer_control_response {
         /// Result of `set_settings`.
         #[prost(message, tag = "26")]
         SetSettings(super::SetSettingsResponse),
+        /// Result of `query_view_latest_at`.
+        #[prost(message, tag = "27")]
+        QueryViewLatestAt(super::QueryViewLatestAtResponse),
     }
 }
 impl ::prost::Name for ViewerControlResponse {
@@ -2518,6 +2527,89 @@ impl ::prost::Name for SubmitFeedbackResponse {
     }
     fn type_url() -> ::prost::alloc::string::String {
         "/rerun.viewer_control.v1alpha1.SubmitFeedbackResponse".into()
+    }
+}
+/// Request for `QueryViewLatestAt`.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct QueryViewLatestAtRequest {
+    /// The view whose blueprint applies, as a UUID from `views` in `GetState`.
+    #[prost(string, tag = "1")]
+    pub view_id: ::prost::alloc::string::String,
+    /// The entity to read, e.g. `/world/points`.
+    /// Without a visualizer instruction ID, the query applies view defaults even to entities outside the view.
+    /// With an ID, the query returns `NOT_FOUND` unless this entity has that instruction in this view.
+    #[prost(string, tag = "2")]
+    pub entity_path: ::prost::alloc::string::String,
+    /// The components to read, e.g. `Points3D:positions`, as `GetRecordingSchema` names them.
+    #[prost(string, repeated, tag = "3")]
+    pub components: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// The timeline to read on. If omitted, the active timeline is used.
+    #[prost(message, optional, tag = "4")]
+    pub timeline: ::core::option::Option<super::super::common::v1alpha1::Timeline>,
+    /// The time to read at: a sequence index for sequence timelines, or nanoseconds for temporal
+    /// timelines. If omitted, the time cursor's time on the timeline is used, or the latest data if
+    /// the cursor has never been on it.
+    #[prost(message, optional, tag = "5")]
+    pub time: ::core::option::Option<super::super::common::v1alpha1::TimelineTime>,
+    /// A visualizer instruction assigned to this entity in this view.
+    /// Omit to read without visualizer-specific mappings, overrides, or annotation context.
+    #[prost(message, optional, tag = "6")]
+    pub visualizer_instruction_id: ::core::option::Option<Uuid>,
+}
+impl ::prost::Name for QueryViewLatestAtRequest {
+    const NAME: &'static str = "QueryViewLatestAtRequest";
+    const PACKAGE: &'static str = "rerun.viewer_control.v1alpha1";
+    fn full_name() -> ::prost::alloc::string::String {
+        "rerun.viewer_control.v1alpha1.QueryViewLatestAtRequest".into()
+    }
+    fn type_url() -> ::prost::alloc::string::String {
+        "/rerun.viewer_control.v1alpha1.QueryViewLatestAtRequest".into()
+    }
+}
+/// Response for `QueryViewLatestAt`.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct QueryViewLatestAtResponse {
+    /// Where on which timeline the query ran.
+    #[prost(message, optional, tag = "2")]
+    pub time: ::core::option::Option<TimeCursor>,
+    /// The requested components that have a value, in the order they were requested.
+    #[prost(message, repeated, tag = "3")]
+    pub components: ::prost::alloc::vec::Vec<QueriedComponent>,
+    /// Whether some of the data isn't loaded yet. Then components may be missing, or older than
+    /// they are in the recording. The viewer starts loading it, so ask again later.
+    #[prost(bool, tag = "4")]
+    pub awaiting_data: bool,
+}
+impl ::prost::Name for QueryViewLatestAtResponse {
+    const NAME: &'static str = "QueryViewLatestAtResponse";
+    const PACKAGE: &'static str = "rerun.viewer_control.v1alpha1";
+    fn full_name() -> ::prost::alloc::string::String {
+        "rerun.viewer_control.v1alpha1.QueryViewLatestAtResponse".into()
+    }
+    fn type_url() -> ::prost::alloc::string::String {
+        "/rerun.viewer_control.v1alpha1.QueryViewLatestAtResponse".into()
+    }
+}
+/// The value of one component, as a view sees it.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct QueriedComponent {
+    /// The component, as it was requested.
+    #[prost(string, tag = "1")]
+    pub component: ::prost::alloc::string::String,
+    /// A JSON array with one element per instance, even for a single instance.
+    /// Each element uses the component encoding from `GetBlueprint`. For example,
+    /// opaque colors use `"#rrggbb"` and other colors use `"#rrggbbaa"`.
+    #[prost(string, tag = "2")]
+    pub json: ::prost::alloc::string::String,
+}
+impl ::prost::Name for QueriedComponent {
+    const NAME: &'static str = "QueriedComponent";
+    const PACKAGE: &'static str = "rerun.viewer_control.v1alpha1";
+    fn full_name() -> ::prost::alloc::string::String {
+        "rerun.viewer_control.v1alpha1.QueriedComponent".into()
+    }
+    fn type_url() -> ::prost::alloc::string::String {
+        "/rerun.viewer_control.v1alpha1.QueriedComponent".into()
     }
 }
 /// How a blueprint write treats omitted fields.

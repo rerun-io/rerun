@@ -116,9 +116,7 @@ Rerun will interpret this _as-if_ it was logged with the named transform frames 
 
 snippet: concepts/transform_frames[implicit_as_if]
 
-<picture>
-  <img src="https://static.rerun.io/transform_graph_translated/869b741ecce84c6b9af183922d32226a32a500bc/480w.png" alt="Diagram linking entities /robot, /robot/arm and /robot/arm/gripper to implicit tf# frames chained from child to parent">
-</picture>
+<img class="diagram" src="https://static.rerun.io/c9881b889bcef224d3fa377b315f086cd1f67a08_diagram-transform-frames-implicit.svg" alt="Entities /robot, /robot/arm and /robot/arm/gripper, each linked to its implicit tf# frame, with the frames chained from child to parent">
 
 #### Mixing named and implicit transform frames
 
@@ -129,9 +127,7 @@ Example:
 
 snippet: concepts/transform_frames[mixed]
 
-<picture>
-  <img src="https://static.rerun.io/transform_graph_mixed/f01d4a4a5fd39b072dd439e93885e46d9e808825/480w.png" alt="Diagram of /robot linked to implicit frame tf#/robot, with /arm and /gripper both linked to arm_frame, a child of tf#/robot">
-</picture>
+<img class="diagram" src="https://static.rerun.io/033c8d51bf59eb384b09e7603a92b8a0a055905b_diagram-transform-frames-mixed.svg" alt="Entity /robot linked to its implicit frame tf#/robot, and entities /arm and /gripper both linked to the named frame arm_frame, a child of tf#/robot">
 
 ## Other transform types
 
@@ -165,11 +161,11 @@ and 2D image coordinates through pinhole projections.
 snippet: archetypes/pinhole_projections
 
 <picture data-inline-viewer="snippets/archetypes/pinhole_projections">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/pinhole-projections/ceb1b4124e111b5d0a786dd48909a1cbb52eca4c/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/pinhole-projections/ceb1b4124e111b5d0a786dd48909a1cbb52eca4c/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/pinhole-projections/ceb1b4124e111b5d0a786dd48909a1cbb52eca4c/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/pinhole-projections/ceb1b4124e111b5d0a786dd48909a1cbb52eca4c/1200w.png">
-  <img src="https://static.rerun.io/pinhole-projections/ceb1b4124e111b5d0a786dd48909a1cbb52eca4c/full.png" alt="3D view of colored spheres, a red wireframe box and a checkerboard pinhole camera, beside the 2D camera view of their projection">
+  <img src="https://static.rerun.io/pinhole-projections/2d4ceba3d54473baaf77a688ceca434c2af5d1ff/full.png" alt="3D view of colored spheres, a translucent red box and a checkerboard pinhole camera, beside the 2D camera view of their projection">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/pinhole-projections/2d4ceba3d54473baaf77a688ceca434c2af5d1ff/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/pinhole-projections/2d4ceba3d54473baaf77a688ceca434c2af5d1ff/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/pinhole-projections/2d4ceba3d54473baaf77a688ceca434c2af5d1ff/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/pinhole-projections/2d4ceba3d54473baaf77a688ceca434c2af5d1ff/1200w.png">
 </picture>
 
 
@@ -218,10 +214,11 @@ in the respective place.
 snippet: archetypes/mesh3d_instancing
 
 <picture data-inline-viewer="snippets/archetypes/mesh3d_instancing">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/mesh3d_leaf_transforms3d/c2d0ee033129da53168f5705625a9b033f3a3d61/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/mesh3d_leaf_transforms3d/c2d0ee033129da53168f5705625a9b033f3a3d61/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/mesh3d_leaf_transforms3d/c2d0ee033129da53168f5705625a9b033f3a3d61/1024w.png">
-  <img src="https://static.rerun.io/mesh3d_leaf_transforms3d/c2d0ee033129da53168f5705625a9b033f3a3d61/full.png" alt="3D view of a rainbow-colored pyramid mesh instanced four times inside a single magenta wireframe box">
+  <img src="https://static.rerun.io/mesh3d_leaf_transforms3d/f13ff243f0f2c9bc2c21b74b7d991fb9437f8e65/full.png" alt="3D view of a rainbow-colored pyramid mesh instanced four times inside a single translucent magenta box">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/mesh3d_leaf_transforms3d/f13ff243f0f2c9bc2c21b74b7d991fb9437f8e65/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/mesh3d_leaf_transforms3d/f13ff243f0f2c9bc2c21b74b7d991fb9437f8e65/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/mesh3d_leaf_transforms3d/f13ff243f0f2c9bc2c21b74b7d991fb9437f8e65/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/mesh3d_leaf_transforms3d/f13ff243f0f2c9bc2c21b74b7d991fb9437f8e65/1200w.png">
 </picture>
 
 In this example, the mesh at `"shape"` is instantiated four times with different translations and rotations.

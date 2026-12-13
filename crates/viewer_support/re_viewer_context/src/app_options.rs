@@ -40,6 +40,9 @@ pub struct AppOptions {
     /// Use Rerun's custom window decorations instead of the native OS decorations.
     pub custom_window_decorations: bool,
 
+    /// Move the camera of the selected 3D view with a gamepad.
+    pub gamepad_navigation: bool,
+
     /// Show the welcome screen with the Rerun examples, and its entry in the recordings panel.
     ///
     /// Has no effect if the viewer was started with `hide_welcome_screen`.
@@ -125,6 +128,8 @@ impl AppOptions {
             check_for_updates_on_startup: true,
 
             custom_window_decorations,
+
+            gamepad_navigation: true,
 
             enable_welcome_screen: true,
 
@@ -255,9 +260,6 @@ impl VideoOptions {
 #[derive(Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize, Clone)]
 #[serde(default)]
 pub struct ExperimentalAppOptions {
-    /// Enable gamepad navigation in 3D spatial views.
-    pub gamepad_navigation: bool,
-
     /// Enable alpha-blending of semi-transparent point clouds.
     ///
     /// Off by default: transparent point clouds are sorted on the CPU every frame, which is

@@ -410,6 +410,7 @@ impl StoreHub {
             }
         }
 
+        self.blueprints.forget_all_persisted();
         for app_id in &affected_app_ids {
             if let Some(clearer) = &self.blueprints.persistence().app_blueprint_clearer
                 && let Err(err) = (clearer)(app_id)

@@ -64,11 +64,10 @@ class Image(ImageExt, Archetype, VisualizableArchetype):
     ```
     <center>
     <picture>
-      <source media="(max-width: 480px)" srcset="https://static.rerun.io/image_simple/06ba7f8582acc1ffb42a7fd0006fad7816f3e4e4/480w.png">
-      <source media="(max-width: 768px)" srcset="https://static.rerun.io/image_simple/06ba7f8582acc1ffb42a7fd0006fad7816f3e4e4/768w.png">
-      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/image_simple/06ba7f8582acc1ffb42a7fd0006fad7816f3e4e4/1024w.png">
-      <source media="(max-width: 1200px)" srcset="https://static.rerun.io/image_simple/06ba7f8582acc1ffb42a7fd0006fad7816f3e4e4/1200w.png">
-      <img src="https://static.rerun.io/image_simple/06ba7f8582acc1ffb42a7fd0006fad7816f3e4e4/full.png" width="640">
+      <source media="(max-width: 480px)" srcset="https://static.rerun.io/image_simple/5dd7f347e94ebd8fe76cd76609a02d0c25a42bf1/480w.png">
+      <source media="(max-width: 768px)" srcset="https://static.rerun.io/image_simple/5dd7f347e94ebd8fe76cd76609a02d0c25a42bf1/768w.png">
+      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/image_simple/5dd7f347e94ebd8fe76cd76609a02d0c25a42bf1/1024w.png">
+      <img src="https://static.rerun.io/image_simple/5dd7f347e94ebd8fe76cd76609a02d0c25a42bf1/full.png" width="640">
     </picture>
     </center>
 
@@ -109,11 +108,10 @@ class Image(ImageExt, Archetype, VisualizableArchetype):
     ```
     <center>
     <picture>
-      <source media="(max-width: 480px)" srcset="https://static.rerun.io/image_formats/182a233fb4d0680eb31912a82f328ddaaa66324e/480w.png">
-      <source media="(max-width: 768px)" srcset="https://static.rerun.io/image_formats/182a233fb4d0680eb31912a82f328ddaaa66324e/768w.png">
-      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/image_formats/182a233fb4d0680eb31912a82f328ddaaa66324e/1024w.png">
-      <source media="(max-width: 1200px)" srcset="https://static.rerun.io/image_formats/182a233fb4d0680eb31912a82f328ddaaa66324e/1200w.png">
-      <img src="https://static.rerun.io/image_formats/182a233fb4d0680eb31912a82f328ddaaa66324e/full.png" width="640">
+      <source media="(max-width: 480px)" srcset="https://static.rerun.io/image_formats/878966ca951339d1b043e5b3d0722ed13b681f73/480w.png">
+      <source media="(max-width: 768px)" srcset="https://static.rerun.io/image_formats/878966ca951339d1b043e5b3d0722ed13b681f73/768w.png">
+      <source media="(max-width: 1024px)" srcset="https://static.rerun.io/image_formats/878966ca951339d1b043e5b3d0722ed13b681f73/1024w.png">
+      <img src="https://static.rerun.io/image_formats/878966ca951339d1b043e5b3d0722ed13b681f73/full.png" width="640">
     </picture>
     </center>
 

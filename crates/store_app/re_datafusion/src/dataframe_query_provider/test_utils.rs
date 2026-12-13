@@ -4,6 +4,7 @@
 use re_dataframe::external::re_chunk::{Chunk, RowId};
 use re_log_types::Timeline;
 use re_log_types::example_components::{MyLabel, MyPoints};
+use re_types_core::archetypes::Clear;
 
 /// Build a single-row temporal chunk on `timeline_name` at `time`
 /// carrying one `MyLabel` component, so the chunk has non-zero
@@ -18,6 +19,15 @@ pub fn temporal_chunk(entity: &str, timeline_name: &'static str, time: i64) -> C
             timepoint,
             [(MyPoints::descriptor_labels(), labels as _)],
         )
+        .build()
+        .unwrap()
+}
+
+/// Build a single-row flat `Clear` chunk on `timeline_name` at `time`.
+pub fn temporal_clear_chunk(entity: &str, timeline_name: &'static str, time: i64) -> Chunk {
+    let timepoint = [(Timeline::new_sequence(timeline_name), time)];
+    Chunk::builder(entity)
+        .with_archetype(RowId::new(), timepoint, &Clear::flat())
         .build()
         .unwrap()
 }

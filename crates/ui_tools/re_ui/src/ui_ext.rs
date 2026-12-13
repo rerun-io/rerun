@@ -100,6 +100,22 @@ pub trait UiExt {
         crate::loading_indicator::loading_indicator_ui(self.ui_mut(), reason)
     }
 
+    /// A progress bar, filled to `progress` (`0.0..=1.0`), and `width` wide.
+    ///
+    /// Put any text next to the bar, not on it: no single text color reads well on both the
+    /// filled and the empty part.
+    fn progress_bar(&mut self, progress: f32, width: f32) -> egui::Response {
+        self.ui_mut()
+            .scope(|ui| {
+                // egui paints the empty part in `extreme_bg_color`, which in light mode is the
+                // color of the panel behind it, so the bar would look like a short pill.
+                let visuals = ui.visuals_mut();
+                visuals.extreme_bg_color = visuals.widgets.inactive.bg_fill;
+                ui.add(egui::ProgressBar::new(progress).desired_width(width))
+            })
+            .inner
+    }
+
     /// Like [`Self::loading_indicator`], but as tall as one line of text, so a label can take its
     /// place without changing layout.
     ///
@@ -286,9 +302,8 @@ pub trait UiExt {
         alt_text: impl Into<String>,
         selected: &mut bool,
     ) -> egui::Response {
-        let size_points = egui::Vec2::splat(16.0); // TODO(emilk): get from design tokens
-
         let tokens = self.tokens();
+        let size_points = tokens.medium_icon_size;
         let tint = if *selected {
             tokens.text_strong
         } else {
@@ -1176,7 +1191,8 @@ pub trait UiExt {
                 WindowButtonKind::Maximize => &icons::CHROME_MAXIMIZE,
                 WindowButtonKind::Minimize => &icons::CHROME_MINIMIZE,
             };
-            let icon_rect = egui::Rect::from_center_size(rect.center(), vec2(10.0, 10.0));
+            let icon_rect =
+                egui::Rect::from_center_size(rect.center(), ui.tokens().medium_icon_size);
             chrome_icon
                 .as_image()
                 .tint(icon_color)

@@ -137,7 +137,7 @@ docs/snippets/all/
   howto/
     load_urdf.py
   tutorials/
-    data_out.py              # Can have [section] markers for partial includes
+    rerobot_query.py         # Can have [section] markers for partial includes
   views/
     ...
 ```
@@ -147,7 +147,7 @@ Reference in any doc page with a line containing only:
 snippet: archetypes/points3d_simple
 ```
 
-This renders a tabbed code block with all available languages. Snippets can also be referenced from `re_type_definitions` via `\example archetypes/points3d_simple title="…" image="…" alt="…"`. Use `[section]` syntax to include only part of a snippet: `snippet: tutorials/data_out[imports]`.
+This renders a tabbed code block with all available languages. Snippets can also be referenced from `re_type_definitions` via `\example archetypes/points3d_simple title="…" image="…" alt="…"`. Use `[section]` syntax to include only part of a snippet: `snippet: tutorials/rerobot_query[find_grasps]`.
 
 Snippets are validated in CI via `docs/snippets/compare_snippet_output.py`, which builds and runs each snippet in all languages and compares their `.rrd` outputs.
 

@@ -64,6 +64,8 @@ impl QueryCache {
             )
         });
 
+        let mut components = itertools::multipeek(components);
+
         // Query-time clears
         // -----------------
         //
@@ -87,27 +89,37 @@ impl QueryCache {
         // We then know neither its index nor whether it is recursive, so it may shadow
         // temporal data that `max_clear_index` does not.
         let mut has_virtual_clear = false;
-        {
+        // Do not advance the caller's component iterator under the clear-index lock.
+        let clear_paths = {
             let potential_clears = self.might_require_clearing.read();
+            if potential_clears.is_empty() {
+                Vec::new()
+            } else {
+                std::iter::successors(Some(entity_path.clone()), EntityPath::parent)
+                    .filter(|path| potential_clears.contains(path))
+                    .collect()
+            }
+        };
 
-            // Fast path: most stores have no `Clear` components at all, e.g. the
-            // blueprint store.
-            if !potential_clears.is_empty() {
-                let mut clear_entity_path = entity_path.clone();
-                loop {
-                    if !potential_clears.contains(&clear_entity_path) {
-                        // This entity does not contain any `Clear`-related data at all, there's no
-                        // point in running actual queries.
+        if !clear_paths.is_empty() {
+            let static_query = LatestAtQuery::new_static();
+            let mut clear_query = None;
+            let component = archetypes::Clear::descriptor_is_recursive().component;
+            while let Some(&requested) = components.peek() {
+                if requested == component {
+                    continue; // An explicit Clear is queried below and cannot shadow itself.
+                }
+                // Static values take precedence and can only be shadowed by static clears.
+                if store.entity_has_static_component(entity_path, requested) {
+                    clear_query = Some(&static_query);
+                } else {
+                    clear_query = Some(query);
+                    break;
+                }
+            }
 
-                        let Some(parent_entity_path) = clear_entity_path.parent() else {
-                            break;
-                        };
-                        clear_entity_path = parent_entity_path;
-
-                        continue;
-                    }
-
-                    let component = archetypes::Clear::descriptor_is_recursive().component;
+            if let Some(query) = clear_query {
+                for clear_entity_path in clear_paths {
                     let key =
                         QueryCacheKey::new(clear_entity_path.clone(), query.timeline(), component);
 
@@ -161,12 +173,6 @@ impl QueryCache {
                         has_virtual_clear = true;
                         results.missing_virtual.extend(missing);
                     }
-
-                    let Some(parent_entity_path) = clear_entity_path.parent() else {
-                        break;
-                    };
-
-                    clear_entity_path = parent_entity_path;
                 }
             }
         }
@@ -1108,17 +1114,17 @@ mod tests {
         let chunk3 = chunk2.clone_as(next_chunk_id(), row_id3);
 
         let chunk_child_clear = Chunk::builder_with_id(next_chunk_id(), entity_child.clone())
-            .with_archetype(RowId::new(), timepoint1.clone(), &Clear::flat())
+            .with_archetype_auto_row(timepoint1.clone(), &Clear::flat())
             .build()
             .unwrap();
         let chunk_parent_clear_flat =
             Chunk::builder_with_id(next_chunk_id(), entity_parent.clone())
-                .with_archetype(RowId::new(), timepoint1.clone(), &Clear::flat())
+                .with_archetype_auto_row(timepoint1.clone(), &Clear::flat())
                 .build()
                 .unwrap();
         let chunk_parent_clear_recursive =
             Chunk::builder_with_id(next_chunk_id(), entity_parent.clone())
-                .with_archetype(RowId::new(), timepoint1.clone(), &Clear::recursive())
+                .with_archetype_auto_row(timepoint1.clone(), &Clear::recursive())
                 .build()
                 .unwrap();
 
@@ -1310,7 +1316,7 @@ mod tests {
 
         let chunk_parent_clear_flat =
             Chunk::builder_with_id(next_chunk_id(), entity_parent.clone())
-                .with_archetype(RowId::new(), timepoint1.clone(), &Clear::flat())
+                .with_archetype_auto_row(timepoint1.clone(), &Clear::flat())
                 .build()
                 .unwrap();
 
@@ -1460,15 +1466,28 @@ mod tests {
         ));
     }
 
-    /// A `Clear` that is not loaded leaves alone what a loaded `Clear` shadows, and static data.
-    #[test]
+    struct ParentClearFixture {
+        cache: QueryCache,
+        query: LatestAtQuery,
+        child: EntityPath,
+        parent_clear_id: ChunkId,
+    }
+
+    /// Sets up a latest-at query on `/parent/child` at frame 5 with these chunks:
+    ///
+    /// - Static: the child has a loaded color that temporal clears cannot hide.
+    /// - Frame 1: the child has a loaded label.
+    /// - Frame 2: a loaded flat clear on the child hides the label.
+    /// - Frame 3: the child has a loaded point after the flat clear.
+    /// - Frame 4: the manifest lists a clear on `/parent`, but its chunk is not loaded.
+    ///   The manifest does not say whether the clear is recursive, so the query cannot tell
+    ///   whether it hides the child's point.
     #[expect(deprecated)]
-    fn partial_clear_is_per_component() {
+    fn cache_with_unloaded_parent_clear() -> ParentClearFixture {
         let entity_parent: EntityPath = "/parent".into();
         let entity_child: EntityPath = "/parent/child".into();
         let timeline = Timeline::new_sequence("frame");
         let at = |frame| TimePoint::from_iter([(timeline, frame)]);
-        let points = MyPoints::descriptor_points();
         let colors = MyPoints::descriptor_colors();
         let labels = MyPoints::descriptor_labels();
 
@@ -1491,7 +1510,7 @@ mod tests {
                 .build()
                 .unwrap(),
             Chunk::builder_with_id(next_chunk_id(), entity_child.clone())
-                .with_archetype(RowId::new(), at(2), &Clear::flat())
+                .with_archetype_auto_row(at(2), &Clear::flat())
                 .build()
                 .unwrap(),
             create_chunk_with_point(
@@ -1503,7 +1522,7 @@ mod tests {
             ),
         ];
         let clear_not_loaded = Chunk::builder_with_id(next_chunk_id(), entity_parent)
-            .with_archetype(RowId::new(), at(4), &Clear::recursive())
+            .with_archetype_auto_row(at(4), &Clear::recursive())
             .build()
             .unwrap();
 
@@ -1523,13 +1542,143 @@ mod tests {
             cache.on_events(&store.write().insert_chunk(&Arc::new(chunk)).unwrap());
         }
 
-        let results = cache.latest_at(
+        ParentClearFixture {
+            cache,
+            query: LatestAtQuery::new(*timeline.name(), 5),
+            child: entity_child,
+            parent_clear_id: clear_not_loaded.id(),
+        }
+    }
+
+    /// The caller's iterator may take the clear-index write lock without deadlocking the query.
+    #[test]
+    fn component_iterator_runs_outside_clear_index_lock() {
+        let fixture = cache_with_unloaded_parent_clear();
+        let components = std::iter::once_with(|| {
+            assert!(
+                fixture.cache.might_require_clearing.try_write().is_some(),
+                "clear-index lock held while advancing caller's iterator"
+            );
+            MyPoints::descriptor_colors().component
+        });
+        fixture.cache.latest_at(
             ChunkTrackingMode::Report,
-            &LatestAtQuery::new(*timeline.name(), 5),
-            &entity_child,
+            &fixture.query,
+            &fixture.child,
+            components,
+        );
+    }
+
+    /// A static color stays visible without loading the temporal parent clear, whether or not it is recursive.
+    #[test]
+    fn static_value_does_not_depend_on_temporal_clears() {
+        let fixture = cache_with_unloaded_parent_clear();
+        let color = MyPoints::descriptor_colors().component;
+
+        let at = fixture.cache.latest_at(
+            ChunkTrackingMode::Report,
+            &fixture.query,
+            &fixture.child,
+            [color],
+        );
+        assert!(matches!(at.get(color), ComponentState::Loaded(_)));
+        assert!(at.missing_chunks().is_empty());
+        let tracked = fixture.cache.store.read().take_tracked_chunk_ids();
+        assert!(tracked.missing_virtual.is_empty());
+    }
+
+    /// Recordings can still contain deprecated recursive clears. A recursive static parent clear
+    /// must hide the child's color even if the query cached an earlier flat clear.
+    #[test]
+    #[expect(deprecated)]
+    fn recursive_static_parent_clear_invalidates_cached_flat_clear() {
+        let mut fixture = cache_with_unloaded_parent_clear();
+        let color = MyPoints::descriptor_colors().component;
+
+        let mut query_after_parent_clear = |clear| {
+            let chunk = Chunk::builder(fixture.child.parent().unwrap())
+                .with_archetype_auto_row(TimePoint::STATIC, &clear)
+                .build()
+                .unwrap();
+            let events = fixture
+                .cache
+                .store
+                .write()
+                .insert_chunk(&Arc::new(chunk))
+                .unwrap();
+            fixture.cache.on_events(&events);
+            fixture.cache.latest_at(
+                ChunkTrackingMode::PanicOnMissing,
+                &fixture.query,
+                &fixture.child,
+                [color],
+            )
+        };
+
+        let flat = query_after_parent_clear(Clear::flat());
+        assert!(matches!(flat.get(color), ComponentState::Loaded(_)));
+
+        let recursive = query_after_parent_clear(Clear::recursive());
+        assert_eq!(recursive.get(color), ComponentState::Absent);
+    }
+
+    /// Requesting the child's clear alongside its static color makes only the child's clear chunk necessary.
+    #[test]
+    fn explicit_temporal_clear_is_required_alongside_static_data() {
+        let mut fixture = cache_with_unloaded_parent_clear();
+        let clear = Clear::descriptor_is_recursive().component;
+        let color = MyPoints::descriptor_colors().component;
+        let child_clear = Chunk::builder(fixture.child.clone())
+            .with_archetype_auto_row(
+                TimePoint::from_iter([(Timeline::new_sequence("frame"), 5)]),
+                &Clear::flat(),
+            )
+            .build()
+            .unwrap();
+        let manifest = RrdManifest::build_in_memory_from_chunks(
+            fixture.cache.store.read().id(),
+            std::iter::once(&child_clear),
+        )
+        .unwrap();
+        let events = fixture.cache.store.write().insert_rrd_manifest(manifest);
+        fixture.cache.on_events(&events);
+
+        let at = fixture.cache.latest_at(
+            ChunkTrackingMode::Report,
+            &fixture.query,
+            &fixture.child,
+            [clear, color],
+        );
+        assert_eq!(at.get(clear), ComponentState::NotLoaded);
+        assert!(matches!(at.get(color), ComponentState::Loaded(_)));
+        assert_eq!(at.missing_chunks(), [child_clear.id()]);
+        let tracked = fixture.cache.store.read().take_tracked_chunk_ids();
+        assert_eq!(
+            tracked.missing_virtual.into_keys().collect_vec(),
+            [child_clear.id()]
+        );
+    }
+
+    /// The child clear hides the label. Only the later point depends on the unloaded parent clear.
+    #[test]
+    fn partial_clear_is_per_component() {
+        let fixture = cache_with_unloaded_parent_clear();
+        let points = MyPoints::descriptor_points();
+        let colors = MyPoints::descriptor_colors();
+        let labels = MyPoints::descriptor_labels();
+
+        let results = fixture.cache.latest_at(
+            ChunkTrackingMode::Report,
+            &fixture.query,
+            &fixture.child,
             [points.component, colors.component, labels.component],
         );
-        assert_eq!(results.missing_chunks(), [clear_not_loaded.id()]);
+        assert_eq!(results.missing_chunks(), [fixture.parent_clear_id]);
+        let tracked = fixture.cache.store.read().take_tracked_chunk_ids();
+        assert_eq!(
+            tracked.missing_virtual.into_keys().collect_vec(),
+            [fixture.parent_clear_id]
+        );
         assert_eq!(results.get(points.component), ComponentState::NotLoaded);
         assert!(matches!(
             results.get(colors.component),

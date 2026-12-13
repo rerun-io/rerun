@@ -167,7 +167,9 @@ async fn upload_recording(
     let write = catalog
         .write_segment_path(
             dataset_id,
+            re_log_types::StoreKind::Recording,
             path.to_owned(),
+            None,
             Upload::Verbatim,
             None,
             None,

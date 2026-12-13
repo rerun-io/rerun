@@ -44,25 +44,23 @@ impl PyMp4TranscodeOptions {
         try_gpu: bool,
         ffmpeg_override: Option<PathBuf>,
     ) -> PyResult<Self> {
-        let mut inner = Mp4TranscodeOptions::default().with_hardware_acceleration(if try_gpu {
-            HwAccel::Auto
-        } else {
-            HwAccel::Off
-        });
-        if let Some(gop_size) = gop_size {
-            inner = inner.with_gop_size(gop_size);
-        }
-        if let Some(fourcc) = output_codec {
-            // `fourcc` is a `rerun.components.VideoCodec` enum value from Python;
-            // reuse the canonical fourcc→codec conversion rather than re-mapping here.
-            let codec = VideoCodec::try_from_u32(fourcc).ok_or_else(|| {
-                PyValueError::new_err(format!("Unknown video codec fourcc: {fourcc:#010x}"))
-            })?;
-            inner = inner.with_output_codec(codec.into());
-        }
-        if let Some(ffmpeg_override) = ffmpeg_override {
-            inner = inner.with_ffmpeg_override(ffmpeg_override);
-        }
+        let output_codec = output_codec
+            .map(|fourcc| {
+                // `fourcc` is a `rerun.components.VideoCodec` enum value from Python;
+                // reuse the canonical fourcc→codec conversion rather than re-mapping here.
+                VideoCodec::try_from_u32(fourcc)
+                    .map(Into::into)
+                    .ok_or_else(|| {
+                        PyValueError::new_err(format!("Unknown video codec fourcc: {fourcc:#010x}"))
+                    })
+            })
+            .transpose()?;
+        let inner = Mp4TranscodeOptions {
+            output_codec,
+            gop_size,
+            hardware_acceleration: if try_gpu { HwAccel::Auto } else { HwAccel::Off },
+            ffmpeg_override,
+        };
         Ok(Self { inner })
     }
 

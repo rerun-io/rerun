@@ -7,10 +7,11 @@ description: Load robot models defined in URDF files and visualize them in the 3
 Rerun features a built-in [importer](open-any-file.md#importers) for [URDF](https://en.wikipedia.org/wiki/URDF) files.
 
 <picture style="zoom: 0.5">
-  <img src="https://static.rerun.io/urdf-viewer/ebdefa158ab6f26f9dc1cb1924fce4b846fe8db2/full.png" alt="A robot model loaded from an URDF file visualized in Rerun.">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/urdf-viewer/ebdefa158ab6f26f9dc1cb1924fce4b846fe8db2/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/urdf-viewer/ebdefa158ab6f26f9dc1cb1924fce4b846fe8db2/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/urdf-viewer/ebdefa158ab6f26f9dc1cb1924fce4b846fe8db2/1024w.png">
+  <img src="https://static.rerun.io/urdf-viewer/4f00a1a192aa0716cf520279f90fc847934811b7/full.png" alt="A robot model loaded from an URDF file visualized in Rerun.">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/urdf-viewer/4f00a1a192aa0716cf520279f90fc847934811b7/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/urdf-viewer/4f00a1a192aa0716cf520279f90fc847934811b7/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/urdf-viewer/4f00a1a192aa0716cf520279f90fc847934811b7/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/urdf-viewer/4f00a1a192aa0716cf520279f90fc847934811b7/1200w.png">
 </picture>
 
 ## Overview
@@ -86,6 +87,7 @@ Each joint exposes properties from the URDF file:
 * `parent_link`, `child_link`
 * `axis`, `origin_xyz`, `origin_rpy`
 * `limit_lower`, `limit_upper`, `limit_effort`, `limit_velocity`
+* `num_values` (the number of values that pose the joint: 1 for `revolute`, `continuous` and `prismatic`, 0 for `fixed`)
 
 Use `compute_transform()` to get a [`Transform3D`](../reference/types/archetypes/transform3d.md) with the correct `parent_frame` and `child_frame` already set:
 
@@ -97,6 +99,25 @@ Pass `clamp=False` to use the value as is: `joint.compute_transform(angle, clamp
 To send many joint values at once, use `compute_transform_columns()` with [`send_columns`](../log/send-data.md#send-entire-columns-at-once):
 
 snippet: howto/urdf_utilities[compute_transform_columns]
+
+#### Floating, planar and spherical joints
+
+Joints with several degrees of freedom take `joint.num_values` values, relative to the joint's origin:
+
+* `floating`: the position `x, y, z`, followed by the rotation as a quaternion `qx, qy, qz, qw`
+* `planar`: `x, y, theta`, the position in the plane perpendicular to the joint axis, and the angle about the axis
+* `spherical`: the rotation as a quaternion `qx, qy, qz, qw`
+
+```python
+rr.log("transforms", joint.compute_transform([x, y, z, qx, qy, qz, qw]))
+```
+
+`compute_transform_columns()` takes an array of shape `(N, joint.num_values)` for these joints.
+
+The `x` and `y` directions of a planar joint are the X and Y axes of the joint frame when the joint axis is `0 0 1`.
+For any other axis, they are those axes rotated along the shortest arc that takes Z to the joint axis.
+
+`UrdfTree.compute_joint_transform_batches()` takes a single value per joint, and raises `NotImplementedError` for these joints.
 
 #### Mimic joints
 
@@ -126,7 +147,7 @@ In our case, these missing transforms are static links that are stored in URDF m
 To add them, we can simply drag the corresponding URDF files into the viewer where we have loaded the MCAP:
 
 <video width="100%" autoplay loop muted controls>
-    <source src="https://static.rerun.io/69e08d9dcaed77f5f93190ffb9ccf75376c7d1c4_urdf_drag_and_drop.mp4" type="video/mp4" />
+    <source src="https://static.rerun.io/7eead2629026904c057ab16e095860ac04e1a8a4_urdf_drag_and_drop.mp4" type="video/mp4" />
 </video>
 
 ## References

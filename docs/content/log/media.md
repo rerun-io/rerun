@@ -106,7 +106,7 @@ Codec support varies in the web & native viewer:
 
 |            | Browser | Native |
 | ---------- | ------- | ------ |
-| AV1        | ✅      | 🟧     |
+| AV1        | ✅      | ✅     |
 | H.264/avc  | ✅      | ✅     |
 | H.265/hevc | 🟧      | ✅     |
 | VP8        | ✅      | ✅     |
@@ -125,14 +125,6 @@ In cases where encoding time matters, we recommend H.264/avc.
 ##### AV1
 
 AV1 is supported out of the box using a software decoder paired with gpu based image conversion.
-
-Current limitations:
-* [#7755](https://github.com/rerun-io/rerun/issues/7755): AV1 is supported on all native builds except on Linux ARM.
-
-<!--
-Discoverable for scripts/zombie_todos.py:
-TODO(#7755): fix above if ticket is outdated.
--->
 
 ##### H.264/avc, H.265/hevc, VP8 & VP9
 

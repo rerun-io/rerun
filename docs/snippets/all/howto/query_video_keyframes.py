@@ -92,11 +92,8 @@ with rr.RecordingStream(
     rec.save(layer_path)
     rec.send_columns("/video_stream", indexes=[time_column], columns=[*content])
 
-# Register the layer with the dataset
-# On Rerun DB, register from object storage:
-# dataset.register(["s3://bucket/keyframes.rrd"], layer_name="keyframes")
-dataset.register([layer_path.as_uri()], layer_name="keyframes")
-print(f"Registered keyframe layer at {layer_path}")
+dataset.segment(first_segment_id).write_layer("keyframes", layer_path).wait()
+print("Wrote keyframe layer")
 # endregion: add_keyframe_column
 
 # region: query_with_keyframes

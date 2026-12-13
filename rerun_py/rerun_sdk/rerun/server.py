@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from os import PathLike, fspath
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, Self, overload
+from typing import TYPE_CHECKING, Literal, overload
+
+from typing_extensions import Self
 
 from rerun_bindings import _ServerInternal
 
@@ -71,9 +73,7 @@ class Server:
     def __init__(
         self,
         *,
-        # Binding all interfaces is the intended default: the viewer is normally opened
-        # from another machine. Narrow it with `host=` when that is not wanted.
-        host: str = "0.0.0.0",  # noqa: S104
+        host: str = "127.0.0.1",
         port: int | None = None,
         datasets: dict[str, str | PathLike[str] | Sequence[str | PathLike[str]]] | None = None,
         tables: dict[str, PathLike[str]] | None = None,
@@ -91,8 +91,8 @@ class Server:
         ----------
         host:
             The IP address to bind the server to.
-            The default, `"0.0.0.0"`, lets other machines on your network connect.
-            Use `"127.0.0.1"` to allow connections from this machine only.
+            The default, `"127.0.0.1"`, only accepts connections from this machine.
+            Use `"0.0.0.0"` to also accept connections from other machines.
         port:
             The port to bind the server to, or `None` (or `0`) to let the OS select a random
             available port. Use `url()` to get the address of the running server.

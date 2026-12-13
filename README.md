@@ -13,7 +13,7 @@
   <a href="https://discord.gg/Gcm8BbTaAj">                              <img alt="Rerun Discord"  src="https://img.shields.io/discord/1062300748202921994?label=Rerun%20Discord"> </a>
 </h3>
 
-# The data layer for physical AI
+# Build on robotics native foundations
 
 Log, query, visualize, and stream to training on shared columnar storage built for multimodal data.
 

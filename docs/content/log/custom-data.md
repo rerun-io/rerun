@@ -44,11 +44,11 @@ snippet: tutorials/custom_data
 This is what it looks like in the dataframe view:
 
 <picture>
-  <img src="https://static.rerun.io/custom_data_dataframe/16d49401a8c9ed40d948623a8f4188104e4bfb64/full.png" alt="Dataframe view with Points3D positions and user.CustomPoints3D confidences columns for two custom point cloud entities">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/custom_data_dataframe/16d49401a8c9ed40d948623a8f4188104e4bfb64/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/custom_data_dataframe/16d49401a8c9ed40d948623a8f4188104e4bfb64/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/custom_data_dataframe/16d49401a8c9ed40d948623a8f4188104e4bfb64/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/custom_data_dataframe/16d49401a8c9ed40d948623a8f4188104e4bfb64/1200w.png">
+  <img src="https://static.rerun.io/custom_data_dataframe/a4506c41a0aeecfc65098382e16e5d719a14df0c/full.png" alt="Dataframe view with Points3D positions and user.CustomPoints3D confidences columns for two custom point cloud entities">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/custom_data_dataframe/a4506c41a0aeecfc65098382e16e5d719a14df0c/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/custom_data_dataframe/a4506c41a0aeecfc65098382e16e5d719a14df0c/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/custom_data_dataframe/a4506c41a0aeecfc65098382e16e5d719a14df0c/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/custom_data_dataframe/a4506c41a0aeecfc65098382e16e5d719a14df0c/1200w.png">
 </picture>
 
 The point clouds still show up in a 3D view, because `CustomPoints3D` also logs the components of the built-in `Points3D`.

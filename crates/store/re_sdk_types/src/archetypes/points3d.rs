@@ -46,11 +46,10 @@ use ::std::borrow::Cow;
 /// ```
 /// <center>
 /// <picture>
-///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/point3d_simple/32fb3e9b65bea8bd7ffff95ad839f2f8a157a933/480w.png">
-///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/point3d_simple/32fb3e9b65bea8bd7ffff95ad839f2f8a157a933/768w.png">
-///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/point3d_simple/32fb3e9b65bea8bd7ffff95ad839f2f8a157a933/1024w.png">
-///   <source media="(max-width: 1200px)" srcset="https://static.rerun.io/point3d_simple/32fb3e9b65bea8bd7ffff95ad839f2f8a157a933/1200w.png">
-///   <img src="https://static.rerun.io/point3d_simple/32fb3e9b65bea8bd7ffff95ad839f2f8a157a933/full.png" width="640">
+///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/point3d_simple/7c4bc338b6210dcaf46b54881d1153d63598f703/480w.png">
+///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/point3d_simple/7c4bc338b6210dcaf46b54881d1153d63598f703/768w.png">
+///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/point3d_simple/7c4bc338b6210dcaf46b54881d1153d63598f703/1024w.png">
+///   <img src="https://static.rerun.io/point3d_simple/7c4bc338b6210dcaf46b54881d1153d63598f703/full.png" width="640">
 /// </picture>
 /// </center>
 ///
@@ -93,11 +92,10 @@ use ::std::borrow::Cow;
 /// ```
 /// <center>
 /// <picture>
-///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/points3d_row_updates/fba056871b1ec3fc6978ab605d9a63e44ef1f6de/480w.png">
-///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/points3d_row_updates/fba056871b1ec3fc6978ab605d9a63e44ef1f6de/768w.png">
-///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/points3d_row_updates/fba056871b1ec3fc6978ab605d9a63e44ef1f6de/1024w.png">
-///   <source media="(max-width: 1200px)" srcset="https://static.rerun.io/points3d_row_updates/fba056871b1ec3fc6978ab605d9a63e44ef1f6de/1200w.png">
-///   <img src="https://static.rerun.io/points3d_row_updates/fba056871b1ec3fc6978ab605d9a63e44ef1f6de/full.png" width="640">
+///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/points3d_row_updates/95a9c56db693e27da60f125e349e9a6b1468c2f1/480w.png">
+///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/points3d_row_updates/95a9c56db693e27da60f125e349e9a6b1468c2f1/768w.png">
+///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/points3d_row_updates/95a9c56db693e27da60f125e349e9a6b1468c2f1/1024w.png">
+///   <img src="https://static.rerun.io/points3d_row_updates/95a9c56db693e27da60f125e349e9a6b1468c2f1/full.png" width="640">
 /// </picture>
 /// </center>
 ///
@@ -145,11 +143,10 @@ use ::std::borrow::Cow;
 /// ```
 /// <center>
 /// <picture>
-///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/points3d_row_updates/fba056871b1ec3fc6978ab605d9a63e44ef1f6de/480w.png">
-///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/points3d_row_updates/fba056871b1ec3fc6978ab605d9a63e44ef1f6de/768w.png">
-///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/points3d_row_updates/fba056871b1ec3fc6978ab605d9a63e44ef1f6de/1024w.png">
-///   <source media="(max-width: 1200px)" srcset="https://static.rerun.io/points3d_row_updates/fba056871b1ec3fc6978ab605d9a63e44ef1f6de/1200w.png">
-///   <img src="https://static.rerun.io/points3d_row_updates/fba056871b1ec3fc6978ab605d9a63e44ef1f6de/full.png" width="640">
+///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/points3d_row_updates/95a9c56db693e27da60f125e349e9a6b1468c2f1/480w.png">
+///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/points3d_row_updates/95a9c56db693e27da60f125e349e9a6b1468c2f1/768w.png">
+///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/points3d_row_updates/95a9c56db693e27da60f125e349e9a6b1468c2f1/1024w.png">
+///   <img src="https://static.rerun.io/points3d_row_updates/95a9c56db693e27da60f125e349e9a6b1468c2f1/full.png" width="640">
 /// </picture>
 /// </center>
 ///
@@ -200,11 +197,10 @@ use ::std::borrow::Cow;
 /// ```
 /// <center>
 /// <picture>
-///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/points3d_partial_updates/d8bec9c3388d2bd0fe59dff01ab8cde0bdda135e/480w.png">
-///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/points3d_partial_updates/d8bec9c3388d2bd0fe59dff01ab8cde0bdda135e/768w.png">
-///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/points3d_partial_updates/d8bec9c3388d2bd0fe59dff01ab8cde0bdda135e/1024w.png">
-///   <source media="(max-width: 1200px)" srcset="https://static.rerun.io/points3d_partial_updates/d8bec9c3388d2bd0fe59dff01ab8cde0bdda135e/1200w.png">
-///   <img src="https://static.rerun.io/points3d_partial_updates/d8bec9c3388d2bd0fe59dff01ab8cde0bdda135e/full.png" width="640">
+///   <source media="(max-width: 480px)" srcset="https://static.rerun.io/points3d_partial_updates/b7c1d8abbb1f993b5b8cea549e23a81076640031/480w.png">
+///   <source media="(max-width: 768px)" srcset="https://static.rerun.io/points3d_partial_updates/b7c1d8abbb1f993b5b8cea549e23a81076640031/768w.png">
+///   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/points3d_partial_updates/b7c1d8abbb1f993b5b8cea549e23a81076640031/1024w.png">
+///   <img src="https://static.rerun.io/points3d_partial_updates/b7c1d8abbb1f993b5b8cea549e23a81076640031/full.png" width="640">
 /// </picture>
 /// </center>
 #[derive(Clone, Debug, PartialEq, Default, ::re_byte_size::SizeBytes)]

@@ -3,9 +3,7 @@ use rayon::prelude::*;
 use re_sdk_types::archetypes::SeriesPoints;
 use re_sdk_types::components::{self, MarkerShape, MarkerSize};
 use re_sdk_types::{Archetype as _, FromArrow as _, archetypes};
-use re_view::{
-    ChunksWithComponent, clamped_or_nothing, range_with_blueprint_resolved_data_polymorphic,
-};
+use re_view::{ChunksWithComponent, clamped_or_nothing, range_with_blueprint_resolved_data};
 use re_viewer_context::external::re_entity_db::InstancePath;
 use re_viewer_context::{
     IdentifiedViewSystem, SingleRequiredComponentConstraint, ViewContext, ViewQuery,
@@ -44,6 +42,9 @@ impl VisualizerSystem for SeriesPointsSystem {
         _app_options: &re_viewer_context::AppOptions,
     ) -> VisualizerQueryInfo {
         VisualizerQueryInfo {
+            component_cast_rules: util::float64_cast_rules([
+                archetypes::Scalars::descriptor_scalars().component,
+            ]),
             relevant_archetype: archetypes::SeriesPoints::name().into(),
             constraints: SingleRequiredComponentConstraint::new::<components::Scalar>(
                 &archetypes::Scalars::descriptor_scalars(),
@@ -214,9 +215,7 @@ impl SeriesPointsSystem {
         };
         let query = re_chunk_store::RangeQuery::new(view_query.timeline, query_range);
 
-        let cast_rules =
-            util::float64_cast_rules([archetypes::Scalars::descriptor_scalars().component]);
-        let mut results = range_with_blueprint_resolved_data_polymorphic(
+        let mut results = range_with_blueprint_resolved_data(
             ctx,
             &query,
             data_result,
@@ -225,7 +224,6 @@ impl SeriesPointsSystem {
                 archetypes::SeriesPoints::all_component_identifiers(),
             ),
             instruction,
-            &cast_rules,
         );
 
         // The plot view visualizes scalar data within a specific time range, without any kind

@@ -361,11 +361,16 @@ fn selection_context_menu(
     time_commands: &mut Vec<TimeControlCommand>,
     is_on_selection: bool,
 ) {
-    let modifier = ui.format_modifiers(REMOVE_TIME_SELECTION_MODIFIER);
     if ui
         .add_enabled(
             is_on_selection,
-            egui::Button::new("Remove time selection").shortcut_text(format!("{modifier}+Click")),
+            egui::Button::new("Remove time selection").shortcut_text(
+                re_ui::ShortcutText::modifiers_and(
+                    ui.ctx().os(),
+                    REMOVE_TIME_SELECTION_MODIFIER,
+                    "click",
+                ),
+            ),
         )
         .on_disabled_hover_text("Open the context menu on selected time to remove it")
         .clicked()

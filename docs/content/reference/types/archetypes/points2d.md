@@ -39,11 +39,10 @@ A 2D point cloud with positions and optional colors, radii, labels, etc.
 snippet: archetypes/points2d_simple
 
 <picture data-inline-viewer="snippets/archetypes/points2d_simple">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/point2d_simple/66e33b237ecd3d51363e56706566c5e7a58fe075/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/point2d_simple/66e33b237ecd3d51363e56706566c5e7a58fe075/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/point2d_simple/66e33b237ecd3d51363e56706566c5e7a58fe075/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/point2d_simple/66e33b237ecd3d51363e56706566c5e7a58fe075/1200w.png">
-  <img src="https://static.rerun.io/point2d_simple/66e33b237ecd3d51363e56706566c5e7a58fe075/full.png" alt="2D view showing two tiny points on a black background, logged as a simple Points2D batch">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/point2d_simple/dfa17f9fa006e70b9488c112594211a0a39cd111/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/point2d_simple/dfa17f9fa006e70b9488c112594211a0a39cd111/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/point2d_simple/dfa17f9fa006e70b9488c112594211a0a39cd111/1024w.png">
+  <img src="https://static.rerun.io/point2d_simple/dfa17f9fa006e70b9488c112594211a0a39cd111/full.png" alt="2D view showing two tiny points on a black background, logged as a simple Points2D batch">
 </picture>
 
 ### Randomly distributed 2D points with varying color and radius
@@ -51,11 +50,10 @@ snippet: archetypes/points2d_simple
 snippet: archetypes/points2d_random
 
 <picture data-inline-viewer="snippets/archetypes/points2d_random">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/point2d_random/8e8ac75373677bd72bd3f56a15e44fcab309a168/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/point2d_random/8e8ac75373677bd72bd3f56a15e44fcab309a168/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/point2d_random/8e8ac75373677bd72bd3f56a15e44fcab309a168/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/point2d_random/8e8ac75373677bd72bd3f56a15e44fcab309a168/1200w.png">
-  <img src="https://static.rerun.io/point2d_random/8e8ac75373677bd72bd3f56a15e44fcab309a168/full.png" alt="2D view showing ten randomly placed circles with varying colors and radii on a black background">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/point2d_random/a861de9bdf973b94bf0c89037ca74c4f0323e4fe/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/point2d_random/a861de9bdf973b94bf0c89037ca74c4f0323e4fe/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/point2d_random/a861de9bdf973b94bf0c89037ca74c4f0323e4fe/1024w.png">
+  <img src="https://static.rerun.io/point2d_random/a861de9bdf973b94bf0c89037ca74c4f0323e4fe/full.png" alt="2D view showing ten randomly placed circles with varying colors and radii on a black background">
 </picture>
 
 ### Log points with radii given in UI points
@@ -63,10 +61,9 @@ snippet: archetypes/points2d_random
 snippet: archetypes/points2d_ui_radius
 
 <picture data-inline-viewer="snippets/archetypes/points2d_ui_radius">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/point2d_ui_radius/ce804fc77300d89c348b4ab5960395171497b7ac/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/point2d_ui_radius/ce804fc77300d89c348b4ab5960395171497b7ac/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/point2d_ui_radius/ce804fc77300d89c348b4ab5960395171497b7ac/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/point2d_ui_radius/ce804fc77300d89c348b4ab5960395171497b7ac/1200w.png">
-  <img src="https://static.rerun.io/point2d_ui_radius/ce804fc77300d89c348b4ab5960395171497b7ac/full.png" alt="Rerun Viewer 2D view with two blue and two red circles of different sizes, comparing point radii in scene units and UI points">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/point2d_ui_radius/4d465a92a8675a347f1ae4c3e865eae781935c8d/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/point2d_ui_radius/4d465a92a8675a347f1ae4c3e865eae781935c8d/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/point2d_ui_radius/4d465a92a8675a347f1ae4c3e865eae781935c8d/1024w.png">
+  <img src="https://static.rerun.io/point2d_ui_radius/4d465a92a8675a347f1ae4c3e865eae781935c8d/full.png" alt="Rerun Viewer 2D view with two blue and two red circles of different sizes, comparing point radii in scene units and UI points">
 </picture>
 

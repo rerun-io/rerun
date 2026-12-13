@@ -36,7 +36,7 @@ namespace rerun::archetypes {
     /// ## Example
     ///
     /// ### Flat
-    /// ![image](https://static.rerun.io/clear_simple/2f5df95fcc53e9f0552f65670aef7f94830c5c1a/full.png)
+    /// ![image](https://static.rerun.io/clear_simple/fd121c832360f29e7a673cc990f10e491738ed10/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

@@ -18,7 +18,9 @@ use re_protos::cloud::v1alpha1::DatasetQueryScope;
 use re_protos::cloud::v1alpha1::ext::{
     DatasetDetails, DatasetEntry, EntryDetails, ObjectKey, StorageLocationAlias,
 };
-use re_protos::common::v1alpha1::ext::{DatasetHandle, IfDuplicateBehavior, SegmentId};
+use re_protos::common::v1alpha1::ext::{
+    DatasetHandle, DatasetKind, IfDuplicateBehavior, SegmentId,
+};
 use re_redap_client::{DatasetSchema, SegmentChunkProvider};
 use re_types_core::LayerName;
 
@@ -877,7 +879,7 @@ impl PyDatasetEntryInternal {
         let application_id = self_.entry_id().to_string();
         Self::write_impl(
             self_,
-            |kind| {
+            |store_kind| {
                 let mut stream: Box<dyn ChunkStream> =
                     if let Ok(lazy) = chunks.cast::<PyLazyChunkStreamInternal>() {
                         lazy.borrow().compile_inner()?
@@ -886,10 +888,6 @@ impl PyDatasetEntryInternal {
                             chunks.try_iter()?.into_any().unbind(),
                         ))
                     };
-                let store_kind = match kind {
-                    WriteKind::Blueprint => StoreKind::Blueprint,
-                    WriteKind::Asset | WriteKind::Segment => StoreKind::Recording,
-                };
                 let version = python_version(py);
                 let (data, count) = py
                     .detach(|| -> anyhow::Result<_> {
@@ -920,6 +918,7 @@ impl PyDatasetEntryInternal {
             layer,
             on_duplicate,
             None,
+            None,
             storage_location,
             false,
         )
@@ -933,6 +932,7 @@ impl PyDatasetEntryInternal {
         layer: String,
         on_duplicate: &str,
         segment_id: Option<String>,
+        store: Option<PyStoreSelection>,
         storage_location: Option<String>,
         optimize: bool,
     ) -> PyResult<PyWriteOperationInternal> {
@@ -946,6 +946,7 @@ impl PyDatasetEntryInternal {
             layer,
             on_duplicate,
             segment_id,
+            store,
             storage_location,
             optimize,
         )
@@ -959,6 +960,7 @@ impl PyDatasetEntryInternal {
         layer: String,
         on_duplicate: &str,
         segment_id: Option<String>,
+        store: Option<PyStoreSelection>,
         storage_location: Option<String>,
         optimize: bool,
     ) -> PyResult<PyWriteOperationInternal> {
@@ -979,6 +981,7 @@ impl PyDatasetEntryInternal {
             layer,
             on_duplicate,
             segment_id,
+            store,
             storage_location,
             optimize,
         )
@@ -1284,12 +1287,13 @@ impl PyDatasetEntryInternal {
         F: Future<Output = Result<R, WriteError>> + Send + 'static,
     >(
         self_: PyRef<'_, Self>,
-        prepare_source: impl FnOnce(&WriteKind) -> PyResult<F>,
+        prepare_source: impl FnOnce(StoreKind) -> PyResult<F>,
         storage_prefix: Option<&str>,
         kind: &str,
         layer: String,
         on_duplicate: &str,
         segment_id: Option<String>,
+        store: Option<PyStoreSelection>,
         storage_location: Option<String>,
         optimize: bool,
     ) -> PyResult<PyWriteOperationInternal> {
@@ -1300,7 +1304,11 @@ impl PyDatasetEntryInternal {
         let segment_id = segment_id.map(SegmentId::new);
         let prefix = storage_prefix.map(parse_storage_prefix).transpose()?;
         let location = parse_storage_location(storage_location)?;
-        let source = prepare_source(&kind)?;
+        let store_kind = kind.store_kind(self_.dataset_handle.dataset_kind);
+        let store_id = store
+            .map(|store| store.into_store_id(store_kind))
+            .transpose()?;
+        let source = prepare_source(store_kind)?;
         let client = self_.client.borrow(self_.py());
         let operation = client
             .connection()
@@ -1309,8 +1317,7 @@ impl PyDatasetEntryInternal {
                 let source = source.await?;
                 let prefix = prefix.as_ref();
                 let upload = if optimize {
-                    // Without a source store ID, upload only the first store of the requested kind.
-                    Upload::Optimized { store_id: None }
+                    Upload::Optimized
                 } else {
                     Upload::Verbatim
                 };
@@ -1320,6 +1327,7 @@ impl PyDatasetEntryInternal {
                             .write_asset(
                                 id,
                                 source,
+                                store_id,
                                 upload,
                                 prefix,
                                 location,
@@ -1334,6 +1342,7 @@ impl PyDatasetEntryInternal {
                             .write_blueprint(
                                 id,
                                 source,
+                                store_id,
                                 upload,
                                 prefix,
                                 location,
@@ -1347,7 +1356,9 @@ impl PyDatasetEntryInternal {
                         client
                             .write_segment(
                                 id,
+                                store_kind,
                                 source,
+                                store_id,
                                 upload,
                                 prefix,
                                 location,
@@ -1380,6 +1391,19 @@ impl WriteKind {
                 "invalid write kind: {kind:?}. Expected 'asset', 'blueprint', or 'segment'"
             ))),
         }
+    }
+
+    /// The kind of store that a write of this kind to a dataset of `dataset_kind` registers.
+    ///
+    /// Asset and blueprint writes register into the associated asset or blueprint dataset, not
+    /// into the dataset itself.
+    fn store_kind(&self, dataset_kind: DatasetKind) -> StoreKind {
+        match self {
+            Self::Asset => DatasetKind::Asset,
+            Self::Blueprint => DatasetKind::Blueprint,
+            Self::Segment => dataset_kind,
+        }
+        .store_kind()
     }
 }
 

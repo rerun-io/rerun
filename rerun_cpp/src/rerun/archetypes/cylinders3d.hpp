@@ -35,7 +35,7 @@ namespace rerun::archetypes {
     /// ## Example
     ///
     /// ### Batch of cylinders
-    /// ![image](https://static.rerun.io/cylinders3d_batch/ef642dede2bef23704eaff0f22aa48284d482b23/full.png)
+    /// ![image](https://static.rerun.io/cylinders3d_batch/d74a29090ed6fe06e9f763392eec9b2512c78b2f/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

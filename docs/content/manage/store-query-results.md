@@ -33,8 +33,7 @@ This example marks `rerun_segment_id` as the table index only to support the ups
 
 snippet: howto/catalog_tables[store_result]
 
-The example passes `url` to choose where the local server stores the table.
-See [Create a table](catalog-tables.md#create-a-table) for where a table goes without it, and on Rerun DB.
+See [Create a table](catalog-tables.md#create-a-table) for where the server stores the table.
 
 ## Access the table later
 

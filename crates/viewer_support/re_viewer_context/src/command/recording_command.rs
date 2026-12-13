@@ -412,8 +412,9 @@ impl RecordingCommandKind {
         }
         // Note: we only show the primary shortcut to the user.
         // The fallbacks are there for people who have muscle memory for the other shortcuts.
-        self.primary_kb_shortcut(egui_ctx.os())
-            .map(|shortcut| re_ui::format_shortcut(egui_ctx, &shortcut))
+        let os = egui_ctx.os();
+        self.primary_kb_shortcut(os)
+            .map(|shortcut| re_ui::ShortcutText::keyboard_shortcut(os, shortcut))
     }
 
     /// Show this command as a menu-button.
@@ -486,7 +487,7 @@ impl RecordingCommandKind {
 
         if let Some(shortcut) = self.primary_kb_shortcut(os) {
             re_ui::Help::new_without_title()
-                .control("", re_ui::IconText::from_keyboard_shortcut(os, shortcut))
+                .control("", re_ui::ShortcutText::keyboard_shortcut(os, shortcut))
                 .ui(ui);
         }
     }

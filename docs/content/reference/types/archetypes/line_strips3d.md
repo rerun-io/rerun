@@ -37,11 +37,10 @@ title: "LineStrips3D"
 snippet: archetypes/line_strips3d_simple
 
 <picture data-inline-viewer="snippets/archetypes/line_strips3d_simple">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/line_strip3d_simple/13036c0e71f78d3cec37d5724f97b47c4cf3c429/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/line_strip3d_simple/13036c0e71f78d3cec37d5724f97b47c4cf3c429/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/line_strip3d_simple/13036c0e71f78d3cec37d5724f97b47c4cf3c429/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/line_strip3d_simple/13036c0e71f78d3cec37d5724f97b47c4cf3c429/1200w.png">
-  <img src="https://static.rerun.io/line_strip3d_simple/13036c0e71f78d3cec37d5724f97b47c4cf3c429/full.png" alt="3D view showing one continuous green line strip zigzagging through space">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/line_strip3d_simple/ec0c3bd271fd8dbb2bec76d7957d90c99c794c58/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/line_strip3d_simple/ec0c3bd271fd8dbb2bec76d7957d90c99c794c58/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/line_strip3d_simple/ec0c3bd271fd8dbb2bec76d7957d90c99c794c58/1024w.png">
+  <img src="https://static.rerun.io/line_strip3d_simple/ec0c3bd271fd8dbb2bec76d7957d90c99c794c58/full.png" alt="3D view showing one continuous blue line strip zigzagging through space">
 </picture>
 
 ### Many individual segments
@@ -49,11 +48,10 @@ snippet: archetypes/line_strips3d_simple
 snippet: archetypes/line_strips3d_segments_simple
 
 <picture data-inline-viewer="snippets/archetypes/line_strips3d_segments_simple">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/line_segment3d_simple/aa800b2a6e6a7b8e32e762b42861bae36f5014bb/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/line_segment3d_simple/aa800b2a6e6a7b8e32e762b42861bae36f5014bb/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/line_segment3d_simple/aa800b2a6e6a7b8e32e762b42861bae36f5014bb/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/line_segment3d_simple/aa800b2a6e6a7b8e32e762b42861bae36f5014bb/1200w.png">
-  <img src="https://static.rerun.io/line_segment3d_simple/aa800b2a6e6a7b8e32e762b42861bae36f5014bb/full.png" alt="3D view showing four separate green line segments, each drawn between its own pair of points">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/line_segment3d_simple/c8458544c3e20a851f631c3eb8563aecb5f8decf/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/line_segment3d_simple/c8458544c3e20a851f631c3eb8563aecb5f8decf/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/line_segment3d_simple/c8458544c3e20a851f631c3eb8563aecb5f8decf/1024w.png">
+  <img src="https://static.rerun.io/line_segment3d_simple/c8458544c3e20a851f631c3eb8563aecb5f8decf/full.png" alt="3D view showing four separate pink line segments, each drawn between its own pair of points">
 </picture>
 
 ### Many strips
@@ -61,11 +59,10 @@ snippet: archetypes/line_strips3d_segments_simple
 snippet: archetypes/line_strips3d_batch
 
 <picture data-inline-viewer="snippets/archetypes/line_strips3d_batch">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/line_strip3d_batch/15e8ff18a6c95a3191acb0eae6eb04adea3b4874/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/line_strip3d_batch/15e8ff18a6c95a3191acb0eae6eb04adea3b4874/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/line_strip3d_batch/15e8ff18a6c95a3191acb0eae6eb04adea3b4874/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/line_strip3d_batch/15e8ff18a6c95a3191acb0eae6eb04adea3b4874/1200w.png">
-  <img src="https://static.rerun.io/line_strip3d_batch/15e8ff18a6c95a3191acb0eae6eb04adea3b4874/full.png" alt="3D view with a thick red line strip labeled one strip here and a thin green zigzag strip labeled and one strip there">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/line_strip3d_batch/e2659fe3ccb1dec537e0ec23ff18ba82a2404e2e/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/line_strip3d_batch/e2659fe3ccb1dec537e0ec23ff18ba82a2404e2e/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/line_strip3d_batch/e2659fe3ccb1dec537e0ec23ff18ba82a2404e2e/1024w.png">
+  <img src="https://static.rerun.io/line_strip3d_batch/e2659fe3ccb1dec537e0ec23ff18ba82a2404e2e/full.png" alt="3D view with a thick red line strip labeled one strip here and a thin green zigzag strip labeled and one strip there">
 </picture>
 
 ### Lines with scene & UI radius each
@@ -73,11 +70,10 @@ snippet: archetypes/line_strips3d_batch
 snippet: archetypes/line_strips3d_ui_radius
 
 <picture data-inline-viewer="snippets/archetypes/line_strips3d_ui_radius">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/line_strip3d_ui_radius/36b98f47e45747b5a3601511ff39b8d74c61d120/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/line_strip3d_ui_radius/36b98f47e45747b5a3601511ff39b8d74c61d120/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/line_strip3d_ui_radius/36b98f47e45747b5a3601511ff39b8d74c61d120/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/line_strip3d_ui_radius/36b98f47e45747b5a3601511ff39b8d74c61d120/1200w.png">
-  <img src="https://static.rerun.io/line_strip3d_ui_radius/36b98f47e45747b5a3601511ff39b8d74c61d120/full.png" alt="3D view with a blue and a thicker red zigzag line strip, comparing radii given in scene units and in UI points">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/line_strip3d_ui_radius/337acb54bd8b78c2c5e96c3bdac3725cfc3239d3/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/line_strip3d_ui_radius/337acb54bd8b78c2c5e96c3bdac3725cfc3239d3/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/line_strip3d_ui_radius/337acb54bd8b78c2c5e96c3bdac3725cfc3239d3/1024w.png">
+  <img src="https://static.rerun.io/line_strip3d_ui_radius/337acb54bd8b78c2c5e96c3bdac3725cfc3239d3/full.png" alt="3D view with a blue and a thicker red zigzag line strip, comparing radii given in scene units and in UI points">
 </picture>
 
 ### Time-windowed trails (e.g. Trajectories)
@@ -85,10 +81,9 @@ snippet: archetypes/line_strips3d_ui_radius
 snippet: archetypes/line_strips3d_time_window
 
 <picture data-inline-viewer="snippets/archetypes/line_strips3d_time_window">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/line_strips3d_time_window/999f92d8f7f09b77e8307e6bbcaad652cf2f2c44/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/line_strips3d_time_window/999f92d8f7f09b77e8307e6bbcaad652cf2f2c44/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/line_strips3d_time_window/999f92d8f7f09b77e8307e6bbcaad652cf2f2c44/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/line_strips3d_time_window/999f92d8f7f09b77e8307e6bbcaad652cf2f2c44/1200w.png">
-  <img src="https://static.rerun.io/line_strips3d_time_window/999f92d8f7f09b77e8307e6bbcaad652cf2f2c44/full.png" alt="3D view with a ground grid showing a thick blue curved trail and a thinner orange one, trajectories limited to a time window">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/line_strips3d_time_window/f434ec4bd1b37f559b9de34defb983408b263036/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/line_strips3d_time_window/f434ec4bd1b37f559b9de34defb983408b263036/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/line_strips3d_time_window/f434ec4bd1b37f559b9de34defb983408b263036/1024w.png">
+  <img src="https://static.rerun.io/line_strips3d_time_window/f434ec4bd1b37f559b9de34defb983408b263036/full.png" alt="3D view with a ground grid showing a thick blue curved trail and a thinner orange one, trajectories limited to a time window">
 </picture>
 

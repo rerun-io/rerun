@@ -5,7 +5,7 @@
 ///
 /// The page is either loaded from a URL, or given as raw HTML in the blueprint.
 /// This experimental view requires a custom viewer build with the `webview` Cargo feature.
-/// For the native viewer, run `pixi run rerun-webview-cef` to build with Chromium support.
+/// For the native viewer, run `pixi run rerun-experimental` to build with web view support.
 /// On the web, the page is shown in an `<iframe>`, so sites that forbid being framed don't load.
 ///
 /// \example views/web title="Use a blueprint to show a web page."

@@ -80,7 +80,7 @@ def test_failed_metadata_update_reports_registration_and_is_not_retried() -> Non
     for _ in range(2):
         with pytest.raises(ValueError, match="blueprint name is taken") as error:
             operation.wait()
-        assert error.value.__notes__ == [
+        assert getattr(error.value, "__notes__", None) == [
             f"Registration succeeded but configuration failed.\nSegments: ['dashboard']\nStorage URL: {storage_url}"
         ]
         assert operation.status() == WriteStatus.FAILED

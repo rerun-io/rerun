@@ -28,7 +28,7 @@ namespace rerun::archetypes {
     /// ## Example
     ///
     /// ### Simple 2D boxes
-    /// ![image](https://static.rerun.io/box2d_simple/ac4424f3cf747382867649610cbd749c45b2020b/full.png)
+    /// ![image](https://static.rerun.io/box2d_simple/50883771dfb4db7cd5f313666128f2fedfd0d49c/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

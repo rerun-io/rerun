@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -443,8 +443,8 @@ def _timestamp_sql(value: datetime) -> str:
     if not isinstance(value, datetime):
         raise TypeError("Timestamp filters require a datetime")
     if value.tzinfo is None:
-        value = value.replace(tzinfo=UTC)
-    utc = value.astimezone(UTC).replace(tzinfo=None)
+        value = value.replace(tzinfo=timezone.utc)
+    utc = value.astimezone(timezone.utc).replace(tzinfo=None)
     return f"TIMESTAMPTZ {_quote_string(utc.isoformat() + 'Z')}"
 
 

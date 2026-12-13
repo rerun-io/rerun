@@ -15,7 +15,7 @@ use re_sdk_types::components::{Name, ViewCoordinates, Visible};
 use re_sdk_types::encodings::ViewDir;
 use re_sdk_types::{Archetype as _, archetypes};
 use re_tf::{TransformFrameIdHash, image_view_coordinates};
-use re_ui::{ContextExt as _, Help, MouseButtonText, UiExt as _, icons};
+use re_ui::{ContextExt as _, Help, MouseButtonText, UiExt as _};
 use re_view::controls::DRAG_PAN2D_BUTTON;
 use re_viewer_context::{
     ItemContext, QueryContext, ViewClassExt as _, ViewContext, ViewQuery, ViewSystemExecutionError,
@@ -212,12 +212,12 @@ pub fn help(os: egui::os::OperatingSystem) -> Help {
 
     Help::new("2D view")
         .docs_link("https://rerun.io/docs/reference/types/views/spatial2d_view")
-        .control("Pan", (MouseButtonText(DRAG_PAN2D_BUTTON), "+", "drag"))
+        .control("Pan", MouseButtonText::drag(DRAG_PAN2D_BUTTON))
         .control(
             "Zoom",
-            re_ui::IconText::from_modifiers_and(os, zoom_modifier, icons::SCROLL),
+            re_ui::ShortcutText::modifiers_and(os, zoom_modifier, "scroll"),
         )
-        .control("Reset view", ("double", icons::LEFT_MOUSE_CLICK))
+        .control("Reset view", "double-click")
 }
 
 /// Create the outer 2D view, which consists of a scrollable region

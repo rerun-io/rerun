@@ -11,10 +11,7 @@ Built around that core are application stacks such as Nav2 and MoveIt, tools suc
 Rerun does not replace the middleware or the stacks: ROS keeps running your robot.
 Use Rerun to visualize, record, and import the data your robot produces, and use [Rerun DB Local](../manage/rerun-db-local.md) or [Rerun DB](../rerun-db/overview.md) to organize your datasets, run analytical queries on them, or stream them directly into training jobs.
 
-<div class="d2-diagram">
-  <img class="d2-dark" src="https://static.rerun.io/0b0eb7f0e971d3b9d756467631e4b025e51f315a_diagram-ros-dark.svg" alt="ROS 2 data reaches .rrd recordings through the Rerun SDK, rosbag2, or MCAP import, which are viewed, or registered to a catalog for queries and training">
-  <img class="d2-light" src="https://static.rerun.io/1be5593ad3daa1a8c546b657b1eef7636b1f9c2c_diagram-ros-light.svg" alt="ROS 2 data reaches .rrd recordings through the Rerun SDK, rosbag2, or MCAP import, which are viewed, or registered to a catalog for queries and training">
-</div>
+<img class="diagram" src="https://static.rerun.io/4e026907dcc396e8514a90ee48aee996cf21564a_diagram-ros.svg" alt="ROS 2 data reaches .rrd recordings through the Rerun SDK, rosbag2, or MCAP import, which are viewed, or registered to a catalog for queries and training">
 
 This page maps the ROS concepts that describe _data_, such as topics, messages, timestamps, and TF, onto the Rerun data model.
 Beyond the data model, once your data is in Rerun, you get:

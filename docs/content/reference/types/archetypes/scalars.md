@@ -40,11 +40,10 @@ or click series in the plot legend.
 snippet: archetypes/scalars_simple
 
 <picture data-inline-viewer="snippets/archetypes/scalars_simple">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/scalar_simple/8bcc92f56268739f8cd24d60d1fe72a655f62a46/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/scalar_simple/8bcc92f56268739f8cd24d60d1fe72a655f62a46/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/scalar_simple/8bcc92f56268739f8cd24d60d1fe72a655f62a46/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/scalar_simple/8bcc92f56268739f8cd24d60d1fe72a655f62a46/1200w.png">
-  <img src="https://static.rerun.io/scalar_simple/8bcc92f56268739f8cd24d60d1fe72a655f62a46/full.png" alt="Time series view plotting one full period of a sine wave as a green line between 1 and -1">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/scalar_simple/6e54a6c0b39939505a2546629d114535bf3e2d28/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/scalar_simple/6e54a6c0b39939505a2546629d114535bf3e2d28/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/scalar_simple/6e54a6c0b39939505a2546629d114535bf3e2d28/1024w.png">
+  <img src="https://static.rerun.io/scalar_simple/6e54a6c0b39939505a2546629d114535bf3e2d28/full.png" alt="Time series view plotting one full period of a sine wave as an orange line between 1 and -1, with a hover tooltip showing the value at step 10">
 </picture>
 
 ### Multiple time series plots
@@ -52,11 +51,10 @@ snippet: archetypes/scalars_simple
 snippet: archetypes/scalars_multiple_plots
 
 <picture data-inline-viewer="snippets/archetypes/scalars_multiple_plots">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/scalar_multiple/15845c2a348f875248fbd694e03eabd922741c4c/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/scalar_multiple/15845c2a348f875248fbd694e03eabd922741c4c/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/scalar_multiple/15845c2a348f875248fbd694e03eabd922741c4c/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/scalar_multiple/15845c2a348f875248fbd694e03eabd922741c4c/1200w.png">
-  <img src="https://static.rerun.io/scalar_multiple/15845c2a348f875248fbd694e03eabd922741c4c/full.png" alt="Two time series views side by side: a scatter plot of blue points and a trig plot with red sine and green cosine curves">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/scalar_multiple/77f1a271d7071abf679b86f5331ed3bea84e34b5/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/scalar_multiple/77f1a271d7071abf679b86f5331ed3bea84e34b5/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/scalar_multiple/77f1a271d7071abf679b86f5331ed3bea84e34b5/1024w.png">
+  <img src="https://static.rerun.io/scalar_multiple/77f1a271d7071abf679b86f5331ed3bea84e34b5/full.png" alt="Three time series views: a scatter plot of yellow points, a green cosine curve, and a red sine curve">
 </picture>
 
 ### Update a scalar over time
@@ -64,11 +62,10 @@ snippet: archetypes/scalars_multiple_plots
 snippet: archetypes/scalars_row_updates
 
 <picture data-inline-viewer="snippets/archetypes/scalars_row_updates">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/1200w.png">
-  <img src="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/full.png" alt="Time series view showing one full period of a sine wave of scalars plotted along the step timeline">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/transform3d_column_updates/c1f495235c9853f5a3c1e2782304d763f554371e/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/transform3d_column_updates/c1f495235c9853f5a3c1e2782304d763f554371e/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/transform3d_column_updates/c1f495235c9853f5a3c1e2782304d763f554371e/1024w.png">
+  <img src="https://static.rerun.io/transform3d_column_updates/c1f495235c9853f5a3c1e2782304d763f554371e/full.png" alt="Time series view showing one full period of a sine wave of scalars plotted along the step timeline">
 </picture>
 
 ### Update a scalar over time, in a single operation
@@ -76,10 +73,9 @@ snippet: archetypes/scalars_row_updates
 snippet: archetypes/scalars_column_updates
 
 <picture data-inline-viewer="snippets/archetypes/scalars_column_updates">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/1200w.png">
-  <img src="https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/full.png" alt="Time series view showing one full period of a sine wave of scalars plotted along the step timeline">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/transform3d_column_updates/c1f495235c9853f5a3c1e2782304d763f554371e/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/transform3d_column_updates/c1f495235c9853f5a3c1e2782304d763f554371e/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/transform3d_column_updates/c1f495235c9853f5a3c1e2782304d763f554371e/1024w.png">
+  <img src="https://static.rerun.io/transform3d_column_updates/c1f495235c9853f5a3c1e2782304d763f554371e/full.png" alt="Time series view showing one full period of a sine wave of scalars plotted along the step timeline">
 </picture>
 

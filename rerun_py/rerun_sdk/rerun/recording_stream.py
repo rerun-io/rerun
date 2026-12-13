@@ -6,7 +6,9 @@ import inspect
 import math
 import uuid
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, Self, TypeVar, cast, overload
+from typing import TYPE_CHECKING, Any, TypeVar, cast, overload
+
+from typing_extensions import Self
 
 from rerun import bindings
 from rerun_bindings import ChunkBatcherConfig as ChunkBatcherConfig  # noqa: TC001
@@ -637,6 +639,7 @@ class RecordingStream:
     def serve_grpc(
         self,
         *,
+        bind_ip: str = "127.0.0.1",
         grpc_port: int | None = None,
         default_blueprint: BlueprintLike | None = None,
         server_memory_limit: str = "1GiB",
@@ -646,7 +649,7 @@ class RecordingStream:
         """
         Serve log-data over gRPC.
 
-        You can to this server with the native viewer using `rerun rerun+http://localhost:{grpc_port}/proxy`.
+        Connect a native viewer to it with `rerun --connect <uri>`, where `<uri>` is the URI this function returns.
 
         The gRPC server will buffer all log data in memory so that late connecting viewers will get all the data.
         You can control the amount of data buffered by the gRPC server with the `server_memory_limit` argument.
@@ -661,8 +664,15 @@ class RecordingStream:
 
         Parameters
         ----------
+        bind_ip:
+            The IP address to listen on.
+            The default, `"127.0.0.1"`, only accepts connections from this machine.
+            Use `"0.0.0.0"` to also accept connections from other machines, or through published container ports.
         grpc_port:
-            The port to serve the gRPC server on (defaults to 9876)
+            The port to serve the gRPC server on.
+            Defaults to 9876, or to a free port if 9876 is already in use.
+            Pass `0` to always use a free port.
+            Use the returned URI to connect to it.
         default_blueprint:
             Optionally set a default blueprint to use for this application. If the user has edited
             the active blueprint of the application, the new blueprint won't become active until
@@ -682,11 +692,17 @@ class RecordingStream:
             Examples: `"https://*.example.com"`, `"https://example.com:8080"`,
             `"https://example.com:*"`.
 
+        Raises
+        ------
+        RuntimeError
+            If you set `grpc_port` and that port is already in use.
+
         """
 
         from .sinks import serve_grpc
 
         return serve_grpc(
+            bind_ip=bind_ip,
             grpc_port=grpc_port,
             default_blueprint=default_blueprint,
             server_memory_limit=server_memory_limit,

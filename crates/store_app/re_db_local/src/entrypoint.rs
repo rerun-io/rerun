@@ -16,7 +16,10 @@ use crate::{NamedPath, NamedPathCollection, ServerBuilder, ServerHandle};
 #[clap(author, version, about)]
 pub struct Args {
     /// IP address to listen on.
-    #[clap(long, default_value = "0.0.0.0")]
+    ///
+    /// The default is `127.0.0.1` and so only accepts connections from this machine.
+    /// Use `0.0.0.0` to also accept connections from other machines.
+    #[clap(long, default_value = "127.0.0.1")]
     pub host: String,
 
     /// Port to bind to.
@@ -92,7 +95,7 @@ fn parse_bandwidth_limit(s: &str) -> Result<u64, InvalidBandwidthLimit> {
 impl Default for Args {
     fn default() -> Self {
         Self {
-            host: "0.0.0.0".into(),
+            host: "127.0.0.1".into(),
             port: 51234,
             storage: vec![],
             read_only_storage: vec![],

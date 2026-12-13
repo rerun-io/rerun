@@ -22,31 +22,13 @@ where
                 .await
                 .map_err(|err| ApiError::tonic(&self.origin, err, "/GetStorageLocations failed"))?,
         );
-        let locations = inner
-            .storage_locations
-            .into_iter()
-            .map(TryInto::try_into)
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|err| {
-                ApiError::deserialization_with_source(
-                    &self.origin,
-                    trace_id,
-                    err,
-                    "failed parsing /GetStorageLocations response",
-                )
-            })?;
-        let default_alias =
-            cloud_ext::StorageLocationAlias::try_new(inner.default_alias).map_err(|err| {
-                ApiError::deserialization_with_source(
-                    &self.origin,
-                    trace_id,
-                    err,
-                    "failed parsing /GetStorageLocations default alias",
-                )
-            })?;
-        Ok(cloud_ext::StorageLocations {
-            locations,
-            default_alias,
+        inner.try_into().map_err(|err| {
+            ApiError::deserialization_with_source(
+                &self.origin,
+                trace_id,
+                err,
+                "failed parsing /GetStorageLocations response",
+            )
         })
     }
 

@@ -34,7 +34,7 @@ namespace rerun::archetypes {
     /// ## Examples
     ///
     /// ### Update a scalar over time
-    /// ![image](https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/full.png)
+    /// ![image](https://static.rerun.io/transform3d_column_updates/c1f495235c9853f5a3c1e2782304d763f554371e/full.png)
     ///
     /// ```cpp
     /// #include <cmath>
@@ -56,7 +56,7 @@ namespace rerun::archetypes {
     /// ```
     ///
     /// ### Update a scalar over time, in a single operation
-    /// ![image](https://static.rerun.io/transform3d_column_updates/2b7ccfd29349b2b107fcf7eb8a1291a92cf1cafc/full.png)
+    /// ![image](https://static.rerun.io/transform3d_column_updates/c1f495235c9853f5a3c1e2782304d763f554371e/full.png)
     ///
     /// ```cpp
     /// #include <cmath>

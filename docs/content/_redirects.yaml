@@ -247,7 +247,7 @@ howto/logging-and-ingestion/shared-recordings: log/shared-recordings
 howto/logging-and-ingestion/urdf: convert/urdf
 howto/query-and-transform: process
 howto/query-and-transform/catalog-tables: manage/catalog-tables
-howto/query-and-transform/dataframe_operations: process/dataframe_operations
+howto/query-and-transform/dataframe_operations: process/tutorial#find-the-grasps
 howto/query-and-transform/dataset_resampling: process/time_alignment#at-the-timestamps-of-another-stream
 howto/query-and-transform/get-data-out: process/get-data-out
 howto/query-and-transform/overview: process
@@ -313,8 +313,8 @@ getting-started/data-in: log/tutorial
 getting-started/data-in/open-any-file: convert/open-any-file
 getting-started/data-out: process/tutorial
 getting-started/data-out/analyze-and-send: process/tutorial#analyze-the-data-and-send-back-the-results
-getting-started/data-out/explore-as-dataframe: process/tutorial#explore-a-recording-with-the-dataframe-view
-getting-started/data-out/export-dataframe: process/tutorial#export-the-dataframe
+getting-started/data-out/explore-as-dataframe: process/tutorial#explore-an-episode-in-the-viewer
+getting-started/data-out/export-dataframe: process/tutorial#query-the-dataset
 getting-started/train: train/tutorial
 
 # Integrations join their product sections
@@ -510,7 +510,7 @@ log/sinks-and-modes/sinks: log/sinks-and-modes#sinks
 query-and-transform: process
 query-and-transform/dataframes: process/dataframe-queries
 query-and-transform/dataframes/dataframe-queries: process/dataframe-queries
-query-and-transform/dataframes/dataframe_operations: process/dataframe_operations
+query-and-transform/dataframes/dataframe_operations: process/tutorial#find-the-grasps
 query-and-transform/dataframes/dataset_resampling: process/time_alignment#at-the-timestamps-of-another-stream
 query-and-transform/dataframes/query_performance_tuning: process/query_performance_tuning
 query-and-transform/dataframes/segment_url: process/segment_url
@@ -523,8 +523,8 @@ query-and-transform/images-and-video/query_videos: process/query_videos
 query-and-transform/lenses: convert/lenses
 query-and-transform/tutorial: process/tutorial
 query-and-transform/tutorial/analyze-and-send: process/tutorial#analyze-the-data-and-send-back-the-results
-query-and-transform/tutorial/explore-as-dataframe: process/tutorial#explore-a-recording-with-the-dataframe-view
-query-and-transform/tutorial/export-dataframe: process/tutorial#export-the-dataframe
+query-and-transform/tutorial/explore-as-dataframe: process/tutorial#explore-an-episode-in-the-viewer
+query-and-transform/tutorial/export-dataframe: process/tutorial#query-the-dataset
 viewer: visualize
 viewer/browse-datasets: visualize/browse-datasets
 viewer/browse-datasets/open-data: visualize/browse-datasets#browse-recordings-in-a-dataset
@@ -599,3 +599,6 @@ data-model/static: data-model/chunks#static-data
 # Small Data processing pages merged into their neighbors
 process/dataset_resampling: process/time_alignment#at-the-timestamps-of-another-stream
 process/query_images: process/query_videos#images
+
+# The Data processing tutorial absorbed Common Dataframe Operations
+process/dataframe_operations: process/tutorial#find-the-grasps

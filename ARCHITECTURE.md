@@ -78,7 +78,7 @@ Wasm has no access to the host system, except via JS calls (something that may c
 -   Access files
 -   Read environment variables
 -   Get the current time (use [`instant`](https://crates.io/crates/instant) instead)
--   Use networking (use [`ehttp`](https://github.com/emilk/ehttp), [`reqwest`](https://github.com/seanmonstar/reqwest), or [`ewebsock`](https://github.com/rerun-io/ewebsock) instead)
+-   Use networking (use [`re_http`](crates/utils/re_http) or [`ewebsock`](https://github.com/rerun-io/ewebsock) instead)
 -   etc
 
 ## Immediate mode
@@ -231,6 +231,7 @@ A sibling of `crates/views`: neither depends on the other.
 | Crate           | Description                                                                       |
 | --------------- | --------------------------------------------------------------------------------- |
 | re_data_source  | Handles loading of Rerun data                                                     |
+| re_direct_fetch | Fetch RRD chunks straight from object storage with HTTP range requests            |
 | re_grpc_client  | Client for the legacy StoreHub API (`re_grpc_server`).                            |
 | re_grpc_server  | Server for the legacy StoreHub API                                                |
 | re_hdf5         | Core HDF5-to-chunk loading logic for Rerun                                        |
@@ -318,6 +319,7 @@ Nothing Rerun-specific in here.
 | re_error            | Helpers for handling errors.                                                                                                                                               |
 | re_format           | Miscellaneous tools to format and parse numbers, durations, etc.                                                                                                           |
 | re_grpc_headers     | Rerun gRPC header conventions: well-known header names, the `RerunVersionInterceptor`, and the tower `Layer` machinery that propagates them across requests and responses. |
+| re_http             | Async HTTP client for native and WebAssembly targets.                                                                                                                      |
 | re_int              | Small numeric helper traits: saturating integer casts and unsigned absolute value                                                                                          |
 | re_log              | Helpers for setting up and doing text logging in the Rerun crates.                                                                                                         |
 | re_memory           | Run-time memory tracking and profiling.                                                                                                                                    |
@@ -328,6 +330,7 @@ Nothing Rerun-specific in here.
 | re_rvl              | Support for compressed depth data using the RVL format.                                                                                                                    |
 | re_span             | An integer range that always has a non-negative length                                                                                                                     |
 | re_string_interner  | Yet another string interning library                                                                                                                                       |
+| re_tcp              | Helpers for TCP servers.                                                                                                                                                   |
 | re_tls              | Installs the default TLS crypto provider for Rerun processes                                                                                                               |
 | re_tracing          | Helpers for tracing/spans/flamegraphs and such.                                                                                                                            |
 | re_tuid             | 128-bit Time-based Unique Identifier                                                                                                                                       |

@@ -44,13 +44,13 @@ If you use [hosted Rerun DB](../rerun-db/overview.md), connect to it instead (se
 rerun server --temporary
 ```
 
-Temporary storage is removed when the server stops; registered local files are not removed.
+Temporary storage is removed when the server stops; your original local files are not removed.
 
 snippet: tutorials/getting_started[setup]
 
 ### Ingest
 
-Register an `.rrd` with a dataset so it shows up as a queryable segment.
+Write an `.rrd` to a dataset so it shows up as a queryable segment.
 
 snippet: tutorials/getting_started[ingest]
 

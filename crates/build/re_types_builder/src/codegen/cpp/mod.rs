@@ -196,13 +196,15 @@ impl CppCodeGenerator {
         }
 
         // Generate module file that includes all the headers:
+        let kind_folder = object_kind.plural_snake_case();
         for testing in [false, true] {
             let hash = quote! { # };
             let pragma_once = pragma_once();
+            // Include paths are relative to the module file, which lives next to `kind_folder`.
             let header_file_names = objects_of_kind
                 .iter()
                 .filter(|obj| obj.is_testing() == testing)
-                .map(|obj| format!("{folder_name}/{}.hpp", obj.snake_case_name()))
+                .map(|obj| format!("{kind_folder}/{}.hpp", obj.snake_case_name()))
                 .collect_vec();
             if header_file_names.is_empty() {
                 continue;
@@ -216,10 +218,10 @@ impl CppCodeGenerator {
             } else {
                 &folder_path_sdk
             };
-            let filepath = folder_path.parent().unwrap().join(format!(
-                "{}.hpp",
-                object_kind.plural_snake_case().to_owned()
-            ));
+            let filepath = folder_path
+                .parent()
+                .unwrap()
+                .join(format!("{kind_folder}.hpp"));
             let contents = string_from_token_stream(&tokens, None);
             files_to_write.insert(filepath, contents);
         }

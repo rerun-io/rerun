@@ -656,6 +656,9 @@ impl AppCore {
             SystemCommand::DropAfterQueuedCommands(value) => drop(value),
 
             SystemCommand::ResetViewer => self.reset_viewer(store_hub, egui_ctx),
+            SystemCommand::TrustBlueprint(blueprint_id) => {
+                self.state.trusted_blueprints.insert(blueprint_id);
+            }
             SystemCommand::ClearActiveBlueprintAndEnableHeuristics => {
                 re_log::debug!("Clear and generate new blueprint");
                 self.remove_blueprint_to_activate_for_current_app();
@@ -691,48 +694,12 @@ impl AppCore {
                 egui_ctx.request_repaint(); // Many changes take a frame delay to show up.
             }
 
-            SystemCommand::AppendToStore { store_id, chunks } => {
-                re_log::trace!(
-                    "{}:{} Update {} entities: {}",
-                    sent_from.file(),
-                    sent_from.line(),
-                    store_id.kind(),
-                    chunks.iter().map(|c| c.entity_path()).join(", ")
-                );
-
-                let db = store_hub.entity_db_entry(&store_id);
-
-                // No need to clear undo buffer if we're just appending static data.
-                //
-                // It would be nice to be able to undo edits to a recording, but
-                // we haven't implemented that yet.
-                if store_id.is_blueprint() && chunks.iter().any(|c| !c.is_static()) {
-                    self.stores
-                        .blueprint_undo_state
-                        .entry(store_id.clone())
-                        .or_default()
-                        .clear_redo_buffer(db);
-
-                    if self.app_options().inspect_blueprint_timeline {
-                        self.command_sender
-                            .send_system(SystemCommand::TimeControlCommands {
-                                store_id: Some(store_id),
-                                time_commands: vec![TimeControlCommand::SetPlayState(
-                                    PlayState::Following,
-                                )],
-                                reply: None,
-                            });
-                    }
-                }
-
-                for chunk in chunks {
-                    match db.add_chunk(&Arc::new(chunk)) {
-                        Ok(_store_events) => {}
-                        Err(err) => {
-                            re_log::warn_once!("Failed to append chunk: {err}");
-                        }
-                    }
-                }
+            SystemCommand::AppendToStore {
+                store_id,
+                chunks,
+                from_heuristics,
+            } => {
+                self.append_to_store(sent_from, store_hub, &store_id, chunks, from_heuristics);
             }
 
             SystemCommand::UndoBlueprint { blueprint_id } => {
@@ -922,6 +889,61 @@ impl AppCore {
             } => {
                 self.save_screenshot(target, view_id, notify);
             }
+        }
+    }
+
+    /// Handles [`SystemCommand::AppendToStore`].
+    fn append_to_store(
+        &mut self,
+        sent_from: &std::panic::Location<'_>,
+        store_hub: &mut StoreHub,
+        store_id: &StoreId,
+        chunks: Vec<re_chunk::Chunk>,
+        from_heuristics: bool,
+    ) {
+        re_log::trace!(
+            "{}:{} Update {} entities: {}",
+            sent_from.file(),
+            sent_from.line(),
+            store_id.kind(),
+            chunks.iter().map(|c| c.entity_path()).join(", ")
+        );
+
+        let records_heuristics_write = from_heuristics && !store_hub.is_blueprint_edited(store_id);
+        let db = store_hub.entity_db_entry(store_id);
+
+        // No need to clear undo buffer if we're just appending static data.
+        //
+        // It would be nice to be able to undo edits to a recording, but
+        // we haven't implemented that yet.
+        if store_id.is_blueprint() && chunks.iter().any(|c| !c.is_static()) {
+            self.stores
+                .blueprint_undo_state
+                .entry(store_id.clone())
+                .or_default()
+                .clear_redo_buffer(db);
+
+            if self.app_options().inspect_blueprint_timeline {
+                self.command_sender
+                    .send_system(SystemCommand::TimeControlCommands {
+                        store_id: Some(store_id.clone()),
+                        time_commands: vec![TimeControlCommand::SetPlayState(PlayState::Following)],
+                        reply: None,
+                    });
+            }
+        }
+
+        for chunk in chunks {
+            match db.add_chunk(&Arc::new(chunk)) {
+                Ok(_store_events) => {}
+                Err(err) => {
+                    re_log::warn_once!("Failed to append chunk: {err}");
+                }
+            }
+        }
+
+        if records_heuristics_write {
+            store_hub.record_heuristics_wrote_to_blueprint(store_id);
         }
     }
 
@@ -1186,6 +1208,9 @@ impl AppCore {
             }
 
             UICommand::ResetViewer => self.command_sender.send_system(SystemCommand::ResetViewer),
+            UICommand::ForgetTrustedBlueprints => {
+                self.state.trusted_blueprints.clear();
+            }
             #[cfg(not(target_arch = "wasm32"))]
             UICommand::OpenProfiler => {
                 self.profiling.profiler.start();

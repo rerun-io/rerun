@@ -1,5 +1,7 @@
 {
   "entryPoints": ["index.ts"],
+  "treatWarningsAsErrors": true,
+  "intentionallyNotExported": ["ViewerControlRequest", "ViewerControlResponse"],
   "out": "./docs",
   "name": "Web Viewer",
   "readme": "./README.md",
@@ -41,5 +43,5 @@
   "plugin": ["./typedoc-categories.mjs", "./typedoc-used-by.mjs"],
 
   "customCss": "./typedoc.css",
-  "highlightLanguages": ["js", "ts", "jsx"]
+  "highlightLanguages": ["js", "json", "jsx", "sh", "ts"]
 }

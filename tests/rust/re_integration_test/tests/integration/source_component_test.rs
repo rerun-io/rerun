@@ -126,6 +126,53 @@ fn save_combined_positions(
     view_id
 }
 
+/// The source picker reads the mapped Boolean as text for the state slot's typed preview.
+#[tokio::test(flavor = "multi_thread")]
+async fn state_source_picker_previews_mapped_boolean() {
+    use egui_kittest::kittest::Queryable as _;
+    use re_view_state_timeline::{StateTimelineView, StateVisualizer};
+    use re_viewer::external::re_viewer_context::IdentifiedViewSystem as _;
+
+    let mut harness = empty_harness();
+    harness.log_entity("switch", |builder| {
+        builder.with_archetype_auto_row(
+            [(re_sdk::Timeline::log_tick(), 1)],
+            &re_sdk_types::DynamicArchetype::new("Switch").with_component_from_data(
+                "on",
+                Arc::new(arrow::array::BooleanArray::from(vec![true])),
+            ),
+        )
+    });
+    harness.clear_current_blueprint();
+    harness.setup_viewport_blueprint(|ctx, blueprint| {
+        let mut view = ViewBlueprint::new_with_root_wildcard(StateTimelineView::identifier());
+        view.display_name = Some("States".to_owned());
+        ctx.save_visualizers(
+            &"switch".into(),
+            view.id,
+            [
+                re_sdk_types::Visualizer::new(StateVisualizer::identifier().as_str())
+                    .with_mappings([VisualizerComponentMapping::new_source_component(
+                        "StateChange:state",
+                        "Switch:on",
+                    )
+                    .into()]),
+            ],
+        );
+        blueprint.add_view_at_root(view)
+    });
+    harness.blueprint_tree().right_click_label("States");
+    harness.click_label("Expand all");
+    harness.blueprint_tree().click_list_item("switch");
+    harness
+        .selection_panel()
+        .click_label("StateChange:state_$source");
+    assert!(
+        harness.query_by_label("\"true\"").is_some(),
+        "expected the state slot's text preview: {harness:?}"
+    );
+}
+
 /// Test that the source component dropdown is visible and can be interacted with.
 #[tokio::test(flavor = "multi_thread")]
 pub async fn test_source_component_dropdown() {

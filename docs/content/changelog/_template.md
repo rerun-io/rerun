@@ -22,7 +22,8 @@ hidden: true
  requires the newest `changeset-0-xx.md` to be the one `changelog.md` redirects to,
  so a changeset for an unreleased version would fail CI.
 
- Bug fixes (`🪳 bug`) and performance improvements (`📉 performance`) are auto-collected
+ If a fix breaks compatibility for users of a public interface, include a `breaking` entry with migration steps.
+ Non-breaking bug fixes (`🪳 bug`) and performance improvements (`📉 performance`) are auto-collected
  into CHANGELOG.md from PR titles and do NOT get an entry here.
 
  The release is BLOCKED until every `TODO(name)` below is resolved.
@@ -39,8 +40,11 @@ Remove this section if there are no highlights.
 ## New features
 
 <!--
-One `### <heading>` per user-facing feature. Each should link to docs and/or an
-example, and include visual media if it has any visual component.
+One `### <heading>` per feature in this section.
+Explain what users can now do and why it matters in a few sentences, then link to the docs.
+For new SDK functionality, also link to an example.
+If possible, show the result with a screenshot, or use a short code snippet for an API change.
+Include visual media for visual features.
 Use permanent website assets with normal Markdown or HTML markup, not GitHub-hosted assets or bare URLs.
 -->
 

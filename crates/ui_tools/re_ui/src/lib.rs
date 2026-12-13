@@ -15,7 +15,6 @@ pub mod filter_widget;
 mod fuzzy;
 mod help;
 mod hot_reload_design_tokens;
-mod icon_text;
 pub mod icons;
 mod link_button;
 pub mod list_item;
@@ -30,8 +29,10 @@ mod panel_title_bar;
 mod progress_ring;
 mod requested_object;
 mod section_collapsing_header;
+mod shortcut_text;
 pub mod syntax_highlighting;
 mod tab_bar;
+pub mod table;
 pub mod text_edit;
 pub mod time;
 mod ui_ext;
@@ -54,7 +55,6 @@ pub use self::button::*;
 pub use self::combo_item::*;
 pub use self::command::{
     UICommand, UICommandSender, conflicts_with_text_editing, consume_best_shortcut,
-    format_shortcut, key_symbol_or_name,
 };
 pub use self::command_palette::{
     CmdRow, CommandPalette, CommandPaletteProvider, MatchGroup, MatchedCmd, RowState,
@@ -69,7 +69,6 @@ pub use self::egui_ext::widget_ext::*;
 pub use self::fuzzy::{FuzzyMatch, FuzzyQuery};
 pub use self::help::*;
 pub use self::hot_reload_design_tokens::{DesignTokensAlreadyInitializedError, design_tokens_of};
-pub use self::icon_text::*;
 pub use self::icons::Icon;
 pub use self::link_button::LinkButton;
 pub use self::markdown_utils::*;
@@ -81,6 +80,7 @@ pub use self::panel_title_bar::PanelTitleBar;
 pub use self::progress_ring::ProgressRing;
 pub use self::requested_object::{RequestedObject, ServerValue};
 pub use self::section_collapsing_header::SectionCollapsingHeader;
+pub use self::shortcut_text::{MouseButtonText, ShortcutText};
 pub use self::syntax_highlighting::SyntaxHighlighting;
 pub use self::tab_bar::{TAB_TOOLBAR_HEIGHT, TAB_TOOLBAR_MARGIN_Y, TabBar};
 pub use self::theme::ReTheme;

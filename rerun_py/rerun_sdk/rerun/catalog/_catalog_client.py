@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import logging
 import os
+import warnings
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import TYPE_CHECKING, overload
+
+from typing_extensions import deprecated
 
 from rerun._tracing import with_tracing
 from rerun_bindings import (
@@ -22,6 +25,11 @@ if TYPE_CHECKING:
 
     from ..experimental import ObjectStoreAuth
     from . import ChunkIndexingPolicy, DatasetEntry, TableEntry
+
+_CREATE_TABLE_URL_DEPRECATION = (
+    "The `url` argument of CatalogClient.create_table() is deprecated and will be removed in a future release. "
+    "It has no replacement yet: if you depend on it, please reach out to the Rerun team."
+)
 
 # Known FFI compatible releases of Datafusion.
 DATAFUSION_MAJOR_VERSION_COMPATIBILITY_SETS = [
@@ -196,11 +204,12 @@ class CatalogClient:
 
     @with_tracing("CatalogClient.get_storage_locations")
     def get_storage_locations(self) -> StorageLocations:
-        """List storage locations by alias, including the default and which locations are read-only."""
+        """List storage locations by alias, including the file and table defaults and which locations are read-only."""
         raw = self._internal.get_storage_locations()
         return StorageLocations(
             locations=[StorageLocation(**location) for location in raw["locations"]],
-            default_alias=raw["default_alias"],
+            file_default_alias=raw["file_default_alias"],
+            table_default_alias=raw["table_default_alias"],
         )
 
     def version_info(self) -> VersionInfo:
@@ -476,6 +485,11 @@ class CatalogClient:
                 raise
             return self.get_dataset(name)
 
+    # TODO(RR-6671): Remove `register_table`.
+    @deprecated(
+        "CatalogClient.register_table() is deprecated and will be removed in a future release. "
+        "It has no replacement yet: if you depend on it, please reach out to the Rerun team.",
+    )
     def register_table(self, name: str, url: str) -> TableEntry:
         """
         Registers a foreign Lance table (identified by its URL) as a new table entry with the given name.
@@ -497,9 +511,19 @@ class CatalogClient:
 
         return TableEntry(self._internal.register_table(name, url))
 
+    @overload
+    def create_table(self, name: str, schema: pa.Schema) -> TableEntry: ...
+
+    # TODO(RR-6671): Remove the deprecated overload and the `url` argument.
+    @overload
+    @deprecated(_CREATE_TABLE_URL_DEPRECATION, category=None)
+    def create_table(self, name: str, schema: pa.Schema, url: str | None) -> TableEntry: ...
+
     def create_table(self, name: str, schema: pa.Schema, url: str | None = None) -> TableEntry:
         """
         Create and register a new table.
+
+        The server stores the table in its configured writable storage.
 
         Parameters
         ----------
@@ -514,13 +538,14 @@ class CatalogClient:
             The schema of the table to create.
 
         url
-            The URL of the directory for where to store the Lance table. If provided, the table will be stored in a
-            globally unique subdirectory. If not provided, the server will use an automatically generated URL based on
-            its configured writable storage. On Rerun DB, custom table URLs are currently not supported: the request
-            will be rejected unless this parameter is None.
+            Deprecated. The URL of the directory for where to store the Lance table, in a globally unique
+            subdirectory. Rerun DB rejects the request unless this parameter is None.
 
         """
         from . import TableEntry
+
+        if url is not None:
+            warnings.warn(_CREATE_TABLE_URL_DEPRECATION, DeprecationWarning, stacklevel=2)
 
         return TableEntry(self._internal.create_table(name, schema, url))
 

@@ -38,7 +38,7 @@ namespace rerun::archetypes {
     /// ## Example
     ///
     /// ### Batch of capsules
-    /// ![image](https://static.rerun.io/capsule3d_batch/6e6a4acafcf528359372147d7247f85d84434101/full.png)
+    /// ![image](https://static.rerun.io/capsule3d_batch/6742d9ee53af2c9f79b688eb7ec4b7c53c1e4e9d/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

@@ -9,29 +9,8 @@ description: Set up single sign-on for your team, sign in to Rerun DB, and give 
 Rerun DB connects to your company’s identity provider, such as Okta or Microsoft Entra ID, through a hosted single sign-on (SSO) service called [WorkOS](https://workos.com/docs/authkit/sso).
 After you sign in with your work account, the Viewer, SDK, and CLI use OAuth 2.0 to obtain access tokens from WorkOS.
 
-<style>
-.hub-sso-map { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(.75rem, 4%, 2rem); }
-.hub-sso-map .party { display: grid; grid-template-rows: 1fr auto; }
-.hub-sso-map .panel { padding: clamp(.7rem, 2.5%, 1.2rem); border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--color-border, GrayText)); border-radius: 8px; background: color-mix(in srgb, var(--accent) 4%, var(--color-bg, Canvas)); }
-.hub-sso-map .owner { display: block; margin-bottom: .4rem; color: color-mix(in srgb, var(--accent) 65%, var(--color-fg, CanvasText)); font-size: .85rem; font-weight: 600; }
-.hub-sso-map strong { display: block; font-size: 1.05rem; line-height: 1.3; }
-.hub-sso-map .detail { display: block; margin-top: .2rem; color: var(--color-muted, CanvasText); font-size: .93rem; line-height: 1.4; }
-.hub-sso-map .connection { position: relative; display: grid; justify-items: center; align-items: center; min-height: 3.2rem; text-align: center; }
-.hub-sso-map .connection::before { content: ""; position: absolute; inset-block: 0; left: 50%; border-left: 1px solid var(--color-muted, GrayText); }
-.hub-sso-map .connection span { position: relative; padding: .1rem .4rem; color: var(--color-muted, CanvasText); background: var(--color-bg, Canvas); font-size: .85rem; line-height: 1.3; }
-.hub-sso-map .service { --accent: var(--color-token-keyword, CanvasText); grid-column: 1 / -1; text-align: center; }
-</style>
-
-<figure class="hub-sso-map" aria-label="Who manages each part of single sign-on for Rerun DB">
-  <div class="party" style="--accent: var(--color-token-string, CanvasText)">
-    <div class="panel"><span class="owner">Your organization</span><strong>Identity provider</strong><span class="detail">Manages work accounts and access to the Rerun app</span></div>
-    <div class="connection"><span>SAML or OIDC</span></div>
-  </div>
-  <div class="party" style="--accent: var(--color-fg, CanvasText)">
-    <div class="panel"><span class="owner">Rerun</span><strong>Your Rerun DB deployment</strong><span class="detail">Enforces Reader and Writer permissions</span></div>
-    <div class="connection"><span>WorkOS access token</span></div>
-  </div>
-  <div class="panel service"><strong>WorkOS</strong><span class="detail">Hosts your SSO connection and issues access tokens to Rerun clients</span></div>
+<figure style="width:fit-content;max-width:100%;margin:1.5rem auto">
+<img class="diagram" src="https://static.rerun.io/6aeac94313fe6dd7fac2f3ff92ef34976837cc76_diagram-sso-organizations.svg" alt="Who manages each part of single sign-on for Rerun DB: your organization manages work accounts and access to the Rerun app through its identity provider, over SAML or OIDC. WorkOS hosts the SSO connection and issues access tokens to Rerun clients. Your Rerun DB deployment enforces Reader and Writer permissions.">
 </figure>
 
 During onboarding, you’ll be invited to provide your identity administrator’s email address.
@@ -72,47 +51,8 @@ Then run the following command and sign in with your usual work account when the
 rerun auth login
 ```
 
-<style>
-.hub-sso { container-type: inline-size; --icon: 2.6rem; --gap: 1.25rem; --line: var(--color-muted, GrayText); }
-.hub-sso ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); list-style: none; margin: 0; padding: 1.25rem; border: 1px solid var(--color-border, GrayText); border-radius: 8px; }
-.hub-sso li { position: relative; margin: 0; padding: 0; }
-.hub-sso svg { display: block; box-sizing: border-box; width: var(--icon); height: var(--icon); padding: .5rem; border: 1px solid currentColor; border-radius: 9px; color: var(--accent, var(--color-fg, CanvasText)); background: color-mix(in srgb, currentColor 6%, transparent); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.hub-sso strong { display: block; margin: .6rem 0 .15rem; font-size: 1rem; line-height: 1.3; }
-.hub-sso span { display: block; color: var(--color-muted, CanvasText); font-size: .93rem; line-height: 1.4; }
-.hub-sso li:not(:last-child)::before,
-.hub-sso li:not(:last-child)::after { content: ""; position: absolute; top: calc(var(--icon) / 2); right: calc(.45rem - var(--gap)); }
-.hub-sso li:not(:last-child)::before { left: calc(var(--icon) + .45rem); border-top: 1px solid var(--line); }
-.hub-sso li:not(:last-child)::after { width: .4rem; height: .4rem; border: solid var(--line); border-width: 1px 1px 0 0; transform: translateY(-45%) rotate(45deg); }
-@container (max-width: 35rem) {
-  .hub-sso ol { grid-template-columns: 1fr; }
-  .hub-sso li { display: grid; grid-template-columns: var(--icon) 1fr; gap: .9rem; align-items: start; }
-  .hub-sso strong { margin-top: 0; }
-  .hub-sso li:not(:last-child)::before,
-  .hub-sso li:not(:last-child)::after { left: calc(var(--icon) / 2); right: auto; top: auto; bottom: calc(.35rem - var(--gap)); }
-  .hub-sso li:not(:last-child)::before { top: calc(var(--icon) + .35rem); border: 0; border-left: 1px solid var(--line); }
-  .hub-sso li:not(:last-child)::after { transform: translateX(-45%) rotate(135deg); }
-}
-</style>
-
-<figure class="hub-sso" aria-label="From company sign-in to a Rerun DB request">
-<ol role="list">
-  <li style="--accent: var(--color-token-string)">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20 6v5c0 5-3.3 8.4-8 10.5C7.3 19.4 4 16 4 11V6z"/><path d="m8.5 11.5 2.5 2.5 4.5-5"/></svg>
-    <div><strong>Identity provider</strong><span>Confirms who you are</span></div>
-  </li>
-  <li style="--accent: var(--color-token-keyword)">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z"/><path d="M14.5 8.5v1m0 2v1m0 2v1"/></svg>
-    <div><strong>WorkOS</strong><span>Issues an access token to your client</span></div>
-  </li>
-  <li>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="2"/><path d="m6 9 3 3-3 3m6 0h4"/></svg>
-    <div><strong>Viewer, SDK, or CLI</strong><span>Sends the token with your request</span></div>
-  </li>
-  <li>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v12c0 4 16 4 16 0v-12M4 11.5c0 4 16 4 16 0"/></svg>
-    <div><strong>Rerun DB</strong><span>Checks read and write permissions</span></div>
-  </li>
-</ol>
+<figure style="width:fit-content;max-width:100%;margin:1.5rem auto">
+<picture><source media="(max-width: 480px)" srcset="https://static.rerun.io/10086e05cf514e67c5e30c0ea25ef8580c3e687f_diagram-sso-login-compact.svg"><img class="diagram" src="https://static.rerun.io/a91c97a25806d0a391e0ec1e2a37a1844c12b7ce_diagram-sso-login.svg" alt="From company sign-in to a Rerun DB request: your identity provider confirms who you are, WorkOS issues an access token to your client, the Viewer, SDK, or CLI sends the token with your request, and Rerun DB checks read and write permissions."></picture>
 </figure>
 
 The CLI, Python SDK, and native Viewer share the credentials stored on that machine.

@@ -18,9 +18,10 @@ use re_sdk_types::blueprint::{
 };
 use re_sdk_types::{FromArrow as _, ViewClassIdentifier};
 use re_viewer_context::{
-    DataQueryResult, DataResult, DataResultHandle, DataResultNode, DataResultTree,
-    IndicatedEntities, PerVisualizerType, QueryRange, ViewId, ViewSystemIdentifier, ViewerContext,
-    VisualizableEntities, VisualizableReason, VisualizerComponentMappings, VisualizerInstruction,
+    BlueprintContext, DataQueryResult, DataResult, DataResultHandle, DataResultNode,
+    DataResultTree, IndicatedEntities, PerVisualizerType, QueryRange, ViewId, ViewSystemIdentifier,
+    ViewerContext, VisualizableEntities, VisualizableReason, VisualizerComponentMappings,
+    VisualizerInstruction,
 };
 use slotmap::SlotMap;
 use smallvec::SmallVec;
@@ -135,7 +136,7 @@ impl ViewContents {
     ///
     /// Otherwise, incremental calls to `set_` functions will write just the necessary component
     /// update directly to the store.
-    pub fn save_to_blueprint_store(&self, ctx: &ViewerContext<'_>) {
+    pub fn save_to_blueprint_store(&self, ctx: &impl BlueprintContext) {
         self.save_entity_path_filter_to_blueprint(ctx);
     }
 
@@ -213,7 +214,7 @@ impl ViewContents {
     }
 
     /// Save the entity path filter.
-    fn save_entity_path_filter_to_blueprint(&self, ctx: &ViewerContext<'_>) {
+    fn save_entity_path_filter_to_blueprint(&self, ctx: &impl BlueprintContext) {
         ViewProperty::from_archetype_for_view::<blueprint_archetypes::ViewContents>(
             ctx,
             self.view_id,

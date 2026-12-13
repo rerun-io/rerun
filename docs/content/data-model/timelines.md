@@ -64,11 +64,11 @@ An _event_ is one row placed on a timeline: one or more component batches logged
 In the Viewer, the time panel shows the events of each entity over time.
 
 <picture>
-  <img src="https://static.rerun.io/event/57255c0552d76ca2837c2e9581a4dc3534b105a5/full.png" alt="Time panel streams for a scalar entity, with a tooltip on the Scalar component row reporting 5 events and a value">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/event/57255c0552d76ca2837c2e9581a4dc3534b105a5/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/event/57255c0552d76ca2837c2e9581a4dc3534b105a5/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/event/57255c0552d76ca2837c2e9581a4dc3534b105a5/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/event/57255c0552d76ca2837c2e9581a4dc3534b105a5/1200w.png">
+  <img src="https://static.rerun.io/event/c565e0c636f3e92a64fe70dca97f6f5922de7775/full.png" alt="Time panel streams for a scalar entity, with a tooltip showing the value of its scalars component">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/event/c565e0c636f3e92a64fe70dca97f6f5922de7775/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/event/c565e0c636f3e92a64fe70dca97f6f5922de7775/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/event/c565e0c636f3e92a64fe70dca97f6f5922de7775/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/event/c565e0c636f3e92a64fe70dca97f6f5922de7775/1200w.png">
 </picture>
 
 ## Static data

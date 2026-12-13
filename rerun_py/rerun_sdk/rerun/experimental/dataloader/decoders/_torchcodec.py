@@ -12,7 +12,8 @@ try:
     from torchcodec.decoders import Packet, VideoCodecParameters, VideoPacketDecoder
 except ImportError as err:
     raise ImportError(
-        "VideoFrameDecoder(backend='torchcodec') needs torchcodec>=1.0: pip install 'torchcodec>=1.0'"
+        "VideoFrameDecoder(backend='torchcodec') needs torchcodec>=1.0, which needs Python 3.11 or newer: "
+        "pip install 'torchcodec>=1.0'"
     ) from err
 
 if TYPE_CHECKING:

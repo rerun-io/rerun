@@ -45,10 +45,9 @@ snippet: archetypes/grid_map_simple
 snippet: archetypes/grid_map_pose
 
 <picture data-inline-viewer="snippets/archetypes/grid_map_pose">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/grid_map_pose/55eeb468043da65a1c678f97048dca8545806983/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/grid_map_pose/55eeb468043da65a1c678f97048dca8545806983/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/grid_map_pose/55eeb468043da65a1c678f97048dca8545806983/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/grid_map_pose/55eeb468043da65a1c678f97048dca8545806983/1200w.png">
-  <img src="https://static.rerun.io/grid_map_pose/55eeb468043da65a1c678f97048dca8545806983/full.png" alt="3D view of a grid map showing an orange cartoon crab, tilted in space with a white outline and axes labeled map at its origin">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/grid_map_pose/f383767dabb2aa19dea74bccaec45b9f25ad1b7a/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/grid_map_pose/f383767dabb2aa19dea74bccaec45b9f25ad1b7a/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/grid_map_pose/f383767dabb2aa19dea74bccaec45b9f25ad1b7a/1024w.png">
+  <img src="https://static.rerun.io/grid_map_pose/f383767dabb2aa19dea74bccaec45b9f25ad1b7a/full.png" alt="3D view of a grid map showing an orange cartoon crab, with axes labeled map at its origin">
 </picture>
 

@@ -335,6 +335,7 @@ impl PyConnectionHandle {
         })
     }
 
+    #[expect(deprecated)] // TODO(RR-6671): Remove together with `CatalogClient.register_table`.
     #[tracing::instrument(level = "info", skip_all)]
     pub fn register_table(
         &self,

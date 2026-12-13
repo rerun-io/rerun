@@ -89,6 +89,9 @@ pub type LegacyPathBlueprintDeleter = dyn Fn(&ApplicationId) -> anyhow::Result<(
 pub type BlueprintLoader =
     dyn Fn(&BlueprintPersistenceKey) -> anyhow::Result<Option<StoreBundle>> + Send + Sync;
 
+/// Whether persisted storage has a blueprint, without loading it.
+pub type BlueprintExistsCheck = dyn Fn(&BlueprintPersistenceKey) -> bool + Send + Sync;
+
 /// Save a blueprint to persisted storage, e.g. disk.
 pub type BlueprintSaver =
     dyn Fn(&BlueprintPersistenceKey, &EntityDb) -> anyhow::Result<()> + Send + Sync;
@@ -106,6 +109,7 @@ pub type TableBlueprintClearer = dyn Fn() -> anyhow::Result<()> + Send + Sync;
 #[derive(Default)]
 pub struct BlueprintPersistence {
     pub loader: Option<Box<BlueprintLoader>>,
+    pub exists_check: Option<Box<BlueprintExistsCheck>>,
     pub saver: Option<Box<BlueprintSaver>>,
     pub validator: Option<Box<BlueprintValidator>>,
     pub deleter: Option<Box<BlueprintDeleter>>,
@@ -200,14 +204,6 @@ impl StoreHub {
         }
     }
 
-    /// Whether `blueprint_id` is in the store bundle and has data that the blueprint it was
-    /// copied from doesn't have.
-    fn is_edited(&self, blueprint_id: &StoreId) -> bool {
-        self.store_bundle
-            .get(blueprint_id)
-            .is_some_and(|blueprint| self.blueprints.is_edited(blueprint))
-    }
-
     /// Saves `blueprint_id` to its cache entry if it is edited.
     ///
     /// Does nothing if `blueprint_id` has no cache entry. If `blueprint_id` isn't edited, its
@@ -224,7 +220,7 @@ impl StoreHub {
             return Ok(());
         };
 
-        if self.is_edited(blueprint_id) {
+        if self.is_blueprint_edited(blueprint_id) {
             return self.save_persisted_blueprint_if_changed(&key, blueprint_id);
         }
 
@@ -264,7 +260,7 @@ impl StoreHub {
         source: &CachedBlueprintSource,
     ) -> anyhow::Result<bool> {
         if let Some(blueprint_id) = self.cached_blueprint_id(app_id, source) {
-            if !self.is_edited(&blueprint_id) {
+            if !self.is_blueprint_edited(&blueprint_id) {
                 self.remove_store(&blueprint_id);
                 return Ok(false);
             }
@@ -410,7 +406,11 @@ impl StoreHub {
             return Ok(());
         }
 
-        (saver)(key, blueprint)?;
+        if let Err(err) = (saver)(key, blueprint) {
+            self.blueprints.forget_persisted(key);
+            return Err(err);
+        }
+        self.blueprints.record_persisted(key, true);
         self.blueprints
             .mark_saved(store_id.clone(), blueprint.generation());
         Ok(())
@@ -421,7 +421,13 @@ impl StoreHub {
         let Some(deleter) = &self.blueprints.persistence().deleter else {
             return Ok(());
         };
-        (deleter)(key)
+        let result = (deleter)(key);
+        if result.is_ok() {
+            self.blueprints.record_persisted(key, false);
+        } else {
+            self.blueprints.forget_persisted(key);
+        }
+        result
     }
 
     /// Delete all persisted table blueprints, including blueprints for unopened tables.
@@ -429,6 +435,7 @@ impl StoreHub {
         let Some(clearer) = &self.blueprints.persistence().table_blueprint_clearer else {
             return Ok(());
         };
+        self.blueprints.forget_all_persisted();
         (clearer)()
     }
 
@@ -614,6 +621,7 @@ mod tests {
     /// Two hubs with the same `persisted` act like the viewer before and after a restart.
     fn hub_with_persistence(persisted: &Persisted) -> StoreHub {
         let loader_state = persisted.clone();
+        let exists_state = persisted.clone();
         let saver_state = persisted.clone();
         let deleter_state = persisted.clone();
         let clearer_state = persisted.clone();
@@ -627,6 +635,9 @@ mod tests {
                     .blueprints
                     .get(key)
                     .map(|blueprint| bundle_of(copy_blueprint(blueprint))))
+            })),
+            exists_check: Some(Box::new(move |key| {
+                exists_state.lock().blueprints.contains_key(key)
             })),
             saver: Some(Box::new(move |key, blueprint| {
                 saver_state
@@ -698,10 +709,11 @@ mod tests {
         BlueprintPersistenceKey::recording(app_id.clone(), CachedBlueprintSource::Local)
     }
 
-    /// The user edits the copy of a dataset's default blueprint and restarts the viewer. Once the
-    /// dataset blueprint is streamed again, its edited copy becomes active with the same store id
-    /// and counts as a copy of that dataset blueprint. A save keeps the cache entry, and further
-    /// edits are saved to the same cache entry.
+    /// The user edits the copy of a dataset's default blueprint and restarts the viewer. The
+    /// dataset blueprint counts as edited before it is streamed again. Once it is streamed, its
+    /// edited copy becomes active with the same store id and counts as a copy of that dataset
+    /// blueprint. A save keeps the cache entry, and further edits are saved to the same cache
+    /// entry.
     #[test]
     fn restart_loads_cached_copies() {
         let persisted = Persisted::default();
@@ -719,6 +731,10 @@ mod tests {
 
         let mut hub = hub_with_persistence(&persisted);
         hub.load_legacy_path_blueprint_for_app(&app_id);
+        assert!(
+            hub.is_dataset_blueprint_edited(&app_id, &SegmentId::from("a")),
+            "the dataset blueprint should count as edited before it is streamed"
+        );
         add_dataset_blueprint(&mut hub, &app_id, "a");
         hub.ensure_active_blueprint_for_app(&app_id);
         assert_eq!(
@@ -764,6 +780,39 @@ mod tests {
             persisted.lock().blueprints[&dataset_key(&app_id, "a")].latest_row_id(),
             new_edit_row_id,
             "the cache entry should have the new edits"
+        );
+    }
+
+    /// The dataset blueprint `a` isn't edited, then the user edits its copy and picks dataset
+    /// blueprint `b`, so the copy is only in persisted storage. Then its cache entry is deleted.
+    /// Whether `a` counts as edited follows each step.
+    #[test]
+    fn edited_marker_follows_saves_and_deletes() {
+        let persisted = Persisted::default();
+        let app_id = ApplicationId::from("test_app");
+        let segment_a = SegmentId::from("a");
+        let mut hub = hub_with_persistence(&persisted);
+        let a_id = add_dataset_blueprint(&mut hub, &app_id, "a");
+        let b_id = add_dataset_blueprint(&mut hub, &app_id, "b");
+        assert!(
+            !hub.is_dataset_blueprint_edited(&app_id, &segment_a),
+            "`a` should not be edited before it is copied"
+        );
+
+        hub.activate_blueprint(&a_id).unwrap();
+        edit_active_blueprint(&mut hub, &app_id);
+        hub.activate_blueprint(&b_id).unwrap();
+        hub.save_app_blueprints().unwrap();
+        assert!(
+            hub.is_dataset_blueprint_edited(&app_id, &segment_a),
+            "`a` should be edited once its edited copy is saved"
+        );
+
+        hub.delete_persisted_blueprint(&dataset_key(&app_id, "a"))
+            .unwrap();
+        assert!(
+            !hub.is_dataset_blueprint_edited(&app_id, &segment_a),
+            "`a` should not be edited once its cache entry is deleted"
         );
     }
 

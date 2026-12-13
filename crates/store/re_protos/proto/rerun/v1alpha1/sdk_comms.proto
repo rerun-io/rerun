@@ -5,6 +5,9 @@
 //
 // The viewer's remote-control API is served on the same endpoint, but is its own service in its
 // own package: see `rerun/v1alpha1/viewer_control.proto`.
+//
+// When you add or rename a service or an RPC, or change who serves or calls one, update
+// `docs/content/reference/grpc.md` and its diagrams.
 
 syntax = "proto3";
 

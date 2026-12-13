@@ -40,10 +40,9 @@ Use [`archetypes.AnnotationContext`](https://rerun.io/docs/reference/types/arche
 snippet: archetypes/segmentation_image_simple
 
 <picture data-inline-viewer="snippets/archetypes/segmentation_image_simple">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/segmentation_image_simple/f8aac62abcf4c59c5d62f9ebc2d86fd0285c1736/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/segmentation_image_simple/f8aac62abcf4c59c5d62f9ebc2d86fd0285c1736/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/segmentation_image_simple/f8aac62abcf4c59c5d62f9ebc2d86fd0285c1736/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/segmentation_image_simple/f8aac62abcf4c59c5d62f9ebc2d86fd0285c1736/1200w.png">
-  <img src="https://static.rerun.io/segmentation_image_simple/f8aac62abcf4c59c5d62f9ebc2d86fd0285c1736/full.png" alt="2D view showing a segmentation image split into four quadrants colored bright red, muted red, and green">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/segmentation_image_simple/1688dc062346154794892936b5582c535214e36b/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/segmentation_image_simple/1688dc062346154794892936b5582c535214e36b/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/segmentation_image_simple/1688dc062346154794892936b5582c535214e36b/1024w.png">
+  <img src="https://static.rerun.io/segmentation_image_simple/1688dc062346154794892936b5582c535214e36b/full.png" alt="2D view showing a segmentation image split into four quadrants colored bright red, muted red, and green">
 </picture>
 

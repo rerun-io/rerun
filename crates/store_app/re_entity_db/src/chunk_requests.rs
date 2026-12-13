@@ -7,8 +7,33 @@ use emath::NumExt as _;
 use re_chunk::{Chunk, ChunkId};
 use re_mutex::Mutex;
 
+/// Whether a failed chunk load is worth trying again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChunkLoadErrorKind {
+    /// The same request may succeed later, e.g. after a lost connection or a timeout.
+    Retryable,
+
+    /// Requesting the same chunks again would fail the same way.
+    Permanent,
+}
+
+/// Why a requested root chunk did not arrive.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RootChunkLoadFailure {
+    /// Requesting the root chunk again may succeed.
+    Retryable,
+
+    /// Requesting the root chunk again would fail the same way.
+    Permanent,
+
+    /// A request for this and other root chunks failed permanently.
+    ///
+    /// The cause may be any of those root chunks, so request each one alone to find it.
+    PermanentInBatch,
+}
+
 /// A batch of chunks being loaded from a remote server.
-pub type ChunkPromise = poll_promise::Promise<Result<Vec<Chunk>, ()>>;
+pub type ChunkPromise = poll_promise::Promise<Result<Vec<Chunk>, ChunkLoadErrorKind>>;
 
 /// Information about a batch of chunks being downloaded.
 #[derive(Clone, Debug, re_byte_size::SizeBytes)]
@@ -62,6 +87,21 @@ impl std::ops::Div<f32> for ByteFloat {
     fn div(self, rhs: f32) -> Self::Output {
         Self(self.0 / rhs as f64)
     }
+}
+
+/// The requests that finished since the last call to [`ChunkRequests::receive_finished`].
+#[derive(Default)]
+pub struct FinishedRequests {
+    /// The chunks of the requests that succeeded.
+    pub chunks: Vec<Chunk>,
+
+    /// The requested root chunks that arrived.
+    pub loaded_root_chunks: Vec<ChunkId>,
+
+    /// The requested root chunks that did not arrive, and why.
+    ///
+    /// A root chunk that a successful request left out counts as a permanent failure.
+    pub failed_root_chunks: Vec<(ChunkId, RootChunkLoadFailure)>,
 }
 
 /// In-progress downloads of chunks.
@@ -153,12 +193,12 @@ impl ChunkRequests {
             .unwrap_or(0.0)
     }
 
-    /// See if we have received any new chunks since last call.
-    #[must_use = "Returns newly received chunks"]
-    pub fn receive_finished(&mut self, egui_now_time: f64) -> Vec<Chunk> {
+    /// See if any requests have finished since last call.
+    #[must_use = "Returns newly received chunks, and root chunks whose download failed"]
+    pub fn receive_finished(&mut self, egui_now_time: f64) -> FinishedRequests {
         re_tracing::profile_function!();
 
-        let mut all_chunks = Vec::new();
+        let mut finished = FinishedRequests::default();
 
         let history = &mut self.download_size_history;
         history.flush(egui_now_time);
@@ -166,15 +206,53 @@ impl ChunkRequests {
             let mut promise_opt = batch.promise.lock();
             if let Some(promise) = promise_opt.take() {
                 match promise.try_take() {
-                    Ok(Ok(chunks)) => {
-                        all_chunks.extend(chunks);
+                    Ok(Ok(mut chunks)) => {
+                        // A chunk the request did not ask for, e.g. read from an object that
+                        // changed since its manifest was made, must not reach the store.
+                        let num_returned = chunks.len();
+                        chunks.retain(|chunk| batch.info.root_chunk_ids.contains(&chunk.id()));
+                        if chunks.len() < num_returned {
+                            re_log::warn_once!(
+                                "A chunk load returned chunks that were not requested; they were dropped"
+                            );
+                        }
+
+                        let returned: ahash::HashSet<ChunkId> =
+                            chunks.iter().map(|chunk| chunk.id()).collect();
+                        for &root_chunk_id in &batch.info.root_chunk_ids {
+                            if returned.contains(&root_chunk_id) {
+                                finished.loaded_root_chunks.push(root_chunk_id);
+                            } else {
+                                re_log::error_once!(
+                                    "The server did not return some chunks that the recording's manifest lists. That data will be missing from the viewer."
+                                );
+                                finished
+                                    .failed_root_chunks
+                                    .push((root_chunk_id, RootChunkLoadFailure::Permanent));
+                            }
+                        }
+                        finished.chunks.extend(chunks);
                         history.add(
                             egui_now_time,
                             ByteFloat(batch.info.size_bytes_on_wire as f64),
                         );
                         false
                     }
-                    Ok(Err(())) => false,
+                    Ok(Err(kind)) => {
+                        let failure = match kind {
+                            ChunkLoadErrorKind::Retryable => RootChunkLoadFailure::Retryable,
+                            ChunkLoadErrorKind::Permanent
+                                if batch.info.root_chunk_ids.len() == 1 =>
+                            {
+                                RootChunkLoadFailure::Permanent
+                            }
+                            ChunkLoadErrorKind::Permanent => RootChunkLoadFailure::PermanentInBatch,
+                        };
+                        finished
+                            .failed_root_chunks
+                            .extend(batch.info.root_chunk_ids.iter().map(|&id| (id, failure)));
+                        false
+                    }
                     Err(promise) => {
                         *promise_opt = Some(promise);
                         true
@@ -185,7 +263,7 @@ impl ChunkRequests {
             }
         });
 
-        all_chunks
+        finished
     }
 
     pub fn add(&mut self, batch: ChunkBatchRequest) {
@@ -235,5 +313,133 @@ impl ChunkRequests {
         }
 
         canceled_root_chunks
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use re_chunk::RowId;
+    use re_log_types::TimePoint;
+    use re_log_types::example_components::{MyPoint, MyPoints};
+
+    use super::*;
+
+    fn request(root_chunk_ids: &[ChunkId], promise: ChunkPromise) -> ChunkBatchRequest {
+        ChunkBatchRequest {
+            promise: Mutex::new(Some(promise)),
+            info: Arc::new(RequestInfo {
+                root_chunk_ids: root_chunk_ids.iter().copied().collect(),
+                row_indices: BTreeSet::new(),
+                size_bytes_uncompressed: 0,
+                size_bytes_on_wire: 0,
+            }),
+        }
+    }
+
+    /// One request fails while another is still in progress. The root chunks of the failed
+    /// request are returned once, and the other request stays pending.
+    #[test]
+    fn failed_request_returns_its_root_chunks() {
+        let failed_chunk_id = ChunkId::new();
+        let pending_chunk_id = ChunkId::new();
+        let (_sender, pending) = ChunkPromise::new();
+
+        let mut requests = ChunkRequests::default();
+        requests.add(request(
+            &[failed_chunk_id],
+            ChunkPromise::from_ready(Err(ChunkLoadErrorKind::Retryable)),
+        ));
+        requests.add(request(&[pending_chunk_id], pending));
+
+        let finished = requests.receive_finished(0.0);
+        assert!(finished.chunks.is_empty());
+        assert_eq!(
+            finished.failed_root_chunks,
+            vec![(failed_chunk_id, RootChunkLoadFailure::Retryable)]
+        );
+
+        assert_eq!(requests.pending_requests().len(), 1);
+        assert!(requests.receive_finished(0.0).failed_root_chunks.is_empty());
+    }
+
+    /// A request for several root chunks fails permanently. Each of them is to be requested
+    /// alone, since any one of them may be the cause.
+    #[test]
+    fn permanent_failure_of_a_batch_isolates_its_root_chunks() {
+        let lone = ChunkId::new();
+        let batched = [ChunkId::new(), ChunkId::new()];
+
+        let mut requests = ChunkRequests::default();
+        requests.add(request(
+            &[lone],
+            ChunkPromise::from_ready(Err(ChunkLoadErrorKind::Permanent)),
+        ));
+        requests.add(request(
+            &batched,
+            ChunkPromise::from_ready(Err(ChunkLoadErrorKind::Permanent)),
+        ));
+
+        let failures: ahash::HashMap<ChunkId, RootChunkLoadFailure> = requests
+            .receive_finished(0.0)
+            .failed_root_chunks
+            .into_iter()
+            .collect();
+        assert_eq!(failures[&lone], RootChunkLoadFailure::Permanent);
+        for id in batched {
+            assert_eq!(failures[&id], RootChunkLoadFailure::PermanentInBatch);
+        }
+    }
+
+    fn chunk() -> Chunk {
+        Chunk::builder("points")
+            .with_component_batch(
+                RowId::new(),
+                TimePoint::STATIC,
+                (
+                    MyPoints::descriptor_points(),
+                    &[MyPoint::new(1.0, 2.0)] as _,
+                ),
+            )
+            .build()
+            .expect("chunk builds")
+    }
+
+    fn finished_request(root_chunk_ids: &[ChunkId], chunks: Vec<Chunk>) -> FinishedRequests {
+        let mut requests = ChunkRequests::default();
+        requests.add(request(
+            root_chunk_ids,
+            ChunkPromise::from_ready(Ok(chunks)),
+        ));
+        requests.receive_finished(0.0)
+    }
+
+    #[test]
+    fn a_chunk_left_out_of_a_successful_load_fails_permanently() {
+        let returned = chunk();
+        let left_out = ChunkId::new();
+
+        let finished = finished_request(&[returned.id(), left_out], vec![returned.clone()]);
+
+        assert_eq!(finished.loaded_root_chunks, [returned.id()]);
+        assert_eq!(
+            finished.failed_root_chunks,
+            [(left_out, RootChunkLoadFailure::Permanent)]
+        );
+        assert_eq!(finished.chunks.len(), 1);
+    }
+
+    #[test]
+    fn a_chunk_that_was_not_requested_is_dropped() {
+        let requested = chunk();
+        let unrequested = chunk();
+
+        let finished = finished_request(&[requested.id()], vec![requested.clone(), unrequested]);
+
+        assert_eq!(finished.loaded_root_chunks, [requested.id()]);
+        assert!(finished.failed_root_chunks.is_empty());
+        assert_eq!(
+            finished.chunks.iter().map(Chunk::id).collect::<Vec<_>>(),
+            [requested.id()]
+        );
     }
 }

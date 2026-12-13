@@ -32,10 +32,9 @@ Supports raw text and markdown.
 snippet: archetypes/text_document
 
 <picture data-inline-viewer="snippets/archetypes/text_document">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/textdocument/babda19558ee32ed8d730495b595aee7a5e2c174/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/textdocument/babda19558ee32ed8d730495b595aee7a5e2c174/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/textdocument/babda19558ee32ed8d730495b595aee7a5e2c174/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/textdocument/babda19558ee32ed8d730495b595aee7a5e2c174/1200w.png">
-  <img src="https://static.rerun.io/textdocument/babda19558ee32ed8d730495b595aee7a5e2c174/full.png" alt="Rerun Viewer with a rendered markdown document view next to a plain text document view, and the raw markdown in the selection panel">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/textdocument/7b2021975379521458ba4c161817c5ded0ac32c4/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/textdocument/7b2021975379521458ba4c161817c5ded0ac32c4/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/textdocument/7b2021975379521458ba4c161817c5ded0ac32c4/1024w.png">
+  <img src="https://static.rerun.io/textdocument/7b2021975379521458ba4c161817c5ded0ac32c4/full.png" alt="A rendered markdown document view next to a plain text document view">
 </picture>
 

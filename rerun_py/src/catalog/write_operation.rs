@@ -71,7 +71,9 @@ impl PyWriteOperationInternal {
 
 fn write_error_to_py(err: &WriteError) -> PyErr {
     match err {
-        WriteError::InvalidRrd(_) => PyValueError::new_err(err.to_string()),
+        WriteError::InvalidRrd(_) | WriteError::StoreKindMismatch { .. } => {
+            PyValueError::new_err(err.to_string())
+        }
         WriteError::Key(err) => PyValueError::new_err(err.to_string()),
         WriteError::Open { .. } | WriteError::Upload(StagingError::Read(_)) => {
             PyOSError::new_err(err.to_string())
@@ -88,7 +90,9 @@ fn write_error_to_py(err: &WriteError) -> PyErr {
             );
             to_py_err(contextual)
         }
-        WriteError::ResolveDataset { source, .. } | WriteError::SegmentIdOverride(source) => {
+        WriteError::NameStore { source, .. }
+        | WriteError::ResolveDataset { source, .. }
+        | WriteError::SegmentIdOverride(source) => {
             let mut contextual = ApiError::clone(source);
             contextual.message = err.to_string();
             to_py_err(contextual)

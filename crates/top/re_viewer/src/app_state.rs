@@ -43,6 +43,11 @@ pub struct AppState {
 
     /// Redap server catalogs and browser UI
     pub(crate) redap_servers: RedapServers,
+
+    // TODO(alan): persist blueprint trust
+    /// Blueprints whose web views the user lets load pages.
+    #[serde(skip)]
+    pub(crate) trusted_blueprints: ahash::HashSet<re_log_types::StoreId>,
 }
 
 impl Default for AppState {
@@ -60,6 +65,7 @@ impl Default for AppState {
             welcome_screen: Default::default(),
             datastore_ui: Default::default(),
             redap_servers: Default::default(),
+            trusted_blueprints: Default::default(),
         }
     }
 }

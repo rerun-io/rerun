@@ -254,31 +254,14 @@ def log_outcome(rec: rr.RecordingStream, episode: Episode) -> None:
 def log_robot_motion(rec: rr.RecordingStream, episode: Episode, model: mujoco.MjModel, mjcf: MjcfTree) -> None:
     """Moves the bodies of the MJCF model through the whole episode, straight from MuJoCo's `qpos`."""
     times = rr.TimeColumn("sim_time", duration=episode.times)
-    num_steps = len(episode.times)
 
     for joint in mjcf.joints():
-        if joint.joint_type == "free":
-            continue
-        joint_qpos = episode.qpos[:, model.joint(joint.name).qposadr[0]]
+        start = model.joint(joint.name).qposadr[0]
         rec.send_columns(
             "tf",
             indexes=[times],
-            columns=joint.compute_transform_columns(joint_qpos.tolist(), clamp=False),
+            columns=joint.compute_transform_columns(episode.qpos[:, start : start + joint.num_values], clamp=False),
         )
-
-    # The floating base is a free joint: its `qpos` is a position and a `wxyz` quaternion, Rerun wants `xyzw`.
-    free_joint = next(joint for joint in mjcf.joints() if joint.joint_type == "free")
-    adr = model.joint(free_joint.name).qposadr[0]
-    rec.send_columns(
-        "tf",
-        indexes=[times],
-        columns=rr.Transform3D.columns(
-            translation=episode.qpos[:, adr : adr + 3],
-            quaternion=episode.qpos[:, [adr + 4, adr + 5, adr + 6, adr + 3]],
-            parent_frame=[free_joint.parent_body or "world"] * num_steps,
-            child_frame=[free_joint.body] * num_steps,
-        ),
-    )
 
 
 def log_signals(rec: rr.RecordingStream, episode: Episode) -> None:
@@ -322,7 +305,7 @@ def log_push(rec: rr.RecordingStream, episode: Episode) -> None:
         ),
     )
     rec.set_time("sim_time", duration=float(episode.times[episode.pushing][-1]) + CONTROL_DT)
-    rec.log("push", rr.Clear(recursive=False))
+    rec.log("push", rr.Clear())
 
 
 def run_episodes(push_forces: list[float], num_directions: int, num_seeds: int, preview_rrd: Path | None) -> None:

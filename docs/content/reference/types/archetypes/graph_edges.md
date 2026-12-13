@@ -32,11 +32,9 @@ By default, edges are undirected.
 snippet: archetypes/graph_undirected
 
 <picture data-inline-viewer="snippets/archetypes/graph_undirected">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/graph_undirected/15f46bec77452a8c6220558e4403b99cac188e2e/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/graph_undirected/15f46bec77452a8c6220558e4403b99cac188e2e/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/graph_undirected/15f46bec77452a8c6220558e4403b99cac188e2e/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/graph_undirected/15f46bec77452a8c6220558e4403b99cac188e2e/1200w.png">
-  <img src="https://static.rerun.io/graph_undirected/15f46bec77452a8c6220558e4403b99cac188e2e/full.png" alt="Graph view with three nodes labeled A, B, and C connected in a triangle by plain undirected edges">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/graph_undirected/9b8dca75ea245a3039d4b543bb681f3c314136a8/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/graph_undirected/9b8dca75ea245a3039d4b543bb681f3c314136a8/768w.png">
+  <img src="https://static.rerun.io/graph_undirected/9b8dca75ea245a3039d4b543bb681f3c314136a8/full.png" alt="Graph view with three nodes labeled A, B, and C connected in a triangle by plain undirected edges">
 </picture>
 
 ### Simple directed graph
@@ -44,10 +42,8 @@ snippet: archetypes/graph_undirected
 snippet: archetypes/graph_directed
 
 <picture data-inline-viewer="snippets/archetypes/graph_directed">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/graph_directed/ca29a37b65e1e0b6482251dce401982a0bc568fa/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/graph_directed/ca29a37b65e1e0b6482251dce401982a0bc568fa/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/graph_directed/ca29a37b65e1e0b6482251dce401982a0bc568fa/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/graph_directed/ca29a37b65e1e0b6482251dce401982a0bc568fa/1200w.png">
-  <img src="https://static.rerun.io/graph_directed/ca29a37b65e1e0b6482251dce401982a0bc568fa/full.png" alt="Graph view with three nodes labeled A, B, and C connected in a cycle by arrows showing edge direction">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/graph_directed/4c8c26fac0d3f62b9e96ba5f690ecdfdbe951c26/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/graph_directed/4c8c26fac0d3f62b9e96ba5f690ecdfdbe951c26/768w.png">
+  <img src="https://static.rerun.io/graph_directed/4c8c26fac0d3f62b9e96ba5f690ecdfdbe951c26/full.png" alt="Graph view with three nodes labeled A, B, and C connected in a cycle by arrows showing edge direction">
 </picture>
 

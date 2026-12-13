@@ -15,8 +15,9 @@ use re_ui::notifications::NotificationUi;
 use re_ui::syntax_highlighting::SyntaxHighlightedBuilder;
 use re_ui::text_edit::{ReTextEdit, TextEditVariant};
 use re_ui::{
-    ComboItem, ComboItemHeader, ContextExt as _, DesignTokens, Help, IconText, OnResponseExt as _,
-    Size, UICommand, UICommandSender, UiExt as _, WindowFrameConfig, icons, list_item,
+    ComboItem, ComboItemHeader, ContextExt as _, DesignTokens, Help, OnResponseExt as _,
+    ShortcutText, Size, UICommand, UICommandSender, UiExt as _, WindowFrameConfig, icons,
+    list_item,
 };
 
 /// Sender that queues up the execution of a command.
@@ -479,17 +480,29 @@ impl ExampleApp {
             }
 
             ui.medium_icon_toggle_button(
-                &re_ui::icons::RIGHT_PANEL_TOGGLE,
+                if self.show_right_panel {
+                    &re_ui::icons::RIGHT_PANEL_TOGGLE
+                } else {
+                    &re_ui::icons::RIGHT_PANEL_TOGGLE_COLLAPSED
+                },
                 "Selection panel toggle",
                 &mut self.show_right_panel,
             );
             ui.medium_icon_toggle_button(
-                &re_ui::icons::BOTTOM_PANEL_TOGGLE,
+                if self.show_bottom_panel {
+                    &re_ui::icons::BOTTOM_PANEL_TOGGLE
+                } else {
+                    &re_ui::icons::BOTTOM_PANEL_TOGGLE_COLLAPSED
+                },
                 "Time panel toggle",
                 &mut self.show_bottom_panel,
             );
             ui.medium_icon_toggle_button(
-                &re_ui::icons::LEFT_PANEL_TOGGLE,
+                if self.show_left_panel {
+                    &re_ui::icons::LEFT_PANEL_TOGGLE
+                } else {
+                    &re_ui::icons::LEFT_PANEL_TOGGLE_COLLAPSED
+                },
                 "Blueprint panel toggle",
                 &mut self.show_left_panel,
             );
@@ -531,12 +544,12 @@ impl egui_tiles::Behavior<Tab> for MyTileTreeBehavior {
             ui.label("Help").on_hover_ui(|ui| {
                 Help::new("Help example")
                     .docs_link("https://rerun.io/docs/reference/types/views/map_view")
-                    .control("Pan", (icons::LEFT_MOUSE_CLICK, "+", "drag"))
+                    .control("Pan", "drag")
                     .control(
                         "Zoom",
-                        IconText::from_modifiers_and(ui.os(), Modifiers::COMMAND, icons::SCROLL),
+                        ShortcutText::modifiers_and(ui.os(), Modifiers::COMMAND, "scroll"),
                     )
-                    .control("Reset view", ("double", icons::LEFT_MOUSE_CLICK))
+                    .control("Reset view", "double-click")
                     .ui(ui);
             });
 

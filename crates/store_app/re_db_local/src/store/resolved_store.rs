@@ -344,6 +344,41 @@ mod tests {
         }
     }
 
+    /// Validation and loading also agree on every prefix of an RRD, as a writer that crashed
+    /// leaves it.
+    #[tokio::test]
+    async fn enumerate_and_load_agree_on_store_ids_of_a_truncated_rrd() {
+        let file = tempfile::NamedTempFile::new().expect("failed to create temp RRD file");
+        let path = file.path();
+        let store_ids = [
+            StoreId::random(StoreKind::Recording, "test"),
+            StoreId::random(StoreKind::Recording, "test"),
+        ];
+        write_rrd(path, &store_ids, false);
+        let rrd = std::fs::read(path).expect("failed to read test RRD file");
+
+        for cut in re_log_encoding::rrd::StreamHeader::ENCODED_SIZE_BYTES..rrd.len() {
+            std::fs::write(path, &rrd[..cut]).expect("failed to truncate test RRD file");
+
+            let file = std::fs::File::open(path).expect("failed to open test RRD file");
+            let validated: BTreeSet<StoreId> = re_log_encoding::enumerate_rrd_stores(&file)
+                .await
+                .expect("failed to enumerate test RRD stores")
+                .into_iter()
+                .collect();
+
+            let loaded: BTreeSet<StoreId> =
+                ResolvedStore::load_rrd_file(path, StoreKind::Recording)
+                    .await
+                    .expect("failed to load test RRD file")
+                    .into_iter()
+                    .map(|(id, _)| id)
+                    .collect();
+
+            assert_eq!(validated, loaded, "cut at byte {cut} of {}", rrd.len());
+        }
+    }
+
     /// Out of a file holding several stores, `load_rrd_store` loads the requested one, and nothing
     /// for a store the file does not hold, with or without a footer.
     #[tokio::test]

@@ -9,9 +9,9 @@ use egui::{
 use egui_table::{CellInfo, HeaderCellInfo, PrefetchInfo};
 use itertools::chain;
 use re_format::format_uint;
+use re_ui::table::{apply_table_style_fixes, cell_ui, header_ui};
 use re_ui::{TableStyle, UiExt as _};
 
-use crate::re_table_utils::{apply_table_style_fixes, cell_ui, header_ui};
 use crate::table_selection::TableSelectionState;
 
 pub struct PreviewColumn {

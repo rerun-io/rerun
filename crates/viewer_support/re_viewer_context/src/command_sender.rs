@@ -128,6 +128,9 @@ pub enum SystemCommand {
     /// Reset the `Viewer` to the default state
     ResetViewer,
 
+    /// Let the web views of this blueprint load pages until the viewer restarts.
+    TrustBlueprint(StoreId),
+
     /// Clear the active blueprint.
     ///
     /// This may have two outcomes:
@@ -177,6 +180,11 @@ pub enum SystemCommand {
 
         /// The chunks to append.
         chunks: Vec<Chunk>,
+
+        /// Whether the heuristics wrote the chunks.
+        ///
+        /// A blueprint that isn't edited stays that way when it gets chunks from the heuristics.
+        from_heuristics: bool,
     },
 
     UndoBlueprint {

@@ -26,7 +26,7 @@ namespace rerun::archetypes {
     /// ## Example
     ///
     /// ### Simple tensor
-    /// ![image](https://static.rerun.io/tensor_simple/baacb07712f7b706e3c80e696f70616c6c20b367/full.png)
+    /// ![image](https://static.rerun.io/tensor_simple/b5a6d21d2425422546fb699ba3d84fa3e6c8198e/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>

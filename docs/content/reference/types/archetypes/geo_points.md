@@ -34,10 +34,9 @@ Geospatial points with positions expressed in [EPSG:4326](https://epsg.io/4326) 
 snippet: archetypes/geo_points_simple
 
 <picture data-inline-viewer="snippets/archetypes/geo_points_simple">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/geopoint_simple/b86ce83e5871837587bd33a0ad639358b96e9010/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/geopoint_simple/b86ce83e5871837587bd33a0ad639358b96e9010/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/geopoint_simple/b86ce83e5871837587bd33a0ad639358b96e9010/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/geopoint_simple/b86ce83e5871837587bd33a0ad639358b96e9010/1200w.png">
-  <img src="https://static.rerun.io/geopoint_simple/b86ce83e5871837587bd33a0ad639358b96e9010/full.png" alt="Map view with a single red point placed near Slussen in central Stockholm on an OpenStreetMap background">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/geopoint_simple/6102e2df19075bc72778787e4a0943959030681d/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/geopoint_simple/6102e2df19075bc72778787e4a0943959030681d/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/geopoint_simple/6102e2df19075bc72778787e4a0943959030681d/1024w.png">
+  <img src="https://static.rerun.io/geopoint_simple/6102e2df19075bc72778787e4a0943959030681d/full.png" alt="Map view with a single red point placed near Slussen in central Stockholm on an OpenStreetMap background">
 </picture>
 

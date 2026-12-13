@@ -14,13 +14,7 @@ Although it is [possible to do so](../convert/chunk-processing-api.md#build-chun
 
 ## What a chunk holds
 
-<picture>
-  <img src="https://static.rerun.io/a_chunk/c3536f34028a9cc4976fa428d98c802fe3ac07a4/full.png" alt="A Rerun Chunk">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/a_chunk/c3536f34028a9cc4976fa428d98c802fe3ac07a4/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/a_chunk/c3536f34028a9cc4976fa428d98c802fe3ac07a4/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/a_chunk/c3536f34028a9cc4976fa428d98c802fe3ac07a4/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/a_chunk/c3536f34028a9cc4976fa428d98c802fe3ac07a4/1200w.png">
-</picture>
+<img class="diagram" src="https://static.rerun.io/d48eb1af2ced8caa09b954be7fc80e1a3c804fd2_diagram-chunk-anatomy.svg" alt="A chunk: a header with the chunk ID, entity path and metadata, then a row ID column, an index column, and component columns that hold one component batch per row, or none">
 
 A chunk is a table with:
 
@@ -87,13 +81,7 @@ A chunk can be tall or wide.
 High-frequency signals with small values make chunks with many rows, and large data such as point clouds or images make chunks with few rows, sometimes one.
 This keeps chunks within a target size range whatever the data is.
 
-<picture>
-  <img src="https://static.rerun.io/weird_chunks/ce98d89bfefbe59a816ae4650e634573d59cf34a/full.png" alt="Diagram comparing a tall chunk of small high-frequency components with a wide chunk holding a single large component">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/weird_chunks/ce98d89bfefbe59a816ae4650e634573d59cf34a/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/weird_chunks/ce98d89bfefbe59a816ae4650e634573d59cf34a/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/weird_chunks/ce98d89bfefbe59a816ae4650e634573d59cf34a/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/weird_chunks/ce98d89bfefbe59a816ae4650e634573d59cf34a/1200w.png">
-</picture>
+<img class="diagram" src="https://static.rerun.io/1a328b005cef479dcf5683ddfcef943867b4d595_diagram-chunk-shapes.svg" alt="A tall chunk with many rows of small, high-frequency components, next to a wide chunk with a single row holding one large component">
 
 How rows are split into chunks affects performance, not what the data means.
 The SDK, the Viewer, and the `rerun rrd optimize` command all merge small chunks into larger ones, see [Optimize chunk count](../convert/optimize-chunks.md).

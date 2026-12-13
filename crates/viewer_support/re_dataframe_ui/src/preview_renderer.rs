@@ -580,15 +580,10 @@ fn preview_playback_ui(
 
     let button = button.on_hover_ui(|ui| {
         ui.label(action);
-        egui::WidgetAtom::new((
-            re_ui::IconText::from_modifiers(ui.ctx().os(), ALL_PREVIEWS_MODIFIER),
-            if playing {
-                "+ click to pause all previews"
-            } else {
-                "+ click to play all previews"
-            },
-        ))
-        .show(ui);
+        let click =
+            re_ui::ShortcutText::modifiers_and(ui.ctx().os(), ALL_PREVIEWS_MODIFIER, "click");
+        let verb = if playing { "pause" } else { "play" };
+        ui.label(format!("{click} to {verb} all previews"));
     });
 
     if body.clicked() || button.clicked() {
@@ -774,12 +769,9 @@ fn preview_timeline(
                 .align_alternatives(&[egui::RectAlign::BOTTOM]);
 
             tooltip.show(|ui| {
-                egui::WidgetAtom::new((
-                    "Hold",
-                    re_ui::IconText::from_modifiers(ui.ctx().os(), ALL_PREVIEWS_MODIFIER),
-                    "to scrub all previews",
-                ))
-                .show(ui);
+                let modifiers =
+                    re_ui::ShortcutText::modifiers(ui.ctx().os(), ALL_PREVIEWS_MODIFIER);
+                ui.label(format!("Hold {modifiers} to scrub all previews"));
             });
 
             // Set time to where we clicked/dragged.

@@ -38,9 +38,15 @@ and our `git log`. Every PR needs exactly one of these changelog labels:
   features), and docs/example links (new features). A `TODO(name): …` placeholder is fine, but
   it blocks the release.
 
+In a few sentences, say what users can now do or what got easier for them.
+If possible, show the result with a screenshot, or use a short code snippet for an API change.
+Use `misc` for small, non-breaking changes. Keep `misc` entries extra short: each appears as a single bullet.
+
 It's fine to combine `🪳 bug` with `exclude from changelog` for a fix to a bug that was never
 released (e.g. introduced earlier in the same release cycle) — users never saw it, so it doesn't
 belong in the changelog.
+A non-breaking bug fix needs no hand-written entry; the detailed changelog uses the PR title.
+If a fix breaks compatibility for users of a public interface, add a `breaking` entry that explains how to migrate.
 
 We track various metrics at <https://build.rerun.io>.
 

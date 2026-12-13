@@ -4,7 +4,7 @@ use re_sdk_types::blueprint::components::{
     GraphLayoutDirection, TransformEdgeFilter, TransformFrameFilter,
 };
 use re_sdk_types::{View as _, ViewClassIdentifier};
-use re_ui::{Help, IconText, MouseButtonText, UiExt as _, icons};
+use re_ui::{Help, MouseButtonText, ShortcutText, UiExt as _};
 use re_view::controls::DRAG_PAN2D_BUTTON;
 use re_viewer_context::external::re_tf::transform_cache_snapshot;
 use re_viewer_context::{
@@ -78,7 +78,7 @@ impl ViewClass for TransformsView {
     }
 
     fn icon(&self) -> &'static re_ui::Icon {
-        &re_ui::icons::VIEW_GRAPH
+        &re_ui::icons::VIEW_TRANSFORMS
     }
 
     fn help(&self, os: egui::os::OperatingSystem) -> Help {
@@ -86,16 +86,13 @@ impl ViewClass for TransformsView {
 
         Help::new("Transforms view")
             .docs_link("https://rerun.io/docs/reference/types/views/transforms_view")
-            .control("Pan", (MouseButtonText(DRAG_PAN2D_BUTTON), "+", "drag"))
+            .control("Pan", MouseButtonText::drag(DRAG_PAN2D_BUTTON))
             .control(
                 "Zoom",
-                IconText::from_modifiers_and(os, zoom_modifier, icons::SCROLL),
+                ShortcutText::modifiers_and(os, zoom_modifier, "scroll"),
             )
-            .control("Focus", ("double", icons::LEFT_MOUSE_CLICK, "(object)"))
-            .control(
-                "Reset view",
-                ("double", icons::LEFT_MOUSE_CLICK, "(background)"),
-            )
+            .control("Focus", "double-click object")
+            .control("Reset view", "double-click background")
     }
 
     fn on_register(
@@ -373,9 +370,4 @@ fn fit_scene_rect(content_rect: egui::Rect, view_size: egui::Vec2, min_zoom: f32
         .min_elem()
         .clamp(min_zoom, SCENE_MAX_ZOOM);
     egui::Rect::from_center_size(content_rect.center(), view_size / zoom)
-}
-
-#[test]
-fn test_help_view() {
-    re_test_context::TestContext::test_help_view(|ctx| TransformsView.help(ctx));
 }

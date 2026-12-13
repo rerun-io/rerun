@@ -58,7 +58,8 @@ pub fn conversation_list_ui(ui: &mut egui::Ui, rows: &[ConversationRow]) -> Opti
         ui,
         |ui| ui.weak("Conversations"),
         |ui| {
-            let shortcut = re_ui::format_shortcut(ui.ctx(), &NEW_CONVERSATION_SHORTCUT);
+            let shortcut =
+                re_ui::ShortcutText::keyboard_shortcut(ui.os(), NEW_CONVERSATION_SHORTCUT);
             if ui
                 .small_icon_button(&icons::ADD, "New conversation")
                 .on_hover_text(format!("New conversation ({shortcut})"))

@@ -16,10 +16,14 @@ import argparse
 import os
 import platform
 import subprocess
+import tomllib
 from enum import Enum
+from pathlib import Path
 
 from google.cloud.storage import Bucket
 from google.cloud.storage import Client as Gcs
+
+CARGO_CONFIG = Path(__file__).parents[2] / ".cargo" / "config.toml"
 
 
 def run(
@@ -91,6 +95,12 @@ def build_and_upload(
     compatibility = f"--compatibility {compatibility}" if compatibility is not None else ""
     zig = "--zig" if use_zig else ""
 
+    env = dict(os.environ)
+    if target.endswith("-apple-darwin"):
+        # maturin ignores `.cargo/config.toml`, and passes its own default to cargo.
+        with CARGO_CONFIG.open("rb") as f:
+            env.setdefault("MACOSX_DEPLOYMENT_TARGET", tomllib.load(f)["env"]["MACOSX_DEPLOYMENT_TARGET"])
+
     run(
         "maturin build "
         f"{compatibility} "
@@ -100,6 +110,7 @@ def build_and_upload(
         f"--target {target} "
         f"{maturin_feature_flags} "
         f"--out {dist}",
+        env=env,
     )
 
     pkg = os.listdir(dist)[0]

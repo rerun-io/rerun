@@ -352,7 +352,10 @@ fn combine_into_chunk(
     source_chunks: &Vec1<&Chunk>,
 ) -> Result<Chunk, ComponentMappingError> {
     let combined = combine_list_arrays(target, combined_target, arrays)?;
-    let combined = match cast_rule.and_then(|rule| rule(&combined.value_type())) {
+    let combined = match cast_rule
+        .and_then(|rule| rule.datatype_for(&combined.value_type()))
+        .cloned()
+    {
         Some(datatype) => cast_list_values(&combined, datatype)?,
         None => combined,
     };

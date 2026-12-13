@@ -9,7 +9,7 @@ from pathlib import Path
 
 import rerun as rr
 
-# Named by the `store` tests in `test_registration.py`, so these must stay stable.
+# Named by the `store` tests in `test_registration.py` and `test_write_segment.py`, so these must stay stable.
 APPLICATION_ID = "rerun_example_e2e_multi_store"
 RECORDING_IDS = ["e2e_multi_store_a", "e2e_multi_store_b"]
 

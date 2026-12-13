@@ -74,7 +74,6 @@
 "VideoStream" = ["howto/dataloader_performance"] # Only used to populate the example data
 # These components will ignore the associated snippets in the snippet index.
 [snippets_ref.components.opt_out]
-"ShowLabels" = ["tutorials/data_out"]
 
 # These arbitrary feature names will be indexed exactly as written down.
 # Add anything you can think about!
@@ -88,7 +87,6 @@ features = [
       "concepts/how-does-rerun-work/use-catalog",
       "concepts/query-and-transform/catalog_object_model",
       "howto/catalog_tables",
-      "howto/dataframe_operations",
       "howto/dataframe_performance",
       "howto/dataset_resampling",
       "howto/get_data_out",
@@ -101,6 +99,8 @@ features = [
       "howto/tiered_indexing",
       "howto/time_alignment",
       "howto/visualization/configure_table_blueprints",
+      "howto/write_data",
+      "tutorials/rerobot_query",
     ],
   ],
   [
@@ -208,12 +208,12 @@ backwards_check = [
   "concepts/query-and-transform/dataframe_query_example",
   "concepts/query-and-transform/segment_properties",
   "howto/catalog_tables",
-  "howto/dataframe_operations",
   "howto/dataframe_performance",
   "howto/dataloader",
   "howto/dataloader_performance",
   "howto/get_data_out",
   "tutorials/getting_started",
+  "tutorials/rerobot_query",
   "howto/dataset_resampling",
   "howto/layers",
   "howto/lerobot_export",
@@ -226,6 +226,7 @@ backwards_check = [
   "howto/time_alignment",
   "howto/query-and-transform/segment_url",
   "howto/visualization/configure_table_blueprints",
+  "howto/write_data",
 ]
 
 
@@ -434,10 +435,6 @@ backwards_check = [
   "cpp", # Not implemented
   "rust", # Not implemented
 ]
-"howto/dataframe_operations" = [
-  "cpp", # Not implemented
-  "rust", # Not implemented
-]
 "howto/dataloader" = [
   "cpp", # Not implemented
   "rust", # Not implemented
@@ -459,6 +456,10 @@ backwards_check = [
   "rust", # Not implemented
 ]
 "howto/sub_dataset" = [
+  "cpp", # Not implemented
+  "rust", # Not implemented
+]
+"howto/write_data" = [
   "cpp", # Not implemented
   "rust", # Not implemented
 ]
@@ -701,7 +702,7 @@ backwards_check = [
   "cpp", # Not implemented
   "rust", # Not implemented
 ]
-"tutorials/data_out" = [
+"tutorials/rerobot_query" = [
   "cpp", # Not implemented
   "rust", # Not implemented
 ]
@@ -807,7 +808,7 @@ quick_start = [ # These examples don't have exactly the same implementation.
   "py",
   "rust",
 ]
-"howto/dataframe_operations" = [ # Cloud examples don't generate rrds
+"tutorials/rerobot_query" = [ # Rerun DB server examples don't generate rrds
   "cpp",
   "py",
   "rust",
@@ -854,6 +855,11 @@ quick_start = [ # These examples don't have exactly the same implementation.
 ]
 "howto/dual_color_point_cloud" = ["py", "rust"] # Uses random point generation
 "howto/layers" = [ # Cloud examples don't generate rrds
+  "cpp",
+  "py",
+  "rust",
+]
+"howto/write_data" = [ # Rerun DB examples don't generate rrds
   "cpp",
   "py",
   "rust",

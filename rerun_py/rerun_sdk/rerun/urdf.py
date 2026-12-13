@@ -52,6 +52,7 @@ class UrdfJoint(_KinematicJoint):
 
     Its value is an angle in radians for revolute and continuous joints, and a distance in meters for prismatic
     joints, and is ignored for fixed joints.
+    Floating, planar and spherical joints take `num_values` values.
     """
 
     _inner: _UrdfJointInternal

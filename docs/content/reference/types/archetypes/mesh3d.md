@@ -50,11 +50,10 @@ front faces are assumed to be those with counter clockwise triangle winding orde
 snippet: archetypes/mesh3d_indexed
 
 <picture data-inline-viewer="snippets/archetypes/mesh3d_indexed">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/mesh3d_indexed/57c70dc992e6dc0bd9c5222ca084f5b6240cea75/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/mesh3d_indexed/57c70dc992e6dc0bd9c5222ca084f5b6240cea75/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/mesh3d_indexed/57c70dc992e6dc0bd9c5222ca084f5b6240cea75/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/mesh3d_indexed/57c70dc992e6dc0bd9c5222ca084f5b6240cea75/1200w.png">
-  <img src="https://static.rerun.io/mesh3d_indexed/57c70dc992e6dc0bd9c5222ca084f5b6240cea75/full.png" alt="Rerun Viewer showing a triangle mesh with red, green, and blue vertex colors blended across it, and Mesh3D data in the selection panel">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/mesh3d_indexed/3c1e00aeab0089b94fcbc65cf80f60b594deeae3/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/mesh3d_indexed/3c1e00aeab0089b94fcbc65cf80f60b594deeae3/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/mesh3d_indexed/3c1e00aeab0089b94fcbc65cf80f60b594deeae3/1024w.png">
+  <img src="https://static.rerun.io/mesh3d_indexed/3c1e00aeab0089b94fcbc65cf80f60b594deeae3/full.png" alt="3D view of a triangle mesh with red, green, and blue vertex colors blended across it">
 </picture>
 
 ### 3D mesh with instancing
@@ -62,11 +61,10 @@ snippet: archetypes/mesh3d_indexed
 snippet: archetypes/mesh3d_instancing
 
 <picture data-inline-viewer="snippets/archetypes/mesh3d_instancing">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/mesh3d_leaf_transforms3d/c2d0ee033129da53168f5705625a9b033f3a3d61/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/mesh3d_leaf_transforms3d/c2d0ee033129da53168f5705625a9b033f3a3d61/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/mesh3d_leaf_transforms3d/c2d0ee033129da53168f5705625a9b033f3a3d61/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/mesh3d_leaf_transforms3d/c2d0ee033129da53168f5705625a9b033f3a3d61/1200w.png">
-  <img src="https://static.rerun.io/mesh3d_leaf_transforms3d/c2d0ee033129da53168f5705625a9b033f3a3d61/full.png" alt="3D view of a rainbow-colored pyramid mesh instanced four times inside a single magenta wireframe box">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/mesh3d_leaf_transforms3d/593de3816fa163933dedbede4a3b90b5323f9484/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/mesh3d_leaf_transforms3d/593de3816fa163933dedbede4a3b90b5323f9484/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/mesh3d_leaf_transforms3d/593de3816fa163933dedbede4a3b90b5323f9484/1024w.png">
+  <img src="https://static.rerun.io/mesh3d_leaf_transforms3d/593de3816fa163933dedbede4a3b90b5323f9484/full.png" alt="3D view of a rainbow-colored pyramid mesh instanced four times inside a translucent magenta box">
 </picture>
 
 ### Update specific parts of a 3D mesh over time
@@ -74,11 +72,10 @@ snippet: archetypes/mesh3d_instancing
 snippet: archetypes/mesh3d_partial_updates
 
 <picture data-inline-viewer="snippets/archetypes/mesh3d_partial_updates">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/mesh3d_partial_updates/79b8a83294ef2c1eb7f9ae7dea7267a17da464ae/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/mesh3d_partial_updates/79b8a83294ef2c1eb7f9ae7dea7267a17da464ae/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/mesh3d_partial_updates/79b8a83294ef2c1eb7f9ae7dea7267a17da464ae/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/mesh3d_partial_updates/79b8a83294ef2c1eb7f9ae7dea7267a17da464ae/1200w.png">
-  <img src="https://static.rerun.io/mesh3d_partial_updates/79b8a83294ef2c1eb7f9ae7dea7267a17da464ae/full.png" alt="3D view of a triangle mesh with red, green and blue vertex colors, with a hover tooltip for /triangle listing its components">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/mesh3d_partial_updates/8d77aefa514a62c92760204fa64f6a6008a0dcbb/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/mesh3d_partial_updates/8d77aefa514a62c92760204fa64f6a6008a0dcbb/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/mesh3d_partial_updates/8d77aefa514a62c92760204fa64f6a6008a0dcbb/1024w.png">
+  <img src="https://static.rerun.io/mesh3d_partial_updates/8d77aefa514a62c92760204fa64f6a6008a0dcbb/full.png" alt="3D view of a triangle mesh with red, green and blue vertex colors, with a hover tooltip listing the hover position and the mesh components">
 </picture>
 
 ### Image as a 3D quad
@@ -86,10 +83,9 @@ snippet: archetypes/mesh3d_partial_updates
 snippet: archetypes/mesh3d_image
 
 <picture data-inline-viewer="snippets/archetypes/mesh3d_image">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/mesh3d_image/98ffc9479275c150984959c4cb0a3b2266cf6026/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/mesh3d_image/98ffc9479275c150984959c4cb0a3b2266cf6026/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/mesh3d_image/98ffc9479275c150984959c4cb0a3b2266cf6026/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/mesh3d_image/98ffc9479275c150984959c4cb0a3b2266cf6026/1200w.png">
-  <img src="https://static.rerun.io/mesh3d_image/98ffc9479275c150984959c4cb0a3b2266cf6026/full.png" alt="3D view showing a square quad mesh textured with an image whose corners fade between black, red, green, and yellow">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/mesh3d_image/afe2961ad755db8b5903f8037e461cb6c08948a0/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/mesh3d_image/afe2961ad755db8b5903f8037e461cb6c08948a0/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/mesh3d_image/afe2961ad755db8b5903f8037e461cb6c08948a0/1024w.png">
+  <img src="https://static.rerun.io/mesh3d_image/afe2961ad755db8b5903f8037e461cb6c08948a0/full.png" alt="3D view showing a square quad mesh textured with an image whose corners fade between black, red, green, and yellow">
 </picture>
 

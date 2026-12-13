@@ -349,7 +349,8 @@ typedef struct rr_file_sink {
 /// Use `rr_grpc_sink` to connect as a client to an existing server.
 /// Replacing the recording's sinks or freeing the recording shuts down the server.
 typedef struct rr_grpc_server_sink {
-    /// IP address on which to listen, such as `0.0.0.0` to listen on all interfaces.
+    /// IP address on which to listen, such as `127.0.0.1` to only accept connections from this machine,
+    /// or `0.0.0.0` to listen on all interfaces.
     rr_string bind_ip;
 
     /// TCP port on which to listen.
@@ -533,6 +534,9 @@ extern void rr_recording_stream_free(rr_recording_stream stream);
 
 /// Replaces the currently active recording of the specified type in the global scope with
 /// the specified one.
+///
+/// When the process exits, the global recordings are flushed and disconnected from their sinks.
+/// Data logged to them after that, e.g. from static destructors, is not sent.
 extern void rr_recording_stream_set_global(rr_recording_stream stream, rr_store_kind store_kind);
 
 /// Replaces the currently active recording of the specified type in the thread-local scope
@@ -574,6 +578,8 @@ extern void rr_recording_stream_connect_grpc(
 );
 
 /// Swaps the underlying sink for a gRPC server sink pre-configured to listen on `rerun+http://{bind_ip}:{port}/proxy`.
+///
+/// Fails if the port is already in use.
 ///
 /// The gRPC server will buffer all log data in memory so that late connecting viewers will get all the data.
 /// You can control the amount of data buffered by the gRPC server with the `server_memory_limit` argument.

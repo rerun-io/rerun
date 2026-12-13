@@ -286,8 +286,10 @@ fn b_frames_without_ffmpeg_reports_missing_ffmpeg() {
     let config = Mp4Config {
         mode: Mode::Stream {
             chunk_by_gop: true,
-            transcode: Mp4TranscodeOptions::default()
-                .with_ffmpeg_override(PathBuf::from("/definitely/not/a/real/ffmpeg")),
+            transcode: Mp4TranscodeOptions {
+                ffmpeg_override: Some(PathBuf::from("/definitely/not/a/real/ffmpeg")),
+                ..Default::default()
+            },
             time_window: None,
         },
         ..Default::default()
@@ -314,7 +316,10 @@ fn av1_source_transcodes_to_h264_output() {
     let config = Mp4Config {
         mode: Mode::Stream {
             chunk_by_gop: true,
-            transcode: Mp4TranscodeOptions::default().with_output_codec(VideoCodec::H264),
+            transcode: Mp4TranscodeOptions {
+                output_codec: Some(VideoCodec::H264),
+                ..Default::default()
+            },
             time_window: None,
         },
         ..Default::default()
@@ -357,9 +362,11 @@ fn requesting_the_source_codec_stays_on_the_direct_path() {
     let config = Mp4Config {
         mode: Mode::Stream {
             chunk_by_gop: true,
-            transcode: Mp4TranscodeOptions::default()
-                .with_output_codec(VideoCodec::H264)
-                .with_ffmpeg_override(PathBuf::from("/definitely/not/a/real/ffmpeg")),
+            transcode: Mp4TranscodeOptions {
+                output_codec: Some(VideoCodec::H264),
+                ffmpeg_override: Some(PathBuf::from("/definitely/not/a/real/ffmpeg")),
+                ..Default::default()
+            },
             time_window: None,
         },
         ..Default::default()
@@ -443,7 +450,10 @@ fn gop_size_forces_keyframe_spacing() {
     let path = fixture_path("Big_Buck_Bunny_1080_1s_h264_nobframes.mp4");
     let Some(chunks) = transcode_or_skip(
         &path,
-        Mp4TranscodeOptions::default().with_gop_size(GOP as u32),
+        Mp4TranscodeOptions {
+            gop_size: Some(GOP as u32),
+            ..Default::default()
+        },
         None,
         "gop_spacing",
     ) else {
@@ -481,66 +491,68 @@ fn gop_size_forces_keyframe_spacing() {
     }
 }
 
-/// The any→any generalization across a handful of `(source, output)` pairs:
-/// each must produce a normal `VideoStream` (one codec chunk + per-GOP samples)
-/// with strictly increasing PTS (i.e. B-frame-free). Exercises more of the
-/// encoder table than the single AV1→H.264 case.
+/// Verifies that transcoding `fixture` to `target` produces a normal `VideoStream`
+/// (one codec chunk + per-GOP samples) with strictly increasing PTS (i.e. B-frame-free).
 ///
-/// Each pair skips independently when its output encoder is unavailable.
+/// Skips when the requested output encoder is unavailable.
+fn assert_transcodes_codec_pair(fixture: &str, target: VideoCodec, label: &str) {
+    let path = fixture_path(fixture);
+    let Some(chunks) = transcode_or_skip(
+        &path,
+        Mp4TranscodeOptions {
+            output_codec: Some(target),
+            ..Default::default()
+        },
+        None,
+        label,
+    ) else {
+        eprintln!("skipping {label}: output encoder unavailable");
+        return;
+    };
+
+    assert_eq!(
+        chunks.iter().filter(|c| c.is_static()).count(),
+        1,
+        "{label}: expected one static codec chunk"
+    );
+
+    let times = sample_times(&chunks);
+    assert!(!times.is_empty(), "{label}: expected sample chunks");
+    assert!(
+        times.array_windows().all(|[a, b]| a < b),
+        "{label}: transcoded PTS must be strictly increasing: {times:?}"
+    );
+    assert!(
+        !keyframe_marker_times(&chunks, label).is_empty(),
+        "{label}: expected a sparse keyframe marker"
+    );
+}
+
 #[test]
-fn transcodes_across_codec_pairs() {
-    let pairs = [
-        (
-            "Big_Buck_Bunny_1080_1s_h264_nobframes.mp4",
-            VideoCodec::AV1,
-            "h264_to_av1",
-        ),
-        (
-            "Big_Buck_Bunny_1080_1s_h264_nobframes.mp4",
-            VideoCodec::VP9,
-            "h264_to_vp9",
-        ),
-        (
-            "Big_Buck_Bunny_1080_1s_h265_nobframes.mp4",
-            VideoCodec::H264,
-            "h265_to_h264",
-        ),
-    ];
+fn transcodes_h264_to_av1() {
+    assert_transcodes_codec_pair(
+        "Big_Buck_Bunny_1080_1s_h264_nobframes.mp4",
+        VideoCodec::AV1,
+        "h264_to_av1",
+    );
+}
 
-    let mut ran = 0;
-    for (fixture, target, label) in pairs {
-        let path = fixture_path(fixture);
-        let Some(chunks) = transcode_or_skip(
-            &path,
-            Mp4TranscodeOptions::default().with_output_codec(target),
-            None,
-            label,
-        ) else {
-            continue;
-        };
+#[test]
+fn transcodes_h264_to_vp9() {
+    assert_transcodes_codec_pair(
+        "Big_Buck_Bunny_1080_1s_h264_nobframes.mp4",
+        VideoCodec::VP9,
+        "h264_to_vp9",
+    );
+}
 
-        assert_eq!(
-            chunks.iter().filter(|c| c.is_static()).count(),
-            1,
-            "{label}: expected one static codec chunk"
-        );
-
-        let times = sample_times(&chunks);
-        assert!(!times.is_empty(), "{label}: expected sample chunks");
-        assert!(
-            times.array_windows().all(|[a, b]| a < b),
-            "{label}: transcoded PTS must be strictly increasing: {times:?}"
-        );
-        assert!(
-            !keyframe_marker_times(&chunks, label).is_empty(),
-            "{label}: expected a sparse keyframe marker"
-        );
-        ran += 1;
-    }
-
-    if ran == 0 {
-        eprintln!("skipping transcodes_across_codec_pairs: no output encoders available");
-    }
+#[test]
+fn transcodes_h265_to_h264() {
+    assert_transcodes_codec_pair(
+        "Big_Buck_Bunny_1080_1s_h265_nobframes.mp4",
+        VideoCodec::H264,
+        "h265_to_h264",
+    );
 }
 
 /// A window whose start lands on a keyframe is sliced by the reader itself —
@@ -557,8 +569,10 @@ fn aligned_window_needs_no_ffmpeg() {
     let config = Mp4Config {
         mode: Mode::Stream {
             chunk_by_gop: true,
-            transcode: Mp4TranscodeOptions::default()
-                .with_ffmpeg_override(PathBuf::from("/definitely/not/a/real/ffmpeg")),
+            transcode: Mp4TranscodeOptions {
+                ffmpeg_override: Some(PathBuf::from("/definitely/not/a/real/ffmpeg")),
+                ..Default::default()
+            },
             time_window: Some(window),
         },
         ..Default::default()
@@ -637,8 +651,10 @@ fn mid_gop_window_requires_ffmpeg() {
     let config = Mp4Config {
         mode: Mode::Stream {
             chunk_by_gop: true,
-            transcode: Mp4TranscodeOptions::default()
-                .with_ffmpeg_override(PathBuf::from("/definitely/not/a/real/ffmpeg")),
+            transcode: Mp4TranscodeOptions {
+                ffmpeg_override: Some(PathBuf::from("/definitely/not/a/real/ffmpeg")),
+                ..Default::default()
+            },
             time_window: Some(window),
         },
         ..Default::default()

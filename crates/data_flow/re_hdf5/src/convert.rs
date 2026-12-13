@@ -58,11 +58,7 @@ pub(crate) fn is_numeric_dtype(dtype: &DType) -> bool {
 /// young `hdf5-pure` type never leaks into the public API. `Display` yields
 /// numpy-style names (`"uint8"`, `"float64"`, `"string"`) — deliberately not
 /// `DType`'s `Display`, which prints short names (`"u8"`, `"f64"`).
-///
-/// `#[non_exhaustive]`: the mapped set is expected to grow (compound, enum, array,
-/// …), so adding variants stays non-breaking.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
 pub enum DatasetDtype {
     Int8,
     Int16,

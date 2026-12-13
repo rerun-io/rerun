@@ -1,6 +1,9 @@
 #include <array>
 #include <filesystem>
 #include <optional>
+#include <thread>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 #include <arrow/array/array_base.h>
@@ -77,6 +80,33 @@ namespace rerun {
         return os;
     }
 } // namespace rerun
+
+template <typename TimePoint, typename = void>
+struct AcceptsTimestamp : std::false_type {};
+
+template <typename TimePoint>
+struct AcceptsTimestamp<
+    TimePoint, std::void_t<decltype(std::declval<const rerun::RecordingStream&>()
+                                        .set_time_timestamp("", std::declval<TimePoint>()))>>
+    : std::true_type {};
+
+static_assert(AcceptsTimestamp<std::chrono::system_clock::time_point>::value);
+static_assert(AcceptsTimestamp<
+              std::chrono::time_point<std::chrono::system_clock, std::chrono::milliseconds>>::value
+);
+static_assert(!AcceptsTimestamp<std::chrono::steady_clock::time_point>::value);
+
+template <typename TimePoint, typename = void>
+struct AcceptsTimePoints : std::false_type {};
+
+template <typename TimePoint>
+struct AcceptsTimePoints<
+    TimePoint, std::void_t<decltype(rerun::TimeColumn::from_time_points(
+                   "", std::declval<const rerun::Collection<TimePoint>&>()
+               ))>> : std::true_type {};
+
+static_assert(AcceptsTimePoints<std::chrono::system_clock::time_point>::value);
+static_assert(!AcceptsTimePoints<std::chrono::steady_clock::time_point>::value);
 
 SCENARIO("RecordingStream can be created, destroyed and lists correct properties", TEST_TAG) {
     const auto kind = GENERATE(rerun::StoreKind::Recording, rerun::StoreKind::Blueprint);
@@ -597,4 +627,20 @@ SCENARIO("Global RecordingStream doesn't cause crashes", TEST_TAG) {
     // * https://github.com/rerun-io/rerun/issues/5697
     // * https://github.com/rerun-io/rerun/issues/5260
     static rerun::RecordingStream global_stream("global");
+
+    // Flushed when the stream is destroyed at exit, which releases the Arrow arrays.
+    global_stream.log("points", rerun::Points3D({{1.0f, 2.0f, 3.0f}}));
+}
+
+SCENARIO("Thread-local RecordingStreams don't cause crashes when their thread exits", TEST_TAG) {
+    // Logging creates `tracing`'s thread-local buffer, and creating a stream may log.
+    // The thread below must create that buffer after its thread-local streams, so that it destroys
+    // the buffer before them.
+    const rerun::RecordingStream recording("thread-exit");
+    const rerun::RecordingStream blueprint("thread-exit", "", rerun::StoreKind::Blueprint);
+
+    std::thread([&] {
+        recording.set_thread_local();
+        blueprint.set_thread_local();
+    }).join();
 }

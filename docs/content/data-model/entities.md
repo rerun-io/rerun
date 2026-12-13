@@ -22,13 +22,7 @@ All of its data is in its [components](components-and-archetypes.md), and loggin
 
 Over time, an entity is a set of components, each a series of batches placed along the [timelines](timelines.md) of the recording:
 
-<picture>
-  <img src="https://static.rerun.io/data-model/f64dfbf4a9aa09c9765508d49de6e35e8b76d159/full.png" alt="Diagram of a recording along a timeline: each entity is a group of component streams, and each dot on a stream is a component batch">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/data-model/f64dfbf4a9aa09c9765508d49de6e35e8b76d159/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/data-model/f64dfbf4a9aa09c9765508d49de6e35e8b76d159/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/data-model/f64dfbf4a9aa09c9765508d49de6e35e8b76d159/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/data-model/f64dfbf4a9aa09c9765508d49de6e35e8b76d159/1200w.png">
-</picture>
+<img class="diagram" src="https://static.rerun.io/6c2f2329a04411807407acfb77cb15ce2b14104a_diagram-entity-streams.svg" alt="A recording along a timeline: each entity is a group of component streams, and each dot on a stream is a component batch">
 
 An entity exists as soon as something is logged to its path.
 Its parents do not need any data: nothing has to be logged to `camera` for the example above to be valid.

@@ -118,7 +118,15 @@ pixi run py-test
 
 Creating or updating snapshots is done by adding `--snapshot-update` to the pytest command.
 
-`pixi run py-test-numpy1 --dir <wheel directory>` runs the unit tests against a built wheel with the oldest supported NumPy, in a fresh venv with only the core dependencies and the `numpy1` extra.
+`pixi run py-test-wheel-extra --dir <wheel directory> --extra numpy1` runs the unit tests against a built wheel with the oldest supported NumPy and the psutil that Ubuntu 24.04 ships, in a fresh venv with only the core dependencies and the `numpy1` extra.
+With `--extra catalog`, it installs the `catalog` extra instead, and also runs the catalog tests.
+Add `--python 3.10` to also use the oldest supported Python.
+
+`pixi run py-test-lerobot --dir <wheel directory>` runs [LeRobot](https://github.com/huggingface/lerobot)'s Rerun integration against a built wheel, in a venv with the dependencies LeRobot locks.
+It downloads PyTorch and a small dataset from the Hugging Face Hub, and runs in CI as part of the wheel tests.
+Only a failure with the built wheel fails the check.
+Before installing the wheel, it runs the same test with the `rerun-sdk` that LeRobot locks.
+If that fails, or LeRobot cannot be cloned or installed, the problem is in LeRobot and not in the wheel, so the check is skipped and leaves a warning annotation on the build.
 
 
 ## Redap tests

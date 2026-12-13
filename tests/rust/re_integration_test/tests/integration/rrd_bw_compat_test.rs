@@ -51,6 +51,7 @@ fn previous_minor_version() -> MinorVersion {
 /// Probe `app.rerun.io` to find the latest patch for a given `major.minor`.
 ///
 /// Tries `major.minor.0`, `major.minor.1`, … until a HEAD request returns 404.
+#[expect(clippy::disallowed_methods)] // The downloads use a client of their own.
 async fn resolve_latest_patch(client: &reqwest::Client, major: u32, minor: u32) -> String {
     let mut patch = 0u32;
     loop {
@@ -133,6 +134,7 @@ struct ManifestEntry {
 /// Fetch the example manifest for a given version from `app.rerun.io`.
 ///
 /// This returns only the stable examples shown on `rerun.io/viewer`.
+#[expect(clippy::disallowed_methods)] // The downloads use a client of their own.
 async fn fetch_example_manifest(client: &reqwest::Client, version: &str) -> Vec<ManifestEntry> {
     let url = format!("https://app.rerun.io/version/{version}/examples_manifest.json");
     let resp = client
@@ -150,6 +152,7 @@ async fn fetch_example_manifest(client: &reqwest::Client, version: &str) -> Vec<
 ///
 /// Writes go to a sibling temp file that is `fsync`'d and then renamed into place,
 /// so a partial download from an aborted run can never be observed at `path`.
+#[expect(clippy::disallowed_methods)] // The downloads use a client of their own.
 async fn download(client: &reqwest::Client, url: &str, path: &Path) {
     let mut resp = client
         .get(url)
@@ -213,6 +216,7 @@ async fn ensure_rrd_cached(
 /// - A snapshot is saved for each example (for visual review)
 #[tokio::test(flavor = "multi_thread")]
 async fn test_old_rrds_in_current_viewer() {
+    re_tls::install_default_crypto_provider();
     let client = reqwest::Client::new();
     let MinorVersion { major, minor } = previous_minor_version();
     let version = resolve_latest_patch(&client, major, minor).await;

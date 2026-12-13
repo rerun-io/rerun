@@ -25,8 +25,9 @@ Hover any of them for details.
 The numbers only tell you *that* something is slow, so the rest of this section is about finding out *why*.
 
 <picture>
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/performance_metrics/d2a8a0418a5fb4be517c97771c1c71b78c316e20/480w.png">
-  <img src="https://static.rerun.io/performance_metrics/d2a8a0418a5fb4be517c97771c1c71b78c316e20/full.png" alt="performance metrics in the top bar">
+  <img src="https://static.rerun.io/performance_metrics/507ce97b0a0da3af0ffb0cd0b413380224bd8516/full.png" alt="performance metrics in the top bar">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/performance_metrics/507ce97b0a0da3af0ffb0cd0b413380224bd8516/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/performance_metrics/507ce97b0a0da3af0ffb0cd0b413380224bd8516/768w.png">
 </picture>
 
 ### Built-in profiler
@@ -75,10 +76,12 @@ Latency on live data can come from many sources.
 To figure out the bottleneck in your application, open the _developer panel_ (via the command palette, or by hitting `Ctrl` + `Shift` + `M`) and pick the "Latency" tab.
 You can also just click the latency indicator in the top bar, which is always shown when performance metrics are enabled, and otherwise appears on its own when the latency goes above one second.
 
-<picture>
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/latency_dev_panel_tab/9bdd92019a0f18fce44b8005cfa4672effc8517d/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/latency_dev_panel_tab/9bdd92019a0f18fce44b8005cfa4672effc8517d/768w.png">
-  <img src="https://static.rerun.io/latency_dev_panel_tab/9bdd92019a0f18fce44b8005cfa4672effc8517d/full.png" alt="the Latency tab of the dev panel">
+<picture style="zoom: 0.5">
+  <img src="https://static.rerun.io/latency_dev_panel_tab/ef6adb5c58e37a4df1938274e5fcca69bb7644ef/full.png" alt="the Latency tab of the dev panel">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/latency_dev_panel_tab/ef6adb5c58e37a4df1938274e5fcca69bb7644ef/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/latency_dev_panel_tab/ef6adb5c58e37a4df1938274e5fcca69bb7644ef/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/latency_dev_panel_tab/ef6adb5c58e37a4df1938274e5fcca69bb7644ef/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/latency_dev_panel_tab/ef6adb5c58e37a4df1938274e5fcca69bb7644ef/1200w.png">
 </picture>
 
 In the Latency tab, "Duration" is the time spent in each step, and "Since log call" is the total time since the SDK's `log` call.

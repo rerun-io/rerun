@@ -57,9 +57,9 @@ The Rerun command-line interface:
 * `--bind <BIND>`
 > What bind address IP to use.
 >
-> `::` will listen on all interfaces, IPv6 and IPv4.
+> The default is `127.0.0.1` and only accepts connections from this machine. `0.0.0.0` will listen on all IPv4 interfaces, and `::` on all interfaces, IPv6 and IPv4.
 >
-> [Default: `0.0.0.0`]
+> [Default: `127.0.0.1`]
 
 * `--memory-limit <MEMORY_LIMIT>`
 > An upper limit on how much memory the Rerun Viewer should use.
@@ -745,12 +745,25 @@ Migrate one or more .rrd files to the newest Rerun version.
 
 Example: `rerun rrd migrate foo.rrd` Results in a `foo.backup.rrd` (copy of the old file) and a new `foo.rrd` (migrated).
 
-**Usage**: `rerun rrd migrate [PATH_TO_INPUT_RRDS]…`
+**Usage**: `rerun rrd migrate [OPTIONS] [PATH_TO_INPUT_RRDS]…`
 
 **Arguments**
 
 * `<PATH_TO_INPUT_RRDS>`
 > Paths to rrd files to migrate.
+
+**Options**
+
+* `--keep-recursive-clears <KEEP_RECURSIVE_CLEARS>`
+> Keep recursive `Clear`s as they are, instead of rewriting them as flat ones.
+>
+> Recursive clears are deprecated, so by default each one becomes a flat `Clear` on its entity, plus a flat `Clear` at the same time on every descendant of that entity that has data. Recording properties are left alone by a recursive `Clear` on `/`.
+>
+> What the Viewer shows stays the same, with one exception. A recursive `Clear` that has a later flat `Clear` on the same entity stopped applying to the descendants from that later `Clear` on (<https://github.com/rerun-io/rerun/issues/7631>). After the rewrite it keeps applying, and a warning is printed for each such file.
+>
+> Files that already have a `.backup.rrd` are not migrated again, but their recursive `Clear`s are still rewritten.
+>
+> [Default: `false`]
 
 ## rerun rrd optimize
 
@@ -1094,7 +1107,9 @@ Rerun DB Local.
 * `--host <HOST>`
 > IP address to listen on.
 >
-> [Default: `0.0.0.0`]
+> The default is `127.0.0.1` and so only accepts connections from this machine. Use `0.0.0.0` to also accept connections from other machines.
+>
+> [Default: `127.0.0.1`]
 
 * `-p, --port <PORT>`
 > Port to bind to.

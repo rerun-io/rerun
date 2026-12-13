@@ -236,6 +236,13 @@ impl PyQueryMetrics {
         self.snap.fetch_direct_requests_retried
     }
 
+    /// Number of direct-fetch attempts that the object store throttled
+    /// (HTTP 429 or 503), including those that a retry recovered from.
+    #[getter]
+    fn fetch_direct_throttled(&self) -> u64 {
+        self.snap.fetch_direct_throttled
+    }
+
     /// Total backoff time slept across all direct-fetch retries.
     #[getter]
     fn fetch_direct_retry_sleep(&self) -> Duration {

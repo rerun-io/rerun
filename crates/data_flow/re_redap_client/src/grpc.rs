@@ -46,7 +46,7 @@ pub async fn channel(origin: Origin) -> ApiResult<PoolChannel> {
 
     let http_url = origin.as_url();
 
-    let tls_config = if let Ok(cert_path) = std::env::var("RERUN_REDAP_LOCAL_CERT_PATH") {
+    let tls_config = if let Ok(cert_path) = std::env::var("RERUN_DB_LOCAL_CERT_PATH") {
         use tonic::transport::{Certificate, ClientTlsConfig};
 
         re_log::info!(cert_path, "starting client with local TLS cert");
@@ -111,6 +111,13 @@ pub async fn channel(origin: Origin) -> ApiResult<PoolChannel> {
         // `PoolChannel`). For a single-connection pool this is just the validated channel.
         Ok(channel) => Ok(build_pool(channel, &endpoint)),
         Err(original_err) => {
+            // If the connection already used HTTP, skip the unencrypted fallback probe below.
+            // Otherwise a failed local HTTP connection pays a second connect attempt on every retry.
+            match origin.scheme {
+                re_uri::Scheme::RerunHttp => return Err(original_err),
+                re_uri::Scheme::RerunHttps => {}
+            }
+
             if ![
                 url::Host::Domain("localhost".to_owned()),
                 url::Host::Ipv4(Ipv4Addr::LOCALHOST),
@@ -153,12 +160,12 @@ const DEFAULT_CONNECTION_POOL_SIZE: usize = 4;
 
 /// How many HTTP/2 connections to open per origin, for load-balancing concurrent requests.
 ///
-/// Defaults to [`DEFAULT_CONNECTION_POOL_SIZE`]. Override with `RERUN_REDAP_CONNECTION_POOL_SIZE`.
+/// Defaults to [`DEFAULT_CONNECTION_POOL_SIZE`]. Override with `RERUN_DB_CONNECTION_POOL_SIZE`.
 ///
 /// Set it to `1` to disable pooling.
 #[cfg(not(target_arch = "wasm32"))]
 fn connection_pool_size() -> usize {
-    std::env::var("RERUN_REDAP_CONNECTION_POOL_SIZE")
+    std::env::var("RERUN_DB_CONNECTION_POOL_SIZE")
         .ok()
         .and_then(|s| s.parse::<usize>().ok())
         .unwrap_or(DEFAULT_CONNECTION_POOL_SIZE)
@@ -485,7 +492,7 @@ pub type RedapClientStack = re_auth::client::AuthService<
     >,
 >;
 
-#[cfg(all(not(target_arch = "wasm32"), not(feature = "perf_telemetry")))]
+#[cfg(all(not(target_arch = "wasm32"), not(feature = "perf_telemetry")))] // relint: allow(non_additive_feature): type alias omits the telemetry layer when disabled
 pub type RedapClientStack = re_auth::client::AuthService<
     tonic::service::interceptor::InterceptedService<
         re_protos::headers::PropagateHeaders<PoolChannel>,

@@ -11,6 +11,11 @@ use re_viewer_context::ViewClass as _;
 use re_viewport_blueprint::ViewBlueprint;
 
 #[test]
+fn test_help_view() {
+    TestContext::test_help_view(|ctx| GraphView.help(ctx));
+}
+
+#[test]
 pub fn coincident_nodes() {
     let mut test_context = TestContext::new();
     let name = "coincident_nodes";

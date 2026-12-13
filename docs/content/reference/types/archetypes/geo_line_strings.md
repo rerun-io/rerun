@@ -33,10 +33,9 @@ Also known as "line strips" or "polylines".
 snippet: archetypes/geo_line_strings_simple
 
 <picture data-inline-viewer="snippets/archetypes/geo_line_strings_simple">
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/geo_line_strings_simple/5669983eb10906ace303755b5b5039cad75b917f/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/geo_line_strings_simple/5669983eb10906ace303755b5b5039cad75b917f/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/geo_line_strings_simple/5669983eb10906ace303755b5b5039cad75b917f/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/geo_line_strings_simple/5669983eb10906ace303755b5b5039cad75b917f/1200w.png">
-  <img src="https://static.rerun.io/geo_line_strings_simple/5669983eb10906ace303755b5b5039cad75b917f/full.png" alt="Map view with a blue line string tracing the rectangular border of Colorado over an OpenStreetMap background">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/geo_line_strings_simple/dc00dcb24761bf36da047fa176054dbaa37978a2/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/geo_line_strings_simple/dc00dcb24761bf36da047fa176054dbaa37978a2/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/geo_line_strings_simple/dc00dcb24761bf36da047fa176054dbaa37978a2/1024w.png">
+  <img src="https://static.rerun.io/geo_line_strings_simple/dc00dcb24761bf36da047fa176054dbaa37978a2/full.png" alt="Map view with a blue line string tracing the rectangular border of Colorado over an OpenStreetMap background">
 </picture>
 

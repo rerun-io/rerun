@@ -680,8 +680,7 @@ class GrpcServerSink:
 
     def __init__(
         self,
-        # Binding all interfaces is the intended default; see `rerun.server.Server`.
-        bind_ip: str = "0.0.0.0",  # noqa: S104
+        bind_ip: str = "127.0.0.1",
         port: int = 9876,
         *,
         server_memory_limit: str = "1GiB",
@@ -783,6 +782,7 @@ def set_callback_sink_blueprint(
     """Set callback sink for blueprint."""
 
 def serve_grpc(
+    bind_ip: str,
     grpc_port: int | None,
     server_memory_limit: str,
     newest_first: bool = False,
@@ -797,6 +797,7 @@ def serve_grpc(
     """
 
 def serve_web_viewer(
+    bind_ip: str,
     web_port: int | None = None,
     open_browser: bool = True,
     connect_to: str | None = None,
@@ -1145,6 +1146,7 @@ class DatasetEntryInternal:
         layer: str,
         on_duplicate: str,
         segment_id: str | None,
+        store: StoreEntryInternal | tuple[str, str] | None,
         storage_location: str | None,
         optimize: bool,
     ) -> WriteOperationInternal: ...
@@ -1156,6 +1158,7 @@ class DatasetEntryInternal:
         layer: str,
         on_duplicate: str,
         segment_id: str | None,
+        store: StoreEntryInternal | tuple[str, str] | None,
         storage_location: str | None,
         optimize: bool,
     ) -> WriteOperationInternal: ...
@@ -1378,26 +1381,10 @@ class _MjcfJointInternal:
     def reference(self) -> float: ...
     @property
     def range(self) -> tuple[float, float] | None: ...
-    def compute_transform(self, value: float, clamp: bool = False) -> dict[str, Any]:
-        """
-        Compute the transform components for this joint at the given value.
-
-        The result is wrapped in a dictionary for easy conversion to the final types in Python.
-
-        If `clamp` is True, values outside joint limits will be clamped and a warning is generated.
-        If `clamp` is False (default), values outside limits are used as-is without warnings.
-        """
-
-    def compute_transform_columns(self, values: list[float], *, clamp: bool = False) -> dict[str, Any]:
-        """
-        Compute transforms for this joint at multiple values in a single call.
-
-        Returns a dictionary with translations, quaternions, frame names, and warnings
-        for use with columnar APIs like `send_columns`.
-
-        If `clamp` is True, values outside joint limits will be clamped and a warning is generated.
-        If `clamp` is False (default), values outside limits are used as-is without warnings.
-        """
+    @property
+    def num_values(self) -> int: ...
+    def compute_transform(self, values: list[float], clamp: bool = False) -> dict[str, Any]: ...
+    def compute_transform_columns(self, values: npt.NDArray[np.float64], *, clamp: bool = False) -> dict[str, Any]: ...
 
 class _MjcfBodyInternal:
     """Internal Rust representation of an MJCF body."""
@@ -1473,26 +1460,10 @@ class _UrdfJointInternal:
     def mimic(self) -> _UrdfMimicInternal | None:
         """The ``<mimic>`` tag for this joint, or ``None`` if this is not a mimic joint."""
 
-    def compute_transform(self, value: float, clamp: bool = False) -> dict[str, Any]:
-        """
-        Compute the transform components for this joint at the given value.
-
-        The result is wrapped in a dictionary for easy conversion to the final types in Python.
-
-        If `clamp` is True, values outside joint limits will be clamped and a warning is generated.
-        If `clamp` is False (default), values outside limits are used as-is without warnings.
-        """
-
-    def compute_transform_columns(self, values: list[float], *, clamp: bool = False) -> dict[str, Any]:
-        """
-        Compute transforms for this joint at multiple values in a single call.
-
-        Returns a dictionary with translations, quaternions, frame names, and warnings
-        for use with columnar APIs like `send_columns`.
-
-        If `clamp` is True, values outside joint limits will be clamped and a warning is generated.
-        If `clamp` is False (default), values outside limits are used as-is without warnings.
-        """
+    @property
+    def num_values(self) -> int: ...
+    def compute_transform(self, values: list[float], clamp: bool = False) -> dict[str, Any]: ...
+    def compute_transform_columns(self, values: npt.NDArray[np.float64], *, clamp: bool = False) -> dict[str, Any]: ...
 
 class _UrdfMimicInternal:
     """Internal Rust representation of a URDF ``<mimic>`` tag."""
@@ -2330,6 +2301,9 @@ class _QueryMetrics:
 
     fetch_direct_requests_retried: int
     """Number of distinct direct-fetch requests that needed at least one retry. Always `≤ fetch_direct_retries`; the ratio between them is the average retries per retried request."""
+
+    fetch_direct_throttled: int
+    """Number of direct-fetch attempts that the object store throttled (HTTP 429 or 503), including those that a retry recovered from."""
 
     fetch_direct_retry_sleep: timedelta
     """Total backoff time slept across all direct-fetch retries."""

@@ -29,6 +29,76 @@ test("constructing a viewer in Node reports the browser requirement", async () =
   });
 });
 
+test("getState reads from the supplied transport without a browser", async () => {
+  const { ViewerControls } = await import("./index.js");
+  const controls = new ViewerControls({
+    async call({ kind }) {
+      assert.equal(kind.case, "getState");
+      return {
+        kind: {
+          case: "getState",
+          value: { viewerVersion: "test", recordings: [], views: [], loading: [], servers: [] },
+        },
+      };
+    },
+  });
+  assert.equal((await controls.getState()).viewerVersion, "test");
+});
+
+test("latestAt sends the requested time and preserves exact component values", async () => {
+  const { ViewerControls } = await import("./index.js");
+  const viewId = "67e55044-10b1-426f-9247-bb680e5fe0c8";
+  const instructionId = "d7e55044-10b1-426f-9247-bb680e5fe0c8";
+  const controls = new ViewerControls({
+    async call({ kind }) {
+      assert.equal(kind.case, "queryViewLatestAt");
+      assert.equal(kind.value.viewId, viewId);
+      assert.equal(kind.value.entityPath, "/clock");
+      assert.equal(kind.value.visualizerInstructionId.uuid, instructionId);
+      assert.deepEqual(kind.value.components, ["clock"]);
+      assert.equal(kind.value.timeline.name, "frame");
+      assert.equal(kind.value.time.time, 7n);
+      return {
+        kind: {
+          case: kind.case,
+          value: {
+            time: { timeline: { name: "frame" }, timeType: 1, time: { time: 7n } },
+            components: [{ component: "clock", json: "[9007199254740993]" }],
+            awaitingData: true,
+          },
+        },
+      };
+    },
+  });
+  const result = await controls.viewContext(viewId).latestAt("/clock", ["clock"], {
+    timeline: "frame",
+    sequence: 7,
+    visualizerInstructionId: instructionId,
+  });
+  assert.deepEqual(result.time, { timeline: "frame", timeType: "sequence", time: 7n });
+  assert.equal(result.time["time_type"], result.time.timeType);
+  assert.deepEqual(result.components.clock, [9007199254740993n]);
+  assert.equal(result.components["toString"], undefined);
+  assert.equal(result.awaitingData, true);
+});
+
+test("latestAt accepts decimal strings without rounding", async () => {
+  const { ViewContext } = await import("./index.js");
+  const times = [];
+  const view = new ViewContext("67e55044-10b1-426f-9247-bb680e5fe0c8", async (request) => {
+    times.push(request.time.time);
+    return { components: [] };
+  });
+  for (const sequence of [7, "7", 7n, "9007199254740993", "-9007199254740993"]) {
+    await view.latestAt("/clock", [], { sequence });
+  }
+  assert.deepEqual(times, [7n, 7n, 7n, 9007199254740993n, -9007199254740993n]);
+
+  for (const sequence of ["", "0x10", "1.5", 2 ** 53, "9223372036854775808"]) {
+    await assert.rejects(view.latestAt("/clock", [], { sequence }));
+  }
+});
+
 test("the bundle has relative imports to check", () => {
   assert.notEqual(relativeImports.length, 0);
 });

@@ -83,7 +83,7 @@ def _build_fixture_store() -> ChunkStore:
                     rec.log("/b", rr.Scalars(scalars=[float(-i)]))
             # Tombstone column: `Clear:is_recursive` on /a.
             rec.set_time("t", sequence=FIXTURE_NUM_ROWS // 2)
-            rec.log("/a", rr.Clear(recursive=False))
+            rec.log("/a", rr.Clear())
             # Semantically-empty column: `/q:Points3D:colors` (positions logged,
             # colors logged as an explicit empty list — registers the column
             # with only null values).

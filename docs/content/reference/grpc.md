@@ -24,6 +24,54 @@ It is served by two different catalogs:
   It only accepts connections from the local machine, like `ViewerControlService`.
 * `rerun server` serves a catalog of the `.rrd` files and tables it was started with, for any client that can reach it.
 
+## Who calls what
+
+The diagrams below show common setups: which processes run, which services each process serves, and which services it calls.
+The [`save` and `stdout` modes](../log/sinks-and-modes.md#operating-modes) write to a file or a pipe, and use no gRPC.
+
+<img class="diagram" src="https://static.rerun.io/207ad4656bd7462cf5ad4aba890083c730a3ba1d_diagram-grpc-legend.svg" alt="Legend of the gRPC diagrams: a bright frame is a process, a dotted frame is a connection or the server that accepts it, a box is a service client or a service server, and an arrow is a request from client to server">
+
+### Logging to a spawned Viewer
+
+`rr.spawn()` starts a Viewer, and the logging sink streams to it.
+`rr.connect_grpc()` makes the same connection to a Viewer that is already running.
+`rr.Viewer` sends tables and control requests over a connection of its own, and `CatalogClient` uses the Viewer's internal catalog.
+
+<img class="diagram" src="https://static.rerun.io/6c419fbe21e4b24e4415dd0d88bb557b4e169c3f_diagram-grpc-sdk-viewer.svg" alt="A Python script spawns a Viewer. Its logging sink calls WriteMessages, rr.Viewer calls WriteTable and ViewerControl over one connection, and CatalogClient uses the internal catalog. All of them reach the Viewer's gRPC server on port 9876, which serves MessageProxyService, ViewerControlService, and RerunCloudService">
+
+### Relaying through a gRPC server
+
+`rerun --serve-grpc` runs a gRPC server without a Viewer.
+Scripts write to it, and any number of Viewers read from it, for example with `rerun --connect rerun+http://127.0.0.1:9876/proxy`.
+`rr.serve_grpc()` runs the same server inside your script, which is how [remote viewing](../log/remote-viewing.md) works.
+
+<img class="diagram" src="https://static.rerun.io/331b14063c71816f8fd100f88dacb2c49b566e2d_diagram-grpc-relay.svg" alt="A gRPC server started with rerun --serve-grpc relays log data. A Python script calls WriteMessages on its MessageProxyService after rr.connect_grpc(), and a Viewer started with rerun --connect calls ReadMessages on it">
+
+### Serving a web Viewer
+
+[`rr.serve_grpc()`](../log/sinks-and-modes.md#serve_grpc) serves `MessageProxyService` from your script, and returns its URL.
+`rr.serve_web_viewer(connect_to=url)` serves the web Viewer app, and opens it in a browser, connected to that URL.
+`rerun --web-viewer recording.rrd` works the same way, with the `rerun` process in place of your script.
+
+The web Viewer serves no gRPC services, so neither `rr.Viewer` nor `rerun mcp` can control it.
+To control a web Viewer, [embed it in your page](../integrations/embed-web.md#reading-and-driving-the-viewer) and use its JavaScript API.
+
+<img class="diagram" src="https://static.rerun.io/553b42a37857cc022079044afec428e72247108a_diagram-grpc-web-viewer.svg" alt="A Python script serves a web Viewer. The browser loads the web Viewer app over HTTP from port 9090, served by rr.serve_web_viewer(). The web Viewer then calls ReadMessages over gRPC-Web on the script's MessageProxyService on port 9876, started by rr.serve_grpc(), which rr.log() writes to in process">
+
+### Driving a Viewer from a coding agent
+
+A coding agent starts the [MCP server](../agents/mcp.md), `rerun mcp`, which drives a running Viewer through `ViewerControlService`.
+Its catalog tools use the Viewer's internal catalog, unless you point them at another catalog, for example with `--catalog-url`.
+
+<img class="diagram" src="https://static.rerun.io/28e583455e5f0982881ca1b4c75e3adf3477d886_diagram-grpc-mcp.svg" alt="A coding agent starts rerun mcp and talks MCP to it over stdio. rerun mcp calls ViewerControl and EguiInspect on the Viewer's ViewerControlService over one connection, and uses the Viewer's internal catalog over another">
+
+### Using a catalog
+
+The Viewer, the web Viewer, and `CatalogClient` all use the same catalog API: `RerunCloudService`.
+Rerun DB serves it over HTTPS, and Rerun DB Local (`rerun server`) on port 51234 by default.
+
+<img class="diagram" src="https://static.rerun.io/5a0ccafc1ae8a685296bbb009f2fd7234fe9603c_diagram-grpc-rerun-db.svg" alt="A Viewer, a web Viewer over gRPC-Web, and rr.catalog.CatalogClient in a Python script each call the catalog API of RerunCloudService, served by Rerun DB over HTTPS, or by Rerun DB Local (rerun server) on port 51234">
+
 ## Catalog connections through HTTP proxies
 
 The desktop Viewer and the Python SDK connect to catalogs with native gRPC.

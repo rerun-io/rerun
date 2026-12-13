@@ -86,7 +86,7 @@ pub struct PyRrdReaderInternal {
     /// moved or deleted. Only used for positional reads, so it is safe to share.
     file: std::fs::File,
 
-    /// `None` for legacy RRDs without a footer.
+    /// `None` for an RRD without a footer.
     footer: Option<RrdFooter>,
 
     /// Lazily populated on first `stores()` call.
@@ -112,10 +112,10 @@ impl PyRrdReaderInternal {
             reason: err.to_string(),
         })?;
 
-        // Reading the footer is cheap (3 seeks) and tells us whether this is a
-        // legacy RRD that has no manifest. Without one, store enumeration falls
-        // back to a whole-file frame scan and `store()` won't work at all,
-        // so it's worth surfacing this up-front rather than at first use.
+        // Reading the footer is cheap (3 seeks) and tells us whether the RRD has a
+        // manifest. Without one, store enumeration falls back to a whole-file frame
+        // scan and `store()` won't work at all, so it's worth surfacing this up-front
+        // rather than at first use.
         let footer =
             wait_for_future(py, re_log_encoding::read_rrd_footer(&file)).map_err(|err| {
                 ChunkPipelineError::RrdRead {
@@ -125,9 +125,10 @@ impl PyRrdReaderInternal {
             })?;
         if footer.is_none() {
             crate::utils::py_rerun_warn(&format!(
-                "RRD file has no footer/manifest: {}. \
-                 This is a legacy format; store enumeration will fall back to a \
-                 whole-file scan, and `store()` is not supported (use `stream()` instead).",
+                "RRD file has no footer/manifest: it may be truncated, written with \
+                 `write_footer=False`, or written by an old Rerun version. \
+                 Store enumeration will fall back to a whole-file scan, and `store()` is \
+                 not supported (use `stream()` instead).\nFile path: {}",
                 path.display()
             ))?;
         }
@@ -170,7 +171,7 @@ impl PyRrdReaderInternal {
     /// Open a specific store as a [`LazyStore`]: read the manifest now, load chunks on demand.
     ///
     /// If `store` is `None`, opens the first recording store. Errors if the file contains
-    /// no recording stores. Errors with `RrdNoManifest` for legacy RRDs that lack a
+    /// no recording stores. Errors with `RrdNoManifest` for an RRD without a
     /// footer/manifest — those must be materialized via `RrdReader.stream().collect()`.
     #[pyo3(signature = (store=None))]
     fn store(

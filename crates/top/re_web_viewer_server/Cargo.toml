@@ -80,6 +80,7 @@ __external_web_viewer = []
 [dependencies]
 re_analytics.workspace = true
 re_log = { workspace = true, features = ["setup"] }
+re_tcp.workspace = true
 
 document-features.workspace = true
 tiny_http.workspace = true

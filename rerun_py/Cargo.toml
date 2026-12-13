@@ -45,7 +45,9 @@ perf_telemetry = [
   "re_perf_telemetry/session_id_reader",
 ]
 
-## Add support for Rerun DB Local.
+## Support hosting a gRPC proxy server with `serve_grpc()` and `GrpcServerSink`.
+##
+## This does not include Rerun DB Local, which is always built in.
 server = ["re_sdk/server", "dep:re_grpc_server"]
 
 ## Support serving a web viewer over HTTP with `serve()`.
@@ -115,7 +117,7 @@ mimalloc = { workspace = true, features = ["local_dynamic_tls"] }
 numpy.workspace = true
 parking_lot.workspace = true
 pyo3 = { workspace = true, features = [
-  "abi3-py311", # Require at least Python 3.11
+  "abi3-py310", # Require at least Python 3.10
   "generate-import-lib",
   "jiff-02",
 ] }

@@ -15,6 +15,7 @@ mod grpc_test_util;
 #[cfg(not(target_arch = "wasm32"))]
 mod grpc_web_on_native;
 mod registration_response;
+mod renamed_env_var;
 mod rpc_retry;
 mod schema_cache;
 mod tasks;
@@ -41,7 +42,7 @@ pub use self::connection_client::{
 pub use self::connection_handle::ConnectionHandle;
 pub use self::connection_registry::{
     ClientCredentialsError, ConnectionRegistry, ConnectionRegistryHandle, CredentialSource,
-    Credentials, LEGACY_TOKEN_ENV_VAR, SourcedCredentials, TOKEN_ENV_VAR,
+    Credentials, SourcedCredentials, TOKEN_ENV_VAR,
 };
 pub use self::dataset_revisions::{DatasetRevisions, dataset_revisions};
 pub use self::grpc::{
@@ -50,6 +51,7 @@ pub use self::grpc::{
     stream_active_blueprint_segment_from_server, stream_blueprint_and_segment_from_server,
     stream_table_blueprint_segment_from_server,
 };
+pub use self::renamed_env_var::RenamedEnvVar;
 pub use self::tasks::TaskCompletion;
 
 #[cfg(not(target_arch = "wasm32"))]

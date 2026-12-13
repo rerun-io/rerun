@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use arrow::array::ArrayData;
 use arrow::pyarrow::PyArrowType;
+use numpy::PyReadonlyArray2;
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 use re_sdk::EntityPath;
@@ -237,39 +238,47 @@ impl PyMjcfJoint {
             .map(|range| (*range.start(), *range.end()))
     }
 
-    /// Compute the transform components for this joint at the given value.
+    /// The number of values that pose this joint, the size of its slice of MuJoCo's `qpos`.
+    #[getter]
+    pub fn num_values(&self) -> usize {
+        self.joint.num_values()
+    }
+
+    /// Compute the transform components for this joint at the given values.
     ///
     /// Returns a dict, see [`kinematic_tree::joint_transform_dict`].
     ///
     /// If `clamp` is true, values outside joint limits will be clamped and a warning is generated.
     /// If `clamp` is false (default), values outside limits are used as-is without warnings.
-    #[pyo3(signature = (value, clamp = false))]
-    pub fn compute_transform(
-        &self,
-        py: Python<'_>,
-        value: f64,
-        clamp: bool,
-    ) -> PyResult<Py<PyAny>> {
-        let transform = self
-            .tree
-            .compute_joint_transform(&self.joint, value, clamp)
-            .map_err(|err| kinematic_tree::to_py_err(&err))?;
-        kinematic_tree::joint_transform_dict(py, transform)
-    }
-
-    /// Compute transforms for this joint at multiple values in a single call.
-    ///
-    /// Returns a dict, see [`kinematic_tree::joint_transform_columns`].
-    #[pyo3(signature = (values, *, clamp = false))]
+    #[pyo3(signature = (values, clamp = false))]
     #[allow(clippy::needless_pass_by_value)] // PyO3 requires owned Vec for Python list extraction
-    pub fn compute_transform_columns(
+    pub fn compute_transform(
         &self,
         py: Python<'_>,
         values: Vec<f64>,
         clamp: bool,
     ) -> PyResult<Py<PyAny>> {
-        kinematic_tree::joint_transform_columns(py, &values, |value| {
-            self.tree.compute_joint_transform(&self.joint, value, clamp)
+        let transform = self
+            .tree
+            .compute_joint_transform_from_values(&self.joint, &values, clamp)
+            .map_err(|err| kinematic_tree::to_py_err(&err))?;
+        kinematic_tree::joint_transform_dict(py, transform)
+    }
+
+    /// Compute transforms for this joint at each row of `values`, a C-contiguous array of shape `(N, num_values)`.
+    ///
+    /// Returns a dict, see [`kinematic_tree::joint_transform_columns`].
+    #[pyo3(signature = (values, *, clamp = false))]
+    #[allow(clippy::needless_pass_by_value)] // PyO3 extracts the array by value
+    pub fn compute_transform_columns(
+        &self,
+        py: Python<'_>,
+        values: PyReadonlyArray2<'_, f64>,
+        clamp: bool,
+    ) -> PyResult<Py<PyAny>> {
+        kinematic_tree::joint_transform_columns(py, &values, |values| {
+            self.tree
+                .compute_joint_transform_from_values(&self.joint, values, clamp)
         })
     }
 

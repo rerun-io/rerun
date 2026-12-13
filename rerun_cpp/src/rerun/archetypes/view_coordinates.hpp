@@ -33,7 +33,7 @@ namespace rerun::archetypes {
     /// ## Example
     ///
     /// ### Set the default 3D view orientation
-    /// ![image](https://static.rerun.io/viewcoordinates/0833f0dc8616a676b7b2c566f2a6f613363680c5/full.png)
+    /// ![image](https://static.rerun.io/viewcoordinates/ff29f5cddbd253ce77dc177297adb6243fd34e3f/full.png)
     ///
     /// ```cpp
     /// #include <rerun.hpp>
