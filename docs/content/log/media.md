@@ -162,7 +162,7 @@ We tested the following codecs in more detail:
 
 [^1]: Any Chromium-based browser should work, but we don't test all of them.
 [^2]: Chrome on Windows has been observed to stutter on playback. It can be mitigated by [using software decoding](../getting-started/install-rerun.md#video-stuttering), but this may lead to high memory usage. See [#7595](https://github.com/rerun-io/rerun/issues/7595).
-[^3]: Safari/WebKit does not support AV1 decoding except on [Apple Silicon devices with hardware support](https://webkit.org/blog/14445/webkit-features-in-safari-17-0/).
+[^3]: Safari/WebKit only decodes AV1 on devices with a [hardware AV1 decoder](https://webkit.org/blog/14445/webkit-features-in-safari-17-0/), which [M1 and M2 Macs lack](https://www.apple.com/newsroom/2023/10/apple-unveils-m3-m3-pro-and-m3-max-the-most-advanced-chips-for-a-personal-computer/). On Macs without one, use Chrome or Firefox instead.
 [^4]: Safari/WebKit has been observed stuttering when playing `hvc1` but working fine with `hevc1`. Despite support being advertised Safari 16.5 has been observed not to support H.265 decoding.
 [^5]: Only supported if hardware decoding is available. Therefore always affected by Windows stuttering issues, see above.
 
