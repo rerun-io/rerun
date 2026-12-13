@@ -5,15 +5,19 @@
 
 use std::sync::Arc;
 
+use ahash::HashMap;
 use egui::{Color32, NumExt as _, Rangef, Rect, Shape, lerp, pos2, remap};
 use egui::{emath::fast_midpoint, epaint::Vertex};
-use re_chunk::TimelineName;
+use itertools::Itertools as _;
+use re_byte_size::{MemUsageTree, MemUsageTreeCapture, SizeBytes as _};
+use re_chunk::{Chunk, ChunkId, TimelineName};
 use re_chunk_store::{ChunkTrackingMode, RangeQuery};
 use re_entity_db::EntityDb;
 use re_log::debug_assert;
 use re_log_types::{AbsoluteTimeRange, ComponentPath, TimeInt, TimeReal};
+use re_sdk_types::ComponentIdentifier;
 use re_ui::UiExt as _;
-use re_viewer_context::{AppContext, Item, StoreViewContext, UiLayout};
+use re_viewer_context::{AppContext, Cache, Item, StoreViewContext, UiLayout};
 
 use crate::recursive_chunks_per_timeline_subscriber::PathRecursiveChunksPerTimelineStoreSubscriber;
 use crate::time_panel::TimePanelItem;
@@ -26,8 +30,6 @@ const MARGIN_X: f32 = 2.0;
 
 /// Higher = slower, but more accurate.
 const DENSITIES_PER_UI_PIXEL: f32 = 1.0;
-
-const DEBUG_PAINT: bool = false;
 
 // ----------------------------------------------------------------------------
 
@@ -547,15 +549,17 @@ pub fn data_density_graph_ui(
 
     let num_missing_chunk_ids_before = ctx.db.storage_engine().store().num_missing_chunk_ids();
 
-    let mut data = build_density_graph(
-        ctx.db,
-        &ctx.timeline_name(),
-        ui,
-        time_ranges_ui,
-        row_rect,
-        item,
-        DensityGraphBuilderConfig::default(),
-    );
+    let mut data = ctx.memoizer(|cache: &mut DensityGraphCache| {
+        build_density_graph(
+            ctx.db,
+            &ctx.timeline_name(),
+            ui,
+            time_ranges_ui,
+            row_rect,
+            item,
+            cache,
+        )
+    });
 
     re_log::debug_assert_eq!(
         num_missing_chunk_ids_before,
@@ -589,14 +593,12 @@ pub fn build_density_graph<'a>(
     time_ranges_ui: &'a TimeRangesUi,
     row_rect: Rect,
     item: &TimePanelItem,
-    config: DensityGraphBuilderConfig,
+    cache: &mut DensityGraphCache,
 ) -> DensityGraphBuilder<'a> {
     re_tracing::profile_function!();
 
     let mut data = DensityGraphBuilder::new(ui, time_ranges_ui, row_rect);
 
-    // Collect all relevant chunks in the visible time range.
-    // We do this as a separate step so that we can also deduplicate chunks.
     let visible_time_range = time_ranges_ui.time_range_from_x_range(core::range::RangeInclusive {
         start: row_rect.left() - MARGIN_X,
         last: row_rect.right() + MARGIN_X,
@@ -610,45 +612,29 @@ pub fn build_density_graph<'a>(
             item.component,
         );
 
-        re_tracing::profile_scope!("add_chunk_range");
+        // The manifest only provides the range and row count until the chunk is loaded.
         for entry in entries {
             data.add_chunk_range(entry.time_range, entry.num_rows, LoadState::Unloaded);
         }
     }
 
-    // NOTE: These chunks are guaranteed to have data on the current timeline
-    let (chunk_ranges, total_events): (
-        Vec<(Arc<re_chunk_store::Chunk>, AbsoluteTimeRange, u64)>,
-        u64,
-    ) = {
+    // Collect the loaded chunks before processing them so we can release the store locks.
+    let chunks: Vec<Arc<Chunk>> = {
         re_tracing::profile_scope!("collect chunks");
 
         let engine = db.storage_engine();
         let store = engine.store();
-        let query = RangeQuery::new(*timeline, visible_time_range);
-
         if let Some(component) = item.component {
-            let mut total_num_events = 0;
-            (
-                store
-                    .range_relevant_chunks(
-                        // Don't cause chunks to be downloaded just to show the density graph
-                        ChunkTrackingMode::Ignore,
-                        &query,
-                        &item.entity_path,
-                        component,
-                    )
-                    .into_iter_verbose()
-                    .filter_map(|chunk| {
-                        let time_range = chunk.timelines().get(timeline)?.time_range();
-                        chunk.num_events_for_component(component).map(|num_events| {
-                            total_num_events += num_events;
-                            (chunk, time_range, num_events)
-                        })
-                    })
-                    .collect(),
-                total_num_events,
-            )
+            store
+                .range_relevant_chunks(
+                    ChunkTrackingMode::Ignore,
+                    &RangeQuery::new(*timeline, visible_time_range),
+                    &item.entity_path,
+                    component,
+                )
+                .into_iter_verbose()
+                .filter(|chunk| chunk.timelines().contains_key(timeline))
+                .collect()
         } else {
             PathRecursiveChunksPerTimelineStoreSubscriber::access(
                 &store.id(),
@@ -656,119 +642,117 @@ pub fn build_density_graph<'a>(
                     let Some(info) = chunks_per_timeline
                         .path_recursive_chunks_for_entity_and_timeline(&item.entity_path, timeline)
                     else {
-                        return Default::default();
+                        return Vec::new();
                     };
-
-                    (
-                        info.recursive_chunks_info
-                            .values()
-                            .filter_map(|info| {
-                                Some((info.chunk()?, info.resolved_time_range, info.num_events))
-                            })
-                            .collect(),
-                        info.total_num_events,
-                    )
+                    info.recursive_chunks_info
+                        .values()
+                        .filter(|info| info.resolved_time_range.intersects(visible_time_range))
+                        .filter_map(|info| info.chunk())
+                        .collect()
                 },
             )
             .unwrap_or_default()
         }
     };
 
-    // Small chunk heuristics:
-    // We want to render chunks as individual events, but it may be prohibitively expensive
-    // for larger chunks, or if the visible time range contains many chunks.
-    //
-    // We split a large chunk if:
-    // 1. The total number of events is less than some threshold
-    // 2. The number of events in the chunks is less than N, where:
-    //    N is relatively large for sorted chunks
-    //    N is much smaller for unsorted chunks
+    for chunk in chunks {
+        let events = cache.events(&chunk, *timeline, item.component);
+        let start = events.partition_point(|&(time, _)| time < visible_time_range.min());
+        let end = events.partition_point(|&(time, _)| time <= visible_time_range.max());
 
-    {
-        re_tracing::profile_scope!("add_data");
-
-        let can_render_individual_events = total_events < config.max_total_chunk_events;
-
-        if DEBUG_PAINT {
-            ui.debug_painter().debug_rect(
-                row_rect,
-                egui::Color32::LIGHT_BLUE,
-                format!(
-                    "{} chunks, {total_events} events, render individual: {can_render_individual_events}",
-                    chunk_ranges.len()
-                ),
-            );
-        }
-
-        for (chunk, time_range, num_events_in_chunk) in chunk_ranges {
-            let should_render_individual_events = can_render_individual_events
-                && if chunk.is_timeline_sorted(timeline) {
-                    num_events_in_chunk < config.max_events_in_sorted_chunk
-                } else {
-                    num_events_in_chunk < config.max_events_in_unsorted_chunk
-                };
-
-            if should_render_individual_events {
-                for (time, num_events) in chunk.num_events_cumulative_per_unique_time(timeline) {
-                    data.add_chunk_point(time, num_events as usize, LoadState::Loaded);
-                }
-            } else {
-                data.add_chunk_range(time_range, num_events_in_chunk, LoadState::Loaded);
-            }
+        for &(time, count) in &events[start..end] {
+            data.add_chunk_point(time, count, LoadState::Loaded);
         }
     }
 
     data
 }
 
-#[derive(Clone, Copy)]
-pub struct DensityGraphBuilderConfig {
-    /// If there are more chunks than this then we NEVER show individual events of any chunk.
-    pub max_total_chunk_events: u64,
-
-    /// If a sorted chunk has fewer events than this we show its individual events.
-    pub max_events_in_sorted_chunk: u64,
-
-    /// If an unsorted chunk has fewer events than this we show its individual events.
-    pub max_events_in_unsorted_chunk: u64,
+#[derive(Default)]
+pub struct DensityGraphCache {
+    chunks: HashMap<(ChunkId, TimelineName, Option<ComponentIdentifier>), CachedChunkEvents>,
 }
 
-impl DensityGraphBuilderConfig {
-    /// All chunks will be rendered whole.
-    pub const NEVER_SHOW_INDIVIDUAL_EVENTS: Self = Self {
-        max_total_chunk_events: 0,
-        max_events_in_unsorted_chunk: 0,
-        max_events_in_sorted_chunk: 0,
-    };
-
-    /// All chunks will be rendered as individual events.
-    pub const ALWAYS_SPLIT_ALL_CHUNKS: Self = Self {
-        max_total_chunk_events: u64::MAX,
-        max_events_in_unsorted_chunk: u64::MAX,
-        max_events_in_sorted_chunk: u64::MAX,
-    };
+#[derive(re_byte_size::SizeBytes)]
+struct CachedChunkEvents {
+    events: Vec<(TimeInt, u64)>,
+    used_this_frame: bool,
 }
 
-impl Default for DensityGraphBuilderConfig {
-    fn default() -> Self {
-        Self {
-            // This is an arbitrary threshold meant to ensure that building a data density graph never takes too long.
-            //
-            // Our very basic benchmarks suggest that at 100k sorted events the graph building takes on average 1.5ms,
-            // measured on a high-end x86_64 CPU from 2022 (Ryzen 9 7950x).
-            // It does not seem to matter how many chunks there are, only how many total events we're showing.
-            //
-            // We want to stay around 1ms if possible, preferring to instead spend our frame budget on actually
-            // visualizing the data, and we also want to support multiple data density graphs on the screen at once.
-            max_total_chunk_events: 10_000,
+impl DensityGraphCache {
+    fn events(
+        &mut self,
+        chunk: &Chunk,
+        timeline: TimelineName,
+        component: Option<ComponentIdentifier>,
+    ) -> &[(TimeInt, u64)] {
+        let cached = self
+            .chunks
+            .entry((chunk.id(), timeline, component))
+            .or_insert_with(|| {
+                let mut events = chunk_events(chunk, timeline, component);
+                events.shrink_to_fit();
+                CachedChunkEvents {
+                    events,
+                    used_this_frame: true,
+                }
+            });
 
-            // For individual chunks, the limits are completely arbitrary, and help preserve visual clarity of the data
-            // when there are too many events in a given chunk.
-            max_events_in_sorted_chunk: 10_000,
+        cached.used_this_frame = true;
+        &cached.events
+    }
+}
 
-            // Processing unsorted events is about 20% slower than sorted events.
-            max_events_in_unsorted_chunk: 8_000,
+impl Cache for DensityGraphCache {
+    fn name(&self) -> &'static str {
+        "DensityGraphCache"
+    }
+
+    fn begin_frame(&mut self) {
+        self.chunks
+            .retain(|_, cached| std::mem::take(&mut cached.used_this_frame));
+    }
+
+    fn purge_memory(&mut self) {
+        self.chunks.clear();
+    }
+}
+
+impl MemUsageTreeCapture for DensityGraphCache {
+    fn capture_mem_usage_tree(&self) -> MemUsageTree {
+        MemUsageTree::Bytes(self.chunks.total_size_bytes())
+    }
+}
+
+/// Sorted counts of component batches at each actual event time.
+fn chunk_events(
+    chunk: &Chunk,
+    timeline: TimelineName,
+    component: Option<ComponentIdentifier>,
+) -> Vec<(TimeInt, u64)> {
+    let Some(component) = component else {
+        let mut events = chunk.num_events_cumulative_per_unique_time(&timeline);
+        events.retain(|&(_, count)| count != 0);
+        return events;
+    };
+
+    let times = chunk
+        .iter_component_indices(timeline, component)
+        .map(|(time, _)| time);
+    if chunk.is_timeline_sorted(&timeline) {
+        times
+            .dedup_with_count()
+            .map(|(count, time)| (time, count as u64))
+            .collect()
+    } else {
+        let mut counts = HashMap::<_, u64>::default();
+        for time in times {
+            *counts.entry(time).or_default() += 1;
         }
+        counts
+            .into_iter()
+            .sorted_unstable_by_key(|&(time, _)| time)
+            .collect()
     }
 }
 
@@ -850,7 +834,7 @@ impl<'a> DensityGraphBuilder<'a> {
         }
     }
 
-    fn add_chunk_point(&mut self, time: TimeInt, num_events: usize, loaded: LoadState) {
+    fn add_chunk_point(&mut self, time: TimeInt, num_events: u64, loaded: LoadState) {
         let Some(x) = self.time_ranges_ui.x_from_time_f32(time.into()) else {
             return;
         };
@@ -920,5 +904,95 @@ fn graph_color(ctx: &AppContext<'_>, item: &Item, ui: &egui::Ui) -> Color32 {
         ui.tokens().density_graph_selected
     } else {
         ui.tokens().density_graph_unselected
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use re_chunk_store::ChunkStoreConfig;
+    use re_log_types::{EntityPath, StoreId, StoreKind, TimePoint, Timeline};
+    use re_sdk_types::archetypes::{Points3D, Scalars};
+
+    use super::*;
+
+    #[test]
+    fn loaded_event_density_is_independent_of_chunk_boundaries() -> anyhow::Result<()> {
+        PathRecursiveChunksPerTimelineStoreSubscriber::ensure_registered();
+        let mut db = EntityDb::with_store_config(
+            StoreId::new(StoreKind::Recording, "test-app", "density-graph"),
+            true,
+            ChunkStoreConfig::COMPACTION_DISABLED,
+        );
+        let timeline = Timeline::new_sequence("tick");
+        let single_chunk = EntityPath::from("single_chunk");
+        let split_chunks = EntityPath::from("split_chunks");
+        let mut single = Chunk::builder(single_chunk.clone());
+        let scalar = Scalars::single(1.0);
+
+        for tick in [0, 100] {
+            let mut split = Chunk::builder(split_chunks.clone());
+            let timepoint = TimePoint::STATIC.with(timeline, TimeInt::new_temporal(tick));
+            for _ in 0..5_000 {
+                single = single.with_archetype_auto_row(timepoint.clone(), &scalar);
+                split = split.with_archetype_auto_row(timepoint.clone(), &scalar);
+            }
+            db.add_chunk(&Arc::new(split.build()?))?;
+        }
+        db.add_chunk(&Arc::new(single.build()?))?;
+
+        egui::__run_test_ui(|ui| {
+            let row_rect = Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(100.0, 24.0));
+            let range = AbsoluteTimeRange::new(0, 100);
+            let axis = TimeRangesUi::new(row_rect.x_range(), range.into(), &[range]);
+            let mut cache = DensityGraphCache::default();
+            let mut densities = |entity_path| {
+                build_density_graph(
+                    &db,
+                    timeline.name(),
+                    ui,
+                    &axis,
+                    row_rect,
+                    &TimePanelItem::entity_path(entity_path),
+                    &mut cache,
+                )
+                .density_graph
+                .buckets
+                .into_iter()
+                .map(|bucket| bucket.density)
+                .collect::<Vec<_>>()
+            };
+
+            let single = densities(single_chunk.clone());
+            let split = densities(split_chunks.clone());
+            assert_eq!(single, split);
+            assert_eq!(single[single.len() / 2], 0.0);
+            assert!((single.iter().sum::<f32>() - 10_000.0).abs() < 0.001);
+        });
+
+        Ok(())
+    }
+
+    #[test]
+    fn component_density_ignores_rows_for_other_components() -> anyhow::Result<()> {
+        let timeline = Timeline::new_sequence("tick");
+        let at = |tick| TimePoint::STATIC.with(timeline, TimeInt::new_temporal(tick));
+        let scalar = Scalars::single(1.0);
+        let chunk = Chunk::builder(EntityPath::from("mixed"))
+            .with_archetype_auto_row(at(20), &scalar)
+            .with_archetype_auto_row(at(10), &Points3D::new([(0.0, 0.0, 0.0)]))
+            .with_archetype_auto_row(at(5), &scalar)
+            .with_archetype_auto_row(at(20), &scalar)
+            .build()?;
+        let component = Scalars::descriptor_scalars().component;
+
+        assert_eq!(
+            chunk_events(&chunk, *timeline.name(), Some(component)),
+            [
+                (TimeInt::new_temporal(5), 1),
+                (TimeInt::new_temporal(20), 2),
+            ],
+        );
+
+        Ok(())
     }
 }

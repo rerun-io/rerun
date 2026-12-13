@@ -9,11 +9,9 @@ use criterion::{Bencher, Criterion};
 use re_chunk_store::ChunkStoreConfig;
 use re_entity_db::EntityDb;
 use re_log_types::{AbsoluteTimeRange, StoreId, StoreKind, Timeline};
-use re_time_panel::__bench::{
-    DensityGraphBuilderConfig, TimePanelItem, TimeRangesUi, build_density_graph,
-};
+use re_time_panel::__bench::{DensityGraphCache, TimePanelItem, TimeRangesUi, build_density_graph};
 
-fn run(b: &mut Bencher<'_, WallTime>, config: DensityGraphBuilderConfig, entry: ChunkEntry) {
+fn run(b: &mut Bencher<'_, WallTime>, reuse_cache: bool, entry: ChunkEntry) {
     egui::__run_test_ui(|ui| {
         egui::CentralPanel::default().show(ui, |ui| {
             let row_rect = ui.max_rect();
@@ -50,7 +48,11 @@ fn run(b: &mut Bencher<'_, WallTime>, config: DensityGraphBuilderConfig, entry: 
             let time_ranges_ui =
                 TimeRangesUi::new(row_rect.x_range(), time_range.into(), &[time_range]);
 
+            let mut cache = DensityGraphCache::default();
             b.iter(|| {
+                if !reuse_cache {
+                    cache = DensityGraphCache::default();
+                }
                 black_box(build_density_graph(
                     &db,
                     timeline.name(),
@@ -58,7 +60,7 @@ fn run(b: &mut Bencher<'_, WallTime>, config: DensityGraphBuilderConfig, entry: 
                     &time_ranges_ui,
                     row_rect,
                     &item,
-                    config,
+                    &mut cache,
                 ));
             });
         });
@@ -162,19 +164,10 @@ const fn many_chunks(num_chunks: i64, num_rows_per_chunk: i64) -> ChunkEntry {
     }
 }
 
-const SCENARIOS: [(&str, DensityGraphBuilderConfig); 2] = [
-    (
-        "split_never",
-        DensityGraphBuilderConfig::NEVER_SHOW_INDIVIDUAL_EVENTS,
-    ),
-    (
-        "split_all",
-        DensityGraphBuilderConfig::ALWAYS_SPLIT_ALL_CHUNKS,
-    ),
-];
+const SCENARIOS: [(&str, bool); 2] = [("uncached", false), ("cached", true)];
 
 fn bench_single_chunks(c: &mut Criterion) {
-    for (name, config) in SCENARIOS {
+    for (name, reuse_cache) in SCENARIOS {
         let mut group = c.benchmark_group(format!("single_chunks/{name}"));
 
         let sizes = [0, 1, 10, 100, 1000, 10000, 100000];
@@ -186,7 +179,7 @@ fn bench_single_chunks(c: &mut Criterion) {
                     format!("{size}/unsorted")
                 };
                 group.bench_with_input(id, &single_chunk(size, sorted), |b, &entry| {
-                    run(b, config, entry);
+                    run(b, reuse_cache, entry);
                 });
             }
         }
@@ -194,7 +187,7 @@ fn bench_single_chunks(c: &mut Criterion) {
 }
 
 fn bench_many_chunks(c: &mut Criterion) {
-    for (name, config) in SCENARIOS {
+    for (name, reuse_cache) in SCENARIOS {
         let mut group = c.benchmark_group(format!("many_chunks/{name}"));
 
         let sizes = [(100, 0), (100, 1), (100, 10), (100, 100), (100, 1000)];
@@ -203,7 +196,7 @@ fn bench_many_chunks(c: &mut Criterion) {
                 format!("{num_chunks}x{num_rows_per_chunk}"),
                 &many_chunks(num_chunks, num_rows_per_chunk),
                 |b, &entry| {
-                    run(b, config, entry);
+                    run(b, reuse_cache, entry);
                 },
             );
         }
@@ -211,6 +204,8 @@ fn bench_many_chunks(c: &mut Criterion) {
 }
 
 fn main() {
+    re_time_panel::TimePanel::ensure_registered_subscribers();
+
     // More noisy results, but benchmark ends a lot sooner.
     let mut criterion = Criterion::default()
         .configure_from_args()
