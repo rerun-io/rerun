@@ -20,6 +20,9 @@ pub struct Example {
     pub readme_body: String,
     pub language: Language,
 
+    /// Run this example in CI without requesting an RRD artifact.
+    pub skip_rrd: bool,
+
     /// If `false` (default), warnings will be treated as errors.
     ///
     /// Set to true if the example produces a warning that is outside of our control, i.e. in a dependency.
@@ -77,6 +80,7 @@ impl Example {
             thumbnail_url: readme.thumbnail,
             thumbnail_dimensions: readme.thumbnail_dimensions,
             script_args: readme.build_args,
+            skip_rrd: readme.skip_rrd,
             allow_warnings: readme.allow_warnings,
             include_in_manifest: readme.include_in_manifest,
             readme_body: body,
@@ -253,6 +257,7 @@ impl Channel {
                     script_args: readme.build_args,
                     readme_body: body,
                     language,
+                    skip_rrd: readme.skip_rrd,
                     allow_warnings: readme.allow_warnings,
                     include_in_manifest: readme.include_in_manifest,
                 });
@@ -327,6 +332,9 @@ struct Frontmatter {
     #[serde(default)]
     build_args: Vec<String>,
 
+    #[serde(default)]
+    skip_rrd: bool,
+
     /// If `false` (default), warnings will be treated as errors.
     ///
     /// Set to true if the example produces a warning that is outside of our control, i.e. in a dependency.
@@ -363,6 +371,10 @@ impl Frontmatter {
             let p = path.parent().unwrap().file_name().unwrap();
             anyhow::anyhow!("Failed to parse TOML metadata of {p:?}: {err}")
         })?;
+
+        if frontmatter.skip_rrd && frontmatter.include_in_manifest {
+            anyhow::bail!("Examples included in the manifest must produce an RRD: {path:?}");
+        }
 
         Ok(Some((
             frontmatter,
