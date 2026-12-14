@@ -487,7 +487,7 @@ impl Literal {
 
         match ty {
             Type::BuiltIn(p) => match p {
-                // Matches `rosidl`, which accepts `true`/`1` and `false`/`0`, case-insensitively.
+                // `rosidl` accepts `true`/`false` (case-insensitive) and `1/`0`.
                 Bool => match s.to_ascii_lowercase().as_str() {
                     "true" | "1" => Ok(Self::Bool(true)),
                     "false" | "0" => Ok(Self::Bool(false)),
@@ -557,6 +557,8 @@ impl Literal {
 }
 
 /// Parse an integer literal the way `rosidl` does: decimal, or with a `0x`, `0o` or `0b` prefix.
+///
+/// We use `i128` to support the full range from `i64::MIN` to `u64::MAX` (narrowed at callsites).
 fn parse_integer_literal(s: &str) -> Option<i128> {
     let (is_negative, unsigned) = match s.strip_prefix('-') {
         Some(rest) => (true, rest),
@@ -578,6 +580,7 @@ fn parse_integer_literal(s: &str) -> Option<i128> {
         (10, unsigned)
     };
 
+    // Sign must be before radix. `0x±1` is not supported.
     if digits.starts_with(['+', '-']) {
         return None;
     }
@@ -744,7 +747,7 @@ mod tests {
     }
 
     #[test]
-    fn bool_literals_match_rosidl() {
+    fn bool_literal_variants() {
         let ty = Type::BuiltIn(BuiltInType::Bool);
         for (input, expected) in [
             ("=true", true),
