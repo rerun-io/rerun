@@ -57,7 +57,7 @@ pub mod acp {
 pub use agent_harness::find_executable;
 pub use agent_harness::{
     AgentEntry, AgentHarnessConfig, AgentInstall, AgentKind, AgentProfile, AgentProfileId,
-    McpStdioServer,
+    ClaudeCodeSessionOptions, McpStdioServer, SessionMeta,
 };
 pub use backend::{AgentCommand, AgentEvent, LineDirection, SessionOrigin, TurnError};
 pub use error::{AgentError, AgentErrorSource, FailedRequest, McpStartupFailure};

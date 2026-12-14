@@ -1,6 +1,7 @@
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
+use super::config::{ClaudeCodeSessionOptions, SessionMeta};
 use crate::ModelApiProvider;
 
 /// The two ways the agent panel reaches a model.
@@ -125,6 +126,9 @@ pub struct AgentProfile {
     /// Environment variables the agent needs to work well with the panel.
     pub env: Vec<(String, String)>,
 
+    /// Adapter-specific `_meta` options sent on ACP `session/new` and `session/load` requests.
+    pub session_meta: Option<SessionMeta>,
+
     /// Initial selections for this profile, overridden by the user's saved preferences.
     pub default_config: crate::AgentPreferences,
 
@@ -229,6 +233,19 @@ fn builtin_profiles() -> Vec<AgentProfile> {
             login_hint: "claude  # then type /login".to_owned(),
             // Newer Claude models drop the todo tools, which is what feeds the plan view.
             env: vec![("CLAUDE_CODE_ENABLE_TODO_TOOLS".to_owned(), "1".to_owned())],
+            // Claude Code namespaces plugin MCP servers as `plugin:rerun:rerun`, which does not
+            // collide with the panel's `rerun` server name. Disable the standalone Rerun plugin
+            // so it does not spawn an unbound `rerun mcp` process (bypassing `--catalog-read-only`
+            // and version-matching) or load version-mismatched skills, and block its namespaced
+            // tools even if installed from a custom marketplace name.
+            session_meta: Some(SessionMeta::ClaudeCode(ClaudeCodeSessionOptions {
+                enabled_plugins: [
+                    ("rerun@rerun".to_owned(), false),
+                    ("rerun@claude-plugins-official".to_owned(), false),
+                ]
+                .into(),
+                disallowed_tools: vec!["mcp__plugin_rerun_rerun__*".to_owned()],
+            })),
             default_config: crate::AgentPreferences {
                 config_options: [("mode".into(), "auto".into())].into(),
             },
@@ -249,13 +266,16 @@ fn builtin_profiles() -> Vec<AgentProfile> {
                 // Codex config, so a `[mcp_servers.rerun]` entry there would replace ours.
                 // With filtering off, Codex merges our definition over theirs instead.
                 ("DISABLE_MCP_CONFIG_FILTERING".to_owned(), "true".to_owned()),
-                // TODO(michael): Remove this override once Codex enables structured questions in Default mode:
-                // https://github.com/openai/codex/issues/24750
+                // Disable the standalone Rerun agent plugin so its pinned MCP server, skills, and
+                // hooks do not collide with the viewer-bound server and skills this panel provides.
+                // TODO(michael): Remove `default_mode_request_user_input` once Codex enables
+                // structured questions in Default mode: https://github.com/openai/codex/issues/24750
                 (
                     "CODEX_CONFIG".to_owned(),
-                    r#"{"features":{"default_mode_request_user_input":true}}"#.to_owned(),
+                    r#"{"features":{"default_mode_request_user_input":true},"plugins":{"rerun@rerun":{"enabled":false},"rerun@openai-curated-remote":{"enabled":false}}}"#.to_owned(),
                 ),
             ],
+            session_meta: None,
             // "Auto review"
             default_config: crate::AgentPreferences {
                 config_options: [("mode".into(), "agent".into())].into(),
@@ -273,6 +293,7 @@ fn builtin_profiles() -> Vec<AgentProfile> {
             url: static_url("https://antigravity.google/docs/getting-started?tab=cli"),
             login_hint: "agy acp --login".to_owned(),
             env: Vec::new(),
+            session_meta: None,
             default_config: Default::default(),
         },
         AgentProfile {
@@ -288,6 +309,7 @@ fn builtin_profiles() -> Vec<AgentProfile> {
             ),
             login_hint: "copilot  # then type /login".to_owned(),
             env: Vec::new(),
+            session_meta: None,
             default_config: Default::default(),
         },
         AgentProfile {
@@ -301,6 +323,7 @@ fn builtin_profiles() -> Vec<AgentProfile> {
             url: static_url("https://opencode.ai/docs/acp/"),
             login_hint: "opencode auth login".to_owned(),
             env: Vec::new(),
+            session_meta: None,
             default_config: Default::default(),
         },
         AgentProfile {
@@ -314,6 +337,7 @@ fn builtin_profiles() -> Vec<AgentProfile> {
             url: static_url("https://github.com/block/goose"),
             login_hint: "goose configure".to_owned(),
             env: Vec::new(),
+            session_meta: None,
             default_config: Default::default(),
         },
         AgentProfile {
@@ -327,6 +351,7 @@ fn builtin_profiles() -> Vec<AgentProfile> {
             url: static_url("https://cursor.com/docs/cli/acp"),
             login_hint: "cursor-agent login".to_owned(),
             env: Vec::new(),
+            session_meta: None,
             default_config: Default::default(),
         },
     ];
@@ -432,6 +457,67 @@ fn is_executable(path: &Path) -> bool {
             metadata.permissions().mode() & 0o111 != 0
         }
         _ => true,
+    }
+}
+
+#[cfg(test)]
+mod profile_tests {
+    use super::{AgentProfile, AgentProfileId, ClaudeCodeSessionOptions, SessionMeta};
+
+    #[test]
+    fn claude_profile_disables_standalone_rerun_plugin() {
+        let profiles = AgentProfile::builtin();
+        let claude = profiles
+            .iter()
+            .find(|profile| profile.id == AgentProfileId::new("claude"))
+            .expect("claude profile");
+        let meta = claude
+            .session_meta
+            .as_ref()
+            .expect("claude profile defines session_meta");
+        assert_eq!(
+            meta,
+            &SessionMeta::ClaudeCode(ClaudeCodeSessionOptions {
+                enabled_plugins: [
+                    ("rerun@rerun".to_owned(), false),
+                    ("rerun@claude-plugins-official".to_owned(), false),
+                ]
+                .into(),
+                disallowed_tools: vec!["mcp__plugin_rerun_rerun__*".to_owned()],
+            })
+        );
+        let wire = meta.to_acp_meta();
+        let options = &wire["claudeCode"]["options"];
+        assert_eq!(options["settings"]["enabledPlugins"]["rerun@rerun"], false);
+        assert_eq!(
+            options["settings"]["enabledPlugins"]["rerun@claude-plugins-official"],
+            false
+        );
+        assert_eq!(
+            options["disallowedTools"],
+            serde_json::json!(["mcp__plugin_rerun_rerun__*"])
+        );
+    }
+
+    #[test]
+    fn codex_profile_disables_standalone_rerun_plugin() {
+        let profiles = AgentProfile::builtin();
+        let codex = profiles
+            .iter()
+            .find(|profile| profile.id == AgentProfileId::new("codex"))
+            .expect("codex profile");
+        let (_, codex_config) = codex
+            .env
+            .iter()
+            .find(|(key, _)| key == "CODEX_CONFIG")
+            .expect("CODEX_CONFIG env var");
+        let parsed: serde_json::Value =
+            serde_json::from_str(codex_config).expect("CODEX_CONFIG is valid JSON");
+        assert_eq!(parsed["plugins"]["rerun@rerun"]["enabled"], false);
+        assert_eq!(
+            parsed["plugins"]["rerun@openai-curated-remote"]["enabled"],
+            false
+        );
     }
 }
 

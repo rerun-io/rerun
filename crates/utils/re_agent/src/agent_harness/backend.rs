@@ -18,7 +18,7 @@ use futures::channel::mpsc::UnboundedReceiver;
 use re_async::UiWaker;
 
 use crate::agent_harness::acp_error::describe_error;
-use crate::agent_harness::{AgentHarnessConfig, McpStdioServer};
+use crate::agent_harness::{AgentHarnessConfig, McpStdioServer, SessionMeta};
 use crate::backend::{
     AgentCommand, AgentConnection, AgentEvent, EventSender, SessionOrigin, TurnError,
 };
@@ -335,7 +335,8 @@ async fn start_session(
         Some(session_id) => {
             let request = LoadSessionRequest::new(session_id.clone(), config.cwd.clone())
                 .additional_directories(config.additional_directories.clone())
-                .mcp_servers(mcp_servers.clone());
+                .mcp_servers(mcp_servers.clone())
+                .meta(config.session_meta.as_ref().map(SessionMeta::to_acp_meta));
             match cx.send_request(request).block_task().await {
                 Ok(response) => Ok(OpenedSession {
                     session_id: session_id.clone(),
@@ -431,7 +432,8 @@ async fn new_session(
     events.send(AgentEvent::Status("Starting session…".to_owned()));
     let request = NewSessionRequest::new(config.cwd.clone())
         .additional_directories(config.additional_directories.clone())
-        .mcp_servers(mcp_servers);
+        .mcp_servers(mcp_servers)
+        .meta(config.session_meta.as_ref().map(SessionMeta::to_acp_meta));
     let response = cx.send_request(request).block_task().await?;
     Ok(OpenedSession {
         session_id: response.session_id,
@@ -540,9 +542,9 @@ fn pick_model(
 mod tests {
     use agent_client_protocol::Channel;
     use agent_client_protocol_schema::v1::{
-        NewSessionResponse, PermissionOption, PermissionOptionKind, SessionConfigSelectGroup,
-        SessionConfigSelectOption, SetSessionConfigOptionResponse, ToolCallUpdate,
-        ToolCallUpdateFields,
+        AgentCapabilities, LoadSessionResponse, NewSessionResponse, PermissionOption,
+        PermissionOptionKind, SessionConfigSelectGroup, SessionConfigSelectOption,
+        SetSessionConfigOptionResponse, ToolCallUpdate, ToolCallUpdateFields,
     };
 
     use super::*;
@@ -898,6 +900,7 @@ mod tests {
             command: "unused".into(),
             args: Vec::new(),
             env: Vec::new(),
+            session_meta: None,
             cwd: ".".into(),
             additional_directories: Vec::new(),
             off_limits_directories: Vec::new(),
@@ -1042,5 +1045,84 @@ mod tests {
         });
 
         assert_eq!(agent_error.code, Error::request_cancelled().code);
+    }
+
+    #[test]
+    fn start_session_forwards_session_meta_on_new_and_load() {
+        let session_meta = SessionMeta::ClaudeCode(crate::ClaudeCodeSessionOptions {
+            enabled_plugins: [("rerun@rerun".to_owned(), false)].into(),
+            disallowed_tools: vec!["mcp__plugin_rerun_rerun__*".to_owned()],
+        });
+        let expected_wire = session_meta.to_acp_meta();
+
+        for session_to_load in [None, Some(SessionId::new("earlier-session"))] {
+            let config = AgentHarnessConfig {
+                command: "unused".into(),
+                args: Vec::new(),
+                env: Vec::new(),
+                session_meta: Some(session_meta.clone()),
+                cwd: ".".into(),
+                additional_directories: Vec::new(),
+                off_limits_directories: Vec::new(),
+                mcp_servers: Vec::new(),
+                log_protocol: false,
+                preamble: None,
+                model_preselect: crate::ModelPreselect::Previous,
+                preferences: Default::default(),
+                session_to_load: session_to_load.clone(),
+            };
+            let init = InitializeResponse::new(ProtocolVersion::V1)
+                .agent_capabilities(AgentCapabilities::new().load_session(true));
+            let (meta_tx, mut meta_rx) = futures::channel::mpsc::unbounded();
+            let new_meta_tx = meta_tx.clone();
+            let load_meta_tx = meta_tx;
+            let (client_channel, agent_channel) = Channel::duplex();
+            let (done_tx, done_rx) = futures::channel::oneshot::channel();
+            let (events, _event_rx) = EventSender::new(UiWaker::noop());
+
+            futures::executor::block_on(async {
+                let agent = Agent
+                    .v1()
+                    .on_receive_request(
+                        async move |request: NewSessionRequest, responder, _cx| {
+                            new_meta_tx
+                                .unbounded_send(request.meta)
+                                .expect("meta receiver open");
+                            responder.respond(NewSessionResponse::new("new-session"))
+                        },
+                        agent_client_protocol::on_receive_request!(),
+                    )
+                    .on_receive_request(
+                        async move |request: LoadSessionRequest, responder, _cx| {
+                            load_meta_tx
+                                .unbounded_send(request.meta)
+                                .expect("meta receiver open");
+                            responder.respond(LoadSessionResponse::new())
+                        },
+                        agent_client_protocol::on_receive_request!(),
+                    )
+                    .connect_with(agent_channel, async move |_cx| {
+                        done_rx.await.expect("startup completed");
+                        Ok::<_, Error>(())
+                    });
+                let client = Client.v1().connect_with(
+                    client_channel,
+                    async move |cx: ConnectionTo<Agent>| {
+                        let session_id =
+                            start_session(&cx, &config, &events, &init, session_to_load.as_ref())
+                                .await;
+                        assert!(session_id.is_some());
+                        done_tx.send(()).expect("agent waiting");
+                        Ok::<_, Error>(())
+                    },
+                );
+                let (client, agent) = futures::join!(client, agent);
+                client.expect("client connection");
+                agent.expect("agent connection");
+            });
+
+            let received_meta = meta_rx.try_recv().expect("agent received session request");
+            assert_eq!(received_meta, Some(expected_wire.clone()));
+        }
     }
 }

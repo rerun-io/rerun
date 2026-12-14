@@ -536,6 +536,7 @@ mod tests {
             command: std::path::PathBuf::from("agent"),
             args: Vec::new(),
             env: Vec::new(),
+            session_meta: None,
             cwd: std::env::current_dir().expect("cwd"),
             additional_directories: Vec::new(),
             off_limits_directories: Vec::new(),

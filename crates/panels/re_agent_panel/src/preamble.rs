@@ -99,7 +99,9 @@ impl Preamble<'_> {
              and `viewer_run_command` for anything the command palette can do (its `id` lists every command); \
              drop to the low-level `ui_*` widget tools (`ui_widget_tree`, `ui_click`, `ui_screenshot`, …) only for what they do not cover. \
              The panel hands the `rerun` server to this session directly, so it never shows up in your own MCP \
-             configuration, with tools as `viewer_*`.\n",
+             configuration, with tools as `viewer_*`. If a separate plugin-provided Rerun MCP server is also \
+             available (such as `rerun_rerun` or `plugin:rerun:rerun`), ignore it and always use the panel's \
+             `rerun` server.\n",
         );
         text.push_str(
             "- If your harness defers `viewer_*` tool schemas (e.g. `ToolSearch` in Claude Code), \

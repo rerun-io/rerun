@@ -12,7 +12,7 @@ impl AgentSettings {
         agents: &[AgentEntry],
         context: &SessionContext,
     ) -> Result<AgentHarnessConfig, AgentLaunchError> {
-        let (command, args, profile_env, mut preferences) =
+        let (command, args, profile_env, session_meta, mut preferences) =
             if self.profile_id == AgentProfileId::CUSTOM {
                 let mut parts = shell_words::split(&self.custom_command_line)
                     .map_err(|err| AgentLaunchError::InvalidCommandLine { err })?;
@@ -21,7 +21,13 @@ impl AgentSettings {
                     return Err(AgentLaunchError::EmptyCommandLine);
                 }
                 let command = parts.remove(0);
-                (command, parts, env, crate::AgentPreferences::default())
+                (
+                    command,
+                    parts,
+                    env,
+                    None,
+                    crate::AgentPreferences::default(),
+                )
             } else {
                 let agent = agents
                     .iter()
@@ -34,6 +40,7 @@ impl AgentSettings {
                     profile.command.clone(),
                     profile.args.clone(),
                     profile.env.clone(),
+                    profile.session_meta.clone(),
                     profile.default_config.clone(),
                 )
             };
@@ -99,6 +106,7 @@ impl AgentSettings {
             command,
             args,
             env,
+            session_meta,
             cwd,
             additional_directories: context.additional_directories.clone(),
             off_limits_directories: context.off_limits_directories.clone(),
@@ -286,6 +294,35 @@ mod tests {
             args(re_agent_tools::CatalogAccess::ReadOnly),
             ["mcp", "--catalog-read-only"]
         );
+    }
+
+    #[test]
+    fn profile_session_meta_is_forwarded_to_harness_config() {
+        let agents: Vec<_> = crate::AgentProfile::builtin()
+            .into_iter()
+            .map(|profile| crate::AgentEntry {
+                profile,
+                install: crate::AgentInstall::NotInstalled,
+            })
+            .collect();
+        let claude_settings = AgentSettings {
+            profile_id: AgentProfileId::new("claude"),
+            ..Default::default()
+        };
+        let claude_config = claude_settings
+            .agent_harness_config(&agents, &SessionContext::default())
+            .expect("claude config");
+        assert!(claude_config.session_meta.is_some());
+
+        let custom_settings = AgentSettings {
+            profile_id: AgentProfileId::CUSTOM,
+            custom_command_line: "agent".to_owned(),
+            ..Default::default()
+        };
+        let custom_config = custom_settings
+            .agent_harness_config(&agents, &SessionContext::default())
+            .expect("custom config");
+        assert!(custom_config.session_meta.is_none());
     }
 
     #[test]

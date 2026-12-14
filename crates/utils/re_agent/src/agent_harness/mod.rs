@@ -13,7 +13,7 @@ mod profiles;
 pub use backend::forward_answer;
 #[cfg(agent_harness_backend)]
 pub use backend::spawn;
-pub use config::{AgentHarnessConfig, McpStdioServer};
+pub use config::{AgentHarnessConfig, ClaudeCodeSessionOptions, McpStdioServer, SessionMeta};
 #[cfg(agent_harness_backend)]
 pub use profiles::find_executable;
 pub use profiles::{AgentEntry, AgentInstall, AgentKind, AgentProfile, AgentProfileId};
