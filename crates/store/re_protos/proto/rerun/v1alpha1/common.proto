@@ -1,6 +1,6 @@
 // Building blocks shared by every other `rerun.*` proto.
 //
-// Identifiers, timelines and time ranges, the Arrow-payload envelopes (`RerunChunk`,
+// Identifiers, timelines and time ranges, the Arrow-payload envelopes (
 // `DataframePart`, `Schema`), Lance scan parameters, and version and build information.
 //
 // This file defines no service. Types that are specific to one API belong in that API's file
@@ -36,23 +36,12 @@ enum Compression {
 enum EncoderVersion {
   // We don't know which encoder was used.
   //
-  // Never written, and rejected on read: decoding a `RerunChunk` or `DataframePart` with this
+  // Never written, and rejected on read: decoding a `DataframePart` with this
   // (or an unrecognized) encoder version is an error.
   ENCODER_VERSION_UNSPECIFIED = 0;
 
   // The payload is Arrow IPC. This is the only version defined so far.
   ENCODER_VERSION_V0 = 1;
-}
-
-// RerunChunk is arrow IPC encoded RecordBatch that has
-// rerun-specific semantic constraints and can be directly
-// converted to a Rerun Chunk (`re_chunk::Chunk`)
-message RerunChunk {
-  // encoder version used to encode the data
-  EncoderVersion encoder_version = 1;
-
-  // Data payload is Arrow IPC encoded RecordBatch
-  optional bytes payload = 2;
 }
 
 // uniquely identifies a table
