@@ -71,13 +71,16 @@ impl std::ops::Sub for MemoryUse {
 ///
 /// Resident Set Size (RSS) on Linux, Android, Mac, iOS.
 /// Working Set on Windows.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), not(target_os = "freebsd")))]
 fn bytes_resident() -> Option<u64> {
     memory_stats::memory_stats().map(|usage| usage.physical_mem as u64)
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", target_os = "freebsd"))]
 fn bytes_resident() -> Option<u64> {
-    // blocked on https://github.com/Arc-blroth/memory-stats/issues/1
+    // `memory-stats` doesn't support FreeBSD yet:
+    // https://github.com/Arc-blroth/memory-stats/issues/9
+    // It also doesn't support wasm:
+    // https://github.com/Arc-blroth/memory-stats/issues/1
     None
 }
