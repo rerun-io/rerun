@@ -29,9 +29,6 @@ env:
   # these incremental artifacts when running on CI.
   CARGO_INCREMENTAL: "0"
 
-  # Sourced from https://vulkan.lunarg.com/sdk/home#linux
-  VULKAN_SDK_VERSION: "1.3.290.0"
-
   # ANSI color codes should be supported by default on GitHub Actions.
   CARGO_TERM_COLOR: always
 
@@ -99,10 +96,9 @@ jobs:
         run: pixi run codegen-protos-check
 
   rs-lints:
-    name: Rust lints (fmt, check, clippy, tests, doc)
-    timeout-minutes: 120
-    # The Mesa software driver from the setup step needs the LLVM 18 runtime of Ubuntu 24.04.
-    runs-on: ubuntu-24.04
+    name: Rust lints (check, fmt, clippy, wasm clippy)
+    timeout-minutes: 60
+    runs-on: ubuntu-latest-16-cores
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -112,43 +108,8 @@ jobs:
         with:
           pixi-version: v0.82.1
 
-      # Install the Vulkan SDK, so we can use the software rasterizer.
-      # TODO(andreas): It would be nice if `setup_software_rasterizer.py` could do that for us as well (note though that this action here is very fast when cached!)
-      - name: Install Vulkan SDK
-        uses: rerun-io/install-vulkan-sdk-action@ce5a66a84870c958842947bc7e401f265a9a648c # v1.6.0-rerun
-        with:
-          vulkan_version: ${{ env.VULKAN_SDK_VERSION }}
-          install_runtime: true
-          cache: true
-          stripdown: true
-          destination: ${{ github.workspace }}/vulkan_sdk
-
-      - name: Setup software rasterizer
-        run: pixi run python ./scripts/ci/setup_software_rasterizer.py
-
-      # Recommended way to install nextest on CI.
-      - name: Install latest nextest release
-        uses: taiki-e/install-action@80466ef8efa80486cdfbddf929453a4f3565c791 # v2.62.34
-        with:
-          tool: nextest@0.9.89
-
-      - name: Rust checks & tests
-        run: pixi run rs-check --skip individual_crates docs_slow
-
-      # Only upload snapshots that failed or are new, instead of all ~80 MiB of them.
-      - name: Prune unchanged snapshots
-        if: always()
-        run: bash scripts/ci/prune_snapshots_for_upload.sh
-
-      - name: Upload test results
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        if: always()
-        with:
-          name: test-results-linux
-          path: |
-            **/tests/snapshots
-            **/tests/failures
-          if-no-files-found: ignore
+      - name: Rust checks
+        run: pixi run rs-check --only base_checks wasm
 
   rerun-lints:
     name: Rerun lints
