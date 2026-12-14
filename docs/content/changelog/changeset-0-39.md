@@ -207,7 +207,7 @@ See [assets](../manage/catalog-object-model.md#assets) for what an asset is.
 
 ### String literals in lens selectors
 
-[Lens selectors](../process/lenses.md) now support string literals such as `"foo"` to emit one constant string per input value.
+[Lens selectors](../convert/lenses.md) now support string literals such as `"foo"` to emit one constant string per input value.
 For example, `.location.x | "foo"` emits `"foo"` once per selected value, without a custom function.
 
 ### Agents can read and write the active blueprint over MCP

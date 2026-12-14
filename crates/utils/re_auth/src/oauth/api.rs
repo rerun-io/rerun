@@ -44,89 +44,76 @@ pub enum Error {
     #[error("failed to deserialize response: {0}")]
     Deserialize(serde_json::Error),
 
+    /// The server answered with an error status, and this response body.
+    #[error("{status}: {body}")]
+    Http {
+        status: re_http::StatusCode,
+        body: String,
+    },
+
+    /// The server answered with an error status, and an empty response body.
     #[error("{0}")]
-    Http(String),
+    HttpStatus(re_http::StatusCode),
 
     #[error("{0}")]
-    Request(String),
+    Request(re_http::Error),
 }
 
+/// Sends `req` in the background, and calls `on_response` with the result.
+///
+/// `on_response` runs on the thread that all HTTP requests share, so it must not block.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn send_native<Req: IntoRequest>(
     req: Req,
     on_response: impl FnOnce(Result<Req::Res, Error>) + Send + 'static,
 ) {
-    let req = match req.into_request() {
-        Ok(req) => req,
-        Err(err) => return on_response(Err(err)),
-    };
-    ehttp::fetch(req, move |res| {
-        let res = res.map_err(Error::Request).and_then(move |res| {
-            if !res.ok {
-                return if res.bytes.is_empty() {
-                    Err(Error::Request(res.status_text.clone()))
-                } else {
-                    re_log::trace!("error response: {:?}", res.text());
-                    let err = String::from_utf8_lossy(&res.bytes).into_owned();
-                    Err(Error::Http(err))
-                };
-            }
-
-            serde_json::from_slice(&res.bytes).map_err(Error::Deserialize)
-        });
+    let request = req.into_request();
+    re_http::spawn(async move {
+        let res = match request {
+            Ok(request) => send_request(request, Req::ALLOW_4XX).await,
+            Err(err) => Err(err),
+        };
         on_response(res);
     });
 }
 
-fn is_allowed_error<Req: IntoRequest>(status: u16) -> bool {
-    Req::ALLOW_4XX && (400..=499).contains(&status)
-}
-
 pub async fn send_async<Req: IntoRequest>(req: Req) -> Result<Req::Res, Error> {
-    let req = req.into_request()?;
-
-    // `fetch_async` holds a `JsValue` across an await point, which is not `Send`.
-    // But wasm is single-threaded, so we don't care.
-    let res = crate::wasm_compat::make_future_send_on_wasm(ehttp::fetch_async(req))
-        .await
-        .map_err(Error::Request)?;
-
-    if !res.ok && !is_allowed_error::<Req>(res.status) {
-        return if res.bytes.is_empty() {
-            Err(Error::Request(res.status_text.clone()))
-        } else {
-            re_log::trace!("error response: {:?}", res.text());
-            let err = String::from_utf8_lossy(&res.bytes).into_owned();
-            Err(Error::Http(err))
-        };
-    }
-
-    serde_json::from_slice::<Req::Res>(&res.bytes).map_err(Error::Deserialize)
+    send_request(req.into_request()?, Req::ALLOW_4XX).await
 }
 
-/// Like `send_async`, but allows `4xx` status codes to go through.
-///
-/// The `Req::Res` type must handle deserializing the error response.
-pub async fn send_async_allow_4xx<Req: IntoRequest>(req: Req) -> Result<Req::Res, Error> {
-    let req = req.into_request()?;
-
-    // `fetch_async` holds a `JsValue` across an await point, which is not `Send`.
-    // But wasm is single-threaded, so we don't care.
-    let res = crate::wasm_compat::make_future_send_on_wasm(ehttp::fetch_async(req))
+async fn send_request<Res: serde::de::DeserializeOwned>(
+    request: re_http::RequestBuilder,
+    allow_4xx: bool,
+) -> Result<Res, Error> {
+    let res = re_http::fetch(request.timeout(re_http::SMALL_REQUEST_TIMEOUT))
         .await
         .map_err(Error::Request)?;
 
-    if !res.ok && res.status < 400 || res.status > 499 {
+    let is_accepted = res.is_success() || (allow_4xx && res.status.is_client_error());
+    if !is_accepted {
         return if res.bytes.is_empty() {
-            Err(Error::Request(res.status_text.clone()))
+            Err(Error::HttpStatus(res.status))
         } else {
             re_log::trace!("error response: {:?}", res.text());
-            let err = String::from_utf8_lossy(&res.bytes).into_owned();
-            Err(Error::Http(err))
+            Err(Error::Http {
+                status: res.status,
+                body: String::from_utf8_lossy(&res.bytes).into_owned(),
+            })
         };
     }
 
-    serde_json::from_slice::<Req::Res>(&res.bytes).map_err(Error::Deserialize)
+    serde_json::from_slice(&res.bytes).map_err(Error::Deserialize)
+}
+
+fn post_json(
+    url: impl re_http::IntoUrl,
+    body: &impl serde::Serialize,
+) -> Result<re_http::RequestBuilder, Error> {
+    let body = serde_json::to_vec(body).map_err(Error::Serialize)?;
+    Ok(re_http::client()
+        .post(url)
+        .header(re_http::header::CONTENT_TYPE, "application/json")
+        .body(body))
 }
 
 pub trait IntoRequest: Sized {
@@ -137,7 +124,7 @@ pub trait IntoRequest: Sized {
     /// `Self::Res` must handle deserializing either the success or error responses.
     const ALLOW_4XX: bool = false;
 
-    fn into_request(self) -> Result<ehttp::Request, Error>;
+    fn into_request(self) -> Result<re_http::RequestBuilder, Error>;
 }
 
 // NOTE: We use PKCE, so refresh token doesn't require client secret.
@@ -154,9 +141,8 @@ pub struct AuthenticateWithRefresh<'a> {
 impl IntoRequest for AuthenticateWithRefresh<'_> {
     type Res = RefreshResponse;
 
-    fn into_request(self) -> Result<ehttp::Request, Error> {
-        ehttp::Request::post_json(workos_url(&["user_management", "authenticate"]), &self)
-            .map_err(Error::Serialize)
+    fn into_request(self) -> Result<re_http::RequestBuilder, Error> {
+        post_json(workos_url(&["user_management", "authenticate"]), &self)
     }
 }
 
@@ -186,12 +172,8 @@ struct JwksRequest;
 impl IntoRequest for JwksRequest {
     type Res = jsonwebtoken::jwk::JwkSet;
 
-    fn into_request(self) -> Result<ehttp::Request, Error> {
-        Ok(ehttp::Request::get(workos_url(&[
-            "sso",
-            "jwks",
-            &OAUTH_CLIENT_ID,
-        ])))
+    fn into_request(self) -> Result<re_http::RequestBuilder, Error> {
+        Ok(re_http::client().get(workos_url(&["sso", "jwks", &OAUTH_CLIENT_ID])))
     }
 }
 
@@ -304,9 +286,8 @@ impl<'a> AuthenticateWithCode<'a> {
 impl IntoRequest for AuthenticateWithCode<'_> {
     type Res = AuthenticateWithCodeResponse;
 
-    fn into_request(self) -> Result<ehttp::Request, Error> {
-        ehttp::Request::post_json(workos_url(&["user_management", "authenticate"]), &self)
-            .map_err(Error::Serialize)
+    fn into_request(self) -> Result<re_http::RequestBuilder, Error> {
+        post_json(workos_url(&["user_management", "authenticate"]), &self)
     }
 }
 
@@ -371,12 +352,11 @@ pub struct GetDeviceAuthUrlResponse {
 impl IntoRequest for GetDeviceAuthUrl<'_> {
     type Res = GetDeviceAuthUrlResponse;
 
-    fn into_request(self) -> Result<ehttp::Request, Error> {
-        ehttp::Request::post_json(
+    fn into_request(self) -> Result<re_http::RequestBuilder, Error> {
+        post_json(
             workos_url(&["user_management", "authorize", "device"]),
             &self,
         )
-        .map_err(Error::Serialize)
     }
 }
 
@@ -430,9 +410,8 @@ impl IntoRequest for AuthenticateWithDeviceCode<'_> {
 
     const ALLOW_4XX: bool = true;
 
-    fn into_request(self) -> Result<ehttp::Request, Error> {
-        ehttp::Request::post_json(workos_url(&["user_management", "authenticate"]), &self)
-            .map_err(Error::Serialize)
+    fn into_request(self) -> Result<re_http::RequestBuilder, Error> {
+        post_json(workos_url(&["user_management", "authenticate"]), &self)
     }
 }
 
@@ -451,15 +430,15 @@ pub struct GenerateTokenResponse {
 impl IntoRequest for GenerateToken<'_> {
     type Res = GenerateTokenResponse;
 
-    fn into_request(self) -> Result<ehttp::Request, Error> {
+    fn into_request(self) -> Result<re_http::RequestBuilder, Error> {
         #[derive(serde::Serialize)]
         struct Body {
             expiration: jiff::Span,
             permission: Permission,
         }
 
-        let mut req = ehttp::Request::post_json(
-            format_args!(
+        let req = post_json(
+            format!(
                 "{origin}/generate-token",
                 origin = self.server.ascii_serialization()
             ),
@@ -467,14 +446,9 @@ impl IntoRequest for GenerateToken<'_> {
                 expiration: self.expiration,
                 permission: self.permission,
             },
-        )
-        .map_err(Error::Serialize)?;
-        req.headers.insert(
-            "Authorization",
-            format!("Bearer {token}", token = self.token),
-        );
+        )?;
 
-        Ok(req)
+        Ok(req.bearer_auth(self.token))
     }
 }
 

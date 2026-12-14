@@ -364,7 +364,7 @@ pub fn new_decoder(
                     }
                 }
 
-                #[cfg(not(all(feature = "av1", with_ffmpeg)))]
+                #[cfg(not(all(feature = "av1", with_ffmpeg)))] // relint: allow(non_additive_feature): fallback arm when optional decoders are disabled
                 _ => Err(DecodeError::UnsupportedCodec(
                     video.human_readable_codec_string(),
                 )),

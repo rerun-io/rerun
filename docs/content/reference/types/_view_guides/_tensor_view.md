@@ -16,7 +16,7 @@ Log a [`Tensor`](../archetypes/tensor.md) to inspect its multidimensional values
 ### Select a slice and its appearance
 
 Use `slice_selection` to choose the displayed dimensions and the indices of the remaining dimensions.
-Use `scalar_mapping` for the colormap, gamma, and magnification filter, and `view_fit` for sizing.
+Use `scalar_mapping` for the colormap, gamma, and magnification filter, and `visual_bounds` for sizing.
 If `slider` is omitted, every dimension in `indices` gets a slider.
 See the [example](../views/tensor_view.md#example) below and [Configure a recording layout from code](../../../visualize/inspect-recordings.md#configure-a-recording-layout-from-code) for the blueprint workflow.
 

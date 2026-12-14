@@ -1,10 +1,12 @@
 use std::sync::Arc;
 
-use egui_kittest::kittest::Queryable as _;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use re_catalog_client::{BlueprintKind, BlueprintName, RegisteredBlueprint};
+use re_chunk::{Chunk, RowId};
 use re_entity_db::{EntityDb, LogSource, StoreBundle};
 use re_log_types::external::re_types_core::SegmentId;
-use re_log_types::{EntryId, StoreId, StoreKind};
+use re_log_types::external::re_types_core::archetypes::Clear;
+use re_log_types::{EntryId, StoreId, StoreKind, TimePoint};
 use re_redap_browser::{DatasetBlueprints, dataset_blueprint_dropdown_ui};
 use re_test_context::TestContext;
 use re_ui::testing::step_until;
@@ -34,6 +36,42 @@ fn dataset_blueprint_dropdown_shows_default_marker() {
     harness.get_by_label(OTHER_NAME).click();
     harness.run();
     harness.snapshot("dataset_blueprint_dropdown_open");
+}
+
+/// The user edited the copies of two dataset blueprints and the heuristic blueprint, and one of
+/// the edited copies is active. The button and the rows of the edited blueprints show the
+/// blueprint icon with an asterisk, while the row of the untouched blueprint shows the plain icon.
+#[test]
+fn dataset_blueprint_dropdown_shows_changed_blueprints() {
+    let test_context = TestContext::new();
+    let dataset_blueprints = test_dataset_blueprints();
+
+    let heuristic_id = StoreId::heuristic_blueprint(test_context.application_id.clone());
+    test_context
+        .store_hub
+        .lock()
+        .insert_entity_db(EntityDb::new(heuristic_id.clone()));
+    test_context
+        .store_hub
+        .lock()
+        .add_chunk_for_tests(&heuristic_id, &blueprint_chunk())
+        .expect("the heuristic blueprint is in the hub");
+
+    activate_clone_of(
+        &test_context,
+        &blueprint_store_id(&test_context, OTHER_SEGMENT),
+    );
+    edit_active_blueprint(&test_context);
+    activate_clone_of(
+        &test_context,
+        &blueprint_store_id(&test_context, DEFAULT_SEGMENT),
+    );
+    edit_active_blueprint(&test_context);
+
+    let mut harness = dropdown_harness(&test_context, &dataset_blueprints);
+    harness.get_by_label(DEFAULT_NAME).click();
+    harness.run();
+    harness.snapshot("dataset_blueprint_dropdown_changed");
 }
 
 /// The active blueprint has a menu with the actions for it, which opens on top of the dropdown in
@@ -66,6 +104,76 @@ fn dataset_blueprint_dropdown_actions_menu() {
     assert!(
         harness.query_by_label("Heuristic").is_none(),
         "picking an action should close the dropdown"
+    );
+}
+
+/// The active blueprint is a copy of a dataset blueprint without local changes.
+/// "Revert changes" is disabled in its actions menu.
+#[test]
+fn dataset_blueprint_dropdown_revert_disabled_without_changes() {
+    let test_context = TestContext::new();
+    let dataset_blueprints = test_dataset_blueprints();
+    activate_clone_of(
+        &test_context,
+        &blueprint_store_id(&test_context, OTHER_SEGMENT),
+    );
+
+    let mut harness = dropdown_harness(&test_context, &dataset_blueprints);
+    open_actions_menu(&mut harness, OTHER_NAME);
+
+    assert!(
+        harness
+            .get_by_label("Revert changes")
+            .accesskit_node()
+            .is_disabled(),
+        "an unedited blueprint should have nothing to revert"
+    );
+}
+
+/// The active blueprint is a copy of a dataset blueprint that the user edited.
+/// "Revert changes" is enabled in its actions menu.
+#[test]
+fn dataset_blueprint_dropdown_revert_enabled_with_changes() {
+    let test_context = TestContext::new();
+    let dataset_blueprints = test_dataset_blueprints();
+    activate_clone_of(
+        &test_context,
+        &blueprint_store_id(&test_context, OTHER_SEGMENT),
+    );
+    edit_active_blueprint(&test_context);
+
+    let mut harness = dropdown_harness(&test_context, &dataset_blueprints);
+    open_actions_menu(&mut harness, OTHER_NAME);
+
+    assert!(
+        !harness
+            .get_by_label("Revert changes")
+            .accesskit_node()
+            .is_disabled(),
+        "an edited blueprint should have changes to revert"
+    );
+}
+
+/// The active blueprint is the heuristic blueprint without local changes.
+/// "Revert changes" is enabled in its actions menu, since it reruns the heuristics.
+#[test]
+fn dataset_blueprint_dropdown_revert_enabled_for_heuristic() {
+    let test_context = TestContext::new();
+    let dataset_blueprints = test_dataset_blueprints();
+    activate_without_source(
+        &test_context,
+        StoreId::heuristic_blueprint(test_context.application_id.clone()),
+    );
+
+    let mut harness = dropdown_harness(&test_context, &dataset_blueprints);
+    open_actions_menu(&mut harness, "Heuristic");
+
+    assert!(
+        !harness
+            .get_by_label("Revert changes")
+            .accesskit_node()
+            .is_disabled(),
+        "the heuristic blueprint should always be revertable"
     );
 }
 
@@ -312,6 +420,28 @@ fn activate_clone_of(test_context: &TestContext, source_id: &StoreId) {
     store_hub
         .set_cloned_blueprint_active_for_app(source_id)
         .expect("the source blueprint is in the hub");
+}
+
+/// Writes a row into the active blueprint, so it has local changes.
+fn edit_active_blueprint(test_context: &TestContext) {
+    let mut store_hub = test_context.store_hub.lock();
+    let active_id = store_hub
+        .active_blueprint_id_for_app(&test_context.application_id)
+        .expect("the test application has an active blueprint")
+        .clone();
+    store_hub
+        .add_chunk_for_tests(&active_id, &blueprint_chunk())
+        .expect("the active blueprint is in the hub");
+}
+
+/// One row of blueprint data.
+fn blueprint_chunk() -> Arc<Chunk> {
+    Arc::new(
+        Chunk::builder("viewport")
+            .with_archetype(RowId::new(), TimePoint::STATIC, &Clear::flat())
+            .build()
+            .expect("the chunk has one row"),
+    )
 }
 
 /// Activates an empty blueprint store with `blueprint_id` as is, without cloning it.

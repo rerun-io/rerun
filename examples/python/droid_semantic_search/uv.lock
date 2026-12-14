@@ -977,6 +977,7 @@ requires-dist = [
     { name = "pyarrow", specifier = ">=18.0.0" },
     { name = "pyarrow", marker = "extra == 'numpy1'", specifier = ">=18.0.0,<26" },
     { name = "pytest", marker = "extra == 'tests'", specifier = "==9.2.0" },
+    { name = "pytest-xdist", marker = "extra == 'tests'", specifier = "==3.9.0" },
     { name = "rerun-notebook", marker = "extra == 'all'", editable = "../../../rerun_notebook" },
     { name = "rerun-notebook", marker = "extra == 'notebook'", editable = "../../../rerun_notebook" },
     { name = "semver", marker = "extra == 'tests'", specifier = ">=3.0,<3.3" },

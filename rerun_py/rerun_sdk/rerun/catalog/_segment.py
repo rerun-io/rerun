@@ -1,16 +1,18 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, overload
 
 from rerun._tracing import with_tracing
 
 from ._entry import DatasetEntry, OnDuplicateSegmentLayer
+from ._write import _write_recording
 
 if TYPE_CHECKING:
+    from rerun.chunk import StoreEntry
     from rerun_bindings import SegmentInternal
 
     from . import Schema, UnregistrationHandle, WriteOperation
-    from ._write import _WriteSource
+    from ._write import _ChunkSource, _EncodedSource, _WriteSource
 
 
 class Segment:
@@ -75,6 +77,31 @@ class Segment:
         """
         return self._internal.layers()
 
+    @overload
+    def write_layer(
+        self,
+        layer_name: str,
+        source: _EncodedSource,
+        *,
+        storage_prefix: str | None = None,
+        storage_location: str | None = None,
+        store: StoreEntry | tuple[str, str] | None = None,
+        optimize: bool = True,
+        on_duplicate: OnDuplicateSegmentLayer = OnDuplicateSegmentLayer.ERROR,
+    ) -> WriteOperation: ...
+
+    @overload
+    def write_layer(
+        self,
+        layer_name: str,
+        source: _ChunkSource,
+        *,
+        storage_prefix: str | None = None,
+        storage_location: str | None = None,
+        optimize: bool = True,
+        on_duplicate: OnDuplicateSegmentLayer = OnDuplicateSegmentLayer.ERROR,
+    ) -> WriteOperation: ...
+
     @with_tracing("Segment.write_layer")
     def write_layer(
         self,
@@ -83,6 +110,7 @@ class Segment:
         *,
         storage_prefix: str | None = None,
         storage_location: str | None = None,
+        store: StoreEntry | tuple[str, str] | None = None,
         optimize: bool = True,
         on_duplicate: OnDuplicateSegmentLayer = OnDuplicateSegmentLayer.ERROR,
     ) -> WriteOperation:
@@ -94,18 +122,22 @@ class Segment:
         For chunk sources, this segment's ID becomes the embedded recording ID. For an encoded
         file, it is a registration override and does not change the embedded ID.
         Set `optimize=False` to preserve chunk boundaries or upload a file unchanged.
+        If a file contains several recordings, the layer holds the first unless you pass `store`.
 
         An existing layer is an error by default. `REPLACE` replaces that whole layer, not
         the other layers of this segment. `SKIP` keeps the existing layer but can still upload an object.
         """
-        return self.dataset.write_segments(
+        return _write_recording(
+            self.dataset,
             source,
-            segment_id=self.id,
-            layer_name=layer_name,
             storage_prefix=storage_prefix,
-            storage_location=storage_location,
+            kind="segment",
             optimize=optimize,
+            storage_location=storage_location,
+            layer_name=layer_name,
             on_duplicate=on_duplicate,
+            segment_id=self.id,
+            store=store,
         )
 
     @with_tracing("Segment.delete_layer")

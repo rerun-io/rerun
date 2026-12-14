@@ -193,11 +193,18 @@ impl<'a> ChunkRequestBatcher<'a> {
     }
 
     /// Add a chunk to be fetched, and subtract its size from the on-wire budget.
+    ///
+    /// A chunk to fetch `alone` gets a request of its own.
     fn fetch(
         &mut self,
         chunk_row_idx: usize,
+        alone: bool,
         budget: &mut RemainingByteBudget,
     ) -> Result<(), PrefetchError> {
+        if alone {
+            self.finish_batch()?;
+        }
+
         let on_wire_byte_size = self.chunk_byte_size[chunk_row_idx];
 
         budget.remaining_bytes_on_wire = budget
@@ -210,7 +217,7 @@ impl<'a> ChunkRequestBatcher<'a> {
         self.current_batch.uncompressed_bytes += uncompressed_chunk_size;
         self.current_batch.on_wire_bytes += on_wire_byte_size;
 
-        if self.max_on_wire_bytes_per_batch <= self.current_batch.on_wire_bytes {
+        if alone || self.max_on_wire_bytes_per_batch <= self.current_batch.on_wire_bytes {
             self.finish_batch()?;
         }
 
@@ -1355,7 +1362,9 @@ impl ChunkFetcher<'_> {
                             }
                             retry_now
                         }
-                        LoadState::InTransit { .. } | LoadState::FullyLoaded => false,
+                        LoadState::InTransit { .. }
+                        | LoadState::FullyLoaded
+                        | LoadState::Abandoned => false,
                     };
 
                     if should_fetch && (mode != PassMode::Request || budget.on_wire_full()) {
@@ -1392,7 +1401,7 @@ impl ChunkFetcher<'_> {
                     }
 
                     if should_fetch {
-                        batcher.fetch(row_idx, budget)?;
+                        batcher.fetch(row_idx, root_chunk.fetch_alone, budget)?;
                     }
 
                     self.prioritizer
@@ -1403,6 +1412,10 @@ impl ChunkFetcher<'_> {
                         .protected_chunks
                         .physical
                         .extend(self.chunk_id_scratch.drain(..));
+                }
+
+                LoadState::Abandoned => {
+                    self.chunk_id_scratch.clear();
                 }
 
                 LoadState::FullyLoaded => {

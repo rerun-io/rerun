@@ -36,7 +36,6 @@ table_column_preview.rs linguist-generated=true
 table_layout.rs linguist-generated=true
 tensor_scalar_mapping.rs linguist-generated=true
 tensor_slice_selection.rs linguist-generated=true
-tensor_view_fit.rs linguist-generated=true
 text_document_format.rs linguist-generated=true
 text_log_columns.rs linguist-generated=true
 text_log_format.rs linguist-generated=true

@@ -161,7 +161,7 @@ class Spatial2DView(View):
             The visible parts of the scene, in the coordinate space of the scene.
 
             Everything within these bounds are guaranteed to be visible.
-            Somethings outside of these bounds may also be visible due to letterboxing.
+            Some things outside of these bounds may also be visible due to letterboxing.
         spatial_information:
             Configuration of spatial information shown in the view.
         rulers:

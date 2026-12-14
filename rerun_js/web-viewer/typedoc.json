@@ -1,6 +1,7 @@
 {
   "entryPoints": ["index.ts"],
   "treatWarningsAsErrors": true,
+  "intentionallyNotExported": ["ViewerControlRequest", "ViewerControlResponse"],
   "out": "./docs",
   "name": "Web Viewer",
   "readme": "./README.md",

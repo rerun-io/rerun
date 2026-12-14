@@ -27,6 +27,8 @@ It is drawn for the dark docs page, and the website inverts `img.diagram` on lig
   Text in backticks is code, and a line starting with `~` is muted.
 - Shapes carry meaning: a rectangle is a component or a step, a cylinder is a store, a page is a file, a parallelogram is an input or an output, and a hexagon is an entity path.
   Groups are unfilled frames.
+  A process is a brighter frame, labelled in full text color, around the groups and nodes that run in it.
+  A dotted group is a level between a process and its nodes, such as a connection, for diagrams that need three levels.
   A dashed outline or line marks a node or an arrow as optional.
 - A diagram is gray.
   Color goes on the one or two things the diagram is there to point at, and nothing else.

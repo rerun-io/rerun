@@ -267,6 +267,9 @@ pub struct DesignTokens {
     pub large_button_size: Vec2,
     pub large_button_icon_size: Vec2,
     pub large_button_corner_radius: f32,
+
+    /// Icons in the top bar: panel toggles and window buttons.
+    pub medium_icon_size: Vec2,
     pub small_icon_size: Vec2,
     pub modal_button_width: f32,
     pub default_modal_width: f32,
@@ -684,6 +687,7 @@ impl DesignTokens {
             large_button_size: Vec2::splat(get_scalar("large_button_size")?),
             large_button_icon_size: Vec2::splat(get_scalar("large_button_icon_size")?),
             large_button_corner_radius: get_scalar("large_button_corner_radius")?,
+            medium_icon_size: Vec2::splat(get_scalar("medium_icon_size")?),
             small_icon_size: Vec2::splat(get_scalar("small_icon_size")?),
             modal_button_width: get_scalar("modal_button_width")?,
             default_modal_width: get_scalar("default_modal_width")?,

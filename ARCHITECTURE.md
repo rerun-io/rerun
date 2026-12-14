@@ -78,7 +78,7 @@ Wasm has no access to the host system, except via JS calls (something that may c
 -   Access files
 -   Read environment variables
 -   Get the current time (use [`instant`](https://crates.io/crates/instant) instead)
--   Use networking (use [`ehttp`](https://github.com/emilk/ehttp), [`reqwest`](https://github.com/seanmonstar/reqwest), or [`ewebsock`](https://github.com/rerun-io/ewebsock) instead)
+-   Use networking (use [`re_http`](crates/utils/re_http) or [`ewebsock`](https://github.com/rerun-io/ewebsock) instead)
 -   etc
 
 ## Immediate mode
@@ -231,6 +231,7 @@ A sibling of `crates/views`: neither depends on the other.
 | Crate           | Description                                                                       |
 | --------------- | --------------------------------------------------------------------------------- |
 | re_data_source  | Handles loading of Rerun data                                                     |
+| re_direct_fetch | Fetch RRD chunks straight from object storage with HTTP range requests            |
 | re_grpc_client  | Client for the legacy StoreHub API (`re_grpc_server`).                            |
 | re_grpc_server  | Server for the legacy StoreHub API                                                |
 | re_hdf5         | Core HDF5-to-chunk loading logic for Rerun                                        |

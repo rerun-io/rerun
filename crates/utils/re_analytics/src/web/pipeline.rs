@@ -62,15 +62,18 @@ impl Pipeline {
             }
         };
         re_log::trace!("Sending analytics: {json}");
-        ehttp::fetch(
-            ehttp::Request::post(Self::URL, json.into_bytes()),
-            move |result| match result {
+        let request = re_http::client()
+            .post(Self::URL)
+            .timeout(re_http::SMALL_REQUEST_TIMEOUT)
+            .header(re_http::header::CONTENT_TYPE, "text/plain; charset=utf-8")
+            .body(json);
+        re_http::spawn(async move {
+            match re_http::fetch(request).await {
                 Ok(response) => {
-                    if !response.ok {
+                    if !response.is_success() {
                         re_log::debug_once!(
-                            "Failed to send analytics down the sink: HTTP request failed: {} {} {}",
+                            "Failed to send analytics down the sink: HTTP request failed: {} {}",
                             response.status,
-                            response.status_text,
                             response.text().unwrap_or("")
                         );
                         return;
@@ -86,7 +89,7 @@ impl Pipeline {
                 Err(err) => {
                     re_log::debug_once!("Failed to send analytics down the sink: {err}");
                 }
-            },
-        );
+            }
+        });
     }
 }

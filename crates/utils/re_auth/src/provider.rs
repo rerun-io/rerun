@@ -264,6 +264,7 @@ impl RedapProvider {
             (key, validation)
         };
 
+        // relint: allow(non_additive_feature): secret-key fallback when oauth is disabled
         #[cfg(not(feature = "oauth"))]
         let (key, validation) = {
             let key = DecodingKey::from_secret(self.secret_key.reveal());

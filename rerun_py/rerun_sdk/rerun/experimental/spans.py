@@ -331,7 +331,6 @@ class SpanTable:
         *,
         name: str | None = None,
         schema: pa.Schema | None = None,
-        url: str | None = None,
     ) -> SpanTable:
         """
         Create an empty table on the timeline `index`; `schema` declares data columns.
@@ -347,7 +346,7 @@ class SpanTable:
 
         """
         columns = _span_schema(schema, index, _dataset_index_type(dataset, index))
-        table = dataset.catalog.create_table(cls._default_table_name(dataset) if name is None else name, columns, url)
+        table = dataset.catalog.create_table(cls._default_table_name(dataset) if name is None else name, columns)
         return cls(dataset, table)
 
     @classmethod

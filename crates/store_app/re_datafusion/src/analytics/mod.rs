@@ -494,6 +494,10 @@ pub enum DirectFetchFailureReason {
     Timeout,
     Http4xx,
     Http5xx,
+
+    /// The object store rejected requests because of their rate (HTTP 429 or 503).
+    Throttled,
+
     Connection,
     Decode,
 
@@ -510,6 +514,7 @@ impl DirectFetchFailureReason {
             Self::Timeout => "timeout",
             Self::Http4xx => "http_4xx",
             Self::Http5xx => "http_5xx",
+            Self::Throttled => "throttled",
             Self::Connection => "connection",
             Self::Decode => "decode",
             Self::SourceChanged => "source_changed",
@@ -597,6 +602,7 @@ pub(crate) struct TaskFetchStats {
     direct_bytes: u64,
     direct_retries_total: u64,
     direct_requests_retried: u64,
+    direct_throttled: u64,
     direct_retry_sleep: Duration,
     direct_max_attempt: u64,
     direct_original_ranges: u64,
@@ -639,6 +645,11 @@ impl TaskFetchStats {
         self.direct_requests_retried += 1;
     }
 
+    /// Record one direct-fetch attempt that the object store throttled.
+    pub fn record_direct_throttled(&mut self) {
+        self.direct_throttled += 1;
+    }
+
     /// Record the range-merging efficiency for this batch.
     pub fn record_direct_ranges(&mut self, original: u64, merged: u64) {
         self.direct_original_ranges += original;
@@ -656,6 +667,7 @@ impl TaskFetchStats {
             direct_bytes,
             direct_retries_total,
             direct_requests_retried,
+            direct_throttled,
             direct_retry_sleep: direct_retry_sleep_us,
             direct_max_attempt,
             direct_original_ranges,
@@ -666,6 +678,7 @@ impl TaskFetchStats {
         self.direct_bytes += direct_bytes;
         self.direct_retries_total += direct_retries_total;
         self.direct_requests_retried += direct_requests_retried;
+        self.direct_throttled += direct_throttled;
         self.direct_retry_sleep += direct_retry_sleep_us;
         self.direct_max_attempt = self.direct_max_attempt.max(direct_max_attempt);
         self.direct_original_ranges += direct_original_ranges;
@@ -684,6 +697,7 @@ impl TaskFetchStats {
             direct_bytes,
             direct_retries_total,
             direct_requests_retried,
+            direct_throttled,
             direct_retry_sleep,
             direct_max_attempt,
             direct_original_ranges,
@@ -712,6 +726,11 @@ impl TaskFetchStats {
             metrics
                 .fetch_direct_requests_retried
                 .fetch_add(direct_requests_retried, Ordering::Relaxed);
+        }
+        if direct_throttled != 0 {
+            metrics
+                .fetch_direct_throttled
+                .fetch_add(direct_throttled, Ordering::Relaxed);
         }
         if !direct_retry_sleep.is_zero() {
             metrics
@@ -805,6 +824,7 @@ pub(crate) fn build_metrics_set_for_explain(
     global("fetch_direct_bytes").add(load(&metrics.fetch_direct_bytes));
     global("fetch_direct_retries").add(load(&metrics.fetch_direct_retries));
     global("fetch_direct_requests_retried").add(load(&metrics.fetch_direct_requests_retried));
+    global("fetch_direct_throttled").add(load(&metrics.fetch_direct_throttled));
     global("fetch_direct_retry_sleep_us").add(load(&metrics.fetch_direct_retry_sleep_us));
     global("fetch_direct_max_attempt").add(load(&metrics.fetch_direct_max_attempt));
     global("fetch_direct_original_ranges").add(load(&metrics.fetch_direct_original_ranges));
@@ -929,6 +949,7 @@ fn build_query_span(snap: &QuerySnapshot, wall_clock_range: Range<SystemTime>) -
         fetch_direct_bytes,
         fetch_direct_retries,
         fetch_direct_requests_retried,
+        fetch_direct_throttled,
         fetch_direct_retry_sleep,
         fetch_direct_max_attempt,
         fetch_direct_original_ranges,
@@ -998,6 +1019,7 @@ fn build_query_span(snap: &QuerySnapshot, wall_clock_range: Range<SystemTime>) -
             "fetch_direct_requests_retried",
             *fetch_direct_requests_retried as i64,
         ),
+        kv_int("fetch_direct_throttled", *fetch_direct_throttled as i64),
         kv_int(
             "fetch_direct_retry_sleep_us",
             fetch_direct_retry_sleep.as_micros() as i64,

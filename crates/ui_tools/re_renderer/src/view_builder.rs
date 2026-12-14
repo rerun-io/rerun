@@ -576,13 +576,6 @@ impl ViewBuilder {
         let pixel_world_size_from_camera_distance =
             pixel_world_size_from_camera_distance * config.viewport_transformation.scale();
 
-        // Unless the transformation intentionally stretches the image,
-        // our world size -> pixel size conversation factor should be roughly the same in both directions.
-        //
-        // As of writing, the shaders dealing with pixel size estimation, can't deal with non-uniform
-        // scaling in the viewport transformation.
-        let pixel_world_size_from_camera_distance = pixel_world_size_from_camera_distance.x;
-
         let mut view_from_world = config.view_from_world.to_mat4();
         // For OrthographicCameraMode::TopLeftCorner, we want Z facing forward.
         match config.projection_from_view {
@@ -594,6 +587,32 @@ impl ViewBuilder {
             },
             Projection::Perspective { .. } => {}
         }
+
+        // If the viewport transformation stretches the image,
+        // a pixel covers a different world size in x and y.
+        // Scale world space along the camera's x and y axes until a pixel is square again,
+        // so that sizes in UI points come out the same in both directions.
+        let (pixel_world_size_from_camera_distance, aspect_corrected_from_world) = {
+            let size = pixel_world_size_from_camera_distance;
+            // Rounding the viewport to whole pixels changes its size by up to one pixel per axis,
+            // which stretches it by up to this much without being visible.
+            let rounding_stretch = 1.0 / config.resolution_in_pixel[0].max(1) as f32
+                + 1.0 / config.resolution_in_pixel[1].max(1) as f32;
+            if (size.x / size.y - 1.0).abs() <= rounding_stretch {
+                (size.x, glam::Mat4::IDENTITY)
+            } else {
+                let square_size = (size.x * size.y).sqrt();
+                let scale_in_view = glam::Mat4::from_scale(glam::vec3(
+                    square_size / size.x,
+                    square_size / size.y,
+                    1.0,
+                ));
+                (
+                    square_size,
+                    view_from_world.inverse() * scale_in_view * view_from_world,
+                )
+            }
+        };
 
         let camera_position = config.view_from_world.inverse().translation();
         let camera_forward = -view_from_world.row(2).truncate();
@@ -608,6 +627,10 @@ impl ViewBuilder {
             view_from_world: glam::Affine3A::from_mat4(view_from_world).into(),
             projection_from_view: projection_from_view.into(),
             projection_from_world: projection_from_world.into(),
+            aspect_corrected_from_world: aspect_corrected_from_world.into(),
+            projection_from_aspect_corrected: (projection_from_world
+                * aspect_corrected_from_world.inverse())
+            .into(),
             camera_position,
             camera_forward,
             pixel_world_size_from_camera_distance,
@@ -620,6 +643,7 @@ impl ViewBuilder {
             },
             framebuffer_resolution,
             focal_length_in_pixels: framebuffer_resolution / (2.0 * tan_half_fov),
+            end_padding: Default::default(),
         };
         let frame_uniform_buffer = create_and_fill_uniform_buffer(
             ctx,

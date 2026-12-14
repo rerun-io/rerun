@@ -31,6 +31,10 @@ Configures the background of the graph.
 Everything within these bounds is guaranteed to be visible.
 
 Some things outside of these bounds may also be visible due to letterboxing.
+The graph view always letterboxes and ignores `fit`.
+
+* `range`: Controls the visible range of a 2D view.
+* `fit`: How the visual bounds are mapped onto a view with a different aspect ratio.
 ### `force_link`
 Allows to control the interaction between two nodes connected by an edge.
 

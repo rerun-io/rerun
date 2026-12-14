@@ -162,6 +162,7 @@ async fn register_rrds(
                 entry.details.id,
                 StoreKind::Recording,
                 path.to_path_buf(),
+                None,
                 Upload::Verbatim,
                 None,
                 None,

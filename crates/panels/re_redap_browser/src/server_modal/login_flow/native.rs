@@ -4,7 +4,7 @@ use std::time::Duration;
 use egui::mutex::Mutex;
 use re_auth::callback_server::OauthCallbackServer;
 use re_auth::oauth::Credentials;
-use re_auth::oauth::api::{AuthenticateWithCode, Pkce, send_native};
+use re_auth::oauth::api::{AuthenticateWithCode, AuthenticateWithCodeResponse, Pkce, send_native};
 use re_ui::{ContextExt as _, UiExt as _, Variant, icons};
 
 use super::{ActionButton, LoginError};
@@ -14,7 +14,8 @@ pub struct State {
 
     pkce: Pkce,
     pending_authentication: bool,
-    credentials: Arc<Mutex<Option<Result<Credentials, LoginError>>>>,
+    auth_response:
+        Arc<Mutex<Option<Result<AuthenticateWithCodeResponse, re_auth::oauth::api::Error>>>>,
 
     show_open_feedback: bool,
     show_copy_feedback: bool,
@@ -57,36 +58,28 @@ impl State {
 
     pub fn done(&mut self) -> Result<Option<Credentials>, LoginError> {
         if self.pending_authentication {
-            if let Some(credentials) = (*self.credentials.lock()).take() {
-                self.pending_authentication = false;
-                return credentials.map(Some);
-            }
-            // don't check the callback server anymore
-            return Ok(None);
+            let Some(auth_response) = self.auth_response.lock().take() else {
+                // don't check the callback server anymore
+                return Ok(None);
+            };
+            self.pending_authentication = false;
+
+            let auth_response =
+                auth_response.map_err(|source| LoginError::Authenticate { source })?;
+            let credentials = Credentials::from_auth_response(auth_response.into())
+                .map_err(|source| LoginError::DecodeToken { source })?
+                .ensure_stored()
+                .map_err(|source| LoginError::StoreCredentials { source })?;
+            return Ok(Some(credentials));
         }
 
         // We're done if we received valid credentials from the client:
         match self.callback_server.check_for_browser_response() {
             Ok(Some(code)) => {
-                let credentials = self.credentials.clone();
-                let on_done = move |res: Result<Credentials, LoginError>| {
-                    *credentials.lock() = Some(res);
-                };
-                send_native(
-                    AuthenticateWithCode::new(&code, &self.pkce),
-                    move |res| match res {
-                        Ok(res) => on_done(
-                            Credentials::from_auth_response(res.into())
-                                .map_err(|source| LoginError::DecodeToken { source })
-                                .and_then(|credentials| {
-                                    credentials
-                                        .ensure_stored()
-                                        .map_err(|source| LoginError::StoreCredentials { source })
-                                }),
-                        ),
-                        Err(source) => on_done(Err(LoginError::Authenticate { source })),
-                    },
-                );
+                let auth_response = self.auth_response.clone();
+                send_native(AuthenticateWithCode::new(&code, &self.pkce), move |res| {
+                    *auth_response.lock() = Some(res);
+                });
                 self.pending_authentication = true;
 
                 Ok(None)
@@ -113,7 +106,7 @@ impl State {
             callback_server,
             pkce,
             pending_authentication: false,
-            credentials: Default::default(),
+            auth_response: Default::default(),
             show_open_feedback: false,
             show_copy_feedback: false,
         })

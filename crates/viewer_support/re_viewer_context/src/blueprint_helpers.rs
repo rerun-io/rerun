@@ -93,6 +93,21 @@ pub trait BlueprintContext {
 
     fn blueprint_query(&self) -> &LatestAtQuery;
 
+    /// Whether the heuristics write to the blueprint through this context.
+    fn blueprint_writes_from_heuristics(&self) -> bool {
+        false
+    }
+
+    /// Appends `chunks` to the current blueprint.
+    fn append_to_current_blueprint(&self, chunks: Vec<Chunk>) {
+        self.command_sender()
+            .send_system(SystemCommand::AppendToStore {
+                store_id: self.current_blueprint().store_id().clone(),
+                chunks,
+                from_heuristics: self.blueprint_writes_from_heuristics(),
+            });
+    }
+
     fn save_blueprint_archetype(&self, entity_path: EntityPath, components: &dyn AsComponents) {
         self.save_blueprint_archetypes(entity_path, std::iter::once(components));
     }
@@ -118,11 +133,7 @@ pub trait BlueprintContext {
             }
         };
 
-        self.command_sender()
-            .send_system(SystemCommand::AppendToStore {
-                store_id: blueprint.store_id().clone(),
-                chunks: vec![chunk],
-            });
+        self.append_to_current_blueprint(vec![chunk]);
     }
 
     fn save_blueprint_component(
@@ -192,6 +203,7 @@ pub trait BlueprintContext {
             .send_system(SystemCommand::AppendToStore {
                 store_id,
                 chunks: vec![chunk],
+                from_heuristics: self.blueprint_writes_from_heuristics(),
             });
     }
 
@@ -215,11 +227,7 @@ pub trait BlueprintContext {
             }
         };
 
-        self.command_sender()
-            .send_system(SystemCommand::AppendToStore {
-                store_id: blueprint.store_id().clone(),
-                chunks: vec![chunk],
-            });
+        self.append_to_current_blueprint(vec![chunk]);
     }
 
     fn latest_at_in_current_blueprint(
@@ -312,12 +320,7 @@ pub trait BlueprintContext {
             .build();
 
         match chunk {
-            Ok(chunk) => self
-                .command_sender()
-                .send_system(SystemCommand::AppendToStore {
-                    store_id: blueprint.store_id().clone(),
-                    chunks: vec![chunk],
-                }),
+            Ok(chunk) => self.append_to_current_blueprint(vec![chunk]),
             Err(err) => {
                 re_log::error_once!("Failed to create Chunk for blueprint component: {err}");
             }
@@ -357,12 +360,7 @@ pub trait BlueprintContext {
             .build();
 
         match chunk {
-            Ok(chunk) => self
-                .command_sender()
-                .send_system(SystemCommand::AppendToStore {
-                    store_id: blueprint.store_id().clone(),
-                    chunks: vec![chunk],
-                }),
+            Ok(chunk) => self.append_to_current_blueprint(vec![chunk]),
             Err(err) => {
                 re_log::error_once!("Failed to create Chunk for blueprint component: {err}");
             }
@@ -385,6 +383,33 @@ impl BlueprintContext for ViewerContext<'_> {
 
     fn blueprint_query(&self) -> &LatestAtQuery {
         self.blueprint_query
+    }
+}
+
+/// A [`BlueprintContext`] whose writes count as written by the heuristics.
+///
+/// A blueprint that isn't edited stays that way when the heuristics write to it.
+pub struct HeuristicsBlueprintCtx<'a, C>(pub &'a C);
+
+impl<C: BlueprintContext> BlueprintContext for HeuristicsBlueprintCtx<'_, C> {
+    fn command_sender(&self) -> &CommandSender {
+        self.0.command_sender()
+    }
+
+    fn current_blueprint(&self) -> &EntityDb {
+        self.0.current_blueprint()
+    }
+
+    fn default_blueprint(&self) -> Option<&EntityDb> {
+        self.0.default_blueprint()
+    }
+
+    fn blueprint_query(&self) -> &LatestAtQuery {
+        self.0.blueprint_query()
+    }
+
+    fn blueprint_writes_from_heuristics(&self) -> bool {
+        true
     }
 }
 

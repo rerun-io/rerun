@@ -176,8 +176,7 @@ impl SpatialView3D {
             .single_item()
             .and_then(Item::view_id)
             == Some(query.view_id);
-        let enable_gamepad_navigation =
-            ctx.app_options().experimental.gamepad_navigation && is_selected_view;
+        let enable_gamepad_navigation = ctx.app_options().gamepad_navigation && is_selected_view;
 
         let eye = {
             let mut state_3d = state.state_3d.clone();

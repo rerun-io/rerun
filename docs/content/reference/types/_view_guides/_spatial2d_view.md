@@ -16,6 +16,8 @@ Use images and 2D geometry such as points, boxes, line strips, and segmentation 
 ### Background and visible bounds
 
 Set `background` to change the background color and `visual_bounds` to choose the visible region.
+By default the view letterboxes the visual bounds, so more of the scene may be visible along one axis.
+Set `fit="stretch"` on the visual bounds to fill the view with exactly the visual bounds.
 
 See the [example](../views/spatial2d_view.md#example) below for a configuration example.
 
@@ -33,6 +35,15 @@ To plot Y against another value, for example a trajectory or a phase plot, log t
 snippet: views/spatial2d_xy_plot
 
 The 2D view has its Y axis pointing down, like images, so flip the sign of Y.
+
+If X and Y have very different ranges, set `fit="stretch"` to stretch the visual bounds over the whole view, scaling each axis on its own.
+Points and line widths stay round.
+
+```python
+import rerun.blueprint as rrb
+
+rrb.Spatial2DView(origin="xy_plot", visual_bounds=rrb.VisualBounds2D(fit="stretch"))
+```
 
 ### Covariance ellipses in 2D
 

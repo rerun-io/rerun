@@ -31,7 +31,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // There are other ways of "feeding" the viewer though - all you need is a `re_log_channel::LogReceiver`.
     let (rx, _grpc_server_handle) = re_grpc_server::spawn_with_recv(
         re_grpc_server::ServerListener::bind(
-            "0.0.0.0:9876".parse()?,
+            "127.0.0.1:9876".parse()?,
             re_grpc_server::IfPortInUse::Fail,
         )?,
         Default::default(),

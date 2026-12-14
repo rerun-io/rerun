@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import ipaddress
 import socket
 import sys
 from pathlib import Path
+from urllib.parse import urlparse
 
 import pyarrow as pa
 import pytest
@@ -22,6 +24,18 @@ def _find_free_port() -> int:
         return port
 
 
+def _non_loopback_ip() -> str | None:
+    """Return an IP that other machines could use to reach this one, or `None` if there is none."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        try:
+            # Connecting a UDP socket sends nothing, but picks the interface that routes to TEST-NET-1.
+            s.connect(("192.0.2.1", 9))
+        except OSError:
+            return None
+        ip: str = s.getsockname()[0]
+    return None if ipaddress.ip_address(ip).is_loopback else ip
+
+
 def test_server_starts_and_stops() -> None:
     """Test that a server can be started and stopped."""
     server = Server(temporary=True, host="127.0.0.1")
@@ -32,6 +46,19 @@ def test_server_starts_and_stops() -> None:
 
     server.shutdown()
     assert not server.is_running()
+
+
+def test_server_only_accepts_connections_from_this_machine_by_default() -> None:
+    ip = _non_loopback_ip()
+    if ip is None:
+        pytest.skip("This machine has no non-loopback IP")
+
+    with Server(temporary=True) as server:
+        port = urlparse(server.url()).port
+        assert port is not None
+        socket.create_connection(("127.0.0.1", port), timeout=1).close()
+        with pytest.raises(OSError):
+            socket.create_connection((ip, port), timeout=1).close()
 
 
 @pytest.mark.parametrize("alias", ["default", "archive"])
@@ -57,7 +84,7 @@ def test_default_storage_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     with Server(host="127.0.0.1") as server:
         locations = server.client().get_storage_locations()
-        default = next(location for location in locations.locations if location.alias == locations.default_alias)
+        default = next(location for location in locations.locations if location.alias == locations.file_default_alias)
         assert Path(default.bucket_name) == tmp_path.resolve() / "data" / "rerun" / "default_storage"
 
 
@@ -206,13 +233,15 @@ def test_server_failed_table_creation_does_not_leak_entry(tmp_path: Path) -> Non
 
         schema = pa.schema([])
 
-        try:
-            # This must fail because the URI is unsupported
-            t = client.create_table("test", schema, url="surprise://bucket/does/not/exist")
-        except Exception:
-            pass
+        # TODO(RR-6671): Find another way to make the creation fail once `url` is removed.
+        with pytest.warns(DeprecationWarning, match="`url` argument"):
+            try:
+                # This must fail because the URI is unsupported
+                t = client.create_table("test", schema, url="surprise://bucket/does/not/exist")  # ty: ignore[deprecated]
+            except Exception:
+                pass
 
-        assert "t" not in locals()
+            assert "t" not in locals()
 
-        # We should be free to
-        t = client.create_table("test", schema, url=tmp_path.as_uri())
+            # We should be free to
+            t = client.create_table("test", schema, url=tmp_path.as_uri())  # ty: ignore[deprecated]

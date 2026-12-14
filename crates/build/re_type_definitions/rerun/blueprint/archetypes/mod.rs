@@ -64,8 +64,6 @@ mod table_layout;
 mod tensor_scalar_mapping;
 #[path = "tensor_slice_selection.def.rs"]
 mod tensor_slice_selection;
-#[path = "tensor_view_fit.def.rs"]
-mod tensor_view_fit;
 #[path = "text_document_format.def.rs"]
 mod text_document_format;
 #[path = "text_log_columns.def.rs"]
@@ -125,7 +123,6 @@ pub use self::table_column_preview::*;
 pub use self::table_layout::*;
 pub use self::tensor_scalar_mapping::*;
 pub use self::tensor_slice_selection::*;
-pub use self::tensor_view_fit::*;
 pub use self::text_document_format::*;
 pub use self::text_log_columns::*;
 pub use self::text_log_format::*;

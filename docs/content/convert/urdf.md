@@ -87,6 +87,7 @@ Each joint exposes properties from the URDF file:
 * `parent_link`, `child_link`
 * `axis`, `origin_xyz`, `origin_rpy`
 * `limit_lower`, `limit_upper`, `limit_effort`, `limit_velocity`
+* `num_values` (the number of values that pose the joint: 1 for `revolute`, `continuous` and `prismatic`, 0 for `fixed`)
 
 Use `compute_transform()` to get a [`Transform3D`](../reference/types/archetypes/transform3d.md) with the correct `parent_frame` and `child_frame` already set:
 
@@ -98,6 +99,25 @@ Pass `clamp=False` to use the value as is: `joint.compute_transform(angle, clamp
 To send many joint values at once, use `compute_transform_columns()` with [`send_columns`](../log/send-data.md#send-entire-columns-at-once):
 
 snippet: howto/urdf_utilities[compute_transform_columns]
+
+#### Floating, planar and spherical joints
+
+Joints with several degrees of freedom take `joint.num_values` values, relative to the joint's origin:
+
+* `floating`: the position `x, y, z`, followed by the rotation as a quaternion `qx, qy, qz, qw`
+* `planar`: `x, y, theta`, the position in the plane perpendicular to the joint axis, and the angle about the axis
+* `spherical`: the rotation as a quaternion `qx, qy, qz, qw`
+
+```python
+rr.log("transforms", joint.compute_transform([x, y, z, qx, qy, qz, qw]))
+```
+
+`compute_transform_columns()` takes an array of shape `(N, joint.num_values)` for these joints.
+
+The `x` and `y` directions of a planar joint are the X and Y axes of the joint frame when the joint axis is `0 0 1`.
+For any other axis, they are those axes rotated along the shortest arc that takes Z to the joint axis.
+
+`UrdfTree.compute_joint_transform_batches()` takes a single value per joint, and raises `NotImplementedError` for these joints.
 
 #### Mimic joints
 

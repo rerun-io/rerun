@@ -107,7 +107,7 @@ def test_create_rejects_invalid_columns(index: str, schema: pa.Schema | None, me
 
 def test_create_on_sequence_timeline() -> None:
     dataset = _mock_dataset({"capture_time": _DURATION, "frame": _SEQUENCE})
-    dataset.catalog.create_table.side_effect = lambda _name, schema, _url: Mock(arrow_schema=Mock(return_value=schema))
+    dataset.catalog.create_table.side_effect = lambda _name, schema: Mock(arrow_schema=Mock(return_value=schema))
 
     spans = SpanTable.create(dataset, "frame", name="spans")
 

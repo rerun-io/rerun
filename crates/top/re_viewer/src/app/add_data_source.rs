@@ -774,6 +774,7 @@ fn record_catalog_load_analytics(
         });
     }
 
+    // relint: allow(non_additive_feature): silences unused arguments when analytics is disabled
     #[cfg(not(feature = "analytics"))]
     let _ = (data_source, catalog_kind, started_successfully);
 }

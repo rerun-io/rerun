@@ -6,8 +6,7 @@ import warnings
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
-
+    import numpy.typing as npt
     import pyarrow as pa
 
     from rerun_bindings import _MjcfJointInternal, _MjcfTreeInternal, _UrdfJointInternal, _UrdfTreeInternal
@@ -22,7 +21,17 @@ class _KinematicJoint:
     def __init__(self, inner: _UrdfJointInternal | _MjcfJointInternal) -> None:
         self._inner = inner
 
-    def compute_transform(self, value: float, clamp: bool = True) -> Transform3D:
+    @property
+    def num_values(self) -> int:
+        """
+        The number of values that pose this joint.
+
+        This is 1 for joints with a single degree of freedom, 0 for fixed URDF joints, and larger for the joints
+        described in `compute_transform`.
+        """
+        return self._inner.num_values
+
+    def compute_transform(self, value: npt.ArrayLike, clamp: bool = True) -> Transform3D:
         """
         Compute a Transform3D for this joint at the given value.
 
@@ -30,6 +39,18 @@ class _KinematicJoint:
         ----------
         value:
             Joint value: an angle in radians for rotating joints, or a distance in meters for sliding joints.
+            Joints with several degrees of freedom take `num_values` values:
+
+            * MJCF `ball`: the rotation as a quaternion `qw, qx, qy, qz`.
+            * MJCF `free`: the position `x, y, z`, followed by the rotation as a quaternion `qw, qx, qy, qz`.
+            * URDF `spherical`: the rotation as a quaternion `qx, qy, qz, qw`.
+            * URDF `floating`: the position `x, y, z`, followed by the rotation as a quaternion `qx, qy, qz, qw`.
+            * URDF `planar`: `x, y, theta`, the position in the plane perpendicular to the joint axis,
+              and the angle about the axis.
+
+            The MJCF layouts are those of MuJoCo's `qpos`, so a joint's slice of `qpos` can be passed as is.
+            Quaternions do not have to be normalized.
+
             Values outside limits are clamped with a warning if `clamp` is True.
         clamp:
             Whether to clamp & warn about values outside joint limits.
@@ -40,10 +61,16 @@ class _KinematicJoint:
             Transform with rotation, translation, parent_frame, and child_frame ready to log.
 
         """
+        import numpy as np
+
         from . import Transform3D
         from .encodings import Quaternion
 
-        result = self._inner.compute_transform(value, clamp=clamp)
+        values = np.atleast_1d(np.asarray(value, dtype=np.float64))
+        if values.ndim != 1:
+            raise ValueError(f"Expected a single value or a 1D array of joint values, got shape {values.shape}")
+
+        result = self._inner.compute_transform(values.tolist(), clamp=clamp)
 
         for warning in result["warnings"]:
             warnings.warn(warning, UserWarning, stacklevel=2)
@@ -55,14 +82,18 @@ class _KinematicJoint:
             child_frame=result["child_frame"],
         )
 
-    def compute_transform_columns(self, values: Sequence[float], *, clamp: bool = True) -> ComponentColumnList:
+    def compute_transform_columns(self, values: npt.ArrayLike, *, clamp: bool = True) -> ComponentColumnList:
         """
         Compute transforms for this joint at multiple values, returning columnar data for use with `send_columns`.
 
         Parameters
         ----------
         values:
-            Joint values: angles in radians for rotating joints, or distances in meters for sliding joints.
+            Joint values, one row per transform.
+            For joints with a single degree of freedom this is a sequence of `N` values: angles in radians
+            for rotating joints, or distances in meters for sliding joints.
+            For joints with several degrees of freedom this is an array of shape
+            `(N, num_values)`, with the layout described in `compute_transform`.
             Values outside limits are clamped with a warning if `clamp` is True.
         clamp:
             Whether to clamp & warn about values outside joint limits.
@@ -73,9 +104,17 @@ class _KinematicJoint:
             Columnar transform data ready for use with [`rerun.send_columns`][].
 
         """
+        import numpy as np
+
         from . import Transform3D
 
-        result = self._inner.compute_transform_columns(list(values), clamp=clamp)
+        rows = np.asarray(values, dtype=np.float64)
+        if rows.ndim == 1:
+            rows = rows.reshape(-1, 1)
+        elif rows.ndim != 2:
+            raise ValueError(f"Expected a 1D or 2D array of joint values, got shape {rows.shape}")
+
+        result = self._inner.compute_transform_columns(np.ascontiguousarray(rows), clamp=clamp)
 
         for warning in result["warnings"]:
             warnings.warn(warning, UserWarning, stacklevel=2)
@@ -83,8 +122,8 @@ class _KinematicJoint:
         return Transform3D.columns(
             translation=result["translations"],
             quaternion=result["quaternions_xyzw"],
-            parent_frame=[result["parent_frame"]] * len(values),
-            child_frame=[result["child_frame"]] * len(values),
+            parent_frame=[result["parent_frame"]] * len(rows),
+            child_frame=[result["child_frame"]] * len(rows),
         )
 
     def __repr__(self) -> str:

@@ -5,8 +5,8 @@ use re_chunk::{EntityPath, RowId};
 use re_log_types::example_components::{MyPoint, MyPoints};
 use re_log_types::{StoreId, StoreKind, TimePoint};
 
-use crate::ChunkPromise;
-use crate::rrd_manifest_index::{FIRST_RETRY_DELAY, RrdManifestIndex};
+use crate::rrd_manifest_index::{FIRST_RETRY_DELAY, MAX_RETRY_DELAY, RrdManifestIndex};
+use crate::{ChunkLoadErrorKind, ChunkPromise};
 
 use super::*;
 
@@ -69,7 +69,7 @@ fn chunk_ids_in_batch(rb: &RecordBatch) -> Vec<ChunkId> {
 /// caller can assert exactly which chunks were requested after running the fetch.
 /// Each request resolves right away to `fetch_result`, and a successful request has no chunks.
 fn recording_load_fn(
-    fetch_result: Result<(), ()>,
+    fetch_result: Result<(), ChunkLoadErrorKind>,
 ) -> (
     impl Fn(RecordBatch) -> ChunkPromise,
     Arc<re_mutex::Mutex<Vec<ChunkId>>>,
@@ -117,7 +117,7 @@ fn run_fetch(
     budget: &mut RemainingByteBudget,
     stage: FetchStage,
     now: Instant,
-    fetch_result: Result<(), ()>,
+    fetch_result: Result<(), ChunkLoadErrorKind>,
 ) -> FetchOutcome {
     let options = ChunkPrefetchOptions::default();
     let mut fetcher = manifest_index
@@ -897,7 +897,7 @@ fn fetch_everything_at(
     manifest_index: &mut RrdManifestIndex,
     store: &ChunkStore,
     now: Instant,
-    fetch_result: Result<(), ()>,
+    fetch_result: Result<(), ChunkLoadErrorKind>,
 ) -> FetchEverythingOutcome {
     let mut budget = RemainingByteBudget::new(u64::MAX, u64::MAX);
     let outcome = run_fetch(
@@ -913,6 +913,7 @@ fn fetch_everything_at(
     assert!(
         manifest_index
             .receive_finished_requests(0.0, now)
+            .chunks
             .is_empty()
     );
 
@@ -942,7 +943,12 @@ fn failed_fetch_is_requested_again_at_retry_time() {
     let (store, mut manifest_index) = setup_test_recording(std::slice::from_ref(&chunk));
 
     let failed_time = Instant::now();
-    let failed = fetch_everything_at(&mut manifest_index, &store, failed_time, Err(()));
+    let failed = fetch_everything_at(
+        &mut manifest_index,
+        &store,
+        failed_time,
+        Err(ChunkLoadErrorKind::Retryable),
+    );
     assert_eq!(failed.requested, vec![chunk.id()]);
 
     let retry_time = retry_time(&manifest_index, chunk.id());
@@ -965,7 +971,12 @@ fn loaded_chunk_is_not_requested_again_at_retry_time() {
     let chunk = build_temporal_chunk("/e", Timeline::new_sequence("frame"), 100);
     let (mut store, mut manifest_index) = setup_test_recording(std::slice::from_ref(&chunk));
 
-    fetch_everything_at(&mut manifest_index, &store, Instant::now(), Err(()));
+    fetch_everything_at(
+        &mut manifest_index,
+        &store,
+        Instant::now(),
+        Err(ChunkLoadErrorKind::Retryable),
+    );
     let retry_time = retry_time(&manifest_index, chunk.id());
 
     let events = store.insert_chunk(&chunk).unwrap();
@@ -987,9 +998,19 @@ fn loaded_chunk_starts_over_at_the_first_retry_delay() {
     let chunk = build_temporal_chunk("/e", Timeline::new_sequence("frame"), 100);
     let (mut store, mut manifest_index) = setup_test_recording(std::slice::from_ref(&chunk));
 
-    fetch_everything_at(&mut manifest_index, &store, Instant::now(), Err(()));
+    fetch_everything_at(
+        &mut manifest_index,
+        &store,
+        Instant::now(),
+        Err(ChunkLoadErrorKind::Retryable),
+    );
     let first_retry_time = retry_time(&manifest_index, chunk.id());
-    fetch_everything_at(&mut manifest_index, &store, first_retry_time, Err(()));
+    fetch_everything_at(
+        &mut manifest_index,
+        &store,
+        first_retry_time,
+        Err(ChunkLoadErrorKind::Retryable),
+    );
     let second_retry_time = retry_time(&manifest_index, chunk.id());
     assert!(FIRST_RETRY_DELAY < second_retry_time - first_retry_time);
 
@@ -1000,10 +1021,255 @@ fn loaded_chunk_starts_over_at_the_first_retry_delay() {
     assert_eq!(load_state(&manifest_index, chunk.id()), LoadState::Unloaded);
 
     let failed_time = second_retry_time + Duration::from_secs(100);
-    fetch_everything_at(&mut manifest_index, &store, failed_time, Err(()));
+    fetch_everything_at(
+        &mut manifest_index,
+        &store,
+        failed_time,
+        Err(ChunkLoadErrorKind::Retryable),
+    );
     assert_eq!(
         retry_time(&manifest_index, chunk.id()),
         failed_time + FIRST_RETRY_DELAY
+    );
+}
+
+/// A fetch fails permanently. The chunk is never requested again, and no retry is scheduled.
+#[test]
+fn permanently_failed_chunk_is_never_requested_again() {
+    let chunk = build_temporal_chunk("/e", Timeline::new_sequence("frame"), 100);
+    let (store, mut manifest_index) = setup_test_recording(std::slice::from_ref(&chunk));
+
+    let failed_time = Instant::now();
+    let failed = fetch_everything_at(
+        &mut manifest_index,
+        &store,
+        failed_time,
+        Err(ChunkLoadErrorKind::Permanent),
+    );
+    assert_eq!(failed.requested, vec![chunk.id()]);
+    assert_eq!(
+        load_state(&manifest_index, chunk.id()),
+        LoadState::Abandoned
+    );
+
+    let later = failed_time + MAX_RETRY_DELAY * 2;
+    let retry = fetch_everything_at(&mut manifest_index, &store, later, Ok(()));
+    assert!(retry.requested.is_empty());
+    assert_eq!(retry.next_retry_time, None);
+}
+
+/// A required chunk fails permanently. Prefetching no longer reports missing required
+/// chunks, so the recording stops buffering.
+#[test]
+fn permanently_failed_required_chunk_does_not_keep_the_recording_buffering() {
+    let tl = Timeline::new_sequence("frame");
+    let chunk = build_temporal_chunk("/entity", tl, 0);
+    let (store, mut manifest_index) = setup_test_recording(std::slice::from_ref(&chunk));
+    let now = Instant::now();
+
+    store.report_missing_virtual_chunk_id(chunk.id());
+    let mut budget = RemainingByteBudget::new(u64::MAX, u64::MAX);
+    let outcome = run_fetch(
+        &mut manifest_index,
+        &store,
+        &mut budget,
+        FetchStage::Required,
+        now,
+        Err(ChunkLoadErrorKind::Permanent),
+    );
+    assert_eq!(outcome.requested, [chunk.id()]);
+    assert_eq!(outcome.state.all_required_are_loaded, Some(false));
+    manifest_index.handle_fetch_result(outcome.result);
+    let received = manifest_index.receive_finished_requests(0.0, now);
+    assert!(received.chunks.is_empty());
+
+    store.report_missing_virtual_chunk_id(chunk.id());
+    let mut budget = RemainingByteBudget::new(u64::MAX, u64::MAX);
+    let outcome = run_fetch(
+        &mut manifest_index,
+        &store,
+        &mut budget,
+        FetchStage::Required,
+        now,
+        Ok(()),
+    );
+    assert!(outcome.requested.is_empty());
+    assert_ne!(outcome.state.all_required_are_loaded, Some(false));
+}
+
+/// A delivered chunk that the store did not add is abandoned, so it does not stay in transit.
+#[test]
+fn delivered_chunk_the_store_did_not_add_is_abandoned() {
+    let chunk = build_temporal_chunk("/e", Timeline::new_sequence("frame"), 100);
+    let (_store, mut manifest_index) = setup_test_recording(std::slice::from_ref(&chunk));
+    manifest_index
+        .root_chunks
+        .get_mut(&chunk.id())
+        .expect("chunk is in the index")
+        .state = LoadState::InTransit { failed_fetches: 0 };
+
+    manifest_index.abandon_roots_not_added(&[chunk.id()]);
+
+    assert_eq!(
+        load_state(&manifest_index, chunk.id()),
+        LoadState::Abandoned
+    );
+}
+
+/// A request for a healthy chunk and a chunk that cannot load fails permanently. At the
+/// retry time each chunk is requested alone: the healthy one loads, and only the other one
+/// is abandoned.
+#[test]
+fn permanent_failure_of_a_batch_abandons_only_the_chunk_that_fails_alone() {
+    let tl = Timeline::new_sequence("frame");
+    let healthy = build_temporal_chunk("/healthy", tl, 100);
+    let broken = build_temporal_chunk("/broken", tl, 100);
+    let (store, mut manifest_index) =
+        setup_test_recording(&[Arc::clone(&healthy), Arc::clone(&broken)]);
+
+    let requests = Arc::new(re_mutex::Mutex::new(Vec::<Vec<ChunkId>>::new()));
+    let load = {
+        let requests = Arc::clone(&requests);
+        let healthy = Arc::clone(&healthy);
+        let broken_id = broken.id();
+        move |rb: RecordBatch| {
+            let ids = chunk_ids_in_batch(&rb);
+            let result = if ids.contains(&broken_id) {
+                Err(ChunkLoadErrorKind::Permanent)
+            } else {
+                Ok(vec![(*healthy).clone()])
+            };
+            requests.lock().push(ids);
+            ChunkPromise::from_ready(result)
+        }
+    };
+    let options = ChunkPrefetchOptions::default();
+    let mut fetch_at = |now: Instant| {
+        let mut budget = RemainingByteBudget::new(u64::MAX, u64::MAX);
+        let mut fetcher = manifest_index
+            .prepare_chunk_fetcher(&store, &options, None, now, &mut budget)
+            .expect("should create fetcher");
+        fetcher.fetch(&mut budget, FetchStage::Everything).unwrap();
+        let result = fetcher.finish(&load).unwrap();
+        manifest_index.handle_fetch_result(result);
+        let received = manifest_index.receive_finished_requests(0.0, now);
+        (
+            std::mem::take(&mut *requests.lock()),
+            received.loaded_root_chunks,
+        )
+    };
+
+    let now = Instant::now();
+    let (first_requests, loaded) = fetch_at(now);
+    assert_eq!(first_requests.len(), 1);
+    assert_eq!(first_requests[0].len(), 2);
+    assert!(loaded.is_empty());
+
+    let (retry_requests, loaded) = fetch_at(now + MAX_RETRY_DELAY);
+    assert_eq!(retry_requests.len(), 2);
+    assert!(retry_requests.iter().all(|ids| ids.len() == 1));
+    assert_eq!(loaded, [healthy.id()]);
+    assert_eq!(
+        load_state(&manifest_index, broken.id()),
+        LoadState::Abandoned
+    );
+}
+
+/// Two healthy chunks are requested alone after a batch with a chunk that cannot load failed.
+/// Once they load and are evicted, they are requested together again.
+#[test]
+fn chunk_that_loaded_alone_is_batched_again_after_eviction() {
+    let tl = Timeline::new_sequence("frame");
+    let healthy_a = build_temporal_chunk("/healthy_a", tl, 100);
+    let healthy_b = build_temporal_chunk("/healthy_b", tl, 100);
+    let broken = build_temporal_chunk("/broken", tl, 100);
+    let (mut store, mut manifest_index) = setup_test_recording(&[
+        Arc::clone(&healthy_a),
+        Arc::clone(&healthy_b),
+        Arc::clone(&broken),
+    ]);
+
+    let requests = Arc::new(re_mutex::Mutex::new(Vec::<Vec<ChunkId>>::new()));
+    let load = {
+        let requests = Arc::clone(&requests);
+        let healthy: Vec<Arc<Chunk>> = vec![Arc::clone(&healthy_a), Arc::clone(&healthy_b)];
+        let broken_id = broken.id();
+        move |rb: RecordBatch| {
+            let ids = chunk_ids_in_batch(&rb);
+            let result = if ids.contains(&broken_id) {
+                Err(ChunkLoadErrorKind::Permanent)
+            } else {
+                Ok(healthy
+                    .iter()
+                    .filter(|chunk| ids.contains(&chunk.id()))
+                    .map(|chunk| (**chunk).clone())
+                    .collect())
+            };
+            requests.lock().push(ids);
+            ChunkPromise::from_ready(result)
+        }
+    };
+    let options = ChunkPrefetchOptions::default();
+    let fetch_at = |store: &mut ChunkStore, manifest_index: &mut RrdManifestIndex, now| {
+        let mut budget = RemainingByteBudget::new(u64::MAX, u64::MAX);
+        let mut fetcher = manifest_index
+            .prepare_chunk_fetcher(store, &options, None, now, &mut budget)
+            .expect("should create fetcher");
+        fetcher.fetch(&mut budget, FetchStage::Everything).unwrap();
+        let result = fetcher.finish(&load).unwrap();
+        manifest_index.handle_fetch_result(result);
+        let received = manifest_index.receive_finished_requests(0.0, now);
+        for chunk in received.chunks {
+            let events = store.insert_chunk(&Arc::new(chunk)).unwrap();
+            manifest_index.on_events(store, &events);
+        }
+        manifest_index.abandon_roots_not_added(&received.loaded_root_chunks);
+        std::mem::take(&mut *requests.lock())
+    };
+
+    let now = Instant::now();
+    let first_requests = fetch_at(&mut store, &mut manifest_index, now);
+    assert_eq!(first_requests.len(), 1);
+
+    let retry_requests = fetch_at(&mut store, &mut manifest_index, now + MAX_RETRY_DELAY);
+    assert_eq!(retry_requests.len(), 3);
+    assert_eq!(
+        load_state(&manifest_index, healthy_a.id()),
+        LoadState::FullyLoaded
+    );
+    assert_eq!(
+        load_state(&manifest_index, healthy_b.id()),
+        LoadState::FullyLoaded
+    );
+
+    let (events, _) = store.gc(&re_chunk_store::GarbageCollectionOptions::gc_everything());
+    manifest_index.on_events(&store, &events);
+
+    let reload_requests = fetch_at(&mut store, &mut manifest_index, now + MAX_RETRY_DELAY * 2);
+    assert_eq!(reload_requests.len(), 1);
+    let reloaded: HashSet<ChunkId> = reload_requests[0].iter().copied().collect();
+    assert_eq!(reloaded, HashSet::from([healthy_a.id(), healthy_b.id()]));
+}
+
+/// Evicting part of an abandoned chunk keeps it abandoned, so it is not fetched again.
+#[test]
+fn evicting_an_abandoned_chunk_keeps_it_abandoned() {
+    let chunk = build_temporal_chunk("/e", Timeline::new_sequence("frame"), 100);
+    let (mut store, mut manifest_index) = setup_test_recording(std::slice::from_ref(&chunk));
+    store.insert_chunk(&chunk).unwrap();
+    manifest_index
+        .root_chunks
+        .get_mut(&chunk.id())
+        .expect("chunk is in the index")
+        .state = LoadState::Abandoned;
+
+    let (events, _) = store.gc(&re_chunk_store::GarbageCollectionOptions::gc_everything());
+    assert!(!events.is_empty());
+    manifest_index.on_events(&store, &events);
+
+    assert_eq!(
+        load_state(&manifest_index, chunk.id()),
+        LoadState::Abandoned
     );
 }
 

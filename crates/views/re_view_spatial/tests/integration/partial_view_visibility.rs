@@ -50,7 +50,9 @@ fn log_checkerboard(test_context: &mut TestContext) {
     use ndarray::{Array, ShapeBuilder as _};
 
     let (width, height) = (64usize, 64usize);
-    let cell: usize = 8;
+    // The image fills 284 points of the view. 16-texel cells are 71 points wide, so every cell edge
+    // falls on a whole pixel and the snapshot is the same on every GPU.
+    let cell: usize = 16;
     let mut image = Array::<u8, _>::zeros((height, width, 3).f());
     for y in 0..height {
         for x in 0..width {

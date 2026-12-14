@@ -36,6 +36,10 @@ test = false
 all-features = true
 targets = ["x86_64-unknown-linux-gnu", "wasm32-unknown-unknown"]
 
+[package.metadata.rerun.ci]
+check-no-default-features = true
+check-all-features = true
+
 
 [package.metadata.cargo-shear]
 ignored-paths = ["data/quick_start_guides/*.rs"]
@@ -108,6 +112,7 @@ re_dataframe_ui.workspace = true
 re_entity_db.workspace = true
 re_error.workspace = true
 re_format.workspace = true
+re_http.workspace = true
 re_log = { workspace = true, features = ["setup"] }
 re_log_channel.workspace = true
 re_log_encoding = { workspace = true, features = ["decoder", "encoder", "stream_from_http"] }
@@ -178,7 +183,6 @@ egui_plot.workspace = true
 egui-wgpu.workspace = true
 egui.workspace = true
 egui_inspection.workspace = true
-ehttp.workspace = true
 emath.workspace = true
 futures.workspace = true
 glam.workspace = true

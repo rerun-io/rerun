@@ -2,6 +2,8 @@
 //! saving blueprints.
 
 use ahash::{HashMap, HashSet};
+use parking_lot::Mutex;
+use re_chunk::RowId;
 use re_chunk_store::ChunkStoreGeneration;
 use re_entity_db::EntityDb;
 use re_log_types::{ApplicationId, StoreId};
@@ -18,6 +20,12 @@ struct BlueprintState {
     ///
     /// See [`StoreHubBlueprints::cached_blueprint_source`].
     dataset_copy: Option<DatasetBlueprintCopy>,
+
+    /// The latest row id of the blueprint after the heuristics last wrote to it while it wasn't
+    /// edited.
+    ///
+    /// See [`StoreHubBlueprints::is_edited`].
+    latest_row_id_from_heuristics: Option<RowId>,
 
     /// The [`ChunkStoreGeneration`] that persisted storage has for the blueprint.
     ///
@@ -47,6 +55,11 @@ pub struct StoreHubBlueprints {
 
     /// Apps whose blueprint from [`BlueprintPersistence::legacy_path_blueprint_loader`] is loaded.
     loaded_legacy_path_blueprint_apps: HashSet<ApplicationId>,
+
+    /// Whether persisted storage has a blueprint at each key that was checked.
+    ///
+    /// See [`Self::is_persisted`].
+    persisted_cache: Mutex<HashMap<BlueprintPersistenceKey, bool>>,
 }
 
 impl StoreHubBlueprints {
@@ -58,6 +71,7 @@ impl StoreHubBlueprints {
             states: Default::default(),
             local_entry_blueprint_by_app_id: Default::default(),
             loaded_legacy_path_blueprint_apps: Default::default(),
+            persisted_cache: Default::default(),
         }
     }
 
@@ -231,19 +245,63 @@ impl StoreHubBlueprints {
         })
     }
 
-    /// Whether `blueprint` has data that the blueprint it was copied from doesn't have.
+    /// Whether `blueprint` has data that the heuristics didn't write and that the blueprint it
+    /// was copied from doesn't have.
     ///
-    /// A copy of a dataset blueprint is edited once its latest row id differs from the one it
-    /// was cloned with. Any other blueprint is edited once it has data.
+    /// A blueprint is edited once its latest row id differs from the one recorded by
+    /// [`Self::record_heuristics_wrote`]. Without a recorded one, a copy of a dataset blueprint
+    /// is edited once its latest row id differs from the one it was cloned with, and any other
+    /// blueprint is edited once it has data.
     pub fn is_edited(&self, blueprint: &EntityDb) -> bool {
-        match self
-            .states
-            .get(blueprint.store_id())
+        let state = self.states.get(blueprint.store_id());
+        let row_id_from_heuristics = state.and_then(|state| state.latest_row_id_from_heuristics);
+        let row_id_at_clone = state
             .and_then(|state| state.dataset_copy.as_ref())
-        {
-            Some(copy) => blueprint.latest_row_id() != copy.latest_row_id_at_clone,
-            None => blueprint.latest_row_id().is_some(),
-        }
+            .and_then(|copy| copy.latest_row_id_at_clone);
+        blueprint.latest_row_id() != row_id_from_heuristics.or(row_id_at_clone)
+    }
+
+    /// Records the latest row id of `blueprint` as written by the heuristics, so `blueprint`
+    /// isn't edited until it gets more data.
+    pub fn record_heuristics_wrote(&mut self, blueprint: &EntityDb) {
+        self.states
+            .entry(blueprint.store_id().clone())
+            .or_default()
+            .latest_row_id_from_heuristics = blueprint.latest_row_id();
+    }
+
+    /// Whether persisted storage has a blueprint at `key`.
+    ///
+    /// Asks [`BlueprintPersistence::exists_check`] once per key. After that the answer comes
+    /// from [`Self::record_persisted`] and [`Self::forget_persisted`].
+    pub fn is_persisted(&self, key: &BlueprintPersistenceKey) -> bool {
+        *self
+            .persisted_cache
+            .lock()
+            .entry(key.clone())
+            .or_insert_with(|| {
+                self.persistence
+                    .exists_check
+                    .as_ref()
+                    .is_some_and(|exists| (exists)(key))
+            })
+    }
+
+    /// Records whether persisted storage has a blueprint at `key`.
+    pub fn record_persisted(&self, key: &BlueprintPersistenceKey, is_persisted: bool) {
+        self.persisted_cache
+            .lock()
+            .insert(key.clone(), is_persisted);
+    }
+
+    /// Makes the next [`Self::is_persisted`] for `key` ask persisted storage again.
+    pub fn forget_persisted(&self, key: &BlueprintPersistenceKey) {
+        self.persisted_cache.lock().remove(key);
+    }
+
+    /// Makes the next [`Self::is_persisted`] for every key ask persisted storage again.
+    pub fn forget_all_persisted(&self) {
+        self.persisted_cache.lock().clear();
     }
 
     // ---------------------

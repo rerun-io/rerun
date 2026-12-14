@@ -32,6 +32,9 @@
 // ("click here", "look there", …).
 //
 // Comments here are user-facing: they become the tool descriptions an agent reads.
+//
+// When you add or rename a service or an RPC, or change who serves or calls one, update
+// `docs/content/reference/grpc.md` and its diagrams.
 
 syntax = "proto3";
 

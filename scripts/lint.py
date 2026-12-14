@@ -103,6 +103,9 @@ manual_byte_formatting = re.compile(
     re.VERBOSE,
 )
 
+# A Python `Clear` is flat by default.
+python_flat_clear = re.compile(r"\bClear\.flat\(\)|\bClear\(\s*recursive\s*=\s*False\s*\)")
+
 # reStructuredText syntax that we don't want in Python docstrings.
 # Our Python API docs use MkDocs + mkdocstrings (not Sphinx), so rST isn't rendered.
 # See `CLAUDE.md` → "Python docstring formatting".
@@ -497,6 +500,9 @@ def lint_line(
     if malformed_todo.search(line):
         return "TODO:s should be written as `TODO(yourname): what to do`"
 
+    if file_extension in ("md", "py") and python_flat_clear.search(line):
+        return "Use `rr.Clear()`; it is flat by default"
+
     if "from attr import dataclass" in line:
         return "Avoid 'from attr import dataclass'; prefer 'from dataclasses import dataclass'"
 
@@ -621,6 +627,8 @@ def test_lint_line() -> None:
         "TODO(rust-lang/rust#42):",
         "TODO(rust-lang/rust#42,rust-lang/rust#43):",
         "TODO(rust-lang/rust#42, rust-lang/rust#43):",
+        'rr.log("points", rr.Clear())',
+        "Clear::flat()",
         "WASM_FOO env var",
         "Wasm",
         "num_instances",
@@ -774,6 +782,10 @@ def test_lint_line() -> None:
     assert not debug_formatted_ui_label.search('ui.error_label(format!("Value: {value}"));')
 
     # Deprecated brand names are checked everywhere in the monorepo…
+    assert lint_line('rr.log("points", rr.Clear.flat())', None, "py") is not None
+    assert lint_line("rr.Clear(recursive=False)", None, "md") is not None
+    assert lint_line("rr.Clear(recursive=False)", None, "rs") is None
+
     assert lint_line("Connect via Rerun Cloud today.", None, is_in_oss_rerun_repo=False) is not None
     assert lint_line("We use the Rerun Data Platform.", None, is_in_oss_rerun_repo=False) is not None
     # …except the bare word 'dataplatform', which legitimately names the workspace directory there.

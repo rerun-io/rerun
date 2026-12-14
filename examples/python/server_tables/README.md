@@ -27,10 +27,7 @@ and status tables.
 
 This example will launch Rerun DB Local which will run on `localhost` with a random port.
 
-The example will also create a temporary directory. It will not persist after this script has been executed,
-so you will need to restart your server if you want to run the example multiple times. If you prefer
-to persist the created table, you can change the remove the `with tempfile.TemporaryDirectory()` line and
-instead set a specific location for your files.
+The server is temporary, so the tables it creates do not persist after this script has been executed.
 
 ### Running
 

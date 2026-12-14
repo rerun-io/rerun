@@ -26,7 +26,6 @@ FILES_ALLOWED_TO_BE_LARGE = {
     "examples/python/robocap/README.md",
     "pixi.lock",
     "rerun_cpp/docs/Doxyfile",
-    "rerun_js/web-viewer/index.ts",
     "rerun_py/rerun_sdk/rerun/catalog/_entry.py",
     "uv.lock",
     # Examples excluded from the uv workspace so they maintain standalone lockfiles.

@@ -4,8 +4,8 @@ use std::sync::Arc;
 use arrow::array::{Int64Array, RecordBatch, StringArray};
 use arrow::datatypes::{DataType, Field, Schema};
 use egui::Role;
+use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
-use egui_kittest::{Harness, SnapshotResults};
 use re_integration_test::{HarnessExt as _, TestServer, ViewerHarnessExt as _};
 use re_protos::cloud::v1alpha1::ext;
 use re_protos::cloud::v1alpha1::ext::TableInsertMode;
@@ -130,8 +130,6 @@ pub async fn dataset_folders() {
         ..Default::default()
     });
 
-    let mut snapshot_results = SnapshotResults::new();
-
     // Mixed folder: one subfolder card (`detection`) plus direct dataset/table cards.
     viewer_test_utils::step_until(
         "folder `perception` cards appear",
@@ -143,9 +141,8 @@ pub async fn dataset_folders() {
                 && harness.query_all_by_label_contains("summary").count() == 2
         },
     );
-    harness.step_until_no_loading_indicator();
+    harness.snapshot_app("dataset_folders_01_perception");
     assert_route_and_selection(&mut harness, &folder_route("perception"));
-    snapshot_results.add(harness.try_snapshot("dataset_folders_01_perception"));
 
     // Click the subfolder card.
     click_folder_card(&harness, "detection");
@@ -162,9 +159,8 @@ pub async fn dataset_folders() {
                     .is_some()
         },
     );
-    harness.step_until_no_loading_indicator();
+    harness.snapshot_app("dataset_folders_02_perception_detection");
     assert_route_and_selection(&mut harness, &folder_route("perception.detection"));
-    snapshot_results.add(harness.try_snapshot("dataset_folders_02_perception_detection"));
 
     // Navigate back up with the `perception` breadcrumb, right of the recording panel's folder item.
     harness
@@ -182,9 +178,8 @@ pub async fn dataset_folders() {
                 && harness.query_all_by_label_contains("summary").count() == 2
         },
     );
-    harness.step_until_no_loading_indicator();
+    harness.snapshot_app("dataset_folders_03_perception_after_parent");
     assert_route_and_selection(&mut harness, &folder_route("perception"));
-    snapshot_results.add(harness.try_snapshot("dataset_folders_03_perception_after_parent"));
 
     let mut table_harness = viewer_test_utils::viewer_harness(&HarnessOptions {
         startup_url: Some(format!(
@@ -221,9 +216,8 @@ pub async fn dataset_folders() {
         &mut harness,
         |harness| harness.has_label("rec_summary"),
     );
-    harness.step_until_no_loading_indicator();
+    harness.snapshot_app("dataset_folders_04_summary_dataset");
     assert_route_and_selection(&mut harness, &summary_route);
-    snapshot_results.add(harness.try_snapshot("dataset_folders_04_summary_dataset"));
 }
 
 async fn create_table(

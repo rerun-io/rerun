@@ -1,7 +1,5 @@
 //! Server for the legacy `StoreHub` API.
 
-#![expect(deprecated)] // TODO(emilk): switch the event queue to `async_quota_mpsc`
-
 pub mod shutdown;
 
 use std::collections::VecDeque;
@@ -22,7 +20,7 @@ use re_protos::sdk_comms::v1alpha1::{
     WriteMessagesRequest, WriteMessagesResponse, WriteTableRequest, WriteTableResponse,
     message_proxy_service_server,
 };
-use re_quota_channel::{async_broadcast_channel, async_mpsc_channel_old};
+use re_quota_channel::{async_broadcast_channel, async_mpsc_channel};
 use re_tcp::DualStackListener;
 use std::task::{Context, Poll};
 use tokio::net::TcpListener;
@@ -55,6 +53,11 @@ const CHANNEL_SIZE_MESSAGES: usize = 1024; // TODO(emilk): move into `ServerOpti
 /// Make sure we can handle a quick burst of messages without blocking,
 /// even if the server has a [`ServerOptions::memory_limit`] of zero.
 const CHANNEL_SIZE_BYTES: u64 = 128 * 1024 * 1024; // TODO(emilk): move into `ServerOptions` after the patch release.
+
+/// Maximum number of bytes waiting to be handled by the event loop.
+///
+/// Small, so that we apply backpressure early.
+const EVENT_QUEUE_SIZE_BYTES: u64 = 64 * 1024 * 1024; // 32 chunks at the batcher's default flush size of 2 MiB
 
 /// How often the server sends HTTP/2 keepalive pings to idle clients.
 const HTTP2_KEEPALIVE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(10);
@@ -747,6 +750,15 @@ enum Event {
     CaptureMemory,
 }
 
+impl re_byte_size::SizeBytes for Event {
+    fn heap_size_bytes(&self) -> u64 {
+        match self {
+            Self::NewClient(_) | Self::CaptureMemory => 0,
+            Self::Message(msg) => msg.heap_size_bytes(),
+        }
+    }
+}
+
 #[derive(Clone, re_byte_size::SizeBytes)]
 struct TableMsgProto {
     id: TableIdProto,
@@ -1031,7 +1043,7 @@ struct EventLoop {
     broadcast_log_tx: async_broadcast_channel::Sender<LogOrTableMsgProto>,
 
     /// Channel for incoming events.
-    event_rx: async_mpsc_channel_old::Receiver<Event>,
+    event_rx: async_mpsc_channel::Receiver<Event>,
 
     /// All messages received so far, minus those that have been garbage collected.
     history: MessageBuffer,
@@ -1043,7 +1055,7 @@ struct EventLoop {
 impl EventLoop {
     fn new(
         options: ServerOptions,
-        event_rx: async_mpsc_channel_old::Receiver<Event>,
+        event_rx: async_mpsc_channel::Receiver<Event>,
         broadcast_log_tx: async_broadcast_channel::Sender<LogOrTableMsgProto>,
         memory_snapshot: MemorySnapshot,
     ) -> Self {
@@ -1124,7 +1136,7 @@ impl EventLoop {
 /// runtime (e.g. from the viewer's UI thread).
 #[derive(Clone)]
 pub struct MessageProxyHandle {
-    event_tx: async_mpsc_channel_old::Sender<Event>,
+    event_tx: async_mpsc_channel::Sender<Event>,
     memory_snapshot: MemorySnapshot,
 }
 
@@ -1134,10 +1146,10 @@ impl MessageProxyHandle {
         let res = self.event_tx.try_send(Event::CaptureMemory);
 
         match res {
-            Err(tokio::sync::mpsc::error::TrySendError::Full(_)) | Ok(()) => {
+            Err(async_mpsc_channel::TrySendError::Full(_)) | Ok(()) => {
                 Some(self.memory_snapshot.lock().clone().unwrap_or_default())
             }
-            Err(tokio::sync::mpsc::error::TrySendError::Closed(_)) => None,
+            Err(async_mpsc_channel::TrySendError::Disconnected(_)) => None,
         }
     }
 }
@@ -1145,7 +1157,7 @@ impl MessageProxyHandle {
 pub struct MessageProxy {
     options: ServerOptions,
     _queue_task_handle: tokio::task::JoinHandle<()>,
-    event_tx: async_mpsc_channel_old::Sender<Event>,
+    event_tx: async_mpsc_channel::Sender<Event>,
     memory_snapshot: MemorySnapshot,
 }
 
@@ -1163,11 +1175,8 @@ impl MessageProxy {
             CHANNEL_SIZE_BYTES,
         );
 
-        let (event_tx, event_rx) = {
-            // TODO(emilk): this could also use a size-based backpressure mechanism.
-            let message_queue_capacity = 32; // Apply backpressure early
-            async_mpsc_channel_old::channel("re_grpc_server events", message_queue_capacity)
-        };
+        let (event_tx, event_rx) =
+            async_mpsc_channel::channel("re_grpc_server events", EVENT_QUEUE_SIZE_BYTES);
 
         let memory_snapshot: MemorySnapshot = Default::default();
 

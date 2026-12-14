@@ -171,6 +171,7 @@ impl CommandKind {
                 | UICommand::OpenDocsWebsite
                 | UICommand::OpenDiscordWebsite
                 | UICommand::ResetViewer
+                | UICommand::ForgetTrustedBlueprints
                 | UICommand::TogglePanelStateOverrides
                 | UICommand::ToggleDevPanel
                 | UICommand::ToggleChunkStoreBrowser
@@ -262,6 +263,9 @@ impl CommandKind {
         match self {
             Self::Ui(cmd) => match cmd {
                 UICommand::CloseAllRecordings | UICommand::ResetViewer => true,
+
+                // The user can trust each blueprint again.
+                UICommand::ForgetTrustedBlueprints => false,
 
                 #[cfg(not(target_arch = "wasm32"))]
                 UICommand::Quit => true,
@@ -414,6 +418,9 @@ impl CommandKind {
                 | UICommand::ToggleCommandPalette
                 | UICommand::OpenShareDialog
                 | UICommand::OpenAddServerDialog => true,
+
+                // Only takes away what web views may load.
+                UICommand::ForgetTrustedBlueprints => true,
 
                 #[cfg(not(target_arch = "wasm32"))]
                 UICommand::ZoomInUi | UICommand::ZoomOutUi | UICommand::ResetUiZoom => true,

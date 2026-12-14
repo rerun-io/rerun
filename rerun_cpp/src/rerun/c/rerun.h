@@ -349,7 +349,8 @@ typedef struct rr_file_sink {
 /// Use `rr_grpc_sink` to connect as a client to an existing server.
 /// Replacing the recording's sinks or freeing the recording shuts down the server.
 typedef struct rr_grpc_server_sink {
-    /// IP address on which to listen, such as `0.0.0.0` to listen on all interfaces.
+    /// IP address on which to listen, such as `127.0.0.1` to only accept connections from this machine,
+    /// or `0.0.0.0` to listen on all interfaces.
     rr_string bind_ip;
 
     /// TCP port on which to listen.

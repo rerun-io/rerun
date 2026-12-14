@@ -50,7 +50,7 @@ pub use max_radii::MaxRadii;
 pub use outlines::{
     SIZE_BOOST_IN_POINTS_FOR_LINE_OUTLINES, SIZE_BOOST_IN_POINTS_FOR_POINT_OUTLINES, outline_config,
 };
-pub use pan_zoom_2d::{VisualBoundsFit, pan_zoom_visual_bounds_2d};
+pub use pan_zoom_2d::pan_zoom_visual_bounds_2d;
 pub use query::{
     ComponentCastRule, DataResultQuery, latest_at_with_blueprint_resolved_data,
     range_with_blueprint_resolved_data, resolve_visible_time_range,

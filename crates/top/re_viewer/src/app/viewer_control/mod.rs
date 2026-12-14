@@ -1671,6 +1671,7 @@ impl AppCore {
             .send_system(SystemCommand::AppendToStore {
                 store_id: blueprint_db.store_id().clone(),
                 chunks,
+                from_heuristics: false,
             });
     }
 

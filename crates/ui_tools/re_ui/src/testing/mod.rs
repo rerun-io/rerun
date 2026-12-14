@@ -6,7 +6,8 @@ mod polling;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use polling::{
-    DEFAULT_POLL_INTERVAL, DEFAULT_WAIT_TIMEOUT, step_until, step_until_with_custom_timeout,
+    DEFAULT_POLL_INTERVAL, DEFAULT_WAIT_TIMEOUT, loading_reasons, step_until,
+    step_until_with_custom_timeout,
 };
 
 /// What is the purpose of the test?

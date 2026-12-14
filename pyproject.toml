@@ -57,8 +57,6 @@ dev = [
   "anywidget>=0.9",
   "jupyter-ui-poll>=0.2",
   "ipywidgets>=8.0",
-  # Example dependencies (needed for linting examples)
-  "platformdirs>=4.0",
   # Script dependencies (needed for linting scripts)
   "google-cloud-storage>=2.9.0",
   "google-cloud-compute>=1.20.0",
@@ -419,7 +417,6 @@ allow-star-arg-any = true
   # and each of these would make the example noisier without making it safer:
   "S113", # `requests` without a timeout
   "S108", # fixed `/tmp` paths
-  "S104", # binding all interfaces
 ]
 "scripts/*" = [
   # We don't care about nice APIs in our scripts:

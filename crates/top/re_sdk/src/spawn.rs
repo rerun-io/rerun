@@ -102,14 +102,6 @@ impl SpawnOptions {
         )
     }
 
-    /// Resolves the final listen address value.
-    pub fn listen_addr(&self) -> std::net::SocketAddr {
-        std::net::SocketAddr::new(
-            std::net::IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED),
-            self.port,
-        )
-    }
-
     /// Resolves the final executable path.
     pub fn executable_path(&self) -> String {
         if let Some(path) = self.executable_path.as_deref() {
@@ -260,7 +252,7 @@ pub fn spawn(opts: &SpawnOptions) -> Result<SpawnInfo, SpawnError> {
     // TODO(#4019): application-level handshake
     if !opts.new && re_tcp::is_anyone_listening(connect_addr) {
         re_log::info!(
-            addr = %opts.listen_addr(),
+            addr = %connect_addr,
             "A process is already listening at this address. Assuming it's a Rerun Viewer. \
             Use `new: true` in SpawnOptions or `--port auto` on the CLI to force a new viewer."
         );

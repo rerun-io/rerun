@@ -410,6 +410,7 @@ mod tests {
                 bundle.insert(store);
                 Ok(Some(bundle))
             })),
+            exists_check: None,
             saver: Some(Box::new(move |key, store| {
                 saver_state.lock().insert(
                     key.clone(),

@@ -30,13 +30,10 @@ pub struct TensorView {
     /// Configures how scalars are mapped to color.
     pub scalar_mapping: crate::blueprint::archetypes::TensorScalarMapping,
 
-    /// Configures how the selected slice should fit into the view.
-    pub view_fit: crate::blueprint::archetypes::TensorViewFit,
-
     /// The visible region of the selected slice, in element coordinates.
     ///
     /// Use this to control pan & zoom of the view.
-    /// It is cleared when the dimensions shown as width or height change, or when the view fit changes.
+    /// Its range is cleared when the dimensions shown as width or height change, or when the fit changes.
     pub visual_bounds: crate::blueprint::archetypes::VisualBounds2D,
 }
 

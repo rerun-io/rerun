@@ -371,8 +371,3 @@ fn fit_scene_rect(content_rect: egui::Rect, view_size: egui::Vec2, min_zoom: f32
         .clamp(min_zoom, SCENE_MAX_ZOOM);
     egui::Rect::from_center_size(content_rect.center(), view_size / zoom)
 }
-
-#[test]
-fn test_help_view() {
-    re_test_context::TestContext::test_help_view(|ctx| TransformsView.help(ctx));
-}

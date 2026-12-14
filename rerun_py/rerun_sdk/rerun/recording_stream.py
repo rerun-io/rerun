@@ -639,6 +639,7 @@ class RecordingStream:
     def serve_grpc(
         self,
         *,
+        bind_ip: str = "127.0.0.1",
         grpc_port: int | None = None,
         default_blueprint: BlueprintLike | None = None,
         server_memory_limit: str = "1GiB",
@@ -663,6 +664,10 @@ class RecordingStream:
 
         Parameters
         ----------
+        bind_ip:
+            The IP address to listen on.
+            The default, `"127.0.0.1"`, only accepts connections from this machine.
+            Use `"0.0.0.0"` to also accept connections from other machines, or through published container ports.
         grpc_port:
             The port to serve the gRPC server on.
             Defaults to 9876, or to a free port if 9876 is already in use.
@@ -697,6 +702,7 @@ class RecordingStream:
         from .sinks import serve_grpc
 
         return serve_grpc(
+            bind_ip=bind_ip,
             grpc_port=grpc_port,
             default_blueprint=default_blueprint,
             server_memory_limit=server_memory_limit,

@@ -17,6 +17,11 @@ use re_viewport_blueprint::{ViewBlueprint, ViewProperty};
 /// into 2D, a pinhole and a transform between the same frames into the external camera's optical
 /// frame, plus an unlinked named frame `lidar`.
 /// Also an entity path too long for a node, which only shows up as implicit frames.
+#[test]
+fn test_help_view() {
+    TestContext::test_help_view(|ctx| TransformsView.help(ctx));
+}
+
 fn log_robot(test_context: &mut TestContext) {
     let timepoint = TimePoint::from([(
         test_context

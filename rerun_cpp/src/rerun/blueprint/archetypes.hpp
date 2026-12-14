@@ -36,7 +36,6 @@
 #include "archetypes/table_layout.hpp"
 #include "archetypes/tensor_scalar_mapping.hpp"
 #include "archetypes/tensor_slice_selection.hpp"
-#include "archetypes/tensor_view_fit.hpp"
 #include "archetypes/text_document_format.hpp"
 #include "archetypes/text_log_columns.hpp"
 #include "archetypes/text_log_format.hpp"

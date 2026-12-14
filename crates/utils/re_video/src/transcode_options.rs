@@ -8,7 +8,6 @@ use crate::VideoCodec;
 ///
 /// The default is a no-op: a source with no requested transform is read directly, without invoking ffmpeg.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-#[non_exhaustive]
 pub struct Mp4TranscodeOptions {
     /// Target output codec. `None` keeps the source codec.
     pub output_codec: Option<VideoCodec>,
@@ -28,34 +27,6 @@ pub struct Mp4TranscodeOptions {
 }
 
 impl Mp4TranscodeOptions {
-    /// Set [`Self::output_codec`].
-    #[inline]
-    pub fn with_output_codec(mut self, codec: VideoCodec) -> Self {
-        self.output_codec = Some(codec);
-        self
-    }
-
-    /// Set [`Self::gop_size`].
-    #[inline]
-    pub fn with_gop_size(mut self, gop_size: u32) -> Self {
-        self.gop_size = Some(gop_size);
-        self
-    }
-
-    /// Set [`Self::hardware_acceleration`].
-    #[inline]
-    pub fn with_hardware_acceleration(mut self, hardware_acceleration: HwAccel) -> Self {
-        self.hardware_acceleration = hardware_acceleration;
-        self
-    }
-
-    /// Set [`Self::ffmpeg_override`].
-    #[inline]
-    pub fn with_ffmpeg_override(mut self, path: impl Into<PathBuf>) -> Self {
-        self.ffmpeg_override = Some(path.into());
-        self
-    }
-
     /// `source_codec` is the codec of the input: requesting `output_codec` equal
     /// to it is a no-op that doesn't warrant a re-encode. Hardware acceleration
     /// alone is deliberately not a trigger either — it only influences *how* a
@@ -105,38 +76,26 @@ mod tests {
         // No transform requested → no re-encode.
         assert!(!Mp4TranscodeOptions::default().requests_transform(&h264));
 
+        let transcode = |output_codec, gop_size, hardware_acceleration| Mp4TranscodeOptions {
+            output_codec,
+            gop_size,
+            hardware_acceleration,
+            ffmpeg_override: None,
+        };
+
         // Requesting the codec the source already uses is a no-op.
-        assert!(
-            !Mp4TranscodeOptions::default()
-                .with_output_codec(VideoCodec::H264)
-                .requests_transform(&h264)
-        );
+        assert!(!transcode(Some(VideoCodec::H264), None, HwAccel::Off).requests_transform(&h264));
 
         // A *different* output codec is a transform.
-        assert!(
-            Mp4TranscodeOptions::default()
-                .with_output_codec(VideoCodec::AV1)
-                .requests_transform(&h264)
-        );
+        assert!(transcode(Some(VideoCodec::AV1), None, HwAccel::Off).requests_transform(&h264));
 
         // A GOP size is a transform, even when the codec is unchanged.
+        assert!(transcode(None, Some(30), HwAccel::Off).requests_transform(&h264));
         assert!(
-            Mp4TranscodeOptions::default()
-                .with_gop_size(30)
-                .requests_transform(&h264)
-        );
-        assert!(
-            Mp4TranscodeOptions::default()
-                .with_output_codec(VideoCodec::H264)
-                .with_gop_size(30)
-                .requests_transform(&h264)
+            transcode(Some(VideoCodec::H264), Some(30), HwAccel::Off).requests_transform(&h264)
         );
 
         // Hardware acceleration alone never triggers a transcode.
-        assert!(
-            !Mp4TranscodeOptions::default()
-                .with_hardware_acceleration(HwAccel::Auto)
-                .requests_transform(&h264)
-        );
+        assert!(!transcode(None, None, HwAccel::Auto).requests_transform(&h264));
     }
 }

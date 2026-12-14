@@ -21,6 +21,9 @@ pub enum ViewportCommand {
         view: ViewBlueprint,
         parent_container: Option<ContainerId>,
         position_in_parent: Option<usize>,
+
+        /// Whether the heuristics added the view.
+        from_heuristics: bool,
     },
 
     /// Add a new container of the provided kind to the provided container (or the root if `None`).
@@ -70,4 +73,17 @@ pub enum ViewportCommand {
         target_container: ContainerId,
         target_position_in_container: usize,
     },
+}
+
+impl ViewportCommand {
+    /// Whether the heuristics sent this command.
+    pub fn is_from_heuristics(&self) -> bool {
+        matches!(
+            self,
+            Self::AddView {
+                from_heuristics: true,
+                ..
+            }
+        )
+    }
 }

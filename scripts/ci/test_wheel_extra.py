@@ -159,7 +159,7 @@ def main() -> None:
         ])
         run([str(python), "-c", environment_check])
         run(
-            [str(python), "-m", "pytest", "-vv", "rerun_py/tests/unit"],
+            [str(python), "-m", "pytest", "-vv", "-n", "auto", "rerun_py/tests/unit"],
             # Some tests run the `rerun` CLI that the wheel installs into the venv.
             env={
                 **os.environ,

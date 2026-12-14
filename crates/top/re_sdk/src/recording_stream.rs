@@ -515,7 +515,7 @@ impl RecordingStreamBuilder {
         use re_grpc_server::ServerOptions;
 
         self.serve_grpc_opts(
-            "0.0.0.0",
+            "127.0.0.1",
             crate::DEFAULT_SERVER_PORT,
             ServerOptions {
                 memory_limit: re_memory::MemoryLimit::from_fraction_of_total(0.25),
@@ -531,7 +531,7 @@ impl RecordingStreamBuilder {
     /// The server is hosted on the given `bind_ip` and `port`, may be connected to by any SDK or Viewer
     /// at `rerun+http://{bind_ip}:{port}/proxy`.
     ///
-    /// `0.0.0.0` is a good default for `bind_ip`.
+    /// Use `127.0.0.1` to accept connections only from this machine, or `0.0.0.0` to also accept them from other machines.
     /// Returns an error if `port` is already in use.
     ///
     /// The gRPC server will buffer all log data in memory so that late connecting viewers will get all the data.
@@ -720,12 +720,12 @@ impl RecordingStreamBuilder {
         let (enabled, store_info, properties, batcher_config, batcher_hooks, blueprint_opts) =
             self.into_args();
         if enabled {
-            let stream = RecordingStream::new(
+            let stream = RecordingStream::new_with_sink_factory(
                 store_info,
                 properties,
                 batcher_config,
                 batcher_hooks,
-                sink_factory()?,
+                sink_factory,
             )?;
             if let Some(blueprint_opts) = blueprint_opts {
                 blueprint_opts.send(&stream)?;
@@ -1191,18 +1191,30 @@ impl RecordingStream {
         batcher_hooks: BatcherHooks,
         sink: Box<dyn LogSink>,
     ) -> RecordingStreamResult<Self> {
-        let sink = store_info
-            .store_id
-            .is_recording()
-            .then(forced_sink_path)
-            .flatten()
-            .map_or(sink, |path| {
-                re_log::info!("Forcing FileSink because of env-var {ENV_FORCE_SAVE}={path:?}");
-                Box::new(
-                    crate::sink::FileSink::new(path)
-                        .expect("Failed to create FileSink for forced test path"),
-                ) as Box<dyn LogSink>
-            });
+        Self::new_with_sink_factory(
+            store_info,
+            recording_info,
+            batcher_config,
+            batcher_hooks,
+            || Ok(sink),
+        )
+    }
+
+    fn new_with_sink_factory(
+        store_info: StoreInfo,
+        recording_info: Option<RecordingInfo>,
+        batcher_config: Option<ChunkBatcherConfig>,
+        batcher_hooks: BatcherHooks,
+        sink_factory: impl FnOnce() -> RecordingStreamResult<Box<dyn LogSink>>,
+    ) -> RecordingStreamResult<Self> {
+        let sink = if store_info.store_id.is_recording()
+            && let Some(path) = forced_sink_path()
+        {
+            re_log::info!("Forcing FileSink because of env-var {ENV_FORCE_SAVE}={path:?}");
+            Box::new(crate::sink::FileSink::new(path)?) as Box<dyn LogSink>
+        } else {
+            sink_factory()?
+        };
 
         let stream = RecordingStreamInner::new(
             store_info,
@@ -2279,14 +2291,14 @@ impl RecordingStream {
         &self,
         server_options: re_grpc_server::ServerOptions,
     ) -> RecordingStreamResult<()> {
-        self.serve_grpc_opts("0.0.0.0", crate::DEFAULT_SERVER_PORT, server_options)
+        self.serve_grpc_opts("127.0.0.1", crate::DEFAULT_SERVER_PORT, server_options)
     }
 
     #[cfg(feature = "server")]
     /// Swaps the underlying sink for a [`crate::grpc_server::GrpcServerSink`] pre-configured to listen on
     /// `rerun+http://{bind_ip}:{port}/proxy`.
     ///
-    /// `0.0.0.0` is a good default for `bind_ip`.
+    /// Use `127.0.0.1` to accept connections only from this machine, or `0.0.0.0` to also accept them from other machines.
     /// Returns an error if `port` is already in use.
     ///
     /// The gRPC server will buffer all log data in memory so that late connecting viewers will get all the data.

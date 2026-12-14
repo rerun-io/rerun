@@ -197,7 +197,7 @@ fn alt_click_first_checkbox(harness: &mut Harness<'_>) {
 }
 
 /// A deeply nested message, of the shape an MCAP/ROS recording produces.
-fn nested_message_context(copies: usize) -> (TestContext, EntityPath) {
+fn nested_message_context() -> (TestContext, EntityPath) {
     use arrow::array::{Array as _, ArrayRef, Float64Array, Int32Array, StringArray, StructArray};
     use arrow::datatypes::{Field, Fields};
 
@@ -235,18 +235,16 @@ fn nested_message_context(copies: usize) -> (TestContext, EntityPath) {
     let timeline = frame_timeline();
 
     let message: ArrayRef = Arc::new(message);
-    for _ in 0..copies {
-        test_context.log_entity(entity_path.clone(), |builder| {
-            builder.with_row(
-                RowId::new(),
-                TimePoint::from([(timeline, 1)]),
-                [(
-                    re_sdk_types::ComponentDescriptor::partial("message"),
-                    message.clone(),
-                )],
-            )
-        });
-    }
+    test_context.log_entity(entity_path.clone(), |builder| {
+        builder.with_row(
+            RowId::new(),
+            TimePoint::from([(timeline, 1)]),
+            [(
+                re_sdk_types::ComponentDescriptor::partial("message"),
+                message,
+            )],
+        )
+    });
 
     test_context.set_active_timeline(*timeline.name());
     (test_context, entity_path)
@@ -382,7 +380,7 @@ fn image_actions_use_hidden_format_and_depth_range() {
 /// An open row drops its summary, a shut one keeps it.
 #[test]
 fn test_sole_nested_component_opens_by_default() {
-    let (mut test_context, entity_path) = nested_message_context(1);
+    let (mut test_context, entity_path) = nested_message_context();
     let view_id = setup_view(
         &mut test_context,
         RecommendedView::new_single_entity(entity_path),
@@ -631,34 +629,90 @@ fn test_clicking_a_scalar_row_selects_the_component() {
     );
 }
 
-/// Values logged onto the same time point are listed separately, and each opens on its own.
+/// Values logged onto the same time point are listed as one indexed row each when expanded,
+/// and a collapsed row summarizes all of them.
 #[test]
-fn test_values_on_one_time_point_expand_independently() {
-    let (mut test_context, entity_path) = nested_message_context(2);
-    let view_id = setup_view(
-        &mut test_context,
-        RecommendedView::new_single_entity(entity_path),
-        |_, _| {},
-    );
+fn test_values_on_one_time_point_are_listed_by_index() {
+    use arrow::array::{ArrayRef, FixedSizeListArray, Int32Array, StringArray};
+    use arrow::datatypes::{DataType, Field};
 
-    let mut harness = view_harness(&test_context, view_id);
-    assert_eq!(harness.query_all_by_label("header").count(), 2);
-    assert_eq!(harness.query_all_by_label("stamp").count(), 0);
+    let mut test_context = TestContext::new_with_view_class::<RawDataView>();
+    let timeline = frame_timeline();
+    let time_point = TimePoint::from([(timeline, 1)]);
 
-    harness.get_all_by_label("header").next().unwrap().click();
+    // Shaped like several quaternions logged onto one timestamp.
+    for value in 0..5 {
+        let quaternion: ArrayRef = Arc::new(FixedSizeListArray::new(
+            Arc::new(Field::new_list_field(DataType::Int32, false)),
+            4,
+            Arc::new(Int32Array::from_iter_values(value * 4..value * 4 + 4)),
+            None,
+        ));
+        test_context.log_entity(ENTITY, |builder| {
+            builder.with_row(
+                RowId::new(),
+                time_point.clone(),
+                [(
+                    re_sdk_types::ComponentDescriptor::partial("quaternion"),
+                    quaternion,
+                )],
+            )
+        });
+    }
+
+    // A second row, so that the `quaternion` row does not open by itself.
+    let frame_id: ArrayRef = Arc::new(StringArray::from(vec!["map"]));
+    test_context.log_entity(ENTITY, |builder| {
+        builder.with_row(
+            RowId::new(),
+            time_point.clone(),
+            [(
+                re_sdk_types::ComponentDescriptor::partial("frame_id"),
+                frame_id,
+            )],
+        )
+    });
+    test_context.set_active_timeline(*timeline.name());
+    let view_id = setup_default_view(&mut test_context);
+
+    let mut harness = view_harness_with_size(&test_context, view_id, egui::vec2(500.0, 230.0));
+    harness.get_by_label("[[0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11], …]");
+
+    harness.get_by_label("quaternion").click();
     harness.run();
+    for summary in [
+        "[0, 1, 2, 3]",
+        "[4, 5, 6, 7]",
+        "[8, 9, 10, 11]",
+        "[12, 13, 14, 15]",
+        "[16, 17, 18, 19]",
+    ] {
+        assert!(
+            harness.query_by_label(summary).is_some(),
+            "each value should be a row of its own, summarized as `{summary}`"
+        );
+    }
 
-    assert_eq!(
-        harness.query_all_by_label("stamp").count(),
-        1,
-        "only the clicked value should open"
+    harness.event(egui::Event::PointerGone);
+    harness.run();
+    harness.snapshot("raw_data_values_on_one_time_point");
+
+    harness.get_by_label("1").click();
+    harness.run();
+    assert!(
+        harness.query_by_label("[4, 5, 6, 7]").is_none(),
+        "the clicked value should open, dropping its summary"
+    );
+    assert!(
+        harness.query_by_label("[0, 1, 2, 3]").is_some(),
+        "the other values should stay shut"
     );
 }
 
 /// Ensure we can copy out arrow-ui values easily here. That's a general property, but it's particularly important for the raw view!
 #[test]
 fn test_nested_value_can_be_selected_and_copied() {
-    let (mut test_context, entity_path) = nested_message_context(1);
+    let (mut test_context, entity_path) = nested_message_context();
     let view_id = setup_view(
         &mut test_context,
         RecommendedView::new_single_entity(entity_path),

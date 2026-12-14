@@ -363,7 +363,7 @@ pub fn check_segment_id_override(connection: &re_redap_client::Connection) -> Ap
 ///
 /// A server that predates the field ignores it and picks the store itself, so the check must run
 /// before submitting.
-fn check_server_level_for_store_id(connection: &re_redap_client::Connection) -> ApiResult<()> {
+pub fn check_server_level_for_store_id(connection: &re_redap_client::Connection) -> ApiResult<()> {
     if connection.server_protocol_level() >= ProtocolLevel::REGISTER_STORE_ID {
         Ok(())
     } else {

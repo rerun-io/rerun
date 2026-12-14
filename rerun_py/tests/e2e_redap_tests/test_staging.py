@@ -65,14 +65,14 @@ def test_named_storage_location(
     if scratch.region == "local":
         scratch_dir = Path(scratch.bucket_name)
         assert uri == (scratch_dir / key).as_uri()
-        (written,) = (scratch_dir / prefix).glob("*.rrd")
+        (written,) = (scratch_dir / "__files__" / prefix).glob("*.rrd")
         assert result.storage_url == written.as_uri()
         assert written.read_bytes() == path.read_bytes()
-        assert not (Path(storage_roles.upload.bucket_name) / prefix).exists()
+        assert not (Path(storage_roles.upload.bucket_name) / "__files__" / prefix).exists()
 
     dataset = entry_factory.create_dataset("default-write")
     locations = client.get_storage_locations()
-    default = next(location for location in locations.locations if location.alias == locations.default_alias)
+    default = next(location for location in locations.locations if location.alias == locations.file_default_alias)
     if default.read_only:
         with pytest.raises(PermissionError, match="read-only"):
             dataset.write_segments(path).wait(timeout_secs=30)

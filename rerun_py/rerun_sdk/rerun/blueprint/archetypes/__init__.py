@@ -36,7 +36,6 @@ from .table_column_preview import TableColumnPreview
 from .table_layout import TableLayout
 from .tensor_scalar_mapping import TensorScalarMapping
 from .tensor_slice_selection import TensorSliceSelection
-from .tensor_view_fit import TensorViewFit
 from .text_document_format import TextDocumentFormat
 from .text_log_columns import TextLogColumns
 from .text_log_format import TextLogFormat
@@ -87,7 +86,6 @@ __all__ = [
     "TableLayout",
     "TensorScalarMapping",
     "TensorSliceSelection",
-    "TensorViewFit",
     "TextDocumentFormat",
     "TextLogColumns",
     "TextLogFormat",

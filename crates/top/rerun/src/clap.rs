@@ -86,7 +86,10 @@ pub struct RerunArgs {
     newest_first: bool,
 
     /// What bind address IP to use.
-    #[clap(long, default_value = "0.0.0.0")]
+    ///
+    /// The default is `127.0.0.1` and only accepts connections from this machine.
+    /// Use `0.0.0.0` to also accept them from other machines.
+    #[clap(long, default_value = "127.0.0.1")]
     bind: String,
 }
 
@@ -218,6 +221,7 @@ impl RerunArgs {
                 )?;
 
                 crate::serve_web_viewer(crate::web_viewer::WebViewerConfig {
+                    bind_ip: self.bind.clone(),
                     open_browser: true,
                     connect_to: vec!["rerun+http://localhost:9876/proxy".to_owned()],
                     ..Default::default()

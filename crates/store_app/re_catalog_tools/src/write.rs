@@ -169,6 +169,7 @@ async fn upload_recording(
             dataset_id,
             re_log_types::StoreKind::Recording,
             path.to_owned(),
+            None,
             Upload::Verbatim,
             None,
             None,

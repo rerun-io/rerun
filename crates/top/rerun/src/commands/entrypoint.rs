@@ -228,8 +228,9 @@ struct Args {
 
     /// What bind address IP to use.
     ///
-    /// `::` will listen on all interfaces, IPv6 and IPv4.
-    #[clap(long, default_value = "0.0.0.0")]
+    /// The default is `127.0.0.1` and only accepts connections from this machine.
+    /// `0.0.0.0` will listen on all IPv4 interfaces, and `::` on all interfaces, IPv6 and IPv4.
+    #[clap(long, default_value = "127.0.0.1")]
     bind: IpAddr,
 
     #[clap(
@@ -932,6 +933,7 @@ where
             "Video features: {}",
             re_video::enabled_features().iter().join(" ")
         )?;
+        // relint: allow(non_additive_feature): prints disabled-feature status message
         #[cfg(not(feature = "video"))]
         try_println!("Video features: (video support disabled in this build)")?;
         return Ok(0);
@@ -1280,10 +1282,10 @@ fn run_impl(
         }
     } else if args.serve_web {
         cfg_select! {
-            not(feature = "server") => Err(anyhow::anyhow!(
+            not(feature = "server") => Err(anyhow::anyhow!( // relint: allow(non_additive_feature): returns error when server feature is disabled
                 "Can't host server - rerun was not compiled with the 'server' feature"
             )),
-            not(feature = "web_viewer") => Err(anyhow::anyhow!(
+            not(feature = "web_viewer") => Err(anyhow::anyhow!( // relint: allow(non_additive_feature): returns error when web_viewer feature is disabled
                 "Can't host web-viewer - rerun was not compiled with the 'web_viewer' feature"
             )),
             _ => {

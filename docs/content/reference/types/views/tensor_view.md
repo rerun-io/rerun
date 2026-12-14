@@ -19,7 +19,7 @@ Log a [`Tensor`](../archetypes/tensor.md) to inspect its multidimensional values
 ### Select a slice and its appearance
 
 Use `slice_selection` to choose the displayed dimensions and the indices of the remaining dimensions.
-Use `scalar_mapping` for the colormap, gamma, and magnification filter, and `view_fit` for sizing.
+Use `scalar_mapping` for the colormap, gamma, and magnification filter, and `visual_bounds` for sizing.
 If `slider` is omitted, every dimension in `indices` gets a slider.
 See the [example](../views/tensor_view.md#example) below and [Configure a recording layout from code](../../../visualize/inspect-recordings.md#configure-a-recording-layout-from-code) for the blueprint workflow.
 
@@ -42,13 +42,14 @@ Configures how scalars are mapped to color.
 * `mag_filter`: Filter used when zooming in on the tensor.
 * `colormap`: How scalar values map to colors.
 * `gamma`: Gamma exponent applied to normalized values before mapping to color.
-### `view_fit`
-Configures how the selected slice should fit into the view.
 ### `visual_bounds`
 The visible region of the selected slice, in element coordinates.
 
 Use this to control pan & zoom of the view.
-It is cleared when the dimensions shown as width or height change, or when the view fit changes.
+Its range is cleared when the dimensions shown as width or height change, or when the fit changes.
+
+* `range`: Controls the visible range of a 2D view.
+* `fit`: How the visual bounds are mapped onto a view with a different aspect ratio.
 
 ## API reference links
  * 🐍 [Python API docs for `TensorView`](https://ref.rerun.io/docs/python/stable/blueprint_views#rerun.blueprint.views.TensorView)

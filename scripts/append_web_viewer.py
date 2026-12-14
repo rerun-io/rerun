@@ -2,14 +2,16 @@
 """
 Append web viewer assets to a CLI binary built with __trailing_web_viewer feature.
 
-This script creates a zip archive of the web viewer assets and appends it to the
-end of a binary, along with metadata needed to locate and extract the assets at runtime.
+This script accepts either a web viewer directory or a pre-built `.zip` archive.
+If given a directory, the script creates a zip archive in memory.
+The script appends the zip archive to the binary along with metadata needed to
+locate and extract the assets at runtime.
 
 Format of trailing data:
     [Original Binary] [ZIP Archive] [ZIP Offset: 8 bytes LE] [Magic: "RERUNWEB"]
 
 Usage:
-    python3 scripts/append_web_viewer.py <binary_path> <web_viewer_dir>
+    python3 scripts/append_web_viewer.py <binary_path> <web_viewer_dir_or_zip>
 
 Example:
     python3 scripts/append_web_viewer.py target/release/rerun rerun/crates/top/re_web_viewer_server/web_viewer
@@ -20,6 +22,7 @@ from __future__ import annotations
 import argparse
 import struct
 import sys
+import zipfile
 from pathlib import Path
 
 from create_web_viewer_zip import create_web_viewer_zip
@@ -29,14 +32,21 @@ MAGIC_LEN = 8
 OFFSET_LEN = 8
 
 
-def append_web_viewer_to_binary(binary_path: Path, web_viewer_dir: Path) -> None:
-    """Append web viewer assets to a binary."""
+def append_web_viewer_to_binary(binary_path: Path, web_viewer: Path) -> None:
+    """Append web viewer assets (directory or pre-built zip) to a binary."""
     if not binary_path.exists():
         raise FileNotFoundError(f"Binary not found: {binary_path}")
 
-    print(f"Creating zip archive from {web_viewer_dir}…")
-    zip_data = create_web_viewer_zip(web_viewer_dir)
-    print(f"Created zip archive ({len(zip_data)} bytes)")
+    if web_viewer.is_file():
+        if not zipfile.is_zipfile(web_viewer):
+            raise ValueError(f"Not a valid zip archive: {web_viewer}")
+        print(f"Reading zip archive {web_viewer}…")
+        zip_data = web_viewer.read_bytes()
+        print(f"Read zip archive ({len(zip_data)} bytes)")
+    else:
+        print(f"Creating zip archive from {web_viewer}…")
+        zip_data = create_web_viewer_zip(web_viewer)
+        print(f"Created zip archive ({len(zip_data)} bytes)")
 
     # Get the current size of the binary (this is where the zip will start)
     binary_size = binary_path.stat().st_size
@@ -73,15 +83,15 @@ def main() -> int:
         help="Path to the CLI binary (must be built with __trailing_web_viewer feature)",
     )
     parser.add_argument(
-        "web_viewer_dir",
+        "web_viewer",
         type=Path,
-        help="Path to the web viewer directory containing the assets",
+        help="Path to the web viewer directory or a pre-built web_viewer.zip archive",
     )
 
     args = parser.parse_args()
 
     try:
-        append_web_viewer_to_binary(args.binary_path, args.web_viewer_dir)
+        append_web_viewer_to_binary(args.binary_path, args.web_viewer)
         return 0
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)

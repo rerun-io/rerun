@@ -7,7 +7,7 @@ use re_sdk_types::components::Color;
 use re_sdk_types::{ViewClassIdentifier, blueprint};
 use re_ui::{self, Help, MouseButtonText, ShortcutText, UiExt as _};
 use re_view::controls::DRAG_PAN2D_BUTTON;
-use re_view::view_property_ui;
+use re_view::{view_property_ui, view_property_ui_with_hidden_components};
 use re_viewer_context::{
     IdentifiedViewSystem as _, Item, SystemCommand, SystemCommandSender as _,
     SystemExecutionOutput, ViewClass, ViewClassExt as _, ViewClassRegistryError, ViewQuery,
@@ -164,7 +164,11 @@ impl ViewClass for GraphView {
 
             re_ui::list_item::list_item_scope(ui, "graph_selection_ui", |ui| {
                 view_property_ui::<GraphBackground>(ctx, ui);
-                view_property_ui::<VisualBounds2D>(ctx, ui);
+                view_property_ui_with_hidden_components::<VisualBounds2D>(
+                    ctx,
+                    ui,
+                    &[VisualBounds2D::descriptor_fit().component],
+                );
                 view_property_force_ui::<ForceLink>(ctx, ui);
                 view_property_force_ui::<ForceManyBody>(ctx, ui);
                 view_property_force_ui::<ForcePosition>(ctx, ui);
@@ -292,9 +296,4 @@ impl ViewClass for GraphView {
 
         Ok(Default::default())
     }
-}
-
-#[test]
-fn test_help_view() {
-    re_test_context::TestContext::test_help_view(|ctx| GraphView.help(ctx));
 }

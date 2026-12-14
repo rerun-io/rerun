@@ -17,3 +17,5 @@ re_viewer_bg.wasm
 re_viewer_bg.wasm.d.ts
 store_id.d.ts
 store_id.d.ts.map
+viewer_controls.d.ts
+viewer_controls.d.ts.map

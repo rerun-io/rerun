@@ -20,9 +20,10 @@ use re_sdk_types::components::Timestamp;
 
 use self::blueprint_persistence::DatasetBlueprintCopy;
 pub use self::blueprint_persistence::{
-    AppBlueprintClearer, BlueprintDeleter, BlueprintLoader, BlueprintPersistence,
-    BlueprintPersistenceKey, BlueprintSaver, BlueprintValidator, CachedBlueprintSource,
-    LegacyPathBlueprintDeleter, LegacyPathBlueprintLoader, TableBlueprintClearer,
+    AppBlueprintClearer, BlueprintDeleter, BlueprintExistsCheck, BlueprintLoader,
+    BlueprintPersistence, BlueprintPersistenceKey, BlueprintSaver, BlueprintValidator,
+    CachedBlueprintSource, LegacyPathBlueprintDeleter, LegacyPathBlueprintLoader,
+    TableBlueprintClearer,
 };
 use self::store_hub_blueprints::StoreHubBlueprints;
 use crate::{
@@ -369,6 +370,22 @@ impl StoreHub {
         self.store_bundle.get(store_id)
     }
 
+    /// Whether the blueprint `blueprint_id` is in the store bundle and has data that the
+    /// heuristics didn't write and that the blueprint it was copied from doesn't have.
+    pub fn is_blueprint_edited(&self, blueprint_id: &StoreId) -> bool {
+        self.store_bundle
+            .get(blueprint_id)
+            .is_some_and(|blueprint| self.blueprints.is_edited(blueprint))
+    }
+
+    /// Records that the data the blueprint `blueprint_id` has now was written by the heuristics,
+    /// so the blueprint isn't edited until it gets more data.
+    pub fn record_heuristics_wrote_to_blueprint(&mut self, blueprint_id: &StoreId) {
+        if let Some(blueprint) = self.store_bundle.get(blueprint_id) {
+            self.blueprints.record_heuristics_wrote(blueprint);
+        }
+    }
+
     /// The segment id of the dataset blueprint that the blueprint `blueprint_id` is a copy of.
     ///
     /// Returns `None` if `blueprint_id` isn't a copy of a dataset blueprint.
@@ -380,6 +397,55 @@ impl StoreHub {
             CachedBlueprintSource::Dataset(segment) => Some(segment),
             CachedBlueprintSource::Local => None,
         }
+    }
+
+    /// Whether the dataset blueprint in segment `segment_id` of `app_id` has local edits.
+    ///
+    /// If a copy of it is in the store bundle, returns whether a copy is edited. Otherwise
+    /// returns whether persisted storage has its cache entry.
+    pub fn is_dataset_blueprint_edited(
+        &self,
+        app_id: &ApplicationId,
+        segment_id: &re_types_core::SegmentId,
+    ) -> bool {
+        let mut copies = self
+            .blueprints
+            .dataset_blueprint_copies(app_id, segment_id)
+            .filter(|copy_id| self.store_bundle.contains(copy_id))
+            .peekable();
+        if copies.peek().is_some() {
+            copies.any(|copy_id| self.is_blueprint_edited(copy_id))
+        } else {
+            self.blueprints
+                .is_persisted(&BlueprintPersistenceKey::recording(
+                    app_id.clone(),
+                    CachedBlueprintSource::Dataset(segment_id.clone()),
+                ))
+        }
+    }
+
+    /// Whether the heuristic blueprint of `app_id` has local edits.
+    ///
+    /// If the heuristic blueprint is in the store bundle, returns whether it is edited. If
+    /// another blueprint in the store bundle has the [`CachedBlueprintSource::Local`] cache
+    /// entry, returns false. Otherwise returns whether persisted storage has that cache entry.
+    pub fn is_heuristic_blueprint_edited(&self, app_id: &ApplicationId) -> bool {
+        let heuristic_id = StoreId::heuristic_blueprint(app_id.clone());
+        if self.store_bundle.contains(&heuristic_id) {
+            return self.is_blueprint_edited(&heuristic_id);
+        }
+
+        let other_has_cache_entry = self
+            .blueprints
+            .local_entry_blueprint(app_id)
+            .is_some_and(|blueprint_id| self.store_bundle.contains(blueprint_id));
+        !other_has_cache_entry
+            && self
+                .blueprints
+                .is_persisted(&BlueprintPersistenceKey::recording(
+                    app_id.clone(),
+                    CachedBlueprintSource::Local,
+                ))
     }
 
     pub fn data_source_order(&self, data_source: &LogSource) -> u64 {

@@ -62,7 +62,8 @@ pub use self::importer_rrd::RrdImporter;
 #[cfg(feature = "urdf")]
 pub use self::importer_urdf::{UrdfImporter, UrdfTree, joint_transform as urdf_joint_transform};
 pub use self::kinematic_tree::{
-    JointTransform, KinematicTree, ModelFormat, MultiDofJointType, UnsupportedJointType,
+    JointTransform, JointValueCountMismatch, KinematicTree, ModelFormat, MultiDofJointType,
+    UnsupportedJointType,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use self::{

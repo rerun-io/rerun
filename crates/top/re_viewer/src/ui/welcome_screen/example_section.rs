@@ -1,5 +1,4 @@
 use egui::{IntoAtoms as _, NumExt as _, Ui};
-use ehttp::{Request, fetch};
 use itertools::Itertools as _;
 use poll_promise::Promise;
 
@@ -152,7 +151,7 @@ type ManifestPromise = Promise<Result<Manifest, LoadError>>;
 
 enum LoadError {
     Deserialize(serde_json::Error),
-    Fetch(String),
+    Fetch(re_http::Error),
 }
 
 impl std::fmt::Display for LoadError {
@@ -161,7 +160,7 @@ impl std::fmt::Display for LoadError {
             Self::Deserialize(err) => {
                 write!(f, "manifest is invalid, it may be outdated: {err}")
             }
-            Self::Fetch(err) => f.write_str(err),
+            Self::Fetch(err) => err.fmt(f),
         }
     }
 }
@@ -170,8 +169,11 @@ fn load_manifest(egui_ctx: &egui::Context, url: String) -> ManifestPromise {
     let (sender, promise) = Promise::new();
     let egui_ctx = egui_ctx.clone(); // So we can wake up the ui thread
 
-    fetch(Request::get(url), move |response| {
-        match response {
+    let request = re_http::client()
+        .get(url)
+        .timeout(re_http::SMALL_REQUEST_TIMEOUT);
+    re_http::spawn(async move {
+        match re_http::fetch(request).await {
             Ok(response) => sender.send(
                 serde_json::from_slice::<ManifestJson>(&response.bytes)
                     .map(|examples| {
@@ -198,24 +200,20 @@ fn load_file_size(egui_ctx: &egui::Context, url: String) -> Promise<Option<u64>>
     let (sender, promise) = Promise::new();
     let egui_ctx = egui_ctx.clone(); // So we can wake up the ui thread
 
-    let request = Request::head(url.clone());
-
-    fetch(request, move |response| {
-        match response {
+    let request = re_http::client()
+        .head(&url)
+        .timeout(re_http::SMALL_REQUEST_TIMEOUT);
+    re_http::spawn(async move {
+        match re_http::fetch(request).await {
             Ok(response) => {
-                if response.ok {
-                    let headers = &response.headers;
-                    let content_length = headers
-                        .get("content-length")
-                        .or_else(|| headers.get("x-goog-stored-content-length"))
+                if response.is_success() {
+                    let content_length = response
+                        .header(re_http::header::CONTENT_LENGTH)
+                        .or_else(|| response.header("x-goog-stored-content-length"))
                         .and_then(|s| s.parse::<u64>().ok());
                     sender.send(content_length);
                 } else {
-                    re_log::debug!(
-                        "Failed to load file size of {url:?}: {} {}",
-                        response.status,
-                        response.status_text
-                    );
+                    re_log::debug!("Failed to load file size of {url:?}: {}", response.status);
                     sender.send(None);
                 }
             }

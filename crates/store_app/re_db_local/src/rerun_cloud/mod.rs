@@ -948,10 +948,15 @@ impl RerunCloudService for RerunCloudHandler {
                         },
                     })
                 }).collect::<tonic::Result<_>>()?;
-                Ok(tonic::Response::new(re_protos::cloud::v1alpha1::GetStorageLocationsResponse {
+                let default_alias = locations.default_alias().to_string();
+                #[expect(deprecated, reason = "older clients only read `default_alias`")]
+                let response = re_protos::cloud::v1alpha1::GetStorageLocationsResponse {
                     storage_locations,
-                    default_alias: locations.default_alias().to_string(),
-                }))
+                    default_alias: default_alias.clone(),
+                    file_default_alias: default_alias.clone(),
+                    table_default_alias: default_alias,
+                };
+                Ok(tonic::Response::new(response))
             }
         }
     }

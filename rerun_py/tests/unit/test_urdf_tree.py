@@ -244,6 +244,58 @@ def test_urdf_compute_transform_columns() -> None:
         joint.compute_transform_columns([joint.limit_upper + 1.0], clamp=True)
 
 
+MULTI_DOF_URDF = """
+<robot name="base">
+  <link name="world"/><link name="base"/><link name="cart"/>
+  <joint name="root" type="floating">
+    <parent link="world"/><child link="base"/>
+    <origin xyz="1 0 0" rpy="0 0 0"/>
+  </joint>
+  <joint name="slide" type="planar">
+    <parent link="base"/><child link="cart"/>
+    <axis xyz="0 0 1"/>
+  </joint>
+</robot>
+"""
+
+
+def test_urdf_multi_dof_joints(tmp_path: Path) -> None:
+    path = tmp_path / "base.urdf"
+    path.write_text(MULTI_DOF_URDF)
+    tree = rru.UrdfTree.from_file_path(path)
+
+    root = tree.get_joint_by_name("root")
+    assert root is not None
+    assert root.num_values == 7
+
+    # Position, followed by a quaternion in `xyzw` order.
+    quarter_turn_z = [0.0, 0.0, math.sin(math.pi / 4), math.cos(math.pi / 4)]
+    transform = root.compute_transform([1.0, 2.0, 3.0, *quarter_turn_z])
+    assert transform.translation is not None
+    assert transform.quaternion is not None
+    assert transform.translation.pa_array.to_pylist()[0] == pytest.approx([2.0, 2.0, 3.0])
+    assert transform.quaternion.pa_array.to_pylist()[0] == pytest.approx(quarter_turn_z)
+
+    columns = root.compute_transform_columns([[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0], [1.0, 2.0, 3.0, *quarter_turn_z]])
+    assert len(columns) > 0
+
+    with pytest.raises(ValueError, match="takes 7 values"):
+        root.compute_transform(0.0)
+
+    slide = tree.get_joint_by_name("slide")
+    assert slide is not None
+    assert slide.num_values == 3
+    transform = slide.compute_transform([1.0, 2.0, math.pi / 2])
+    assert transform.translation is not None
+    assert transform.quaternion is not None
+    assert transform.translation.pa_array.to_pylist()[0] == pytest.approx([1.0, 2.0, 0.0])
+    assert transform.quaternion.pa_array.to_pylist()[0] == pytest.approx(quarter_turn_z)
+
+    revolute = rru.UrdfTree.from_file_path(URDF_PATH).get_joint_by_name("1")
+    assert revolute is not None
+    assert revolute.num_values == 1
+
+
 def test_urdf_transform_batches_in_lens_pipeline() -> None:
     """Integration test for computing transform batches from joint states in a chunk pipeline using lenses."""
 

@@ -135,8 +135,11 @@ For a recording opened from a catalog dataset, there's a dropdown in the top bar
 The default recording blueprint is marked with a star.
 
 The dropdown also has **Heuristic** to switch to the automatic heuristic recording blueprint.
+A recording blueprint with local changes shows an asterisk on its icon, on the dropdown button and in the list.
 
 In the list, the "…" button of the current recording blueprint has **Export .rbl…**, which saves it to a file, and **Revert changes**, which reverts local changes to the recording blueprint.
+**Revert changes** is disabled while a dataset recording blueprint has no changes.
+For **Heuristic** it is always enabled, and generates a new heuristic recording blueprint from your data.
 
 <span id="reset-behavior"></span>
 
@@ -149,6 +152,7 @@ In the list, the "…" button of the current recording blueprint has **Export .r
 
 All three commands are in the **View** menu and the command palette.
 **Reset current blueprint** is also a button at the top of the blueprint panel.
+The reset button is disabled if you haven't changed a recording blueprint that was sent from code or loaded from a file.
 
 <span id="3-programmatically"></span>
 

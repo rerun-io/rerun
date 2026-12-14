@@ -49,7 +49,7 @@ class ClearExt:
         """
         from .clear import Clear
 
-        return Clear(recursive=False)
+        return Clear()
 
     @staticmethod
     @deprecated(_RECURSIVE_DEPRECATION)

@@ -227,8 +227,3 @@ fn text_document_ui(
 
     Ok(())
 }
-
-#[test]
-fn test_help_view() {
-    re_test_context::TestContext::test_help_view(|ctx| TextDocumentView.help(ctx));
-}

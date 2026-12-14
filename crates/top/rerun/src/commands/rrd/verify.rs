@@ -179,11 +179,16 @@ impl Verifier {
         }
 
         // Verify data
-        let component_type_reflection = self
-            .reflection
-            .components
-            .get(&component_type)
-            .ok_or_else(|| anyhow::anyhow!("Unknown component"))?;
+        let Some(component_type_reflection) = self.reflection.components.get(&component_type)
+        else {
+            // Blueprints may keep columns of removed blueprint components.
+            // The viewer ignores them.
+            if component_type.full_name().starts_with("rerun.blueprint.") {
+                re_log::debug_once!("Ignoring unknown blueprint component {component_type:?}");
+                return Ok(());
+            }
+            anyhow::bail!("Unknown component");
+        };
 
         if let Some(deprecation_summary) = component_type_reflection.deprecation_summary {
             anyhow::bail!(

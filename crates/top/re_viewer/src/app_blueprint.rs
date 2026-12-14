@@ -289,6 +289,7 @@ impl AppBlueprint<'_> {
             command_sender.send_system(SystemCommand::AppendToStore {
                 store_id: blueprint_db.store_id().clone(),
                 chunks: vec![chunk],
+                from_heuristics: false,
             });
         } else {
             // No blueprint to write to; persist in egui memory instead so the

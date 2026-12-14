@@ -165,6 +165,12 @@ def test_to_record_batch_datafusion_dataframe() -> None:
     assert result.column("col").to_pylist() == [1, 2, 3]
 
 
+def test_get_logs_returns_integer_sequences(monkeypatch: pytest.MonkeyPatch) -> None:
+    entries = [{}, {"sequence": "7"}, {"sequence": "9007199254740993"}]
+    viewer, _requests = _controlling_viewer(monkeypatch, {"get_logs": {"entries": entries}})
+    assert [entry.sequence for entry in viewer.get_logs()] == [0, 7, 2**53 + 1]
+
+
 # TODO(andreas): Add a setter/getter round-trip test once Viewer has a direct time-cursor getter.
 def test_set_time_uses_active_timeline_when_omitted(monkeypatch: pytest.MonkeyPatch) -> None:
     viewer, requests = _controlling_viewer(monkeypatch, {})
@@ -424,9 +430,10 @@ def test_viewer_state_reads_nested_recording_and_view_fields() -> None:
                     {
                         "timeline": {"name": "frame"},
                         "time_type": "TIME_TYPE_SEQUENCE",
-                        "time_range": {"start": 3, "end": 9},
+                        "time_range": {"start": "-3", "end": "9"},
                     }
                 ],
+                "current_time": {"timeline": {"name": "frame"}, "time": {"time": "-2"}},
             }
         ],
         "views": [
@@ -446,7 +453,8 @@ def test_viewer_state_reads_nested_recording_and_view_fields() -> None:
     assert state.active_recording == "Recording:app:rec"
     assert state.catalog_url == "rerun+http://127.0.0.1:9876"
     (timeline,) = state.recordings[0].timelines
-    assert (timeline.start, timeline.end) == (3, 9)
+    assert (timeline.start, timeline.end) == (-3, 9)
+    assert state.recordings[0].current_time == -2
     (view,) = state.views
     assert view.view_id == UUID("67e55044-10b1-426f-9247-bb680e5fe0c8")
     assert (view.view_class, view.name, view.origin, view.visible) == ("Spatial3D", "world", "/world", True)

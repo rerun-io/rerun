@@ -582,7 +582,8 @@ for epoch in range(start_epoch, num_epochs):
 
 `TorchTrainer` runs `train_loop_per_worker` once per GPU, possibly on several machines:
 
-- Build the dataset and loader inside `train_loop_per_worker`, and make sure every machine can reach the catalog: a Rerun DB Local server on `localhost` can't be reached from other machines.
+- Build the dataset and loader inside `train_loop_per_worker`, and make sure every machine can reach the catalog.
+  Rerun DB Local only accepts connections from its own machine by default, so start it with `rerun server --host 0.0.0.0` or `rr.server.Server(host="0.0.0.0")`.
 - Don't pass the loader to `ray.train.torch.prepare_data_loader`.
 - Reserve CPUs for the loader's workers through `ScalingConfig(resources_per_worker=…)`.
 - Keep the number of Ray workers fixed: elastic training can't resume a loader.

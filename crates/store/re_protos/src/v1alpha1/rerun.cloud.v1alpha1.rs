@@ -437,9 +437,23 @@ pub struct GetStorageLocationsResponse {
     /// One descriptor per storage location, sorted by alias.
     #[prost(message, repeated, tag = "1")]
     pub storage_locations: ::prost::alloc::vec::Vec<StorageLocation>,
-    /// Alias used when no storage location is specified.
+    /// Deprecated: use `file_default_alias` and `table_default_alias` instead.
+    ///
+    /// Servers keep setting it, to the same alias as `file_default_alias`, for SDK versions 0.46.x and older.
+    /// It is the only default that a server that predates the other two fields sets.
+    #[deprecated]
     #[prost(string, tag = "2")]
     pub default_alias: ::prost::alloc::string::String,
+    /// Alias used for files when no storage location is specified.
+    ///
+    /// Empty if the server predates this field: use `default_alias` instead.
+    #[prost(string, tag = "3")]
+    pub file_default_alias: ::prost::alloc::string::String,
+    /// Alias used for tables when no storage location is specified.
+    ///
+    /// Empty if the server predates this field: use `default_alias` instead.
+    #[prost(string, tag = "4")]
+    pub table_default_alias: ::prost::alloc::string::String,
 }
 impl ::prost::Name for GetStorageLocationsResponse {
     const NAME: &'static str = "GetStorageLocationsResponse";

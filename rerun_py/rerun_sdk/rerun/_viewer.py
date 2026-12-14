@@ -1083,7 +1083,7 @@ class Viewer:
         raw = self._viewer_control("get_logs", _without_none(after_sequence=after_sequence))
         return [
             LogEntry(
-                sequence=entry.get("sequence", 0),
+                sequence=int(entry.get("sequence", 0)),
                 level=entry.get("level", ""),
                 target=entry.get("target", ""),
                 message=entry.get("message", ""),

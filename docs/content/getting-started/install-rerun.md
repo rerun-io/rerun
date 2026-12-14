@@ -403,7 +403,8 @@ If you use `rr.serve_grpc()` together with `rr.serve_web_viewer()`, and the web 
   See [Viewer URLs](../visualize/extend.md#in-the-web-viewer).
   If port 9090 or 9876 is already in use, Rerun uses a free port instead, and logs a warning with that port.
   Use that port in the URL.
-* If the browser runs on another machine, use the host name of the machine that runs your program instead of `localhost`, and make sure that both the web Viewer port (9090) and the gRPC port (9876) are reachable from the browser.
+* If the browser runs on another machine, pass `bind_ip="0.0.0.0"` to both `rr.serve_grpc` and `rr.serve_web_viewer`, so that they accept connections from other machines.
+  Use the host name of the machine that runs your program instead of `localhost`, and make sure that both the web Viewer port (9090) and the gRPC port (9876) are reachable from the browser.
 * Keep your program running.
   Both servers stop when the Python process exits.
 

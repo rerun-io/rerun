@@ -17,7 +17,13 @@ def _packaged_assets_archive_path() -> str | None:
     return str(path) if path.is_file() else None
 
 
-def serve_web_viewer(*, web_port: int | None = None, open_browser: bool = True, connect_to: str | None = None) -> None:
+def serve_web_viewer(
+    *,
+    bind_ip: str = "127.0.0.1",
+    web_port: int | None = None,
+    open_browser: bool = True,
+    connect_to: str | None = None,
+) -> None:
     """
     Host a web viewer over HTTP.
 
@@ -36,6 +42,10 @@ def serve_web_viewer(*, web_port: int | None = None, open_browser: bool = True, 
 
     Parameters
     ----------
+    bind_ip:
+        The IP address to listen on.
+        The default, `"127.0.0.1"`, only accepts connections from this machine.
+        Use `"0.0.0.0"` to also accept connections from other machines, or through published container ports.
     web_port:
         The port to serve the web viewer on.
         Defaults to 9090, or to a free port if 9090 is already in use.
@@ -53,6 +63,7 @@ def serve_web_viewer(*, web_port: int | None = None, open_browser: bool = True, 
     """
 
     bindings.serve_web_viewer(
+        bind_ip=bind_ip,
         web_port=web_port,
         open_browser=open_browser,
         connect_to=connect_to,

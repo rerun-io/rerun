@@ -111,6 +111,13 @@ pub async fn channel(origin: Origin) -> ApiResult<PoolChannel> {
         // `PoolChannel`). For a single-connection pool this is just the validated channel.
         Ok(channel) => Ok(build_pool(channel, &endpoint)),
         Err(original_err) => {
+            // If the connection already used HTTP, skip the unencrypted fallback probe below.
+            // Otherwise a failed local HTTP connection pays a second connect attempt on every retry.
+            match origin.scheme {
+                re_uri::Scheme::RerunHttp => return Err(original_err),
+                re_uri::Scheme::RerunHttps => {}
+            }
+
             if ![
                 url::Host::Domain("localhost".to_owned()),
                 url::Host::Ipv4(Ipv4Addr::LOCALHOST),
@@ -485,7 +492,7 @@ pub type RedapClientStack = re_auth::client::AuthService<
     >,
 >;
 
-#[cfg(all(not(target_arch = "wasm32"), not(feature = "perf_telemetry")))]
+#[cfg(all(not(target_arch = "wasm32"), not(feature = "perf_telemetry")))] // relint: allow(non_additive_feature): type alias omits the telemetry layer when disabled
 pub type RedapClientStack = re_auth::client::AuthService<
     tonic::service::interceptor::InterceptedService<
         re_protos::headers::PropagateHeaders<PoolChannel>,

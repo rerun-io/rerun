@@ -246,15 +246,17 @@ fn scalar_schema(field: &FieldDescriptor, visiting: &mut HashSet<String>, depth:
         Kind::Double | Kind::Float => json!({ "type": "number" }),
         // Unsigned on the wire, so say so: the deserializer rejects a negative anyway, and a
         // schema that allows one just invites a failed call.
-        Kind::Uint32 | Kind::Uint64 | Kind::Fixed32 | Kind::Fixed64 => {
+        Kind::Uint32 | Kind::Fixed32 => {
             json!({ "type": "integer", "minimum": 0 })
         }
-        Kind::Int32
-        | Kind::Int64
-        | Kind::Sint32
-        | Kind::Sint64
-        | Kind::Sfixed32
-        | Kind::Sfixed64 => json!({ "type": "integer" }),
+        Kind::Int32 | Kind::Sint32 | Kind::Sfixed32 => json!({ "type": "integer" }),
+        // ProtoJSON accepts numeric inputs as well as the decimal strings returned in responses.
+        Kind::Uint64 | Kind::Fixed64 => json!({
+            "type": ["string", "integer"], "pattern": "^[0-9]+$", "minimum": 0
+        }),
+        Kind::Int64 | Kind::Sint64 | Kind::Sfixed64 => json!({
+            "type": ["string", "integer"], "pattern": "^-?[0-9]+$"
+        }),
         Kind::Bool if in_real_oneof(field) => json!({ "type": "boolean", "enum": [true] }),
         Kind::Bool => json!({ "type": "boolean" }),
         Kind::String => json!({ "type": "string" }),
@@ -1242,6 +1244,31 @@ mod tests {
             }
             other => panic!("expected a set_time_cursor request, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn log_sequence_can_be_passed_back_without_losing_precision() {
+        use re_protos::viewer_control::v1alpha1::{
+            GetLogsResponse, ViewerLogEntry, viewer_control_request,
+        };
+
+        let sequence = (1 << 53) + 1;
+        let response = GetLogsResponse {
+            entries: vec![ViewerLogEntry {
+                sequence,
+                ..Default::default()
+            }],
+        };
+        let json = response_json("get_logs", &response.into()).expect("get_logs response");
+        let cursor = &json["entries"][0]["sequence"];
+        assert_eq!(cursor, "9007199254740993");
+
+        let request =
+            build("get_logs", &json!({ "after_sequence": cursor })).expect("get_logs request");
+        let Some(viewer_control_request::Kind::GetLogs(request)) = request.kind else {
+            panic!("expected a get_logs request");
+        };
+        assert_eq!(request.after_sequence, Some(sequence));
     }
 
     #[test]

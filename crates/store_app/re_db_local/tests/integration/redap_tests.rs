@@ -27,14 +27,14 @@ async fn version() {
     .expect("failed to start server");
 
     let addr = handle.connect_addr();
-    let response = ehttp::fetch_async(ehttp::Request::get(format!("http://{addr}/version")))
+    let response = re_http::fetch(re_http::client().get(format!("http://{addr}/version")))
         .await
         .expect("failed to get `/version`");
     let text = response.text();
-    if !response.ok {
+    if !response.is_success() {
         eprintln!(
-            "failed to get `/version`, error: {} {} {text:?}",
-            response.status, response.status_text
+            "failed to get `/version`, error: {} {text:?}",
+            response.status
         );
         handle.shutdown_and_wait().await;
         panic!();

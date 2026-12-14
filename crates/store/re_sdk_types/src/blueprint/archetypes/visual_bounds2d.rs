@@ -27,7 +27,8 @@ use ::std::borrow::Cow;
 /// **Archetype**: Controls the visual bounds of a 2D view.
 ///
 /// Everything within these bounds are guaranteed to be visible.
-/// Somethings outside of these bounds may also be visible due to letterboxing.
+/// Some things outside of these bounds may also be visible due to letterboxing,
+/// see `fit`.
 ///
 /// If no visual bounds are set, it will be determined automatically,
 /// based on the bounding-box of the data or other camera information present in the view.
@@ -37,6 +38,14 @@ pub struct VisualBounds2D {
     ///
     /// Use this to control pan & zoom of the view.
     pub range: Option<SerializedComponentBatch>,
+
+    /// How the visual bounds are mapped onto a view with a different aspect ratio.
+    ///
+    /// When the bounds are stretched, points and line widths in 2D views stay round,
+    /// and their sizes in scene units use the geometric mean of the two axis scales.
+    ///
+    /// Defaults to letterboxing.
+    pub fit: Option<SerializedComponentBatch>,
 }
 
 impl VisualBounds2D {
@@ -53,6 +62,20 @@ impl VisualBounds2D {
             });
         (*DESCRIPTOR).clone()
     }
+
+    /// Returns the [`ComponentDescriptor`] for [`Self::fit`].
+    ///
+    /// The corresponding component is [`crate::blueprint::components::BoundsFit`].
+    #[inline]
+    pub fn descriptor_fit() -> ComponentDescriptor {
+        static DESCRIPTOR: std::sync::LazyLock<ComponentDescriptor> =
+            std::sync::LazyLock::new(|| ComponentDescriptor {
+                archetype: Some("rerun.blueprint.archetypes.VisualBounds2D".into()),
+                component: "VisualBounds2D:fit".into(),
+                component_type: Some("rerun.blueprint.components.BoundsFit".into()),
+            });
+        (*DESCRIPTOR).clone()
+    }
 }
 
 static REQUIRED_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 1usize]> =
@@ -61,15 +84,20 @@ static REQUIRED_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 1usize]> =
 static RECOMMENDED_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 0usize]> =
     std::sync::LazyLock::new(|| []);
 
-static OPTIONAL_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 0usize]> =
-    std::sync::LazyLock::new(|| []);
+static OPTIONAL_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 1usize]> =
+    std::sync::LazyLock::new(|| [VisualBounds2D::descriptor_fit()]);
 
-static ALL_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 1usize]> =
-    std::sync::LazyLock::new(|| [VisualBounds2D::descriptor_range()]);
+static ALL_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 2usize]> =
+    std::sync::LazyLock::new(|| {
+        [
+            VisualBounds2D::descriptor_range(),
+            VisualBounds2D::descriptor_fit(),
+        ]
+    });
 
 impl VisualBounds2D {
-    /// The total number of components in the archetype: 1 required, 0 recommended, 0 optional
-    pub const NUM_COMPONENTS: usize = 1usize;
+    /// The total number of components in the archetype: 1 required, 0 recommended, 1 optional
+    pub const NUM_COMPONENTS: usize = 2usize;
 }
 
 impl ::re_types_core::Archetype for VisualBounds2D {
@@ -118,7 +146,10 @@ impl ::re_types_core::Archetype for VisualBounds2D {
         let range = arrays_by_descr
             .get(&Self::descriptor_range())
             .map(|array| SerializedComponentBatch::new(array.clone(), Self::descriptor_range()));
-        Ok(Self { range })
+        let fit = arrays_by_descr
+            .get(&Self::descriptor_fit())
+            .map(|array| SerializedComponentBatch::new(array.clone(), Self::descriptor_fit()));
+        Ok(Self { range, fit })
     }
 }
 
@@ -126,7 +157,10 @@ impl ::re_types_core::AsComponents for VisualBounds2D {
     #[inline]
     fn as_serialized_batches(&self) -> Vec<SerializedComponentBatch> {
         use ::re_types_core::Archetype as _;
-        std::iter::once(self.range.clone()).flatten().collect()
+        [self.range.clone(), self.fit.clone()]
+            .into_iter()
+            .flatten()
+            .collect()
     }
 }
 
@@ -138,6 +172,7 @@ impl VisualBounds2D {
     pub fn new(range: impl Into<crate::blueprint::components::VisualBounds2D>) -> Self {
         Self {
             range: try_serialize_field(Self::descriptor_range(), [range]),
+            fit: None,
         }
     }
 
@@ -156,6 +191,10 @@ impl VisualBounds2D {
                 crate::blueprint::components::VisualBounds2D::arrow_empty(),
                 Self::descriptor_range(),
             )),
+            fit: Some(SerializedComponentBatch::new(
+                crate::blueprint::components::BoundsFit::arrow_empty(),
+                Self::descriptor_fit(),
+            )),
         }
     }
 
@@ -168,6 +207,18 @@ impl VisualBounds2D {
         range: impl Into<crate::blueprint::components::VisualBounds2D>,
     ) -> Self {
         self.range = try_serialize_field(Self::descriptor_range(), [range]);
+        self
+    }
+
+    /// How the visual bounds are mapped onto a view with a different aspect ratio.
+    ///
+    /// When the bounds are stretched, points and line widths in 2D views stay round,
+    /// and their sizes in scene units use the geometric mean of the two axis scales.
+    ///
+    /// Defaults to letterboxing.
+    #[inline]
+    pub fn with_fit(mut self, fit: impl Into<crate::blueprint::components::BoundsFit>) -> Self {
+        self.fit = try_serialize_field(Self::descriptor_fit(), [fit]);
         self
     }
 }

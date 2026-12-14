@@ -12,11 +12,14 @@ pub static RUNTIME: std::sync::LazyLock<tokio::runtime::Runtime> = std::sync::La
 /// Runs `future` in the background, so code that is not async can send requests.
 ///
 /// Unlike [`re_async::AsyncRuntimeHandle`], this needs no runtime from the caller.
+/// `future` runs in the `tracing` span that is current when this is called,
+/// and keeps that span open until it finishes.
 /// On native, `future` runs on the Tokio runtime owned by `re_http`, next to the
 /// connection pool of [`crate::client()`].
 /// It shares the single worker thread of that runtime with every request, so it must not block.
 /// On `WebAssembly`, this is `re_async::spawn_local`.
 pub fn spawn(future: impl Future<Output = ()> + re_async::WasmNotSend + 'static) {
+    let future = tracing::Instrument::in_current_span(future);
     cfg_select! {
         target_arch = "wasm32" => {
             re_async::spawn_local(future);

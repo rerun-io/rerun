@@ -48,6 +48,9 @@ const FLAG_DRAW_AS_CIRCLES: u32 = 2u;
 const FLAG_PREMULTIPLIED_ALPHA: u32 = 4u;
 const FLAG_ENABLE_INDEX_LOOKUP: u32 = 8u;
 
+// All positions are in the space of `frame.aspect_corrected_from_world`,
+// so that sizes in UI points have the same size on screen in x and y.
+// The camera position and direction are the same in that space as in world space.
 struct VertexOut {
     @builtin(position)
     position: vec4f,
@@ -102,7 +105,7 @@ fn read_data(idx: u32) -> PointData {
          vec2u(idx % picking_instance_id_texture_size.x, idx / picking_instance_id_texture_size.x), 0).xy;
 
     var data: PointData;
-    let pos_4d = batch.world_from_obj * vec4f(position_data.xyz, 1.0);
+    let pos_4d = frame.aspect_corrected_from_world * batch.world_from_obj * vec4f(position_data.xyz, 1.0);
     data.pos = pos_4d.xyz / pos_4d.w;
     data.unresolved_radius = position_data.w;
     data.color = color;
@@ -140,7 +143,7 @@ fn vs_main(@builtin(vertex_index) vertex_idx: u32) -> VertexOut {
 
     // Output, transform to projection space and done.
     var out: VertexOut;
-    out.position = apply_depth_offset(frame.projection_from_world * vec4f(quad.pos_in_world, 1.0), batch.depth_offset);
+    out.position = apply_depth_offset(frame.projection_from_aspect_corrected * vec4f(quad.pos_in_world, 1.0), batch.depth_offset);
     out.color = point_data.color;
     out.radius = quad.point_resolved_radius;
     out.world_position = quad.pos_in_world;

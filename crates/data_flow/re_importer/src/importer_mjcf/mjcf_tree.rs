@@ -10,13 +10,13 @@ use re_log_types::EntityPathPart;
 use re_sdk_types::archetypes::{CoordinateFrame, Transform3D};
 
 use super::geometry::{MeshLoader, emit_geom};
-use super::joint_transform;
+use super::joint_transform::{self, JointMotion};
 use super::model::{
-    self, MjcfBody, MjcfBodyId, MjcfJoint, MjcfJointId, MjcfModel, WORLD_BODY_NAME,
+    self, MjcfBody, MjcfBodyId, MjcfJoint, MjcfJointId, MjcfJointType, MjcfModel, WORLD_BODY_NAME,
     model_name_from_path,
 };
 use crate::kinematic_tree::{LogPaths, emit_archetype, emit_static_transforms_batch};
-use crate::{JointTransform, KinematicTree, ModelFormat};
+use crate::{JointTransform, KinematicTree, ModelFormat, MultiDofJointType};
 
 /// Separates the body and joint name in the frame ID of an intermediate frame, see [`MjcfTree::joint_frames`].
 const JOINT_FRAME_SEPARATOR: &str = "::";
@@ -212,18 +212,49 @@ impl MjcfTree {
             .collect()
     }
 
-    /// Computes the transform of `joint` at `value`, see [`Self::joint_frames`] for its frames.
+    /// Computes the transform of a hinge or slide `joint` at `value`, see [`Self::joint_frames`] for its frames.
     ///
     /// `value` is an angle in radians for hinge joints, and a distance in meters for slide joints,
     /// in the same convention as MuJoCo's `qpos`.
     /// If [`Self::frame_prefix`] is set, the frame IDs of the transform are prefixed with it.
     /// If `clamp` is true, values outside a limited joint's range are clamped and a warning is added.
-    /// Fails with a [`crate::UnsupportedJointType`] for ball and free joints, and if `joint` is not part
-    /// of this model.
+    /// Fails with a [`crate::UnsupportedJointType`] for ball and free joints: use
+    /// [`Self::compute_joint_transform_from_values`] for those.
+    /// Also fails if `joint` is not part of this model.
     pub fn compute_joint_transform(
         &self,
         joint: &MjcfJoint,
         value: f64,
+        clamp: bool,
+    ) -> anyhow::Result<JointTransform> {
+        let unsupported = |joint_type| crate::UnsupportedJointType {
+            joint: joint.name.clone(),
+            joint_type,
+        };
+        match joint.joint_type {
+            MjcfJointType::Hinge | MjcfJointType::Slide => {}
+            MjcfJointType::Ball => return Err(unsupported(MultiDofJointType::Spherical).into()),
+            MjcfJointType::Free => return Err(unsupported(MultiDofJointType::Floating).into()),
+        }
+        self.compute_joint_transform_from_values(joint, &[value], clamp)
+    }
+
+    /// Computes the transform of `joint` at `values`, see [`Self::joint_frames`] for its frames.
+    ///
+    /// `values` are the joint's slice of MuJoCo's `qpos`, which has [`MjcfJoint::num_values`] elements:
+    /// * hinge: the angle in radians
+    /// * slide: the distance in meters
+    /// * ball: the rotation as a quaternion `qw, qx, qy, qz`
+    /// * free: the position `x, y, z`, followed by the rotation as a quaternion `qw, qx, qy, qz`
+    ///
+    /// If [`Self::frame_prefix`] is set, the frame IDs of the transform are prefixed with it.
+    /// If `clamp` is true, values outside a limited joint's range are clamped and a warning is added.
+    /// Fails with a [`crate::JointValueCountMismatch`] if `values` has the wrong length, and if `joint`
+    /// is not part of this model.
+    pub fn compute_joint_transform_from_values(
+        &self,
+        joint: &MjcfJoint,
+        values: &[f64],
         clamp: bool,
     ) -> anyhow::Result<JointTransform> {
         let not_in_model = || {
@@ -233,7 +264,7 @@ impl MjcfTree {
             )
         };
         self.get_joint_body(joint).with_context(not_in_model)?;
-        let (motion, warnings) = joint_transform::compute_joint_motion(joint, value, clamp)?;
+        let (motion, warnings) = joint_transform::compute_joint_motion(joint, values, clamp)?;
         self.joint_frame_transform(joint, motion, warnings)
             .with_context(not_in_model)
     }
@@ -269,20 +300,22 @@ impl MjcfTree {
         })
     }
 
-    /// The transform of `joint` with `motion`, which also carries its body's reference pose if `joint` is the body's first.
+    /// The transform of `joint` with `motion`.
     ///
+    /// A relative motion also carries the body's reference pose if `joint` is the body's first.
     /// `None` if `joint` is not part of this model.
     fn joint_frame_transform(
         &self,
         joint: &MjcfJoint,
-        motion: Pose,
+        motion: JointMotion,
         warnings: Vec<String>,
     ) -> Option<JointTransform> {
         let body = self.get_joint_body(joint)?;
-        let pose = if body.joints.first() == Some(&joint.id) {
-            body.pose * motion
-        } else {
-            motion
+        let pose = match motion {
+            JointMotion::Relative(motion) if body.joints.first() == Some(&joint.id) => {
+                body.pose * motion
+            }
+            JointMotion::Relative(pose) | JointMotion::Absolute(pose) => pose,
         };
         let MjcfJointFrames { parent, child } = self.joint_frames(joint)?;
         Some(JointTransform {
@@ -331,7 +364,11 @@ impl MjcfTree {
                     let transform = model
                         .joint(joint_id)
                         .and_then(|joint| {
-                            self.joint_frame_transform(joint, Pose::IDENTITY, Vec::new())
+                            self.joint_frame_transform(
+                                joint,
+                                JointMotion::Relative(Pose::IDENTITY),
+                                Vec::new(),
+                            )
                         })
                         .with_context(|| {
                             format!(
@@ -593,6 +630,117 @@ mod tests {
             tree.compute_joint_transforms(&[("nope", 0.0)], false)
                 .is_err()
         );
+    }
+
+    /// A floating base, and a limited ball joint that is off-center.
+    const MULTI_DOF_MODEL: &str = r#"
+        <mujoco model="floating">
+          <compiler angle="radian"/>
+          <worldbody>
+            <body name="torso" pos="1 2 3">
+              <freejoint name="root"/>
+              <body name="arm" pos="0 0 1">
+                <joint name="socket" type="ball" pos="1 0 0" range="0 1"/>
+              </body>
+            </body>
+          </worldbody>
+        </mujoco>"#;
+
+    fn multi_dof_tree() -> MjcfTree {
+        MjcfTree::from_xml(MULTI_DOF_MODEL, Path::new("."), "fallback", None)
+            .expect("the test model should parse")
+    }
+
+    /// The values of a free joint are the body's pose in MuJoCo's `qpos` layout, and replace its reference pose.
+    #[test]
+    fn test_free_joint() {
+        let tree = multi_dof_tree();
+        let root = joint(&tree, "root");
+        assert_eq!(root.num_values(), 7);
+
+        let (sin, cos) = (FRAC_PI_2 / 2.0).sin_cos();
+        // Not normalized, like a `qpos` that an integrator has drifted.
+        let qpos = [4.0, 5.0, 6.0, 2.0 * cos, 0.0, 0.0, 2.0 * sin];
+        let transform = tree
+            .compute_joint_transform_from_values(root, &qpos, true)
+            .unwrap();
+        assert_eq!(transform.parent_frame, "world");
+        assert_eq!(transform.child_frame, "torso");
+        assert!(transform.warnings.is_empty());
+        assert!(
+            transform
+                .translation
+                .abs_diff_eq(Vec3::new(4.0, 5.0, 6.0), 1e-6)
+        );
+        assert!(
+            transform
+                .quaternion
+                .abs_diff_eq(Quat::from_rotation_z(FRAC_PI_2 as f32), 1e-6)
+        );
+
+        let zero_quaternion = [0.0; 7];
+        let transform = tree
+            .compute_joint_transform_from_values(root, &zero_quaternion, false)
+            .unwrap();
+        assert_eq!(transform.quaternion, Quat::IDENTITY);
+    }
+
+    /// A ball joint rotates its body about the joint's anchor, by a quaternion in MuJoCo's `wxyz` order.
+    #[test]
+    fn test_ball_joint() {
+        let tree = multi_dof_tree();
+        let socket = joint(&tree, "socket");
+        assert_eq!(socket.num_values(), 4);
+
+        let (sin, cos) = (FRAC_PI_2 / 2.0).sin_cos();
+        let quarter_turn = [cos, 0.0, 0.0, sin];
+
+        let transform = tree
+            .compute_joint_transform_from_values(socket, &quarter_turn, false)
+            .unwrap();
+        assert_eq!(transform.parent_frame, "torso");
+        assert_eq!(transform.child_frame, "arm");
+        assert!(transform.warnings.is_empty());
+        assert!(
+            transform
+                .quaternion
+                .abs_diff_eq(Quat::from_rotation_z(FRAC_PI_2 as f32), 1e-6)
+        );
+        // The anchor at `1 0 0` in the body stays at `1 0 1` in the parent.
+        assert!(
+            transform
+                .translation
+                .abs_diff_eq(Vec3::new(1.0, -1.0, 1.0), 1e-6),
+            "translation {:?}",
+            transform.translation
+        );
+
+        let clamped = tree
+            .compute_joint_transform_from_values(socket, &quarter_turn, true)
+            .unwrap();
+        assert_eq!(clamped.warnings.len(), 1);
+        assert!(
+            clamped
+                .quaternion
+                .abs_diff_eq(Quat::from_rotation_z(1.0), 1e-6)
+        );
+    }
+
+    #[test]
+    fn test_wrong_number_of_joint_values() {
+        let tree = multi_dof_tree();
+        for (name, values) in [("root", &[0.0][..]), ("socket", &[1.0, 0.0, 0.0][..])] {
+            let err = tree
+                .compute_joint_transform_from_values(joint(&tree, name), values, false)
+                .unwrap_err();
+            assert!(err.is::<crate::JointValueCountMismatch>(), "{err:#}");
+        }
+
+        let arm = self::tree();
+        let err = arm
+            .compute_joint_transform_from_values(joint(&arm, "yaw"), &[0.0, 0.0], false)
+            .unwrap_err();
+        assert!(err.is::<crate::JointValueCountMismatch>(), "{err:#}");
     }
 
     #[test]

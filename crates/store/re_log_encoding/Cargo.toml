@@ -18,6 +18,9 @@ workspace = true
 [package.metadata.docs.rs]
 all-features = true
 
+[package.metadata.rerun.ci]
+check-no-default-features = true
+
 
 [features]
 default = []
@@ -96,8 +99,6 @@ mimalloc.workspace = true
 similar-asserts.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
-re_tls.workspace = true
-
 tiny_http.workspace = true
 
 [lib]

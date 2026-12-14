@@ -4,10 +4,8 @@ use ndarray::Axis;
 use re_data_ui::tensor_summary_ui_grid_contents;
 use re_log_types::EntityPath;
 use re_renderer::renderer::ColormappedTexture;
-use re_sdk_types::blueprint::archetypes::{
-    self, TensorScalarMapping, TensorViewFit, VisualBounds2D,
-};
-use re_sdk_types::blueprint::components::{self as blueprint_components, ViewFit};
+use re_sdk_types::blueprint::archetypes::{self, TensorScalarMapping, VisualBounds2D};
+use re_sdk_types::blueprint::components::{self as blueprint_components, BoundsFit};
 use re_sdk_types::components::{
     Colormap, GammaCorrection, MagnificationFilter, TensorDimensionIndexSelection,
 };
@@ -15,7 +13,7 @@ use re_sdk_types::encodings::TensorData;
 use re_sdk_types::{View as _, ViewClassIdentifier};
 use re_ui::{Help, MouseButtonText, ShortcutText, UiExt as _, list_item};
 use re_view::controls::DRAG_PAN2D_BUTTON;
-use re_view::{VisualBoundsFit, pan_zoom_visual_bounds_2d, view_property_ui};
+use re_view::{pan_zoom_visual_bounds_2d, view_property_ui};
 use re_viewer_context::{
     ColormapWithRange, IdentifiedViewSystem as _, Item, SystemCommand, SystemCommandSender as _,
     TensorStatsCache, ViewClass, ViewClassExt as _, ViewClassRegistryError, ViewContext, ViewId,
@@ -48,12 +46,12 @@ pub struct ViewTensorState {
     slice_layout: Option<SliceLayout>,
 }
 
-/// The slice dimensions and fit mode that the visual bounds were set for.
+/// The slice dimensions and fit that the visual bounds were set for.
 #[derive(Clone, Copy, PartialEq, Eq, re_byte_size::SizeBytes)]
 struct SliceLayout {
     width_dimension: Option<u32>,
     height_dimension: Option<u32>,
-    view_fit: ViewFit,
+    fit: BoundsFit,
 }
 
 impl ViewState for ViewTensorState {
@@ -161,7 +159,6 @@ Set the displayed dimensions in a selection panel.",
 
             list_item::list_item_scope(ui, "tensor_selection_ui", |ui| {
                 view_property_ui::<TensorScalarMapping>(ctx, ui);
-                view_property_ui::<TensorViewFit>(ctx, ui);
                 view_property_ui::<VisualBounds2D>(ctx, ui);
             });
 
@@ -356,12 +353,13 @@ impl TensorView {
         ];
 
         let view_ctx = self.view_context(ctx, view_id, state, space_origin);
-        let view_fit: ViewFit = ViewProperty::from_archetype::<TensorViewFit>(&view_ctx)
-            .component_or_fallback(&view_ctx, TensorViewFit::descriptor_scaling().component)?;
+        let bounds_property = ViewProperty::from_archetype::<VisualBounds2D>(&view_ctx);
+        let fit: BoundsFit = bounds_property
+            .component_or_fallback(&view_ctx, VisualBounds2D::descriptor_fit().component)?;
         let slice_layout = SliceLayout {
             width_dimension: slice_selection.width.map(|width| width.dimension),
             height_dimension: slice_selection.height.map(|height| height.dimension),
-            view_fit,
+            fit,
         };
 
         let default_visual_bounds = match Self::tensor_slice_ui(
@@ -370,7 +368,7 @@ impl TensorView {
             state,
             dimension_labels,
             &slice_selection,
-            view_fit,
+            &bounds_property,
         ) {
             Ok(default_visual_bounds) => Some(default_visual_bounds),
             Err(err) => {
@@ -388,14 +386,14 @@ impl TensorView {
         state: &ViewTensorState,
         dimension_labels: [Option<(String, bool)>; 2],
         slice_selection: &TensorSliceSelection,
-        view_fit: ViewFit,
+        bounds_property: &ViewProperty,
     ) -> anyhow::Result<Rect> {
         let PaintedSlice {
             response,
             texture,
             image_rect,
             default_visual_bounds,
-        } = Self::paint_tensor_slice(ctx, ui, state, slice_selection, view_fit)?;
+        } = Self::paint_tensor_slice(ctx, ui, state, slice_selection, bounds_property)?;
 
         // The slice covers the whole view and senses clicks and drags, which takes them from the view's own response.
         if response.hovered() {
@@ -432,7 +430,7 @@ impl TensorView {
         ui: &mut egui::Ui,
         state: &ViewTensorState,
         slice_selection: &TensorSliceSelection,
-        view_fit: ViewFit,
+        bounds_property: &ViewProperty,
     ) -> anyhow::Result<PaintedSlice> {
         re_tracing::profile_function!();
 
@@ -478,31 +476,11 @@ impl TensorView {
         let (response, painter) =
             ui.allocate_painter(ui.available_size(), egui::Sense::click_and_drag());
 
-        // In `Original`, one element covers one point, starting at the top left corner of the view.
-        let default_visual_bounds = match view_fit {
-            ViewFit::Original => Rect::from_min_size(
-                Pos2::ZERO,
-                Vec2::max(Vec2::splat(1.0), response.rect.size()),
-            ),
-            ViewFit::Fill | ViewFit::FillKeepAspectRatio => slice_rect,
-        };
-        // The registered fallback is only updated after this frame, and `Original` depends on the view size,
-        // so the default bounds are applied here instead.
-        let bounds_property = ViewProperty::from_archetype::<VisualBounds2D>(ctx);
-        let bounds = bounds_property
-            .component_or_empty::<blueprint_components::VisualBounds2D>(
-                VisualBounds2D::descriptor_range().component,
-            )?
-            .unwrap_or_else(|| default_visual_bounds.into());
-        let ui_from_scene = pan_zoom_visual_bounds_2d(
-            ctx.viewer_ctx,
+        let (_, ui_from_scene) = pan_zoom_visual_bounds_2d(
+            ctx,
             &response,
-            &bounds_property,
-            bounds,
-            match view_fit {
-                ViewFit::Fill => VisualBoundsFit::Stretch,
-                ViewFit::FillKeepAspectRatio | ViewFit::Original => VisualBoundsFit::Letterbox,
-            },
+            bounds_property,
+            slice_rect,
             Some(slice_rect.size()),
             re_mirror::Mirror::NONE,
         );
@@ -533,7 +511,7 @@ impl TensorView {
             response,
             texture: colormapped_texture,
             image_rect,
-            default_visual_bounds,
+            default_visual_bounds: slice_rect,
         })
     }
 }

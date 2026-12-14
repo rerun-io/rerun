@@ -307,7 +307,9 @@ Rerun offers several solutions for such use cases.
 ### Logging data over the network
 
 At any time, you can start a Rerun Viewer by running `rerun`.
-This Viewer is in fact a server that's ready to accept data over gRPC (it's listening on `0.0.0.0:9876` by default).
+This Viewer is in fact a server that's ready to accept data over gRPC.
+It listens on `127.0.0.1:9876` by default, so only this machine can connect.
+Run `rerun --bind 0.0.0.0` to also accept connections from other machines.
 
 On the logger side, replace the `spawn` call from above with a `connect_grpc` call to send data to any gRPC address.
 

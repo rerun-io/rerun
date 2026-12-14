@@ -54,6 +54,10 @@ const DRAW_FLAG_PREMULTIPLIED_ALPHA: u32 = 1u;
 // Special strip-flag combination used in the fragment shader.
 const STRIP_FLAG_CAP_TRIANGLE: u32 = STRIP_FLAG_CAP_START_TRIANGLE | STRIP_FLAG_CAP_END_TRIANGLE;
 
+// All positions are in the space of `frame.aspect_corrected_from_world`,
+// so that sizes in UI points have the same size on screen in x and y.
+// The camera position and direction are the same in that space as in world space.
+//
 // A lot of the attributes don't need to be interpolated across triangles.
 // To document that and safe some time we mark them up with @interpolate(flat)
 // (see https://www.w3.org/TR/WGSL/#interpolation)
@@ -118,13 +122,13 @@ struct PositionData {
 }
 
 // Read and unpack position data at a given location
-fn read_position_data(idx: u32) -> PositionData {
+fn read_position_data(idx: u32, aspect_corrected_from_obj: mat4x4f) -> PositionData {
     let texture_size = textureDimensions(position_texture);
     let coord = vec2u(idx % texture_size.x, idx / texture_size.x);
     var raw_data = textureLoad(position_texture, coord, 0);
 
     var data: PositionData;
-    let pos_4d = batch.world_from_obj * vec4f(raw_data.xyz, 1.0);
+    let pos_4d = aspect_corrected_from_obj * vec4f(raw_data.xyz, 1.0);
     data.pos = pos_4d.xyz / pos_4d.w;
     data.strip_index = bitcast<u32>(raw_data.w);
     return data;
@@ -166,10 +170,11 @@ fn vs_main(@builtin(vertex_index) vertex_idx: u32) -> VertexOut {
 
     // Let's assume for starters this vertex is part of a regular quad in a line strip.
     // Fetch position data at the beginning and the end of that quad, as well as the position data before and after this quad.
-    let pos_data_quad_before = read_position_data(pos_data_idx - 1u);
-    let pos_data_quad_begin = read_position_data(pos_data_idx);
-    let pos_data_quad_end = read_position_data(pos_data_idx + 1u);
-    let pos_data_quad_after = read_position_data(pos_data_idx + 2u);
+    let aspect_corrected_from_obj = frame.aspect_corrected_from_world * batch.world_from_obj;
+    let pos_data_quad_before = read_position_data(pos_data_idx - 1u, aspect_corrected_from_obj);
+    let pos_data_quad_begin = read_position_data(pos_data_idx, aspect_corrected_from_obj);
+    let pos_data_quad_end = read_position_data(pos_data_idx + 1u, aspect_corrected_from_obj);
+    let pos_data_quad_after = read_position_data(pos_data_idx + 2u, aspect_corrected_from_obj);
 
     // If the strip indices don't match up for start/end, then we're in a cap triangle!
     let is_cap_triangle = pos_data_quad_begin.strip_index != pos_data_quad_end.strip_index;
@@ -319,7 +324,7 @@ fn vs_main(@builtin(vertex_index) vertex_idx: u32) -> VertexOut {
 
     // Output, transform to projection space and done.
     var out: VertexOut;
-    out.position = apply_depth_offset(frame.projection_from_world * vec4f(pos, 1.0), batch.depth_offset);
+    out.position = apply_depth_offset(frame.projection_from_aspect_corrected * vec4f(pos, 1.0), batch.depth_offset);
     out.position_world = pos;
     out.color = strip_data.color;
     out.rounded_inner_line_begin = rounded_inner_line_begin;

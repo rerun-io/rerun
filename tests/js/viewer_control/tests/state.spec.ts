@@ -39,7 +39,7 @@ test("set_time seeks, switches timeline, and plays, pauses, or follows", async (
       recording.timelines.find((timeline) => timeline.timeType === "sequence") ??
       recording.timelines[0];
     const range = timeline.timeRange!;
-    const at = (time: bigint) =>
+    const at = (time: string) =>
       timeline.timeType === "sequence"
         ? { sequence: time }
         : timeline.timeType === "timestamp"
@@ -48,7 +48,7 @@ test("set_time seeks, switches timeline, and plays, pauses, or follows", async (
 
     await window.viewer.setTime({
       timeline: timeline.name,
-      ...at(range.start),
+      ...at(range.start.toString()),
       playState: "paused",
     });
     const afterSeek = (await window.viewer.getState()).recordings[0];
@@ -121,6 +121,12 @@ test("get_location and set_location go back to where the viewer was", async ({ v
 
 test("get_logs returns only what is new after a sequence number", async ({ viewer }) => {
   const result = await viewer.evaluate(async () => {
+    for (const afterSequence of [7, "7", "9007199254740993"]) {
+      const entries = await window.viewer.getLogs(afterSequence);
+      if (entries.some((entry) => entry.sequence <= BigInt(afterSequence))) {
+        throw new Error(`Received an entry at or before ${afterSequence}`);
+      }
+    }
     const all = await window.viewer.getLogs();
     const last = all.at(-1)?.sequence;
     const newer = last === undefined ? [] : await window.viewer.getLogs(last);

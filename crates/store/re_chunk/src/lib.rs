@@ -8,6 +8,7 @@
 
 mod builder;
 mod chunk;
+mod clear;
 mod earliest_at;
 mod iter;
 mod latest_at;
