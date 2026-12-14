@@ -14,7 +14,7 @@ const exec = (cmd) => {
   childProcess.execSync(cmd, { cwd: dirname, stdio: "inherit" });
 };
 
-function buildWebViewer(mode) {
+function buildWebViewer(mode, skipBuild) {
   let modeFlags = "";
   switch (mode) {
     case "debug":
@@ -26,14 +26,16 @@ function buildWebViewer(mode) {
     default:
       throw new Error(`Unknown mode: ${mode}`);
   }
-  return exec(
-    [
-      "python ../../scripts/build_web_viewer.py",
-      modeFlags,
-      "--target no-modules-base",
-      "-o rerun_js/web-viewer",
-    ].join(" "),
-  );
+  const cmd = [
+    "python ../../scripts/build_web_viewer.py",
+    modeFlags,
+    "--target no-modules-base",
+    "-o rerun_js/web-viewer",
+  ];
+  if (skipBuild) {
+    cmd.push("--skip-build");
+  }
+  return exec(cmd.join(" "));
 }
 
 function reViewerJs() {
@@ -229,6 +231,10 @@ function main() {
       mode: {
         type: "string",
       },
+      "skip-build": {
+        type: "boolean",
+        default: false,
+      },
     },
   });
   const mode = args.values.mode;
@@ -237,7 +243,7 @@ function main() {
     throw new Error("Missing required argument: mode");
   }
 
-  buildWebViewer(mode);
+  buildWebViewer(mode, args.values["skip-build"]);
   reViewerJs();
   reViewerDTs();
 }

@@ -52,6 +52,10 @@ def wasm_target_dir() -> Path:
     return Path(json.loads(metadata)["target_directory"]) / "wasm"
 
 
+def wasm_binary_path(target_dir: Path, profile: str) -> Path:
+    return target_dir / "wasm32-unknown-unknown" / profile / f"{CRATE_NAME}.wasm"
+
+
 def build_wasm(target_dir: Path, profile: str, features: str, *, timings: bool) -> Path:
     cmd = [
         "cargo",
@@ -74,7 +78,7 @@ def build_wasm(target_dir: Path, profile: str, features: str, *, timings: bool) 
     env = {k: v for k, v in os.environ.items() if k not in ("RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS")}
     run(cmd, env=env)
 
-    return target_dir / "wasm32-unknown-unknown" / profile / f"{CRATE_NAME}.wasm"
+    return wasm_binary_path(target_dir, profile)
 
 
 def generate_bindings(wasm_path: Path, out_dir: Path, target: str, *, strip: bool) -> None:
@@ -135,21 +139,41 @@ def main() -> None:
         help="Comma-separated features of `re_viewer`, used instead of its default features.",
     )
     parser.add_argument("--timings", action="store_true", help="Generate a cargo timings report.")
+    step = parser.add_mutually_exclusive_group()
+    step.add_argument(
+        "--build-only",
+        action="store_true",
+        help="Compile the `.wasm` binary without running `wasm-bindgen`.",
+    )
+    step.add_argument(
+        "--skip-build",
+        action="store_true",
+        help="Skip `cargo rustc` and run `wasm-bindgen` on the previously built `.wasm` binary.",
+    )
     args = parser.parse_args()
 
-    check_wasm_bindgen_cli()
-
     out_dir = WORKSPACE_ROOT / args.out
-    if not out_dir.is_dir():
-        sys.exit(f"Output directory {out_dir} does not exist")
-    for name in (f"{CRATE_NAME}_bg.wasm", f"{CRATE_NAME}.js"):
-        (out_dir / name).unlink(missing_ok=True)
+    if not args.build_only:
+        check_wasm_bindgen_cli()
+        if not out_dir.is_dir():
+            sys.exit(f"Output directory {out_dir} does not exist")
 
     profile = "web-release" if args.release else "debug"
+    target_dir = wasm_target_dir()
 
-    start = time.monotonic()
-    wasm_path = build_wasm(wasm_target_dir(), profile, args.features, timings=args.timings)
-    print(f"Built .wasm in {time.monotonic() - start:.1f}s", flush=True)
+    if args.skip_build:
+        wasm_path = wasm_binary_path(target_dir, profile)
+        if not wasm_path.is_file():
+            sys.exit(f"Expected pre-built Wasm at {wasm_path}; run without --skip-build first")
+    else:
+        start = time.monotonic()
+        wasm_path = build_wasm(target_dir, profile, args.features, timings=args.timings)
+        print(f"Built .wasm in {time.monotonic() - start:.1f}s", flush=True)
+        if args.build_only:
+            return
+
+    for name in (f"{CRATE_NAME}_bg.wasm", f"{CRATE_NAME}.js"):
+        (out_dir / name).unlink(missing_ok=True)
 
     start = time.monotonic()
     generate_bindings(wasm_path, out_dir, args.target, strip=args.release and not args.debug_symbols)
