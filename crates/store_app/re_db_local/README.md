@@ -15,4 +15,4 @@ RRDs with a footer are read from disk on demand.
 
 This crate powers the local `rerun server` command and `rr.server.Server`.
 
-This is (currently) NOT the server you get when running `rerun --serve-grpc`, though we hope to unify the two at some point.
+This is (currently) NOT the server you get when running `rerun --serve-relay`, though we hope to unify the two at some point.

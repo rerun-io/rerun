@@ -6,7 +6,7 @@ type: breaking
 ### Servers listen on 127.0.0.1 by default
 
 Rerun servers now listen on `127.0.0.1` instead of `0.0.0.0` by default, so only the same machine can connect to them.
-This applies to the Viewer, `rerun --serve-grpc`, `rerun --serve-web`, `rerun server`, `--serve` and `--bind` in the Rust examples, and these SDK functions:
+This applies to the Viewer, `rerun --serve-relay`, `rerun --serve-web`, `rerun server`, `--serve` and `--bind` in the Rust examples, and these SDK functions:
 - Python: `rr.serve_grpc`, `rr.serve_web_viewer`, `rr.start_web_viewer_server`, `rr.GrpcServerSink`, and `rr.server.Server`.
 - Rust: `serve_grpc` and `WebViewerConfig`.
 - C++: `serve_grpc` and `GrpcServerSink`.

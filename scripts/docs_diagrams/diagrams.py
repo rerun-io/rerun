@@ -830,7 +830,7 @@ def grpc_web_viewer() -> Diagram:
 def grpc_relay() -> Diagram:
     d = Diagram(
         "grpc-relay",
-        "A Rerun Relay started with rerun --serve-grpc relays log data. A Python script calls WriteMessages on its MessageRelayService after rr.connect_grpc(), and a Viewer started with rerun --connect calls ReadMessages on it",
+        "A Rerun Relay started with rerun --serve-relay relays log data. A Python script calls WriteMessages on its MessageRelayService after rr.connect_grpc(), and a Viewer started with rerun --connect calls ReadMessages on it",
     )
     sx = GRPC_SERVER_X
 
@@ -842,7 +842,7 @@ def grpc_relay() -> Diagram:
     d.group(16, 200, 264, 88, "Data source", dotted=True)
     d.node(32, 232, 232, NH, "`MessageRelayService` client")
 
-    d.process(sx, 0, 304, 304, "`rerun --serve-grpc`")
+    d.process(sx, 0, 304, 304, "`rerun --serve-relay`")
     d.group(sx + 16, 32, 272, 256, "Rerun Relay on `:9876`", dotted=True)
     d.node(sx + 32, 64, 240, 208, "`MessageRelayService` server\n~buffers and forwards")
 

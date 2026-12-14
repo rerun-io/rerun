@@ -34,7 +34,7 @@ use super::cli_data_source::local_recordings_for_assets;
 const LONG_ABOUT: &str = r#"
 The Rerun command-line interface:
 * Spawn viewers to visualize Rerun recordings and other supported formats.
-* Start a gRPC server to share recordings over the network, on native or web.
+* Start a Rerun Relay to share recordings over the network, on native or web.
 * Inspect, edit and filter Rerun recordings.
 "#;
 
@@ -95,23 +95,23 @@ const EXAMPLES: &[(&str, &str)] = &[
         "rerun recording.rrd --web-viewer",
     ),
     (
-        "Host a Rerun gRPC server which listens for incoming connections from the logging SDK, buffer the log messages, and serve the results",
+        "Host a web Viewer, and a Rerun Relay that buffers log messages from the logging SDK and serves them to Viewers",
         "rerun --serve-web",
     ),
     (
-        "Host a Rerun Server which serves a recording from a file over gRPC to any connecting Rerun Viewers",
+        "Host a web Viewer, and a Rerun Relay that serves a recording from a file to any connecting Rerun Viewers",
         "rerun --serve-web recording.rrd",
     ),
     (
-        "Host a Rerun gRPC server without spawning a Viewer",
-        "rerun --serve-grpc",
+        "Host a Rerun Relay without spawning a Viewer",
+        "rerun --serve-relay",
     ),
     (
         "Open a Viewer connected to the default Rerun Relay, while hosting its Viewer server on a free port",
         "rerun --connect",
     ),
     (
-        "Connect to a Rerun Server",
+        "Connect to a Rerun Relay",
         "rerun rerun+http://localhost:9877/relay",
     ),
     (
@@ -245,7 +245,7 @@ You can also set this in the settings panel."
     #[clap(
         long,
         default_value = "1GiB",
-        long_help = r"An upper limit on how much memory the gRPC server (`--serve-web`) should use.
+        long_help = r"An upper limit on how much memory the Rerun Relay should use, e.g. with `--serve-relay` or `--serve-web`.
 The server buffers log messages for the benefit of late-arriving viewers.
 When this limit is reached, Rerun will drop the oldest data.
 Example: `16GiB` or `50%` (of system total)."
@@ -319,11 +319,16 @@ When persisted, the state will be stored at the following locations:
     #[clap(long)]
     serve_web: bool,
 
-    /// This will host a gRPC server.
+    /// Host a Rerun Relay, without a Viewer.
     ///
-    /// The server will act as a Rerun Relay, listening for incoming connections from
-    /// logging SDKs, and forwarding it to Rerun viewers.
+    /// The Rerun Relay listens for incoming connections from logging SDKs,
+    /// and forwards their data to Rerun Viewers.
     #[clap(long)]
+    serve_relay: bool,
+
+    // TODO(RR-6696): remove the deprecated `--serve-grpc`.
+    /// The deprecated old name of `--serve-relay`.
+    #[clap(long, hide = true)]
     serve_grpc: bool,
 
     /// Connect the Viewer to an existing Rerun Relay.
@@ -926,6 +931,11 @@ where
         args.serve_web = true;
     }
 
+    if args.serve_grpc {
+        re_log::warn!("`--serve-grpc` is deprecated. Use `--serve-relay` instead.");
+        args.serve_relay = true;
+    }
+
     if args.version {
         try_println!("{build_info}")?;
         #[cfg(feature = "video")]
@@ -1067,6 +1077,7 @@ fn should_relaunch_detached(args: &Args) -> bool {
         detach_process,
         detached_process_child,
         command,
+        serve_relay,
         serve_grpc,
         serve_web,
         web_viewer,
@@ -1101,6 +1112,7 @@ fn should_relaunch_detached(args: &Args) -> bool {
     *detach_process
         && !detached_process_child
         && command.is_none()
+        && !serve_relay
         && !serve_grpc
         && !serve_web
         && !web_viewer
@@ -1181,7 +1193,7 @@ fn run_impl(
 ) -> anyhow::Result<()> {
     if !args.assets.is_empty() {
         anyhow::ensure!(
-            !args.serve_grpc
+            !args.serve_relay
                 && !args.serve_web
                 && args.save.is_none()
                 && !args.test_receive
@@ -1220,7 +1232,7 @@ fn run_impl(
         playback_behavior: re_sdk::PlaybackBehavior::from_newest_first(args.newest_first),
 
         memory_limit: {
-            re_log::debug!("Parsing --server-memory-limit (for gRPC server)");
+            re_log::debug!("Parsing --server-memory-limit (for the Rerun Relay)");
             let limit = args.server_memory_limit.as_str();
             re_log::debug!("Server memory limit: {limit}");
             re_memory::MemoryLimit::parse(limit)
@@ -1264,7 +1276,7 @@ fn run_impl(
             #[cfg(feature = "server")]
             server_options,
         )
-    } else if args.serve_grpc {
+    } else if args.serve_relay {
         cfg_select! {
             feature = "server" => {
                 let receivers = ReceiversFromUrlParams::new(
@@ -1274,7 +1286,7 @@ fn run_impl(
                     &async_runtime,
                     None,
                 )?;
-                serve_grpc(receivers, tokio_runtime_handle, server_addr, server_options)
+                serve_relay(receivers, tokio_runtime_handle, server_addr, server_options)
             }
             _ => Err(anyhow::anyhow!(
                 "rerun-cli must be compiled with the 'server' feature enabled"
@@ -1736,7 +1748,7 @@ fn serve_web(
 }
 
 #[cfg(feature = "server")]
-fn serve_grpc(
+fn serve_relay(
     receivers: ReceiversFromUrlParams,
     tokio_runtime_handle: &tokio::runtime::Handle,
     server_addr: std::net::SocketAddr,
@@ -1746,7 +1758,7 @@ fn serve_grpc(
         anyhow::bail!("Can't host server - rerun was not compiled with the 'server' feature");
     }
 
-    receivers.error_on_unhandled_urls("--serve-grpc")?;
+    receivers.error_on_unhandled_urls("--serve-relay")?;
 
     let listener = re_relay_server::ServerListener::bind(server_addr, IfPortInUse::Fail)?;
 
@@ -2253,6 +2265,7 @@ fn record_cli_command_analytics(args: &Args, build_info: re_build_info::BuildInf
         save,
         screenshot_to,
         serve_web,
+        serve_relay,
         serve_grpc,
         connect,
         expect_data_soon,
@@ -2380,7 +2393,7 @@ fn record_cli_command_analytics(args: &Args, build_info: re_build_info::BuildInf
         subcommand,
         web_viewer: *web_viewer,
         serve_web: *serve_web,
-        serve_grpc: *serve_grpc,
+        serve_grpc: *serve_relay || *serve_grpc,
         connect: connect.is_some(),
         save: save.is_some(),
         screenshot_to: screenshot_to.is_some(),
@@ -2657,7 +2670,8 @@ mod tests {
     #[test]
     fn detach_does_not_relaunch_non_viewer_modes() {
         for cli_args in [
-            &["rerun", "--detach-process", "--serve-grpc"][..],
+            &["rerun", "--detach-process", "--serve-relay"][..],
+            &["rerun", "--detach-process", "--serve-grpc"],
             &["rerun", "--detach-process", "--serve-web"],
             &["rerun", "--detach-process", "--web-viewer"],
             &["rerun", "--detach-process", "--save", "output.rrd"],

@@ -36,7 +36,7 @@ The example covers the four parts of collecting an episode:
 
 ## Recording on the robot
 
-The robot logs one stream to [two sinks](https://rerun.io/docs/log/sinks-and-modes#multiple-sinks-tee-pattern): an `.rrd` file with every message as it was logged, and a Rerun Relay (`rerun --serve-grpc`) that the bridge reads from.
+The robot logs one stream to [two sinks](https://rerun.io/docs/log/sinks-and-modes#multiple-sinks-tee-pattern): an `.rrd` file with every message as it was logged, and a Rerun Relay (`rerun --serve-relay`) that the bridge reads from.
 
 Rerun's [MJCF importer](https://rerun.io/docs/convert/mjcf) reads the same model file that MuJoCo simulates, so the robot in the Viewer is the robot in the simulation.
 

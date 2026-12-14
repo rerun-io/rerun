@@ -14,6 +14,8 @@ The server that buffers log data from SDKs and relays it to Viewers is now calle
   `serve_grpc()` and the URLs that the SDKs and the CLI print now end in `/relay`, so code that looks for `/proxy` in them must change.
   `/proxy` still works, so old links and scripts keep working.
   Viewers older than 0.47 cannot open `/relay` URLs: change `/relay` to `/proxy`, or give the port to `rerun --connect`.
+- CLI: `rerun --serve-grpc` is now `rerun --serve-relay`.
+  `--serve-grpc` still works, but logs a deprecation warning.
 - Rust: the crates `re_grpc_server` and `re_grpc_client` are now `re_relay_server` and `re_relay_client`, and `MessageProxy` and `MessageProxyHandle` are now `MessageRelay` and `MessageRelayHandle`.
   In `re_uri`, `ProxyUri` is now `RelayUri`, `DEFAULT_PROXY_PORT` is now `DEFAULT_RELAY_PORT`, and `RedapUri::Proxy` is now `RedapUri::Relay`.
   In `re_sdk`, `RecordingStreamError::NotAProxyEndpoint` is now `NotARelayEndpoint`.

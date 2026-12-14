@@ -9,11 +9,11 @@ The protocol is defined by the `.proto` files in [`crates/store/re_protos/proto`
 
 ## Servers and services
 
-| Server                             | Default address   | Services                                                           |
-| ---------------------------------- | ----------------- | ------------------------------------------------------------------ |
-| Viewer (`rerun`)                   | `127.0.0.1:9876`  | `MessageRelayService`, `ViewerControlService`, `RerunCloudService` |
-| Rerun Relay (`rerun --serve-grpc`) | `127.0.0.1:9876`  | `MessageRelayService`                                              |
-| Rerun DB Local (`rerun server`)    | `127.0.0.1:51234` | `RerunCloudService`                                                |
+| Server                              | Default address   | Services                                                           |
+| ----------------------------------- | ----------------- | ------------------------------------------------------------------ |
+| Viewer (`rerun`)                    | `127.0.0.1:9876`  | `MessageRelayService`, `ViewerControlService`, `RerunCloudService` |
+| Rerun Relay (`rerun --serve-relay`) | `127.0.0.1:9876`  | `MessageRelayService`                                              |
+| Rerun DB Local (`rerun server`)     | `127.0.0.1:51234` | `RerunCloudService`                                                |
 
 `MessageRelayService` carries logged data between SDKs and Viewers.
 It is also served under its deprecated old name, `MessageProxyService`.
@@ -43,11 +43,11 @@ The [`save` and `stdout` modes](../log/sinks-and-modes.md#operating-modes) write
 
 ### Relaying through a Rerun Relay
 
-`rerun --serve-grpc` runs a Rerun Relay without a Viewer.
+`rerun --serve-relay` runs a Rerun Relay without a Viewer.
 Scripts write to it, and any number of Viewers read from it, for example with `rerun --connect rerun+http://127.0.0.1:9876/relay`.
 `rr.serve_grpc()` runs the same relay inside your script, which is how [remote viewing](../log/remote-viewing.md) works.
 
-<img class="diagram" src="https://static.rerun.io/f036f6c4aa6fc105ad64eee2aacd166ed31a4ea7_diagram-grpc-relay.svg" alt="A Rerun Relay started with rerun --serve-grpc relays log data. A Python script calls WriteMessages on its MessageRelayService after rr.connect_grpc(), and a Viewer started with rerun --connect calls ReadMessages on it">
+<img class="diagram" src="https://static.rerun.io/5f67ede5a4f26361182d2ec9ea77635ad201adaa_diagram-grpc-relay.svg" alt="A Rerun Relay started with rerun --serve-relay relays log data. A Python script calls WriteMessages on its MessageRelayService after rr.connect_grpc(), and a Viewer started with rerun --connect calls ReadMessages on it">
 
 ### Serving a web Viewer
 

@@ -11,7 +11,7 @@ description: Every command, flag, and option of the rerun command-line interface
 
 The Rerun command-line interface:
 * Spawn viewers to visualize Rerun recordings and other supported formats.
-* Start a gRPC server to share recordings over the network, on native or web.
+* Start a Rerun Relay to share recordings over the network, on native or web.
 * Inspect, edit and filter Rerun recordings.
 
 
@@ -68,7 +68,7 @@ The Rerun command-line interface:
 > You can also set this in the settings panel.
 
 * `--server-memory-limit <SERVER_MEMORY_LIMIT>`
-> An upper limit on how much memory the gRPC server (`--serve-web`) should use.
+> An upper limit on how much memory the Rerun Relay should use, e.g. with `--serve-relay` or `--serve-web`.
 > The server buffers log messages for the benefit of late-arriving viewers.
 > When this limit is reached, Rerun will drop the oldest data.
 > Example: `16GiB` or `50%` (of system total).
@@ -126,10 +126,10 @@ The Rerun command-line interface:
 >
 > [Default: `false`]
 
-* `--serve-grpc <SERVE_GRPC>`
-> This will host a gRPC server.
+* `--serve-relay <SERVE_RELAY>`
+> Host a Rerun Relay, without a Viewer.
 >
-> The server will act as a Rerun Relay, listening for incoming connections from logging SDKs, and forwarding it to Rerun viewers.
+> The Rerun Relay listens for incoming connections from logging SDKs, and forwards their data to Rerun Viewers.
 >
 > [Default: `false`]
 
@@ -270,19 +270,19 @@ rerun recording.rrd mesh.obj image.png https://example.com/recording.rrd
 # Open an .rrd file and stream it to a Web Viewer
 rerun recording.rrd --web-viewer
 
-# Host a Rerun gRPC server which listens for incoming connections from the logging SDK, buffer the log messages, and serve the results
+# Host a web Viewer, and a Rerun Relay that buffers log messages from the logging SDK and serves them to Viewers
 rerun --serve-web
 
-# Host a Rerun Server which serves a recording from a file over gRPC to any connecting Rerun Viewers
+# Host a web Viewer, and a Rerun Relay that serves a recording from a file to any connecting Rerun Viewers
 rerun --serve-web recording.rrd
 
-# Host a Rerun gRPC server without spawning a Viewer
-rerun --serve-grpc
+# Host a Rerun Relay without spawning a Viewer
+rerun --serve-relay
 
 # Open a Viewer connected to the default Rerun Relay, while hosting its Viewer server on a free port
 rerun --connect
 
-# Connect to a Rerun Server
+# Connect to a Rerun Relay
 rerun rerun+http://localhost:9877/relay
 
 # Listen for incoming gRPC connections from the logging SDK and stream the results to disk

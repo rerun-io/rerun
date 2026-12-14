@@ -51,7 +51,7 @@ Without `--connect`, the Viewer tries to start its own server on port `9876`, fi
 If the remote machine is reachable on your network, you can skip the tunnel.
 Call `rr.serve_grpc(bind_ip="0.0.0.0")`, so that the server also accepts connections from other machines, and connect directly: `rerun --connect rerun+http://remote-host:9876/relay`.
 
-Instead of `serve_grpc`, you can also run `rerun --serve-grpc` on the remote machine as a standalone server, and let your logging code send to it with `rr.connect_grpc()`.
+Instead of `serve_grpc`, you can also run `rerun --serve-relay` on the remote machine as a standalone server, and let your logging code send to it with `rr.connect_grpc()`.
 The data then stays available after your logging process exits.
 
 ## Connect to a Viewer on your machine
@@ -116,7 +116,7 @@ Published container ports cannot reach a server that listens on `127.0.0.1`, whi
 Inside a container, listen on all interfaces with `rr.serve_grpc(bind_ip="0.0.0.0")` or `rerun --bind 0.0.0.0`, and publish the ports:
 
 ```sh
-docker run -p 9876:9876 my-image            # for serve_grpc or rerun --serve-grpc --bind 0.0.0.0
+docker run -p 9876:9876 my-image            # for serve_grpc or rerun --serve-relay --bind 0.0.0.0
 docker run -p 9876:9876 -p 9090:9090 my-image  # for rerun --serve-web --bind 0.0.0.0
 ```
 
@@ -142,7 +142,7 @@ Web Viewers use gRPC-Web over HTTP, which the server also accepts.
 If a web Viewer is hosted on an origin other than `localhost`, `127.0.0.1`, or `rerun.io` and its subdomains, allow that origin on the gRPC server:
 
 ```sh
-rerun --serve-grpc --cors-allow-origin "https://viewer.example.com"
+rerun --serve-relay --cors-allow-origin "https://viewer.example.com"
 ```
 
 ```python
@@ -166,7 +166,7 @@ A gRPC server buffers logged data in memory, so that late-connecting Viewers get
 When the buffer is full, it drops the oldest temporal data first.
 If that is not enough, it also drops the oldest static data.
 The default limit is 1 GiB.
-Set it with `rr.serve_grpc(server_memory_limit="4GiB")` or `rerun --serve-grpc --server-memory-limit 4GiB`.
+Set it with `rr.serve_grpc(server_memory_limit="4GiB")` or `rerun --serve-relay --server-memory-limit 4GiB`.
 To let a Viewer that connects late see the newest data first, use `newest_first=True` or `--newest-first`.
 
 The Viewer has its own memory limit; see [Limit the viewer's memory usage](../visualize/performance.md#limit-the-viewers-memory-usage).

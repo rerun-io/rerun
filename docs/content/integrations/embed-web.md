@@ -201,7 +201,7 @@ viewer.on("selection_change", (event) => {
 
 ## Connecting to a gRPC server from another origin (CORS)
 
-A web Viewer that connects to a gRPC server (`serve_grpc`, `rerun --serve-grpc`, or `rerun server`) sends its requests from the origin of the page it runs on.
+A web Viewer that connects to a gRPC server (`serve_grpc`, `rerun --serve-relay`, or `rerun server`) sends its requests from the origin of the page it runs on.
 By default, the server only accepts requests from pages on `localhost`, `127.0.0.1`, and `rerun.io` (including its subdomains, such as `app.rerun.io`).
 If your page is served from another origin, allow it on the server:
 
@@ -210,7 +210,7 @@ rr.serve_grpc(cors_allow_origin=["https://my-app.example.com"])
 ```
 
 ```sh
-rerun --serve-grpc --cors-allow-origin "https://my-app.example.com"
+rerun --serve-relay --cors-allow-origin "https://my-app.example.com"
 rerun server --cors-allow-origin "https://my-app.example.com"
 ```
 

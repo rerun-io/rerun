@@ -9,7 +9,7 @@ The link names the data in its `url` parameter, so you only need to host the dat
 
 ## A Rerun Relay shows the same data to everyone
 
-`rerun --serve-web`, `rerun --serve-grpc`, and `rr.serve_grpc()` start a Rerun Relay.
+`rerun --serve-web`, `rerun --serve-relay`, and `rr.serve_grpc()` start a Rerun Relay.
 The relay sends every message it receives to every connected Viewer.
 It has no per-user sessions: all users see the same stream.
 
