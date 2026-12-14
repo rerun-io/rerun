@@ -934,11 +934,10 @@ impl AppCore {
         }
 
         for chunk in chunks {
-            match db.add_chunk(&Arc::new(chunk)) {
-                Ok(_store_events) => {}
-                Err(err) => {
-                    re_log::warn_once!("Failed to append chunk: {err}");
-                }
+            if let Err(err) =
+                store_hub.add_chunk(store_id, &Arc::new(chunk), &self.registries.view_classes)
+            {
+                re_log::warn_once!("Failed to append chunk: {err}");
             }
         }
 
@@ -1936,7 +1935,7 @@ impl AppCore {
                 // A recording that's still rendered as a preview should stay loaded and streaming, just
                 // no longer in the recording list. Removing it would make the preview re-download it.
                 // `Force` overrides this and removes it regardless.
-                if mode != CloseRecording::Force && store_hub.was_preview(store_id) {
+                if mode != CloseRecording::Force && store_hub.was_short_lived(store_id) {
                     return;
                 }
 

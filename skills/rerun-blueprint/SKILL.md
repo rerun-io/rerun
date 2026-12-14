@@ -1,6 +1,6 @@
 ---
 name: rerun-blueprint
-description: Change how the Rerun viewer looks by writing a blueprint, for a recording or for a table. Read this whenever asked to change the look of the viewer, such as laying out a recording or dataset, designing a default blueprint, deciding which views show which entities, or making a segment or catalog table look nice by hiding columns, changing column order or filtering rows. Covers archetype-to-view mapping, layout reasoning, the rrb construction API, the contents grammar, table blueprints, and the screenshot loop.
+description: Change how the Rerun viewer looks by writing a blueprint, for a recording or for a table. Read this whenever asked to change the look of the viewer, such as laying out a recording or dataset, designing a default blueprint, deciding which views show which entities, or making a segment or catalog table look nice by hiding columns, changing column order or filtering rows, or charting a table's columns, such as a scatter plot. Covers archetype-to-view mapping, layout reasoning, the rrb construction API, the contents grammar, table blueprints, and the screenshot loop.
 user_invocable: true
 allowed-tools: Read, Grep, Bash, WebFetch
 ---
@@ -76,7 +76,7 @@ Verify the effective value in the entity's Visualizers section and the visual re
 
 A dataset's segment table and catalog tables have a table blueprint of their
 own, separate from a recording's. It sets which columns show, their order and
-names, the row filters, and whether rows show as a table or as cards. When asked
+names, the row filters, and whether rows show as a table, as cards, or in a view. When asked
 to make a table look nice, hide columns or filter rows, write this blueprint.
 
 This hides two columns and shows three others first. Listed columns come first,
@@ -128,7 +128,7 @@ For a vague request such as "table with previews", don't ask first.
 Write cards with one 2D preview of the first camera entity, then offer to change it.
 Take the entity from `viewer_get_dataset_schema`.
 Call `viewer_set_blueprint` with `{"table": {}, "mode": "full"}` and this `json`, which shows a 2D preview of `/camera/ext1` on each card.
-The view id is any fresh UUID, used identically in the three `/view/…` paths:
+Replace `<view-id>` with a new UUID, the same one in all three places:
 
 ```json
 {
@@ -137,12 +137,12 @@ The view id is any fresh UUID, used identically in the three `/view/…` paths:
     "CardLayout": {"link": "recording link", "field_order": ["recording link"]}
   },
   "/table/layouts/cards/fields/recording\\ link": {
-    "TableColumnPreview": {"views": "/view/0f3c9a52-7d1e-4b8a-9c2f-1e5d6a7b8c9d"}
+    "TableColumnPreview": {"views": "/view/<view-id>"}
   },
-  "/view/0f3c9a52-7d1e-4b8a-9c2f-1e5d6a7b8c9d": {
+  "/view/<view-id>": {
     "ViewBlueprint": {"class_identifier": "2D", "space_origin": "/camera/ext1"}
   },
-  "/view/0f3c9a52-7d1e-4b8a-9c2f-1e5d6a7b8c9d/ViewContents": {
+  "/view/<view-id>/ViewContents": {
     "ViewContents": {"query": "+ /camera/ext1/**"}
   }
 }
@@ -155,6 +155,56 @@ Check the write with `viewer_get_blueprint`, not a full-window screenshot.
 The [MCP docs](https://rerun.io/docs/agents/mcp#table-blueprints) have more examples.
 For the whole Python API, including cards and segment previews, see
 [Configure table layouts and segment previews](https://rerun.io/docs/visualize/browse-datasets#configure-table-layouts-and-segment-previews).
+
+### View layouts
+
+A view layout draws every record of a table in one view.
+Use it when asked for a chart of a table's columns, such as a scatter plot.
+It works for plain tables and for a dataset's segment table, where each record is a segment.
+
+The view shows one entity, `/rows`, with one instance per record.
+`/rows` only has a `row_index` component, with the index of each record.
+All data on `/rows` is static, so view classes that show data over time, such as `TimeSeries`, show nothing.
+A visualizer instruction on `/rows` reads the columns through its `component_map`, with sources of `"kind": 5` (Column) and the column name from `viewer_get_table_schema` as `source`.
+Several sources combine into one value, such as two scalar columns into a 2D position.
+A cell with exactly one value gives that value, any other cell gives null.
+
+This draws one point per record, at the `my_x` and `my_y` columns.
+`SpatialInformation.axes` of `[3, 1, 6]` is RUB, so Y points up like in a plot, and `Rulers` shows the coordinates along the edges.
+The view layout lives at `/table/layouts/view`.
+Replace `<view-id>` and `<instruction-id>` with new UUIDs:
+
+```json
+{
+  "/table": {"TableBlueprint": {"layout": "View"}},
+  "/table/layouts/view": {"ViewLayout": {
+    "view": "/view/<view-id>"
+  }},
+  "/view/<view-id>": {
+    "ViewBlueprint": {"class_identifier": "2D", "display_name": "my_y over my_x", "space_origin": "/rows"}
+  },
+  "/view/<view-id>/ViewContents": {
+    "ViewContents": {"query": "+ /rows"}
+  },
+  "/view/<view-id>/SpatialInformation": {
+    "SpatialInformation": {"axes": [3, 1, 6]}
+  },
+  "/view/<view-id>/Rulers": {
+    "Rulers": {"visible": true, "name_x": "my_x", "name_y": "my_y"}
+  },
+  "/view/<view-id>/ViewContents/overrides/rows/visualizers": {
+    "ActiveVisualizers": {"instruction_ids": ["<instruction-id>"]}
+  },
+  "/view/<view-id>/ViewContents/overrides/rows/visualizers/<instruction-id>": {
+    "VisualizerInstruction": {"visualizer_type": "Points2D", "component_map": [
+      {"target": "Points2D:positions", "sources": [{"kind": 5, "source": "my_x"}, {"kind": 5, "source": "my_y"}]}
+    ]}
+  }
+}
+```
+
+Write it with `"mode": "partial"` to keep the user's table and card layouts.
+In Python, see `rrb.table.ViewLayout`.
 
 ## 1. Read the data
 

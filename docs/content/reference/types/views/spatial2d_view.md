@@ -37,7 +37,8 @@ To plot Y against another value, for example a trajectory or a phase plot, log t
 
 snippet: views/spatial2d_xy_plot
 
-The 2D view has its Y axis pointing down, like images, so flip the sign of Y.
+By default the Y axis points down, like in images.
+Set `axes` in `SpatialInformation` to [`ViewCoordinates.RUB`](../components/view_coordinates.md) to point Y up, and turn on `rulers` to show the scene coordinates along the edges of the view.
 
 If X and Y have very different ranges, set `fit="stretch"` to stretch the visual bounds over the whole view, scaling each axis on its own.
 Points and line widths stay round.

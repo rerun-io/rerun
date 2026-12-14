@@ -4,8 +4,8 @@ Configure table layouts and segment previews with Python blueprints.
 Creates a table from DROID episode properties and registers blueprints that
 show metadata and recording links in rows, or segment previews on cards.
 Both the catalog table and the dataset's segment table use these layouts.
-Also registers an editable-flag blueprint, an editable-notes blueprint and a
-filtered blueprint without making them the default.
+Also registers an editable-flag blueprint, an editable-notes blueprint, a
+filtered blueprint and a segment chart without making them the default.
 
 Downloads and caches a recordings from rerun/droid_sample on
 Hugging Face and serves them through a temporary local catalog.
@@ -146,6 +146,50 @@ def register_segments(client: rr.catalog.CatalogClient) -> None:
     # endregion: register_segments
 
 
+def register_segments_chart(client: rr.catalog.CatalogClient) -> None:
+    # region: view_layout
+    from rerun.blueprint.encodings import VisualizerComponentMapping
+
+    # Draw one point per segment, at its trajectory length and chunk count.
+    chart = rrb.Spatial2DView(
+        contents="/rows",
+        spatial_information=rrb.SpatialInformation.from_fields(
+            axes=rr.components.ViewCoordinates.RUB
+        ),
+        rulers=rrb.Rulers(
+            visible=True, name_x="trajectory length", name_y="chunks"
+        ),
+        overrides={
+            "/rows": [
+                rr.Points2D.from_fields(
+                    radii=rr.Radius.ui_points(6.0)
+                ).visualizer(
+                    mappings=[
+                        VisualizerComponentMapping.columns(
+                            "Points2D:positions",
+                            [
+                                "property:episode:trajectory_length",
+                                "rerun_num_chunks",
+                            ],
+                        ),
+                    ]
+                ),
+            ],
+        },
+    )
+    blueprint = rrb.TableBlueprint(
+        view_layout=rrb.table.ViewLayout(view=chart),
+        default_layout="view",
+    )
+    path = Path("segments_chart.rbl").resolve()
+    blueprint.save("my_app", path)
+
+    client.get_dataset("my_dataset").register_table_blueprint(
+        path.as_uri(), name="segments_chart", set_default=False
+    )
+    # endregion: view_layout
+
+
 def register_remote(client: rr.catalog.CatalogClient) -> None:
     """Requires a blueprint uploaded to the server-accessible S3 URI."""
     # region: register_remote
@@ -226,6 +270,7 @@ def run(
 
         register_table(server.url())
         register_segments(client)
+        register_segments_chart(client)
 
         flag_path = Path("flags.rbl").resolve()
         flag_blueprint.save("my_app", flag_path)

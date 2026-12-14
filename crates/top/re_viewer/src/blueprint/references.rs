@@ -125,7 +125,7 @@ impl std::fmt::Display for ReferenceProblem {
                     Referenced::View | Referenced::Container => write!(
                         f,
                         "{entity} is not in the `contents` of any container reachable from \
-                         `root_container`, nor in a table preview, so it never shows. \
+                         `root_container`, nor in a table preview or view layout, so it never shows. \
                          Add it to `contents` in the same call, or delete it with `{clear}`."
                     ),
                     Referenced::VisualizerInstruction => {
@@ -293,18 +293,31 @@ pub fn reference_problems(blueprint: &EntityDb, query: &LatestAtQuery) -> Vec<Re
         }
     }
 
-    let mut previewed = Vec::new();
+    // Views that a table shows, outside the viewport's container tree.
+    let mut table_views = Vec::new();
+    let table_view_fields = [
+        (
+            bp::TableColumnPreview::descriptor_views().component,
+            "TableColumnPreview.views",
+        ),
+        (
+            bp::ViewLayout::descriptor_view().component,
+            "ViewLayout.view",
+        ),
+    ];
     for entity in &entities {
-        for view in paths(entity, bp::TableColumnPreview::descriptor_views().component) {
-            if views.contains(&view) {
-                previewed.push(view);
-            } else {
-                problems.insert(ReferenceProblem::Dead {
-                    source: entity.clone(),
-                    field: "TableColumnPreview.views",
-                    target: view,
-                    expected: "ViewBlueprint",
-                });
+        for (component, field) in table_view_fields {
+            for view in paths(entity, component) {
+                if views.contains(&view) {
+                    table_views.push(view);
+                } else {
+                    problems.insert(ReferenceProblem::Dead {
+                        source: entity.clone(),
+                        field,
+                        target: view,
+                        expected: "ViewBlueprint",
+                    });
+                }
             }
         }
     }
@@ -343,7 +356,7 @@ pub fn reference_problems(blueprint: &EntityDb, query: &LatestAtQuery) -> Vec<Re
         problems.insert(ReferenceProblem::Cycle { containers: cycle });
     }
 
-    let mut reachable: BTreeSet<EntityPath> = previewed.into_iter().collect();
+    let mut reachable: BTreeSet<EntityPath> = table_views.into_iter().collect();
     let mut to_visit: Vec<EntityPath> = root.into_iter().collect();
     while let Some(entity) = to_visit.pop() {
         if reachable.insert(entity.clone())
@@ -525,6 +538,7 @@ mod tests {
             "ContainerBlueprint.active_tab",
             "ContainerBlueprint.contents",
             "TableColumnPreview.views",
+            "ViewLayout.view",
             "ViewportBlueprint.maximized",
             "ViewportBlueprint.root_container",
         ];
@@ -679,6 +693,16 @@ mod tests {
         let blueprint = blueprint(&json!({
             "/table/layouts/cards/fields/link": {"TableColumnPreview": {"views": view(VIEW)}},
             view(VIEW): {"ViewBlueprint": {"class_identifier": "3D"}},
+        }));
+        assert!(problems(&blueprint).is_empty());
+    }
+
+    /// A view that only a table's view layout shows is reachable.
+    #[test]
+    fn a_view_layout_keeps_its_view() {
+        let blueprint = blueprint(&json!({
+            "/table/layouts/view": {"ViewLayout": {"view": view(VIEW)}},
+            view(VIEW): {"ViewBlueprint": {"class_identifier": "2D"}},
         }));
         assert!(problems(&blueprint).is_empty());
     }

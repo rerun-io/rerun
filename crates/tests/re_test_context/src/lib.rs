@@ -941,7 +941,7 @@ impl TestContext {
                         from_heuristics && !store_hub.is_blueprint_edited(&store_id);
                     for chunk in chunks {
                         store_hub
-                            .add_chunk_for_tests(&store_id, &Arc::new(chunk))
+                            .add_chunk(&store_id, &Arc::new(chunk), &self.view_class_registry)
                             .expect("Updating the chunk store failed");
                     }
                     if records_heuristics_write {

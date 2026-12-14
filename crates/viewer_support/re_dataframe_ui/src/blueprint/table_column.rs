@@ -115,7 +115,7 @@ pub fn resolve_columns<'a>(
             .with_inferred_component_type();
 
         let default_visibility = match layout_kind {
-            TableLayoutKind::Table => true,
+            TableLayoutKind::Table | TableLayoutKind::View => true,
             TableLayoutKind::Cards => false,
         };
         column.with_default_visibility(default_visibility)
@@ -134,9 +134,12 @@ impl<'a> TableColumn<'a> {
     /// Returns the entity path for a source column's configuration in one layout.
     ///
     /// `EntityPathPart` keeps arbitrary physical column names within one path part.
+    /// The view layout uses the columns of the table layout.
     pub fn blueprint_path(layout_kind: TableLayoutKind, source: &ColumnName) -> EntityPath {
         let base = match layout_kind {
-            TableLayoutKind::Table => EntityPath::from("/table/layouts/table/columns"),
+            TableLayoutKind::Table | TableLayoutKind::View => {
+                EntityPath::from("/table/layouts/table/columns")
+            }
             TableLayoutKind::Cards => EntityPath::from("/table/layouts/cards/fields"),
         };
         base / EntityPathPart::new(source.as_str())
@@ -250,7 +253,9 @@ impl<'a> TableColumn<'a> {
     /// Returns whether this column is visible in the given layout.
     pub fn is_visible(&self, layout_kind: TableLayoutKind) -> bool {
         self.visible.unwrap_or_else(|| match layout_kind {
-            TableLayoutKind::Table => !self.source.as_str().starts_with("rerun_"),
+            TableLayoutKind::Table | TableLayoutKind::View => {
+                !self.source.as_str().starts_with("rerun_")
+            }
             TableLayoutKind::Cards => false,
         })
     }

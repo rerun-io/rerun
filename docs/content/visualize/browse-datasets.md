@@ -218,7 +218,7 @@ snippet: howto/visualization/configure_table_blueprints[layouts]
   <source media="(max-width: 1200px)" srcset="https://static.rerun.io/table_blueprint_table/6798facede971c3186cd094344763b1e8b792b07/1200w.png">
 </picture>
 
-Column settings are independent between the two layouts: here, the Viewer automatically displays `recording_uri` as a link in the table, while `PreviewCell` turns it into a preview on cards.
+Column settings are independent between layouts: here, the Viewer automatically displays `recording_uri` as a link in the table, while `PreviewCell` turns it into a preview on cards.
 
 Setting `card_layout` enables cards and makes them the initial layout.
 `PreviewsConfig` sets the timeline, play state, playback speed, and start point of the previews.
@@ -273,7 +273,7 @@ Editing is currently not supported on dataset segment tables.
 
 #### Filtering rows
 
-`filters` hides the rows that don't match every filter, in both layouts:
+`filters` hides the rows that don't match every filter, in every layout:
 
 snippet: howto/visualization/configure_table_blueprints[filters]
 
@@ -305,6 +305,23 @@ snippet: howto/visualization/configure_table_blueprints[register_segments]
 
 `register_blueprint` registers a blueprint for opening individual recordings, not the segment table.
 
+### Showing rows in a view
+
+A view layout shows all rows of a table in one view, such as points in a 2D view at the values of two columns.
+It works on catalog tables and on dataset segment tables.
+The view shows one entity, `/rows`, with one instance per row.
+All data on `/rows` is static, so views that show data over time, such as `TimeSeriesView`, show nothing.
+A visualizer on `/rows` reads the columns of the table through component mappings with a column source, defined by the column's physical name.
+A mapping with several columns combines them into one value, such as two number columns into the positions of `Points2D`.
+
+This draws each segment of the dataset as a point, at its trajectory length and its number of chunks:
+
+snippet: howto/visualization/configure_table_blueprints[view_layout]
+
+A cell with exactly one value gives that value, and any other cell gives null.
+Setting `view_layout` makes the view layout available, and `default_layout="view"` makes it the initial layout.
+Mappings read every column of the query result, also hidden ones.
+
 ### Using remote storage
 
 Upload the `.rbl` file to storage the server has permission to read, then register its URI:
@@ -325,7 +342,8 @@ Each Python class maps to these entity paths and archetypes:
 | `Column` in a `TableLayout` | `/table/layouts/table/columns/{column}` | `TableColumn`, and `TableColumnPreview` for a `PreviewCell` |
 | `CardLayout` | `/table/layouts/cards` | `CardLayout`, with the fields in `field_order` |
 | `Column` in a `CardLayout` | `/table/layouts/cards/fields/{column}` | `TableColumn`, and `TableColumnPreview` for a `PreviewCell` |
-| A view in a `PreviewCell` | `/view/{view_id}` | `ViewBlueprint` and its view properties, as in a recording blueprint |
+| `ViewLayout` | `/table/layouts/view` | `ViewLayout`, with the path of its view in `view` |
+| A view in a `PreviewCell` or a `ViewLayout` | `/view/{view_id}` | `ViewBlueprint` and its view properties, as in a recording blueprint |
 
 In an entity path, `:` and spaces in a column name are escaped as `\:` and `\ `.
 `TableColumnPreview.views` lists the `/view/{view_id}` paths of its views.

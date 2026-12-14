@@ -9,7 +9,9 @@
 /// * `/table/layouts/table/columns/{column_name}` for table [`rerun::blueprint::archetypes::TableColumn`] archetypes and per-column options such as [`rerun::blueprint::archetypes::TableColumnPreview`].
 /// * `/table/layouts/cards` for [`rerun::blueprint::archetypes::CardLayout`].
 /// * `/table/layouts/cards/fields/{column_name}` for card [`rerun::blueprint::archetypes::TableColumn`] archetypes and per-field options such as [`rerun::blueprint::archetypes::TableColumnPreview`].
-/// * `/view/{view_id}` for preview [`rerun::blueprint::archetypes::ViewBlueprint`] definitions.
+/// * `/table/layouts/view` for [`rerun::blueprint::archetypes::ViewLayout`].
+/// * `/view/{view_id}` for [`rerun::blueprint::archetypes::ViewBlueprint`] definitions
+///   of previews and of the view layout.
 #[rerun::rerun_type]
 #[rerun(scope = "blueprint")]
 #[rerun(state = "unstable")]

@@ -294,7 +294,6 @@ impl DataFusionQueryResult {
     /// The [`Generation`] of [`Self::sorbet_batches`].
     ///
     /// Changes on a new query and on cell edits.
-    #[expect(dead_code, reason = "Nothing reads it yet")]
     pub fn generation(&self) -> Generation {
         self.sorbet_batches.generation()
     }

@@ -138,7 +138,7 @@ impl UiTableConfig<'_> {
         let listed_hidden_count = hidden.iter().filter(|(_, listed)| *listed).count();
 
         let layout_name = match layout_kind {
-            TableLayoutKind::Table => "table",
+            TableLayoutKind::Table | TableLayoutKind::View => "table",
             TableLayoutKind::Cards => "cards",
         };
         let mut set_all_visible = None;

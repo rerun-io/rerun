@@ -159,6 +159,59 @@ def test_table_blueprint_logs_empty_table_layout(table_layout: rrb.table.TableLa
     assert data == {"/table/layouts/table": {"TableLayout:column_order": [[]]}}
 
 
+def test_table_blueprint_logs_view_layout(tmp_path: Path) -> None:
+    """A view layout writes its view and archetype, and selects the view layout."""
+    view = rrb.MapView(contents="/rows", name="Episodes")
+    blueprint = rrb.table.TableBlueprint(
+        view_layout=rrb.table.ViewLayout(view=view, link="recording/link"),
+        default_layout="view",
+    )
+    view_path = view.blueprint_path()
+
+    data = _save_and_read(blueprint, tmp_path / "table.rbl")
+
+    assert set(data) == {
+        "/table",
+        "/table/layouts/table",
+        "/table/layouts/view",
+        f"/{view_path}",
+        f"/{view_path}/ViewContents",
+    }
+    assert view_path.startswith("view/")
+    assert data["/table"] == {
+        "TableBlueprint:layout": [[rrb.components.TableLayoutKind.View.value]],
+    }
+    assert data["/table/layouts/view"] == {
+        "ViewLayout:view": [[view_path]],
+        "ViewLayout:link": [["recording/link"]],
+    }
+    assert data[f"/{view_path}"] == {
+        "ViewBlueprint:class_identifier": [["Map"]],
+        "ViewBlueprint:display_name": [["Episodes"]],
+        "ViewBlueprint:space_origin": [["/"]],
+    }
+
+
+def test_table_blueprint_shares_view_layout_view_with_preview(tmp_path: Path) -> None:
+    """A view used by both the view layout and a preview column is written once."""
+    view = rrb.Spatial2DView(contents="/rows")
+    preview = rrb.table.Column("recording/link", column_type=rrb.table.PreviewCell(view))
+    blueprint = rrb.table.TableBlueprint(
+        table_layout=rrb.table.TableLayout(columns=[preview]),
+        view_layout=rrb.table.ViewLayout(view=view),
+    )
+    stream = Mock(spec=rr.RecordingStream)
+
+    with patch.object(view, "_log_to_stream") as log_view:
+        blueprint._log_to_stream(stream)
+
+    log_view.assert_called_once_with(stream)
+
+    data = _save_and_read(blueprint, tmp_path / "table.rbl")
+
+    assert data["/table/layouts/view"] == {"ViewLayout:view": [[view.blueprint_path()]]}
+
+
 def test_column_skips_empty_settings() -> None:
     column = rrb.table.Column("source")
     stream = Mock(spec=rr.RecordingStream)
@@ -179,6 +232,14 @@ def test_table_blueprint_validates_inputs() -> None:
         rrb.table.TableLayout(columns=[rrb.table.Column("a"), rrb.table.Column("a")])
     with pytest.raises(ValueError, match="requires card_layout"):
         rrb.table.TableBlueprint(default_layout="cards")
+    with pytest.raises(ValueError, match="requires view_layout"):
+        rrb.table.TableBlueprint(default_layout="view")
+    with pytest.raises(TypeError, match="missing 1 required keyword-only argument: 'view'"):
+        rrb.table.ViewLayout()  # type: ignore[call-arg]  # ty: ignore[missing-argument]
+    with pytest.raises(TypeError, match=r"ViewLayout\.view must be a Rerun view"):
+        rrb.table.ViewLayout(view=None)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match=r"ViewLayout\.link must not be empty"):
+        rrb.table.ViewLayout(view=view, link="")
     with pytest.raises(ValueError, match="sort_by must not be empty"):
         rrb.table.TableBlueprint(sort_by="")
     with pytest.raises(ValueError, match="must not be empty"):

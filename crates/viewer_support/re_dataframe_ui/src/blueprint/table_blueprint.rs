@@ -11,7 +11,7 @@ use re_types_core::Archetype as _;
 use re_viewer_context::{AppBlueprintCtx, BlueprintContext as _};
 
 use crate::SortBy;
-use crate::blueprint::{CardLayout, TableColumn, TableLayout};
+use crate::blueprint::{CardLayout, TableColumn, TableLayout, ViewLayout};
 use crate::datafusion_table_widget::{DataColumns, TableColumnHeuristic};
 
 /// Shared configuration for preview columns in every layout.
@@ -111,6 +111,9 @@ pub struct TableBlueprint<'a> {
 
     /// The optional configuration for displaying records as cards.
     pub card_layout: Option<CardLayout<'a>>,
+
+    /// The optional configuration for showing records in a view.
+    pub view_layout: Option<ViewLayout>,
 }
 
 impl<'a> TableBlueprint<'a> {
@@ -198,6 +201,7 @@ impl<'a> TableBlueprint<'a> {
                 data_columns,
                 &column_heuristics,
             ),
+            view_layout: ViewLayout::load(blueprint_ctx),
         }
     }
 
@@ -217,10 +221,11 @@ impl<'a> TableBlueprint<'a> {
         });
 
         match layout {
-            TableLayoutKind::Table => blueprint_ctx.save_blueprint_archetype(
-                "/table/layouts/table".into(),
-                &TableLayoutArchetype::update_fields().with_column_order(column_order),
-            ),
+            TableLayoutKind::Table | TableLayoutKind::View => blueprint_ctx
+                .save_blueprint_archetype(
+                    "/table/layouts/table".into(),
+                    &TableLayoutArchetype::update_fields().with_column_order(column_order),
+                ),
 
             TableLayoutKind::Cards => blueprint_ctx.save_blueprint_archetype(
                 "/table/layouts/cards".into(),
@@ -231,17 +236,30 @@ impl<'a> TableBlueprint<'a> {
 
     /// Returns the selected layout, resolved against the available layouts.
     ///
+    /// An unset or unavailable layout resolves to cards if the blueprint has a card layout, and
+    /// to table otherwise.
+    pub fn layout(&self, cards_supported: bool) -> TableLayoutKind {
+        self.layout
+            .filter(|layout| self.is_layout_available(*layout, cards_supported))
+            .unwrap_or_else(|| {
+                if self.card_layout.is_some() {
+                    TableLayoutKind::Cards
+                } else {
+                    TableLayoutKind::Table
+                }
+            })
+    }
+
+    /// Whether the given layout can be selected.
+    ///
+    /// The table layout is always available.
     /// Without a card layout, cards can only be selected where `cards_supported`. They then show
     /// a screen to set the cards up.
-    pub fn layout(&self, cards_supported: bool) -> TableLayoutKind {
-        if self.card_layout.is_some() {
-            // If cards are available show cards unless configured otherwise.
-            self.layout.unwrap_or(TableLayoutKind::Cards)
-        } else if cards_supported {
-            self.layout.unwrap_or(TableLayoutKind::Table)
-        } else {
-            // If no cards are available, ignore the configuration.
-            TableLayoutKind::Table
+    pub fn is_layout_available(&self, layout: TableLayoutKind, cards_supported: bool) -> bool {
+        match layout {
+            TableLayoutKind::Table => true,
+            TableLayoutKind::Cards => self.card_layout.is_some() || cards_supported,
+            TableLayoutKind::View => self.view_layout.is_some(),
         }
     }
 
@@ -255,7 +273,7 @@ impl<'a> TableBlueprint<'a> {
         );
     }
 
-    /// Write the column display mode for both layouts, taking effect next frame.
+    /// Write the column display mode for every layout, taking effect next frame.
     pub fn save_column_display_mode(blueprint_ctx: &AppBlueprintCtx<'_>, mode: ColumnDisplayMode) {
         blueprint_ctx.save_blueprint_archetype(
             "/table".into(),
@@ -323,9 +341,13 @@ impl<'a> TableBlueprint<'a> {
     }
 
     /// Iterates over all columns for the given layout.
+    ///
+    /// The view layout uses the columns of the table layout.
     pub fn iter_columns(&self, layout: TableLayoutKind) -> impl Iterator<Item = &TableColumn<'a>> {
         match layout {
-            TableLayoutKind::Table => itertools::Either::Left(self.table_layout.columns.iter()),
+            TableLayoutKind::Table | TableLayoutKind::View => {
+                itertools::Either::Left(self.table_layout.columns.iter())
+            }
 
             TableLayoutKind::Cards => {
                 itertools::Either::Right(self.card_layout.iter().flat_map(CardLayout::fields))

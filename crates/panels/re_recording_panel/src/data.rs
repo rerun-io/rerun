@@ -142,7 +142,9 @@ impl<'a> RecordingPanelData<'a> {
                     .push(entity_db),
 
                 // these are either handled elsewhere or ignored
-                EntityDbClass::DatasetSegment(_) | EntityDbClass::Blueprint => {}
+                EntityDbClass::DatasetSegment(_)
+                | EntityDbClass::TableRows
+                | EntityDbClass::Blueprint => {}
             }
         }
 

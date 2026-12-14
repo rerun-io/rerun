@@ -14,6 +14,7 @@ use std::time::Duration;
 use re_agent_panel::AgentFeedback;
 use re_chunk::TimelineName;
 use re_entity_db::LogSource;
+use re_entity_db::entity_db::EntityDbClass;
 use re_log_channel::{
     CloseRecordingTarget, InspectError, SaveScreenshotError, UiCallback, ViewerControlError,
 };
@@ -991,6 +992,7 @@ impl AppCore {
         let recordings = store_hub
             .store_bundle()
             .recordings()
+            .filter(|db| db.store_class() != EntityDbClass::TableRows)
             .map(|db| {
                 let store_id = db.store_id();
                 let time_ctrl = self.stores.time_control(store_id);
@@ -1942,7 +1944,7 @@ impl AppCore {
         hub: &StoreHub,
         db: &re_entity_db::EntityDb,
     ) -> Cow<'_, TimeControl> {
-        if hub.usage(db.store_id()).was_preview()
+        if hub.usage(db.store_id()).was_short_lived()
             && let Some(preview) = self
                 .view_states
                 .preview_state

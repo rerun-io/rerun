@@ -1202,7 +1202,7 @@ mod tests {
         fn column(
             &self,
             column: &re_viewer_context::ColumnName,
-        ) -> Option<Result<ColumnValues, Box<dyn std::error::Error + Send + Sync>>> {
+        ) -> Option<Result<ColumnValues, Arc<dyn std::error::Error + Send + Sync>>> {
             self.columns
                 .iter()
                 .find(|(name, _)| *name == column.as_str())

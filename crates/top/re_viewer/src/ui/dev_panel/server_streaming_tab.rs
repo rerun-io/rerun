@@ -94,7 +94,7 @@ fn recording_ui(
             false,
             header,
             |ui| {
-                recording_details_ui(ui, recording, hub.was_preview(store_id));
+                recording_details_ui(ui, recording, hub.was_short_lived(store_id));
             },
         );
 }

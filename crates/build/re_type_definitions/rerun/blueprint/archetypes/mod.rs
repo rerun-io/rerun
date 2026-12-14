@@ -80,6 +80,8 @@ mod transform_graph_options;
 mod view_blueprint;
 #[path = "view_contents.def.rs"]
 mod view_contents;
+#[path = "view_layout.def.rs"]
+mod view_layout;
 #[path = "viewport_blueprint.def.rs"]
 mod viewport_blueprint;
 #[path = "visible_time_ranges.def.rs"]
@@ -131,6 +133,7 @@ pub use self::time_axis::*;
 pub use self::transform_graph_options::*;
 pub use self::view_blueprint::*;
 pub use self::view_contents::*;
+pub use self::view_layout::*;
 pub use self::viewport_blueprint::*;
 pub use self::visible_time_ranges::*;
 pub use self::visual_bounds2d::*;

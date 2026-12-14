@@ -32,7 +32,9 @@ use ::std::borrow::Cow;
 /// * `/table/layouts/table/columns/{column_name}` for table [`archetypes::TableColumn`][crate::blueprint::archetypes::TableColumn] archetypes and per-column options such as [`archetypes::TableColumnPreview`][crate::blueprint::archetypes::TableColumnPreview].
 /// * `/table/layouts/cards` for [`archetypes::CardLayout`][crate::blueprint::archetypes::CardLayout].
 /// * `/table/layouts/cards/fields/{column_name}` for card [`archetypes::TableColumn`][crate::blueprint::archetypes::TableColumn] archetypes and per-field options such as [`archetypes::TableColumnPreview`][crate::blueprint::archetypes::TableColumnPreview].
-/// * `/view/{view_id}` for preview [`archetypes::ViewBlueprint`][crate::blueprint::archetypes::ViewBlueprint] definitions.
+/// * `/table/layouts/view` for [`archetypes::ViewLayout`][crate::blueprint::archetypes::ViewLayout].
+/// * `/view/{view_id}` for [`archetypes::ViewBlueprint`][crate::blueprint::archetypes::ViewBlueprint] definitions
+///   of previews and of the view layout.
 ///
 /// ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
 #[derive(Clone, Debug, Default, ::re_byte_size::SizeBytes)]

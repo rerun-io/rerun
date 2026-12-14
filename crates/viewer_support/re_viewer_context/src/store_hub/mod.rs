@@ -6,9 +6,9 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, LazyLock};
 
 use ahash::{HashMap, HashSet};
-use anyhow::Context as _;
 use re_byte_size::{MemUsageNode, MemUsageTree, MemUsageTreeCapture, SizeBytes as _};
 use re_chunk_store::{ChunkStoreConfig, ChunkStoreStats, GarbageCollectionTarget};
+use re_entity_db::entity_db::EntityDbClass;
 use re_entity_db::{EntityDb, StoreBundle};
 use re_log::debug_assert;
 use re_log_channel::LogSource;
@@ -36,21 +36,22 @@ use crate::{
 /// Per-frame usage tracking for an [`EntityDb`].
 ///
 /// Tracks a few states giving context to how it's used:
-/// - `was_preview`: If the entity db was used the render a preview last frame.
+/// - `was_short_lived`: If the entity db was used last frame by a short-lived user, like a
+///   preview cell or a table view, without being opened.
 /// - `opened`: If the entity db was explicitly opened by the user and should be
 ///   shown in the recording list. This is not tracked per frame.
 /// - `blueprint_pending`: If the recording was streamed without its server blueprint
 ///   (as previews are), and we still owe a blueprint fetch should it be opened for real.
 pub struct EntityDbUsages {
-    /// Whether this store was rendered as a preview cell in the previous frame.
-    prev_preview: bool,
+    /// Whether this store was used short-lived in the previous frame.
+    prev_short_lived: bool,
 
-    /// Whether this store is being rendered as a preview cell this frame.
-    new_preview: std::sync::atomic::AtomicBool,
+    /// Whether this store is used short-lived this frame.
+    new_short_lived: std::sync::atomic::AtomicBool,
 
     /// True if the user has explicitly opened this store.
     ///
-    /// Unlike the frame-based preview flag, this persists across frames
+    /// Unlike the frame-based short-lived flag, this persists across frames
     /// and is not reset by [`Self::update`].
     pub opened: bool,
 
@@ -65,8 +66,8 @@ pub struct EntityDbUsages {
 impl Clone for EntityDbUsages {
     fn clone(&self) -> Self {
         Self {
-            prev_preview: self.prev_preview,
-            new_preview: std::sync::atomic::AtomicBool::new(false),
+            prev_short_lived: self.prev_short_lived,
+            new_short_lived: std::sync::atomic::AtomicBool::new(false),
             opened: self.opened,
             blueprint_pending: self.blueprint_pending,
         }
@@ -76,28 +77,28 @@ impl Clone for EntityDbUsages {
 impl EntityDbUsages {
     fn new() -> Self {
         Self {
-            prev_preview: false,
-            new_preview: std::sync::atomic::AtomicBool::new(false),
+            prev_short_lived: false,
+            new_short_lived: std::sync::atomic::AtomicBool::new(false),
             opened: false,
             blueprint_pending: false,
         }
     }
 
-    /// Returns whether this store was rendered as a preview in the previous frame.
-    pub fn was_preview(&self) -> bool {
-        self.prev_preview
+    /// Returns whether this store was used short-lived in the previous frame.
+    pub fn was_short_lived(&self) -> bool {
+        self.prev_short_lived
     }
 
-    /// Mark this store as being rendered as a preview this frame.
-    pub fn mark_preview(&self) {
-        self.new_preview
+    /// Mark this store as used short-lived this frame, like by a preview cell or a table view.
+    pub fn mark_short_lived(&self) {
+        self.new_short_lived
             .store(true, std::sync::atomic::Ordering::Relaxed);
     }
 
     /// Call once per frame, before any rendering.
     pub fn update(&mut self) {
-        self.prev_preview = self
-            .new_preview
+        self.prev_short_lived = self
+            .new_short_lived
             .swap(false, std::sync::atomic::Ordering::Relaxed);
     }
 }
@@ -239,23 +240,23 @@ impl StoreHub {
     // ---------------------
     // Usage tracking
 
-    /// Mark a store as being rendered as a preview this frame.
+    /// Mark a store as used short-lived this frame, like by a preview cell or a table view.
     ///
     /// Safe to call with a shared reference — uses atomics internally.
     /// Has no effect if the store is not (yet) tracked.
-    pub fn mark_preview(&self, store_id: &StoreId) {
+    pub fn mark_short_lived(&self, store_id: &StoreId) {
         if let Some(usages) = self.store_usages.get(store_id) {
-            usages.mark_preview();
+            usages.mark_short_lived();
         }
     }
 
-    /// Whether a store was rendered as a preview in the previous frame.
+    /// Whether a store was used short-lived in the previous frame.
     ///
     /// This is true regardless of whether the store is also opened.
-    pub fn was_preview(&self, store_id: &StoreId) -> bool {
+    pub fn was_short_lived(&self, store_id: &StoreId) -> bool {
         self.store_usages
             .get(store_id)
-            .is_some_and(|u| u.was_preview())
+            .is_some_and(|u| u.was_short_lived())
     }
 
     /// Returns the usage tracking for a store.
@@ -486,31 +487,59 @@ impl StoreHub {
         self.store_bundle.insert(entity_db);
     }
 
-    /// Add a chunk to a store and forward events to the store's [`StoreCache`] (if one exists).
+    /// Adds `chunk` to the store with `store_id`, adds the store if the hub lacks it, and forwards
+    /// the events to the store's [`StoreCache`] if one exists.
     ///
-    /// This is the correct way to add data when a [`StoreCache`] may already exist,
-    /// e.g. in test harnesses that bypass the normal message channel.
-    pub fn add_chunk_for_tests(
+    /// An [`EntityDbClass::TableRows`] recording always gets a [`StoreCache`]. It stays while
+    /// [`Self::table_rows_store`] is called for it each frame, and is removed after a frame in
+    /// which it was not.
+    pub fn add_chunk(
         &mut self,
         store_id: &StoreId,
-        chunk: &std::sync::Arc<re_chunk::Chunk>,
-    ) -> anyhow::Result<Vec<re_chunk_store::ChunkStoreEvent>> {
-        let entity_db = self
-            .store_bundle
-            .get_mut(store_id)
-            .context("missing store")?;
+        chunk: &Arc<re_chunk::Chunk>,
+        view_class_registry: &ViewClassRegistry,
+    ) -> Result<Vec<re_chunk_store::ChunkStoreEvent>, re_entity_db::Error> {
+        let Self {
+            store_bundle,
+            store_caches,
+            store_usages,
+            ..
+        } = self;
+
+        let entity_db = store_bundle.entry(store_id);
         let events = entity_db.add_chunk(chunk)?;
+        let is_table_rows = entity_db.store_class() == EntityDbClass::TableRows;
 
         // Forward events to the cache so subscribers stay up to date.
-        let entity_db = self
-            .store_bundle
-            .get(store_id)
-            .expect("store was just accessed");
-        if let Some(cache) = self.store_caches.get_mut(store_id) {
-            cache.on_store_events(&events, entity_db);
+        match store_caches.entry(store_id.clone()) {
+            std::collections::hash_map::Entry::Occupied(mut cache) => {
+                cache.get_mut().on_store_events(&events, entity_db);
+            }
+            std::collections::hash_map::Entry::Vacant(cache) => {
+                if is_table_rows {
+                    cache.insert(StoreCache::new(view_class_registry, entity_db));
+                }
+            }
+        }
+
+        if is_table_rows {
+            store_usages
+                .entry(store_id.clone())
+                .or_insert_with(EntityDbUsages::new)
+                .mark_short_lived();
         }
 
         Ok(events)
+    }
+
+    /// [`Self::add_chunk`] for a store that must already exist.
+    pub fn add_chunk_for_tests(
+        &mut self,
+        store_id: &StoreId,
+        chunk: &Arc<re_chunk::Chunk>,
+    ) -> anyhow::Result<Vec<re_chunk_store::ChunkStoreEvent>> {
+        anyhow::ensure!(self.store_bundle.contains(store_id), "missing store");
+        Ok(self.add_chunk(store_id, chunk, &ViewClassRegistry::default())?)
     }
 
     /// Whether the viewer has the table with this id.
@@ -652,6 +681,19 @@ impl StoreHub {
     }
 
     // ---------------------
+    // Table rows stores
+
+    /// The [`EntityDbClass::TableRows`] recording with `store_id`, and its caches.
+    ///
+    /// Keeps the recording for the next frame.
+    pub fn table_rows_store(&self, store_id: &StoreId) -> Option<(&EntityDb, &StoreCache)> {
+        let entity_db = self.store_bundle.get(store_id)?;
+        let caches = self.store_caches.get(store_id)?;
+        self.mark_short_lived(store_id);
+        Some((entity_db, caches))
+    }
+
+    // ---------------------
     // App management
 
     /// Find the earliest recording for the given [`ApplicationId`].
@@ -770,8 +812,8 @@ impl StoreHub {
         let mut active_recordings = Vec::new();
         // Opened in the recording panel, but not currently active.
         let mut opened_inactive_recordings = Vec::new();
-        // Used as a preview.
-        let mut preview_recordings = Vec::new();
+        // Used short-lived, like as a preview.
+        let mut short_lived_recordings = Vec::new();
         // Not used anywhere.
         let mut background_recordings = Vec::new();
 
@@ -784,8 +826,8 @@ impl StoreHub {
 
             if active_recording_id == Some(recording.store_id()) {
                 active_recordings.push(id);
-            } else if usage.was_preview() {
-                preview_recordings.push(id);
+            } else if usage.was_short_lived() {
+                short_lived_recordings.push(id);
             } else if usage.opened {
                 opened_inactive_recordings.push(id);
             } else {
@@ -816,7 +858,7 @@ impl StoreHub {
 
         let target = GarbageCollectionTarget::DropAtLeastFraction(fraction_to_purge as _);
 
-        for store_id in std::iter::chain(&preview_recordings, &active_recordings) {
+        for store_id in std::iter::chain(&short_lived_recordings, &active_recordings) {
             let time_cursor = time_cursor_for(store_id);
             num_bytes_freed += self.gc_store(target, store_id, time_cursor);
         }
@@ -919,13 +961,29 @@ impl StoreHub {
             usages.update();
         }
 
+        let unused_table_rows_stores = self
+            .store_bundle
+            .recordings()
+            .filter(|db| {
+                db.store_class() == EntityDbClass::TableRows && !self.was_short_lived(db.store_id())
+            })
+            .map(|db| db.store_id().clone())
+            .collect::<Vec<_>>();
+        for store_id in unused_table_rows_stores {
+            self.store_usages.remove(&store_id);
+            self.store_caches.remove(&store_id);
+            if let Some(store) = self.store_bundle.remove(&store_id) {
+                drop_store_off_thread(store);
+            }
+        }
+
         // Pre-compute which stores were rendered last frame to avoid borrow conflicts in retain.
         // Always include the active recording so its cache is fresh on the first frame
         // after switching.
         let mut used_last_frame: HashSet<StoreId> = self
             .store_usages
             .iter()
-            .filter(|(_, u)| u.was_preview())
+            .filter(|(_, u)| u.was_short_lived())
             .map(|(id, _)| id.clone())
             .collect();
         if let Some(active) = active_recording {

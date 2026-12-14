@@ -45,6 +45,7 @@ from .time_panel_blueprint import TimePanelBlueprint
 from .transform_graph_options import TransformGraphOptions
 from .view_blueprint import ViewBlueprint
 from .view_contents import ViewContents
+from .view_layout import ViewLayout
 from .viewport_blueprint import ViewportBlueprint
 from .visible_time_ranges import VisibleTimeRanges
 from .visual_bounds2d import VisualBounds2D
@@ -95,6 +96,7 @@ __all__ = [
     "TransformGraphOptions",
     "ViewBlueprint",
     "ViewContents",
+    "ViewLayout",
     "ViewportBlueprint",
     "VisibleTimeRanges",
     "VisualBounds2D",

@@ -31,6 +31,9 @@ namespace rerun::blueprint::components {
 
         /// Display records using `archetypes::CardLayout`.
         Cards = 2,
+
+        /// Display records in a view using `archetypes::ViewLayout`.
+        View = 3,
     };
 } // namespace rerun::blueprint::components
 

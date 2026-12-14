@@ -45,6 +45,7 @@
 #include "archetypes/transform_graph_options.hpp"
 #include "archetypes/view_blueprint.hpp"
 #include "archetypes/view_contents.hpp"
+#include "archetypes/view_layout.hpp"
 #include "archetypes/viewport_blueprint.hpp"
 #include "archetypes/visible_time_ranges.hpp"
 #include "archetypes/visual_bounds2d.hpp"

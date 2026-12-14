@@ -133,7 +133,7 @@ pub mod viewer_control_request {
         #[prost(message, tag = "11")]
         RunCommand(super::RunCommandRequest),
         /// Read regular blueprints (per-recording or per-segment views and layouts) or table blueprints
-        /// (tables, card layouts, and preview cells) as JSON, keyed by blueprint entity path, then
+        /// (tables, card layouts, preview cells, and view layouts) as JSON, keyed by blueprint entity path, then
         /// archetype, then field. Use `recording` for a regular blueprint and `table` for a table blueprint.
         ///
         /// A recording's blueprint has the layout, views, their properties and overrides. A table's
@@ -171,9 +171,9 @@ pub mod viewer_control_request {
         #[prost(message, tag = "13")]
         CaptureProfileTrace(super::CaptureProfileTraceRequest),
         /// Set regular blueprints (per-recording or per-segment views and layouts) or table blueprints
-        /// (customize tables, enable card layouts, and add preview cells) with JSON, in the form
-        /// `GetBlueprint` reads. Use `recording` for a regular blueprint and `table` for a table blueprint.
-        /// Read the `table` input field's documentation for the table, card, and preview configuration interface.
+        /// (customize tables, enable card layouts, add preview cells, and show records in a view) with JSON,
+        /// in the form `GetBlueprint` reads. Use `recording` for a regular blueprint and `table` for a table blueprint.
+        /// Read the `table` input field's documentation for the table, card, preview, and view layout configuration interface.
         /// Consult `viewer_list_view_types` before selecting a new view type.
         ///
         /// `mode` is `full` (default) or `partial`. Full updates clear omitted fields and entities;
@@ -195,11 +195,12 @@ pub mod viewer_control_request {
         /// order, and a column's `TableColumn` sets its `name` and `visible`. Row filters go in
         /// `filters` of `TableBlueprint` at `/table`.
         ///
-        /// Rows show either as a table or as cards with segment previews. A request about columns or
-        /// rows only changes the table layout, so write it without asking. For any other request, such
-        /// as to make a table look nice, ask the user before the first write which layout they want and
-        /// what it shows, unless they already said.
-        /// The docs of `table` describe how to write a table blueprint, with examples of both layouts.
+        /// Rows show as a table, as cards with segment previews, or in a view layout, which charts the
+        /// columns of all records in one view. A request about columns or rows only changes the table
+        /// layout, and a request for a chart of the columns adds a view layout, so write those without
+        /// asking. For any other request, such as to make a table look nice, ask the user before the
+        /// first write which layout they want and what it shows, unless they already said.
+        /// The docs of `table` describe how to write a table blueprint, with examples.
         ///
         /// ## Errors
         ///
@@ -2226,14 +2227,14 @@ pub mod set_blueprint_request {
         #[prost(message, tag = "3")]
         Recording(super::RecordingBlueprintTarget),
         /// Write the blueprint of a table.
-        /// Use this to customize tables, enable card layouts, and add preview cells.
+        /// Use this to customize tables, enable card layouts, add preview cells, and show records in a view.
         ///
         /// The entity paths and archetypes of a table blueprint are described by
         /// `rerun.blueprint.archetypes.TableBlueprint` in the Python SDK and in
         /// <<https://rerun.io/docs/visualize/browse-datasets#configure-table-layouts-and-segment-previews>.>
         ///
         /// `TableBlueprint` at `/table` has these fields:
-        /// * `layout`: `Table` or `Cards`. When unset, cards show if `/table/layouts/cards` has a
+        /// * `layout`: `Table`, `Cards` or `View`. When unset, cards show if `/table/layouts/cards` has a
         ///    `CardLayout`, and the table shows otherwise. `Cards` without a `CardLayout` shows the table,
         ///    except in a dataset's segment table, where it shows a screen to set up the cards.
         /// * `column_display_mode`: how column names show, `Compact`, `Component` or `Full`.
@@ -2271,6 +2272,11 @@ pub mod set_blueprint_request {
         ///
         /// Card fields live under `fields/`, not `columns/`, and only the fields in `field_order`
         /// show. Each preview view has its own UUID, in the form a recording blueprint writes views.
+        ///
+        /// A view layout draws all records in one view, such as points in a 2D view at the values of two columns. It is a
+        /// `ViewLayout` at `/table/layouts/view`. Its view shows one entity, `/rows`, with one instance per record. A visualizer instruction on
+        /// `/rows` reads the columns through component mappings with `{"kind": 5, "source": "<column>"}`
+        /// sources. The `rerun-blueprint` skill has an example.
         ///
         /// Learn what the dataset holds with `GetDatasetSchema` before choosing a preview. Then ask the
         /// user what the preview shows, and suggest what tells the segments apart at a glance, such as

@@ -10,3 +10,4 @@ mod filter_bar;
 mod filter_tests;
 mod relative_uris;
 mod text_truncation;
+mod view_layout;

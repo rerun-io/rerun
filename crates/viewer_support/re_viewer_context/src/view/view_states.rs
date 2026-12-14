@@ -342,7 +342,7 @@ impl ViewStates {
     /// Returns the preview's own cursor if the preview is registered and the viewer rendered
     /// the store as a preview in the previous frame. Otherwise returns `None`.
     pub fn preview_time_control(&self, hub: &StoreHub, store_id: &StoreId) -> Option<&TimeControl> {
-        if !hub.was_preview(store_id) {
+        if !hub.was_short_lived(store_id) {
             return None;
         }
         Some(
@@ -360,7 +360,7 @@ impl ViewStates {
         hub: &StoreHub,
         store_id: &StoreId,
     ) -> Option<&mut TimeControl> {
-        if !hub.was_preview(store_id) {
+        if !hub.was_short_lived(store_id) {
             return None;
         }
         Some(

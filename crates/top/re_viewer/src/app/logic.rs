@@ -1141,7 +1141,7 @@ impl AppCore {
 
             let open_kind = if is_active {
                 RecordingOpenKind::Active
-            } else if usage.was_preview() {
+            } else if usage.was_short_lived() {
                 RecordingOpenKind::Preview
             } else if usage.opened {
                 RecordingOpenKind::Inactive

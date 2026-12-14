@@ -16,7 +16,9 @@ mod re_table;
 mod re_table_utils;
 mod streaming_cache;
 mod table_blueprints;
+mod table_rows_chunk;
 mod table_selection;
+mod view_layout_ui;
 
 pub use self::blueprint::TableColumn;
 pub use self::datafusion_adapter::InvalidFilter;

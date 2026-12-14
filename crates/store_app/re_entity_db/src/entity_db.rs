@@ -70,11 +70,20 @@ pub enum EntityDbClass<'a> {
     /// This is a recording loaded from a remote dataset segment.
     DatasetSegment(&'a re_uri::DatasetUri),
 
+    /// This is a recording that a view layout of a table shows, with one instance per row of
+    /// the table.
+    ///
+    /// Its application id is [`Self::TABLE_ROWS_APPLICATION_ID`].
+    TableRows,
+
     /// This is a blueprint.
     Blueprint,
 }
 
 impl<'a> EntityDbClass<'a> {
+    /// The application id of every [`Self::TableRows`] recording.
+    pub const TABLE_ROWS_APPLICATION_ID: &'static str = "___table_rows___";
+
     /// Classifies a recording from its source, including before its [`EntityDb`] exists.
     pub fn for_recording(data_source: Option<&'a LogSource>) -> Self {
         match data_source {
@@ -545,6 +554,13 @@ impl EntityDb {
     pub fn store_class(&self) -> EntityDbClass<'_> {
         match self.store_kind() {
             StoreKind::Blueprint => EntityDbClass::Blueprint,
+
+            StoreKind::Recording
+                if *self.application_id()
+                    == ApplicationId::from(EntityDbClass::TABLE_ROWS_APPLICATION_ID) =>
+            {
+                EntityDbClass::TableRows
+            }
 
             StoreKind::Recording => EntityDbClass::for_recording(self.primary_data_source()),
         }

@@ -9,4 +9,5 @@ from .archetypes import (
     TableColumn as TableColumn,
     TableColumnPreview as TableColumnPreview,
     TableLayout as TableLayout,
+    ViewLayout as ViewLayout,
 )

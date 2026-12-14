@@ -28,9 +28,10 @@ Changing visualizer inputs:
 - Set the instruction's `component_map` entry for the target to `sources: [{"kind": 2}]` (Override). Send the changed fields with `mode: "partial"`, preserving existing instruction IDs, other mappings, and active visualizers. Readback only proves storage: verify the effective value in the entity's Visualizers section and check the visual result.
 
 Changing how a table looks:
-- `viewer_get_blueprint` and `viewer_set_blueprint` handle both regular blueprints (per-recording or per-segment views and layouts) and table blueprints (tables, card layouts, and preview cells).
+- `viewer_get_blueprint` and `viewer_set_blueprint` handle both regular blueprints (per-recording or per-segment views and layouts) and table blueprints (tables, card layouts, preview cells, and view layouts).
   Use `{"recording": {}}` for regular blueprints or `{"table": {}}` for table blueprints.
-  The `table` input field of `viewer_set_blueprint` documents how to customize tables, enable card layouts, and add preview cells, with examples.
+  The `table` input field of `viewer_set_blueprint` documents how to customize tables, enable card layouts, add preview cells, and show records in a view, with examples.
+- A view layout draws every record of a table in one view, such as points in a 2D view at the values of two numeric columns. When the user asks for a chart of what a table or a dataset's segments hold, write a view layout into the table blueprint. Don't log a new recording or write a recording blueprint for it.
 - To hide, show, reorder or rename columns, or to filter rows, write the table blueprint. Don't click through the **Columns** menu or read the columns from the UI. Only point at the menu when the user asks how to do it themselves.
 - The steps:
   1. `viewer_get_table_schema` for the real column names. `viewer_get_dataset_schema` names entities, not columns.

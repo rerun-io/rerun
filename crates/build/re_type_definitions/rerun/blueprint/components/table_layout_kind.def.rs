@@ -14,4 +14,7 @@ pub enum TableLayoutKind {
 
     /// Display records using [`rerun::blueprint::archetypes::CardLayout`].
     Cards = 2,
+
+    /// Display records in a view using [`rerun::blueprint::archetypes::ViewLayout`].
+    View = 3,
 }

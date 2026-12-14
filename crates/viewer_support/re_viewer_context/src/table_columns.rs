@@ -57,7 +57,7 @@ pub trait TableColumns: Send + Sync {
     fn column(
         &self,
         column: &ColumnName,
-    ) -> Option<Result<ColumnValues, Box<dyn std::error::Error + Send + Sync>>>;
+    ) -> Option<Result<ColumnValues, Arc<dyn std::error::Error + Send + Sync>>>;
 }
 
 /// For each view that shows the records of a table, the columns of that table.

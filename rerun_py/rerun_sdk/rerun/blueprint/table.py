@@ -22,6 +22,7 @@ from ._table_filters import (
     StringFilters as StringFilters,
     col as col,
 )
+from .api import View
 from .archetypes import (
     CardLayout as CardLayoutArchetype,
     PreviewsConfig as PreviewsConfig,
@@ -29,6 +30,7 @@ from .archetypes import (
     TableColumn as TableColumnArchetype,
     TableColumnPreview,
     TableLayout as TableLayoutArchetype,
+    ViewLayout as ViewLayoutArchetype,
 )
 from .encodings import ColumnType, SortBy as SortBy
 
@@ -36,7 +38,6 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
     from pathlib import Path
 
-    from .api import View
     from .components import ColumnDisplayModeLike
 
 __all__ = [
@@ -51,6 +52,7 @@ __all__ = [
     "StringFilters",
     "TableBlueprint",
     "TableLayout",
+    "ViewLayout",
     "col",
 ]
 
@@ -215,6 +217,62 @@ class CardLayout:
 
 
 @dataclass(frozen=True, kw_only=True)
+class ViewLayout:
+    """
+    Display table records in a view.
+
+    The view shows a recording with one entity, `/rows`, with one instance per record.
+    Visualizers of `/rows` read the columns of the table through component mappings with a
+    [`ComponentSourceKind.Column`][rerun.blueprint.encodings.ComponentSourceKind] source,
+    defined by the column's physical Arrow name.
+    A mapping with several columns combines them, for example two scalar columns `x` and `y`
+    into the positions of `Points2D`.
+
+    For example, draw each record as a point, with its position taken from the `x` and `y` columns
+    and its radius from the `size` column:
+
+    ```python
+    import rerun as rr
+    import rerun.blueprint as rrb
+    from rerun.blueprint.encodings import VisualizerComponentMapping
+
+    view = rrb.Spatial2DView(
+        contents="/rows",
+        overrides={
+            "/rows": [
+                rr.Points2D.from_fields().visualizer(
+                    mappings=[
+                        VisualizerComponentMapping.columns("Points2D:positions", ["x", "y"]),
+                        VisualizerComponentMapping.column("Points2D:radii", "size"),
+                    ]
+                ),
+            ],
+        },
+    )
+    blueprint = rrb.table.TableBlueprint(view_layout=rrb.table.ViewLayout(view=view))
+    ```
+
+    Parameters
+    ----------
+    view:
+        The view the records are shown in, of any view class.
+        All settings of the view, like its contents, overrides, or visual bounds, are kept.
+    link:
+        Physical Arrow column name containing the target to open when a record is clicked in the view.
+        If unset, the first preview column of the table layout is used.
+
+    """
+
+    view: View
+    link: str | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.view, View):
+            raise TypeError("ViewLayout.view must be a Rerun view")
+        _validate_optional_string(self.link, "ViewLayout.link", allow_empty=False)
+
+
+@dataclass(frozen=True, kw_only=True)
 class TableBlueprint:
     """
     Configure layouts and segment previews for a catalog table.
@@ -230,19 +288,21 @@ class TableBlueprint:
         Row-and-column layout, available by default.
     card_layout:
         Card layout, disabled unless configured.
+    view_layout:
+        View layout, disabled unless configured.
     default_layout:
-        Initial layout: `"table"` or `"cards"`.
+        Initial layout: `"table"`, `"cards"`, or `"view"`.
         If unset, uses cards when configured, otherwise the table layout.
-        `"cards"` requires `card_layout`.
+        `"cards"` requires `card_layout`, and `"view"` requires `view_layout`.
     column_display_mode:
-        Column-name formatting in both layouts; defaults to compact formatting.
+        Column-name formatting in every layout; defaults to compact formatting.
         Explicit `Column.name` labels take precedence.
     previews_config:
-        Timeline, play state, and playback speed shared by every [`PreviewCell`][rerun.blueprint.table.PreviewCell] in both layouts.
+        Timeline, play state, and playback speed shared by every [`PreviewCell`][rerun.blueprint.table.PreviewCell] in every layout.
         If no timeline is specified, one is picked automatically, preferring custom over built-in timelines.
         Previews start paused at 1x speed unless `play_state` or `playback_speed` is set.
     filters:
-        Row filters, shared by both layouts.
+        Row filters, shared by all layouts.
         A row is only shown when all filters select it.
         Build filters for one column with [`col`][rerun.blueprint.table.col], which the Viewer shows as editable filters.
         Instead of a [`Filter`][rerun.blueprint.table.Filter], you can also provide a string with a raw SQL expression.
@@ -256,7 +316,8 @@ class TableBlueprint:
 
     table_layout: TableLayout | None = None
     card_layout: CardLayout | None = None
-    default_layout: Literal["table", "cards"] | None = None
+    view_layout: ViewLayout | None = None
+    default_layout: Literal["table", "cards", "view"] | None = None
     column_display_mode: ColumnDisplayModeLike | None = None
     previews_config: PreviewsConfig | None = None
     filters: Sequence[Filter | str] = ()
@@ -274,11 +335,15 @@ class TableBlueprint:
             raise TypeError("TableBlueprint.table_layout must be a TableLayout or None")
         if self.card_layout is not None and not isinstance(self.card_layout, CardLayout):
             raise TypeError("TableBlueprint.card_layout must be a CardLayout or None")
+        if self.view_layout is not None and not isinstance(self.view_layout, ViewLayout):
+            raise TypeError("TableBlueprint.view_layout must be a ViewLayout or None")
         _validate_optional_string(self.default_layout, "TableBlueprint.default_layout")
-        if self.default_layout not in (None, "table", "cards"):
-            raise ValueError("TableBlueprint.default_layout must be 'table', 'cards', or None")
+        if self.default_layout not in (None, "table", "cards", "view"):
+            raise ValueError("TableBlueprint.default_layout must be 'table', 'cards', 'view', or None")
         if self.default_layout == "cards" and self.card_layout is None:
             raise ValueError("default_layout='cards' requires card_layout to be configured")
+        if self.default_layout == "view" and self.view_layout is None:
+            raise ValueError("default_layout='view' requires view_layout to be configured")
         if self.previews_config is not None and not isinstance(self.previews_config, PreviewsConfig):
             raise TypeError("TableBlueprint.previews_config must be a PreviewsConfig or None")
         if isinstance(self.sort_by, str):
@@ -329,6 +394,8 @@ class TableBlueprint:
             if isinstance(column.column_type, PreviewCell)
             for view in column.column_type.views
         }
+        if self.view_layout is not None:
+            views[self.view_layout.view.blueprint_path()] = self.view_layout.view
 
         for view in views.values():
             view._log_to_stream(stream)
@@ -368,3 +435,12 @@ class TableBlueprint:
             for field in self.card_layout.fields:
                 source = escape_entity_path_part(field.source)
                 field._log_to_stream(stream, f"table/layouts/cards/fields/{source}")
+
+        if self.view_layout is not None:
+            stream.log(
+                "table/layouts/view",
+                ViewLayoutArchetype(
+                    view=self.view_layout.view.blueprint_path(),
+                    link=self.view_layout.link,
+                ),
+            )

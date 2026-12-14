@@ -11,10 +11,10 @@ use re_log_types::StoreId;
 use re_sdk_types::ViewClassIdentifier;
 use re_view::execute_systems_for_view;
 use re_viewer_context::{
-    ActiveStoreContext, AppContext, ApplicationSelectionState, DataQueryResult, IndicatedEntities,
-    MissingChunkReporter, PerVisualizerType, TimeControl, ViewClass,
-    ViewContextSystemOncePerFrameResult, ViewId, ViewStates, ViewSystemIdentifier, ViewerContext,
-    VisualizableEntities,
+    ActiveStoreContext, ActiveTables, AppContext, ApplicationSelectionState, DataQueryResult,
+    IndicatedEntities, MissingChunkReporter, PerVisualizerType, TableColumns, TimeControl,
+    ViewClass, ViewContextSystemOncePerFrameResult, ViewId, ViewStates, ViewSystemIdentifier,
+    ViewerContext, VisualizableEntities,
 };
 use re_viewport_blueprint::ViewBlueprint;
 
@@ -73,7 +73,6 @@ impl OncePerFrameCache {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ViewInteraction {
     /// The views get input, use the selection of the app and errors from their UI are logged.
-    #[expect(dead_code, reason = "no caller constructs it")]
     Interactive,
 
     /// The views get almost no input, their UI is disabled, they have an empty selection and
@@ -99,6 +98,7 @@ struct ViewerContextParts<'a> {
     blueprint_query: &'a LatestAtQuery,
     interaction: ViewInteraction,
     empty_selection_state: ApplicationSelectionState,
+    active_tables: ActiveTables,
 }
 
 impl ViewerContextParts<'_> {
@@ -120,7 +120,7 @@ impl ViewerContextParts<'_> {
             time_ctrl: self.store_context.time_ctrl,
             blueprint_time_ctrl: &self.blueprint_time_ctrl,
             blueprint_query: self.blueprint_query,
-            active_tables: None,
+            active_tables: Some(&self.active_tables),
         }
     }
 }
@@ -204,6 +204,7 @@ impl<'a> PreparedViews<'a> {
             blueprint_query,
             interaction,
             empty_selection_state: ApplicationSelectionState::default(),
+            active_tables: ActiveTables::default(),
         };
 
         let once_per_frame_results = once_per_frame_cache.results(
@@ -218,6 +219,16 @@ impl<'a> PreparedViews<'a> {
             views,
             once_per_frame_results,
         }
+    }
+
+    /// Lets the view `view_id` read the columns of the table whose records it shows.
+    pub fn with_table_columns(
+        mut self,
+        view_id: ViewId,
+        table_columns: Arc<dyn TableColumns>,
+    ) -> Self {
+        self.parts.active_tables.insert(view_id, table_columns);
+        self
     }
 
     fn view(&self, view_id: ViewId) -> Option<&ResolvedView<'a>> {

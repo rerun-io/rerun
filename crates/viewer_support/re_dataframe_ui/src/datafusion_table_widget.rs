@@ -1011,6 +1011,15 @@ impl<'a> DataFusionTableWidget<'a> {
         let cards_supported = self.supports_cards();
         let mut layout_kind = blueprint.layout(cards_supported);
         let card_layout_available = blueprint.card_layout.is_some();
+        let available_layouts = [
+            TableLayoutKind::Table,
+            TableLayoutKind::Cards,
+            TableLayoutKind::View,
+        ]
+        .into_iter()
+        .filter(|layout| blueprint.is_layout_available(*layout, cards_supported))
+        .map(|layout| LayoutToggleEntry::new(ctx, &blueprint_ctx, &blueprint, layout))
+        .collect::<Vec<_>>();
 
         let display_record_batches: Result<Vec<_>, _> = query_result
             .sorbet_batches()
@@ -1044,9 +1053,10 @@ impl<'a> DataFusionTableWidget<'a> {
         };
 
         let blueprint_db = blueprint_ctx.current_blueprint();
+        // The view layout shows no preview columns.
         let view_renderers = blueprint
             .iter_visible_columns(layout_kind)
-            .filter(|column| column.is_preview())
+            .filter(|column| layout_kind != TableLayoutKind::View && column.is_preview())
             .filter_map(|column| {
                 let data_column_index =
                     data_columns.index_by_physical_name(column.physical_name())?;
@@ -1077,8 +1087,9 @@ impl<'a> DataFusionTableWidget<'a> {
 
         let mut playback_speed = blueprint.previews_config.playback_speed;
         let blueprint_columns = blueprint.iter_columns(layout_kind);
-        let show_columns_menu = layout_kind == TableLayoutKind::Table || card_layout_available;
-        let layout_kind_ref = if card_layout_available || cards_supported {
+        let show_columns_menu = layout_kind == TableLayoutKind::Table
+            || (layout_kind == TableLayoutKind::Cards && card_layout_available);
+        let layout_kind_ref = if available_layouts.len() > 1 {
             MaybeMutRef::MutRef(&mut layout_kind)
         } else {
             MaybeMutRef::Ref(&layout_kind)
@@ -1100,6 +1111,7 @@ impl<'a> DataFusionTableWidget<'a> {
                         column_display_mode: &mut column_display_mode,
                         layout_kind: layout_kind_ref,
                         show_columns_menu,
+                        available_layouts: &available_layouts,
                         preview_state: has_previews
                             .then(|| view_states.preview_state.get_or_insert_default()),
                         playback_speed: &mut playback_speed,
@@ -1327,6 +1339,24 @@ impl<'a> DataFusionTableWidget<'a> {
                     crate::no_cards_ui::no_cards_ui(ui, ctx);
                 }
             }
+            TableLayoutKind::View => {
+                if let Some(view_layout) = &blueprint.view_layout {
+                    crate::view_layout_ui::view_layout_ui(
+                        ctx,
+                        ui,
+                        blueprint_db,
+                        blueprint_ctx.blueprint_query(),
+                        view_layout,
+                        &data_columns,
+                        query_result,
+                        session_id,
+                        view_states,
+                    );
+                } else {
+                    re_log::debug_panic!("the view layout shows without a view layout");
+                    ui.error_label("No view layout defined in the table blueprint");
+                }
+            }
         }
 
         // The play-all button and a command-click on a preview both change the shared play state.
@@ -1340,7 +1370,7 @@ impl<'a> DataFusionTableWidget<'a> {
         if no_matches {
             let header_height = match layout_kind {
                 TableLayoutKind::Table => ui.tokens().table_header_height(),
-                TableLayoutKind::Cards => 0.0,
+                TableLayoutKind::Cards | TableLayoutKind::View => 0.0,
             };
             let body = egui::Rect::from_min_max(
                 egui::pos2(content_rect.left(), content_rect.top() + header_height),
@@ -1500,10 +1530,15 @@ struct ToolbarTitle<'a> {
 /// What the right side of the toolbar shows, beyond the columns it always has.
 struct ToolbarControls<'a> {
     column_display_mode: &'a mut ColumnDisplayMode,
+
+    /// Mutable when there is more than one layout to choose from.
     layout_kind: MaybeMutRef<'a, TableLayoutKind>,
 
+    /// The layouts the table blueprint configures, in toggle order.
+    available_layouts: &'a [LayoutToggleEntry],
+
     /// Whether the columns menu shows. There are no columns to edit while the cards view shows
-    /// the screen to set up cards.
+    /// the screen to set up cards, or in the view layout.
     show_columns_menu: bool,
 
     /// Set when the table shows previews, which puts the playback controls in the toolbar.
@@ -1514,6 +1549,55 @@ struct ToolbarControls<'a> {
 
     /// How many rows have their flag set.
     num_marked_rows: usize,
+}
+
+/// A layout as the layout toggle shows it.
+struct LayoutToggleEntry {
+    layout: TableLayoutKind,
+    icon: &'static re_ui::Icon,
+    label: String,
+}
+
+impl LayoutToggleEntry {
+    /// The view layout shows the icon of its view's class, and the view's display name.
+    /// Without a display name, it shows the name of the view's class.
+    fn new(
+        ctx: &AppContext<'_>,
+        blueprint_ctx: &AppBlueprintCtx<'_>,
+        blueprint: &TableBlueprint<'_>,
+        layout: TableLayoutKind,
+    ) -> Self {
+        let (icon, label) = match layout {
+            TableLayoutKind::Table => (&icons::TABLE_ROW_VIEW, "Table view".to_owned()),
+            TableLayoutKind::Cards => (&icons::TABLE_GRID_VIEW, "Cards view".to_owned()),
+            TableLayoutKind::View => {
+                let view = blueprint.view_layout.as_ref().and_then(|view_layout| {
+                    re_viewport_blueprint::ViewBlueprint::try_from_db(
+                        view_layout.view_id,
+                        blueprint_ctx.current_blueprint(),
+                        blueprint_ctx.blueprint_query(),
+                    )
+                });
+                match view {
+                    Some(view) => {
+                        let class = view.class(ctx.view_class_registry);
+                        let label = view
+                            .display_name
+                            .clone()
+                            .filter(|name| !name.is_empty())
+                            .unwrap_or_else(|| format!("{} view", class.display_name()));
+                        (class.icon(), label)
+                    }
+                    None => (&icons::VIEW_UNKNOWN, "View".to_owned()),
+                }
+            }
+        };
+        Self {
+            layout,
+            icon,
+            label,
+        }
+    }
 }
 
 /// The margin around the toolbar.
@@ -1604,6 +1688,7 @@ fn toolbar_controls_ui<'a>(
     let ToolbarControls {
         column_display_mode,
         mut layout_kind,
+        available_layouts,
         show_columns_menu,
         preview_state,
         playback_speed,
@@ -1614,18 +1699,9 @@ fn toolbar_controls_ui<'a>(
 
     if let Some(layout_kind) = layout_kind.as_mut() {
         ui.selectable_toggle(|ui| {
-            ui.icon_selectable_value(
-                &icons::TABLE_ROW_VIEW,
-                "Table view",
-                layout_kind,
-                TableLayoutKind::Table,
-            );
-            ui.icon_selectable_value(
-                &icons::TABLE_GRID_VIEW,
-                "Cards view",
-                layout_kind,
-                TableLayoutKind::Cards,
-            );
+            for entry in available_layouts {
+                ui.icon_selectable_value(entry.icon, &entry.label, layout_kind, entry.layout);
+            }
         });
     }
 

@@ -34,6 +34,9 @@ class TableLayoutKind(Enum):
     Cards = 2
     """Display records using [`archetypes.CardLayout`][rerun.blueprint.archetypes.CardLayout]."""
 
+    View = 3
+    """Display records in a view using [`archetypes.ViewLayout`][rerun.blueprint.archetypes.ViewLayout]."""
+
     @classmethod
     def auto(cls, val: str | int | TableLayoutKind) -> TableLayoutKind:
         """Best-effort converter, including a case-insensitive string matcher."""
@@ -55,11 +58,11 @@ class TableLayoutKind(Enum):
         return self.name
 
 
-TableLayoutKindLike = TableLayoutKind | Literal["Cards", "Table", "cards", "table"] | int
+TableLayoutKindLike = TableLayoutKind | Literal["Cards", "Table", "View", "cards", "table", "view"] | int
 """A type alias for any TableLayoutKind-like object."""
 
 TableLayoutKindArrayLike = (
-    TableLayoutKind | Literal["Cards", "Table", "cards", "table"] | int | Sequence[TableLayoutKindLike]
+    TableLayoutKind | Literal["Cards", "Table", "View", "cards", "table", "view"] | int | Sequence[TableLayoutKindLike]
 )
 """A type alias for any TableLayoutKind-like array object."""
 

@@ -853,6 +853,10 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
                         value: 2,
                         name: "Cards",
                     },
+                    EnumVariantReflection {
+                        value: 3,
+                        name: "View",
+                    },
                 ]),
                 own_chunk: false,
                 verify_arrow_array: TableLayoutKind::verify_arrow_array,
@@ -6471,6 +6475,30 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                     docstring_md: "The `QueryExpression` that populates the contents for the view.\n\nThey determine which entities are part of the view.",
                     flags: ArchetypeFieldFlags::UI_EDITABLE,
                 }],
+            },
+        ),
+        (
+            ArchetypeName::from("rerun.blueprint.archetypes.ViewLayout"),
+            ArchetypeReflection {
+                display_name: "View layout",
+                deprecation_summary: None,
+                scope: Some("blueprint"),
+                fields: vec![
+                    ArchetypeFieldReflection {
+                        name: "view",
+                        display_name: "View",
+                        component_type: "rerun.blueprint.components.IncludedContent".into(),
+                        docstring_md: "The view the records are shown in.\n\nMust reference a archetypes.ViewBlueprint at `/view/{view_id}`.",
+                        flags: ArchetypeFieldFlags::REQUIRED | ArchetypeFieldFlags::UI_EDITABLE,
+                    },
+                    ArchetypeFieldReflection {
+                        name: "link",
+                        display_name: "Link",
+                        component_type: "rerun.blueprint.components.ColumnName".into(),
+                        docstring_md: "The source column containing the target opened when a record is clicked in the view.\n\nIf unset, the first preview column of the table layout is used.",
+                        flags: ArchetypeFieldFlags::UI_EDITABLE,
+                    },
+                ],
             },
         ),
         (

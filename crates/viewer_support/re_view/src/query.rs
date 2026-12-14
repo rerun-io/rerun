@@ -275,7 +275,7 @@ fn table_column_chunk(
     let re_viewer_context::ColumnValues { row_id, values } = table_columns
         .column(column)
         .ok_or_else(|| ComponentMappingError::ColumnNotFound(column.clone()))?
-        .map_err(|err| column_failed(Arc::from(err)))?;
+        .map_err(column_failed)?;
 
     let chunk = re_chunk::Chunk::builder_with_id(
         re_chunk::ChunkId::from_tuid(row_id.as_tuid()),

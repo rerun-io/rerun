@@ -292,7 +292,9 @@ impl<'a> SegmentPreviewRenderer<'a> {
         .filter(|uri| uri.segment_id.is_some())?;
 
         if let Some(recording) = ctx.storage_context.hub.find_recording_by_uri(&uri) {
-            ctx.storage_context.hub.mark_preview(recording.store_id());
+            ctx.storage_context
+                .hub
+                .mark_short_lived(recording.store_id());
             return Some(PreviewRecording::Resolved(recording));
         }
 

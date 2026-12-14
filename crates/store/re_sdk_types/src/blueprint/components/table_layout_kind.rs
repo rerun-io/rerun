@@ -35,6 +35,9 @@ pub enum TableLayoutKind {
 
     /// Display records using [`archetypes::CardLayout`][crate::blueprint::archetypes::CardLayout].
     Cards = 2,
+
+    /// Display records in a view using [`archetypes::ViewLayout`][crate::blueprint::archetypes::ViewLayout].
+    View = 3,
 }
 
 impl ::re_types_core::Component for TableLayoutKind {
@@ -114,6 +117,7 @@ impl std::fmt::Display for TableLayoutKind {
         match self {
             Self::Table => write!(f, "Table"),
             Self::Cards => write!(f, "Cards"),
+            Self::View => write!(f, "View"),
         }
     }
 }
@@ -123,7 +127,7 @@ impl ::re_types_core::reflection::Enum for TableLayoutKind {
 
     #[inline]
     fn variants() -> &'static [Self] {
-        &[Self::Table, Self::Cards]
+        &[Self::Table, Self::Cards, Self::View]
     }
 
     #[inline]
@@ -131,6 +135,7 @@ impl ::re_types_core::reflection::Enum for TableLayoutKind {
         match self {
             Self::Table => "Display records using archetypes.TableLayout.",
             Self::Cards => "Display records using archetypes.CardLayout.",
+            Self::View => "Display records in a view using archetypes.ViewLayout.",
         }
     }
 
