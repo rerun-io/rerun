@@ -10304,6 +10304,7 @@ dependencies = [
  "re_relay_server",
  "re_sorbet",
  "re_span",
+ "re_tcp",
  "re_tuid",
  "re_types_core",
  "re_uri",

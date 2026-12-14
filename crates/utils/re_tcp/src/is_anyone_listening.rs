@@ -1,23 +1,19 @@
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream};
+use std::net::{SocketAddr, TcpStream};
 use std::time::Duration;
+
+use crate::connect_addr;
 
 /// How long to wait for the TCP handshake.
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(1);
 
 /// Does any process, this one or another, accept TCP connections at `addr`?
 ///
-/// An unspecified IP (`0.0.0.0` or `::`) is checked on the loopback IP of the same family
-/// (`127.0.0.1` or `::1`), because Windows cannot connect to an unspecified IP.
+/// An unspecified IP is checked at its [`connect_addr()`].
 ///
 /// Waits up to one second for the TCP handshake.
 /// If no process is bound to `addr`, the connection fails right away, without waiting.
 pub fn is_anyone_listening(addr: SocketAddr) -> bool {
-    let ip = match addr.ip() {
-        IpAddr::V4(ip) if ip.is_unspecified() => IpAddr::V4(Ipv4Addr::LOCALHOST),
-        IpAddr::V6(ip) if ip.is_unspecified() => IpAddr::V6(Ipv6Addr::LOCALHOST),
-        ip => ip,
-    };
-    TcpStream::connect_timeout(&SocketAddr::new(ip, addr.port()), HANDSHAKE_TIMEOUT).is_ok()
+    TcpStream::connect_timeout(&connect_addr(addr), HANDSHAKE_TIMEOUT).is_ok()
 }
 
 #[cfg(test)]

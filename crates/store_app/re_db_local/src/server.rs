@@ -1,7 +1,7 @@
 #![expect(clippy::let_underscore_untyped)]
 #![expect(clippy::let_underscore_must_use)]
 
-use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::net::{Ipv4Addr, SocketAddr};
 
 use re_async::AsyncRuntimeHandle;
 use re_relay_server::{IfPortInUse, IncomingConnections, ServerListener};
@@ -129,7 +129,7 @@ impl Server {
                 },
             };
             let bind_addr = listener.local_addr();
-            let connect_addr = make_connect_addr(bind_addr);
+            let connect_addr = re_tcp::connect_addr(bind_addr);
 
             info!(
                 "Listening on {bind_addr}. To connect the Rerun Viewer, use the following address: rerun+http://{connect_addr}"
@@ -238,17 +238,6 @@ impl Server {
 const DEFAULT_ADDRESS: SocketAddr =
     SocketAddr::V4(std::net::SocketAddrV4::new(Ipv4Addr::LOCALHOST, 51234));
 
-fn make_connect_addr(mut addr: SocketAddr) -> SocketAddr {
-    if addr.ip().is_unspecified() {
-        if addr.is_ipv4() {
-            addr.set_ip(Ipv4Addr::LOCALHOST.into());
-        } else {
-            addr.set_ip(Ipv6Addr::LOCALHOST.into());
-        }
-    }
-    addr
-}
-
 /// Builder for the gRPC server instance.
 #[derive(Default)]
 pub struct ServerBuilder {
@@ -279,7 +268,7 @@ impl ServerBuilder {
     pub fn connect_addr(&self) -> Result<SocketAddr, ServerError> {
         self.listener
             .as_ref()
-            .map(|listener| make_connect_addr(listener.local_addr()))
+            .map(|listener| re_tcp::connect_addr(listener.local_addr()))
             .ok_or_else(|| ServerError::ServerFailedToStart {
                 reason: "server listener is not bound".into(),
             })
