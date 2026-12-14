@@ -33,9 +33,7 @@ pub fn make_test_chunks(num_chunks: usize) -> Vec<Arc<Chunk>> {
 }
 
 /// Points whose coordinates are deterministic pseudo-random values, which LZ4 cannot shrink.
-///
-/// Stands in for incompressible payloads such as encoded video.
-pub fn make_incompressible_chunk(num_points: usize) -> Arc<Chunk> {
+pub fn make_incompressible_points(num_points: usize) -> Vec<MyPoint> {
     let mut state = 0x9E37_79B9_7F4A_7C15_u64;
     let mut next = move || {
         state ^= state << 13;
@@ -43,10 +41,16 @@ pub fn make_incompressible_chunk(num_points: usize) -> Arc<Chunk> {
         state ^= state << 17;
         (state >> 8) as f32
     };
-    let points: Vec<MyPoint> = (0..num_points)
+    (0..num_points)
         .map(|_| MyPoint::new(next(), next()))
-        .collect();
-    make_points_chunk(&points)
+        .collect()
+}
+
+/// A chunk of [`make_incompressible_points`].
+///
+/// Stands in for incompressible payloads such as encoded video.
+pub fn make_incompressible_chunk(num_points: usize) -> Arc<Chunk> {
+    make_points_chunk(&make_incompressible_points(num_points))
 }
 
 /// Points that are all identical, which LZ4 shrinks to almost nothing.

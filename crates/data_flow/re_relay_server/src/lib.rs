@@ -4,11 +4,12 @@ pub mod shutdown;
 
 use std::collections::VecDeque;
 use std::net::SocketAddr;
+use std::ops::ControlFlow;
 use std::pin::Pin;
 
 use re_byte_size::{MemUsageNode, MemUsageTree, SizeBytes};
 use re_log_channel::DataSourceMessage;
-use re_log_encoding::{ToApplication as _, ToTransport as _};
+use re_log_encoding::ToApplication as _;
 use re_log_msg::TableMsg;
 use re_protos::common::v1alpha1::{
     DataframePart as DataframePartProto, StoreKind as StoreKindProto, TableId as TableIdProto,
@@ -42,7 +43,12 @@ pub use re_tcp::IfPortInUse;
 pub const DEFAULT_SERVER_PORT: u16 = 9876;
 
 pub const MAX_DECODING_MESSAGE_SIZE: usize = u32::MAX as usize;
-pub const MAX_ENCODING_MESSAGE_SIZE: usize = MAX_DECODING_MESSAGE_SIZE;
+
+/// The largest response we let `tonic` encode. Larger responses fail with an error.
+///
+/// `h2` refuses any write larger than 2³¹ − 1 bytes, and the stream then stalls forever.
+/// `tonic` can put up to 32 KiB of earlier messages and a 5-byte header into the same write.
+pub const MAX_ENCODING_MESSAGE_SIZE: usize = (1 << 31) - 1 - 64 * 1024;
 
 /// Maximum number of messages in the input queue.
 const CHANNEL_SIZE_MESSAGES: usize = 1024; // TODO(emilk): move into `ServerOptions` after the patch release.
@@ -448,6 +454,27 @@ fn spawn_server(
     });
 }
 
+/// Encodes `msg` for gRPC, and sends the pieces to the relay.
+///
+/// Breaks once the relay has shut down.
+fn forward_log_msg(
+    event_tx: &async_mpsc_channel::Sender<Event>,
+    msg: &re_log_msg::LogMsg,
+) -> ControlFlow<()> {
+    match re_log_encoding::to_grpc_transport(msg, re_log_encoding::rrd::Compression::LZ4) {
+        Ok(msgs) => {
+            for msg in msgs {
+                let event = Event::Message(LogOrTableMsgProto::LogMsg(msg));
+                if event_tx.blocking_send(event).is_err() {
+                    return ControlFlow::Break(());
+                }
+            }
+        }
+        Err(err) => re_log::error!("failed to encode message: {err}"),
+    }
+    ControlFlow::Continue(())
+}
+
 /// Starts a Rerun server using `listener`.
 ///
 /// The returned future must be polled for the server to make progress.
@@ -494,18 +521,7 @@ pub async fn serve_from_channel(
 
             match msg {
                 DataSourceMessage::LogMsg(msg) => {
-                    let msg = match msg.to_transport(re_log_encoding::rrd::Compression::LZ4) {
-                        Ok(msg) => msg,
-                        Err(err) => {
-                            re_log::error!("failed to encode message: {err}");
-                            continue;
-                        }
-                    };
-
-                    if event_tx
-                        .blocking_send(Event::Message(LogOrTableMsgProto::LogMsg(msg.into())))
-                        .is_err()
-                    {
+                    if forward_log_msg(&event_tx, &msg).is_break() {
                         re_log::debug!("shut down, closing sender");
                         break;
                     }
@@ -591,18 +607,7 @@ pub fn spawn_from_rx_set(
 
             match msg {
                 DataSourceMessage::LogMsg(msg) => {
-                    let msg = match msg.to_transport(re_log_encoding::rrd::Compression::LZ4) {
-                        Ok(msg) => msg,
-                        Err(err) => {
-                            re_log::error!("failed to encode message: {err}");
-                            continue;
-                        }
-                    };
-
-                    if event_tx
-                        .blocking_send(Event::Message(LogOrTableMsgProto::LogMsg(msg.into())))
-                        .is_err()
-                    {
+                    if forward_log_msg(&event_tx, &msg).is_break() {
                         re_log::debug!("shut down, closing sender");
                         break;
                     }
@@ -1382,6 +1387,7 @@ mod tests {
 
     use itertools::{Itertools as _, chain};
     use re_chunk::RowId;
+    use re_log_encoding::ToTransport as _;
     use re_log_encoding::rrd::Compression;
     use re_log_msg::{LogMsg, SetStoreInfo, StoreInfo, StoreSource};
     use re_log_types::{StoreId, StoreKind};

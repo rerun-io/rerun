@@ -3,7 +3,6 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use re_chunk::external::crossbeam::atomic::AtomicCell;
-use re_log_encoding::ToTransport as _;
 use re_log_encoding::rrd::Compression;
 use re_log_msg::LogMsg;
 use re_protos::sdk_comms::v1alpha1::WriteMessagesRequest;
@@ -458,8 +457,8 @@ async fn relay_client(
                             // Insert the timestamp metadata into the Arrow message for accurate e2e latency measurements:
                             log_msg.track_latency(re_sorbet::LatencyLocation::IPCEncode);
 
-                            let msg = match log_msg.to_transport(compression) {
-                                Ok(msg) => msg,
+                            let msgs = match re_log_encoding::to_grpc_transport(&log_msg, compression) {
+                                Ok(msgs) => msgs,
                                 Err(err) => {
                                     stream_status.store(ClientConnectionState::Disconnected(
                                         Err(ClientConnectionFailure::FailedToEncodeMessage),
@@ -469,11 +468,9 @@ async fn relay_client(
                                 }
                             };
 
-                            let msg = WriteMessagesRequest {
-                                log_msg: Some(msg.into()),
-                            };
-
-                            yield msg;
+                            for msg in msgs {
+                                yield WriteMessagesRequest { log_msg: Some(msg) };
+                            }
                         }
 
                         Some(Cmd::Flush { on_done }) => {

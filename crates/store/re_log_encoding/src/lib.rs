@@ -74,6 +74,7 @@
 pub mod rrd;
 
 mod app_id_injector;
+mod grpc;
 mod transport_to_app;
 
 pub mod external {
@@ -83,5 +84,6 @@ pub mod external {
 pub use self::app_id_injector::{
     ApplicationIdInjector, CachingApplicationIdInjector, DummyApplicationIdInjector,
 };
+pub use self::grpc::{MAX_GRPC_MESSAGE_SIZE, to_grpc_transport};
 pub use self::rrd::*;
 pub use self::transport_to_app::{ToApplication, ToTransport, migrate_rrd_manifest_sorbet_schema};

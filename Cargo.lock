@@ -10796,6 +10796,7 @@ dependencies = [
  "re_byte_size",
  "re_chunk",
  "re_chunk_index",
+ "re_format",
  "re_http",
  "re_log",
  "re_log_msg",

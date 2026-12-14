@@ -161,6 +161,21 @@ impl ChunkBatch {
             .latency_metadata_mut()
             .track_latency(self.batch.schema_metadata_mut(), location);
     }
+
+    /// Adds the timestamps of `latency_metadata` to this batch, e.g. when this batch was split
+    /// from the one they belong to.
+    ///
+    /// Updates both the Arrow metadata and the parsed [`ChunkSchema`].
+    pub fn extend_latency_metadata(&mut self, latency_metadata: &LatencyMetadata) {
+        self.batch
+            .schema_metadata_mut()
+            .extend(latency_metadata.to_metadata());
+        self.schema.latency_metadata_mut().extend(
+            latency_metadata
+                .iter()
+                .map(|(location, time)| (*location, *time)),
+        );
+    }
 }
 
 impl std::fmt::Display for ChunkBatch {
