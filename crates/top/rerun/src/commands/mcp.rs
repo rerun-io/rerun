@@ -54,6 +54,19 @@ enum McpToolset {
 }
 
 impl McpCommand {
+    #[cfg(feature = "analytics")]
+    pub fn launcher(&self, launcher_env: Option<&str>) -> re_analytics::event::McpLauncher {
+        use re_analytics::event::McpLauncher;
+
+        if self.from_agent_panel {
+            McpLauncher::AgentPanel
+        } else if launcher_env == Some(McpLauncher::AgentPlugin.as_str()) {
+            McpLauncher::AgentPlugin
+        } else {
+            McpLauncher::Unknown
+        }
+    }
+
     /// Serve MCP over stdio until the agent disconnects.
     pub fn run(self, tokio_runtime: &tokio::runtime::Runtime) -> anyhow::Result<()> {
         let config = self.config()?;
@@ -125,6 +138,23 @@ mod tests {
     fn from_agent_panel_is_off_by_default() {
         assert!(!parse(&[]).from_agent_panel);
         assert!(parse(&["--from-agent-panel"]).from_agent_panel);
+    }
+
+    #[cfg(feature = "analytics")]
+    #[test]
+    fn launcher_comes_from_the_flag_then_the_env() {
+        use re_analytics::event::McpLauncher;
+
+        assert_eq!(parse(&[]).launcher(None), McpLauncher::Unknown);
+        assert_eq!(parse(&[]).launcher(Some("other")), McpLauncher::Unknown);
+        assert_eq!(
+            parse(&[]).launcher(Some("agent_plugin")),
+            McpLauncher::AgentPlugin
+        );
+        assert_eq!(
+            parse(&["--from-agent-panel"]).launcher(Some("agent_plugin")),
+            McpLauncher::AgentPanel
+        );
     }
 
     #[test]

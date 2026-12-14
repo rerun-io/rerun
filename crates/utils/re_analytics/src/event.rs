@@ -1310,7 +1310,10 @@ pub enum McpLauncher {
     /// The process got `--from-agent-panel`, which only the viewer's agent panel passes.
     AgentPanel,
 
-    /// The process did not get `--from-agent-panel`.
+    /// The process did not get `--from-agent-panel`, and its environment has `RERUN_MCP_LAUNCHER=agent_plugin`.
+    AgentPlugin,
+
+    /// Neither [`Self::AgentPanel`] nor [`Self::AgentPlugin`].
     ///
     /// The agent panel also lands here when it runs a `rerun` from `PATH`,
     /// so `AgentPanel` counts are a lower bound on agent panel launches.
@@ -1321,6 +1324,7 @@ impl McpLauncher {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::AgentPanel => "agent_panel",
+            Self::AgentPlugin => "agent_plugin",
             Self::Unknown => "unknown",
         }
     }

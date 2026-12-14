@@ -2296,10 +2296,9 @@ fn record_cli_command_analytics(args: &Args, build_info: re_build_info::BuildInf
 
     let mcp_launcher = cfg_select! {
         feature = "native_viewer" => match command {
-            Some(Command::Mcp(mcp)) if mcp.from_agent_panel => {
-                Some(re_analytics::event::McpLauncher::AgentPanel)
-            }
-            Some(Command::Mcp(_)) => Some(re_analytics::event::McpLauncher::Unknown),
+            Some(Command::Mcp(mcp)) => Some(
+                mcp.launcher(std::env::var("RERUN_MCP_LAUNCHER").ok().as_deref()),
+            ),
             _ => None,
         },
         _ => None,
