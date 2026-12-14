@@ -1,5 +1,6 @@
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::iter::repeat_n;
 use std::sync::{Arc, OnceLock};
-use std::{collections::BTreeSet, iter::repeat_n};
 
 use arrow::array::{
     Array as ArrowArray, ArrayData, ArrayRef as ArrowArrayRef, MutableArrayData,
@@ -10,7 +11,7 @@ use arrow::datatypes::{
     DataType as ArrowDataType, Fields as ArrowFields, Schema as ArrowSchema,
     SchemaRef as ArrowSchemaRef,
 };
-use itertools::{Either, Itertools as _};
+use itertools::Itertools as _;
 use nohash_hasher::{IntMap, IntSet};
 use re_arrow_util::into_arrow_ref;
 use re_chunk::external::arrow::array::ArrayRef;
@@ -653,8 +654,9 @@ impl<E: StorageEngineLike> QueryHandle<E> {
 
         // 5. Collect all relevant clears and update the view accordingly.
         //
-        // We'll turn the temporal clears into actual empty arrays of the expected component type.
-        // A static clear has no index value to put such an array at: it empties its column
+        // A temporal clear is added to its column as a chunk whose cells are null: it wins over
+        // the data it was logged after, and its index value still gets a row.
+        // A static clear has no index value to put such a cell at: it empties its column
         // instead (5a).
         let mut view_static_clears: Vec<Option<RowId>> = vec![None; view_chunks.len()];
         let mut view_fill_clears: Vec<Option<ClearIndices>> = vec![None; view_chunks.len()];
@@ -696,7 +698,7 @@ impl<E: StorageEngineLike> QueryHandle<E> {
                         #[expect(clippy::unwrap_used)]
                         chunk
                             .add_component(SerializedComponentColumn::new(
-                                re_arrow_util::new_list_array_of_empties(
+                                re_arrow_util::new_list_array_of_nulls(
                                     &child_datatype,
                                     chunk.num_rows(),
                                 ),
@@ -727,17 +729,7 @@ impl<E: StorageEngineLike> QueryHandle<E> {
                     return false;
                 };
 
-                let results = cache.latest_at(
-                    ChunkTrackingMode::Report,
-                    &re_chunk::LatestAtQuery::new_static(),
-                    &descr.entity_path,
-                    [descr.component],
-                );
-
-                !results
-                    .components
-                    .into_values()
-                    .any(|unit| unit.row_id().is_some_and(|row_id| *clear_row_id < row_id))
+                Self::static_value_row_id(cache, descr).is_none_or(|row_id| row_id <= *clear_row_id)
             })
             .collect_vec();
         for (chunks, cleared) in std::iter::zip(&mut view_chunks, &view_cleared) {
@@ -769,24 +761,30 @@ impl<E: StorageEngineLike> QueryHandle<E> {
             } else {
                 re_tracing::profile_scope!("index_values");
 
-                let mut view_chunks = view_chunks.iter();
-                let view_chunks = if let Some(view_pov_chunks_idx) = view_pov_chunks_idx {
-                    Either::Left(view_chunks.nth(view_pov_chunks_idx).into_iter())
-                } else {
-                    Either::Right(view_chunks)
-                };
-
-                let mut all_unique_index_values: BTreeSet<TimeInt> = view_chunks
-                    .flat_map(|chunks| {
-                        chunks.iter().filter_map(|cc| {
-                            cc.chunk
-                                .timelines()
-                                .get(filtered_index)
-                                .map(|time_column| time_column.times())
+                let mut all_unique_index_values: BTreeSet<TimeInt> =
+                    if let Some(view_pov_chunks_idx) = view_pov_chunks_idx {
+                        Option::zip(
+                            view_chunks.get(view_pov_chunks_idx),
+                            view_contents.get(view_pov_chunks_idx),
+                        )
+                        .map(|(chunks, descr)| {
+                            Self::non_null_index_values(cache, chunks, descr, filtered_index)
                         })
-                    })
-                    .flatten()
-                    .collect();
+                        .unwrap_or_default()
+                    } else {
+                        view_chunks
+                            .iter()
+                            .flat_map(|chunks| {
+                                chunks.iter().filter_map(|cc| {
+                                    cc.chunk
+                                        .timelines()
+                                        .get(filtered_index)
+                                        .map(|time_column| time_column.times())
+                                })
+                            })
+                            .flatten()
+                            .collect()
+                    };
 
                 if let Some(filtered_index_values) = query.filtered_index_values.as_ref() {
                     all_unique_index_values.retain(|time| filtered_index_values.contains(time));
@@ -852,6 +850,84 @@ impl<E: StorageEngineLike> QueryHandle<E> {
             view_chunks,
             unique_index_values,
         }
+    }
+
+    /// The index values of `chunks` at which their column shows a value.
+    ///
+    /// Must pick the same row per index value as [`Self::resolve_one_row`]: within a chunk the
+    /// last row at an index value, across chunks the highest `RowId`, with the earlier chunk
+    /// winning a tie. An index value whose winning row is a `Clear` is left out, unless the
+    /// column has a static value to show there.
+    fn non_null_index_values(
+        cache: &QueryCache,
+        chunks: &[ChunkBundle],
+        descr: &ColumnDescriptor,
+        filtered_index: &Index,
+    ) -> BTreeSet<TimeInt> {
+        let ColumnDescriptor::Component(descr) = descr else {
+            return BTreeSet::new();
+        };
+
+        let has_static_value = Self::static_value_row_id(cache, descr).is_some();
+
+        #[derive(Clone, Copy)]
+        struct Winner {
+            row_id: RowId,
+            shows_value: bool,
+        }
+
+        let mut winners: HashMap<TimeInt, Winner> = HashMap::new();
+        for cc in chunks {
+            let (Some(time_column), Some(list_array)) = (
+                cc.chunk.timelines().get(filtered_index),
+                cc.chunk.components().get_array(descr.component),
+            ) else {
+                continue;
+            };
+
+            let mut chunk_winners: BTreeMap<TimeInt, Winner> = BTreeMap::new();
+            for (row, (time, row_id)) in
+                std::iter::zip(time_column.times(), cc.chunk.row_ids_slice()).enumerate()
+            {
+                chunk_winners.insert(
+                    time,
+                    Winner {
+                        row_id: *row_id,
+                        shows_value: has_static_value || list_array.is_valid(row),
+                    },
+                );
+            }
+
+            for (time, candidate) in chunk_winners {
+                winners
+                    .entry(time)
+                    .and_modify(|winner| {
+                        if candidate.row_id > winner.row_id {
+                            *winner = candidate;
+                        }
+                    })
+                    .or_insert(candidate);
+            }
+        }
+
+        winners
+            .into_iter()
+            .filter_map(|(time, winner)| winner.shows_value.then_some(time))
+            .collect()
+    }
+
+    /// The `RowId` of the column's latest static value, if it has one.
+    fn static_value_row_id(cache: &QueryCache, descr: &ComponentColumnDescriptor) -> Option<RowId> {
+        cache
+            .latest_at(
+                ChunkTrackingMode::Report,
+                &re_chunk::LatestAtQuery::new_static(),
+                &descr.entity_path,
+                [descr.component],
+            )
+            .components
+            .into_values()
+            .find_map(|unit| unit.row_id())
     }
 
     /// Fills [`ChunkBundle`] bulk-emit metadata for every view-column chunk.
@@ -3708,6 +3784,80 @@ mod tests {
                 points_chunk(&other, &frames(&[3]))?,
             ],
             &view_of([cleared, other]),
+        )
+    }
+
+    /// The index value of a `Clear` gets a row even if nothing else was logged at it, and the
+    /// cleared column is null on that row.
+    #[test]
+    fn clear_shows_as_null_on_its_own_row() -> anyhow::Result<()> {
+        re_log::setup_logging();
+
+        let cleared = EntityPath::from("/cleared");
+
+        assert_dataframe_snapshot(
+            "clear_shows_as_null_on_its_own_row",
+            &[
+                points_chunk(&cleared, &frames(&[1]))?,
+                temporal_clear_chunk(&cleared, 2, &archetypes::Clear::flat())?,
+            ],
+            &view_of([cleared]),
+        )
+    }
+
+    /// A query that keeps the rows where a column is not null skips the index values at which
+    /// a `Clear` is the latest thing logged for that column (3 and 5), and keeps those at which
+    /// a value was logged after the `Clear` (2).
+    #[test]
+    fn clear_leaves_no_row_for_a_not_null_filter() -> anyhow::Result<()> {
+        re_log::setup_logging();
+
+        let cleared = EntityPath::from("/cleared");
+        let other = EntityPath::from("/other");
+
+        assert_dataframe_snapshot(
+            "clear_leaves_no_row_for_a_not_null_filter",
+            &[
+                points_chunk(&cleared, &frames(&[1, 3, 4]))?,
+                points_chunk(&other, &frames(&[1, 2, 3, 4, 5]))?,
+                temporal_clear_chunk(&cleared, 2, &archetypes::Clear::flat())?,
+                temporal_clear_chunk(&cleared, 3, &archetypes::Clear::flat())?,
+                temporal_clear_chunk(&cleared, 5, &archetypes::Clear::flat())?,
+                points_chunk(&cleared, &frames(&[2]))?,
+            ],
+            &QueryExpression {
+                filtered_is_not_null: Some(ComponentColumnSelector {
+                    entity_path: cleared.clone(),
+                    component: MyPoints::descriptor_points().component.to_string(),
+                }),
+                ..view_of([cleared, other])
+            },
+        )
+    }
+
+    /// A column with a static value shows it on the row of a temporal `Clear`, so a query that
+    /// keeps the rows where that column is not null keeps that row.
+    #[test]
+    fn clear_keeps_its_row_for_a_not_null_filter_on_a_static_value() -> anyhow::Result<()> {
+        re_log::setup_logging();
+
+        let cleared = EntityPath::from("/cleared");
+        let other = EntityPath::from("/other");
+
+        assert_dataframe_snapshot(
+            "clear_keeps_its_row_for_a_not_null_filter_on_a_static_value",
+            &[
+                points_chunk(&cleared, &[TimePoint::STATIC])?,
+                points_chunk(&other, &frames(&[1, 2, 3]))?,
+                temporal_clear_chunk(&cleared, 2, &archetypes::Clear::flat())?,
+            ],
+            &QueryExpression {
+                filtered_is_not_null: Some(ComponentColumnSelector {
+                    entity_path: cleared.clone(),
+                    component: MyPoints::descriptor_points().component.to_string(),
+                }),
+                ..view_of([cleared, other])
+            },
         )
     }
 

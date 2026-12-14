@@ -75,7 +75,7 @@ Let's unpack what happened here:
 
 ### How are rows produced by dataframe queries?
 
-A row is produced for each distinct index (or timeline) value for which there is at least one value in the filtered content.
+A row is produced for each distinct index (or timeline) value for which there is at least one value, or one [`Clear`](../reference/types/archetypes/clear.md), in the filtered content.
 
 For example, if you filter for entities `/camera` and `/lidar`, and `/camera` has data at timestamps [1, 2, 3] while `/lidar` has data at [2, 4], the output will have rows for timestamps [1, 2, 3, 4]. Columns without data at a given timestamp will contain null values (unless sparse fill is enabled).
 
@@ -84,7 +84,8 @@ For example, if you filter for entities `/camera` and `/lidar`, and `/camera` ha
 
 Component columns always have a list datatype, even when a single value was logged per row, because each row contains a [component batch](../data-model/components-and-archetypes.md#batches-and-instances).
 For example, `rr.Scalars(0.96)` appears as `[0.96]`, while `rr.Points3D` positions contain one entry per point.
-An empty list means the entity was [cleared](../reference/types/archetypes/clear.md).
+A null cell means that nothing was logged at that index value, or that the entity was [cleared](../reference/types/archetypes/clear.md).
+An empty list means that an empty batch was logged, which is how a single component is cleared, for example with `rr.Points3D.cleared()`.
 
 To extract a single value, index into the list:
 

@@ -2,8 +2,8 @@
 //! arrays instead of resolving rows one at a time through `QueryHandle`.
 //!
 //! Per emit window it collects, for every column of the view, which chunk
-//! row supplies each timestamp (max `RowId` wins, a `Clear` counts as an
-//! empty value, a static value shadows everything, a static `Clear` nulls the
+//! row supplies each timestamp (max `RowId` wins, a `Clear` counts as a
+//! null that keeps its row, a static value shadows everything, a static `Clear` nulls the
 //! column at every time), takes the union of those timestamps as the row
 //! grid, and materializes each output column with one gather over the chunk
 //! arrays; no output row is ever assembled on its own.
@@ -22,10 +22,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use arrow::array::{
-    Array, ArrayRef, Int64Array, ListArray, MutableArrayData, RecordBatch, RecordBatchOptions,
-    StringArray, make_array, new_empty_array, new_null_array,
+    Array, ArrayRef, Int64Array, MutableArrayData, RecordBatch, RecordBatchOptions, StringArray,
+    make_array, new_null_array,
 };
-use arrow::buffer::OffsetBuffer;
 use arrow::compute::{cast, interleave};
 use arrow::datatypes::{DataType, Field, Schema};
 use re_dataframe::external::re_chunk::{Chunk, ChunkId, RangeQuery, RowId, TimeColumn};
@@ -150,8 +149,9 @@ fn candidate_rows(times: &TimeColumn, range: AbsoluteTimeRange) -> std::ops::Ran
 /// Which source row supplies one cell.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Cell {
-    /// A `Clear` won: the row still carries that chunk's other timelines.
-    Empty {
+    /// A `Clear` won: the cell is null, and the row still carries that chunk's
+    /// other timelines.
+    Cleared {
         chunk: usize,
         row: usize,
     },
@@ -165,7 +165,7 @@ enum Cell {
 impl Cell {
     fn source(self) -> (usize, usize) {
         match self {
-            Self::Empty { chunk, row } | Self::Value { chunk, row } => (chunk, row),
+            Self::Cleared { chunk, row } | Self::Value { chunk, row } => (chunk, row),
         }
     }
 }
@@ -264,7 +264,6 @@ impl ColumnRows {
         let datatype = &self.descr.store_datatype;
         let mut sources: Vec<ArrayRef> = Vec::new();
         let mut source_of_chunk: Vec<Option<usize>> = vec![None; self.chunks.len()];
-        let mut empty_source = None;
 
         let indices: Vec<Option<(usize, usize)>> = self
             .cells_on(times)
@@ -281,34 +280,10 @@ impl ColumnRows {
                     });
                     Some((source, row))
                 }
-                Some(Cell::Empty { .. }) => {
-                    let source = *empty_source.get_or_insert_with(|| {
-                        sources.push(empty_list(datatype));
-                        sources.len() - 1
-                    });
-                    Some((source, 0))
-                }
-                None => None,
+                Some(Cell::Cleared { .. }) | None => None,
             })
             .collect();
         gather(datatype, &sources, &indices)
-    }
-}
-
-/// A one-row empty list of `datatype`, what a `Clear` shows; a null for a
-/// datatype that is not a list.
-///
-/// The list field is the view's own, so the sentinel has exactly `datatype`
-/// and can be gathered together with the chunks' arrays.
-fn empty_list(datatype: &DataType) -> ArrayRef {
-    match datatype {
-        DataType::List(field) => Arc::new(ListArray::new(
-            field.clone(),
-            OffsetBuffer::new_zeroed(1),
-            new_empty_array(field.data_type()),
-            None,
-        )),
-        _ => new_null_array(datatype, 1),
     }
 }
 
@@ -471,7 +446,7 @@ impl Window {
                     facts.push((
                         clear.time,
                         clear.row_id,
-                        Cell::Empty {
+                        Cell::Cleared {
                             chunk: chunk_idx(&clear.chunk),
                             row: clear.row,
                         },
@@ -482,7 +457,7 @@ impl Window {
                 // max-`RowId` one. A value and a `Clear` logged in one row tie
                 // on both; the `Clear` sorts last and wins.
                 facts.sort_unstable_by_key(|(t, row_id, cell)| {
-                    (*t, *row_id, matches!(cell, Cell::Empty { .. }))
+                    (*t, *row_id, matches!(cell, Cell::Cleared { .. }))
                 });
                 let mut per_time: Vec<(TimeInt, Cell)> = Vec::with_capacity(facts.len());
                 for (t, _, cell) in facts {
@@ -510,10 +485,25 @@ impl Window {
                 .collect(),
             None => columns.iter().collect(),
         };
+        // The not-null column only keeps the times at which it shows a value.
+        let not_null = query.filtered_is_not_null.is_some();
         let mut grid: Vec<TimeInt> = grid_source
             .iter()
             .filter(|c| !c.cleared)
-            .flat_map(|c| c.per_time.iter().map(|(t, _)| *t))
+            .flat_map(|c| {
+                let shows_static_value = c.static_cell.is_some();
+                c.per_time
+                    .iter()
+                    .filter(move |(_, cell)| {
+                        !not_null
+                            || shows_static_value
+                            || match cell {
+                                Cell::Cleared { .. } => false,
+                                Cell::Value { .. } => true,
+                            }
+                    })
+                    .map(|(t, _)| *t)
+            })
             .collect();
         grid.sort_unstable();
         grid.dedup();

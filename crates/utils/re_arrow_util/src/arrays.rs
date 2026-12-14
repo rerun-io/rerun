@@ -369,20 +369,14 @@ pub fn pad_list_array_front(list_array: &ListArray, target_len: usize) -> ListAr
     ListArray::new(field, offsets, values, Some(nulls))
 }
 
-/// Returns a new [[`ListArray`]] with len `entries`.
+/// Returns a new [`ListArray`] with `len` entries.
 ///
-/// Each entry will be an empty array of the given `child_datatype`.
-pub fn new_list_array_of_empties(child_datatype: &DataType, len: usize) -> ListArray {
-    let empty_array = new_empty_array(child_datatype);
-
-    let offsets = OffsetBuffer::from_lengths(repeat_n(0, len));
-
+/// Each entry will be null, and the list's values have the given `child_datatype`.
+pub fn new_list_array_of_nulls(child_datatype: &DataType, len: usize) -> ListArray {
     let nullable = true;
-    ListArray::new(
-        Field::new_list_field(empty_array.data_type().clone(), nullable).into(),
-        offsets,
-        empty_array,
-        None,
+    ListArray::new_null(
+        Field::new_list_field(child_datatype.clone(), nullable).into(),
+        len,
     )
 }
 

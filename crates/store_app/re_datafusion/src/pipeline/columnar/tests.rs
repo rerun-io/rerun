@@ -283,13 +283,6 @@ fn gather_of_mixed_datatypes_is_an_error() {
     }
 }
 
-#[test]
-fn clear_sentinel_has_the_view_datatype() {
-    let field = Arc::new(Field::new("element", DataType::Float32, false));
-    let datatype = DataType::List(field);
-    assert_eq!(empty_list(&datatype).data_type(), &datatype);
-}
-
 /// `QueryHandle`'s rows for `query`, in one flush.
 async fn query_handle_rows(
     chunks: &[Arc<Chunk>],

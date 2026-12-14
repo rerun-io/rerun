@@ -32,7 +32,7 @@ A [`Clear`](../reference/types/archetypes/clear.md) is a tombstone: a row that s
   Components logged after the clear are not affected.
 - **Range queries** still return the values logged before the clear, when their range includes those times.
   Time series plots also read the clear itself, and break the line there.
-- **In [dataframe queries](../process/dataframe-queries.md)**, a cleared component is an empty list.
+- **In [dataframe queries](../process/dataframe-queries.md)**, a cleared component is null.
 
 A clear is a row like any other.
 It sits on the [timelines](timelines.md) it was logged with, and only applies there.

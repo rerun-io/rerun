@@ -21,8 +21,9 @@
 //! row of static data per segment and is out of scope.
 //!
 //! The output has one row per time at which a selected column logged a
-//! temporal value or was cleared — only the `filtered_is_not_null` column's
-//! times if the query names one — within the query's index range. A column
+//! temporal value or was cleared, within the query's index range. If the
+//! query names a `filtered_is_not_null` column, only the times at which that
+//! column shows a value get a row, which leaves out its clears. A column
 //! with a static value adds no times of its own, only those of its clears,
 //! and a column hidden by a static `Clear` adds none (rules 1 and 3).
 //!
@@ -96,9 +97,9 @@
 //!    In the example, `frame = 20` then shows only `c`/3 in both `/tf`
 //!    columns, and `a` and `b` are dropped without an error. Naming a driving
 //!    column is how to keep them.
-//! 3. A temporal `Clear` on the entity counts as an empty value and competes
-//!    on `(time, RowId)` like any other row; a static `Clear` makes the
-//!    column null instead (below).
+//! 3. A temporal `Clear` on the entity competes on `(time, RowId)` like any
+//!    other row, and where it wins the column is null. Its time still gets a
+//!    row. A static `Clear` makes the column null at every time (below).
 //!    * A `Clear` on an ancestor never applies, whatever its recursive flag
 //!      says.
 //!    * A row that logs a value together with a `Clear` on its entity
@@ -121,7 +122,7 @@
 //!    value at or before each time, and any other column with nothing at a
 //!    time carries its latest value forward. In the example, chunk D updates
 //!    `a` at `frame = 40` while `b` and `c` keep their rows from `frame = 20`.
-//!    A clear shows as empty at its own time only; later times with nothing
+//!    A clear ends the carry: its own time and later times with nothing
 //!    newer are null, matching `QueryHandle`.
 //! 5. Each driving value becomes one row. A column logged in at least one row
 //!    with the driving column shows, on each driving value's row, the value
@@ -130,7 +131,7 @@
 //!    example, `/tf:translation` shows 1, 2 and 3 next to `a`, `b` and `c`,
 //!    and `/joint:value` repeats `2` on each. A time at which the driving
 //!    column has nothing, or only a `Clear`, is one row with the driving cell
-//!    null or empty and every other column showing its own value.
+//!    null and every other column showing its own value.
 //!    `filtered_is_not_null` picks the times, not the rows: if it names a
 //!    following column, a driving value whose row did not log that column
 //!    still gets a row, with that column null.
@@ -172,8 +173,8 @@ pub struct ReferenceQuery {
     /// `None` keeps every time. Fill still reads values logged before it.
     pub range: Option<AbsoluteTimeRange>,
 
-    /// `filtered_is_not_null`, as an index into `columns`: the grid is that
-    /// column's times instead of the union.
+    /// `filtered_is_not_null`, as an index into `columns`: the grid is the
+    /// times at which that column shows a value, instead of the union.
     pub filtered_is_not_null: Option<usize>,
 
     /// `SparseFillStrategy::LatestAtGlobal`: carry values forward to times
@@ -187,8 +188,8 @@ pub struct ReferenceQuery {
 /// Where one output cell comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cell {
-    /// A `Clear` won: an empty list of the column's type.
-    Empty,
+    /// A `Clear` won: null, on a row that the `Clear` itself can create.
+    Cleared,
 
     /// The column has nothing to show on this row.
     Null,
@@ -243,7 +244,7 @@ impl Fact {
                 chunk: self.chunk,
                 row: self.row,
             },
-            FactKind::Clear => Cell::Empty,
+            FactKind::Clear => Cell::Cleared,
         }
     }
 }
@@ -511,6 +512,15 @@ pub fn evaluate(chunks: &[Arc<Chunk>], query: &ReferenceQuery) -> Vec<ReferenceR
                 .filter_map(|f| f.time)
         })
         .filter(|t| query.range.is_none_or(|r| r.contains(*t)))
+        // The not-null column only keeps the times at which it shows a value.
+        .filter(|t| {
+            query.filtered_is_not_null.is_none_or(|c| {
+                static_winner[c].is_some()
+                    || values_at(&facts[c], *t, is_driving(c))
+                        .into_iter()
+                        .any(|f| f.kind == FactKind::Data)
+            })
+        })
         .collect();
     grid.sort_unstable();
     grid.dedup();
@@ -577,8 +587,8 @@ pub fn evaluate(chunks: &[Arc<Chunk>], query: &ReferenceQuery) -> Vec<ReferenceR
     rows
 }
 
-/// The Arrow value behind a cell: `None` for null, the (possibly empty) list
-/// element otherwise. This is what a dataframe batch's list column holds per
+/// The Arrow value behind a cell: `None` for null, the list element
+/// otherwise. This is what a dataframe batch's list column holds per
 /// row, so it compares directly against `QueryHandle` output.
 pub fn cell_value(
     chunks: &[Arc<Chunk>],
@@ -587,15 +597,7 @@ pub fn cell_value(
 ) -> Option<ArrayRef> {
     let component = component_of(column);
     match cell {
-        Cell::Null => None,
-        Cell::Empty => {
-            let list = chunks
-                .iter()
-                .filter(|c| c.entity_path() == &column.entity_path)
-                .find_map(|c| c.components().get_array(component))
-                .expect("an Empty cell needs a chunk to take the datatype from");
-            Some(arrow::array::new_empty_array(&list.value_type()))
-        }
+        Cell::Null | Cell::Cleared => None,
         Cell::Value { chunk, row } => Some(
             chunks[chunk]
                 .components()
@@ -826,7 +828,7 @@ mod tests {
 
     /// The reference's output for `q` as the module doc's markdown table: the
     /// index, then a column per selected column, then a column per other
-    /// timeline in `chunks`; strings in backticks, a `Clear` as `[]`.
+    /// timeline in `chunks`; strings in backticks.
     fn table(chunks: &[Arc<Chunk>], q: &ReferenceQuery) -> String {
         let timelines: BTreeSet<TimelineName> = chunks
             .iter()
@@ -892,7 +894,7 @@ mod tests {
         | 10      | 1               | 99              | 100            | null             |
         | 20      | 2               | 99              | null           | null             |
         | 30      | 33              | 99              | null           | null             |
-        | 35      | []              | 99              | null           | null             |
+        | 35      | null            | 99              | null           | null             |
         | 40      | 4               | 99              | 400            | null             |
         | 50      | 5               | 99              | null           | null             |
         | 70      | 73              | 99              | null           | null             |
@@ -912,7 +914,7 @@ mod tests {
         |---------|-----------------|-----------------|----------------|------------------|
         | 20      | 2               | 99              | 100            | null             |
         | 30      | 33              | 99              | 100            | null             |
-        | 35      | []              | 99              | 100            | null             |
+        | 35      | null            | 99              | 100            | null             |
         | 40      | 4               | 99              | 400            | null             |
         ");
     }
@@ -1143,7 +1145,7 @@ mod tests {
         insta::assert_snapshot!(table(&chunks, &q), @r"
         | `frame` | `/a:value` | `/b:value` |
         |---------|------------|------------|
-        | 20      | 3          | []         |
+        | 20      | 3          | null       |
         ");
     }
 
@@ -1191,7 +1193,7 @@ mod tests {
         | `frame` | `/e:value` | `/e:Clear:is_recursive` |
         |---------|------------|-------------------------|
         | 10      | 1          | null                    |
-        | 20      | []         | true                    |
+        | 20      | null       | true                    |
         | 30      | 3          | null                    |
         ");
         q.fill_latest_at = true;
@@ -1200,7 +1202,7 @@ mod tests {
         | `frame` | `/e:value` | `/e:Clear:is_recursive` |
         |---------|------------|-------------------------|
         | 10      | 1          | null                    |
-        | 20      | []         | true                    |
+        | 20      | null       | true                    |
         | 30      | 3          | true                    |
         ");
 
@@ -1242,7 +1244,7 @@ mod tests {
         insta::assert_snapshot!(table(&chunks, &q), @r"
         | `frame` | `/points:value` | `/other:value` |
         |---------|-----------------|----------------|
-        | 20      | []              | null           |
+        | 20      | null            | null           |
         | 30      | null            | 3              |
         ");
         // `QueryHandle` differs here: see the exceptions in the module doc.
@@ -1266,14 +1268,14 @@ mod tests {
         insta::assert_snapshot!(table(&chunks, &q), @r"
         | `frame` | `/points:Clear:is_recursive` | `/points:value` | `/other:value` |
         |---------|------------------------------|-----------------|----------------|
-        | 20      | false                        | []              | null           |
+        | 20      | false                        | null            | null           |
         | 30      | null                         | null            | 3              |
         ");
         q.fill_latest_at = true;
         insta::assert_snapshot!(table(&chunks, &q), @r"
         | `frame` | `/points:Clear:is_recursive` | `/points:value` | `/other:value` |
         |---------|------------------------------|-----------------|----------------|
-        | 20      | false                        | []              | null           |
+        | 20      | false                        | null            | null           |
         | 30      | false                        | null            | 3              |
         ");
     }
@@ -1350,7 +1352,7 @@ mod tests {
         | 10      | 3               | null            | 7               | 99         |
         | 20      | null            | 4               | 7               | 400        |
         | 30      | 5               | null            | 7               | 300        |
-        | 40      | null            | []              | 7               | 500        |
+        | 40      | null            | null            | 7               | 500        |
         ");
 
         q.fill_latest_at = true;
@@ -1361,7 +1363,7 @@ mod tests {
         | 10      | 3               | null            | 7               | 99         |
         | 20      | 3               | 4               | 7               | 400        |
         | 30      | 5               | 4               | 7               | 400        |
-        | 40      | 5               | []              | 7               | 500        |
+        | 40      | 5               | null            | 7               | 500        |
         ");
 
         let mut hidden = chunks.clone();
@@ -1422,7 +1424,7 @@ mod tests {
 
     /// In the driving column, a clear at `t` removes the values logged before
     /// it and leaves those logged after it; with nothing after it the time is
-    /// one empty row.
+    /// one null row.
     #[test]
     fn clear_in_the_driving_column_competes_per_value() {
         let (child_frame, translation, _) = tf_columns();
@@ -1433,7 +1435,7 @@ mod tests {
         insta::assert_snapshot!(table(&chunks, &q), @r"
         | `frame` | `/tf:child_frame` | `/tf:translation` |
         |---------|-------------------|-------------------|
-        | 20      | []                | []                |
+        | 20      | null              | null              |
         | 40      | `a`               | 11                |
         ");
 
@@ -1551,7 +1553,7 @@ mod tests {
         ");
     }
 
-    /// With fill, a clear on the driving column's entity shows as empty at its
+    /// With fill, a clear on the driving column's entity shows as null at its
     /// own time and ends the carry-forward, as it does for any other column.
     #[test]
     fn driving_fill_respects_a_clear() {
@@ -1570,7 +1572,7 @@ mod tests {
         | 20      | `a`               | 1                 | 2              |
         | 20      | `b`               | 2                 | 2              |
         | 20      | `c`               | 3                 | 2              |
-        | 30      | []                | []                | []             |
+        | 30      | null              | null              | null           |
         | 40      | `a`               | 11                | 4              |
         ");
     }
@@ -1632,9 +1634,9 @@ mod tests {
     }
 
     /// A clear before the column's first value, listed before any chunk that
-    /// carries the column, is an empty list of the column's type.
+    /// carries the column, is null on a row of its own.
     #[test]
-    fn clear_before_any_data_is_empty() {
+    fn clear_before_any_data_is_null() {
         let chunks = arcs([
             clear_chunk(TEST_ENTITY, INDEX, Some(10)),
             scalar_rows_chunk(TEST_ENTITY, INDEX, &[(20, 2)]),
@@ -1644,8 +1646,34 @@ mod tests {
         insta::assert_snapshot!(table(&chunks, &q), @r"
         | `frame` | `/points:value` |
         |---------|-----------------|
-        | 10      | []              |
+        | 10      | null            |
         | 20      | 2               |
         ");
+    }
+
+    /// A not-null filter on a column skips the times at which a clear wins
+    /// (30 and 40), and keeps one at which a value was logged after the clear
+    /// (20).
+    #[test]
+    fn not_null_filter_skips_a_clear() {
+        let chunks = arcs([
+            scalar_rows_chunk(TEST_ENTITY, INDEX, &[(10, 1), (30, 3)]),
+            clear_chunk(TEST_ENTITY, INDEX, Some(20)),
+            clear_chunk(TEST_ENTITY, INDEX, Some(30)),
+            clear_chunk(TEST_ENTITY, INDEX, Some(40)),
+            scalar_rows_chunk(TEST_ENTITY, INDEX, &[(20, 2)]),
+        ]);
+        let mut q = query(vec![scalar_column()]);
+        q.filtered_is_not_null = Some(0);
+        assert_matches_query_handle(&chunks, &q);
+        insta::assert_snapshot!(table(&chunks, &q), @r"
+        | `frame` | `/points:value` |
+        |---------|-----------------|
+        | 10      | 1               |
+        | 20      | 2               |
+        ");
+
+        q.fill_latest_at = true;
+        assert_matches_query_handle(&chunks, &q);
     }
 }

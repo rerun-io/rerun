@@ -44,7 +44,7 @@ def test_dataset_reader_fill_stops_at_a_clear(entry_factory: EntryFactory, tmp_p
     ds = entry_factory.create_dataset("dataset")
     ds.register([write_recording(tmp_path).absolute().as_uri()]).wait(timeout_secs=50)
 
-    assert positions_by_frame(ds.reader(index="frame_nr", fill_latest_at=True)) == {1: [[1.0, 1.0]], 2: [], 3: None}
+    assert positions_by_frame(ds.reader(index="frame_nr", fill_latest_at=True)) == {1: [[1.0, 1.0]], 2: None, 3: None}
 
 
 @pytest.mark.local_only
@@ -63,4 +63,8 @@ def test_dataset_reader_fill_stops_at_a_clear_before_the_sampled_frames(
 def test_chunk_store_reader_fill_stops_at_a_clear(tmp_path: Path) -> None:
     store = RrdReader(write_recording(tmp_path)).stream().collect()
 
-    assert positions_by_frame(store.reader(index="frame_nr", fill_latest_at=True)) == {1: [[1.0, 1.0]], 2: [], 3: None}
+    assert positions_by_frame(store.reader(index="frame_nr", fill_latest_at=True)) == {
+        1: [[1.0, 1.0]],
+        2: None,
+        3: None,
+    }

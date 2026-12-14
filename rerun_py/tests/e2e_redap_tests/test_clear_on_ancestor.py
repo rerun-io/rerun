@@ -54,22 +54,22 @@ def test_ancestor_clear_adds_a_row_only_when_the_ancestor_is_in_the_contents(
     """The clear on the ancestor adds a row at its frame only when the ancestor is in the contents."""
     ds = create_dataset(entry_factory, tmp_path)
 
-    assert filled_positions_by_frame(ds) == {1: [[1.0, 1.0]], 2: []}
+    assert filled_positions_by_frame(ds) == {1: [[1.0, 1.0]], 2: None}
     assert filled_positions_by_frame(ds.filter_contents("/parent/child")) == {1: [[1.0, 1.0]]}
 
 
 @pytest.mark.local_only
-def test_ancestor_clear_empties_the_child_only_when_the_ancestor_is_in_the_contents(
+def test_ancestor_clear_hides_the_child_only_when_the_ancestor_is_in_the_contents(
     entry_factory: EntryFactory, tmp_path: Path
 ) -> None:
     """
-    Sampled at the frame of the clear, the child is empty only when the ancestor is in the contents.
+    Sampled at the frame of the clear, the child is null only when the ancestor is in the contents.
 
     TODO(RR-6226): this is wrong. The value at frame 2 should not depend on the contents.
     """
     ds = create_dataset(entry_factory, tmp_path)
 
-    assert filled_positions_by_frame(ds, sampled_frames=[1, 2]) == {1: [[1.0, 1.0]], 2: []}
+    assert filled_positions_by_frame(ds, sampled_frames=[1, 2]) == {1: [[1.0, 1.0]], 2: None}
     assert filled_positions_by_frame(ds.filter_contents("/parent/child"), sampled_frames=[1, 2]) == {
         1: [[1.0, 1.0]],
         2: [[1.0, 1.0]],
