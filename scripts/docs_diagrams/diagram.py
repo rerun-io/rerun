@@ -97,7 +97,22 @@ class Diagram:
     # -- text -------------------------------------------------------------
 
     def text(self, cx: float, cy: float, label: str, cls: str = "", anchor: str = "middle") -> str:
-        """A label centered on `cy`; centered on `cx`, or starting (`start`) or ending (`end`) at it."""
+        """
+        A label centered on `cy`; centered on `cx`, or starting (`start`) or ending (`end`) at it.
+
+        Parameters
+        ----------
+        cx:
+            X of the anchor point.
+        cy:
+            Y of the vertical center.
+        label:
+            The label, in the label markup of `parse_label`.
+        cls:
+            Extra CSS classes.
+        anchor:
+            `middle`, `start` or `end`: how the text is aligned to `cx`.
+        """
         lines = parse_label(label)
         offsets, total = line_offsets(lines)
         top = cy - total / 2 + s.LH / 2 + s.FS * 0.36
@@ -182,9 +197,27 @@ class Diagram:
         `shape` says what the node is: `rect` for a component or a step, `cyl`
         for a store, `page` for a file, `para` for an input or an output, `hex`
         for an entity path.
-        A dashed outline marks the node as optional, and `accent` (a key of
-        `style.ACCENTS`) draws it in color, for the one or two things the
-        diagram is about.
+        `accent` (a key of `style.ACCENTS`) draws it in color, for the one or two
+        things the diagram is about.
+
+        Parameters
+        ----------
+        x:
+            Left edge.
+        y:
+            Top edge.
+        w:
+            Width.
+        h:
+            Height.
+        label:
+            The label, centered in the node.
+        shape:
+            One of `rect`, `cyl`, `page`, `para` or `hex`.
+        dashed:
+            Mark the node as optional.
+        accent:
+            Key of `style.ACCENTS` to draw the node in, or `None` for gray.
         """
         ry = 6
         cls = "n"
@@ -223,6 +256,27 @@ class Diagram:
 
         Rect groups are labelled top-left, cylinder groups top-center under the rim.
         A dotted group is brighter, for a level between a process and its nodes.
+
+        Parameters
+        ----------
+        x:
+            Left edge.
+        y:
+            Top edge.
+        w:
+            Width.
+        h:
+            Height.
+        label:
+            The label of the frame.
+        shape:
+            `rect` or `cyl`.
+        label_dy:
+            Distance of the label from the top of a rect group.
+        dotted:
+            Draw a brighter, dotted frame.
+        accent:
+            Key of `style.ACCENTS` to draw the frame in, or `None` for gray.
         """
         ry = 10
         cls = "g"
@@ -242,14 +296,42 @@ class Diagram:
         self._extend(x + w, y + h)
 
     def process(self, x: float, y: float, w: float, h: float, label: str) -> None:
-        """A process: an unfilled frame, brighter than a group, labelled top-left in full text color."""
+        """
+        A process: an unfilled frame, brighter than a group, labelled top-left in full text color.
+
+        Parameters
+        ----------
+        x:
+            Left edge.
+        y:
+            Top edge.
+        w:
+            Width.
+        h:
+            Height.
+        label:
+            The label of the frame.
+        """
         self.used.add("process")
         self.back.append(self._shape("rect", x, y, w, h, "pr", 0))
         self.back.append(self.text(x + 12, y + 18, label, anchor="start"))
         self._extend(x + w, y + h)
 
     def panes(self, x: float, y: float, w: float, h: float) -> None:
-        """A schematic Viewer viewport: one wide view above two smaller ones."""
+        """
+        A schematic Viewer viewport: one wide view above two smaller ones.
+
+        Parameters
+        ----------
+        x:
+            Left edge.
+        y:
+            Top edge.
+        w:
+            Width.
+        h:
+            Height.
+        """
         split_y = y + round(h * 0.55)
         split_x = x + round(w * 0.5)
         self.front.append(
@@ -275,8 +357,24 @@ class Diagram:
         An orthogonal polyline through `pts`, with an arrowhead at the end unless `head` is false.
 
         `label` sits in a gap on segment `seg`, at fraction `t` along it.
-        A dashed line marks the path as optional.
         `tone` (a key of `style.ACCENTS`) colors the arrow like the marks it points at.
+
+        Parameters
+        ----------
+        pts:
+            Corner points of the polyline. Each segment must be horizontal or vertical.
+        label:
+            Text to put in a gap in the line, or `None`.
+        seg:
+            Index of the segment that holds the label.
+        t:
+            Fraction along segment `seg` at which the label is centered.
+        dashed:
+            Mark the path as optional.
+        head:
+            Whether to draw an arrowhead at the last point.
+        tone:
+            `muted`, `mark`, `strong` or a key of `style.ACCENTS`, or `None` for the default.
         """
         if dashed:
             self.used.add("dashed")
@@ -321,11 +419,33 @@ class Diagram:
             self._extend(x, y)
 
     def caption(self, cx: float, cy: float, label: str, anchor: str = "middle") -> None:
-        """A free-standing muted label, for example under a loop arrow."""
+        """
+        A free-standing muted label, for example under a loop arrow.
+
+        Parameters
+        ----------
+        cx:
+            X of the anchor point.
+        cy:
+            Y of the vertical center.
+        label:
+            The text.
+        anchor:
+            `middle`, `start` or `end`: how the text is aligned to `cx`.
+        """
         self.mid.append(self.text(cx, cy, label, "m", anchor))
 
     def junction(self, x: float, y: float) -> None:
-        """A dot where an arrow branches off another one, so the branch does not read as a crossing."""
+        """
+        A dot where an arrow branches off another one, so the branch does not read as a crossing.
+
+        Parameters
+        ----------
+        x:
+            X of the dot's center.
+        y:
+            Y of the dot's center.
+        """
         self.mid.append(f'<circle class="h" cx="{n(x)}" cy="{n(y)}" r="3"/>')
 
     # -- data -------------------------------------------------------------
@@ -359,6 +479,23 @@ class Diagram:
 
         `tight` gives it the small corner radius of a box drawn tight around
         marks, such as a chunk around its samples.
+
+        Parameters
+        ----------
+        x:
+            Left edge.
+        y:
+            Top edge.
+        w:
+            Width.
+        h:
+            Height.
+        tight:
+            Use the small corner radius.
+        dashed:
+            Draw a dashed outline.
+        accent:
+            Key of `style.ACCENTS` to draw the box in, or `None` for gray.
         """
         cls = "n"
         if dashed:
@@ -377,6 +514,17 @@ class Diagram:
 
         `paths` are SVG path data drawn as strokes on a 24 × 24 grid, like the
         icons of the website's icon set.
+
+        Parameters
+        ----------
+        x:
+            Left edge of the tile.
+        y:
+            Top edge of the tile.
+        paths:
+            SVG path data strings, one per stroke.
+        accent:
+            Key of `style.ACCENTS` to draw the icon in, or `None` for gray.
         """
         self.box(x, y, ICON, ICON, accent=accent)
         self.used.add("icon")
@@ -388,7 +536,22 @@ class Diagram:
         )
 
     def mark(self, x: float, y: float, w: float, h: float = s.BAR, tone: str = "mark") -> None:
-        """A bar or a cell. Bars are `style.BAR` tall, wherever they are drawn."""
+        """
+        A bar or a cell. Bars are `style.BAR` tall, wherever they are drawn.
+
+        Parameters
+        ----------
+        x:
+            Left edge.
+        y:
+            Top edge.
+        w:
+            Width.
+        h:
+            Height.
+        tone:
+            `muted`, `mark`, `strong` or a key of `style.ACCENTS`.
+        """
         self.top.append(
             f'<rect class="{self._tone(tone, "k")}" x="{n(x)}" y="{n(y)}" width="{n(w)}" height="{n(h)}" '
             f'rx="{s.MARK_RADIUS}"/>'
@@ -396,7 +559,22 @@ class Diagram:
         self._extend(x + w, y + h)
 
     def dot(self, cx: float, cy: float, tone: str = "mark", *, r: float = 4, hollow: bool = False) -> None:
-        """A sample at a point in time. A hollow dot is where a value is read, not where it was logged."""
+        """
+        A sample at a point in time. A hollow dot is where a value is read, not where it was logged.
+
+        Parameters
+        ----------
+        cx:
+            X of the center.
+        cy:
+            Y of the center.
+        tone:
+            `muted`, `mark`, `strong` or a key of `style.ACCENTS`.
+        r:
+            Radius.
+        hollow:
+            Draw an outline instead of a filled dot.
+        """
         cls = self._tone(tone, "r") + " hd" if hollow else self._tone(tone, "k")
         if hollow:
             self.used.add("hollow")
@@ -406,7 +584,20 @@ class Diagram:
     def line(
         self, pts: list[tuple[float, float]], tone: str = "mark", *, dashed: bool = False, dotted: bool = False
     ) -> None:
-        """A straight polyline without an arrowhead: a guide, a cursor, a bracket."""
+        """
+        A straight polyline without an arrowhead: a guide, a cursor, a bracket.
+
+        Parameters
+        ----------
+        pts:
+            Points of the polyline.
+        tone:
+            `muted`, `mark`, `strong` or a key of `style.ACCENTS`.
+        dashed:
+            Draw a dashed line.
+        dotted:
+            Draw a dotted line.
+        """
         cls = "e " + self._tone(tone, "r")
         if dashed:
             cls += " d"
@@ -430,6 +621,19 @@ class Diagram:
         Free-standing text, vertically centered on `y`.
 
         `tone` is `text`, `muted`, or a key of `style.ACCENTS`.
+
+        Parameters
+        ----------
+        x:
+            X of the anchor point.
+        y:
+            Y of the vertical center.
+        text:
+            The label, in the label markup of `parse_label`.
+        anchor:
+            `middle`, `start` or `end`: how the text is aligned to `x`.
+        tone:
+            `text`, `muted` or a key of `style.ACCENTS`.
         """
         if tone == "text":
             cls = ""

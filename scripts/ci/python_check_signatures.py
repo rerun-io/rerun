@@ -248,7 +248,16 @@ def load_runtime_signatures(module_name: str) -> TotalSignature:
 
 
 def compare_signatures(stub_signatures: TotalSignature, runtime_signatures: TotalSignature) -> int:
-    """Compare stub signatures with runtime signatures."""
+    """
+    Compare stub signatures with runtime signatures.
+
+    Parameters
+    ----------
+    stub_signatures:
+        Signatures parsed from the `.pyi` stub.
+    runtime_signatures:
+        Signatures of the runtime module.
+    """
 
     result = 0
 

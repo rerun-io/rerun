@@ -15,7 +15,15 @@ from rich.progress import track
 
 
 def _strip_notebook(notebook_path: Path, extra_args: list[str]) -> bool:
-    """Strip output from a single Jupyter notebook."""
+    """Strip output from a single Jupyter notebook.
+
+    Parameters
+    ----------
+    notebook_path:
+        The notebook to strip.
+    extra_args:
+        Extra arguments passed to `nbstripout`.
+    """
     logging.debug(["nbstripout", str(notebook_path), *extra_args])
     result = subprocess.run(["nbstripout", str(notebook_path), *extra_args])
     return result.returncode == 0

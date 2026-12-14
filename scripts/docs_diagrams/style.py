@@ -86,7 +86,16 @@ def font_face_css() -> str:
 
 
 def text_width(text: str, *, code: bool) -> float:
-    """Width of `text` in px, at the label size (or the code size for code)."""
+    """
+    Width of `text` in px, at the label size (or the code size for code).
+
+    Parameters
+    ----------
+    text:
+        The text to measure.
+    code:
+        Measure with the monospace code size instead of the label font.
+    """
     if code:
         return len(text) * CODE_FS * MONO_ADVANCE
     return sum(GEIST_ADVANCE.get(c, 600) for c in text) * FS / 1000

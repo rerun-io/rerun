@@ -115,6 +115,15 @@ class DAG(Generic[_T]):
         * Processing may not begin until a token can be acquired from the bucket.
         * There are at most `max_tokens - num_in_progress` in the bucket at any time.
         * Tokens are refreshed every `refill_interval_sec`.
+
+        Parameters
+        ----------
+        f:
+            Called once for each node, on a worker thread.
+        rate_limiter:
+            Limits how many nodes may start processing.
+        num_workers:
+            Number of worker threads.
         """
 
         # This loop has two parts, `push` and `pull`.

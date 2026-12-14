@@ -62,6 +62,13 @@ def is_bot_account(user_name: str, account_type: str | None = None) -> bool:
     The `gh` CLI uses an `app/` prefix, as in `app/copilot-swe-agent`.
     A few coding agents run as ordinary user accounts with no such marker, so we also match
     `claude` and `cursoragent` by name.
+
+    Parameters
+    ----------
+    user_name:
+        The GitHub login.
+    account_type:
+        The account `type` from the GitHub API, if known.
     """
     if account_type == "Bot":
         return True
@@ -154,6 +161,13 @@ def fetch_pr_commit_authors(repo: str, pr_number: int) -> list[str]:
     contributors even when their `Co-authored-by` trailers use a private email we cannot map.
     We pass each author's account `type` to `is_bot_account` so bot commit authors get dropped too,
     such as the `Copilot` agent whose plain login alone would not look like a bot.
+
+    Parameters
+    ----------
+    repo:
+        Name of the repository under the `OWNER` organization.
+    pr_number:
+        The PR number.
     """
     try:
         result = subprocess.run(
@@ -327,7 +341,16 @@ def changeset_url(new_version: str) -> str:
 
 
 def changeset_headings(path: Path, section: str) -> list[str]:
-    """The `### ` headings under a `## <section>` heading of a release changeset."""
+    """
+    The `### ` headings under a `## <section>` heading of a release changeset.
+
+    Parameters
+    ----------
+    path:
+        Path of the changeset file.
+    section:
+        Name of the `## ` section to read.
+    """
     text = path.read_text(encoding="utf8")
     match = re.search(rf"^## {re.escape(section)}$(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL)
     if match is None:

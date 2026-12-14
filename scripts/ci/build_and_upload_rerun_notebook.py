@@ -47,7 +47,18 @@ def build_and_upload(bucket: Bucket, gcs_dir: str) -> str:
 
 
 def publish_notebook_asset(bucket: Bucket, gcs_dir: str, wheel: str) -> None:
-    """Extract widget.js and re_viewer_bg.wasm from the notebook wheel and upload to the web viewer bucket."""
+    """
+    Extract widget.js and re_viewer_bg.wasm from the notebook wheel and upload to the web viewer bucket.
+
+    Parameters
+    ----------
+    bucket:
+        The GCS bucket to upload to.
+    gcs_dir:
+        Directory in the bucket to upload into.
+    wheel:
+        Path to the `rerun_notebook` wheel.
+    """
 
     with zipfile.ZipFile(wheel, "r") as archive:
         archive.extract("rerun_notebook/static/widget.js", "extracted")

@@ -35,6 +35,13 @@ def simple_index_pages(dir: str, wheels: list[str]) -> dict[str, str]:
 
     Unlike the flat index, installers can rank a simple index above PyPI,
     so its `+dev` wheels win over newer pre-releases on PyPI.
+
+    Parameters
+    ----------
+    dir:
+        Directory in the build bucket that holds the wheels.
+    wheels:
+        File names of the wheels. Duplicates are ignored.
     """
     projects: dict[str, list[str]] = {}
     for wheel in sorted(set(wheels)):

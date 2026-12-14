@@ -98,12 +98,30 @@ def markdown_files() -> list[Path]:
 
 
 def embeds(diagrams: list[Diagram], rendered: dict[str, str]) -> dict[str, str]:
-    """The current embed of each diagram, by the file name of its full layout."""
+    """
+    The current embed of each diagram, by the file name of its full layout.
+
+    Parameters
+    ----------
+    diagrams:
+        The diagrams to embed.
+    rendered:
+        Rendered SVGs, by diagram name.
+    """
     return {file_name(d): html(d, rendered) for d in diagrams}
 
 
 def fixed(text: str, current: dict[str, str]) -> str:
-    """`text` with every embed of a known diagram replaced by its current embed."""
+    """
+    `text` with every embed of a known diagram replaced by its current embed.
+
+    Parameters
+    ----------
+    text:
+        The markdown to update.
+    current:
+        The current embed of each diagram, as returned by `embeds`.
+    """
     return DIAGRAM_EMBED_RE.sub(lambda m: current.get(m.group("name"), m.group(0)), text)
 
 
@@ -112,6 +130,13 @@ def check(diagrams: list[Diagram], rendered: dict[str, str]) -> int:
     Every diagram the docs embed must be one this script generates, embedded as `--fix` would write it.
 
     That catches an outdated URL, alt text or compact layout. The diagrams must also have no warnings.
+
+    Parameters
+    ----------
+    diagrams:
+        The diagrams the script generates.
+    rendered:
+        Rendered SVGs, by diagram name.
     """
     known = {name: url(svg, name) for name, svg in rendered.items()}
     current = embeds(diagrams, rendered)
@@ -151,7 +176,16 @@ def check(diagrams: list[Diagram], rendered: dict[str, str]) -> int:
 
 
 def fix(diagrams: list[Diagram], rendered: dict[str, str]) -> None:
-    """Point every embed of a diagram in the docs at its current version, with its current alt text."""
+    """
+    Point every embed of a diagram in the docs at its current version, with its current alt text.
+
+    Parameters
+    ----------
+    diagrams:
+        The diagrams the script generates.
+    rendered:
+        Rendered SVGs, by diagram name.
+    """
     current = embeds(diagrams, rendered)
     for path in markdown_files():
         text = path.read_text(encoding="utf-8")

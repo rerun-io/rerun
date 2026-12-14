@@ -33,7 +33,16 @@ OFFSET_LEN = 8
 
 
 def append_web_viewer_to_binary(binary_path: Path, web_viewer: Path) -> None:
-    """Append web viewer assets (directory or pre-built zip) to a binary."""
+    """
+    Append web viewer assets (directory or pre-built zip) to a binary.
+
+    Parameters
+    ----------
+    binary_path:
+        The binary to append to. Must exist.
+    web_viewer:
+        Directory of web viewer assets to zip, or an already-built zip archive.
+    """
     if not binary_path.exists():
         raise FileNotFoundError(f"Binary not found: {binary_path}")
 

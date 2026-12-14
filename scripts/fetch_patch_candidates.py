@@ -84,7 +84,18 @@ def is_message_on_branch(message: str) -> bool:
 
 
 def cherry_pick_candidates(candidates: list[PatchCandidate], repo: str, *, dry_run: bool) -> None:
-    """Cherry-pick all pending patch candidates for the given repo onto the current branch."""
+    """
+    Cherry-pick all pending patch candidates for the given repo onto the current branch.
+
+    Parameters
+    ----------
+    candidates:
+        The patch candidates. Only merged ones with a SHA in `repo` are picked.
+    repo:
+        `rerun` or `reality`: the repository to cherry-pick from.
+    dry_run:
+        If true, only print what would be picked.
+    """
     sha_field = "rerun_sha" if repo == "rerun" else "reality_sha"
 
     # Filter to merged candidates that have a SHA for the chosen repo.
@@ -161,7 +172,18 @@ def strip_pr_number(title: str) -> str:
 
 
 def fetch_prs(repo: str, label: str, state: str) -> list[PullRequest]:
-    """Fetch PRs with the given label and state from a GitHub repo."""
+    """
+    Fetch PRs with the given label and state from a GitHub repo.
+
+    Parameters
+    ----------
+    repo:
+        Name of the repository, under the `OWNER` organization.
+    label:
+        The label to filter on.
+    state:
+        The PR state to filter on, as in `gh pr list --state`.
+    """
     try:
         result = subprocess.run(
             [
@@ -242,7 +264,16 @@ def fetch_rerun_releases() -> list[Release]:
 
 
 def is_commit_in_tag(sha: str, tag: str) -> bool:
-    """Whether `sha` is an ancestor of (or equal to) `tag` in rerun-io/rerun."""
+    """
+    Whether `sha` is an ancestor of (or equal to) `tag` in rerun-io/rerun.
+
+    Parameters
+    ----------
+    sha:
+        The commit SHA.
+    tag:
+        The release tag.
+    """
     try:
         result = subprocess.run(
             ["gh", "api", f"repos/{OWNER}/rerun/compare/{sha}...{tag}", "--jq", ".status"],
@@ -261,6 +292,15 @@ def maybe_warn(rerun_sha: str | None, merged_at: str, releases: list[Release]) -
     Creates a warning if a release already contains the commit, which means the label is outdated.
 
     Only checks ancestry, so commits that shipped as a cherry-pick in a patch release are not detected.
+
+    Parameters
+    ----------
+    rerun_sha:
+        The commit in rerun-io/rerun, or `None` if unknown.
+    merged_at:
+        When the PR was merged, as an ISO 8601 timestamp. Empty if it was not merged.
+    releases:
+        The releases to check against.
     """
     if rerun_sha is None or not merged_at:
         return None
@@ -273,7 +313,18 @@ def maybe_warn(rerun_sha: str | None, merged_at: str, releases: list[Release]) -
 
 
 def remove_label_from_pr(repo: str, pr_number: int, label: str) -> bool:
-    """Remove a label from a PR. Returns True on success."""
+    """
+    Remove a label from a PR. Returns True on success.
+
+    Parameters
+    ----------
+    repo:
+        Name of the repository, under the `OWNER` organization.
+    pr_number:
+        The PR number.
+    label:
+        The label to remove.
+    """
     try:
         subprocess.run(
             [
@@ -297,7 +348,16 @@ def remove_label_from_pr(repo: str, pr_number: int, label: str) -> bool:
 
 
 def remove_outdated_labels(candidates: list[PatchCandidate], *, dry_run: bool) -> None:
-    """Remove patch labels from PRs that have an outdated-label warning."""
+    """
+    Remove patch labels from PRs that have an outdated-label warning.
+
+    Parameters
+    ----------
+    candidates:
+        The patch candidates. Only those with a warning are affected.
+    dry_run:
+        If true, only print what would be removed.
+    """
     outdated = [candidate for candidate in candidates if candidate.warning]
     if not outdated:
         eprint(f"\n{Fore.GREEN}No outdated labels found.{Style.RESET_ALL}")
@@ -325,7 +385,16 @@ def remove_outdated_labels(candidates: list[PatchCandidate], *, dry_run: bool) -
 
 
 def find_commit_via_github(repo: str, message: str) -> str | None:
-    """Search for a commit by message using GitHub's commit search API."""
+    """
+    Search for a commit by message using GitHub's commit search API.
+
+    Parameters
+    ----------
+    repo:
+        Name of the repository, under the `OWNER` organization.
+    message:
+        The commit message to search for.
+    """
     escaped = message.replace('"', '\\"')
     query = f'"{escaped}" repo:{OWNER}/{repo}'
 

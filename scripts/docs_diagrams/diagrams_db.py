@@ -166,6 +166,17 @@ def capacity(
 
     Each column is a role and its processes, as (process, datasets). `starts`
     shifts a column down by whole rows, so a compact layout can wrap columns.
+
+    Parameters
+    ----------
+    name:
+        Name of the diagram, which is also its file name.
+    title:
+        Title of the diagram.
+    columns:
+        The columns, each a role and its `(process, datasets)` pairs.
+    starts:
+        Rows to shift each column down by, one entry per column; empty means no shift.
     """
     d = Diagram(name, title)
     width = COLUMN_W * len(columns)
@@ -372,6 +383,15 @@ def index_coverage(name: str, *, diagnostics: bool, processing: bool) -> Diagram
     An indexed chunk is drawn in the color of its entity path, with its indexed
     timelines inside an outline. A chunk outside the index is muted and has a
     dashed outline, and says so.
+
+    Parameters
+    ----------
+    name:
+        Name of the diagram, which is also its file name.
+    diagnostics:
+        Whether the `/diagnostics` chunk is covered by the index.
+    processing:
+        Whether `processing_time` is indexed in addition to `capture_time`.
     """
     timelines = "capture_time and processing_time" if processing else "capture_time"
     chunks = []

@@ -34,7 +34,16 @@ HEADER = """\
 
 
 def changelog_section(changelog: str, version: str) -> str | None:
-    """The body of the `## [<version>](…)` section, without its heading."""
+    """
+    The body of the `## [<version>](…)` section, without its heading.
+
+    Parameters
+    ----------
+    changelog:
+        The full text of the changelog.
+    version:
+        The version whose section to extract.
+    """
     m = re.search(
         rf"^## \[{re.escape(version)}\][^\n]*\n(.*?)(?=^## |\Z)",
         changelog,

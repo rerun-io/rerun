@@ -97,7 +97,16 @@ def video_content_type(path: Path) -> str | None:
 
 
 def video_html(url: str, content_type: str) -> str:
-    """Create the video tag used in the documentation."""
+    """
+    Create the video tag used in the documentation.
+
+    Parameters
+    ----------
+    url:
+        URL of the video.
+    content_type:
+        MIME type of the video.
+    """
     return (
         f'<video width="100%" autoplay loop muted controls>\n    <source src="{url}" type="{content_type}" />\n</video>'
     )

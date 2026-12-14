@@ -50,6 +50,13 @@ def extend_span(content: str, span: Span) -> Span:
     |<picture>
       <source>|
     ```
+
+    Parameters
+    ----------
+    content:
+        The text the span indexes into.
+    span:
+        The span to extend.
     """
 
     if span.start < len(content) and content[span.start] == "\n":

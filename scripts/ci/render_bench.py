@@ -224,7 +224,18 @@ UNITS = {
 
 
 def convert(base_unit: str, unit: str, value: float) -> float:
-    """Convert `value` from `base_unit` to `unit`."""
+    """
+    Convert `value` from `base_unit` to `unit`.
+
+    Parameters
+    ----------
+    base_unit:
+        The unit `value` is in.
+    unit:
+        The unit to convert to.
+    value:
+        The value to convert.
+    """
     if base_unit == unit:
         return value
 

@@ -34,7 +34,19 @@ def create_sub_dataset(
     name: str,
     segment_ids: list[str],
 ) -> rr.catalog.DatasetEntry:
-    """Create a new dataset with a subset of segments from another dataset."""
+    """Create a new dataset with a subset of segments from another dataset.
+
+    Parameters
+    ----------
+    client:
+        Catalog client to create the new dataset with.
+    source:
+        Dataset to take segments from.
+    name:
+        Name of the new dataset.
+    segment_ids:
+        IDs of the segments of `source` to include.
+    """
 
     # Look up the storage URLs of the selected segments.
     selected = pa.table(

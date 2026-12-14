@@ -205,7 +205,17 @@ def save_screenshots(
     table: rr.catalog.TableEntry,
     directory: Path,
 ) -> None:
-    """Capture screenshots after a fixed delay, for manual inspection."""
+    """Capture screenshots after a fixed delay, for manual inspection.
+
+    Parameters
+    ----------
+    catalog_url:
+        URL of the catalog the table lives in.
+    table:
+        Table to open in the viewer.
+    directory:
+        Directory to save the screenshots to; created if missing.
+    """
     from typing import Literal
 
     directory.mkdir(parents=True, exist_ok=True)

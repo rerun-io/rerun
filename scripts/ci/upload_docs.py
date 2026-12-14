@@ -260,7 +260,22 @@ def upload_blob(
     content_type: str,
     cache_control: str = "no-cache",
 ) -> None:
-    """Upload `payload` (already gzipped) under `gcs_path`."""
+    """
+    Upload `payload` (already gzipped) under `gcs_path`.
+
+    Parameters
+    ----------
+    bucket:
+        The GCS bucket to upload to.
+    gcs_path:
+        Path of the blob in the bucket.
+    payload:
+        The gzipped bytes to upload.
+    content_type:
+        The `Content-Type` of the uncompressed content.
+    cache_control:
+        The `Cache-Control` header to serve the blob with.
+    """
     blob = bucket.blob(gcs_path)
     blob.content_encoding = "gzip"
     blob.content_type = content_type
@@ -405,7 +420,17 @@ def delete_version_files(bucket: storage.Bucket, version: str, *, dry_run: bool,
 
 def remove_version_from_manifest(bucket: storage.Bucket, *, version: str, dry_run: bool) -> bool:
     """Remove `version` from versions.json. Returns True if `latest` was
-    affected (caller should also purge the unversioned routes)."""
+    affected (caller should also purge the unversioned routes).
+
+    Parameters
+    ----------
+    bucket:
+        The GCS bucket that holds `versions.json`.
+    version:
+        The version to remove.
+    dry_run:
+        If true, only print what would change.
+    """
     gcs_path = f"{GCS_PREFIX}/versions.json"
     blob = bucket.blob(gcs_path)
     if not blob.exists():

@@ -922,17 +922,12 @@ def docstring_parameters_unchecked_dirs() -> tuple[str, ...]:
     unchecked = [
         f"{rerun_prefix}{path}"
         for path in (
-            "docs/",
             "examples/",
-            "rerun_pixi_env/",
-            "rerun_py/docs/",
             "rerun_py/rerun_sdk/",
-            "scripts/",
-            "skills/",
         )
     ]
     if rerun_prefix != "./":
-        unchecked += ["./.claude/", "./evals/", "./scripts/"]
+        unchecked += ["./.claude/", "./scripts/"]
     return tuple(unchecked)
 
 

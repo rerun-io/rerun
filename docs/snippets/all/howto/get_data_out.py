@@ -18,7 +18,15 @@ NUM_FRAMES = 150
 
 
 def write_recording(path: Path, recording_id: str) -> None:
-    """Write a robot recording on a `frame_nr` timeline."""
+    """Write a robot recording on a `frame_nr` timeline.
+
+    Parameters
+    ----------
+    path:
+        Where to save the `.rrd` file.
+    recording_id:
+        Recording ID to give the recording.
+    """
     with rr.RecordingStream(
         "rerun_example_get_data_out", recording_id=recording_id
     ) as recording:

@@ -28,7 +28,16 @@ _VERSION_PREFIX = re.compile(r"^(\d+\.\d+\.\d+)")
 
 
 def build_icns(png: Path, out: Path) -> None:
-    """Build a multi-resolution .icns from a square source PNG."""
+    """
+    Build a multi-resolution .icns from a square source PNG.
+
+    Parameters
+    ----------
+    png:
+        The square source PNG.
+    out:
+        Where to write the `.icns` file.
+    """
     with Image.open(png) as image:
         image.convert("RGBA").save(out, format="ICNS")
 

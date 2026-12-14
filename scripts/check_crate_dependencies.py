@@ -123,7 +123,18 @@ def layering_errors(metadata: dict[str, Any]) -> list[str]:
 
 
 def dependency_chain(normal_deps: dict[str, set[str]], start: str, target: str) -> list[str] | None:
-    """The shortest chain of non-dev dependencies from `start` to `target`, if there is one."""
+    """
+    The shortest chain of non-dev dependencies from `start` to `target`, if there is one.
+
+    Parameters
+    ----------
+    normal_deps:
+        Maps each crate to its direct non-dev dependencies.
+    start:
+        The crate to start from.
+    target:
+        The crate to reach.
+    """
     parent: dict[str, str] = {}
     queue = [start]
     seen = {start}
@@ -181,6 +192,13 @@ def get_dependency_path(crate_spec: str, forbidden_dep: str) -> str:
     line matching the forbidden dep. Because `cargo tree` prints depth-first,
     the first match is one of the shortest paths. We then walk backwards
     through the output to reconstruct the chain from root to the forbidden dep.
+
+    Parameters
+    ----------
+    crate_spec:
+        The crate to run `cargo tree` on.
+    forbidden_dep:
+        Name of the dependency to find the path to.
     """
     lines = cargo_tree(crate_spec, "--edges", "normal").splitlines()
 

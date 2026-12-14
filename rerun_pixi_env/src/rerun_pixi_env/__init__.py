@@ -24,7 +24,15 @@ def get_scripts_dir() -> Path:
 
 
 def _shim_is_up_to_date(target: Path, source: str) -> bool:
-    """Check if the installed shim matches the current source."""
+    """Check if the installed shim matches the current source.
+
+    Parameters
+    ----------
+    target:
+        Path of the installed shim.
+    source:
+        Path of the entry point launcher to compare against.
+    """
     try:
         return target.read_bytes() == Path(source).read_bytes()
     except OSError:
@@ -36,6 +44,13 @@ def _install_shim(shim_name: str, target_name: str) -> None:
     Install a shim executable to scripts/pixi/.
 
     The shim is copied from the pip-installed entry point launcher.
+
+    Parameters
+    ----------
+    shim_name:
+        Name of the pip-installed launcher to find on `PATH`.
+    target_name:
+        File name of the shim in `scripts/pixi/`; `.exe` is appended on Windows.
     """
     scripts_dir = get_scripts_dir()
     scripts_dir.mkdir(parents=True, exist_ok=True)

@@ -68,7 +68,15 @@ def repo_bytes(repo_id: str) -> int | None:
 
 
 def per_episode_mib(repo_id: str, info: dict) -> str:
-    """Approximate MiB per episode, as the whole repo divided by its episode count."""
+    """Approximate MiB per episode, as the whole repo divided by its episode count.
+
+    Parameters
+    ----------
+    repo_id:
+        Hugging Face dataset repo ID.
+    info:
+        Parsed `meta/info.json`; `total_episodes` gives the episode count.
+    """
     total = repo_bytes(repo_id)
     episodes = info.get("total_episodes")
     if total is None or not isinstance(episodes, int) or episodes < 1:

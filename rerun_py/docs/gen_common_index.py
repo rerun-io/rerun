@@ -389,7 +389,19 @@ def discover_subpackages_and_modules() -> set[str]:
 
 
 def _walk_nested_subpackages(pkg_dir: Path, dotted: str, found: set[str]) -> None:
-    """Recurse into `pkg_dir`, collecting nested subpackages (dirs with `__init__.py`)."""
+    """
+    Recurse into `pkg_dir`, collecting nested subpackages (dirs with `__init__.py`).
+
+    Parameters
+    ----------
+    pkg_dir:
+        Package directory to scan.
+    dotted:
+        Dotted module name of `pkg_dir`.
+    found:
+        Set that discovered dotted module names are added to.
+
+    """
     for entry in pkg_dir.iterdir():
         if entry.name.startswith("_") or entry.name.startswith("."):
             continue

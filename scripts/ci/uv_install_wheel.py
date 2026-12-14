@@ -28,7 +28,18 @@ def path_to_file_url(path: Path) -> str:
 
 
 def find_wheel(dir: str, pkg: str, *, platform_independent: bool = False) -> Path:
-    """Return the single wheel of `pkg` in `dir` for this platform, exiting if there is not exactly one."""
+    """
+    Return the single wheel of `pkg` in `dir` for this platform, exiting if there is not exactly one.
+
+    Parameters
+    ----------
+    dir:
+        Directory to search for wheels.
+    pkg:
+        Package name; dashes and underscores are interchangeable.
+    platform_independent:
+        If true, do not filter wheels by platform and architecture.
+    """
     # Find our current platform: linux, macosx, or win
     plat = platform.system()
     if plat == "Linux":

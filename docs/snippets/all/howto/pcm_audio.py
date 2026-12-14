@@ -9,7 +9,15 @@ import rerun as rr
 
 
 def wav_bytes(samples: np.ndarray, sample_rate: int) -> bytes:
-    """Encode mono int16 samples as a WAV file."""
+    """Encode mono int16 samples as a WAV file.
+
+    Parameters
+    ----------
+    samples:
+        Mono audio samples.
+    sample_rate:
+        Sampling rate in Hz.
+    """
     buf = io.BytesIO()
     with wave.open(buf, "wb") as wav:
         wav.setnchannels(1)

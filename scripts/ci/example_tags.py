@@ -40,7 +40,15 @@ def singularize(normalized: str) -> str:
 
 
 def similarity(lhs: str, rhs: str) -> float:
-    """How likely two tags are to mean the same thing, from 0 to 1."""
+    """How likely two tags are to mean the same thing, from 0 to 1.
+
+    Parameters
+    ----------
+    lhs:
+        First tag to compare, normalized before comparison.
+    rhs:
+        Second tag to compare, normalized before comparison.
+    """
     lhs, rhs = normalize(lhs), normalize(rhs)
     if lhs == rhs or singularize(lhs) == singularize(rhs):
         return 1.0
@@ -50,7 +58,15 @@ def similarity(lhs: str, rhs: str) -> float:
 
 
 def suggestions(tag: str, known: list[str]) -> list[str]:
-    """The known tags that `tag` was most likely meant to be, best first."""
+    """The known tags that `tag` was most likely meant to be, best first.
+
+    Parameters
+    ----------
+    tag:
+        The tag that is not known.
+    known:
+        The tags to suggest from.
+    """
     scored = [(similarity(tag, other), other) for other in known]
     scored = [(score, other) for score, other in scored if score >= SIMILARITY_THRESHOLD]
     return [other for _, other in sorted(scored, key=lambda it: -it[0])]

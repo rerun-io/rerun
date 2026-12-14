@@ -64,7 +64,15 @@ class Joint:
 
 
 def read_joints(urdf_path: Path, *, degrees: bool) -> list[Joint]:
-    """Parse the URDF's non-fixed joints, converting limits into the source unit."""
+    """Parse the URDF's non-fixed joints, converting limits into the source unit.
+
+    Parameters
+    ----------
+    urdf_path:
+        Path to the URDF file.
+    degrees:
+        Convert limits from radians to degrees.
+    """
     scale = math.degrees(1.0) if degrees else 1.0
     joints = []
     for element in ET.parse(urdf_path).getroot().findall("joint"):  # noqa: S314
@@ -82,7 +90,15 @@ def read_joints(urdf_path: Path, *, degrees: bool) -> list[Joint]:
 
 
 def read_values(paths: list[Path], column: str) -> np.ndarray:
-    """Read one list-valued column from every parquet file into a (rows, joints) array."""
+    """Read one list-valued column from every parquet file into a (rows, joints) array.
+
+    Parameters
+    ----------
+    paths:
+        Parquet files to read.
+    column:
+        Name of the list-valued column holding the joint values.
+    """
     chunks = []
     for path in paths:
         table = pq.read_table(path, columns=[column])
@@ -98,7 +114,15 @@ def read_values(paths: list[Path], column: str) -> np.ndarray:
 
 
 def overshoot(values: np.ndarray, joint: Joint) -> tuple[float, float]:
-    """Worst excursion outside the limits, and the fraction of rows outside them."""
+    """Worst excursion outside the limits, and the fraction of rows outside them.
+
+    Parameters
+    ----------
+    values:
+        Values of one joint, one per row, in the source unit.
+    joint:
+        The URDF joint whose limits the values are checked against.
+    """
     below = np.maximum(joint.lower - values, 0.0)
     above = np.maximum(values - joint.upper, 0.0)
     worst = np.maximum(below, above)

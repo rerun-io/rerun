@@ -287,7 +287,16 @@ def font_tables(data: bytes) -> dict[bytes, tuple[int, int]]:
 
 
 def character_glyphs(data: bytes, cmap_offset: int) -> dict[int, int]:
-    """Read the Unicode BMP (format 4) subtable of `cmap` into character -> glyph."""
+    """
+    Read the Unicode BMP (format 4) subtable of `cmap` into character -> glyph.
+
+    Parameters
+    ----------
+    data:
+        The bytes of the font file.
+    cmap_offset:
+        Offset of the `cmap` table in `data`.
+    """
     (num_subtables,) = struct.unpack_from(">H", data, cmap_offset + 2)
     subtable = None
     for i in range(num_subtables):
@@ -398,7 +407,16 @@ def content_size(nodes: dict[str, Node]) -> tuple[float, float]:
 
 
 def layout_band(crates: list[str], deps: dict[str, set[str]]) -> dict[str, Node]:
-    """Lay out one band on its own, using only the dependencies internal to it."""
+    """
+    Lay out one band on its own, using only the dependencies internal to it.
+
+    Parameters
+    ----------
+    crates:
+        Names of the crates in the band.
+    deps:
+        Maps each crate to the crates it depends on.
+    """
     within = set(crates)
     edges = [(name, dep) for name in crates for dep in sorted(deps[name] & within)]
     connected = {name for edge in edges for name in edge}
@@ -427,7 +445,20 @@ def wrapped_band(
     loose: list[str],
     columns: int,
 ) -> dict[str, Node]:
-    """Lay the band out with its dependency-free crates wrapped into `columns` columns."""
+    """
+    Lay the band out with its dependency-free crates wrapped into `columns` columns.
+
+    Parameters
+    ----------
+    crates:
+        Names of the crates in the band.
+    edges:
+        Dependency edges inside the band, as `(crate, dependency)`.
+    loose:
+        Crates with no dependency inside the band.
+    columns:
+        Number of columns to wrap `loose` at.
+    """
     lines = [
         "digraph band {",
         "  rankdir=TB",
@@ -471,6 +502,13 @@ def stack_bands(layers: dict[str, str], deps: dict[str, set[str]]) -> Rows:
     The columns of a row are placed next to each other, and the bands of a
     column one under the next. Every column is as tall as the row: its last band
     stretches down to the bottom of it.
+
+    Parameters
+    ----------
+    layers:
+        Maps each crate to its layer.
+    deps:
+        Maps each crate to the crates it depends on.
     """
     index = 0
     rows: Rows = []
@@ -533,7 +571,16 @@ def stack_bands(layers: dict[str, str], deps: dict[str, set[str]]) -> Rows:
 
 
 def compose(bands: list[Band], deps: dict[str, set[str]]) -> str:
-    """A graph with every crate pinned to the position `stack_bands` gave it."""
+    """
+    A graph with every crate pinned to the position `stack_bands` gave it.
+
+    Parameters
+    ----------
+    bands:
+        The laid-out bands, as returned by `stack_bands`.
+    deps:
+        Maps each crate to the crates it depends on.
+    """
     top = max(band.bottom + band.height for band in bands)
     lines = [
         "digraph rerun {",
@@ -714,6 +761,13 @@ def matches(path: Path, wanted: str) -> bool:
     The SVG is compared with `SVG_TOLERANCE` applied to every number in it, so
     that a checkout does not go stale over the last digit of a coordinate.
     Everything else is compared exactly.
+
+    Parameters
+    ----------
+    path:
+        The file on disk.
+    wanted:
+        The content this script would write.
     """
     if not path.exists():
         return False
@@ -737,6 +791,13 @@ def drift_report(path: Path, wanted: str) -> str:
     The unified diff below it shows only the first differing lines, which says
     nothing about the largest drift in the file — the number `SVG_TOLERANCE`
     has to clear.
+
+    Parameters
+    ----------
+    path:
+        The file on disk.
+    wanted:
+        The content this script would write.
     """
     if path.suffix != ".svg" or not path.exists():
         return ""
@@ -756,7 +817,16 @@ def drift_report(path: Path, wanted: str) -> str:
 
 
 def architecture_with_tables(text: str, tables: str) -> str:
-    """`ARCHITECTURE.md` with everything between the markers replaced by `tables`."""
+    """
+    `ARCHITECTURE.md` with everything between the markers replaced by `tables`.
+
+    Parameters
+    ----------
+    text:
+        The current content of `ARCHITECTURE.md`.
+    tables:
+        The generated tables.
+    """
     try:
         start = text.index(TABLES_START) + len(TABLES_START)
         end = text.index(TABLES_END)
@@ -770,7 +840,16 @@ def all_bands(rows: Rows) -> list[Band]:
 
 
 def within_bands(layers: dict[str, str], deps: dict[str, set[str]]) -> dict[str, set[str]]:
-    """`deps` with every cross-band edge dropped."""
+    """
+    `deps` with every cross-band edge dropped.
+
+    Parameters
+    ----------
+    layers:
+        Maps each crate to its layer.
+    deps:
+        Maps each crate to the crates it depends on.
+    """
     return {name: {dep for dep in dependencies if layers[dep] == layers[name]} for name, dependencies in deps.items()}
 
 

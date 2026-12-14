@@ -66,7 +66,16 @@ class Result:
 
 
 def http_get(url: str, *, headers: dict[str, str] | None = None) -> tuple[int, str]:
-    """GET `url` following redirects; returns (status, body). Status 0 means no response."""
+    """
+    GET `url` following redirects; returns (status, body). Status 0 means no response.
+
+    Parameters
+    ----------
+    url:
+        The URL to fetch. Must use `https`.
+    headers:
+        Extra request headers.
+    """
     if not url.startswith("https://"):
         raise ValueError(f"Not an https URL: {url}")
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **(headers or {})})  # noqa: S310
@@ -282,7 +291,16 @@ def run_check(name: str, version: str) -> Result:
 
 
 def wait_for_redeploys(version: str, minutes: float) -> None:
-    """Polls the checks that lag behind publishing (the website redeploy and the gradio release) until they pass."""
+    """
+    Polls the checks that lag behind publishing (the website redeploy and the gradio release) until they pass.
+
+    Parameters
+    ----------
+    version:
+        The release version to check for.
+    minutes:
+        How long to wait before giving up, in minutes.
+    """
     deadline = time.monotonic() + minutes * 60
     while any(run_check(name, version).status != "ok" for name in ("website", "gradio")):
         if time.monotonic() + POLL_INTERVAL_SECS > deadline:

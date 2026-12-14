@@ -30,7 +30,16 @@ MissingAssets = list[tuple[str, str]]
 
 
 def get_any_release(repo: Repository, tag_name: str) -> GitRelease | None:
-    """Fetch any release from a Github repository, even drafts."""
+    """
+    Fetch any release from a Github repository, even drafts.
+
+    Parameters
+    ----------
+    repo:
+        The repository to fetch the release from.
+    tag_name:
+        The tag of the release.
+    """
     # Do _not_ use `repo.get_release`, it silently ignores drafts.
     return next(rel for rel in repo.get_releases() if rel.tag_name == tag_name)
 
@@ -45,7 +54,26 @@ def fetch_binary_assets(
     do_rerun_cli: bool = True,
     do_rerun_js: bool = True,
 ) -> Assets:
-    """Given a release ID, fetches all associated binary assets from our cloud storage (build.rerun.io)."""
+    """
+    Given a release ID, fetches all associated binary assets from our cloud storage (build.rerun.io).
+
+    Parameters
+    ----------
+    tag:
+        The release tag.
+    commit:
+        Commit SHA the release was built from.
+    do_wheels:
+        Whether to fetch the Python wheels.
+    do_rerun_c:
+        Whether to fetch the C libraries.
+    do_rerun_cpp_sdk:
+        Whether to fetch the C++ uber SDK.
+    do_rerun_cli:
+        Whether to fetch the CLI (Viewer) binaries.
+    do_rerun_js:
+        Whether to fetch the JS package.
+    """
     assets = {}
 
     gcs = storage.Client()

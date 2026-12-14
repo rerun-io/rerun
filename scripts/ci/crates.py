@@ -178,6 +178,13 @@ def get_sorted_publishable_crates(ctx: Context, crates: dict[str, Crate]) -> dic
     Returns crates topologically sorted in publishing order.
 
     This also filters any crates which have `publish` set to `false`.
+
+    Parameters
+    ----------
+    ctx:
+        Collects an error for each crate without `package.publish` set.
+    crates:
+        All crates by name.
     """
 
     visited: dict[str, bool] = {}
@@ -482,7 +489,16 @@ def is_in_sparse_index(*, crate_name: str, version: str) -> bool:
 
 
 def wait_for_sparse_index(*, crate_name: str, version: str) -> None:
-    """Blocks until `version` of `crate_name` is in the sparse index, so dependents can resolve it."""
+    """
+    Blocks until `version` of `crate_name` is in the sparse index, so dependents can resolve it.
+
+    Parameters
+    ----------
+    crate_name:
+        Name of the published crate.
+    version:
+        The version to wait for.
+    """
     deadline = time.monotonic() + INDEX_LAG_TIMEOUT_SECS
     delay = 2.0
     while not is_in_sparse_index(crate_name=crate_name, version=version):

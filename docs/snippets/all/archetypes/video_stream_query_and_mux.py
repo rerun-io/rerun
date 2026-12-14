@@ -14,7 +14,17 @@ import rerun as rr
 def read_h264_samples_from_rrd(
     rrd_path: str, video_entity: str, timeline: str
 ) -> tuple[ChunkedArray, ChunkedArray]:
-    """Load recording data and query video stream."""
+    """Load recording data and query video stream.
+
+    Parameters
+    ----------
+    rrd_path:
+        Path to the `.rrd` file.
+    video_entity:
+        Entity path of the video stream, without the leading `/`.
+    timeline:
+        Timeline to index the samples by.
+    """
 
     server = rr.server.Server(
         temporary=True, datasets={"video_stream": [rrd_path]}
@@ -65,7 +75,17 @@ def read_h264_samples_from_rrd(
 def mux_h264_to_mp4(
     times: ChunkedArray, samples: ChunkedArray, output_path: str
 ) -> None:
-    """Mux H.264 Annex B samples to an mp4 file using PyAV."""
+    """Mux H.264 Annex B samples to an mp4 file using PyAV.
+
+    Parameters
+    ----------
+    times:
+        Timeline value of each sample, assumed to be a duration in nanoseconds.
+    samples:
+        H.264 Annex B byte stream chunks, one per timestamp.
+    output_path:
+        Path of the mp4 file to write.
+    """
     # See https://pyav.basswood-io.com/docs/stable/cookbook/basics.html#remuxing
 
     # Flatten out sample list into a single byte buffer.

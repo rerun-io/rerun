@@ -123,7 +123,18 @@ def build_and_upload(
 
 
 def upload_only(bucket: Bucket, gcs_dir: str, wheel_path: str) -> None:
-    """Upload an existing wheel to GCS without building."""
+    """
+    Upload an existing wheel to GCS without building.
+
+    Parameters
+    ----------
+    bucket:
+        The GCS bucket to upload to.
+    gcs_dir:
+        Directory in the bucket to upload into.
+    wheel_path:
+        Path to the wheel to upload. Must exist.
+    """
     import os
 
     if not os.path.exists(wheel_path):

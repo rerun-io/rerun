@@ -56,7 +56,18 @@ MAXIMUM_SIZE_PER_EXTENSION = {
 
 
 def check_large_files(directory: str, files_to_check: set[str], files_allowed_to_be_large: set[str]) -> int:
-    """Check for files that are too large to be checked into the repository."""
+    """
+    Check for files that are too large to be checked into the repository.
+
+    Parameters
+    ----------
+    directory:
+        Directory that the paths in `files_to_check` are relative to.
+    files_to_check:
+        Paths to check. Paths that do not exist are skipped.
+    files_allowed_to_be_large:
+        Paths, relative to `directory`, that may exceed their size limit.
+    """
 
     result = 0
     for file_path in files_to_check:
@@ -80,7 +91,16 @@ def check_large_files(directory: str, files_to_check: set[str], files_allowed_to
 
 
 def check_for_non_lfs_pngs(files_to_check: set[str], path_prefixes_allowed: tuple[str, ...]) -> int:
-    """Check for PNG files that are not checked into LFS."""
+    """
+    Check for PNG files that are not checked into LFS.
+
+    Parameters
+    ----------
+    files_to_check:
+        Tracked PNG paths that are not stored in LFS.
+    path_prefixes_allowed:
+        Path prefixes under which non-LFS PNGs are allowed.
+    """
 
     result = 0
     for file_path in files_to_check:
@@ -105,6 +125,15 @@ def check_directory(
     Paths in the allowed sets are relative to `directory`.
     `directory` can be the root of the git repository or a folder inside it.
     Repositories that contain this one as a folder call this with their own allowed paths.
+
+    Parameters
+    ----------
+    directory:
+        Root of the checked directory, either the git repository root or a folder inside it.
+    files_allowed_to_be_large:
+        Paths, relative to `directory`, that may exceed their size limit.
+    path_prefixes_allowed_to_contain_non_lfs_pngs:
+        Path prefixes, relative to `directory`, under which non-LFS PNGs are allowed.
     """
 
     def git(*args: str) -> str:

@@ -22,7 +22,16 @@ import tomlkit
 
 
 def eprint(*args: Any, **kwargs: Any) -> None:
-    """Prints a message to stderr."""
+    """
+    Prints a message to stderr.
+
+    Parameters
+    ----------
+    *args:
+        Passed to `print`.
+    **kwargs:
+        Passed to `print`.
+    """
     print(*args, file=sys.stderr, **kwargs)
 
 
@@ -58,7 +67,16 @@ def load_lychee_excludes(config_path: str = "lychee.toml") -> list[str]:
 
 
 def should_exclude_file(filepath: str, exclude_patterns: list[str]) -> bool:
-    """Check if a file matches any exclude pattern from lychee config."""
+    """
+    Check if a file matches any exclude pattern from lychee config.
+
+    Parameters
+    ----------
+    filepath:
+        Path of the file, relative to the working directory.
+    exclude_patterns:
+        Exact paths, directory prefixes or glob patterns to exclude.
+    """
     if not exclude_patterns:
         return False
 
@@ -99,6 +117,13 @@ def get_added_lines_with_links(
     Get lines added in the current branch that contain URLs.
 
     Returns a dict mapping filenames to lists of lines containing links.
+
+    Parameters
+    ----------
+    base_ref:
+        Git ref to diff `HEAD` against.
+    exclude_patterns:
+        Exact paths, directory prefixes or glob patterns of files to skip. `None` skips nothing.
     """
     if exclude_patterns is None:
         exclude_patterns = []

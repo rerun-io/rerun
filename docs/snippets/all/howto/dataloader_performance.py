@@ -24,7 +24,15 @@ KEYFRAME_INTERVAL = 10
 
 
 def write_episode(path: Path, recording_id: str) -> None:
-    """Write an H.264 camera stream and joint states on `frame_index`."""
+    """Write an H.264 camera stream and joint states on `frame_index`.
+
+    Parameters
+    ----------
+    path:
+        Where to save the `.rrd` file.
+    recording_id:
+        Recording ID to give the episode.
+    """
     container = av.open("/dev/null", "w", format="h264")
     stream = container.add_stream("libx264", rate=10)
     assert isinstance(stream, av.video.stream.VideoStream)

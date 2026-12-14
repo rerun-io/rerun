@@ -55,6 +55,13 @@ def bytes_to_download(repo_id: str, patterns: list[str]) -> int | None:
 
     Worth one request: an `image`-dtype dataset keeps its camera frames inline in the episode
     parquet, so five episodes can be gigabytes where an mp4 dataset would be tens of megabytes.
+
+    Parameters
+    ----------
+    repo_id:
+        Hugging Face dataset repo ID.
+    patterns:
+        Glob patterns of the files to be downloaded.
     """
     try:
         siblings = HfApi().dataset_info(repo_id, files_metadata=True).siblings or []
@@ -101,7 +108,15 @@ def prepare_dest(dest: Path) -> None:
 
 
 def trim_meta(meta: Path, episodes: int) -> None:
-    """Cut the episode lists and the counts in `info.json` down to the first `episodes`."""
+    """Cut the episode lists and the counts in `info.json` down to the first `episodes`.
+
+    Parameters
+    ----------
+    meta:
+        The dataset's `meta` directory.
+    episodes:
+        Number of leading episodes to keep.
+    """
     kept = []
     episodes_jsonl = meta / "episodes.jsonl"
     if episodes_jsonl.is_file():
