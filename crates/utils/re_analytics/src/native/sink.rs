@@ -1,7 +1,5 @@
-use std::sync::Arc;
-
 use super::AbortSignal;
-use crate::{AnalyticsEvent, PostHogBatch, PostHogEvent};
+use crate::{AnalyticsEvent, AnalyticsId, PostHogBatch, PostHogEvent, SessionId};
 
 /// Failed to send analytics events.
 #[derive(Debug, thiserror::Error)]
@@ -23,8 +21,8 @@ impl PostHogSink {
     #[expect(clippy::unused_self)]
     pub(crate) fn send(
         &self,
-        analytics_id: &Arc<str>,
-        session_id: &Arc<str>,
+        analytics_id: &AnalyticsId,
+        session_id: &SessionId,
         events: &[AnalyticsEvent],
         abort_signal: &AbortSignal,
     ) {

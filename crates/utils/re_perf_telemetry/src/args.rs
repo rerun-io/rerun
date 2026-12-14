@@ -219,7 +219,7 @@ pub struct TelemetryArgs {
     ///
     /// Metrics are the same as those being pushed to the OTLP endpoint.
     ///
-    /// Format: ":9091", "0.0.0.0:9091", or "127.0.0.1:9091"
+    /// Format: `0.0.0.0:9091`, `127.0.0.1:9091`, or `[::]:9091`
     /// Empty value means the listener is disabled.
     ///
     /// This has no effect if `TELEMETRY_ENABLED` is false.

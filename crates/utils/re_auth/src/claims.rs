@@ -1,4 +1,4 @@
-use crate::Permission;
+use crate::{HostPattern, Permission};
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct RedapClaims {
@@ -30,10 +30,8 @@ pub struct RedapClaims {
     pub permissions: Vec<Permission>,
 
     /// Host patterns this token is allowed to be sent to.
-    ///
-    /// Uses the same domain-matching semantics as [`crate::host_matches_pattern`].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub allowed_hosts: Vec<String>,
+    pub allowed_hosts: Vec<HostPattern>,
 }
 
 #[derive(Debug, serde::Serialize, serde::Deserialize)]
@@ -179,7 +177,10 @@ mod tests {
 
         let claims: RedapClaims = serde_json::from_str(json).unwrap();
         assert_eq!(claims.aud, vec!["redap"]);
-        assert_eq!(claims.allowed_hosts, vec!["api.acme.cloud.rerun.io"]);
+        assert_eq!(
+            claims.allowed_hosts,
+            vec![HostPattern::new("api.acme.cloud.rerun.io")]
+        );
     }
 
     #[test]
@@ -227,7 +228,7 @@ mod tests {
             exp: 1234567890,
             iat: 1234567890,
             permissions: vec![],
-            allowed_hosts: vec!["api.acme.cloud.rerun.io".to_owned()],
+            allowed_hosts: vec![HostPattern::new("api.acme.cloud.rerun.io")],
         };
 
         let json = serde_json::to_value(&claims).unwrap();

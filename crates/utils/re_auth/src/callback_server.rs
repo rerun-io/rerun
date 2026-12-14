@@ -3,26 +3,45 @@ use std::borrow::Cow;
 use url::Url;
 use uuid::Uuid;
 
-use crate::oauth::CredentialsStoreError;
 use crate::oauth::api::{Pkce, authorization_url};
+use crate::oauth::{CredentialsStoreError, SessionId};
 use crate::token::JwtDecodeError;
 
 pub struct OauthCallbackServer {
     server: tiny_http::Server,
 
-    state: String,
+    state: Uuid,
     auth_url: Url,
 }
 
 /// This is a range of ports that's allowlisted on the authentication provider side.
 const PORT_RANGE: std::ops::RangeInclusive<u16> = 17340..=17349;
 
+/// A page that the auth provider redirects the browser to on the local server.
+#[derive(Clone, Copy)]
+enum Route {
+    LoggedIn,
+    LoggedOut,
+}
+
+impl Route {
+    /// The URL path of the page, which the auth provider has in its allowlist.
+    fn path(self) -> &'static str {
+        match self {
+            Self::LoggedIn => "/logged-in",
+            Self::LoggedOut => "/logged-out",
+        }
+    }
+}
+
 /// Start a short-lived HTTP server that serves a "logged out" page, then
 /// construct and return the `WorkOS` logout URL with `return_to` pointing at it.
 ///
 /// The server is moved into a background thread that serves exactly one request
 /// and then shuts down.
-pub fn start_logout_server(session_id: &str) -> Result<(Url, std::thread::JoinHandle<()>), Error> {
+pub fn start_logout_server(
+    session_id: &SessionId,
+) -> Result<(Url, std::thread::JoinHandle<()>), Error> {
     let server = PORT_RANGE
         .map(|port| tiny_http::Server::http(format!("127.0.0.1:{port}")))
         .find_map(Result::ok)
@@ -33,7 +52,7 @@ pub fn start_logout_server(session_id: &str) -> Result<(Url, std::thread::JoinHa
             ))
         })?;
 
-    let return_to = local_url(&server, "logged-out")?;
+    let return_to = local_url(&server, Route::LoggedOut)?;
     let logout_url = crate::oauth::api::logout_url(session_id, Some(&return_to));
 
     // Serve a single request in a background thread, then drop the server.
@@ -73,10 +92,10 @@ impl OauthCallbackServer {
                 ))
             })?;
 
-        let state: String = Uuid::new_v4().to_string();
+        let state = Uuid::new_v4();
 
-        let redirect_uri = local_url(&server, "logged-in")?;
-        let auth_url = authorization_url(&redirect_uri, &state, pkce);
+        let redirect_uri = local_url(&server, Route::LoggedIn)?;
+        let auth_url = authorization_url(&redirect_uri, state, pkce);
 
         Ok(Self {
             server,
@@ -97,7 +116,7 @@ impl OauthCallbackServer {
             return Ok(None);
         }
 
-        handle_auth_request(&self.server, req, &self.state)
+        handle_auth_request(&self.server, req, self.state)
     }
 
     pub fn get_login_url(&self) -> &Url {
@@ -105,10 +124,11 @@ impl OauthCallbackServer {
     }
 }
 
-/// The URL of `path` on the local `server`.
-fn local_url(server: &tiny_http::Server, path: &str) -> Result<Url, Error> {
+/// The URL of `route` on the local `server`.
+fn local_url(server: &tiny_http::Server, route: Route) -> Result<Url, Error> {
     let addr = server.server_addr();
-    Url::parse(&format!("http://{addr}/{path}")).map_err(|err| Error::Generic(err.into()))
+    let path = route.path();
+    Url::parse(&format!("http://{addr}{path}")).map_err(|err| Error::Generic(err.into()))
 }
 
 trait ResponseCorsExt<R> {
@@ -174,7 +194,7 @@ fn handle_other_requests(req: &tiny_http::Request) -> Option<tiny_http::Response
 fn handle_auth_request(
     server: &tiny_http::Server,
     req: tiny_http::Request,
-    stored_state: &str,
+    stored_state: Uuid,
 ) -> Result<Option<String>, Error> {
     // Parse and check the URL pathname
     let Ok(url) = url::Url::parse(&format!("http://{}{}", server.server_addr(), req.url())) else {
@@ -183,7 +203,7 @@ fn handle_auth_request(
         return Ok(None);
     };
 
-    if url.path() != "/logged-in" {
+    if url.path() != Route::LoggedIn.path() {
         req.respond(tiny_http::Response::empty(404).cors())
             .map_err(Error::Http)?;
         return Ok(None);
@@ -199,7 +219,7 @@ fn handle_auth_request(
         return Ok(None);
     };
 
-    if state != stored_state {
+    if state != stored_state.to_string() {
         status_page_response(req, "Something went wrong: invalid <code>state</code>")?;
         return Ok(None);
     }

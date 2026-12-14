@@ -299,11 +299,11 @@ pub fn chat_ui(
                         re_log::warn!("The agent cannot retry the prompt at the moment");
                     }
 
-                    if let Phase::Connecting { status } = session.phase()
+                    if let Phase::Connecting { status_text } = session.phase()
                         && !session.is_waiting_on_user()
                     {
                         ui.add_space(8.0);
-                        ui.loading_indicator(status);
+                        ui.loading_indicator(status_text);
                     }
 
                     ui.add_space(CONVERSATION_BOTTOM_SPACE);
@@ -886,8 +886,8 @@ fn footer_ui(
                 );
                 settings_menu_ui(&mut child, session, input, preferences, agent_name);
                 match session.phase() {
-                    Phase::Connecting { status } => {
-                        child.weak(status);
+                    Phase::Connecting { status_text } => {
+                        child.weak(status_text);
                     }
                     Phase::Disconnected { reason } => {
                         child.error_label(reason.clone());

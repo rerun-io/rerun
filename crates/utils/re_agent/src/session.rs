@@ -103,7 +103,10 @@ pub enum Phase {
     Idle,
 
     /// Agent spawned, waiting for initialize and session start.
-    Connecting { status: String },
+    Connecting {
+        /// What the agent is doing, as text to show to the user.
+        status_text: String,
+    },
 
     /// Session open. Prompts can be sent.
     Ready,
@@ -351,7 +354,7 @@ impl AgentSession {
                 session.startup = Some(StartupStart::new(AgentBackendKind::AgentHarness));
                 session.agent.backend = Some(AgentBackendKind::AgentHarness);
                 session.phase = Phase::Connecting {
-                    status: format!("Starting {}…", config.command.display()),
+                    status_text: format!("Starting {}…", config.command.display()),
                 };
                 session.launch.mcp_servers = config.mcp_servers.clone();
                 session.launch.preamble = config.preamble.clone();
@@ -370,7 +373,7 @@ impl AgentSession {
                 session.startup = Some(StartupStart::new(AgentBackendKind::ModelApi));
                 session.agent.backend = Some(AgentBackendKind::ModelApi);
                 session.phase = Phase::Connecting {
-                    status: format!("Connecting to {}…", config.model),
+                    status_text: format!("Connecting to {}…", config.model),
                 };
                 match async_runtime {
                     Some(async_runtime) => {
@@ -1098,9 +1101,9 @@ impl AgentSession {
     /// Applies one event as if it came from the agent. Useful for replaying recorded sessions.
     pub fn handle_event(&mut self, event: AgentEvent) {
         match event {
-            AgentEvent::Status(status) => {
+            AgentEvent::Status(status_text) => {
                 if self.phase != Phase::Ready {
-                    self.phase = Phase::Connecting { status };
+                    self.phase = Phase::Connecting { status_text };
                 }
             }
             AgentEvent::Initialized {
@@ -1115,7 +1118,7 @@ impl AgentSession {
             }
             AgentEvent::LoadingSession => {
                 self.phase = Phase::Connecting {
-                    status: "Loading session…".to_owned(),
+                    status_text: "Loading session…".to_owned(),
                 };
                 self.transcript = Transcript::default();
                 self.history = History {
@@ -1151,7 +1154,7 @@ impl AgentSession {
             AgentEvent::AuthRequired { methods, message } => {
                 self.history.replaying = false;
                 self.phase = Phase::Connecting {
-                    status: "Waiting for login".to_owned(),
+                    status_text: "Waiting for login".to_owned(),
                 };
                 self.agent.auth = Some(AuthPrompt { methods, message });
                 if let Some(startup) = &mut self.startup {

@@ -20,7 +20,7 @@ pub struct State {
 
     signed_in_url: url::Url,
     pkce: Rc<Pkce>,
-    state: String,
+    state: Uuid,
 
     result: Rc<RefCell<Option<Result<Credentials, LoginError>>>>,
 }
@@ -62,7 +62,7 @@ impl State {
 
         let parent_window = web_sys::window().expect("no window available");
 
-        let login_url = authorization_url(&self.signed_in_url, &self.state, &self.pkce);
+        let login_url = authorization_url(&self.signed_in_url, self.state, &self.pkce);
 
         let Some(child_window) = parent_window
             .open_with_url_and_target_and_features(
@@ -117,7 +117,7 @@ impl State {
     pub fn open(egui_ctx: &egui::Context, signed_in_url: url::Url) -> Result<Self, LoginError> {
         let parent_window = web_sys::window().expect("no window available");
         let pkce = Rc::new(Pkce::new());
-        let state = Uuid::new_v4().to_string();
+        let state = Uuid::new_v4();
 
         let result = Rc::new(RefCell::new(None));
 
@@ -129,7 +129,7 @@ impl State {
         let on_storage_event = Closure::wrap(Box::new({
             let result = Rc::clone(&result);
             let pkce = pkce.clone();
-            let stored_state = state.clone();
+            let stored_state = state.to_string();
             let waker = egui_ctx.ui_waker();
             move |e: web_sys::StorageEvent| {
                 AsyncRuntimeHandle::new_web().spawn_future(try_handle_storage_event(

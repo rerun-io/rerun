@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use uuid::Uuid;
 use web_sys::Storage;
 
-use crate::Property;
+use crate::{AnalyticsId, Property};
 
 #[derive(thiserror::Error, Debug)]
 pub enum ConfigError {
@@ -22,9 +22,8 @@ pub enum ConfigError {
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Config {
-    // NOTE: not a UUID on purpose, it is sometimes useful to use handcrafted IDs.
     #[serde(rename = "analytics_id")]
-    pub analytics_id: String,
+    pub analytics_id: AnalyticsId,
 
     /// A unique ID for this session.
     #[serde(skip, default = "::uuid::Uuid::new_v4")]
@@ -103,7 +102,7 @@ impl Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            analytics_id: Uuid::new_v4().simple().to_string(),
+            analytics_id: AnalyticsId::new_random(),
             session_id: Uuid::new_v4(),
             opt_in_metadata: HashMap::new(),
             analytics_enabled: true,

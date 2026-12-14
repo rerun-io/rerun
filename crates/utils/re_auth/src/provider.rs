@@ -4,7 +4,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose;
 use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, Validation, decode, encode};
 
-use crate::{Claims, Error, Jwt, Permission, RedapClaims};
+use crate::{Claims, Error, HostPattern, Jwt, Permission, RedapClaims};
 
 /// Identifies who should be the consumer of a token. In our case, this is the Rerun storage node.
 const AUDIENCE: &str = "redap";
@@ -42,7 +42,7 @@ struct RerunCloudProvider {
     keys: jsonwebtoken::jwk::JwkSet,
 
     /// Expected organization ID
-    org_id: String,
+    org_id: crate::oauth::OrganizationId,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -177,7 +177,10 @@ impl RedapProvider {
     /// Allow users from the given organization to authenticate via
     /// their Rerun DB credentials.
     #[cfg(feature = "oauth")]
-    pub async fn with_rerun_cloud_provider(self, org_id: impl Into<String>) -> Result<Self, Error> {
+    pub async fn with_rerun_cloud_provider(
+        self,
+        org_id: crate::oauth::OrganizationId,
+    ) -> Result<Self, Error> {
         use crate::oauth::api;
 
         // TODO(jan): fetch these less often? cache somehow?
@@ -185,8 +188,6 @@ impl RedapProvider {
             re_log::debug!("failed to fetch external keys: {err}");
             Error::JwksFetch(err)
         })?;
-        let org_id = org_id.into();
-
         let provider = RerunCloudProvider { keys, org_id };
 
         Ok(Self {
@@ -205,18 +206,16 @@ impl RedapProvider {
     /// used to restrict the token to a specific context.
     ///
     /// If `allowed_host` is provided, it is set as the `allowed_hosts` claim
-    /// so the token can be restricted to a specific server hostname.
+    /// so the token can be restricted to the server hostnames that it matches.
     pub fn token(
         &self,
         duration: Duration,
         issuer: impl Into<String>,
         subject: impl Into<String>,
         permission: Permission,
-        allowed_host: Option<&str>,
+        allowed_host: Option<HostPattern>,
     ) -> Result<Jwt, Error> {
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?;
-
-        let allowed_hosts = allowed_host.map(|h| vec![h.to_owned()]).unwrap_or_default();
 
         let claims = Claims::Redap(RedapClaims {
             iss: issuer.into(),
@@ -225,7 +224,7 @@ impl RedapProvider {
             exp: (now + duration).as_secs(),
             iat: now.as_secs(),
             permissions: vec![permission],
-            allowed_hosts,
+            allowed_hosts: allowed_host.into_iter().collect(),
         });
 
         let token = encode(

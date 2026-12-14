@@ -487,7 +487,7 @@ impl GrpcOnResponse {
                     0,
                     &GrpcEosMetadata {
                         endpoint: endpoint.clone(),
-                        grpc_status: String::new(),
+                        grpc_status: None,
                         client_version: None,
                         server_version: None,
                         email: None,
@@ -503,9 +503,17 @@ impl GrpcOnResponse {
     }
 }
 
+/// The value of the `grpc_status` label and span attribute.
+fn grpc_status_label(code: tonic::Code) -> String {
+    // NOTE: The debug repr is the enum variant name (e.g. DeadlineExceeded).
+    format!("{code:?}")
+}
+
 struct GrpcEosMetadata {
     endpoint: String,
-    grpc_status: String,
+
+    /// `None` until a response has a status.
+    grpc_status: Option<tonic::Code>,
     client_version: Option<String>,
     server_version: Option<String>,
     email: Option<String>,
@@ -515,7 +523,10 @@ impl GrpcEosMetadata {
     fn otel_kvs(self) -> Vec<opentelemetry::KeyValue> {
         vec![
             opentelemetry::KeyValue::new("endpoint", self.endpoint),
-            opentelemetry::KeyValue::new("grpc_status", self.grpc_status),
+            opentelemetry::KeyValue::new(
+                "grpc_status",
+                self.grpc_status.map(grpc_status_label).unwrap_or_default(),
+            ),
             opentelemetry::KeyValue::new(
                 "client_version",
                 self.client_version
@@ -568,11 +579,7 @@ impl<B> tower_http::trace::OnResponse<B> for GrpcOnResponse {
         // Pass `Some(code)` when the final gRPC status is known, `None` when it will be
         // determined later by `GrpcOnEos` (streaming responses).
         let record = |span: &tracing::Span, grpc_code: Option<tonic::Code>| {
-            let grpc_status = if let Some(grpc_code) = grpc_code {
-                format!("{grpc_code:?}")
-            } else {
-                "<pending>".to_owned()
-            };
+            let grpc_status = grpc_code.map_or_else(|| "<pending>".to_owned(), grpc_status_label);
             span.record("grpc_status", grpc_status.as_str());
             let http_status = response.status().as_str().to_owned();
 
@@ -623,13 +630,11 @@ impl<B> tower_http::trace::OnResponse<B> for GrpcOnResponse {
                 record(span, Some(grpc_code));
 
                 // For immediate errors, emit grpc_on_eos counter here since on_eos won't be called
-                let grpc_status = format!("{grpc_code:?}"); // NOTE: The debug repr is the enum variant name (e.g. DeadlineExceeded).
-
                 eos_counter.add(
                     1,
                     &GrpcEosMetadata {
                         endpoint: endpoint.clone(),
-                        grpc_status,
+                        grpc_status: Some(grpc_code),
                         client_version,
                         server_version,
                         email,
@@ -794,7 +799,7 @@ impl tower_http::trace::OnEos for GrpcOnEos {
             );
             tonic::Code::Unknown
         };
-        let grpc_status = format!("{grpc_code:?}"); // NOTE: The debug repr is the enum variant name (e.g. DeadlineExceeded).
+        let grpc_status = grpc_status_label(grpc_code);
         span.record("grpc_status", &grpc_status);
 
         let client_version = client_version.as_deref().unwrap_or("undefined");

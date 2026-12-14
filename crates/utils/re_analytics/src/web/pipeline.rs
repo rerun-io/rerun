@@ -1,9 +1,8 @@
 #![expect(clippy::needless_pass_by_value, clippy::unnecessary_wraps)]
 
-use std::sync::Arc;
 use std::time::Duration;
 
-use crate::{AnalyticsEvent, Config, PostHogBatch, PostHogEvent};
+use crate::{AnalyticsEvent, AnalyticsId, Config, PostHogBatch, PostHogEvent, SessionId};
 
 #[derive(thiserror::Error, Debug)]
 pub enum PipelineError {
@@ -19,8 +18,8 @@ pub enum PipelineError {
 /// Unlike the native pipeline, this one is not backed by a WAL. All events are immediately sent as they are recorded.
 #[derive(Debug)]
 pub struct Pipeline {
-    analytics_id: Arc<str>,
-    session_id: Arc<str>,
+    analytics_id: AnalyticsId,
+    session_id: SessionId,
 
     /// Drop every event, see [`Config::is_first_run`].
     is_first_run: bool,
@@ -32,8 +31,8 @@ impl Pipeline {
 
     pub(crate) fn new(config: &Config, _tick: Duration) -> Result<Option<Self>, PipelineError> {
         Ok(Some(Self {
-            analytics_id: config.analytics_id.as_str().into(),
-            session_id: config.session_id.to_string().into(),
+            analytics_id: config.analytics_id.clone(),
+            session_id: config.session_id.into(),
             is_first_run: config.is_first_run(),
         }))
     }

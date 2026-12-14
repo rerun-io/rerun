@@ -33,6 +33,10 @@ use posthog::{PostHogBatch, PostHogEvent};
 
 pub mod event;
 
+mod ids;
+pub use ids::AnalyticsId;
+use ids::SessionId;
+
 mod mode;
 pub use mode::{AnalyticsMode, UnknownAnalyticsMode};
 

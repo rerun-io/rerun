@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use directories::ProjectDirs;
 use uuid::Uuid;
 
-use crate::Property;
+use crate::{AnalyticsId, Property};
 
 #[derive(thiserror::Error, Debug)]
 pub enum ConfigError {
@@ -26,9 +26,8 @@ pub struct Config {
     #[serde(rename = "analytics_enabled")]
     pub analytics_enabled: bool,
 
-    // NOTE: not a UUID on purpose, it is sometimes useful to use handcrafted IDs.
     #[serde(rename = "analytics_id")]
-    pub analytics_id: String,
+    pub analytics_id: AnalyticsId,
 
     /// A unique ID for this session.
     #[serde(skip, default = "::uuid::Uuid::new_v4")]
@@ -62,7 +61,7 @@ impl Config {
         let config_path = dirs.config_dir().join("analytics.json");
         let data_path = dirs.data_local_dir().join("analytics");
         Ok(Self {
-            analytics_id: Uuid::new_v4().simple().to_string(),
+            analytics_id: AnalyticsId::new_random(),
             analytics_enabled: true,
             opt_in_metadata: Default::default(),
             session_id: Uuid::new_v4(),

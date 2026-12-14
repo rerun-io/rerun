@@ -1065,7 +1065,7 @@ impl Telemetry {
     ///
     /// # Arguments
     ///
-    /// * `addr` - The address to listen on (e.g., ":9091", "0.0.0.0:9091", or "127.0.0.1:9091")
+    /// * `addr` - The address to listen on (e.g., `0.0.0.0:9091`, `127.0.0.1:9091`, or `[::]:9091`)
     ///
     /// # Returns
     ///
@@ -1083,7 +1083,7 @@ impl Telemetry {
     /// let telemetry = Telemetry::init(args, TelemetryDropBehavior::Shutdown)?;
     ///
     /// // This will return an error if the port is already in use
-    /// telemetry.start_metrics_listener(":9091").await?;
+    /// telemetry.start_metrics_listener("0.0.0.0:9091").await?;
     /// ```
     #[cfg(feature = "prometheus")]
     pub async fn start_metrics_listener(&self, addr: &str) -> anyhow::Result<()> {

@@ -640,11 +640,11 @@ impl ConnectionRegistryHandle {
         // would blindly attach it to every outgoing request. If the host
         // doesn't match, return a credentials error so the caller can skip
         // this credential and try the next one.
-        let host = origin.host.to_string();
+        let host = &origin.host;
         let provider: Option<Arc<dyn re_auth::credentials::CredentialsProvider + Send + Sync>> =
             match credentials.as_ref().map(|c| &c.credentials) {
                 Some(Credentials::Token(token)) => {
-                    token.for_host(&host).map_err(|err| {
+                    token.for_host(host).map_err(|err| {
                         ApiError::credentials_with_source(
                             &origin,
                             None,
@@ -660,7 +660,7 @@ impl ConnectionRegistryHandle {
                     // For stored credentials, load the token to check its allowed hosts
                     // before committing to using it.
                     if let Ok(Some(c)) = re_auth::oauth::load_credentials() {
-                        c.access_token().jwt().for_host(&host).map_err(|err| {
+                        c.access_token().jwt().for_host(host).map_err(|err| {
                             ApiError::credentials_with_source(
                                 &origin,
                                 None,

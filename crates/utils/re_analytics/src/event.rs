@@ -1180,6 +1180,21 @@ impl Properties for SetPersonProperty {
 
 // -----------------------------------------------
 
+/// Which kind of catalog handled a [`LoadDataSource`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CatalogKind {
+    /// The catalog that is built into the Viewer.
+    Internal,
+}
+
+impl CatalogKind {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Internal => "internal",
+        }
+    }
+}
+
 /// Tracks when a data source is loaded from the viewer.
 ///
 /// This is sent when a user opens a file, URL, or other data source.
@@ -1196,7 +1211,7 @@ pub struct LoadDataSource {
     pub file_source: Option<&'static str>,
 
     /// The kind of catalog that handled the load, if any.
-    pub catalog_kind: Option<&'static str>,
+    pub catalog_kind: Option<CatalogKind>,
 
     /// Whether the data source stream was started successfully.
     pub started_successfully: bool,
@@ -1219,7 +1234,10 @@ impl Properties for LoadDataSource {
         event.insert("source_type", source_type);
         event.insert_opt("file_extension", file_extension);
         event.insert_opt("file_source", file_source.map(|s| s.to_owned()));
-        event.insert_opt("catalog_kind", catalog_kind.map(|s| s.to_owned()));
+        event.insert_opt(
+            "catalog_kind",
+            catalog_kind.map(|kind| kind.as_str().to_owned()),
+        );
         event.insert("started_successfully", started_successfully);
     }
 }

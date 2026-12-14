@@ -84,8 +84,8 @@ pub use service::client;
 #[cfg(not(target_arch = "wasm32"))]
 pub use service::server;
 pub use token::{
-    DEFAULT_ALLOWED_HOSTS, HostMismatchError, INSECURE_SKIP_HOST_CHECK_ENV, Jwt, JwtDecodeError,
-    TokenError, host_matches_pattern, token_allowed_for_host,
+    DEFAULT_ALLOWED_HOSTS, HostMismatchError, HostPattern, INSECURE_SKIP_HOST_CHECK_ENV, Jwt,
+    JwtDecodeError, TokenError, token_allowed_for_host,
 };
 
 /// The error message in Tonic's gRPC status when the token is malformed or invalid in some way.

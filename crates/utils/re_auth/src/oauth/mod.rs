@@ -4,7 +4,10 @@ use crate::token::JwtDecodeError;
 use crate::{Jwt, Permission};
 
 pub mod api;
+mod ids;
 mod storage;
+
+pub use ids::{ClientId, OrganizationId, SessionId, UserId};
 
 #[cfg(not(target_arch = "wasm32"))]
 pub mod login_flow;
@@ -14,10 +17,12 @@ pub mod login_flow;
 /// during network transit.
 const SOFT_EXPIRE_SECS: i64 = 60;
 
-pub(crate) static OAUTH_CLIENT_ID: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
-    std::env::var("RERUN_OAUTH_CLIENT_ID")
-        .ok()
-        .unwrap_or_else(|| "client_01JZ3JVR1PEVQMS73V86MC4CE2".into())
+pub(crate) static OAUTH_CLIENT_ID: std::sync::LazyLock<ClientId> = std::sync::LazyLock::new(|| {
+    ClientId::new(
+        std::env::var("RERUN_OAUTH_CLIENT_ID")
+            .ok()
+            .unwrap_or_else(|| "client_01JZ3JVR1PEVQMS73V86MC4CE2".to_owned()),
+    )
 });
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -27,7 +32,7 @@ pub(crate) static OAUTH_ISSUER_URL: std::sync::LazyLock<String> = std::sync::Laz
         .unwrap_or_else(|| {
             format!(
                 "https://api.workos.com/user_management/{}",
-                *OAUTH_CLIENT_ID
+                OAUTH_CLIENT_ID.as_str()
             )
         })
 });
@@ -143,7 +148,7 @@ pub async fn refresh_credentials(
 /// token hasn't expired) to obtain a token scoped to the specified org.
 pub async fn refresh_credentials_with_org(
     credentials: Credentials,
-    organization_id: Option<&str>,
+    organization_id: Option<&OrganizationId>,
 ) -> Result<Credentials, CredentialsRefreshError> {
     // If no org switch is requested, don't refresh unless the access token has expired
     if organization_id.is_none() && !credentials.access_token().is_expired() {
@@ -212,14 +217,14 @@ pub struct RerunCloudClaims {
     pub act: Option<Act>,
 
     /// Organization ID
-    pub org_id: String,
+    pub org_id: OrganizationId,
 
     pub permissions: Vec<Permission>,
 
     pub entitlements: Option<Vec<String>>,
 
     /// Session ID
-    pub sid: String,
+    pub sid: SessionId,
 
     /// Token ID
     pub jti: String,
@@ -252,18 +257,6 @@ impl RerunCloudClaims {
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Act {
     sub: String,
-}
-
-#[derive(Debug, Clone, thiserror::Error)]
-pub enum VerifyError {
-    #[error("invalid jwt: {0}")]
-    InvalidJwt(#[from] jsonwebtoken::errors::Error),
-
-    #[error("missing `kid` in JWT")]
-    MissingKeyId,
-
-    #[error("key with id {id:?} was not found in JWKS")]
-    KeyNotFound { id: String },
 }
 
 /// In-memory credential storage
@@ -349,7 +342,7 @@ impl Credentials {
         let claims = RerunCloudClaims::try_from_unverified_jwt(&Jwt(access_token.clone()))?;
 
         let user = User {
-            id: claims.sub.clone(),
+            id: UserId::new(claims.sub.clone()),
             email,
             org_name: claims.org_name.clone(),
         };
@@ -382,7 +375,7 @@ impl Credentials {
         re_analytics::set_logged_in(true);
         re_analytics::record(|| re_analytics::event::SetPersonProperty {
             email: self.user.email.clone(),
-            organization_id: self.claims.org_id.clone(),
+            organization_id: self.claims.org_id.to_string(),
         });
     }
 }
@@ -392,7 +385,7 @@ pub struct User {
     /// Opaque user identifier from the auth provider (e.g. `"user_01JZ…"`).
     ///
     /// This is NOT a human-readable name; use [`Self::email`] for display purposes.
-    pub id: String,
+    pub id: UserId,
 
     pub email: String,
     pub org_name: Option<String>,

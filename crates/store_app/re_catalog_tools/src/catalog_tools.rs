@@ -520,7 +520,7 @@ mod tests {
     fn login_does_not_help_a_token_for_another_host() {
         let err = unauthenticated(ClientCredentialsError::HostMismatch(
             re_auth::HostMismatchError {
-                host: "example.com".to_owned(),
+                host: url::Host::Domain("example.com".to_owned()),
             },
         ));
         assert!(!login_can_help(

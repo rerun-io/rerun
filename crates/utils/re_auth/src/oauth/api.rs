@@ -6,8 +6,9 @@ use base64::Engine as _;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
 use sha2::{Digest as _, Sha256};
 use url::Url;
+use uuid::Uuid;
 
-use super::RefreshToken;
+use super::{ClientId, OrganizationId, RefreshToken, SessionId, UserId};
 use crate::{Permission, oauth::OAUTH_CLIENT_ID};
 
 /// Panics on an invalid `RERUN_OAUTH_SERVER_URL`, rather than sending its auth traffic to the
@@ -23,15 +24,15 @@ static WORKOS_API: LazyLock<Url> = LazyLock::new(|| {
     }
 });
 
-/// The `WorkOS` API endpoint at `path`, relative to [`WORKOS_API`].
-fn workos_url(path: &[&str]) -> Url {
-    join_path(&WORKOS_API, path)
+/// The `WorkOS` API endpoint at the path made of `segments`, relative to [`WORKOS_API`].
+fn workos_url(segments: &[&str]) -> Url {
+    join_path(&WORKOS_API, segments)
 }
 
-fn join_path(base: &Url, path: &[&str]) -> Url {
+fn join_path(base: &Url, segments: &[&str]) -> Url {
     let mut url = base.clone();
-    if let Ok(mut segments) = url.path_segments_mut() {
-        segments.pop_if_empty().extend(path);
+    if let Ok(mut path) = url.path_segments_mut() {
+        path.pop_if_empty().extend(segments);
     }
     url
 }
@@ -131,11 +132,11 @@ pub trait IntoRequest: Sized {
 #[derive(serde::Serialize)]
 pub struct AuthenticateWithRefresh<'a> {
     grant_type: &'a str,
-    client_id: &'a str,
+    client_id: &'a ClientId,
     refresh_token: &'a str,
 
     #[serde(skip_serializing_if = "Option::is_none")]
-    organization_id: Option<&'a str>,
+    organization_id: Option<&'a OrganizationId>,
 }
 
 impl IntoRequest for AuthenticateWithRefresh<'_> {
@@ -149,14 +150,14 @@ impl IntoRequest for AuthenticateWithRefresh<'_> {
 #[derive(serde::Deserialize)]
 pub struct RefreshResponse {
     pub user: super::User,
-    pub organization_id: Option<String>,
+    pub organization_id: Option<OrganizationId>,
     pub access_token: String,
     pub refresh_token: String,
 }
 
 pub(crate) async fn refresh(
     refresh_token: &RefreshToken,
-    organization_id: Option<&str>,
+    organization_id: Option<&OrganizationId>,
 ) -> Result<RefreshResponse, Error> {
     send_async(AuthenticateWithRefresh {
         grant_type: "refresh_token",
@@ -173,7 +174,7 @@ impl IntoRequest for JwksRequest {
     type Res = jsonwebtoken::jwk::JwkSet;
 
     fn into_request(self) -> Result<re_http::RequestBuilder, Error> {
-        Ok(re_http::client().get(workos_url(&["sso", "jwks", &OAUTH_CLIENT_ID])))
+        Ok(re_http::client().get(workos_url(&["sso", "jwks", OAUTH_CLIENT_ID.as_str()])))
     }
 }
 
@@ -239,11 +240,11 @@ impl Default for Pkce {
 ///
 /// Redirecting the user's browser to this URL will end their `WorkOS` session.
 /// If `return_to` is provided, the user will be redirected there after logout.
-pub fn logout_url(session_id: &str, return_to: Option<&Url>) -> Url {
+pub fn logout_url(session_id: &SessionId, return_to: Option<&Url>) -> Url {
     let mut url = workos_url(&["user_management", "sessions", "logout"]);
     {
         let mut query = url.query_pairs_mut();
-        query.append_pair("session_id", session_id);
+        query.append_pair("session_id", session_id.as_str());
         if let Some(return_to) = return_to {
             query.append_pair("return_to", return_to.as_str());
         }
@@ -251,13 +252,13 @@ pub fn logout_url(session_id: &str, return_to: Option<&Url>) -> Url {
     url
 }
 
-pub fn authorization_url(redirect_uri: &Url, state: &str, pkce: &Pkce) -> Url {
+pub fn authorization_url(redirect_uri: &Url, state: Uuid, pkce: &Pkce) -> Url {
     let mut url = workos_url(&["user_management", "authorize"]);
     url.query_pairs_mut()
         .append_pair("response_type", "code")
-        .append_pair("client_id", &OAUTH_CLIENT_ID)
+        .append_pair("client_id", OAUTH_CLIENT_ID.as_str())
         .append_pair("redirect_uri", redirect_uri.as_str())
-        .append_pair("state", state)
+        .append_pair("state", &state.to_string())
         .append_pair("provider", "authkit")
         .append_pair("code_challenge", &pkce.code_challenge)
         .append_pair("code_challenge_method", "S256");
@@ -267,7 +268,7 @@ pub fn authorization_url(redirect_uri: &Url, state: &str, pkce: &Pkce) -> Url {
 #[derive(Debug, serde::Serialize)]
 pub struct AuthenticateWithCode<'a> {
     grant_type: &'a str,
-    client_id: &'a str,
+    client_id: &'a ClientId,
     code: &'a str,
     code_verifier: &'a str,
 }
@@ -276,7 +277,7 @@ impl<'a> AuthenticateWithCode<'a> {
     pub fn new(code: &'a str, pkce: &'a Pkce) -> Self {
         Self {
             grant_type: "authorization_code",
-            client_id: &*OAUTH_CLIENT_ID,
+            client_id: &OAUTH_CLIENT_ID,
             code,
             code_verifier: &pkce.code_verifier,
         }
@@ -294,7 +295,7 @@ impl IntoRequest for AuthenticateWithCode<'_> {
 #[derive(Debug, Clone, serde::Deserialize)]
 pub struct AuthenticateWithCodeResponse {
     user: User,
-    organization_id: Option<String>,
+    organization_id: Option<OrganizationId>,
     access_token: String,
     refresh_token: String,
 }
@@ -318,7 +319,7 @@ impl From<AuthenticateWithCodeResponse> for RefreshResponse {
 
 #[derive(Debug, Clone, serde::Deserialize)]
 struct User {
-    id: String,
+    id: UserId,
     email: String,
 }
 
@@ -334,7 +335,7 @@ impl From<User> for crate::oauth::User {
 
 #[derive(Debug, serde::Serialize)]
 pub struct GetDeviceAuthUrl<'a> {
-    pub client_id: &'a str,
+    pub client_id: &'a ClientId,
 }
 
 #[derive(serde::Deserialize)]
@@ -362,13 +363,13 @@ impl IntoRequest for GetDeviceAuthUrl<'_> {
 
 #[derive(Debug, serde::Serialize)]
 pub struct AuthenticateWithDeviceCode<'a> {
-    client_id: &'a str,
+    client_id: &'a ClientId,
     device_code: &'a str,
     grant_type: &'a str,
 }
 
 impl<'a> AuthenticateWithDeviceCode<'a> {
-    pub fn new(client_id: &'a str, device_code: &'a str) -> Self {
+    pub fn new(client_id: &'a ClientId, device_code: &'a str) -> Self {
         Self {
             client_id,
             device_code,
@@ -382,7 +383,7 @@ impl<'a> AuthenticateWithDeviceCode<'a> {
 pub enum AuthenticateWithDeviceCodeResponse {
     Success {
         user: super::User,
-        organization_id: Option<String>,
+        organization_id: Option<OrganizationId>,
         access_token: String,
         refresh_token: String,
     },
@@ -469,7 +470,7 @@ mod tests {
     #[test]
     fn logout_url_escapes_return_to() {
         let return_to = Url::parse("https://example.com/out?a=1&b=2#frag").expect("valid URL");
-        let url = logout_url("sid&x=y", Some(&return_to));
+        let url = logout_url(&SessionId::new("sid&x=y"), Some(&return_to));
         let pairs: Vec<_> = url.query_pairs().into_owned().collect();
         assert_eq!(
             pairs,

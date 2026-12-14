@@ -17,6 +17,7 @@ use std::time::Duration;
 
 use anyhow::Context as _;
 use itertools::Itertools as _;
+use re_analytics::event::CatalogKind;
 use re_catalog_client::CatalogClient;
 use re_protos::cloud::v1alpha1::ext::DataSource;
 use re_protos::common::v1alpha1::ext::{IfDuplicateBehavior, SegmentId};
@@ -670,7 +671,11 @@ impl AppCore {
 
             match registration {
                 Ok(RegistrationTarget::DatasetSegment(uri)) => {
-                    record_catalog_load_analytics(data_source_analytics, Some("internal"), true);
+                    record_catalog_load_analytics(
+                        data_source_analytics,
+                        Some(CatalogKind::Internal),
+                        true,
+                    );
                     #[cfg(not(target_arch = "wasm32"))]
                     registered_files.insert(&path, (*uri).clone());
                     sender.send_system(SystemCommand::RefreshRedapEntry {
@@ -692,7 +697,11 @@ impl AppCore {
                     ));
                 }
                 Ok(RegistrationTarget::Entry(entry_id)) => {
-                    record_catalog_load_analytics(data_source_analytics, Some("internal"), true);
+                    record_catalog_load_analytics(
+                        data_source_analytics,
+                        Some(CatalogKind::Internal),
+                        true,
+                    );
                     if let Some(catalog) = &catalog {
                         let origin = catalog.client().origin().clone();
                         sender.send_system(SystemCommand::RefreshRedapEntry {
@@ -707,7 +716,11 @@ impl AppCore {
                     }
                 }
                 Err(err) => {
-                    record_catalog_load_analytics(data_source_analytics, Some("internal"), false);
+                    record_catalog_load_analytics(
+                        data_source_analytics,
+                        Some(CatalogKind::Internal),
+                        false,
+                    );
                     re_log::error!(
                         "Failed to load file via the Viewer catalog: {}\nFile path: {}",
                         re_error::format(err),
@@ -760,7 +773,7 @@ fn has_dataset_default_blueprint(
 
 fn record_catalog_load_analytics(
     data_source: LogDataSourceAnalytics,
-    catalog_kind: Option<&'static str>,
+    catalog_kind: Option<CatalogKind>,
     started_successfully: bool,
 ) {
     #[cfg(feature = "analytics")]

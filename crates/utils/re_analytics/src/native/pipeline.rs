@@ -1,14 +1,13 @@
 use std::fs::{File, OpenOptions, TryLockError};
 use std::io::{BufRead as _, BufReader, Seek as _, Write as _};
 use std::path::Path;
-use std::sync::Arc;
 use std::time::Duration;
 
 use crossbeam::{channel, select};
 
 use super::AbortSignal;
 use super::sink::PostHogSink;
-use crate::{AnalyticsEvent, Config, FlushError};
+use crate::{AnalyticsEvent, AnalyticsId, Config, FlushError, SessionId};
 
 pub enum PipelineEvent {
     Analytics(AnalyticsEvent),
@@ -164,8 +163,8 @@ fn flush_pending_events(
     abort_signal: &AbortSignal,
 ) -> std::io::Result<()> {
     let data_path = config.data_dir();
-    let analytics_id: Arc<str> = config.analytics_id.clone().into();
-    let current_session_id = config.session_id.to_string();
+    let analytics_id = &config.analytics_id;
+    let current_session_id = SessionId::from(config.session_id);
 
     let read_dir = data_path.read_dir()?;
     for entry in read_dir {
@@ -183,7 +182,7 @@ fn flush_pending_events(
         let path = entry.path();
 
         if metadata.is_file() {
-            let Some(session_id) = name.strip_suffix(".json") else {
+            let Some(session_id) = name.strip_suffix(".json").map(SessionId::from) else {
                 continue;
             };
 
@@ -203,9 +202,8 @@ fn flush_pending_events(
                     continue;
                 }
             };
-            let session_id: Arc<str> = session_id.into();
             match flush_pending_file(&mut session_file, &path, |session_file| {
-                flush_events(session_file, &analytics_id, &session_id, sink, abort_signal)
+                flush_events(session_file, analytics_id, &session_id, sink, abort_signal)
             }) {
                 Ok(()) => {
                     re_log::trace!(%analytics_id, %session_id, ?path, "flushed pending events");
@@ -275,8 +273,8 @@ fn realtime_pipeline(
     flush_done_tx: &channel::Sender<()>,
     abort_signal: &AbortSignal,
 ) {
-    let analytics_id: Arc<str> = config.analytics_id.clone().into();
-    let session_id: Arc<str> = config.session_id.to_string().into();
+    let analytics_id = &config.analytics_id;
+    let session_id = SessionId::from(config.session_id);
     let is_first_run = config.is_first_run();
 
     let ticker_rx = crossbeam::channel::tick(tick);
@@ -291,7 +289,7 @@ fn realtime_pipeline(
             return abort_signal.abort();
         }
 
-        if let Err(err) = flush_events(session_file, &analytics_id, &session_id, sink, abort_signal)
+        if let Err(err) = flush_events(session_file, analytics_id, &session_id, sink, abort_signal)
         {
             re_log::debug_once!("couldn't flush analytics data file: {err}");
             // We couldn't flush the session file: keep it intact so that we can retry later.
@@ -318,7 +316,7 @@ fn realtime_pipeline(
             %analytics_id, %session_id,
             "appending event to current session file…"
         );
-        if let Err(event) = append_event(session_file, &analytics_id, &session_id, event) {
+        if let Err(event) = append_event(session_file, analytics_id, &session_id, event) {
             // We failed to append the event to the current session, so push it back at the end of
             // the queue to be retried later on.
             try_send_event(event_tx, PipelineEvent::Analytics(event));
@@ -355,8 +353,8 @@ fn realtime_pipeline(
 /// On retriable errors, the event to retry is returned.
 fn append_event(
     session_file: &mut File,
-    analytics_id: &str,
-    session_id: &str,
+    analytics_id: &AnalyticsId,
+    session_id: &SessionId,
     event: AnalyticsEvent,
 ) -> Result<(), AnalyticsEvent> {
     let mut event_str = match serde_json::to_string(&event) {
@@ -387,8 +385,8 @@ fn append_event(
 /// Sends all events currently buffered in the `session_file` down the `sink`.
 fn flush_events(
     session_file: &mut File,
-    analytics_id: &Arc<str>,
-    session_id: &Arc<str>,
+    analytics_id: &AnalyticsId,
+    session_id: &SessionId,
     sink: &PostHogSink,
     abort_signal: &AbortSignal,
 ) -> std::io::Result<()> {

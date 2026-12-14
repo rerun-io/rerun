@@ -168,7 +168,10 @@ impl ConnectionAnalytics {
         // set at init time (e.g. `rerun-py`, application-specific).
         let mut resource_attributes = vec![kv_string("service.name", "rerun-viewer")];
         if let Some(analytics) = re_analytics::Analytics::global_get() {
-            resource_attributes.push(kv_string("analytics_id", &analytics.config().analytics_id));
+            resource_attributes.push(kv_string(
+                "analytics_id",
+                analytics.config().analytics_id.as_str(),
+            ));
         }
 
         let export_request = ExportTraceServiceRequest {

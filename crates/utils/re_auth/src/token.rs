@@ -20,7 +20,63 @@ pub const INSECURE_SKIP_HOST_CHECK_ENV: &str = "RERUN_INSECURE_SKIP_HOST_CHECK";
      set {INSECURE_SKIP_HOST_CHECK_ENV}=1 to override"
 )]
 pub struct HostMismatchError {
-    pub host: String,
+    /// The host that the token must not be sent to.
+    pub host: url::Host,
+}
+
+/// Which hosts a token may be sent to.
+///
+/// Uses RFC 6265 (cookie) domain matching semantics:
+/// - A leading `.` means "this domain and all subdomains":
+///   `.cloud.rerun.io` matches `api.acme.cloud.rerun.io` and
+///   `acme.cloud.rerun.io`, but not `cloud.rerun.io` itself
+///   or `mycloud.rerun.io`.
+/// - Without a leading `.`, an exact match is required.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(transparent)]
+pub struct HostPattern(String);
+
+impl HostPattern {
+    /// Wraps a pattern as it is written in the `allowed_hosts` claim of a token.
+    ///
+    /// Any text is accepted: a pattern that is not a valid host matches no valid host.
+    pub fn new(pattern: impl Into<String>) -> Self {
+        Self(pattern.into())
+    }
+
+    /// Whether `host` matches this pattern.
+    ///
+    /// Both sides are normalized via [`url::Host::parse`] (IDNA / lowercase / punycode)
+    /// before comparison, so `API.Acme.Cloud.Rerun.IO` matches `.cloud.rerun.io`.
+    ///
+    /// A `host` that is not a valid host matches nothing.
+    pub fn matches(&self, host: &url::Host) -> bool {
+        let pattern = self.0.as_str();
+
+        // A hand-built `url::Host::Domain` can hold anything, so parse it again.
+        let Ok(host) = url::Host::parse(&host.to_string()) else {
+            return false;
+        };
+        let host_normalized = host.to_string();
+
+        if let Some(suffix) = pattern.strip_prefix('.') {
+            let suffix_normalized = url::Host::parse(suffix)
+                .map(|h| h.to_string())
+                .unwrap_or_else(|_| suffix.to_owned());
+
+            // Work at the DNS label level to avoid partial-label matches.
+            let suffix_labels: Vec<&str> = suffix_normalized.split('.').collect();
+            let host_labels: Vec<&str> = host_normalized.split('.').collect();
+            // The host must have strictly more labels than the suffix
+            // (i.e. at least one subdomain label).
+            host_labels.len() > suffix_labels.len() && host_labels.ends_with(&suffix_labels)
+        } else {
+            let pattern_normalized = url::Host::parse(pattern)
+                .map(|h| h.to_string())
+                .unwrap_or_else(|_| pattern.to_owned());
+            host_normalized == pattern_normalized
+        }
+    }
 }
 
 /// A JWT that is used to authenticate the client.
@@ -67,13 +123,11 @@ impl Jwt {
     ///
     /// Use this whenever sending a token to a remote server to prevent
     /// accidentally leaking tokens to unintended recipients.
-    pub fn for_host(&self, host: &str) -> Result<&str, HostMismatchError> {
+    pub fn for_host(&self, host: &url::Host) -> Result<&str, HostMismatchError> {
         if token_allowed_for_host(self, host) {
             Ok(&self.0)
         } else {
-            Err(HostMismatchError {
-                host: host.to_owned(),
-            })
+            Err(HostMismatchError { host: host.clone() })
         }
     }
 }
@@ -97,52 +151,15 @@ impl std::fmt::Display for Jwt {
 
 // --- Host checking ---
 
-/// Check if a hostname matches a host pattern.
-///
-/// Uses RFC 6265 (cookie) domain matching semantics:
-/// - A leading `.` means "this domain and all subdomains":
-///   `.cloud.rerun.io` matches `api.acme.cloud.rerun.io` and
-///   `acme.cloud.rerun.io`, but not `cloud.rerun.io` itself
-///   or `mycloud.rerun.io`.
-/// - Without a leading `.`, an exact match is required.
-///
-/// Both sides are normalized via [`url::Host::parse`] (IDNA / lowercase / punycode)
-/// before comparison, so `API.Acme.Cloud.Rerun.IO` matches `.cloud.rerun.io`.
-pub fn host_matches_pattern(pattern: &str, host: &str) -> bool {
-    // Normalize the host through url::Host::parse (IDNA lowercasing + punycode).
-    // If parsing fails (e.g. empty string), fall back to the raw input.
-    let host_normalized = url::Host::parse(host)
-        .map(|h| h.to_string())
-        .unwrap_or_else(|_| host.to_owned());
-
-    if let Some(suffix) = pattern.strip_prefix('.') {
-        let suffix_normalized = url::Host::parse(suffix)
-            .map(|h| h.to_string())
-            .unwrap_or_else(|_| suffix.to_owned());
-
-        // Work at the DNS label level to avoid partial-label matches.
-        let suffix_labels: Vec<&str> = suffix_normalized.split('.').collect();
-        let host_labels: Vec<&str> = host_normalized.split('.').collect();
-        // The host must have strictly more labels than the suffix
-        // (i.e. at least one subdomain label).
-        host_labels.len() > suffix_labels.len() && host_labels.ends_with(&suffix_labels)
-    } else {
-        let pattern_normalized = url::Host::parse(pattern)
-            .map(|h| h.to_string())
-            .unwrap_or_else(|_| pattern.to_owned());
-        host_normalized == pattern_normalized
-    }
-}
-
 /// Extract the `allowed_hosts` claim from a JWT without verifying its signature.
 ///
 /// Handles both single-string and array-of-strings representations.
-fn extract_allowed_hosts_from_jwt(jwt: &Jwt) -> Result<Vec<String>, JwtDecodeError> {
+fn extract_allowed_hosts_from_jwt(jwt: &Jwt) -> Result<Vec<HostPattern>, JwtDecodeError> {
     #[derive(serde::Deserialize)]
     #[serde(untagged)]
     enum StringOrVec {
-        One(String),
-        Many(Vec<String>),
+        One(HostPattern),
+        Many(Vec<HostPattern>),
     }
 
     #[derive(serde::Deserialize)]
@@ -172,7 +189,7 @@ fn extract_allowed_hosts_from_jwt(jwt: &Jwt) -> Result<Vec<String>, JwtDecodeErr
 ///
 /// Returns `false` if no pattern matches, meaning the token
 /// should NOT be sent to this host.
-pub fn token_allowed_for_host(jwt: &Jwt, host: &str) -> bool {
+pub fn token_allowed_for_host(jwt: &Jwt, host: &url::Host) -> bool {
     if std::env::var(INSECURE_SKIP_HOST_CHECK_ENV).ok().as_deref() == Some("1") {
         re_log::debug!("{INSECURE_SKIP_HOST_CHECK_ENV} is set, skipping host check");
         return true;
@@ -188,17 +205,20 @@ pub fn token_allowed_for_host(jwt: &Jwt, host: &str) -> bool {
 
     // If no allowed_hosts claim, fall back to the default.
     if allowed_hosts.is_empty() {
-        return host_matches_pattern(DEFAULT_ALLOWED_HOSTS, host);
+        return HostPattern::new(DEFAULT_ALLOWED_HOSTS).matches(host);
     }
 
-    allowed_hosts
-        .iter()
-        .any(|pattern| host_matches_pattern(pattern, host))
+    allowed_hosts.iter().any(|pattern| pattern.matches(host))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn host_matches_pattern(pattern: &str, host: &str) -> bool {
+        let host = url::Host::parse(host).expect("valid host");
+        HostPattern::new(pattern).matches(&host)
+    }
 
     #[test]
     fn test_host_pattern_domain_match() {
@@ -255,5 +275,75 @@ mod tests {
             "API.ACME.CLOUD.RERUN.IO",
             "api.acme.cloud.rerun.io"
         ));
+    }
+
+    #[test]
+    fn test_host_pattern_hand_built_host() {
+        let pattern = HostPattern::new(".cloud.rerun.io");
+        assert!(pattern.matches(&url::Host::Domain("API.Cloud.Rerun.io".to_owned())));
+        assert!(!pattern.matches(&url::Host::Domain("evil.com/x.cloud.rerun.io".to_owned())));
+        assert!(!pattern.matches(&url::Host::Domain(String::new())));
+    }
+
+    #[test]
+    fn test_host_pattern_trailing_dot() {
+        assert!(!host_matches_pattern(
+            ".cloud.rerun.io",
+            "api.acme.cloud.rerun.io."
+        ));
+        assert!(!host_matches_pattern(
+            "api.acme.cloud.rerun.io",
+            "api.acme.cloud.rerun.io."
+        ));
+    }
+
+    #[test]
+    fn test_host_pattern_ipv6() {
+        let host = url::Host::Ipv6(std::net::Ipv6Addr::LOCALHOST);
+        assert!(HostPattern::new("[::1]").matches(&host));
+        assert!(!HostPattern::new("[::2]").matches(&host));
+        assert!(!HostPattern::new(".cloud.rerun.io").matches(&host));
+    }
+
+    #[test]
+    fn test_host_pattern_empty() {
+        assert!(!host_matches_pattern("", "api.acme.cloud.rerun.io"));
+        assert!(!host_matches_pattern("", "localhost"));
+    }
+
+    fn jwt_with_claims(claims_json: &str) -> Jwt {
+        let payload = BASE64_URL_SAFE_NO_PAD.encode(claims_json);
+        Jwt(format!("e30.{payload}.sig"))
+    }
+
+    fn domain(host: &str) -> url::Host {
+        url::Host::Domain(host.to_owned())
+    }
+
+    #[test]
+    fn test_token_allowed_for_default_hosts() {
+        let jwt = jwt_with_claims("{}");
+        assert!(token_allowed_for_host(
+            &jwt,
+            &domain("api.acme.cloud.rerun.io")
+        ));
+        assert!(!token_allowed_for_host(&jwt, &domain("cloud.rerun.io")));
+        assert!(!token_allowed_for_host(&jwt, &domain("evil.com")));
+    }
+
+    #[test]
+    fn test_for_host_single_string_claim() {
+        let jwt = jwt_with_claims(r#"{"allowed_hosts": "redap.example.com"}"#);
+        assert_eq!(
+            jwt.for_host(&domain("redap.example.com")).ok(),
+            Some(jwt.as_str())
+        );
+
+        // An `allowed_hosts` claim replaces the default hosts.
+        let other_host = domain("api.acme.cloud.rerun.io");
+        assert_eq!(
+            jwt.for_host(&other_host).map_err(|err| err.host),
+            Err(other_host)
+        );
     }
 }

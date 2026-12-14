@@ -4,6 +4,7 @@ use indicatif::ProgressBar;
 use re_error::try_println;
 
 pub use crate::callback_server::Error;
+use crate::oauth::OrganizationId;
 use crate::oauth::api::{GenerateToken, send_async};
 use crate::oauth::login_flow::OauthLoginFlowState;
 use crate::{OauthLoginFlow, Permission, oauth};
@@ -17,7 +18,7 @@ pub struct LoginOptions {
     pub force_login: bool,
 
     /// If set, switch to this `WorkOS` organization after login.
-    pub org_id: Option<String>,
+    pub org_id: Option<OrganizationId>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -172,10 +173,11 @@ pub async fn generate_token(options: GenerateTokenOptions) -> Result<(), Error> 
     let server_url =
         url::Url::parse(&server.ascii_serialization()).map_err(|err| Error::Generic(err.into()))?;
     let server_host = server_url
-        .host_str()
-        .ok_or_else(|| Error::Generic("server URL has no host".into()))?;
+        .host()
+        .ok_or_else(|| Error::Generic("server URL has no host".into()))?
+        .to_owned();
     let token = jwt
-        .for_host(server_host)
+        .for_host(&server_host)
         .map_err(|err| Error::Generic(err.into()))?;
 
     let res = send_async(GenerateToken {

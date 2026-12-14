@@ -188,8 +188,8 @@ impl From<StructuredError> for String {
 ///
 /// Details are trimmed and deduplicated, so don't put anything in there whose surrounding
 /// whitespace carries meaning.
-pub fn format_with_details(error: impl AsRef<str>, details: impl AsRef<str>) -> String {
-    StructuredError::parse(error)
+pub fn format_with_details(message: impl AsRef<str>, details: impl AsRef<str>) -> String {
+    StructuredError::parse(message)
         .with_detail(details)
         .to_string()
 }

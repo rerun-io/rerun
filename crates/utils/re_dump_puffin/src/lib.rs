@@ -26,7 +26,15 @@ struct ScopeOut {
     function: String,
     file: String,
     line: u32,
-    kind: &'static str,
+    kind: ScopeKind,
+}
+
+/// How a scope was declared, as in [`puffin::ScopeType`].
+#[derive(Serialize)]
+#[serde(rename_all = "lowercase")]
+enum ScopeKind {
+    Function,
+    Named,
 }
 
 #[derive(Serialize)]
@@ -58,10 +66,10 @@ struct ScopeNode {
     children: Vec<Self>,
 }
 
-fn scope_kind(d: &ScopeDetails) -> &'static str {
+fn scope_kind(d: &ScopeDetails) -> ScopeKind {
     match d.scope_type() {
-        puffin::ScopeType::Function => "function",
-        puffin::ScopeType::Named => "named",
+        puffin::ScopeType::Function => ScopeKind::Function,
+        puffin::ScopeType::Named => ScopeKind::Named,
     }
 }
 

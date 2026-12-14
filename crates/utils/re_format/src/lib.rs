@@ -764,10 +764,10 @@ pub enum ParseDurationError {
     },
 
     /// The duration does not end with a known unit suffix.
-    #[error("Expected a suffix of 'ms', 's', 'm' or 'h' in string {duration:?}")]
+    #[error("Expected a suffix of 'ms', 's', 'm' or 'h' in string {input:?}")]
     UnknownSuffix {
-        /// The full input.
-        duration: String,
+        /// The full text that should have been a duration.
+        input: String,
     },
 }
 
@@ -791,7 +791,7 @@ pub fn parse_duration(duration: &str) -> Result<f32, ParseDurationError> {
         Ok(parse_num(s)? * 60.0 * 60.0)
     } else {
         Err(ParseDurationError::UnknownSuffix {
-            duration: duration.to_owned(),
+            input: duration.to_owned(),
         })
     }
 }

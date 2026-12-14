@@ -89,7 +89,7 @@ impl AuthCommands {
                 let options = re_auth::cli::LoginOptions {
                     open_browser: !args.no_open_browser,
                     force_login: args.force,
-                    org_id: args.org_id,
+                    org_id: args.org_id.map(re_auth::oauth::OrganizationId::new),
                 };
                 runtime.block_on(re_auth::cli::login(options))
             }

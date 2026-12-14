@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use jiff::Timestamp;
 
-use crate::{AnalyticsEvent, Property};
+use crate::{AnalyticsEvent, AnalyticsId, Property, SessionId};
 
 /// The "public" API key can be obtained at <https://eu.posthog.com/project/settings#project-api-key>.
 /// Make sure you are logged in to the right organization and have the correct project open.
@@ -19,8 +19,8 @@ pub enum PostHogEvent<'a> {
 
 impl<'a> PostHogEvent<'a> {
     pub fn from_event(
-        analytics_id: &'a str,
-        session_id: &'a str,
+        analytics_id: &'a AnalyticsId,
+        session_id: &'a SessionId,
         event: &'a AnalyticsEvent,
     ) -> Self {
         let properties = event.props.iter().map(|(name, value)| {
@@ -40,14 +40,17 @@ impl<'a> PostHogEvent<'a> {
                 timestamp: event.time_utc,
                 event: event.name.as_ref(),
                 distinct_id: analytics_id,
-                properties: std::iter::chain(properties, [("session_id", session_id.into())])
-                    .collect(),
+                properties: std::iter::chain(
+                    properties,
+                    [("session_id", session_id.as_str().into())],
+                )
+                .collect(),
             }),
             crate::EventKind::Identify => Self::Identify(PostHogIdentifyEvent {
                 timestamp: event.time_utc,
                 event: "$identify",
                 distinct_id: analytics_id,
-                properties: [("session_id", session_id.into())].into(),
+                properties: [("session_id", session_id.as_str().into())].into(),
                 set: properties.collect(),
             }),
             crate::EventKind::SetPersonProperties => Self::Alias(PostHogSetPersonPropertiesEvent {
@@ -65,7 +68,7 @@ impl<'a> PostHogEvent<'a> {
 pub struct PostHogCaptureEvent<'a> {
     timestamp: Timestamp,
     event: &'a str,
-    distinct_id: &'a str,
+    distinct_id: &'a AnalyticsId,
     properties: HashMap<&'a str, serde_json::Value>,
 }
 
@@ -74,7 +77,7 @@ pub struct PostHogCaptureEvent<'a> {
 pub struct PostHogIdentifyEvent<'a> {
     timestamp: Timestamp,
     event: &'a str,
-    distinct_id: &'a str,
+    distinct_id: &'a AnalyticsId,
     properties: HashMap<&'a str, serde_json::Value>,
 
     #[serde(rename = "$set")]
@@ -86,7 +89,7 @@ pub struct PostHogIdentifyEvent<'a> {
 pub struct PostHogSetPersonPropertiesEvent<'a> {
     timestamp: Timestamp,
     event: &'a str,
-    distinct_id: &'a str,
+    distinct_id: &'a AnalyticsId,
     properties: HashMap<&'a str, serde_json::Value>,
 }
 
