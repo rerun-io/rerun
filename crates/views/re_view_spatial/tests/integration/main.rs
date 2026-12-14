@@ -45,5 +45,6 @@ mod transform_tree_visualization;
 mod transparent_geometry;
 mod video;
 mod visible_time_range;
+mod visual_bounds_2d;
 mod volume_3d;
 mod voxel_grid_map;

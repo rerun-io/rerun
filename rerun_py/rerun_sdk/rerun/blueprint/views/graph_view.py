@@ -146,6 +146,7 @@ class GraphView(View):
             Everything within these bounds is guaranteed to be visible.
 
             Some things outside of these bounds may also be visible due to letterboxing.
+            The graph view always letterboxes and ignores `fit`.
         force_link:
             Allows to control the interaction between two nodes connected by an edge.
         force_many_body:

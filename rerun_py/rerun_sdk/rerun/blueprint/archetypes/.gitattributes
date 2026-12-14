@@ -36,7 +36,6 @@ table_column_preview.py linguist-generated=true
 table_layout.py linguist-generated=true
 tensor_scalar_mapping.py linguist-generated=true
 tensor_slice_selection.py linguist-generated=true
-tensor_view_fit.py linguist-generated=true
 text_document_format.py linguist-generated=true
 text_log_columns.py linguist-generated=true
 text_log_format.py linguist-generated=true

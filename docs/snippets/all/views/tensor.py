@@ -34,7 +34,7 @@ blueprint = rrb.Blueprint(
             colormap="turbo", gamma=1.5, mag_filter="linear"
         ),
         # Fill the view, ignoring aspect ratio.
-        view_fit="fill",
+        visual_bounds=rrb.VisualBounds2D(fit="stretch"),
     ),
     collapse_panels=True,
 )

@@ -11,6 +11,9 @@ namespace rerun::blueprint::archetypes {
         archetype.range =
             ComponentBatch::empty<rerun::blueprint::components::VisualBounds2D>(Descriptor_range)
                 .value_or_throw();
+        archetype.fit =
+            ComponentBatch::empty<rerun::blueprint::components::BoundsFit>(Descriptor_fit)
+                .value_or_throw();
         return archetype;
     }
 } // namespace rerun::blueprint::archetypes

@@ -246,10 +246,16 @@ impl PickingLayerProcessor {
             frame_uniform_buffer_content.projection_from_view.into();
         let cropped_projection_from_view =
             cropped_projection_from_projection * previous_projection_from_view;
+        let previous_projection_from_aspect_corrected: glam::Mat4 = frame_uniform_buffer_content
+            .projection_from_aspect_corrected
+            .into();
+        let cropped_projection_from_aspect_corrected =
+            cropped_projection_from_projection * previous_projection_from_aspect_corrected;
 
         let frame_uniform_buffer_content = FrameUniformBuffer {
             projection_from_world: cropped_projection_from_world.into(),
             projection_from_view: cropped_projection_from_view.into(),
+            projection_from_aspect_corrected: cropped_projection_from_aspect_corrected.into(),
             ..*frame_uniform_buffer_content
         };
 

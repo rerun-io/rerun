@@ -111,18 +111,7 @@ pub fn singleline_edit_visual_bounds2d(
         );
         let response = response_height | response_width;
 
-        // Empirically it's quite confusing to edit width/height separately for the visual bounds.
-        // So we lock the aspect ratio.
-
         if response.changed() {
-            let aspect_ratio = width / height;
-
-            if width == width_edit {
-                width_edit = height_edit * aspect_ratio;
-            } else {
-                height_edit = width_edit / aspect_ratio;
-            }
-
             let d_width = width_edit - width;
             let d_height = height_edit - height;
 

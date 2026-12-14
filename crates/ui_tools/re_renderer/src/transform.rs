@@ -21,12 +21,6 @@ use crate::rect::RectF32;
 
 /// Transforms texture coordinates to normalized device coordinates (NDC).
 #[inline]
-pub fn ndc_from_texcoord(texcoord: glam::Vec2) -> glam::Vec2 {
-    glam::vec2(texcoord.x * 2.0 - 1.0, 1.0 - texcoord.y * 2.0)
-}
-
-/// Transforms texture coordinates to normalized device coordinates (NDC).
-#[inline]
 pub fn ndc_from_pixel(pixel_coord: glam::Vec2, screen_extent: glam::UVec2) -> glam::Vec2 {
     glam::vec2(
         pixel_coord.x / screen_extent.x as f32 * 2.0 - 1.0,
@@ -64,21 +58,15 @@ impl RectTransform {
     /// This means that only the relation of the rectangles in `RectTransform` is important.
     /// Scaling or moving both rectangles by the same amount does not change the result.
     pub fn to_ndc_scale_and_translation(&self) -> glam::Mat4 {
-        // It's easier to think in texcoord space, and then transform to NDC.
-        // This texcoord rect specifies the portion of the screen that should become the entire range of the NDC screen.
-        let texcoord_rect = RectF32 {
-            min: (self.region_of_interest.min - self.region.min) / self.region.extent,
-            extent: self.region_of_interest.extent / self.region.extent,
-        };
-        let texcoord_rect_min = texcoord_rect.min;
-        let texcoord_rect_max = texcoord_rect.max();
+        // The center of `region_of_interest` in NDC moves to the center of the screen.
+        // It is computed from the difference of the two centers, which stays precise
+        // when both rectangles are tiny and far from the origin.
+        // The y axis is flipped in NDC.
+        let center_offset = self.region_of_interest.center() - self.region.center();
+        let roi_center_ndc = 2.0 * center_offset / self.region.extent * glam::vec2(1.0, -1.0);
 
-        // y axis is flipped in NDC, therefore we need to flip the y axis of the rect.
-        let rect_min_ndc = ndc_from_texcoord(glam::vec2(texcoord_rect_min.x, texcoord_rect_max.y));
-        let rect_max_ndc = ndc_from_texcoord(glam::vec2(texcoord_rect_max.x, texcoord_rect_min.y));
-
-        let scale = 2.0 / (rect_max_ndc - rect_min_ndc);
-        let translation = -0.5 * (rect_min_ndc + rect_max_ndc);
+        let scale = self.region.extent / self.region_of_interest.extent;
+        let translation = -roi_center_ndc;
 
         glam::Mat4::from_scale(scale.extend(1.0))
             * glam::Mat4::from_translation(translation.extend(0.0))
@@ -175,5 +163,44 @@ mod tests {
             );
             assert_eq!(rect_transform.scale(), scale_factor);
         }
+    }
+
+    /// A region of interest that is many orders of magnitude smaller than the region
+    /// still maps its corners onto the corners of the screen.
+    #[test]
+    pub fn to_ndc_scale_and_translation_tiny_region_of_interest() {
+        let region = RectF32 {
+            min: glam::vec2(-497.0, -499.999),
+            extent: glam::vec2(1000.0, 1000.0),
+        };
+        let region_of_interest = RectF32 {
+            min: glam::vec2(2.9, 0.0),
+            extent: glam::vec2(0.2, 2e-3),
+        };
+        let ndc_from_region =
+            |pos: glam::Vec2| 2.0 * (pos - region.center()) / region.extent * glam::vec2(1.0, -1.0);
+
+        let transform = RectTransform {
+            region_of_interest,
+            region,
+        }
+        .to_ndc_scale_and_translation();
+
+        let top_left =
+            transform.project_point3(ndc_from_region(region_of_interest.min).extend(0.0));
+        let bottom_right =
+            transform.project_point3(ndc_from_region(region_of_interest.max()).extend(0.0));
+        assert!(
+            (top_left.truncate() - glam::vec2(-1.0, 1.0))
+                .abs()
+                .max_element()
+                < 1e-3
+        );
+        assert!(
+            (bottom_right.truncate() - glam::vec2(1.0, -1.0))
+                .abs()
+                .max_element()
+                < 1e-3
+        );
     }
 }

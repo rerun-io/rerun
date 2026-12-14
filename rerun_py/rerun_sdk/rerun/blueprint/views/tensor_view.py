@@ -10,7 +10,6 @@ from ...blueprint import archetypes as blueprint_archetypes
 __all__ = ["TensorView"]
 
 
-from ...blueprint import components as blueprint_components
 from ..api import View, ViewContentsLike, VisualizerLike
 
 if TYPE_CHECKING:
@@ -66,7 +65,7 @@ class TensorView(View):
                 colormap="turbo", gamma=1.5, mag_filter="linear"
             ),
             # Fill the view, ignoring aspect ratio.
-            view_fit="fill",
+            visual_bounds=rrb.VisualBounds2D(fit="stretch"),
         ),
         collapse_panels=True,
     )
@@ -96,7 +95,6 @@ class TensorView(View):
         overrides: Mapping[EntityPathLike, VisualizerLike | Iterable[VisualizerLike]] | None = None,
         slice_selection: blueprint_archetypes.TensorSliceSelection | None = None,
         scalar_mapping: blueprint_archetypes.TensorScalarMapping | None = None,
-        view_fit: blueprint_archetypes.TensorViewFit | blueprint_components.ViewFitLike | None = None,
         visual_bounds: blueprint_archetypes.VisualBounds2D | None = None,
     ) -> None:
         """
@@ -152,13 +150,11 @@ class TensorView(View):
             How to select the slice of the tensor to show.
         scalar_mapping:
             Configures how scalars are mapped to color.
-        view_fit:
-            Configures how the selected slice should fit into the view.
         visual_bounds:
             The visible region of the selected slice, in element coordinates.
 
             Use this to control pan & zoom of the view.
-            It is cleared when the dimensions shown as width or height change, or when the view fit changes.
+            Its range is cleared when the dimensions shown as width or height change, or when the fit changes.
 
         """
 
@@ -172,11 +168,6 @@ class TensorView(View):
             if not isinstance(scalar_mapping, blueprint_archetypes.TensorScalarMapping):
                 scalar_mapping = blueprint_archetypes.TensorScalarMapping(scalar_mapping)
             properties["TensorScalarMapping"] = scalar_mapping
-
-        if view_fit is not None:
-            if not isinstance(view_fit, blueprint_archetypes.TensorViewFit):
-                view_fit = blueprint_archetypes.TensorViewFit(view_fit)
-            properties["TensorViewFit"] = view_fit
 
         if visual_bounds is not None:
             if not isinstance(visual_bounds, blueprint_archetypes.VisualBounds2D):

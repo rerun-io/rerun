@@ -17,6 +17,7 @@ class VisualBounds2DExt:
         *,
         x_range: encodings.Range1DLike | None = None,
         y_range: encodings.Range1DLike | None = None,
+        fit: blueprint_components.BoundsFitLike | None = None,
     ) -> None:
         """
         Create a new instance of the VisualBounds2D archetype.
@@ -27,6 +28,12 @@ class VisualBounds2DExt:
             The minimum visible range of the X-axis (usually left and right bounds).
         y_range:
             The minimum visible range of the Y-axis (usually left and right bounds).
+        fit:
+            How the visual bounds are mapped onto a view with a different aspect ratio.
+
+            With `"letterbox"`, the default, the bounds grow along one axis to the aspect ratio of the view,
+            so things outside of them may also be visible.
+            With `"stretch"`, the bounds are stretched over the whole view, scaling each axis on its own.
 
         """
 
@@ -40,6 +47,7 @@ class VisualBounds2DExt:
         with catch_and_log_exceptions(context=self.__class__.__name__):
             self.__attrs_init__(
                 range=range,
+                fit=fit,
             )
             return
         self.__attrs_clear__()

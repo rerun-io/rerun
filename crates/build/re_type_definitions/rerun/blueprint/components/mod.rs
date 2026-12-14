@@ -16,6 +16,8 @@ mod auto_scroll;
 mod auto_views;
 #[path = "background_kind.def.rs"]
 mod background_kind;
+#[path = "bounds_fit.def.rs"]
+mod bounds_fit;
 #[path = "column_display_mode.def.rs"]
 mod column_display_mode;
 #[path = "column_name.def.rs"]
@@ -116,8 +118,6 @@ mod transform_frame_filter;
 mod view_class;
 #[path = "view_density.def.rs"]
 mod view_density;
-#[path = "view_fit.def.rs"]
-mod view_fit;
 #[path = "view_maximized.def.rs"]
 mod view_maximized;
 #[path = "view_origin.def.rs"]
@@ -147,6 +147,7 @@ pub use self::auto_layout::*;
 pub use self::auto_scroll::*;
 pub use self::auto_views::*;
 pub use self::background_kind::*;
+pub use self::bounds_fit::*;
 pub use self::column_display_mode::*;
 pub use self::column_name::*;
 pub use self::column_order::*;
@@ -197,7 +198,6 @@ pub use self::transform_edge_filter::*;
 pub use self::transform_frame_filter::*;
 pub use self::view_class::*;
 pub use self::view_density::*;
-pub use self::view_fit::*;
 pub use self::view_maximized::*;
 pub use self::view_origin::*;
 pub use self::viewer_recommendation_hash::*;

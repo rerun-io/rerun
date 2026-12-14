@@ -18,11 +18,23 @@ pub struct FrameUniformBuffer {
     pub projection_from_view: wgpu_buffer_types::Mat4,
     pub projection_from_world: wgpu_buffer_types::Mat4,
 
+    /// Scales world space along the camera's x and y axes,
+    /// so that a pixel has the same world size in x and y.
+    ///
+    /// Identity unless a pixel covers a different world size in x and y.
+    /// Shaders that span geometry with sizes in UI points do so in this space.
+    pub aspect_corrected_from_world: wgpu_buffer_types::Mat4,
+
+    /// `projection_from_world` times the inverse of `aspect_corrected_from_world`.
+    pub projection_from_aspect_corrected: wgpu_buffer_types::Mat4,
+
     /// Camera position in world space.
     pub camera_position: glam::Vec3,
 
     /// For perspective: Multiply this with a camera distance to get a measure of how wide a pixel is in world units.
     /// For orthographic: This is the world size value, independent of distance.
+    ///
+    /// Measured in the space of `aspect_corrected_from_world`.
     pub pixel_world_size_from_camera_distance: f32,
 
     /// Camera direction in world space.
@@ -51,6 +63,8 @@ pub struct FrameUniformBuffer {
     ///
     /// Zero for orthographic projection.
     pub focal_length_in_pixels: glam::Vec2,
+
+    pub end_padding: [wgpu_buffer_types::PaddingRow; 32 - 24],
 }
 
 /// Global bindings which are always available on bind group 0 for all [`crate::renderer::Renderer`].

@@ -40,10 +40,10 @@ use encoding_uis::{
 };
 use re_sdk_types::ColormapSelection;
 use re_sdk_types::blueprint::components::{
-    AngularSpeed, BackgroundKind, Corner2D, Enabled, Eye3DKind, ForceDistance, ForceIterations,
-    ForceStrength, GraphLayoutDirection, GridSpacing, LinkAxis, LockRangeDuringZoom, MapProvider,
-    NearClipPlane, PointsDisplay, RootContainer, TooltipMode, TransformEdgeFilter,
-    TransformFrameFilter, ViewDensity, ViewFit, ViewMaximized, Volume,
+    AngularSpeed, BackgroundKind, BoundsFit, Corner2D, Enabled, Eye3DKind, ForceDistance,
+    ForceIterations, ForceStrength, GraphLayoutDirection, GridSpacing, LinkAxis,
+    LockRangeDuringZoom, MapProvider, NearClipPlane, PointsDisplay, RootContainer, TooltipMode,
+    TransformEdgeFilter, TransformFrameFilter, ViewDensity, ViewMaximized, Volume,
 };
 use re_sdk_types::components::{
     AggregationPolicy, AlbedoFactor, AxisLength, Bool, CellSize, Color, DepthMeter, DrawOrder,
@@ -141,6 +141,7 @@ pub fn create_component_ui_registry() -> re_viewer_context::ComponentUiRegistry 
     // TODO(#6974): Enums editors trivial and always the same, provide them automatically!
     registry.add_singleline_edit_or_view::<AggregationPolicy>(edit_view_enum);
     registry.add_singleline_edit_or_view::<BackgroundKind>(edit_view_enum);
+    registry.add_singleline_edit_or_view::<BoundsFit>(edit_view_enum);
     registry.add_singleline_edit_or_view::<Corner2D>(edit_view_enum);
     registry.add_singleline_edit_or_view::<MeshFaceRendering>(edit_view_enum);
     registry.add_singleline_edit_or_view::<EntryKind>(edit_view_enum);
@@ -175,7 +176,6 @@ pub fn create_component_ui_registry() -> re_viewer_context::ComponentUiRegistry 
             &mut re_viewer_context::MaybeMutRef::Ref(value.as_ref()),
         )
     });
-    registry.add_singleline_edit_or_view::<ViewFit>(edit_view_enum);
 
     // Vec2 components:
     registry.add_singleline_edit_or_view::<Position2D>(edit_or_view_vec2d);

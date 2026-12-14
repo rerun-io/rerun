@@ -10,6 +10,7 @@ from .auto_layout import AutoLayout, AutoLayoutBatch
 from .auto_scroll import AutoScroll, AutoScrollBatch
 from .auto_views import AutoViews, AutoViewsBatch
 from .background_kind import BackgroundKind, BackgroundKindArrayLike, BackgroundKindBatch, BackgroundKindLike
+from .bounds_fit import BoundsFit, BoundsFitArrayLike, BoundsFitBatch, BoundsFitLike
 from .column_display_mode import (
     ColumnDisplayMode,
     ColumnDisplayModeArrayLike,
@@ -80,7 +81,6 @@ from .transform_frame_filter import (
 )
 from .view_class import ViewClass, ViewClassBatch
 from .view_density import ViewDensity, ViewDensityArrayLike, ViewDensityBatch, ViewDensityLike
-from .view_fit import ViewFit, ViewFitArrayLike, ViewFitBatch, ViewFitLike
 from .view_maximized import ViewMaximized, ViewMaximizedBatch
 from .view_origin import ViewOrigin, ViewOriginBatch
 from .viewer_recommendation_hash import ViewerRecommendationHash, ViewerRecommendationHashBatch
@@ -111,6 +111,10 @@ __all__ = [
     "BackgroundKindArrayLike",
     "BackgroundKindBatch",
     "BackgroundKindLike",
+    "BoundsFit",
+    "BoundsFitArrayLike",
+    "BoundsFitBatch",
+    "BoundsFitLike",
     "ColumnDisplayMode",
     "ColumnDisplayModeArrayLike",
     "ColumnDisplayModeBatch",
@@ -245,10 +249,6 @@ __all__ = [
     "ViewDensityArrayLike",
     "ViewDensityBatch",
     "ViewDensityLike",
-    "ViewFit",
-    "ViewFitArrayLike",
-    "ViewFitBatch",
-    "ViewFitLike",
     "ViewMaximized",
     "ViewMaximizedBatch",
     "ViewOrigin",

@@ -1,9 +1,10 @@
 use egui::emath::RectTransform;
 use egui::{Rect, Vec2};
+use re_log::ResultExt as _;
 use re_mirror::Mirror;
 use re_sdk_types::blueprint::archetypes::VisualBounds2D;
 use re_sdk_types::blueprint::components;
-use re_viewer_context::ViewerContext;
+use re_viewer_context::ViewContext;
 use re_viewport_blueprint::ViewProperty;
 
 /// Cap on how large the 2D visible area is allowed to grow, measured per-axis as a multiple
@@ -14,62 +15,77 @@ use re_viewport_blueprint::ViewProperty;
 /// Bounds that are already past the limit are never pulled back in; zoom-in is never restricted.
 const MAX_ZOOM_OUT_FACTOR: f32 = 5.0;
 
-/// How [`pan_zoom_visual_bounds_2d`] maps the visual bounds onto the view.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum VisualBoundsFit {
-    /// Grow the bounds along one axis so they fill the view at a uniform scale.
-    Letterbox,
-
-    /// Stretch the bounds over the view, scaling each axis independently.
-    Stretch,
-}
-
 /// Pans and zooms the [`VisualBounds2D`] of a view from this frame's input on `response`.
 ///
 /// Dragging and scrolling pan, the zoom gesture zooms around the pointer,
 /// and a double-click resets the bounds to the value in the default blueprint.
 /// Changes are written to `bounds_property`, so they take effect next frame.
 ///
-/// `bounds` is the value the caller resolved for this frame, from the blueprint or a fallback.
-/// `fit` says how `bounds` is mapped onto `response.rect`.
+/// The bounds are the ones stored in `bounds_property`.
+/// Without stored bounds, they are `content_bounds`.
+/// The [`components::BoundsFit`] is also the one stored in `bounds_property`, or its fallback.
+/// With [`components::BoundsFit::Letterbox`], the bounds grow along one axis to the aspect ratio of `response.rect`,
+/// with [`components::BoundsFit::Stretch`] they are stretched over it.
 ///
 /// `content_size` is the scene size of what the view shows, which caps how far it can zoom out.
 ///
 /// By default, scene X points right and scene Y points down in the ui.
 /// `mirror` flips these directions per axis.
 ///
-/// Returns the transform from scene coordinates to ui coordinates for `bounds`.
-/// With `mirror` set, its scale is negative along the mirrored axes.
+/// Returns the bounds of this frame and the transform from scene coordinates to ui coordinates.
+/// With `mirror` set, the scale of the transform is negative along the mirrored axes.
 pub fn pan_zoom_visual_bounds_2d(
-    ctx: &ViewerContext<'_>,
+    ctx: &ViewContext<'_>,
     response: &egui::Response,
     bounds_property: &ViewProperty,
-    bounds: components::VisualBounds2D,
-    fit: VisualBoundsFit,
+    content_bounds: Rect,
     content_size: Option<Vec2>,
     mirror: Mirror,
-) -> RectTransform {
+) -> (components::VisualBounds2D, RectTransform) {
+    let bounds = bounds_property
+        .component_or_empty::<components::VisualBounds2D>(
+            VisualBounds2D::descriptor_range().component,
+        )
+        .ok_or_log_error_once()
+        .flatten()
+        .unwrap_or_else(|| content_bounds.into());
+    let fit = bounds_property
+        .component_or_fallback::<components::BoundsFit>(
+            ctx,
+            VisualBounds2D::descriptor_fit().component,
+        )
+        .ok_or_log_error_once()
+        .unwrap_or_default();
+
     let bounds_rect = Rect::from(bounds);
-    let shown_bounds = match fit {
-        VisualBoundsFit::Letterbox => letterboxed(bounds_rect, response.rect),
-        VisualBoundsFit::Stretch => bounds_rect,
-    };
-    let ui_from_scene = RectTransform::from_to(mirror.flip_rect(shown_bounds), response.rect);
+    let ui_from_scene = RectTransform::from_to(
+        mirror.flip_rect(shown_bounds(bounds_rect, fit, response.rect)),
+        response.rect,
+    );
 
     let updated_bounds: components::VisualBounds2D =
         pan_and_zoom(response, bounds_rect, &ui_from_scene, content_size).into();
 
     if response.double_clicked() {
-        bounds_property.reset_blueprint_component(ctx, VisualBounds2D::descriptor_range());
+        bounds_property
+            .reset_blueprint_component(ctx.viewer_ctx, VisualBounds2D::descriptor_range());
     } else if bounds != updated_bounds {
         bounds_property.save_blueprint_component(
-            ctx,
+            ctx.viewer_ctx,
             &VisualBounds2D::descriptor_range(),
             &updated_bounds,
         );
     }
 
-    ui_from_scene
+    (bounds, ui_from_scene)
+}
+
+/// The part of the scene that is mapped onto `ui_rect`, for the visual bounds `bounds`.
+fn shown_bounds(bounds: Rect, fit: components::BoundsFit, ui_rect: Rect) -> Rect {
+    match fit {
+        components::BoundsFit::Letterbox => letterboxed(bounds, ui_rect),
+        components::BoundsFit::Stretch => bounds,
+    }
 }
 
 /// Grows `bounds` along one axis so it has the aspect ratio of `ui_rect`, keeping it centered.
@@ -172,7 +188,9 @@ fn clamp_zoom_out(
 mod tests {
     use egui::{Rect, Vec2, pos2, vec2};
 
-    use super::{clamp_zoom_out, letterboxed};
+    use re_sdk_types::blueprint::components::BoundsFit;
+
+    use super::{clamp_zoom_out, letterboxed, shown_bounds};
 
     #[test]
     fn letterbox_wide_ui() {
@@ -191,6 +209,19 @@ mod tests {
         assert_eq!(
             letterboxed(bounds, ui_rect),
             Rect::from_min_max(pos2(0.0, -5.0), pos2(10.0, 15.0))
+        );
+    }
+
+    /// With `Stretch`, the view shows exactly the visual bounds.
+    /// With `Letterbox`, they grow to the aspect ratio of the view.
+    #[test]
+    fn shown_bounds_fit() {
+        let bounds = Rect::from_min_max(pos2(0.0, 0.0), pos2(10.0, 10.0));
+        let ui_rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(200.0, 100.0));
+        assert_eq!(shown_bounds(bounds, BoundsFit::Stretch, ui_rect), bounds);
+        assert_eq!(
+            shown_bounds(bounds, BoundsFit::Letterbox, ui_rect),
+            Rect::from_min_max(pos2(-5.0, 0.0), pos2(15.0, 10.0))
         );
     }
 

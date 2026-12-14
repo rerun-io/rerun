@@ -10,7 +10,7 @@ use re_renderer::view_builder::{TargetConfiguration, ViewBuilder};
 use re_sdk_types::blueprint::archetypes::{
     Background, NearClipPlane, Rulers, SpatialInformation, VisualBounds2D,
 };
-use re_sdk_types::blueprint::components::{self as blueprint_components, Enabled};
+use re_sdk_types::blueprint::components::{self as blueprint_components, BoundsFit, Enabled};
 use re_sdk_types::components::{Name, ViewCoordinates, Visible};
 use re_sdk_types::encodings::ViewDir;
 use re_sdk_types::{Archetype as _, archetypes};
@@ -53,20 +53,20 @@ fn store_screen_space_2d(state: &mut SpatialViewState, screen_space: ScreenSpace
     true
 }
 
-/// Pan and zoom, and return the current transform.
+/// Pan and zoom, and return the current transform and the bounds of the scene content.
 fn ui_from_scene(
     ctx: &ViewContext<'_>,
     response: &egui::Response,
     view_state: &mut SpatialViewState,
     bounds_property: &ViewProperty,
     mirror: Mirror,
-) -> RectTransform {
-    let bounds: blueprint_components::VisualBounds2D = bounds_property
-        .component_or_fallback(ctx, VisualBounds2D::descriptor_range().component)
-        .ok_or_log_error()
+) -> (RectTransform, Rect) {
+    view_state.fit_2d = bounds_property
+        .component_or_fallback::<BoundsFit>(ctx, VisualBounds2D::descriptor_fit().component)
+        .ok_or_log_error_once()
         .unwrap_or_default();
-    // Update stored bounds on the state, so visualizers see an up-to-date value.
-    view_state.visual_bounds_2d = Some(bounds);
+
+    let content_bounds = view_state.content_bounds_2d();
 
     let scene_bbox = &view_state.bounding_boxes.current;
     let content_size = (scene_bbox.is_finite() && !scene_bbox.is_nothing()).then(|| {
@@ -74,15 +74,19 @@ fn ui_from_scene(
         vec2(size.x, size.y)
     });
 
-    re_view::pan_zoom_visual_bounds_2d(
-        ctx.viewer_ctx,
+    let (bounds, ui_from_scene) = re_view::pan_zoom_visual_bounds_2d(
+        ctx,
         response,
         bounds_property,
-        bounds,
-        re_view::VisualBoundsFit::Letterbox,
+        content_bounds,
         content_size,
         mirror,
-    )
+    );
+
+    // The view state keeps the bounds for `preferred_tile_aspect_ratio`.
+    view_state.visual_bounds_2d = Some(bounds);
+
+    (ui_from_scene, content_bounds)
 }
 
 /// Validates the view coordinates of a 2D view, and overwrites them with image coordinates if
@@ -321,9 +325,9 @@ impl SpatialView2D {
         let clip_property = ViewProperty::from_archetype::<NearClipPlane>(&view_ctx);
 
         // Convert ui coordinates to/from scene coordinates.
-        let ui_from_scene = {
+        let (ui_from_scene, content_bounds) = {
             let mut new_state = state.clone();
-            let ui_from_scene = ui_from_scene(
+            let result = ui_from_scene(
                 &view_ctx,
                 &response,
                 &mut new_state,
@@ -333,7 +337,7 @@ impl SpatialView2D {
 
             *state = new_state;
 
-            ui_from_scene
+            result
         };
         let scene_from_ui = ui_from_scene.inverse();
 
@@ -371,6 +375,7 @@ impl SpatialView2D {
             &painter,
             ui_rect,
             &scene_from_ui,
+            content_bounds,
             near_clip_plane,
             &query.space_origin.to_string(),
             query.highlights.any_outlines(),
@@ -517,6 +522,7 @@ fn setup_target_config(
     egui_painter: &egui::Painter,
     ui_rect: Rect,
     scene_from_ui: &RectTransform,
+    content_bounds: Rect,
     near_clip_plane: f32,
     space_name: &str,
     any_outlines: bool,
@@ -550,7 +556,7 @@ fn setup_target_config(
         // So we just pick _any_ pinhole camera, but we pick a "plausible" one so that
         // it is similar to real-life pinhole cameras, so that we get similar scales and precision.
         let focal_length = 1000.0; // Whatever, but small values can cause precision issues, noticeable on rectangle corners.
-        let principal_point = glam::Vec2::splat(500.0); // Whatever
+        let principal_point = placeholder_principal_point(content_bounds);
         let resolution = glam::Vec2::splat(1000.0); // Whatever
         Pinhole {
             image_from_camera: glam::Mat3::from_cols(
@@ -599,9 +605,10 @@ fn setup_target_config(
 
     // We want to look at the center of the scene bounds,
     // but we set up the camera to look at the principal point,
-    // so we need to translate the view camera to compensate for that:
+    // so we need to translate the view camera to compensate for that.
+    // Keeping both rectangles in scene coordinates preserves `f32` precision for tiny scene bounds.
     let image_center = 0.5 * pinhole.resolution;
-    viewport_transformation.region_of_interest.min += image_center - pinhole.principal_point();
+    viewport_transformation.region.min += pinhole.principal_point() - image_center;
 
     // ----------------------
 
@@ -625,6 +632,38 @@ fn setup_target_config(
             picking_config: None,
         }
     })
+}
+
+/// Returns the principal point for the placeholder camera in a 2D view without a pinhole.
+///
+/// On each axis, content at least `DEFAULT / STEP_PER_SIZE` wide uses `DEFAULT`.
+/// Smaller content uses the grid point closest to the content center.
+/// The grid starts at zero and its step is `STEP_PER_SIZE` times the content size,
+/// rounded up to a power of two.
+/// This keeps camera-relative positions small enough for useful `f32` precision
+/// while limiting how often the camera moves as the content changes.
+/// A non-finite content size or grid point uses `DEFAULT`.
+fn placeholder_principal_point(content_bounds: Rect) -> glam::Vec2 {
+    // The center of the placeholder camera's 1000-unit resolution.
+    // The exact value is a chosen default.
+    const DEFAULT: f32 = 500.0;
+
+    // This ratio trades precision within small content against how often the camera moves.
+    // The exact value is a chosen tradeoff.
+    const STEP_PER_SIZE: f32 = 1024.0;
+
+    let anchor_axis = |center: f32, size: f32| {
+        if !size.is_finite() || DEFAULT / STEP_PER_SIZE <= size {
+            return DEFAULT;
+        }
+        let step = (STEP_PER_SIZE * size).log2().ceil().exp2();
+        let anchor = (center / step).round() * step;
+        if anchor.is_finite() { anchor } else { DEFAULT }
+    };
+
+    let center = content_bounds.center();
+    let size = content_bounds.size();
+    glam::vec2(anchor_axis(center.x, size.x), anchor_axis(center.y, size.y))
 }
 
 fn ui2d_from_world(config: &TargetConfiguration, ui_rect: Rect) -> glam::Mat4 {

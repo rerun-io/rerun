@@ -4,7 +4,7 @@ use egui::{emath::OrderedFloat, epaint::text::ByteRangeExt as _, text::ByteRange
 use re_format::format_f32;
 use re_math::BoundingBox;
 use re_sdk_types::blueprint::archetypes::SpatialInformation;
-use re_sdk_types::blueprint::components::VisualBounds2D;
+use re_sdk_types::blueprint::components::{BoundsFit, VisualBounds2D};
 use re_sdk_types::components::{Radius, ViewCoordinates};
 use re_sdk_types::image::ImageKind;
 use re_ui::UiExt as _;
@@ -70,7 +70,17 @@ pub struct SpatialViewState {
     /// Pinhole component logged at the origin if any.
     pub pinhole_at_origin: Option<Pinhole>,
 
+    /// Last frame's visual bounds of the 2D view, after pan and zoom.
+    ///
+    /// [`re_viewer_context::ViewClass::preferred_tile_aspect_ratio`] only gets the view state,
+    /// with no access to the blueprint.
     pub visual_bounds_2d: Option<VisualBounds2D>,
+
+    /// How the 2D view maps its visual bounds onto the view.
+    ///
+    /// Kept for [`re_viewer_context::ViewClass::preferred_tile_aspect_ratio`],
+    /// like `visual_bounds_2d`.
+    pub fit_2d: BoundsFit,
 
     /// What last frame's 2D view showed. `None` for 3D views.
     pub screen_space_2d: Option<ScreenSpace2D>,
@@ -79,7 +89,7 @@ pub struct SpatialViewState {
 /// Scale and visible area of last frame's 2D view.
 #[derive(Clone, Copy, Debug, PartialEq, re_byte_size::SizeBytes)]
 pub struct ScreenSpace2D {
-    /// Physical pixels per scene unit.
+    /// Physical pixels per scene unit, along the axis with the larger scale.
     pub pixels_per_scene_unit: f32,
 
     /// Size of the view in ui points.
@@ -101,6 +111,7 @@ impl Clone for SpatialViewState {
             state_3d: self.state_3d.clone(),
             pinhole_at_origin: self.pinhole_at_origin,
             visual_bounds_2d: self.visual_bounds_2d,
+            fit_2d: self.fit_2d,
             screen_space_2d: self.screen_space_2d,
         }
     }
@@ -121,6 +132,56 @@ impl ViewState for SpatialViewState {
 }
 
 impl SpatialViewState {
+    /// The part of the scene that the 2D view's content covers.
+    ///
+    /// That is the resolution of the pinhole at the origin, or else the bounding box of the scene.
+    pub fn content_bounds_2d(&self) -> egui::Rect {
+        // TODO(andreas): It makes sense that we query the bounding box from the view_state,
+        // but the pinhole should be an ad-hoc query instead.
+        // For this we need a little bit more state information on the QueryContext.
+        let default_scene_rect = self
+            .pinhole_at_origin
+            .as_ref()
+            .map(|pinhole| pinhole.resolution_rect())
+            .unwrap_or_else(|| {
+                // TODO(emilk): if there is a single image in this view,
+                // use that as the default bounds
+                let max_radii = self.bounding_boxes.max_point_radii;
+                let scene_radius = max_radii.scene_units().unwrap_or_default();
+                let ui_radius = max_radii.ui_points().unwrap_or_default();
+
+                let roi = self.bounding_boxes.region_of_interest_smoothed;
+                let roi = egui::Rect::from_min_max(
+                    roi.min.truncate().to_array().into(),
+                    roi.max.truncate().to_array().into(),
+                );
+
+                let ui_radius_in_scene = self
+                    .screen_space_2d
+                    .map(|screen_space| screen_space.viewport_size)
+                    .filter(|size| size.x > 0.0 && size.y > 0.0)
+                    .map(|viewport_size| {
+                        let roi = roi.size();
+                        let scale = (viewport_size.x / roi.x).min(viewport_size.y / roi.y);
+                        if scale.is_finite() && scale > 0.0 {
+                            ui_radius / scale
+                        } else {
+                            // half the default VisualBounds2D size
+                            50.0
+                        }
+                    })
+                    .unwrap_or(0.0);
+
+                roi.expand(scene_radius.max(ui_radius_in_scene))
+            });
+
+        if default_scene_rect.is_finite() && default_scene_rect.is_positive() {
+            default_scene_rect
+        } else {
+            VisualBounds2D::default().into()
+        }
+    }
+
     /// Updates the state with statistics from the latest system outputs.
     pub fn update_frame_statistics(
         &mut self,
@@ -493,8 +554,13 @@ pub fn paint_loading_indicators(
                 continue; // behind camera eye
             }
             let center_in_scene: glam::Vec2 = center_unprojected.xy() / center_unprojected.w;
+            let ui_from_scene_pos =
+                |pos: glam::Vec2| ui_from_scene.transform_pos(egui::pos2(pos.x, pos.y));
+            let center_in_ui = ui_from_scene_pos(center_in_scene);
 
-            let mut radius_in_scene = f32::INFINITY;
+            // The radius and its cap are measured in ui points,
+            // because `ui_from_scene` may scale x and y differently.
+            let mut radius_in_ui = f32::INFINITY;
 
             // Estimate the radius so we are unlikely to exceed the projected box:
             for radius_vec in [
@@ -503,22 +569,18 @@ pub fn paint_loading_indicators(
                 *half_extent_v,
                 -*half_extent_v,
             ] {
-                let axis_radius = center_in_scene
-                    .distance(ui_from_world_3d.project_point3(*center + radius_vec).xy());
-                radius_in_scene = radius_in_scene.min(axis_radius);
+                let axis_end_in_scene = ui_from_world_3d.project_point3(*center + radius_vec).xy();
+                let axis_radius = center_in_ui.distance(ui_from_scene_pos(axis_end_in_scene));
+                radius_in_ui = radius_in_ui.min(axis_radius);
             }
 
-            radius_in_scene *= 0.75; // Shrink a bit
+            radius_in_ui *= 0.75; // Shrink a bit
 
-            let max_radius = 0.5 * ui_from_scene.from().size().abs().min_elem();
-            radius_in_scene = radius_in_scene.min(max_radius);
+            let max_radius = 0.5 * ui_from_scene.to().size().min_elem();
+            radius_in_ui = radius_in_ui.min(max_radius);
 
-            let rect = egui::Rect::from_center_size(
-                egui::pos2(center_in_scene.x, center_in_scene.y),
-                egui::Vec2::splat(2.0 * radius_in_scene),
-            );
-
-            let rect = transform_rect_unmirrored(&ui_from_scene, rect);
+            let rect =
+                egui::Rect::from_center_size(center_in_ui, egui::Vec2::splat(2.0 * radius_in_ui));
 
             re_ui::loading_indicator::paint_loading_indicator_inside(
                 ui,

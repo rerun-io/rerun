@@ -4,6 +4,7 @@
 #pragma once
 
 #include "../../archetype_utils.hpp"
+#include "../../blueprint/components/bounds_fit.hpp"
 #include "../../blueprint/components/visual_bounds2d.hpp"
 #include "../../collection.hpp"
 #include "../../component_batch.hpp"
@@ -19,7 +20,8 @@ namespace rerun::blueprint::archetypes {
     /// **Archetype**: Controls the visual bounds of a 2D view.
     ///
     /// Everything within these bounds are guaranteed to be visible.
-    /// Somethings outside of these bounds may also be visible due to letterboxing.
+    /// Some things outside of these bounds may also be visible due to letterboxing,
+    /// see `fit`.
     ///
     /// If no visual bounds are set, it will be determined automatically,
     /// based on the bounding-box of the data or other camera information present in the view.
@@ -29,6 +31,14 @@ namespace rerun::blueprint::archetypes {
         /// Use this to control pan & zoom of the view.
         std::optional<ComponentBatch> range;
 
+        /// How the visual bounds are mapped onto a view with a different aspect ratio.
+        ///
+        /// When the bounds are stretched, points and line widths in 2D views stay round,
+        /// and their sizes in scene units use the geometric mean of the two axis scales.
+        ///
+        /// Defaults to letterboxing.
+        std::optional<ComponentBatch> fit;
+
       public:
         /// The name of the archetype as used in `ComponentDescriptor`s.
         static constexpr const char ArchetypeName[] = "rerun.blueprint.archetypes.VisualBounds2D";
@@ -37,6 +47,11 @@ namespace rerun::blueprint::archetypes {
         static constexpr auto Descriptor_range = ComponentDescriptor(
             ArchetypeName, "VisualBounds2D:range",
             Loggable<rerun::blueprint::components::VisualBounds2D>::ComponentType
+        );
+        /// `ComponentDescriptor` for the `fit` field.
+        static constexpr auto Descriptor_fit = ComponentDescriptor(
+            ArchetypeName, "VisualBounds2D:fit",
+            Loggable<rerun::blueprint::components::BoundsFit>::ComponentType
         );
 
       public:
@@ -66,6 +81,17 @@ namespace rerun::blueprint::archetypes {
             return std::move(*this);
         }
 
+        /// How the visual bounds are mapped onto a view with a different aspect ratio.
+        ///
+        /// When the bounds are stretched, points and line widths in 2D views stay round,
+        /// and their sizes in scene units use the geometric mean of the two axis scales.
+        ///
+        /// Defaults to letterboxing.
+        VisualBounds2D with_fit(const rerun::blueprint::components::BoundsFit& _fit) && {
+            fit = ComponentBatch::from_loggable(_fit, Descriptor_fit).value_or_throw();
+            return std::move(*this);
+        }
+
         /// Partitions the component data into multiple sub-batches.
         ///
         /// Specifically, this transforms the existing `ComponentBatch` data into `ComponentColumn`s
@@ -75,7 +101,7 @@ namespace rerun::blueprint::archetypes {
         ///
         /// The specified `lengths` must sum to the total length of the component batch.
         Collection<ComponentColumn> columns(const Collection<uint32_t>& lengths_) {
-            return detail::partition_batches({&range}, lengths_).value_or_throw();
+            return detail::partition_batches({&range, &fit}, lengths_).value_or_throw();
         }
 
         /// Partitions the component data into unit-length sub-batches.
@@ -83,7 +109,7 @@ namespace rerun::blueprint::archetypes {
         /// This is semantically similar to calling `columns` with `std::vector<uint32_t>(n, 1)`,
         /// where `n` is automatically guessed.
         Collection<ComponentColumn> columns() {
-            return detail::partition_batches_of_unit_length({&range}).value_or_throw();
+            return detail::partition_batches_of_unit_length({&range, &fit}).value_or_throw();
         }
     };
 
@@ -101,7 +127,7 @@ namespace rerun {
         static Result<Collection<ComponentBatch>> as_batches(
             const blueprint::archetypes::VisualBounds2D& archetype
         ) {
-            return detail::collect_batches({&archetype.range});
+            return detail::collect_batches({&archetype.range, &archetype.fit});
         }
     };
 } // namespace rerun

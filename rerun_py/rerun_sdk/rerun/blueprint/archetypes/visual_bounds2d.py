@@ -29,7 +29,8 @@ class VisualBounds2D(VisualBounds2DExt, Archetype):
     **Archetype**: Controls the visual bounds of a 2D view.
 
     Everything within these bounds are guaranteed to be visible.
-    Somethings outside of these bounds may also be visible due to letterboxing.
+    Some things outside of these bounds may also be visible due to letterboxing,
+    see `fit`.
 
     If no visual bounds are set, it will be determined automatically,
     based on the bounding-box of the data or other camera information present in the view.
@@ -43,6 +44,7 @@ class VisualBounds2D(VisualBounds2DExt, Archetype):
         """Convenience method for calling `__attrs_init__` with all `None`s."""
         self.__attrs_init__(
             range=None,
+            fit=None,
         )
 
     @classmethod
@@ -58,6 +60,7 @@ class VisualBounds2D(VisualBounds2DExt, Archetype):
         *,
         clear_unset: bool = False,
         range: encodings.Range2DLike | None = None,
+        fit: blueprint_components.BoundsFitLike | None = None,
     ) -> VisualBounds2D:
         """
         Update only some specific fields of a `VisualBounds2D`.
@@ -70,6 +73,13 @@ class VisualBounds2D(VisualBounds2DExt, Archetype):
             Controls the visible range of a 2D view.
 
             Use this to control pan & zoom of the view.
+        fit:
+            How the visual bounds are mapped onto a view with a different aspect ratio.
+
+            When the bounds are stretched, points and line widths in 2D views stay round,
+            and their sizes in scene units use the geometric mean of the two axis scales.
+
+            Defaults to letterboxing.
 
         """
 
@@ -77,6 +87,7 @@ class VisualBounds2D(VisualBounds2DExt, Archetype):
         with catch_and_log_exceptions(context=cls.__name__):
             kwargs: dict[str, Any] = {
                 "range": range,
+                "fit": fit,
             }
 
             if clear_unset:
@@ -101,6 +112,14 @@ class VisualBounds2D(VisualBounds2DExt, Archetype):
             component_type=blueprint_components.VisualBounds2DBatch._COMPONENT_TYPE,
         )
 
+    @staticmethod
+    def descriptor_fit() -> ComponentDescriptor:
+        return ComponentDescriptor(
+            "VisualBounds2D:fit",
+            archetype=VisualBounds2D.NAME,
+            component_type=blueprint_components.BoundsFitBatch._COMPONENT_TYPE,
+        )
+
     range: blueprint_components.VisualBounds2DBatch | None = field(
         metadata={"component": True},
         default=None,
@@ -109,6 +128,20 @@ class VisualBounds2D(VisualBounds2DExt, Archetype):
     # Controls the visible range of a 2D view.
     #
     # Use this to control pan & zoom of the view.
+    #
+    # (Docstring intentionally commented out to hide this field from the docs)
+
+    fit: blueprint_components.BoundsFitBatch | None = field(
+        metadata={"component": True},
+        default=None,
+        converter=blueprint_components.BoundsFitBatch._converter,  # type: ignore[misc]
+    )
+    # How the visual bounds are mapped onto a view with a different aspect ratio.
+    #
+    # When the bounds are stretched, points and line widths in 2D views stay round,
+    # and their sizes in scene units use the geometric mean of the two axis scales.
+    #
+    # Defaults to letterboxing.
     #
     # (Docstring intentionally commented out to hide this field from the docs)
 

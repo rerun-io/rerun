@@ -191,6 +191,28 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
             },
         ),
         (
+            <BoundsFit as Component>::name(),
+            ComponentTypeReflection {
+                docstring_md: "How a view maps its visual bounds onto a view with a different aspect ratio.",
+                deprecation_summary: None,
+                custom_placeholder: Some(BoundsFit::default().to_arrow()?),
+                datatype: BoundsFit::arrow_data_type(),
+                encoding: None,
+                enum_variants: Some(&[
+                    EnumVariantReflection {
+                        value: 1,
+                        name: "Letterbox",
+                    },
+                    EnumVariantReflection {
+                        value: 2,
+                        name: "Stretch",
+                    },
+                ]),
+                own_chunk: false,
+                verify_arrow_array: BoundsFit::verify_arrow_array,
+            },
+        ),
+        (
             <ColumnDisplayMode as Component>::name(),
             ComponentTypeReflection {
                 docstring_md: "How table column names are displayed when no explicit display name is configured.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
@@ -1038,32 +1060,6 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
                 ]),
                 own_chunk: false,
                 verify_arrow_array: ViewDensity::verify_arrow_array,
-            },
-        ),
-        (
-            <ViewFit as Component>::name(),
-            ComponentTypeReflection {
-                docstring_md: "Determines whether an image or texture should be scaled to fit the viewport.",
-                deprecation_summary: None,
-                custom_placeholder: Some(ViewFit::default().to_arrow()?),
-                datatype: ViewFit::arrow_data_type(),
-                encoding: None,
-                enum_variants: Some(&[
-                    EnumVariantReflection {
-                        value: 1,
-                        name: "Original",
-                    },
-                    EnumVariantReflection {
-                        value: 2,
-                        name: "Fill",
-                    },
-                    EnumVariantReflection {
-                        value: 3,
-                        name: "FillKeepAspectRatio",
-                    },
-                ]),
-                own_chunk: false,
-                verify_arrow_array: ViewFit::verify_arrow_array,
             },
         ),
         (
@@ -6219,21 +6215,6 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
             },
         ),
         (
-            ArchetypeName::from("rerun.blueprint.archetypes.TensorViewFit"),
-            ArchetypeReflection {
-                display_name: "Tensor view fit",
-                deprecation_summary: None,
-                scope: Some("blueprint"),
-                fields: vec![ArchetypeFieldReflection {
-                    name: "scaling",
-                    display_name: "Scaling",
-                    component_type: "rerun.blueprint.components.ViewFit".into(),
-                    docstring_md: "How the image is scaled to fit the view.",
-                    flags: ArchetypeFieldFlags::UI_EDITABLE,
-                }],
-            },
-        ),
-        (
             ArchetypeName::from("rerun.blueprint.archetypes.TextDocumentFormat"),
             ArchetypeReflection {
                 display_name: "Text document format",
@@ -6559,13 +6540,22 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                 display_name: "Visual bounds 2D",
                 deprecation_summary: None,
                 scope: Some("blueprint"),
-                fields: vec![ArchetypeFieldReflection {
-                    name: "range",
-                    display_name: "Range",
-                    component_type: "rerun.blueprint.components.VisualBounds2D".into(),
-                    docstring_md: "Controls the visible range of a 2D view.\n\nUse this to control pan & zoom of the view.",
-                    flags: ArchetypeFieldFlags::REQUIRED | ArchetypeFieldFlags::UI_EDITABLE,
-                }],
+                fields: vec![
+                    ArchetypeFieldReflection {
+                        name: "range",
+                        display_name: "Range",
+                        component_type: "rerun.blueprint.components.VisualBounds2D".into(),
+                        docstring_md: "Controls the visible range of a 2D view.\n\nUse this to control pan & zoom of the view.",
+                        flags: ArchetypeFieldFlags::REQUIRED | ArchetypeFieldFlags::UI_EDITABLE,
+                    },
+                    ArchetypeFieldReflection {
+                        name: "fit",
+                        display_name: "Fit",
+                        component_type: "rerun.blueprint.components.BoundsFit".into(),
+                        docstring_md: "How the visual bounds are mapped onto a view with a different aspect ratio.\n\nWhen the bounds are stretched, points and line widths in 2D views stay round,\nand their sizes in scene units use the geometric mean of the two axis scales.\n\nDefaults to letterboxing.",
+                        flags: ArchetypeFieldFlags::UI_EDITABLE,
+                    },
+                ],
             },
         ),
         (
@@ -6890,7 +6880,6 @@ fn generate_view_reflection() -> ViewReflectionMap {
                 property_archetypes: vec![
                     ArchetypeName::from("rerun.blueprint.archetypes.TensorSliceSelection"),
                     ArchetypeName::from("rerun.blueprint.archetypes.TensorScalarMapping"),
-                    ArchetypeName::from("rerun.blueprint.archetypes.TensorViewFit"),
                     ArchetypeName::from("rerun.blueprint.archetypes.VisualBounds2D")
                 ],
                 experimental: false,

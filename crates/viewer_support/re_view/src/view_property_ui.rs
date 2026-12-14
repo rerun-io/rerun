@@ -122,9 +122,6 @@ fn view_property_ui_impl(
         let component = field
             .component_descriptor(property.archetype_name)
             .component;
-        if hidden_components.contains(&component) {
-            return;
-        }
 
         let (query_ctx, property) = if let Some(override_component_view) = override_component_view
             && component == override_component_view.component
@@ -157,13 +154,25 @@ fn view_property_ui_impl(
         }
     };
 
+    let visible_fields = archetype
+        .fields
+        .iter()
+        .filter(|field| {
+            !hidden_components.contains(
+                &field
+                    .component_descriptor(property.archetype_name)
+                    .component,
+            )
+        })
+        .collect::<Vec<_>>();
+
     // Render single-field archetypes directly under the archetype name,
     // without a separate component row.
-    if archetype.fields.len() == 1 {
-        field_ui(ui, &archetype.fields[0], archetype_display_name);
+    if let [field] = visible_fields.as_slice() {
+        field_ui(ui, field, archetype_display_name);
     } else {
         let sub_prop_ui = |ui: &mut egui::Ui| {
-            for field in &archetype.fields {
+            for field in &visible_fields {
                 field_ui(ui, field, field.display_name);
             }
         };

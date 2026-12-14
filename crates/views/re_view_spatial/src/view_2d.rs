@@ -5,6 +5,7 @@ use re_log_types::EntityPath;
 use re_sdk_types::blueprint::archetypes::{
     Background, NearClipPlane, Rulers, SpatialInformation, VisualBounds2D,
 };
+use re_sdk_types::blueprint::components::BoundsFit;
 use re_sdk_types::components::{TransformFrameId, ViewCoordinates};
 use re_sdk_types::{View as _, ViewClassIdentifier, archetypes};
 use re_ui::{Help, UiExt as _};
@@ -75,10 +76,6 @@ impl ViewClass for SpatialView2D {
             axes_fallback_2d,
         );
 
-        fn valid_bound(rect: &egui::Rect) -> bool {
-            rect.is_finite() && rect.is_positive()
-        }
-
         system_registry.register_fallback_provider(
             VisualBounds2D::descriptor_range().component,
             |ctx| {
@@ -86,50 +83,7 @@ impl ViewClass for SpatialView2D {
                     return re_sdk_types::blueprint::components::VisualBounds2D::default();
                 };
 
-                // TODO(andreas): It makes sense that we query the bounding box from the view_state,
-                // but the pinhole should be an ad-hoc query instead. For this we need a little bit more state information on the QueryContext.
-                let default_scene_rect = view_state
-                    .pinhole_at_origin
-                    .as_ref()
-                    .map(|pinhole| pinhole.resolution_rect())
-                    .unwrap_or_else(|| {
-                        // TODO(emilk): if there is a single image in this view, use that as the default bounds
-                        let max_radii = view_state.bounding_boxes.max_point_radii;
-                        let scene_radius = max_radii.scene_units().unwrap_or_default();
-                        let ui_radius = max_radii.ui_points().unwrap_or_default();
-
-                        let roi = view_state.bounding_boxes.region_of_interest_smoothed;
-                        let mut roi = egui::Rect::from_min_max(
-                            roi.min.truncate().to_array().into(),
-                            roi.max.truncate().to_array().into(),
-                        );
-
-                        let ui_radius_in_scene = view_state
-                            .screen_space_2d
-                            .map(|screen_space| screen_space.viewport_size)
-                            .filter(|size| size.x > 0.0 && size.y > 0.0)
-                            .map(|viewport_size| {
-                                let roi = roi.size();
-                                let scale = (viewport_size.x / roi.x).min(viewport_size.y / roi.y);
-                                if scale.is_finite() && scale > 0.0 {
-                                    ui_radius / scale
-                                } else {
-                                    // half the default VisualBounds2D size
-                                    50.0
-                                }
-                            })
-                            .unwrap_or(0.0);
-
-                        roi = roi.expand(scene_radius.max(ui_radius_in_scene));
-                        roi
-                    });
-
-                if valid_bound(&default_scene_rect) {
-                    default_scene_rect.into()
-                } else {
-                    // Nothing in scene, probably.
-                    re_sdk_types::blueprint::components::VisualBounds2D::default()
-                }
+                view_state.content_bounds_2d().into()
             },
         );
 
@@ -150,25 +104,31 @@ impl ViewClass for SpatialView2D {
     }
 
     fn preferred_tile_aspect_ratio(&self, state: &dyn ViewState) -> Option<f32> {
-        state.downcast_ref::<SpatialViewState>().ok().map(|state| {
-            let (width, height) = state.visual_bounds_2d.map_or_else(
-                || {
-                    let bbox = &state.bounding_boxes.region_of_interest_smoothed;
-                    (
-                        (bbox.max.x - bbox.min.x).abs(),
-                        (bbox.max.y - bbox.min.y).abs(),
-                    )
-                },
-                |bounds| {
-                    (
-                        bounds.x_range.abs_len() as f32,
-                        bounds.y_range.abs_len() as f32,
-                    )
-                },
-            );
+        let state = state.downcast_ref::<SpatialViewState>().ok()?;
 
-            width / height
-        })
+        // Only a view that keeps the aspect ratio prefers a tile shape,
+        // because stretched bounds fill any view size.
+        if state.fit_2d != BoundsFit::Letterbox {
+            return None;
+        }
+
+        let (width, height) = state.visual_bounds_2d.map_or_else(
+            || {
+                let bbox = &state.bounding_boxes.region_of_interest_smoothed;
+                (
+                    (bbox.max.x - bbox.min.x).abs(),
+                    (bbox.max.y - bbox.min.y).abs(),
+                )
+            },
+            |bounds| {
+                (
+                    bounds.x_range.abs_len() as f32,
+                    bounds.y_range.abs_len() as f32,
+                )
+            },
+        );
+
+        Some(width / height)
     }
 
     fn supports_visible_time_range(&self) -> bool {
