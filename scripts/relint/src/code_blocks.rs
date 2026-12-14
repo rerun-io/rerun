@@ -241,12 +241,12 @@ mod tests {
     fn lint_with(text: &str, lint: fn(&Context<'_>, &str) -> Vec<Diagnostic>) -> Vec<String> {
         let (rules, known, unchecked) = context_rules();
         let context = Context {
-            path: "test",
+            path: "docs.md",
             rules: &rules,
             known_rules: &known,
             unchecked_rules: &unchecked,
         };
-        let file = SourceFile::parse("test".to_owned(), text.to_owned());
+        let file = SourceFile::parse("docs.md".to_owned(), text.to_owned());
         let mut result: Vec<String> = lint(&context, text)
             .into_iter()
             .map(|diagnostic| format!("{}: {}", file.line(diagnostic.offset) + 1, diagnostic.rule))

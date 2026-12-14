@@ -48,7 +48,7 @@ pub struct Rule {
     /// Also check test code?
     ///
     /// Test code is items with `#[cfg(test)]`, `#[test]`, or similar, and test files such as
-    /// `tests/*` and `tests.rs`.
+    /// `tests/*` and `test_utils.rs`.
     pub check_tests: bool,
 }
 
@@ -145,17 +145,15 @@ pub fn check_file(file: &SourceFile, rules: &[&Rule]) -> Vec<Diagnostic> {
 
 /// The parts of a file that are test code.
 ///
-/// All of it for files under `tests/` or `benches/`, for `tests.rs`, `*_test.rs`, or `*_tests.rs`
-/// (as in `#[cfg(test)] mod tests;`), and for files with `#![cfg(test)]`.
+/// All of it for files under `tests/` or `benches/`, for files with a test name
+/// (see [`is_test_file_name`]), and for files with `#![cfg(test)]`.
 /// Otherwise the items with a test attribute (see [`is_test_attr`]).
 fn test_ranges(file: &SourceFile) -> Vec<TextRange> {
     let file_name = file.path.rsplit('/').next().unwrap_or_default();
     let is_test_file = ["tests/", "benches/"]
         .iter()
         .any(|dir| file.path.starts_with(dir) || file.path.contains(&format!("/{dir}")))
-        || file_name == "tests.rs"
-        || file_name.ends_with("_test.rs")
-        || file_name.ends_with("_tests.rs")
+        || is_test_file_name(file_name)
         || ast::HasAttrs::attrs(&file.tree).any(|attr| is_test_attr(&attr));
     if is_test_file {
         return vec![file.syntax().text_range()];
@@ -166,6 +164,16 @@ fn test_ranges(file: &SourceFile) -> Vec<TextRange> {
         .filter(|item| ast::HasAttrs::attrs(item).any(|attr| is_test_attr(&attr)))
         .map(|item| item.syntax().text_range())
         .collect()
+}
+
+/// Does a word of the file name say "test", as in `tests.rs`, `test_utils.rs`, `foo_testing.rs`,
+/// or `app_kittest.rs`?
+///
+/// Not `latest_at.rs`: apart from `kittest`, "test" must start the word.
+fn is_test_file_name(file_name: &str) -> bool {
+    file_name
+        .split(['_', '.'])
+        .any(|word| word.starts_with("test") || word == "kittest")
 }
 
 /// `#[test]`, `#[tokio::test(…)]`, `#[rstest]`, `#[cfg(test)]`, or `#[cfg(all(test, …))]`.
@@ -371,7 +379,7 @@ pub mod tests {
 
     /// Run all rules on `src`, and return `"line: rule"` for each remaining diagnostic.
     pub fn lint(src: &str) -> Vec<String> {
-        let file = SourceFile::parse("test.rs".to_owned(), src.to_owned());
+        let file = SourceFile::parse("lib.rs".to_owned(), src.to_owned());
         let rule_names: Vec<&str> = super::RULES.iter().map(|rule| rule.name).collect();
         let rules: Vec<&super::Rule> = super::RULES.iter().collect();
         let diagnostics = super::check_file(&file, &rules);
@@ -439,6 +447,23 @@ pub mod tests {
             Vec::<String>::new(),
             "`quote!` templates are not parsed"
         );
+    }
+
+    #[test]
+    fn test_file_names() {
+        for name in [
+            "test.rs",
+            "test_utils.rs",
+            "grpc_test_util.rs",
+            "app_testing_ext.rs",
+            "app_kittest.rs",
+            "enum_test.def.rs",
+        ] {
+            assert!(super::is_test_file_name(name), "{name}");
+        }
+        for name in ["latest_at.rs", "doctest.rs", "unittests.rs"] {
+            assert!(!super::is_test_file_name(name), "{name}");
+        }
     }
 
     #[test]
