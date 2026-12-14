@@ -30,7 +30,7 @@ class PrimitiveComponent:
 
     value: int = field(converter=int)
 
-    def __array__(self, dtype: npt.DTypeLike = None, copy: bool | None = None) -> npt.NDArray[Any]:
+    def __array__(self, dtype: npt.DTypeLike = None, *, copy: bool | None = None) -> npt.NDArray[Any]:
         # You can define your own __array__ function as a member of PrimitiveComponentExt in primitive_component_ext.py
         return asarray(self.value, dtype=dtype, copy=copy)
 

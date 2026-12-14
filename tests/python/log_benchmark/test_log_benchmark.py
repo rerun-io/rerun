@@ -146,7 +146,7 @@ def test_bench_transforms_over_time(benchmark: Any, num_transforms: int, num_tra
         benchmark(test_bench_transforms_over_time_individual, rand_trans, rand_quats, rand_scales)
 
 
-def log_transform3d_translation_mat3x3(data: Transform3DInput, static: bool) -> None:
+def log_transform3d_translation_mat3x3(data: Transform3DInput, *, static: bool) -> None:
     """Log Transform3D with translation and mat3x3 for each entity at each time step."""
     # create a new, empty memory sink for the current recording
     rr.memory_recording()
@@ -176,10 +176,10 @@ def log_transform3d_translation_mat3x3(data: Transform3DInput, static: bool) -> 
 
 def test_bench_create_transform3d_translation_mat3x3(benchmark: Any) -> None:
     data = Transform3DInput.prepare(42, 1000, 100)
-    benchmark(create_transform3d_translation_mat3x3, data, False)
+    benchmark(create_transform3d_translation_mat3x3, data, static=False)
 
 
-def create_transform3d_translation_mat3x3(data: Transform3DInput, static: bool) -> None:
+def create_transform3d_translation_mat3x3(data: Transform3DInput, *, static: bool) -> None:
     """Just create Transform3D with translation and mat3x3 for each entity at each time step."""
     start = time.perf_counter()
 
@@ -207,11 +207,11 @@ def create_transform3d_translation_mat3x3(data: Transform3DInput, static: bool) 
     ],
 )
 def test_bench_transform3d_translation_mat3x3(
-    benchmark: Any, num_entities: int, num_time_steps: int, static: bool
+    benchmark: Any, num_entities: int, num_time_steps: int, *, static: bool
 ) -> None:
     rr.init("rerun_example_benchmark_transform3d_translation_mat3x3")
     data = Transform3DInput.prepare(42, num_entities, num_time_steps)
-    benchmark(log_transform3d_translation_mat3x3, data, static)
+    benchmark(log_transform3d_translation_mat3x3, data, static=static)
 
 
 ARCHETYPES = ["Scalars", "Points3D", "Points2D", "Boxes3D", "Boxes2D", "Arrows3D", "Pinhole", "Tensor", "Image"]
@@ -298,6 +298,6 @@ if __name__ == "__main__":
         data = Transform3DInput.prepare(42, args.num_entities, args.num_time_steps)
         print("Logging…")
         if args.create_only:
-            create_transform3d_translation_mat3x3(data, args.static)
+            create_transform3d_translation_mat3x3(data, static=args.static)
         else:
-            log_transform3d_translation_mat3x3(data, args.static)
+            log_transform3d_translation_mat3x3(data, static=args.static)

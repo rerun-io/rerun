@@ -214,7 +214,7 @@ def log_model(mjcf: MjcfTree) -> None:
 
 
 def log_episode(
-    episode: Episode, model: mujoco.MjModel, mjcf: MjcfTree, rrd_path: Path, include_model: bool = False
+    episode: Episode, model: mujoco.MjModel, mjcf: MjcfTree, rrd_path: Path, *, include_model: bool = False
 ) -> None:
     """Saves one episode as an RRD, by default without the robot model: that comes from the dataset's asset."""
     # A recording per episode, in the same application: every RRD becomes a segment of one dataset.
@@ -333,7 +333,7 @@ def run_episodes(push_forces: list[float], num_directions: int, num_seeds: int, 
                     print(f"{episode.name}: {'ok' if episode.success else 'fell'}")
 
 
-def report(serve: bool) -> None:
+def report(*, serve: bool) -> None:
     """Loads the episodes as a dataset, summarizes the evaluation from their properties, and serves the dataset."""
     with rr.server.Server(host="127.0.0.1", datasets={DATASET_NAME: EPISODE_DIR}) as server:
         dataset = server.client().get_dataset(DATASET_NAME)

@@ -37,7 +37,7 @@ class IVec3D(IVec3DExt):
 
     xyz: npt.NDArray[np.int32] = field(converter=to_np_int32)
 
-    def __array__(self, dtype: npt.DTypeLike = None, copy: bool | None = None) -> npt.NDArray[Any]:
+    def __array__(self, dtype: npt.DTypeLike = None, *, copy: bool | None = None) -> npt.NDArray[Any]:
         # You can define your own __array__ function as a member of IVec3DExt in ivec3d_ext.py
         return asarray(self.xyz, dtype=dtype, copy=copy)
 

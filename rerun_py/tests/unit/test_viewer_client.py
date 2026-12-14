@@ -130,7 +130,7 @@ def test_quit_rejects_invalid_timeout(monkeypatch: pytest.MonkeyPatch, timeout: 
 
 
 @pytest.mark.parametrize("gone", [False, True])
-def test_wait_for_processes_excludes_terminated_descendants(gone: bool) -> None:
+def test_wait_for_processes_excludes_terminated_descendants(*, gone: bool) -> None:
     process = Mock()
     process.wait.side_effect = _viewer.psutil.TimeoutExpired(0)
     if gone:
@@ -330,7 +330,7 @@ def test_take_screenshot_asks_for_png_bytes(monkeypatch: pytest.MonkeyPatch) -> 
 
 
 @pytest.mark.parametrize("paths_only", [None, False, True])
-def test_schema_reads_omitted_defaults(monkeypatch: pytest.MonkeyPatch, paths_only: bool | None) -> None:
+def test_schema_reads_omitted_defaults(monkeypatch: pytest.MonkeyPatch, *, paths_only: bool | None) -> None:
     """Canonical protobuf JSON leaves out `false` and `0`, which must not read as missing."""
     viewer, requests = _controlling_viewer(
         monkeypatch,

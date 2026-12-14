@@ -37,7 +37,7 @@ class Vec2D(Vec2DExt):
 
     xy: npt.NDArray[np.float32] = field(converter=to_np_float32)
 
-    def __array__(self, dtype: npt.DTypeLike = None, copy: bool | None = None) -> npt.NDArray[Any]:
+    def __array__(self, dtype: npt.DTypeLike = None, *, copy: bool | None = None) -> npt.NDArray[Any]:
         # You can define your own __array__ function as a member of Vec2DExt in vec2d_ext.py
         return asarray(self.xy, dtype=dtype, copy=copy)
 

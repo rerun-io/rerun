@@ -78,7 +78,7 @@ def unzip_dir(archive: Path, destination: Path) -> None:
 
 
 class OPFProject:
-    def __init__(self, path: Path, log_as_frames: bool = True) -> None:
+    def __init__(self, path: Path, *, log_as_frames: bool = True) -> None:
         """
         Create a new OPFProject from the given path.
 
@@ -95,7 +95,7 @@ class OPFProject:
         self.log_as_frames = log_as_frames
 
     @classmethod
-    def from_dataset(cls, dataset: str, log_as_frames: bool = True) -> OPFProject:
+    def from_dataset(cls, dataset: str, *, log_as_frames: bool = True) -> OPFProject:
         """
         Download the dataset if necessary and return the project file.
 

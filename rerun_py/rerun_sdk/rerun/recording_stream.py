@@ -988,7 +988,7 @@ class RecordingStream:
 
         bindings.reset_time(recording=self.to_native())
 
-    def set_log_tick_enabled(self, enabled: bool) -> None:
+    def set_log_tick_enabled(self, enabled: bool) -> None:  # noqa: FBT001 - the function name says what the `bool` is
         """
         Enable or disable automatic injection of the `log_tick` timeline into logged data.
 
@@ -1004,7 +1004,7 @@ class RecordingStream:
 
         bindings.set_log_tick_enabled(enabled, recording=self.to_native())
 
-    def set_log_time_enabled(self, enabled: bool) -> None:
+    def set_log_time_enabled(self, enabled: bool) -> None:  # noqa: FBT001 - the function name says what the `bool` is
         """
         Enable or disable automatic injection of the `log_time` timeline into logged data.
 

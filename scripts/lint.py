@@ -284,7 +284,7 @@ def documented_frontmatter_keys() -> frozenset[str]:
     return frozenset(re.findall(r"^(\w+):", block, re.MULTILINE))
 
 
-def mask_html_comments(line: str, in_comment: bool) -> tuple[str, bool]:
+def mask_html_comments(line: str, *, in_comment: bool) -> tuple[str, bool]:
     """
     `line` with everything inside `<!-- … -->` comments replaced by spaces, and whether a comment is still open at its end.
 
@@ -357,7 +357,7 @@ def lint_docs_page(filepath: str, content: str) -> list[tuple[int, str]]:
             in_code_block = not in_code_block
         elif not in_code_block:
             # Only outside code blocks: a `<!--` in example code does not open a comment.
-            visible, in_html_comment = mask_html_comments(line, in_html_comment)
+            visible, in_html_comment = mask_html_comments(line, in_comment=in_html_comment)
             for match in absolute_docs_link.finditer(visible):
                 errors.append((
                     line_start + match.start(),
@@ -403,6 +403,7 @@ def lint_line(
     line: str,
     prev_line: str | None,
     file_extension: str = "rs",
+    *,
     is_in_docstring: bool = False,
     is_in_oss_rerun_repo: bool = True,
 ) -> str | None:
@@ -1496,7 +1497,9 @@ def lint_file(filepath: str, args: Any, content: str | None = None) -> int:
                 is_in_docstring = not is_in_docstring
             if is_in_docstring:
                 docstring_lines.add(line_nr)
-            error = lint_line(line, prev_line, source.ext, is_in_docstring, is_in_oss_rerun_repo)
+            error = lint_line(
+                line, prev_line, source.ext, is_in_docstring=is_in_docstring, is_in_oss_rerun_repo=is_in_oss_rerun_repo
+            )
             if error is None and not is_changelog:
                 error = lint_byte_units(line, source.ext)
             prev_line = line

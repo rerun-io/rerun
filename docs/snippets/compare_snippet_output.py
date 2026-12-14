@@ -303,7 +303,7 @@ def compare_example(
             if backwards_path.exists():
                 # Older backward-compatibility assets were recorded back when `log_tick` was
                 # injected by default. It is now opt-in, so ignore it in the comparison.
-                run_comparison(backwards_path, baseline_path, args.full_dump, ignore_timelines=["log_tick"])
+                run_comparison(backwards_path, baseline_path, full_dump=args.full_dump, ignore_timelines=["log_tick"])
             elif args.write_missing_backward_assets:
                 messages.append(f"Writing new backwards-compatibility file to {backwards_path}…")
                 backwards_path.parent.mkdir(parents=True, exist_ok=True)
@@ -323,7 +323,7 @@ def compare_example(
             messages.append("Skipping cpp compare")
         else:
             try:
-                run_comparison(cpp_output_path, baseline_path, args.full_dump)
+                run_comparison(cpp_output_path, baseline_path, full_dump=args.full_dump)
             except Exception as e:
                 errors.append(("C++", e))
 
@@ -334,7 +334,7 @@ def compare_example(
             messages.append("Skipping py compare")
         else:
             try:
-                run_comparison(python_output_path, baseline_path, args.full_dump)
+                run_comparison(python_output_path, baseline_path, full_dump=args.full_dump)
             except Exception as e:
                 errors.append(("Python", e))
 

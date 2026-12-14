@@ -374,7 +374,7 @@ class Viewer:
             finally:
                 self._loading_widget.value = ""
 
-    def display(self, block_until_ready: bool = False) -> None:
+    def display(self, *, block_until_ready: bool = False) -> None:
         """
         Display the viewer in the notebook cell immediately.
 

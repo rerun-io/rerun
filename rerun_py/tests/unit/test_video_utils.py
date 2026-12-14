@@ -41,7 +41,7 @@ def _length_prefixed(nalus: list[bytes], length_prefix_size: int = 4) -> bytes:
         (b"\x00\x00", False),
     ],
 )
-def test_is_annex_b(data: bytes, expected: bool) -> None:
+def test_is_annex_b(data: bytes, *, expected: bool) -> None:
     assert is_annex_b(data) is expected
 
 

@@ -33,7 +33,7 @@ class UInt32:
 
     value: int = field(converter=int)
 
-    def __array__(self, dtype: npt.DTypeLike = None, copy: bool | None = None) -> npt.NDArray[Any]:
+    def __array__(self, dtype: npt.DTypeLike = None, *, copy: bool | None = None) -> npt.NDArray[Any]:
         # You can define your own __array__ function as a member of UInt32Ext in uint32_ext.py
         return asarray(self.value, dtype=dtype, copy=copy)
 

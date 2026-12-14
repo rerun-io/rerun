@@ -52,7 +52,7 @@ def is_resource_not_ready_error(exc: Exception) -> bool:
     return if_transient_error(exc) or isinstance(exc, google_exceptions.BadRequest) and "is not ready" in str(exc)
 
 
-def update_url_map_rewrite_rules(project: str, version: str, language: str, dry_run: bool = False) -> None:
+def update_url_map_rewrite_rules(project: str, version: str, language: str, *, dry_run: bool = False) -> None:
     """
     Update the URL map to add or update rewrite rules for stable -> version redirects.
 
@@ -194,7 +194,7 @@ def main() -> None:
         logging.basicConfig(level=logging.INFO)
 
     try:
-        update_url_map_rewrite_rules(args.project, args.version, args.language, args.dry_run)
+        update_url_map_rewrite_rules(args.project, args.version, args.language, dry_run=args.dry_run)
     except Exception as e:
         logging.error(f"Error: {e}")
         sys.exit(1)

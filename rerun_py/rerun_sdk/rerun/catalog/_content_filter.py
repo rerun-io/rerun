@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 
-def _build_path_expr(path: str, subtree: bool) -> str:
+def _build_path_expr(path: str, *, subtree: bool) -> str:
     if not path.startswith("/"):
         raise ValueError(f"Entity path expression must start with '/', got: {path!r}")
     if subtree and not path.endswith("/**"):
@@ -76,7 +76,7 @@ class ContentFilter:
             Ignored if the path string already ends with `/**`.
 
         """
-        return ContentFilter((*self._exprs, _build_path_expr(path, subtree)))
+        return ContentFilter((*self._exprs, _build_path_expr(path, subtree=subtree)))
 
     def exclude(self, path: str, *, subtree: bool = False) -> ContentFilter:
         r"""
@@ -92,7 +92,7 @@ class ContentFilter:
             Ignored if the path string already ends with `/**`.
 
         """
-        return ContentFilter((*self._exprs, f"-{_build_path_expr(path, subtree)}"))
+        return ContentFilter((*self._exprs, f"-{_build_path_expr(path, subtree=subtree)}"))
 
     def include_properties(self) -> ContentFilter:
         """

@@ -89,7 +89,9 @@ def download_with_progress(url: str) -> io.BytesIO:
     return zip_file
 
 
-def read_and_log_sparse_reconstruction(dataset_path: Path, filter_output: bool, resize: tuple[int, int] | None) -> None:
+def read_and_log_sparse_reconstruction(
+    dataset_path: Path, *, filter_output: bool, resize: tuple[int, int] | None
+) -> None:
     print("Reading sparse COLMAP reconstruction")
     cameras, images, points3D = read_model(dataset_path / "sparse", ext=".bin")
     print("Building visualization by logging to Rerun")

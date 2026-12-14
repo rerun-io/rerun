@@ -231,7 +231,7 @@ class Logger(typing.Protocol):
 class MeasurementLogger:
     """Logger class that uses regular `rr.log` calls."""
 
-    def __init__(self, proj: pyproj.Transformer, raw: bool) -> None:
+    def __init__(self, proj: pyproj.Transformer, *, raw: bool) -> None:
         self._proj = proj
         self._raw = raw
 
@@ -399,7 +399,7 @@ class MeasurementBatchLogger:
 # ================================================================================================
 
 
-def log_everything(paths: list[Path], raw: bool, batch: bool, batch_size: int) -> None:
+def log_everything(paths: list[Path], *, raw: bool, batch: bool, batch_size: int) -> None:
     measurements = load_measurements(paths)
     utm_crs = find_best_utm_crs(measurements)
 
@@ -414,7 +414,7 @@ def log_everything(paths: list[Path], raw: bool, batch: bool, batch_size: int) -
     if batch:
         logger: Logger = MeasurementBatchLogger(proj, batch_size)
     else:
-        logger = MeasurementLogger(proj, raw)
+        logger = MeasurementLogger(proj, raw=raw)
 
     for measurement in tqdm(measurements, "Logging measurements"):
         if measurement.icao_id is None:
@@ -478,7 +478,7 @@ def main() -> None:
     rr.script_setup(args, "rerun_example_air_traffic_data", default_blueprint=blueprint)
 
     paths = get_paths_for_directory(dataset_directory)
-    log_everything(paths, args.raw, args.batch, args.batch_size)
+    log_everything(paths, raw=args.raw, batch=args.batch, batch_size=args.batch_size)
 
 
 if __name__ == "__main__":

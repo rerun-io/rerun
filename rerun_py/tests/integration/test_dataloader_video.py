@@ -387,7 +387,7 @@ def test_aligned_layout_decodes_identical_samples_with_keyframe_markers(
 @pytest.mark.parametrize("dataset_type", [RerunMapDataset, RerunIterableDataset])
 @pytest.mark.parametrize("dense_keyframes", [False, True])
 def test_aligned_sampling_marks_unmarked_decode_start_incomplete(
-    tmp_path: Path, dataset_type: type[RerunMapDataset] | type[RerunIterableDataset], dense_keyframes: bool
+    tmp_path: Path, dataset_type: type[RerunMapDataset] | type[RerunIterableDataset], *, dense_keyframes: bool
 ) -> None:
     rrd_path = tmp_path / "recording.rrd"
     keyframes = _build_h264_rrd(rrd_path, log_is_keyframe=True, dense_keyframes=dense_keyframes)

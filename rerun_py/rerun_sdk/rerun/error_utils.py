@@ -57,7 +57,7 @@ def strict_mode() -> bool:
         return _strict_mode
 
 
-def set_strict_mode(mode: bool) -> None:
+def set_strict_mode(mode: bool) -> None:  # noqa: FBT001 - the function name says what the `bool` is
     """
     Turn strict mode on/off.
 

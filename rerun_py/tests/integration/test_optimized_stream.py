@@ -345,7 +345,7 @@ def test_own_chunk_rules(tmp_path: Path) -> None:
         RrdReader(rrd_path).store()._optimized_stream(own_chunk=[_OwnChunkRule.for_column("")])
 
 
-def _vp8_sample(keyframe: bool) -> bytes:
+def _vp8_sample(*, keyframe: bool) -> bytes:
     """A VP8 frame the detector reads as a keyframe or an interframe: ten header bytes and padding."""
     return bytes([0x00 if keyframe else 0x01, 0, 0, 0x9D, 0x01, 0x2A, 16, 0, 16, 0]) + b"\0" * 54
 
@@ -365,7 +365,7 @@ def test_gop_batching(tmp_path: Path) -> None:
                 "/video",
                 indexes=[rr.TimeColumn("frame", sequence=list(frames))],
                 columns=rr.VideoStream.columns(
-                    sample=[_vp8_sample(f % keyframe_period == 0) for f in frames],
+                    sample=[_vp8_sample(keyframe=f % keyframe_period == 0) for f in frames],
                     # Wrong on purpose: the detector is the only source of truth.
                     is_keyframe=[f % keyframe_period != 0 for f in frames],
                 ),

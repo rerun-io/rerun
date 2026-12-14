@@ -44,5 +44,5 @@ def df() -> DataFrame:
         ("e", False, ["False", None, "True"]),
     ],
 )
-def test_string_functions(df: DataFrame, column_name: str, remove_nulls: bool, expected_result: list[str]) -> None:
+def test_string_functions(df: DataFrame, column_name: str, *, remove_nulls: bool, expected_result: list[str]) -> None:
     assert collect_to_string_list(df, column_name, remove_nulls=remove_nulls) == expected_result

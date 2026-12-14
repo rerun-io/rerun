@@ -85,7 +85,7 @@ def font_face_css() -> str:
     return "".join(rules)
 
 
-def text_width(text: str, code: bool) -> float:
+def text_width(text: str, *, code: bool) -> float:
     """Width of `text` in px, at the label size (or the code size for code)."""
     if code:
         return len(text) * CODE_FS * MONO_ADVANCE

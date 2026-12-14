@@ -153,7 +153,7 @@ def find_closest_frame_id(target_id: str, frame_ids: dict[str, Any]) -> str:
     return closest_id
 
 
-def log_arkit(recording_path: Path, include_highres: bool) -> None:
+def log_arkit(recording_path: Path, *, include_highres: bool) -> None:
     """
     Logs ARKit recording data using Rerun.
 
@@ -309,8 +309,8 @@ def main() -> None:
     )
 
     rr.script_setup(args, "rerun_example_arkit_scenes", default_blueprint=blueprint)
-    recording_path = ensure_recording_available(args.video_id, args.include_highres)
-    log_arkit(recording_path, args.include_highres)
+    recording_path = ensure_recording_available(args.video_id, include_highres=args.include_highres)
+    log_arkit(recording_path, include_highres=args.include_highres)
 
     rr.script_teardown(args)
 

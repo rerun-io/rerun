@@ -52,7 +52,7 @@ def wasm_target_dir() -> Path:
     return Path(json.loads(metadata)["target_directory"]) / "wasm"
 
 
-def build_wasm(target_dir: Path, profile: str, features: str, timings: bool) -> Path:
+def build_wasm(target_dir: Path, profile: str, features: str, *, timings: bool) -> Path:
     cmd = [
         "cargo",
         "rustc",
@@ -77,7 +77,7 @@ def build_wasm(target_dir: Path, profile: str, features: str, timings: bool) -> 
     return target_dir / "wasm32-unknown-unknown" / profile / f"{CRATE_NAME}.wasm"
 
 
-def generate_bindings(wasm_path: Path, out_dir: Path, target: str, strip: bool) -> None:
+def generate_bindings(wasm_path: Path, out_dir: Path, target: str, *, strip: bool) -> None:
     cmd = [
         "wasm-bindgen",
         str(wasm_path),
@@ -148,7 +148,7 @@ def main() -> None:
     profile = "web-release" if args.release else "debug"
 
     start = time.monotonic()
-    wasm_path = build_wasm(wasm_target_dir(), profile, args.features, args.timings)
+    wasm_path = build_wasm(wasm_target_dir(), profile, args.features, timings=args.timings)
     print(f"Built .wasm in {time.monotonic() - start:.1f}s", flush=True)
 
     start = time.monotonic()

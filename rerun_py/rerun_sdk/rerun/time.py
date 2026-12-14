@@ -217,7 +217,7 @@ def reset_time(recording: RecordingStream | None = None) -> None:
     )
 
 
-def set_log_tick_enabled(enabled: bool, recording: RecordingStream | None = None) -> None:
+def set_log_tick_enabled(enabled: bool, recording: RecordingStream | None = None) -> None:  # noqa: FBT001 - the function name says what the `bool` is
     """
     Enable or disable automatic injection of the `log_tick` timeline into logged data.
 
@@ -241,7 +241,7 @@ def set_log_tick_enabled(enabled: bool, recording: RecordingStream | None = None
     )
 
 
-def set_log_time_enabled(enabled: bool, recording: RecordingStream | None = None) -> None:
+def set_log_time_enabled(enabled: bool, recording: RecordingStream | None = None) -> None:  # noqa: FBT001 - the function name says what the `bool` is
     """
     Enable or disable automatic injection of the `log_time` timeline into logged data.
 

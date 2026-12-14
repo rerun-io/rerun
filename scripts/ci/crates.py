@@ -359,7 +359,7 @@ def bump_dependency_versions(
             info["version"] = update_to
 
 
-def bump_version(dry_run: bool, bump: Bump | str | None, pre_id: str, dev: bool) -> None:
+def bump_version(bump: Bump | str | None, pre_id: str, *, dry_run: bool, dev: bool) -> None:
     ctx = Context()
 
     root: dict[str, Any] = tomlkit.parse(Path("Cargo.toml").read_text(encoding="utf-8"))
@@ -503,7 +503,7 @@ def is_index_lag_error(error_message: str) -> bool:
     return "failed to select a version" in error_message
 
 
-def publish_crate(crate: Crate, token: str, version: str, env: dict[str, Any], dry_run: bool) -> None:
+def publish_crate(crate: Crate, token: str, version: str, env: dict[str, Any], *, dry_run: bool) -> None:
     package = crate.manifest["package"]
     name = package["name"]
 
@@ -564,7 +564,7 @@ def publish_crate(crate: Crate, token: str, version: str, env: dict[str, Any], d
 
 
 def publish_unpublished_crates_in_parallel(
-    all_crates: dict[str, Crate], version: str, token: str, dry_run: bool
+    all_crates: dict[str, Crate], version: str, token: str, *, dry_run: bool
 ) -> None:
     # filter all_crates for any that are already published
     print("Collecting unpublished crates…")
@@ -611,7 +611,7 @@ def publish_unpublished_crates_in_parallel(
         max_token = 30
 
     DAG(dependency_graph).walk_parallel(
-        lambda name: publish_crate(unpublished_crates[name], token, version, env, dry_run),
+        lambda name: publish_crate(unpublished_crates[name], token, version, env, dry_run=dry_run),
         # 30 tokens per minute (burst limit in crates.io)
         rate_limiter=RateLimiter(max_tokens=max_token, refill_interval_sec=60),
         # publishing already uses all cores, don't start too many publishes at once
@@ -665,7 +665,7 @@ def check_no_crates_io_patches() -> None:
     print("No `[patch.crates-io]` entries that would break publishing.")
 
 
-def publish(dry_run: bool, token: str) -> None:
+def publish(token: str, *, dry_run: bool) -> None:
     check_no_crates_io_patches()
 
     ctx = Context()
@@ -681,7 +681,7 @@ def publish(dry_run: bool, token: str) -> None:
         ctx.publish(name, version)
     ctx.finish()
 
-    publish_unpublished_crates_in_parallel(crates, version, token, dry_run)
+    publish_unpublished_crates_in_parallel(crates, version, token, dry_run=dry_run)
 
 
 def get_latest_released_version() -> VersionInfo:
@@ -719,7 +719,7 @@ def get_latest_npm_version(package_name: str) -> VersionInfo:
     return max(VersionInfo.parse(version) for version in resp.json()["versions"])
 
 
-def get_latest_published_version(crate_name: str, skip_prerelease: bool = False) -> str | None:
+def get_latest_published_version(crate_name: str, *, skip_prerelease: bool = False) -> str | None:
     resp = requests.get(
         f"https://crates.io/api/v1/crates/{crate_name}",
         headers={"user-agent": USER_AGENT},
@@ -763,7 +763,7 @@ def get_release_version_from_git_branch() -> str:
     return git.Repo().active_branch.name.removeprefix("prepare-release-")
 
 
-def get_version(target: Target | None, skip_prerelease: bool = False) -> VersionInfo:
+def get_version(target: Target | None, *, skip_prerelease: bool = False) -> VersionInfo:
     if target is Target.Git:
         branch_name = get_release_version_from_git_branch()
         try:
@@ -773,7 +773,7 @@ def get_version(target: Target | None, skip_prerelease: bool = False) -> Version
             print("this script expects the format `prepare-release-x.y.z` or `prepare-release-x.y.z-alpha.N`")
             sys.exit(1)
     elif target is Target.CratesIo:
-        latest_published_version = get_latest_published_version("rerun", skip_prerelease)
+        latest_published_version = get_latest_published_version("rerun", skip_prerelease=skip_prerelease)
         if not latest_published_version:
             raise Exception("Failed to get latest published version for `rerun` crate")
         current_version = VersionInfo.parse(latest_published_version)
@@ -869,11 +869,12 @@ def check_publish_flags() -> None:
 
 def print_version(
     target: Target | None,
+    *,
     finalize: bool = False,
     pre_id: bool = False,
     skip_prerelease: bool = False,
 ) -> None:
-    current_version = get_version(target, skip_prerelease)
+    current_version = get_version(target, skip_prerelease=skip_prerelease)
 
     if finalize:
         current_version = current_version.finalize_version()
@@ -973,7 +974,7 @@ def main() -> None:
     if args.cmd == "check-feature-unification-deps":
         check_feature_unification_deps()
     if args.cmd == "get-version":
-        print_version(args.target, args.finalize, args.pre_id, args.skip_prerelease)
+        print_version(args.target, finalize=args.finalize, pre_id=args.pre_id, skip_prerelease=args.skip_prerelease)
     if args.cmd == "version":
         if args.dev and args.pre_id != "alpha":
             parser.error("`--pre-id` must be set to `alpha` when `--dev` is set")
@@ -982,13 +983,13 @@ def main() -> None:
             parser.error("one of `--bump`, `--exact`, `--dev` is required")
 
         if args.bump:
-            bump_version(args.dry_run, args.bump, args.pre_id, args.dev)
+            bump_version(args.bump, args.pre_id, dry_run=args.dry_run, dev=args.dev)
         else:
-            bump_version(args.dry_run, args.exact, args.pre_id, args.dev)
+            bump_version(args.exact, args.pre_id, dry_run=args.dry_run, dev=args.dev)
     if args.cmd == "publish":
         if not args.dry_run and not args.token:
             parser.error("`--token` is required when `--dry-run` is not set")
-        publish(args.dry_run, args.token)
+        publish(args.token, dry_run=args.dry_run)
 
 
 if __name__ == "__main__":

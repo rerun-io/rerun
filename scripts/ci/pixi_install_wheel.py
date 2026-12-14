@@ -28,7 +28,7 @@ def path_to_file_url(path: Path) -> str:
     return urljoin("file:", pathname2url(str(path.absolute())))
 
 
-def run_pixi_install(feature: str, dir: str, pkg: str, platform_independent: bool = False) -> None:
+def run_pixi_install(feature: str, dir: str, pkg: str, *, platform_independent: bool = False) -> None:
     # Find our current platform: linux, macosx, or win
     plat = platform.system()
     if plat == "Linux":
@@ -106,7 +106,7 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    run_pixi_install(args.feature, args.dir, args.package, args.platform_independent)
+    run_pixi_install(args.feature, args.dir, args.package, platform_independent=args.platform_independent)
 
 
 if __name__ == "__main__":

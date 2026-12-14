@@ -122,7 +122,7 @@ def download_file(url: str, file_name: str, dst: Path) -> bool:
     return True
 
 
-def unzip_file(file_name: str, dst: Path, keep_zip: bool = True) -> bool:
+def unzip_file(file_name: str, dst: Path, *, keep_zip: bool = True) -> bool:
     filepath = os.path.join(dst, file_name)
     print(f"Unzipping zip file {filepath}")
     try:
@@ -210,6 +210,7 @@ def download_data(
     video_ids: list[str],
     dataset_splits: list[str],
     download_dir: Path,
+    *,
     keep_zip: bool,
     raw_dataset_assets: list[str] | None = None,
     should_download_laser_scanner_point_cloud: bool = False,
@@ -270,10 +271,10 @@ def download_data(
             else:
                 pass  # skipping download of existing zip file
             if file_name.endswith(".zip") and os.path.isfile(dst_path):
-                unzip_file(file_name, dst_dir, keep_zip)
+                unzip_file(file_name, dst_dir, keep_zip=keep_zip)
 
 
-def ensure_recording_downloaded(video_id: str, include_highres: bool) -> Path:
+def ensure_recording_downloaded(video_id: str, *, include_highres: bool) -> Path:
     """Only downloads from validation set."""
     data_path = DATASET_DIR / "raw" / "Validation" / video_id
     assets_to_download = [
@@ -298,7 +299,7 @@ def ensure_recording_downloaded(video_id: str, include_highres: bool) -> Path:
     return data_path
 
 
-def ensure_recording_available(video_id: str, include_highres: bool) -> Path:
+def ensure_recording_available(video_id: str, *, include_highres: bool) -> Path:
     """
     Returns the path to the recording for a given video_id.
 
@@ -319,6 +320,6 @@ def ensure_recording_available(video_id: str, include_highres: bool) -> Path:
         If the recording path does not exist.
 
     """
-    recording_path = ensure_recording_downloaded(video_id, include_highres)
+    recording_path = ensure_recording_downloaded(video_id, include_highres=include_highres)
     assert recording_path.exists(), f"Recording path {recording_path} does not exist."
     return recording_path  # Return the path to the recording

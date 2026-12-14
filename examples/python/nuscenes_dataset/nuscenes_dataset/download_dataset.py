@@ -40,7 +40,7 @@ def download_file(url: str, dst_file_path: pathlib.Path) -> None:
             f.write(chunk)
 
 
-def untar_file(tar_file_path: pathlib.Path, dst_path: pathlib.Path, keep_tar: bool = True) -> bool:
+def untar_file(tar_file_path: pathlib.Path, dst_path: pathlib.Path, *, keep_tar: bool = True) -> bool:
     """Untar tar file at tar_file_path to dst."""
     print(f"Untar file {tar_file_path}")
     try:

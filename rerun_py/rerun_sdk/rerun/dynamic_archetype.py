@@ -14,12 +14,9 @@ if TYPE_CHECKING:
 
 
 def _check_drop_untyped_nones(drop_untyped_nones: object) -> None:
-    """Raise if a component was passed positionally, landing in the `drop_untyped_nones` slot."""
+    """Raise if `drop_untyped_nones` is not a flag, for example because a component has that name."""
     if not isinstance(drop_untyped_nones, bool) and drop_untyped_nones is not None:
-        raise ValueError(
-            f"drop_untyped_nones must be a bool or None, got {type(drop_untyped_nones).__name__}. "
-            "Pass components by keyword."
-        )
+        raise ValueError(f"drop_untyped_nones must be a bool or None, got {type(drop_untyped_nones).__name__}.")
 
 
 class DynamicArchetype(AsComponents):
@@ -62,6 +59,7 @@ class DynamicArchetype(AsComponents):
     def __init__(
         self,
         archetype: str,
+        *,
         drop_untyped_nones: bool = True,
         components: Mapping[str, ComponentValueLike | None] | None = None,
     ) -> None:
@@ -116,11 +114,12 @@ class DynamicArchetype(AsComponents):
         self._archetype: str | None = None
         self._name = self.__class__.__name__
 
-        self._optional_archetype(archetype, drop_untyped_nones, components)
+        self._optional_archetype(archetype, drop_untyped_nones=drop_untyped_nones, components=components)
 
     def _optional_archetype(
         self,
         archetype: str | None,
+        *,
         drop_untyped_nones: bool = True,
         components: Mapping[str, ComponentValueLike | None] | None = None,
     ) -> None:
@@ -154,7 +153,7 @@ class DynamicArchetype(AsComponents):
         """Construct a `DynamicArchetype` with no archetype, whose errors are reported as `name`."""
         archetype = cls(archetype="placeholder")
         archetype._name = name
-        archetype._optional_archetype(None, drop_untyped_nones, components)
+        archetype._optional_archetype(None, drop_untyped_nones=drop_untyped_nones, components=components)
         return archetype
 
     def _with_descriptor_internal(
@@ -194,6 +193,7 @@ class DynamicArchetype(AsComponents):
     def columns(
         cls,
         archetype: str,
+        *,
         drop_untyped_nones: bool = True,
         components: Mapping[str, ComponentValueLike | None] | None = None,
     ) -> ComponentColumnList:

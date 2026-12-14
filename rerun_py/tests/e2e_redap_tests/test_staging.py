@@ -146,7 +146,7 @@ def test_stage_with_forced_upload_method(
     ids=["known-size", "unknown-size"],
 )
 def test_upload_known_and_unknown_size(
-    entry_factory: EntryFactory, recording_file: tuple[Path, str], known_size: bool
+    entry_factory: EntryFactory, recording_file: tuple[Path, str], *, known_size: bool
 ) -> None:
     path, recording_id = recording_file
 

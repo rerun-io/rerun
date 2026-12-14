@@ -18,7 +18,7 @@ import numpy as np
 import numpy.typing as npt
 
 
-def bgra2y_u_v24(bgra: npt.NDArray[np.uint8], full_range: bool) -> npt.NDArray[np.uint8]:
+def bgra2y_u_v24(bgra: npt.NDArray[np.uint8], *, full_range: bool) -> npt.NDArray[np.uint8]:
     if full_range:
         yvu = cv2.cvtColor(bgra, cv2.COLOR_BGR2YCrCb)
         y, v, u = cv2.split(yvu)
@@ -31,7 +31,7 @@ def bgra2y_u_v24(bgra: npt.NDArray[np.uint8], full_range: bool) -> npt.NDArray[n
     return np.concatenate((y, u, v)).astype(np.uint8)
 
 
-def bgra2y_u_v16(bgra: npt.NDArray[np.uint8], full_range: bool) -> npt.NDArray[np.uint8]:
+def bgra2y_u_v16(bgra: npt.NDArray[np.uint8], *, full_range: bool) -> npt.NDArray[np.uint8]:
     if full_range:
         yvu = cv2.cvtColor(bgra, cv2.COLOR_BGR2YCrCb)
         y, v, u = cv2.split(yvu)
@@ -44,7 +44,7 @@ def bgra2y_u_v16(bgra: npt.NDArray[np.uint8], full_range: bool) -> npt.NDArray[n
     return np.concatenate((y, u, v)).astype(np.uint8)
 
 
-def bgra2y_u_v12(bgra: npt.NDArray[np.uint8], full_range: bool) -> npt.NDArray[np.uint8]:
+def bgra2y_u_v12(bgra: npt.NDArray[np.uint8], *, full_range: bool) -> npt.NDArray[np.uint8]:
     if full_range:
         yvu = cv2.cvtColor(bgra, cv2.COLOR_BGR2YCrCb)
         y, v, u = cv2.split(yvu)
@@ -57,7 +57,7 @@ def bgra2y_u_v12(bgra: npt.NDArray[np.uint8], full_range: bool) -> npt.NDArray[n
     return np.concatenate((y, u, v)).astype(np.uint8)
 
 
-def bgra2y8(bgra: npt.NDArray[np.uint8], full_range: bool) -> npt.NDArray[np.uint8]:
+def bgra2y8(bgra: npt.NDArray[np.uint8], *, full_range: bool) -> npt.NDArray[np.uint8]:
     if full_range:
         yvu = cv2.cvtColor(bgra, cv2.COLOR_BGR2YCrCb)
         y, _v, _u = cv2.split(yvu)
@@ -93,14 +93,14 @@ def main() -> None:
     img_bgra = cv2.imread(img_path, cv2.IMREAD_UNCHANGED).astype(np.uint8)
 
     assets: dict[str, npt.NDArray[np.uint8]] = {
-        "logo_dark_mode_y_u_v24_limited.bin": bgra2y_u_v24(img_bgra, False),
-        "logo_dark_mode_y_u_v24_full.bin": bgra2y_u_v24(img_bgra, True),
-        "logo_dark_mode_y_u_v16_limited.bin": bgra2y_u_v16(img_bgra, False),
-        "logo_dark_mode_y_u_v16_full.bin": bgra2y_u_v16(img_bgra, True),
-        "logo_dark_mode_y_u_v12_limited.bin": bgra2y_u_v12(img_bgra, False),
-        "logo_dark_mode_y_u_v12_full.bin": bgra2y_u_v12(img_bgra, True),
-        "logo_dark_mode_y8_limited.bin": bgra2y8(img_bgra, False),
-        "logo_dark_mode_y8_full.bin": bgra2y8(img_bgra, True),
+        "logo_dark_mode_y_u_v24_limited.bin": bgra2y_u_v24(img_bgra, full_range=False),
+        "logo_dark_mode_y_u_v24_full.bin": bgra2y_u_v24(img_bgra, full_range=True),
+        "logo_dark_mode_y_u_v16_limited.bin": bgra2y_u_v16(img_bgra, full_range=False),
+        "logo_dark_mode_y_u_v16_full.bin": bgra2y_u_v16(img_bgra, full_range=True),
+        "logo_dark_mode_y_u_v12_limited.bin": bgra2y_u_v12(img_bgra, full_range=False),
+        "logo_dark_mode_y_u_v12_full.bin": bgra2y_u_v12(img_bgra, full_range=True),
+        "logo_dark_mode_y8_limited.bin": bgra2y8(img_bgra, full_range=False),
+        "logo_dark_mode_y8_full.bin": bgra2y8(img_bgra, full_range=True),
         "logo_dark_mode_nv12.bin": bgra2nv12(img_bgra),
         "logo_dark_mode_yuy2.bin": bgra2yuy2(img_bgra),
     }

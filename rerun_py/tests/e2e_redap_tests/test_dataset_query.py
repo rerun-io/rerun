@@ -119,7 +119,7 @@ def test_static_overlay_layer_fills_every_row(entry_factory: EntryFactory, tmp_p
 
 @pytest.mark.parametrize("fill_latest_at", [False, True])
 def test_dataframe_pipelines_return_the_same_table(
-    readonly_test_dataset: DatasetEntry, monkeypatch: pytest.MonkeyPatch, fill_latest_at: bool
+    readonly_test_dataset: DatasetEntry, monkeypatch: pytest.MonkeyPatch, *, fill_latest_at: bool
 ) -> None:
     """
     The `v2` and `v2-columnar` dataframe pipelines return the same table, schema included.

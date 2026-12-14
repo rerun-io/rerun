@@ -93,7 +93,7 @@ class TurtleSubscriber(Node):  # type: ignore[misc]
         )
 
     def subscribe(
-        self, topic: str, msg_type: type, callback: Callable[[rclpy.MsgT], None], latching: bool = False
+        self, topic: str, msg_type: type, callback: Callable[[rclpy.MsgT], None], *, latching: bool = False
     ) -> None:
         """Adds a subscriber to a topic with the given message type and callback."""
         # `qos_profile` can either be an int (history depth) or a QoSProfile.

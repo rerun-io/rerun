@@ -351,7 +351,7 @@ def patch_file(filename: str, lines: list[str], key: str) -> None:
 ################################################################################
 
 
-def process_file(preview: bool, filename: str, decl_lines: list[str] | None, def_lines: list[str] | None) -> None:
+def process_file(filename: str, decl_lines: list[str] | None, def_lines: list[str] | None, *, preview: bool) -> None:
     if preview:
         if def_lines is not None:
             print(f"Preview of {filename}: definitions")
@@ -395,16 +395,16 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.rust:
-        process_file(args.preview, RUST_ARCHETYPE_EXTENSION_FILE, gen_rust_arch_decl(), None)
-        process_file(args.preview, RUST_COMPONENT_EXTENSION_FILE, gen_rust_cmp_decl(), None)
+        process_file(RUST_ARCHETYPE_EXTENSION_FILE, gen_rust_arch_decl(), None, preview=args.preview)
+        process_file(RUST_COMPONENT_EXTENSION_FILE, gen_rust_cmp_decl(), None, preview=args.preview)
 
     if args.python:
-        process_file(args.preview, PYTHON_ARCHETYPE_EXTENSION_FILE, gen_py_arch_decl(), gen_py_arch_def())
-        process_file(args.preview, PYTHON_COMPONENT_EXTENSION_FILE, gen_py_cmp_decl(), gen_py_cmp_def())
+        process_file(PYTHON_ARCHETYPE_EXTENSION_FILE, gen_py_arch_decl(), gen_py_arch_def(), preview=args.preview)
+        process_file(PYTHON_COMPONENT_EXTENSION_FILE, gen_py_cmp_decl(), gen_py_cmp_def(), preview=args.preview)
 
     if args.cpp:
-        process_file(args.preview, CPP_ARCHETYPE_EXTENSION_FILE, gen_cpp_arch_decl(), gen_cpp_arch_def())
-        process_file(args.preview, CPP_COMPONENT_EXTENSION_FILE, gen_cpp_cmp_decl(), gen_cpp_cmp_def())
+        process_file(CPP_ARCHETYPE_EXTENSION_FILE, gen_cpp_arch_decl(), gen_cpp_arch_def(), preview=args.preview)
+        process_file(CPP_COMPONENT_EXTENSION_FILE, gen_cpp_cmp_decl(), gen_cpp_cmp_def(), preview=args.preview)
 
 
 if __name__ == "__main__":

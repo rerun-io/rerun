@@ -35,7 +35,7 @@ class ManyVec3:
 
     triples: npt.NDArray[np.float32] = field(converter=to_np_float32)
 
-    def __array__(self, dtype: npt.DTypeLike = None, copy: bool | None = None) -> npt.NDArray[Any]:
+    def __array__(self, dtype: npt.DTypeLike = None, *, copy: bool | None = None) -> npt.NDArray[Any]:
         # You can define your own __array__ function as a member of ManyVec3Ext in many_vec3_ext.py
         return asarray(self.triples, dtype=dtype, copy=copy)
 

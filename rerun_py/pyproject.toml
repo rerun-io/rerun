@@ -208,6 +208,8 @@ lint.select = [
   "E", # pycodestyle error codes: https://pycodestyle.pycqa.org/en/latest/intro.html#error-codes
   "F", # Flake8 error codes https://flake8.pycqa.org/en/latest/user/error-codes.html
   "FA", # Force from __future__ import annotations
+  "FBT001", # Boolean-typed positional argument
+  "FBT002", # Boolean default positional argument
   "FURB", # refurb (Python code modernization)
   "I", # Isort
   "ISC", # Ensure implicit string concat syntax

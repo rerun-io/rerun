@@ -27,7 +27,7 @@ class AnyValues(AsComponents):
 
     """
 
-    def __init__(self, drop_untyped_nones: bool = True, **kwargs: ComponentValueLike | None) -> None:
+    def __init__(self, *, drop_untyped_nones: bool = True, **kwargs: ComponentValueLike | None) -> None:
         """
         Construct a new AnyValues bundle.
 
@@ -94,7 +94,7 @@ class AnyValues(AsComponents):
         return self._builder.as_component_batches()
 
     @classmethod
-    def columns(cls, drop_untyped_nones: bool = True, **kwargs: ComponentValueLike | None) -> ComponentColumnList:
+    def columns(cls, *, drop_untyped_nones: bool = True, **kwargs: ComponentValueLike | None) -> ComponentColumnList:
         """
         Construct a new column-oriented AnyValues bundle.
 

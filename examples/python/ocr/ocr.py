@@ -127,7 +127,7 @@ Layout Class:
 
 
 class Layout:
-    def __init__(self, page_number: int, show_unknown: bool = False) -> None:
+    def __init__(self, page_number: int, *, show_unknown: bool = False) -> None:
         self.counts = dict.fromkeys(LayoutType, 0)
         self.records: dict[LayoutType, Any] = {layout_type: [] for layout_type in LayoutType}
         self.recovery = """"""

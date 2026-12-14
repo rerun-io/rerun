@@ -48,7 +48,7 @@ def print_colored_diff(runtime: str, stub: str) -> None:
 
 class APIDef:
     def __init__(
-        self, name: str, signature: Signature, internal_object: bool, doc: str | None, getset: bool = False
+        self, name: str, signature: Signature, *, internal_object: bool, doc: str | None, getset: bool = False
     ) -> None:
         self.name = name
         self.signature = signature
@@ -204,7 +204,7 @@ def load_runtime_signatures(module_name: str) -> TotalSignature:
     # Get top-level functions and classes
     for name, obj in inspect.getmembers(module):
         if inspect.isfunction(obj) or inspect.isbuiltin(obj):
-            api_def = APIDef(name, inspect.signature(obj), False, obj.__doc__)
+            api_def = APIDef(name, inspect.signature(obj), internal_object=False, doc=obj.__doc__)
             signatures[name] = api_def
         elif inspect.isclass(obj):
             class_def = {}
@@ -220,7 +220,12 @@ def load_runtime_signatures(module_name: str) -> TotalSignature:
                     class_def[method_name] = parse_function_signature(parsed)
                     continue
                 try:
-                    api_def = APIDef(method_name, inspect.signature(method_obj), is_internal, method_obj.__doc__)
+                    api_def = APIDef(
+                        method_name,
+                        inspect.signature(method_obj),
+                        internal_object=is_internal,
+                        doc=method_obj.__doc__,
+                    )
                     class_def[method_name] = api_def
                 except Exception:
                     pass
@@ -232,8 +237,8 @@ def load_runtime_signatures(module_name: str) -> TotalSignature:
                 api_def = APIDef(
                     method_name,
                     Signature(parameters=[Parameter("self", Parameter.POSITIONAL_ONLY)]),
-                    is_internal,
-                    method_obj.__doc__,
+                    internal_object=is_internal,
+                    doc=method_obj.__doc__,
                     getset=True,
                 )
                 class_def[method_name] = api_def

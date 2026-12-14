@@ -106,7 +106,7 @@ def get_free_port() -> int:
         return int(s.getsockname()[1])
 
 
-def collect_examples(fast: bool) -> list[str]:
+def collect_examples(*, fast: bool) -> list[str]:
     if fast:
         # cherry-picked
         return [
@@ -159,7 +159,7 @@ class Viewer:
     grpc_server_port: int  # the gRPC port where we serve the log stream
     process: Any | None
 
-    def __init__(self, close: bool = False, web: bool = False) -> None:
+    def __init__(self, *, close: bool = False, web: bool = False) -> None:
         self.should_close = close
         self.web = web
         self.sdk_port = get_free_port()
@@ -214,7 +214,7 @@ def run_sdk_build() -> None:
     assert returncode == 0, f"process exited with error code {returncode}"
 
 
-def run_viewer_build(web: bool) -> None:
+def run_viewer_build(*, web: bool) -> None:
     print("Building Rerun Viewer…")
     returncode = subprocess.Popen([
         "cargo",
@@ -240,7 +240,7 @@ def run_install_requirements(examples: list[str]) -> None:
     assert returncode == 0, f"process exited with error code {returncode}"
 
 
-def run_web(examples: list[str], parallel: bool) -> None:
+def run_web(examples: list[str], *, parallel: bool) -> None:
     if parallel:
         entries: list[tuple[str, Any, Any]] = []
         # start all examples in parallel
@@ -293,7 +293,7 @@ def run_saved_example(path: str, *, wait: bool) -> Any:
     )
 
 
-def run_load(examples: list[str], parallel: bool, close: bool) -> None:
+def run_load(examples: list[str], *, parallel: bool, close: bool) -> None:
     examples = [path for path in examples if path not in HAS_NO_RERUN_ARGS]
 
     if parallel:
@@ -315,7 +315,7 @@ def run_load(examples: list[str], parallel: bool, close: bool) -> None:
             print(f"{output_from_process(process)}\n")
 
 
-def run_native(examples: list[str], parallel: bool, close: bool) -> None:
+def run_native(examples: list[str], *, parallel: bool, close: bool) -> None:
     if parallel:
         # start all examples in parallel:
         cleanup: list[tuple[Any, Any]] = []
@@ -335,7 +335,7 @@ def run_native(examples: list[str], parallel: bool, close: bool) -> None:
                 viewer.close()
     else:
         # run all examples sequentially in a single viewer
-        with Viewer(close) as viewer:
+        with Viewer(close=close) as viewer:
             for path in examples:
                 if path in HAS_NO_RERUN_ARGS:
                     continue
@@ -368,13 +368,13 @@ def main() -> None:
 
     args = parser.parse_args()
 
-    examples = collect_examples(args.fast)
+    examples = collect_examples(fast=args.fast)
 
     if not args.skip_build:
         if not args.load:
             run_sdk_build()
         if not args.save:
-            run_viewer_build(args.web)
+            run_viewer_build(web=args.web)
 
     if args.install_requirements:
         run_install_requirements(examples)

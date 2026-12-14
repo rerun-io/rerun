@@ -918,7 +918,7 @@ def _write_simple_rrd(path: Path, app_id: str, recording_id: str, *, send_proper
 
 
 @pytest.mark.parametrize("send_properties", [False, True])
-def test_merge_two_rrds_with_distinct_entity_path_prefixes(tmp_path: Path, send_properties: bool) -> None:
+def test_merge_two_rrds_with_distinct_entity_path_prefixes(tmp_path: Path, *, send_properties: bool) -> None:
     """
     Merge two RRDs with the same schema, prefixing each side's entity paths uniquely.
 

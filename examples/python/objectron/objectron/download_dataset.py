@@ -87,7 +87,7 @@ def ensure_recording_downloaded(recording_name: str, dataset_dir: Path) -> Path:
     return local_recording_dir
 
 
-def ensure_video_is_split_into_frames(recording_dir: Path, force_reprocess: bool = False) -> None:
+def ensure_video_is_split_into_frames(recording_dir: Path, *, force_reprocess: bool = False) -> None:
     video_path = recording_dir / VIDEO_FILENAME
     frames_dir = recording_dir / "video"
     if force_reprocess or not frames_dir.exists():
@@ -103,7 +103,7 @@ def ensure_video_is_split_into_frames(recording_dir: Path, force_reprocess: bool
             count += 1
 
 
-def ensure_recording_available(name: str, local_dataset_dir: Path, force_reprocess_video: bool = False) -> Path:
+def ensure_recording_available(name: str, local_dataset_dir: Path, *, force_reprocess_video: bool = False) -> Path:
     recording_path = ensure_recording_downloaded(name, local_dataset_dir)
-    ensure_video_is_split_into_frames(recording_path, force_reprocess_video)
+    ensure_video_is_split_into_frames(recording_path, force_reprocess=force_reprocess_video)
     return recording_path

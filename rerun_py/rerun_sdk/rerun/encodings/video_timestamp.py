@@ -49,7 +49,7 @@ class VideoTimestamp:
     #
     # (Docstring intentionally commented out to hide this field from the docs)
 
-    def __array__(self, dtype: npt.DTypeLike = None, copy: bool | None = None) -> npt.NDArray[Any]:
+    def __array__(self, dtype: npt.DTypeLike = None, *, copy: bool | None = None) -> npt.NDArray[Any]:
         # You can define your own __array__ function as a member of VideoTimestampExt in video_timestamp_ext.py
         return asarray(self.timestamp_ns, dtype=dtype, copy=copy)
 

@@ -125,7 +125,7 @@ def test_write_blueprint_default(entry_factory: EntryFactory, tmp_path: Path) ->
 @pytest.mark.parametrize("source_kind", ["file", "chunks"])
 @pytest.mark.parametrize("optimize", [False, True])
 def test_write_segments_to_blueprint_dataset(
-    entry_factory: EntryFactory, tmp_path: Path, source_kind: str, optimize: bool
+    entry_factory: EntryFactory, tmp_path: Path, source_kind: str, *, optimize: bool
 ) -> None:
     """A blueprint dataset registers the blueprint of a file, and stores a chunk source as a blueprint."""
     path = tmp_path / "blueprint.rbl"
@@ -151,7 +151,7 @@ def test_write_invalid_prefix(entry_factory: EntryFactory) -> None:
 
 
 @pytest.mark.parametrize("optimize", [False, True])
-def test_write_invalid_rrd_fails_terminally(entry_factory: EntryFactory, optimize: bool) -> None:
+def test_write_invalid_rrd_fails_terminally(entry_factory: EntryFactory, *, optimize: bool) -> None:
     dataset = entry_factory.create_dataset("write_invalid_rrd")
     operation = dataset.write_segments(b"not an rrd", optimize=optimize)
     reason = "invalid RRD for catalog write" if optimize else "failed to register uploaded RRD"
@@ -291,7 +291,7 @@ def multi_store_file(tmp_path: Path) -> Path:
 
 @pytest.mark.parametrize("optimize", UPLOADS)
 def test_write_named_store(
-    entry_factory: EntryFactory, single_store_file: Path, write_kind: WriteKind, optimize: bool
+    entry_factory: EntryFactory, single_store_file: Path, write_kind: WriteKind, *, optimize: bool
 ) -> None:
     """Naming the only store of a file registers it, as a `StoreEntry` with a path and as a tuple with bytes."""
     [store] = _stores(single_store_file, write_kind)
@@ -314,7 +314,7 @@ def test_write_named_store(
 
 
 @pytest.mark.parametrize("optimize", UPLOADS)
-def test_write_store_not_in_file(entry_factory: EntryFactory, recording_file: Path, optimize: bool) -> None:
+def test_write_store_not_in_file(entry_factory: EntryFactory, recording_file: Path, *, optimize: bool) -> None:
     """Naming a store that the file does not hold fails the write, and registers nothing."""
     dataset = entry_factory.create_dataset("write_store_missing")
     operation = dataset.write_segments(recording_file, store=(STORE_APP_ID, "no_such_recording"), optimize=optimize)
@@ -328,7 +328,7 @@ def test_write_store_not_in_file(entry_factory: EntryFactory, recording_file: Pa
 
 
 @pytest.mark.parametrize("optimize", UPLOADS)
-def test_write_every_recording_of_a_resource_file(entry_factory: EntryFactory, optimize: bool) -> None:
+def test_write_every_recording_of_a_resource_file(entry_factory: EntryFactory, *, optimize: bool) -> None:
     """
     Naming each recording of a file registers all of them.
 
@@ -352,7 +352,7 @@ def test_write_every_recording_of_a_resource_file(entry_factory: EntryFactory, o
 @pytest.mark.local_only
 @pytest.mark.parametrize("optimize", [True, False])
 def test_write_with_store(
-    entry_factory: EntryFactory, multi_store_file: Path, write_kind: WriteKind, optimize: bool
+    entry_factory: EntryFactory, multi_store_file: Path, write_kind: WriteKind, *, optimize: bool
 ) -> None:
     """`store` registers another store than the first one, and leaving it out keeps the first one."""
     entity_paths = {store: _entity_paths(multi_store_file, store) for store in _stores(multi_store_file, write_kind)}
@@ -370,7 +370,7 @@ def test_write_with_store(
 
 @pytest.mark.local_only
 @pytest.mark.parametrize("optimize", [True, False])
-def test_write_layer_with_store(entry_factory: EntryFactory, multi_store_file: Path, optimize: bool) -> None:
+def test_write_layer_with_store(entry_factory: EntryFactory, multi_store_file: Path, *, optimize: bool) -> None:
     """A layer holds the store that `store` names, whichever store of the file that is."""
     dataset = entry_factory.create_dataset("write_layer_store")
     for store in _stores(multi_store_file, "segments"):
@@ -401,7 +401,7 @@ def test_write_store_of_another_kind(entry_factory: EntryFactory, tmp_path: Path
 @pytest.mark.local_only
 @pytest.mark.parametrize("optimize", [True, False])
 def test_write_segments_with_store_to_blueprint_dataset(
-    entry_factory: EntryFactory, multi_store_file: Path, optimize: bool
+    entry_factory: EntryFactory, multi_store_file: Path, *, optimize: bool
 ) -> None:
     """A blueprint dataset registers blueprints, so `store` names a blueprint of the file there, by entry or by ids."""
     blueprint_dataset = entry_factory.create_dataset("write_store_blueprint_dataset").blueprint_dataset()

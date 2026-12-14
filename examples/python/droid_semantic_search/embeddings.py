@@ -49,6 +49,7 @@ def _resolve_device(device: str | torch.device | None) -> torch.device:
 
 def load_embedding_model(
     cache_dir: str | Path | None = None,
+    *,
     use_fast: bool = True,
 ) -> tuple[EmbeddingModel, EmbeddingProcessor]:
     """Load the SigLIP-2 model and its processor."""

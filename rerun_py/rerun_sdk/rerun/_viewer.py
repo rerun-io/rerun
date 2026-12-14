@@ -602,7 +602,7 @@ def _blueprint_target(
     return {}
 
 
-def _schema_request(entity_path: str | None, max_entities: int | None, paths_only: bool | None) -> dict[str, Any]:
+def _schema_request(entity_path: str | None, max_entities: int | None, *, paths_only: bool | None) -> dict[str, Any]:
     return _without_none(entity_path=entity_path, max_entities=max_entities, paths_only=paths_only)
 
 
@@ -1251,7 +1251,7 @@ class Viewer:
         """
         response = self._viewer_control(
             "get_dataset_schema",
-            _without_none(dataset_url=dataset_url) | _schema_request(entity_path, max_entities, paths_only),
+            _without_none(dataset_url=dataset_url) | _schema_request(entity_path, max_entities, paths_only=paths_only),
         )
         return DatasetSchema(
             timelines=response.get("timelines", []),
@@ -1287,7 +1287,7 @@ class Viewer:
         """
         response = self._viewer_control(
             "get_dataset_assets_schema",
-            _without_none(dataset_url=dataset_url) | _schema_request(entity_path, max_entities, paths_only),
+            _without_none(dataset_url=dataset_url) | _schema_request(entity_path, max_entities, paths_only=paths_only),
         )
         return [
             DatasetAssetSchema(

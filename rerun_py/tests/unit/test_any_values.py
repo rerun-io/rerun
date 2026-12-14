@@ -72,41 +72,29 @@ def test_bad_any_value() -> None:
         rr.AnyValues(value="1")
 
 
-def test_positional_component_warning() -> None:
-    """A positional non-bool flag warns once, naming the class the user called."""
+def test_positional_component_is_rejected() -> None:
+    """Components must be passed by keyword, so that none can land in `drop_untyped_nones`."""
+    with pytest.raises(TypeError):
+        rr.AnyValues("some_name")  # type: ignore[arg-type, misc]  # ty: ignore[too-many-positional-arguments]
+    with pytest.raises(TypeError):
+        rr.AnyValues.columns("some_name")  # type: ignore[arg-type, misc]  # ty: ignore[too-many-positional-arguments]
+    with pytest.raises(TypeError):
+        rr.DynamicArchetype("my_archetype", {"value": 1})  # type: ignore[arg-type, misc]  # ty: ignore[too-many-positional-arguments]
+    with pytest.raises(TypeError):
+        rr.DynamicArchetype.columns("my_archetype", {"value": [1]})  # type: ignore[arg-type, misc]  # ty: ignore[too-many-positional-arguments]
+
+
+def test_non_bool_drop_untyped_nones_warns() -> None:
+    """`drop_untyped_nones` is the flag, so a component cannot have that name."""
     rr.set_strict_mode(False)
+    message = "drop_untyped_nones must be a bool or None, got str"
 
-    with pytest.warns(RerunWarning) as warnings:
-        rr.AnyValues("some_name")  # type: ignore[arg-type]
-    assert [str(w.message) for w in warnings] == [
-        "AnyValues: ValueError(drop_untyped_nones must be a bool or None, got str. Pass components by keyword.)"
-    ]
-
-    with pytest.warns(RerunWarning) as warnings:
-        rr.DynamicArchetype("my_archetype", {"value": 1})  # type: ignore[arg-type]
-    assert [str(w.message) for w in warnings] == [
-        "DynamicArchetype: ValueError(drop_untyped_nones must be a bool or None, got dict. Pass components by keyword.)"
-    ]
-
-
-def test_positional_component_warning_columns() -> None:
-    """`columns` warns about a positional non-bool flag, instead of silently returning no columns."""
-    rr.set_strict_mode(False)
-
-    with pytest.warns(RerunWarning) as warnings:
-        rr.AnyValues.columns("some_name")  # type: ignore[arg-type]
-    assert [str(w.message) for w in warnings] == [
-        "AnyValues.columns: ValueError(drop_untyped_nones must be a bool or None, got str. Pass components by keyword.)"
-    ]
-
-    with pytest.warns(RerunWarning) as warnings:
-        rr.DynamicArchetype.columns("my_archetype", {"value": [1]})  # type: ignore[arg-type]
-    assert [str(w.message) for w in warnings] == [
-        (
-            "DynamicArchetype.columns: ValueError(drop_untyped_nones must be a bool or None, got dict. "
-            "Pass components by keyword.)"
-        )
-    ]
+    with pytest.warns(RerunWarning, match=message):
+        rr.AnyValues(drop_untyped_nones="some_name")  # type: ignore[arg-type]
+    with pytest.warns(RerunWarning, match=message):
+        rr.AnyValues.columns(drop_untyped_nones="some_name")  # type: ignore[arg-type]
+    with pytest.warns(RerunWarning, match=message):
+        rr.DynamicArchetype.columns("my_archetype", drop_untyped_nones="some_name")  # type: ignore[arg-type]
 
 
 def test_none_any_value() -> None:

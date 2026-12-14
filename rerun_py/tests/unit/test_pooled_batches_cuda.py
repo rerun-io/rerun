@@ -21,7 +21,7 @@ pytestmark = pytest.mark.filterwarnings(
 @pytest.mark.skipif(sys.platform != "linux" or not torch.cuda.is_available(), reason="Requires Linux and CUDA")
 @pytest.mark.parametrize("packed", [False, True])
 def test_spawned_dataloader_pins_yuv_and_tensors_for_cuda_transfer(
-    monkeypatch: pytest.MonkeyPatch, packed: bool
+    monkeypatch: pytest.MonkeyPatch, *, packed: bool
 ) -> None:
     original_pin = torch.Tensor.pin_memory
     pin_calls = []

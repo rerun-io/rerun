@@ -10,7 +10,7 @@ from . import WASM_PATH, WIDGET_PATH
 
 
 class _Asset:
-    def __init__(self, path: str | Path, content_type: str, encode_gzip: bool = False) -> None:
+    def __init__(self, path: str | Path, content_type: str, *, encode_gzip: bool = False) -> None:
         self.data = Path(path).read_bytes()
         self.headers = {
             "Content-Type": content_type,
@@ -80,7 +80,7 @@ class AssetHandler(http.server.SimpleHTTPRequestHandler):
 
 
 def serve_assets(
-    bind_address: str = "localhost", port: int = 0, background: bool = False
+    bind_address: str = "localhost", port: int = 0, *, background: bool = False
 ) -> socketserver._AfInetAddress | socketserver._AfInet6Address:
     print("Starting asset server due to RERUN_NOTEBOOK_ASSET=serve-local")
     global assets

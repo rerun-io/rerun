@@ -135,7 +135,7 @@ def _str_list(cell: Any) -> list[str]:  # noqa: ANN401
 
 
 # TODO(RR-6367): Remove once `set_default` can no longer be passed by position.
-def _name_and_set_default(name: str | None, set_default: bool) -> tuple[str | None, bool]:
+def _name_and_set_default(name: str | None, *, set_default: bool) -> tuple[str | None, bool]:
     """
     The `name` and `set_default` arguments of `register_blueprint`.
 
@@ -405,7 +405,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         """
         storage_location = _resolve_storage_location(storage_location, object_store_config)
 
-        name, set_default = _name_and_set_default(name, set_default)
+        name, set_default = _name_and_set_default(name, set_default=set_default)
 
         blueprint = _registered_blueprint_from_internal(
             self._internal,
@@ -905,7 +905,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
 
         return segment_table_df
 
-    def _manifest(self, include_diagnostic_data: bool = False) -> datafusion.DataFrame:
+    def _manifest(self, *, include_diagnostic_data: bool = False) -> datafusion.DataFrame:
         """Return the dataset manifest as a DataFusion DataFrame. Intended for internal and debugging use only."""
 
         from datafusion import col
@@ -1865,8 +1865,9 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
             scope=scope,
         )
 
-    def do_maintenance(  # noqa: PLR0917
+    def do_maintenance(
         self,
+        *,
         optimize_indexes: bool = False,
         retrain_indexes: bool = False,
         compact_fragments: bool = False,
@@ -2526,7 +2527,7 @@ class TableEntry(Entry[TableEntryInternal]):
         """
         storage_location = _resolve_storage_location(storage_location, object_store_config)
 
-        name, set_default = _name_and_set_default(name, set_default)
+        name, set_default = _name_and_set_default(name, set_default=set_default)
 
         blueprint = _registered_blueprint_from_internal(
             self._internal,

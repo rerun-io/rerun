@@ -80,6 +80,7 @@ def roundtrip_env(*, save_path: str | None = None) -> dict[str, str]:
 def run_comparison(
     rrd0_path: Path | str,
     rrd1_path: Path | str,
+    *,
     full_dump: bool,
     ignore_timelines: list[str] | None = None,
 ) -> None:

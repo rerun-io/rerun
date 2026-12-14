@@ -46,6 +46,7 @@ class SampleARFrame:
 def read_ar_frames(
     dirpath: Path,
     num_frames: int,
+    *,
     run_forever: bool,
     per_frame_sleep: float,
 ) -> Iterator[SampleARFrame]:
@@ -239,9 +240,9 @@ def main() -> None:
         default_blueprint=blueprint,
     )
 
-    dir = ensure_recording_available(args.recording, args.dataset_dir, args.force_reprocess_video)
+    dir = ensure_recording_available(args.recording, args.dataset_dir, force_reprocess_video=args.force_reprocess_video)
 
-    samples = read_ar_frames(dir, args.frames, args.run_forever, args.per_frame_sleep)
+    samples = read_ar_frames(dir, args.frames, run_forever=args.run_forever, per_frame_sleep=args.per_frame_sleep)
     seq = read_annotations(dir)
     log_ar_frames(samples, seq)
 

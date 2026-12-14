@@ -11,7 +11,7 @@ class Scale3DExt:
 
     def __init__(
         self: Any,
-        uniform_or_per_axis: Vec3DLike | Float32Like | None = True,
+        uniform_or_per_axis: Vec3DLike | Float32Like | None = 1.0,
     ) -> None:
         """
         3D scaling factor.

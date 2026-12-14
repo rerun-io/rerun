@@ -53,6 +53,7 @@ def simple_index_pages(dir: str, wheels: list[str]) -> dict[str, str]:
 def generate_pip_index(
     title: str,
     dir: str,
+    *,
     upload: bool,
     check: bool,
     output: str | None,
@@ -145,7 +146,14 @@ def main() -> None:
     parser.add_argument("--check", action="store_true", help="Check if all required builds are present")
     args = parser.parse_args()
 
-    generate_pip_index(args.title, args.dir, args.upload, args.check, args.output, args.simple_output)
+    generate_pip_index(
+        args.title,
+        args.dir,
+        upload=args.upload,
+        check=args.check,
+        output=args.output,
+        simple_output=args.simple_output,
+    )
 
 
 if __name__ == "__main__":

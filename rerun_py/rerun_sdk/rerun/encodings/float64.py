@@ -33,7 +33,7 @@ class Float64:
 
     value: float = field(converter=float)
 
-    def __array__(self, dtype: npt.DTypeLike = None, copy: bool | None = None) -> npt.NDArray[Any]:
+    def __array__(self, dtype: npt.DTypeLike = None, *, copy: bool | None = None) -> npt.NDArray[Any]:
         # You can define your own __array__ function as a member of Float64Ext in float64_ext.py
         return asarray(self.value, dtype=dtype, copy=copy)
 

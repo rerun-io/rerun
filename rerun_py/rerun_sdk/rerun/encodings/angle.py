@@ -33,7 +33,7 @@ class Angle(AngleExt):
     #
     # (Docstring intentionally commented out to hide this field from the docs)
 
-    def __array__(self, dtype: npt.DTypeLike = None, copy: bool | None = None) -> npt.NDArray[Any]:
+    def __array__(self, dtype: npt.DTypeLike = None, *, copy: bool | None = None) -> npt.NDArray[Any]:
         # You can define your own __array__ function as a member of AngleExt in angle_ext.py
         return asarray(self.radians, dtype=dtype, copy=copy)
 

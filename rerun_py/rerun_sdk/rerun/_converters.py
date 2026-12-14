@@ -62,10 +62,10 @@ def bool_or_none(data: None) -> None: ...
 
 
 @overload
-def bool_or_none(data: bool) -> bool: ...
+def bool_or_none(data: bool) -> bool: ...  # noqa: FBT001 - attrs passes the value by position
 
 
-def bool_or_none(data: bool | None) -> bool | None:
+def bool_or_none(data: bool | None) -> bool | None:  # noqa: FBT001 - attrs passes the value by position
     if data is None:
         return None
     return bool(data)

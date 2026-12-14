@@ -52,7 +52,7 @@ class LintJob:
         else:
             self._commands = self.command
 
-    def run_cmd(self, files: list[str], skip_list: list[str], no_change_filter: bool) -> bool:
+    def run_cmd(self, files: list[str], skip_list: list[str], *, no_change_filter: bool) -> bool:
         start = time.time()
 
         cmd = self._commands
@@ -190,7 +190,7 @@ def main() -> None:
             sys.exit(1)
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.num_threads) as executor:
-        results = [executor.submit(job.run_cmd, files, skip, args.no_change_filter) for job in jobs]
+        results = [executor.submit(job.run_cmd, files, skip, no_change_filter=args.no_change_filter) for job in jobs]
 
     success = all(result.result() for result in results)
 

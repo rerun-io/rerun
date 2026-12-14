@@ -715,6 +715,7 @@ def test_register_with_store(
 def test_register_every_store_of_a_file(
     entry_factory: EntryFactory,
     multi_store_rrd_factory: Callable[[Sequence[tuple[str, str]]], Path],
+    *,
     as_tuples: bool,
 ) -> None:
     """Repeating a URI, once per recording, registers every recording of the file."""

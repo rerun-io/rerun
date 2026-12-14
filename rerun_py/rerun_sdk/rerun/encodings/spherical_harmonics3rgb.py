@@ -76,7 +76,7 @@ class SphericalHarmonics3Rgb(SphericalHarmonics3RgbExt):
     #
     # (Docstring intentionally commented out to hide this field from the docs)
 
-    def __array__(self, dtype: npt.DTypeLike = None, copy: bool | None = None) -> npt.NDArray[Any]:
+    def __array__(self, dtype: npt.DTypeLike = None, *, copy: bool | None = None) -> npt.NDArray[Any]:
         # You can define your own __array__ function as a member of SphericalHarmonics3RgbExt in spherical_harmonics3rgb_ext.py
         return asarray(self.coefficients, dtype=dtype, copy=copy)
 

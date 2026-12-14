@@ -83,7 +83,7 @@ def is_message_on_branch(message: str) -> bool:
     return result.returncode == 0 and bool(result.stdout.strip())
 
 
-def cherry_pick_candidates(candidates: list[PatchCandidate], repo: str, dry_run: bool) -> None:
+def cherry_pick_candidates(candidates: list[PatchCandidate], repo: str, *, dry_run: bool) -> None:
     """Cherry-pick all pending patch candidates for the given repo onto the current branch."""
     sha_field = "rerun_sha" if repo == "rerun" else "reality_sha"
 
@@ -296,7 +296,7 @@ def remove_label_from_pr(repo: str, pr_number: int, label: str) -> bool:
         return False
 
 
-def remove_outdated_labels(candidates: list[PatchCandidate], dry_run: bool) -> None:
+def remove_outdated_labels(candidates: list[PatchCandidate], *, dry_run: bool) -> None:
     """Remove patch labels from PRs that have an outdated-label warning."""
     outdated = [candidate for candidate in candidates if candidate.warning]
     if not outdated:
@@ -515,10 +515,10 @@ def main() -> None:
     )
 
     if args.remove_outdated_labels:
-        remove_outdated_labels(merged_results, args.dry_run)
+        remove_outdated_labels(merged_results, dry_run=args.dry_run)
 
     if args.cherry_pick:
-        cherry_pick_candidates(merged_results, args.cherry_pick, args.dry_run)
+        cherry_pick_candidates(merged_results, args.cherry_pick, dry_run=args.dry_run)
 
 
 if __name__ == "__main__":

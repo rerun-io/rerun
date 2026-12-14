@@ -63,7 +63,7 @@ class Joint:
     upper: float
 
 
-def read_joints(urdf_path: Path, degrees: bool) -> list[Joint]:
+def read_joints(urdf_path: Path, *, degrees: bool) -> list[Joint]:
     """Parse the URDF's non-fixed joints, converting limits into the source unit."""
     scale = math.degrees(1.0) if degrees else 1.0
     joints = []
@@ -123,7 +123,7 @@ def main() -> None:
     unit = "deg" if args.degrees else "rad"
     full = 360.0 if args.degrees else 2.0 * math.pi
 
-    urdf_joints = {joint.name: joint for joint in read_joints(args.urdf, args.degrees)}
+    urdf_joints = {joint.name: joint for joint in read_joints(args.urdf, degrees=args.degrees)}
     values = read_values(args.parquet, args.column)
 
     if args.joints:

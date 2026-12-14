@@ -136,7 +136,7 @@ def _disable_accelerator(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.parametrize("pin_memory_requested", [False, True])
 @pytest.mark.filterwarnings("ignore:.*pin_memory.*no accelerator.*:UserWarning")
 def test_zero_workers_keep_normal_dictionary_fallback_and_numeric_semantics(
-    monkeypatch: pytest.MonkeyPatch, packed: bool, pin_memory_requested: bool
+    monkeypatch: pytest.MonkeyPatch, *, packed: bool, pin_memory_requested: bool
 ) -> None:
     _disable_accelerator(monkeypatch)
     samples = [packed_sample(0), packed_sample(1)]
@@ -410,7 +410,7 @@ def test_retained_tensor_and_numpy_views_keep_the_entire_packed_lease_busy(monke
 @pytest.mark.parametrize("pin_memory_requested", [False, True])
 @pytest.mark.filterwarnings("ignore:.*pin_memory.*no accelerator.*:UserWarning")
 def test_spawned_workers_emit_packed_batches_across_persistent_epochs_without_accelerator(
-    monkeypatch: pytest.MonkeyPatch, pin_memory_requested: bool
+    monkeypatch: pytest.MonkeyPatch, *, pin_memory_requested: bool
 ) -> None:
     _disable_accelerator(monkeypatch)
     loader = DataLoader(

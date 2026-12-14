@@ -33,7 +33,7 @@ class ClassId:
 
     id: int = field(converter=int)
 
-    def __array__(self, dtype: npt.DTypeLike = None, copy: bool | None = None) -> npt.NDArray[Any]:
+    def __array__(self, dtype: npt.DTypeLike = None, *, copy: bool | None = None) -> npt.NDArray[Any]:
         # You can define your own __array__ function as a member of ClassIdExt in class_id_ext.py
         return asarray(self.id, dtype=dtype, copy=copy)
 

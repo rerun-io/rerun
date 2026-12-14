@@ -49,7 +49,7 @@ def parse_label(label: str) -> list[tuple[list[Segment], bool]]:
 
 
 def line_width(segs: list[Segment]) -> float:
-    return sum(s.text_width(HIGHLIGHT_RE.sub(r"\2", t), code) for t, code in segs)
+    return sum(s.text_width(HIGHLIGHT_RE.sub(r"\2", t), code=code) for t, code in segs)
 
 
 def line_offsets(lines: list[tuple[list[Segment], bool]]) -> tuple[list[float], float]:

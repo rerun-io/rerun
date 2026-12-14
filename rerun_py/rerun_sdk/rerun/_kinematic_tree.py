@@ -31,7 +31,7 @@ class _KinematicJoint:
         """
         return self._inner.num_values
 
-    def compute_transform(self, value: npt.ArrayLike, clamp: bool = True) -> Transform3D:
+    def compute_transform(self, value: npt.ArrayLike, *, clamp: bool = True) -> Transform3D:
         """
         Compute a Transform3D for this joint at the given value.
 

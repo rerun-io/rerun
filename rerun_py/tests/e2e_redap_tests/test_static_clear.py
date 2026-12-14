@@ -44,7 +44,7 @@ def by_frame(df: datafusion.DataFrame, column: str) -> dict[int, list[list[float
 @pytest.mark.local_only
 @pytest.mark.parametrize("fill_latest_at", [False, True])
 def test_static_clear_hides_the_temporal_data_of_its_entity(
-    entry_factory: EntryFactory, tmp_path: Path, fill_latest_at: bool
+    entry_factory: EntryFactory, tmp_path: Path, *, fill_latest_at: bool
 ) -> None:
     """The cleared entity is null on every row and adds none: frame 3, which only it logged at, is gone."""
     df = create_dataset(entry_factory, tmp_path).reader(index="frame_nr", fill_latest_at=fill_latest_at)

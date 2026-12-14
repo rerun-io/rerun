@@ -295,6 +295,7 @@ class AnyBatchValue(ComponentBatchLike):
         cls,
         descriptor: str | ComponentDescriptor,
         value: ComponentValueLike | None,
+        *,
         drop_untyped_nones: bool = True,
     ) -> ComponentColumn | None:
         """

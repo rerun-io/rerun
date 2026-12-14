@@ -58,7 +58,7 @@ def _encoder_available(name: str) -> bool:
     return True
 
 
-def _h264_annex_b(nal_units: list[tuple[int, bytes]], use_4byte: bool = True) -> bytes:
+def _h264_annex_b(nal_units: list[tuple[int, bytes]], *, use_4byte: bool = True) -> bytes:
     """Build an Annex B H.264 stream from `(nal_unit_type, payload)` pairs."""
     start = b"\x00\x00\x00\x01" if use_4byte else b"\x00\x00\x01"
     out = bytearray()

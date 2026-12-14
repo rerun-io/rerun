@@ -151,7 +151,7 @@ def report_similar() -> None:
     print(f"{len(pairs)} near-matching pairs at or above {SIMILARITY_THRESHOLD:.0%} similarity.")
 
 
-def list_tags(show_paths: bool) -> None:
+def list_tags(*, show_paths: bool) -> None:
     used = collect_used_tags()
     for tag, readmes in sorted(used.items(), key=lambda it: (-len(it[1]), it[0].lower())):
         print(f"{len(readmes):4}  {tag}")
@@ -178,7 +178,7 @@ def main() -> None:
     elif args.cmd == "similar":
         report_similar()
     elif args.cmd == "list":
-        list_tags(args.paths)
+        list_tags(show_paths=args.paths)
 
 
 if __name__ == "__main__":

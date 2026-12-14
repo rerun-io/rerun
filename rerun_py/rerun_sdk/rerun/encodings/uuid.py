@@ -48,7 +48,7 @@ class Uuid(UuidExt):
     #
     # (Docstring intentionally commented out to hide this field from the docs)
 
-    def __array__(self, dtype: npt.DTypeLike = None, copy: bool | None = None) -> npt.NDArray[Any]:
+    def __array__(self, dtype: npt.DTypeLike = None, *, copy: bool | None = None) -> npt.NDArray[Any]:
         # You can define your own __array__ function as a member of UuidExt in uuid_ext.py
         return asarray(self.bytes, dtype=dtype, copy=copy)
 

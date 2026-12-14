@@ -326,7 +326,7 @@ def test_loader_rejects_a_dataset_that_cannot_checkpoint() -> None:
     ("num_workers", "persistent_workers"),
     [(0, False), pytest.param(2, False, marks=_NEEDS_FORK), pytest.param(2, True, marks=_NEEDS_FORK)],
 )
-def test_loader_resume_can_be_retried_after_a_setup_error(num_workers: int, persistent_workers: bool) -> None:
+def test_loader_resume_can_be_retried_after_a_setup_error(num_workers: int, *, persistent_workers: bool) -> None:
     strategy = BlockShuffle(buffer_size=6)
     full = list(_loader(strategy, num_workers))
     consumed, state = _loader_state_after(_loader(strategy, num_workers), 2)

@@ -6,7 +6,7 @@ if TYPE_CHECKING:
     from datafusion import DataFrame, Expr
 
 
-def collect_to_string_list(df: DataFrame, col: str | Expr, remove_nulls: bool = True) -> list[str | None]:
+def collect_to_string_list(df: DataFrame, col: str | Expr, *, remove_nulls: bool = True) -> list[str | None]:
     """
     Collect a single column of a DataFrame into a Python string list.
 

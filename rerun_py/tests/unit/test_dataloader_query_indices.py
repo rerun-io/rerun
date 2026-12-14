@@ -492,7 +492,7 @@ def test_aligned_sampling_plans_decode_ranges_without_keyframe_discovery(
 
 
 @pytest.mark.parametrize("batched", [False, True])
-def test_aligned_sampling_plans_each_boundary_independently_of_batching(batched: bool) -> None:
+def test_aligned_sampling_plans_each_boundary_independently_of_batching(*, batched: bool) -> None:
     sample_index = SampleIndex([_segment("a", 0, 32, 1)])
     fields = {"video": Field("/camera:VideoStream:sample", decode=VideoFrameDecoder())}
     located = [(sample_index.segments[0], value) for value in ((9, 11) if batched else (11,))]

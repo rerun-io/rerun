@@ -73,6 +73,7 @@ def build_and_upload(
     gcs_dir: str,
     target: str,
     compatibility: str | None,
+    *,
     use_zig: bool,
 ) -> None:
     # pypi / extra builds require a web build
@@ -175,7 +176,7 @@ def main() -> None:
             args.dir,
             args.target or detect_target(),
             args.compat,
-            args.zig,
+            use_zig=args.zig,
         )
 
 

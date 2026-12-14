@@ -49,7 +49,7 @@ class TensorDimensionIndexSlider(TensorDimensionIndexSliderExt):
     #
     # (Docstring intentionally commented out to hide this field from the docs)
 
-    def __array__(self, dtype: npt.DTypeLike = None, copy: bool | None = None) -> npt.NDArray[Any]:
+    def __array__(self, dtype: npt.DTypeLike = None, *, copy: bool | None = None) -> npt.NDArray[Any]:
         # You can define your own __array__ function as a member of TensorDimensionIndexSliderExt in tensor_dimension_index_slider_ext.py
         return asarray(self.dimension, dtype=dtype, copy=copy)
 

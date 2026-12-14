@@ -166,7 +166,7 @@ class BaseBatch(Generic[T]):
     _ARROW_DATATYPE: pa.DataType | None = None
     """The pyarrow type of this batch."""
 
-    def __init__(self, data: T | None, strict: bool | None = None) -> None:
+    def __init__(self, data: T | None, *, strict: bool | None = None) -> None:
         """
         Construct a new batch.
 

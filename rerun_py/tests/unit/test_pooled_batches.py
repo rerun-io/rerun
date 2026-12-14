@@ -202,7 +202,7 @@ def test_unsupported_tensor_storage_is_rejected_before_allocating(kind: str) -> 
 )
 @pytest.mark.skipif(sys.platform == "win32", reason="Lease acknowledgements use Unix pipe descriptors")
 def test_pool_grows_only_released_slots_within_budget(
-    monkeypatch: pytest.MonkeyPatch, released: bool, requested_bytes: int, pooled: bool
+    monkeypatch: pytest.MonkeyPatch, *, released: bool, requested_bytes: int, pooled: bool
 ) -> None:
     monkeypatch.setattr(torch.UntypedStorage, "_new_using_fd_cpu", torch.UntypedStorage)
     collator = PooledBatchCollator(slots_per_field=1, max_pool_bytes=8)

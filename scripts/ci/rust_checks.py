@@ -40,7 +40,7 @@ if TYPE_CHECKING:
 class Result:
     """The result of running one test."""
 
-    def __init__(self, command: str, success: bool, duration: float) -> None:
+    def __init__(self, command: str, *, success: bool, duration: float) -> None:
         self.command = command
         self.success = success
         self.duration = duration
@@ -50,6 +50,7 @@ def run_cargo(
     cargo_cmd: str,
     cargo_args: str,
     clippy_conf: str | None = None,
+    *,
     deny_warnings: bool = True,
     output_checks: Callable[[str], str | None] | None = None,
 ) -> Result:
@@ -117,7 +118,7 @@ def run_cargo(
         )
 
     duration = time.time() - start_time
-    return Result(cmd_str, success, duration)
+    return Result(cmd_str, success=success, duration=duration)
 
 
 def package_name_from_cargo_toml(cargo_toml_path: str) -> str:

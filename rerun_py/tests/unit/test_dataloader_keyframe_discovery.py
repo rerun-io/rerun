@@ -163,7 +163,7 @@ def test_overlapping_windows_are_queried_once_and_resolved_segments_stop_expandi
 
 
 @pytest.mark.parametrize("explicit_floor", [False, True])
-def test_discovery_reaches_raw_floor_before_global_window_trim(explicit_floor: bool) -> None:
+def test_discovery_reaches_raw_floor_before_global_window_trim(*, explicit_floor: bool) -> None:
     segment = SegmentMetadata("a", 50, 100, 51, index_min=-50 if explicit_floor else None)
     fields = {
         "video": Field("/left:VideoStream:sample", decode=VideoFrameDecoder()),
@@ -200,7 +200,7 @@ def test_temporal_discovery_retains_off_grid_markers(ns_dtype: str, index_type: 
 )
 @pytest.mark.parametrize("explicit_floor", [False, True])
 def test_temporal_discovery_reaches_raw_floor_before_window_trim(
-    ns_dtype: str, index_type: pa.DataType, explicit_floor: bool
+    ns_dtype: str, index_type: pa.DataType, *, explicit_floor: bool
 ) -> None:
     segment = SegmentMetadata("a", 5000, 10000, 51, index_min=0 if explicit_floor else None)
     sample_index = SampleIndex([segment], ns_per_sample=100, ns_dtype=ns_dtype)
