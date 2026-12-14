@@ -100,7 +100,6 @@ fn populate_view_class_registry_with_builtin(
         fallback_registry,
     )?;
     // Only offer the web view where it can show pages.
-    #[cfg(feature = "webview")]
     if re_view_web::is_supported() && crate::WebViewRuntime::is_alive() {
         view_class_registry.add_class::<re_view_web::WebView>(
             reflection,

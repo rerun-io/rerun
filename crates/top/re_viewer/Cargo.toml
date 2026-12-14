@@ -65,11 +65,6 @@ audio = ["re_audio/output", "dep:re_view_audio"]
 ## Enable the map view
 map_view = ["dep:re_view_map"]
 
-## Enable the web view, which shows web pages.
-##
-## The app must create a `re_viewer::WebViewRuntime` early in `main`.
-webview = ["dep:re_view_web"]
-
 ## Enables integration with `re_perf_telemetry` (OpenTelemetry, Jaeger).
 ##
 ## This only works on native.
@@ -153,6 +148,7 @@ re_view_text_document.workspace = true
 re_view_text_log.workspace = true
 re_view_time_series.workspace = true
 re_view_transforms.workspace = true
+re_view_web.workspace = true
 re_viewer_context.workspace = true
 re_viewport_blueprint.workspace = true
 re_viewport.workspace = true
@@ -160,7 +156,6 @@ re_viewport.workspace = true
 # Internal (optional):
 re_view_audio = { workspace = true, optional = true }
 re_view_map = { workspace = true, optional = true }
-re_view_web = { workspace = true, optional = true }
 
 # Test dependencies (optional):
 tokio = { workspace = true, optional = true }

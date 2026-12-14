@@ -245,7 +245,6 @@ pub struct AppCore {
     pub(crate) view_states: re_viewer_context::ViewStates,
 
     /// The pages of the web views.
-    #[cfg(feature = "webview")]
     webviews: re_view_web::WebViews,
 
     /// Where the user is, and where they have been.
@@ -698,7 +697,6 @@ impl App {
             state,
             stores: Default::default(),
             view_states: Default::default(),
-            #[cfg(feature = "webview")]
             webviews: re_view_web::WebViews::new(
                 &creation_context.egui_ctx,
                 creation_context.embedded_views(),
@@ -1608,14 +1606,7 @@ impl eframe::App for App {
     }
 
     fn output_hook(&mut self, ctx: &egui::Context, output: &mut egui::FullOutput) {
-        cfg_select! {
-            feature = "webview" => {
-                self.core.webviews.update(ctx, output);
-            }
-            _ => {
-                _ = (ctx, output);
-            }
-        }
+        self.core.webviews.update(ctx, output);
     }
 
     /// Called when application need to be repainted

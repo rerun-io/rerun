@@ -57,7 +57,6 @@ This section lists features that users often ask for, with the best workaround w
 
 ### Viewer
 - User widgets (buttons, sliders) and callbacks into Python from the native Viewer. Workaround: use [callbacks](../visualize/extend.md#react-to-events-in-the-viewer) in the web Viewer, in notebooks, or from Rust, or [extend the Viewer in Rust](../visualize/extend.md#implement-custom-visualizations-rust-only).
-    - We are working on adding web views to the Viewer.
     - [#2691](https://github.com/rerun-io/rerun/issues/2691), [#3087](https://github.com/rerun-io/rerun/issues/3087)
 - Locking the 3D camera against user input, or limiting zoom and orbit.
     - [#2497](https://github.com/rerun-io/rerun/issues/2497)

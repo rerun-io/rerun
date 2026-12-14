@@ -111,7 +111,6 @@ static WEB_VIEW_RUNTIME_IS_ALIVE: std::sync::atomic::AtomicBool =
 /// Keeps the runtime of the web view alive.
 #[must_use = "keep the runtime until the viewer has exited"]
 pub struct WebViewRuntime {
-    #[cfg(feature = "webview")]
     _runtime: re_view_web::Runtime,
 }
 
@@ -141,7 +140,6 @@ impl WebViewRuntime {
         re_tracing::profile_function!();
         WEB_VIEW_RUNTIME_IS_ALIVE.store(true, std::sync::atomic::Ordering::SeqCst);
         Self {
-            #[cfg(feature = "webview")]
             _runtime: re_view_web::runtime(
                 std::env::var_os(crate::env_vars::RERUN_CEF_PATH)
                     .filter(|path| !path.is_empty())

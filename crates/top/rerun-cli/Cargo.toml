@@ -80,20 +80,12 @@ release_no_web_viewer = ["base", "lance", "nasm"]
 release_full = ["release_no_web_viewer", "web_viewer"]
 
 
-## Experimental features that are not yet ready for release.
-# TODO(emilk): before `webview` leaves `experimental`, decide how to sandbox CEF:
-# it runs without Chromium's sandbox, and the URL can come from someone else's recording.
-experimental = ["webview"]
-
 ## Support the audio view and audio playback.
 audio = ["rerun/audio"]
 
 ## Support the map view.
 ## This adds a lot of extra dependencies.
 map_view = ["rerun/map_view"]
-
-## Support the web view, which shows web pages.
-webview = ["rerun/webview"]
 
 ## Enable faster native video decoding with assembly.
 ## You need to install [nasm](https://github.com/netwide-assembler/nasm) to compile with this feature.

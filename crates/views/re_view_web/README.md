@@ -11,11 +11,11 @@ A view that shows a web page, using [`egui_webview`](https://github.com/rerun-io
 On the web it shows the page in an `<iframe>`, and on macOS in the webview of the system.
 On Linux and Windows it uses CEF (Chromium), which the view offers to download when it is missing.
 
-To try the web view natively, build and run the viewer with it:
+The viewer asks you to trust the blueprint before loading its pages.
+Only approve it if you trust those pages too.
 
-```sh
-pixi run rerun-experimental
-```
+On Linux and Windows, the native viewer runs CEF without Chromium's sandbox.
+A page that exploits a Chromium bug could read or change files you have access to.
 
 The build needs nothing from CEF.
 On Linux and Windows, the viewer downloads CEF into the `cef` folder of Rerun's cache directory, or into `RERUN_CEF_PATH` if set.
