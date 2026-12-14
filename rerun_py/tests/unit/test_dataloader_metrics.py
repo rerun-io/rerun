@@ -332,7 +332,7 @@ def test_pipeline_records_completed_unconsumed_lookahead() -> None:
                 delivered_bytes=value * 100,
             )
 
-        def process(fetched: FetchedBlock) -> Iterator[_utils.DecodedSample]:
+        def process(fetched: FetchedBlock) -> Iterator[_utils._RawSample]:
             if fetched.delivered_bytes == 100:
                 deadline = time.monotonic() + 5
                 while metrics.summary().get("fetch_requests_per_sample") != pytest.approx(2.0):

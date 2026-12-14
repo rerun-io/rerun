@@ -340,18 +340,23 @@ With the map dataset, swap in `sampler=DistributedSampler(ds)` and call `sampler
 
 ### Missing values
 
-`RerunIterableDataset` drops a sample when any decoder returns `None` and warns once for each missing field.
+`RerunIterableDataset` drops a sample when any decoder returns `None`.
+It logs a warning for the first sample a worker skips for each field, naming the segment and index value, and again at the 10th, 100th and so on.
+The warnings go to the `rerun.experimental.dataloader` logger of the standard `logging` module.
 `None` is the decoder contract for unresolved data; a valid zero-sized tensor is still yielded.
 Null source rows and expected encoded-image or video decode failures are converted to `None`; a corrupt video GOP does not prevent later GOPs in the fetch block from decoding.
 Custom decoders should return `None` for recoverable data errors; exceptions still propagate as decoder failures.
-Set `max_consecutive_skipped_samples` to bound how many such samples each rank and `DataLoader` worker may skip in a row; a valid sample resets the count, and exceeding the limit raises with total and per-field counts.
-The default is 1000; pass `None` to apply no limit.
+Set `max_consecutive_skipped_samples` to bound how many such samples each rank and `DataLoader` worker may skip in a row; a valid sample resets the count, and exceeding the limit raises `TooManySkippedSamplesError` with total and per-field counts.
+The default is 1000; pass `None` to apply no limit, or 0 to fail on the first skipped sample.
 
 Samples are partitioned across workers and DDP ranks before decoding, so uneven missing data can make their yielded sample counts differ.
 Skipping does not replace samples or redistribute them between workers.
 Use the DDP `join()` pattern above when consuming the dataset to exhaustion.
 
 `RerunMapDataset` cannot skip a missing item without changing its stable index mapping, so its sample dictionary may contain `None` for an unresolved field.
+
+`TooManySkippedSamplesError` is a `DataLoaderError`, the base class of the errors a dataset raises when it gives up on its own.
+Every other failure, such as a decoder exception or a rejected token, propagates as the error it is.
 
 ### Measure pipeline performance
 
@@ -382,6 +387,18 @@ The merge factor describes only the direct HTTP path; requests per sample combin
 Fetched sample targets are counted when their fetch block completes, so shuffle buffers, DataLoader prefetching, skipped outputs, and early iterator termination do not bias the denominator.
 Video decode amplification counts actual codec output; contiguous block fetching should approach `1.0`, while uniformly sampled positions in a GOP of length 10 average approximately `5.5`.
 Skipped samples are counted once even when multiple fields are unresolved.
+
+`dataset.metrics.issues()` breaks down what the dataset recovered from, by reason and field:
+
+```python
+for issue in dataset.metrics.issues():
+    print(issue.reason, issue.outcome, issue.field, issue.count, issue.wait_secs)
+# no_value skipped wrist_camera 1204 None
+```
+
+`no_value` counts the samples skipped because a field had no value, once for each such field.
+Kinds of issue that never happened are left out, so an empty list means a clean run.
+`RerunMapDataset` skips nothing, so a `None` in one of its samples is not counted as an issue.
 
 ### Shuffling and fetch locality
 

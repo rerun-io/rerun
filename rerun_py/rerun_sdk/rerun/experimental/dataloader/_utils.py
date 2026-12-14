@@ -32,6 +32,7 @@ from rerun_bindings import CatalogClientInternal
 
 from .._query_metrics import query_metrics
 from ._config import TimeAlignedSampling
+from ._issues import Reason, _Missing
 from ._metrics import _worker_metrics_scope
 from ._sample_index import (
     EmptyTableError,
@@ -46,6 +47,7 @@ from .decoders import DecodeRequest, FieldBatch
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator, Iterable, Iterator, Mapping, Sequence
+    from typing import TypeAlias
 
     from datafusion.expr import Expr
 
@@ -55,7 +57,11 @@ if TYPE_CHECKING:
     from ._config import DataSource, Field, FixedRateSampling
     from ._metrics import _WorkerMetricsPublisher
     from ._sample_index import SampleIndex, SegmentMetadata
-    from .decoders._base import ColumnDecoder, DecodedResult, DecodedSample, DecodedValue
+    from .decoders._base import ColumnDecoder, DecodedValue
+
+    _RawResult: TypeAlias = DecodedValue | _Missing
+    _RawSample: TypeAlias = dict[str, _RawResult]
+    """A sample before its missing fields are dealt with."""
 
 _BlockT = TypeVar("_BlockT")
 _DecodedT = TypeVar("_DecodedT")
@@ -177,6 +183,9 @@ class PreparedField:
     batch: FieldBatch
     requests: list[DecodeRequest]
     num_segments: int
+
+    unresolved: list[FieldFetchRequest] = dataclass_field(default_factory=list)
+    """The requests that found no rows to decode, and so are not in `requests`."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -390,9 +399,9 @@ def _pipeline_blocks(
     blocks: Iterable[_BlockT],
     *,
     fetch: Callable[[_BlockT], _FetchedT],
-    process: Callable[[_FetchedT], Iterator[DecodedSample]],
+    process: Callable[[_FetchedT], Iterator[_RawSample]],
     metrics: _WorkerMetricsPublisher | None = None,
-) -> Generator[DecodedSample, None, None]:
+) -> Generator[_RawSample, None, None]:
     """Process a lazy block stream while fetching the next block on a background thread."""
     block_iter = iter(blocks)
     try:
@@ -877,23 +886,29 @@ def _resolve_decode_requests_in_block(indexed: IndexedBlock) -> PreparedBlock:
         for key, field in group.fields.items():
             fetch_requests = group.fetch_requests[key]
             column = group.indexed_table.table.column(key).combine_chunks()
+            requests = _resolve_decode_requests(
+                fetch_requests,
+                indexed_table=group.indexed_table,
+                keyframe_column=(
+                    group.indexed_table.table.column(group.keyframe_columns[key])
+                    if key in group.keyframe_columns
+                    else None
+                ),
+                data_column=column,
+            )
+            unresolved: list[FieldFetchRequest] = []
+            if len(requests) < len(fetch_requests):
+                resolved = {request.sample_position for request in requests}
+                unresolved = [request for request in fetch_requests if request.sample_position not in resolved]
             prepared_fields[key] = PreparedField(
                 batch=FieldBatch(
                     column=column,
                     select=field.select,
                     is_windowed=field.window is not None,
                 ),
-                requests=_resolve_decode_requests(
-                    fetch_requests,
-                    indexed_table=group.indexed_table,
-                    keyframe_column=(
-                        group.indexed_table.table.column(group.keyframe_columns[key])
-                        if key in group.keyframe_columns
-                        else None
-                    ),
-                    data_column=column,
-                ),
+                requests=requests,
                 num_segments=len(group.indexed_table.segment_spans),
+                unresolved=unresolved,
             )
     return PreparedBlock(num_samples=len(indexed.targets), fields=prepared_fields)
 
@@ -906,7 +921,7 @@ def _decode_field_batch(
     key: str,
     decoder: ColumnDecoder[_DecodedT],
     metrics: _WorkerMetricsPublisher | None = None,
-) -> list[_DecodedT | None]:
+) -> list[_DecodedT | _Missing]:
     """
     Decode one field for every target of a fetch block; `result[i]` aligns with `targets[i]`.
 
@@ -928,9 +943,13 @@ def _decode_field_batch(
             f"for {len(prepared_field.requests)} requests (field {key!r})"
         )
 
-    out: list[_DecodedT | None] = [None] * num_samples
+    out: list[_DecodedT | _Missing] = [_Missing(Reason.NO_VALUE)] * num_samples
     for request, result in zip(prepared_field.requests, results, strict=True):
-        out[request.sample_position] = result
+        out[request.sample_position] = (
+            _Missing(Reason.NO_VALUE, request.segment_id, request.index_value) if result is None else result
+        )
+    for unresolved in prepared_field.unresolved:
+        out[unresolved.sample_position] = _Missing(Reason.NO_VALUE, unresolved.segment_id, unresolved.index_value)
     return out
 
 
@@ -941,7 +960,7 @@ def _decode_iter(
     executor: ThreadPoolExecutor | None = None,
     metrics: _WorkerMetricsPublisher | None = None,
     preparation_elapsed_ns: int = 0,
-) -> Iterator[DecodedSample]:
+) -> Iterator[_RawSample]:
     """
     Decode every field of a block now, then yield its samples one at a time.
 
@@ -955,7 +974,7 @@ def _decode_iter(
                 metrics.record_decode(elapsed_ns=preparation_elapsed_ns)
             return iter(())
 
-        decode_field: dict[str, Callable[[], list[DecodedResult]]] = {}
+        decode_field: dict[str, Callable[[], list[_RawResult]]] = {}
         for key, prepared_field in prepared.fields.items():
             decode_field[key] = partial(
                 _decode_field_batch,
@@ -972,7 +991,7 @@ def _decode_iter(
             assert executor is not None
             # Copy the caller's contextvars so each field's spans nest under this
             # block's span instead of appearing as roots.
-            futures: dict[str, Future[list[DecodedResult]]] = {
+            futures: dict[str, Future[list[_RawResult]]] = {
                 key: executor.submit(contextvars.copy_context().run, decode) for key, decode in decode_field.items()
             }
             per_field = {key: future.result() for key, future in futures.items()}
@@ -990,7 +1009,7 @@ def _decode_iter(
     return _iter_samples(per_field, prepared.num_samples)
 
 
-def _iter_samples(per_field: dict[str, list[DecodedResult]], num_samples: int) -> Iterator[DecodedSample]:
+def _iter_samples(per_field: dict[str, list[_RawResult]], num_samples: int) -> Iterator[_RawSample]:
     """Yield one sample per position from per-field decoded columns."""
     for i in range(num_samples):
         yield {key: values[i] for key, values in per_field.items()}

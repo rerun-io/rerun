@@ -21,6 +21,7 @@ import torchcodec
 from PIL import Image
 from rerun.chunk import Selector
 from rerun.experimental.dataloader import Field, Yuv420Frame, _utils
+from rerun.experimental.dataloader._issues import Reason, _Missing
 from rerun.experimental.dataloader._sample_index import SegmentMetadata
 from rerun.experimental.dataloader._utils import (
     FieldFetchRequest,
@@ -1583,8 +1584,8 @@ def test_prepare_block_omits_unresolved_decode_requests() -> None:
     assert prepared.requests[0].sample_position == 1
     assert prepared.requests[0].output_row_indices == (0,)
     decoded = _decode_field_batch(prepared_field=prepared, num_samples=2, key="x", decoder=NumericDecoder())
-    assert decoded[0] is None
-    assert decoded[1] is not None
+    assert decoded[0] == _Missing(Reason.NO_VALUE, segment_id="a", index_value=0)
+    assert isinstance(decoded[1], torch.Tensor)
     torch.testing.assert_close(decoded[1], torch.tensor([1.0], dtype=torch.float64))
 
 
@@ -1612,9 +1613,9 @@ def test_numeric_decoder_returns_none_for_null_rows_but_preserves_valid_empty_va
     decoded = _decode_field_batch(prepared_field=prepared, num_samples=3, key="x", decoder=NumericDecoder())
 
     assert [request.sample_position for request in prepared.requests] == [0, 1, 2]
-    assert decoded[0] is None
-    assert decoded[1] is not None and decoded[1].numel() == 0
-    assert decoded[2] is not None
+    assert decoded[0] == _Missing(Reason.NO_VALUE, segment_id="a", index_value=0)
+    assert isinstance(decoded[1], torch.Tensor) and decoded[1].numel() == 0
+    assert isinstance(decoded[2], torch.Tensor)
     torch.testing.assert_close(decoded[2], torch.tensor([1.0], dtype=torch.float64))
 
 

@@ -19,6 +19,7 @@ from rerun.experimental.dataloader import (
     _iterable_dataset as iterable_dataset,
     _map_dataset as map_dataset,
 )
+from rerun.experimental.dataloader._issues import _Missing
 from rerun.experimental.dataloader._sample_index import SampleIndex, SegmentMetadata
 from rerun.experimental.dataloader._utils import (
     FetchedBlock,
@@ -194,8 +195,8 @@ def test_aligned_sampling_requires_exact_numeric_indices_and_preserves_window_or
     assert isinstance(first_state, torch.Tensor)
     assert first_state.tolist() == [[20.0], [0.0], [20.0]]
     if timeline_sampling is not None:
-        assert missing_middle["state"] is None
-        assert missing_end["state"] is None
+        assert isinstance(missing_middle["state"], _Missing)
+        assert isinstance(missing_end["state"], _Missing)
     else:
         for sample, expected in [(missing_middle, [[30.0], [0.0], [30.0]]), (missing_end, [[30.0], [20.0], [30.0]])]:
             state = sample["state"]

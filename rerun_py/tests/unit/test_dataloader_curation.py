@@ -22,6 +22,7 @@ from rerun.experimental.dataloader import (
     Field,
     FixedRateSampling,
     ImageDecoder,
+    IssueCount,
     NoShuffle,
     NumericDecoder,
     RerunIterableDataset,
@@ -309,11 +310,12 @@ def test_span_table_to_curation_loads_images_and_skips_missing_values(
             else:
                 assert isinstance(state, torch.Tensor) and isinstance(expected_state, torch.Tensor)
                 assert torch.equal(state, expected_state)
-        with pytest.warns(RuntimeWarning, match="field 'state' has no value"):
-            first = list(stream)
-        with pytest.warns(RuntimeWarning, match="field 'state' has no value"):
-            second = list(stream)
+        first = list(stream)
+        second = list(stream)
         assert stream.metrics.summary()["skipped_samples"] == 2
+        assert stream.metrics.issues() == [
+            IssueCount(reason="no_value", outcome="skipped", field="state", count=2, wait_secs=None)
+        ]
         assert stream.metrics.summary()["decode_fraction"] > 0
         orders = []
         for samples in (first, second):
@@ -331,5 +333,5 @@ def test_span_table_to_curation_loads_images_and_skips_missing_values(
             curation, source, fields, timeline_sampling=sampling, shuffle_strategy=NoShuffle()
         )
         monkeypatch.setattr(empty_shard, "_ddp_topology", lambda: (0, 3))
-        with pytest.warns(RuntimeWarning, match="field 'state' has no value"):
-            assert list(empty_shard) == []
+        assert list(empty_shard) == []
+        assert [(issue.reason, issue.field) for issue in empty_shard.metrics.issues()] == [("no_value", "state")]

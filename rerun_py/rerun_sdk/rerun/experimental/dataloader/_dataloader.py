@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import itertools
+import weakref
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
@@ -62,7 +63,10 @@ class _IterableResume:
     """Resumes a `RerunIterableDataset`, whose progress lives in each worker's copy of the dataset."""
 
     def __init__(self, loader: DataLoader[Any], dataset: RerunIterableDataset) -> None:
-        self._loader = loader
+        # Weak, so that a dropped loader is freed at once: collected as garbage, its worker queues would close
+        # before its persistent workers are told to stop.
+        self._loader = weakref.ref(loader)
+        self._num_workers = loader.num_workers
         self._dataset = dataset
         # Per worker, the state attached to the last batch the training loop received from it.
         self._worker_states: dict[int, dict[str, Any]] = {}
@@ -71,13 +75,13 @@ class _IterableResume:
         self.worker_init_fn = _ResumeWorkers(loader.worker_init_fn)
 
     def iterate(self, start: Callable[[], Iterator[Any]]) -> Iterator[Any]:
-        if self._loader.num_workers == 0:
+        if self._num_workers == 0:
             return start()
 
         resume = self._pending
         if resume is not None:
             # A worker's check fails only after it has consumed the resume, so a retry would restart the epoch.
-            self._dataset._check_loader_resume(resume.worker_states, self._loader.num_workers)
+            self._dataset._check_loader_resume(resume.worker_states, self._num_workers)
             self._pending = None
         else:
             self._worker_states = {}
@@ -88,11 +92,11 @@ class _IterableResume:
     def _track(self, batches: Iterator[tuple[Any, _WorkerState]]) -> Iterator[Any]:
         for batch, tag in batches:
             self._worker_states[tag.worker] = tag.state
-            self._next_worker = (tag.worker + 1) % self._loader.num_workers
+            self._next_worker = (tag.worker + 1) % self._num_workers
             yield batch
 
     def state_dict(self) -> dict[str, Any]:
-        num_workers = self._loader.num_workers
+        num_workers = self._num_workers
         if num_workers == 0:
             workers = {0: self._dataset.state_dict()}
         else:
@@ -102,12 +106,13 @@ class _IterableResume:
     def load_state_dict(self, state_dict: dict[str, Any]) -> None:
         if "map" in state_dict:
             raise ValueError("Cannot resume: the state was saved by a RerunDataLoader over a RerunMapDataset")
-        num_workers = self._loader.num_workers
+        num_workers = self._num_workers
         if state_dict["num_workers"] != num_workers:
             raise ValueError(
                 f"Cannot resume: the state was saved with num_workers={state_dict['num_workers']}, now {num_workers}"
             )
-        if self._loader._iterator is not None:
+        loader = self._loader()
+        if loader is not None and loader._iterator is not None:
             raise RuntimeError("load_state_dict must be called before the loader's persistent workers have started")
 
         workers = state_dict["workers"]

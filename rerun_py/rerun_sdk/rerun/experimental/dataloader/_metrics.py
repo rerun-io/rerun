@@ -12,8 +12,10 @@ from typing import TYPE_CHECKING
 
 import torch
 
+from ._issues import IssueCount, Reason
+
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Generator, Sequence
 
 # PyTorch worker IDs are dense from zero, so 256 worker slots cover unusually large loaders while keeping the table small.
 _DEFAULT_MAX_WORKERS = 256
@@ -34,8 +36,20 @@ _COUNTER_NAMES = (
     "video_output_frames",
 )
 _NUM_COUNTERS = len(_COUNTER_NAMES)
-_SLOT_WORDS = _HEADER_WORDS + _NUM_COUNTERS
-_SLOT_BYTES = _SLOT_WORDS * 8
+
+# After the counters, a slot holds a count and the nanoseconds waited for every reason and field, and for every reason without a field.
+_REASONS = tuple(Reason)
+_REASON_INDICES = {reason: index for index, reason in enumerate(_REASONS)}
+_ISSUE_WORDS = 2
+
+
+def _num_issue_words(num_fields: int) -> int:
+    return len(_REASONS) * (num_fields + 1) * _ISSUE_WORDS
+
+
+def _slot_words(num_fields: int) -> int:
+    return _HEADER_WORDS + _NUM_COUNTERS + _num_issue_words(num_fields)
+
 
 _active_worker_metrics: ContextVar[_WorkerMetricsPublisher | None] = ContextVar(
     "rerun_dataloader_worker_metrics", default=None
@@ -66,7 +80,7 @@ def _summary_from_totals(totals: dict[str, int], prefix: str) -> dict[str, float
 
 
 class _WorkerAccumulator:
-    __slots__ = _COUNTER_NAMES
+    __slots__ = (*_COUNTER_NAMES, "issues")
 
     samples_fetched: int
     samples_skipped: int
@@ -78,14 +92,17 @@ class _WorkerAccumulator:
     decode_elapsed_ns: int
     video_frames_decoded: int
     video_output_frames: int
+    issues: list[int]
 
-    def __init__(self) -> None:
+    def __init__(self, num_fields: int) -> None:
         for name in _COUNTER_NAMES:
             setattr(self, name, 0)
+        self.issues = [0] * _num_issue_words(num_fields)
 
     def restore(self, values: list[int]) -> None:
-        for name, value in zip(_COUNTER_NAMES, values, strict=True):
+        for name, value in zip(_COUNTER_NAMES, values[:_NUM_COUNTERS], strict=True):
             setattr(self, name, value)
+        self.issues = values[_NUM_COUNTERS:]
 
 
 class _WorkerMetricsPublisher:
@@ -95,16 +112,20 @@ class _WorkerMetricsPublisher:
         "_accumulator",
         "_buffer",
         "_dirty",
+        "_fields",
         "_lock",
         "_max_workers",
         "_shm",
         "_shm_name",
         "_slot",
+        "_slot_words",
     )
 
-    def __init__(self, shm_name: str, max_workers: int) -> None:
+    def __init__(self, shm_name: str, max_workers: int, fields: tuple[str, ...] = ()) -> None:
         self._shm_name = shm_name
         self._max_workers = max_workers
+        self._fields = fields
+        self._slot_words = _slot_words(len(fields))
         self._shm: shared_memory.SharedMemory | None = None
         self._buffer: memoryview | None = None
         self._slot: int | None = None
@@ -114,11 +135,12 @@ class _WorkerMetricsPublisher:
         # so lock cost is not paid for each normal sample or decoded frame.
         self._lock = threading.Lock()
 
-    def __getstate__(self) -> tuple[str, int]:
-        return self._shm_name, self._max_workers
+    def __getstate__(self) -> tuple[str, int, tuple[str, ...]]:
+        return self._shm_name, self._max_workers, self._fields
 
-    def __setstate__(self, state: tuple[str, int]) -> None:
-        self._shm_name, self._max_workers = state
+    def __setstate__(self, state: tuple[str, int, tuple[str, ...]]) -> None:
+        self._shm_name, self._max_workers, self._fields = state
+        self._slot_words = _slot_words(len(self._fields))
         self._shm = None
         self._buffer = None
         self._slot = None
@@ -146,12 +168,12 @@ class _WorkerMetricsPublisher:
         assert shm_buffer is not None
         self._buffer = shm_buffer.cast("Q")
         self._slot = slot
-        self._accumulator = _WorkerAccumulator()
+        self._accumulator = _WorkerAccumulator(len(self._fields))
 
-        start = slot * _SLOT_WORDS
+        start = slot * self._slot_words
         sequence_before = int(self._buffer[start])
         if sequence_before % 2 == 0:
-            previous = [int(self._buffer[start + index]) for index in range(1, _SLOT_WORDS)]
+            previous = [int(self._buffer[start + index]) for index in range(1, self._slot_words)]
             sequence_after = int(self._buffer[start])
             if previous[0] != 0 and sequence_before == sequence_after and sequence_after % 2 == 0:
                 self._accumulator.restore(previous[2:])
@@ -251,6 +273,26 @@ class _WorkerMetricsPublisher:
             self._dirty = True
             self._publish()
 
+    def record_issue(self, reason: Reason, field: str | None, *, wait_ns: int) -> int | None:
+        """
+        Record one issue of a reason and field.
+
+        A field the dataset doesn't have is counted as no field.
+        Returns how often this worker has recorded the reason and field so far, or `None` if it has no slot to record in.
+        """
+        with self._lock:
+            if not self._ensure_attached():
+                return None
+            assert self._accumulator is not None
+            column = self._fields.index(field) + 1 if field in self._fields else 0
+            word = (_REASON_INDICES[reason] * (len(self._fields) + 1) + column) * _ISSUE_WORDS
+            issues = self._accumulator.issues
+            issues[word] += 1
+            issues[word + 1] += max(0, wait_ns)
+            self._dirty = True
+            self._publish()
+            return issues[word]
+
     def record_video_frames(self, *, decoded: int = 0, output: int = 0) -> None:
         """Record actual codec output and distinct requested output frames."""
         with self._lock:
@@ -269,7 +311,7 @@ class _WorkerMetricsPublisher:
 
     def _publish(self) -> None:
         assert self._buffer is not None and self._slot is not None and self._accumulator is not None
-        start = self._slot * _SLOT_WORDS
+        start = self._slot * self._slot_words
         sequence = int(self._buffer[start])
         odd_sequence = sequence + 1 if sequence % 2 == 0 else sequence + 2
         self._buffer[start] = odd_sequence
@@ -278,6 +320,7 @@ class _WorkerMetricsPublisher:
             os.getpid(),
             self._slot,
             *(getattr(self._accumulator, name) for name in _COUNTER_NAMES),
+            *self._accumulator.issues,
         ]
         for offset, value in enumerate(values, start=1):
             self._buffer[start + offset] = value
@@ -321,19 +364,74 @@ class DataLoaderMetrics:
     measurements, not an atomic boundary with concurrently running workers.
     """
 
-    def __init__(self, *, max_workers: int = _DEFAULT_MAX_WORKERS) -> None:
+    def __init__(self, *, max_workers: int = _DEFAULT_MAX_WORKERS, fields: Sequence[str] = ()) -> None:
         if max_workers < 1:
             raise ValueError(f"max_workers must be at least 1, got {max_workers}")
-        self._shm = shared_memory.SharedMemory(create=True, size=(max_workers + 1) * _SLOT_BYTES)
+        self._fields = tuple(fields)
+        self._slot_words = _slot_words(len(self._fields))
+        self._shm = shared_memory.SharedMemory(create=True, size=(max_workers + 1) * self._slot_words * 8)
         shm_buffer = self._shm.buf
         assert shm_buffer is not None
         shm_buffer[:] = b"\0" * len(shm_buffer)
-        self._publisher = _WorkerMetricsPublisher(self._shm.name, max_workers)
+        self._publisher = _WorkerMetricsPublisher(self._shm.name, max_workers, self._fields)
         self._max_workers = max_workers
         self._finalizer = weakref.finalize(self, _cleanup_metrics_resources, self._shm)
 
     def _worker_publisher(self) -> _WorkerMetricsPublisher:
         return self._publisher
+
+    def _totals(self) -> tuple[dict[str, int], list[int]]:
+        """Sum every worker's counters, and its counts and waits of issues."""
+        counters = [0] * _NUM_COUNTERS
+        issues = [0] * _num_issue_words(len(self._fields))
+        shm_buffer = self._shm.buf
+        assert shm_buffer is not None
+        buffer = shm_buffer.cast("Q")
+        try:
+            for slot in range(self._max_workers + 1):
+                start = slot * self._slot_words
+                values: list[int] | None = None
+                for _ in range(3):
+                    sequence_before = int(buffer[start])
+                    if sequence_before == 0:
+                        break
+                    if sequence_before % 2:
+                        continue
+                    candidate = [int(buffer[start + index]) for index in range(1, self._slot_words)]
+                    sequence_after = int(buffer[start])
+                    if sequence_before == sequence_after and sequence_after % 2 == 0:
+                        values = candidate
+                        break
+                if values is None or values[0] == 0:
+                    continue
+                measured = values[2:]
+                for index, value in enumerate(measured[:_NUM_COUNTERS]):
+                    counters[index] += value
+                for index, value in enumerate(measured[_NUM_COUNTERS:]):
+                    issues[index] += value
+        finally:
+            buffer.release()
+
+        return dict(zip(_COUNTER_NAMES, counters, strict=True)), issues
+
+    def _issue_counts(self, issues: list[int]) -> list[IssueCount]:
+        columns = (None, *self._fields)
+        counts = []
+        for reason_index, reason in enumerate(_REASONS):
+            for column, field in enumerate(columns):
+                word = (reason_index * len(columns) + column) * _ISSUE_WORDS
+                if issues[word] == 0:
+                    continue
+                counts.append(
+                    IssueCount(
+                        reason=reason.value,
+                        outcome=reason.outcome.value,
+                        field=field,
+                        count=issues[word],
+                        wait_secs=issues[word + 1] / 1e9 if reason.waits else None,
+                    )
+                )
+        return counts
 
     def summary(self, *, prefix: str = "") -> dict[str, float]:
         """
@@ -342,33 +440,18 @@ class DataLoaderMetrics:
         `prefix` is prepended to every key, for example `"dataloader/"` for
         Weights & Biases or `"dataloader."` for MLflow.
         """
-        totals = dict.fromkeys(_COUNTER_NAMES, 0)
-        shm_buffer = self._shm.buf
-        assert shm_buffer is not None
-        buffer = shm_buffer.cast("Q")
-        try:
-            for slot in range(self._max_workers + 1):
-                start = slot * _SLOT_WORDS
-                values: list[int] | None = None
-                for _ in range(3):
-                    sequence_before = int(buffer[start])
-                    if sequence_before == 0:
-                        break
-                    if sequence_before % 2:
-                        continue
-                    candidate = [int(buffer[start + index]) for index in range(1, _SLOT_WORDS)]
-                    sequence_after = int(buffer[start])
-                    if sequence_before == sequence_after and sequence_after % 2 == 0:
-                        values = candidate
-                        break
-                if values is None or values[0] == 0:
-                    continue
-                for name, value in zip(_COUNTER_NAMES, values[2:], strict=True):
-                    totals[name] += value
-        finally:
-            buffer.release()
-
+        totals, _ = self._totals()
         return _summary_from_totals(totals, prefix)
+
+    def issues(self) -> list[IssueCount]:
+        """
+        Return how often each kind of issue happened so far, by reason and field.
+
+        An issue is anything the dataset recovered from without ending the run,
+        such as a sample it skipped. Kinds that never happened are left out.
+        """
+        _, issues = self._totals()
+        return self._issue_counts(issues)
 
     def close(self) -> None:
         """Release the shared-memory metrics store."""

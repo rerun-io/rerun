@@ -5,9 +5,8 @@ from __future__ import annotations
 import dataclasses
 import itertools
 import time
-import warnings
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import torch
@@ -16,6 +15,7 @@ import torch.utils.data
 from rerun._tracing import set_current_span_attributes, tracing_scope, with_tracing
 
 from ._config import TimeAlignedSampling
+from ._issues import TooManySkippedSamplesError, _Issue, _IssueReporter, _Missing
 from ._metrics import DataLoaderMetrics
 from ._sample_index import SampleIndex
 from ._shuffle import SampleShuffle, ShuffleStrategy
@@ -48,13 +48,14 @@ if TYPE_CHECKING:
     from ._config import DataSource, Field, FixedRateSampling
     from ._metrics import _WorkerMetricsPublisher
     from ._shuffle import ShuffleBuffer, _WorkOrder
+    from ._utils import _RawSample
 
 
 _DEFAULT_MAX_CONSECUTIVE_SKIPPED_SAMPLES = 1000
 
 
 def _skip_incomplete(
-    samples: Generator[DecodedSample, None, None],
+    samples: Generator[_RawSample, None, None],
     *,
     max_consecutive_skipped_samples: int | None = _DEFAULT_MAX_CONSECUTIVE_SKIPPED_SAMPLES,
     metrics: _WorkerMetricsPublisher | None = None,
@@ -66,13 +67,13 @@ def _skip_incomplete(
     skipped = 0
     consecutive_skipped = 0
     skipped_by_field: dict[str, int] = {}
-    warned: set[str] = set()
+    issues = _IssueReporter(metrics)
     try:
         for sample in samples:
-            missing = [key for key, value in sample.items() if value is None]
+            missing = {key: value for key, value in sample.items() if isinstance(value, _Missing)}
             if not missing:
                 consecutive_skipped = 0
-                yield sample
+                yield cast("DecodedSample", sample)
                 continue
 
             skipped += 1
@@ -82,17 +83,14 @@ def _skip_incomplete(
             for key in missing:
                 skipped_by_field[key] = skipped_by_field.get(key, 0) + 1
             set_current_span_attributes({"rerun.dataloader.iter.num_samples_skipped": skipped})
-            for key in sorted(set(missing) - warned):
-                warnings.warn(
-                    f"Skipping samples where field {key!r} has no value. "
-                    "Batches stay at full size; the epoch yields fewer samples.",
-                    RuntimeWarning,
-                    stacklevel=2,
+            for key in sorted(missing):
+                value = missing[key]
+                issues.report(
+                    _Issue(value.reason, field=key, segment_id=value.segment_id, index_value=value.index_value)
                 )
-            warned.update(missing)
             if max_consecutive_skipped_samples is not None and consecutive_skipped > max_consecutive_skipped_samples:
                 field_counts = ", ".join(f"{key}={skipped_by_field[key]}" for key in sorted(skipped_by_field))
-                raise RuntimeError(
+                raise TooManySkippedSamplesError(
                     f"Exceeded max_consecutive_skipped_samples={max_consecutive_skipped_samples} after "
                     f"encountering {consecutive_skipped} consecutive incomplete samples "
                     f"({skipped} total; missing fields: {field_counts})"
@@ -259,10 +257,10 @@ def _resumed_fetch_blocks(
 
 
 def _with_positions(
-    samples: Generator[DecodedSample, None, None],
+    samples: Generator[_RawSample, None, None],
     positions: Iterable[int],
     progress: _Progress,
-) -> Generator[tuple[int, DecodedSample], None, None]:
+) -> Generator[tuple[int, _RawSample], None, None]:
     """Pair each sample with its fetch-order position, advancing `progress.next_position` past it."""
     try:
         for position, sample in zip(positions, samples, strict=True):
@@ -274,12 +272,12 @@ def _with_positions(
 
 
 def _emit(
-    samples: Generator[tuple[int, DecodedSample], None, None],
+    samples: Generator[tuple[int, _RawSample], None, None],
     *,
-    held: dict[int, DecodedSample],
+    held: dict[int, _RawSample],
     shuffle_buffer: ShuffleBuffer | None,
     progress: _Progress,
-) -> Generator[DecodedSample, None, None]:
+) -> Generator[_RawSample, None, None]:
     """Yield `samples` in the buffer's pick order: `progress.buffered` holds positions, `held` their decoded samples."""
 
     def positions() -> Generator[int, None, None]:
@@ -371,8 +369,10 @@ class RerunIterableDataset(torch.utils.data.IterableDataset[DecodedSample]):
     max_consecutive_skipped_samples
         Maximum number of consecutive incomplete samples to skip in each
         iterator, independently for every rank and `DataLoader` worker. A valid
-        sample resets the count. The next missing sample raises with total and
-        per-field counts. Defaults to 1000; pass `None` to apply no limit.
+        sample resets the count. The next missing sample raises
+        [`TooManySkippedSamplesError`][rerun.experimental.dataloader.TooManySkippedSamplesError]
+        with total and per-field counts. Defaults to 1000; pass `None` to apply
+        no limit, or 0 to raise on the first skipped sample.
 
     """
 
@@ -425,7 +425,7 @@ class RerunIterableDataset(torch.utils.data.IterableDataset[DecodedSample]):
             self._fields,
             timeline_sampling=timeline_sampling,
         )
-        self._metrics: DataLoaderMetrics | None = DataLoaderMetrics()
+        self._metrics: DataLoaderMetrics | None = DataLoaderMetrics(fields=list(fields))
         self._metrics_publisher = self._metrics._worker_publisher()
 
         self._connection = _WorkerConnection.from_source(source, fields)
@@ -707,7 +707,7 @@ class RerunIterableDataset(torch.utils.data.IterableDataset[DecodedSample]):
                     delivered_bytes=fetch_metrics.delivered_bytes,
                 )
 
-            def process(fetched: FetchedBlock) -> Iterator[DecodedSample]:
+            def process(fetched: FetchedBlock) -> Iterator[_RawSample]:
                 preparation_started_ns = time.perf_counter_ns()
                 # 1. Group each fetched table into contiguous, index-ordered segment spans.
                 indexed = _index_fetched_block(fetched, self._index)

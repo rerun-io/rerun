@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import multiprocessing
+import weakref
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, ClassVar, cast
 
@@ -23,6 +24,7 @@ from rerun.experimental.dataloader import (
     _iterable_dataset as iterable_dataset,
     _map_dataset as map_dataset,
 )
+from rerun.experimental.dataloader._issues import Reason, _Missing
 from rerun.experimental.dataloader._sample_index import SampleIndex, SegmentMetadata
 from torch.utils.data import DataLoader, DistributedSampler, Sampler
 
@@ -122,7 +124,10 @@ def stub_catalog(monkeypatch: pytest.MonkeyPatch) -> set[int]:
             module,
             "_decode_iter",
             lambda *, prepared, **_: (
-                {"anchor": int(t.index_value), "x": None if int(t.index_value) in missing else torch.ones(1)}
+                {
+                    "anchor": int(t.index_value),
+                    "x": _Missing(Reason.NO_VALUE) if int(t.index_value) in missing else torch.ones(1),
+                }
                 for t in prepared.targets
             ),
         )
@@ -315,6 +320,17 @@ def test_loader_rejects_a_state_from_another_worker_count() -> None:
     _, state = _loader_state_after(_loader(SampleShuffle(), 2), 1)
     with pytest.raises(ValueError, match="num_workers=2, now 3"):
         _loader(SampleShuffle(), 3).load_state_dict(state)
+
+
+def test_a_dropped_loader_is_freed_without_the_garbage_collector() -> None:
+    """Collected as garbage, a loader's worker queues close before its persistent workers are told to stop."""
+    loader = _loader(SampleShuffle(), 0)
+    list(loader)
+    freed = weakref.ref(loader)
+
+    del loader
+
+    assert freed() is None
 
 
 def test_loader_rejects_a_dataset_that_cannot_checkpoint() -> None:

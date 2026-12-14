@@ -8,6 +8,7 @@ import pyarrow as pa
 import pytest
 import torch
 from rerun.experimental.dataloader import Field, NumericDecoder, TimeAlignedSampling, VideoFrameDecoder, _utils as utils
+from rerun.experimental.dataloader._issues import Reason, _Missing
 from rerun.experimental.dataloader._iterable_dataset import _skip_incomplete
 from rerun.experimental.dataloader._sample_index import SampleIndex, SegmentMetadata
 from rerun.experimental.dataloader._utils import (
@@ -24,8 +25,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
     from rerun.catalog import DatasetEntry
-    from rerun.experimental.dataloader._utils import PreparedBlock, QueryPlan, Target
-    from rerun.experimental.dataloader.decoders._base import DecodedSample
+    from rerun.experimental.dataloader._utils import PreparedBlock, QueryPlan, Target, _RawSample
 
 
 def _plans(
@@ -76,7 +76,7 @@ def _prepare(
     return targets, _resolve_decode_requests_in_block(indexed)
 
 
-def _decode(prepared: PreparedBlock) -> list[DecodedSample]:
+def _decode(prepared: PreparedBlock) -> list[_RawSample]:
     return list(_decode_iter(prepared=prepared, decoders={key: NumericDecoder() for key in prepared.fields}))
 
 
@@ -111,7 +111,7 @@ def test_bad_boundary_marker_only_invalidates_its_own_target(marker: list[bool |
 
     samples = _decode(prepared)
 
-    assert samples[0]["video"] is samples[2]["video"] is None
+    assert samples[0]["video"] == samples[2]["video"] == _Missing(Reason.NO_VALUE, "a", 11)
     valid = samples[1]["video"]
     assert isinstance(valid, torch.Tensor) and valid.tolist() == [9.0]
     assert [request.sample_position for request in prepared.fields["video"].requests] == [1]
@@ -126,7 +126,7 @@ def test_later_true_marker_cannot_replace_a_missing_expected_start_row() -> None
         {"video": {("a", 11): [True]}},
     )
 
-    assert _decode(prepared) == [{"video": None}]
+    assert _decode(prepared) == [{"video": _Missing(Reason.NO_VALUE, "a", 11)}]
     assert prepared.fields["video"].requests == []
 
 
@@ -141,7 +141,7 @@ def test_true_marker_with_missing_start_data_cannot_shift_to_a_later_frame(value
         data={"video": {("a", 10): value}},
     )
 
-    assert _decode(prepared) == [{"video": None}]
+    assert _decode(prepared) == [{"video": _Missing(Reason.NO_VALUE, "a", 11)}]
     assert prepared.fields["video"].requests == []
 
 
@@ -160,7 +160,7 @@ def test_each_camera_and_segment_requires_its_own_marker_before_skip_policy() ->
     samples = _decode(prepared)
 
     assert all(isinstance(sample["left"], torch.Tensor) for sample in samples)
-    assert samples[0]["right"] is samples[1]["right"] is None
+    assert isinstance(samples[0]["right"], _Missing) and isinstance(samples[1]["right"], _Missing)
     kept = list(_skip_incomplete((sample for sample in samples), max_consecutive_skipped_samples=2))
     assert len(kept) == 1 and kept[0] is samples[2]
     with pytest.raises(RuntimeError, match="max_consecutive_skipped_samples=1"):

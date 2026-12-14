@@ -16,6 +16,7 @@ from ._shuffle import BlockShuffle, NoShuffle, SampleShuffle, ShuffleStrategy
 
 if TYPE_CHECKING:
     from ._dataloader import RerunDataLoader
+    from ._issues import DataLoaderError, IssueCount, TooManySkippedSamplesError
     from ._iterable_dataset import RerunIterableDataset
     from ._map_dataset import RerunMapDataset
     from ._metrics import DataLoaderMetrics
@@ -33,6 +34,7 @@ if TYPE_CHECKING:
 __all__ = [
     "BlockShuffle",
     "ColumnDecoder",
+    "DataLoaderError",
     "DataLoaderMetrics",
     "DataSource",
     "DecodeRequest",
@@ -41,6 +43,7 @@ __all__ = [
     "FixedRateSampling",
     "ImageDecoder",
     "IndexValue",
+    "IssueCount",
     "NoShuffle",
     "NumericDecoder",
     "PackedBatch",
@@ -53,6 +56,7 @@ __all__ = [
     "SegmentMetadata",
     "ShuffleStrategy",
     "TimeAlignedSampling",
+    "TooManySkippedSamplesError",
     "VideoFrameDecoder",
     "Yuv420Collator",
     "Yuv420Frame",
@@ -65,12 +69,15 @@ __all__ = [
 # extra, and decoding pulls it in only on first use.
 _LAZY_SUBMODULES = {
     "ColumnDecoder": ".decoders",
+    "DataLoaderError": "._issues",
     "DecodeRequest": ".decoders",
     "FieldBatch": ".decoders",
     "ImageDecoder": ".decoders",
+    "IssueCount": "._issues",
     "NumericDecoder": ".decoders",
     "DataLoaderMetrics": "._metrics",
     "PooledBatchCollator": "._pooled_batches",
+    "TooManySkippedSamplesError": "._issues",
     "PackedBatch": "._pooled_batches",
     "VideoFrameDecoder": ".decoders",
     "Yuv420Collator": "._yuv",

@@ -10,6 +10,7 @@ import torch.utils.data
 from rerun._tracing import with_tracing
 
 from ._config import TimeAlignedSampling
+from ._issues import _Missing
 from ._metrics import DataLoaderMetrics
 from ._sample_index import SampleIndex
 from ._utils import (
@@ -120,7 +121,7 @@ class RerunMapDataset(torch.utils.data.Dataset[DecodedSample]):
             self._fields,
             timeline_sampling=timeline_sampling,
         )
-        self._metrics: DataLoaderMetrics | None = DataLoaderMetrics()
+        self._metrics: DataLoaderMetrics | None = DataLoaderMetrics(fields=list(fields))
         self._metrics_publisher = self._metrics._worker_publisher()
 
         self._connection = _WorkerConnection.from_source(source, fields)
@@ -245,14 +246,15 @@ class RerunMapDataset(torch.utils.data.Dataset[DecodedSample]):
             prepared = _resolve_decode_requests_in_block(indexed)
             preparation_elapsed_ns = time.perf_counter_ns() - preparation_started_ns
             # 3. Decode field batches and scatter their results back into sample order.
-            samples = list(
-                _decode_iter(
+            samples: list[DecodedSample] = [
+                {key: None if isinstance(value, _Missing) else value for key, value in sample.items()}
+                for sample in _decode_iter(
                     prepared=prepared,
                     decoders=decoders,
                     executor=executor,
                     metrics=self._metrics_publisher,
                     preparation_elapsed_ns=preparation_elapsed_ns,
-                ),
-            )
+                )
+            ]
         self._metrics_publisher.flush()
         return samples

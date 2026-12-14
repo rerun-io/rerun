@@ -8,6 +8,7 @@ H.264 stream served via `rr.server.Server`, including validation of the
 
 from __future__ import annotations
 
+import logging
 import pathlib
 import pickle
 from concurrent.futures import ThreadPoolExecutor
@@ -28,6 +29,7 @@ from rerun.experimental.dataloader import (
     RerunIterableDataset,
     RerunMapDataset,
     TimeAlignedSampling,
+    TooManySkippedSamplesError,
     VideoFrameDecoder,
     Yuv420Frame,
 )
@@ -387,7 +389,11 @@ def test_aligned_layout_decodes_identical_samples_with_keyframe_markers(
 @pytest.mark.parametrize("dataset_type", [RerunMapDataset, RerunIterableDataset])
 @pytest.mark.parametrize("dense_keyframes", [False, True])
 def test_aligned_sampling_marks_unmarked_decode_start_incomplete(
-    tmp_path: Path, dataset_type: type[RerunMapDataset] | type[RerunIterableDataset], *, dense_keyframes: bool
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    dataset_type: type[RerunMapDataset] | type[RerunIterableDataset],
+    *,
+    dense_keyframes: bool,
 ) -> None:
     rrd_path = tmp_path / "recording.rrd"
     keyframes = _build_h264_rrd(rrd_path, log_is_keyframe=True, dense_keyframes=dense_keyframes)
@@ -411,12 +417,13 @@ def test_aligned_sampling_marks_unmarked_decode_start_incomplete(
                         assert isinstance(image, torch.Tensor)
                         assert torch.equal(image, reference)
         else:
-            with pytest.warns(RuntimeWarning, match="field 'image' has no value"):
+            with caplog.at_level(logging.WARNING, logger="rerun.experimental.dataloader"):
                 samples = list(
                     RerunIterableDataset(
                         source, "frame", fields, timeline_sampling=sampling, shuffle_strategy=NoShuffle()
                     )
                 )
+            assert "no value for field 'image' (segment 'dataloader-video', index 10)" in caplog.text
             assert len(samples) == 10
             assert all(isinstance(sample["image"], torch.Tensor) for sample in samples)
             strict = iter(
@@ -431,9 +438,11 @@ def test_aligned_sampling_marks_unmarked_decode_start_incomplete(
             )
             for _ in range(10):
                 assert isinstance(next(strict)["image"], torch.Tensor)
-            with pytest.warns(RuntimeWarning, match="field 'image' has no value"):
-                with pytest.raises(RuntimeError, match="max_consecutive_skipped_samples=0"):
+            caplog.clear()
+            with caplog.at_level(logging.WARNING, logger="rerun.experimental.dataloader"):
+                with pytest.raises(TooManySkippedSamplesError, match="max_consecutive_skipped_samples=0"):
                     next(strict)
+            assert "no value for field 'image'" in caplog.text
 
 
 @pytest.mark.filterwarnings("ignore:The default multiprocessing start method is 'fork':RuntimeWarning")
