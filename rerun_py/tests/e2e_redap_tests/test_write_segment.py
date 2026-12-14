@@ -12,8 +12,6 @@ from rerun.catalog import NotFoundError, OnDuplicateSegmentLayer
 from rerun.chunk import RrdReader
 from typing_extensions import assert_never
 
-from .conftest import RESOURCES_DIR
-
 if TYPE_CHECKING:
     from collections.abc import Iterable
     from pathlib import Path
@@ -328,17 +326,24 @@ def test_write_store_not_in_file(entry_factory: EntryFactory, recording_file: Pa
 
 
 @pytest.mark.parametrize("optimize", UPLOADS)
-def test_write_every_recording_of_a_resource_file(entry_factory: EntryFactory, *, optimize: bool) -> None:
+def test_write_every_recording_of_a_file(entry_factory: EntryFactory, tmp_path: Path, *, optimize: bool) -> None:
     """
     Naming each recording of a file registers all of them.
 
     At most one of the two is the first recording of the file, so a write that ignores `store` fails this test.
     """
-    path = RESOURCES_DIR / "multi_store" / "multi_store.rrd"
+    path = tmp_path / "multi_recording.rrd"
+    with rr.RecordingStream(STORE_APP_ID, recording_id="recording_a") as first:
+        first.save(path)
+        first.log("points", rr.Points2D([[0, 0]]))
+        with rr.RecordingStream(STORE_APP_ID, recording_id="recording_b") as second:
+            second.save(tmp_path / "recording_b.rrd")
+            second.log("points", rr.Points2D([[1, 1]]))
+        first.log_file_from_path(tmp_path / "recording_b.rrd")
     recordings = RrdReader(path).recordings()
     assert len(recordings) == 2
 
-    dataset = entry_factory.create_dataset("write_store_resource")
+    dataset = entry_factory.create_dataset("write_store_every_recording")
     for recording in recordings:
         result = dataset.write_segments(path, store=recording, optimize=optimize).wait()
         assert result.segment_ids == [recording.recording_id]
@@ -346,7 +351,7 @@ def test_write_every_recording_of_a_resource_file(entry_factory: EntryFactory, *
     column = "/points:Points2D:positions"
     table = pa.Table.from_batches(dataset.reader(index="log_time").select("rerun_segment_id", column).collect())
     points = dict(zip(table.column("rerun_segment_id").to_pylist(), table.column(column).to_pylist(), strict=True))
-    assert points == {"e2e_multi_store_a": [[0.0, 0.0]], "e2e_multi_store_b": [[1.0, 1.0]]}
+    assert points == {"recording_a": [[0.0, 0.0]], "recording_b": [[1.0, 1.0]]}
 
 
 @pytest.mark.local_only
