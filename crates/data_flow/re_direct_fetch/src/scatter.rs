@@ -90,19 +90,6 @@ impl RangeLayout {
         self.total_len
     }
 
-    /// Fails if a body of `content_length` bytes would run past the last chunk.
-    ///
-    /// A shorter body is not rejected here: [`ScatterSink::finish`] reports it once it ends.
-    pub fn check_content_length(&self, content_length: u64) -> Result<(), TooManyBytes> {
-        if content_length > self.total_len as u64 {
-            Err(TooManyBytes {
-                expected: self.total_len,
-            })
-        } else {
-            Ok(())
-        }
-    }
-
     /// A sink that has received no bytes yet.
     pub fn sink(&self) -> ScatterSink<'_> {
         let (first, layout) = self
@@ -368,17 +355,6 @@ mod tests {
     fn total_len() {
         let layout = layout(&[(0, 4), (7, 5), (13, 1)]);
         assert_eq!(layout.total_len(), 14);
-    }
-
-    #[test]
-    fn content_length_past_the_last_chunk_is_rejected() {
-        let layout = layout(&[(0, 4), (7, 5)]);
-        assert_eq!(layout.check_content_length(0), Ok(()));
-        assert_eq!(layout.check_content_length(12), Ok(()));
-        assert_eq!(
-            layout.check_content_length(13),
-            Err(TooManyBytes { expected: 12 })
-        );
     }
 
     #[test]

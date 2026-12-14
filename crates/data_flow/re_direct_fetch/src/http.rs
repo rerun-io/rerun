@@ -9,7 +9,7 @@ use re_protos::common::v1alpha1::ext::SegmentId;
 use re_span::Span;
 
 use crate::error::{after_attempts, classify_http_status};
-use crate::{DirectFetchError, RangeLayout};
+use crate::{DirectFetchError, ObjectVersion, RangeLayout};
 
 /// How many times a direct fetch is attempted, retries included, before it fails for good.
 pub const DIRECT_FETCH_MAX_ATTEMPTS: usize = 10;
@@ -76,13 +76,236 @@ pub fn build_range_request(
         .header("Range", format!("bytes={range_start}-{range_end}"));
 
     // If-Match makes the object store reject the request if the object changed.
-    if let Some(etag) = expected_etag.and_then(ETag::as_if_match) {
+    // It is not CORS-safelisted, so on the web it would cost every host a preflight.
+    if cfg!(not(target_arch = "wasm32"))
+        && let Some(etag) = expected_etag.and_then(ETag::as_if_match)
+    {
         request = request.header(reqwest::header::IF_MATCH, etag);
     }
+
+    // Browsers may cache range responses, and serve those of an object that was since replaced.
+    // Revalidating them uses `If-None-Match`, which the browser sends without a preflight.
+    #[cfg(target_arch = "wasm32")]
+    let request = request.fetch_cache_no_cache();
 
     request
         .build()
         .map_err(|err| DirectFetchError::permanent(format!("Request builder error: {err}")))
+}
+
+/// The least throughput a request on the web is given time for, on top of
+/// [`WEB_REQUEST_BASE_TIMEOUT`]: 2 Mbit/s, a slow but usable connection.
+#[cfg(target_arch = "wasm32")]
+const WEB_MIN_BYTES_PER_SECOND: u64 = 256 * 1024;
+
+/// How long a request on the web may take before its first byte, matching the native connect
+/// and read timeouts together.
+#[cfg(target_arch = "wasm32")]
+const WEB_REQUEST_BASE_TIMEOUT: Duration = Duration::from_secs(40);
+
+/// Run `send` on `request`, whose body is `body_len` bytes long.
+///
+/// On the web, the browser has no connect or read timeout, and reqwest's timeout covers the
+/// whole body, so the request gets one that grows with `body_len`.
+/// Browser futures are not `Send`, so there `send` runs on the local executor.
+pub async fn execute<T, Fut>(
+    http_client: &reqwest::Client,
+    request: reqwest::Request,
+    body_len: u64,
+    send: impl FnOnce(reqwest::Client, reqwest::Request) -> Fut + 'static,
+) -> Result<T, DirectFetchError>
+where
+    T: Send + 'static,
+    Fut: Future<Output = Result<T, DirectFetchError>> + 'static,
+{
+    cfg_select! {
+        target_arch = "wasm32" => {
+            let mut request = request;
+            *request.timeout_mut() = Some(
+                WEB_REQUEST_BASE_TIMEOUT
+                    + Duration::from_secs(body_len / WEB_MIN_BYTES_PER_SECOND),
+            );
+            re_async::spawn_local_with_result(send(http_client.clone(), request))
+                .await
+                .unwrap_or_else(|_cancelled| {
+                    Err(DirectFetchError::transient("HTTP request was cancelled"))
+                })
+        }
+        _ => {
+            _ = body_len;
+            send(http_client.clone(), request).await
+        }
+    }
+}
+
+/// What the status and headers of a range response tell about the object.
+pub struct RangeResponseHead {
+    /// The version of the object the response came from.
+    pub version: ObjectVersion,
+
+    /// The object's total size, if the response told.
+    pub object_size: Option<u64>,
+}
+
+/// Check the status and headers of the response to a request for `span` of an object.
+///
+/// Fails with [`crate::DirectFetchErrorKind::SourceChanged`] if the response describes another
+/// version than `expected`, or another size than `expected_size`.
+/// Otherwise fails if the server ignored the range, answered another range, or declared a body
+/// longer than `span`, so that such a response costs no download.
+/// `segment_id` names the segment in a `SourceChanged` error.
+pub fn check_range_response(
+    response: &reqwest::Response,
+    span: Span<u64>,
+    expected: &ObjectVersion,
+    expected_size: Option<u64>,
+    segment_id: Option<&SegmentId>,
+) -> Result<RangeResponseHead, DirectFetchError> {
+    let url = response.url().as_str();
+    let error = |make_err: fn(String) -> DirectFetchError, msg: String| make_err(msg).with_url(url);
+    let source_changed = || DirectFetchError::source_changed(segment_id).with_url(url);
+
+    let content_length = response.content_length();
+    let partial = match response.status() {
+        reqwest::StatusCode::PARTIAL_CONTENT => true,
+
+        // A range covering the whole object may be answered with the whole object.
+        reqwest::StatusCode::OK if span.start == 0 && content_length == Some(span.len) => false,
+
+        // Asking again gets the same answer, and skipping to the range could mean downloading
+        // most of a large object.
+        reqwest::StatusCode::OK => {
+            return Err(error(
+                DirectFetchError::permanent,
+                format!(
+                    "server ignored the Range header and answered a read at offset {} with the \
+                     whole object",
+                    span.start
+                ),
+            ));
+        }
+
+        status if status.is_success() => {
+            return Err(error(
+                DirectFetchError::permanent,
+                format!("HTTP request returned status {status} instead of 206 Partial Content"),
+            ));
+        }
+
+        reqwest::StatusCode::PRECONDITION_FAILED => return Err(source_changed()),
+
+        status => return Err(classify_http_status(status).with_url(url)),
+    };
+
+    // A replaced object can make a valid request look invalid, e.g. by ending before `span`.
+    let version = ObjectVersion::from_headers(response.headers());
+    if expected.check(&version).is_err() {
+        return Err(source_changed());
+    }
+
+    let object_size = if partial {
+        // Missing on the web unless the host exposes it to the browser.
+        let content_range = match response.headers().get(reqwest::header::CONTENT_RANGE) {
+            None => None,
+            Some(value) => Some(
+                value
+                    .to_str()
+                    .ok()
+                    .and_then(parse_content_range)
+                    .ok_or_else(|| {
+                        error(
+                            DirectFetchError::permanent,
+                            format!("server sent an invalid Content-Range: {value:?}"),
+                        )
+                    })?,
+            ),
+        };
+        if let Some(content_range) = &content_range {
+            if let (Some(size), Some(expected_size)) = (content_range.size, expected_size)
+                && size != expected_size
+            {
+                return Err(source_changed());
+            }
+            if content_range.start != span.start {
+                return Err(error(
+                    DirectFetchError::permanent,
+                    format!(
+                        "server answered a read at offset {} with bytes from offset {}",
+                        span.start, content_range.start
+                    ),
+                ));
+            }
+            if let Some(size) = content_range.size
+                && size < span.end()
+            {
+                return Err(error(
+                    DirectFetchError::permanent,
+                    format!("the object is {size} bytes, too small to read {span:?}"),
+                ));
+            }
+        }
+        content_range.and_then(|content_range| content_range.size)
+    } else {
+        Some(span.len)
+    };
+
+    match content_length {
+        Some(content_length) if content_length > span.len => {
+            return Err(error(
+                DirectFetchError::permanent,
+                format!(
+                    "server answered a {} byte range with a {content_length} byte body",
+                    span.len
+                ),
+            ));
+        }
+        // On the web the body is buffered whole before its length is checked, so an unbounded
+        // body could exhaust the browser's memory.
+        None if cfg!(target_arch = "wasm32") => {
+            return Err(error(
+                DirectFetchError::permanent,
+                "response has no Content-Length, so its size cannot be bounded".to_owned(),
+            ));
+        }
+        Some(_) | None => {}
+    }
+
+    Ok(RangeResponseHead {
+        version,
+        object_size,
+    })
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct ContentRange {
+    /// Offset of the first byte the server answered with.
+    start: u64,
+
+    /// Total size of the object, unless the server gave `*`.
+    size: Option<u64>,
+}
+
+/// Parse a `Content-Range: bytes {first}-{last}/{size}` header, where `size` may be `*`.
+///
+/// Returns `None` for the `bytes */{size}` form, which names no span (RFC 9110 §14.4), and for
+/// a header that is not valid.
+fn parse_content_range(header: &str) -> Option<ContentRange> {
+    let (unit, range) = header.trim().split_once(' ')?;
+    if !unit.eq_ignore_ascii_case("bytes") {
+        return None;
+    }
+
+    let (span, size) = range.trim().split_once('/')?;
+    let (first, last) = span.split_once('-')?;
+
+    let start: u64 = first.trim().parse().ok()?;
+    let last: u64 = last.trim().parse().ok()?;
+    let size: Option<u64> = match size.trim() {
+        "*" => None,
+        size => Some(size.parse().ok()?),
+    };
+
+    (start <= last && size.is_none_or(|size| last < size)).then_some(ContentRange { start, size })
 }
 
 /// The undecoded bytes and metadata of a fetched merged range.
@@ -90,11 +313,9 @@ pub struct FetchedRange {
     /// One buffer per chunk, in the order of the [`RangeLayout`] the range was fetched with.
     pub chunk_bytes: Vec<Bytes>,
 
-    /// `ETag` returned by the source, for telling a changed object from a corrupt one.
-    pub returned_etag: Option<ETag>,
-
-    /// `Last-Modified` returned by the source.
-    pub last_modified: Option<String>,
+    /// The version of the object the range came from, for telling a changed object from a
+    /// corrupt one.
+    pub version: ObjectVersion,
 
     /// The URL the range was fetched from, including its query.
     pub source_url: reqwest::Url,
@@ -117,58 +338,15 @@ pub async fn fetch_range_bytes(
     #[expect(clippy::disallowed_methods)] // The caller guarantees a connection pool of its own.
     let response = http_client.execute(request).await?;
 
-    let status = response.status();
-    if status == reqwest::StatusCode::PRECONDITION_FAILED {
-        return Err(DirectFetchError::source_changed(segment_id));
-    }
-
-    if !status.is_success() {
-        return Err(classify_http_status(status));
-    }
-
-    let returned_etag: Option<ETag> = response
-        .headers()
-        .get(reqwest::header::ETAG)
-        .and_then(|v| v.to_str().ok())
-        .map(ETag::new);
-    let last_modified = response
-        .headers()
-        .get(reqwest::header::LAST_MODIFIED)
-        .and_then(|v| v.to_str().ok())
-        .map(str::to_owned);
+    let span = Span::from_start_len(range_start, layout.total_len() as u64);
+    let RangeResponseHead { version, .. } =
+        check_range_response(&response, span, &ObjectVersion::default(), None, segment_id)?;
     let source_url = response.url().clone();
 
-    // A server that ignores `Range` answers `200` with the whole object, which lines up with
-    // the requested bytes only when the range starts at the beginning of the object.
-    // Asking again gets the same answer, and skipping to the range could mean downloading
-    // most of a large object, so this is a non-retryable error.
-    if status == reqwest::StatusCode::OK && range_start != 0 {
-        return Err(DirectFetchError::permanent(format!(
-            "server ignored the Range header: got 200 OK for a range starting at byte {range_start}"
-        ))
-        .with_url(source_url.as_str()));
-    }
-
-    // A body of the wrong length means the server did not honor the range: a short one is
-    // worth retrying, a long one will not get better.
+    // A short body is worth retrying, a long one will not get better.
     let body_error = |make_err: fn(String) -> DirectFetchError, err: &dyn std::error::Error| {
         make_err(format!("failed to read body: {err}")).with_url(source_url.as_str())
     };
-
-    match response.content_length() {
-        Some(content_length) => layout
-            .check_content_length(content_length)
-            .map_err(|err| body_error(DirectFetchError::permanent, &err))?,
-        // On the web the body is buffered whole before its length is checked,
-        // so an unbounded body could exhaust the browser's memory.
-        None if cfg!(target_arch = "wasm32") => {
-            return Err(DirectFetchError::permanent(
-                "response has no Content-Length, so its size cannot be bounded",
-            )
-            .with_url(source_url.as_str()));
-        }
-        None => {}
-    }
 
     let chunk_bytes = {
         let mut sink = layout.sink();
@@ -192,8 +370,7 @@ pub async fn fetch_range_bytes(
 
     Ok(FetchedRange {
         chunk_bytes,
-        returned_etag,
-        last_modified,
+        version,
         source_url,
     })
 }
@@ -214,6 +391,15 @@ pub enum RetryFailure {
     ///
     /// The error says so, includes the last attempt's message, and keeps its kind.
     Exhausted(DirectFetchError),
+}
+
+impl RetryFailure {
+    /// The error to report to the caller.
+    pub fn into_error(self) -> DirectFetchError {
+        match self {
+            Self::NonRetryable { err, .. } | Self::Exhausted(err) => err,
+        }
+    }
 }
 
 /// Run `attempt` until it succeeds, fails with a non-retryable error, or has run
@@ -382,7 +568,7 @@ mod tests {
         let err = fetch(&url, 0, &[(0, 3), (5, 4)]).await.err().unwrap();
         assert!(!err.is_retryable(), "{err:?}");
         assert!(
-            err.message().contains("longer than the 9 requested bytes"),
+            err.message().contains("ignored the Range header"),
             "{err:?}"
         );
     }
@@ -420,6 +606,110 @@ mod tests {
         let err = fetch(&url, 100, &[(0, 3)]).await.err().unwrap();
 
         assert_eq!(err.kind(), DirectFetchErrorKind::SourceChanged);
+    }
+
+    #[test]
+    fn parses_a_content_range() {
+        assert_eq!(
+            parse_content_range("bytes 100-199/1000"),
+            Some(ContentRange {
+                start: 100,
+                size: Some(1000)
+            })
+        );
+        assert_eq!(
+            parse_content_range("bytes 0-0/1"),
+            Some(ContentRange {
+                start: 0,
+                size: Some(1)
+            })
+        );
+        assert_eq!(
+            parse_content_range("bytes 0-9/*"),
+            Some(ContentRange {
+                start: 0,
+                size: None
+            })
+        );
+    }
+
+    #[test]
+    fn rejects_a_content_range_it_cannot_use() {
+        assert!(parse_content_range("bytes */1000").is_none());
+        assert!(parse_content_range("items 0-99/1000").is_none());
+        assert!(parse_content_range("bytes 900-1999/1000").is_none());
+        assert!(parse_content_range("bytes 99-0/1000").is_none());
+        assert!(parse_content_range("").is_none());
+        assert!(parse_content_range("bytes 0-99").is_none());
+    }
+
+    /// Check a `206` response with `headers` to a read of 10 bytes at offset 1000 of a 5000 byte
+    /// object whose `ETag` was `"old"`.
+    fn check_partial_response(
+        headers: &[(&str, &str)],
+    ) -> Result<RangeResponseHead, DirectFetchError> {
+        let mut response = ::http::Response::builder().status(206);
+        for (name, value) in headers {
+            response = response.header(*name, *value);
+        }
+        let response = reqwest::Response::from(response.body(Vec::<u8>::new()).unwrap());
+        let expected = ObjectVersion {
+            etag: Some(ETag::new("\"old\"")),
+            last_modified: None,
+        };
+        check_range_response(
+            &response,
+            Span::from_start_len(1000, 10),
+            &expected,
+            Some(5000),
+            None,
+        )
+    }
+
+    #[test]
+    fn checks_the_content_range_of_a_partial_response() {
+        let kind = |headers: &[(&str, &str)]| {
+            check_partial_response(headers)
+                .map(|head| head.object_size)
+                .map_err(|err| err.kind())
+        };
+
+        assert_eq!(
+            kind(&[("content-range", "bytes 1000-1009/5000")]),
+            Ok(Some(5000))
+        );
+        assert_eq!(kind(&[("content-range", "bytes 1000-1009/*")]), Ok(None));
+        assert_eq!(kind(&[]), Ok(None));
+
+        for invalid in [
+            "bytes 0-9/*",
+            "bytes 0-9/5000",
+            "bytes 1000-1009",
+            "items 1000-1009/5000",
+        ] {
+            assert_eq!(
+                kind(&[("content-range", invalid)]),
+                Err(DirectFetchErrorKind::Permanent),
+                "{invalid}"
+            );
+        }
+    }
+
+    /// A replacement is reported as such, even when the response also looks invalid for the
+    /// requested range.
+    #[test]
+    fn a_partial_response_of_another_version_or_size_is_source_changed() {
+        for headers in [
+            &[("etag", "\"new\""), ("content-range", "bytes 0-9/5000")][..],
+            &[("content-range", "bytes 1000-1009/6000")][..],
+        ] {
+            let err = check_partial_response(headers).err().unwrap();
+            assert_eq!(
+                err.kind(),
+                DirectFetchErrorKind::SourceChanged,
+                "{headers:?}"
+            );
+        }
     }
 
     /// Runs [`retry_direct_fetch`] with attempts that fail with `failures` in order and then

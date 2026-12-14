@@ -248,13 +248,14 @@ pub async fn fetch_batch_direct(
 impl DirectFetchFailureReason {
     /// Classify a `DirectFetchError`.
     ///
-    /// Decode, source-changed and throttling errors are classified by their
-    /// [`DirectFetchErrorKind`], and the rest by their message.
+    /// Errors of every [`DirectFetchErrorKind`] but `Permanent` and `Transient` are classified by
+    /// their kind, and the rest by their message.
     fn classify(err: &DirectFetchError) -> Self {
         match err.kind() {
             DirectFetchErrorKind::SourceChanged => return Self::SourceChanged,
             DirectFetchErrorKind::Decode => return Self::Decode,
             DirectFetchErrorKind::Throttled => return Self::Throttled,
+            DirectFetchErrorKind::NotFound | DirectFetchErrorKind::Refused => return Self::Http4xx,
             DirectFetchErrorKind::Permanent | DirectFetchErrorKind::Transient => {}
         }
         // Lowercase before substring matching: reqwest/hyper capitalize their
@@ -648,8 +649,7 @@ async fn fetch_merged_range(
     // and is released when it returns — decoding below runs uncapped.
     let FetchedRange {
         chunk_bytes,
-        returned_etag,
-        last_modified,
+        version,
         source_url,
     } = fetch_merged_range_bytes(http_client, request, file_range.start, layout, segment_id)
         .await?;
@@ -667,7 +667,7 @@ async fn fetch_merged_range(
                 Ok(chunk) => Ok((info.row, chunk)),
                 Err(err) => {
                     let logged_url = url_strip_query(source_url.as_str());
-                    let drifted = match (expected_etag, returned_etag.as_ref()) {
+                    let drifted = match (expected_etag, version.etag.as_ref()) {
                         (Some(want), Some(got)) => !want.matches(got),
                         _ => false,
                     };
@@ -679,8 +679,8 @@ async fn fetch_merged_range(
                         chunk_offset = info.span_in_merged.start,
                         chunk_length = info.span_in_merged.len,
                         expected_etag = ?expected_etag,
-                        actual_etag = ?returned_etag,
-                        object_last_modified = ?last_modified,
+                        actual_etag = ?version.etag,
+                        object_last_modified = ?version.last_modified,
                         registration_time = ?registration_time,
                         drifted,
                         %err,
@@ -903,22 +903,46 @@ mod tests {
     #[tokio::test]
     async fn classifies_throttling() {
         for status in ["429 Too Many Requests", "503 Service Unavailable"] {
-            let url = serve_once(http_response(status, b"")).await;
-            let chunk = ChunkInMergedRange {
-                row: 0,
-                span_in_merged: Span::from_start_len(0, 3),
-            };
-            let request = merged_request(&url, Span::from_start_len(0, 3), vec![chunk]);
-            let err = fetch_merged_range(&re_http::test_client(), &request)
-                .await
-                .err()
-                .unwrap();
             assert_eq!(
-                DirectFetchFailureReason::classify(&err),
+                reason_for_status(status).await,
                 DirectFetchFailureReason::Throttled,
                 "{status}"
             );
         }
+    }
+
+    /// The kind decides, even when the URL in the message reads like another failure.
+    #[tokio::test]
+    async fn classifies_refused_urls_and_missing_objects_by_kind() {
+        for status in ["403 Forbidden", "404 Not Found"] {
+            let url = serve_once(http_response(status, b""))
+                .await
+                .replace("segment.rrd", "timeout_tests/segment.rrd");
+            assert_eq!(
+                reason_for_url(&url).await,
+                DirectFetchFailureReason::Http4xx,
+                "{status}"
+            );
+        }
+    }
+
+    /// The failure reason of a direct fetch answered with `status`.
+    async fn reason_for_status(status: &str) -> DirectFetchFailureReason {
+        reason_for_url(&serve_once(http_response(status, b"")).await).await
+    }
+
+    /// The failure reason of a direct fetch from `url`.
+    async fn reason_for_url(url: &str) -> DirectFetchFailureReason {
+        let chunk = ChunkInMergedRange {
+            row: 0,
+            span_in_merged: Span::from_start_len(0, 3),
+        };
+        let request = merged_request(url, Span::from_start_len(0, 3), vec![chunk]);
+        let err = fetch_merged_range(&re_http::test_client(), &request)
+            .await
+            .err()
+            .unwrap();
+        DirectFetchFailureReason::classify(&err)
     }
 
     /// Serves `response` to a single connection, written in a few pieces so the body

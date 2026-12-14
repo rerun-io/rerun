@@ -10355,14 +10355,18 @@ dependencies = [
 name = "re_direct_fetch"
 version = "0.47.0-alpha.1+dev"
 dependencies = [
+ "async-trait",
  "bytes",
  "futures",
+ "http",
+ "re_async",
  "re_backoff",
  "re_chunk",
  "re_error",
  "re_http",
  "re_log",
  "re_log_encoding",
+ "re_mutex",
  "re_protos",
  "re_span",
  "re_tracing",
@@ -10371,6 +10375,8 @@ dependencies = [
  "thiserror 2.0.19",
  "tokio",
  "tracing",
+ "url",
+ "web-time",
 ]
 
 [[package]]

@@ -13,8 +13,18 @@ pub enum DirectFetchErrorKind {
     /// The fetched bytes are not a valid chunk message.
     Decode,
 
+    /// The object does not exist (`404` or `410`).
+    NotFound,
+
     /// Any other failure that is not worth retrying.
     Permanent,
+
+    /// The server refused the URL (`400`, `401` or `403`).
+    ///
+    /// That is how an expired presigned URL fails: S3 answers `403`, Google Cloud Storage `400`.
+    /// So a fresh URL for the same object may succeed. S3 also answers a missing object with
+    /// `403` when the signer may not list the bucket, so this does not prove the object exists.
+    Refused,
 
     /// The object changed since the caller recorded its `ETag`.
     SourceChanged,
@@ -132,6 +142,9 @@ pub fn after_attempts(last: &DirectFetchError, attempts: usize) -> DirectFetchEr
 }
 
 /// S3 answers with 503 (`SlowDown`) when a client exceeds its request rate.
+///
+/// Object stores are strongly consistent, so a missing object stays missing, and a range that
+/// lies outside an object stays outside it.
 fn status_kind(status: reqwest::StatusCode) -> DirectFetchErrorKind {
     match status {
         reqwest::StatusCode::TOO_MANY_REQUESTS | reqwest::StatusCode::SERVICE_UNAVAILABLE => {
@@ -139,8 +152,13 @@ fn status_kind(status: reqwest::StatusCode) -> DirectFetchErrorKind {
         }
         reqwest::StatusCode::BAD_REQUEST
         | reqwest::StatusCode::UNAUTHORIZED
-        | reqwest::StatusCode::FORBIDDEN
-        | reqwest::StatusCode::METHOD_NOT_ALLOWED => DirectFetchErrorKind::Permanent,
+        | reqwest::StatusCode::FORBIDDEN => DirectFetchErrorKind::Refused,
+        reqwest::StatusCode::NOT_FOUND | reqwest::StatusCode::GONE => {
+            DirectFetchErrorKind::NotFound
+        }
+        reqwest::StatusCode::METHOD_NOT_ALLOWED | reqwest::StatusCode::RANGE_NOT_SATISFIABLE => {
+            DirectFetchErrorKind::Permanent
+        }
         _ => DirectFetchErrorKind::Transient,
     }
 }
@@ -182,6 +200,34 @@ impl From<reqwest::Error> for DirectFetchError {
         Self {
             msg,
             kind: status.map_or(DirectFetchErrorKind::Transient, status_kind),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn classifies_statuses() {
+        use reqwest::StatusCode;
+
+        for (status, kind) in [
+            (StatusCode::BAD_REQUEST, DirectFetchErrorKind::Refused),
+            (StatusCode::UNAUTHORIZED, DirectFetchErrorKind::Refused),
+            (StatusCode::FORBIDDEN, DirectFetchErrorKind::Refused),
+            (StatusCode::NOT_FOUND, DirectFetchErrorKind::NotFound),
+            (StatusCode::GONE, DirectFetchErrorKind::NotFound),
+            (
+                StatusCode::RANGE_NOT_SATISFIABLE,
+                DirectFetchErrorKind::Permanent,
+            ),
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                DirectFetchErrorKind::Transient,
+            ),
+        ] {
+            assert_eq!(classify_http_status(status).kind, kind, "{status}");
         }
     }
 }
