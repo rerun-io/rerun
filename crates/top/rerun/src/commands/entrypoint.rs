@@ -1443,18 +1443,26 @@ fn start_native_viewer(
 
     #[cfg(feature = "server")]
     let grpc_server_handle = {
+        let (log_tx, log_rx) = re_log_channel::log_channel(viewer_server_listener.log_source());
+
+        // The viewer-control service drives this viewer (e.g. for `rerun mcp`),
+        // and talks to it over the same channel as the proxy.
         let mut loopback_services = re_grpc_server::LoopbackServices::default();
         loopback_services
             .add_service(internal_catalog.grpc_service())
+            .add_service(re_viewer::ViewerControlHandler::grpc_service(
+                log_tx.clone(),
+            ))
             .add_http_route("/upload/{grant}", internal_catalog.write_upload_route());
 
-        let (log_receiver, handle) = re_grpc_server::spawn_with_recv_and_services(
+        let handle = re_grpc_server::spawn_with_services(
             viewer_server_listener,
             server_options,
             re_grpc_server::shutdown::never(),
             loopback_services,
+            log_tx,
         );
-        log_receivers.push(log_receiver);
+        log_receivers.push(log_rx);
         handle
     };
 

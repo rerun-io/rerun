@@ -168,6 +168,11 @@ pub mod headless;
 #[cfg(not(target_arch = "wasm32"))]
 pub use headless::run_headless_app;
 
+#[cfg(not(target_arch = "wasm32"))]
+mod viewer_control_service;
+#[cfg(not(target_arch = "wasm32"))]
+pub use viewer_control_service::ViewerControlHandler;
+
 // ----------------------------------------------------------------------------
 // When compiling for web:
 

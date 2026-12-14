@@ -215,7 +215,8 @@ egui_kittest.workspace = true
 poll-promise = { workspace = true, features = ["tokio"] }
 re_perf_telemetry = { workspace = true, optional = true }
 tempfile.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["rt", "time"] }
+tonic.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2.workspace = true

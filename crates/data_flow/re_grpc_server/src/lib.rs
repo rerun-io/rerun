@@ -7,7 +7,7 @@ use std::net::SocketAddr;
 use std::pin::Pin;
 
 use re_byte_size::{MemUsageNode, MemUsageTree, SizeBytes};
-use re_log_channel::{DataSourceMessage, ViewerControlCommand};
+use re_log_channel::DataSourceMessage;
 use re_log_encoding::{ToApplication as _, ToTransport as _};
 use re_log_msg::TableMsg;
 use re_protos::common::v1alpha1::{
@@ -34,9 +34,6 @@ use tower_http::cors::{AllowOrigin, CorsLayer};
 use crate::priority_stream::PriorityMerge;
 
 mod priority_stream;
-mod viewer_control;
-
-pub use viewer_control::ViewerControl;
 
 pub use re_memory::MemoryLimit;
 pub use re_tcp::IfPortInUse;
@@ -237,7 +234,7 @@ async fn loopback_only_http(
 
 /// Services to serve alongside the proxy, each restricted to connections from the local machine.
 ///
-/// Pass to [`spawn_with_recv_and_services`]. Every added gRPC service is wrapped with
+/// Pass to [`spawn_with_services`]. Every added gRPC service is wrapped with
 /// [`LoopbackOnly`].
 #[derive(Default)]
 pub struct LoopbackServices {
@@ -335,6 +332,16 @@ impl ServerListener {
     /// Returns the reserved address.
     pub fn local_addr(&self) -> SocketAddr {
         self.0.local_addr()
+    }
+
+    /// The source of the messages that a server on this listener forwards to a log channel.
+    pub fn log_source(&self) -> re_log_channel::LogSource {
+        re_log_channel::LogSource::MessageProxy(re_uri::ProxyUri::new(
+            re_uri::Origin::from_scheme_and_socket_addr(
+                re_uri::Scheme::RerunHttp,
+                self.local_addr(),
+            ),
+        ))
     }
 
     /// Tells the user where the server listens and how to connect a Viewer to it.
@@ -629,39 +636,34 @@ pub fn spawn_with_recv(
     options: ServerOptions,
     shutdown: shutdown::Shutdown,
 ) -> (re_log_channel::LogReceiver, MessageProxyHandle) {
-    spawn_with_recv_and_services(listener, options, shutdown, LoopbackServices::default())
+    let (channel_log_tx, channel_log_rx) = re_log_channel::log_channel(listener.log_source());
+    let handle = spawn_with_services(
+        listener,
+        options,
+        shutdown,
+        LoopbackServices::default(),
+        channel_log_tx,
+    );
+    (channel_log_rx, handle)
 }
 
-/// Like [`spawn_with_recv`], but also serves `loopback_services` on the same port.
+/// Like [`spawn_with_recv`], but sends to `channel_log_tx`, and also serves `loopback_services`
+/// on the same port.
 ///
 /// Those services are restricted to connections from the local machine (see
 /// [`LoopbackServices`]). The message proxy remains reachable according to the bound address.
-pub fn spawn_with_recv_and_services(
+///
+/// Create `channel_log_tx` with the source [`ServerListener::log_source`], so the viewer knows
+/// where the data came from (e.g. to close it by URL).
+pub fn spawn_with_services(
     listener: ServerListener,
     options: ServerOptions,
     shutdown: shutdown::Shutdown,
-    mut loopback_services: LoopbackServices,
-) -> (re_log_channel::LogReceiver, MessageProxyHandle) {
-    let uri = re_uri::ProxyUri::new(re_uri::Origin::from_scheme_and_socket_addr(
-        re_uri::Scheme::RerunHttp,
-        listener.local_addr(),
-    ));
-
-    let (channel_log_tx, channel_log_rx) =
-        re_log_channel::log_channel(re_log_channel::LogSource::MessageProxy(uri));
-
+    loopback_services: LoopbackServices,
+    channel_log_tx: re_log_channel::LogSender,
+) -> MessageProxyHandle {
     let (message_proxy, mut broadcast_log_rx) = MessageProxy::new_with_recv(options);
     let handle = message_proxy.handle();
-
-    // Serve the viewer-control service alongside the proxy, restricted to loopback connections:
-    // it drives the local viewer (e.g. from the MCP server), which only ever connects over 127.0.0.1.
-    loopback_services.add_service(
-        re_protos::viewer_control::v1alpha1::viewer_control_service_server::ViewerControlServiceServer::new(
-            message_proxy.viewer_control(),
-        )
-        .max_decoding_message_size(MAX_DECODING_MESSAGE_SIZE)
-        .max_encoding_message_size(MAX_ENCODING_MESSAGE_SIZE),
-    );
 
     spawn_server(listener, message_proxy, shutdown, loopback_services);
 
@@ -695,10 +697,6 @@ pub fn spawn_with_recv_and_services(
                             continue;
                         }
                     },
-
-                    LogOrTableMsgProto::ViewerControl(cmd) => {
-                        Ok(DataSourceMessage::ViewerControl(cmd))
-                    }
                 },
 
                 Err(async_broadcast_channel::RecvError::Closed) => {
@@ -728,7 +726,7 @@ pub fn spawn_with_recv_and_services(
         }
     });
 
-    (channel_log_rx, handle)
+    handle
 }
 
 enum Event {
@@ -770,7 +768,6 @@ struct TableMsgProto {
 enum LogOrTableMsgProto {
     LogMsg(LogMsgProto),
     Table(TableMsgProto),
-    ViewerControl(ViewerControlCommand),
 }
 
 impl From<LogMsgProto> for LogOrTableMsgProto {
@@ -782,12 +779,6 @@ impl From<LogMsgProto> for LogOrTableMsgProto {
 impl From<TableMsgProto> for LogOrTableMsgProto {
     fn from(value: TableMsgProto) -> Self {
         Self::Table(value)
-    }
-}
-
-impl From<ViewerControlCommand> for LogOrTableMsgProto {
-    fn from(value: ViewerControlCommand) -> Self {
-        Self::ViewerControl(value)
     }
 }
 
@@ -896,9 +887,6 @@ impl MessageBuffer {
         match msg {
             LogOrTableMsgProto::LogMsg(msg) => self.add_log_msg(msg),
             LogOrTableMsgProto::Table(msg) => {
-                self.disposable.push_back(msg.into());
-            }
-            LogOrTableMsgProto::ViewerControl(msg) => {
                 self.disposable.push_back(msg.into());
             }
         }
@@ -1208,12 +1196,6 @@ impl MessageProxy {
         }
     }
 
-    pub fn viewer_control(&self) -> ViewerControl {
-        ViewerControl {
-            event_tx: self.event_tx.clone(),
-        }
-    }
-
     async fn push_message(&self, message: impl Into<LogOrTableMsgProto>) {
         let message = message.into();
         self.event_tx.send(Event::Message(message)).await.ok();
@@ -1264,10 +1246,6 @@ impl MessageProxy {
                         re_log::warn_once!("A log stream got a TableMsg");
                         None
                     }
-                    Ok(ReadLogOrTableMsgResponse::ViewerControl) => {
-                        re_log::warn_once!("A log stream got a viewer-control command");
-                        None
-                    }
                     Err(err) => Some(Err(err)),
                 }),
         )
@@ -1283,10 +1261,6 @@ impl MessageProxy {
                         None
                     }
                     Ok(ReadLogOrTableMsgResponse::TableMsg(msg)) => Some(Ok(msg)),
-                    Ok(ReadLogOrTableMsgResponse::ViewerControl) => {
-                        re_log::warn_once!("A log stream got a viewer-control command");
-                        None
-                    }
                     Err(err) => Some(Err(err)),
                 }),
         )
@@ -1296,7 +1270,6 @@ impl MessageProxy {
 enum ReadLogOrTableMsgResponse {
     LogMsg(ReadMessagesResponse),
     TableMsg(ReadTablesResponse),
-    ViewerControl,
 }
 
 impl From<LogOrTableMsgProto> for ReadLogOrTableMsgResponse {
@@ -1309,7 +1282,6 @@ impl From<LogOrTableMsgProto> for ReadLogOrTableMsgResponse {
                 id: Some(table_msg.id),
                 data: Some(table_msg.data),
             }),
-            LogOrTableMsgProto::ViewerControl(_command) => Self::ViewerControl,
         }
     }
 }

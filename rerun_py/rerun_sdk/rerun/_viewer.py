@@ -650,6 +650,12 @@ class Viewer:
 
     Every method blocks until the viewer answers, for at most 15 seconds, after which it raises.
     `open` answers within 10 seconds, even if what it opens is still loading.
+
+    !!! warning
+        Requests are not ordered with the data you send.
+        A screenshot can miss data that you logged, sent with [`send_table`][rerun.Viewer.send_table],
+        or wrote to a catalog just before it, even after `rr.flush()`.
+        If the screenshot must show that data, wait a moment before you take it.
     """
 
     def __init__(

@@ -52,7 +52,6 @@ re_uri.workspace = true
 anyhow.workspace = true
 async-stream.workspace = true
 axum.workspace = true
-futures.workspace = true
 itertools.workspace = true
 parking_lot.workspace = true
 tonic = { workspace = true, default-features = false, features = ["transport", "router"] }
@@ -67,6 +66,7 @@ tokio-stream = { workspace = true, features = ["sync"] }
 tokio-util.workspace = true
 
 [dev-dependencies]
+futures.workspace = true
 similar-asserts.workspace = true
 
 [target.'cfg(rerun_workspace_hack)'.dependencies]
