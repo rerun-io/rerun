@@ -1114,65 +1114,7 @@ impl From<crate::common::v1alpha1::semantic_version::Meta> for re_build_info::Me
     }
 }
 
-// --- DataframePart / RerunChunk <-> RecordBatch ---
-
-impl TryFrom<crate::common::v1alpha1::RerunChunk> for arrow::array::RecordBatch {
-    type Error = TypeConversionError;
-
-    fn try_from(value: crate::common::v1alpha1::RerunChunk) -> Result<Self, Self::Error> {
-        Self::try_from(&value)
-    }
-}
-
-impl TryFrom<&crate::common::v1alpha1::RerunChunk> for arrow::array::RecordBatch {
-    type Error = TypeConversionError;
-
-    fn try_from(value: &crate::common::v1alpha1::RerunChunk) -> Result<Self, Self::Error> {
-        match value.encoder_version() {
-            crate::common::v1alpha1::EncoderVersion::Unspecified => {
-                return Err(missing_field!(
-                    crate::common::v1alpha1::RerunChunk,
-                    "encoder_version"
-                ));
-            }
-
-            crate::common::v1alpha1::EncoderVersion::V0 => {
-                let Some(bytes) = value.payload.as_ref() else {
-                    return Err(missing_field!(
-                        crate::common::v1alpha1::DataframePart,
-                        "payload"
-                    ));
-                };
-                let Some(batch) =
-                    record_batch_from_ipc_bytes(bytes, Compression::Off, bytes.len() as u64)?
-                else {
-                    return Err(invalid_field!(
-                        crate::common::v1alpha1::RerunChunk,
-                        "payload",
-                        "empty"
-                    ));
-                };
-                Ok(batch)
-            }
-        }
-    }
-}
-
-impl From<arrow::array::RecordBatch> for crate::common::v1alpha1::RerunChunk {
-    fn from(value: arrow::array::RecordBatch) -> Self {
-        Self::from(&value)
-    }
-}
-
-impl From<&arrow::array::RecordBatch> for crate::common::v1alpha1::RerunChunk {
-    fn from(value: &arrow::array::RecordBatch) -> Self {
-        let version = crate::common::v1alpha1::EncoderVersion::V0;
-        Self {
-            encoder_version: version as i32,
-            payload: Some(record_batch_to_ipc_bytes(value, Compression::Off).0.into()),
-        }
-    }
-}
+// --- DataframePart <-> RecordBatch ---
 
 impl TryFrom<crate::common::v1alpha1::DataframePart> for arrow::array::RecordBatch {
     type Error = TypeConversionError;
@@ -1189,7 +1131,7 @@ impl TryFrom<&crate::common::v1alpha1::DataframePart> for arrow::array::RecordBa
         match value.encoder_version() {
             crate::common::v1alpha1::EncoderVersion::Unspecified => {
                 return Err(missing_field!(
-                    crate::common::v1alpha1::RerunChunk,
+                    crate::common::v1alpha1::DataframePart,
                     "encoder_version"
                 ));
             }
@@ -1210,7 +1152,7 @@ impl TryFrom<&crate::common::v1alpha1::DataframePart> for arrow::array::RecordBa
                     record_batch_from_ipc_bytes(bytes, compression, value.uncompressed_size)?
                 else {
                     return Err(invalid_field!(
-                        crate::common::v1alpha1::RerunChunk,
+                        crate::common::v1alpha1::DataframePart,
                         "payload",
                         "empty"
                     ));
