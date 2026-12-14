@@ -22,7 +22,7 @@ fn open_settings_submenu(
     use egui_kittest::kittest::Queryable as _;
 
     harness.get_by_label_contains(summary).click();
-    harness.run_steps(2);
+    harness.run();
     harness
         .get_by(|node| {
             node.label().is_some_and(|label| {
@@ -32,7 +32,10 @@ fn open_settings_submenu(
             })
         })
         .hover();
-    harness.run_steps(2);
+    harness.run();
+    // A submenu gets its full width one frame after it shows, and may then no longer fit beside
+    // the menu. It moves on the frame after that, which nothing asks for.
+    harness.step();
 }
 
 /// Offered by an empty conversation in the test panels.

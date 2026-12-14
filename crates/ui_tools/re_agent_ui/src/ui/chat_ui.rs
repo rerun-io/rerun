@@ -479,9 +479,7 @@ fn agent_header_ui(ui: &mut egui::Ui, input: &mut ChatInput, agent_name: &str) {
                 .as_image()
                 .fit_to_exact_size(ui.tokens().small_icon_size)
                 .alt_text("Agent setup");
-            // The grow atoms center the icon in the square.
-            let button =
-                egui::Button::new((egui::Atom::grow(), icon, egui::Atom::grow())).icon_button();
+            let button = egui::Button::new(icon).icon_button();
             let button_rect = egui::Rect::from_center_size(center, egui::Vec2::splat(row.height()));
             if ui
                 .put(button_rect, button)

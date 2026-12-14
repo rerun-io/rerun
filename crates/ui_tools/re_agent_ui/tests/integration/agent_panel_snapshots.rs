@@ -1296,7 +1296,6 @@ fn chat_model_picker() {
     let mut harness = harness(panel);
     harness.run_steps(4);
     super::open_settings_submenu(&mut harness, "Opus 5.5", "Model");
-    harness.run_steps(2);
     harness.snapshot("chat_model_picker");
 }
 
@@ -1330,7 +1329,6 @@ fn chat_effort_picker() {
     let mut harness = harness(panel);
     harness.run_steps(4);
     super::open_settings_submenu(&mut harness, "Opus 5.5", "Effort");
-    harness.run_steps(2);
     harness.snapshot("chat_effort_picker");
 }
 
@@ -1372,7 +1370,6 @@ fn chat_model_picker_long() {
     let mut harness = harness(panel);
     harness.run_steps(4);
     super::open_settings_submenu(&mut harness, "Gizmo 1", "Model");
-    harness.run_steps(2);
     harness.snapshot("chat_model_picker_long");
 }
 

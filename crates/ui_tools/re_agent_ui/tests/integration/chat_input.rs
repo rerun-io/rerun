@@ -211,6 +211,38 @@ fn settings_menu_opens_agent_setup() {
     assert!(harness.query_by_label_contains("Start Claude").is_some());
 }
 
+/// The settings menu keeps its width while it stays open.
+#[test]
+fn settings_menu_width_is_stable() {
+    let mut harness = re_ui::testing::new_harness(re_ui::testing::TestOptions::Gui, SIZE)
+        .build_ui_state(
+            |ui, panel: &mut AgentPanel| {
+                panel.ui(ui);
+            },
+            ready_panel(),
+        );
+    harness.run();
+    harness.get_by_label("Manual").click();
+    harness.run();
+
+    // Menu rows are justified, so a row is as wide as the menu's contents.
+    let row_width = |harness: &egui_kittest::Harness<'_, AgentPanel>| {
+        harness
+            .get_by(|node| node.label().is_some_and(|label| label.starts_with("Mode ")))
+            .rect()
+            .width()
+    };
+    let width = row_width(&harness);
+    // A popup is as wide as its contents were last frame, so contents that overflow it
+    // widen it a little every frame. Enough frames to tell that from rounding.
+    harness.run_steps(20);
+    assert_eq!(
+        row_width(&harness),
+        width,
+        "The settings menu changed width while open"
+    );
+}
+
 /// Picking a mode in the settings menu asks the agent to switch.
 #[test]
 fn mode_picker_requests_the_clicked_mode() {
