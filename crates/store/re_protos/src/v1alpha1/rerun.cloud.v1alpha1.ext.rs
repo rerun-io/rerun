@@ -2442,7 +2442,6 @@ impl From<StorageLocations> for crate::cloud::v1alpha1::GetStorageLocationsRespo
 }
 
 /// A storage location configured in this catalog deployment.
-// TODO(RR-6055): Define provider and network constraints for location selection.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StorageLocation {
     pub alias: StorageLocationAlias,
@@ -3198,16 +3197,21 @@ pub struct DataSource {
 impl DataSource {
     pub const DEFAULT_LAYER: &str = LayerName::DEFAULT_STR;
 
-    /// Selector to forward to a scanner running in the same storage mode.
-    /// A missing legacy selector means URL routing even if the task also pins an alias.
+    /// Selector to forward to a scanner: the alias when the caller has a keychain and this
+    /// source pins one, otherwise the legacy selector.
+    ///
+    /// A source without an alias keeps its legacy route. Without a keychain the alias is never
+    /// forwarded: a missing legacy selector means URL routing even if the task also pins an alias.
+    // TODO(RR-6379): Return a `StorageLocationAlias` once selectors are no longer strings.
     pub fn scanner_storage_selector(&self, use_keychain: bool) -> Option<String> {
-        if use_keychain {
-            &self.storage_location
+        let selector = if use_keychain {
+            self.storage_location
+                .as_ref()
+                .or(self.object_store_config.as_ref())
         } else {
-            &self.object_store_config
-        }
-        .as_ref()
-        .map(|selector| selector.as_str().to_owned())
+            self.object_store_config.as_ref()
+        };
+        selector.map(|selector| selector.as_str().to_owned())
     }
 
     /// Registers this source as `segment_id` instead of its store's recording id.

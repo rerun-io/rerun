@@ -112,6 +112,9 @@ impl From<ChunkKey> for crate::cloud::v1alpha1::ChunkKey {
 pub struct RrdChunkLocation {
     pub url: url::Url,
     pub byte_span: re_span::Span<u64>,
+
+    /// Storage selector: a keychain alias, or a legacy provider name for rows that predate aliases.
+    // TODO(RR-6379): Make this a `StorageLocationAlias` once selectors are no longer strings.
     pub object_store_config: Option<String>,
 }
 
