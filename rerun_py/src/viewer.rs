@@ -6,7 +6,6 @@
 use arrow::array::RecordBatch;
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
-use re_protos::sdk_comms::v1alpha1::message_proxy_service_client::MessageProxyServiceClient;
 use re_protos::viewer_control::v1alpha1::viewer_control_service_client::ViewerControlServiceClient;
 use re_relay_client::write_table::channel;
 
@@ -68,7 +67,7 @@ impl PyViewerClientInternal {
 // TODO(grtlr): In the future, we probably want to merge this with the other APIs.
 #[derive(Clone)]
 pub struct ViewerConnectionHandle {
-    client: MessageProxyServiceClient<tonic::transport::Channel>,
+    client: re_relay_client::RelayServiceClient<tonic::transport::Channel>,
     control_client: ViewerControlServiceClient<tonic::transport::Channel>,
 }
 
@@ -76,7 +75,7 @@ impl ViewerConnectionHandle {
     pub fn new(py: Python<'_>, origin: re_uri::Origin) -> PyResult<Self> {
         let channel = wait_for_future(py, channel(origin.clone())).map_err(to_py_err)?;
 
-        let client = MessageProxyServiceClient::new(channel.clone())
+        let client = re_relay_client::RelayServiceClient::new(channel.clone())
             .max_decoding_message_size(re_relay_client::MAX_DECODING_MESSAGE_SIZE);
         let control_client = ViewerControlServiceClient::new(channel)
             .max_decoding_message_size(re_relay_client::MAX_DECODING_MESSAGE_SIZE);

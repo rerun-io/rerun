@@ -132,7 +132,7 @@ impl ::prost::Name for ReadTablesResponse {
     }
 }
 /// Generated client implementations.
-pub mod message_proxy_service_client {
+pub mod message_relay_service_client {
     #![allow(
         unused_variables,
         dead_code,
@@ -156,6 +156,538 @@ pub mod message_proxy_service_client {
     /// writes from then on. Store info and blueprint data always come before ordinary data. With
     /// the default `OldestFirst` playback behavior the buffer is drained before live messages;
     /// with `NewestFirst` the server prioritizes live messages and replays the buffer newest-first.
+    #[derive(Debug, Clone)]
+    pub struct MessageRelayServiceClient<T> {
+        inner: tonic::client::Grpc<T>,
+    }
+    impl<T> MessageRelayServiceClient<T>
+    where
+        T: tonic::client::GrpcService<tonic::body::Body>,
+        T::Error: Into<StdError>,
+        T::ResponseBody: Body<Data = Bytes> + std::marker::Send + 'static,
+        <T::ResponseBody as Body>::Error: Into<StdError> + std::marker::Send,
+    {
+        pub fn new(inner: T) -> Self {
+            let inner = tonic::client::Grpc::new(inner);
+            Self { inner }
+        }
+        pub fn with_origin(inner: T, origin: Uri) -> Self {
+            let inner = tonic::client::Grpc::with_origin(inner, origin);
+            Self { inner }
+        }
+        pub fn with_interceptor<F>(
+            inner: T,
+            interceptor: F,
+        ) -> MessageRelayServiceClient<InterceptedService<T, F>>
+        where
+            F: tonic::service::Interceptor,
+            T::ResponseBody: Default,
+            T: tonic::codegen::Service<
+                    http::Request<tonic::body::Body>,
+                    Response = http::Response<
+                        <T as tonic::client::GrpcService<tonic::body::Body>>::ResponseBody,
+                    >,
+                >,
+            <T as tonic::codegen::Service<http::Request<tonic::body::Body>>>::Error:
+                Into<StdError> + std::marker::Send + std::marker::Sync,
+        {
+            MessageRelayServiceClient::new(InterceptedService::new(inner, interceptor))
+        }
+        /// Compress requests with the given encoding.
+        ///
+        /// This requires the server to support it otherwise it might respond with an
+        /// error.
+        #[must_use]
+        pub fn send_compressed(mut self, encoding: CompressionEncoding) -> Self {
+            self.inner = self.inner.send_compressed(encoding);
+            self
+        }
+        /// Enable decompressing responses.
+        #[must_use]
+        pub fn accept_compressed(mut self, encoding: CompressionEncoding) -> Self {
+            self.inner = self.inner.accept_compressed(encoding);
+            self
+        }
+        /// Limits the maximum size of a decoded message.
+        ///
+        /// Default: `4MB`
+        #[must_use]
+        pub fn max_decoding_message_size(mut self, limit: usize) -> Self {
+            self.inner = self.inner.max_decoding_message_size(limit);
+            self
+        }
+        /// Limits the maximum size of an encoded message.
+        ///
+        /// Default: `usize::MAX`
+        #[must_use]
+        pub fn max_encoding_message_size(mut self, limit: usize) -> Self {
+            self.inner = self.inner.max_encoding_message_size(limit);
+            self
+        }
+        /// TODO(jan): Would it be more efficient to send a "message batch" instead of individual messages?
+        ///            It may allow us to amortize the overhead of the gRPC protocol.
+        /// Push log messages into the buffer.
+        ///
+        /// The response is only sent once the client half-closes the stream.
+        ///
+        /// A malformed request fails the whole call with `INVALID_ARGUMENT` (a gRPC status code).
+        /// The messages accepted before it stay in the buffer, and readers have already seen them.
+        pub async fn write_messages(
+            &mut self,
+            request: impl tonic::IntoStreamingRequest<Message = super::WriteMessagesRequest>,
+        ) -> std::result::Result<tonic::Response<super::WriteMessagesResponse>, tonic::Status>
+        {
+            self.inner.ready().await.map_err(|e| {
+                tonic::Status::unknown(format!("Service was not ready: {}", e.into()))
+            })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/rerun.sdk_comms.v1alpha1.MessageRelayService/WriteMessages",
+            );
+            let mut req = request.into_streaming_request();
+            req.extensions_mut().insert(GrpcMethod::new(
+                "rerun.sdk_comms.v1alpha1.MessageRelayService",
+                "WriteMessages",
+            ));
+            self.inner.client_streaming(req, path, codec).await
+        }
+        /// Subscribe to the log messages in the buffer.
+        ///
+        /// The stream first yields everything currently buffered, then stays open and yields whatever
+        /// any client writes from then on.
+        pub async fn read_messages(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ReadMessagesRequest>,
+        ) -> std::result::Result<
+            tonic::Response<tonic::codec::Streaming<super::ReadMessagesResponse>>,
+            tonic::Status,
+        > {
+            self.inner.ready().await.map_err(|e| {
+                tonic::Status::unknown(format!("Service was not ready: {}", e.into()))
+            })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/rerun.sdk_comms.v1alpha1.MessageRelayService/ReadMessages",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut().insert(GrpcMethod::new(
+                "rerun.sdk_comms.v1alpha1.MessageRelayService",
+                "ReadMessages",
+            ));
+            self.inner.server_streaming(req, path, codec).await
+        }
+        /// Push a single table into the buffer.
+        pub async fn write_table(
+            &mut self,
+            request: impl tonic::IntoRequest<super::WriteTableRequest>,
+        ) -> std::result::Result<tonic::Response<super::WriteTableResponse>, tonic::Status>
+        {
+            self.inner.ready().await.map_err(|e| {
+                tonic::Status::unknown(format!("Service was not ready: {}", e.into()))
+            })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/rerun.sdk_comms.v1alpha1.MessageRelayService/WriteTable",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut().insert(GrpcMethod::new(
+                "rerun.sdk_comms.v1alpha1.MessageRelayService",
+                "WriteTable",
+            ));
+            self.inner.unary(req, path, codec).await
+        }
+        /// Subscribe to the tables in the buffer.
+        ///
+        /// Same semantics as `ReadMessages`, but yields only tables. Both are filtered views of the
+        /// same underlying buffer and subscription.
+        pub async fn read_tables(
+            &mut self,
+            request: impl tonic::IntoRequest<super::ReadTablesRequest>,
+        ) -> std::result::Result<
+            tonic::Response<tonic::codec::Streaming<super::ReadTablesResponse>>,
+            tonic::Status,
+        > {
+            self.inner.ready().await.map_err(|e| {
+                tonic::Status::unknown(format!("Service was not ready: {}", e.into()))
+            })?;
+            let codec = tonic_prost::ProstCodec::default();
+            let path = http::uri::PathAndQuery::from_static(
+                "/rerun.sdk_comms.v1alpha1.MessageRelayService/ReadTables",
+            );
+            let mut req = request.into_request();
+            req.extensions_mut().insert(GrpcMethod::new(
+                "rerun.sdk_comms.v1alpha1.MessageRelayService",
+                "ReadTables",
+            ));
+            self.inner.server_streaming(req, path, codec).await
+        }
+    }
+}
+/// Generated server implementations.
+pub mod message_relay_service_server {
+    #![allow(
+        unused_variables,
+        dead_code,
+        missing_docs,
+        clippy::wildcard_imports,
+        clippy::let_unit_value
+    )]
+    use tonic::codegen::*;
+    /// Generated trait containing gRPC methods that should be implemented for use with MessageRelayServiceServer.
+    #[async_trait]
+    pub trait MessageRelayService: std::marker::Send + std::marker::Sync + 'static {
+        /// TODO(jan): Would it be more efficient to send a "message batch" instead of individual messages?
+        ///            It may allow us to amortize the overhead of the gRPC protocol.
+        /// Push log messages into the buffer.
+        ///
+        /// The response is only sent once the client half-closes the stream.
+        ///
+        /// A malformed request fails the whole call with `INVALID_ARGUMENT` (a gRPC status code).
+        /// The messages accepted before it stay in the buffer, and readers have already seen them.
+        async fn write_messages(
+            &self,
+            request: tonic::Request<tonic::Streaming<super::WriteMessagesRequest>>,
+        ) -> std::result::Result<tonic::Response<super::WriteMessagesResponse>, tonic::Status>;
+        /// Server streaming response type for the ReadMessages method.
+        type ReadMessagesStream: tonic::codegen::tokio_stream::Stream<
+                Item = std::result::Result<super::ReadMessagesResponse, tonic::Status>,
+            > + std::marker::Send
+            + 'static;
+        /// Subscribe to the log messages in the buffer.
+        ///
+        /// The stream first yields everything currently buffered, then stays open and yields whatever
+        /// any client writes from then on.
+        async fn read_messages(
+            &self,
+            request: tonic::Request<super::ReadMessagesRequest>,
+        ) -> std::result::Result<tonic::Response<Self::ReadMessagesStream>, tonic::Status>;
+        /// Push a single table into the buffer.
+        async fn write_table(
+            &self,
+            request: tonic::Request<super::WriteTableRequest>,
+        ) -> std::result::Result<tonic::Response<super::WriteTableResponse>, tonic::Status>;
+        /// Server streaming response type for the ReadTables method.
+        type ReadTablesStream: tonic::codegen::tokio_stream::Stream<
+                Item = std::result::Result<super::ReadTablesResponse, tonic::Status>,
+            > + std::marker::Send
+            + 'static;
+        /// Subscribe to the tables in the buffer.
+        ///
+        /// Same semantics as `ReadMessages`, but yields only tables. Both are filtered views of the
+        /// same underlying buffer and subscription.
+        async fn read_tables(
+            &self,
+            request: tonic::Request<super::ReadTablesRequest>,
+        ) -> std::result::Result<tonic::Response<Self::ReadTablesStream>, tonic::Status>;
+    }
+    /// Simple buffer for messages between SDKs and viewers.
+    ///
+    /// - SDKs produce messages by calling `WriteMessages`
+    /// - Viewers consume messages by calling `ReadMessages`
+    ///
+    /// The buffer is bounded by a memory limit. When the limit is reached, the oldest messages are
+    /// dropped: ordinary data first, then static data. Store info, blueprint data, and blueprint
+    /// activation commands are never dropped. A memory limit of zero disables the buffer entirely,
+    /// so readers only see messages written after they connect.
+    ///
+    /// A reader first gets the buffered messages, then stays subscribed to everything any client
+    /// writes from then on. Store info and blueprint data always come before ordinary data. With
+    /// the default `OldestFirst` playback behavior the buffer is drained before live messages;
+    /// with `NewestFirst` the server prioritizes live messages and replays the buffer newest-first.
+    #[derive(Debug)]
+    pub struct MessageRelayServiceServer<T> {
+        inner: Arc<T>,
+        accept_compression_encodings: EnabledCompressionEncodings,
+        send_compression_encodings: EnabledCompressionEncodings,
+        max_decoding_message_size: Option<usize>,
+        max_encoding_message_size: Option<usize>,
+    }
+    impl<T> MessageRelayServiceServer<T> {
+        pub fn new(inner: T) -> Self {
+            Self::from_arc(Arc::new(inner))
+        }
+        pub fn from_arc(inner: Arc<T>) -> Self {
+            Self {
+                inner,
+                accept_compression_encodings: Default::default(),
+                send_compression_encodings: Default::default(),
+                max_decoding_message_size: None,
+                max_encoding_message_size: None,
+            }
+        }
+        pub fn with_interceptor<F>(inner: T, interceptor: F) -> InterceptedService<Self, F>
+        where
+            F: tonic::service::Interceptor,
+        {
+            InterceptedService::new(Self::new(inner), interceptor)
+        }
+        /// Enable decompressing requests with the given encoding.
+        #[must_use]
+        pub fn accept_compressed(mut self, encoding: CompressionEncoding) -> Self {
+            self.accept_compression_encodings.enable(encoding);
+            self
+        }
+        /// Compress responses with the given encoding, if the client supports it.
+        #[must_use]
+        pub fn send_compressed(mut self, encoding: CompressionEncoding) -> Self {
+            self.send_compression_encodings.enable(encoding);
+            self
+        }
+        /// Limits the maximum size of a decoded message.
+        ///
+        /// Default: `4MB`
+        #[must_use]
+        pub fn max_decoding_message_size(mut self, limit: usize) -> Self {
+            self.max_decoding_message_size = Some(limit);
+            self
+        }
+        /// Limits the maximum size of an encoded message.
+        ///
+        /// Default: `usize::MAX`
+        #[must_use]
+        pub fn max_encoding_message_size(mut self, limit: usize) -> Self {
+            self.max_encoding_message_size = Some(limit);
+            self
+        }
+    }
+    impl<T, B> tonic::codegen::Service<http::Request<B>> for MessageRelayServiceServer<T>
+    where
+        T: MessageRelayService,
+        B: Body + std::marker::Send + 'static,
+        B::Error: Into<StdError> + std::marker::Send + 'static,
+    {
+        type Response = http::Response<tonic::body::Body>;
+        type Error = std::convert::Infallible;
+        type Future = BoxFuture<Self::Response, Self::Error>;
+        fn poll_ready(
+            &mut self,
+            _cx: &mut Context<'_>,
+        ) -> Poll<std::result::Result<(), Self::Error>> {
+            Poll::Ready(Ok(()))
+        }
+        fn call(&mut self, req: http::Request<B>) -> Self::Future {
+            match req.uri().path() {
+                "/rerun.sdk_comms.v1alpha1.MessageRelayService/WriteMessages" => {
+                    #[allow(non_camel_case_types)]
+                    struct WriteMessagesSvc<T: MessageRelayService>(pub Arc<T>);
+                    impl<T: MessageRelayService>
+                        tonic::server::ClientStreamingService<super::WriteMessagesRequest>
+                        for WriteMessagesSvc<T>
+                    {
+                        type Response = super::WriteMessagesResponse;
+                        type Future = BoxFuture<tonic::Response<Self::Response>, tonic::Status>;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<tonic::Streaming<super::WriteMessagesRequest>>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as MessageRelayService>::write_messages(&inner, request).await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = WriteMessagesSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.client_streaming(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/rerun.sdk_comms.v1alpha1.MessageRelayService/ReadMessages" => {
+                    #[allow(non_camel_case_types)]
+                    struct ReadMessagesSvc<T: MessageRelayService>(pub Arc<T>);
+                    impl<T: MessageRelayService>
+                        tonic::server::ServerStreamingService<super::ReadMessagesRequest>
+                        for ReadMessagesSvc<T>
+                    {
+                        type Response = super::ReadMessagesResponse;
+                        type ResponseStream = T::ReadMessagesStream;
+                        type Future =
+                            BoxFuture<tonic::Response<Self::ResponseStream>, tonic::Status>;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::ReadMessagesRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as MessageRelayService>::read_messages(&inner, request).await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ReadMessagesSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.server_streaming(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/rerun.sdk_comms.v1alpha1.MessageRelayService/WriteTable" => {
+                    #[allow(non_camel_case_types)]
+                    struct WriteTableSvc<T: MessageRelayService>(pub Arc<T>);
+                    impl<T: MessageRelayService>
+                        tonic::server::UnaryService<super::WriteTableRequest> for WriteTableSvc<T>
+                    {
+                        type Response = super::WriteTableResponse;
+                        type Future = BoxFuture<tonic::Response<Self::Response>, tonic::Status>;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::WriteTableRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as MessageRelayService>::write_table(&inner, request).await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = WriteTableSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.unary(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                "/rerun.sdk_comms.v1alpha1.MessageRelayService/ReadTables" => {
+                    #[allow(non_camel_case_types)]
+                    struct ReadTablesSvc<T: MessageRelayService>(pub Arc<T>);
+                    impl<T: MessageRelayService>
+                        tonic::server::ServerStreamingService<super::ReadTablesRequest>
+                        for ReadTablesSvc<T>
+                    {
+                        type Response = super::ReadTablesResponse;
+                        type ResponseStream = T::ReadTablesStream;
+                        type Future =
+                            BoxFuture<tonic::Response<Self::ResponseStream>, tonic::Status>;
+                        fn call(
+                            &mut self,
+                            request: tonic::Request<super::ReadTablesRequest>,
+                        ) -> Self::Future {
+                            let inner = Arc::clone(&self.0);
+                            let fut = async move {
+                                <T as MessageRelayService>::read_tables(&inner, request).await
+                            };
+                            Box::pin(fut)
+                        }
+                    }
+                    let accept_compression_encodings = self.accept_compression_encodings;
+                    let send_compression_encodings = self.send_compression_encodings;
+                    let max_decoding_message_size = self.max_decoding_message_size;
+                    let max_encoding_message_size = self.max_encoding_message_size;
+                    let inner = self.inner.clone();
+                    let fut = async move {
+                        let method = ReadTablesSvc(inner);
+                        let codec = tonic_prost::ProstCodec::default();
+                        let mut grpc = tonic::server::Grpc::new(codec)
+                            .apply_compression_config(
+                                accept_compression_encodings,
+                                send_compression_encodings,
+                            )
+                            .apply_max_message_size_config(
+                                max_decoding_message_size,
+                                max_encoding_message_size,
+                            );
+                        let res = grpc.server_streaming(method, req).await;
+                        Ok(res)
+                    };
+                    Box::pin(fut)
+                }
+                _ => Box::pin(async move {
+                    let mut response = http::Response::new(tonic::body::Body::default());
+                    let headers = response.headers_mut();
+                    headers.insert(
+                        tonic::Status::GRPC_STATUS,
+                        (tonic::Code::Unimplemented as i32).into(),
+                    );
+                    headers.insert(
+                        http::header::CONTENT_TYPE,
+                        tonic::metadata::GRPC_CONTENT_TYPE,
+                    );
+                    Ok(response)
+                }),
+            }
+        }
+    }
+    impl<T> Clone for MessageRelayServiceServer<T> {
+        fn clone(&self) -> Self {
+            let inner = self.inner.clone();
+            Self {
+                inner,
+                accept_compression_encodings: self.accept_compression_encodings,
+                send_compression_encodings: self.send_compression_encodings,
+                max_decoding_message_size: self.max_decoding_message_size,
+                max_encoding_message_size: self.max_encoding_message_size,
+            }
+        }
+    }
+    /// Generated gRPC service name
+    pub const SERVICE_NAME: &str = "rerun.sdk_comms.v1alpha1.MessageRelayService";
+    impl<T> tonic::server::NamedService for MessageRelayServiceServer<T> {
+        const NAME: &'static str = SERVICE_NAME;
+    }
+}
+/// Generated client implementations.
+pub mod message_proxy_service_client {
+    #![allow(
+        unused_variables,
+        dead_code,
+        missing_docs,
+        clippy::wildcard_imports,
+        clippy::let_unit_value
+    )]
+    use tonic::codegen::http::Uri;
+    use tonic::codegen::*;
+    /// The old name of `MessageRelayService`: the same RPCs, backed by the same buffer.
+    ///
+    /// Servers serve both names, so that clients of older versions can still connect.
+    /// Clients still call this name, so that they can connect to older servers.
+    /// It will be removed in a future release.
     #[derive(Debug, Clone)]
     pub struct MessageProxyServiceClient<T> {
         inner: tonic::client::Grpc<T>,
@@ -224,14 +756,7 @@ pub mod message_proxy_service_client {
             self.inner = self.inner.max_encoding_message_size(limit);
             self
         }
-        /// TODO(jan): Would it be more efficient to send a "message batch" instead of individual messages?
-        ///            It may allow us to amortize the overhead of the gRPC protocol.
-        /// Push log messages into the buffer.
-        ///
-        /// The response is only sent once the client half-closes the stream.
-        ///
-        /// A malformed request fails the whole call with `INVALID_ARGUMENT` (a gRPC status code).
-        /// The messages accepted before it stay in the buffer, and readers have already seen them.
+        /// See `MessageRelayService.WriteMessages`.
         pub async fn write_messages(
             &mut self,
             request: impl tonic::IntoStreamingRequest<Message = super::WriteMessagesRequest>,
@@ -251,10 +776,7 @@ pub mod message_proxy_service_client {
             ));
             self.inner.client_streaming(req, path, codec).await
         }
-        /// Subscribe to the log messages in the buffer.
-        ///
-        /// The stream first yields everything currently buffered, then stays open and yields whatever
-        /// any client writes from then on.
+        /// See `MessageRelayService.ReadMessages`.
         pub async fn read_messages(
             &mut self,
             request: impl tonic::IntoRequest<super::ReadMessagesRequest>,
@@ -276,7 +798,7 @@ pub mod message_proxy_service_client {
             ));
             self.inner.server_streaming(req, path, codec).await
         }
-        /// Push a single table into the buffer.
+        /// See `MessageRelayService.WriteTable`.
         pub async fn write_table(
             &mut self,
             request: impl tonic::IntoRequest<super::WriteTableRequest>,
@@ -296,10 +818,7 @@ pub mod message_proxy_service_client {
             ));
             self.inner.unary(req, path, codec).await
         }
-        /// Subscribe to the tables in the buffer.
-        ///
-        /// Same semantics as `ReadMessages`, but yields only tables. Both are filtered views of the
-        /// same underlying buffer and subscription.
+        /// See `MessageRelayService.ReadTables`.
         pub async fn read_tables(
             &mut self,
             request: impl tonic::IntoRequest<super::ReadTablesRequest>,
@@ -336,14 +855,7 @@ pub mod message_proxy_service_server {
     /// Generated trait containing gRPC methods that should be implemented for use with MessageProxyServiceServer.
     #[async_trait]
     pub trait MessageProxyService: std::marker::Send + std::marker::Sync + 'static {
-        /// TODO(jan): Would it be more efficient to send a "message batch" instead of individual messages?
-        ///            It may allow us to amortize the overhead of the gRPC protocol.
-        /// Push log messages into the buffer.
-        ///
-        /// The response is only sent once the client half-closes the stream.
-        ///
-        /// A malformed request fails the whole call with `INVALID_ARGUMENT` (a gRPC status code).
-        /// The messages accepted before it stay in the buffer, and readers have already seen them.
+        /// See `MessageRelayService.WriteMessages`.
         async fn write_messages(
             &self,
             request: tonic::Request<tonic::Streaming<super::WriteMessagesRequest>>,
@@ -353,15 +865,12 @@ pub mod message_proxy_service_server {
                 Item = std::result::Result<super::ReadMessagesResponse, tonic::Status>,
             > + std::marker::Send
             + 'static;
-        /// Subscribe to the log messages in the buffer.
-        ///
-        /// The stream first yields everything currently buffered, then stays open and yields whatever
-        /// any client writes from then on.
+        /// See `MessageRelayService.ReadMessages`.
         async fn read_messages(
             &self,
             request: tonic::Request<super::ReadMessagesRequest>,
         ) -> std::result::Result<tonic::Response<Self::ReadMessagesStream>, tonic::Status>;
-        /// Push a single table into the buffer.
+        /// See `MessageRelayService.WriteTable`.
         async fn write_table(
             &self,
             request: tonic::Request<super::WriteTableRequest>,
@@ -371,29 +880,17 @@ pub mod message_proxy_service_server {
                 Item = std::result::Result<super::ReadTablesResponse, tonic::Status>,
             > + std::marker::Send
             + 'static;
-        /// Subscribe to the tables in the buffer.
-        ///
-        /// Same semantics as `ReadMessages`, but yields only tables. Both are filtered views of the
-        /// same underlying buffer and subscription.
+        /// See `MessageRelayService.ReadTables`.
         async fn read_tables(
             &self,
             request: tonic::Request<super::ReadTablesRequest>,
         ) -> std::result::Result<tonic::Response<Self::ReadTablesStream>, tonic::Status>;
     }
-    /// Simple buffer for messages between SDKs and viewers.
+    /// The old name of `MessageRelayService`: the same RPCs, backed by the same buffer.
     ///
-    /// - SDKs produce messages by calling `WriteMessages`
-    /// - Viewers consume messages by calling `ReadMessages`
-    ///
-    /// The buffer is bounded by a memory limit. When the limit is reached, the oldest messages are
-    /// dropped: ordinary data first, then static data. Store info, blueprint data, and blueprint
-    /// activation commands are never dropped. A memory limit of zero disables the buffer entirely,
-    /// so readers only see messages written after they connect.
-    ///
-    /// A reader first gets the buffered messages, then stays subscribed to everything any client
-    /// writes from then on. Store info and blueprint data always come before ordinary data. With
-    /// the default `OldestFirst` playback behavior the buffer is drained before live messages;
-    /// with `NewestFirst` the server prioritizes live messages and replays the buffer newest-first.
+    /// Servers serve both names, so that clients of older versions can still connect.
+    /// Clients still call this name, so that they can connect to older servers.
+    /// It will be removed in a future release.
     #[derive(Debug)]
     pub struct MessageProxyServiceServer<T> {
         inner: Arc<T>,

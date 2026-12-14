@@ -1,6 +1,5 @@
 use re_async::AsyncRuntimeHandle;
 use re_log_encoding::ToApplication as _;
-use re_protos::sdk_comms::v1alpha1::message_proxy_service_client::MessageProxyServiceClient;
 use re_protos::sdk_comms::v1alpha1::{ReadMessagesRequest, ReadMessagesResponse};
 use tokio_stream::StreamExt as _;
 
@@ -48,7 +47,7 @@ async fn stream_async(
             }}
         };
 
-        MessageProxyServiceClient::new(tonic_client)
+        crate::RelayServiceClient::new(tonic_client)
             .max_decoding_message_size(MAX_DECODING_MESSAGE_SIZE)
     };
 

@@ -1,11 +1,10 @@
-use re_protos::sdk_comms::v1alpha1::message_proxy_service_client::MessageProxyServiceClient;
 use re_uri::Origin;
 
-pub type ViewerClient = MessageProxyServiceClient<tonic::transport::Channel>;
+pub type ViewerClient = crate::RelayServiceClient<tonic::transport::Channel>;
 
 pub async fn viewer_client(origin: Origin) -> Result<ViewerClient, tonic::transport::Error> {
     let channel = channel(origin).await?;
-    Ok(MessageProxyServiceClient::new(channel)
+    Ok(crate::RelayServiceClient::new(channel)
         .max_decoding_message_size(crate::MAX_DECODING_MESSAGE_SIZE))
 }
 

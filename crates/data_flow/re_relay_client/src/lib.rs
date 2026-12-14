@@ -12,6 +12,13 @@ pub use write::Client;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod write_table;
 
+// TODO(RR-6696): use `MessageRelayServiceClient` once servers older than 0.47 are unsupported.
+/// The gRPC client of the Rerun Relay.
+///
+/// It calls the relay by its deprecated service name, `MessageProxyService`,
+/// because servers older than 0.47 do not serve `MessageRelayService`.
+pub use re_protos::sdk_comms::v1alpha1::message_proxy_service_client::MessageProxyServiceClient as RelayServiceClient;
+
 pub const MAX_DECODING_MESSAGE_SIZE: usize = u32::MAX as usize;
 
 /// Wrapper with a nicer error message

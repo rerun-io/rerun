@@ -16,10 +16,11 @@ use re_protos::common::v1alpha1::{
 };
 use re_protos::log_msg::v1alpha1::LogMsg as LogMsgProto;
 use re_protos::sdk_comms::v1alpha1::message_proxy_service_server::MessageProxyServiceServer;
+use re_protos::sdk_comms::v1alpha1::message_relay_service_server::MessageRelayServiceServer;
 use re_protos::sdk_comms::v1alpha1::{
     ReadMessagesRequest, ReadMessagesResponse, ReadTablesRequest, ReadTablesResponse,
     WriteMessagesRequest, WriteMessagesResponse, WriteTableRequest, WriteTableResponse,
-    message_proxy_service_server,
+    message_proxy_service_server, message_relay_service_server,
 };
 use re_quota_channel::{async_broadcast_channel, async_mpsc_channel};
 use re_tcp::DualStackListener;
@@ -387,6 +388,26 @@ impl std::fmt::Display for ServerListener {
     }
 }
 
+/// The relay under its current service name, and under its deprecated old name.
+///
+/// Both serve the same buffer, so clients of either name see each other's messages.
+fn relay_services(
+    message_relay: MessageRelay,
+) -> (
+    MessageRelayServiceServer<MessageRelay>,
+    MessageProxyServiceServer<MessageRelay>,
+) {
+    let message_relay = std::sync::Arc::new(message_relay);
+    (
+        MessageRelayServiceServer::from_arc(message_relay.clone())
+            .max_decoding_message_size(MAX_DECODING_MESSAGE_SIZE)
+            .max_encoding_message_size(MAX_ENCODING_MESSAGE_SIZE),
+        MessageProxyServiceServer::from_arc(message_relay)
+            .max_decoding_message_size(MAX_DECODING_MESSAGE_SIZE)
+            .max_encoding_message_size(MAX_ENCODING_MESSAGE_SIZE),
+    )
+}
+
 async fn serve_impl(
     listener: ServerListener,
     message_relay: MessageRelay,
@@ -411,11 +432,10 @@ async fn serve_impl(
         http_routes,
         mut service_names,
     } = extra_services;
-    builder.add_service(
-        MessageProxyServiceServer::new(message_relay)
-            .max_decoding_message_size(MAX_DECODING_MESSAGE_SIZE)
-            .max_encoding_message_size(MAX_ENCODING_MESSAGE_SIZE),
-    );
+    let (relay_service, proxy_service) = relay_services(message_relay);
+    builder.add_service(relay_service);
+    builder.add_service(proxy_service);
+    service_names.push(MessageRelayServiceServer::<MessageRelay>::NAME);
     service_names.push(MessageProxyServiceServer::<MessageRelay>::NAME);
     let mut routes = re_protos::reflection::with_reflection(builder.routes(), service_names)?;
     for (path, route) in http_routes {
@@ -1295,7 +1315,7 @@ type ReadTablesStream = Pin<Box<dyn Stream<Item = tonic::Result<ReadTablesRespon
 type ReadMsgStream = Pin<Box<dyn Stream<Item = tonic::Result<ReadLogOrTableMsgResponse>> + Send>>;
 
 #[tonic::async_trait]
-impl message_proxy_service_server::MessageProxyService for MessageRelay {
+impl message_relay_service_server::MessageRelayService for MessageRelay {
     async fn write_messages(
         &self,
         request: tonic::Request<tonic::Streaming<WriteMessagesRequest>>,
@@ -1379,6 +1399,42 @@ impl message_proxy_service_server::MessageProxyService for MessageRelay {
     }
 }
 
+// TODO(RR-6696): remove once no supported client calls the old service name.
+#[tonic::async_trait]
+impl message_proxy_service_server::MessageProxyService for MessageRelay {
+    async fn write_messages(
+        &self,
+        request: tonic::Request<tonic::Streaming<WriteMessagesRequest>>,
+    ) -> tonic::Result<tonic::Response<WriteMessagesResponse>> {
+        message_relay_service_server::MessageRelayService::write_messages(self, request).await
+    }
+
+    type ReadMessagesStream = ReadLogStream;
+
+    async fn read_messages(
+        &self,
+        request: tonic::Request<ReadMessagesRequest>,
+    ) -> tonic::Result<tonic::Response<Self::ReadMessagesStream>> {
+        message_relay_service_server::MessageRelayService::read_messages(self, request).await
+    }
+
+    type ReadTablesStream = ReadTablesStream;
+
+    async fn write_table(
+        &self,
+        request: tonic::Request<WriteTableRequest>,
+    ) -> tonic::Result<tonic::Response<WriteTableResponse>> {
+        message_relay_service_server::MessageRelayService::write_table(self, request).await
+    }
+
+    async fn read_tables(
+        &self,
+        request: tonic::Request<ReadTablesRequest>,
+    ) -> tonic::Result<tonic::Response<Self::ReadTablesStream>> {
+        message_relay_service_server::MessageRelayService::read_tables(self, request).await
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::assert_matches;
@@ -1392,6 +1448,7 @@ mod tests {
     use re_log_msg::{LogMsg, SetStoreInfo, StoreInfo, StoreSource};
     use re_log_types::{StoreId, StoreKind};
     use re_protos::sdk_comms::v1alpha1::message_proxy_service_client::MessageProxyServiceClient;
+    use re_protos::sdk_comms::v1alpha1::message_relay_service_client::MessageRelayServiceClient;
     use similar_asserts::assert_eq;
     use tokio_util::sync::CancellationToken;
     use tonic::transport::{Channel, Endpoint};
@@ -1582,6 +1639,8 @@ mod tests {
 
         let tcp_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = tcp_listener.local_addr().unwrap();
+        let (relay_service, proxy_service) =
+            super::relay_services(super::MessageRelay::new(options));
 
         tokio::spawn({
             let completion = completion.clone();
@@ -1593,11 +1652,8 @@ mod tests {
                     .tcp_nodelay(true)
                     .accept_http1(true)
                     .http2_adaptive_window(Some(true)) // Optimize for throughput
-                    .add_service(
-                        MessageProxyServiceServer::new(super::MessageRelay::new(options))
-                            .max_decoding_message_size(MAX_DECODING_MESSAGE_SIZE)
-                            .max_encoding_message_size(MAX_ENCODING_MESSAGE_SIZE),
-                    )
+                    .add_service(relay_service)
+                    .add_service(proxy_service)
                     .serve_with_incoming_shutdown(
                         TcpIncoming::from(tcp_listener).with_nodelay(Some(true)),
                         completion.wait(),
@@ -1610,31 +1666,36 @@ mod tests {
         (completion, addr)
     }
 
-    async fn make_client(addr: SocketAddr) -> MessageProxyServiceClient<Channel> {
-        MessageProxyServiceClient::new(
-            Endpoint::from_shared(format!("http://{addr}"))
-                .unwrap()
-                .connect()
-                .await
-                .unwrap(),
+    async fn connect(addr: SocketAddr) -> Channel {
+        Endpoint::from_shared(format!("http://{addr}"))
+            .unwrap()
+            .connect()
+            .await
+            .unwrap()
+    }
+
+    async fn make_client(addr: SocketAddr) -> MessageRelayServiceClient<Channel> {
+        MessageRelayServiceClient::new(connect(addr).await)
+            .max_decoding_message_size(crate::MAX_DECODING_MESSAGE_SIZE)
+    }
+
+    fn write_requests(messages: Vec<LogMsg>) -> impl Stream<Item = WriteMessagesRequest> {
+        tokio_stream::iter(
+            messages
+                .into_iter()
+                .map(|msg| msg.to_transport(Compression::Off).unwrap())
+                .map(|msg| WriteMessagesRequest {
+                    log_msg: Some(msg.into()),
+                }),
         )
-        .max_decoding_message_size(crate::MAX_DECODING_MESSAGE_SIZE)
     }
 
     async fn write_messages(
-        client: &mut MessageProxyServiceClient<Channel>,
+        client: &mut MessageRelayServiceClient<Channel>,
         messages: Vec<LogMsg>,
     ) {
         client
-            .write_messages(tokio_stream::iter(
-                messages
-                    .clone()
-                    .into_iter()
-                    .map(|msg| msg.to_transport(Compression::Off).unwrap())
-                    .map(|msg| WriteMessagesRequest {
-                        log_msg: Some(msg.into()),
-                    }),
-            ))
+            .write_messages(write_requests(messages))
             .await
             .unwrap();
     }
@@ -1680,6 +1741,37 @@ mod tests {
         // even though it is actually stored out of order in `persistent_message_queue`.
         assert_matches!(messages[0], LogMsg::SetStoreInfo(..));
         assert_matches!(actual[0], LogMsg::SetStoreInfo(..));
+
+        completion.finish();
+    }
+
+    #[tokio::test]
+    async fn deprecated_service_name_shares_the_buffer() {
+        let (completion, addr) = setup().await;
+        let mut client = make_client(addr).await;
+        let mut deprecated_client = MessageProxyServiceClient::new(connect(addr).await);
+
+        let blueprint_id = StoreId::random(StoreKind::Blueprint, "test_app");
+        let messages = fake_log_stream_blueprint(&blueprint_id, 3);
+
+        let mut log_stream = client.read_messages(ReadMessagesRequest {}).await.unwrap();
+        let mut deprecated_log_stream = deprecated_client
+            .read_messages(ReadMessagesRequest {})
+            .await
+            .unwrap();
+        deprecated_client
+            .write_messages(write_requests(messages.clone()))
+            .await
+            .unwrap();
+
+        assert_eq!(
+            messages,
+            read_log_stream(&mut log_stream, messages.len()).await
+        );
+        assert_eq!(
+            messages,
+            read_log_stream(&mut deprecated_log_stream, messages.len()).await
+        );
 
         completion.finish();
     }

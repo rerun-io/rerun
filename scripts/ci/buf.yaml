@@ -11,6 +11,11 @@ lint:
     - PACKAGE_DIRECTORY_MATCH
   ignore:
     - examples/python/objectron/objectron/proto # Third-party protos, not ours to document.
+  ignore_only:
+    # `MessageProxyService` is the deprecated old name of `MessageRelayService`, with the same RPCs.
+    # TODO(RR-6696): remove once `MessageProxyService` is removed.
+    RPC_REQUEST_RESPONSE_UNIQUE:
+      - crates/store/re_protos/proto/rerun/v1alpha1/sdk_comms.proto
   disallow_comment_ignores: true # Forbid `// buf:lint:ignore …` for comments.
 breaking:
   use:

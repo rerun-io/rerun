@@ -743,22 +743,22 @@ def grpc_legend() -> Diagram:
 def grpc_sdk_viewer() -> Diagram:
     d = Diagram(
         "grpc-sdk-viewer",
-        "A Python script spawns a Viewer. Its logging sink calls WriteMessages, rr.Viewer calls WriteTable and ViewerControl over one connection, and CatalogClient uses the internal catalog. All of them reach the Viewer's gRPC server on port 9876, which serves MessageProxyService, ViewerControlService, and RerunCloudService",
+        "A Python script spawns a Viewer. Its logging sink calls WriteMessages, rr.Viewer calls WriteTable and ViewerControl over one connection, and CatalogClient uses the internal catalog. All of them reach the Viewer's gRPC server on port 9876, which serves MessageRelayService, ViewerControlService, and RerunCloudService",
     )
     sx = GRPC_SERVER_X
 
     d.process(0, 0, 296, 400, "Your Python script")
     d.group(16, 32, 264, 88, "Logging sink: `rr.spawn()`, `rr.log()`", dotted=True)
-    d.node(32, 64, 232, NH, "`MessageProxyService` client")
+    d.node(32, 64, 232, NH, "`MessageRelayService` client")
     d.group(16, 136, 264, 136, "`rr.Viewer`", dotted=True)
-    d.node(32, 168, 232, NH, "`MessageProxyService` client")
+    d.node(32, 168, 232, NH, "`MessageRelayService` client")
     d.node(32, 216, 232, NH, "`ViewerControlService` client")
     d.group(16, 288, 264, 96, "`rr.catalog.CatalogClient`", dotted=True)
     d.node(32, 320, 232, 48, "`RerunCloudService` client")
 
     d.process(sx, 0, 304, 400, "`rerun` Viewer, started by `rr.spawn()`")
     d.group(sx + 16, 32, 272, 352, "gRPC server on `:9876`", dotted=True)
-    d.node(sx + 32, 64, 240, 144, "`MessageProxyService` server")
+    d.node(sx + 32, 64, 240, 144, "`MessageRelayService` server")
     d.node(sx + 32, 216, 240, NH, "`ViewerControlService` server")
     d.node(sx + 32, 320, 240, 48, "`RerunCloudService` server\n~internal catalog")
 
@@ -800,7 +800,7 @@ def grpc_mcp() -> Diagram:
 def grpc_web_viewer() -> Diagram:
     d = Diagram(
         "grpc-web-viewer",
-        "A Python script serves a web Viewer. The browser loads the web Viewer app over HTTP from port 9090, served by rr.serve_web_viewer(). The web Viewer then calls ReadMessages over gRPC-Web on the script's MessageProxyService on port 9876, started by rr.serve_grpc(), which rr.log() writes to in process",
+        "A Python script serves a web Viewer. The browser loads the web Viewer app over HTTP from port 9090, served by rr.serve_web_viewer(). The web Viewer then calls ReadMessages over gRPC-Web on the script's MessageRelayService on port 9876, started by rr.serve_grpc(), which rr.log() writes to in process",
     )
     sx = GRPC_SERVER_X
 
@@ -808,7 +808,7 @@ def grpc_web_viewer() -> Diagram:
     d.group(16, 32, 264, 96, "Page load", dotted=True)
     d.node(32, 64, 232, 48, "HTTP client")
     d.group(16, 144, 264, 112, "Web Viewer (Wasm)", dotted=True)
-    d.node(32, 184, 232, 48, "`MessageProxyService` client\n~over gRPC-Web")
+    d.node(32, 184, 232, 48, "`MessageRelayService` client\n~over gRPC-Web")
 
     d.process(sx, 0, 304, 272, "Your Python script")
     d.group(sx + 16, 32, 272, 96, "HTTP server on `:9090`", dotted=True)
@@ -819,7 +819,7 @@ def grpc_web_viewer() -> Diagram:
         176,
         240,
         64,
-        "`MessageProxyService` server\n~from `rr.serve_grpc()`\n~`rr.log()` writes to it in process",
+        "`MessageRelayService` server\n~from `rr.serve_grpc()`\n~`rr.log()` writes to it in process",
     )
 
     d.arrow([(264, 88), (sx + 32, 88)], "HTTP `GET`")
@@ -830,21 +830,21 @@ def grpc_web_viewer() -> Diagram:
 def grpc_relay() -> Diagram:
     d = Diagram(
         "grpc-relay",
-        "A Rerun Relay started with rerun --serve-grpc relays log data. A Python script calls WriteMessages on its MessageProxyService after rr.connect_grpc(), and a Viewer started with rerun --connect calls ReadMessages on it",
+        "A Rerun Relay started with rerun --serve-grpc relays log data. A Python script calls WriteMessages on its MessageRelayService after rr.connect_grpc(), and a Viewer started with rerun --connect calls ReadMessages on it",
     )
     sx = GRPC_SERVER_X
 
     d.process(0, 0, 296, 136, "Your Python script")
     d.group(16, 32, 264, 88, "Logging sink: `rr.connect_grpc()`", dotted=True)
-    d.node(32, 64, 232, NH, "`MessageProxyService` client")
+    d.node(32, 64, 232, NH, "`MessageRelayService` client")
 
     d.process(0, 168, 296, 136, "`rerun --connect`: a Viewer")
     d.group(16, 200, 264, 88, "Data source", dotted=True)
-    d.node(32, 232, 232, NH, "`MessageProxyService` client")
+    d.node(32, 232, 232, NH, "`MessageRelayService` client")
 
     d.process(sx, 0, 304, 304, "`rerun --serve-grpc`")
     d.group(sx + 16, 32, 272, 256, "Rerun Relay on `:9876`", dotted=True)
-    d.node(sx + 32, 64, 240, 208, "`MessageProxyService` server\n~buffers and forwards")
+    d.node(sx + 32, 64, 240, 208, "`MessageRelayService` server\n~buffers and forwards")
 
     d.arrow([(264, 84), (sx + 32, 84)], "`WriteMessages`")
     d.arrow([(264, 252), (sx + 32, 252)], "`ReadMessages`")

@@ -6,7 +6,6 @@ use re_chunk::external::crossbeam::atomic::AtomicCell;
 use re_log_encoding::rrd::Compression;
 use re_log_msg::LogMsg;
 use re_protos::sdk_comms::v1alpha1::WriteMessagesRequest;
-use re_protos::sdk_comms::v1alpha1::message_proxy_service_client::MessageProxyServiceClient;
 use re_quota_channel::async_mpsc_channel;
 use re_uri::ProxyUri;
 use tokio::runtime;
@@ -444,7 +443,7 @@ async fn relay_client(
     re_log::debug!(?uri, "Connected");
     status.store(ClientConnectionState::Connected);
 
-    let mut client = MessageProxyServiceClient::new(channel)
+    let mut client = crate::RelayServiceClient::new(channel)
         .max_decoding_message_size(crate::MAX_DECODING_MESSAGE_SIZE);
 
     let stream_status = status.clone();

@@ -10,7 +10,7 @@ use re_log_encoding::rrd::Compression;
 use re_log_msg::{LogMsg, SetStoreInfo, StoreInfo, StoreSource};
 use re_log_types::{StoreId, StoreKind};
 use re_protos::sdk_comms::v1alpha1::WriteMessagesRequest;
-use re_protos::sdk_comms::v1alpha1::message_proxy_service_client::MessageProxyServiceClient;
+use re_protos::sdk_comms::v1alpha1::message_relay_service_client::MessageRelayServiceClient;
 use re_relay_server::{IfPortInUse, MemoryLimit, PlaybackBehavior, ServerListener, ServerOptions};
 
 #[global_allocator]
@@ -81,7 +81,7 @@ async fn small_messages_do_not_pin_a_large_receive_buffer() {
             );
         }
 
-        let mut client = MessageProxyServiceClient::new(
+        let mut client = MessageRelayServiceClient::new(
             tonic::transport::Endpoint::from_shared(format!("http://{addr}"))
                 .unwrap()
                 .connect()

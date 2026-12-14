@@ -1,6 +1,6 @@
 // The Rerun Relay, which carries log data from SDKs to viewers.
 //
-// Defines `MessageProxyService`, a bounded buffer that SDKs write log messages and tables into and
+// Defines `MessageRelayService`, a bounded buffer that SDKs write log messages and tables into and
 // that viewers read out of. This is what backs `rerun+http://` connections.
 //
 // The viewer's remote-control API is served on the same endpoint, but is its own service in its
@@ -30,7 +30,7 @@ import "rerun/v1alpha1/log_msg.proto";
 // writes from then on. Store info and blueprint data always come before ordinary data. With
 // the default `OldestFirst` playback behavior the buffer is drained before live messages;
 // with `NewestFirst` the server prioritizes live messages and replays the buffer newest-first.
-service MessageProxyService {
+service MessageRelayService {
   // TODO(jan): Would it be more efficient to send a "message batch" instead of individual messages?
   //            It may allow us to amortize the overhead of the gRPC protocol.
   // Push log messages into the buffer.
@@ -54,6 +54,27 @@ service MessageProxyService {
   //
   // Same semantics as `ReadMessages`, but yields only tables. Both are filtered views of the
   // same underlying buffer and subscription.
+  rpc ReadTables(ReadTablesRequest) returns (stream ReadTablesResponse) {}
+}
+
+// The old name of `MessageRelayService`: the same RPCs, backed by the same buffer.
+//
+// Servers serve both names, so that clients of older versions can still connect.
+// Clients still call this name, so that they can connect to older servers.
+// It will be removed in a future release.
+service MessageProxyService {
+  option deprecated = true;
+
+  // See `MessageRelayService.WriteMessages`.
+  rpc WriteMessages(stream WriteMessagesRequest) returns (WriteMessagesResponse) {}
+
+  // See `MessageRelayService.ReadMessages`.
+  rpc ReadMessages(ReadMessagesRequest) returns (stream ReadMessagesResponse) {}
+
+  // See `MessageRelayService.WriteTable`.
+  rpc WriteTable(WriteTableRequest) returns (WriteTableResponse) {}
+
+  // See `MessageRelayService.ReadTables`.
   rpc ReadTables(ReadTablesRequest) returns (stream ReadTablesResponse) {}
 }
 
