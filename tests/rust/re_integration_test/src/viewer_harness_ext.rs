@@ -6,6 +6,9 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use crate::InspectionHarness;
 
+/// How long [`ViewerHarnessExt::step_until`] waits before it fails.
+pub const STEP_UNTIL_TIMEOUT: Duration = Duration::from_secs(15);
+
 /// Convenience helpers shared by both test harnesses.
 pub trait ViewerHarnessExt {
     /// Flush queued input and let the viewer settle.
@@ -79,10 +82,12 @@ pub trait ViewerHarnessExt {
     ///
     /// Checks if there are any [`Role::ProgressIndicator`] shown.
     fn is_loading(&self) -> bool {
-        self.root_node()
-            .query_all_by_role(Role::ProgressIndicator)
-            .next()
-            .is_some()
+        !self.loading_reasons().is_empty()
+    }
+
+    /// The label of each loading indicator that the viewer shows.
+    fn loading_reasons(&self) -> Vec<String> {
+        re_ui::testing::loading_reasons(&self.root_node())
     }
 
     /// Repeatedly [`run`](Self::run) and evaluate `predicate` until it returns `true` or the
@@ -93,7 +98,7 @@ pub trait ViewerHarnessExt {
             description,
             predicate,
             re_viewer::viewer_test_utils::DEFAULT_POLL_INTERVAL,
-            Duration::from_secs(15),
+            STEP_UNTIL_TIMEOUT,
         );
     }
 

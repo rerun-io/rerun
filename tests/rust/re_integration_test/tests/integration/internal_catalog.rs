@@ -292,8 +292,7 @@ async fn internal_catalog_load_rbl() {
     harness.set_time_panel_opened(false);
 
     // The blueprint-only entry appears as an empty dataset.
-    harness.step_until_no_loading_indicator();
-    harness.snapshot("internal_catalog_load_rbl_1");
+    harness.snapshot_app("internal_catalog_load_rbl_1");
 
     let (_recording_dir, recording_path) = test_rrd(false);
     harness

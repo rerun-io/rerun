@@ -21,6 +21,7 @@ use re_viewer_context::{ContainerId, Route, TimeControl, TimeControlCommand};
 use re_viewport_blueprint::ViewportBlueprint;
 
 use crate::ViewerHarnessExt;
+use crate::viewer_harness_ext::STEP_UNTIL_TIMEOUT;
 
 /// Returns true if `s` contains a `YYYY-MM-DD` or `HH:MM:SS` substring.
 ///
@@ -129,7 +130,15 @@ pub trait HarnessExt<'h>: ViewerHarnessExt {
     // Changes the value of a dropdown menu.
     fn change_dropdown_value(&mut self, dropdown_label: &str, value: &str);
 
-    // Takes a snapshot of the current app state with good-enough snapshot options.
+    /// Takes a snapshot after [`egui_kittest::Harness::run_ok`], once no loading indicator is shown.
+    ///
+    /// This runs new frames, which drops every [`egui_kittest::Harness::mask`].
+    /// For a masked snapshot, call [`ViewerHarnessExt::step_until_no_loading_indicator`], then
+    /// mask, then [`egui_kittest::Harness::snapshot`].
+    ///
+    /// # Panics
+    /// Panics with the labels of the remaining loading indicators if the wait times out.
+    #[track_caller]
     fn snapshot_app(&mut self, snapshot_name: &str);
 
     /// Mask every accessibility node whose label or value contains a
@@ -493,7 +502,16 @@ impl<'h> HarnessExt<'h> for egui_kittest::Harness<'h, re_viewer::App> {
     }
 
     fn snapshot_app(&mut self, snapshot_name: &str) {
-        self.run_ok();
+        re_viewer::viewer_test_utils::step_until_with_custom_timeout(
+            "the app settles without a loading indicator",
+            self,
+            |harness| {
+                harness.run_ok();
+                !harness.is_loading()
+            },
+            re_viewer::viewer_test_utils::DEFAULT_POLL_INTERVAL,
+            STEP_UNTIL_TIMEOUT,
+        );
         self.snapshot(snapshot_name);
     }
 

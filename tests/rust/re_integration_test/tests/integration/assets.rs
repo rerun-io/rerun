@@ -1039,9 +1039,7 @@ async fn dataset_assets_tab_without_assets() {
         Duration::from_millis(100),
         Duration::from_secs(10),
     );
-    harness.step_until_no_loading_indicator();
-
-    harness.snapshot("dataset_assets_tab_without_assets");
+    harness.snapshot_app("dataset_assets_tab_without_assets");
 }
 
 /// The Assets tab of a dataset lists one card per asset, showing its size and how long ago it was

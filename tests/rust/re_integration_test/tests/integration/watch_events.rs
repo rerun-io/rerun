@@ -2,10 +2,8 @@ use std::sync::Arc;
 
 use arrow::array::{Int64Array, RecordBatch, StringArray};
 use arrow::datatypes::{DataType, Field, Schema};
-use egui_kittest::SnapshotResults;
 use egui_kittest::kittest::Queryable as _;
-use re_integration_test::TestServer;
-use re_integration_test::ViewerHarnessExt as _;
+use re_integration_test::{HarnessExt as _, TestServer, ViewerHarnessExt as _};
 use re_protos::cloud::v1alpha1::EntryFilter;
 use re_protos::cloud::v1alpha1::ext::{self, TableInsertMode};
 use re_viewer::viewer_test_utils::{self, HarnessOptions};
@@ -46,7 +44,6 @@ pub async fn watch_events_auto_refresh_test() {
         startup_url: Some(dataset_url),
         ..Default::default()
     });
-    let mut snapshot_results = SnapshotResults::new();
 
     harness.set_blueprint_panel_opened(true);
     harness.set_selection_panel_opened(false);
@@ -73,8 +70,7 @@ pub async fn watch_events_auto_refresh_test() {
         &mut harness,
         |harness| harness.query_by_label_contains("alpha").is_some(),
     );
-    harness.step_until_no_loading_indicator();
-    snapshot_results.add(harness.try_snapshot("watch_events_1_initial"));
+    harness.snapshot_app("watch_events_1_initial");
 
     // When creating entries, the server emits `EntryCreated` and the viewer's watch loop
     // auto-refreshes the catalog without a manual refresh.
@@ -99,8 +95,7 @@ pub async fn watch_events_auto_refresh_test() {
         &mut harness,
         |harness| harness.query_by_label_contains("alpha").is_some(),
     );
-    harness.step_until_no_loading_indicator();
-    snapshot_results.add(harness.try_snapshot("watch_events_2_entries_added"));
+    harness.snapshot_app("watch_events_2_entries_added");
 
     // Keep the transient table selected during deletion to check the resulting error state.
     // The first table-name match is the entry in the sidebar.
@@ -184,7 +179,7 @@ pub async fn watch_events_auto_refresh_test() {
         })
         .expect("deleted entry message should be rendered");
     harness.mask(id_rect);
-    snapshot_results.add(harness.try_snapshot("watch_events_3_entries_removed"));
+    harness.snapshot("watch_events_3_entries_removed");
 
     harness
         .get_all_by_label(persistent_table)
@@ -198,8 +193,7 @@ pub async fn watch_events_auto_refresh_test() {
         |harness| harness.query_by_label_contains("alpha").is_some(),
     );
     assert!(harness.query_by_label("Could not open entry").is_none());
-    harness.step_until_no_loading_indicator();
-    snapshot_results.add(harness.try_snapshot("watch_events_4_persistent_table_reopened"));
+    harness.snapshot_app("watch_events_4_persistent_table_reopened");
 }
 
 /// Creates a table entry and writes an initial data batch (rows `alpha`/`beta`/`gamma`).

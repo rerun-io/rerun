@@ -1,3 +1,5 @@
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
+
 use super::default_snapshot_options_for_ui;
 
 /// How long [`step_until`] sleeps between attempts by default.
@@ -55,8 +57,17 @@ pub fn step_until_with_custom_timeout<'app, 'harness, State, Predicate>(
             )
             .ok();
 
+        let loading_reasons = loading_reasons(&harness.root());
+
         panic!(
-            "Timed out waiting for predicate to be true for {test_description:?}. A screenshot of the harness has been saved to `{snapshot_path}/{test_description}.new.png`."
+            "Timed out waiting for predicate to be true for {test_description:?}. Loading indicators still shown: {loading_reasons:?}. A screenshot of the harness has been saved to `{snapshot_path}/{test_description}.new.png`."
         );
     }
+}
+
+/// The label of each loading indicator ([`egui::Role::ProgressIndicator`]) below `root`.
+pub fn loading_reasons(root: &egui_kittest::Node<'_>) -> Vec<String> {
+    root.query_all_by_role(egui::Role::ProgressIndicator)
+        .map(|node| node.accesskit_node().label().unwrap_or_default())
+        .collect()
 }

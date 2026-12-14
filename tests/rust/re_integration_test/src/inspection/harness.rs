@@ -187,7 +187,9 @@ impl InspectionHarness {
             assert!(
                 start.elapsed() <= timeout,
                 "Timed out waiting for {description:?} after {timeout:?}.\n\
+                 Loading indicators still shown: {:?}\n\
                  Available nodes: {:#?}",
+                self.loading_reasons(),
                 self.root_node()
             );
             std::thread::sleep(poll_interval);
@@ -309,7 +311,15 @@ impl InspectionHarness {
     }
 
     /// Capture a screenshot and compare it against the snapshot named `name`.
+    ///
+    /// Waits for all loading indicators to disappear first.
+    ///
+    /// # Panics
+    /// Panics with the labels of the remaining loading indicators if the wait times out.
     pub fn try_snapshot(&mut self, name: &str) -> egui_kittest::SnapshotResult {
+        if self.is_loading() {
+            self.step_until_no_loading_indicator();
+        }
         let image = self.screenshot();
         // A screenshot advances the viewer, so update the interaction tree to match it.
         self.refresh_tree();
