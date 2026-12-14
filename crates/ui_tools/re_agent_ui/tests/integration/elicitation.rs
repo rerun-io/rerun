@@ -34,6 +34,16 @@ fn harness(request: CreateElicitationRequest) -> egui_kittest::Harness<'static, 
     )
 }
 
+/// Steps until the open question is answered.
+///
+/// Not [`egui_kittest::Harness::run`]: the answered turn goes on, and its loading indicator
+/// repaints every frame, so the harness never settles.
+fn step_until_answered(harness: &mut egui_kittest::Harness<'static, AgentPanel>) {
+    re_ui::testing::step_until("the question is answered", harness, |harness| {
+        harness.state().session().pending_elicitations().is_empty()
+    });
+}
+
 fn last_answer_note(session: &AgentSession) -> &str {
     let Some(TranscriptItem::Note {
         text,
@@ -65,15 +75,15 @@ fn python_environment_choice_and_follow_up() {
             "required": ["environment"]
         }),
     ));
-    harness.run_steps(4);
+    harness.run();
     assert!(harness.get_by_label("Send").accesskit_node().is_disabled());
     harness
         .get_by_label("Use an existing Python environment")
         .click();
-    harness.run_steps(2);
+    harness.run();
     harness.snapshot("python_environment_question");
     harness.get_by_label("Send").click();
-    harness.run_steps(2);
+    step_until_answered(&mut harness);
     let session = harness.state_mut().session_mut();
     assert!(session.pending_elicitations().is_empty());
     assert_eq!(
@@ -85,14 +95,14 @@ fn python_environment_choice_and_follow_up() {
         "properties": {"interpreter": {"type": "string", "title": "Interpreter path or run command", "minLength": 1}},
         "required": ["interpreter"]
     })));
-    harness.run_steps(3);
+    harness.run();
     assert!(harness.get_by_label("Send").accesskit_node().is_disabled());
     let input = harness.get_by_role(Role::TextInput);
     input.focus();
     input.type_text("/home/user/project/.venv/bin/python");
-    harness.run_steps(2);
+    harness.run();
     harness.get_by_label("Send").click();
-    harness.run_steps(2);
+    step_until_answered(&mut harness);
     let session = harness.state_mut().session_mut();
     assert!(session.pending_elicitations().is_empty());
     assert_eq!(
@@ -117,9 +127,9 @@ fn recommended_choice_is_preselected() {
             "required": ["environment"]
         }),
     ));
-    harness.run_steps(4);
+    harness.run();
     harness.get_by_label("Send").click();
-    harness.run_steps(2);
+    step_until_answered(&mut harness);
     let session = harness.state_mut().session_mut();
     assert!(session.pending_elicitations().is_empty());
     assert_eq!(
@@ -144,18 +154,18 @@ fn multi_select_and_custom_answer() {
             "required": ["streams"]
         }),
     ));
-    harness.run_steps(3);
+    harness.run();
     harness.get_by_label("Camera").click();
-    harness.run_steps(2);
+    harness.run();
     harness.get_by_label("Lidar").click();
-    harness.run_steps(2);
+    harness.run();
     harness.snapshot("multi_select_question");
     let input = harness.get_by_role(Role::TextInput);
     input.focus();
     input.type_text("Also inspect the robot pose");
-    harness.run_steps(2);
+    harness.run();
     harness.get_by_label("Send").click();
-    harness.run_steps(2);
+    step_until_answered(&mut harness);
     let session = harness.state_mut().session_mut();
     assert!(session.pending_elicitations().is_empty());
     assert_eq!(
@@ -172,9 +182,9 @@ fn skipping_a_question_does_not_cancel_the_turn() {
             "type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]
         }),
     ));
-    harness.run_steps(3);
+    harness.run();
     harness.get_by_label("Skip").click();
-    harness.run_steps(2);
+    step_until_answered(&mut harness);
     let session = harness.state_mut().session_mut();
     assert!(session.pending_elicitations().is_empty());
     assert!(session.turn_in_progress());
@@ -199,18 +209,18 @@ fn custom_answer_without_selecting_an_option() {
             }
         }),
     ));
-    harness.run_steps(3);
+    harness.run();
     assert!(harness.get_by_label("Send").accesskit_node().is_disabled());
     let input = harness.get_by_role(Role::TextInput);
     input.focus();
     input.type_text("   ");
-    harness.run_steps(2);
+    harness.run();
     assert!(harness.get_by_label("Send").accesskit_node().is_disabled());
     let input = harness.get_by_role(Role::TextInput);
     input.type_text("Run Python inside my Docker container");
-    harness.run_steps(2);
+    harness.run();
     harness.get_by_label("Send").click();
-    harness.run_steps(2);
+    step_until_answered(&mut harness);
     let session = harness.state_mut().session_mut();
     assert!(session.pending_elicitations().is_empty());
     assert_eq!(
@@ -228,12 +238,12 @@ fn enter_in_a_text_field_sends_the_answer() {
             "properties": {"url": {"type": "string", "title": "URL"}}
         }),
     ));
-    harness.run_steps(3);
+    harness.run();
     let input = harness.get_by_role(Role::TextInput);
     input.focus();
-    harness.run_steps(1);
+    harness.run();
     harness.key_press(egui::Key::Enter);
-    harness.run_steps(2);
+    harness.run();
     let session = harness.state_mut().session_mut();
     assert_eq!(
         session.pending_elicitations().len(),
@@ -244,9 +254,9 @@ fn enter_in_a_text_field_sends_the_answer() {
     let input = harness.get_by_role(Role::TextInput);
     input.focus();
     input.type_text("api.latest-eu.cloud.rerun.io");
-    harness.run_steps(2);
+    harness.run();
     harness.key_press(egui::Key::Enter);
-    harness.run_steps(2);
+    step_until_answered(&mut harness);
     let session = harness.state_mut().session_mut();
     assert!(session.pending_elicitations().is_empty());
     assert_eq!(
@@ -275,11 +285,11 @@ fn no_progress_indicator_while_a_question_is_open() {
         .handle_event(AgentEvent::Update(SessionUpdate::ToolCall(
             ToolCall::new("ask-1", "Ask for the URL").status(ToolCallStatus::InProgress),
         )));
-    harness.run_steps(3);
+    harness.run();
     assert!(harness.query_by_role(Role::ProgressIndicator).is_none());
 
     harness.get_by_label("Skip").click();
-    harness.run_steps(2);
+    step_until_answered(&mut harness);
     assert!(
         harness
             .query_all_by_role(Role::ProgressIndicator)

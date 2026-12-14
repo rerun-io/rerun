@@ -65,15 +65,12 @@ fn panel(turn_in_progress: bool) -> AgentPanel {
 }
 
 fn harness(panel: AgentPanel) -> egui_kittest::Harness<'static, AgentPanel> {
-    let mut harness = re_ui::testing::new_harness(re_ui::testing::TestOptions::Gui, SIZE)
-        .build_ui_state(
-            |ui, panel: &mut AgentPanel| {
-                panel.ui(ui);
-            },
-            panel,
-        );
-    harness.run_steps(2);
-    harness
+    re_ui::testing::new_harness(re_ui::testing::TestOptions::Gui, SIZE).build_ui_state(
+        |ui, panel: &mut AgentPanel| {
+            panel.ui(ui);
+        },
+        panel,
+    )
 }
 
 #[test]
@@ -83,11 +80,12 @@ fn hovering_a_finished_turn_offers_to_copy_its_answer() {
     assert!(harness.query_by_label("Copy response").is_none());
 
     harness.get_by_label_contains(ANSWER).hover();
-    harness.run_steps(2);
+    harness.run();
     harness.snapshot("copy_response");
 
     harness.get_by_label("Copy response").click();
-    harness.run_steps(1);
+    // One step: the copy command is only in the output of the frame that handled the click.
+    harness.step();
     let copied: Vec<&str> = harness
         .output()
         .platform_output
@@ -116,7 +114,7 @@ fn a_finished_turn_shows_how_long_it_took() {
     harness.get_by_label("Worked for 1m 5s");
 
     harness.get_by_label_contains(ANSWER).hover();
-    harness.run_steps(2);
+    harness.run();
     harness.snapshot("turn_duration");
 }
 
@@ -132,6 +130,7 @@ fn a_short_turn_shows_no_duration() {
 fn there_is_nothing_to_copy_while_the_turn_runs() {
     let mut harness = harness(panel(true));
     harness.get_by_label_contains(ANSWER).hover();
-    harness.run_steps(2);
+    // Not `run`: the running turn shows a loading indicator, so the harness never settles.
+    harness.run_ok();
     assert!(harness.query_by_label("Copy response").is_none());
 }

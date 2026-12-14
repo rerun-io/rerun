@@ -60,11 +60,11 @@ fn speed_selection_is_saved_for_the_conversations_agent_profile() {
         Vec2::new(re_agent_ui::RECOMMENDED_WIDTH, 800.0),
     )
     .build_ui_state(|ui, panel| panel.ui(ui), panel);
-    harness.run_steps(3);
+    harness.run();
     super::open_settings_submenu(&mut harness, "GPT-6.1 Sol", "Speed");
     harness.snapshot("chat_speed_menu");
     harness.get_by_label("Ultrafast").click();
-    harness.run_steps(2);
+    harness.run();
 
     let saved = serde_json::to_value(harness.state().settings()).expect("save settings");
     assert_eq!(
@@ -121,11 +121,11 @@ fn on_off_choices_use_a_checkbox() {
         Vec2::new(re_agent_ui::RECOMMENDED_WIDTH, 800.0),
     )
     .build_ui_state(|ui, panel| panel.ui(ui), panel);
-    harness.run_steps(3);
+    harness.run();
     harness.get_by_label("Settings").click();
-    harness.run_steps(2);
+    harness.run();
     harness.get_by_label("Fast mode").click();
-    harness.run_steps(2);
+    harness.run();
     assert_eq!(
         harness
             .state()

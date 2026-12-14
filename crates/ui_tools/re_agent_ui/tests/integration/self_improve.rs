@@ -69,13 +69,13 @@ fn harness(panel: AgentPanel) -> egui_kittest::Harness<'static, AgentPanel> {
             },
             panel,
         );
-    harness.run_steps(2);
+    harness.run();
     harness
 }
 
 fn open_menu(harness: &mut egui_kittest::Harness<'static, AgentPanel>) {
     harness.get_by_label("More options").click();
-    harness.run_steps(2);
+    harness.run();
 }
 
 #[test]
@@ -88,11 +88,11 @@ fn self_improve_reports_only_the_frame_it_was_picked_in() {
     harness.snapshot("self_improve");
 
     harness.get_by_label_contains(SELF_IMPROVE_LABEL).click();
-    harness.run_steps(1);
+    harness.step();
     assert!(harness.state().self_improve_requested());
 
     // Otherwise the host would act on the same click again on the next frame.
-    harness.run_steps(1);
+    harness.step();
     assert!(!harness.state().self_improve_requested());
 }
 
@@ -114,12 +114,12 @@ fn there_is_no_self_improve_unless_the_host_asks_for_it() {
 fn setup_screen_menu_has_no_chat_actions() {
     let mut harness = harness(panel(true));
     harness.get_by_label("More options").click();
-    harness.run_steps(2);
+    harness.run();
     harness.get_by_label("Agent setup…").click();
-    harness.run_steps(2);
+    harness.run();
 
     harness.get_by_label("More options").click();
-    harness.run_steps(2);
+    harness.run();
     harness.get_by_label_contains(SELF_IMPROVE_LABEL);
     assert!(harness.query_by_label("Agent setup…").is_none());
     assert!(
@@ -129,7 +129,7 @@ fn setup_screen_menu_has_no_chat_actions() {
     );
 
     harness.get_by_label("Back to the conversation").click();
-    harness.run_steps(2);
+    harness.run();
     harness.get_by_role(egui::Role::MultilineTextInput);
 }
 
@@ -138,12 +138,12 @@ fn setup_screen_menu_has_no_chat_actions() {
 fn keyboard_activation_closes_the_menu() {
     let mut harness = harness(panel(true));
     harness.get_by_label("More options").click();
-    harness.run_steps(2);
+    harness.run();
 
     harness.get_by_label("Agent setup…").focus();
-    harness.run_steps(1);
+    harness.run();
     harness.key_press(egui::Key::Enter);
-    harness.run_steps(2);
+    harness.run();
 
     harness.get_by_label("Back to the conversation");
     assert!(

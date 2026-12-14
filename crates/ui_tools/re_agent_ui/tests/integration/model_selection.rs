@@ -61,7 +61,7 @@ fn grouped_models_resolve_aliases_and_recommend_reruns_default() {
         Vec2::new(re_agent_ui::RECOMMENDED_WIDTH, 800.0),
     )
     .build_ui_state(|ui, panel| panel.ui(ui), panel);
-    harness.run_steps(3);
+    harness.run();
     super::open_settings_submenu(&mut harness, "Opus 5.5", "Model");
     assert!(
         harness
@@ -71,7 +71,7 @@ fn grouped_models_resolve_aliases_and_recommend_reruns_default() {
     harness.get_by_label("Automatic");
     harness.get_by_label("recommended");
     harness.get_by_label("Sonnet 5.5").click();
-    harness.run_steps(2);
+    harness.run();
     assert_eq!(
         harness
             .state()
@@ -108,10 +108,10 @@ fn model_menu_recommends_the_newest_matching_version() {
         Vec2::new(re_agent_ui::RECOMMENDED_WIDTH, 800.0),
     )
     .build_ui_state(|ui, panel| panel.ui(ui), panel);
-    harness.run_steps(3);
+    harness.run();
     super::open_settings_submenu(&mut harness, "openai/GPT-5.6 Terra", "Model");
     harness.get_by_label("recommended").click();
-    harness.run_steps(2);
+    harness.run();
     assert_eq!(
         launched_model(harness.state()),
         Some(SessionConfigValueId::new("new"))
@@ -161,10 +161,10 @@ fn selected_model_is_preserved_for_new_conversations_and_after_settings_reload()
         },
         panel,
     );
-    harness.run_steps(3);
+    harness.run();
     super::open_settings_submenu(&mut harness, "Opus 5.5", "Model");
     harness.get_by_label("Opus 5.5 Fast").click();
-    harness.run_steps(2);
+    harness.run();
     assert_eq!(
         harness
             .state()
@@ -181,7 +181,7 @@ fn selected_model_is_preserved_for_new_conversations_and_after_settings_reload()
     harness.state_mut().settings_mut().profile_id = AgentProfileId::new("codex");
     super::open_settings_submenu(&mut harness, "Opus 5.5", "Model");
     harness.get_by_label("Opus 5.5 Thinking").click();
-    harness.run_steps(2);
+    harness.run();
     assert_eq!(
         harness
             .state()
@@ -272,7 +272,7 @@ fn effort_picker_follows_the_agents_config_options() {
         },
         panel,
     );
-    harness.run_steps(3);
+    harness.run();
     harness.get_by_label("Opus 5.5");
     assert!(harness.query_by_label_contains("High").is_none());
 
@@ -280,7 +280,7 @@ fn effort_picker_follows_the_agents_config_options() {
         .state_mut()
         .session_mut()
         .handle_event(AgentEvent::Update(model_and_effort("haiku", None)));
-    harness.run_steps(3);
+    harness.run();
     assert!(harness.query_by_label_contains("Haiku 4.5").is_some());
     assert!(harness.query_by_label_contains("High").is_none());
 
@@ -288,13 +288,13 @@ fn effort_picker_follows_the_agents_config_options() {
         .state_mut()
         .session_mut()
         .handle_event(AgentEvent::Update(model_and_effort("opus", Some("low"))));
-    harness.run_steps(3);
+    harness.run();
     harness.get_by_label("Opus 5.5");
     super::open_settings_submenu(&mut harness, "Opus 5.5", "Effort");
     harness.get_by_label("Low");
     harness.key_press(egui::Key::Escape);
     harness.key_press(egui::Key::Escape);
-    harness.run_steps(2);
+    harness.run();
     harness
         .state_mut()
         .session_mut()
@@ -302,6 +302,6 @@ fn effort_picker_follows_the_agents_config_options() {
             "opus",
             Some("default"),
         )));
-    harness.run_steps(3);
+    harness.run();
     harness.get_by_label("Opus 5.5");
 }

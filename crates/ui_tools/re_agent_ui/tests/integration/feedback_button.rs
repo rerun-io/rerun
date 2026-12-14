@@ -62,23 +62,20 @@ fn panel(feedback_enabled: bool) -> AgentPanel {
 }
 
 fn harness(panel: AgentPanel) -> egui_kittest::Harness<'static, AgentPanel> {
-    let mut harness = re_ui::testing::new_harness(re_ui::testing::TestOptions::Gui, SIZE)
-        .build_ui_state(
-            |ui, panel: &mut AgentPanel| {
-                re_ui::apply_style_and_install_loaders(ui.ctx());
-                panel.ui(ui);
-            },
-            panel,
-        );
-    harness.run_steps(2);
-    harness
+    re_ui::testing::new_harness(re_ui::testing::TestOptions::Gui, SIZE).build_ui_state(
+        |ui, panel: &mut AgentPanel| {
+            re_ui::apply_style_and_install_loaders(ui.ctx());
+            panel.ui(ui);
+        },
+        panel,
+    )
 }
 
 const FEEDBACK_LABEL: &str = "Send feedback…";
 
 fn open_menu(harness: &mut egui_kittest::Harness<'static, AgentPanel>) {
     harness.get_by_label("More options").click();
-    harness.run_steps(2);
+    harness.run();
 }
 
 #[test]
@@ -89,10 +86,10 @@ fn the_feedback_click_is_reported_only_in_the_frame_it_happened() {
     harness.snapshot("feedback_button");
 
     harness.get_by_label(FEEDBACK_LABEL).click();
-    harness.run_steps(1);
+    harness.step();
     assert!(harness.state().feedback_requested());
 
-    harness.run_steps(1);
+    harness.step();
     assert!(!harness.state().feedback_requested());
 }
 
@@ -101,7 +98,9 @@ fn there_is_no_feedback_button_while_the_turn_runs() {
     let mut panel = panel(true);
     panel.session_mut().begin_test_turn();
     let mut harness = harness(panel);
-    open_menu(&mut harness);
+    harness.get_by_label("More options").click();
+    // Not `run`: a running turn shows a loading indicator, so the harness never settles.
+    harness.run_ok();
     assert!(harness.query_by_label(FEEDBACK_LABEL).is_none());
 }
 

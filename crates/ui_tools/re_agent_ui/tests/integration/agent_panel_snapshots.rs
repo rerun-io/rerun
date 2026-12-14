@@ -30,10 +30,33 @@ fn harness(panel: AgentPanel) -> egui_kittest::Harness<'static, AgentPanel> {
     )
 }
 
+/// Runs a fixed number of steps, for a test that snapshots a loading indicator.
+///
+/// The indicator repaints every frame, so the harness never settles, and
+/// [`egui_kittest::Harness::run`] would panic.
+///
+/// The indicator is animated by time, and the harness advances time by a fixed amount per step.
+/// So a snapshot of the indicator depends on every wait since the harness was built,
+/// including the waits before the indicator shows.
+fn run_with_loading_indicator(harness: &mut egui_kittest::Harness<'_, AgentPanel>) {
+    // The default `max_steps` of the harness.
+    harness.run_steps(4);
+}
+
 fn snapshot(name: &str, panel: AgentPanel) {
     let mut harness = harness(panel);
-    // `run` would never settle: the chat shows spinners while the agent is busy.
-    harness.run_steps(4);
+    // Some of the panels show a loading indicator, e.g. while the agent is busy.
+    run_with_loading_indicator(&mut harness);
+    harness.snapshot(name);
+}
+
+/// Snapshots the composer's settings menu with its submenu for `setting` open.
+///
+/// `summary` is part of the settings button's text, e.g. the current model.
+fn snapshot_settings_submenu(name: &str, panel: AgentPanel, summary: &str, setting: &str) {
+    let mut harness = harness(panel);
+    harness.run();
+    super::open_settings_submenu(&mut harness, summary, setting);
     harness.snapshot(name);
 }
 
@@ -112,7 +135,7 @@ fn mode_config_option() -> SessionConfigOption {
 #[test]
 fn clicking_the_custom_command_selects_it() {
     let mut harness = harness(panel());
-    harness.run_steps(2);
+    harness.run();
     assert_eq!(
         harness.state().settings().profile_id,
         AgentProfileId::new("claude")
@@ -121,9 +144,9 @@ fn clicking_the_custom_command_selects_it() {
     harness
         .get_by_label("Other agents and custom command")
         .click();
-    harness.run_steps(4);
+    harness.run();
     harness.get_by_role(egui::Role::TextInput).click();
-    harness.run_steps(2);
+    harness.run();
     assert_eq!(
         harness.state().settings().profile_id,
         AgentProfileId::CUSTOM
@@ -150,7 +173,7 @@ fn first_run_without_agents(available_model_apis: Vec<ModelApiProvider>) -> Agen
 #[test]
 fn setup_screen_without_agents_or_keys() {
     let mut harness = harness(first_run_without_agents(Vec::new()));
-    harness.run_steps(4);
+    harness.run();
     assert_eq!(
         harness.state().settings().profile_id,
         ModelApiProvider::Anthropic.profile_id()
@@ -163,11 +186,11 @@ fn setup_screen_without_agents_or_keys() {
 #[test]
 fn setup_screen_local_card_without_agents() {
     let mut harness = harness(first_run_without_agents(Vec::new()));
-    harness.run_steps(2);
+    harness.run();
     harness
         .get_by_label("A coding agent on this machine")
         .click();
-    harness.run_steps(4);
+    harness.run();
     assert_eq!(
         harness.state().settings().profile_id,
         AgentProfileId::CUSTOM
@@ -179,13 +202,13 @@ fn setup_screen_local_card_without_agents() {
 #[test]
 fn picking_an_agent_that_is_not_installed() {
     let mut harness = harness(first_run_without_agents(Vec::new()));
-    harness.run_steps(2);
+    harness.run();
     harness
         .get_by_label("A coding agent on this machine")
         .click();
-    harness.run_steps(2);
+    harness.run();
     harness.get_by_label("Antigravity CLI").click();
-    harness.run_steps(4);
+    harness.run();
     assert_eq!(
         harness.state().settings().profile_id,
         AgentProfileId::new("antigravity")
@@ -221,11 +244,11 @@ fn setup_screen_agent_needs_setup() {
         ..settings()
     };
     let mut harness = harness(AgentPanel::with_agents(settings, None, agents, Vec::new()));
-    harness.run_steps(2);
+    harness.run();
     harness
         .get_by_label("A coding agent on this machine")
         .click();
-    harness.run_steps(4);
+    harness.run();
     assert_eq!(
         harness.state().settings().profile_id,
         AgentProfileId::new("claude")
@@ -258,7 +281,7 @@ fn saved_agent_no_longer_found() {
         agents,
         Vec::new(),
     ));
-    harness.run_steps(4);
+    harness.run();
     assert!(
         harness
             .get_by_label("Finish setup to start")
@@ -272,7 +295,7 @@ fn saved_agent_no_longer_found() {
 #[test]
 fn setup_screen_without_agents_with_a_key() {
     let mut harness = harness(first_run_without_agents(vec![ModelApiProvider::OpenAi]));
-    harness.run_steps(4);
+    harness.run();
     assert_eq!(
         harness.state().settings().profile_id,
         ModelApiProvider::OpenAi.profile_id()
@@ -285,12 +308,12 @@ fn setup_screen_without_agents_with_a_key() {
 #[test]
 fn picking_the_model_api_card_without_a_key() {
     let mut harness = harness(panel());
-    harness.run_steps(2);
+    harness.run();
 
     harness
         .get_by_label("A model API with your own key")
         .click();
-    harness.run_steps(4);
+    harness.run();
     assert_eq!(
         harness.state().settings().profile_id,
         ModelApiProvider::Anthropic.profile_id()
@@ -302,12 +325,12 @@ fn picking_the_model_api_card_without_a_key() {
 #[test]
 fn picking_the_local_card_after_the_model_api_card() {
     let mut harness = harness(panel());
-    harness.run_steps(2);
+    harness.run();
 
     harness
         .get_by_label("A model API with your own key")
         .click();
-    harness.run_steps(4);
+    harness.run();
     assert_eq!(
         harness.state().settings().profile_id,
         ModelApiProvider::Anthropic.profile_id()
@@ -316,7 +339,7 @@ fn picking_the_local_card_after_the_model_api_card() {
     harness
         .get_by_label("A coding agent on this machine")
         .click();
-    harness.run_steps(4);
+    harness.run();
     assert_eq!(
         harness.state().settings().profile_id,
         AgentProfileId::new("claude")
@@ -332,14 +355,14 @@ fn setup_screen() {
 #[test]
 fn setup_screen_advanced() {
     let mut harness = harness(panel());
-    harness.run_steps(2);
+    harness.run();
     harness.get_by_label("Advanced").click();
-    harness.run_steps(4);
+    harness.run();
     harness.snapshot("setup_screen_advanced");
 
     harness.get_by_label("MCP servers").scroll_to_me();
     harness.remove_cursor();
-    harness.run_steps(4);
+    harness.run();
     harness.snapshot("setup_screen_advanced_scrolled");
 }
 
@@ -348,7 +371,7 @@ const DETAILS_FRAGMENT: &str = "processed on Rerun's behalf by PostHog";
 
 fn snapshot_hovering(name: &str, label: &str) {
     let mut harness = harness(panel());
-    harness.run_steps(4);
+    harness.run();
     harness.get_by_label_contains(label).hover();
     harness.try_run_realtime().ok();
     harness.snapshot(name);
@@ -372,7 +395,7 @@ fn prompt_sharing_details_from_the_link() {
 #[test]
 fn analytics_details_open_on_click() {
     let mut harness = harness(panel());
-    harness.run_steps(4);
+    harness.run();
     assert_eq!(
         harness
             .query_all_by_label_contains(DETAILS_FRAGMENT)
@@ -382,7 +405,7 @@ fn analytics_details_open_on_click() {
     );
 
     harness.get_by_label("Details").click();
-    harness.run_steps(2);
+    harness.run();
     assert_eq!(
         harness
             .query_all_by_label_contains(DETAILS_FRAGMENT)
@@ -398,14 +421,14 @@ fn analytics_details_open_on_click() {
 #[test]
 fn redacted_prompt_sharing_is_opt_in() {
     let mut harness = harness(panel());
-    harness.run_steps(4);
+    harness.run();
 
     // The checkbox must be reachable without expanding "Advanced":
     assert!(!harness.state().settings().share_redacted_prompts);
     harness
         .get_by_label_contains("Share anonymized prompts with Rerun")
         .click();
-    harness.run_steps(4);
+    harness.run();
 
     assert!(harness.state().settings().share_redacted_prompts);
     harness.snapshot("setup_screen_prompt_sharing_on");
@@ -491,21 +514,22 @@ fn chat_conversation() {
     }
 
     let mut harness = harness(panel);
-    harness.run_steps(4);
+    // The last snapshot of this test shows the loading indicator of the running tool call.
+    run_with_loading_indicator(&mut harness);
     // No example prompts should be visible in this non-empty chat.
     assert!(harness.query_by_label("Example prompt one").is_none());
     harness.snapshot("chat_conversation");
 
     // The plan is one line until clicked.
     harness.get_by_label("Plan (1/3)").click();
-    harness.run_steps(4);
+    run_with_loading_indicator(&mut harness);
     harness.snapshot("chat_plan_expanded");
 
     // The folded tool calls, with the failed one in red.
     harness.get_by_label("Used 4 tools").click();
     // Off the transcript, so no hover times (which depend on the clock) show up.
     harness.hover_at(egui::pos2(1.0, SIZE.y - 1.0));
-    harness.run_steps(4);
+    run_with_loading_indicator(&mut harness);
     harness.snapshot("chat_tool_calls_expanded");
 }
 
@@ -559,11 +583,11 @@ fn chat_opencode_upgrade_recommendation() {
     });
 
     let mut harness = harness(panel);
-    harness.run_steps(4);
+    harness.run();
     harness.snapshot("chat_opencode_upgrade_recommendation");
 
     harness.get_by_label("Dismiss").click();
-    harness.run_steps(4);
+    harness.run();
     assert!(harness.query_by_label("OpenCode v2 recommended").is_none());
 }
 
@@ -587,13 +611,13 @@ fn chat_turn_error() {
     })));
 
     let mut harness = harness(panel);
-    harness.run_steps(4);
+    harness.run();
     harness.snapshot("chat_turn_error");
 
     harness.get_by_label("Details").click();
     // Off the transcript, so no hover times (which depend on the clock) show up.
     harness.hover_at(egui::pos2(1.0, SIZE.y - 1.0));
-    harness.run_steps(4);
+    harness.run();
     harness.snapshot("chat_turn_error_details");
 }
 
@@ -623,7 +647,6 @@ fn tool_calls_fold_when_turn_ended() {
         }
 
         let mut harness = harness(panel);
-        harness.run_steps(4);
         assert_eq!(
             harness.query_by_label("Check blueprint").is_none(),
             folded,
@@ -632,7 +655,7 @@ fn tool_calls_fold_when_turn_ended() {
 
         if folded {
             harness.get_by_label("Used 2 tools").click();
-            harness.run_steps(2);
+            harness.run();
             harness.get_by_label("Check blueprint");
         }
     }
@@ -655,15 +678,15 @@ fn tool_call_expands_on_title_click() {
     session.handle_event(AgentEvent::Update(SessionUpdate::ToolCall(call)));
 
     let mut harness = harness(panel);
-    harness.run_steps(4);
     assert!(
         harness.query_by_label("Input").is_none(),
         "a completed tool call starts collapsed"
     );
 
     harness.get_by_label("Read recording schema").click();
-    harness.run_steps(2);
-    harness.get_by_label("Input");
+    re_ui::testing::step_until("the tool call is expanded", &mut harness, |harness| {
+        harness.query_by_label("Input").is_some()
+    });
 }
 
 /// Hovering an entry shows when it was created.
@@ -692,7 +715,7 @@ fn chat_hover_timestamp() {
     crate::pin_entry_times(session);
 
     let mut harness = harness(panel);
-    harness.run_steps(4);
+    harness.run();
 
     harness.get_by_label_contains("ToolSearch").hover();
     harness.try_run_realtime().ok();
@@ -731,7 +754,7 @@ fn chat_hover_timestamp_user_scrolled() {
     crate::pin_entry_times(session);
 
     let mut harness = harness(panel);
-    harness.run_steps(4);
+    harness.run();
 
     let bubble = harness.get_by_label_contains("Line 80").rect();
     harness.hover_at(egui::pos2(bubble.center().x, bubble.bottom() - 100.0));
@@ -754,16 +777,16 @@ fn chat_long_prompt() {
     open_session(panel.session_mut());
 
     let mut harness = harness(panel);
-    harness.run_steps(2);
+    harness.run();
     let lines = (1..=100).map(|i| format!("row {i}")).collect::<Vec<_>>();
     let input = harness.get_by_role(egui::Role::MultilineTextInput);
     input.focus();
     input.type_text(&lines.join("\n"));
-    harness.run_steps(10);
+    harness.run();
     harness
         .get_by_role(egui::Role::MultilineTextInput)
         .type_text("x");
-    harness.run_steps(10);
+    harness.run();
     harness.snapshot("chat_long_prompt");
 }
 
@@ -892,7 +915,7 @@ fn chat_permission_request_long_paths() {
     ));
 
     let mut harness = harness(panel);
-    harness.run_steps(4);
+    harness.run();
     assert_answer_buttons_visible(&harness);
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, SIZE);
     let button = harness.get_by_label("Always allow").rect();
@@ -959,7 +982,7 @@ fn assert_answer_buttons_visible(harness: &egui_kittest::Harness<'_, AgentPanel>
 #[test]
 fn chat_permission_request_long_command() {
     let mut harness = harness(long_command_panel(serde_json::Map::new()));
-    harness.run_steps(4);
+    harness.run();
     assert_answer_buttons_visible(&harness);
     harness.snapshot("chat_permission_request_long_command");
 }
@@ -970,7 +993,7 @@ fn chat_permission_request_long_command_many_fields() {
         .map(|index| (format!("env_{index}"), format!("value {index}").into()))
         .collect();
     let mut harness = harness(long_command_panel(extra_fields));
-    harness.run_steps(4);
+    harness.run();
     assert_answer_buttons_visible(&harness);
 }
 
@@ -1012,28 +1035,28 @@ fn chat_agent_log() {
             },
             panel,
         );
-    harness.run_steps(4);
+    harness.run();
     harness.get_by_label("Manual").click();
-    harness.run_steps(2);
+    harness.run();
     harness.snapshot("chat_agent_log_menu");
     harness.get_by_label("Show agent log").click();
     harness.remove_cursor();
-    harness.run_steps(4);
+    harness.run();
     harness.snapshot("chat_agent_log");
 
     // Dragging the top edge of the log panel to the bottom closes it.
     let log_top = harness.get_by_label_contains("initialize").rect().top() - 8.0;
     let edge = egui::pos2(SIZE.x / 2.0, log_top);
     harness.hover_at(edge);
-    harness.run_steps(2);
+    harness.run();
     harness.drag_at(edge);
-    harness.run_steps(1);
+    harness.run();
     harness.hover_at(egui::pos2(edge.x, SIZE.y));
-    harness.run_steps(1);
+    harness.run();
     harness.drop_at(egui::pos2(edge.x, SIZE.y));
-    harness.run_steps(8);
+    harness.run();
     harness.get_by_label("Manual").click();
-    harness.run_steps(2);
+    harness.run();
     assert_eq!(
         harness
             .get_by_label("Show agent log")
@@ -1112,11 +1135,11 @@ fn chat_plan_approval() {
             },
             panel,
         );
-    harness.run_steps(4);
+    harness.run();
     harness.snapshot("chat_plan_approval");
 
     harness.get_by_label_contains("plan (").click();
-    harness.run_steps(4);
+    harness.run();
     harness.snapshot("chat_plan_approval_expanded");
 }
 
@@ -1207,16 +1230,17 @@ fn conversation_list() {
     open_session(panel.session_mut());
 
     let mut harness = harness(panel);
-    harness.run_steps(4);
+    // The snapshot shows the loading indicator of the conversation that is working.
+    run_with_loading_indicator(&mut harness);
     harness.get_by_label("Back to conversations").click();
-    harness.run_steps(4);
+    run_with_loading_indicator(&mut harness);
     // The empty draft still offers prompts alongside conversations with history.
     assert!(harness.query_by_label("Example prompt one").is_some());
     // Hovering shows the close button next to the status.
     harness
         .get_by_role_and_label(egui::accesskit::Role::Button, "Make the rectangle green")
         .hover();
-    harness.run_steps(4);
+    run_with_loading_indicator(&mut harness);
     harness.snapshot("conversation_list");
 }
 
@@ -1293,10 +1317,7 @@ fn chat_model_picker() {
         ]),
     )));
 
-    let mut harness = harness(panel);
-    harness.run_steps(4);
-    super::open_settings_submenu(&mut harness, "Opus 5.5", "Model");
-    harness.snapshot("chat_model_picker");
+    snapshot_settings_submenu("chat_model_picker", panel, "Opus 5.5", "Model");
 }
 
 #[test]
@@ -1326,10 +1347,7 @@ fn chat_effort_picker() {
         ]),
     )));
 
-    let mut harness = harness(panel);
-    harness.run_steps(4);
-    super::open_settings_submenu(&mut harness, "Opus 5.5", "Effort");
-    harness.snapshot("chat_effort_picker");
+    snapshot_settings_submenu("chat_effort_picker", panel, "Opus 5.5", "Effort");
 }
 
 /// The settings button's padding reaches into the composer margin, so its hover background must
@@ -1341,9 +1359,9 @@ fn chat_settings_button_hovered() {
     open_session(panel.session_mut());
 
     let mut harness = harness(panel);
-    harness.run_steps(4);
+    harness.run();
     harness.get_by_label("Manual").hover();
-    harness.run_steps(4);
+    harness.run();
     harness.snapshot("chat_settings_button_hovered");
 }
 
@@ -1367,10 +1385,7 @@ fn chat_model_picker_long() {
         ]),
     )));
 
-    let mut harness = harness(panel);
-    harness.run_steps(4);
-    super::open_settings_submenu(&mut harness, "Gizmo 1", "Model");
-    harness.snapshot("chat_model_picker_long");
+    snapshot_settings_submenu("chat_model_picker_long", panel, "Gizmo 1", "Model");
 }
 
 /// In a narrow panel, the composer footer truncates instead of running under the stop button.
@@ -1412,6 +1427,6 @@ fn chat_narrow_composer() {
                 },
                 panel,
             );
-    harness.run_steps(4);
+    harness.run();
     harness.snapshot("chat_narrow_composer");
 }

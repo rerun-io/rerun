@@ -55,16 +55,16 @@ fn config_only_modes_and_uncategorized_options_are_selectable() {
         Vec2::new(re_agent_ui::RECOMMENDED_WIDTH, 800.0),
     )
     .build_ui_state(|ui, panel| panel.ui(ui), panel);
-    harness.run_steps(3);
+    harness.run();
     harness.get_by_label("Luna Build");
     assert!(harness.query_by_label_contains("English").is_none());
     super::open_settings_submenu(&mut harness, "Build", "Session mode");
     harness.get_by_label("Plan").click();
-    harness.run_steps(2);
+    harness.run();
     super::open_settings_submenu(&mut harness, "Build", "Answer language");
     harness.snapshot("chat_generic_config_options");
     harness.get_by_label("French").click();
-    harness.run_steps(2);
+    harness.run();
     let saved = serde_json::to_string(harness.state().settings()).expect("serialize settings");
     let restored: AgentSettings = serde_json::from_str(&saved).expect("restore settings");
     let preferences = restored
@@ -93,7 +93,7 @@ fn config_only_modes_and_uncategorized_options_are_selectable() {
                 .category(SessionConfigOptionCategory::Mode),
             ]),
         )));
-    harness.run_steps(2);
+    harness.run();
     assert!(harness.query_by_label_contains("English").is_none());
     harness.get_by_label("Plan");
 }
@@ -115,12 +115,12 @@ fn boolean_options_use_checkboxes() {
         Vec2::new(re_agent_ui::RECOMMENDED_WIDTH, 800.0),
     )
     .build_ui_state(|ui, panel| panel.ui(ui), panel);
-    harness.run_steps(3);
+    harness.run();
     harness.get_by_label("Settings").click();
-    harness.run_steps(2);
+    harness.run();
     harness.snapshot("chat_boolean_config_option");
     harness.get_by_label("Auto compact").click();
-    harness.run_steps(2);
+    harness.run();
 
     let saved = serde_json::to_value(harness.state().settings()).expect("save settings");
     assert_eq!(
@@ -165,10 +165,10 @@ fn model_api_selections_are_scoped_to_the_provider() {
         Vec2::new(re_agent_ui::RECOMMENDED_WIDTH, 800.0),
     )
     .build_ui_state(|ui, panel| panel.ui(ui), panel);
-    harness.run_steps(3);
+    harness.run();
     super::open_settings_submenu(&mut harness, "Opus", "Model");
     harness.get_by_label("Sonnet").click();
-    harness.run_steps(2);
+    harness.run();
     let saved = serde_json::to_value(harness.state().settings()).expect("save settings");
     let restored: AgentSettings = serde_json::from_value(saved).expect("restore settings");
     assert_eq!(

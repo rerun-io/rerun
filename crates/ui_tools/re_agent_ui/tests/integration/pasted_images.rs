@@ -8,10 +8,6 @@ use crate::chat_input::ready_panel;
 
 /// A panel whose agent is mid-turn, so a prompt is queued rather than sent to a process that
 /// does not exist in a test.
-///
-/// Mid-turn, the panel shows a spinner that requests a repaint every frame, so `Harness::run`
-/// never settles and panics once it exceeds its step limit. Tests on this panel step a fixed
-/// number of frames instead.
 fn queued_panel() -> AgentPanel {
     let mut panel = ready_panel();
     panel.session_mut().begin_test_turn();
@@ -37,14 +33,12 @@ fn a_pasted_image_is_attached_to_the_next_prompt() {
             },
             queued_panel(),
         );
-    // A fixed number of steps rather than `run()`: the spinner keeps the harness from ever
-    // settling. See `queued_panel`.
-    harness.run_steps(2);
+    harness.run();
 
     let input = harness.get_by_role(Role::MultilineTextInput);
     input.focus();
     input.type_text("what is this?");
-    harness.run_steps(2);
+    harness.run();
 
     harness
         .input_mut()
@@ -52,14 +46,14 @@ fn a_pasted_image_is_attached_to_the_next_prompt() {
         .push(egui::Event::PasteImage(clipboard_image()));
     // The composer grows upward when the preview appears, so let the layout settle before
     // asking where anything is.
-    harness.run_steps(4);
+    harness.run();
 
     // The preview is only there while the image is attached, so its remove button stands in
     // for the attachment itself.
     harness.get_by_label("Remove this image");
 
     harness.key_press(egui::Key::Enter);
-    harness.run_steps(4);
+    harness.run();
 
     assert!(
         harness.query_by_label("Remove this image").is_none(),

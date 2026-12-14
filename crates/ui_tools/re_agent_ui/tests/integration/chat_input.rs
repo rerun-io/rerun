@@ -38,11 +38,11 @@ fn permission_shortcuts_require_chat_input_focus() {
                 },
                 (panel, String::new()),
             );
-        harness.run_steps(3);
+        harness.run();
         harness.get_by_label("Other input").focus();
-        harness.run_steps(2);
+        harness.run();
         harness.key_press(key);
-        harness.run_steps(3);
+        harness.run();
         assert_eq!(
             harness.state().0.session().pending_permissions().len(),
             1,
@@ -50,13 +50,12 @@ fn permission_shortcuts_require_chat_input_focus() {
         );
 
         harness.get_by_role(Role::MultilineTextInput).focus();
-        harness.run_steps(2);
+        harness.run();
         harness.key_press(key);
-        harness.run_steps(3);
-        assert_eq!(
-            harness.state().0.session().pending_permissions().len(),
-            0,
-            "{key:?} in the chat must answer the permission",
+        re_ui::testing::step_until(
+            "the key in the chat answers the permission",
+            &mut harness,
+            |harness| harness.state().0.session().pending_permissions().is_empty(),
         );
     }
 }
@@ -129,12 +128,12 @@ fn slash_command_popup_keeps_focus_in_the_input() {
             },
             ready_panel(),
         );
-    harness.run_steps(2);
+    harness.run();
 
     let input = harness.get_by_role(Role::MultilineTextInput);
     input.focus();
     input.type_text("/");
-    harness.run_steps(3);
+    harness.run();
 
     let input = harness.get_by_role(Role::MultilineTextInput);
     assert!(input.accesskit_node().is_focused(), "input lost focus");
@@ -152,15 +151,15 @@ fn escape_keeps_focus_in_the_input() {
             },
             ready_panel(),
         );
-    harness.run_steps(2);
+    harness.run();
 
     let input = harness.get_by_role(Role::MultilineTextInput);
     input.focus();
     input.type_text("hi");
-    harness.run_steps(2);
+    harness.run();
 
     harness.key_press(egui::Key::Escape);
-    harness.run_steps(3);
+    harness.run();
 
     let input = harness.get_by_role(Role::MultilineTextInput);
     assert!(input.accesskit_node().is_focused(), "input lost focus");
@@ -177,15 +176,15 @@ fn requested_input_focus_is_applied() {
             },
             ready_panel(),
         );
-    harness.run_steps(2);
+    harness.run();
 
     harness.get_by_label("Manual").focus();
-    harness.run_steps(2);
+    harness.run();
     let input = harness.get_by_role(Role::MultilineTextInput);
     assert!(!input.accesskit_node().is_focused());
 
     harness.state_mut().request_input_focus();
-    harness.run_steps(2);
+    harness.run();
     let input = harness.get_by_role(Role::MultilineTextInput);
     assert!(input.accesskit_node().is_focused());
 }
@@ -200,14 +199,14 @@ fn settings_menu_opens_agent_setup() {
             },
             ready_panel(),
         );
-    harness.run_steps(2);
+    harness.run();
     assert!(harness.query_by_label_contains("Start Claude").is_none());
 
     harness.get_by_label("Manual").click();
-    harness.run_steps(2);
+    harness.run();
     harness.get_by_label("Claude Code");
     harness.get_by_label("Agent setup").click();
-    harness.run_steps(2);
+    harness.run();
     assert!(harness.query_by_label_contains("Start Claude").is_some());
 }
 
@@ -254,11 +253,11 @@ fn mode_picker_requests_the_clicked_mode() {
             },
             panel,
         );
-    harness.run_steps(2);
+    harness.run();
 
     super::open_settings_submenu(&mut harness, "Manual", "Mode");
     harness.get_by_label("Accept edits").click();
-    harness.run_steps(2);
+    harness.run();
 
     assert_eq!(
         harness
@@ -294,13 +293,13 @@ fn enter_while_busy_queues_and_escape_takes_it_back() {
             },
             panel,
         );
-    harness.run_steps(2);
+    harness.run();
 
     let input = harness.get_by_role(Role::MultilineTextInput);
     input.focus();
     input.type_text("also fix the tests");
     harness.key_press(egui::Key::Enter);
-    harness.run_steps(2);
+    harness.run();
 
     let session = harness.state().session();
     assert_eq!(session.queued_prompts().len(), 1);
@@ -309,7 +308,7 @@ fn enter_while_busy_queues_and_escape_takes_it_back() {
     assert_eq!(input.accesskit_node().value(), Some(String::new()));
 
     harness.key_press(egui::Key::Escape);
-    harness.run_steps(3);
+    harness.run();
 
     let session = harness.state().session();
     assert!(session.queued_prompts().is_empty());
@@ -331,19 +330,19 @@ fn send_button_needs_input() {
             },
             ready_panel(),
         );
-    harness.run_steps(2);
+    harness.run();
     assert!(harness.get_by_label("Send").accesskit_node().is_disabled());
 
     let input = harness.get_by_role(Role::MultilineTextInput);
     input.focus();
     input.type_text("  ");
-    harness.run_steps(2);
+    harness.run();
     assert!(harness.get_by_label("Send").accesskit_node().is_disabled());
 
     harness
         .get_by_role(Role::MultilineTextInput)
         .type_text("hi");
-    harness.run_steps(2);
+    harness.run();
     assert!(!harness.get_by_label("Send").accesskit_node().is_disabled());
 }
 
@@ -361,10 +360,10 @@ fn stop_button_takes_queued_prompts_back() {
             },
             panel,
         );
-    harness.run_steps(2);
+    harness.run();
 
     harness.get_by_label("Stop").click();
-    harness.run_steps(3);
+    harness.run();
 
     let session = harness.state().session();
     assert!(session.queued_prompts().is_empty());
@@ -388,14 +387,14 @@ fn clicking_an_example_prompt_sends_it() {
             },
             panel,
         );
-    harness.run_steps(2);
+    harness.run();
     let input = harness.get_by_role(Role::MultilineTextInput);
     input.focus();
     input.type_text("draft");
-    harness.run_steps(2);
+    harness.run();
 
     harness.get_by_label("Example prompt one").click();
-    harness.run_steps(3);
+    harness.run();
 
     let session = harness.state().session();
     assert_eq!(

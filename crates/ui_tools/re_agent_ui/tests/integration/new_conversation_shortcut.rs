@@ -41,7 +41,7 @@ fn harness() -> egui_kittest::Harness<'static, AgentPanel> {
             },
             panel(),
         );
-    harness.run_steps(2);
+    harness.run();
     harness
 }
 
@@ -53,7 +53,7 @@ fn shows_a_conversation(harness: &egui_kittest::Harness<'_, AgentPanel>) -> bool
 /// Focus a widget inside the panel, which is what scopes the shortcut to it.
 fn focus_panel(harness: &mut egui_kittest::Harness<'_, AgentPanel>) {
     harness.get_by_label("More options").focus();
-    harness.run_steps(2);
+    harness.run();
 }
 
 #[test]
@@ -63,7 +63,7 @@ fn shortcut_opens_a_new_conversation() {
     assert!(harness.query_by_label("Hello").is_some());
 
     harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::T);
-    harness.run_steps(3);
+    harness.run();
 
     assert!(shows_a_conversation(&harness));
     assert!(harness.query_by_label("Hello").is_none());
@@ -76,7 +76,7 @@ fn shortcut_outside_the_panel_is_ignored() {
     let mut harness = harness();
 
     harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::T);
-    harness.run_steps(3);
+    harness.run();
 
     assert!(shows_a_conversation(&harness));
 }
