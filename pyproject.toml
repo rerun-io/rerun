@@ -330,6 +330,7 @@ extend-exclude = [
 [tool.ruff.lint]
 extend-select = [
   "ANN", # Require type annotations
+  "D417", # Every parameter is documented, once a docstring has a parameters section (`scripts/lint.py` requires the section)
   "FBT001", # Boolean-typed positional argument
   "FBT002", # Boolean default positional argument
   "S", # flake8-bandit: security lints

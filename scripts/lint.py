@@ -15,6 +15,7 @@ A NOLINT that suppresses nothing is an error, so that NOLINTs don't outlive the 
 from __future__ import annotations
 
 import argparse
+import ast
 import os
 import re
 import sys
@@ -842,6 +843,159 @@ def test_lint_line() -> None:
         assert err is None, f'expected "{line}" to pass inside a Python docstring, but got: "{err}"'
 
 
+# The section headers that ruff's `undocumented-param` (D417) checks parameters against:
+# numpy `Parameters` and the Google argument sections.
+# D417 is silent when a docstring has none of them, so we require one here.
+_docstring_param_section = re.compile(
+    r"^\s*(?:Parameters|(?:Args|Arguments|Keyword Args|Keyword Arguments|Other Args|Other Arguments):)\s*$",
+    re.MULTILINE,
+)
+
+
+def lint_python_docstring_parameters(content: str) -> list[tuple[int, int, str]]:
+    """
+    Require a parameters section in the docstring of each function with two or more parameters.
+
+    Counts parameters the way D417 does: `self`/`cls` and names starting with `_` don't count,
+    and `@overload` stubs are skipped.
+    Functions without a docstring are not checked.
+    Code that this Python version cannot parse is not checked either.
+    Returns the 0-based lines of the first decorator and of the `def`, and the error message.
+    """
+
+    try:
+        tree = ast.parse(content)
+    except SyntaxError:
+        return []
+
+    errors = []
+
+    def visit(node: ast.AST, *, in_class: bool) -> None:
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                check_function(child, in_class=in_class)
+                visit(child, in_class=False)
+            elif isinstance(child, ast.ClassDef):
+                visit(child, in_class=True)
+            else:
+                visit(child, in_class=in_class)
+
+    def check_function(func: ast.FunctionDef | ast.AsyncFunctionDef, *, in_class: bool) -> None:
+        docstring = ast.get_docstring(func)
+        if docstring is None:
+            return
+
+        args = func.args
+        params = [*args.posonlyargs, *args.args, *args.kwonlyargs]
+        if args.vararg is not None:
+            params.append(args.vararg)
+        if args.kwarg is not None:
+            params.append(args.kwarg)
+
+        decorators = {
+            d.id if isinstance(d, ast.Name) else d.attr if isinstance(d, ast.Attribute) else None
+            for d in func.decorator_list
+        }
+        if "overload" in decorators:
+            return
+        if in_class and "staticmethod" not in decorators and (args.posonlyargs or args.args):
+            params = params[1:]
+        params = [p for p in params if not p.arg.startswith("_")]
+
+        if len(params) < 2:
+            return
+
+        if _docstring_param_section.search(docstring) is None:
+            message = (
+                f"`{func.name}` takes {len(params)} parameters, but its docstring has no `Parameters` or `Args:` "
+                "section, so ruff's D417 can't check that they are documented"
+            )
+            first_line = min([d.lineno for d in func.decorator_list] + [func.lineno])
+            errors.append((first_line - 1, func.lineno - 1, message))
+
+    visit(tree, in_class=False)
+    return errors
+
+
+def docstring_parameters_unchecked_dirs() -> tuple[str, ...]:
+    """Directories that `lint_python_docstring_parameters` does not check yet, as paths from the repository root."""
+    unchecked = [
+        f"{rerun_prefix}{path}"
+        for path in (
+            "docs/",
+            "examples/",
+            "rerun_pixi_env/",
+            "rerun_py/docs/",
+            "rerun_py/rerun_sdk/",
+            "scripts/",
+            "skills/",
+        )
+    ]
+    if rerun_prefix != "./":
+        unchecked += ["./.claude/", "./evals/", "./scripts/"]
+    return tuple(unchecked)
+
+
+def is_python_docstring_parameters_exempt(filepath: str) -> bool:
+    """Whether `lint_python_docstring_parameters` skips this file: `dataplatform/`, tests and unchecked directories."""
+    parts = filepath.removeprefix("./").split("/")
+    filename = parts[-1]
+    return (
+        filepath.startswith(docstring_parameters_unchecked_dirs())
+        or parts[0] == "dataplatform"
+        or any(part in {"test", "tests"} for part in parts[:-1])
+        or filename.startswith("test_")
+        or filename.endswith("_test.py")
+        or filename == "conftest.py"
+    )
+
+
+def test_lint_python_docstring_parameters() -> None:
+    should_pass = [
+        "def f(a, b):\n    pass\n",
+        'def f(a):\n    """Doc."""\n',
+        'class C:\n    def m(self, a):\n        """Doc."""\n',
+        'class C:\n    @classmethod\n    def m(cls, a):\n        """Doc."""\n',
+        'def f(a, b):\n    """\n    Doc.\n\n    Parameters\n    ----------\n    a:\n        A.\n    b:\n        B.\n    """\n',
+        'def f(a, b):\n    """\n    Doc.\n\n    Args:\n        a: A.\n        b: B.\n\n    """\n',
+        'def f(a, b):\n    """\n    Doc.\n\n    Keyword Args:\n        a: A.\n        b: B.\n    """\n',
+        'def f(a, _b):\n    """Doc."""\n',
+        'class C:\n    def m(self, /, a):\n        """Doc."""\n',
+        'class C:\n    if TYPE_CHECKING:\n        def m(self, a):\n            """Doc."""\n',
+        '@overload\ndef f(a: int, b: int) -> int:\n    """Doc."""\n',
+    ]
+    should_fail = [
+        'def f(a, b):\n    """Doc."""\n',
+        'def f(a, *, b):\n    """Doc."""\n',
+        'def f(*args, **kwargs):\n    """Doc."""\n',
+        'async def f(a, b):\n    """Doc."""\n',
+        'class C:\n    def m(self, a, b):\n        """Doc."""\n',
+        'class C:\n    @staticmethod\n    def m(a, b):\n        """Doc."""\n',
+        'def f(a, b):\n    """\n    Doc.\n\n    Returns\n    -------\n    int\n    """\n',
+        'def f(a, b):\n    """\n    Doc.\n\n    Parameters:\n        a: A.\n        b: B.\n    """\n',
+        'class C:\n    def m(self):\n        def inner(a, b):\n            """Doc."""\n',
+        'def f():\n    class C:\n        def m(self, a, b):\n            """Doc."""\n',
+    ]
+    for code in should_pass:
+        assert lint_python_docstring_parameters(code) == [], f"expected to pass:\n{code}"
+    for code in should_fail:
+        assert len(lint_python_docstring_parameters(code)) == 1, f"expected to fail:\n{code}"
+
+    decorated = '@a\n@b\ndef f(x, y):\n    """Doc."""\n'
+    assert [(first, line) for first, line, _ in lint_python_docstring_parameters(decorated)] == [(0, 2)]
+
+    for path in [
+        "./dataplatform/scripts/run.py",
+        "./rerun/rerun_py/tests/unit/helpers.py",
+        "./scripts/sync/test_git_ops.py",
+        "./rerun/foo_test.py",
+        "./rerun/rerun_py/conftest.py",
+    ]:
+        assert is_python_docstring_parameters_exempt(path), f"expected exempt: {path}"
+    for path in ["./rerun/crates/build/re_dev_tools/foo.py", "./rerun/rerun_notebook/src/foo.py"]:
+        assert not is_python_docstring_parameters_exempt(path), f"expected not exempt: {path}"
+
+
 def lint_byte_units(line: str, file_extension: str = "rs") -> str | None:
     if has_nolint(line):
         return None
@@ -1556,6 +1710,12 @@ def lint_file(filepath: str, args: Any, content: str | None = None) -> int:
             print(source.error(error))
             num_errors += 1
 
+    if filepath.endswith(".py") and not is_python_docstring_parameters_exempt(filepath):
+        for first_line_nr, line_nr, error in lint_python_docstring_parameters(source.content):
+            if not source.should_ignore(line_nr):
+                print(source.error(error, line_nr=line_nr))
+                num_errors += 1
+
     for index, error in lint_example_app_ids(source.content):
         line_nr = _index_to_line_nr(source.content, index)
         if line_nr not in docstring_lines and not source.should_ignore(line_nr):
@@ -1786,6 +1946,7 @@ def main() -> None:
     test_lint_docs_redirect_links()
     test_lint_docs_page()
     test_lint_example_app_ids()
+    test_lint_python_docstring_parameters()
 
     parser = argparse.ArgumentParser(description="Lint code with custom linter.")
     parser.add_argument(
@@ -1891,6 +2052,7 @@ def main() -> None:
         rerun("examples/assets"),
         rerun("examples/python/detect_and_track_objects/cache/version.txt"),
         rerun("examples/python/objectron/objectron/proto/"),  # auto-generated
+        rerun("examples/python/structure_from_motion/structure_from_motion/read_write_model.py"),  # copied from COLMAP
         rerun("examples/rust/objectron/src/objectron.rs"),  # auto-generated
         rerun("rerun_cpp/docs/doxygen-awesome/"),  # copied from an external repository
         rerun("rerun_cpp/docs/html"),
