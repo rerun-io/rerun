@@ -122,23 +122,23 @@ The Rerun command-line interface:
 * `--serve-web <SERVE_WEB>`
 > This will host a web-viewer over HTTP, and a gRPC server, unless one or more URIs are provided that can be viewed directly in the web viewer.
 >
-> If started, the web server will act like a proxy, listening for incoming connections from logging SDKs, and forwarding it to Rerun viewers.
+> If started, the web server will act as a Rerun Relay, listening for incoming connections from logging SDKs, and forwarding it to Rerun viewers.
 >
 > [Default: `false`]
 
 * `--serve-grpc <SERVE_GRPC>`
 > This will host a gRPC server.
 >
-> The server will act like a proxy, listening for incoming connections from logging SDKs, and forwarding it to Rerun viewers.
+> The server will act as a Rerun Relay, listening for incoming connections from logging SDKs, and forwarding it to Rerun viewers.
 >
 > [Default: `false`]
 
 * `--connect <url/port>`
-> Connect the Viewer to an existing message proxy.
+> Connect the Viewer to an existing Rerun Relay.
 >
 > The native Viewer still starts its local Viewer server on a free port by default. Use `--port` to select its port.
 >
-> Optionally accepts a URL or port for the upstream message proxy.
+> Optionally accepts a URL or port for the upstream Rerun Relay.
 >
 > A port expands to `rerun+http://127.0.0.1:<PORT>/proxy`. A URL's scheme must be one of `rerun://`, `rerun+http://`, or `rerun+https://`, and its pathname must be `/proxy`.
 >
@@ -279,7 +279,7 @@ rerun --serve-web recording.rrd
 # Host a Rerun gRPC server without spawning a Viewer
 rerun --serve-grpc
 
-# Open a Viewer connected to the default message proxy, while hosting its Viewer server on a free port
+# Open a Viewer connected to the default Rerun Relay, while hosting its Viewer server on a free port
 rerun --connect
 
 # Connect to a Rerun Server

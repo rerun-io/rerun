@@ -4,7 +4,6 @@
 
 use std::time::Duration;
 
-use re_grpc_server::{IfPortInUse, MemoryLimit, PlaybackBehavior, ServerListener, ServerOptions};
 use re_log_channel::DataSourceMessage;
 use re_log_encoding::ToTransport as _;
 use re_log_encoding::rrd::Compression;
@@ -12,6 +11,7 @@ use re_log_msg::{LogMsg, SetStoreInfo, StoreInfo, StoreSource};
 use re_log_types::{StoreId, StoreKind};
 use re_protos::sdk_comms::v1alpha1::WriteMessagesRequest;
 use re_protos::sdk_comms::v1alpha1::message_proxy_service_client::MessageProxyServiceClient;
+use re_relay_server::{IfPortInUse, MemoryLimit, PlaybackBehavior, ServerListener, ServerOptions};
 
 #[global_allocator]
 static GLOBAL: re_memory::AccountingAllocator<std::alloc::System> =
@@ -48,14 +48,14 @@ async fn small_messages_do_not_pin_a_large_receive_buffer() {
     let listener =
         ServerListener::bind((std::net::Ipv4Addr::LOCALHOST, 0).into(), IfPortInUse::Fail).unwrap();
     let addr = listener.local_addr();
-    let (receiver, _proxy) = re_grpc_server::spawn_with_recv(
+    let (receiver, _relay) = re_relay_server::spawn_with_recv(
         listener,
         ServerOptions {
             playback_behavior: PlaybackBehavior::OldestFirst,
             memory_limit: MemoryLimit::ZERO,
             cors_allowed_origins: vec![],
         },
-        re_grpc_server::shutdown::never(),
+        re_relay_server::shutdown::never(),
     );
 
     let baseline = live_bytes();

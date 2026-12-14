@@ -41,7 +41,7 @@ impl WebViewerSink {
         web_port: WebViewerServerPort,
         assets_archive_path: Option<&std::path::Path>,
         grpc_port: u16,
-        server_options: re_grpc_server::ServerOptions,
+        server_options: re_relay_server::ServerOptions,
     ) -> Result<Self, WebViewerSinkError> {
         let grpc_server =
             GrpcServerSink::new(bind_ip, grpc_port, IfPortInUse::Fail, server_options)?;
@@ -115,7 +115,7 @@ pub struct WebViewerConfig {
 
     /// The urls to which any spawned webviewer should connect.
     ///
-    /// This url is a redap uri or a hosted RRD file that we retrieve via the message proxy.
+    /// This url is a redap uri or a hosted RRD file that we retrieve via the Rerun Relay.
     /// Has no effect if [`Self::open_browser`] is false.
     pub connect_to: Vec<String>,
 
@@ -245,7 +245,7 @@ pub fn new_sink(
     web_port: WebViewerServerPort,
     assets_archive_path: Option<&std::path::Path>,
     grpc_port: u16,
-    server_options: re_grpc_server::ServerOptions,
+    server_options: re_relay_server::ServerOptions,
 ) -> Result<Box<dyn crate::sink::LogSink>, WebViewerSinkError> {
     Ok(Box::new(WebViewerSink::new(
         open_browser,

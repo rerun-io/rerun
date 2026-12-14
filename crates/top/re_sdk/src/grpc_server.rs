@@ -2,8 +2,8 @@ use std::net::SocketAddr;
 use std::time::Duration;
 
 use re_chunk::ChunkBatcherConfig;
-use re_grpc_server::{IfPortInUse, ServerListener};
 use re_log_msg::LogMsg;
+use re_relay_server::{IfPortInUse, ServerListener};
 
 use crate::sink::SinkFlushError;
 
@@ -45,7 +45,7 @@ pub struct GrpcServerSink {
     _server_handle: std::thread::JoinHandle<()>,
 
     /// Rerun websocket server.
-    server_shutdown_signal: re_grpc_server::shutdown::Signal,
+    server_shutdown_signal: re_relay_server::shutdown::Signal,
 }
 
 impl GrpcServerSink {
@@ -60,13 +60,13 @@ impl GrpcServerSink {
         bind_ip: &str,
         grpc_port: u16,
         if_port_in_use: IfPortInUse,
-        server_options: re_grpc_server::ServerOptions,
+        server_options: re_relay_server::ServerOptions,
     ) -> Result<Self, GrpcServerSinkError> {
         let addr = SocketAddr::new(bind_ip.parse()?, grpc_port);
         let listener = ServerListener::bind(addr, if_port_in_use)
             .map_err(|err| GrpcServerSinkError::Listen { addr, err })?;
 
-        let (server_shutdown_signal, shutdown) = re_grpc_server::shutdown::shutdown();
+        let (server_shutdown_signal, shutdown) = re_relay_server::shutdown::shutdown();
 
         let uri = re_uri::ProxyUri::new(re_uri::Origin::from_scheme_and_socket_addr(
             re_uri::Scheme::RerunHttp,
@@ -74,20 +74,20 @@ impl GrpcServerSink {
         ));
         let (channel_tx, channel_rx) = re_log_channel::log_channel(re_log_channel::LogSource::Sdk);
         let server_handle = std::thread::Builder::new()
-            .name("message_proxy_server".to_owned())
+            .name("relay_server".to_owned())
             .spawn(move || {
                 let mut builder = tokio::runtime::Builder::new_current_thread(); // relint: allow(tokio_runtime): the synchronous server thread owns this runtime
                 builder.enable_all();
                 let rt = builder.build().expect("failed to build tokio runtime");
 
-                rt.block_on(re_grpc_server::serve_from_channel(
+                rt.block_on(re_relay_server::serve_from_channel(
                     listener,
                     server_options,
                     shutdown,
                     channel_rx,
                 ));
             })
-            .expect("failed to spawn thread for message proxy server");
+            .expect("failed to spawn thread for the Rerun Relay");
 
         Ok(Self {
             uri,

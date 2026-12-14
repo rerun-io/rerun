@@ -2,7 +2,7 @@
 
 use rerun::external::{
     arrow, eframe, egui, re_build_info, re_chunk_store, re_crash_handler, re_entity_db, re_format,
-    re_grpc_server, re_log, re_log_types, re_memory, re_sdk_types, re_viewer, tokio,
+    re_log, re_log_types, re_memory, re_relay_server, re_sdk_types, re_viewer, tokio,
 };
 
 // By using `re_memory::AccountingAllocator` Rerun can keep track of exactly how much memory it is using,
@@ -25,13 +25,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Listen for gRPC connections from Rerun's logging SDKs.
     // There are other ways of "feeding" the viewer though - all you need is a `re_log_channel::LogReceiver`.
-    let (rx, _grpc_server_handle) = re_grpc_server::spawn_with_recv(
-        re_grpc_server::ServerListener::bind(
+    let (rx, _grpc_server_handle) = re_relay_server::spawn_with_recv(
+        re_relay_server::ServerListener::bind(
             "127.0.0.1:9876".parse()?,
-            re_grpc_server::IfPortInUse::Fail,
+            re_relay_server::IfPortInUse::Fail,
         )?,
         Default::default(),
-        re_grpc_server::shutdown::never(),
+        re_relay_server::shutdown::never(),
     );
 
     let mut native_options = re_viewer::native::eframe_options(None);

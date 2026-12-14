@@ -204,8 +204,8 @@ impl Args {
             re_protos::cloud::v1alpha1::rerun_cloud_service_server::RerunCloudServiceServer::new(
                 handler,
             )
-            .max_decoding_message_size(re_grpc_server::MAX_DECODING_MESSAGE_SIZE)
-            .max_encoding_message_size(re_grpc_server::MAX_ENCODING_MESSAGE_SIZE);
+            .max_decoding_message_size(re_relay_server::MAX_DECODING_MESSAGE_SIZE)
+            .max_encoding_message_size(re_relay_server::MAX_ENCODING_MESSAGE_SIZE);
 
         let version = build_info.to_string();
         let server_builder = server_builder

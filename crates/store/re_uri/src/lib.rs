@@ -22,7 +22,7 @@
 //!     "rerun+http://localhost:51234/catalog",
 //!     "rerun+https://localhost:51234/catalog",
 //!
-//!     // Proxy to send messages to another viewer.
+//!     // Rerun Relay to send messages to another viewer.
 //!     "rerun+http://localhost:51234/proxy",
 //!
 //!     // Links to a dataset on the Rerun DB server.
@@ -72,7 +72,7 @@ pub mod external {
     pub use url;
 }
 
-/// The default port of a Rerun gRPC proxy server.
+/// The default port of a Rerun Relay.
 pub const DEFAULT_PROXY_PORT: u16 = 9876;
 
 /// The default port of a redap server.

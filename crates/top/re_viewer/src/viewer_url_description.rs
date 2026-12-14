@@ -60,7 +60,7 @@ impl ViewerUrlDescription {
             }
 
             ViewerUrl::RedapProxy(_) => Self {
-                category: "GRPC proxy",
+                category: "Rerun Relay",
                 target_short: None,
             },
 

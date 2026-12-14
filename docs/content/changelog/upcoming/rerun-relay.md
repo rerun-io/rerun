@@ -1,0 +1,28 @@
+---
+title: The message proxy is now the Rerun Relay
+type: breaking
+---
+
+### The message proxy is now the Rerun Relay
+
+The server that buffers log data from SDKs and relays it to Viewers is now called the Rerun Relay.
+
+- Rust: the crate `re_grpc_server` is now `re_relay_server`, and `MessageProxy` and `MessageProxyHandle` are now `MessageRelay` and `MessageRelayHandle`.
+  `rerun::external::re_grpc_server` still works, but importing it gives a deprecation warning.
+  A direct dependency on `re_grpc_server` needs the new crate name:
+
+```toml
+# Before
+re_grpc_server = "0.46"
+
+# After
+re_relay_server = "0.47"
+```
+
+```rust
+// Before
+use rerun::external::re_grpc_server;
+
+// After
+use rerun::external::re_relay_server;
+```

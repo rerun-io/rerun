@@ -36,13 +36,13 @@ The example covers the four parts of collecting an episode:
 
 ## Recording on the robot
 
-The robot logs one stream to [two sinks](https://rerun.io/docs/log/sinks-and-modes#multiple-sinks-tee-pattern): an `.rrd` file with every message as it was logged, and a Rerun proxy (`rerun --serve-grpc`) that the bridge reads from.
+The robot logs one stream to [two sinks](https://rerun.io/docs/log/sinks-and-modes#multiple-sinks-tee-pattern): an `.rrd` file with every message as it was logged, and a Rerun Relay (`rerun --serve-grpc`) that the bridge reads from.
 
 Rerun's [MJCF importer](https://rerun.io/docs/convert/mjcf) reads the same model file that MuJoCo simulates, so the robot in the Viewer is the robot in the simulation.
 
 ## Streaming to the operator
 
-<img class="diagram" src="https://static.rerun.io/f43f3472a118568b9cecc6afc3e40312568fb0fd_diagram-teleop-livekit-bridge.svg" alt="On the robot, a Rerun recording stream runs inside your robot code and has two sinks: a file sink that saves the recording, and a gRPC sink to a Rerun proxy that the bridge reads from. Video and data go over WebRTC through a LiveKit room to the operator's side of the bridge, which feeds the Rerun Viewer over gRPC. Commands from the operator's input device travel back through the room to the bridge on the robot, which hands them to your robot code over UDP.">
+<img class="diagram" src="https://static.rerun.io/82815933c6c0a306ebec66207cbf3451b1990e13_diagram-teleop-livekit-bridge.svg" alt="On the robot, a Rerun recording stream runs inside your robot code and has two sinks: a file sink that saves the recording, and a gRPC sink to a Rerun Relay that the bridge reads from. Video and data go over WebRTC through a LiveKit room to the operator's side of the bridge, which feeds the Rerun Viewer over gRPC. Commands from the operator's input device travel back through the room to the bridge on the robot, which hands them to your robot code over UDP.">
 
 The bridge forwards the stream through a LiveKit room, over WebRTC.
 Images travel as video that adapts to the link, other data such as the lidar scans is sent on a lossy channel that skips old messages rather than waiting on them, and blueprints and static data are sent reliably.

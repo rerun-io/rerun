@@ -1678,7 +1678,7 @@ pub struct GetStateResponse {
     /// and prefer that over a screenshot: a viewer busy importing does not paint frames, so the
     /// UI tools stall while this one keeps answering.
     ///
-    /// Sources that merely wait for someone else to send data — an SDK connection, a message proxy
+    /// Sources that merely wait for someone else to send data — an SDK connection, a Rerun Relay
     /// — are not listed: they never finish, and the viewer is idle while they wait.
     #[prost(message, repeated, tag = "7")]
     pub loading: ::prost::alloc::vec::Vec<ViewerLoadingSource>,

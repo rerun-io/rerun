@@ -34,12 +34,12 @@ default = []
 ## for more information.
 importers = ["dep:re_importer", "dep:re_log_channel", "re_importer?/all"]
 
-## Support hosting a gRPC proxy server: it buffers the logged data,
+## Support hosting a Rerun Relay: it buffers the logged data,
 ## and Rerun Viewers connect to its `/proxy` endpoint to read it.
 ##
 ## Enables `RecordingStream::serve_grpc` and `grpc_server::GrpcServerSink`.
 ## This does not include Rerun DB Local.
-server = ["dep:re_grpc_server", "dep:re_memory", "dep:re_log_channel", "dep:tokio"]
+server = ["dep:re_relay_server", "dep:re_memory", "dep:re_log_channel", "dep:tokio"]
 
 ## Support serving a web viewer over HTTP.
 ##
@@ -85,9 +85,9 @@ uuid = { workspace = true, features = ["v4"] }
 # Optional dependencies
 
 re_importer = { workspace = true, optional = true }
-re_grpc_server = { workspace = true, optional = true }
 re_log_channel = { workspace = true, optional = true }
 re_memory = { workspace = true, optional = true }
+re_relay_server = { workspace = true, optional = true }
 re_web_viewer_server = { workspace = true, optional = true }
 
 tokio = { workspace = true, optional = true }

@@ -1010,6 +1010,8 @@ allow_capitalized = [
     # Referring to the Apache Arrow project as just "Arrow" is fine, but not all mentions of "arrow" are capitalized.
     "Local",
     # As in "Rerun DB Local".
+    "Relay",
+    # As in "Rerun Relay".
 ]
 
 force_capitalized_as_lower = [word.lower() for word in force_capitalized]

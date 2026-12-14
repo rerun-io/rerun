@@ -97,7 +97,7 @@ pub enum LogSource {
         open_behavior: RecordingOpenBehavior,
     },
 
-    /// The data is streaming in via a message proxy.
+    /// The data is streaming in via a Rerun Relay.
     MessageProxy(re_uri::ProxyUri),
 }
 
@@ -125,7 +125,7 @@ impl LogSource {
     ///
     /// `false` for sources that always replay data that was stored earlier,
     /// which is what makes latency measurements meaningless.
-    /// `true` is no guarantee of liveness: stdin and the message proxy can
+    /// `true` is no guarantee of liveness: stdin and the Rerun Relay can
     /// also carry a previously recorded stream.
     pub fn may_be_live(&self) -> bool {
         match self {

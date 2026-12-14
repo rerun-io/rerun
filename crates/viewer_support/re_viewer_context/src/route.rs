@@ -323,7 +323,7 @@ impl Route {
 
     /// Returns the redap origin for the current route, if any.
     ///
-    /// Proxy origins are excluded because they are local and do not represent a remote server connection.
+    /// Relay origins are excluded because they are local and do not represent a remote server connection.
     pub fn redap_origin(&self, store_hub: &crate::StoreHub) -> Option<re_uri::Origin> {
         match self {
             Self::LocalRecording { recording_id }
@@ -345,7 +345,7 @@ impl Route {
             Self::Loading(log_source) => {
                 let uri = log_source.redap_uri()?;
 
-                // Don't return proxy origins — they are local.
+                // Don't return relay origins — they are local.
                 if matches!(uri, re_uri::RedapUri::Proxy(_)) {
                     return None;
                 }

@@ -7,4 +7,4 @@ Part of the [`rerun`](https://github.com/rerun-io/rerun) family of crates.
 ![MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Apache](https://img.shields.io/badge/license-Apache-blue.svg)
 
-Client for the legacy StoreHub API ([`re_grpc_server`](../re_grpc_server)).
+Client for the legacy StoreHub API ([`re_relay_server`](../re_relay_server)).

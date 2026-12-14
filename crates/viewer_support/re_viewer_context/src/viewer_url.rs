@@ -71,7 +71,7 @@ pub enum ViewerUrl {
     /// See also [`LogDataSource::RedapDatasetSegment`], which covers only recordings.
     RedapDataset(re_uri::DatasetUri),
 
-    /// A `rerun+http://` URI pointing to a proxy.
+    /// A `rerun+http://` URI pointing to a Rerun Relay.
     ///
     /// See also [`LogDataSource::RedapProxy`].
     RedapProxy(re_uri::ProxyUri),
@@ -1656,7 +1656,7 @@ mod tests {
 
         assert_eq!(url, ViewerUrl::RedapDataset(uri),);
 
-        // originating from message proxy.
+        // originating from a Rerun Relay.
         let uri = "rerun://localhost:51234/proxy";
         let id = add_store(
             &mut store_hub,

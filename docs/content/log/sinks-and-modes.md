@@ -137,7 +137,7 @@ To send the same data to several Viewers at once, use [multiple sinks](#multiple
 ### `serve_grpc`
 Calling `serve_grpc` will start a Rerun gRPC server in your process, and stream logged data to it.
 This gRPC server can then be connected to from the Rerun Viewer, e.g. by running `rerun --connect`.
-The gRPC server acts as a proxy, buffering and forwarding log data to the Rerun Viewer.
+This gRPC server is a Rerun Relay: it buffers log data and forwards it to the Rerun Viewer.
 
 You can also connect to the gRPC server from a Rerun Web Viewer.
 To host a Rerun Web Viewer, you can use the `serve_web_viewer` function.

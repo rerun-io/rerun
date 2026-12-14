@@ -5,7 +5,7 @@
 //! resulting redap segment URI, instead of importing them directly.
 //!
 //! The viewer talks to the catalog in-process via [`InternalCatalog::connection`].
-//! On native, the same handler and its upload route are also served on the proxy server's port so
+//! On native, the same handler and its upload route are also served on the Viewer server's port so
 //! that other local processes can reach it.
 //! The served endpoint is restricted to connections from the local machine.
 
@@ -52,7 +52,7 @@ impl InternalCatalog {
         }
     }
 
-    /// The catalog as a gRPC service, to be served (loopback-only) on the proxy server's port.
+    /// The catalog as a gRPC service, to be served (loopback-only) on the Viewer server's port.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn grpc_service(&self) -> RerunCloudServiceServer<RerunCloudHandler> {
         RerunCloudServiceServer::from_arc(self.handler.clone())
@@ -66,7 +66,7 @@ impl InternalCatalog {
     }
 }
 
-/// Build the in-process internal catalog, addressed at the proxy server's port.
+/// Build the in-process internal catalog, addressed at the Viewer server's port.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn build(proxy_addr: SocketAddr, build_info: re_build_info::BuildInfo) -> InternalCatalog {
     let origin = re_uri::Origin::http_local_host(proxy_addr.port());

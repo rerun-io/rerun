@@ -1876,7 +1876,7 @@ fn serve_grpc(
                 let (grpc_port, if_port_in_use) = match grpc_port {
                     Some(grpc_port) => (grpc_port, re_sdk::IfPortInUse::Fail),
                     None => (
-                        re_grpc_server::DEFAULT_SERVER_PORT,
+                        re_relay_server::DEFAULT_SERVER_PORT,
                         re_sdk::IfPortInUse::UseFreePort,
                     ),
                 };
@@ -2001,7 +2001,7 @@ fn serve_web(
                 memory_limit: re_memory::MemoryLimit::parse(&server_memory_limit).map_err(
                     |err| PyRuntimeError::new_err(format!("Bad server_memory_limit: {err}:")),
                 )?,
-                playback_behavior: re_grpc_server::PlaybackBehavior::OldestFirst,
+                playback_behavior: re_relay_server::PlaybackBehavior::OldestFirst,
                 cors_allowed_origins: cors_allow_origin,
             };
 
@@ -2012,7 +2012,7 @@ fn serve_web(
                     "127.0.0.1",
                     web_port.map(WebViewerServerPort).unwrap_or_default(),
                     assets_archive_path.as_deref(),
-                    grpc_port.unwrap_or(re_grpc_server::DEFAULT_SERVER_PORT),
+                    grpc_port.unwrap_or(re_relay_server::DEFAULT_SERVER_PORT),
                     server_options,
                 )
                 .map_err(|err| PyRuntimeError::new_err(err.to_string()))?;

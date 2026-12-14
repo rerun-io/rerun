@@ -104,7 +104,7 @@ impl Default for Options {
 /// Why a client was unintentionally disconnected.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum ClientConnectionFailure {
-    #[error("Invalid message proxy server endpoint")]
+    #[error("Invalid Rerun Relay endpoint")]
     InvalidEndpoint,
 
     #[error("Failed to encode message")]
@@ -154,14 +154,14 @@ impl Client {
             let uri = uri.clone();
             let status = status.clone();
             thread::Builder::new()
-                .name("message_proxy_client".to_owned())
+                .name("relay_client".to_owned())
                 .spawn(move || {
                     let mut runtime = runtime::Builder::new_current_thread(); // relint: allow(tokio_runtime): the synchronous client thread owns this runtime
                     runtime.enable_all();
                     runtime
                         .build()
                         .expect("Failed to build tokio runtime")
-                        .block_on(message_proxy_client(
+                        .block_on(relay_client(
                             uri.clone(),
                             cmd_rx,
                             shutdown_rx,
@@ -170,7 +170,7 @@ impl Client {
                             status,
                         ));
                 })
-                .expect("Failed to spawn message proxy client thread")
+                .expect("Failed to spawn Rerun Relay client thread")
         };
 
         Self {
@@ -348,7 +348,7 @@ impl Client {
 
 impl Drop for Client {
     fn drop(&mut self) {
-        re_log::debug!("Shutting down message proxy client");
+        re_log::debug!("Shutting down Rerun Relay client");
 
         self.request_shutdown();
 
@@ -360,11 +360,11 @@ impl Drop for Client {
             thread.join().ok();
         }
 
-        re_log::debug!("Message proxy client has shut down");
+        re_log::debug!("Rerun Relay client has shut down");
     }
 }
 
-async fn message_proxy_client(
+async fn relay_client(
     uri: ProxyUri,
     mut cmd_rx: async_mpsc_channel::Receiver<Cmd>,
     mut shutdown_rx: mpsc::Receiver<()>,
@@ -380,7 +380,7 @@ async fn message_proxy_client(
             status.store(ClientConnectionState::Disconnected(Err(
                 ClientConnectionFailure::InvalidEndpoint,
             )));
-            re_log::error!("Invalid message proxy server endpoint: {err}");
+            re_log::error!("Invalid Rerun Relay endpoint: {err}");
             return;
         }
     };
@@ -625,17 +625,17 @@ mod tests {
     /// Checks that a flush whose caller stopped waiting (e.g. after a timeout) does not end the stream.
     #[tokio::test(flavor = "multi_thread")]
     async fn abandoned_flush_does_not_end_stream() {
-        let listener = re_grpc_server::ServerListener::bind(
+        let listener = re_relay_server::ServerListener::bind(
             "127.0.0.1:0".parse().unwrap(),
-            re_grpc_server::IfPortInUse::Fail,
+            re_relay_server::IfPortInUse::Fail,
         )
         .unwrap();
         let addr = listener.local_addr();
         let uri = format!("rerun+http://{addr}/proxy").parse().unwrap();
-        let (log_rx, _proxy) = re_grpc_server::spawn_with_recv(
+        let (log_rx, _relay) = re_relay_server::spawn_with_recv(
             listener,
-            re_grpc_server::ServerOptions::default(),
-            re_grpc_server::shutdown::never(),
+            re_relay_server::ServerOptions::default(),
+            re_relay_server::shutdown::never(),
         );
         let client = Client::new(uri, Options::default());
 

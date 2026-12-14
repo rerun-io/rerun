@@ -157,7 +157,7 @@ impl TonicStatusError {
 
 impl std::fmt::Display for TonicStatusError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        // NOTE: near-duplicate of the ones in `re_grpc_server` and `re_grpc_client`
+        // NOTE: near-duplicate of the ones in `re_relay_server` and `re_grpc_client`
         fmt_tonic_status(f, &self.0)
     }
 }

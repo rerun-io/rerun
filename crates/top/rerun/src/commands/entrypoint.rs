@@ -6,9 +6,9 @@ use clap::{CommandFactory as _, Subcommand};
 use itertools::Itertools as _;
 use re_data_source::{AuthErrorHandler, LogDataSource};
 use re_error::{try_eprintln, try_println};
-#[cfg(feature = "server")]
-use re_grpc_server::IfPortInUse;
 use re_log_channel::{DataSourceMessage, LogReceiver, LogReceiverSet, SmartMessagePayload};
+#[cfg(feature = "server")]
+use re_relay_server::IfPortInUse;
 #[cfg(feature = "web_viewer")]
 use re_sdk::web_viewer::WebViewerConfig;
 use tokio::runtime::Runtime;
@@ -107,7 +107,7 @@ const EXAMPLES: &[(&str, &str)] = &[
         "rerun --serve-grpc",
     ),
     (
-        "Open a Viewer connected to the default message proxy, while hosting its Viewer server on a free port",
+        "Open a Viewer connected to the default Rerun Relay, while hosting its Viewer server on a free port",
         "rerun --connect",
     ),
     (
@@ -311,7 +311,7 @@ When persisted, the state will be stored at the following locations:
     /// This will host a web-viewer over HTTP, and a gRPC server,
     /// unless one or more URIs are provided that can be viewed directly in the web viewer.
     ///
-    /// If started, the web server will act like a proxy, listening for incoming connections from
+    /// If started, the web server will act as a Rerun Relay, listening for incoming connections from
     /// logging SDKs, and forwarding it to Rerun viewers.
     //
     // TODO(andreas): The Rust/Python APIs deprecated `serve_web` and instead encourage separate usage of `rec.serve_grpc()` + `rerun::serve_web_viewer()` instead.
@@ -321,17 +321,17 @@ When persisted, the state will be stored at the following locations:
 
     /// This will host a gRPC server.
     ///
-    /// The server will act like a proxy, listening for incoming connections from
+    /// The server will act as a Rerun Relay, listening for incoming connections from
     /// logging SDKs, and forwarding it to Rerun viewers.
     #[clap(long)]
     serve_grpc: bool,
 
-    /// Connect the Viewer to an existing message proxy.
+    /// Connect the Viewer to an existing Rerun Relay.
     ///
     /// The native Viewer still starts its local Viewer server on a free port by default.
     /// Use `--port` to select its port.
     ///
-    /// Optionally accepts a URL or port for the upstream message proxy.
+    /// Optionally accepts a URL or port for the upstream Rerun Relay.
     ///
     /// A port expands to `rerun+http://127.0.0.1:<PORT>/proxy`.
     /// A URL's scheme must be one of `rerun://`, `rerun+http://`, or `rerun+https://`,
@@ -1234,13 +1234,13 @@ fn run_impl(
     #[allow(clippy::allow_attributes, unused_mut)]
     let mut url_or_paths = args.url_or_paths.clone();
 
-    // Treat `--connect` as another proxy URL to process.
+    // Treat `--connect` as another relay URL to process.
     #[cfg(feature = "server")]
     if let Some(connect) = args.connect.clone() {
         let uri = connect_proxy_uri(connect)?;
         if args.port.is_some() && uri.origin().port == server_addr.port() {
             re_log::warn!(
-                "The Viewer server and upstream message proxy are both configured to use port {}.",
+                "The Viewer server and upstream Rerun Relay are both configured to use port {}.",
                 server_addr.port()
             );
         }
@@ -1409,11 +1409,11 @@ fn start_native_viewer(
     // so we catch any warnings produced during startup.
     let text_log_rx = re_viewer::register_text_log_receiver();
 
-    // The in-process catalog connection must use the proxy's bound address because `server_addr`
+    // The in-process catalog connection must use the relay's bound address because `server_addr`
     // may contain port zero.
     #[cfg(feature = "server")]
     let (viewer_server_listener, internal_catalog, connection_registry, connect_hint) = {
-        let listener = re_grpc_server::ServerListener::bind(server_addr, IfPortInUse::Fail)?;
+        let listener = re_relay_server::ServerListener::bind(server_addr, IfPortInUse::Fail)?;
         let connect_hint = url_or_paths.is_empty().then(|| listener.connect_hint());
         let internal_catalog =
             re_viewer::internal_catalog::build(listener.local_addr(), _build_info.clone());
@@ -1446,8 +1446,8 @@ fn start_native_viewer(
         let (log_tx, log_rx) = re_log_channel::log_channel(viewer_server_listener.log_source());
 
         // The viewer-control service drives this viewer (e.g. for `rerun mcp`),
-        // and talks to it over the same channel as the proxy.
-        let mut loopback_services = re_grpc_server::LoopbackServices::default();
+        // and talks to it over the same channel as the relay.
+        let mut loopback_services = re_relay_server::LoopbackServices::default();
         loopback_services
             .add_service(internal_catalog.grpc_service())
             .add_service(re_viewer::ViewerControlHandler::grpc_service(
@@ -1455,10 +1455,10 @@ fn start_native_viewer(
             ))
             .add_http_route("/upload/{grant}", internal_catalog.write_upload_route());
 
-        let handle = re_grpc_server::spawn_with_services(
+        let handle = re_relay_server::spawn_with_services(
             viewer_server_listener,
             server_options,
-            re_grpc_server::shutdown::never(),
+            re_relay_server::shutdown::never(),
             loopback_services,
             log_tx,
         );
@@ -1518,11 +1518,11 @@ fn start_native_viewer(
 
         #[cfg(feature = "server")]
         {
-            struct ProxyHandleWrapper {
-                handle: re_grpc_server::MessageProxyHandle,
+            struct RelayHandleWrapper {
+                handle: re_relay_server::MessageRelayHandle,
             }
 
-            impl re_viewer::ExternalMemoryUser for ProxyHandleWrapper {
+            impl re_viewer::ExternalMemoryUser for RelayHandleWrapper {
                 fn capture(&mut self) -> Option<re_byte_size::NamedMemUsageTree> {
                     self.handle
                         .capture_memory()
@@ -1533,7 +1533,7 @@ fn start_native_viewer(
                 }
             }
 
-            app.add_external_memory_user(Box::new(ProxyHandleWrapper {
+            app.add_external_memory_user(Box::new(RelayHandleWrapper {
                 handle: grpc_server_handle,
             }));
 
@@ -1681,8 +1681,8 @@ fn serve_web(
     // Don't spawn a server if there's only a bunch of URIs that we want to view directly.
     let spawn_server = !log_receivers.is_empty() || urls_to_pass_on_to_viewer.is_empty();
     if spawn_server {
-        // The proxy URL must use the bound address because `server_addr` may contain port zero.
-        let listener = re_grpc_server::ServerListener::bind(server_addr, IfPortInUse::Fail)?;
+        // The relay URL must use the bound address because `server_addr` may contain port zero.
+        let listener = re_relay_server::ServerListener::bind(server_addr, IfPortInUse::Fail)?;
         let local_addr = listener.local_addr();
 
         if local_addr.port() == web_viewer_port {
@@ -1696,14 +1696,14 @@ fn serve_web(
         // Spawn a server which the Web Viewer can connect to.
         // All `rxs` are consumed by the server.
         // We don't render a dev panel here so we don't need to keep the handle.
-        let _ = re_grpc_server::spawn_from_rx_set(
+        let _ = re_relay_server::spawn_from_rx_set(
             listener,
             server_options,
-            re_grpc_server::shutdown::never(),
+            re_relay_server::shutdown::never(),
             LogReceiverSet::new(log_receivers),
         );
 
-        // Add the proxy URL to the url parameters.
+        // Add the relay URL to the url parameters.
         let proxy_url = if local_addr.ip().is_unspecified() || local_addr.ip().is_loopback() {
             format!("rerun+http://localhost:{}/proxy", local_addr.port())
         } else {
@@ -1712,7 +1712,7 @@ fn serve_web(
 
         re_log::debug_assert!(
             proxy_url.parse::<re_uri::RedapUri>().is_ok(),
-            "Expected a proper proxy URI, but got {proxy_url:?}"
+            "Expected a proper relay URI, but got {proxy_url:?}"
         );
 
         urls_to_pass_on_to_viewer.push(proxy_url);
@@ -1748,12 +1748,12 @@ fn serve_grpc(
 
     receivers.error_on_unhandled_urls("--serve-grpc")?;
 
-    let listener = re_grpc_server::ServerListener::bind(server_addr, IfPortInUse::Fail)?;
+    let listener = re_relay_server::ServerListener::bind(server_addr, IfPortInUse::Fail)?;
 
-    let (signal, shutdown) = re_grpc_server::shutdown::shutdown();
+    let (signal, shutdown) = re_relay_server::shutdown::shutdown();
     // Spawn a server which the Web Viewer can connect to.
     // No dev panel in this mode, so we drop the handle.
-    let _ = re_grpc_server::spawn_from_rx_set(
+    let _ = re_relay_server::spawn_from_rx_set(
         listener,
         server_options,
         shutdown,
@@ -1785,10 +1785,10 @@ fn save_or_test_receive(
 
     #[cfg(feature = "server")]
     {
-        let (log_rx, _handle) = re_grpc_server::spawn_with_recv(
-            re_grpc_server::ServerListener::bind(server_addr, IfPortInUse::Fail)?,
+        let (log_rx, _handle) = re_relay_server::spawn_with_recv(
+            re_relay_server::ServerListener::bind(server_addr, IfPortInUse::Fail)?,
             server_options,
-            re_grpc_server::shutdown::never(),
+            re_relay_server::shutdown::never(),
         );
 
         log_receivers.push(log_rx);

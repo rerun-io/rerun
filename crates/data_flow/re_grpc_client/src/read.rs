@@ -6,7 +6,7 @@ use tokio_stream::StreamExt as _;
 
 use crate::{MAX_DECODING_MESSAGE_SIZE, StreamError, TonicStatusError};
 
-/// Read log messages from a proxy server.
+/// Read log messages from a Rerun Relay.
 ///
 /// This is used by the viewer to _receive_ log messages.
 pub fn stream(

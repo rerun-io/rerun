@@ -1,6 +1,6 @@
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 
-use re_grpc_server::{
+use re_relay_server::{
     DEFAULT_SERVER_PORT, IfPortInUse, ServerListener, ServerOptions, serve, shutdown,
 };
 
@@ -14,8 +14,8 @@ async fn main() -> anyhow::Result<()> {
             IfPortInUse::Fail,
         )?,
         ServerOptions {
-            playback_behavior: re_grpc_server::PlaybackBehavior::OldestFirst,
-            memory_limit: re_grpc_server::MemoryLimit::from_fraction_of_total(0.75),
+            playback_behavior: re_relay_server::PlaybackBehavior::OldestFirst,
+            memory_limit: re_relay_server::MemoryLimit::from_fraction_of_total(0.75),
             cors_allowed_origins: vec![],
         },
         shutdown::never(),

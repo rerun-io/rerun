@@ -339,7 +339,7 @@ def teleop_livekit_bridge() -> Diagram:
     d = Diagram(
         "teleop-livekit-bridge",
         "On the robot, a Rerun recording stream runs inside your robot code and has two sinks: a file sink that saves "
-        "the recording, and a gRPC sink to a Rerun proxy that the bridge reads from. Video and data go over WebRTC "
+        "the recording, and a gRPC sink to a Rerun Relay that the bridge reads from. Video and data go over WebRTC "
         "through a LiveKit room to the operator's side of the bridge, which feeds the Rerun Viewer over gRPC. Commands "
         "from the operator's input device travel back through the room to the bridge on the robot, which hands them "
         "to your robot code over UDP.",
@@ -350,7 +350,7 @@ def teleop_livekit_bridge() -> Diagram:
     d.group(20, 32, 224, 80, "Your robot code")
     d.node(32, 60, 200, NH, "`RecordingStream`")
     d.node(20, 156, 96, NH, "Recording", "page")
-    d.node(132, 156, 112, NH, "Rerun proxy")
+    d.node(132, 156, 112, NH, "Rerun Relay")
     d.node(128, 244, 116, 48, "`rerun-livekit`\n`robot`")
     d.node(330, 248, 132, NH, "Video and data")
     d.node(330, 344, 132, NH, "Commands")
@@ -813,7 +813,7 @@ def grpc_web_viewer() -> Diagram:
     d.process(sx, 0, 304, 272, "Your Python script")
     d.group(sx + 16, 32, 272, 96, "HTTP server on `:9090`", dotted=True)
     d.node(sx + 32, 64, 240, 48, "Web Viewer app: HTML, JS, Wasm\n~from `rr.serve_web_viewer()`")
-    d.group(sx + 16, 144, 272, 112, "gRPC server on `:9876`", dotted=True)
+    d.group(sx + 16, 144, 272, 112, "Rerun Relay on `:9876`", dotted=True)
     d.node(
         sx + 32,
         176,
@@ -830,7 +830,7 @@ def grpc_web_viewer() -> Diagram:
 def grpc_relay() -> Diagram:
     d = Diagram(
         "grpc-relay",
-        "A gRPC server started with rerun --serve-grpc relays log data. A Python script calls WriteMessages on its MessageProxyService after rr.connect_grpc(), and a Viewer started with rerun --connect calls ReadMessages on it",
+        "A Rerun Relay started with rerun --serve-grpc relays log data. A Python script calls WriteMessages on its MessageProxyService after rr.connect_grpc(), and a Viewer started with rerun --connect calls ReadMessages on it",
     )
     sx = GRPC_SERVER_X
 
@@ -843,7 +843,7 @@ def grpc_relay() -> Diagram:
     d.node(32, 232, 232, NH, "`MessageProxyService` client")
 
     d.process(sx, 0, 304, 304, "`rerun --serve-grpc`")
-    d.group(sx + 16, 32, 272, 256, "gRPC server on `:9876`", dotted=True)
+    d.group(sx + 16, 32, 272, 256, "Rerun Relay on `:9876`", dotted=True)
     d.node(sx + 32, 64, 240, 208, "`MessageProxyService` server\n~buffers and forwards")
 
     d.arrow([(264, 84), (sx + 32, 84)], "`WriteMessages`")

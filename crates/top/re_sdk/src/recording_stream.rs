@@ -512,7 +512,7 @@ impl RecordingStreamBuilder {
     ///
     /// NOTE: When the `RecordingStream` is dropped or disconnected, it will shut down the gRPC server.
     pub fn serve_grpc(self) -> RecordingStreamResult<RecordingStream> {
-        use re_grpc_server::ServerOptions;
+        use re_relay_server::ServerOptions;
 
         self.serve_grpc_opts(
             "127.0.0.1",
@@ -543,7 +543,7 @@ impl RecordingStreamBuilder {
         self,
         bind_ip: impl AsRef<str>,
         port: u16,
-        server_options: re_grpc_server::ServerOptions,
+        server_options: re_relay_server::ServerOptions,
     ) -> RecordingStreamResult<RecordingStream> {
         self.create_recording_stream("serve_grpc", || {
             Ok(Box::new(crate::grpc_server::GrpcServerSink::new(
@@ -2289,7 +2289,7 @@ impl RecordingStream {
     /// Once reached, the earliest logged data will be dropped. Static data is never dropped.
     pub fn serve_grpc(
         &self,
-        server_options: re_grpc_server::ServerOptions,
+        server_options: re_relay_server::ServerOptions,
     ) -> RecordingStreamResult<()> {
         self.serve_grpc_opts("127.0.0.1", crate::DEFAULT_SERVER_PORT, server_options)
     }
@@ -2308,7 +2308,7 @@ impl RecordingStream {
         &self,
         bind_ip: impl AsRef<str>,
         port: u16,
-        server_options: re_grpc_server::ServerOptions,
+        server_options: re_relay_server::ServerOptions,
     ) -> RecordingStreamResult<()> {
         if forced_sink_path().is_some() {
             re_log::debug!("Ignored setting GrpcServerSink since {ENV_FORCE_SAVE} is set");

@@ -62,7 +62,7 @@
 //! Rerun currently supports 3 protocols:
 //! * Redap (Rerun Data Protocol): our gRPC-based protocol used by our OSS and proprietary data platforms.
 //! * SDK comms: our legacy gRPC-based protocol, currently used by everything relying on the old
-//!   `StoreHub` model (logging, message proxy, etc).
+//!   `StoreHub` model (logging, Rerun Relay, etc).
 //! * RRD streams: the binary protocol that we use for all stream-based interfaces (files, stdio,
 //!   importers, HTTP fetches, etc).
 //!

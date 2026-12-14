@@ -168,7 +168,7 @@ run = [
 sdk = ["dep:re_sdk", "dep:re_sdk_types"]
 
 ## Support for running a gRPC server that listens to incoming log messages from a Rerun SDK.
-server = ["dep:re_grpc_server", "re_sdk/server", "tokio/signal"]
+server = ["dep:re_relay_server", "re_sdk/server", "tokio/signal"]
 
 ## Native video decoding/keyframe-detection support, used by the `rrd split`/`rrd merge-optimize`
 ## CLI commands and by `--version`'s feature listing. Not needed for the SDK logging API.
@@ -240,10 +240,10 @@ re_crash_handler = { workspace = true, optional = true }
 re_data_source = { workspace = true, optional = true }
 re_dataframe = { workspace = true, optional = true }
 re_dump_puffin = { workspace = true, optional = true }
-re_grpc_server = { workspace = true, optional = true }
 re_mcap = { workspace = true, optional = true }
 mcap = { workspace = true, optional = true }
 re_db_local = { workspace = true, optional = true }
+re_relay_server = { workspace = true, optional = true }
 re_rerun_mcp = { workspace = true, optional = true }
 re_sdk = { workspace = true, optional = true }
 re_sdk_types = { workspace = true, optional = true }

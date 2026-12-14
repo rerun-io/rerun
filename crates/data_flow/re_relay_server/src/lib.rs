@@ -1,4 +1,4 @@
-//! Server for the legacy `StoreHub` API.
+//! The Rerun Relay server: buffers log data from SDKs, and relays it to Viewers.
 
 pub mod shutdown;
 
@@ -38,7 +38,7 @@ mod priority_stream;
 pub use re_memory::MemoryLimit;
 pub use re_tcp::IfPortInUse;
 
-/// Default port of the OSS /proxy server.
+/// Default port of the Rerun Relay.
 pub const DEFAULT_SERVER_PORT: u16 = 9876;
 
 pub const MAX_DECODING_MESSAGE_SIZE: usize = u32::MAX as usize;
@@ -63,7 +63,7 @@ const HTTP2_KEEPALIVE_INTERVAL: std::time::Duration = std::time::Duration::from_
 /// considering the connection dead and closing it.
 const HTTP2_KEEPALIVE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(20);
 
-/// Options for the gRPC Proxy Server
+/// Options for the Rerun Relay.
 #[derive(Clone, Debug)]
 pub struct ServerOptions {
     /// When a client connect, should they be sent the oldest data first, or the newest?
@@ -232,7 +232,7 @@ async fn loopback_only_http(
     Ok(next.run(request).await)
 }
 
-/// Services to serve alongside the proxy, each restricted to connections from the local machine.
+/// Services to serve alongside the relay, each restricted to connections from the local machine.
 ///
 /// Pass to [`spawn_with_services`]. Every added gRPC service is wrapped with
 /// [`LoopbackOnly`].
@@ -301,10 +301,10 @@ pub async fn serve(
     options: ServerOptions,
     shutdown: shutdown::Shutdown,
 ) -> anyhow::Result<()> {
-    let message_proxy = MessageProxy::new(options);
+    let message_relay = MessageRelay::new(options);
     serve_impl(
         listener,
-        message_proxy,
+        message_relay,
         shutdown,
         LoopbackServices::default(),
     )
@@ -383,7 +383,7 @@ impl std::fmt::Display for ServerListener {
 
 async fn serve_impl(
     listener: ServerListener,
-    message_proxy: MessageProxy,
+    message_relay: MessageRelay,
     shutdown: shutdown::Shutdown,
     extra_services: LoopbackServices,
 ) -> anyhow::Result<()> {
@@ -394,10 +394,10 @@ async fn serve_impl(
 
     re_log::debug!(
         "Server memory limit set at {}",
-        message_proxy.options.memory_limit
+        message_relay.options.memory_limit
     );
 
-    let cors = cors_layer(&message_proxy.options.cors_allowed_origins);
+    let cors = cors_layer(&message_relay.options.cors_allowed_origins);
     let grpc_web = tonic_web::GrpcWebLayer::new();
 
     let LoopbackServices {
@@ -406,11 +406,11 @@ async fn serve_impl(
         mut service_names,
     } = extra_services;
     builder.add_service(
-        MessageProxyServiceServer::new(message_proxy)
+        MessageProxyServiceServer::new(message_relay)
             .max_decoding_message_size(MAX_DECODING_MESSAGE_SIZE)
             .max_encoding_message_size(MAX_ENCODING_MESSAGE_SIZE),
     );
-    service_names.push(MessageProxyServiceServer::<MessageProxy>::NAME);
+    service_names.push(MessageProxyServiceServer::<MessageRelay>::NAME);
     let mut routes = re_protos::reflection::with_reflection(builder.routes(), service_names)?;
     for (path, route) in http_routes {
         let router = std::mem::take(routes.axum_router_mut()).route(
@@ -437,13 +437,13 @@ async fn serve_impl(
 
 fn spawn_server(
     listener: ServerListener,
-    message_proxy: MessageProxy,
+    message_relay: MessageRelay,
     shutdown: shutdown::Shutdown,
     extra_services: LoopbackServices,
 ) {
     tokio::spawn(async move {
-        if let Err(err) = serve_impl(listener, message_proxy, shutdown, extra_services).await {
-            re_log::error!("message proxy server crashed: {err}");
+        if let Err(err) = serve_impl(listener, message_relay, shutdown, extra_services).await {
+            re_log::error!("Rerun Relay crashed: {err}");
         }
     });
 }
@@ -464,8 +464,8 @@ pub async fn serve_from_channel(
     shutdown: shutdown::Shutdown,
     channel_rx: re_log_channel::LogReceiver,
 ) {
-    let message_proxy = MessageProxy::new(options);
-    let event_tx = message_proxy.event_tx.clone();
+    let message_relay = MessageRelay::new(options);
+    let event_tx = message_relay.event_tx.clone();
 
     tokio::task::spawn_blocking(move || {
         use re_log_channel::SmartMessagePayload;
@@ -512,7 +512,7 @@ pub async fn serve_from_channel(
                 }
                 unsupported => {
                     re_log::error_once!(
-                        "Not implemented: re_grpc_server support for {}",
+                        "Not implemented: re_relay_server support for {}",
                         unsupported.variant_name()
                     );
                 }
@@ -522,13 +522,13 @@ pub async fn serve_from_channel(
 
     if let Err(err) = serve_impl(
         listener,
-        message_proxy,
+        message_relay,
         shutdown,
         LoopbackServices::default(),
     )
     .await
     {
-        re_log::error!("message proxy server crashed: {err}");
+        re_log::error!("Rerun Relay crashed: {err}");
     }
 }
 
@@ -545,14 +545,14 @@ pub fn spawn_from_rx_set(
     options: ServerOptions,
     shutdown: shutdown::Shutdown,
     rxs: re_log_channel::LogReceiverSet,
-) -> MessageProxyHandle {
-    let message_proxy = MessageProxy::new(options);
-    let handle = message_proxy.handle();
+) -> MessageRelayHandle {
+    let message_relay = MessageRelay::new(options);
+    let handle = message_relay.handle();
     let event_tx = handle.event_tx.clone();
 
     spawn_server(
         listener,
-        message_proxy,
+        message_relay,
         shutdown,
         LoopbackServices::default(),
     );
@@ -609,7 +609,7 @@ pub fn spawn_from_rx_set(
                 }
                 unsupported => {
                     re_log::error_once!(
-                        "gRPC proxy server cannot forward {}",
+                        "Rerun Relay cannot forward {}",
                         unsupported.variant_name()
                     );
                 }
@@ -635,7 +635,7 @@ pub fn spawn_with_recv(
     listener: ServerListener,
     options: ServerOptions,
     shutdown: shutdown::Shutdown,
-) -> (re_log_channel::LogReceiver, MessageProxyHandle) {
+) -> (re_log_channel::LogReceiver, MessageRelayHandle) {
     let (channel_log_tx, channel_log_rx) = re_log_channel::log_channel(listener.log_source());
     let handle = spawn_with_services(
         listener,
@@ -651,7 +651,7 @@ pub fn spawn_with_recv(
 /// on the same port.
 ///
 /// Those services are restricted to connections from the local machine (see
-/// [`LoopbackServices`]). The message proxy remains reachable according to the bound address.
+/// [`LoopbackServices`]). The relay remains reachable according to the bound address.
 ///
 /// Create `channel_log_tx` with the source [`ServerListener::log_source`], so the viewer knows
 /// where the data came from (e.g. to close it by URL).
@@ -661,11 +661,11 @@ pub fn spawn_with_services(
     shutdown: shutdown::Shutdown,
     loopback_services: LoopbackServices,
     channel_log_tx: re_log_channel::LogSender,
-) -> MessageProxyHandle {
-    let (message_proxy, mut broadcast_log_rx) = MessageProxy::new_with_recv(options);
-    let handle = message_proxy.handle();
+) -> MessageRelayHandle {
+    let (message_relay, mut broadcast_log_rx) = MessageRelay::new_with_recv(options);
+    let handle = message_relay.handle();
 
-    spawn_server(listener, message_proxy, shutdown, loopback_services);
+    spawn_server(listener, message_relay, shutdown, loopback_services);
 
     tokio::spawn(async move {
         let mut app_id_cache = re_log_encoding::CachingApplicationIdInjector::default();
@@ -700,7 +700,7 @@ pub fn spawn_with_services(
                 },
 
                 Err(async_broadcast_channel::RecvError::Closed) => {
-                    re_log::debug!("message proxy server shut down, closing receiver");
+                    re_log::debug!("Rerun Relay shut down, closing receiver");
                     channel_log_tx.quit(None).ok();
                     break;
                 }
@@ -713,9 +713,7 @@ pub fn spawn_with_services(
                     log_msg.track_latency(re_sorbet::LatencyLocation::IPCDecode);
 
                     if channel_log_tx.send(log_msg).is_err() {
-                        re_log::debug!(
-                            "message proxy smart channel receiver closed, closing sender"
-                        );
+                        re_log::debug!("Rerun Relay smart channel receiver closed, closing sender");
                         break;
                     }
                 }
@@ -744,7 +742,7 @@ enum Event {
     /// Request that the event loop refresh the cached `MemUsageTree` snapshot.
     ///
     /// The result is written to the shared `MemorySnapshot` held by every
-    /// [`MessageProxyHandle`]; the requester reads it from there.
+    /// [`MessageRelayHandle`]; the requester reads it from there.
     CaptureMemory,
 }
 
@@ -937,7 +935,7 @@ impl MessageBuffer {
 
         re_tracing::profile_scope!("Drop messages");
         re_log::info_once!(
-            "Exceeded gRPC proxy server memory limit ({}). Dropping the oldest log messages. Clients connecting after this will not see the full history.",
+            "Exceeded Rerun Relay memory limit ({}). Dropping the oldest log messages. Clients connecting after this will not see the full history.",
             re_format::format_bytes(max_bytes as _)
         );
 
@@ -953,7 +951,7 @@ impl MessageBuffer {
 
         if max_bytes < self.size_bytes() {
             re_log::info_once!(
-                "Exceeded gRPC proxy server memory limit ({}). Dropping old *static* log messages as well. Clients connecting after this will no longer see the complete set of static data.",
+                "Exceeded Rerun Relay memory limit ({}). Dropping old *static* log messages as well. Clients connecting after this will no longer see the complete set of static data.",
                 re_format::format_bytes(max_bytes as _)
             );
             while self.static_.pop_front().is_some() {
@@ -1019,7 +1017,7 @@ impl<T: Clone + SizeBytes + Send + Sync + 'static> Stream for BackPressureReceiv
 /// Shared cell that holds the latest memory snapshot the event loop has produced.
 ///
 /// Written by `EventLoop` when it handles [`Event::CaptureMemory`], read by
-/// [`MessageProxyHandle::capture_memory`]. `None` until the loop has produced
+/// [`MessageRelayHandle::capture_memory`]. `None` until the loop has produced
 /// at least one snapshot.
 type MemorySnapshot = std::sync::Arc<parking_lot::Mutex<Option<MemUsageTree>>>;
 
@@ -1079,7 +1077,7 @@ impl EventLoop {
         }
     }
 
-    /// Snapshot the proxy's history and broadcast queue sizes as a `MemUsageTree`.
+    /// Snapshot the relay's history and broadcast queue sizes as a `MemUsageTree`.
     ///
     /// Cheap: reads the already-maintained `MsgQueue::size_bytes` counters and the
     /// broadcast channel's atomic byte counter — no traversal.
@@ -1118,18 +1116,18 @@ impl EventLoop {
     }
 }
 
-/// A cloneable handle to a running [`MessageProxy`].
+/// A cloneable handle to a running [`MessageRelay`].
 ///
-/// Used to read the proxy's most recent memory snapshot from outside the tokio
+/// Used to read the relay's most recent memory snapshot from outside the tokio
 /// runtime (e.g. from the viewer's UI thread).
 #[derive(Clone)]
-pub struct MessageProxyHandle {
+pub struct MessageRelayHandle {
     event_tx: async_mpsc_channel::Sender<Event>,
     memory_snapshot: MemorySnapshot,
 }
 
-impl MessageProxyHandle {
-    /// Return the latest recent memory snapshot the proxy has produced.
+impl MessageRelayHandle {
+    /// Return the latest recent memory snapshot the relay has produced.
     pub fn capture_memory(&self) -> Option<MemUsageTree> {
         let res = self.event_tx.try_send(Event::CaptureMemory);
 
@@ -1142,14 +1140,14 @@ impl MessageProxyHandle {
     }
 }
 
-pub struct MessageProxy {
+pub struct MessageRelay {
     options: ServerOptions,
     _queue_task_handle: tokio::task::JoinHandle<()>,
     event_tx: async_mpsc_channel::Sender<Event>,
     memory_snapshot: MemorySnapshot,
 }
 
-impl MessageProxy {
+impl MessageRelay {
     pub fn new(options: ServerOptions) -> Self {
         Self::new_with_recv(options).0
     }
@@ -1158,13 +1156,13 @@ impl MessageProxy {
         options: ServerOptions,
     ) -> (Self, async_broadcast_channel::Receiver<LogOrTableMsgProto>) {
         let (broadcast_log_tx, broadcast_log_rx) = async_broadcast_channel::channel(
-            "re_grpc_server broadcast",
+            "re_relay_server broadcast",
             CHANNEL_SIZE_MESSAGES,
             CHANNEL_SIZE_BYTES,
         );
 
         let (event_tx, event_rx) =
-            async_mpsc_channel::channel("re_grpc_server events", EVENT_QUEUE_SIZE_BYTES);
+            async_mpsc_channel::channel("re_relay_server events", EVENT_QUEUE_SIZE_BYTES);
 
         let memory_snapshot: MemorySnapshot = Default::default();
 
@@ -1189,8 +1187,8 @@ impl MessageProxy {
         )
     }
 
-    pub fn handle(&self) -> MessageProxyHandle {
-        MessageProxyHandle {
+    pub fn handle(&self) -> MessageRelayHandle {
+        MessageRelayHandle {
             event_tx: self.event_tx.clone(),
             memory_snapshot: self.memory_snapshot.clone(),
         }
@@ -1292,7 +1290,7 @@ type ReadTablesStream = Pin<Box<dyn Stream<Item = tonic::Result<ReadTablesRespon
 type ReadMsgStream = Pin<Box<dyn Stream<Item = tonic::Result<ReadLogOrTableMsgResponse>> + Send>>;
 
 #[tonic::async_trait]
-impl message_proxy_service_server::MessageProxyService for MessageProxy {
+impl message_proxy_service_server::MessageProxyService for MessageRelay {
     async fn write_messages(
         &self,
         request: tonic::Request<tonic::Streaming<WriteMessagesRequest>>,
@@ -1590,7 +1588,7 @@ mod tests {
                     .accept_http1(true)
                     .http2_adaptive_window(Some(true)) // Optimize for throughput
                     .add_service(
-                        MessageProxyServiceServer::new(super::MessageProxy::new(options))
+                        MessageProxyServiceServer::new(super::MessageRelay::new(options))
                             .max_decoding_message_size(MAX_DECODING_MESSAGE_SIZE)
                             .max_encoding_message_size(MAX_ENCODING_MESSAGE_SIZE),
                     )

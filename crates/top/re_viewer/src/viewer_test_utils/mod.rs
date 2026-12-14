@@ -61,7 +61,7 @@ pub fn viewer_harness(options: &HarnessOptions) -> Harness<'static, App> {
 
     harness_builder.build_eframe(|cc| {
         customize_eframe_and_setup_renderer(cc).expect("Failed to customize eframe");
-        // Tests don't spawn a proxy server, so the catalog is only reached in-process; the
+        // Tests don't spawn a Viewer server, so the catalog is only reached in-process; the
         // origin's port is just a label here.
         let addr =
             std::net::SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, re_uri::DEFAULT_PROXY_PORT));

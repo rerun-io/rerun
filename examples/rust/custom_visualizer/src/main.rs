@@ -7,7 +7,7 @@
 
 use rerun::external::re_sdk_types::{self, View as _};
 use rerun::external::{
-    glam, re_build_info, re_crash_handler, re_grpc_server, re_log, re_log_channel, re_memory,
+    glam, re_build_info, re_crash_handler, re_log, re_log_channel, re_memory, re_relay_server,
     re_viewer, tokio,
 };
 
@@ -38,13 +38,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Listen for gRPC connections from Rerun's logging SDKs.
     // There are other ways of "feeding" the viewer though - all you need is a `re_log_channel::LogReceiver`.
-    let (grpc_rx, _grpc_server_handle) = re_grpc_server::spawn_with_recv(
-        re_grpc_server::ServerListener::bind(
+    let (grpc_rx, _grpc_server_handle) = re_relay_server::spawn_with_recv(
+        re_relay_server::ServerListener::bind(
             "127.0.0.1:9876".parse()?,
-            re_grpc_server::IfPortInUse::Fail,
+            re_relay_server::IfPortInUse::Fail,
         )?,
-        re_grpc_server::ServerOptions::default(),
-        re_grpc_server::shutdown::never(),
+        re_relay_server::ServerOptions::default(),
+        re_relay_server::shutdown::never(),
     );
 
     // Provide a builtin recording with an example recording using the custom archetype.

@@ -1,4 +1,4 @@
-// The SDK-to-viewer message proxy.
+// The Rerun Relay, which carries log data from SDKs to viewers.
 //
 // Defines `MessageProxyService`, a bounded buffer that SDKs write log messages and tables into and
 // that viewers read out of. This is what backs `rerun+http://` connections.

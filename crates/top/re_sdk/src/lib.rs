@@ -36,10 +36,10 @@ pub use self::recording_stream::{
     forced_sink_path,
 };
 
-/// The default port of a Rerun gRPC /proxy server.
+/// The default port of a Rerun Relay.
 pub const DEFAULT_SERVER_PORT: u16 = re_uri::DEFAULT_PROXY_PORT;
 
-/// The default URL of a Rerun gRPC /proxy server.
+/// The default URL of a Rerun Relay.
 ///
 /// This isn't used to _host_ the server, only to _connect_ to it.
 pub const DEFAULT_CONNECT_URL: &str =
@@ -139,13 +139,24 @@ pub mod web_viewer;
 pub mod grpc_server;
 
 #[cfg(feature = "server")]
-pub use re_grpc_server::{IfPortInUse, MemoryLimit, PlaybackBehavior, ServerOptions};
+pub use re_relay_server::{IfPortInUse, MemoryLimit, PlaybackBehavior, ServerOptions};
 
 /// Re-exports of other crates.
 pub mod external {
     pub use re_chunk::external::*;
     #[cfg(feature = "server")]
-    pub use re_grpc_server;
+    pub use re_relay_server;
+
+    // TODO(RR-6696): remove the deprecated `re_grpc_server` alias.
+    /// Renamed to [`re_relay_server`].
+    #[cfg(feature = "server")]
+    #[deprecated(since = "0.47.0", note = "renamed to `re_relay_server`")]
+    pub mod re_grpc_server {
+        pub use re_relay_server::*;
+        pub use re_relay_server::{
+            MessageRelay as MessageProxy, MessageRelayHandle as MessageProxyHandle,
+        };
+    }
     #[cfg(feature = "importers")]
     pub use re_importer::{self, external::*};
     pub use re_log::external::*;

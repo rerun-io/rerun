@@ -24,7 +24,7 @@ pub struct RecordingPanelData<'a> {
     /// All the configured servers.
     pub servers: Vec<ServerData<'a>>,
 
-    /// Application IDs and recordings streaming from an SDK or message proxy.
+    /// Application IDs and recordings streaming from an SDK or a Rerun Relay.
     pub live_recordings: Vec<AppIdData<'a>>,
 
     /// Application IDs and recordings loaded from other local sources.

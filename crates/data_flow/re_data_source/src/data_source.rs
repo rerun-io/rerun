@@ -57,7 +57,7 @@ pub enum LogDataSource {
         open_behavior: RecordingOpenBehavior,
     },
 
-    /// A `rerun+http://` URI pointing to a proxy.
+    /// A `rerun+http://` URI pointing to a Rerun Relay.
     RedapProxy(re_uri::ProxyUri),
 }
 

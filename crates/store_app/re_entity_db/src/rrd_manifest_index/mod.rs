@@ -435,7 +435,7 @@ impl RrdManifestIndex {
             || self.entity_has_temporal_data_on_timeline(entity, timeline)
     }
 
-    /// False for recordings streamed from SDK via proxy
+    /// False for recordings streamed from SDK via a Rerun Relay
     ///
     /// This is true as soon as the first piece of the manifest is available.
     pub fn has_manifest(&self) -> bool {

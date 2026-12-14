@@ -4,7 +4,7 @@
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 
 use re_async::AsyncRuntimeHandle;
-use re_grpc_server::{IfPortInUse, IncomingConnections, ServerListener};
+use re_relay_server::{IfPortInUse, IncomingConnections, ServerListener};
 use tokio::sync::oneshot::Sender;
 use tokio::sync::{mpsc, oneshot};
 use tonic::service::{Routes, RoutesBuilder};
@@ -139,7 +139,7 @@ impl Server {
                     let identity = re_protos::headers::RerunIdentity::Service { name };
                     re_protos::headers::new_rerun_headers_layer(identity, version)
                 })
-                .layer(re_grpc_server::cors_layer(&cors_allowed_origins))
+                .layer(re_relay_server::cors_layer(&cors_allowed_origins))
                 .layer(LatencyLayer::new(artificial_latency))
                 .layer(BandwidthLayer::new(bandwidth_limit))
                 .layer(re_protos::trace_id_layer::TraceIdLayer::new(

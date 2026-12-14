@@ -1,4 +1,4 @@
-//! Client for the legacy `StoreHub` API (`re_grpc_server`).
+//! Client for the legacy `StoreHub` API (`re_relay_server`).
 
 pub mod read;
 pub use read::stream;
@@ -39,7 +39,7 @@ impl TonicStatusError {
 
 impl std::fmt::Display for TonicStatusError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        // NOTE: duplicated in `re_grpc_server` and `re_redap_client`
+        // NOTE: duplicated in `re_relay_server` and `re_redap_client`
         fmt_tonic_status(f, &self.0)
     }
 }
