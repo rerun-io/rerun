@@ -89,10 +89,10 @@ async fn small_messages_do_not_pin_a_large_receive_buffer() {
                 .unwrap(),
         )
         .max_encoding_message_size(usize::MAX);
-        // tonic's encoder packs messages that are ready together into one frame. Pausing between
-        // them sends each small message in a frame of its own, as an SDK logging at intervals does,
-        // and such a frame fits in the space left over after the large message.
         let requests = futures::StreamExt::then(futures::stream::iter(messages), |msg| async {
+            // tonic's encoder packs messages that are ready together into one frame. Pausing
+            // between them sends each small message in a frame of its own, as an SDK logging at
+            // intervals does, and such a frame fits in the space left over after the large message.
             tokio::time::sleep(Duration::from_millis(5)).await;
             WriteMessagesRequest {
                 log_msg: Some(msg.into()),

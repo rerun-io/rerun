@@ -51,6 +51,8 @@ fn expired_token() {
         )
         .unwrap();
 
+    // Wait for the token to expire. The expiry time is in whole seconds, so wait a full
+    // second more than the lifetime.
     std::thread::sleep(duration * 2);
 
     let user = provider.verify(&token, VerificationOptions::default().without_leeway());

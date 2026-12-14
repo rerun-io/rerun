@@ -391,6 +391,7 @@ mod tests {
         let endpoint = collector.endpoint();
 
         tokio::spawn(async move {
+            // Export late, so that `wait_for` is already waiting when the span arrives.
             tokio::time::sleep(Duration::from_millis(50)).await;
             let mut c = client(endpoint).await;
             c.export(span_with_name("delayed")).await.unwrap();

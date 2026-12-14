@@ -477,6 +477,7 @@ mod tests {
         let endpoint = collector.endpoint();
 
         tokio::spawn(async move {
+            // Post late, so that `wait_for` is already waiting when the event arrives.
             tokio::time::sleep(Duration::from_millis(50)).await;
             post_json(&endpoint, batch(&[serde_json::json!({"event": "delayed"})])).await;
         });

@@ -65,7 +65,7 @@ async fn test_copy_context_menu() {
     harness
         .get_by_label_contains("multi")
         .click_modifiers(Modifiers::COMMAND);
-    harness.run_steps(2);
+    harness.run();
     let all_rows = format!(
         "Text\tNumber\tList\tStructured\tNumbers\n\
         alpha\t1\t[{LONG:?}, \"short\"]\t{{description: \"first\"}}\t[1, 2, 3, 4, 5, 6, 7, 8]\n\
@@ -80,15 +80,16 @@ async fn test_copy_context_menu() {
 fn copy_via_context_menu(harness: &mut Harness<'_>, cell_label: &str, menu_item: &str) -> String {
     // The right-clicked cell is the one hovered in the frame before the click.
     harness.get_by_label_contains(cell_label).hover();
-    harness.run_steps(2);
+    harness.run();
     harness.get_by_label_contains(cell_label).click_secondary();
-    harness.run_steps(2);
+    harness.run();
 
     harness.get_by_label(menu_item).click();
-    harness.run_steps(1);
+    // The copy is in the output of the frame that handles the click.
+    harness.step();
 
     let copied = copied_texts(harness);
-    harness.run_steps(2);
+    harness.run();
 
     assert_eq!(copied.len(), 1, "Expected one copy, got {copied:?}");
     copied.into_iter().next().unwrap_or_default()

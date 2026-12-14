@@ -606,6 +606,7 @@ mod tests {
                 });
             });
 
+            // Give the sender time to finish, in case the last send wrongly does not wait.
             thread::sleep(Duration::from_millis(100));
             assert!(
                 !sender.is_finished(),

@@ -337,6 +337,7 @@ async fn record_first_response_is_once_only() {
     let pending = make_pending();
     pending.record_first_response();
     let first = pending.inner.time_to_first_response.get().copied().unwrap();
+    // Let time pass, so that a second recording would store a different duration.
     tokio::time::sleep(Duration::from_millis(2)).await;
     pending.record_first_response();
     let second = pending.inner.time_to_first_response.get().copied().unwrap();
@@ -348,6 +349,7 @@ async fn record_first_batch_is_once_only() {
     let pending = make_pending();
     pending.record_first_batch();
     let first = pending.inner.time_to_first_batch.get().copied().unwrap();
+    // Let time pass, so that a second recording would store a different duration.
     tokio::time::sleep(Duration::from_millis(2)).await;
     pending.record_first_batch();
     let second = pending.inner.time_to_first_batch.get().copied().unwrap();

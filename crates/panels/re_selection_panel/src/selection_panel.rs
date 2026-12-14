@@ -1696,13 +1696,15 @@ mod tests {
 
         let mut harness = test_context
             .setup_kittest_for_rendering_ui([600.0, 400.0])
+            // With the tooltip, the panel takes more frames to settle than the default step limit.
+            .with_max_steps(10)
             .build_ui(|ui| {
                 selection_panel_ui(&test_context, &viewport_blueprint, ui);
             });
 
         harness.get_by_label("test_app").hover();
 
-        harness.run_steps(5);
+        harness.run();
 
         harness.snapshot("selection_panel_recording_hover_app_id");
     }
@@ -2296,7 +2298,7 @@ mod tests {
         harness.run();
         if let Some(hovered_label) = hovered_label {
             harness.get_by_label(hovered_label).hover();
-            harness.run_steps(5);
+            harness.run();
         }
         harness.snapshot(snapshot_name);
     }

@@ -121,6 +121,8 @@ fn run_view_ui_and_save_snapshot(
 ) {
     let mut harness = test_context
         .setup_kittest_for_rendering_3d(size)
+        // The view smooths its scene bounds over more frames than the default step limit.
+        .with_max_steps(10)
         .build_ui(|ui| {
             test_context.run_with_single_view(ui, view_id);
         });
@@ -142,7 +144,7 @@ fn run_view_ui_and_save_snapshot(
                 );
             }
 
-            harness.run_steps(8);
+            harness.run();
 
             if harness
                 .try_snapshot_options(format!("frame_{frame_nr}"), &options)

@@ -223,6 +223,7 @@ mod tests {
             let download = tokio::spawn(download(client, request, stall_timeout));
 
             let mut reader = crate::test_server::accept_request(&listener).await?;
+            // Take much longer than the stall timeout to send the head.
             tokio::time::sleep(3 * stall_timeout).await;
             reader
                 .get_mut()

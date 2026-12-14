@@ -14,6 +14,7 @@ fn loading_screen() {
                     None,
                 );
             });
+    // The loading indicator animates forever, so the UI never settles and `run()` would panic.
     harness.run_steps(4);
     harness.snapshot("loading_screen");
 }

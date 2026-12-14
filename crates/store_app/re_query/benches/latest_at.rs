@@ -163,8 +163,8 @@ fn batch_strings(c: &mut Criterion) {
 // --- Helpers ---
 
 pub fn build_some_point2d(len: usize) -> Vec<Position2D> {
-    use rand::Rng as _;
-    let mut rng = rand::rng();
+    use rand::{Rng as _, SeedableRng as _};
+    let mut rng = rand::rngs::StdRng::seed_from_u64(0);
 
     (0..len)
         .map(|_| Position2D::new(rng.random_range(0.0..10.0), rng.random_range(0.0..10.0)))
@@ -182,13 +182,13 @@ pub fn build_frame_nr(frame_nr: TimeInt) -> (Timeline, TimeInt) {
 }
 
 pub fn build_some_strings(len: usize) -> Vec<Text> {
-    use rand::Rng as _;
-    let mut rng = rand::rng();
+    use rand::{Rng as _, SeedableRng as _};
+    let mut rng = rand::rngs::StdRng::seed_from_u64(0);
 
     (0..len)
         .map(|_| {
             let ilen: usize = rng.random_range(0..100);
-            let s: String = rand::rng()
+            let s: String = (&mut rng)
                 .sample_iter(&rand::distr::Alphanumeric)
                 .take(ilen)
                 .map(char::from)

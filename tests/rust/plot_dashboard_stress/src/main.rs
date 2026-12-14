@@ -92,8 +92,8 @@ fn run(rec: &rerun::RecordingStream, args: &Args) -> anyhow::Result<()> {
 
     let expected_total_freq = args.freq * num_series as f64;
 
-    use rand::Rng as _;
-    let mut rng = rand::rng();
+    use rand::{Rng as _, SeedableRng as _};
+    let mut rng = rand::rngs::StdRng::seed_from_u64(0);
     let distr_uniform_pi = rand::distr::Uniform::new(0f64, std::f64::consts::PI)?;
     let distr_std_normal = rand_distr::StandardNormal;
 

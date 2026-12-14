@@ -301,6 +301,7 @@ mod web_tests {
 
     #[wasm_bindgen_test]
     async fn sleeps() {
+        // The call under test: it must return.
         super::sleep(std::time::Duration::ZERO).await;
     }
 

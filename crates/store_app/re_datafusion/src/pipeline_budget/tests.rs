@@ -413,6 +413,7 @@ async fn test_reservation_guard_drop_wakes_waiter() {
     let budget_clone = Arc::clone(&budget);
     let waiter = tokio::spawn(async move { budget_clone.reserve(1).await });
 
+    // Give the waiter time to finish, in case it wrongly is not parked.
     tokio::time::sleep(std::time::Duration::from_millis(50)).await;
     assert!(!waiter.is_finished(), "second reserve should be parked");
 

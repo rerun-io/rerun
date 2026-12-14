@@ -263,6 +263,7 @@ mod tests {
         let stall_timeout = Duration::from_millis(200);
         let num_chunks = 25;
         let body = futures::stream::iter(0..num_chunks).then(|_| async {
+            // Each chunk is slow, but well within the stall timeout.
             re_async::sleep(Duration::from_millis(20)).await;
             Ok(bytes::Bytes::from_static(b"chunk"))
         });
@@ -305,6 +306,7 @@ mod tests {
             );
             std::thread::sleep(Duration::from_millis(1));
         }
+        // Keep the download waiting on the full channel for much longer than the stall timeout.
         std::thread::sleep(3 * stall_timeout);
         let chunks: Vec<_> = futures::executor::block_on(chunks.collect());
         assert_eq!(chunks.len(), num_chunks);

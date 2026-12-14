@@ -407,7 +407,13 @@ mod tests {
     async fn an_expired_login_frees_its_link() {
         let login = login();
         login.start_flow(Arc::new(FakeFlow::default()), Duration::ZERO);
-        re_async::sleep(4 * POLL_INTERVAL).await;
-        assert_eq!(pending_id(&login), None);
+        let start = Instant::now();
+        while pending_id(&login).is_some() {
+            assert!(
+                start.elapsed() < Duration::from_secs(5),
+                "the expired login still holds its link"
+            );
+            re_async::sleep(Duration::from_millis(1)).await;
+        }
     }
 }

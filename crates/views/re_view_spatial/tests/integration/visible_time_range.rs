@@ -617,7 +617,7 @@ fn test_sliding_window_3d() {
             });
         setup_eye(&test_context, view_id);
         test_context.handle_system_commands(&harness.ctx);
-        harness.run_steps(10);
+        harness.run();
         snapshot_results.add(harness.try_snapshot("visible_time_range_3d/sliding_window_cursor_1"));
     }
 
@@ -632,7 +632,7 @@ fn test_sliding_window_3d() {
             });
         setup_eye(&test_context, view_id);
         test_context.handle_system_commands(&harness.ctx);
-        harness.run_steps(10);
+        harness.run();
         snapshot_results.add(harness.try_snapshot("visible_time_range_3d/sliding_window_cursor_2"));
     }
 
@@ -647,7 +647,7 @@ fn test_sliding_window_3d() {
             });
         setup_eye(&test_context, view_id);
         test_context.handle_system_commands(&harness.ctx);
-        harness.run_steps(10);
+        harness.run();
         snapshot_results.add(harness.try_snapshot("visible_time_range_3d/sliding_window_cursor_3"));
     }
 }

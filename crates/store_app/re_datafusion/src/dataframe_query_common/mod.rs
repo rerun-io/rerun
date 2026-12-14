@@ -1825,6 +1825,7 @@ mod tests {
             &self,
         ) -> tonic::Result<tonic::Response<tonic::codec::Streaming<T>>> {
             self.calls.fetch_add(1, Ordering::Relaxed);
+            // The Tokio timer panics when it is polled outside of a Tokio runtime.
             tokio::time::sleep(Duration::from_millis(1)).await;
             Ok(tonic::Response::new(tonic::codec::Streaming::new_request(
                 EmptyDecoder(std::marker::PhantomData),

@@ -49,9 +49,9 @@ pub async fn run_async_harness<State>(
             "Test timed out waiting for table to load"
         );
 
-        harness.run_steps(1);
+        harness.step();
         test_context.handle_system_commands(&harness.ctx);
-        harness.run_steps(1);
+        harness.step();
 
         // let datafusion do some work!
         tokio::task::yield_now().await;

@@ -277,6 +277,7 @@ mod tests {
                 let _lock = one.lock();
             })
         };
+        // Hold the lock long enough for the other thread to block on it.
         std::thread::sleep(Duration::from_millis(200));
         drop(our_lock);
         other_thread.join().unwrap();
@@ -316,6 +317,7 @@ mod tests_rwlock {
                 let _lock = one.read();
             })
         };
+        // Hold the lock long enough for the other threads to block on it.
         std::thread::sleep(Duration::from_millis(200));
         drop(our_lock);
         other_thread1.join().unwrap();

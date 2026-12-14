@@ -77,8 +77,8 @@ impl Connection {
             #[cfg(feature = "browser")]
             Self::Browser(connection) => connection.request(&request),
         };
-        // Optionally slow the test down so a developer watching a windowed viewer can follow along.
         if let Some(delay) = TestEnv::get().command_delay {
+            // Slow the test down, so that a developer watching a windowed viewer can follow along.
             std::thread::sleep(delay);
         }
         response

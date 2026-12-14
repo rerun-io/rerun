@@ -463,6 +463,8 @@ mod tests {
 
     #[test]
     fn test_tensor_element_format_padded() {
+        use rand::Rng as _;
+
         macro_rules! test_padded_format {
             ($type:ident, $random:expr) => {
                 let type_name = stringify!($type);
@@ -478,17 +480,20 @@ mod tests {
                 }
             };
         }
-        test_padded_format!(U8, rand::random());
-        test_padded_format!(U16, rand::random());
-        test_padded_format!(U32, rand::random());
-        test_padded_format!(U64, rand::random());
-        test_padded_format!(I8, rand::random());
-        test_padded_format!(I16, rand::random());
-        test_padded_format!(I32, rand::random());
-        test_padded_format!(I64, rand::random());
+        // New values on each run, to find edge cases that we do not know of.
+        let mut rng = rand::rng();
 
-        test_padded_format!(F16, f16::from_bits(rand::random()));
-        test_padded_format!(F32, f32::from_bits(rand::random()));
-        test_padded_format!(F64, f64::from_bits(rand::random()));
+        test_padded_format!(U8, rng.random());
+        test_padded_format!(U16, rng.random());
+        test_padded_format!(U32, rng.random());
+        test_padded_format!(U64, rng.random());
+        test_padded_format!(I8, rng.random());
+        test_padded_format!(I16, rng.random());
+        test_padded_format!(I32, rng.random());
+        test_padded_format!(I64, rng.random());
+
+        test_padded_format!(F16, f16::from_bits(rng.random()));
+        test_padded_format!(F32, f32::from_bits(rng.random()));
+        test_padded_format!(F64, f64::from_bits(rng.random()));
     }
 }

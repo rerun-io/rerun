@@ -1,8 +1,8 @@
 use re_chunk_store::RowId;
 use re_log_types::{TimePoint, Timeline};
 use re_test_context::TestContext;
-use re_test_context::external::egui_kittest::SnapshotResults;
 use re_test_context::external::egui_kittest::kittest::Queryable as _;
+use re_test_context::external::egui_kittest::{Harness, SnapshotResults};
 use re_test_viewport::TestContextExt as _;
 use re_view_state_timeline::StateTimelineView;
 use re_viewer_context::{ViewClass as _, ViewId};
@@ -46,6 +46,14 @@ fn setup(test_context: &mut TestContext) -> ViewId {
     })
 }
 
+/// Hover `pos`, and step enough frames for the tooltip there to show.
+fn hover_for_tooltip(harness: &mut Harness<'_>, pos: egui::Pos2) {
+    harness.hover_at(pos);
+    // Not `run`: a hovered phase highlights its time range, and the test context never applies
+    // that highlight, so the view asks for a repaint on every frame and the UI never settles.
+    harness.run_steps(20);
+}
+
 /// The tooltip of a hovered phase shows the state label and the phase boundaries.
 ///
 /// Two things this pins down (RR-4608):
@@ -71,16 +79,12 @@ fn test_state_timeline_tooltip() {
 
     // The view auto-fits the data plus a trailing overhang, so the three phases sit in the
     // left ~3/4 of the view: `Idle`, then the long label, then `Idle` again.
-    // The tooltip fades in, which keeps the ui repainting, so step a fixed number of frames
-    // rather than `run()` (which bails out on continuous repaints).
-    harness.hover_at(egui::pos2(size.x * 0.1, LANE_Y));
-    harness.run_steps(20);
+    hover_for_tooltip(&mut harness, egui::pos2(size.x * 0.1, LANE_Y));
     snapshot_results.add(harness.try_snapshot("state_timeline_tooltip_short_label"));
 
     // Move onto the long phase without leaving the view: the tooltip is the same egui area,
     // which must not keep the width it had over the short phase.
-    harness.hover_at(egui::pos2(size.x * 0.6, LANE_Y));
-    harness.run_steps(20);
+    hover_for_tooltip(&mut harness, egui::pos2(size.x * 0.6, LANE_Y));
     snapshot_results.add(harness.try_snapshot("state_timeline_tooltip_long_label"));
 
     // The date is dropped even though the test's app options ask for `ShowDate`, and even
@@ -123,8 +127,7 @@ fn test_state_timeline_tooltip_narrow_viewport() {
 
     harness.run();
 
-    harness.hover_at(egui::pos2(size.x * 0.6, LANE_Y));
-    harness.run_steps(20);
+    hover_for_tooltip(&mut harness, egui::pos2(size.x * 0.6, LANE_Y));
     snapshot_results.add(harness.try_snapshot("state_timeline_tooltip_narrow_viewport"));
 }
 
@@ -149,8 +152,7 @@ fn test_state_timeline_tooltip_ongoing() {
     harness.run();
 
     // The last phase sits at the right end, past the trailing overhang.
-    harness.hover_at(egui::pos2(size.x * 0.95, LANE_Y));
-    harness.run_steps(20);
+    hover_for_tooltip(&mut harness, egui::pos2(size.x * 0.95, LANE_Y));
     // The snapshot checks that `Stop` and `Length` carry dashes.
     snapshot_results.add(harness.try_snapshot("state_timeline_tooltip_ongoing"));
 }

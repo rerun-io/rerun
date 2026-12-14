@@ -429,6 +429,7 @@ mod tests {
             let _err_tx = err_tx;
             tx.send(batch).await.ok();
             drop(tx);
+            // Stay alive, so that the consumer wakes on the closed row channel before the panic.
             tokio::time::sleep(std::time::Duration::from_millis(50)).await;
             panic!("injected driver panic");
         });

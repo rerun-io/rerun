@@ -401,6 +401,7 @@ fn test_video(video_type: VideoType, codec: &VideoCodec) {
         .build_ui(|ui| {
             test_context.run_with_single_view(ui, view_id);
 
+            // Decoding runs on another thread: give it time to progress during each frame.
             std::thread::sleep(std::time::Duration::from_millis(20));
         });
 

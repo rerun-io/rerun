@@ -47,7 +47,7 @@ fn hover_until(
     let mut hovered = None;
     for _ in 0..MAX_PICKING_FRAMES {
         harness.render().expect("the spatial view should render");
-        harness.run_steps(1);
+        harness.step();
         hovered = hovered_item(harness);
         if is_expected(hovered.as_ref()) {
             break;

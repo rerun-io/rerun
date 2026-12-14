@@ -95,6 +95,9 @@ fn log(
             .build()?,
     );
 
+    use rand::SeedableRng as _;
+    let mut rng = rand::rngs::StdRng::seed_from_u64(0);
+
     let mut time = time_start_ms;
     for _ in 0..num_chunks {
         let mut log_times = vec![];
@@ -106,7 +109,6 @@ fn log(
         log_times.push(time);
 
         if !sorted {
-            let mut rng = rand::rng();
             use rand::seq::SliceRandom as _;
             log_times.shuffle(&mut rng);
         }

@@ -106,7 +106,7 @@ fn run_transparency_snapshot_test(name: &str, log: impl Fn(&mut TestContext)) {
         // Write blueprint by handling system commands.
         test_context.handle_system_commands(&harness.ctx);
 
-        harness.run_steps(1);
+        harness.run();
         harness.snapshot(format!("transparent_{name}_{i}"));
     }
 }

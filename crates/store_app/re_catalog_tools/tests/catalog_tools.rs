@@ -388,6 +388,7 @@ async fn the_connect_issued_last_wins() {
                 .await
         })
     };
+    // Let the slow connect start, so that it is in flight when the fast one is issued.
     tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     tools
         .run(
