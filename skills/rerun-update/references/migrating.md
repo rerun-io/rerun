@@ -54,7 +54,7 @@ Other changes that keep running but change what is logged:
   A flat clear on the parent alone leaves the children, so you might need to keep a set of entities to clear.
 - `rr.connect_grpc` takes a URL such as `rerun+http://127.0.0.1:9876/relay` (`/proxy` before 0.47).
   Convert a bare `host:port` that comes from the project's CLI flags.
-- The removed `rr.serve(…)` is now `rr.serve_grpc()` plus `rr.serve_web_viewer(connect_to=…)`.
+- The removed `rr.serve(…)` is now `rr.serve_relay()` (`rr.serve_grpc()` before 0.47) plus `rr.serve_web_viewer(connect_to=…)`.
 
 ## Resolve the whole environment
 

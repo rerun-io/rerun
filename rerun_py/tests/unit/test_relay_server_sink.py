@@ -1,4 +1,4 @@
-"""Tests for the hosted gRPC server sink descriptor."""
+"""Tests for the descriptor of the sink that hosts a Rerun Relay."""
 
 from __future__ import annotations
 
@@ -6,15 +6,15 @@ import pytest
 import rerun as rr
 
 
-def test_grpc_server_sink_creation() -> None:
+def test_relay_server_sink_creation() -> None:
     try:
-        rr.GrpcServerSink()
+        rr.RelayServerSink()
     except RuntimeError as err:
         if "not compiled with the 'server' feature" in str(err):
             pytest.skip("Rerun SDK was built without the server feature")
         raise
 
-    sink = rr.GrpcServerSink(
+    sink = rr.RelayServerSink(
         "127.0.0.1",
         9877,
         server_memory_limit="64MiB",
@@ -30,4 +30,9 @@ def test_grpc_server_sink_creation() -> None:
     except AttributeError:
         pass
     else:
-        raise AssertionError("GrpcServerSink must be frozen")
+        raise AssertionError("RelayServerSink must be frozen")
+
+
+def test_grpc_server_sink_is_a_deprecated_alias() -> None:
+    with pytest.warns(DeprecationWarning, match="RelayServerSink"):
+        assert rr.GrpcServerSink is rr.RelayServerSink

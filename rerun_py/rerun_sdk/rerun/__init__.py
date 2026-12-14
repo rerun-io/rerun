@@ -3,7 +3,7 @@ from __future__ import annotations
 import functools
 import random
 import sys
-from typing import TYPE_CHECKING, ParamSpec, TypeVar, cast
+from typing import TYPE_CHECKING, Any, ParamSpec, TypeVar, cast
 
 import numpy as np
 
@@ -217,13 +217,14 @@ from .recording_stream import (
 )
 from .sinks import (
     FileSink as FileSink,
-    GrpcServerSink as GrpcServerSink,
     GrpcSink as GrpcSink,
+    RelayServerSink as RelayServerSink,
     connect_grpc as connect_grpc,
     disconnect as disconnect,
     save as save,
     send_blueprint as send_blueprint,
-    serve_grpc as serve_grpc,
+    serve_grpc as serve_grpc,  # ty: ignore[deprecated]
+    serve_relay as serve_relay,
     set_sinks as set_sinks,
     spawn as spawn,
     stdout as stdout,
@@ -244,6 +245,26 @@ if TYPE_CHECKING:
     from .blueprint.api import (
         BlueprintLike as BlueprintLike,
     )
+
+    # TODO(RR-6696): remove the deprecated `GrpcServerSink` alias.
+    GrpcServerSink = RelayServerSink
+else:
+    # Hidden from type checkers: a module-level `__getattr__` would hide typos in every `rr.<name>` (PEP 562).
+    def __getattr__(name: str) -> Any:  # noqa: ANN401
+        """Forward deprecated names to their new home with a deprecation warning (see PEP 562)."""
+        # TODO(RR-6696): remove the deprecated `GrpcServerSink` alias.
+        if name == "GrpcServerSink":
+            import warnings
+
+            warnings.warn(
+                "`rerun.GrpcServerSink` was renamed to `rerun.RelayServerSink`. "
+                "The `GrpcServerSink` alias is deprecated and will be removed in a future release.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+            return RelayServerSink
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 # =====================================
 # UTILITIES

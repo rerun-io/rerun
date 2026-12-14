@@ -6,10 +6,10 @@ using namespace rerun::demo;
 int main(int argc, char* argv[]) {
     const auto rec = rerun::RecordingStream("rerun_example_set_sinks");
     rec.set_sinks(
-           // Connect to an existing local Viewer or gRPC server.
+           // Connect to an existing local Viewer or Rerun Relay.
            rerun::GrpcSink{},
-           // To host a gRPC server instead, replace the sink above with:
-           // rerun::GrpcServerSink{},
+           // To host a Rerun Relay instead, replace the sink above with:
+           // rerun::RelayServerSink{},
            // Write data to a `data.rrd` file in the current directory.
            rerun::FileSink{"data.rrd"}
     )

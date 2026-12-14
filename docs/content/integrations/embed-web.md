@@ -20,7 +20,7 @@ To implement this, fill in the placeholders:
 - `RRD_URL` - The URL of the recording to display in the viewer, URL-encoded.
 - `RERUN_VERSION` - A Rerun release, such as `0.38.1`, or `latest` for the newest release.
 
-The `RRD_URL` can be a file served over `http` (e.g. `https://app.rerun.io/version/latest/examples/dna.rrd`), or a connection to an SDK using our [`serve_grpc`](../log/sinks-and-modes.md#serve_grpc) API (e.g. `rerun+http://localhost:9876/relay`).
+The `RRD_URL` can be a file served over `http` (e.g. `https://app.rerun.io/version/latest/examples/dna.rrd`), or a connection to an SDK using our [`serve_relay`](../log/sinks-and-modes.md#serve_relay) API (e.g. `rerun+http://localhost:9876/relay`).
 See [Open a file by URL](../visualize/extend.md#open-a-file-by-url) for URL-encoding and the CORS headers that the file host must send.
 For gRPC connections, see [Connecting to a gRPC server from another origin](#connecting-to-a-grpc-server-from-another-origin-cors).
 
@@ -85,7 +85,7 @@ The first argument for `start` determines the recordings to open in the viewer. 
 - a URL string to open a single recording
 - an array of strings to open multiple recordings
 
-Each URL can be either a file served over `http` or a connection to an SDK using our [`serve_grpc`](../log/sinks-and-modes.md#serve_grpc) API. See [web-viewer-serve-example](https://github.com/rerun-io/web-viewer-serve-example) for a full example of how to log data from our Python SDK to an embedded Rerun Viewer.
+Each URL can be either a file served over `http` or a connection to an SDK using our [`serve_relay`](../log/sinks-and-modes.md#serve_relay) API. See [web-viewer-serve-example](https://github.com/rerun-io/web-viewer-serve-example) for a full example of how to log data from our Python SDK to an embedded Rerun Viewer.
 
 ### Controlling the canvas
 
@@ -201,12 +201,12 @@ viewer.on("selection_change", (event) => {
 
 ## Connecting to a gRPC server from another origin (CORS)
 
-A web Viewer that connects to a gRPC server (`serve_grpc`, `rerun --serve-relay`, or `rerun server`) sends its requests from the origin of the page it runs on.
+A web Viewer that connects to a gRPC server (`serve_relay`, `rerun --serve-relay`, or `rerun server`) sends its requests from the origin of the page it runs on.
 By default, the server only accepts requests from pages on `localhost`, `127.0.0.1`, and `rerun.io` (including its subdomains, such as `app.rerun.io`).
 If your page is served from another origin, allow it on the server:
 
 ```python
-rr.serve_grpc(cors_allow_origin=["https://my-app.example.com"])
+rr.serve_relay(cors_allow_origin=["https://my-app.example.com"])
 ```
 
 ```sh

@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use re_chunk::Chunk;
 use re_log_channel::DataSourceMessage;
 use re_log_msg::LogMsg;
-use re_sdk::grpc_server::{GrpcServerSink, GrpcServerSinkError};
+use re_sdk::relay_server::{RelayServerSink, RelayServerSinkError};
 use re_sdk::{IfPortInUse, RecordingStreamBuilder};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
@@ -19,13 +19,13 @@ fn wait_for_server_shutdown(addr: SocketAddr) {
         }
         std::thread::sleep(Duration::from_millis(10));
     }
-    panic!("gRPC server did not stop listening on {addr}");
+    panic!("Rerun Relay did not stop listening on {addr}");
 }
 
 #[test]
-fn grpc_server_sink_streams_recording_data_and_shuts_down() -> Result<(), Box<dyn std::error::Error>>
-{
-    let sink = GrpcServerSink::new(
+fn relay_server_sink_streams_recording_data_and_shuts_down()
+-> Result<(), Box<dyn std::error::Error>> {
+    let sink = RelayServerSink::new(
         "127.0.0.1",
         0,
         IfPortInUse::Fail,
@@ -39,7 +39,7 @@ fn grpc_server_sink_streams_recording_data_and_shuts_down() -> Result<(), Box<dy
     let addr = SocketAddr::from(([127, 0, 0, 1], uri.origin.port));
 
     let rec =
-        RecordingStreamBuilder::new("rerun_example_grpc_server_sink_test").set_sinks((sink,))?;
+        RecordingStreamBuilder::new("rerun_example_relay_server_sink_test").set_sinks((sink,))?;
 
     rec.log(
         "test/points",
@@ -80,11 +80,11 @@ fn grpc_server_sink_streams_recording_data_and_shuts_down() -> Result<(), Box<dy
 }
 
 #[test]
-fn grpc_server_sink_fails_when_port_is_taken() {
+fn relay_server_sink_fails_when_port_is_taken() {
     let taken = TcpListener::bind("127.0.0.1:0").expect("failed to bind an ephemeral port");
     let port = taken.local_addr().expect("failed to read the port").port();
 
-    let result = GrpcServerSink::new(
+    let result = RelayServerSink::new(
         "127.0.0.1",
         port,
         IfPortInUse::Fail,
@@ -94,7 +94,7 @@ fn grpc_server_sink_fails_when_port_is_taken() {
     assert!(
         matches!(
             &result,
-            Err(GrpcServerSinkError::Listen { err, .. })
+            Err(RelayServerSinkError::Listen { err, .. })
                 if err.kind() == std::io::ErrorKind::AddrInUse
         ),
         "Expected AddrInUse for port {port}, got {:?}",
@@ -103,11 +103,11 @@ fn grpc_server_sink_fails_when_port_is_taken() {
 }
 
 #[test]
-fn grpc_server_sink_uses_a_free_port_when_port_is_taken() -> Result<(), GrpcServerSinkError> {
+fn relay_server_sink_uses_a_free_port_when_port_is_taken() -> Result<(), RelayServerSinkError> {
     let taken = TcpListener::bind("127.0.0.1:0").expect("failed to bind an ephemeral port");
     let taken_port = taken.local_addr().expect("failed to read the port").port();
 
-    let sink = GrpcServerSink::new(
+    let sink = RelayServerSink::new(
         "127.0.0.1",
         taken_port,
         IfPortInUse::UseFreePort,

@@ -133,10 +133,10 @@ pub enum RecordingStreamError {
     #[error(transparent)] // makes bubbling all the way up to main look nice
     SpawnViewer(#[from] crate::SpawnError),
 
-    /// Failure to host a Rerun gRPC server.
+    /// Failure to host a Rerun Relay.
     #[cfg(feature = "server")]
     #[error(transparent)]
-    GrpcServerSink(#[from] crate::grpc_server::GrpcServerSinkError),
+    RelayServerSink(#[from] crate::relay_server::RelayServerSinkError),
 
     /// Failure to host a web viewer and/or Rerun server.
     #[cfg(feature = "web_viewer")]
@@ -437,7 +437,7 @@ impl RecordingStreamBuilder {
     /// Creates a new [`RecordingStream`] pre-configured to stream data to multiple sinks.
     ///
     /// Supports [`GrpcSink`][grpc_sink], [`FileSink`][file_sink], and, with the `server` feature,
-    /// [`GrpcServerSink`][grpc_server_sink].
+    /// [`RelayServerSink`][relay_server_sink].
     ///
     /// If the batcher configuration has not been set explicitly or by environment variables,
     /// this will change the batcher configuration to a conservative (less often flushing) mix of
@@ -445,7 +445,7 @@ impl RecordingStreamBuilder {
     ///
     /// [grpc_sink]: crate::sink::GrpcSink
     /// [file_sink]: crate::sink::FileSink
-    /// [grpc_server_sink]: crate::grpc_server::GrpcServerSink
+    /// [relay_server_sink]: crate::relay_server::RelayServerSink
     pub fn set_sinks(
         self,
         sinks: impl crate::sink::IntoMultiSink,
@@ -496,25 +496,25 @@ impl RecordingStreamBuilder {
 
     #[cfg(feature = "server")]
     /// Creates a new [`RecordingStream`] that is pre-configured to stream the data through to a
-    /// locally hosted gRPC server.
+    /// locally hosted Rerun Relay.
     ///
-    /// The server is hosted on the default IP and port, and may be connected to by any SDK or Viewer
+    /// The Rerun Relay is hosted on the default IP and port, and may be connected to by any SDK or Viewer
     /// at `rerun+http://127.0.0.1:9876/relay` or by just running `rerun --connect`.
     ///
     /// Returns an error if port 9876 is already in use.
     ///
-    /// To configure the gRPC server's IP and port, use [`Self::serve_grpc_opts`] instead.
+    /// To configure the Rerun Relay's IP and port, use [`Self::serve_relay_opts`] instead.
     ///
-    /// The gRPC server will buffer in memory so that late connecting viewers will still get all the data.
-    /// You can control the amount of data buffered by the gRPC server using [`Self::serve_grpc_opts`].
+    /// The Rerun Relay will buffer in memory so that late connecting viewers will still get all the data.
+    /// You can control the amount of data buffered by the Rerun Relay using [`Self::serve_relay_opts`].
     /// Once the memory limit is reached, the earliest logged data
     /// will be dropped. Static data is never dropped.
     ///
-    /// NOTE: When the `RecordingStream` is dropped or disconnected, it will shut down the gRPC server.
-    pub fn serve_grpc(self) -> RecordingStreamResult<RecordingStream> {
+    /// NOTE: When the `RecordingStream` is dropped or disconnected, it will shut down the Rerun Relay.
+    pub fn serve_relay(self) -> RecordingStreamResult<RecordingStream> {
         use re_relay_server::ServerOptions;
 
-        self.serve_grpc_opts(
+        self.serve_relay_opts(
             "127.0.0.1",
             crate::DEFAULT_SERVER_PORT,
             ServerOptions {
@@ -524,35 +524,56 @@ impl RecordingStreamBuilder {
         )
     }
 
+    // TODO(RR-6696): remove the deprecated `serve_grpc`.
+    /// Renamed to [`Self::serve_relay`].
+    #[cfg(feature = "server")]
+    #[deprecated(since = "0.47.0", note = "renamed to `serve_relay`")]
+    pub fn serve_grpc(self) -> RecordingStreamResult<RecordingStream> {
+        self.serve_relay()
+    }
+
     #[cfg(feature = "server")]
     /// Creates a new [`RecordingStream`] that is pre-configured to stream the data through to a
-    /// locally hosted gRPC server.
+    /// locally hosted Rerun Relay.
     ///
-    /// The server is hosted on the given `bind_ip` and `port`, may be connected to by any SDK or Viewer
+    /// The Rerun Relay is hosted on the given `bind_ip` and `port`, may be connected to by any SDK or Viewer
     /// at `rerun+http://{bind_ip}:{port}/relay`.
     ///
     /// Use `127.0.0.1` to accept connections only from this machine, or `0.0.0.0` to also accept them from other machines.
     /// Returns an error if `port` is already in use.
     ///
-    /// The gRPC server will buffer all log data in memory so that late connecting viewers will get all the data.
-    /// You can control the amount of data buffered by the gRPC server with the `server_options` argument.
+    /// The Rerun Relay will buffer all log data in memory so that late connecting viewers will get all the data.
+    /// You can control the amount of data buffered by the Rerun Relay with the `server_options` argument.
     /// Once reached, the earliest logged data will be dropped. Static data is never dropped.
     ///
-    /// NOTE: When the `RecordingStream` is dropped or disconnected, it will shut down the gRPC server.
-    pub fn serve_grpc_opts(
+    /// NOTE: When the `RecordingStream` is dropped or disconnected, it will shut down the Rerun Relay.
+    pub fn serve_relay_opts(
         self,
         bind_ip: impl AsRef<str>,
         port: u16,
         server_options: re_relay_server::ServerOptions,
     ) -> RecordingStreamResult<RecordingStream> {
-        self.create_recording_stream("serve_grpc", || {
-            Ok(Box::new(crate::grpc_server::GrpcServerSink::new(
+        self.create_recording_stream("serve_relay", || {
+            Ok(Box::new(crate::relay_server::RelayServerSink::new(
                 bind_ip.as_ref(),
                 port,
                 crate::IfPortInUse::Fail,
                 server_options,
             )?))
         })
+    }
+
+    // TODO(RR-6696): remove the deprecated `serve_grpc_opts`.
+    /// Renamed to [`Self::serve_relay_opts`].
+    #[cfg(feature = "server")]
+    #[deprecated(since = "0.47.0", note = "renamed to `serve_relay_opts`")]
+    pub fn serve_grpc_opts(
+        self,
+        bind_ip: impl AsRef<str>,
+        port: u16,
+        server_options: re_relay_server::ServerOptions,
+    ) -> RecordingStreamResult<RecordingStream> {
+        self.serve_relay_opts(bind_ip, port, server_options)
     }
 
     /// Creates a new [`RecordingStream`] that is pre-configured to stream the data through to an
@@ -2188,7 +2209,8 @@ impl RecordingStream {
     /// This is semantically the same as calling [`RecordingStream::set_sink`], but the resulting
     /// [`RecordingStream`] will now stream data to multiple sinks at the same time.
     ///
-    /// Currently only supports [`GrpcSink`][grpc_sink] and [`FileSink`][file_sink].
+    /// Supports [`GrpcSink`][grpc_sink], [`FileSink`][file_sink], and, with the `server` feature,
+    /// [`RelayServerSink`][relay_server_sink].
     ///
     /// If the batcher's configuration has not been set explicitly or by environment variables,
     /// This will take over a conservative default of the new sinks.
@@ -2196,7 +2218,7 @@ impl RecordingStream {
     ///
     /// [grpc_sink]: crate::sink::GrpcSink
     /// [file_sink]: crate::sink::FileSink
-    /// [grpc_server_sink]: crate::grpc_server::GrpcServerSink
+    /// [relay_server_sink]: crate::relay_server::RelayServerSink
     pub fn set_sinks(&self, sinks: impl crate::log_sink::IntoMultiSink) {
         if forced_sink_path().is_some() {
             re_log::debug!("Ignored setting new MultiSink since {ENV_FORCE_SAVE} is set");
@@ -2275,47 +2297,58 @@ impl RecordingStream {
     }
 
     #[cfg(feature = "server")]
-    /// Swaps the underlying sink for a [`crate::grpc_server::GrpcServerSink`] pre-configured to listen on
+    /// Swaps the underlying sink for a [`crate::relay_server::RelayServerSink`] pre-configured to listen on
     /// `rerun+http://127.0.0.1:9876/relay`.
     ///
     /// Returns an error if port 9876 is already in use.
     ///
-    /// To configure the gRPC server's IP and port, use [`Self::serve_grpc_opts`] instead.
+    /// To configure the Rerun Relay's IP and port, use [`Self::serve_relay_opts`] instead.
     ///
     /// You can connect a viewer to it with `rerun --connect`.
     ///
-    /// The gRPC server will buffer all log data in memory so that late connecting viewers will get all the data.
-    /// You can limit the amount of data buffered by the gRPC server with the `server_options` argument.
+    /// The Rerun Relay will buffer all log data in memory so that late connecting viewers will get all the data.
+    /// You can limit the amount of data buffered by the Rerun Relay with the `server_options` argument.
     /// Once reached, the earliest logged data will be dropped. Static data is never dropped.
+    pub fn serve_relay(
+        &self,
+        server_options: re_relay_server::ServerOptions,
+    ) -> RecordingStreamResult<()> {
+        self.serve_relay_opts("127.0.0.1", crate::DEFAULT_SERVER_PORT, server_options)
+    }
+
+    // TODO(RR-6696): remove the deprecated `serve_grpc`.
+    /// Renamed to [`Self::serve_relay`].
+    #[cfg(feature = "server")]
+    #[deprecated(since = "0.47.0", note = "renamed to `serve_relay`")]
     pub fn serve_grpc(
         &self,
         server_options: re_relay_server::ServerOptions,
     ) -> RecordingStreamResult<()> {
-        self.serve_grpc_opts("127.0.0.1", crate::DEFAULT_SERVER_PORT, server_options)
+        self.serve_relay(server_options)
     }
 
     #[cfg(feature = "server")]
-    /// Swaps the underlying sink for a [`crate::grpc_server::GrpcServerSink`] pre-configured to listen on
+    /// Swaps the underlying sink for a [`crate::relay_server::RelayServerSink`] pre-configured to listen on
     /// `rerun+http://{bind_ip}:{port}/relay`.
     ///
     /// Use `127.0.0.1` to accept connections only from this machine, or `0.0.0.0` to also accept them from other machines.
     /// Returns an error if `port` is already in use.
     ///
-    /// The gRPC server will buffer all log data in memory so that late connecting viewers will get all the data.
-    /// You can limit the amount of data buffered by the gRPC server with the `server_options` argument.
+    /// The Rerun Relay will buffer all log data in memory so that late connecting viewers will get all the data.
+    /// You can limit the amount of data buffered by the Rerun Relay with the `server_options` argument.
     /// Once reached, the earliest logged data will be dropped. Static data is never dropped.
-    pub fn serve_grpc_opts(
+    pub fn serve_relay_opts(
         &self,
         bind_ip: impl AsRef<str>,
         port: u16,
         server_options: re_relay_server::ServerOptions,
     ) -> RecordingStreamResult<()> {
         if forced_sink_path().is_some() {
-            re_log::debug!("Ignored setting GrpcServerSink since {ENV_FORCE_SAVE} is set");
+            re_log::debug!("Ignored setting RelayServerSink since {ENV_FORCE_SAVE} is set");
             return Ok(());
         }
 
-        let sink = crate::grpc_server::GrpcServerSink::new(
+        let sink = crate::relay_server::RelayServerSink::new(
             bind_ip.as_ref(),
             port,
             crate::IfPortInUse::Fail,
@@ -2324,6 +2357,19 @@ impl RecordingStream {
 
         self.set_sink(Box::new(sink));
         Ok(())
+    }
+
+    // TODO(RR-6696): remove the deprecated `serve_grpc_opts`.
+    /// Renamed to [`Self::serve_relay_opts`].
+    #[cfg(feature = "server")]
+    #[deprecated(since = "0.47.0", note = "renamed to `serve_relay_opts`")]
+    pub fn serve_grpc_opts(
+        &self,
+        bind_ip: impl AsRef<str>,
+        port: u16,
+        server_options: re_relay_server::ServerOptions,
+    ) -> RecordingStreamResult<()> {
+        self.serve_relay_opts(bind_ip, port, server_options)
     }
 
     /// Spawns a new Rerun Viewer process from an executable available in PATH, then swaps the

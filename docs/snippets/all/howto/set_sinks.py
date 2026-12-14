@@ -8,10 +8,10 @@ import rerun as rr
 rr.init("rerun_example_set_sinks")
 
 rr.set_sinks(
-    # Connect to an existing local Viewer or gRPC server.
+    # Connect to an existing local Viewer or Rerun Relay.
     rr.GrpcSink(),
-    # To host a gRPC server instead, replace the sink above with:
-    # rr.GrpcServerSink(),
+    # To host a Rerun Relay instead, replace the sink above with:
+    # rr.RelayServerSink(),
     # Write data to a `data.rrd` file in the current directory
     rr.FileSink("data.rrd"),
 )

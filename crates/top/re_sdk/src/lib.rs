@@ -134,9 +134,25 @@ pub use re_importer::{ImportedData, Importer, ImporterError, ImporterSettings};
 #[cfg(feature = "web_viewer")]
 pub mod web_viewer;
 
-/// Method for spawning a gRPC server and streaming the SDK log stream to it.
+/// Method for hosting a Rerun Relay and streaming the SDK log stream to it.
 #[cfg(feature = "server")]
-pub mod grpc_server;
+pub mod relay_server;
+
+// TODO(RR-6696): remove the deprecated `grpc_server` module.
+/// Renamed to [`relay_server`].
+#[cfg(feature = "server")]
+pub mod grpc_server {
+    /// Renamed to [`crate::relay_server::RelayServerSink`].
+    #[deprecated(since = "0.47.0", note = "renamed to `relay_server::RelayServerSink`")]
+    pub type GrpcServerSink = crate::relay_server::RelayServerSink;
+
+    /// Renamed to [`crate::relay_server::RelayServerSinkError`].
+    #[deprecated(
+        since = "0.47.0",
+        note = "renamed to `relay_server::RelayServerSinkError`"
+    )]
+    pub type GrpcServerSinkError = crate::relay_server::RelayServerSinkError;
+}
 
 #[cfg(feature = "server")]
 pub use re_relay_server::{IfPortInUse, MemoryLimit, PlaybackBehavior, ServerOptions};

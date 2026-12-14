@@ -292,10 +292,10 @@ impl private::Sealed for crate::sink::GrpcSink {}
 impl MultiSinkCompatible for crate::sink::GrpcSink {}
 
 #[cfg(feature = "server")]
-impl private::Sealed for crate::grpc_server::GrpcServerSink {}
+impl private::Sealed for crate::relay_server::RelayServerSink {}
 
 #[cfg(feature = "server")]
-impl MultiSinkCompatible for crate::grpc_server::GrpcServerSink {}
+impl MultiSinkCompatible for crate::relay_server::RelayServerSink {}
 
 impl private::Sealed for crate::binary_stream_sink::BinaryStreamSink {}
 
@@ -570,7 +570,7 @@ impl LogSink for CallbackSink {
 ///
 /// This is a gRPC client: it connects to a server but does not host one.
 /// To host a server that viewers can connect to, use
-/// [`crate::grpc_server::GrpcServerSink`] instead.
+/// [`crate::relay_server::RelayServerSink`] instead.
 pub struct GrpcSink {
     client: RelayClient,
 }

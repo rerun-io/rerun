@@ -247,7 +247,7 @@ def serve_files() -> None:
         os.environ["RUST_LOG"] = "rerun=warn"
 
         rr.init("rerun_example_screenshot_compare")
-        connect_to = rr.serve_grpc()
+        connect_to = rr.serve_relay()
         # `assets/templates/example.html` loads the web viewer from port 9090.
         rr.serve_web_viewer(web_port=9090, open_browser=False, connect_to=connect_to)
 

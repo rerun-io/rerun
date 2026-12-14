@@ -18,7 +18,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app = ControlApp::bind("127.0.0.1:9091").await?.run();
 
     // Both viewers connect here as well. A browser cannot host a server, so the app must be the one serving.
-    let rec = rerun::RecordingStreamBuilder::new("rerun_example_custom_callback").serve_grpc()?;
+    let rec = rerun::RecordingStreamBuilder::new("rerun_example_custom_callback").serve_relay()?;
 
     // Add a handler for incoming messages
     let add_rec = rec.clone();

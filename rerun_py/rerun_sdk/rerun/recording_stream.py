@@ -8,7 +8,7 @@ import uuid
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, TypeVar, cast, overload
 
-from typing_extensions import Self
+from typing_extensions import Self, deprecated
 
 from rerun import bindings
 from rerun_bindings import ChunkBatcherConfig as ChunkBatcherConfig  # noqa: TC001
@@ -185,7 +185,7 @@ class RecordingStream:
     On context manager exit, file-like sinks (e.g. those created by [`rerun.RecordingStream.save`][])
     are also finalized so the resulting `.rrd` is consumable immediately — without this, the file's
     footer would only be written when the `RecordingStream` is garbage-collected. Streaming sinks
-    (e.g. [`rerun.RecordingStream.connect_grpc`][], [`rerun.RecordingStream.serve_grpc`][]) are left
+    (e.g. [`rerun.RecordingStream.connect_grpc`][], [`rerun.RecordingStream.serve_relay`][]) are left
     intact and continue to receive data after the `with`-block exits. After a file-like sink has
     been finalized this way, subsequent log calls on the same `RecordingStream` go to a buffered
     sink until a new sink is attached.
@@ -474,7 +474,7 @@ class RecordingStream:
         sinks:
             A list of sinks to wrap.
 
-            See [`rerun.GrpcSink`][], [`rerun.GrpcServerSink`][], [`rerun.FileSink`][].
+            See [`rerun.GrpcSink`][], [`rerun.RelayServerSink`][], [`rerun.FileSink`][].
         default_blueprint:
             Optionally set a default blueprint to use for this application. If the user has edited
             the active blueprint of the application, the new blueprint won't become active until
@@ -628,7 +628,7 @@ class RecordingStream:
         Closes all gRPC connections, servers, and files.
 
         Closes all gRPC connections, servers, and files that have been opened with
-        [`rerun.RecordingStream.connect_grpc`][], [`rerun.RecordingStream.serve_grpc`][],
+        [`rerun.RecordingStream.connect_grpc`][], [`rerun.RecordingStream.serve_relay`][],
         [`rerun.RecordingStream.save`][] or [`rerun.RecordingStream.spawn`][].
         """
 
@@ -636,7 +636,7 @@ class RecordingStream:
 
         disconnect(recording=self)
 
-    def serve_grpc(
+    def serve_relay(
         self,
         *,
         bind_ip: str = "127.0.0.1",
@@ -647,12 +647,12 @@ class RecordingStream:
         cors_allow_origin: list[str] | None = None,
     ) -> str:
         """
-        Serve log-data over gRPC.
+        Host a Rerun Relay in this process, and stream the log data to it.
 
         Connect a native viewer to it with `rerun --connect <uri>`, where `<uri>` is the URI this function returns.
 
-        The gRPC server will buffer all log data in memory so that late connecting viewers will get all the data.
-        You can control the amount of data buffered by the gRPC server with the `server_memory_limit` argument.
+        The Rerun Relay will buffer all log data in memory so that late connecting viewers will get all the data.
+        You can control the amount of data buffered by the Rerun Relay with the `server_memory_limit` argument.
         Once reached, the earliest logged data will be dropped. Static data is never dropped.
 
         Returns the URI of the server so you can connect the viewer to it.
@@ -660,7 +660,7 @@ class RecordingStream:
         This function returns immediately.
 
         NOTE: When the `RecordingStream` is disconnected, or otherwise goes out of scope, it will shut down the
-        gRPC server.
+        Rerun Relay.
 
         Parameters
         ----------
@@ -669,7 +669,7 @@ class RecordingStream:
             The default, `"127.0.0.1"`, only accepts connections from this machine.
             Use `"0.0.0.0"` to also accept connections from other machines, or through published container ports.
         grpc_port:
-            The port to serve the gRPC server on.
+            The port to serve the Rerun Relay on.
             Defaults to 9876, or to a free port if 9876 is already in use.
             Pass `0` to always use a free port.
             Use the returned URI to connect to it.
@@ -685,7 +685,7 @@ class RecordingStream:
             If `True`, the server will start sending back the newest messages _first_.
             If `False`, the messages will be played back in the order they arrived.
         cors_allow_origin:
-            Additional origin patterns allowed to make CORS requests to the gRPC server.
+            Additional origin patterns allowed to make CORS requests to the Rerun Relay.
             By default, only localhost, rerun.io, and its subdomains are allowed.
             Patterns are matched against the full `Origin` header (e.g. `"https://example.com:8080"`),
             using glob-style matching where `*` matches any sequence of characters.
@@ -699,14 +699,36 @@ class RecordingStream:
 
         """
 
-        from .sinks import serve_grpc
+        from .sinks import serve_relay
 
-        return serve_grpc(
+        return serve_relay(
             bind_ip=bind_ip,
             grpc_port=grpc_port,
             default_blueprint=default_blueprint,
             server_memory_limit=server_memory_limit,
             recording=self,
+            newest_first=newest_first,
+            cors_allow_origin=cors_allow_origin,
+        )
+
+    # TODO(RR-6696): remove the deprecated `serve_grpc`.
+    @deprecated("Renamed to `serve_relay`.")
+    def serve_grpc(
+        self,
+        *,
+        bind_ip: str = "127.0.0.1",
+        grpc_port: int | None = None,
+        default_blueprint: BlueprintLike | None = None,
+        server_memory_limit: str = "1GiB",
+        newest_first: bool = False,
+        cors_allow_origin: list[str] | None = None,
+    ) -> str:
+        """See [`rerun.RecordingStream.serve_relay`][]."""
+        return self.serve_relay(
+            bind_ip=bind_ip,
+            grpc_port=grpc_port,
+            default_blueprint=default_blueprint,
+            server_memory_limit=server_memory_limit,
             newest_first=newest_first,
             cors_allow_origin=cors_allow_origin,
         )

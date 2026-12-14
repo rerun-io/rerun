@@ -58,7 +58,7 @@ rr.notebook_show()
   <source media="(max-width: 1200px)" srcset="https://static.rerun.io/notebook_example/d8f87b1943b987665b2e75487d6f7815c957cc42/1200w.png">
 </picture>
 
-This is similar to calling `rr.connect_grpc()` or `rr.serve_grpc()` in that it configures the Rerun SDK to send data to a viewer instance.
+This is similar to calling `rr.connect_grpc()` or `rr.serve_relay()` in that it configures the Rerun SDK to send data to a viewer instance.
 
 > [!NOTE]
 > The call to `rr.notebook_show()` drains the recording of its data. This means that any subsequent calls to `rr.notebook_show()`

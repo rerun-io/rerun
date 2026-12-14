@@ -800,7 +800,7 @@ def grpc_mcp() -> Diagram:
 def grpc_web_viewer() -> Diagram:
     d = Diagram(
         "grpc-web-viewer",
-        "A Python script serves a web Viewer. The browser loads the web Viewer app over HTTP from port 9090, served by rr.serve_web_viewer(). The web Viewer then calls ReadMessages over gRPC-Web on the script's MessageRelayService on port 9876, started by rr.serve_grpc(), which rr.log() writes to in process",
+        "A Python script serves a web Viewer. The browser loads the web Viewer app over HTTP from port 9090, served by rr.serve_web_viewer(). The web Viewer then calls ReadMessages over gRPC-Web on the script's MessageRelayService on port 9876, started by rr.serve_relay(), which rr.log() writes to in process",
     )
     sx = GRPC_SERVER_X
 
@@ -819,7 +819,7 @@ def grpc_web_viewer() -> Diagram:
         176,
         240,
         64,
-        "`MessageRelayService` server\n~from `rr.serve_grpc()`\n~`rr.log()` writes to it in process",
+        "`MessageRelayService` server\n~from `rr.serve_relay()`\n~`rr.log()` writes to it in process",
     )
 
     d.arrow([(264, 88), (sx + 32, 88)], "HTTP `GET`")

@@ -3,17 +3,17 @@ use re_log_msg::LogMsg;
 use re_web_viewer_server::{WebViewerServer, WebViewerServerError, WebViewerServerPort};
 
 use crate::IfPortInUse;
-use crate::grpc_server::{GrpcServerSink, GrpcServerSinkError};
 use crate::log_sink::SinkFlushError;
+use crate::relay_server::{RelayServerSink, RelayServerSinkError};
 
 // ----------------------------------------------------------------------------
 
 /// Failure to host a web viewer and/or Rerun server.
 #[derive(thiserror::Error, Debug)]
 pub enum WebViewerSinkError {
-    /// Failure to host the gRPC server.
+    /// Failure to host the Rerun Relay.
     #[error(transparent)]
-    GrpcServer(#[from] GrpcServerSinkError),
+    GrpcServer(#[from] RelayServerSinkError),
 
     /// Failure to host the web viewer.
     #[error(transparent)]
@@ -21,13 +21,13 @@ pub enum WebViewerSinkError {
 }
 
 /// A [`crate::sink::LogSink`] tied to a hosted Rerun web viewer. This internally stores two servers:
-/// * A gRPC server to relay messages from the sink to any connected web viewers
+/// * A Rerun Relay to relay messages from the sink to any connected web viewers
 /// * A [`WebViewerServer`] to serve the Wasm+HTML
 struct WebViewerSink {
     open_browser: bool,
 
     /// Relays messages from the sink to any connected web viewers.
-    grpc_server: GrpcServerSink,
+    grpc_server: RelayServerSink,
 
     /// The http server serving wasm & html.
     _webviewer_server: WebViewerServer,
@@ -44,7 +44,7 @@ impl WebViewerSink {
         server_options: re_relay_server::ServerOptions,
     ) -> Result<Self, WebViewerSinkError> {
         let grpc_server =
-            GrpcServerSink::new(bind_ip, grpc_port, IfPortInUse::Fail, server_options)?;
+            RelayServerSink::new(bind_ip, grpc_port, IfPortInUse::Fail, server_options)?;
 
         let webviewer_server = WebViewerConfig {
             bind_ip: bind_ip.to_owned(),
@@ -165,7 +165,7 @@ impl WebViewerConfig {
     /// The server will immediately start listening for incoming connections
     /// and stop doing so when the returned [`WebViewerServer`] is dropped.
     ///
-    /// Note: this does not include the gRPC server.
+    /// Note: this does not include the Rerun Relay.
     pub fn host_web_viewer(self) -> Result<WebViewerServer, WebViewerServerError> {
         let Self {
             bind_ip,
@@ -262,8 +262,8 @@ pub fn new_sink(
 /// The server will immediately start listening for incoming connections
 /// and stop doing so when the returned [`WebViewerServer`] is dropped.
 ///
-/// Note: this does NOT start a gRPC server.
-/// To start a gRPC server, use [`crate::RecordingStreamBuilder::serve_grpc`] and connect to it
+/// Note: this does NOT start a Rerun Relay.
+/// To start a Rerun Relay, use [`crate::RecordingStreamBuilder::serve_relay`] and connect to it
 /// by setting [`WebViewerConfig::connect_to`] to `rerun+http://localhost/relay`.
 ///
 /// Note: this function just calls [`WebViewerConfig::host_web_viewer`] and is here only

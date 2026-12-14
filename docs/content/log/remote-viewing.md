@@ -9,31 +9,31 @@ All SDK-to-Viewer traffic uses one TCP port, `9876` by default.
 
 There are three common setups:
 
-| Setup                                                                       | Remote machine runs | Your machine runs   |
-| --------------------------------------------------------------------------- | ------------------- | ------------------- |
-| [Serve from the remote machine](#serve-from-the-remote-machine)             | `rr.serve_grpc()`   | `rerun --connect …` |
-| [Connect to a Viewer on your machine](#connect-to-a-viewer-on-your-machine) | `rr.connect_grpc()` | `rerun`             |
-| [Use a web Viewer](#use-a-web-viewer)                                       | `rerun --serve-web` | A web browser       |
+| Setup                                                                       | Remote machine runs  | Your machine runs   |
+| --------------------------------------------------------------------------- | -------------------- | ------------------- |
+| [Serve from the remote machine](#serve-from-the-remote-machine)             | `rr.serve_relay()`   | `rerun --connect …` |
+| [Connect to a Viewer on your machine](#connect-to-a-viewer-on-your-machine) | `rr.connect_grpc()`  | `rerun`             |
+| [Use a web Viewer](#use-a-web-viewer)                                       | `rerun --serve-web`  | A web browser       |
 
 See [SDK operating modes](sinks-and-modes.md#operating-modes) for the full list of ways to send data, and the [Log tutorial](tutorial.md) for the basics.
 
 ## Serve from the remote machine
 
-Call `serve_grpc` in your logging code.
-It starts a gRPC server inside your process that listens on `127.0.0.1:9876` and buffers the logged data, so a Viewer can connect at any time and still get the data that was logged before it connected.
+Call `serve_relay` in your logging code.
+It starts a Rerun Relay inside your process that listens on `127.0.0.1:9876` and buffers the logged data, so a Viewer can connect at any time and still get the data that was logged before it connected.
 
 ```python
 import rerun as rr
 
 rr.init("rerun_example_remote")
-rr.serve_grpc()  # Listens on 127.0.0.1:9876
+rr.serve_relay()  # Listens on 127.0.0.1:9876
 
 # … log data as usual …
 ```
 
 The server stops when your process exits, so keep the process running while you view the data.
-If port `9876` is already in use, `rr.serve_grpc()` uses a free port instead, logs a warning, and returns a URI with that port.
-In Rust and C++, `serve_grpc` returns an error instead.
+If port `9876` is already in use, `rr.serve_relay()` uses a free port instead, logs a warning, and returns a URI with that port.
+In Rust and C++, `serve_relay` returns an error instead.
 
 On your machine, forward the port over SSH and connect the Viewer to the forwarded port:
 
@@ -49,9 +49,9 @@ Use `--connect` here, and not a plain `rerun rerun+http://…` argument.
 Without `--connect`, the Viewer tries to start its own server on port `9876`, finds the SSH tunnel listening there, and assumes that another Viewer is already running.
 
 If the remote machine is reachable on your network, you can skip the tunnel.
-Call `rr.serve_grpc(bind_ip="0.0.0.0")`, so that the server also accepts connections from other machines, and connect directly: `rerun --connect rerun+http://remote-host:9876/relay`.
+Call `rr.serve_relay(bind_ip="0.0.0.0")`, so that the server also accepts connections from other machines, and connect directly: `rerun --connect rerun+http://remote-host:9876/relay`.
 
-Instead of `serve_grpc`, you can also run `rerun --serve-relay` on the remote machine as a standalone server, and let your logging code send to it with `rr.connect_grpc()`.
+Instead of `serve_relay`, you can also run `rerun --serve-relay` on the remote machine as a standalone server, and let your logging code send to it with `rr.connect_grpc()`.
 The data then stays available after your logging process exits.
 
 ## Connect to a Viewer on your machine
@@ -113,10 +113,10 @@ The web Viewer runs as WebAssembly in your browser, so it has less memory availa
 ## Docker
 
 Published container ports cannot reach a server that listens on `127.0.0.1`, which is the default.
-Inside a container, listen on all interfaces with `rr.serve_grpc(bind_ip="0.0.0.0")` or `rerun --bind 0.0.0.0`, and publish the ports:
+Inside a container, listen on all interfaces with `rr.serve_relay(bind_ip="0.0.0.0")` or `rerun --bind 0.0.0.0`, and publish the ports:
 
 ```sh
-docker run -p 9876:9876 my-image            # for serve_grpc or rerun --serve-relay --bind 0.0.0.0
+docker run -p 9876:9876 my-image            # for serve_relay or rerun --serve-relay --bind 0.0.0.0
 docker run -p 9876:9876 -p 9090:9090 my-image  # for rerun --serve-web --bind 0.0.0.0
 ```
 
@@ -129,7 +129,7 @@ The container then connects through a bridge network, and not through `127.0.0.1
 Alternatively, on Linux, run the container with `--network host`, and keep the default `rr.connect_grpc()`.
 
 The `rerun` CLI uses `--bind` to choose the listening address (default `127.0.0.1`).
-`rr.serve_grpc` and `rr.serve_web_viewer` use their `bind_ip` argument, and `rr.server.Server`, which runs Rerun DB Local, uses its `host` argument (default `127.0.0.1` for all of them).
+`rr.serve_relay` and `rr.serve_web_viewer` use their `bind_ip` argument, and `rr.server.Server`, which runs Rerun DB Local, uses its `host` argument (default `127.0.0.1` for all of them).
 
 ## Behind TLS or a reverse proxy
 
@@ -146,7 +146,7 @@ rerun --serve-relay --cors-allow-origin "https://viewer.example.com"
 ```
 
 ```python
-rr.serve_grpc(cors_allow_origin=["https://viewer.example.com"])
+rr.serve_relay(cors_allow_origin=["https://viewer.example.com"])
 ```
 
 Patterns can use `*` as a wildcard, for example `"https://*.example.com"`.
@@ -166,7 +166,7 @@ A gRPC server buffers logged data in memory, so that late-connecting Viewers get
 When the buffer is full, it drops the oldest temporal data first.
 If that is not enough, it also drops the oldest static data.
 The default limit is 1 GiB.
-Set it with `rr.serve_grpc(server_memory_limit="4GiB")` or `rerun --serve-relay --server-memory-limit 4GiB`.
+Set it with `rr.serve_relay(server_memory_limit="4GiB")` or `rerun --serve-relay --server-memory-limit 4GiB`.
 To let a Viewer that connects late see the newest data first, use `newest_first=True` or `--newest-first`.
 
 The Viewer has its own memory limit; see [Limit the viewer's memory usage](../visualize/performance.md#limit-the-viewers-memory-usage).

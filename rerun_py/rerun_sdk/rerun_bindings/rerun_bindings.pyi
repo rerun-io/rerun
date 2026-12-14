@@ -646,7 +646,7 @@ class GrpcSink:
     Connect to an existing Rerun gRPC server and stream the recording to it.
 
     This is a gRPC client: it connects to a server but does not host one.
-    Use [`rerun.GrpcServerSink`][] to host a server that SDKs and Viewers can connect to.
+    Use [`rerun.RelayServerSink`][] to host a server that SDKs and Viewers can connect to.
 
     Used in [`rerun.RecordingStream.set_sinks`][].
     """
@@ -667,11 +667,11 @@ class GrpcSink:
 
         """
 
-class GrpcServerSink:
+class RelayServerSink:
     """
-    Host a Rerun gRPC server and stream the recording to connected clients.
+    Host a Rerun Relay and stream the recording to connected clients.
 
-    This is a gRPC server: SDKs and Viewers connect to it.
+    The Rerun Relay is a gRPC server: SDKs and Viewers connect to it.
     Use [`rerun.GrpcSink`][] to connect as a client to an existing server.
     Replacing the recording's sinks or dropping the recording shuts down the server.
 
@@ -687,7 +687,7 @@ class GrpcServerSink:
         newest_first: bool = False,
         cors_allow_origin: list[str] | None = None,
     ) -> None:
-        """Create a hosted gRPC server sink."""
+        """Create a sink that hosts a Rerun Relay."""
 
     @property
     def uri(self) -> str:
@@ -781,7 +781,7 @@ def set_callback_sink_blueprint(
 ) -> None:
     """Set callback sink for blueprint."""
 
-def serve_grpc(
+def serve_relay(
     bind_ip: str,
     grpc_port: int | None,
     server_memory_limit: str,
@@ -791,7 +791,7 @@ def serve_grpc(
     cors_allow_origin: list[str] = ...,  # type: ignore[assignment]
 ) -> str:
     """
-    Spawn a gRPC server which an SDK or Viewer can connect to.
+    Host a Rerun Relay which an SDK or Viewer can connect to.
 
     Returns the URI of the server so you can connect the viewer to it.
     """

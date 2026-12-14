@@ -470,9 +470,9 @@ SCENARIO("RecordingStream can connect over grpc", TEST_TAG) {
     }
 }
 
-SCENARIO("RecordingStream can set a grpc server sink", TEST_TAG) {
+SCENARIO("RecordingStream can set a relay server sink", TEST_TAG) {
     rerun::RecordingStream stream("test-local");
-    rerun::GrpcServerSink sink{
+    rerun::RelayServerSink sink{
         "127.0.0.1",
         0,
         "64MiB",
@@ -485,12 +485,12 @@ SCENARIO("RecordingStream can set a grpc server sink", TEST_TAG) {
     );
 }
 
-SCENARIO("RecordingStream can serve grpc", TEST_TAG) {
+SCENARIO("RecordingStream can serve a Rerun Relay", TEST_TAG) {
     GIVEN("a new serving RecordingStream") {
         rerun::RecordingStream stream("test-local");
-        THEN("serve_grpc call succeeds") {
+        THEN("serve_relay call succeeds") {
             CHECK(
-                stream.serve_grpc("127.0.0.1", 21521).value_or_throw() ==
+                stream.serve_relay("127.0.0.1", 21521).value_or_throw() ==
                 "rerun+http://127.0.0.1:21521/relay"
             );
         }

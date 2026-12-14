@@ -9,7 +9,7 @@
 struct rr_log_sink;
 
 namespace rerun {
-    /// What happens when a client connects to a gRPC server.
+    /// What happens when a client connects to a Rerun Relay.
     enum class PlaybackBehavior {
         /// Start by playing back all old data, then send data that arrived during playback.
         OldestFirst,
@@ -23,7 +23,7 @@ namespace rerun {
     /// Log sink which streams messages to an existing Rerun gRPC server.
     ///
     /// This is a gRPC client: it connects to a server but does not host one.
-    /// Use `GrpcServerSink` to host a server that SDKs and Viewers can connect to.
+    /// Use `RelayServerSink` to host a server that SDKs and Viewers can connect to.
     ///
     /// The behavior of this sink is the same as the one set by `RecordingStream::connect_grpc`.
     struct GrpcSink {
@@ -45,15 +45,15 @@ namespace rerun {
         inline operator LogSink() const;
     };
 
-    /// Log sink which hosts a Rerun gRPC server.
+    /// Log sink which hosts a Rerun Relay.
     ///
-    /// This is a gRPC server: SDKs and Viewers connect to it.
+    /// The Rerun Relay is a gRPC server: SDKs and Viewers connect to it.
     /// Use `GrpcSink` to connect as a client to an existing server.
     ///
     /// `RecordingStream::set_sinks` copies this configuration into a native sink.
     /// Destroying this descriptor has no effect on the server.
     /// Replacing the sinks or destroying the recording shuts the server down.
-    struct GrpcServerSink {
+    struct RelayServerSink {
         /// The IP address to listen on.
         ///
         /// The default, `127.0.0.1`, only accepts connections from this machine.
@@ -64,9 +64,9 @@ namespace rerun {
         PlaybackBehavior playback_behavior = PlaybackBehavior::OldestFirst;
         std::vector<std::string_view> cors_allow_origins;
 
-        GrpcServerSink() = default;
+        RelayServerSink() = default;
 
-        GrpcServerSink(
+        RelayServerSink(
             std::string_view bind_ip_, uint16_t port_ = 9876,
             std::string_view server_memory_limit_ = "1GiB",
             PlaybackBehavior playback_behavior_ = PlaybackBehavior::OldestFirst,
@@ -81,6 +81,10 @@ namespace rerun {
         inline operator LogSink() const;
     };
 
+    // TODO(RR-6696): remove the deprecated `GrpcServerSink` alias.
+    /// Renamed to `RelayServerSink`.
+    using GrpcServerSink [[deprecated("Renamed to `RelayServerSink`")]] = RelayServerSink;
+
     /// Log sink which writes messages to a file.
     struct FileSink {
         /// Path to the output file.
@@ -93,7 +97,7 @@ namespace rerun {
     ///
     /// See specific log sink types for more information:
     /// * `GrpcSink`
-    /// * `GrpcServerSink`
+    /// * `RelayServerSink`
     /// * `FileSink`
     struct LogSink {
         enum class Kind {
@@ -110,10 +114,10 @@ namespace rerun {
 
             /// Borrowed only during `RecordingStream::set_sinks`.
             ///
-            /// `GrpcServerSink` contains a non-trivial `std::vector`, so storing it directly in
+            /// `RelayServerSink` contains a non-trivial `std::vector`, so storing it directly in
             /// this tagged union would require custom construction and destruction.
             /// The C bridge copies every field and does not retain this pointer.
-            const GrpcServerSink* grpc_server;
+            const RelayServerSink* grpc_server;
         };
     };
 
@@ -131,7 +135,7 @@ namespace rerun {
         return sink;
     }
 
-    inline GrpcServerSink::operator LogSink() const {
+    inline RelayServerSink::operator LogSink() const {
         LogSink sink{};
         sink.kind = LogSink::Kind::GrpcServer;
         sink.grpc_server = this;

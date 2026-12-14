@@ -9,12 +9,12 @@ The link names the data in its `url` parameter, so you only need to host the dat
 
 ## A Rerun Relay shows the same data to everyone
 
-`rerun --serve-web`, `rerun --serve-relay`, and `rr.serve_grpc()` start a Rerun Relay.
+`rerun --serve-web`, `rerun --serve-relay`, and `rr.serve_relay()` start a Rerun Relay.
 The relay sends every message it receives to every connected Viewer.
 It has no per-user sessions: all users see the same stream.
 
 The relay also keeps a buffer of past messages, so that a Viewer that connects late gets the history.
-The buffer is limited by `--server-memory-limit` (or `server_memory_limit` in `serve_grpc`), 1 GiB by default, and the oldest data is dropped when it is full.
+The buffer is limited by `--server-memory-limit` (or `server_memory_limit` in `serve_relay`), 1 GiB by default, and the oldest data is dropped when it is full.
 
 This is a good fit for a live demo or a shared screen, but not for giving each user their own data.
 

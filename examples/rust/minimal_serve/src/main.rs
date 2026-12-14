@@ -4,7 +4,7 @@ use rerun::demo_util::grid;
 use rerun::external::glam;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let rec = rerun::RecordingStreamBuilder::new("rerun_example_minimal_serve").serve_grpc()?;
+    let rec = rerun::RecordingStreamBuilder::new("rerun_example_minimal_serve").serve_relay()?;
 
     rerun::serve_web_viewer(rerun::web_viewer::WebViewerConfig {
         connect_to: vec!["localhost/relay".to_owned()],

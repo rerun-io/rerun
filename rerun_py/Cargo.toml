@@ -45,7 +45,7 @@ perf_telemetry = [
   "re_perf_telemetry/session_id_reader",
 ]
 
-## Support hosting a Rerun Relay with `serve_grpc()` and `GrpcServerSink`.
+## Support hosting a Rerun Relay with `serve_relay()` and `RelayServerSink`.
 ##
 ## This does not include Rerun DB Local, which is always built in.
 server = ["re_sdk/server", "dep:re_relay_server"]

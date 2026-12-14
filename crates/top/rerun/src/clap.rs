@@ -214,7 +214,7 @@ impl RerunArgs {
                     cors_allowed_origins: vec![],
                 };
 
-                let rec = builder.serve_grpc_opts(
+                let rec = builder.serve_relay_opts(
                     &self.bind,
                     crate::DEFAULT_SERVER_PORT,
                     server_options,

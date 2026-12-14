@@ -8,6 +8,7 @@
 #include <optional>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "as_components.hpp"
@@ -152,7 +153,7 @@ namespace rerun {
         /// See specific sink types for more information:
         /// * `FileSink`
         /// * `GrpcSink`
-        /// * `GrpcServerSink`
+        /// * `RelayServerSink`
         ///
         /// Sink descriptors are copied and may be destroyed after this call.
         /// Replacing the sinks or destroying the recording shuts hosted servers down.
@@ -178,25 +179,42 @@ namespace rerun {
             std::chrono::duration<float> flush_timeout = std::chrono::seconds(5)
         ) const;
 
-        /// Swaps the underlying sink for a gRPC server sink pre-configured to listen on `rerun+http://{bind_ip}:{port}/relay`.
+        /// Swaps the underlying sink for a `RelayServerSink` pre-configured to listen on `rerun+http://{bind_ip}:{port}/relay`.
         ///
         /// The default `bind_ip`, `127.0.0.1`, only accepts connections from this machine.
         /// Use `0.0.0.0` to also accept connections from other machines.
         ///
-        /// The gRPC server will buffer all log data in memory so that late connecting viewers will get all the data.
-        /// You can control the amount of data buffered by the gRPC server with the `server_memory_limit` argument.
+        /// The Rerun Relay will buffer all log data in memory so that late connecting viewers will get all the data.
+        /// You can control the amount of data buffered by the Rerun Relay with the `server_memory_limit` argument.
         /// Once reached, the earliest logged data will be dropped. Static data is never dropped.
         ///
-        /// Returns the URI of the gRPC server so you can connect to it from a viewer.
+        /// Returns the URI of the Rerun Relay so you can connect to it from a viewer.
         /// Returns an error if the port is already in use.
         ///
         /// This function returns immediately.
-        Result<std::string> serve_grpc(
+        Result<std::string> serve_relay(
             std::string_view bind_ip = "127.0.0.1", uint16_t port = 9876,
             std::string_view server_memory_limit = "1GiB",
             PlaybackBehavior playback_behavior = PlaybackBehavior::OldestFirst,
             std::vector<std::string> cors_allow_origins = {}
         ) const;
+
+        // TODO(RR-6696): remove the deprecated `serve_grpc`.
+        /// Renamed to `serve_relay`.
+        [[deprecated("Renamed to `serve_relay`")]] Result<std::string> serve_grpc(
+            std::string_view bind_ip = "127.0.0.1", uint16_t port = 9876,
+            std::string_view server_memory_limit = "1GiB",
+            PlaybackBehavior playback_behavior = PlaybackBehavior::OldestFirst,
+            std::vector<std::string> cors_allow_origins = {}
+        ) const {
+            return serve_relay(
+                bind_ip,
+                port,
+                server_memory_limit,
+                playback_behavior,
+                std::move(cors_allow_origins)
+            );
+        }
 
         /// Spawns a new Rerun Viewer process from an executable available in PATH, then connects to it
         /// over gRPC.

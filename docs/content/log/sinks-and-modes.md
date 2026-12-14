@@ -5,7 +5,7 @@ description: Where logged data goes — sinks, and the spawn, connect, serve, sa
 ---
 
 This page covers where logged data goes.
-It starts with sinks, the destinations that receive your data, and then covers the operating modes (`spawn`, `connect_grpc`, `serve_grpc`, `save`, `stdout`) that set up sinks for you.
+It starts with sinks, the destinations that receive your data, and then covers the operating modes (`spawn`, `connect_grpc`, `serve_relay`, `save`, `stdout`) that set up sinks for you.
 
 ## Sinks
 
@@ -84,7 +84,7 @@ We will also demonstrate how you can achieve the same behavior in your own code.
 
 Before reading this section, you might want to familiarize yourself with the [Rerun application model](../getting-started/how-does-rerun-work.md).
 
-The Rerun SDK provides multiple modes of operation: `spawn`, `connect_grpc`, `serve_grpc`, `save`, and `stdout`.
+The Rerun SDK provides multiple modes of operation: `spawn`, `connect_grpc`, `serve_relay`, `save`, and `stdout`.
 
 All of them are optional: when none of these modes are active, the client will simply buffer the logged data in memory, waiting for one of these modes to be enabled so that it can flush it.
 
@@ -134,12 +134,12 @@ To send the same data to several Viewers at once, use [multiple sinks](#multiple
 <!-- /language-tabs -->
 
 
-### `serve_grpc`
-Calling `serve_grpc` will start a Rerun gRPC server in your process, and stream logged data to it.
-This gRPC server can then be connected to from the Rerun Viewer, e.g. by running `rerun --connect`.
-This gRPC server is a Rerun Relay: it buffers log data and forwards it to the Rerun Viewer.
+### `serve_relay`
+Calling `serve_relay` will start a Rerun Relay in your process, and stream logged data to it.
+The Rerun Relay buffers log data and forwards it to the Rerun Viewer.
+The Rerun Viewer can connect to it, e.g. by running `rerun --connect`.
 
-You can also connect to the gRPC server from a Rerun Web Viewer.
+You can also connect to the Rerun Relay from a Rerun Web Viewer.
 To host a Rerun Web Viewer, you can use the `serve_web_viewer` function.
 
 snippet: howto/serve_web_viewer
@@ -147,15 +147,15 @@ snippet: howto/serve_web_viewer
 <!-- language-tabs -->
 
 #### Python
-* [`rr.serve_grpc`](https://ref.rerun.io/docs/python/stable/rerun/#rerun.serve_grpc)
+* [`rr.serve_relay`](https://ref.rerun.io/docs/python/stable/rerun/#rerun.serve_relay)
 * [`rr.serve_web_viewer`](https://ref.rerun.io/docs/python/stable/rerun/#rerun.serve_web_viewer)
 
 #### Rust
-* [`RecordingStream::serve_grpc`](https://docs.rs/rerun/latest/rerun/struct.RecordingStream.html#method.serve_grpc)
+* [`RecordingStream::serve_relay`](https://docs.rs/rerun/latest/rerun/struct.RecordingStream.html#method.serve_relay)
 * [`rerun::serve_web_viewer`](https://docs.rs/rerun/latest/rerun/fn.serve_web_viewer.html)
 
 #### C++
-* [`RecordingStream::serve_grpc`](https://ref.rerun.io/docs/cpp/stable/classrerun_1_1RecordingStream.html).
+* [`RecordingStream::serve_relay`](https://ref.rerun.io/docs/cpp/stable/classrerun_1_1RecordingStream.html).
 * `serve_web_viewer` is not available ([#4638](https://github.com/rerun-io/rerun/issues/4638)).
 
 <!-- /language-tabs -->

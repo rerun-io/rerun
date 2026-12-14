@@ -7,9 +7,9 @@ use re_relay_server::{IfPortInUse, ServerListener};
 
 use crate::sink::SinkFlushError;
 
-/// Failure to host a Rerun gRPC server.
+/// Failure to host a Rerun Relay.
 #[derive(thiserror::Error, Debug)]
-pub enum GrpcServerSinkError {
+pub enum RelayServerSinkError {
     /// Invalid bind IP.
     #[error(transparent)]
     InvalidAddress(#[from] std::net::AddrParseError),
@@ -25,31 +25,31 @@ pub enum GrpcServerSinkError {
     },
 }
 
-/// A [`crate::sink::LogSink`] that hosts a Rerun gRPC server.
+/// A [`crate::sink::LogSink`] that hosts a Rerun Relay.
 ///
-/// This is a gRPC server: SDKs and Viewers connect to it.
+/// The Rerun Relay is a gRPC server: SDKs and Viewers connect to it.
 /// To connect as a client to an existing server, use [`crate::sink::GrpcSink`] instead.
 ///
 /// All data sent through this sink is immediately redirected to the hosted server.
 ///
-/// NOTE: When the `GrpcServerSink` is dropped, it will shut down the gRPC server.
+/// NOTE: When the `RelayServerSink` is dropped, it will shut down the Rerun Relay.
 /// If this sink has been passed to a `RecordingStream`, dropping, or disconnecting
 /// the `RecordingStream` will indirectly drop this sink and shut down the server.
-pub struct GrpcServerSink {
+pub struct RelayServerSink {
     uri: re_uri::RelayUri,
 
-    /// Sender to send messages to the gRPC server.
+    /// Sender to send messages to the Rerun Relay.
     sender: re_log_channel::LogSender,
 
-    /// The gRPC server thread.
+    /// The Rerun Relay thread.
     _server_handle: std::thread::JoinHandle<()>,
 
-    /// Rerun websocket server.
+    /// Shuts down the Rerun Relay.
     server_shutdown_signal: re_relay_server::shutdown::Signal,
 }
 
-impl GrpcServerSink {
-    /// Hosts a gRPC server on `bind_ip:grpc_port`.
+impl RelayServerSink {
+    /// Hosts a Rerun Relay on `bind_ip:grpc_port`.
     ///
     /// Use `127.0.0.1` to accept connections only from this machine, or `0.0.0.0` to also accept them from other machines.
     ///
@@ -61,10 +61,10 @@ impl GrpcServerSink {
         grpc_port: u16,
         if_port_in_use: IfPortInUse,
         server_options: re_relay_server::ServerOptions,
-    ) -> Result<Self, GrpcServerSinkError> {
+    ) -> Result<Self, RelayServerSinkError> {
         let addr = SocketAddr::new(bind_ip.parse()?, grpc_port);
         let listener = ServerListener::bind(addr, if_port_in_use)
-            .map_err(|err| GrpcServerSinkError::Listen { addr, err })?;
+            .map_err(|err| RelayServerSinkError::Listen { addr, err })?;
 
         let (server_shutdown_signal, shutdown) = re_relay_server::shutdown::shutdown();
 
@@ -103,10 +103,10 @@ impl GrpcServerSink {
     }
 }
 
-impl crate::sink::LogSink for GrpcServerSink {
+impl crate::sink::LogSink for RelayServerSink {
     fn send(&self, msg: LogMsg) {
         if let Err(err) = self.sender.send(msg.into()) {
-            re_log::error_once!("Failed to send log message to gRPC server: {err}");
+            re_log::error_once!("Failed to send log message to the Rerun Relay: {err}");
         }
     }
 
@@ -116,22 +116,22 @@ impl crate::sink::LogSink for GrpcServerSink {
             .flush_blocking(timeout)
             .map_err(|err| match err {
                 re_log_channel::FlushError::Closed => {
-                    SinkFlushError::failed("gRPC server thread shut down")
+                    SinkFlushError::failed("Rerun Relay thread shut down")
                 }
                 re_log_channel::FlushError::Timeout => SinkFlushError::Timeout,
             })
     }
 
     fn default_batcher_config(&self) -> ChunkBatcherConfig {
-        // The GRPC sink is typically used for live streams.
+        // The Rerun Relay is typically used for live streams.
         ChunkBatcherConfig::LOW_LATENCY
     }
 }
 
-impl Drop for GrpcServerSink {
+impl Drop for RelayServerSink {
     fn drop(&mut self) {
         if let Err(err) = self.sender.flush_blocking(Duration::MAX) {
-            re_log::error!("Failed to flush gRPC queue: {err}");
+            re_log::error!("Failed to flush the Rerun Relay queue: {err}");
         }
         self.server_shutdown_signal.stop();
     }

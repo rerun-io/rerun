@@ -388,12 +388,12 @@ See [Working with RRD using the CLI](../convert/rrd-cli.md) for more ways to ins
 
 ### The web Viewer only shows the welcome page
 
-If you use `rr.serve_grpc()` together with `rr.serve_web_viewer()`, and the web Viewer shows the welcome page instead of your data, check the following:
+If you use `rr.serve_relay()` together with `rr.serve_web_viewer()`, and the web Viewer shows the welcome page instead of your data, check the following:
 
-* Pass the URL of the gRPC server to the web Viewer:
+* Pass the URL of the Rerun Relay to the web Viewer:
 
   ```python
-  server_uri = rr.serve_grpc()
+  server_uri = rr.serve_relay()
   rr.serve_web_viewer(connect_to=server_uri)
   ```
 
@@ -403,7 +403,7 @@ If you use `rr.serve_grpc()` together with `rr.serve_web_viewer()`, and the web 
   See [Viewer URLs](../visualize/extend.md#in-the-web-viewer).
   If port 9090 or 9876 is already in use, Rerun uses a free port instead, and logs a warning with that port.
   Use that port in the URL.
-* If the browser runs on another machine, pass `bind_ip="0.0.0.0"` to both `rr.serve_grpc` and `rr.serve_web_viewer`, so that they accept connections from other machines.
+* If the browser runs on another machine, pass `bind_ip="0.0.0.0"` to both `rr.serve_relay` and `rr.serve_web_viewer`, so that they accept connections from other machines.
   Use the host name of the machine that runs your program instead of `localhost`, and make sure that both the web Viewer port (9090) and the gRPC port (9876) are reachable from the browser.
 * Keep your program running.
   Both servers stop when the Python process exits.

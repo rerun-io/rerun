@@ -159,7 +159,7 @@ namespace rerun {
         return status;
     }
 
-    Result<std::string> RecordingStream::serve_grpc(
+    Result<std::string> RecordingStream::serve_relay(
         std::string_view bind_ip, uint16_t port, std::string_view server_memory_limit,
         PlaybackBehavior playback_behavior, std::vector<std::string> cors_allow_origins
     ) const {

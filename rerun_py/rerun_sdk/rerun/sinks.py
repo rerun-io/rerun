@@ -3,13 +3,15 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, TypeAlias
 
+from typing_extensions import deprecated
+
 import rerun_bindings as bindings
 from rerun.blueprint.api import BlueprintLike, create_in_memory_blueprint
 from rerun.recording_stream import BinaryStream, RecordingStream, get_application_id
 from rerun_bindings import (
     FileSink,
-    GrpcServerSink,
     GrpcSink,
+    RelayServerSink,
 )
 
 from ._spawn import _spawn_viewer
@@ -27,7 +29,7 @@ def is_recording_enabled(recording: RecordingStream | None) -> bool:
     return bindings.is_enabled()  # type: ignore[no-any-return]
 
 
-LogSinkLike: TypeAlias = GrpcSink | GrpcServerSink | FileSink | BinaryStream
+LogSinkLike: TypeAlias = GrpcSink | RelayServerSink | FileSink | BinaryStream
 
 
 def set_sinks(
@@ -52,7 +54,7 @@ def set_sinks(
     sinks:
         A list of sinks to wrap.
 
-        See [`rerun.GrpcSink`][], [`rerun.GrpcServerSink`][], [`rerun.FileSink`][],
+        See [`rerun.GrpcSink`][], [`rerun.RelayServerSink`][], [`rerun.FileSink`][],
         [`rerun.BinaryStream`][].
     default_blueprint:
         Optionally set a default blueprint to use for this application. If the user has edited
@@ -310,7 +312,7 @@ def disconnect(recording: RecordingStream | None = None) -> None:
     Closes all gRPC connections, servers, and files.
 
     Closes all gRPC connections, servers, and files that have been opened with
-    [`rerun.connect_grpc`], [`rerun.serve`], [`rerun.save`] or [`rerun.spawn`].
+    [`rerun.connect_grpc`][], [`rerun.serve_relay`][], [`rerun.save`][] or [`rerun.spawn`][].
 
     Parameters
     ----------
@@ -326,7 +328,7 @@ def disconnect(recording: RecordingStream | None = None) -> None:
     )
 
 
-def serve_grpc(
+def serve_relay(
     *,
     bind_ip: str = "127.0.0.1",
     grpc_port: int | None = None,
@@ -337,12 +339,12 @@ def serve_grpc(
     cors_allow_origin: list[str] | None = None,
 ) -> str:
     """
-    Serve log-data over gRPC.
+    Host a Rerun Relay in this process, and stream the log data to it.
 
     Connect a native viewer to it with `rerun --connect <uri>`, where `<uri>` is the URI this function returns.
 
-    The gRPC server will buffer all log data in memory so that late connecting viewers will get all the data.
-    You can control the amount of data buffered by the gRPC server with the `server_memory_limit` argument.
+    The Rerun Relay will buffer all log data in memory so that late connecting viewers will get all the data.
+    You can control the amount of data buffered by the Rerun Relay with the `server_memory_limit` argument.
     Once reached, the earliest logged data will be dropped. Static data is never dropped.
 
     Returns the URI of the server so you can connect the viewer to it.
@@ -350,9 +352,9 @@ def serve_grpc(
     This function returns immediately. In order to keep the server running, you must keep the Python process running
     as well.
 
-    NOTE: The grpc server is associated with a [`rerun.RecordingStream`][] object. By default, if no other recording
+    NOTE: The Rerun Relay is associated with a [`rerun.RecordingStream`][] object. By default, if no other recording
     was specified, this will be the global recording. When that `RecordingStream` is disconnected, or otherwise goes
-    out of scope, the associated gRPC server will be shut down.
+    out of scope, the associated Rerun Relay will be shut down.
     See: [Issue: #12313](https://github.com/rerun-io/rerun/issues/12313) for possible complications.
 
     Parameters
@@ -362,7 +364,7 @@ def serve_grpc(
         The default, `"127.0.0.1"`, only accepts connections from this machine.
         Use `"0.0.0.0"` to also accept connections from other machines, or through published container ports.
     grpc_port:
-        The port to serve the gRPC server on.
+        The port to serve the Rerun Relay on.
         Defaults to 9876, or to a free port if 9876 is already in use.
         Pass `0` to always use a free port.
         Use the returned URI to connect to it.
@@ -382,7 +384,7 @@ def serve_grpc(
         If `True`, the server will start sending back the newest messages _first_.
         If `False`, the messages will be played back in the order they arrived.
     cors_allow_origin:
-        Additional origin patterns allowed to make CORS requests to the gRPC server.
+        Additional origin patterns allowed to make CORS requests to the Rerun Relay.
         By default, only localhost, rerun.io, and its subdomains are allowed.
         Patterns are matched against the full `Origin` header (e.g. `"https://example.com:8080"`),
         using glob-style matching where `*` matches any sequence of characters.
@@ -396,7 +398,7 @@ def serve_grpc(
 
     """
     if not is_recording_enabled(recording):
-        logging.warning("Rerun is disabled - serve_grpc() call ignored")
+        logging.warning("Rerun is disabled - serve_relay() call ignored")
         return "[rerun is disabled]"
 
     from rerun.recording_stream import get_application_id
@@ -415,7 +417,7 @@ def serve_grpc(
             blueprint=default_blueprint,
         ).storage
 
-    return bindings.serve_grpc(
+    return bindings.serve_relay(
         bind_ip,
         grpc_port,
         server_memory_limit=server_memory_limit,
@@ -423,6 +425,30 @@ def serve_grpc(
         recording=recording.to_native() if recording is not None else None,
         newest_first=newest_first,
         cors_allow_origin=cors_allow_origin or [],
+    )
+
+
+# TODO(RR-6696): remove the deprecated `serve_grpc`.
+@deprecated("Renamed to `serve_relay`.")
+def serve_grpc(
+    *,
+    bind_ip: str = "127.0.0.1",
+    grpc_port: int | None = None,
+    default_blueprint: BlueprintLike | None = None,
+    recording: RecordingStream | None = None,
+    server_memory_limit: str = "1GiB",
+    newest_first: bool = False,
+    cors_allow_origin: list[str] | None = None,
+) -> str:
+    """See [`rerun.serve_relay`][]."""
+    return serve_relay(
+        bind_ip=bind_ip,
+        grpc_port=grpc_port,
+        default_blueprint=default_blueprint,
+        recording=recording,  # NOLINT
+        server_memory_limit=server_memory_limit,
+        newest_first=newest_first,
+        cors_allow_origin=cors_allow_origin,
     )
 
 

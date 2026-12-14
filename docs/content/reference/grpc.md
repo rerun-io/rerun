@@ -45,20 +45,20 @@ The [`save` and `stdout` modes](../log/sinks-and-modes.md#operating-modes) write
 
 `rerun --serve-relay` runs a Rerun Relay without a Viewer.
 Scripts write to it, and any number of Viewers read from it, for example with `rerun --connect rerun+http://127.0.0.1:9876/relay`.
-`rr.serve_grpc()` runs the same relay inside your script, which is how [remote viewing](../log/remote-viewing.md) works.
+`rr.serve_relay()` runs the same relay inside your script, which is how [remote viewing](../log/remote-viewing.md) works.
 
 <img class="diagram" src="https://static.rerun.io/5f67ede5a4f26361182d2ec9ea77635ad201adaa_diagram-grpc-relay.svg" alt="A Rerun Relay started with rerun --serve-relay relays log data. A Python script calls WriteMessages on its MessageRelayService after rr.connect_grpc(), and a Viewer started with rerun --connect calls ReadMessages on it">
 
 ### Serving a web Viewer
 
-[`rr.serve_grpc()`](../log/sinks-and-modes.md#serve_grpc) serves `MessageRelayService` from your script, and returns its URL.
+[`rr.serve_relay()`](../log/sinks-and-modes.md#serve_relay) serves `MessageRelayService` from your script, and returns its URL.
 `rr.serve_web_viewer(connect_to=url)` serves the web Viewer app, and opens it in a browser, connected to that URL.
 `rerun --web-viewer recording.rrd` works the same way, with the `rerun` process in place of your script.
 
 The web Viewer serves no gRPC services, so neither `rr.Viewer` nor `rerun mcp` can control it.
 To control a web Viewer, [embed it in your page](../integrations/embed-web.md#reading-and-driving-the-viewer) and use its JavaScript API.
 
-<img class="diagram" src="https://static.rerun.io/c6e72be35377647e185ba37fc1156a40ab4f278e_diagram-grpc-web-viewer.svg" alt="A Python script serves a web Viewer. The browser loads the web Viewer app over HTTP from port 9090, served by rr.serve_web_viewer(). The web Viewer then calls ReadMessages over gRPC-Web on the script's MessageRelayService on port 9876, started by rr.serve_grpc(), which rr.log() writes to in process">
+<img class="diagram" src="https://static.rerun.io/28d2f22413871b23da1141794e71725ecdd41c32_diagram-grpc-web-viewer.svg" alt="A Python script serves a web Viewer. The browser loads the web Viewer app over HTTP from port 9090, served by rr.serve_web_viewer(). The web Viewer then calls ReadMessages over gRPC-Web on the script's MessageRelayService on port 9876, started by rr.serve_relay(), which rr.log() writes to in process">
 
 ### Driving a Viewer from a coding agent
 

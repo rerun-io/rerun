@@ -168,7 +168,7 @@ features = [
     ],
   ],
   [
-    "Host web viewer and connect it to a gRPC server",
+    "Host web viewer and connect it to a Rerun Relay",
     [
       "howto/serve_web_viewer",
     ],

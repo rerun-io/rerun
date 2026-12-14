@@ -217,7 +217,7 @@ fn rerun_bindings(py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyBinarySinkStorage>()?;
     m.add_class::<PyFileSink>()?;
     m.add_class::<PyGrpcSink>()?;
-    m.add_class::<PyGrpcServerSink>()?;
+    m.add_class::<PyRelayServerSink>()?;
     m.add_class::<PyComponentDescriptor>()?;
     m.add_class::<PyChunkBatcherConfig>()?;
     m.add_class::<PyDeviceCodeFlow>()?;
@@ -271,7 +271,7 @@ fn rerun_bindings(py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(memory_recording, m)?)?;
     m.add_function(wrap_pyfunction!(set_callback_sink, m)?)?;
     m.add_function(wrap_pyfunction!(set_callback_sink_blueprint, m)?)?;
-    m.add_function(wrap_pyfunction!(serve_grpc, m)?)?;
+    m.add_function(wrap_pyfunction!(serve_relay, m)?)?;
     m.add_function(wrap_pyfunction!(serve_web_viewer, m)?)?;
     m.add_function(wrap_pyfunction!(serve_web, m)?)?;
     m.add_function(wrap_pyfunction!(disconnect, m)?)?;
@@ -1141,11 +1141,11 @@ impl PyGrpcSink {
     frozen,
     eq,
     hash,
-    name = "GrpcServerSink",
+    name = "RelayServerSink",
     module = "rerun_bindings.rerun_bindings"
 )]
 #[derive(PartialEq, Hash)]
-struct PyGrpcServerSink {
+struct PyRelayServerSink {
     bind_ip: String,
     port: u16,
     server_memory_limit: String,
@@ -1155,7 +1155,7 @@ struct PyGrpcServerSink {
 
 #[cfg(feature = "server")]
 #[pymethods]
-impl PyGrpcServerSink {
+impl PyRelayServerSink {
     #[new]
     #[pyo3(signature = (bind_ip="127.0.0.1".to_owned(), port=9876, *, server_memory_limit="1GiB".to_owned(), newest_first=false, cors_allow_origin=None))]
     #[pyo3(
@@ -1193,19 +1193,19 @@ impl PyGrpcServerSink {
         } = self;
 
         format!(
-            "GrpcServerSink(bind_ip={bind_ip:?}, port={port}, server_memory_limit={server_memory_limit:?}, newest_first={newest_first}, cors_allow_origin={cors_allow_origin:?})"
+            "RelayServerSink(bind_ip={bind_ip:?}, port={port}, server_memory_limit={server_memory_limit:?}, newest_first={newest_first}, cors_allow_origin={cors_allow_origin:?})"
         )
     }
 }
 
 #[cfg(not(feature = "server"))] // relint: allow(non_additive_feature): stub class when server feature is disabled
-#[pyclass(name = "GrpcServerSink", module = "rerun_bindings.rerun_bindings")] // relint: allow(pyclass_eq): stub that always fails to construct
-struct PyGrpcServerSink;
+#[pyclass(name = "RelayServerSink", module = "rerun_bindings.rerun_bindings")] // relint: allow(pyclass_eq): stub that always fails to construct
+struct PyRelayServerSink;
 
 #[cfg(not(feature = "server"))] // relint: allow(non_additive_feature): stub methods when server feature is disabled
 #[pymethods]
-impl PyGrpcServerSink {
-    /// Create a hosted gRPC server sink.
+impl PyRelayServerSink {
+    /// Create a sink that hosts a Rerun Relay.
     #[new]
     #[pyo3(signature = (bind_ip="127.0.0.1".to_owned(), port=9876, *, server_memory_limit="1GiB".to_owned(), newest_first=false, cors_allow_origin=None))]
     #[pyo3(
@@ -1294,7 +1294,7 @@ fn set_sinks<'py>(
             let sink = sink.get();
             let sink = re_sdk::sink::GrpcSink::new(sink.uri.clone());
             resolved_sinks.push(Box::new(sink));
-        } else if let Ok(sink) = sink.cast::<PyGrpcServerSink>() {
+        } else if let Ok(sink) = sink.cast::<PyRelayServerSink>() {
             cfg_select! {
                 feature = "server" => {
                     let sink = sink.get();
@@ -1303,7 +1303,7 @@ fn set_sinks<'py>(
                         sink.newest_first,
                         &sink.cors_allow_origin,
                     )?;
-                    let sink = re_sdk::grpc_server::GrpcServerSink::new(
+                    let sink = re_sdk::relay_server::RelayServerSink::new(
                         &sink.bind_ip,
                         sink.port,
                         re_sdk::IfPortInUse::Fail,
@@ -1345,7 +1345,7 @@ fn set_sinks<'py>(
         } else {
             let type_name = sink.get_type().name()?;
             return Err(PyRuntimeError::new_err(format!(
-                "{type_name} is not a valid LogSink, must be one of: GrpcSink, GrpcServerSink, FileSink, BinaryStream"
+                "{type_name} is not a valid LogSink, must be one of: GrpcSink, RelayServerSink, FileSink, BinaryStream"
             )));
         }
     }
@@ -1840,12 +1840,12 @@ fn server_options(
     })
 }
 
-/// Spawn a gRPC server which an SDK or Viewer can connect to.
+/// Host a Rerun Relay which an SDK or Viewer can connect to.
 ///
 /// Returns the URI of the server so you can connect the viewer to it.
 #[pyfunction]
 #[pyo3(signature = (bind_ip, grpc_port, server_memory_limit, newest_first = false, default_blueprint = None, recording = None, cors_allow_origin = vec![]))]
-fn serve_grpc(
+fn serve_relay(
     bind_ip: String,
     grpc_port: Option<u16>,
     server_memory_limit: String,
@@ -1863,7 +1863,7 @@ fn serve_grpc(
 
             if re_sdk::forced_sink_path().is_some() {
                 re_log::debug!(
-                    "Ignored call to `serve_grpc()` since _RERUN_TEST_FORCE_SAVE is set"
+                    "Ignored call to `serve_relay()` since _RERUN_TEST_FORCE_SAVE is set"
                 );
                 return Ok("[_RERUN_TEST_FORCE_SAVE is set]".to_owned());
             }
@@ -1880,7 +1880,7 @@ fn serve_grpc(
                         re_sdk::IfPortInUse::UseFreePort,
                     ),
                 };
-                let sink = re_sdk::grpc_server::GrpcServerSink::new(
+                let sink = re_sdk::relay_server::RelayServerSink::new(
                     &bind_ip,
                     grpc_port,
                     if_port_in_use,

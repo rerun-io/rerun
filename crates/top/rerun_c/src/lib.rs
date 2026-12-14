@@ -876,7 +876,7 @@ fn rr_recording_stream_set_sinks_impl(
                     cors_allowed_origins,
                 };
                 sinks.push(Box::new(
-                    re_sdk::grpc_server::GrpcServerSink::new(
+                    re_sdk::relay_server::RelayServerSink::new(
                         bind_ip,
                         grpc_server.port,
                         re_sdk::IfPortInUse::Fail,
@@ -987,7 +987,7 @@ fn rr_recording_stream_serve_grpc_impl(
     };
 
     stream
-        .serve_grpc_opts(bind_ip, port, server_options)
+        .serve_relay_opts(bind_ip, port, server_options)
         .map_err(|err| {
             CError::new(
                 CErrorCode::RecordingStreamServeGrpcFailure,

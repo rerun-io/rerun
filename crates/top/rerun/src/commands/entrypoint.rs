@@ -314,7 +314,7 @@ When persisted, the state will be stored at the following locations:
     /// If started, the web server will act as a Rerun Relay, listening for incoming connections from
     /// logging SDKs, and forwarding it to Rerun viewers.
     //
-    // TODO(andreas): The Rust/Python APIs deprecated `serve_web` and instead encourage separate usage of `rec.serve_grpc()` + `rerun::serve_web_viewer()` instead.
+    // TODO(andreas): The Rust/Python APIs deprecated `serve_web` and instead encourage separate usage of `rec.serve_relay()` + `rerun::serve_web_viewer()` instead.
     // It's worth considering doing the same here.
     #[clap(long)]
     serve_web: bool,

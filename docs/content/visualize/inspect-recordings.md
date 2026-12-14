@@ -197,7 +197,7 @@ The call has two flags, and both are `True` by default:
   The Viewer uses the default when the application ID has no current recording blueprint yet, or when you reset to it.
   See [Which recording blueprint applies?](#which-recording-blueprint-applies).
 
-The `default_blueprint` parameter of `rr.spawn`, `rr.connect_grpc`, `rr.save`, and `rr.serve_grpc` only sets the default.
+The `default_blueprint` parameter of `rr.spawn`, `rr.connect_grpc`, `rr.save`, and `rr.serve_relay` only sets the default.
 
 For example, a program can send a different layout when it detects a problem:
 

@@ -176,7 +176,7 @@ If you log many entities, or entities with large components, this floor can be b
 
 The SDK sends data to a gRPC server that runs inside the Viewer process.
 That server keeps a copy of the data for Viewers that connect later.
-Its size is capped separately with `--server-memory-limit` (default `1GiB`), or the `server_memory_limit` argument of `rr.spawn` and `rr.serve_grpc`.
+Its size is capped separately with `--server-memory-limit` (default `1GiB`), or the `server_memory_limit` argument of `rr.spawn` and `rr.serve_relay`.
 This buffer also counts toward `--memory-limit` when you use the default limit.
 With a lower `--memory-limit`, it counts only when the process uses more memory than the default limit.
 

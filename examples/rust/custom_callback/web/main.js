@@ -1,6 +1,6 @@
 import { WebViewer } from "/web-viewer/index.js";
 
-// Served by `custom_callback_app` through `serve_grpc`.
+// Served by `custom_callback_app` through `serve_relay`.
 const RECORDING_URL = "rerun+http://127.0.0.1:9876/relay";
 const RECONNECT_DELAY_MS = 5000;
 

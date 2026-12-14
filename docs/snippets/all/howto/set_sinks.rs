@@ -5,10 +5,10 @@ use rerun::{demo_util::grid, external::glam};
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let rec = rerun::RecordingStreamBuilder::new("rerun_example_attach_sinks")
         .set_sinks((
-            // Connect to an existing local Viewer or gRPC server.
+            // Connect to an existing local Viewer or Rerun Relay.
             rerun::sink::GrpcSink::default(),
-            // To host a gRPC server instead, replace the sink above with:
-            // rerun::grpc_server::GrpcServerSink::new(
+            // To host a Rerun Relay instead, replace the sink above with:
+            // rerun::relay_server::RelayServerSink::new(
             //     "127.0.0.1",
             //     rerun::DEFAULT_SERVER_PORT,
             //     rerun::IfPortInUse::Fail,

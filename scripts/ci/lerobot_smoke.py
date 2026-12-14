@@ -6,7 +6,7 @@ Exercise LeRobot's Rerun integration against the installed `rerun-sdk`, and chec
 Runs inside an environment that has `lerobot[dataset,viz]` installed; `test_lerobot.py` sets one up.
 LeRobot's own tests replace `rerun` with a mock, so they cannot tell whether a new `rerun-sdk` breaks it.
 
-Nothing here opens a Viewer, so `rr.spawn`, `rr.connect_grpc`, `rr.serve_grpc` and `rr.serve_web_viewer` are not covered.
+Nothing here opens a Viewer, so `rr.spawn`, `rr.connect_grpc`, `rr.serve_relay` and `rr.serve_web_viewer` are not covered.
 """
 
 from __future__ import annotations

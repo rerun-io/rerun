@@ -27,13 +27,13 @@ def serve_web_viewer(
     """
     Host a web viewer over HTTP.
 
-    You can pass this function the URL returned from [`rerun.serve_grpc`][] and  [`rerun.RecordingStream.serve_grpc`][]
+    You can pass this function the URL returned from [`rerun.serve_relay`][] and  [`rerun.RecordingStream.serve_relay`][]
     so that the spawned web viewer connects to that server.
 
-    Note that this is NOT a log sink, and this does NOT host a gRPC server.
-    If you want to log data to a gRPC server and connect the web viewer to it, you can do so like this:
+    Note that this is NOT a log sink, and this does NOT host a Rerun Relay.
+    If you want to log data to a Rerun Relay and connect the web viewer to it, you can do so like this:
     ```
-    server_uri = rr.serve_grpc()
+    server_uri = rr.serve_relay()
     rr.serve_web_viewer(connect_to=server_uri)
     ```
 

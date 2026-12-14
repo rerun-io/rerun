@@ -112,7 +112,7 @@ def script_setup(
     if args.stdout:
         rec.stdout(default_blueprint=default_blueprint)
     elif args.serve:
-        connect_to = rec.serve_grpc(default_blueprint=default_blueprint)
+        connect_to = rec.serve_relay(default_blueprint=default_blueprint)
         rr.serve_web_viewer(open_browser=True, connect_to=connect_to)
     elif args.connect:
         # Send logging data to separate `rerun` process.
