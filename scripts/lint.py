@@ -918,10 +918,8 @@ def lint_python_docstring_parameters(content: str) -> list[tuple[int, int, str]]
 
 
 def docstring_parameters_unchecked_dirs() -> tuple[str, ...]:
-    """Directories and files that `lint_python_docstring_parameters` does not check yet, as paths from the repository root."""
+    """Directories that `lint_python_docstring_parameters` does not check yet, as paths from the repository root."""
     unchecked = [f"{rerun_prefix}{path}" for path in ("rerun_py/rerun_sdk/rerun/experimental/dataloader/",)]
-    if rerun_prefix != "./":
-        unchecked += ["./scripts/ci/claude_auto_approve.py"]
     return tuple(unchecked)
 
 
