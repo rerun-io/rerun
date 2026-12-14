@@ -207,12 +207,12 @@ impl std::iter::Sum for EntityPathFilter {
 ///  - Otherwise always split on `\n` (even if it follows a `+` or `-` character).
 ///  - Only consider `+` and `-` characters as special if they are the first character of a token.
 ///  - Split on whitespace does not following a relevant `+` or `-` character.
-fn split_whitespace_smart(path: &'_ str) -> Vec<&'_ str> {
+fn split_whitespace_smart(rules: &'_ str) -> Vec<&'_ str> {
     #![expect(clippy::unwrap_used)]
 
     // We parse on bytes, and take care to only split on either side of a one-byte ASCII,
     // making the `from_utf8(…)`s below safe to unwrap.
-    let mut bytes = path.as_bytes();
+    let mut bytes = rules.as_bytes();
 
     let mut tokens = vec![];
 

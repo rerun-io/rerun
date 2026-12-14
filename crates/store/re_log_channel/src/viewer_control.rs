@@ -184,31 +184,49 @@ pub enum ViewerControlErrorCode {
 #[derive(thiserror::Error, Debug)]
 pub enum SaveScreenshotError {
     /// The requested view id could not be parsed as a UUID.
-    #[error("Failed to parse view id {view_id:?}, expected a UUID: {source}")]
+    #[error("Failed to parse view id {input:?}, expected a UUID: {source}")]
     InvalidViewId {
-        view_id: String,
+        /// The text that is not a UUID.
+        input: String,
+
+        /// Why the text is not a UUID.
         source: uuid::Error,
     },
 
     /// The requested view does not exist (or is not currently visible).
     #[error("View {view_id} not found")]
-    ViewNotFound { view_id: String },
+    ViewNotFound {
+        /// The UUID of the requested view.
+        view_id: uuid::Uuid,
+    },
 
     /// The requested view is too small to screenshot.
     #[error("View {view_id} is too small for a screenshot")]
-    ViewTooSmall { view_id: String },
+    ViewTooSmall {
+        /// The UUID of the requested view.
+        view_id: uuid::Uuid,
+    },
 
     /// The captured pixel data could not be turned into an image.
     #[error("Failed to create image from screenshot data")]
     InvalidImageData,
 
     /// Writing the screenshot to disk failed.
-    #[error("Failed to save screenshot to {path}: {reason}")]
-    SaveToPathFailed { path: String, reason: String },
+    #[error("Failed to save screenshot to {}: {reason}", path.display())]
+    SaveToPathFailed {
+        /// The file the screenshot was to be written to.
+        path: std::path::PathBuf,
+
+        /// Why the write failed.
+        reason: String,
+    },
 
     /// Encoding the screenshot as a PNG failed.
     #[error("Failed to encode screenshot as PNG: {reason}")]
-    EncodePngFailed { reason: String },
+    EncodePngFailed {
+        /// Why the encoding failed.
+        reason: String,
+    },
 }
 
 /// Why an `egui_inspect` operation could not be serviced.

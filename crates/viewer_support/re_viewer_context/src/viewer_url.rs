@@ -344,7 +344,7 @@ impl ViewerUrl {
         // But since we have to handles this for `open_url` and `sharable_url` anyways,
         // we just preserve as much as possible here.
         match data_source {
-            LogSource::HttpStream { url, .. } => Ok(Self::HttpUrl(url.parse::<Url>()?)),
+            LogSource::HttpStream { url, .. } => Ok(Self::HttpUrl(url.clone())),
 
             LogSource::File { path, .. } => {
                 cfg_select! {
@@ -672,9 +672,7 @@ impl ViewerUrl {
             | Self::LocalTable(_)
             | Self::ChunkStoreBrowser { .. } => None,
 
-            Self::HttpUrl(url) => Some(LogSource::HttpStream {
-                url: url.to_string(),
-            }),
+            Self::HttpUrl(url) => Some(LogSource::HttpStream { url: url.clone() }),
             #[cfg(not(target_arch = "wasm32"))]
             Self::FilePath(path) => Some(LogSource::File { path: path.clone() }),
             Self::RedapDataset(uri) => {
@@ -1569,7 +1567,7 @@ mod tests {
         let id = add_store(
             &mut store_hub,
             Some(&LogSource::HttpStream {
-                url: "https://example.com/recording.rrd".to_owned(),
+                url: "https://example.com/recording.rrd".parse().unwrap(),
             }),
         );
         assert_eq!(

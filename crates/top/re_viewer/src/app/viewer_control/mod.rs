@@ -682,8 +682,10 @@ impl AppCore {
         } = request;
 
         let view_id = match view_id.map(|view_id| {
-            uuid::Uuid::parse_str(&view_id)
-                .map_err(|source| SaveScreenshotError::InvalidViewId { view_id, source })
+            uuid::Uuid::parse_str(&view_id).map_err(|source| SaveScreenshotError::InvalidViewId {
+                input: view_id,
+                source,
+            })
         }) {
             None => None,
             Some(Ok(uuid)) => Some(uuid.into()),

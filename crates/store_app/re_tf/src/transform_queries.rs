@@ -4,7 +4,7 @@ use std::sync::OnceLock;
 
 use glam::DAffine3;
 use itertools::Either;
-use re_chunk_store::external::re_chunk::ChunkError;
+use re_chunk_store::external::re_chunk::{ChunkError, OutOfBoundsKind};
 use re_chunk_store::{ChunkShared, LatestAtQuery, MissingChunkReporter};
 use re_entity_db::EntityDb;
 use re_entity_db::external::re_query::StorageEngineReadGuard;
@@ -166,15 +166,20 @@ fn mono_transform3d_component<C: Component>(
     entity_path: &EntityPath,
 ) -> Result<Option<C>, TransformError> {
     match chunk.component_mono::<C>(component, row_index) {
-        None => Ok(None),
+        None
+        | Some(Err(ChunkError::IndexOutOfBounds {
+            kind: OutOfBoundsKind::Mono,
+            len: 0,
+            ..
+        })) => Ok(None),
         Some(Ok(value)) => Ok(Some(value)),
-        Some(Err(ChunkError::IndexOutOfBounds { kind, len: 0, .. })) if kind == "mono" => Ok(None),
-        Some(Err(ChunkError::IndexOutOfBounds { kind, .. })) if kind == "mono" => {
-            Err(TransformError::MultipleComponentsPerRow {
-                entity_path: entity_path.clone(),
-                component,
-            })
-        }
+        Some(Err(ChunkError::IndexOutOfBounds {
+            kind: OutOfBoundsKind::Mono,
+            ..
+        })) => Err(TransformError::MultipleComponentsPerRow {
+            entity_path: entity_path.clone(),
+            component,
+        }),
         Some(Err(source)) => Err(TransformError::ReadComponent {
             entity_path: entity_path.clone(),
             component,

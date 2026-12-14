@@ -6,13 +6,10 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::sync::Arc;
 
-use arrow::array::{Int64Array, RecordBatch};
 use arrow::datatypes::{DataType, Field, FieldRef};
-use arrow::error::ArrowError;
 use itertools::Itertools as _;
 use re_chunk::TimelineName;
 use re_log_types::{EntityPath, TimeInt};
-use re_types_core::LayerName;
 
 use crate::TypeConversionError;
 use crate::cloud::v1alpha1::ext::{Query, QueryDatasetDataframe};
@@ -950,79 +947,6 @@ impl QueryDatasetResponse {
                 .with_metadata(metadata),
         )
     }
-
-    pub fn create_dataframe(
-        chunk_ids: Vec<re_chunk::ChunkId>,
-        chunk_segment_ids: Vec<SegmentId>,
-        chunk_layer_names: Vec<LayerName>,
-        chunk_keys: Vec<&[u8]>,
-        chunk_entity_paths: Vec<EntityPath>,
-        chunk_is_static: Vec<bool>,
-        chunk_byte_lengths: Vec<u64>,
-        chunk_byte_lengths_uncompressed: Vec<Option<u64>>,
-        chunk_direct_urls: Vec<Option<String>>,
-        chunk_direct_urls_expiry: Vec<Option<i64>>,
-    ) -> arrow::error::Result<RecordBatch> {
-        Self::create_dataframe_with_timelines(
-            chunk_ids,
-            chunk_segment_ids,
-            chunk_layer_names,
-            chunk_keys,
-            chunk_entity_paths,
-            chunk_is_static,
-            chunk_byte_lengths,
-            chunk_byte_lengths_uncompressed,
-            chunk_direct_urls,
-            chunk_direct_urls_expiry,
-            &Default::default(),
-        )
-    }
-
-    pub fn create_dataframe_with_timelines(
-        chunk_ids: Vec<re_chunk::ChunkId>,
-        chunk_segment_ids: Vec<SegmentId>,
-        chunk_layer_names: Vec<LayerName>,
-        chunk_keys: Vec<&[u8]>,
-        chunk_entity_paths: Vec<EntityPath>,
-        chunk_is_static: Vec<bool>,
-        chunk_byte_lengths: Vec<u64>,
-        chunk_byte_lengths_uncompressed: Vec<Option<u64>>,
-        chunk_direct_urls: Vec<Option<String>>,
-        chunk_direct_urls_expiry: Vec<Option<i64>>,
-        timelines: &std::collections::BTreeMap<String, (DataType, Vec<Option<i64>>)>,
-    ) -> arrow::error::Result<RecordBatch> {
-        type Df = QueryDatasetDataframe;
-        Df {
-            chunk_id: Df::COLUMN_CHUNK_ID.new_from_values(chunk_ids),
-            chunk_segment_id: Df::COLUMN_CHUNK_SEGMENT_ID.new_from_values(chunk_segment_ids),
-            rerun_segment_layer: Df::COLUMN_RERUN_SEGMENT_LAYER.new_from_values(chunk_layer_names),
-            chunk_key: Df::COLUMN_CHUNK_KEY.new_from_values(chunk_keys),
-            chunk_entity_path: Df::COLUMN_CHUNK_ENTITY_PATH.new_from_values(chunk_entity_paths),
-            chunk_is_static: Df::COLUMN_CHUNK_IS_STATIC.new_from_values(chunk_is_static),
-            chunk_byte_len: Df::COLUMN_CHUNK_BYTE_LEN.new_from_values(chunk_byte_lengths),
-            chunk_byte_size_uncompressed: Df::COLUMN_CHUNK_BYTE_SIZE_UNCOMPRESSED
-                .new_from_values(chunk_byte_lengths_uncompressed),
-            rerun_layer_direct_url: Df::COLUMN_RERUN_LAYER_DIRECT_URL
-                .try_new_from_values(chunk_direct_urls)?,
-            rerun_layer_direct_url_expires_at: Df::COLUMN_RERUN_LAYER_DIRECT_URL_EXPIRES_AT
-                .try_new_from_values(chunk_direct_urls_expiry)?,
-
-            // Caller is responsible for producing the same `timelines` set for every response of a
-            // single query, so all batches share a schema and the client can concatenate them.
-            extra_columns: timelines
-                .iter()
-                .map(|(timeline_name, (_data_type, mins))| {
-                    quiver::DynColumn::try_new(
-                        Self::field_timeline_start(timeline_name),
-                        Arc::new(Int64Array::from(mins.clone())),
-                    )
-                })
-                .collect::<Result<Vec<_>, _>>()
-                .map_err(|err| ArrowError::InvalidArgumentError(err.to_string()))?,
-        }
-        .into_record_batch()
-        .map_err(|err| ArrowError::InvalidArgumentError(err.to_string()))
-    }
 }
 
 impl ScanSegmentTableRequest {
@@ -1084,49 +1008,9 @@ impl FetchChunksRequest {
 
 #[cfg(test)]
 mod tests {
-    use arrow::datatypes::ToByteSlice as _;
-
     use super::*;
     use crate::cloud::v1alpha1 as cloud_proto;
     use crate::cloud::v1alpha1::ext::QueryLatestAt;
-
-    #[test]
-    fn test_query_dataset_response_create_dataframe() {
-        let chunk_ids = vec![re_chunk::ChunkId::new(), re_chunk::ChunkId::new()];
-        let chunk_segment_ids = vec![
-            SegmentId::from("segment_id_1"),
-            SegmentId::from("segment_id_2"),
-        ];
-        let chunk_layer_names = vec![LayerName::from("layer1"), LayerName::from("layer2")];
-        let chunk_keys = vec![b"key1".to_byte_slice(), b"key2".to_byte_slice()];
-        let chunk_entity_paths = vec![EntityPath::root(), EntityPath::root()];
-        let chunk_is_static = vec![true, false];
-        let chunk_byte_lengths = vec![1024u64, 2048u64];
-        let direct_urls = vec![None, None];
-        let direct_urls_expiry = vec![None, None];
-
-        let chunk_byte_lengths_uncompressed = vec![Some(2048u64), Some(4096u64)];
-
-        let batch = QueryDatasetResponse::create_dataframe(
-            chunk_ids,
-            chunk_segment_ids,
-            chunk_layer_names,
-            chunk_keys,
-            chunk_entity_paths,
-            chunk_is_static,
-            chunk_byte_lengths,
-            chunk_byte_lengths_uncompressed,
-            direct_urls,
-            direct_urls_expiry,
-        )
-        .unwrap();
-
-        assert_eq!(
-            batch.schema().as_ref(),
-            &QueryDatasetDataframe::max_schema(),
-            "the builder must produce exactly the declared columns (no stray extra columns)"
-        );
-    }
 
     #[test]
     fn test_query_latest_at_per_segment_values_round_trip() {

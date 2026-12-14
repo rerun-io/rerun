@@ -51,8 +51,8 @@ struct Args {
     max_bytes: Option<u64>,
 
     /// Timeline to sort the output chunks along.
-    #[arg(long)]
-    timeline: Option<String>,
+    #[arg(long, value_parser = |timeline: &str| TimelineName::try_new(timeline))]
+    timeline: Option<TimelineName>,
 
     /// Disable GoP batching of video streams.
     #[arg(long)]
@@ -82,11 +82,7 @@ fn main() -> anyhow::Result<()> {
             max_rows: NonZeroU64::new(profile.chunk_max_rows),
             max_rows_if_unsorted: NonZeroU64::new(profile.chunk_max_rows_if_unsorted),
         }),
-        target_timeline: args
-            .timeline
-            .as_deref()
-            .map(TimelineName::try_new)
-            .transpose()?,
+        target_timeline: args.timeline,
         own_chunk: Vec::new(),
         gop_batching: if args.no_rebatch_videos {
             Vec::new()

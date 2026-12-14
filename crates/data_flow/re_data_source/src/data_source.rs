@@ -261,7 +261,7 @@ impl LogDataSource {
                     .to_lowercase();
                 let is_rrd = matches!(extension.as_str(), "rrd" | "rbl");
                 if is_rrd {
-                    Ok(stream_from_http_to_channel(url.to_string()))
+                    Ok(stream_from_http_to_channel(url))
                 } else {
                     Ok(crate::fetch_file_from_http::fetch_and_load(&url))
                 }

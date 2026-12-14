@@ -66,15 +66,15 @@ pub enum Error {
     NoFieldNames,
 
     #[error(
-        "`pack` path `{path}` is nullable and must be acknowledged with `!` (e.g. `{path}!`), since a null shadows the whole entry"
+        "`pack` path `{path_expr}` is nullable and must be acknowledged with `!` (e.g. `{path_expr}!`), since a null shadows the whole entry"
     )]
-    PackPathNullable { path: String },
+    PackPathNullable { path_expr: String },
 
     #[error(
-        "`pack` path `{path}` has type {actual_type}, but expected {expected_type} (inferred from the first path); all paths must share the same datatype"
+        "`pack` path `{path_expr}` has type {actual_type}, but expected {expected_type} (inferred from the first path); all paths must share the same datatype"
     )]
     PackPathTypeMismatch {
-        path: String,
+        path_expr: String,
         actual_type: DataType,
         expected_type: DataType,
     },

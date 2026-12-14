@@ -965,7 +965,7 @@ impl AppCore {
                 if !rect.is_positive() {
                     re_log::warn!("View too small for a screenshot");
                     target.report_failure(SaveScreenshotError::ViewTooSmall {
-                        view_id: view_id.to_string(),
+                        view_id: view_id.uuid(),
                     });
                     return;
                 }
@@ -983,7 +983,7 @@ impl AppCore {
             } else {
                 re_log::warn!("View {view_id} not found for screenshot");
                 target.report_failure(SaveScreenshotError::ViewNotFound {
-                    view_id: view_id.to_string(),
+                    view_id: view_id.uuid(),
                 });
                 return;
             }

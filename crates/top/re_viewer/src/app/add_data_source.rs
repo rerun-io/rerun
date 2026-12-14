@@ -99,9 +99,7 @@ impl AppCore {
 
         match data_source {
             LogDataSource::HttpUrl { url } => {
-                let new_source = LogSource::HttpStream {
-                    url: url.to_string(),
-                };
+                let new_source = LogSource::HttpStream { url: url.clone() };
 
                 if all_sources.any(|source| source.is_same_ignoring_uri_fragments(&new_source)) {
                     if let Some(entity_db) = store_hub.find_recording_store_by_source(&new_source) {

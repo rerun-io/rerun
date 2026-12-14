@@ -56,7 +56,9 @@ fn fake_local_and_example_recordings_test() {
         "dna_rec_id",
     ));
     example_entity_db.add_data_source(&Arc::new(re_log_channel::LogSource::HttpStream {
-        url: "https://app.rerun.io/version/nightly/examples/dna.rrd".to_owned(),
+        url: "https://app.rerun.io/version/nightly/examples/dna.rrd"
+            .parse()
+            .unwrap(),
     }));
     store_hub.insert_entity_db(example_entity_db);
 

@@ -34,6 +34,7 @@ crossbeam.workspace = true
 parking_lot.workspace = true
 serde.workspace = true
 thiserror.workspace = true
+url.workspace = true
 uuid.workspace = true
 
 [target.'cfg(rerun_workspace_hack)'.dependencies]

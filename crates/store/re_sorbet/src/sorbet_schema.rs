@@ -105,11 +105,8 @@ pub fn arrow_batch_metadata(
         )
     }
 
-    fn segment_id_metadata(segment_id: impl AsRef<str>) -> (String, String) {
-        (
-            "rerun:segment_id".to_owned(),
-            segment_id.as_ref().to_owned(),
-        )
+    fn segment_id_metadata(segment_id: &SegmentId) -> (String, String) {
+        ("rerun:segment_id".to_owned(), segment_id.to_string())
     }
 
     std::iter::chain(

@@ -40,7 +40,7 @@ pub use self::batcher::{
 };
 pub use self::builder::{ChunkBuilder, TimeColumnBuilder};
 pub use self::chunk::{
-    Chunk, ChunkComponents, ChunkError, ChunkResult, TimeColumn, TimeColumnError,
+    Chunk, ChunkComponents, ChunkError, ChunkResult, OutOfBoundsKind, TimeColumn, TimeColumnError,
 };
 pub use self::earliest_at::EarliestAtQuery;
 pub use self::iter::{

@@ -17,10 +17,10 @@ pub enum FragmentParseError {
     },
 
     /// The timeline in the `when` value is not a valid timeline name.
-    #[error("Bad timeline name {timeline:?}: {source}")]
+    #[error("Bad timeline name {input:?}: {source}")]
     InvalidTimelineName {
         /// The timeline name that failed to parse.
-        timeline: String,
+        input: String,
 
         /// Why the timeline name is invalid.
         #[source]
@@ -147,7 +147,7 @@ impl std::str::FromStr for Fragment {
                         if let Some((timeline, time)) = value.split_once('@') {
                             let timeline = TimelineName::try_new(timeline).map_err(|err| {
                                 FragmentParseError::InvalidTimelineName {
-                                    timeline: timeline.to_owned(),
+                                    input: timeline.to_owned(),
                                     source: err,
                                 }
                             })?;

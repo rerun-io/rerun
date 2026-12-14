@@ -352,7 +352,7 @@ impl Dataset {
 
             for (layer_name, layer) in segment.iter_sources() {
                 layer_names_row.push(layer_name.clone());
-                storage_urls_row.push(layer.storage_url().to_string());
+                storage_urls_row.push(layer.storage_url().clone());
 
                 for (time_name, range) in layer.index_ranges() {
                     let entry = current_segment_indexes.entry(time_name).or_insert(range);
@@ -450,9 +450,9 @@ impl Dataset {
 
         for (layer_name, segment_id, source) in layers {
             layer_names.push(layer_name.clone());
-            storage_urls.push(source.storage_url().to_string());
+            storage_urls.push(source.storage_url().clone());
             segment_ids.push(segment_id.into());
-            layer_types.push(source.data_source_kind().to_string());
+            layer_types.push(source.data_source_kind());
             registration_times.push(source.registration_time().as_nanosecond() as i64);
             last_updated_at.push(source.last_updated_at().as_nanosecond() as i64);
             num_chunks.push(source.num_chunks());
@@ -460,7 +460,7 @@ impl Dataset {
             schema_sha256s.push(source.schema_sha256());
 
             // Rejected sources are never stored, so every entry here is `Done`.
-            registration_statuses.push(cloud_ext::LayerRegistrationStatus::Done.to_string());
+            registration_statuses.push(cloud_ext::LayerRegistrationStatus::Done);
 
             properties.push(source.compute_properties().await?);
             index_ranges.push(index_ranges_row(source.index_ranges())?);

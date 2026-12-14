@@ -87,7 +87,9 @@ impl<'a> EntityDbClass<'a> {
     /// Classifies a recording from its source, including before its [`EntityDb`] exists.
     pub fn for_recording(data_source: Option<&'a LogSource>) -> Self {
         match data_source {
-            Some(LogSource::HttpStream { url, .. }) if url.starts_with("https://app.rerun.io") => {
+            Some(LogSource::HttpStream { url, .. })
+                if url.as_str().starts_with("https://app.rerun.io") =>
+            {
                 Self::ExampleRecording
             }
 
@@ -1506,12 +1508,14 @@ mod tests {
     #[test]
     fn classify_recording_from_source() {
         let example = LogSource::HttpStream {
-            url: "https://app.rerun.io/version/nightly/examples/dna.rrd".to_owned(),
+            url: "https://app.rerun.io/version/nightly/examples/dna.rrd"
+                .parse()
+                .unwrap(),
         };
         assert!(EntityDbClass::for_recording(Some(&example)).is_example());
 
         let imported = LogSource::HttpStream {
-            url: "https://example.com/recording.rrd".to_owned(),
+            url: "https://example.com/recording.rrd".parse().unwrap(),
         };
         assert!(!EntityDbClass::for_recording(Some(&imported)).is_example());
     }

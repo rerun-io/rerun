@@ -1,3 +1,5 @@
+use re_types_core::SegmentId;
+
 use crate::entry_name::MAX_ENTRY_NAME_BYTES;
 use crate::{EntryId, EntryName};
 
@@ -103,7 +105,7 @@ impl ApplicationId {
         note = "TODO(RR-1358), TODO(RR-4857): Remove synthetic application IDs from catalog-backed data."
     )]
     #[inline]
-    pub fn from_asset(dataset_id: EntryId, asset_id: &str) -> Self {
+    pub fn from_asset(dataset_id: EntryId, asset_id: &SegmentId) -> Self {
         Self::try_new(format!("{dataset_id}-{asset_id}"))
             .expect("an entry ID and an asset ID make a valid application ID")
     }

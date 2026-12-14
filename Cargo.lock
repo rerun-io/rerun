@@ -10746,6 +10746,7 @@ dependencies = [
  "re_workspace_hack",
  "serde",
  "thiserror 2.0.19",
+ "url",
  "uuid",
 ]
 

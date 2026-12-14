@@ -110,7 +110,7 @@ fn process_screenshot(
                     let reason = "saving screenshots to a path is not supported on web";
                     if let Some(on_done) = on_done {
                         on_done.call(Err(SaveScreenshotError::SaveToPathFailed {
-                            path: file_path.to_string(),
+                            path: file_path.into(),
                             reason: reason.to_owned(),
                         }));
                     } else {
@@ -141,7 +141,7 @@ fn process_screenshot(
                             // Image library has the bad habit of creating the file even when it fails e.g. due to unsupported format. Remove it again.
                             std::fs::remove_file(&file_path).ok();
                             Err(SaveScreenshotError::SaveToPathFailed {
-                                path: file_path.to_string(),
+                                path: file_path.into(),
                                 reason: err.to_string(),
                             })
                         }

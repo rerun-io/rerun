@@ -29,10 +29,10 @@ impl super::Migration for Migration {
 
 #[derive(thiserror::Error, Debug)]
 #[error(
-    "Unknown `rerun:kind` {kind:?} in column {column_name:?}. Expect one of `row_id`, `index`, or `component`."
+    "Unknown `rerun:kind` {input:?} in column {column_name:?}. Expect one of `row_id`, `index`, or `component`."
 )]
 struct UnknownColumnKind {
-    pub kind: String,
+    pub input: String,
     pub column_name: String,
 }
 
@@ -73,7 +73,7 @@ impl TryFrom<&ArrowField> for ColumnKind {
             "component" | "data" => Ok(Self::Component),
 
             _ => Err(UnknownColumnKind {
-                kind: kind.to_owned(),
+                input: kind.to_owned(),
                 column_name: field.name().to_owned(),
             }),
         }

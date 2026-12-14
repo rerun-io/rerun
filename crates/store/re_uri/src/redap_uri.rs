@@ -123,7 +123,7 @@ impl std::str::FromStr for RedapUri {
                 let decoded = percent_encoding::percent_decode_str(path)
                     .decode_utf8()
                     .map_err(|source| Error::InvalidFolderPath {
-                        path: (*path).to_owned(),
+                        input: (*path).to_owned(),
                         source,
                     })?;
                 if decoded.is_empty() {

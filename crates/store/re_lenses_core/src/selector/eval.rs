@@ -275,7 +275,7 @@ fn eval_pack(
         // shadows the whole entry (AND semantics).
         if resolved.nullable && !resolved.acknowledged {
             return Err(Error::PackPathNullable {
-                path: format!("{path}"),
+                path_expr: path.to_string(),
             });
         }
         any_nullable |= resolved.nullable;
@@ -284,7 +284,7 @@ fn eval_pack(
             None => expected_dt = Some(resolved.data_type),
             Some(expected) if *expected != resolved.data_type => {
                 return Err(Error::PackPathTypeMismatch {
-                    path: format!("{path}"),
+                    path_expr: path.to_string(),
                     actual_type: resolved.data_type,
                     expected_type: expected.clone(),
                 });

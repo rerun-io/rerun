@@ -16,9 +16,10 @@ pub enum Error {
     #[error("Unexpected URI:: {0}")]
     UnexpectedUri(String),
 
-    #[error("Folder path is not valid percent-encoded UTF-8: {source}\nPath: {path:?}")]
+    #[error("Folder path is not valid percent-encoded UTF-8: {source}\nPath: {input:?}")]
     InvalidFolderPath {
-        path: String,
+        /// The percent-encoded text that failed to decode.
+        input: String,
         source: std::str::Utf8Error,
     },
 
@@ -27,9 +28,6 @@ pub enum Error {
 
     #[error("Unexpected base URL: {0}")]
     UnexpectedBaseUrl(String),
-
-    #[error("URL cannot be loaded as a recording: {url:?}")]
-    CannotLoadUrlAsRecording { url: String },
 
     #[error(
         "Dataset data URL cannot contain both `?segment_id` and legacy `?partition_id` query parameters"

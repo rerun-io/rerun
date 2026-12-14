@@ -24,6 +24,29 @@ use crate::{ChunkId, RowId};
 
 // ---
 
+/// What an out-of-bounds index of [`ChunkError::IndexOutOfBounds`] points at.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OutOfBoundsKind {
+    /// A row of a chunk.
+    Row,
+
+    /// An instance within a row.
+    Instance,
+
+    /// The single instance of a row that must hold exactly one.
+    Mono,
+}
+
+impl std::fmt::Display for OutOfBoundsKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Row => "row",
+            Self::Instance => "instance",
+            Self::Mono => "mono",
+        })
+    }
+}
+
 /// Errors that can occur when creating/manipulating a [`Chunk`]s, directly or indirectly through
 /// the use of a [`crate::ChunkBatcher`].
 #[derive(thiserror::Error, Debug)]
@@ -36,7 +59,7 @@ pub enum ChunkError {
 
     #[error("{kind} index out of bounds: {index} (len={len})")]
     IndexOutOfBounds {
-        kind: String,
+        kind: OutOfBoundsKind,
         len: usize,
         index: usize,
     },

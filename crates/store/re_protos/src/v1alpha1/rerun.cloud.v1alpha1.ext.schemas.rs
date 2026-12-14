@@ -306,14 +306,14 @@ impl ScanDatasetManifestDataframe {
     pub fn new(
         layer_names: Vec<LayerName>,
         segment_ids: Vec<SegmentId>,
-        storage_urls: Vec<String>,
-        layer_types: Vec<String>,
+        storage_urls: Vec<url::Url>,
+        layer_types: Vec<crate::cloud::v1alpha1::ext::DataSourceKind>,
         registration_times: Vec<i64>,
         last_updated_at_times: Vec<i64>,
         num_chunks: Vec<u64>,
         size_bytes: Vec<u64>,
         schema_sha256s: Vec<re_sorbet::SchemaId>,
-        registration_statuses: Vec<String>,
+        registration_statuses: Vec<crate::cloud::v1alpha1::ext::LayerRegistrationStatus>,
     ) -> Self {
         Self {
             rerun_layer_name: Self::COLUMN_RERUN_LAYER_NAME.new_from_values(layer_names),
@@ -330,8 +330,11 @@ impl ScanDatasetManifestDataframe {
                 .new_from_values(size_bytes.into_iter().map(Some)),
             rerun_schema_sha256: Self::COLUMN_RERUN_SCHEMA_SHA256
                 .new_from_values(schema_sha256s.iter().copied().map(Some)),
-            rerun_registration_status: Self::COLUMN_RERUN_REGISTRATION_STATUS
-                .new_from_values(registration_statuses),
+            rerun_registration_status: Self::COLUMN_RERUN_REGISTRATION_STATUS.new_from_values(
+                registration_statuses
+                    .into_iter()
+                    .map(|status| status.as_str()),
+            ),
             extra_columns: vec![],
         }
     }

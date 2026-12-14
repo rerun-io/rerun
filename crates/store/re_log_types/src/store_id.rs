@@ -8,10 +8,10 @@ use crate::{ApplicationId, InvalidApplicationIdError};
 
 /// Error returned when parsing a [`StoreKind`] from a string.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("{kind:?} is not a valid StoreKind")]
+#[error("{input:?} is not a valid StoreKind")]
 pub struct InvalidStoreKindError {
     /// The text that was not a store kind.
-    pub kind: String,
+    pub input: String,
 }
 
 /// Error returned when parsing a [`StoreId`] from a string.
@@ -92,7 +92,7 @@ impl std::str::FromStr for StoreKind {
             "recording" => Ok(Self::Recording),
             "blueprint" => Ok(Self::Blueprint),
             unknown => Err(InvalidStoreKindError {
-                kind: unknown.to_owned(),
+                input: unknown.to_owned(),
             }),
         }
     }

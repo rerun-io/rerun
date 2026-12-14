@@ -552,9 +552,25 @@ impl From<WatchEventsResponse> for crate::cloud::v1alpha1::WatchEventsResponse {
 /// access must additionally verify that the referenced `blueprint_dataset` exists and is itself a
 /// blueprint dataset.
 #[derive(Debug, thiserror::Error)]
-#[error("default {entry_kind} blueprint requires a blueprint dataset")]
+#[error("default {} blueprint requires a blueprint dataset", entry_kind.as_str())]
 pub struct InconsistentBlueprintDetailsError {
-    entry_kind: &'static str,
+    entry_kind: BlueprintedEntryKind,
+}
+
+/// The kinds of entry that can have a default blueprint.
+#[derive(Debug, Clone, Copy)]
+enum BlueprintedEntryKind {
+    Dataset,
+    Table,
+}
+
+impl BlueprintedEntryKind {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Dataset => "dataset",
+            Self::Table => "table",
+        }
+    }
 }
 
 // --- DatasetPolicy ---
@@ -797,7 +813,7 @@ impl DatasetDetails {
             || self.default_segment_table_blueprint_segment.is_some();
         if has_default_blueprint && self.blueprint_dataset.is_none() {
             return Err(InconsistentBlueprintDetailsError {
-                entry_kind: "dataset",
+                entry_kind: BlueprintedEntryKind::Dataset,
             });
         }
         Ok(())
@@ -889,7 +905,7 @@ impl TableDetails {
     pub fn validate_consistency(&self) -> Result<(), InconsistentBlueprintDetailsError> {
         if self.default_blueprint_segment.is_some() && self.blueprint_dataset.is_none() {
             return Err(InconsistentBlueprintDetailsError {
-                entry_kind: "table",
+                entry_kind: BlueprintedEntryKind::Table,
             });
         }
         Ok(())
@@ -2189,7 +2205,7 @@ impl ScanSegmentTableResponse {
     pub fn create_dataframe(
         segment_ids: Vec<SegmentId>,
         layer_names: Vec<Vec<LayerName>>,
-        storage_urls: Vec<Vec<String>>,
+        storage_urls: Vec<Vec<url::Url>>,
         last_updated_at: Vec<i64>,
         num_chunks: Vec<u64>,
         size_bytes: Vec<u64>,
@@ -2198,7 +2214,11 @@ impl ScanSegmentTableResponse {
         Df {
             rerun_segment_id: Df::COLUMN_RERUN_SEGMENT_ID.new_from_values(segment_ids),
             rerun_layer_names: Df::COLUMN_RERUN_LAYER_NAMES.new_from_values(layer_names),
-            rerun_storage_urls: Df::COLUMN_RERUN_STORAGE_URLS.new_from_values(storage_urls),
+            rerun_storage_urls: Df::COLUMN_RERUN_STORAGE_URLS.new_from_values(
+                storage_urls
+                    .into_iter()
+                    .map(|urls| urls.into_iter().map(String::from).collect::<Vec<_>>()),
+            ),
             rerun_last_updated_at: Df::COLUMN_RERUN_LAST_UPDATED_AT
                 .new_from_values(last_updated_at),
             rerun_num_chunks: Df::COLUMN_RERUN_NUM_CHUNKS.new_from_values(num_chunks),
@@ -3724,6 +3744,27 @@ mod tests {
     };
 
     #[test]
+    fn inconsistent_blueprint_details_error_text() {
+        let dataset = DatasetDetails {
+            default_blueprint_segment: Some(SegmentId::new("blueprint".to_owned())),
+            ..Default::default()
+        };
+        assert_eq!(
+            dataset.validate_consistency().unwrap_err().to_string(),
+            "default dataset blueprint requires a blueprint dataset"
+        );
+
+        let table = TableDetails {
+            default_blueprint_segment: Some(SegmentId::new("blueprint".to_owned())),
+            ..Default::default()
+        };
+        assert_eq!(
+            table.validate_consistency().unwrap_err().to_string(),
+            "default table blueprint requires a blueprint dataset"
+        );
+    }
+
+    #[test]
     fn storage_location_alias_validation() {
         for input in ["a", "0", "robot-storage.json", "a--b.0-1", &"a".repeat(253)] {
             let alias = StorageLocationAlias::try_new(input).unwrap();
@@ -3876,7 +3917,12 @@ mod tests {
             vec![LayerName::from("a"), LayerName::from("b")],
             vec![LayerName::from("c")],
         ];
-        let storage_urls = vec![vec!["d".to_owned(), "e".to_owned()], vec!["f".to_owned()]];
+        let storage_urls = [
+            vec!["s3://bucket/d", "s3://bucket/e"],
+            vec!["s3://bucket/f"],
+        ]
+        .map(|urls| urls.into_iter().map(|url| url.parse().unwrap()).collect())
+        .to_vec();
         let last_updated_at = vec![1, 2];
         let num_chunks = vec![1, 2];
         let size_bytes = vec![1, 2];
@@ -3939,14 +3985,14 @@ mod tests {
     fn test_scan_dataset_manifest_dataframe() {
         let layer_name = vec![LayerName::from("a")];
         let segment_id = vec![SegmentId::from("1")];
-        let storage_url = vec!["d".to_owned()];
-        let layer_type = vec!["c".to_owned()];
+        let storage_url = vec!["s3://bucket/d".parse().unwrap()];
+        let layer_type = vec![DataSourceKind::Rrd];
         let registration_time = vec![1];
         let last_updated_at = vec![2];
         let num_chunks = vec![1];
         let size_bytes = vec![2];
         let schema_sha256 = vec![SchemaId::from_sha256([1; 32])];
-        let registration_status = vec![LayerRegistrationStatus::Done.to_string()];
+        let registration_status = vec![LayerRegistrationStatus::Done];
 
         let batch = ScanDatasetManifestDataframe::new(
             layer_name,

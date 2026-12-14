@@ -593,7 +593,7 @@ impl RawRrdManifest {
 
         struct IndexColumns<'a> {
             index: &'a str,
-            component: &'a String,
+            component: ComponentIdentifier,
             time_type: TimeType,
 
             col_start_nulls: NullBuffer,
@@ -626,6 +626,12 @@ impl RawRrdManifest {
             if index == Self::INDEX_NAME_STATIC {
                 continue;
             }
+
+            let component = ComponentIdentifier::try_new(component).map_err(|err| {
+                ChunkIndexError::from(ChunkError::Malformed {
+                    reason: err.to_string(),
+                })
+            })?;
 
             let (_, col_start) = sibling(field, Self::INDEX_MARKER_START)?;
             let (_, col_end) = sibling(field, Self::INDEX_MARKER_END)?;
@@ -690,16 +696,11 @@ impl RawRrdManifest {
                     continue;
                 }
 
-                let component = ComponentIdentifier::try_new(component).map_err(|err| {
-                    ChunkIndexError::from(ChunkError::Malformed {
-                        reason: err.to_string(),
-                    })
-                })?;
                 let timeline = Timeline::new(TimelineName::try_new(*index)?, *time_type);
 
                 let per_timeline = per_entity.entry(entity_path.clone()).or_default();
                 let per_component = per_timeline.entry(timeline).or_default();
-                let per_chunk = per_component.entry(component).or_default();
+                let per_chunk = per_component.entry(*component).or_default();
 
                 let start = col_start_raw[i];
                 let end = col_end_raw[i];

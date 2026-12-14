@@ -22,21 +22,21 @@ pub enum Error {
     #[error("Failed to fetch .rrd file: HTTP {status}, url: {url}")]
     HttpStatus {
         status: re_http::StatusCode,
-        url: String,
+        url: Box<url::Url>,
     },
 
     #[error("Failed to fetch .rrd file: {source}, url: {url}")]
     Fetch {
         #[source]
         source: re_http::Error,
-        url: String,
+        url: Box<url::Url>,
     },
 
     #[error("Failed to decode .rrd file: {source}, url: {url}")]
     Decode {
         #[source]
         source: crate::DecodeError,
-        url: String,
+        url: Box<url::Url>,
     },
 
     #[error("Failed to decode .rrd: {0}")]
@@ -45,13 +45,13 @@ pub enum Error {
 
 pub type HttpMessageCallback = dyn Fn(HttpMessage) -> ControlFlow<()> + Send + Sync;
 
-pub fn stream_from_http(url: String, on_msg: Arc<HttpMessageCallback>) {
+pub fn stream_from_http(url: url::Url, on_msg: Arc<HttpMessageCallback>) {
     stream_from_http_with(re_http::client().clone(), url, on_msg);
 }
 
 /// Like [`stream_from_http`], but sends with `client`.
-fn stream_from_http_with(client: re_http::Client, url: String, on_msg: Arc<HttpMessageCallback>) {
-    re_log::debug!("Downloading .rrd file from {url:?}…");
+fn stream_from_http_with(client: re_http::Client, url: url::Url, on_msg: Arc<HttpMessageCallback>) {
+    re_log::debug!("Downloading .rrd file from {:?}…", url.as_str());
 
     let task = async move {
         let last_message = match download_and_decode(&client, &url, &*on_msg).await {
@@ -83,15 +83,15 @@ fn stream_from_http_with(client: re_http::Client, url: String, on_msg: Arc<HttpM
 /// Returns [`ControlFlow::Break`] if `on_msg` asked to stop before the end of the file.
 async fn download_and_decode(
     client: &re_http::Client,
-    url: &str,
+    url: &url::Url,
     on_msg: &HttpMessageCallback,
 ) -> Result<ControlFlow<()>, Error> {
     let fetch_error = |source| Error::Fetch {
         source,
-        url: url.to_owned(),
+        url: Box::new(url.clone()),
     };
 
-    let mut response = re_http::fetch_streaming(client.get(url))
+    let mut response = re_http::fetch_streaming(client.get(url.clone()))
         .await
         .map_err(fetch_error)?;
 
@@ -101,7 +101,7 @@ async fn download_and_decode(
     if !status.is_success() {
         return Err(Error::HttpStatus {
             status,
-            url: url.to_owned(),
+            url: Box::new(url.clone()),
         });
     }
 
@@ -111,7 +111,7 @@ async fn download_and_decode(
         decoder.push_byte_chunk(chunk);
         while let Some(message) = decoder.try_read().map_err(|source| Error::Decode {
             source,
-            url: url.to_owned(),
+            url: Box::new(url.clone()),
         })? {
             if on_msg(HttpMessage::LogMsg(message)).is_break() {
                 return Ok(ControlFlow::Break(()));
@@ -119,7 +119,7 @@ async fn download_and_decode(
         }
     }
 
-    re_log::debug!("Finished decoding .rrd file from {url:?}…");
+    re_log::debug!("Finished decoding .rrd file from {:?}…", url.as_str());
     Ok(ControlFlow::Continue(()))
 }
 
@@ -227,7 +227,9 @@ mod tests {
     /// Serves `body` with `status` once, and streams it through [`stream_from_http`].
     fn stream_once(status: u16, body: Vec<u8>) -> Vec<HttpMessage> {
         let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
-        let url = format!("http://{}/test.rrd", server.server_addr().to_ip().unwrap());
+        let url = format!("http://{}/test.rrd", server.server_addr().to_ip().unwrap())
+            .parse()
+            .unwrap();
         std::thread::Builder::new()
             .name("test_rrd_server".to_owned())
             .spawn(move || {

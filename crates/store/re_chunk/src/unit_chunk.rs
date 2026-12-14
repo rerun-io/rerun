@@ -36,7 +36,7 @@ impl Chunk {
                 .then(|| Ok(list_array.value(row_index)))
         } else {
             Some(Err(crate::ChunkError::IndexOutOfBounds {
-                kind: "row".to_owned(),
+                kind: crate::OutOfBoundsKind::Row,
                 len: list_array.len(),
                 index: row_index,
             }))
@@ -86,7 +86,7 @@ impl Chunk {
             Some(Ok(array.slice(instance_index, 1)))
         } else {
             Some(Err(crate::ChunkError::IndexOutOfBounds {
-                kind: "instance".to_owned(),
+                kind: crate::OutOfBoundsKind::Instance,
                 len: array.len(),
                 index: instance_index,
             }))
@@ -140,7 +140,7 @@ impl Chunk {
             Some(Ok(array.slice(0, 1)))
         } else {
             Some(Err(crate::ChunkError::IndexOutOfBounds {
-                kind: "mono".to_owned(),
+                kind: crate::OutOfBoundsKind::Mono,
                 len: array.len(),
                 index: 0,
             }))
@@ -381,7 +381,7 @@ impl UnitChunkShared {
             Some(Ok(array.slice(instance_index, 1)))
         } else {
             Some(Err(crate::ChunkError::IndexOutOfBounds {
-                kind: "instance".to_owned(),
+                kind: crate::OutOfBoundsKind::Instance,
                 len: array.len(),
                 index: instance_index,
             }))
@@ -426,7 +426,7 @@ impl UnitChunkShared {
             Some(Ok(array.slice(0, 1)))
         } else {
             Some(Err(crate::ChunkError::IndexOutOfBounds {
-                kind: "mono".to_owned(),
+                kind: crate::OutOfBoundsKind::Mono,
                 len: array.len(),
                 index: 0,
             }))

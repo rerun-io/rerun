@@ -27,9 +27,7 @@ pub use self::viewer_control::{
 // --- Source ---
 
 /// Controls how a newly loaded recording is treated by the viewer.
-#[derive(
-    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Deserialize, serde::Serialize,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
 pub enum RecordingOpenBehavior {
     /// Load without affecting the recording panel.
     ///
@@ -55,19 +53,16 @@ pub enum FlushError {
 
 /// Identifies in what context this smart channel was created,
 /// and what is holding the [`LogSender`].
-#[derive(
-    Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Deserialize, serde::Serialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
 pub enum LogSource {
     /// The sender is a background thread reading data from a file on disk
     /// (could be `.rrd` files, or `.glb`, `.png`, …).
     File { path: std::path::PathBuf },
 
     /// The sender is a background thread fetching data from an HTTP file server.
-    #[serde(alias = "RrdHttpStream")]
     HttpStream {
-        /// Should include `http(s)://` prefix.
-        url: String,
+        /// Where the data comes from: an `http(s):` URL, or on the web a `data:` or `blob:` URL.
+        url: url::Url,
     },
 
     /// The channel was created in the context of loading an `.rrd` file from a `postMessage`
@@ -262,7 +257,9 @@ impl LogSource {
 /// A human-readable name for a source URL, safe to render as a label or log line.
 ///
 /// `data:` URLs embed their payload inline and can be many megabytes long.
-pub fn url_display_name(url: &str) -> String {
+pub fn url_display_name(url: &url::Url) -> String {
+    let url = url.as_str();
+
     // The part of a `data:` URL before the first comma is the media type
     // (e.g. `data:application/octet-stream;base64`); the rest is the payload.
     if url.starts_with("data:")
@@ -360,14 +357,14 @@ mod tests {
     #[test]
     fn url_display_name_keeps_short_urls() {
         let url = "https://example.com/data.rrd";
-        assert_eq!(url_display_name(url), url);
+        assert_eq!(url_display_name(&url.parse().unwrap()), url);
     }
 
     #[test]
     fn url_display_name_keeps_long_real_urls() {
         // Presigned links and redap URIs are legitimately long — render them in full.
         let url = format!("https://example.com/data.rrd?token={}", "x".repeat(1000));
-        assert_eq!(url_display_name(&url), url);
+        assert_eq!(url_display_name(&url.parse().unwrap()), url);
     }
 
     #[test]
@@ -376,7 +373,7 @@ mod tests {
         let payload = "A".repeat(5_000_000);
         let url = format!("data:application/octet-stream;base64,{payload}");
 
-        let name = url_display_name(&url);
+        let name = url_display_name(&url.parse().unwrap());
 
         assert_eq!(name, "data:application/octet-stream;base64,…");
         assert!(name.len() < 100);

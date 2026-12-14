@@ -10,24 +10,21 @@ use re_log_types::RecordingId;
 ///
 /// This works for all file types supported by the importers (MCAP, images, 3D models, etc.).
 pub fn fetch_and_load(url: &url::Url) -> LogReceiver {
-    let url_string = url.to_string();
-
     let filename = url
         .path_segments()
         .and_then(|mut segments| segments.next_back())
         .unwrap_or("downloaded_file")
         .to_owned();
 
-    let (tx, rx) = re_log_channel::log_channel(LogSource::HttpStream {
-        url: url_string.clone(),
-    });
+    let (tx, rx) = re_log_channel::log_channel(LogSource::HttpStream { url: url.clone() });
 
-    re_log::debug!("Fetching file from {:?}…", url_display_name(&url_string));
+    re_log::debug!("Fetching file from {:?}…", url_display_name(url));
 
     let request = re_http::client().get(url.clone());
+    let url = url.clone();
     re_http::spawn(async move {
         let result = re_http::fetch(request).await;
-        let load = move || load_response(result, &filename, &url_string, &tx);
+        let load = move || load_response(result, &filename, &url, &tx);
         cfg_select! {
             target_arch = "wasm32" => { load(); }
             _ => {
@@ -48,14 +45,14 @@ pub fn fetch_and_load(url: &url::Url) -> LogReceiver {
 fn load_response(
     result: Result<re_http::BufferedResponse, re_http::Error>,
     filename: &str,
-    url_string: &str,
+    url: &url::Url,
     tx: &LogSender,
 ) {
     match result {
         Ok(response) => {
             if !response.is_success() {
                 re_log::error!(
-                    url = url_display_name(url_string),
+                    url = url_display_name(url),
                     "Failed to fetch: {}",
                     response.status
                 );
@@ -69,7 +66,7 @@ fn load_response(
 
             re_log::debug!(
                 "Fetched {} ({}), loading…",
-                url_display_name(url_string),
+                url_display_name(url),
                 re_format::format_bytes(response.bytes.len() as f64)
             );
 
@@ -99,7 +96,7 @@ fn load_response(
             // when all data has been forwarded, so we don't need to call it here on success.
         }
         Err(err) => {
-            re_log::error!(url = url_display_name(url_string), "Failed to fetch: {err}");
+            re_log::error!(url = url_display_name(url), "Failed to fetch: {err}");
             tx.quit(Some(Box::new(std::io::Error::other(format!(
                 "Failed to fetch file: {err}",
             )))))

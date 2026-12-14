@@ -219,7 +219,9 @@ impl ItemCollection {
                     LogSource::File { path } => {
                         Some((ClipboardTextDesc::FilePath, path.to_string_lossy().into()))
                     }
-                    LogSource::HttpStream { url } => Some((ClipboardTextDesc::Url, url.clone())),
+                    LogSource::HttpStream { url } => {
+                        Some((ClipboardTextDesc::Url, url.to_string()))
+                    }
                     LogSource::RrdWebEvent => None,
                     LogSource::JsChannel { .. } => None,
                     LogSource::Sdk => None,

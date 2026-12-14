@@ -189,7 +189,7 @@ impl DatasetUri {
 
             // The assets of a dataset have nothing in common, so each one gets its own blueprint.
             DatasetResource::Assets => {
-                re_log_types::ApplicationId::from_asset(dataset_id, segment_id.as_str())
+                re_log_types::ApplicationId::from_asset(dataset_id, &segment_id)
             }
 
             DatasetResource::Schema => return None,
