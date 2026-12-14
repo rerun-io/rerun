@@ -302,6 +302,19 @@ impl RerunCloudHandlerBuilder {
 
 // ---
 
+/// The clients subscribed to the `WatchEvents` stream of a [`RerunCloudHandler`].
+#[derive(Clone)]
+pub struct WatchEventsSubscribers(tokio::sync::broadcast::Sender<WatchEventsResponse>);
+
+impl WatchEventsSubscribers {
+    /// How many clients will receive the next catalog event.
+    ///
+    /// Events are not replayed, so a client only sees the events sent after it is counted here.
+    pub fn count(&self) -> usize {
+        self.0.receiver_count()
+    }
+}
+
 pub struct RerunCloudHandler {
     #[cfg(not(target_arch = "wasm32"))]
     settings: RerunCloudHandlerSettings,
@@ -340,6 +353,11 @@ impl RerunCloudHandler {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn default_storage_dir(&self) -> &std::path::Path {
         self.settings.storage_locations.default_storage_dir()
+    }
+
+    /// Lets the owner of the server see who is subscribed to `WatchEvents`.
+    pub fn watch_events_subscribers(&self) -> WatchEventsSubscribers {
+        WatchEventsSubscribers(self.events_tx.clone())
     }
 
     /// Broadcast a catalog event to all `WatchEvents` subscribers.

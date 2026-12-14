@@ -11,7 +11,6 @@ use re_viewer::viewer_test_utils::{self, HarnessOptions};
 /// The viewer should auto-refresh its catalog when entries are added/removed server-side,
 /// driven by the `WatchEvents` stream (no manual refresh).
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "flaky: catalog events lost before viewer subscribes — RR-6627"]
 pub async fn watch_events_auto_refresh_test() {
     let server = TestServer::spawn().await;
     let mut client = server.client().await.expect("Failed to connect to server");
@@ -71,6 +70,11 @@ pub async fn watch_events_auto_refresh_test() {
         |harness| harness.query_by_label_contains("alpha").is_some(),
     );
     harness.snapshot_app("watch_events_1_initial");
+
+    // The viewer subscribes in the background, and the server does not replay events.
+    viewer_test_utils::step_until("Viewer subscribed to events", &mut harness, |_harness| {
+        0 < server.watch_events_subscriber_count()
+    });
 
     // When creating entries, the server emits `EntryCreated` and the viewer's watch loop
     // auto-refreshes the catalog without a manual refresh.

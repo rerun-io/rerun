@@ -18,7 +18,7 @@ mod storage;
 mod store;
 
 pub use self::named_path::{NamedPath, NamedPathCollection};
-pub use self::rerun_cloud::{RerunCloudHandler, RerunCloudHandlerBuilder};
+pub use self::rerun_cloud::{RerunCloudHandler, RerunCloudHandlerBuilder, WatchEventsSubscribers};
 #[cfg(not(target_arch = "wasm32"))]
 pub use self::{
     entrypoint::Args,

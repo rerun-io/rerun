@@ -121,6 +121,17 @@ impl TestServer {
             .injected_errors()
     }
 
+    /// How many clients are subscribed to the server's catalog events.
+    ///
+    /// The server does not replay catalog events, so a test that expects the viewer to react to
+    /// one must first wait for the viewer to be counted here.
+    pub fn watch_events_subscriber_count(&self) -> usize {
+        self.server_handle
+            .as_ref()
+            .expect("Server handle not initialized")
+            .watch_events_subscriber_count()
+    }
+
     pub fn catalog_client(&self) -> CatalogClient {
         let origin = re_uri::Origin {
             host: Host::Domain("localhost".to_owned()),

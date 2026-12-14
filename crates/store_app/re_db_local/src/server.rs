@@ -42,6 +42,9 @@ pub struct ServerHandle {
 
     /// Test hook: endpoints registered here will return an error.
     injected_errors: InjectedErrors,
+
+    /// Test hook: who is subscribed to catalog events, if the server has a catalog.
+    watch_events_subscribers: Option<crate::WatchEventsSubscribers>,
 }
 
 impl ServerHandle {
@@ -55,6 +58,25 @@ impl ServerHandle {
     /// For testing: get a reference to the injected errors, which can be used to make specific gRPC endpoints fail.
     pub fn injected_errors(&self) -> &InjectedErrors {
         &self.injected_errors
+    }
+
+    /// For testing: let tests wait until a client is subscribed to catalog events.
+    pub fn with_watch_events_subscribers(
+        mut self,
+        watch_events_subscribers: crate::WatchEventsSubscribers,
+    ) -> Self {
+        self.watch_events_subscribers = Some(watch_events_subscribers);
+        self
+    }
+
+    /// For testing: how many clients are subscribed to catalog events.
+    ///
+    /// Catalog events are not replayed, so wait for a client to be counted here before making a
+    /// change that it should hear about.
+    pub fn watch_events_subscriber_count(&self) -> usize {
+        self.watch_events_subscribers
+            .as_ref()
+            .map_or(0, |subscribers| subscribers.count())
     }
 
     /// Wait until the server is shutdown.
@@ -208,6 +230,7 @@ impl Server {
             failed: failed_rx_for_select,
             connect_addr,
             injected_errors: injected_errors_for_handle,
+            watch_events_subscribers: None,
         })
     }
 }

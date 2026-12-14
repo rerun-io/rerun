@@ -200,6 +200,7 @@ impl Args {
 
             builder.build_with_write_access()?
         };
+        let watch_events_subscribers = handler.watch_events_subscribers();
         let rerun_cloud_server =
             re_protos::cloud::v1alpha1::rerun_cloud_service_server::RerunCloudServiceServer::new(
                 handler,
@@ -223,7 +224,8 @@ impl Args {
         let async_runtime =
             re_async::AsyncRuntimeHandle::from_current_tokio_runtime_or_wasmbindgen()?;
 
-        server.start(&async_runtime).await.map_err(Into::into)
+        let server_handle = server.start(&async_runtime).await?;
+        Ok(server_handle.with_watch_events_subscribers(watch_events_subscribers))
     }
 
     pub async fn run_async(self, build_info: re_build_info::BuildInfo) -> anyhow::Result<()> {
