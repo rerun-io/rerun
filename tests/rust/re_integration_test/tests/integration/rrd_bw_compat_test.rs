@@ -4,9 +4,7 @@
 //! The previous release version is derived from the workspace `CARGO_PKG_VERSION`.
 
 use egui::Role;
-use egui_kittest::SnapshotResults;
 use egui_kittest::kittest::Queryable as _;
-use futures::StreamExt as _;
 use re_integration_test::HarnessExt as _;
 use re_integration_test::ViewerHarnessExt as _;
 use re_viewer::external::re_log_types::TimelineName;
@@ -16,12 +14,6 @@ use re_viewer::{SystemCommand, SystemCommandSender as _};
 use re_viewer_context::TimeControlCommand;
 use std::io::Write as _;
 use std::path::Path;
-
-/// Maximum number of concurrent downloads.
-const DOWNLOAD_CONCURRENCY: usize = 8;
-
-/// Prefix used for in-flight download temp files in the cache directory.
-const DOWNLOAD_TEMP_PREFIX: &str = ".rrd-download-";
 
 /// A `major.minor` version, without the patch.
 #[derive(Clone, Copy)]
@@ -66,11 +58,11 @@ async fn resolve_latest_patch(client: &reqwest::Client, major: u32, minor: u32) 
     format!("{major}.{minor}.{patch}")
 }
 
-/// Notification messages that are expected to be triggered by at least one example.
+/// Expected `(example_name, message_substring)` notification pairs.
 ///
-/// The test fails if any of these is never triggered, so that entries are removed
+/// A test fails if any entry for its example is never triggered, so entries are removed
 /// from this list once the underlying issue is fixed.
-const EXPECTED_NOTIFICATIONS: &[&str] = &[];
+const EXPECTED_NOTIFICATIONS: &[(&str, &str)] = &[];
 
 /// Examples whose heuristic-generated blueprints art unstable in some way.
 ///
@@ -168,7 +160,7 @@ async fn download(client: &reqwest::Client, url: &str, path: &Path) {
         .parent()
         .unwrap_or_else(|| panic!("Cannot determine parent of {path:?}"));
     let mut tmp = tempfile::Builder::new()
-        .prefix(DOWNLOAD_TEMP_PREFIX)
+        .prefix(".rrd-download-")
         .tempfile_in(parent_dir)
         .unwrap_or_else(|err| panic!("Failed to create temp file in {parent_dir:?}: {err}"));
     let mut written: u64 = 0;
@@ -194,33 +186,14 @@ async fn download(client: &reqwest::Client, url: &str, path: &Path) {
         .unwrap_or_else(|err| panic!("Failed to persist download to {path:?}: {err}"));
 }
 
-/// Ensure a single example is cached at `path`, downloading it if missing.
-async fn ensure_rrd_cached(
-    client: &reqwest::Client,
-    entry: &ManifestEntry,
-    path: &Path,
-    version: &str,
-) {
-    if path.exists() {
-        return;
-    }
-    eprintln!("Downloading {}.rrd ({version})…", entry.name);
-    download(client, &entry.rrd_url, path).await;
-}
-
-/// Load example .rrd files from the previous release into the current viewer.
+/// Load an example `.rrd` from the previous release into the current viewer.
 ///
-/// Asserts:
-/// - No panics during load + render
-/// - At least one .rrd was downloaded and loaded
-/// - A snapshot is saved for each example (for visual review)
-#[tokio::test(flavor = "multi_thread")]
-async fn test_old_rrds_in_current_viewer() {
+/// Asserts that loading and rendering do not panic, checks notifications, and verifies the snapshot.
+async fn run_bw_compat_example(example_name: &str) {
     re_tls::install_default_crypto_provider();
     let client = reqwest::Client::new();
     let MinorVersion { major, minor } = previous_minor_version();
     let version = resolve_latest_patch(&client, major, minor).await;
-    eprintln!("Testing backward compatibility with version {version}");
 
     let cache_dir = directories::ProjectDirs::from("io", "rerun", "rerun-integration-tests")
         .expect("could not resolve the OS user cache directory (HOME unset?)")
@@ -229,20 +202,200 @@ async fn test_old_rrds_in_current_viewer() {
         .join(&version);
     std::fs::create_dir_all(&cache_dir).expect("failed to create cache directory");
 
-    // Clean up stale temp files left behind by aborted runs (e.g. SIGKILL),
-    // which `NamedTempFile::drop` cannot remove.
-    for entry in std::fs::read_dir(&cache_dir).expect("failed to read cache directory") {
-        let entry = entry.expect("failed to read cache entry");
-        if entry
-            .file_name()
-            .to_string_lossy()
-            .starts_with(DOWNLOAD_TEMP_PREFIX)
-        {
-            let path = entry.path();
-            std::fs::remove_file(&path)
-                .unwrap_or_else(|err| panic!("Failed to remove stale temp file {path:?}: {err}"));
+    let rrd_path = cache_dir.join(format!("{example_name}.rrd"));
+    if !rrd_path.exists() {
+        let manifest = fetch_example_manifest(&client, &version).await;
+        let entry = manifest
+            .iter()
+            .find(|entry| entry.name == example_name)
+            .unwrap_or_else(|| {
+                panic!("Example {example_name:?} not found in manifest for version {version}")
+            });
+        eprintln!("Downloading {example_name}.rrd ({version})…");
+        download(&client, &entry.rrd_url, &rrd_path).await;
+    }
+
+    eprintln!("Loading {example_name}.rrd ({version})…");
+
+    // Open the .rrd via the viewer's normal file-open path (same as Cmd+O).
+    let file_path = rrd_path
+        .canonicalize()
+        .unwrap_or_else(|err| panic!("Failed to canonicalize {rrd_path:?}: {err}"))
+        .display()
+        .to_string();
+    let mut harness = viewer_test_utils::viewer_harness(&HarnessOptions {
+        window_size: Some(WINDOW_SIZE),
+        startup_url: Some(file_path),
+        max_steps: Some(200),
+        app_options_editor: Some(Box::new(|app_options| {
+            // TODO(RR-5258): Removing the flag will break this test since it implies a change in behavior.
+            app_options.use_viewer_catalog = false;
+        })),
+        ..Default::default()
+    });
+
+    harness.step_until_active_recording_fully_loaded();
+
+    assert!(
+        harness.state().active_recording_id().is_some(),
+        "{example_name}.rrd did not produce a recording."
+    );
+
+    // Pause playback and seek to the end of the recording so the snapshot
+    // is deterministic.
+    let on_log_time = harness.run_with_app_context(|ctx| {
+        ctx.send_time_commands_to_active_recording(vec![
+            TimeControlCommand::Pause,
+            TimeControlCommand::MoveEndAndFollow,
+        ]);
+        ctx.active_time_ctrl()
+            .is_some_and(|time_ctrl| *time_ctrl.timeline_name() == TimelineName::log_time())
+    });
+    harness.run();
+
+    if UNSTABLE_BLUEPRINT_EXAMPLES.contains(&example_name) {
+        harness.run_with_app_context(|ctx| {
+            ctx.command_sender()
+                .send_system(SystemCommand::ClearActiveBlueprintAndEnableHeuristics);
+        });
+        harness.run();
+    }
+
+    // Close all panels so the snapshot only shows the viewport.
+    harness.set_blueprint_panel_opened(false);
+    harness.set_selection_panel_opened(false);
+    harness.set_time_panel_opened(false);
+
+    // Mask OSM-tile-backed map views whose content may change as OSM updates.
+    if MAP_VIEW_EXAMPLES.contains(&example_name) {
+        let map_rect = harness.get_by_role_and_label(Role::Pane, "MapView").rect();
+        harness.mask(map_rect);
+    }
+
+    // On `log_time` the timeline track's playhead and tick positions are wall-clock based,
+    // so they drift between runs and would break the snapshot when it's regenerated on a
+    // patch release. The track is painted, not text, so `mask_dates` can't reach it. Mask
+    // the whole collapsed time bar at the bottom instead.
+    if on_log_time {
+        let screen = harness.ctx.content_rect();
+        let time_bar = egui::Rect::from_min_max(
+            egui::pos2(screen.left(), screen.bottom() - TIME_BAR_MASK_HEIGHT),
+            screen.max,
+        );
+        harness.mask(time_bar);
+    }
+
+    if !NONDETERMINISTIC_EXAMPLES.contains(&example_name) {
+        // Mask any timestamp text so snapshots stay stable as the calendar
+        // day rolls over.
+        harness.mask_dates();
+
+        let lenient_threshold = if HIGH_THRESHOLD_TESTS.contains(&example_name) {
+            10.0
+        } else {
+            2.0
+        };
+        let macos_max_failed_pixels = MACOS_MAX_FAILED_PIXELS
+            .iter()
+            .find(|(name, _)| *name == example_name)
+            .map_or(50, |(_, max_failed_pixels)| *max_failed_pixels);
+        let lenient_max_failed_pixels =
+            egui_kittest::OsThreshold::new(50).macos(macos_max_failed_pixels);
+        let snapshot_options = re_ui::testing::default_snapshot_options_for_3d(WINDOW_SIZE)
+            .threshold(re_ui::testing::strict_on_ci(2.0, lenient_threshold))
+            .max_failed_pixels(re_ui::testing::strict_on_ci(10, lenient_max_failed_pixels));
+        harness.snapshot_options(format!("rrd_bw_compat_{example_name}"), &snapshot_options);
+    }
+
+    let expected_for_example: Vec<&str> = EXPECTED_NOTIFICATIONS
+        .iter()
+        .filter(|(name, _)| *name == example_name)
+        .map(|(_, substring)| *substring)
+        .collect();
+    let mut expected_triggered = vec![false; expected_for_example.len()];
+    let mut bad_notifications = vec![];
+    for n in harness
+        .state()
+        .notifications()
+        .notifications()
+        .iter()
+        .filter(|n| {
+            matches!(
+                n.level(),
+                NotificationLevel::Warning | NotificationLevel::Error
+            )
+        })
+    {
+        let mut matched = false;
+        for (i, expected) in expected_for_example.iter().enumerate() {
+            if n.text().contains(expected) {
+                expected_triggered[i] = true;
+                matched = true;
+                break;
+            }
+        }
+        if !matched {
+            bad_notifications.push(format!("[{:?}] {}", n.level(), n.text()));
         }
     }
+    assert!(
+        bad_notifications.is_empty(),
+        "{example_name}.rrd produced unexpected notifications:\n{}",
+        bad_notifications.join("\n")
+    );
+
+    let untriggered: Vec<&str> = std::iter::zip(&expected_for_example, &expected_triggered)
+        .filter(|(_, triggered)| !**triggered)
+        .map(|(msg, _)| *msg)
+        .collect();
+    assert!(
+        untriggered.is_empty(),
+        "Expected notifications were not triggered by {example_name}.rrd (remove them from EXPECTED_NOTIFICATIONS):\n{}",
+        untriggered.join("\n")
+    );
+}
+
+macro_rules! bw_compat_tests {
+    ($($test_fn:ident => $example:literal),* $(,)?) => {
+        const EXAMPLES: &[&str] = &[$($example),*];
+
+        $(
+            #[tokio::test(flavor = "multi_thread")]
+            async fn $test_fn() {
+                run_bw_compat_example($example).await;
+            }
+        )*
+    };
+}
+
+// Each example runs in its own test function so `cargo nextest` runs it in an isolated process.
+// Process isolation prevents process-global viewer log notifications from leaking across viewers.
+bw_compat_tests!(
+    rrd_bw_compat_animated_urdf => "animated_urdf",
+    rrd_bw_compat_arkit_scenes => "arkit_scenes",
+    rrd_bw_compat_detect_and_track_objects => "detect_and_track_objects",
+    rrd_bw_compat_dicom_mri => "dicom_mri",
+    rrd_bw_compat_dna => "dna",
+    rrd_bw_compat_graphs => "graphs",
+    rrd_bw_compat_imu_signals => "imu_signals",
+    rrd_bw_compat_nuscenes_dataset => "nuscenes_dataset",
+    rrd_bw_compat_open_photogrammetry_format => "open_photogrammetry_format",
+    rrd_bw_compat_plots => "plots",
+    rrd_bw_compat_raw_mesh => "raw_mesh",
+    rrd_bw_compat_rgbd => "rgbd",
+    rrd_bw_compat_rrt_star => "rrt_star",
+    rrd_bw_compat_segment_anything_model => "segment_anything_model",
+    rrd_bw_compat_state_timeline => "state_timeline",
+    rrd_bw_compat_structure_from_motion => "structure_from_motion",
+);
+
+/// Ensure `bw_compat_tests!` stays in sync with the previous release's `examples_manifest.json`.
+#[tokio::test]
+async fn rrd_bw_compat_manifest_matches_list() {
+    re_tls::install_default_crypto_provider();
+    let client = reqwest::Client::new();
+    let MinorVersion { major, minor } = previous_minor_version();
+    let version = resolve_latest_patch(&client, major, minor).await;
 
     let manifest = fetch_example_manifest(&client, &version).await;
     assert!(
@@ -250,155 +403,28 @@ async fn test_old_rrds_in_current_viewer() {
         "Should have at least one example in the manifest for version {version}"
     );
 
-    // Buffer up to `DOWNLOAD_CONCURRENCY` downloads in flight; yield each path as
-    // soon as its download finishes so the next test can start immediately.
-    let mut downloads = futures::stream::iter(manifest.into_iter().map(|entry| {
-        let path = cache_dir.join(format!("{}.rrd", entry.name));
-        let version = version.clone();
-        let client = client.clone();
-        async move {
-            ensure_rrd_cached(&client, &entry, &path, &version).await;
-            path
-        }
-    }))
-    .buffer_unordered(DOWNLOAD_CONCURRENCY);
+    let mut manifest_names: Vec<&str> = manifest.iter().map(|entry| entry.name.as_str()).collect();
+    manifest_names.sort_unstable();
 
-    let mut results = SnapshotResults::new();
-    let mut expected_triggered = vec![false; EXPECTED_NOTIFICATIONS.len()];
+    let mut listed_names: Vec<&str> = EXAMPLES.to_vec();
+    listed_names.sort_unstable();
 
-    while let Some(rrd_path) = downloads.next().await {
-        let example_name = rrd_path.file_stem().unwrap().to_str().unwrap().to_owned();
-        eprintln!("Loading {example_name}.rrd…");
-
-        // Open the .rrd via the viewer's normal file-open path (same as Cmd+O).
-        let file_path = rrd_path.canonicalize().unwrap().display().to_string();
-        let mut harness = viewer_test_utils::viewer_harness(&HarnessOptions {
-            window_size: Some(WINDOW_SIZE),
-            startup_url: Some(file_path),
-            max_steps: Some(200),
-            app_options_editor: Some(Box::new(|app_options| {
-                // TODO(RR-5258): Removing the flag will break this test since it implies a change in behavior.
-                app_options.use_viewer_catalog = false;
-            })),
-            ..Default::default()
-        });
-
-        harness.step_until_active_recording_fully_loaded();
-
-        assert!(
-            harness.state().active_recording_id().is_some(),
-            "{example_name}.rrd did not produce a recording."
-        );
-
-        // Pause playback and seek to the end of the recording so the snapshot
-        // is deterministic.
-        let on_log_time = harness.run_with_app_context(|ctx| {
-            ctx.send_time_commands_to_active_recording(vec![
-                TimeControlCommand::Pause,
-                TimeControlCommand::MoveEndAndFollow,
-            ]);
-            ctx.active_time_ctrl()
-                .is_some_and(|time_ctrl| *time_ctrl.timeline_name() == TimelineName::log_time())
-        });
-        harness.run();
-
-        if UNSTABLE_BLUEPRINT_EXAMPLES.contains(&example_name.as_str()) {
-            harness.run_with_app_context(|ctx| {
-                ctx.command_sender()
-                    .send_system(SystemCommand::ClearActiveBlueprintAndEnableHeuristics);
-            });
-            harness.run();
-        }
-
-        // Close all panels so the snapshot only shows the viewport.
-        harness.set_blueprint_panel_opened(false);
-        harness.set_selection_panel_opened(false);
-        harness.set_time_panel_opened(false);
-
-        // Mask OSM-tile-backed map views whose content may change as OSM updates.
-        if MAP_VIEW_EXAMPLES.contains(&example_name.as_str()) {
-            let map_rect = harness.get_by_role_and_label(Role::Pane, "MapView").rect();
-            harness.mask(map_rect);
-        }
-
-        // On `log_time` the timeline track's playhead and tick positions are wall-clock based,
-        // so they drift between runs and would break the snapshot when it's regenerated on a
-        // patch release. The track is painted, not text, so `mask_dates` can't reach it. Mask
-        // the whole collapsed time bar at the bottom instead.
-        if on_log_time {
-            let screen = harness.ctx.content_rect();
-            let time_bar = egui::Rect::from_min_max(
-                egui::pos2(screen.left(), screen.bottom() - TIME_BAR_MASK_HEIGHT),
-                screen.max,
-            );
-            harness.mask(time_bar);
-        }
-
-        if !NONDETERMINISTIC_EXAMPLES.contains(&example_name.as_str()) {
-            // Mask any timestamp text so snapshots stay stable as the calendar
-            // day rolls over.
-            harness.mask_dates();
-
-            let lenient_threshold = if HIGH_THRESHOLD_TESTS.contains(&example_name.as_str()) {
-                10.0
-            } else {
-                2.0
-            };
-            let macos_max_failed_pixels = MACOS_MAX_FAILED_PIXELS
-                .iter()
-                .find(|(name, _)| *name == example_name.as_str())
-                .map_or(50, |(_, max_failed_pixels)| *max_failed_pixels);
-            let lenient_max_failed_pixels =
-                egui_kittest::OsThreshold::new(50).macos(macos_max_failed_pixels);
-            let snapshot_options = re_ui::testing::default_snapshot_options_for_3d(WINDOW_SIZE)
-                .threshold(re_ui::testing::strict_on_ci(2.0, lenient_threshold))
-                .max_failed_pixels(re_ui::testing::strict_on_ci(10, lenient_max_failed_pixels));
-            harness.snapshot_options(format!("rrd_bw_compat_{example_name}"), &snapshot_options);
-        }
-
-        // Assert no unexpected warnings or errors were shown to the user, and
-        // record which expected notifications were triggered.
-        let mut bad_notifications = vec![];
-        for n in harness
-            .state()
-            .notifications()
-            .notifications()
+    if manifest_names != listed_names {
+        let to_add: Vec<&str> = manifest_names
             .iter()
-            .filter(|n| {
-                matches!(
-                    n.level(),
-                    NotificationLevel::Warning | NotificationLevel::Error
-                )
-            })
-        {
-            let mut matched = false;
-            for (i, expected) in EXPECTED_NOTIFICATIONS.iter().enumerate() {
-                if n.text().contains(expected) {
-                    expected_triggered[i] = true;
-                    matched = true;
-                    break;
-                }
-            }
-            if !matched {
-                bad_notifications.push(format!("[{:?}] {}", n.level(), n.text()));
-            }
-        }
-        assert!(
-            bad_notifications.is_empty(),
-            "{example_name}.rrd produced unexpected notifications:\n{}",
-            bad_notifications.join("\n")
+            .copied()
+            .filter(|name| !listed_names.contains(name))
+            .collect();
+        let to_remove: Vec<&str> = listed_names
+            .iter()
+            .copied()
+            .filter(|name| !manifest_names.contains(name))
+            .collect();
+        assert_eq!(
+            manifest_names, listed_names,
+            "bw_compat_tests! does not match examples_manifest.json for version {version}.\n\
+             Add to bw_compat_tests!: {to_add:?}\n\
+             Remove from bw_compat_tests!: {to_remove:?}"
         );
-
-        results.extend_harness(&mut harness);
     }
-
-    let untriggered: Vec<&str> = std::iter::zip(EXPECTED_NOTIFICATIONS, &expected_triggered)
-        .filter(|(_, triggered)| !**triggered)
-        .map(|(msg, _)| *msg)
-        .collect();
-    assert!(
-        untriggered.is_empty(),
-        "Expected notifications were not triggered by any example (remove them from EXPECTED_NOTIFICATIONS):\n{}",
-        untriggered.join("\n")
-    );
 }
