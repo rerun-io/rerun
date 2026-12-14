@@ -1386,6 +1386,9 @@ fn start_native_viewer(
 
     use super::cli_data_source::take_asset_load_request;
 
+    let connection_registry = connection_registry
+        .with_default_connection_pool_size(re_redap_client::STREAMING_CONNECTION_POOL_SIZE);
+
     let startup_options = native_startup_options_from_args(args)?;
 
     let integration_test = args.integration_test;

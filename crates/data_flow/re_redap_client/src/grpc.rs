@@ -38,6 +38,14 @@ pub async fn channel(origin: Origin) -> ApiResult<tonic_web_wasm_client::Client>
 
 #[cfg(not(target_arch = "wasm32"))]
 pub async fn channel(origin: Origin) -> ApiResult<PoolChannel> {
+    channel_with_default_pool_size(origin, DEFAULT_CONNECTION_POOL_SIZE).await
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) async fn channel_with_default_pool_size(
+    origin: Origin,
+    default_pool_size: usize,
+) -> ApiResult<PoolChannel> {
     use std::net::Ipv4Addr;
 
     use tonic::transport::Endpoint;
@@ -109,7 +117,7 @@ pub async fn channel(origin: Origin) -> ApiResult<PoolChannel> {
     match connect_result {
         // Spread requests across a small pool of connections to the same origin (see
         // `PoolChannel`). For a single-connection pool this is just the validated channel.
-        Ok(channel) => Ok(build_pool(channel, &endpoint)),
+        Ok(channel) => Ok(build_pool(channel, &endpoint, default_pool_size)),
         Err(original_err) => {
             // If the connection already used HTTP, skip the unencrypted fallback probe below.
             // Otherwise a failed local HTTP connection pays a second connect attempt on every retry.
@@ -148,31 +156,38 @@ pub async fn channel(origin: Origin) -> ApiResult<PoolChannel> {
     }
 }
 
-/// Default number of HTTP/2 connections opened per origin (see [`connection_pool_size`]).
+/// Default number of HTTP/2 connections opened per origin.
 ///
-/// `4` by default. The viewer fans out many concurrent `FetchChunks` streams, and a single HTTP/2
-/// connection serves them slowly: the server's HTTP/2 stack under-polls the multiplexed streams.
-/// Spreading them across `4` connections keeps each one lightly loaded. `4` is the measured
-/// sweet spot on a 80 MiB / s connection. Connections are opened lazily, so light usage still only
-/// ever touches the first one.
-#[cfg(not(target_arch = "wasm32"))]
-const DEFAULT_CONNECTION_POOL_SIZE: usize = 4;
+/// `1` by default so general clients (Python SDK, CLI, etc.) reuse a single TCP connection.
+/// Callers that fan out many concurrent `FetchChunks` streams can opt into
+/// [`STREAMING_CONNECTION_POOL_SIZE`] via
+/// [`crate::ConnectionRegistryHandle::with_default_connection_pool_size`].
+pub(crate) const DEFAULT_CONNECTION_POOL_SIZE: usize = 1;
+
+/// Recommended HTTP/2 connection pool size for callers that fan out many concurrent
+/// `FetchChunks` streams (such as the native viewer).
+///
+/// A single HTTP/2 connection serves concurrent `FetchChunks` streams slowly because the
+/// server's HTTP/2 stack under-polls multiplexed streams. Connections are opened lazily, so
+/// light usage still only touches the first one.
+pub const STREAMING_CONNECTION_POOL_SIZE: usize = 4;
 
 /// How many HTTP/2 connections to open per origin, for load-balancing concurrent requests.
 ///
-/// Defaults to [`DEFAULT_CONNECTION_POOL_SIZE`]. Override with `RERUN_DB_CONNECTION_POOL_SIZE`.
+/// Defaults to `default` (typically [`DEFAULT_CONNECTION_POOL_SIZE`]). Override with
+/// `RERUN_DB_CONNECTION_POOL_SIZE`.
 ///
 /// Set it to `1` to disable pooling.
 #[cfg(not(target_arch = "wasm32"))]
-fn connection_pool_size() -> usize {
+fn connection_pool_size(default: usize) -> usize {
     std::env::var("RERUN_DB_CONNECTION_POOL_SIZE")
         .ok()
         .and_then(|s| s.parse::<usize>().ok())
-        .unwrap_or(DEFAULT_CONNECTION_POOL_SIZE)
+        .unwrap_or(default)
         .max(1)
 }
 
-/// Build a [`PoolChannel`] of `connection_pool_size()` connections to the same origin.
+/// Build a [`PoolChannel`] of `connection_pool_size(default_pool_size)` connections to the same origin.
 ///
 /// `validated` is the connection we already opened and checked above; it becomes the first pool
 /// member. Any further connections are opened lazily, so they only cost a connect once the pool
@@ -181,8 +196,9 @@ fn connection_pool_size() -> usize {
 fn build_pool(
     validated: tonic::transport::Channel,
     endpoint: &tonic::transport::Endpoint,
+    default_pool_size: usize,
 ) -> PoolChannel {
-    let pool_size = connection_pool_size();
+    let pool_size = connection_pool_size(default_pool_size);
     let mut connections = Vec::with_capacity(pool_size);
     connections.push(validated);
     for _ in 1..pool_size {
@@ -463,6 +479,7 @@ pub(crate) async fn connect_grpc_client(
     origin: Origin,
     credentials: Option<Arc<dyn re_auth::credentials::CredentialsProvider + Send + Sync + 'static>>,
     client_name: Option<String>,
+    _default_connection_pool_size: usize,
 ) -> ApiResult<RedapClientStack> {
     let channel = crate::with_retry("redap_connection", || async {
         channel(origin.clone()).await
@@ -552,9 +569,10 @@ pub(crate) async fn connect_grpc_client(
     origin: Origin,
     credentials: Option<Arc<dyn re_auth::credentials::CredentialsProvider + Send + Sync + 'static>>,
     client_name: Option<String>,
+    default_connection_pool_size: usize,
 ) -> ApiResult<RedapClientStack> {
     let channel = crate::with_retry("redap_connection", || async {
-        channel(origin.clone()).await
+        channel_with_default_pool_size(origin.clone(), default_connection_pool_size).await
     })
     .await?;
     Ok(assemble_grpc_client(channel, credentials, client_name))

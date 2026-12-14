@@ -382,8 +382,10 @@ impl App {
             .map(|render_state| render_state.renderer.clone());
 
         let connection_registry_was_provided = connection_registry.is_some();
-        let connection_registry = connection_registry
-            .unwrap_or_else(re_redap_client::ConnectionRegistry::new_with_stored_credentials);
+        let connection_registry = connection_registry.unwrap_or_else(|| {
+            re_redap_client::ConnectionRegistry::new_with_stored_credentials()
+                .with_default_connection_pool_size(re_redap_client::STREAMING_CONNECTION_POOL_SIZE)
+        });
 
         // Only subscribe to auth changes and load credentials if we're supposed to use stored credentials.
         // This prevents tests from being affected by stored credentials on the developer's machine.

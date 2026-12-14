@@ -126,6 +126,7 @@ impl ConnectionRegistry {
             internal: None,
             use_stored_credentials: true,
             client_name: None,
+            default_connection_pool_size: crate::grpc::DEFAULT_CONNECTION_POOL_SIZE,
         }
     }
 
@@ -144,6 +145,7 @@ impl ConnectionRegistry {
             internal: None,
             use_stored_credentials: false,
             client_name: None,
+            default_connection_pool_size: crate::grpc::DEFAULT_CONNECTION_POOL_SIZE,
         }
     }
 }
@@ -213,6 +215,9 @@ pub struct ConnectionRegistryHandle {
 
     /// Overrides the client name sent in `x-rerun-client-version` by every connection of this registry.
     client_name: Option<String>,
+
+    /// Default number of HTTP/2 connections per origin when `RERUN_DB_CONNECTION_POOL_SIZE` is unset.
+    default_connection_pool_size: usize,
 }
 
 struct InternalConnection {
@@ -340,6 +345,16 @@ impl ConnectionRegistryHandle {
         self
     }
 
+    /// Default number of HTTP/2 connections opened per origin on native targets
+    /// when `RERUN_DB_CONNECTION_POOL_SIZE` is not set.
+    ///
+    /// Must be set before the first connection is made; existing connections keep their pool size.
+    #[must_use]
+    pub fn with_default_connection_pool_size(mut self, pool_size: usize) -> Self {
+        self.default_connection_pool_size = pool_size.max(1);
+        self
+    }
+
     pub fn with_internal(
         mut self,
         connection: Connection,
@@ -451,6 +466,7 @@ impl ConnectionRegistryHandle {
             origin.clone(),
             credentials_to_try.iter().cloned(),
             self.client_name.as_deref(),
+            self.default_connection_pool_size,
         )
         .await;
 
@@ -486,6 +502,7 @@ impl ConnectionRegistryHandle {
                     retry_origin.clone(),
                     credentials_to_try.into_iter(),
                     self.client_name.as_deref(),
+                    self.default_connection_pool_size,
                 )
                 .await?;
                 (retry_origin, retry_credentials, validated)
@@ -561,6 +578,7 @@ impl ConnectionRegistryHandle {
         origin: re_uri::Origin,
         possible_credentials: impl Iterator<Item = SourcedCredentials>,
         client_name: Option<&str>,
+        default_connection_pool_size: usize,
     ) -> ApiResult<(ValidatedClientStack, Option<SourcedCredentials>)> {
         let mut first_failed_attempt = None;
 
@@ -569,6 +587,7 @@ impl ConnectionRegistryHandle {
                 origin.clone(),
                 Some(credentials.clone()),
                 client_name,
+                default_connection_pool_size,
             )
             .await;
 
@@ -590,8 +609,13 @@ impl ConnectionRegistryHandle {
         }
 
         // Everything failed, last ditch effort without a token.
-        let result =
-            Self::connect_and_validate_client_stack(origin.clone(), None, client_name).await;
+        let result = Self::connect_and_validate_client_stack(
+            origin.clone(),
+            None,
+            client_name,
+            default_connection_pool_size,
+        )
+        .await;
 
         match result {
             Ok(validated) => Ok((validated, None)),
@@ -610,6 +634,7 @@ impl ConnectionRegistryHandle {
         origin: re_uri::Origin,
         credentials: Option<SourcedCredentials>,
         client_name: Option<&str>,
+        default_connection_pool_size: usize,
     ) -> ApiResult<ValidatedClientStack> {
         // Check the token's allowed hosts before wrapping it in a provider that
         // would blindly attach it to every outgoing request. If the host
@@ -653,6 +678,7 @@ impl ConnectionRegistryHandle {
             origin.clone(),
             provider,
             client_name.map(ToOwned::to_owned),
+            default_connection_pool_size,
         )
         .await?;
 

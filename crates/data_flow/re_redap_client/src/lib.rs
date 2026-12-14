@@ -46,10 +46,10 @@ pub use self::connection_registry::{
 };
 pub use self::dataset_revisions::{DatasetRevisions, dataset_revisions};
 pub use self::grpc::{
-    FetchedPayloads, RedapClientStack, SegmentDownload, StreamingOptions, blueprint_log_channel,
-    blueprint_store_id_for_segment, channel, fetch_chunks_response_to_chunks,
-    stream_active_blueprint_segment_from_server, stream_blueprint_and_segment_from_server,
-    stream_table_blueprint_segment_from_server,
+    FetchedPayloads, RedapClientStack, STREAMING_CONNECTION_POOL_SIZE, SegmentDownload,
+    StreamingOptions, blueprint_log_channel, blueprint_store_id_for_segment, channel,
+    fetch_chunks_response_to_chunks, stream_active_blueprint_segment_from_server,
+    stream_blueprint_and_segment_from_server, stream_table_blueprint_segment_from_server,
 };
 pub use self::renamed_env_var::RenamedEnvVar;
 pub use self::tasks::TaskCompletion;

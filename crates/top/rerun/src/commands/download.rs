@@ -36,7 +36,8 @@ impl DownloadCommand {
         }
 
         let connection_registry =
-            re_redap_client::ConnectionRegistry::new_with_stored_credentials();
+            re_redap_client::ConnectionRegistry::new_with_stored_credentials()
+                .with_default_connection_pool_size(re_redap_client::STREAMING_CONNECTION_POOL_SIZE);
 
         for url in &urls {
             let data_source = LogDataSource::from_uri(
