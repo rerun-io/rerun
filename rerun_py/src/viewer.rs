@@ -6,9 +6,9 @@
 use arrow::array::RecordBatch;
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
-use re_grpc_client::write_table::channel;
 use re_protos::sdk_comms::v1alpha1::message_proxy_service_client::MessageProxyServiceClient;
 use re_protos::viewer_control::v1alpha1::viewer_control_service_client::ViewerControlServiceClient;
+use re_relay_client::write_table::channel;
 
 use crate::catalog::to_py_err;
 use crate::utils::wait_for_future;
@@ -77,9 +77,9 @@ impl ViewerConnectionHandle {
         let channel = wait_for_future(py, channel(origin.clone())).map_err(to_py_err)?;
 
         let client = MessageProxyServiceClient::new(channel.clone())
-            .max_decoding_message_size(re_grpc_client::MAX_DECODING_MESSAGE_SIZE);
+            .max_decoding_message_size(re_relay_client::MAX_DECODING_MESSAGE_SIZE);
         let control_client = ViewerControlServiceClient::new(channel)
-            .max_decoding_message_size(re_grpc_client::MAX_DECODING_MESSAGE_SIZE);
+            .max_decoding_message_size(re_relay_client::MAX_DECODING_MESSAGE_SIZE);
 
         Ok(Self {
             client,

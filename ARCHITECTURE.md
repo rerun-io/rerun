@@ -232,7 +232,6 @@ A sibling of `crates/views`: neither depends on the other.
 | --------------- | --------------------------------------------------------------------------------- |
 | re_data_source  | Handles loading of Rerun data                                                     |
 | re_direct_fetch | Fetch RRD chunks straight from object storage with HTTP range requests            |
-| re_grpc_client  | Client for the legacy StoreHub API (`re_relay_server`).                           |
 | re_hdf5         | Core HDF5-to-chunk loading logic for Rerun                                        |
 | re_importer     | Handles importing of Rerun data from file using importer plugins                  |
 | re_lenses       | Lenses are an API for extracting, transforming, and restructuring component data. |
@@ -241,6 +240,7 @@ A sibling of `crates/views`: neither depends on the other.
 | re_mp4_reader   | Core mp4-to-chunk loading logic for Rerun                                         |
 | re_parquet      | Core parquet-to-chunk loading logic for Rerun                                     |
 | re_redap_client | Official gRPC client for the Rerun Data Protocol                                  |
+| re_relay_client | Client for the Rerun Relay server (`re_relay_server`).                            |
 | re_relay_server | The Rerun Relay server: buffers log data from SDKs, and relays it to Viewers.     |
 
 ### Data model & chunk store

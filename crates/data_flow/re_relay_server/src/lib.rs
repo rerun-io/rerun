@@ -131,7 +131,7 @@ pub struct TonicStatusError(pub tonic::Status);
 
 impl std::fmt::Display for TonicStatusError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        // NOTE: duplicated in `re_grpc_client` and `re_redap_client`
+        // NOTE: duplicated in `re_relay_client` and `re_redap_client`
         fmt_tonic_status(f, &self.0)
     }
 }

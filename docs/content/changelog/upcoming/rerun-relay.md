@@ -7,9 +7,9 @@ type: breaking
 
 The server that buffers log data from SDKs and relays it to Viewers is now called the Rerun Relay.
 
-- Rust: the crate `re_grpc_server` is now `re_relay_server`, and `MessageProxy` and `MessageProxyHandle` are now `MessageRelay` and `MessageRelayHandle`.
-  `rerun::external::re_grpc_server` still works, but importing it gives a deprecation warning.
-  A direct dependency on `re_grpc_server` needs the new crate name:
+- Rust: the crates `re_grpc_server` and `re_grpc_client` are now `re_relay_server` and `re_relay_client`, and `MessageProxy` and `MessageProxyHandle` are now `MessageRelay` and `MessageRelayHandle`.
+  `rerun::external::re_grpc_server` and `rerun::external::re_grpc_client` still work, but importing them gives a deprecation warning.
+  A direct dependency on `re_grpc_server` or `re_grpc_client` needs the new crate name:
 
 ```toml
 # Before

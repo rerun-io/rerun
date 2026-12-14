@@ -52,7 +52,7 @@ fn grpc_server_sink_streams_recording_data_and_shuts_down() -> Result<(), Box<dy
         .enable_all()
         .build()?;
     let async_runtime = re_async::AsyncRuntimeHandle::new_native(runtime.handle().clone());
-    let receiver = re_grpc_client::read::stream(&async_runtime, uri);
+    let receiver = re_relay_client::read::stream(&async_runtime, uri);
 
     let start_time = Instant::now();
     loop {

@@ -363,7 +363,7 @@ impl LogDataSource {
                 Ok(rx)
             }
 
-            Self::RedapProxy(uri) => Ok(re_grpc_client::stream(async_runtime, uri)),
+            Self::RedapProxy(uri) => Ok(re_relay_client::stream(async_runtime, uri)),
         }
     }
 

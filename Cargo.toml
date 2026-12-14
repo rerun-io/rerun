@@ -131,7 +131,6 @@ re_tf = { path = "crates/store_app/re_tf", version = "=0.47.0-alpha.1", default-
 # crates/data_flow:
 re_data_source = { path = "crates/data_flow/re_data_source", version = "=0.47.0-alpha.1", default-features = false }
 re_direct_fetch = { path = "crates/data_flow/re_direct_fetch", version = "=0.47.0-alpha.1", default-features = false }
-re_grpc_client = { path = "crates/data_flow/re_grpc_client", version = "=0.47.0-alpha.1", default-features = false }
 re_hdf5 = { path = "crates/data_flow/re_hdf5", version = "=0.47.0-alpha.1", default-features = false }
 re_importer = { path = "crates/data_flow/re_importer", version = "=0.47.0-alpha.1", default-features = false }
 re_lenses = { path = "crates/data_flow/re_lenses", version = "=0.47.0-alpha.1", default-features = false }
@@ -140,6 +139,7 @@ re_mcap = { path = "crates/data_flow/re_mcap", version = "=0.47.0-alpha.1", defa
 re_mp4_reader = { path = "crates/data_flow/re_mp4_reader", version = "=0.47.0-alpha.1", default-features = false }
 re_parquet = { path = "crates/data_flow/re_parquet", version = "=0.47.0-alpha.1", default-features = false }
 re_redap_client = { path = "crates/data_flow/re_redap_client", version = "=0.47.0-alpha.1", default-features = false }
+re_relay_client = { path = "crates/data_flow/re_relay_client", version = "=0.47.0-alpha.1", default-features = false }
 re_relay_server = { path = "crates/data_flow/re_relay_server", version = "=0.47.0-alpha.1", default-features = false }
 
 # crates/store:

@@ -914,7 +914,7 @@ pub extern "C" fn rr_recording_stream_set_sinks(
 #[expect(clippy::result_large_err)]
 fn grpc_client_options(
     flush_timeout_sec: c_float,
-) -> Result<re_sdk::external::re_grpc_client::write::Options, CError> {
+) -> Result<re_sdk::external::re_relay_client::write::Options, CError> {
     let connect_timeout_on_flush =
         Duration::try_from_secs_f32(flush_timeout_sec).map_err(|err| {
             CError::new(
@@ -922,7 +922,7 @@ fn grpc_client_options(
                 &format!("Invalid flush_timeout_sec {flush_timeout_sec}: {err}"),
             )
         })?;
-    Ok(re_sdk::external::re_grpc_client::write::Options {
+    Ok(re_sdk::external::re_relay_client::write::Options {
         connect_timeout_on_flush,
         ..Default::default()
     })

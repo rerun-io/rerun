@@ -4,10 +4,10 @@ use std::time::Duration;
 
 use parking_lot::{Mutex, RwLock};
 use re_chunk::ChunkBatcherConfig;
-use re_grpc_client::write::{Client as MessageProxyClient, GrpcFlushError, Options};
 use re_log_encoding::{EncodeError, Encoder};
 use re_log_msg::{BlueprintActivationCommand, LogMsg};
 use re_log_types::StoreId;
+use re_relay_client::write::{Client as MessageProxyClient, GrpcFlushError, Options};
 
 use crate::RecordingStream;
 
@@ -576,10 +576,10 @@ pub struct GrpcSink {
 }
 
 /// The connection state of the underlying gRPC connection of a [`GrpcSink`].
-pub type GrpcSinkConnectionState = re_grpc_client::write::ClientConnectionState;
+pub type GrpcSinkConnectionState = re_relay_client::write::ClientConnectionState;
 
 /// The reason why a [`GrpcSink`] was disconnected.
-pub type GrpcSinkConnectionFailure = re_grpc_client::write::ClientConnectionFailure;
+pub type GrpcSinkConnectionFailure = re_relay_client::write::ClientConnectionFailure;
 
 impl GrpcSink {
     /// Connect to the in-memory storage node over HTTP.

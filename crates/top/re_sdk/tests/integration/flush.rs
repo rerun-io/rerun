@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use re_sdk::{
     RecordingStream, RecordingStreamBuilder, RecordingStreamResult,
-    external::re_grpc_client::write::Options, log::ChunkBatcherConfig, sink::GrpcSink,
+    external::re_relay_client::write::Options, log::ChunkBatcherConfig, sink::GrpcSink,
 };
 
 /// Creates a recording with a saturated gRPC sink that cannot establish a connection.

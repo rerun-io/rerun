@@ -144,8 +144,20 @@ pub use re_relay_server::{IfPortInUse, MemoryLimit, PlaybackBehavior, ServerOpti
 /// Re-exports of other crates.
 pub mod external {
     pub use re_chunk::external::*;
+    #[cfg(feature = "importers")]
+    pub use re_importer::{self, external::*};
+    pub use re_log::external::*;
+    pub use re_log_types::external::*;
     #[cfg(feature = "server")]
     pub use re_relay_server;
+    pub use {re_log, re_log_encoding, re_log_msg, re_log_types, re_relay_client, re_uri};
+
+    // TODO(RR-6696): remove the deprecated `re_grpc_client` alias.
+    /// Renamed to [`re_relay_client`].
+    #[deprecated(since = "0.47.0", note = "renamed to `re_relay_client`")]
+    pub mod re_grpc_client {
+        pub use re_relay_client::*;
+    }
 
     // TODO(RR-6696): remove the deprecated `re_grpc_server` alias.
     /// Renamed to [`re_relay_server`].
@@ -157,11 +169,6 @@ pub mod external {
             MessageRelay as MessageProxy, MessageRelayHandle as MessageProxyHandle,
         };
     }
-    #[cfg(feature = "importers")]
-    pub use re_importer::{self, external::*};
-    pub use re_log::external::*;
-    pub use re_log_types::external::*;
-    pub use {re_grpc_client, re_log, re_log_encoding, re_log_msg, re_log_types, re_uri};
 }
 
 #[cfg(feature = "web_viewer")]

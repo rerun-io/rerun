@@ -10061,7 +10061,6 @@ dependencies = [
  "rayon",
  "re_async",
  "re_format",
- "re_grpc_client",
  "re_http",
  "re_importer",
  "re_log",
@@ -10070,6 +10069,7 @@ dependencies = [
  "re_log_msg",
  "re_log_types",
  "re_redap_client",
+ "re_relay_client",
  "re_tracing",
  "re_uri",
  "re_web",
@@ -10459,37 +10459,6 @@ dependencies = [
  "re_async",
  "re_log",
  "re_workspace_hack",
-]
-
-[[package]]
-name = "re_grpc_client"
-version = "0.47.0-alpha.1+dev"
-dependencies = [
- "async-stream",
- "crossbeam",
- "re_async",
- "re_backoff",
- "re_byte_size",
- "re_chunk",
- "re_error",
- "re_log",
- "re_log_channel",
- "re_log_encoding",
- "re_log_msg",
- "re_protos",
- "re_quota_channel",
- "re_relay_server",
- "re_sorbet",
- "re_tls",
- "re_tracing",
- "re_uri",
- "re_workspace_hack",
- "rerun-tonic-web-wasm-client",
- "thiserror 2.0.19",
- "tokio",
- "tokio-stream",
- "tonic",
- "web-time",
 ]
 
 [[package]]
@@ -11383,6 +11352,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "re_relay_client"
+version = "0.47.0-alpha.1+dev"
+dependencies = [
+ "async-stream",
+ "crossbeam",
+ "re_async",
+ "re_backoff",
+ "re_byte_size",
+ "re_chunk",
+ "re_error",
+ "re_log",
+ "re_log_channel",
+ "re_log_encoding",
+ "re_log_msg",
+ "re_protos",
+ "re_quota_channel",
+ "re_relay_server",
+ "re_sorbet",
+ "re_tls",
+ "re_tracing",
+ "re_uri",
+ "re_workspace_hack",
+ "rerun-tonic-web-wasm-client",
+ "thiserror 2.0.19",
+ "tokio",
+ "tokio-stream",
+ "tonic",
+ "web-time",
+]
+
+[[package]]
 name = "re_relay_server"
 version = "0.47.0-alpha.1+dev"
 dependencies = [
@@ -11597,7 +11597,6 @@ dependencies = [
  "re_byte_size",
  "re_chunk",
  "re_error",
- "re_grpc_client",
  "re_importer",
  "re_lenses",
  "re_lenses_core",
@@ -11608,6 +11607,7 @@ dependencies = [
  "re_log_types",
  "re_memory",
  "re_quota_channel",
+ "re_relay_client",
  "re_relay_server",
  "re_sdk_types",
  "re_sorbet",
@@ -13581,7 +13581,6 @@ dependencies = [
  "re_db_local",
  "re_error",
  "re_format",
- "re_grpc_client",
  "re_hdf5",
  "re_importer",
  "re_lenses",
@@ -13599,6 +13598,7 @@ dependencies = [
  "re_protos",
  "re_quota_channel",
  "re_redap_client",
+ "re_relay_client",
  "re_relay_server",
  "re_sdk",
  "re_sdk_types",
