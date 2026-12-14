@@ -56,6 +56,10 @@ pub fn compute_joint_motion(
                 return Err(mismatch("the angle in radians"));
             };
             let angle = clamped(joint, angle, clamp, "angle", "rad", &mut warnings);
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "The axis of a hinge joint is a unit vector"
+            )]
             let rotation = DQuat::from_axis_angle(joint.axis, angle - joint.reference);
             JointMotion::Relative(rotation_about(joint.anchor, rotation))
         }
@@ -84,7 +88,12 @@ pub fn compute_joint_motion(
                     warnings.push(out_of_range_warning(
                         joint, "angle", "rad", angle, 0.0, upper,
                     ));
-                    rotation = DQuat::from_axis_angle(axis, upper);
+                    #[expect(
+                        clippy::disallowed_methods,
+                        reason = "The axis of a unit quaternion is a unit vector"
+                    )]
+                    let clamped_rotation = DQuat::from_axis_angle(axis, upper);
+                    rotation = clamped_rotation;
                 }
             }
 

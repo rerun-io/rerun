@@ -35,6 +35,7 @@ impl TryFrom<RotationAxisAngle> for glam::Quat {
     type Error = ();
 
     #[inline]
+    #[expect(clippy::disallowed_methods, reason = "The axis is normalized first")]
     fn try_from(val: RotationAxisAngle) -> Result<Self, ()> {
         let axis: glam::Vec3 = val.axis.into();
         axis.try_normalize()

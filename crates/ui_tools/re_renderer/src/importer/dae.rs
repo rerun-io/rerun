@@ -381,7 +381,17 @@ fn gather_instances_recursive(
                 let axis = Vec3::from_slice(&rotation.0[0..3]);
                 let angle = rotation.0[3];
 
-                local_mat *= Mat4::from_quat(Quat::from_axis_angle(axis, angle.to_radians()));
+                if let Some(axis) = axis.try_normalize()
+                    && angle.is_finite()
+                {
+                    #[expect(clippy::disallowed_methods, reason = "The axis is normalized above")]
+                    let rotation = Quat::from_axis_angle(axis, angle.to_radians());
+                    local_mat *= Mat4::from_quat(rotation);
+                } else {
+                    re_log::warn_once!(
+                        "Ignoring Collada <rotate> with a zero or non-finite axis or angle: {t:?}"
+                    );
+                }
             }
             _ => {
                 re_log::warn!("Ignoring unsupported Collada transform {t:?}");
@@ -464,7 +474,7 @@ impl<'a> VertexLoad<'a> for Vertex {
 mod tests {
     use dae_parser::{Document, Geometry};
 
-    use super::import_geometry;
+    use super::{import_geometry, load_dae_from_buffer};
     use crate::RenderContext;
     use crate::mesh::CpuMesh;
 
@@ -513,6 +523,76 @@ mod tests {
             assert!(
                 expected.abs_diff_eq(*actual, 1e-6),
                 "{expected} != {actual}"
+            );
+        }
+    }
+
+    /// The axis of a `<rotate>` does not have to be a unit vector, and a zero axis is ignored.
+    #[test]
+    fn rotate_axis_is_normalized() {
+        const DAE: &str = r##"<?xml version="1.0" encoding="utf-8"?>
+            <COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">
+              <asset>
+                <created>2026-01-01T00:00:00Z</created>
+                <modified>2026-01-01T00:00:00Z</modified>
+                <up_axis>Z_UP</up_axis>
+              </asset>
+              <library_geometries>
+                <geometry id="triangle">
+                  <mesh>
+                    <source id="positions">
+                      <float_array id="positions-array" count="9">1 0 0  2 0 0  1 0 1</float_array>
+                      <technique_common>
+                        <accessor source="#positions-array" count="3" stride="3">
+                          <param name="X" type="float"/>
+                          <param name="Y" type="float"/>
+                          <param name="Z" type="float"/>
+                        </accessor>
+                      </technique_common>
+                    </source>
+                    <vertices id="vertices">
+                      <input semantic="POSITION" source="#positions"/>
+                    </vertices>
+                    <triangles count="1">
+                      <input semantic="VERTEX" source="#vertices" offset="0"/>
+                      <p>0 1 2</p>
+                    </triangles>
+                  </mesh>
+                </geometry>
+              </library_geometries>
+              <library_visual_scenes>
+                <visual_scene id="scene">
+                  <node id="node">
+                    <rotate>AXIS 90</rotate>
+                    <instance_geometry url="#triangle"/>
+                  </node>
+                </visual_scene>
+              </library_visual_scenes>
+              <scene>
+                <instance_visual_scene url="#scene"/>
+              </scene>
+            </COLLADA>"##;
+
+        let ctx = RenderContext::new_test();
+
+        // A quarter turn around +Z takes (x, y, z) to (-y, x, z).
+        for (axis, min, max) in [
+            (
+                "0 0 2",
+                glam::vec3(0.0, 1.0, 0.0),
+                glam::vec3(0.0, 2.0, 1.0),
+            ),
+            (
+                "0 0 0",
+                glam::vec3(1.0, 0.0, 0.0),
+                glam::vec3(2.0, 0.0, 1.0),
+            ),
+        ] {
+            let dae = DAE.replace("AXIS", axis);
+            let bbox = load_dae_from_buffer(dae.as_bytes(), &ctx).unwrap().bbox();
+            assert!(
+                bbox.min.abs_diff_eq(min, 1e-6) && bbox.max.abs_diff_eq(max, 1e-6),
+                "axis {axis:?}: {bbox:?}"
             );
         }
     }

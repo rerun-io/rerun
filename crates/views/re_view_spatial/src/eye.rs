@@ -524,7 +524,9 @@ impl EyeController {
         // 2-dof rotation
 
         // Apply change in heading:
-        rot = Quat::from_axis_angle(self.up(), -delta.x) * rot;
+        #[expect(clippy::disallowed_methods, reason = "`up` returns a unit vector")]
+        let heading_delta = Quat::from_axis_angle(self.up(), -delta.x);
+        rot = heading_delta * rot;
 
         // We need to clamp pitch to avoid nadir/zenith singularity:
         let new_pitch = (old_pitch - delta.y).clamp(-Self::MAX_PITCH, Self::MAX_PITCH);
@@ -1115,6 +1117,7 @@ impl EyeState {
         )?;
 
         let mut apply_spin = |spin| {
+            #[expect(clippy::disallowed_methods, reason = "`up` returns a unit vector")]
             let quat = Quat::from_axis_angle(eye_controller.up(), spin as f32);
 
             let fwd = quat * eye_controller.fwd();

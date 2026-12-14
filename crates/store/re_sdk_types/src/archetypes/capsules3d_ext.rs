@@ -83,7 +83,7 @@ mod tests {
                 .with_translations([endpoint_1])
                 .with_quaternions([
                     // rotate 90° about Y to rotate the +Z capsule into +X
-                    glam::Quat::from_axis_angle(vec3(0., 1., 0.), std::f32::consts::FRAC_PI_2)
+                    glam::Quat::from_rotation_y(std::f32::consts::FRAC_PI_2)
                 ])
         );
     }

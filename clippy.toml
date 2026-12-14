@@ -82,6 +82,8 @@ disallowed-methods = [
   # `SnapshotOptions::default` cannot be listed here (clippy can't refer to trait methods),
   # so `scripts/lint.py` forbids that one instead.
   { path = "egui_kittest::SnapshotOptions::new", reason = "Use `re_ui::testing::default_snapshot_options_for_ui/_3d` instead, so that snapshot tests get strict thresholds on CI" },
+  { path = "glam::DQuat::from_axis_angle", reason = "Gives a wrong rotation if the axis is not unit length. Use `from_rotation_x/y/z` for a principal axis, or normalize with `from_scaled_axis(axis.normalize_or_zero() * angle)`. If the axis is known to be unit length, say why in an `#[expect]`." },
+  { path = "glam::Quat::from_axis_angle", reason = "Gives a wrong rotation if the axis is not unit length. Use `from_rotation_x/y/z` for a principal axis, or normalize with `from_scaled_axis(axis.normalize_or_zero() * angle)`. If the axis is known to be unit length, say why in an `#[expect]`." },
   { path = "glam::Vec2::normalize", reason = "normalize() can create NaNs. Use try_normalize or normalize_or_zero" },
   { path = "glam::Vec3::normalize", reason = "normalize() can create NaNs. Use try_normalize or normalize_or_zero" },
   { path = "lock_api::RwLock::try_upgradable_read_for", reason = "See `lock_api::RwLock::upgradable_read`" },

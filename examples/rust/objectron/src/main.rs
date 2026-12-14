@@ -156,9 +156,9 @@ fn log_ar_camera(
     // swap w/h
     let resolution = glam::Vec2::new(h, w);
     // rotate 90 degrees CCW around 2D plane normal (landscape -> portrait)
-    let rot = rot * glam::Quat::from_axis_angle(glam::Vec3::Z, std::f32::consts::TAU / 4.0);
+    let rot = rot * glam::Quat::from_rotation_z(std::f32::consts::TAU / 4.0);
     // TODO(cmc): I can't figure out why I need to do this
-    let rot = rot * glam::Quat::from_axis_angle(glam::Vec3::X, std::f32::consts::TAU / 2.0);
+    let rot = rot * glam::Quat::from_rotation_x(std::f32::consts::TAU / 2.0);
 
     rec.set_timepoint(timepoint);
 
