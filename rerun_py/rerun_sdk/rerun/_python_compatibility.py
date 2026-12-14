@@ -22,6 +22,14 @@ def add_note(err: BaseException, note: str) -> None:
     Attach a note to an exception, like `BaseException.add_note`.
 
     On Python 3.10, the note is stored in `__notes__` but tracebacks do not print it.
+
+    Parameters
+    ----------
+    err:
+        The exception to annotate.
+    note:
+        The note to attach.
+
     """
     if sys.version_info < (3, 11):
         err.__notes__ = [*getattr(err, "__notes__", []), note]  # type: ignore[attr-defined]  # typeshed declares `__notes__` only for 3.11+

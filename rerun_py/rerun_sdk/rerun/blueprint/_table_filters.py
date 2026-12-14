@@ -240,6 +240,14 @@ class _ValueFilters:
         Select rows with a timestamp at or after `start` and before `end`.
 
         A `datetime` without a time zone is in UTC.
+
+        Parameters
+        ----------
+        start:
+            The start of the range, inclusive.
+        end:
+            The end of the range, exclusive.
+
         """
         return self._range(_timestamp_sql(start), _timestamp_sql(end))
 
@@ -264,7 +272,17 @@ class _ValueFilters:
         return self._range("date_trunc('week', now()) - INTERVAL '7 days'", "date_trunc('week', now())")
 
     def not_between(self, start: datetime, end: datetime) -> Filter:
-        """Select rows the [`between`][rerun.blueprint.table.FilterColumn.between] filter does not select."""
+        """
+        Select rows the [`between`][rerun.blueprint.table.FilterColumn.between] filter does not select.
+
+        Parameters
+        ----------
+        start:
+            The start of the range, inclusive.
+        end:
+            The end of the range, exclusive.
+
+        """
         return _negated(self.between(start, end))
 
     def not_today(self) -> Filter:

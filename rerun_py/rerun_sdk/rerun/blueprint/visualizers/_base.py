@@ -53,5 +53,15 @@ class VisualizableArchetype(Protocol):
     # Note that we allow arbitrary args and kwargs so that implementors
     # can extend this method for setting up component mappings.
     def visualizer(self, *args: Any, **kwargs: Any) -> Visualizer:
-        """Creates a visualizer from this archetype."""
+        """
+        Creates a visualizer from this archetype.
+
+        Parameters
+        ----------
+        *args:
+            Implementation-specific positional arguments.
+        **kwargs:
+            Implementation-specific keyword arguments, such as component `mappings`.
+
+        """
         ...

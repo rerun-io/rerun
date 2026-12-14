@@ -34,7 +34,20 @@ check_pyarrow_supports_numpy()
 
 # Mirrors `np.asarray`, which accepts any object at runtime.
 def asarray(item: Any, dtype: npt.DTypeLike = None, *, copy: bool | None = None) -> np.ndarray:  # noqa: ANN401
-    """A compatibility wrapper around `np.asarray`, whose `copy` parameter is new in numpy 2."""
+    """
+    A compatibility wrapper around `np.asarray`, whose `copy` parameter is new in numpy 2.
+
+    Parameters
+    ----------
+    item:
+        The object to convert to an array.
+    dtype:
+        The desired data type, or `None` to infer it from `item`.
+    copy:
+        `True` to always copy, `None` to copy only when needed.
+        `False` raises if a copy is needed on numpy 2; on numpy 1 it behaves like `None`.
+
+    """
     if IS_NUMPY_2:
         return np.asarray(item, dtype=dtype, copy=copy)
     if copy is not None:

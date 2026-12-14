@@ -868,7 +868,17 @@ helper classes.
 
 
 def create_in_memory_blueprint(*, application_id: str, blueprint: BlueprintLike) -> MemoryRecording:
-    """Internal rerun helper to convert a `BlueprintLike` into a stream that can be sent to the viewer."""
+    """
+    Internal rerun helper to convert a `BlueprintLike` into a stream that can be sent to the viewer.
+
+    Parameters
+    ----------
+    application_id:
+        The application ID the blueprint applies to.
+    blueprint:
+        The blueprint to convert.
+
+    """
 
     # Convert the BlueprintLike to a full blueprint
     blueprint = blueprint.to_blueprint()

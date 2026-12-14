@@ -335,7 +335,17 @@ def _normalize_selector(selector: Selector | str) -> Selector:
 
 
 def _interleave_to_fsl(arrays: list[pa.Array], dtype: pa.DataType) -> pa.FixedSizeListArray:
-    """Interleave same-length arrays row-wise into a `FixedSizeList(len(arrays), dtype)` with non-null items."""
+    """
+    Interleave same-length arrays row-wise into a `FixedSizeList(len(arrays), dtype)` with non-null items.
+
+    Parameters
+    ----------
+    arrays:
+        The same-length arrays, one per list item position.
+    dtype:
+        The item type to cast every array to.
+
+    """
     import numpy as np
     import pyarrow as pa
     import pyarrow.compute as pc
@@ -352,7 +362,23 @@ def _build_rotation_axis_angle_struct(  # noqa: PLR0917
     axis_z: str,
     angle: str,
 ) -> pa.StructArray:
-    """Build the exact `Struct{axis: FixedSizeList<f32>[3], angle: f32}` a `RotationAxisAngle` expects."""
+    """
+    Build the exact `Struct{axis: FixedSizeList<f32>[3], angle: f32}` a `RotationAxisAngle` expects.
+
+    Parameters
+    ----------
+    struct:
+        The struct array to read the fields from.
+    axis_x:
+        The name of the field holding the x component of the axis.
+    axis_y:
+        The name of the field holding the y component of the axis.
+    axis_z:
+        The name of the field holding the z component of the axis.
+    angle:
+        The name of the field holding the angle, in radians.
+
+    """
     import pyarrow as pa
     import pyarrow.compute as pc
 

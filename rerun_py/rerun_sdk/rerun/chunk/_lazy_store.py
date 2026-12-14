@@ -86,21 +86,31 @@ class LazyStore:
         Return a lazy stream of optimized chunks.
 
         Private and experimental. Merge and split chunks toward `chunk_max_bytes`, with
-        `chunk_max_rows` as a row guard (`0` disables a limit). `chunk_max_rows_if_unsorted`
-        replaces the row guard for outputs with at least one time-unsorted timeline.
-        `chunk_max_bytes=0` disables merging and splitting; video streams are still re-cut at
-        keyframes under the default GoP rule. Defaults are the object-store profile.
-        `target_timeline` orders the merge sweep by time; `None` means file order.
+        `chunk_max_rows` as a row guard. Defaults (`None`) are the object-store profile.
 
-        `own_chunk` lists the components that always get a chunk of their own, as
-        [`_OwnChunkRule`][rerun.experimental._OwnChunkRule]s tried in order. `None` selects
-        every type tagged `own_chunk` in the type definitions, on every entity; an empty
-        sequence disables the split.
+        Parameters
+        ----------
+        chunk_max_bytes:
+            The target chunk size in bytes. `0` disables merging and splitting; video streams
+            are still re-cut at keyframes under the default GoP rule.
+        chunk_max_rows:
+            The maximum number of rows per chunk. `0` disables the limit.
+        chunk_max_rows_if_unsorted:
+            Replaces `chunk_max_rows` for outputs with at least one time-unsorted timeline.
+            `0` disables the limit.
+        target_timeline:
+            The timeline that orders the merge sweep by time; `None` means file order.
+        own_chunk:
+            The components that always get a chunk of their own, as
+            [`_OwnChunkRule`][rerun.experimental._OwnChunkRule]s tried in order. `None` selects
+            every type tagged `own_chunk` in the type definitions, on every entity; an empty
+            sequence disables the split.
+        gop_batching:
+            The video streams whose chunks are re-cut at keyframes, as
+            [`_GopBatchingRule`][rerun.experimental._GopBatchingRule]s tried in order. `None` batches
+            every entity with a codec and samples, keyframes in chunks of their own; an empty
+            sequence disables GoP batching.
 
-        `gop_batching` lists the video streams whose chunks are re-cut at keyframes, as
-        [`_GopBatchingRule`][rerun.experimental._GopBatchingRule]s tried in order. `None` batches
-        every entity with a codec and samples, keyframes in chunks of their own; an empty
-        sequence disables GoP batching.
         """
         from ._lazy_chunk_stream import LazyChunkStream
 
@@ -134,7 +144,15 @@ class LazyStore:
         """
         Write all chunks to an RRD file.
 
-        The caller must provide application_id and recording_id explicitly.
+        Parameters
+        ----------
+        path:
+            Destination RRD file.
+        application_id:
+            Application ID to store in the file.
+        recording_id:
+            Recording ID to store in the file.
+
         """
         self.stream().write_rrd(
             path,

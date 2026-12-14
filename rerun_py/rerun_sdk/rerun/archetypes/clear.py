@@ -106,7 +106,17 @@ class Clear(ClearExt, Archetype):
         clear_unset: bool = False,
         is_recursive: encodings.BoolLike | None = None,
     ) -> Clear:
-        """Update only some specific fields of a `Clear`."""
+        """
+        Update only some specific fields of a `Clear`.
+
+        Parameters
+        ----------
+        clear_unset:
+            If true, all unspecified fields will be explicitly cleared.
+        is_recursive:
+            Whether to also clear all entities below the one this is logged to.
+
+        """
 
         inst = cls.__new__(cls)
         with catch_and_log_exceptions(context=cls.__name__):
@@ -149,6 +159,12 @@ class Clear(ClearExt, Archetype):
 
         The returned columns will be partitioned into unit-length sub-batches by default.
         Use `ComponentColumnList.partition` to repartition the data as needed.
+
+        Parameters
+        ----------
+        is_recursive:
+            Whether to also clear all entities below the one this is logged to.
+
         """
 
         inst = cls.__new__(cls)
@@ -200,5 +216,9 @@ class Clear(ClearExt, Archetype):
         default=None,
         converter=components.ClearIsRecursiveBatch._converter,  # type: ignore[misc]
     )
+    # Whether to also clear all entities below the one this is logged to.
+    #
+    # (Docstring intentionally commented out to hide this field from the docs)
+
     __str__ = Archetype.__str__
     __repr__ = Archetype.__repr__  # type: ignore[assignment]

@@ -40,12 +40,32 @@ class IndexColumn:
 
     @classmethod
     def timestamp(cls, path: str, *, input_unit: TimeUnit = "ns") -> IndexColumn:
-        """A time-since-epoch timeline. `input_unit` describes the raw values (default `"ns"`)."""
+        """
+        A time-since-epoch timeline.
+
+        Parameters
+        ----------
+        path:
+            Path of the 1-D dataset (HDF5) or name of the column (Parquet) to use as the index.
+        input_unit:
+            The unit of the raw values, which are scaled to nanoseconds.
+
+        """
         return cls(path=path, kind="timestamp", input_unit=input_unit)
 
     @classmethod
     def duration(cls, path: str, *, input_unit: TimeUnit = "ns") -> IndexColumn:
-        """An elapsed-time timeline. `input_unit` describes the raw values (default `"ns"`)."""
+        """
+        An elapsed-time timeline.
+
+        Parameters
+        ----------
+        path:
+            Path of the 1-D dataset (HDF5) or name of the column (Parquet) to use as the index.
+        input_unit:
+            The unit of the raw values, which are scaled to nanoseconds.
+
+        """
         return cls(path=path, kind="duration", input_unit=input_unit)
 
     @classmethod

@@ -240,6 +240,16 @@ class McapReader:
 
         `start_time_ns` and `end_time_ns` override the values passed to the constructor, for this
         scan only. If either `start_time_ns` or `end_time_ns` are provided both are reset.
+
+        Parameters
+        ----------
+        start_time_ns:
+            Inclusive lower bound on the raw MCAP `log_time` (nanoseconds).
+            `None` means no lower bound if `end_time_ns` is given, and the constructor's range if both are `None`.
+        end_time_ns:
+            Exclusive upper bound on the raw MCAP `log_time` (nanoseconds).
+            `None` means no upper bound if `start_time_ns` is given, and the constructor's range if both are `None`.
+
         """
         return LazyChunkStream(
             self._internal.stream(

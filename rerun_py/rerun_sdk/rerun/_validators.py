@@ -49,7 +49,17 @@ def find_non_empty_dim_indices(shape: list[int]) -> list[int]:
 
 # `data` may be a sequence of our own classes (e.g. `[Vec3D(…), …]`), which `npt.ArrayLike` does not cover.
 def flat_np_float32_array_from_array_like(data: Any, dimension: int) -> npt.NDArray[np.float32]:  # noqa: ANN401
-    """Converts to a flat float numpy array from an arbitrary vector, validating for an expected dimensionality."""
+    """
+    Converts to a flat float numpy array from an arbitrary vector, validating for an expected dimensionality.
+
+    Parameters
+    ----------
+    data:
+        The array-like input, either flat with a length that is a multiple of `dimension`, or of shape `(num_elements, dimension)`.
+    dimension:
+        The expected number of values per element.
+
+    """
 
     array = to_np_float32(data)
     return flat_np_array_from_array_like(array, dimension)
@@ -57,7 +67,17 @@ def flat_np_float32_array_from_array_like(data: Any, dimension: int) -> npt.NDAr
 
 # `data` may be a sequence of our own classes (e.g. `[Vec3D(…), …]`), which `npt.ArrayLike` does not cover.
 def flat_np_float64_array_from_array_like(data: Any, dimension: int) -> npt.NDArray[np.float64]:  # noqa: ANN401
-    """Converts to a flat float numpy array from an arbitrary vector, validating for an expected dimensionality."""
+    """
+    Converts to a flat float numpy array from an arbitrary vector, validating for an expected dimensionality.
+
+    Parameters
+    ----------
+    data:
+        The array-like input, either flat with a length that is a multiple of `dimension`, or of shape `(num_elements, dimension)`.
+    dimension:
+        The expected number of values per element.
+
+    """
 
     array = to_np_float64(data)
     return flat_np_array_from_array_like(array, dimension)
@@ -65,7 +85,17 @@ def flat_np_float64_array_from_array_like(data: Any, dimension: int) -> npt.NDAr
 
 # `data` may be a sequence of our own classes (e.g. `[Vec3D(…), …]`), which `npt.ArrayLike` does not cover.
 def flat_np_int32_array_from_array_like(data: Any, dimension: int) -> npt.NDArray[np.int32]:  # noqa: ANN401
-    """Converts to a flat int numpy array from an arbitrary vector, validating for an expected dimensionality."""
+    """
+    Converts to a flat int numpy array from an arbitrary vector, validating for an expected dimensionality.
+
+    Parameters
+    ----------
+    data:
+        The array-like input, either flat with a length that is a multiple of `dimension`, or of shape `(num_elements, dimension)`.
+    dimension:
+        The expected number of values per element.
+
+    """
 
     array = to_np_int32(data)
     return flat_np_array_from_array_like(array, dimension)
@@ -73,7 +103,17 @@ def flat_np_int32_array_from_array_like(data: Any, dimension: int) -> npt.NDArra
 
 # `data` may be a sequence of our own classes (e.g. `[Vec3D(…), …]`), which `npt.ArrayLike` does not cover.
 def flat_np_uint32_array_from_array_like(data: Any, dimension: int) -> npt.NDArray[np.uint32]:  # noqa: ANN401
-    """Converts to a flat uint numpy array from an arbitrary vector, validating for an expected dimensionality."""
+    """
+    Converts to a flat uint numpy array from an arbitrary vector, validating for an expected dimensionality.
+
+    Parameters
+    ----------
+    data:
+        The array-like input, either flat with a length that is a multiple of `dimension`, or of shape `(num_elements, dimension)`.
+    dimension:
+        The expected number of values per element.
+
+    """
 
     array = to_np_uint32(data)
     return flat_np_array_from_array_like(array, dimension)
@@ -81,14 +121,34 @@ def flat_np_uint32_array_from_array_like(data: Any, dimension: int) -> npt.NDArr
 
 # `data` may be a sequence of our own classes (e.g. `[Vec3D(…), …]`), which `npt.ArrayLike` does not cover.
 def flat_np_uint64_array_from_array_like(data: Any, dimension: int) -> npt.NDArray[np.uint64]:  # noqa: ANN401
-    """Converts to a flat uint numpy array from an arbitrary vector, validating for an expected dimensionality."""
+    """
+    Converts to a flat uint numpy array from an arbitrary vector, validating for an expected dimensionality.
+
+    Parameters
+    ----------
+    data:
+        The array-like input, either flat with a length that is a multiple of `dimension`, or of shape `(num_elements, dimension)`.
+    dimension:
+        The expected number of values per element.
+
+    """
 
     array = to_np_uint64(data)
     return flat_np_array_from_array_like(array, dimension)
 
 
 def flat_np_array_from_array_like(array: npt.NDArray[Any], dimension: int) -> npt.NDArray[Any]:
-    """Converts to a flat numpy array from an arbitrary vector, validating for an expected dimensionality."""
+    """
+    Converts to a flat numpy array from an arbitrary vector, validating for an expected dimensionality.
+
+    Parameters
+    ----------
+    array:
+        The array, either flat with a length that is a multiple of `dimension`, or of shape `(num_elements, dimension)`.
+    dimension:
+        The expected number of values per element.
+
+    """
 
     valid = True
     if len(array.shape) == 1:

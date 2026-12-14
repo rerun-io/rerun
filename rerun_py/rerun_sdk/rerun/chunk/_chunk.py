@@ -209,6 +209,17 @@ class Chunk:
         [`Chunk.from_record_batch`][rerun.chunk.Chunk.from_record_batch] applied to every
         record batch in turn. See that method for the `index` and `entity_path` semantics.
 
+        Parameters
+        ----------
+        dataframe:
+            The Arrow-backed dataframe to read.
+        index:
+            Which columns are index (timeline) columns, as in
+            [`Chunk.from_record_batch`][rerun.chunk.Chunk.from_record_batch]:
+            omitted derives them from each batch's Rerun metadata, a column name or list of names
+            promotes exactly those columns, and `None` produces static chunks.
+        entity_path:
+            Default entity path for component columns that do not otherwise specify one.
 
         Raises
         ------

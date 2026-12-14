@@ -79,14 +79,42 @@ class AnyValues(AsComponents):
     def with_component_from_data(
         self, descriptor: str, value: ComponentValueLike | None, *, drop_untyped_nones: bool = True
     ) -> AnyValues:
-        """Adds an `AnyValueBatch` to this `AnyValues` bundle."""
+        """
+        Adds an `AnyValueBatch` to this `AnyValues` bundle.
+
+        Parameters
+        ----------
+        descriptor:
+            The name of the component.
+        value:
+            The component data: a Rerun component batch, or anything convertible to a pyarrow array.
+        drop_untyped_nones:
+            If True, the value is dropped if it is `None` or empty, unless the component
+            has been previously logged with a type.
+
+        """
         self._builder.with_component_from_data(descriptor, value, drop_untyped_nones=drop_untyped_nones)
         return self
 
     def with_component_override(
         self, field: str, component_type: str, value: ComponentValueLike | None, *, drop_untyped_nones: bool = True
     ) -> AnyValues:
-        """Adds an `AnyValueBatch` to this `AnyValues` bundle with name and component type."""
+        """
+        Adds an `AnyValueBatch` to this `AnyValues` bundle with name and component type.
+
+        Parameters
+        ----------
+        field:
+            The name of the component.
+        component_type:
+            The type of the component, e.g. `rerun.components.Color`.
+        value:
+            The component data: a Rerun component batch, or anything convertible to a pyarrow array.
+        drop_untyped_nones:
+            If True, the value is dropped if it is `None` or empty, unless the component
+            has been previously logged with a type.
+
+        """
         self._builder.with_component_override(field, component_type, value, drop_untyped_nones=drop_untyped_nones)
         return self
 

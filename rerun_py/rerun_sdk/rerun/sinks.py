@@ -430,7 +430,7 @@ def serve_relay(
 
 # TODO(RR-6696): remove the deprecated `serve_grpc`.
 @deprecated("Renamed to `serve_relay`.")
-def serve_grpc(
+def serve_grpc(  # NOLINT: the parameters are documented on `serve_relay`, which this deprecated alias forwards to
     *,
     bind_ip: str = "127.0.0.1",
     grpc_port: int | None = None,

@@ -43,6 +43,14 @@ def _are_datafusion_versions_compatible(v1: int, v2: int) -> bool:
 
     In some rare cases, we may need to have a mismatch, e.g. in some deployed Rerun DB docker images. So we have a
     carefully crafted compatibility allowlist for known-to-be-ffi-compatible DataFusion releases.
+
+    Parameters
+    ----------
+    v1:
+        The first DataFusion major version.
+    v2:
+        The second DataFusion major version.
+
     """
 
     if v1 == v2:
@@ -573,7 +581,21 @@ class CatalogClient:
         *,
         entry_kind: str = "entry",
     ) -> EntryId:
-        """Helper method to resolve either ID or name. Returns the id or throw an error."""
+        """
+        Helper method to resolve either ID or name. Returns the id or throw an error.
+
+        Exactly one of `id` and `name` must be set.
+
+        Parameters
+        ----------
+        id:
+            The entry ID, either as an [`EntryId`][rerun.catalog.EntryId] or its string form.
+        name:
+            The entry name.
+        entry_kind:
+            The kind of entry, used in the error message if no entry has that name.
+
+        """
 
         match id, name:
             case (None, None):

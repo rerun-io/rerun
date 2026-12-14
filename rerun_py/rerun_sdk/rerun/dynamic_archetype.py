@@ -123,7 +123,20 @@ class DynamicArchetype(AsComponents):
         drop_untyped_nones: bool = True,
         components: Mapping[str, ComponentValueLike | None] | None = None,
     ) -> None:
-        """Support more flexible initialization."""
+        """
+        Support more flexible initialization.
+
+        Parameters
+        ----------
+        archetype:
+            The archetype to group all components under, or `None` for no archetype.
+        drop_untyped_nones:
+            If True, components that are `None` or empty are dropped unless they
+            have been previously logged with a type.
+        components:
+            The components to add, keyed by component name.
+
+        """
         self._archetype = archetype
 
         with catch_and_log_exceptions(self._name):
@@ -150,7 +163,20 @@ class DynamicArchetype(AsComponents):
         *,
         drop_untyped_nones: bool,
     ) -> DynamicArchetype:
-        """Construct a `DynamicArchetype` with no archetype, whose errors are reported as `name`."""
+        """
+        Construct a `DynamicArchetype` with no archetype, whose errors are reported as `name`.
+
+        Parameters
+        ----------
+        name:
+            The name to report errors under.
+        components:
+            The components to add, keyed by component name.
+        drop_untyped_nones:
+            If True, components that are `None` or empty are dropped unless they
+            have been previously logged with a type.
+
+        """
         archetype = cls(archetype="placeholder")
         archetype._name = name
         archetype._optional_archetype(None, drop_untyped_nones=drop_untyped_nones, components=components)
@@ -159,7 +185,20 @@ class DynamicArchetype(AsComponents):
     def _with_descriptor_internal(
         self, descriptor: ComponentDescriptor, value: ComponentValueLike | None, *, drop_untyped_nones: bool = True
     ) -> DynamicArchetype:
-        """Adds a `Batch` to this `DynamicArchetype` bundle."""
+        """
+        Adds a `Batch` to this `DynamicArchetype` bundle.
+
+        Parameters
+        ----------
+        descriptor:
+            The full descriptor of the component.
+        value:
+            The component data: a Rerun component batch, or anything convertible to a pyarrow array.
+        drop_untyped_nones:
+            If True, the value is dropped if it is `None` or empty, unless the component
+            has been previously logged with a type.
+
+        """
         batch = AnyBatchValue(descriptor, value, drop_untyped_nones=drop_untyped_nones)
         if batch.is_valid():
             self._component_batches.append(DescribedComponentBatch(batch, batch.descriptor))
@@ -168,7 +207,20 @@ class DynamicArchetype(AsComponents):
     def with_component_from_data(
         self, field: str, value: ComponentValueLike | None, *, drop_untyped_nones: bool = True
     ) -> DynamicArchetype:
-        """Adds a `Batch` to this `DynamicArchetype` bundle."""
+        """
+        Adds a `Batch` to this `DynamicArchetype` bundle.
+
+        Parameters
+        ----------
+        field:
+            The name of the component.
+        value:
+            The component data: a Rerun component batch, or anything convertible to a pyarrow array.
+        drop_untyped_nones:
+            If True, the value is dropped if it is `None` or empty, unless the component
+            has been previously logged with a type.
+
+        """
         descriptor = ComponentDescriptor(component=field)
         if self._archetype is not None:
             descriptor = descriptor.with_builtin_archetype(self._archetype)
@@ -177,7 +229,22 @@ class DynamicArchetype(AsComponents):
     def with_component_override(
         self, field: str, component_type: str, value: ComponentValueLike | None, *, drop_untyped_nones: bool = True
     ) -> DynamicArchetype:
-        """Adds a `Batch` to this `DynamicArchetype` bundle with name and component type."""
+        """
+        Adds a `Batch` to this `DynamicArchetype` bundle with name and component type.
+
+        Parameters
+        ----------
+        field:
+            The name of the component.
+        component_type:
+            The type of the component, e.g. `rerun.components.Color`.
+        value:
+            The component data: a Rerun component batch, or anything convertible to a pyarrow array.
+        drop_untyped_nones:
+            If True, the value is dropped if it is `None` or empty, unless the component
+            has been previously logged with a type.
+
+        """
         descriptor = ComponentDescriptor(component=field, component_type=component_type)
         if self._archetype is not None:
             descriptor = descriptor.with_builtin_archetype(self._archetype)

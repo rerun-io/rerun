@@ -99,6 +99,15 @@ def _parse_arrow_array(
     Parse a value into an Arrow array, returning the array and its inferred type registry entry.
 
     Registration in the type registry is the caller's responsibility.
+
+    Parameters
+    ----------
+    value:
+        The value to convert.
+    cached:
+        The type previously registered for this component, which the value is converted to.
+        If `None`, the type is inferred from the value.
+
     """
     pa_type = cached.pa_type if cached is not None else None
     np_type = cached.np_type if isinstance(cached, NumpyArrowType) else None

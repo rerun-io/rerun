@@ -3190,7 +3190,7 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                     name: "is_recursive",
                     display_name: "Is recursive",
                     component_type: "rerun.components.ClearIsRecursive".into(),
-                    docstring_md: "",
+                    docstring_md: "Whether to also clear all entities below the one this is logged to.",
                     flags: ArchetypeFieldFlags::REQUIRED,
                 }],
             },

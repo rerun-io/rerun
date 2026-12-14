@@ -121,11 +121,37 @@ class Segment:
         [`DatasetEntry.write_segments()`][rerun.catalog.DatasetEntry.write_segments].
         For chunk sources, this segment's ID becomes the embedded recording ID. For an encoded
         file, it is a registration override and does not change the embedded ID.
-        Set `optimize=False` to preserve chunk boundaries or upload a file unchanged.
         If a file contains several recordings, the layer holds the first unless you pass `store`.
 
         An existing layer is an error by default. `REPLACE` replaces that whole layer, not
         the other layers of this segment. `SKIP` keeps the existing layer but can still upload an object.
+
+        Parameters
+        ----------
+        layer_name:
+            The name of the layer to write.
+
+        source:
+            A local path, file contents, binary reader, iterable of bytes, `Chunk`, iterable of chunks,
+            or `LazyChunkStream`. See [`DatasetEntry.write_segments()`][rerun.catalog.DatasetEntry.write_segments].
+
+        storage_prefix:
+            Optional prefix for the generated file name, under `__files__` in the storage location.
+
+        storage_location:
+            Alias of the writable location to upload to. Omit it to use the server default.
+
+        store:
+            The recording of an encoded file to write, instead of the first: a
+            [`StoreEntry`][rerun.chunk.StoreEntry] or an `(application_id, recording_id)` tuple.
+
+        optimize:
+            Merge and split chunks for object storage before uploading.
+            `False` uploads a file unchanged and preserves the chunk boundaries of a chunk source.
+
+        on_duplicate:
+            What to do if this segment already has the layer.
+
         """
         return _write_recording(
             self.dataset,

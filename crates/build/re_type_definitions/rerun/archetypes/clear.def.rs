@@ -26,6 +26,7 @@
 #[rust(derive(PartialEq))]
 #[rust(override_crate = "re_types_core")]
 pub struct Clear {
+    /// Whether to also clear all entities below the one this is logged to.
     #[rerun(no_ui_edit)]
     #[rerun(required)]
     pub is_recursive: rerun::components::ClearIsRecursive,

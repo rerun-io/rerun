@@ -225,5 +225,17 @@ class Server:
     def __exit__(
         self, exc_type: type[BaseException] | None, exc_value: BaseException | None, traceback: TracebackType | None
     ) -> None:
-        """Exit the context manager, shutting down the server."""
+        """
+        Exit the context manager, shutting down the server.
+
+        Parameters
+        ----------
+        exc_type:
+            The type of the exception that ended the `with` block, if any.
+        exc_value:
+            The exception that ended the `with` block, if any.
+        traceback:
+            The traceback of that exception, if any.
+
+        """
         self._internal.shutdown()

@@ -105,6 +105,21 @@ def _send_warning_or_raise(
 
     For unrecoverable problems where execution cannot otherwise continue, you should
     instead raise an exception and let the `catch_and_log_exceptions` handle it.
+
+    Parameters
+    ----------
+    message:
+        The warning message.
+    depth_to_user_code:
+        How many frames up the stack the user code is, counting the caller of this function as `1`.
+        Used to attribute the warning to user code.
+    recording:
+        The recording to log the warning to, or `None` for the active recording.
+    exception_type:
+        The exception type to raise in strict mode.
+    warning_type:
+        The warning category to emit.
+
     """
     from rerun._log import log
     from rerun.archetypes import TextLog
@@ -256,6 +271,17 @@ def deprecated_param(
     @deprecated_param(foo, use_instead="bar", since="0.23")
     def foo(foo: int | None = None, bar: str | None = None) -> None:
         ...
+
+    Parameters
+    ----------
+    name:
+        The name of the deprecated parameter.
+        Passing it by keyword emits a `DeprecationWarning` (raises `ValueError` in strict mode).
+    use_instead:
+        The name of the replacement, if any, mentioned in the warning.
+    since:
+        The version that deprecated the parameter, if known, mentioned in the warning.
+
     """
 
     def decorator(func: Callable[_P, _R]) -> Callable[_P, _R]:

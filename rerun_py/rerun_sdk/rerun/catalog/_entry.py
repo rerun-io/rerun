@@ -110,7 +110,17 @@ _ASSET_PROPERTY_WRITE_ATTEMPTS = 5
 
 
 def _property_column(key: str, component: str) -> str:
-    """The column a property's component occupies, matching the segment table's naming."""
+    """
+    The column a property's component occupies, matching the segment table's naming.
+
+    Parameters
+    ----------
+    key:
+        The name of the property.
+    component:
+        The name of the component within the property.
+
+    """
     return f"property:{key}:{component}"
 
 
@@ -140,6 +150,14 @@ def _name_and_set_default(name: str | None, *, set_default: bool) -> tuple[str |
     The `name` and `set_default` arguments of `register_blueprint`.
 
     A `bool` in place of `name` is `set_default` passed by position, which is deprecated.
+
+    Parameters
+    ----------
+    name:
+        The `name` argument as passed.
+    set_default:
+        The `set_default` argument as passed.
+
     """
     if not isinstance(name, bool):
         return name, set_default
@@ -162,6 +180,15 @@ def _store_selection(
     The store that one data source registers, as the bindings take it.
 
     `what` names the argument in the error message.
+
+    Parameters
+    ----------
+    store:
+        A [`StoreEntry`][rerun.chunk.StoreEntry], an `(application_id, recording_id)` tuple,
+        or `None` for no selection.
+    what:
+        The argument name to use in the error message.
+
     """
     from rerun.chunk import StoreEntry
 
@@ -181,7 +208,17 @@ def _store_selection(
 def _store_selections(
     store: Sequence[StoreEntry | tuple[str, str] | None], num_uris: int
 ) -> list[StoreEntryInternal | tuple[str, str] | None]:
-    """The `store` argument of `register`, as the bindings take it."""
+    """
+    The `store` argument of `register`, as the bindings take it.
+
+    Parameters
+    ----------
+    store:
+        One store selection per recording URI.
+    num_uris:
+        The number of recording URIs, which `store` must match in length.
+
+    """
     from rerun.chunk import StoreEntry
 
     if isinstance(store, (str, StoreEntry)):
@@ -399,9 +436,21 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         The associated blueprint dataset is owned by this dataset for lifecycle purposes.
         Deleting this dataset also deletes the associated blueprint dataset and its storage.
 
-        `storage_location` is the alias of the storage location that holds `uri`, as configured in the catalog.
-        If `None`, the server infers the object store from the URI.
-        `object_store_config` is the deprecated name of `storage_location`. Supplying both raises `ValueError`.
+        Parameters
+        ----------
+        uri:
+            The URI of the .rbl file, as read by the server.
+        name:
+            The name to register the blueprint under, or `None` for no name.
+            A `bool` here is taken as `set_default` passed by position, which is deprecated.
+        set_default:
+            Whether to also set the blueprint as the dataset's default recording blueprint.
+        storage_location:
+            The alias of the storage location that holds `uri`, as configured in the catalog.
+            If `None`, the server infers the object store from the URI.
+        object_store_config:
+            The deprecated name of `storage_location`. Supplying both raises `ValueError`.
+
         """
         storage_location = _resolve_storage_location(storage_location, object_store_config)
 
@@ -448,8 +497,18 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         The associated blueprint dataset is owned by this dataset for lifecycle purposes.
         Deleting this dataset also deletes the associated blueprint dataset and its storage.
 
-        `storage_location` is the alias of the storage location that holds `uri`, as configured in the catalog.
-        If `None`, the server infers the object store from the URI.
+        Parameters
+        ----------
+        uri:
+            The URI of the .rbl file, as read by the server.
+        name:
+            The name to register the blueprint under, or `None` for no name.
+        set_default:
+            Whether to also set the blueprint as the dataset's default segment table blueprint.
+        storage_location:
+            The alias of the storage location that holds `uri`, as configured in the catalog.
+            If `None`, the server infers the object store from the URI.
+
         """
 
         blueprint = _registered_blueprint_from_internal(
@@ -733,6 +792,16 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         A read-modify-write: the stored list is read, the edit applied, and the result written back
         gated on the revision that was read. A concurrent edit invalidates that revision, so the
         write is retried from the read.
+
+        Parameters
+        ----------
+        asset_segment_id:
+            The segment of the asset dataset that holds the asset.
+        segments:
+            The segments of this dataset to edit.
+        applies:
+            `True` to make the asset apply to `segments`, `False` to make it stop applying.
+
         """
 
         asset_dataset = self.asset_dataset()
@@ -805,6 +874,19 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
 
         With `expected_revision` set the write only lands if the stored revision matches, and raises
         otherwise. `0` means "only if the asset has no properties yet".
+
+        Parameters
+        ----------
+        asset_segment_id:
+            The segment of this asset dataset that holds the asset.
+        mode:
+            The asset mode: `"opt_in"` if `segments` lists the segments it applies to,
+            `"opt_out"` if `segments` lists the segments it skips.
+        segments:
+            The segment IDs of the parent dataset that the mode refers to.
+        expected_revision:
+            The property revision the write is gated on, or `None` to write unconditionally.
+
         """
 
         properties = pa.RecordBatch.from_arrays(
@@ -2394,6 +2476,14 @@ class DatasetSelection:
         more expensive than the previous approach of broadcasting values to all
         segments. The tradeoff is correctness: segments whose range does not
         cover a requested value will no longer receive it.
+
+        Parameters
+        ----------
+        index:
+            The name of the index (timeline) the values belong to.
+        values:
+            The index values to map to segments.
+
         """
         import datafusion as dfn
 
@@ -2412,7 +2502,17 @@ class DatasetSelection:
     def _dataframe_to_index_values_dict(
         self, df: datafusion.DataFrame, index: str | None
     ) -> dict[str, IndexValuesLike]:
-        """Convert a DataFrame with segment_id + index columns to a dict."""
+        """
+        Convert a DataFrame with segment_id + index columns to a dict.
+
+        Parameters
+        ----------
+        df:
+            A DataFrame with a `rerun_segment_id` column and an `index` column, one row per value.
+        index:
+            The name of the index column. Must not be `None`.
+
+        """
 
         import datafusion as dfn
 
@@ -2521,9 +2621,21 @@ class TableEntry(Entry[TableEntryInternal]):
         The associated blueprint dataset is owned by this table for lifecycle purposes.
         Deleting this table also deletes the associated blueprint dataset and its storage.
 
-        `storage_location` is the alias of the storage location that holds `uri`, as configured in the catalog.
-        If `None`, the server infers the object store from the URI.
-        `object_store_config` is the deprecated name of `storage_location`. Supplying both raises `ValueError`.
+        Parameters
+        ----------
+        uri:
+            The URI of the .rbl file, as read by the server.
+        name:
+            The name to register the blueprint under, or `None` for no name.
+            A `bool` here is taken as `set_default` passed by position, which is deprecated.
+        set_default:
+            Whether to also set the blueprint as the table's default blueprint.
+        storage_location:
+            The alias of the storage location that holds `uri`, as configured in the catalog.
+            If `None`, the server infers the object store from the URI.
+        object_store_config:
+            The deprecated name of `storage_location`. Supplying both raises `ValueError`.
+
         """
         storage_location = _resolve_storage_location(storage_location, object_store_config)
 
@@ -2660,7 +2772,21 @@ class TableEntry(Entry[TableEntryInternal]):
         named_params: dict[str, Any],
         insert_mode: TableInsertModeInternal,
     ) -> None:
-        """Internal helper that implements append/overwrite/upsert."""
+        """
+        Internal helper that implements append/overwrite/upsert.
+
+        At most one of `batches` and `named_params` may be provided; with neither, nothing is written.
+
+        Parameters
+        ----------
+        batches:
+            The record batches to write, or `None` to write `named_params` instead.
+        named_params:
+            Column values keyed by column name, or empty to write `batches` instead.
+        insert_mode:
+            How the rows are inserted.
+
+        """
         if batches is not None and len(named_params) > 0:
             raise TypeError("Cannot pass both batches and named parameters. Use one or the other.")
 
@@ -2674,7 +2800,17 @@ class TableEntry(Entry[TableEntryInternal]):
         batches: _BatchesType,
         insert_mode: TableInsertModeInternal,
     ) -> None:
-        """Internal helper to write batches to the table."""
+        """
+        Internal helper to write batches to the table.
+
+        Parameters
+        ----------
+        batches:
+            The record batches to write.
+        insert_mode:
+            How the rows are inserted.
+
+        """
         # If already a RecordBatchReader, pass it directly
         if isinstance(batches, RecordBatchReader):
             self._internal.write_batches(batches, insert_mode=insert_mode)
@@ -2710,7 +2846,17 @@ class TableEntry(Entry[TableEntryInternal]):
         named_params: dict[str, Any],
         insert_mode: TableInsertModeInternal,
     ) -> None:
-        """Internal helper to write named parameters to the table."""
+        """
+        Internal helper to write named parameters to the table.
+
+        Parameters
+        ----------
+        named_params:
+            Column values keyed by column name.
+        insert_mode:
+            How the rows are inserted.
+
+        """
         batch = _python_objects_to_record_batch(self.arrow_schema(), named_params)
         if batch is not None:
             reader = RecordBatchReader.from_batches(batch.schema, [batch])

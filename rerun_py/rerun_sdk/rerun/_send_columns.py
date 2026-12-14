@@ -156,6 +156,13 @@ def build_column_args(
     Ensures all columns have the same length, then returns a `(timelines_args, columns_args)` tuple
     ready to be forwarded to the native layer.
 
+    Parameters
+    ----------
+    indexes:
+        The time columns, one per timeline.
+    columns:
+        The component columns.
+
     Raises
     ------
     ValueError

@@ -52,7 +52,17 @@ _BULK_BOUNDARY_TYPES = {
 
 
 def _source_kind_matches(source: pa.DataType, kind: TimelineKind) -> bool:
-    """Whether a bulk boundary column of type `source` holds values of timeline kind `kind`, so casting keeps its meaning."""
+    """
+    Whether a bulk boundary column of type `source` holds values of timeline kind `kind`, so casting keeps its meaning.
+
+    Parameters
+    ----------
+    source
+        The Arrow type of the boundary column.
+    kind
+        The kind of the target timeline.
+
+    """
     while True:
         if isinstance(source, pa.ExtensionType):
             source = source.storage_type
@@ -337,6 +347,17 @@ class SpanTable:
 
         `name` defaults to a name in the catalog's `spans` folder derived from the dataset ID.
 
+        Parameters
+        ----------
+        dataset
+            The dataset whose segments the spans annotate.
+        index
+            The timeline that span boundaries are on.
+        name
+            The name of the table to create, or `None` for the default name.
+        schema
+            The data columns of the table, or `None` for no data columns.
+
         Raises
         ------
         AlreadyExistsError
@@ -355,6 +376,13 @@ class SpanTable:
         Open a span table of `dataset`.
 
         `name` defaults to a name in the catalog's `spans` folder derived from the dataset ID.
+
+        Parameters
+        ----------
+        dataset
+            The dataset whose segments the spans annotate.
+        name
+            The name of the table to open, or `None` for the default name.
 
         Raises
         ------
@@ -436,6 +464,17 @@ class SpanTable:
         Timestamp timelines take `datetime.datetime` or `numpy.datetime64` boundaries; naive datetimes are UTC.
         Duration and timestamp values convert exactly to nanoseconds.
 
+        Parameters
+        ----------
+        segment_id
+            The segment the span is in.
+        start
+            The first index value of the span, inclusive.
+        end
+            The last index value of the span, inclusive.
+        data
+            Values for declared data columns, keyed by column name. Omitted columns are null.
+
         Raises
         ------
         TypeError
@@ -500,6 +539,19 @@ class SpanTable:
         Insert or fully replace a row by its required ID; omitted nullable data columns become null.
 
         `start` and `end` follow the same typed boundary rules as [`SpanTable.append`][rerun.experimental.spans.SpanTable.append].
+
+        Parameters
+        ----------
+        segment_id
+            The segment the span is in.
+        start
+            The first index value of the span, inclusive.
+        end
+            The last index value of the span, inclusive.
+        span_id
+            The ID of the row to insert or replace.
+        data
+            Values for declared data columns, keyed by column name. Omitted columns are null.
 
         Raises
         ------
@@ -574,6 +626,16 @@ class SpanTable:
 
         Append and overwrite generate UUID4 IDs and reject supplied non-null IDs.
         Upsert requires IDs and replaces entire rows rather than patching columns.
+
+        Parameters
+        ----------
+        spans
+            The rows to write: a `rerun_segment_id` column, the boundary columns of the table's
+            timeline, a `rerun_span_id` column, and declared data columns.
+            `rerun_span_id` is required for `"upsert"`, and must be omitted or null otherwise.
+        mode
+            `"append"` adds rows, `"upsert"` inserts or replaces rows by ID, and `"overwrite"`
+            replaces the whole table.
 
         Raises
         ------
@@ -877,7 +939,19 @@ class Curation:
         return Curation._from_rows(self.dataset, rows, index=self.index_name, datatype=self.index_type)
 
     def _span_coordinates(self, dataset: DatasetEntry, index: str, datatype: pa.DataType) -> pa.Table:
-        """Return span columns after checking that their coordinates belong to the target dataset and timeline."""
+        """
+        Return span columns after checking that their coordinates belong to the target dataset and timeline.
+
+        Parameters
+        ----------
+        dataset
+            The dataset the spans must belong to.
+        index
+            The timeline the spans must be on, which also names the returned boundary columns.
+        datatype
+            The Arrow type the boundaries of `index` must have.
+
+        """
         if self.dataset_id != str(dataset.id):
             raise ValueError(f"The curation selects dataset {self.dataset_id}, but the target dataset is {dataset.id}")
         coordinates = self.to_arrow()
@@ -952,7 +1026,17 @@ class Curation:
 
     @classmethod
     def from_arrow(cls, dataset: DatasetEntry, data: pa.Table | pa.RecordBatch) -> Curation:
-        """Validate, sort, and deduplicate exported coordinates without querying the dataset."""
+        """
+        Validate, sort, and deduplicate exported coordinates without querying the dataset.
+
+        Parameters
+        ----------
+        dataset
+            The dataset the coordinates select from.
+        data
+            Coordinates with their identity metadata, as returned by `to_arrow()`.
+
+        """
         if isinstance(data, pa.RecordBatch):
             data = pa.Table.from_batches([data])
         if not isinstance(data, pa.Table):
@@ -961,11 +1045,31 @@ class Curation:
 
     @classmethod
     def from_parquet(cls, dataset: DatasetEntry, path: str | os.PathLike[str]) -> Curation:
-        """Read a portable selection together with its dataset and timeline identity."""
+        """
+        Read a portable selection together with its dataset and timeline identity.
+
+        Parameters
+        ----------
+        dataset
+            The dataset the selection selects from.
+        path
+            The Parquet file, as written by `write_parquet()`.
+
+        """
         return cls.from_arrow(dataset, pq.read_table(path))
 
     def write_parquet(self, path: str | os.PathLike[str], *, row_group_size: int = 1 << 16) -> None:
-        """Persist selected coordinates and identity metadata as compressed Parquet."""
+        """
+        Persist selected coordinates and identity metadata as compressed Parquet.
+
+        Parameters
+        ----------
+        path
+            The Parquet file to write.
+        row_group_size
+            The maximum number of rows per Parquet row group.
+
+        """
         pq.write_table(self.to_arrow(), path, compression="zstd", row_group_size=row_group_size)
 
     def materialize(self) -> Curation:
@@ -983,6 +1087,16 @@ class Curation:
 
         Existing tags raise `AlreadyExistsError`. Creation and writing are separate operations;
         failed writes can leave an incomplete table, which `to_arrow()` rejects.
+
+        Parameters
+        ----------
+        dataset
+            The dataset the coordinates select from.
+        data
+            Coordinates with their identity metadata, as returned by `to_arrow()`.
+        tag
+            The tag to save the selection under. Tags are case-sensitive and scoped to the dataset.
+
         """
         name = cls._curation_name(dataset, tag)
         coordinates = cls.from_arrow(dataset, data).to_arrow()
@@ -997,7 +1111,17 @@ class Curation:
 
     @classmethod
     def open(cls, dataset: DatasetEntry, *, tag: str) -> Curation:
-        """Open a saved selection without looking up the dataset's annotation table or reading rows."""
+        """
+        Open a saved selection without looking up the dataset's annotation table or reading rows.
+
+        Parameters
+        ----------
+        dataset
+            The dataset the selection selects from.
+        tag
+            The tag the selection was saved under.
+
+        """
         table = dataset.catalog.get_table(cls._curation_name(dataset, tag))
         return cls(dataset, table, tag=tag)
 

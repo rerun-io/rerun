@@ -444,6 +444,14 @@ def _int_field(raw: dict[str, Any] | None, name: str) -> int | None:
     Canonical protobuf JSON omits a scalar that holds its default, so a present-but-zero value
     arrives as a missing key. Absent means the enclosing message was unset; zero means it was set
     and happens to be zero.
+
+    Parameters
+    ----------
+    raw:
+        The enclosing message as canonical protobuf JSON, or `None` if it was unset.
+    name:
+        The name of the integer field.
+
     """
     if raw is None:
         return None
@@ -590,7 +598,21 @@ def _blueprint_target(
     store_id: StoreId | None,
     table_url: str | None,
 ) -> dict[str, Any]:
-    """The `target` of a blueprint request: a recording's, a table's, or (without any) what is on screen."""
+    """
+    The `target` of a blueprint request: a recording's, a table's, or (without any) what is on screen.
+
+    Parameters
+    ----------
+    of:
+        Whether to target a recording or a table.
+        If `None`, it is inferred from which of `store_id` and `table_url` is set,
+        and if neither is set, the target is what is on screen.
+    store_id:
+        The recording to target, or `None` for the active one.
+    table_url:
+        The table to target, or `None` for the active one.
+
+    """
     if of is None:
         of = "recording" if store_id is not None else "table" if table_url is not None else None
     if (of == "recording" and table_url is not None) or (of == "table" and store_id is not None):
@@ -612,7 +634,17 @@ def _without_none(**fields: Any) -> dict[str, Any]:
 
 
 def _wait_for_processes(processes: list[psutil.Process], timeout: float) -> list[psutil.Process]:
-    """Reap direct children and wait for descendants to exit, excluding orphan zombies."""
+    """
+    Reap direct children and wait for descendants to exit, excluding orphan zombies.
+
+    Parameters
+    ----------
+    processes:
+        The processes to wait for.
+    timeout:
+        The total time to wait for all of them, in seconds.
+
+    """
     deadline = time.monotonic() + timeout
     alive = []
     for process in processes:
@@ -1553,7 +1585,17 @@ class Viewer:
         )
 
     def _viewer_control(self, operation: str, request: dict[str, Any]) -> dict[str, Any]:
-        """Send one viewer-control operation, and return its response, both as canonical protobuf JSON."""
+        """
+        Send one viewer-control operation, and return its response, both as canonical protobuf JSON.
+
+        Parameters
+        ----------
+        operation:
+            The name of the operation, which is also the key of its request and response.
+        request:
+            The request body for the operation.
+
+        """
         response = json.loads(self._internal.viewer_control(json.dumps({operation: request})))
         if operation not in response:
             raise RuntimeError(f"Expected a {operation} response, got {response}")
@@ -1562,7 +1604,19 @@ class Viewer:
 
     @deprecated("Use `open` instead.")
     def open_url(self, url: str, *, navigate: bool = True) -> bool:
-        """Deprecated: use [`open`][rerun.Viewer.open] instead."""
+        """
+        Deprecated: use [`open`][rerun.Viewer.open] instead.
+
+        Parameters
+        ----------
+        url:
+            The URL to open.
+        navigate:
+            Also show what it opens, making a recording the active one.
+            If `False`, a recording loads in the background, and a server is connected to
+            without being shown.
+
+        """
         return not self.open(url, navigate=navigate).loading
 
     @deprecated("Use `close` instead.")

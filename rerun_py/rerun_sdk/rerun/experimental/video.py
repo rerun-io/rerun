@@ -29,5 +29,13 @@ def detect_gop_start(sample: bytes, codec: VideoCodec) -> bool:
     Detect whether a video sample starts a group of pictures, i.e. is a keyframe.
 
     H.264/H.265 samples must be in Annex B format.
+
+    Parameters
+    ----------
+    sample:
+        The encoded video sample.
+    codec:
+        The codec the sample is encoded with.
+
     """
     return video_detect_gop_start(sample, codec.value)

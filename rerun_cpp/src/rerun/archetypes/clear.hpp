@@ -88,6 +88,7 @@ namespace rerun::archetypes {
     /// }
     /// ```
     struct Clear {
+        /// Whether to also clear all entities below the one this is logged to.
         std::optional<ComponentBatch> is_recursive;
 
       public:
@@ -134,6 +135,7 @@ namespace rerun::archetypes {
         /// Clear all the fields of a `Clear`.
         static Clear clear_fields();
 
+        /// Whether to also clear all entities below the one this is logged to.
         Clear with_is_recursive(const rerun::components::ClearIsRecursive& _is_recursive) && {
             is_recursive = ComponentBatch::from_loggable(_is_recursive, Descriptor_is_recursive)
                                .value_or_throw();

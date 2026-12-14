@@ -89,6 +89,7 @@ use ::std::borrow::Cow;
 /// </center>
 #[derive(Clone, Debug, PartialEq, Default, ::re_byte_size::SizeBytes)]
 pub struct Clear {
+    /// Whether to also clear all entities below the one this is logged to.
     pub is_recursive: Option<SerializedComponentBatch>,
 }
 
@@ -250,6 +251,7 @@ impl Clear {
             .flatten())
     }
 
+    /// Whether to also clear all entities below the one this is logged to.
     #[inline]
     pub fn with_is_recursive(
         mut self,
