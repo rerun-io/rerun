@@ -87,7 +87,7 @@ def run_py_example(path: str, viewer_port: int | None = None, *, wait: bool = Tr
     if save is not None:
         args += [f"--save={save}"]
     if viewer_port is not None:
-        args += ["--connect", f"--url=rerun+http://127.0.0.1:{viewer_port}/proxy"]
+        args += ["--connect", f"--url=rerun+http://127.0.0.1:{viewer_port}/relay"]
 
     return start_process(
         args,

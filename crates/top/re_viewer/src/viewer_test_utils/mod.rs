@@ -64,7 +64,7 @@ pub fn viewer_harness(options: &HarnessOptions) -> Harness<'static, App> {
         // Tests don't spawn a Viewer server, so the catalog is only reached in-process; the
         // origin's port is just a label here.
         let addr =
-            std::net::SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, re_uri::DEFAULT_PROXY_PORT));
+            std::net::SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, re_uri::DEFAULT_RELAY_PORT));
         let build_info = re_build_info::cargo_build_info!();
         let catalog = crate::internal_catalog::build(addr, build_info.clone());
         let connection_registry =

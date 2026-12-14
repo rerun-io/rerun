@@ -160,7 +160,7 @@ pub fn open_recording(
         re_log_channel::LogSource::File { .. } => "file", // .rrd, .png, .glb, …
         re_log_channel::LogSource::HttpStream { .. } => "http",
         re_log_channel::LogSource::RedapGrpcStream { .. } => "redap",
-        re_log_channel::LogSource::MessageProxy { .. } => "grpc",
+        re_log_channel::LogSource::MessageRelay { .. } => "grpc",
         // vvv spawn(), connect() vvv
         re_log_channel::LogSource::RrdWebEvent => "web_event",
         re_log_channel::LogSource::JsChannel { .. } => "javascript", // mediated via rerun-js

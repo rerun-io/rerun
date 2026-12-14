@@ -376,7 +376,7 @@ Without a catalog, the same split still pays: write the model RRD once and open 
 5. Scene looks merged at the origin: unconnected roots logged as identity without a calibration edge.
 6. Catalog ingest rejects or misorders chunks: `OBJECT_STORE` optimization skipped.
 7. Layer opened in a running viewer never merges: opening an `.rrd` **by path** registers it as its own dataset and replaces its `application_id`, so it lands beside the segment instead of on it.
-   To eyeball a layer locally, either merge model + FK + base into one RRD, or send both through a `RecordingStream(application_id, recording_id=segment_id)` pointed at the viewer with `rec.connect_grpc(url="rerun+http://127.0.0.1:9876/proxy")`, which keeps the IDs and merges the stores.
+   To eyeball a layer locally, either merge model + FK + base into one RRD, or send both through a `RecordingStream(application_id, recording_id=segment_id)` pointed at the viewer with `rec.connect_grpc()`, which keeps the IDs and merges the stores.
 8. Robot invisible but transforms correct: meshes failed to resolve (see "Getting the model").
 9. No 3D view after adding a robot model to an existing recording: the auto-layout does not necessarily rebuild for the new entities. Send an explicit blueprint with `rrb.Spatial3DView(origin="/robot")` (see `rerun-blueprint`).
 10. MJCF robot appears twice: a folder was opened, so `scene.xml` and the robot file it includes were both imported. Load one file.

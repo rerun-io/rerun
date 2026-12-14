@@ -342,7 +342,7 @@ pub struct CTimeColumn {
 pub struct CGrpcSink {
     /// A Rerun gRPC URL
     ///
-    /// Default is `rerun+http://127.0.0.1:9876/proxy`.
+    /// Default is `rerun+http://127.0.0.1:9876/relay`.
     pub url: CStringView,
 
     pub flush_timeout_sec: c_float,
@@ -826,7 +826,7 @@ fn rr_recording_stream_set_sinks_impl(
                 let uri = grpc
                     .url
                     .as_nonempty_str("url")?
-                    .parse::<re_sdk::external::re_uri::ProxyUri>()
+                    .parse::<re_sdk::external::re_uri::RelayUri>()
                     .map_err(|err| CError::new(CErrorCode::InvalidServerUrl, &err.to_string()))?;
                 sinks.push(Box::new(re_sdk::sink::GrpcSink::new_with_options(
                     uri,

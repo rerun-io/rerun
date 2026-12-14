@@ -346,7 +346,7 @@ impl Route {
                 let uri = log_source.redap_uri()?;
 
                 // Don't return relay origins — they are local.
-                if matches!(uri, re_uri::RedapUri::Proxy(_)) {
+                if matches!(uri, re_uri::RedapUri::Relay(_)) {
                     return None;
                 }
 

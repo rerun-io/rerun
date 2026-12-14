@@ -68,8 +68,8 @@ impl InternalCatalog {
 
 /// Build the in-process internal catalog, addressed at the Viewer server's port.
 #[cfg(not(target_arch = "wasm32"))]
-pub fn build(proxy_addr: SocketAddr, build_info: re_build_info::BuildInfo) -> InternalCatalog {
-    let origin = re_uri::Origin::http_local_host(proxy_addr.port());
+pub fn build(relay_addr: SocketAddr, build_info: re_build_info::BuildInfo) -> InternalCatalog {
+    let origin = re_uri::Origin::http_local_host(relay_addr.port());
     let (handler, write_upload_route) = RerunCloudHandlerBuilder::new_temporary(build_info)
         .build_with_write_access()
         .expect("failed to build internal catalog");

@@ -50,7 +50,7 @@ Empty strings are valid if you size the canvas with your own CSS.
 
 `rrd` is a URL that points to one of:
 - A hosted `.rrd` file, such as <https://app.rerun.io/version/0.38.1/examples/dna.rrd>
-- A gRPC server started with the SDK's [`serve_grpc`](https://rerun.io/docs/log/sinks-and-modes#serve_grpc) API, such as `rerun+http://127.0.0.1:9876/proxy`
+- A gRPC server started with the SDK's [`serve_grpc`](https://rerun.io/docs/log/sinks-and-modes#serve_grpc) API, such as `rerun+http://127.0.0.1:9876/relay`
 
 Without an `rrd`, the Viewer shows the same welcome screen as <https://app.rerun.io>.
 To hide it, set the `hideWelcomeScreen` prop to `true`.

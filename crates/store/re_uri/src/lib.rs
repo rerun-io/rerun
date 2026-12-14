@@ -23,7 +23,7 @@
 //!     "rerun+https://localhost:51234/catalog",
 //!
 //!     // Rerun Relay to send messages to another viewer.
-//!     "rerun+http://localhost:51234/proxy",
+//!     "rerun+http://localhost:51234/relay",
 //!
 //!     // Links to a dataset on the Rerun DB server.
 //!     "rerun://127.0.0.1:1234/dataset/1830B33B45B963E7774455beb91701ae",
@@ -59,7 +59,7 @@ pub use self::endpoints::catalog::CatalogUri;
 pub use self::endpoints::dataset::{DatasetResource, DatasetUri};
 pub use self::endpoints::entry::EntryUri;
 pub use self::endpoints::folder::FolderUri;
-pub use self::endpoints::proxy::ProxyUri;
+pub use self::endpoints::relay::RelayUri;
 pub use self::error::Error;
 pub use self::fragment::{Fragment, FragmentParseError};
 pub use self::origin::Origin;
@@ -73,7 +73,17 @@ pub mod external {
 }
 
 /// The default port of a Rerun Relay.
-pub const DEFAULT_PROXY_PORT: u16 = 9876;
+pub const DEFAULT_RELAY_PORT: u16 = 9876;
+
+// TODO(RR-6696): remove the deprecated `ProxyUri` alias.
+/// Renamed to [`RelayUri`].
+#[deprecated(since = "0.47.0", note = "renamed to `RelayUri`")]
+pub type ProxyUri = RelayUri;
+
+// TODO(RR-6696): remove the deprecated `DEFAULT_PROXY_PORT` alias.
+/// Renamed to [`DEFAULT_RELAY_PORT`].
+#[deprecated(since = "0.47.0", note = "renamed to `DEFAULT_RELAY_PORT`")]
+pub const DEFAULT_PROXY_PORT: u16 = DEFAULT_RELAY_PORT;
 
 /// The default port of a redap server.
 pub const DEFAULT_REDAP_PORT: u16 = 51234;

@@ -37,13 +37,13 @@ pub use self::recording_stream::{
 };
 
 /// The default port of a Rerun Relay.
-pub const DEFAULT_SERVER_PORT: u16 = re_uri::DEFAULT_PROXY_PORT;
+pub const DEFAULT_SERVER_PORT: u16 = re_uri::DEFAULT_RELAY_PORT;
 
 /// The default URL of a Rerun Relay.
 ///
 /// This isn't used to _host_ the server, only to _connect_ to it.
 pub const DEFAULT_CONNECT_URL: &str =
-    const_format::concatcp!("rerun+http://127.0.0.1:", DEFAULT_SERVER_PORT, "/proxy");
+    const_format::concatcp!("rerun+http://127.0.0.1:", DEFAULT_SERVER_PORT, "/relay");
 
 pub use global::cleanup_if_forked_child;
 pub use re_log_types::{

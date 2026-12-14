@@ -10,12 +10,12 @@ use crate::{MAX_DECODING_MESSAGE_SIZE, StreamError, TonicStatusError};
 /// This is used by the viewer to _receive_ log messages.
 pub fn stream(
     async_runtime: &AsyncRuntimeHandle,
-    uri: re_uri::ProxyUri,
+    uri: re_uri::RelayUri,
 ) -> re_log_channel::LogReceiver {
     re_log::debug!(?uri, "Loading via gRPC…");
 
     let (tx, rx) =
-        re_log_channel::log_channel(re_log_channel::LogSource::MessageProxy(uri.clone()));
+        re_log_channel::log_channel(re_log_channel::LogSource::MessageRelay(uri.clone()));
 
     async_runtime.spawn_future(async move {
         if let Err(err) = stream_async(uri, &tx).await {
@@ -27,7 +27,7 @@ pub fn stream(
 }
 
 async fn stream_async(
-    uri: re_uri::ProxyUri,
+    uri: re_uri::RelayUri,
     tx: &re_log_channel::LogSender,
 ) -> Result<(), StreamError> {
     let mut client = {

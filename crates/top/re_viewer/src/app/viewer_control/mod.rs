@@ -1322,7 +1322,7 @@ impl AppCore {
                 )))
             }
             re_uri::RedapUri::Dataset(_)
-            | re_uri::RedapUri::Proxy(_)
+            | re_uri::RedapUri::Relay(_)
             | re_uri::RedapUri::Folder(_) => Err(ViewerControlError::invalid_argument(format!(
                 "{url:?} is not a table URL"
             ))),

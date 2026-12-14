@@ -14,7 +14,7 @@ fn saturated_unconnected_grpc_recording(
     let rec = RecordingStreamBuilder::new(application_id)
         .batcher_config(ChunkBatcherConfig::ALWAYS_TEST_ONLY)
         .buffered()?;
-    let uri = "rerun+http://127.0.0.1:0/proxy".parse()?;
+    let uri = "rerun+http://127.0.0.1:0/relay".parse()?;
     let options = Options {
         connect_timeout_on_flush: Duration::from_millis(50),
         max_bytes_in_flight: 100 * 1024, // Fits the backlog of `set_sink`, but not all the chunks.
@@ -37,7 +37,7 @@ fn saturated_unconnected_grpc_recording(
 #[test]
 fn test_drop_grpc_sink() {
     re_log::setup_logging();
-    let url_to_nowhere = "rerun+http://not.real:1234/proxy";
+    let url_to_nowhere = "rerun+http://not.real:1234/relay";
 
     re_log::info!("Connecting…");
     // TODO(emilk): it would be nice to be able to configure `connect_timeout_on_flush` here to speed up this test.

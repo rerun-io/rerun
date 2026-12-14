@@ -44,7 +44,7 @@ The [`save` and `stdout` modes](../log/sinks-and-modes.md#operating-modes) write
 ### Relaying through a Rerun Relay
 
 `rerun --serve-grpc` runs a Rerun Relay without a Viewer.
-Scripts write to it, and any number of Viewers read from it, for example with `rerun --connect rerun+http://127.0.0.1:9876/proxy`.
+Scripts write to it, and any number of Viewers read from it, for example with `rerun --connect rerun+http://127.0.0.1:9876/relay`.
 `rr.serve_grpc()` runs the same relay inside your script, which is how [remote viewing](../log/remote-viewing.md) works.
 
 <img class="diagram" src="https://static.rerun.io/f036f6c4aa6fc105ad64eee2aacd166ed31a4ea7_diagram-grpc-relay.svg" alt="A Rerun Relay started with rerun --serve-grpc relays log data. A Python script calls WriteMessages on its MessageRelayService after rr.connect_grpc(), and a Viewer started with rerun --connect calls ReadMessages on it">

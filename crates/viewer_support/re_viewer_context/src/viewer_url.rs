@@ -73,8 +73,8 @@ pub enum ViewerUrl {
 
     /// A `rerun+http://` URI pointing to a Rerun Relay.
     ///
-    /// See also [`LogDataSource::RedapProxy`].
-    RedapProxy(re_uri::ProxyUri),
+    /// See also [`LogDataSource::RedapRelay`].
+    RedapRelay(re_uri::RelayUri),
 
     /// A URL that points to a redap server.
     RedapCatalog(re_uri::CatalogUri),
@@ -130,7 +130,7 @@ impl std::fmt::Debug for ViewerUrl {
             #[cfg(not(target_arch = "wasm32"))]
             Self::FilePath(path) => write!(f, "FilePath({path:?})"),
             Self::RedapDataset(uri) => write!(f, "RedapDataset({uri})"),
-            Self::RedapProxy(uri) => write!(f, "RedapProxy({uri})"),
+            Self::RedapRelay(uri) => write!(f, "RedapRelay({uri})"),
             Self::RedapCatalog(uri) => write!(f, "RedapCatalog({uri})"),
             Self::RedapEntry(uri) => write!(f, "RedapEntry({uri})"),
             Self::RedapFolder(uri) => write!(f, "RedapFolder({uri})"),
@@ -163,7 +163,7 @@ impl From<re_uri::RedapUri> for ViewerUrl {
             re_uri::RedapUri::Entry(uri) => Self::RedapEntry(uri),
             re_uri::RedapUri::Folder(uri) => Self::RedapFolder(uri),
             re_uri::RedapUri::Dataset(uri) => Self::RedapDataset(uri),
-            re_uri::RedapUri::Proxy(uri) => Self::RedapProxy(uri),
+            re_uri::RedapUri::Relay(uri) => Self::RedapRelay(uri),
         }
     }
 }
@@ -239,7 +239,7 @@ impl ViewerUrl {
                     open_behavior: _,
                 } => Ok(Self::RedapDataset(uri)),
 
-                LogDataSource::RedapProxy(proxy_uri) => Ok(Self::RedapProxy(proxy_uri)),
+                LogDataSource::RedapRelay(relay_uri) => Ok(Self::RedapRelay(relay_uri)),
             }
         } else if let Ok(url) = parse_webviewer_url(url) {
             // Web viewer URL with `url` parameters.
@@ -374,7 +374,7 @@ impl ViewerUrl {
 
             LogSource::RedapGrpcStream { uri, .. } => Ok(Self::RedapDataset(uri.clone())),
 
-            LogSource::MessageProxy(proxy_uri) => Ok(Self::RedapProxy(proxy_uri.clone())),
+            LogSource::MessageRelay(relay_uri) => Ok(Self::RedapRelay(relay_uri.clone())),
         }
     }
 
@@ -430,7 +430,7 @@ impl ViewerUrl {
             })
             | Self::IntraRecordingSelection(_)
             | Self::HttpUrl(_)
-            | Self::RedapProxy(_)
+            | Self::RedapRelay(_)
             | Self::WebEventListener
             | Self::WebViewer { .. } => None,
             #[cfg(not(target_arch = "wasm32"))]
@@ -547,8 +547,8 @@ impl ViewerUrl {
                 vec1![dataset_uri.to_string()]
             }
 
-            Self::RedapProxy(proxy_uri) => {
-                vec1![proxy_uri.to_string()]
+            Self::RedapRelay(relay_uri) => {
+                vec1![relay_uri.to_string()]
             }
 
             Self::RedapCatalog(catalog_uri) => {
@@ -685,7 +685,7 @@ impl ViewerUrl {
                         open_behavior: RecordingOpenBehavior::Background,
                     })
             }
-            Self::RedapProxy(uri) => Some(LogSource::MessageProxy(uri.clone())),
+            Self::RedapRelay(uri) => Some(LogSource::MessageRelay(uri.clone())),
             Self::WebEventListener => Some(LogSource::RrdWebEvent),
             Self::WebViewer { url_parameters, .. } => (url_parameters.len() == 1)
                 .then(|| url_parameters.first().get_data_source())
@@ -759,12 +759,12 @@ impl ViewerUrl {
                     );
                 }
             }
-            Self::RedapProxy(proxy_uri) => {
+            Self::RedapRelay(relay_uri) => {
                 command_sender.send_system(SystemCommand::LoadDataSource(
-                    LogDataSource::RedapProxy(proxy_uri.clone()),
+                    LogDataSource::RedapRelay(relay_uri.clone()),
                 ));
                 command_sender.send_system(SystemCommand::set_selection(Item::RedapServer(
-                    proxy_uri.origin,
+                    relay_uri.origin,
                 )));
             }
             Self::RedapCatalog(uri) => {
@@ -853,7 +853,7 @@ impl ViewerUrl {
             Self::Settings
             | Self::IntraRecordingSelection(..)
             | Self::HttpUrl(..)
-            | Self::RedapProxy(..)
+            | Self::RedapRelay(..)
             | Self::RedapCatalog(..)
             | Self::RedapEntry(..)
             | Self::RedapFolder(..)
@@ -896,7 +896,7 @@ impl ViewerUrl {
                     None
                 }
             }
-            Self::RedapProxy(..) => None,
+            Self::RedapRelay(..) => None,
             Self::RedapCatalog(..) => None,
             Self::RedapEntry(..) => None,
             Self::RedapFolder(..) => None,
@@ -1150,10 +1150,10 @@ mod tests {
             ViewerUrl::RedapCatalog(re_uri::CatalogUri::from_str(url).unwrap())
         );
 
-        let url = "rerun http://127.0.0.1:9876/proxy";
+        let url = "rerun http://127.0.0.1:9876/relay";
         assert_eq!(
             ViewerUrl::from_str(url).unwrap(),
-            ViewerUrl::RedapProxy(re_uri::ProxyUri::new(Origin::from_scheme_and_socket_addr(
+            ViewerUrl::RedapRelay(re_uri::RelayUri::new(Origin::from_scheme_and_socket_addr(
                 Scheme::RerunHttp,
                 SocketAddrV4::new(Ipv4Addr::LOCALHOST, 9876).into()
             )))
@@ -1657,14 +1657,14 @@ mod tests {
         assert_eq!(url, ViewerUrl::RedapDataset(uri),);
 
         // originating from a Rerun Relay.
-        let uri = "rerun://localhost:51234/proxy";
+        let uri = "rerun://localhost:51234/relay";
         let id = add_store(
             &mut store_hub,
-            Some(&LogSource::MessageProxy(uri.parse().unwrap())),
+            Some(&LogSource::MessageRelay(uri.parse().unwrap())),
         );
         assert_eq!(
             ViewerUrl::from_route(&store_hub, &Route::LocalRecording { recording_id: id }).unwrap(),
-            ViewerUrl::RedapProxy(uri.parse().unwrap())
+            ViewerUrl::RedapRelay(uri.parse().unwrap())
         );
 
         // with no data source (not possible).
@@ -1707,10 +1707,10 @@ mod tests {
         );
 
         assert_eq!(
-            ViewerUrl::RedapProxy("rerun://localhost:51234/proxy".parse().unwrap())
+            ViewerUrl::RedapRelay("rerun://localhost:51234/relay".parse().unwrap())
                 .sharable_url(None)
                 .unwrap(),
-            "rerun://localhost:51234/proxy"
+            "rerun://localhost:51234/relay"
         );
 
         assert_eq!(
@@ -1763,7 +1763,7 @@ mod tests {
                 base_url: Url::parse("https://foo.com/test").unwrap(),
                 url_parameters: vec1::vec1![
                     ViewerUrl::HttpUrl(Url::parse("https://example.com/bar.rrd").unwrap()),
-                    ViewerUrl::RedapProxy("rerun://localhost:51234/proxy".parse().unwrap())
+                    ViewerUrl::RedapRelay("rerun://localhost:51234/relay".parse().unwrap())
                 ],
             }
             .sharable_url(None)
@@ -1802,10 +1802,10 @@ mod tests {
         );
 
         assert_eq!(
-            ViewerUrl::RedapProxy("rerun://localhost:51234/proxy".parse().unwrap())
+            ViewerUrl::RedapRelay("rerun://localhost:51234/relay".parse().unwrap())
                 .sharable_url(base_url_param)
                 .unwrap(),
-            "https://foo.com/test?url=rerun%3A%2F%2Flocalhost%3A51234%2Fproxy"
+            "https://foo.com/test?url=rerun%3A%2F%2Flocalhost%3A51234%2Frelay"
         );
 
         assert_eq!(
@@ -1848,12 +1848,12 @@ mod tests {
                 base_url: Url::parse("http://foo.com/doesn't-matter").unwrap(),
                 url_parameters: vec1::vec1![
                     ViewerUrl::HttpUrl(Url::parse("https://example.com/bar.rrd").unwrap()),
-                    ViewerUrl::RedapProxy("rerun://localhost:51234/proxy".parse().unwrap())
+                    ViewerUrl::RedapRelay("rerun://localhost:51234/relay".parse().unwrap())
                 ],
             }
             .sharable_url(base_url_param)
             .unwrap(),
-            "https://foo.com/test?url=https%3A%2F%2Fexample.com%2Fbar.rrd&url=rerun%3A%2F%2Flocalhost%3A51234%2Fproxy",
+            "https://foo.com/test?url=https%3A%2F%2Fexample.com%2Fbar.rrd&url=rerun%3A%2F%2Flocalhost%3A51234%2Frelay",
         );
     }
 

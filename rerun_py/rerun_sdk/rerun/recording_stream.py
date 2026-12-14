@@ -515,9 +515,9 @@ class RecordingStream:
             The URL to connect to
 
             The scheme must be one of `rerun://`, `rerun+http://`, or `rerun+https://`,
-            and the pathname must be `/proxy`.
+            and the pathname must be `/relay` (`/proxy` is also accepted).
 
-            The default is `rerun+http://127.0.0.1:9876/proxy`.
+            The default is `rerun+http://127.0.0.1:9876/relay`.
         default_blueprint
             Optionally set a default blueprint to use for this application. If the user has edited
             the active blueprint of the application, the new blueprint won't become active until

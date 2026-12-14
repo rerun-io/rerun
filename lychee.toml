@@ -154,7 +154,6 @@ exclude = [
   '^https://example\.cloud\.rerun\.io/?$', # Placeholder deployment URL in docs/content/rerun-db/.
   'https://redap.rerun.io',
   'http://wrong-scheme',
-  'rerun\+http://localhost:\{grpc_port\}/proxy',
   '.*scheme:/.*',
   'http(s)?://example.com/.*',
   'file:///uri1.rrd',

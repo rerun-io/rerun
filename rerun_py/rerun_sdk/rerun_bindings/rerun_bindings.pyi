@@ -661,9 +661,9 @@ class GrpcSink:
             The URL to connect to
 
             The scheme must be one of `rerun://`, `rerun+http://`, or `rerun+https://`,
-            and the pathname must be `/proxy`.
+            and the pathname must be `/relay` (`/proxy` is also accepted).
 
-            The default is `rerun+http://127.0.0.1:9876/proxy`.
+            The default is `rerun+http://127.0.0.1:9876/relay`.
 
         """
 

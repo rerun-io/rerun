@@ -1,8 +1,8 @@
 use re_log_types::StoreId;
 
 use crate::{
-    CatalogUri, DEFAULT_PROXY_PORT, DEFAULT_REDAP_PORT, DatasetUri, EntryUri, Error, FolderUri,
-    Fragment, Origin, ProxyUri,
+    CatalogUri, DEFAULT_REDAP_PORT, DEFAULT_RELAY_PORT, DatasetUri, EntryUri, Error, FolderUri,
+    Fragment, Origin, RelayUri,
 };
 
 /// Parsed from `rerun://addr:port/recording/12345` or `rerun://addr:port/catalog`
@@ -20,8 +20,10 @@ pub enum RedapUri {
     /// `/dataset/<dataset_id>[/<resource>]`
     Dataset(DatasetUri),
 
-    /// We use the `/proxy` endpoint to access another _local_ viewer.
-    Proxy(ProxyUri),
+    /// `/relay`: a Rerun Relay, used to access another _local_ viewer.
+    ///
+    /// Parsing also accepts the older `/proxy`.
+    Relay(RelayUri),
 }
 
 impl RedapUri {
@@ -31,21 +33,21 @@ impl RedapUri {
             Self::Entry(uri) => &uri.origin,
             Self::Folder(uri) => &uri.origin,
             Self::Dataset(uri) => &uri.origin,
-            Self::Proxy(uri) => &uri.origin,
+            Self::Relay(uri) => &uri.origin,
         }
     }
 
     /// Return the parsed `#fragment` of the URI, if any.
     pub fn fragment(&self) -> Option<&Fragment> {
         match self {
-            Self::Catalog(_) | Self::Proxy(_) | Self::Entry(_) | Self::Folder(_) => None,
+            Self::Catalog(_) | Self::Relay(_) | Self::Entry(_) | Self::Folder(_) => None,
             Self::Dataset(dataset_uri) => Some(&dataset_uri.fragment),
         }
     }
 
     pub fn store_id(&self) -> Option<StoreId> {
         match self {
-            Self::Catalog(_) | Self::Entry(_) | Self::Folder(_) | Self::Proxy(_) => None,
+            Self::Catalog(_) | Self::Entry(_) | Self::Folder(_) | Self::Relay(_) => None,
             Self::Dataset(dataset_uri) => dataset_uri.store_id(),
         }
     }
@@ -75,7 +77,7 @@ impl std::fmt::Display for RedapUri {
             Self::Entry(uri) => write!(f, "{uri}"),
             Self::Folder(uri) => write!(f, "{uri}"),
             Self::Dataset(uri) => write!(f, "{uri}"),
-            Self::Proxy(uri) => write!(f, "{uri}"),
+            Self::Relay(uri) => write!(f, "{uri}"),
         }
     }
 }
@@ -90,14 +92,7 @@ impl std::str::FromStr for RedapUri {
             .replace("rerun http", "rerun+http")
             .replace("rerun https", "rerun+https");
 
-        // Hacky, but I don't want to have to memorize ports.
-        let default_localhost_port = if input.contains("/proxy") {
-            DEFAULT_PROXY_PORT
-        } else {
-            DEFAULT_REDAP_PORT
-        };
-
-        let (origin, http_url) = Origin::replace_and_parse(input, Some(default_localhost_port))?;
+        let (origin, http_url) = Origin::replace_and_parse(input, Some(DEFAULT_REDAP_PORT))?;
 
         // :warning: We limit the amount of segments, which might need to be
         // adjusted when adding additional resources.
@@ -109,7 +104,11 @@ impl std::str::FromStr for RedapUri {
             .collect::<Vec<_>>();
 
         match segments.as_slice() {
-            ["proxy"] => Ok(Self::Proxy(ProxyUri::new(origin))),
+            // `proxy` is the old name of `relay`, still accepted so that old links keep working.
+            ["relay" | "proxy"] => {
+                let (origin, _) = Origin::replace_and_parse(input, Some(DEFAULT_RELAY_PORT))?;
+                Ok(Self::Relay(RelayUri::new(origin)))
+            }
 
             ["catalog"] | [] => Ok(Self::Catalog(CatalogUri::new(origin))),
 
@@ -599,11 +598,8 @@ mod tests {
     }
 
     #[test]
-    fn test_proxy_endpoint() {
-        let url = "rerun://localhost:51234/proxy";
-        let address: Result<RedapUri, _> = url.parse();
-
-        let expected = RedapUri::Proxy(ProxyUri {
+    fn test_relay_endpoint() {
+        let expected = RedapUri::Relay(RelayUri {
             origin: Origin {
                 scheme: Scheme::RerunHttps,
                 host: url::Host::Domain("localhost".to_owned()),
@@ -611,20 +607,28 @@ mod tests {
             },
         });
 
-        assert_eq!(address.unwrap(), expected);
-
-        let url = "rerun://localhost:51234/proxy/";
-        let address: Result<RedapUri, _> = url.parse();
-
-        assert_eq!(address.unwrap(), expected);
+        for url in [
+            "rerun://localhost:51234/relay",
+            "rerun://localhost:51234/relay/",
+            "rerun://localhost:51234/proxy",
+            "rerun://localhost:51234/proxy/",
+        ] {
+            let address: RedapUri = url.parse().unwrap();
+            assert_eq!(address, expected, "{url}");
+            assert_eq!(
+                address.to_string(),
+                "rerun://localhost:51234/relay",
+                "{url}"
+            );
+        }
     }
 
     #[test]
-    fn test_proxy_endpoint_with_space() {
-        let url = "rerun http://127.0.0.1:9876/proxy";
+    fn test_relay_endpoint_with_space() {
+        let url = "rerun http://127.0.0.1:9876/relay";
         let address: Result<RedapUri, _> = url.parse();
 
-        let expected = RedapUri::Proxy(ProxyUri {
+        let expected = RedapUri::Relay(RelayUri {
             origin: Origin {
                 scheme: Scheme::RerunHttp,
                 host: url::Host::Ipv4(Ipv4Addr::LOCALHOST),
@@ -633,6 +637,18 @@ mod tests {
         });
 
         assert_eq!(address.unwrap(), expected);
+    }
+
+    #[test]
+    fn test_default_localhost_port() {
+        for (url, port) in [
+            ("rerun://localhost/relay", DEFAULT_RELAY_PORT),
+            ("rerun://localhost/proxy/", DEFAULT_RELAY_PORT),
+            ("rerun://localhost/folder/relay_runs", DEFAULT_REDAP_PORT),
+        ] {
+            let address: RedapUri = url.parse().unwrap();
+            assert_eq!(address.origin().port, port, "{url}");
+        }
     }
 
     #[test]
@@ -659,22 +675,22 @@ mod tests {
                 }),
             ),
             (
-                "localhost/proxy",
-                RedapUri::Proxy(ProxyUri {
+                "localhost/relay",
+                RedapUri::Relay(RelayUri {
                     origin: Origin {
                         scheme: Scheme::RerunHttp,
                         host: url::Host::Domain("localhost".to_owned()),
-                        port: DEFAULT_PROXY_PORT,
+                        port: DEFAULT_RELAY_PORT,
                     },
                 }),
             ),
             (
                 "127.0.0.1/proxy",
-                RedapUri::Proxy(ProxyUri {
+                RedapUri::Relay(RelayUri {
                     origin: Origin {
                         scheme: Scheme::RerunHttp,
                         host: url::Host::Ipv4(Ipv4Addr::LOCALHOST),
-                        port: DEFAULT_PROXY_PORT,
+                        port: DEFAULT_RELAY_PORT,
                     },
                 }),
             ),

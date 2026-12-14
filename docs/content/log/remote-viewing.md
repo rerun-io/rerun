@@ -42,14 +42,14 @@ ssh -L 9876:localhost:9876 user@remote-host
 ```
 
 ```sh
-rerun --connect rerun+http://localhost:9876/proxy
+rerun --connect rerun+http://localhost:9876/relay
 ```
 
 Use `--connect` here, and not a plain `rerun rerun+http://…` argument.
 Without `--connect`, the Viewer tries to start its own server on port `9876`, finds the SSH tunnel listening there, and assumes that another Viewer is already running.
 
 If the remote machine is reachable on your network, you can skip the tunnel.
-Call `rr.serve_grpc(bind_ip="0.0.0.0")`, so that the server also accepts connections from other machines, and connect directly: `rerun --connect rerun+http://remote-host:9876/proxy`.
+Call `rr.serve_grpc(bind_ip="0.0.0.0")`, so that the server also accepts connections from other machines, and connect directly: `rerun --connect rerun+http://remote-host:9876/relay`.
 
 Instead of `serve_grpc`, you can also run `rerun --serve-grpc` on the remote machine as a standalone server, and let your logging code send to it with `rr.connect_grpc()`.
 The data then stays available after your logging process exits.
@@ -70,13 +70,13 @@ ssh -R 9876:localhost:9876 user@remote-host
 ```
 
 On the remote machine, connect to it.
-The default URL is `rerun+http://127.0.0.1:9876/proxy`, which goes through the tunnel:
+The default URL is `rerun+http://127.0.0.1:9876/relay`, which goes through the tunnel:
 
 ```python
 import rerun as rr
 
 rr.init("rerun_example_remote")
-rr.connect_grpc()  # Same as rr.connect_grpc("rerun+http://127.0.0.1:9876/proxy")
+rr.connect_grpc()  # Same as rr.connect_grpc("rerun+http://127.0.0.1:9876/relay")
 ```
 
 With this setup, the Viewer must be running before your code starts logging.
@@ -91,7 +91,7 @@ rerun --serve-web
 
 This starts a gRPC server on port `9876` (`--port`) and serves the web Viewer over HTTP on port `9090` (`--web-viewer-port`).
 Your logging code sends data to it with `rr.connect_grpc()`.
-The command prints the URL to open, which looks like `http://127.0.0.1:9090?url=rerun%2Bhttp%3A%2F%2Flocalhost%3A9876%2Fproxy`.
+The command prints the URL to open, which looks like `http://127.0.0.1:9090?url=rerun%2Bhttp%3A%2F%2Flocalhost%3A9876%2Frelay`.
 
 The `url` parameter in that page URL tells the web Viewer, which runs in your browser, where to find the gRPC server.
 The simplest way to make both ports reachable is to forward both:
@@ -104,7 +104,7 @@ Then open the printed URL in your browser.
 
 If you open the web Viewer by the remote machine's own address instead (for example `http://remote-host:9090`), three things change:
 - Start it with `rerun --serve-web --bind 0.0.0.0`, so that both servers accept connections from other machines.
-- The `url` parameter must point at the remote machine: `http://remote-host:9090?url=rerun%2Bhttp%3A%2F%2Fremote-host%3A9876%2Fproxy`.
+- The `url` parameter must point at the remote machine: `http://remote-host:9090?url=rerun%2Bhttp%3A%2F%2Fremote-host%3A9876%2Frelay`.
 - By default, the gRPC server only accepts browser requests from pages on `localhost`, `127.0.0.1`, and `rerun.io` (and its subdomains).
   Allow the page's origin with `--cors-allow-origin`, for example `rerun --serve-web --bind 0.0.0.0 --cors-allow-origin "http://remote-host:9090"`.
 
@@ -123,7 +123,7 @@ docker run -p 9876:9876 -p 9090:9090 my-image  # for rerun --serve-web --bind 0.
 Then connect from the host as described above, without the SSH tunnel.
 
 To send data from a container to a Viewer that runs on the host, connect to the host's address instead of `127.0.0.1`.
-With Docker Desktop, that is `rr.connect_grpc("rerun+http://host.docker.internal:9876/proxy")`.
+With Docker Desktop, that is `rr.connect_grpc("rerun+http://host.docker.internal:9876/relay")`.
 On Linux, add `--add-host=host.docker.internal:host-gateway` to `docker run` for the same name to work.
 The container then connects through a bridge network, and not through `127.0.0.1`, so also start the Viewer with `rerun --bind 0.0.0.0`.
 Alternatively, on Linux, run the container with `--network host`, and keep the default `rr.connect_grpc()`.
@@ -133,7 +133,7 @@ The `rerun` CLI uses `--bind` to choose the listening address (default `127.0.0.
 
 ## Behind TLS or a reverse proxy
 
-Use the `rerun+https://` scheme when the server is behind TLS, for example `rr.connect_grpc("rerun+https://rerun.example.com/proxy")` or `rerun --connect rerun+https://rerun.example.com/proxy`.
+Use the `rerun+https://` scheme when the server is behind TLS, for example `rr.connect_grpc("rerun+https://rerun.example.com/relay")` or `rerun --connect rerun+https://rerun.example.com/relay`.
 
 The proxy must forward gRPC traffic.
 Native Viewers and SDKs use gRPC over HTTP/2.

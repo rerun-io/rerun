@@ -690,7 +690,7 @@ fn expects_data_soon(
             open_behavior: RecordingOpenBehavior::Background,
             ..
         }
-        | LogSource::MessageProxy { .. } => false,
+        | LogSource::MessageRelay { .. } => false,
 
         LogSource::File { .. }
         | LogSource::HttpStream { .. }

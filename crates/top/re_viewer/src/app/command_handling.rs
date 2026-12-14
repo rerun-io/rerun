@@ -389,7 +389,7 @@ impl AppCore {
                     | LogSource::RrdWebEvent
                     | LogSource::Sdk
                     | LogSource::RedapGrpcStream { .. }
-                    | LogSource::MessageProxy { .. }
+                    | LogSource::MessageRelay { .. }
                     | LogSource::Stdin => true,
                 });
             }
@@ -1885,7 +1885,7 @@ impl AppCore {
             },
 
             // Redap destinations are reachable while their server is still registered.
-            ViewerUrl::RedapProxy(uri) => origin_reachable(&uri.origin),
+            ViewerUrl::RedapRelay(uri) => origin_reachable(&uri.origin),
             ViewerUrl::RedapCatalog(uri) => origin_reachable(&uri.origin),
             ViewerUrl::RedapEntry(uri) => origin_reachable(&uri.origin),
             ViewerUrl::RedapFolder(uri) => origin_reachable(&uri.origin),
@@ -1959,7 +1959,7 @@ impl AppCore {
                         | LogSource::JsChannel { .. }
                         | LogSource::Sdk
                         | LogSource::Stdin
-                        | LogSource::MessageProxy(_) => false,
+                        | LogSource::MessageRelay(_) => false,
                     };
 
                     if should_close {

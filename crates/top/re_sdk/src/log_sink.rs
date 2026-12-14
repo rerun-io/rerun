@@ -7,7 +7,7 @@ use re_chunk::ChunkBatcherConfig;
 use re_log_encoding::{EncodeError, Encoder};
 use re_log_msg::{BlueprintActivationCommand, LogMsg};
 use re_log_types::StoreId;
-use re_relay_client::write::{Client as MessageProxyClient, GrpcFlushError, Options};
+use re_relay_client::write::{Client as RelayClient, GrpcFlushError, Options};
 
 use crate::RecordingStream;
 
@@ -572,7 +572,7 @@ impl LogSink for CallbackSink {
 /// To host a server that viewers can connect to, use
 /// [`crate::grpc_server::GrpcServerSink`] instead.
 pub struct GrpcSink {
-    client: MessageProxyClient,
+    client: RelayClient,
 }
 
 /// The connection state of the underlying gRPC connection of a [`GrpcSink`].
@@ -591,19 +591,19 @@ impl GrpcSink {
     /// ### Example
     ///
     /// ```ignore
-    /// GrpcSink::new("rerun+http://127.0.0.1:9434/proxy");
+    /// GrpcSink::new("rerun+http://127.0.0.1:9434/relay");
     /// ```
     #[inline]
-    pub fn new(uri: re_uri::ProxyUri) -> Self {
+    pub fn new(uri: re_uri::RelayUri) -> Self {
         Self::new_with_options(uri, Options::default())
     }
 
     /// Connect to the in-memory storage node with custom client options.
     #[doc(hidden)]
     #[inline]
-    pub fn new_with_options(uri: re_uri::ProxyUri, options: Options) -> Self {
+    pub fn new_with_options(uri: re_uri::RelayUri, options: Options) -> Self {
         Self {
-            client: MessageProxyClient::new(uri, options),
+            client: RelayClient::new(uri, options),
         }
     }
 
@@ -621,7 +621,7 @@ impl Default for GrpcSink {
     fn default() -> Self {
         use std::str::FromStr as _;
         Self::new(
-            re_uri::ProxyUri::from_str(crate::DEFAULT_CONNECT_URL).expect("failed to parse uri"),
+            re_uri::RelayUri::from_str(crate::DEFAULT_CONNECT_URL).expect("failed to parse uri"),
         )
     }
 }

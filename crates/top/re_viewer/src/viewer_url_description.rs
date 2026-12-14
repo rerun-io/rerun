@@ -59,7 +59,7 @@ impl ViewerUrlDescription {
                 }
             }
 
-            ViewerUrl::RedapProxy(_) => Self {
+            ViewerUrl::RedapRelay(_) => Self {
                 category: "Rerun Relay",
                 target_short: None,
             },

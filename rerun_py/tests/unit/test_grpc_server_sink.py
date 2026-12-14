@@ -22,7 +22,7 @@ def test_grpc_server_sink_creation() -> None:
         cors_allow_origin=["https://example.com"],
     )
 
-    assert sink.uri == "rerun+http://127.0.0.1:9877/proxy"
+    assert sink.uri == "rerun+http://127.0.0.1:9877/relay"
     assert sink == sink
     assert len({sink}) == 1
     try:

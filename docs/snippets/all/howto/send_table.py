@@ -4,7 +4,7 @@
 from rerun import Viewer
 
 # Connect to a running Rerun Viewer
-client = Viewer.connect(url="rerun+http://127.0.0.1:9876/proxy")
+client = Viewer.connect(url="rerun+http://127.0.0.1:9876/relay")
 # endregion: connect
 
 # region: simple_table

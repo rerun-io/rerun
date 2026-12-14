@@ -324,9 +324,9 @@ typedef struct rr_grpc_sink {
     /// A Rerun gRPC URL.
     ///
     /// The scheme must be one of `rerun://`, `rerun+http://`, or `rerun+https://`,
-    /// and the pathname must be `/proxy`.
+    /// and the pathname must be `/relay` (`/proxy` is also accepted).
     ///
-    /// The default is `rerun+http://127.0.0.1:9876/proxy`.
+    /// The default is `rerun+http://127.0.0.1:9876/relay`.
     rr_string url;
 
     /// How long a flush waits for the connection to be established, in seconds.
@@ -563,9 +563,9 @@ extern void rr_recording_stream_set_sinks(
 ///
 /// url:
 /// The scheme must be one of `rerun://`, `rerun+http://`, or `rerun+https://`,
-/// and the pathname must be `/proxy`.
+/// and the pathname must be `/relay` (`/proxy` is also accepted).
 ///
-/// The default is `rerun+http://127.0.0.1:9876/proxy`.
+/// The default is `rerun+http://127.0.0.1:9876/relay`.
 ///
 /// flush_timeout_sec:
 /// How long a flush waits for the connection to be established, in seconds.
@@ -577,7 +577,7 @@ extern void rr_recording_stream_connect_grpc(
     rr_recording_stream stream, rr_string url, float flush_timeout_sec, rr_error* error
 );
 
-/// Swaps the underlying sink for a gRPC server sink pre-configured to listen on `rerun+http://{bind_ip}:{port}/proxy`.
+/// Swaps the underlying sink for a gRPC server sink pre-configured to listen on `rerun+http://{bind_ip}:{port}/relay`.
 ///
 /// Fails if the port is already in use.
 ///

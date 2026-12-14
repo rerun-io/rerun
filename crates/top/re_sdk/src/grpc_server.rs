@@ -36,7 +36,7 @@ pub enum GrpcServerSinkError {
 /// If this sink has been passed to a `RecordingStream`, dropping, or disconnecting
 /// the `RecordingStream` will indirectly drop this sink and shut down the server.
 pub struct GrpcServerSink {
-    uri: re_uri::ProxyUri,
+    uri: re_uri::RelayUri,
 
     /// Sender to send messages to the gRPC server.
     sender: re_log_channel::LogSender,
@@ -68,7 +68,7 @@ impl GrpcServerSink {
 
         let (server_shutdown_signal, shutdown) = re_relay_server::shutdown::shutdown();
 
-        let uri = re_uri::ProxyUri::new(re_uri::Origin::from_scheme_and_socket_addr(
+        let uri = re_uri::RelayUri::new(re_uri::Origin::from_scheme_and_socket_addr(
             re_uri::Scheme::RerunHttp,
             listener.local_addr(),
         ));
@@ -98,7 +98,7 @@ impl GrpcServerSink {
     }
 
     /// What to connect the viewer to
-    pub fn uri(&self) -> re_uri::ProxyUri {
+    pub fn uri(&self) -> re_uri::RelayUri {
         self.uri.clone()
     }
 }

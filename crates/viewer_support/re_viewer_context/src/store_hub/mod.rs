@@ -1088,7 +1088,7 @@ fn dummy_chunk() -> Arc<re_chunk::Chunk> {
 
 #[cfg(test)]
 fn catalog_origin() -> re_uri::Origin {
-    re_uri::Origin::http_local_host(re_uri::DEFAULT_PROXY_PORT)
+    re_uri::Origin::http_local_host(re_uri::DEFAULT_RELAY_PORT)
 }
 
 /// A data source that streams a segment of a dataset from [`catalog_origin`].

@@ -10,7 +10,7 @@ static GLOBAL: re_memory::AccountingAllocator<mimalloc::MiMalloc> =
     re_memory::AccountingAllocator::new(mimalloc::MiMalloc);
 
 /// Both served by `custom_callback_app`.
-const RECORDING_URL: &str = "rerun+http://127.0.0.1:9876/proxy";
+const RECORDING_URL: &str = "rerun+http://127.0.0.1:9876/relay";
 const CONTROL_URL: &str = "ws://127.0.0.1:9091/ws";
 
 #[tokio::main]

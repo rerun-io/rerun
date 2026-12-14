@@ -763,9 +763,9 @@ class Blueprint:
             The URL to connect to
 
             The scheme must be one of `rerun://`, `rerun+http://`, or `rerun+https://`,
-            and the pathname must be `/proxy`.
+            and the pathname must be `/relay` (`/proxy` is also accepted).
 
-            The default is `rerun+http://127.0.0.1:9876/proxy`.
+            The default is `rerun+http://127.0.0.1:9876/relay`.
         make_active:
             Immediately make this the active blueprint for the associated `app_id`.
             Note that setting this to `false` does not mean the blueprint may not still end
@@ -855,7 +855,7 @@ class Blueprint:
         _spawn_viewer(
             port=port, memory_limit=memory_limit, hide_welcome_screen=hide_welcome_screen, detach_process=detach_process
         )
-        self.connect_grpc(application_id=application_id, url=f"rerun+http://127.0.0.1:{port}/proxy")
+        self.connect_grpc(application_id=application_id, url=f"rerun+http://127.0.0.1:{port}/relay")
 
 
 BlueprintLike = Blueprint | View | Container

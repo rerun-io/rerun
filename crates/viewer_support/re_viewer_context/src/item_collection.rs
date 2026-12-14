@@ -227,7 +227,7 @@ impl ItemCollection {
                     LogSource::RedapGrpcStream { uri, .. } => {
                         Some((ClipboardTextDesc::Url, uri.to_string()))
                     }
-                    LogSource::MessageProxy(uri) => Some((ClipboardTextDesc::Url, uri.to_string())),
+                    LogSource::MessageRelay(uri) => Some((ClipboardTextDesc::Url, uri.to_string())),
                 },
 
                 Item::AppId(id) => Some((ClipboardTextDesc::AppId, id.to_string())),

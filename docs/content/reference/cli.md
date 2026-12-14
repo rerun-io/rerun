@@ -140,9 +140,9 @@ The Rerun command-line interface:
 >
 > Optionally accepts a URL or port for the upstream Rerun Relay.
 >
-> A port expands to `rerun+http://127.0.0.1:<PORT>/proxy`. A URL's scheme must be one of `rerun://`, `rerun+http://`, or `rerun+https://`, and its pathname must be `/proxy`.
+> A port expands to `rerun+http://127.0.0.1:<PORT>/relay`. A URL's scheme must be one of `rerun://`, `rerun+http://`, or `rerun+https://`, and its pathname must be `/relay` (`/proxy` is also accepted).
 >
-> The default is `rerun+http://127.0.0.1:9876/proxy`.
+> The default is `rerun+http://127.0.0.1:9876/relay`.
 
 * `--expect-data-soon <EXPECT_DATA_SOON>`
 > This is a hint that we expect a recording to stream in very soon.
@@ -283,7 +283,7 @@ rerun --serve-grpc
 rerun --connect
 
 # Connect to a Rerun Server
-rerun rerun+http://localhost:9877/proxy
+rerun rerun+http://localhost:9877/relay
 
 # Listen for incoming gRPC connections from the logging SDK and stream the results to disk
 rerun --save new_recording.rrd

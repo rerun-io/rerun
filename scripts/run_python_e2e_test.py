@@ -110,7 +110,7 @@ def run_example(example: str, extra_args: list[str], port: int) -> None:
     rerun_process = subprocess.Popen(cmd, env=env)
     wait_for_server(rerun_process, port)
 
-    cmd = ["uvpy", "-m", example, "--connect", "--url", f"rerun+http://127.0.0.1:{port}/proxy", *extra_args]
+    cmd = ["uvpy", "-m", example, "--connect", "--url", f"rerun+http://127.0.0.1:{port}/relay", *extra_args]
     python_process = subprocess.Popen(cmd, env=env)
 
     print(f"Waiting for {example} to finish…")

@@ -264,7 +264,7 @@ pub fn new_sink(
 ///
 /// Note: this does NOT start a gRPC server.
 /// To start a gRPC server, use [`crate::RecordingStreamBuilder::serve_grpc`] and connect to it
-/// by setting [`WebViewerConfig::connect_to`] to `rerun+http://localhost/proxy`.
+/// by setting [`WebViewerConfig::connect_to`] to `rerun+http://localhost/relay`.
 ///
 /// Note: this function just calls [`WebViewerConfig::host_web_viewer`] and is here only
 /// for convenience, visibility, and for symmetry with our Python SDK.

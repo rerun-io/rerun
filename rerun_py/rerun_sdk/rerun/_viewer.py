@@ -34,7 +34,7 @@ if TYPE_CHECKING:
     from rerun_bindings import ViewerClientInternal
 
 
-_DEFAULT_URL = "rerun+http://127.0.0.1:9876/proxy"
+_DEFAULT_URL = "rerun+http://127.0.0.1:9876/relay"
 
 
 @dataclass(frozen=True)
@@ -677,8 +677,8 @@ class Viewer:
         url:
             The URL to connect to. The scheme must be one of `rerun://`,
             `rerun+http://`, or `rerun+https://`, and the pathname must be
-            `/proxy` — the same form accepted by [`rerun.connect_grpc`][].
-            Defaults to `rerun+http://127.0.0.1:9876/proxy`.
+            `/relay` (`/proxy` is also accepted) — the same form accepted by [`rerun.connect_grpc`][].
+            Defaults to `rerun+http://127.0.0.1:9876/relay`.
         _pid:
             Internal — set by `spawn()` to the pid of the launched viewer so
             that `quit()` can terminate it.
@@ -708,8 +708,8 @@ class Viewer:
         url:
             The URL to connect to. The scheme must be one of `rerun://`,
             `rerun+http://`, or `rerun+https://`, and the pathname must be
-            `/proxy` — the same form accepted by [`rerun.connect_grpc`][].
-            Defaults to `rerun+http://127.0.0.1:9876/proxy`.
+            `/relay` (`/proxy` is also accepted) — the same form accepted by [`rerun.connect_grpc`][].
+            Defaults to `rerun+http://127.0.0.1:9876/relay`.
 
         """
         return cls(url)
@@ -806,14 +806,14 @@ class Viewer:
             extra_args=extra_args,
         )
         return cls(
-            f"rerun+http://127.0.0.1:{port}/proxy",
+            f"rerun+http://127.0.0.1:{port}/relay",
             _pid=pid,
             _kill_on_exit=not detach_process,
         )
 
     @property
     def url(self) -> str:
-        """The `rerun+http://…/proxy` URL of the viewer this client is connected to."""
+        """The `rerun+http://…/relay` URL of the viewer this client is connected to."""
         return self._url
 
     def send_table(self, name: str, table: pa.RecordBatch | list[pa.RecordBatch] | datafusion.DataFrame) -> None:

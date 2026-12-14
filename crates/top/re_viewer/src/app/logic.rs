@@ -629,7 +629,7 @@ impl AppCore {
     ) {
         let mut open_behavior = channel_source.open_behavior();
         if open_behavior == RecordingOpenBehavior::OpenAndSelect
-            && matches!(channel_source, LogSource::Sdk | LogSource::MessageProxy(_))
+            && matches!(channel_source, LogSource::Sdk | LogSource::MessageRelay(_))
             && !self.app_options().switch_to_streamed_recordings
             && shown_recording_id(self.navigation.routes.current())
                 .is_some_and(|id| id != store_id && store_hub.entity_db(id).is_some())

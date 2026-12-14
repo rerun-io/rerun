@@ -58,9 +58,9 @@ pub struct RerunArgs {
     /// Optionally takes a URL to connect to.
     ///
     /// The scheme must be one of `rerun://`, `rerun+http://`, or `rerun+https://`,
-    /// and the pathname must be `/proxy`.
+    /// and the pathname must be `/relay` (`/proxy` is also accepted).
     ///
-    /// The default is `rerun+http://127.0.0.1:9876/proxy`.
+    /// The default is `rerun+http://127.0.0.1:9876/relay`.
     #[clap(long)]
     #[expect(clippy::option_option)]
     connect: Option<Option<String>>,
@@ -223,7 +223,7 @@ impl RerunArgs {
                 crate::serve_web_viewer(crate::web_viewer::WebViewerConfig {
                     bind_ip: self.bind.clone(),
                     open_browser: true,
-                    connect_to: vec!["rerun+http://localhost:9876/proxy".to_owned()],
+                    connect_to: vec!["rerun+http://localhost:9876/relay".to_owned()],
                     ..Default::default()
                 })?
                 .detach();

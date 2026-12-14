@@ -58,7 +58,7 @@ const URLS: &[(&str, &str)] = &[
         "rerun://example.rerun.io/entry/0011223344556677889900aabbccddee",
     ),
     ("Catalog", "rerun://example.rerun.io/catalog"),
-    ("Proxy", "rerun://example.rerun.io/proxy"),
+    ("Relay", "rerun://example.rerun.io/relay"),
     (
         "Folder",
         "rerun://example.rerun.io/folder/perception.detection",

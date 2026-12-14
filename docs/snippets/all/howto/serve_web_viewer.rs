@@ -15,7 +15,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(feature = "web_viewer")]
     let _server_guard =
         rerun::serve_web_viewer(rerun::web_viewer::WebViewerConfig {
-            connect_to: vec!["rerun+http://localhost/proxy".to_owned()],
+            connect_to: vec!["rerun+http://localhost/relay".to_owned()],
             ..Default::default()
         })?;
 

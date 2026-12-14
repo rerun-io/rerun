@@ -817,7 +817,7 @@ fn chat_mcp_startup_failure() {
             requested_args: vec![
                 "mcp".to_owned(),
                 "--endpoint".to_owned(),
-                "rerun+http://127.0.0.1:9876/proxy".to_owned(),
+                "rerun+http://127.0.0.1:9876/relay".to_owned(),
             ],
             hint: Some("Update the agent's ACP adapter, then restart the agent.".to_owned()),
         });

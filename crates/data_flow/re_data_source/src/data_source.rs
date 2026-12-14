@@ -58,7 +58,7 @@ pub enum LogDataSource {
     },
 
     /// A `rerun+http://` URI pointing to a Rerun Relay.
-    RedapProxy(re_uri::ProxyUri),
+    RedapRelay(re_uri::RelayUri),
 }
 
 /// Options for [`LogDataSource::from_uri`].
@@ -150,8 +150,8 @@ impl LogDataSource {
                 uri,
                 open_behavior: RecordingOpenBehavior::OpenAndSelect,
             })
-        } else if let Ok(uri) = url.parse::<re_uri::ProxyUri>() {
-            Some(Self::RedapProxy(uri))
+        } else if let Ok(uri) = url.parse::<re_uri::RelayUri>() {
+            Some(Self::RedapRelay(uri))
         } else {
             // Only do magic bytes loading if the url has a protocol
             // without this, `anything` or `xyz` would be a proper url we'd try to load from
@@ -204,8 +204,8 @@ impl LogDataSource {
                         uri,
                         open_behavior: RecordingOpenBehavior::OpenAndSelect,
                     })
-                } else if let Ok(uri) = value.parse::<re_uri::ProxyUri>() {
-                    Some(Self::RedapProxy(uri))
+                } else if let Ok(uri) = value.parse::<re_uri::RelayUri>() {
+                    Some(Self::RedapRelay(uri))
                 } else {
                     None
                 }
@@ -363,7 +363,7 @@ impl LogDataSource {
                 Ok(rx)
             }
 
-            Self::RedapProxy(uri) => Ok(re_relay_client::stream(async_runtime, uri)),
+            Self::RedapRelay(uri) => Ok(re_relay_client::stream(async_runtime, uri)),
         }
     }
 
@@ -409,7 +409,7 @@ impl LogDataSource {
                 file_source: None,
             },
 
-            Self::RedapProxy(_) => LogDataSourceAnalytics {
+            Self::RedapRelay(_) => LogDataSourceAnalytics {
                 source_type: "redap_proxy",
                 file_extension: None,
                 file_source: None,
@@ -443,7 +443,7 @@ impl LogDataSource {
             #[cfg(not(target_arch = "wasm32"))]
             Self::Stdin => Some("-".to_owned()),
             Self::RedapDatasetSegment { uri, .. } => Some(uri.to_string()),
-            Self::RedapProxy(uri) => Some(uri.to_string()),
+            Self::RedapRelay(uri) => Some(uri.to_string()),
         }
     }
 }
@@ -615,10 +615,10 @@ mod tests {
             "rerun://127.0.0.1:1234/dataset/1830B33B45B963E7774455beb91701ae/data?partition_id=pid",
         ];
 
-        let proxy = [
-            "rerun+http://127.0.0.1:9876/proxy",
-            "rerun+https://127.0.0.1:9876/proxy",
-            "rerun+http://example.com/proxy",
+        let relay = [
+            "rerun+http://127.0.0.1:9876/relay",
+            "rerun+https://127.0.0.1:9876/relay",
+            "rerun+http://example.com/relay",
         ];
 
         let invalid = [
@@ -702,11 +702,11 @@ mod tests {
             }
         }
 
-        for uri in proxy {
+        for uri in relay {
             let data_source = LogDataSource::from_uri(file_source.clone(), uri, &default_options);
-            if !matches!(data_source, Some(LogDataSource::RedapProxy { .. })) {
+            if !matches!(data_source, Some(LogDataSource::RedapRelay { .. })) {
                 eprintln!(
-                    "Expected {uri:?} to be categorized as MessageProxy. Instead it got parsed as {data_source:?}"
+                    "Expected {uri:?} to be categorized as RedapRelay. Instead it got parsed as {data_source:?}"
                 );
                 failed = true;
             }

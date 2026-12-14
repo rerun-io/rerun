@@ -7,7 +7,7 @@ use re_log_encoding::rrd::Compression;
 use re_log_msg::LogMsg;
 use re_protos::sdk_comms::v1alpha1::WriteMessagesRequest;
 use re_quota_channel::async_mpsc_channel;
-use re_uri::ProxyUri;
+use re_uri::RelayUri;
 use tokio::runtime;
 use tokio::sync::mpsc;
 use tonic::transport::Endpoint;
@@ -22,23 +22,23 @@ pub enum GrpcFlushError {
     Timeout { num_sec: f32 },
 
     #[error("gRPC has been unable to connect for {duration_sec:.0}s, uri: {uri}")]
-    FailedToConnect { uri: ProxyUri, duration_sec: f32 },
+    FailedToConnect { uri: RelayUri, duration_sec: f32 },
 
     #[error("gRPC connection gracefully disconnected, uri: {uri}")]
-    GracefulDisconnect { uri: ProxyUri },
+    GracefulDisconnect { uri: RelayUri },
 
     #[error("{0}")]
     InternalError(String),
 
     #[error("gRPC connection severed: {err}, uri: {uri}")]
     ErrorDisconnect {
-        uri: ProxyUri,
+        uri: RelayUri,
         err: ClientConnectionFailure,
     },
 }
 
 impl GrpcFlushError {
-    pub fn from_status(uri: ProxyUri, status: ClientConnectionState) -> Self {
+    pub fn from_status(uri: RelayUri, status: ClientConnectionState) -> Self {
         match status {
             ClientConnectionState::Connecting { started } => Self::FailedToConnect {
                 uri,
@@ -129,7 +129,7 @@ pub enum ClientConnectionState {
 
 /// This is the gRPC client used for the SDK-side log-sink.
 pub struct Client {
-    uri: ProxyUri,
+    uri: RelayUri,
     options: Options,
     thread: Option<JoinHandle<()>>,
 
@@ -140,7 +140,7 @@ pub struct Client {
 }
 
 impl Client {
-    pub fn new(uri: ProxyUri, options: Options) -> Self {
+    pub fn new(uri: RelayUri, options: Options) -> Self {
         let (cmd_tx, cmd_rx) =
             async_mpsc_channel::channel("gRPC client commands", options.max_bytes_in_flight);
         let (shutdown_tx, shutdown_rx) = mpsc::channel(1);
@@ -363,7 +363,7 @@ impl Drop for Client {
 }
 
 async fn relay_client(
-    uri: ProxyUri,
+    uri: RelayUri,
     mut cmd_rx: async_mpsc_channel::Receiver<Cmd>,
     mut shutdown_rx: mpsc::Receiver<()>,
     compression: Compression,
@@ -528,7 +528,7 @@ mod tests {
     #[test]
     fn unconnected_full_queue_only_stops_blocking_after_shutdown() {
         // Port 0 cannot identify a listening service, so this endpoint is reliably unreachable.
-        let uri = "rerun+http://127.0.0.1:0/proxy".parse().unwrap();
+        let uri = "rerun+http://127.0.0.1:0/relay".parse().unwrap();
         let connect_timeout_on_flush = Duration::from_millis(50);
         let msg = test_log_msg();
         let options = Options {
@@ -585,7 +585,7 @@ mod tests {
     /// See <https://github.com/ArthurBrussee/brush/issues/425>.
     #[test]
     fn blocking_send_from_current_thread_runtime() {
-        let uri = "rerun+http://127.0.0.1:0/proxy".parse().unwrap();
+        let uri = "rerun+http://127.0.0.1:0/relay".parse().unwrap();
         let msg = test_log_msg();
         let options = Options {
             compression: Compression::LZ4,
@@ -627,7 +627,7 @@ mod tests {
         )
         .unwrap();
         let addr = listener.local_addr();
-        let uri = format!("rerun+http://{addr}/proxy").parse().unwrap();
+        let uri = format!("rerun+http://{addr}/relay").parse().unwrap();
         let (log_rx, _relay) = re_relay_server::spawn_with_recv(
             listener,
             re_relay_server::ServerOptions::default(),

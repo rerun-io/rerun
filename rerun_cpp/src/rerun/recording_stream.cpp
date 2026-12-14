@@ -186,7 +186,7 @@ namespace rerun {
 
         // Constructing the string from scratch is easier than passing it via the C FFI:
         std::stringstream ss;
-        ss << "rerun+http://" << bind_ip << ":" << port << "/proxy";
+        ss << "rerun+http://" << bind_ip << ":" << port << "/relay";
         return ss.str();
     }
 

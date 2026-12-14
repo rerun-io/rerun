@@ -168,17 +168,17 @@ namespace rerun {
         /// Requires that you first start a Rerun Viewer by typing 'rerun' in a terminal.
         ///
         /// \param url The scheme must be one of `rerun://`, `rerun+http://`, or `rerun+https://`,
-        /// and the pathname must be `/proxy`. The default is `rerun+http://127.0.0.1:9876/proxy`.
+        /// and the pathname must be `/relay` (`/proxy` is also accepted). The default is `rerun+http://127.0.0.1:9876/relay`.
         /// \param flush_timeout How long a flush waits for the connection to be established.
         /// See `GrpcSink::flush_timeout`.
         ///
         /// This function returns immediately.
         Error connect_grpc(
-            std::string_view url = "rerun+http://127.0.0.1:9876/proxy",
+            std::string_view url = "rerun+http://127.0.0.1:9876/relay",
             std::chrono::duration<float> flush_timeout = std::chrono::seconds(5)
         ) const;
 
-        /// Swaps the underlying sink for a gRPC server sink pre-configured to listen on `rerun+http://{bind_ip}:{port}/proxy`.
+        /// Swaps the underlying sink for a gRPC server sink pre-configured to listen on `rerun+http://{bind_ip}:{port}/relay`.
         ///
         /// The default `bind_ip`, `127.0.0.1`, only accepts connections from this machine.
         /// Use `0.0.0.0` to also accept connections from other machines.

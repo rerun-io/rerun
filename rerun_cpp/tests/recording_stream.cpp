@@ -394,7 +394,7 @@ void test_logging_to_grpc_connection(const char* url, const rerun::RecordingStre
 }
 
 SCENARIO("RecordingStream can construct LogSinks", TEST_TAG) {
-    const char* url = "rerun+http://127.0.0.1:9876/proxy";
+    const char* url = "rerun+http://127.0.0.1:9876/relay";
     const char* invalid_url = "definitely not valid!";
     const char* test_path = "build/test_output";
     fs::create_directories(test_path);
@@ -454,7 +454,7 @@ SCENARIO("RecordingStream can construct LogSinks", TEST_TAG) {
 }
 
 SCENARIO("RecordingStream can connect over grpc", TEST_TAG) {
-    const char* url = "rerun+http://127.0.0.1:9876/proxy";
+    const char* url = "rerun+http://127.0.0.1:9876/relay";
     GIVEN("a new RecordingStream") {
         rerun::RecordingStream stream("test-local");
         test_logging_to_grpc_connection(url, stream);
@@ -491,7 +491,7 @@ SCENARIO("RecordingStream can serve grpc", TEST_TAG) {
         THEN("serve_grpc call succeeds") {
             CHECK(
                 stream.serve_grpc("127.0.0.1", 21521).value_or_throw() ==
-                "rerun+http://127.0.0.1:21521/proxy"
+                "rerun+http://127.0.0.1:21521/relay"
             );
         }
     }

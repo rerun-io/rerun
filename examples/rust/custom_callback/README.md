@@ -36,7 +36,7 @@ It defines a simple set of messages in [`protocol.rs`](src/comms/protocol.rs), s
 Both control panels send these messages to the same WebSocket, `ws://127.0.0.1:9091/ws`, as JSON, for example `{"DynamicPosition": {"radius": 0.2, "offset": 1.0}}`.
 The `app` runs this server in [`comms/app.rs`](src/comms/app.rs), and also serves the browser panel from it.
 
-The recording goes over a separate connection: the `app` serves it on `rerun+http://127.0.0.1:9876/proxy` with `serve_grpc`, and both viewers connect to it.
+The recording goes over a separate connection: the `app` serves it on `rerun+http://127.0.0.1:9876/relay` with `serve_grpc`, and both viewers connect to it.
 Because the `app` serves everything, you can use both viewers at the same time.
 
 ## Usage

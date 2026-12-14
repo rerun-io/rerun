@@ -226,8 +226,8 @@ impl AppCore {
                 }
             }
 
-            LogDataSource::RedapProxy(uri) => {
-                let new_source = LogSource::MessageProxy(uri.clone());
+            LogDataSource::RedapRelay(uri) => {
+                let new_source = LogSource::MessageRelay(uri.clone());
                 if all_sources.any(|source| source.is_same_ignoring_uri_fragments(&new_source)) {
                     drop(all_sources);
                     self.try_make_recording_from_source_active(egui_ctx, store_hub, &new_source);
@@ -1093,7 +1093,7 @@ mod tests {
 
     fn segment_uri(dataset_id: EntryId, segment: &str) -> DatasetUri {
         DatasetUri {
-            origin: re_uri::Origin::http_local_host(re_uri::DEFAULT_PROXY_PORT),
+            origin: re_uri::Origin::http_local_host(re_uri::DEFAULT_RELAY_PORT),
             dataset_id: dataset_id.id,
             resource: re_uri::DatasetResource::Segments,
             segment_id: Some(SegmentId::from(segment)),

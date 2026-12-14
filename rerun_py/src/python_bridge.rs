@@ -1101,7 +1101,7 @@ fn spawn(
     module = "rerun_bindings.rerun_bindings"
 )]
 struct PyGrpcSink {
-    uri: re_uri::ProxyUri,
+    uri: re_uri::RelayUri,
 }
 
 impl PartialEq for PyGrpcSink {
@@ -1125,7 +1125,7 @@ impl PyGrpcSink {
     fn new(url: Option<String>) -> PyResult<Self> {
         let url = url.unwrap_or_else(|| re_sdk::DEFAULT_CONNECT_URL.to_owned());
         let uri = url
-            .parse::<re_uri::ProxyUri>()
+            .parse::<re_uri::RelayUri>()
             .map_err(|err| PyRuntimeError::wrap(err, format!("invalid endpoint {url:?}")))?;
 
         Ok(Self { uri })
@@ -1180,7 +1180,7 @@ impl PyGrpcServerSink {
     /// URI that a Rerun Viewer can use to connect to this server.
     #[getter]
     fn uri(&self) -> String {
-        format!("rerun+http://{}:{}/proxy", self.bind_ip, self.port)
+        format!("rerun+http://{}:{}/relay", self.bind_ip, self.port)
     }
 
     fn __repr__(&self) -> String {
@@ -1380,7 +1380,7 @@ fn connect_grpc(
 
     let url = url.unwrap_or_else(|| re_sdk::DEFAULT_CONNECT_URL.to_owned());
     let uri = url
-        .parse::<re_uri::ProxyUri>()
+        .parse::<re_uri::RelayUri>()
         .map_err(|err| PyRuntimeError::wrap(err, format!("invalid endpoint {url:?}")))?;
 
     if re_sdk::forced_sink_path().is_some() {

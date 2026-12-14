@@ -112,7 +112,7 @@ const EXAMPLES: &[(&str, &str)] = &[
     ),
     (
         "Connect to a Rerun Server",
-        "rerun rerun+http://localhost:9877/proxy",
+        "rerun rerun+http://localhost:9877/relay",
     ),
     (
         "Listen for incoming gRPC connections from the logging SDK and stream the results to disk",
@@ -333,11 +333,11 @@ When persisted, the state will be stored at the following locations:
     ///
     /// Optionally accepts a URL or port for the upstream Rerun Relay.
     ///
-    /// A port expands to `rerun+http://127.0.0.1:<PORT>/proxy`.
+    /// A port expands to `rerun+http://127.0.0.1:<PORT>/relay`.
     /// A URL's scheme must be one of `rerun://`, `rerun+http://`, or `rerun+https://`,
-    /// and its pathname must be `/proxy`.
+    /// and its pathname must be `/relay` (`/proxy` is also accepted).
     ///
-    /// The default is `rerun+http://127.0.0.1:9876/proxy`.
+    /// The default is `rerun+http://127.0.0.1:9876/relay`.
     #[clap(long, value_name = "url/port")]
     #[expect(clippy::option_option)] // Tri-state: none, --connect, --connect <url/port>.
     connect: Option<Option<String>>,
@@ -1237,7 +1237,7 @@ fn run_impl(
     // Treat `--connect` as another relay URL to process.
     #[cfg(feature = "server")]
     if let Some(connect) = args.connect.clone() {
-        let uri = connect_proxy_uri(connect)?;
+        let uri = connect_relay_uri(connect)?;
         if args.port.is_some() && uri.origin().port == server_addr.port() {
             re_log::warn!(
                 "The Viewer server and upstream Rerun Relay are both configured to use port {}.",
@@ -1630,7 +1630,7 @@ fn connect_to_existing_server(
 ) -> anyhow::Result<()> {
     use re_sdk::sink::LogSink as _;
 
-    let uri: re_uri::ProxyUri = format!("rerun+http://{server_addr}/proxy").parse()?;
+    let uri: re_uri::RelayUri = format!("rerun+http://{server_addr}/relay").parse()?;
     re_log::info!(%uri, "Another viewer is already running, streaming data to it. Use --port auto to force a new viewer.");
     let sink = re_sdk::sink::GrpcSink::new(uri);
     if !receivers.urls_to_pass_on_to_viewer.is_empty() {
@@ -1704,18 +1704,18 @@ fn serve_web(
         );
 
         // Add the relay URL to the url parameters.
-        let proxy_url = if local_addr.ip().is_unspecified() || local_addr.ip().is_loopback() {
-            format!("rerun+http://localhost:{}/proxy", local_addr.port())
+        let relay_url = if local_addr.ip().is_unspecified() || local_addr.ip().is_loopback() {
+            format!("rerun+http://localhost:{}/relay", local_addr.port())
         } else {
-            format!("rerun+http://{local_addr}/proxy")
+            format!("rerun+http://{local_addr}/relay")
         };
 
         re_log::debug_assert!(
-            proxy_url.parse::<re_uri::RedapUri>().is_ok(),
-            "Expected a proper relay URI, but got {proxy_url:?}"
+            relay_url.parse::<re_uri::RedapUri>().is_ok(),
+            "Expected a proper relay URI, but got {relay_url:?}"
         );
 
-        urls_to_pass_on_to_viewer.push(proxy_url);
+        urls_to_pass_on_to_viewer.push(relay_url);
     }
 
     // This is the server that serves the Wasm+HTML:
@@ -1804,17 +1804,20 @@ fn save_or_test_receive(
 }
 
 #[cfg(feature = "server")]
-fn connect_proxy_uri(connect: Option<String>) -> anyhow::Result<re_uri::RedapUri> {
+fn connect_relay_uri(connect: Option<String>) -> anyhow::Result<re_uri::RedapUri> {
     let url = match connect {
-        None => "rerun+http://127.0.0.1:9876/proxy".to_owned(),
+        None => "rerun+http://127.0.0.1:9876/relay".to_owned(),
         Some(port_or_url) => match port_or_url.parse::<u16>() {
-            Ok(port) => format!("rerun+http://127.0.0.1:{port}/proxy"),
+            Ok(port) => format!("rerun+http://127.0.0.1:{port}/relay"),
             Err(_) => port_or_url,
         },
     };
 
-    url.parse()
-        .map_err(|err| anyhow::format_err!("expected a port or `/proxy` endpoint: {err}"))
+    url.parse().map_err(|err| {
+        anyhow::format_err!(
+            "expected a port or a `/relay` endpoint (`/proxy` is also accepted): {err}"
+        )
+    })
 }
 
 fn is_another_server_already_running(server_addr: std::net::SocketAddr) -> bool {
@@ -2173,7 +2176,7 @@ impl ReceiversFromUrlParams {
                         }
                     }
 
-                    LogDataSource::RedapProxy(..) | LogDataSource::RedapDatasetSegment { .. } => {
+                    LogDataSource::RedapRelay(..) | LogDataSource::RedapDatasetSegment { .. } => {
                         if config.data_sources_from_redap_datasets {
                             data_sources.push(data_source);
                         } else {
@@ -2414,15 +2417,15 @@ mod cli_data_source_tests {
         let args = Args::try_parse_from(["rerun", "--connect", "--port", "1234"]).unwrap();
         assert_matches!(args.port, Some(PortArg::Port(1234)));
         assert_eq!(
-            connect_proxy_uri(None).unwrap().to_string(),
-            "rerun+http://127.0.0.1:9876/proxy"
+            connect_relay_uri(None).unwrap().to_string(),
+            "rerun+http://127.0.0.1:9876/relay"
         );
 
         let args = Args::try_parse_from(["rerun", "--connect"]).unwrap();
         assert!(args.port.is_none());
         assert_eq!(
-            connect_proxy_uri(None).unwrap().to_string(),
-            "rerun+http://127.0.0.1:9876/proxy"
+            connect_relay_uri(None).unwrap().to_string(),
+            "rerun+http://127.0.0.1:9876/relay"
         );
 
         let args = Args::try_parse_from(["rerun", "--port", "auto"]).unwrap();
@@ -2431,10 +2434,17 @@ mod cli_data_source_tests {
         let args = Args::try_parse_from(["rerun", "--connect", "4321", "--port", "1234"]).unwrap();
         assert_matches!(args.port, Some(PortArg::Port(1234)));
         assert_eq!(
-            connect_proxy_uri(Some("4321".to_owned()))
+            connect_relay_uri(Some("4321".to_owned()))
                 .unwrap()
                 .to_string(),
-            "rerun+http://127.0.0.1:4321/proxy"
+            "rerun+http://127.0.0.1:4321/relay"
+        );
+
+        assert_eq!(
+            connect_relay_uri(Some("rerun+http://127.0.0.1:4321/proxy".to_owned()))
+                .unwrap()
+                .to_string(),
+            "rerun+http://127.0.0.1:4321/relay"
         );
     }
 

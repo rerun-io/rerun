@@ -527,7 +527,7 @@ impl App {
                     _ => crate::internal_catalog::build(
                         std::net::SocketAddr::from((
                             std::net::Ipv4Addr::LOCALHOST,
-                            re_uri::DEFAULT_PROXY_PORT,
+                            re_uri::DEFAULT_RELAY_PORT,
                         )),
                         build_info.clone(),
                     ),

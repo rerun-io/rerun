@@ -785,7 +785,7 @@ class WasmTransport implements ViewerControlTransport {
  *
  * Data may be provided to the Viewer as:
  * - An HTTP file URL, e.g. `viewer.start("https://app.rerun.io/version/0.38.1/examples/dna.rrd")`
- * - A Rerun gRPC URL, e.g. `viewer.start("rerun+http://127.0.0.1:9876/proxy")`
+ * - A Rerun gRPC URL, e.g. `viewer.start("rerun+http://127.0.0.1:9876/relay")`
  * - A stream of log messages, via {@link WebViewer.openChannel}.
  *
  * Callbacks may be attached for various events using {@link WebViewer.on}:

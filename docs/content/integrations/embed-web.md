@@ -20,7 +20,7 @@ To implement this, fill in the placeholders:
 - `RRD_URL` - The URL of the recording to display in the viewer, URL-encoded.
 - `RERUN_VERSION` - A Rerun release, such as `0.38.1`, or `latest` for the newest release.
 
-The `RRD_URL` can be a file served over `http` (e.g. `https://app.rerun.io/version/latest/examples/dna.rrd`), or a connection to an SDK using our [`serve_grpc`](../log/sinks-and-modes.md#serve_grpc) API (e.g. `rerun+http://localhost:9876/proxy`).
+The `RRD_URL` can be a file served over `http` (e.g. `https://app.rerun.io/version/latest/examples/dna.rrd`), or a connection to an SDK using our [`serve_grpc`](../log/sinks-and-modes.md#serve_grpc) API (e.g. `rerun+http://localhost:9876/relay`).
 See [Open a file by URL](../visualize/extend.md#open-a-file-by-url) for URL-encoding and the CORS headers that the file host must send.
 For gRPC connections, see [Connecting to a gRPC server from another origin](#connecting-to-a-grpc-server-from-another-origin-cors).
 

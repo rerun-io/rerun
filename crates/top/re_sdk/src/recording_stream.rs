@@ -153,8 +153,8 @@ pub enum RecordingStreamError {
     UriError(#[from] re_uri::Error),
 
     /// Invalid endpoint
-    #[error("not a `/proxy` endpoint")]
-    NotAProxyEndpoint,
+    #[error("not a `/relay` endpoint (`/proxy` is also accepted)")]
+    NotARelayEndpoint,
 }
 
 /// Results that can occur when creating/manipulating a [`RecordingStream`].
@@ -466,7 +466,7 @@ impl RecordingStreamBuilder {
     /// ```
     pub fn connect_grpc(self) -> RecordingStreamResult<RecordingStream> {
         self.connect_grpc_opts(format!(
-            "rerun+http://127.0.0.1:{}/proxy",
+            "rerun+http://127.0.0.1:{}/relay",
             crate::DEFAULT_SERVER_PORT
         ))
     }
@@ -478,7 +478,7 @@ impl RecordingStreamBuilder {
     ///
     /// ```no_run
     /// let rec = re_sdk::RecordingStreamBuilder::new("rerun_example_app")
-    ///     .connect_grpc_opts("rerun+http://127.0.0.1:9876/proxy")?;
+    ///     .connect_grpc_opts("rerun+http://127.0.0.1:9876/relay")?;
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     pub fn connect_grpc_opts(
@@ -487,8 +487,8 @@ impl RecordingStreamBuilder {
     ) -> RecordingStreamResult<RecordingStream> {
         self.create_recording_stream("connect_grpc", || {
             let url: String = url.into();
-            let re_uri::RedapUri::Proxy(uri) = url.as_str().parse()? else {
-                return Err(RecordingStreamError::NotAProxyEndpoint);
+            let re_uri::RedapUri::Relay(uri) = url.as_str().parse()? else {
+                return Err(RecordingStreamError::NotARelayEndpoint);
             };
             Ok(Box::new(crate::log_sink::GrpcSink::new(uri)))
         })
@@ -499,7 +499,7 @@ impl RecordingStreamBuilder {
     /// locally hosted gRPC server.
     ///
     /// The server is hosted on the default IP and port, and may be connected to by any SDK or Viewer
-    /// at `rerun+http://127.0.0.1:9876/proxy` or by just running `rerun --connect`.
+    /// at `rerun+http://127.0.0.1:9876/relay` or by just running `rerun --connect`.
     ///
     /// Returns an error if port 9876 is already in use.
     ///
@@ -529,7 +529,7 @@ impl RecordingStreamBuilder {
     /// locally hosted gRPC server.
     ///
     /// The server is hosted on the given `bind_ip` and `port`, may be connected to by any SDK or Viewer
-    /// at `rerun+http://{bind_ip}:{port}/proxy`.
+    /// at `rerun+http://{bind_ip}:{port}/relay`.
     ///
     /// Use `127.0.0.1` to accept connections only from this machine, or `0.0.0.0` to also accept them from other machines.
     /// Returns an error if `port` is already in use.
@@ -645,7 +645,7 @@ impl RecordingStreamBuilder {
         // NOTE: If `_RERUN_TEST_FORCE_SAVE` is set, all recording streams will write to disk no matter
         // what, thus spawning a viewer is pointless (and probably not intended).
         if forced_sink_path().is_some() {
-            let url = format!("rerun+http://{}/proxy", opts.connect_addr());
+            let url = format!("rerun+http://{}/relay", opts.connect_addr());
             return self.connect_grpc_opts(url);
         }
 
@@ -656,7 +656,7 @@ impl RecordingStreamBuilder {
             std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST),
             actual_port,
         );
-        self.connect_grpc_opts(format!("rerun+http://{addr}/proxy"))
+        self.connect_grpc_opts(format!("rerun+http://{addr}/relay"))
     }
 
     /// Returns whether or not logging is enabled, a [`StoreInfo`], the associated batcher
@@ -2233,7 +2233,7 @@ impl RecordingStream {
     /// See [`Self::set_sink`] for more information.
     pub fn connect_grpc(&self) -> RecordingStreamResult<()> {
         self.connect_grpc_opts(format!(
-            "rerun+http://127.0.0.1:{}/proxy",
+            "rerun+http://127.0.0.1:{}/relay",
             crate::DEFAULT_SERVER_PORT
         ))
     }
@@ -2264,8 +2264,8 @@ impl RecordingStream {
         }
 
         let url: String = url.into();
-        let re_uri::RedapUri::Proxy(uri) = url.as_str().parse()? else {
-            return Err(RecordingStreamError::NotAProxyEndpoint);
+        let re_uri::RedapUri::Relay(uri) = url.as_str().parse()? else {
+            return Err(RecordingStreamError::NotARelayEndpoint);
         };
 
         let sink = crate::log_sink::GrpcSink::new_with_options(uri, options);
@@ -2276,7 +2276,7 @@ impl RecordingStream {
 
     #[cfg(feature = "server")]
     /// Swaps the underlying sink for a [`crate::grpc_server::GrpcServerSink`] pre-configured to listen on
-    /// `rerun+http://127.0.0.1:9876/proxy`.
+    /// `rerun+http://127.0.0.1:9876/relay`.
     ///
     /// Returns an error if port 9876 is already in use.
     ///
@@ -2296,7 +2296,7 @@ impl RecordingStream {
 
     #[cfg(feature = "server")]
     /// Swaps the underlying sink for a [`crate::grpc_server::GrpcServerSink`] pre-configured to listen on
-    /// `rerun+http://{bind_ip}:{port}/proxy`.
+    /// `rerun+http://{bind_ip}:{port}/relay`.
     ///
     /// Use `127.0.0.1` to accept connections only from this machine, or `0.0.0.0` to also accept them from other machines.
     /// Returns an error if `port` is already in use.
@@ -2375,7 +2375,7 @@ impl RecordingStream {
             std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST),
             actual_port,
         );
-        self.connect_grpc_opts(format!("rerun+http://{addr}/proxy"))?;
+        self.connect_grpc_opts(format!("rerun+http://{addr}/relay"))?;
 
         Ok(())
     }

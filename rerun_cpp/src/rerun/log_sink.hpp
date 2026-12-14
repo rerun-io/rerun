@@ -30,10 +30,10 @@ namespace rerun {
         /// A Rerun gRPC URL.
         ///
         /// The scheme must be one of `rerun://`, `rerun+http://`, or `rerun+https://`,
-        /// and the pathname must be `/proxy`.
+        /// and the pathname must be `/relay` (`/proxy` is also accepted).
         ///
-        /// The default is `rerun+http://127.0.0.1:9876/proxy`.
-        std::string_view url = "rerun+http://127.0.0.1:9876/proxy";
+        /// The default is `rerun+http://127.0.0.1:9876/relay`.
+        std::string_view url = "rerun+http://127.0.0.1:9876/relay";
 
         /// How long a flush waits for the connection to be established.
         ///

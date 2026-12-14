@@ -19,7 +19,7 @@ pub enum LinkKind {
     Dataset,
     Table,
     Folder,
-    Proxy,
+    Server,
 }
 
 impl LinkKind {
@@ -31,7 +31,7 @@ impl LinkKind {
             Self::Dataset => icons::DATASET,
             Self::Table => icons::TABLE,
             Self::Folder => icons::FOLDER,
-            Self::Proxy => icons::SERVER,
+            Self::Server => icons::SERVER,
         };
         icon.as_image().tint(icon_tint(theme))
     }
@@ -90,12 +90,12 @@ pub fn url_atoms(url: &str, lookup: &UrlNameLookup, theme: Theme) -> Option<Link
 
         ViewerUrl::RedapCatalog(uri) => {
             let label = uri.origin.host.to_string();
-            Some(LinkButton::new(url, (LinkKind::Proxy.icon(theme), label)))
+            Some(LinkButton::new(url, (LinkKind::Server.icon(theme), label)))
         }
 
-        ViewerUrl::RedapProxy(uri) => {
+        ViewerUrl::RedapRelay(uri) => {
             let label = uri.origin.host.to_string();
-            Some(LinkButton::new(url, (LinkKind::Proxy.icon(theme), label)))
+            Some(LinkButton::new(url, (LinkKind::Server.icon(theme), label)))
         }
 
         ViewerUrl::RedapFolder(uri) => {

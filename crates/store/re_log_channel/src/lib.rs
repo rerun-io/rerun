@@ -98,7 +98,8 @@ pub enum LogSource {
     },
 
     /// The data is streaming in via a Rerun Relay.
-    MessageProxy(re_uri::ProxyUri),
+    #[serde(alias = "MessageProxy")]
+    MessageRelay(re_uri::RelayUri),
 }
 
 impl std::fmt::Display for LogSource {
@@ -106,7 +107,7 @@ impl std::fmt::Display for LogSource {
         match self {
             Self::File { path } => write!(f, "file://{}", path.to_string_lossy()),
             Self::HttpStream { url } => url_display_name(url).fmt(f),
-            Self::MessageProxy(uri) => uri.fmt(f),
+            Self::MessageRelay(uri) => uri.fmt(f),
             Self::RedapGrpcStream { uri, .. } => uri.fmt(f),
             Self::RrdWebEvent => "Web event listener".fmt(f),
             Self::JsChannel { channel_name } => write!(f, "Javascript channel: {channel_name}"),
@@ -133,7 +134,7 @@ impl LogSource {
             | Self::HttpStream { .. }
             | Self::RrdWebEvent
             | Self::RedapGrpcStream { .. } => false,
-            Self::JsChannel { .. } | Self::MessageProxy { .. } | Self::Sdk | Self::Stdin => true,
+            Self::JsChannel { .. } | Self::MessageRelay { .. } | Self::Sdk | Self::Stdin => true,
         }
     }
 
@@ -143,7 +144,7 @@ impl LogSource {
             Self::HttpStream { .. }
             | Self::JsChannel { .. }
             | Self::RedapGrpcStream { .. }
-            | Self::MessageProxy { .. } => true,
+            | Self::MessageRelay { .. } => true,
         }
     }
 
@@ -155,7 +156,7 @@ impl LogSource {
             | Self::Stdin
             | Self::HttpStream { .. }
             | Self::JsChannel { .. }
-            | Self::MessageProxy { .. } => RecordingOpenBehavior::OpenAndSelect,
+            | Self::MessageRelay { .. } => RecordingOpenBehavior::OpenAndSelect,
 
             Self::RedapGrpcStream { open_behavior, .. } => *open_behavior,
         }
@@ -166,7 +167,7 @@ impl LogSource {
         match self {
             Self::File { path } => Some(format!("file://{}", path.to_string_lossy()).into()),
             Self::HttpStream { url } => Some(url.as_str().into()),
-            Self::MessageProxy(uri) => Some(uri.to_string().into()),
+            Self::MessageRelay(uri) => Some(uri.to_string().into()),
             Self::RedapGrpcStream { uri, .. } => Some(uri.to_string().into()),
 
             Self::Sdk | Self::RrdWebEvent | Self::Stdin | Self::JsChannel { .. } => None,
@@ -176,7 +177,7 @@ impl LogSource {
     pub fn redap_uri(&self) -> Option<RedapUri> {
         match self {
             Self::RedapGrpcStream { uri, .. } => Some(RedapUri::Dataset(uri.clone())),
-            Self::MessageProxy(uri) => Some(RedapUri::Proxy(uri.clone())),
+            Self::MessageRelay(uri) => Some(RedapUri::Relay(uri.clone())),
 
             Self::File { .. }
             | Self::Sdk
@@ -193,7 +194,7 @@ impl LogSource {
             RedapUri::Catalog(_)
             | RedapUri::Entry(_)
             | RedapUri::Folder(_)
-            | RedapUri::Proxy(_) => uri,
+            | RedapUri::Relay(_) => uri,
             RedapUri::Dataset(uri) => RedapUri::Dataset(uri.without_fragment()),
         })
     }
@@ -214,7 +215,7 @@ impl LogSource {
 
             Self::RrdWebEvent
             | Self::JsChannel { .. }
-            | Self::MessageProxy { .. }
+            | Self::MessageRelay { .. }
             | Self::Sdk
             | Self::Stdin => {
                 // For all of these sources we're not actively loading data, but rather waiting for data to be sent.
@@ -234,7 +235,7 @@ impl LogSource {
             Self::HttpStream { url } => {
                 format!("Waiting for data on {}…", url_display_name(url))
             }
-            Self::MessageProxy(uri) => {
+            Self::MessageRelay(uri) => {
                 format!("Waiting for data on {uri}…")
             }
             Self::RedapGrpcStream { uri, .. } => {
