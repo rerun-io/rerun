@@ -85,7 +85,7 @@ impl PySegmentInternal {
         )
     }
 
-    #[pyo3(signature = (*, include_assets = false))]
+    #[pyo3(signature = (*, include_assets))]
     fn schema(&self, py: Python<'_>, include_assets: bool) -> PyResult<PySchemaInternal> {
         let _span = read_trace_context_from_python(py, "Segment.schema").entered();
         let Self {

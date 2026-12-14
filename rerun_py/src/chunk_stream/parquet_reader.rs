@@ -40,15 +40,6 @@ impl PyParquetReaderInternal {
     ///
     /// The config is validated against the file's schema up front (footer only), so
     /// bad configuration fails here rather than mid-stream.
-    #[pyo3(signature = (
-        entity_path_prefix = None,
-        column_grouping = "prefix",
-        delimiter = '_',
-        prefixes = None,
-        use_structs = true,
-        static_columns = None,
-        index_columns = None,
-    ))]
     fn stream(
         &self,
         entity_path_prefix: Option<String>,

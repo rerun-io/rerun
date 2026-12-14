@@ -310,7 +310,17 @@ class LazyChunkStream:
         from ._chunk_store import ChunkStore
 
         if optimize is None:
-            return ChunkStore(self._internal.collect())
+            return ChunkStore(
+                self._internal.collect(
+                    max_bytes=None,
+                    max_rows=None,
+                    max_rows_if_unsorted=None,
+                    extra_passes=0,
+                    gop_batching=False,
+                    split_size_ratio=None,
+                    fix_keyframe=False,
+                )
+            )
         return ChunkStore(
             self._internal.collect(
                 max_bytes=optimize.max_bytes,

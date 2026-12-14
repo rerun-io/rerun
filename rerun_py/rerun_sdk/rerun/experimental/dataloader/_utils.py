@@ -280,7 +280,9 @@ class _WorkerConnection:
             return self._view, self._decoders
 
         client = CatalogClient._from_internal(
-            CatalogClientInternal(self._catalog_url, self._token, client_name=_DATALOADER_CLIENT_NAME)
+            CatalogClientInternal(
+                self._catalog_url, self._token, object_store_auth=None, client_name=_DATALOADER_CLIENT_NAME
+            )
         )
         dataset = client.get_dataset(id=self._dataset_id)
         if str(dataset.id) != self._dataset_id:

@@ -42,7 +42,6 @@ impl PyRegistrationHandleInternal {
 impl PyRegistrationHandleInternal {
     /// Returns a streaming iterator that yields (uri, segment_id, error) tuples
     /// as tasks complete.
-    #[pyo3(signature = (timeout_secs=None))]
     fn iter_results(&self, py: Python<'_>, timeout_secs: Option<u64>) -> PyRegistrationIterator {
         let timeout = std::time::Duration::from_secs(timeout_secs.unwrap_or(DEFAULT_TIMEOUT_SECS));
 
@@ -95,7 +94,6 @@ impl PyRegistrationHandleInternal {
 
     /// Wait for all tasks to complete and return `segment_ids` in descriptor order.
     /// Raises an error if any registration fails.
-    #[pyo3(signature = (timeout_secs=None))]
     fn wait(&self, py: Python<'_>, timeout_secs: Option<u64>) -> PyResult<Vec<String>> {
         let span = read_trace_context_from_python(py, "RegistrationHandle.wait");
 

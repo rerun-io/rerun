@@ -36,8 +36,8 @@ pub struct PyDeriveLensInternal {
 impl PyDeriveLensInternal {
     #[new]
     #[pyo3(
-        signature = (input_component, *, output_entity = None, scatter = false),
-        text_signature = "(self, input_component, *, output_entity=None, scatter=False)"
+        signature = (input_component, *, output_entity, scatter),
+        text_signature = "(self, input_component, *, output_entity, scatter)"
     )]
     fn new(input_component: &str, output_entity: Option<String>, scatter: bool) -> PyResult<Self> {
         Ok(Self {
@@ -54,7 +54,6 @@ impl PyDeriveLensInternal {
     ///
     /// `cast_to` is `None` (no cast), the string `"auto"` (cast to the component's
     /// canonical type), or a pyarrow `DataType` (cast to that explicit type).
-    #[pyo3(signature = (component, selector, cast_to = None))]
     fn to_component(
         &self,
         component: PyComponentDescriptor,
@@ -151,8 +150,8 @@ pub struct PyMutateLensInternal {
 impl PyMutateLensInternal {
     #[new]
     #[pyo3(
-        signature = (input_component, selector, *, keep_row_ids = false),
-        text_signature = "(self, input_component, selector, *, keep_row_ids=False)"
+        signature = (input_component, selector, *, keep_row_ids),
+        text_signature = "(self, input_component, selector, *, keep_row_ids)"
     )]
     fn new(
         input_component: &str,

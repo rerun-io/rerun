@@ -182,8 +182,7 @@ impl PyCatalogClientInternal {
     ///
     /// `client_name` overrides the client name this connection reports in `x-rerun-client-version`.
     #[new]
-    #[pyo3(signature = (url, token=None, object_store_auth=None, client_name=None))]
-    #[pyo3(text_signature = "(self, url, token=None, object_store_auth=None, client_name=None)")]
+    #[pyo3(text_signature = "(self, url, token, object_store_auth, client_name)")]
     fn new(
         py: Python<'_>,
         url: String,
@@ -465,7 +464,6 @@ impl PyCatalogClientInternal {
     // ---
 
     /// Create a new dataset with the provided name.
-    #[pyo3(signature = (name, chunk_indexing_policy = None))]
     fn create_dataset(
         self_: Py<Self>,
         py: Python<'_>,

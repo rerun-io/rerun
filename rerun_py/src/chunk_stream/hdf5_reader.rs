@@ -66,13 +66,6 @@ impl PyHdf5ReaderInternal {
     ///
     /// The layout is validated against `config` up front (metadata only), so bad
     /// configuration fails here rather than mid-stream.
-    #[pyo3(signature = (
-        root_group = None,
-        entity_path_prefix = None,
-        index_column = None,
-        ignore_datasets = None,
-        use_structs = true,
-    ))]
     fn stream(
         &self,
         root_group: Option<String>,
@@ -136,13 +129,11 @@ impl PyHdf5ReaderInternal {
     }
 
     /// List the group paths under `path`, recursively.
-    #[pyo3(signature = (path = "/"))]
     fn groups(&self, path: &str) -> PyResult<Vec<String>> {
         re_hdf5::list_groups(&self.path, path).map_err(|err| accessor_err_to_py(&err))
     }
 
     /// List the datasets under `path`, recursively, as `(path, shape, dtype)` tuples.
-    #[pyo3(signature = (path = "/"))]
     fn datasets(&self, path: &str) -> PyResult<Vec<(String, Vec<u64>, String)>> {
         Ok(re_hdf5::list_datasets(&self.path, path)
             .map_err(|err| accessor_err_to_py(&err))?
@@ -152,7 +143,6 @@ impl PyHdf5ReaderInternal {
     }
 
     /// Read the attributes of the object at `path` as a typed Python dict.
-    #[pyo3(signature = (path = "/"))]
     fn attributes<'py>(&self, py: Python<'py>, path: &str) -> PyResult<Bound<'py, PyDict>> {
         let attrs =
             re_hdf5::read_attributes(&self.path, path).map_err(|err| accessor_err_to_py(&err))?;

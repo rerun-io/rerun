@@ -45,7 +45,6 @@ impl PyUnregistrationHandleInternal {
 impl PyUnregistrationHandleInternal {
     /// Wait for all tasks to complete.
     /// Raises an error if the unregistration fails.
-    #[pyo3(signature = (timeout_secs=None))]
     fn wait(&self, py: Python<'_>, timeout_secs: Option<u64>) -> PyResult<()> {
         let span = read_trace_context_from_python(py, "UnregistrationHandle.wait");
 

@@ -107,7 +107,7 @@ impl PyDatasetSelectionInternal {
     }
 
     /// Return the schema of the data contained in this selection.
-    #[pyo3(signature = (*, scope = "full"))]
+    #[pyo3(signature = (*, scope))]
     fn schema(self_: PyRef<'_, Self>, scope: &str) -> PyResult<PySchemaInternal> {
         let py = self_.py();
         let _span = read_trace_context_from_python(py, "DatasetSelection.schema").entered();
@@ -139,7 +139,7 @@ impl PyDatasetSelectionInternal {
     }
 
     /// Return the Arrow schema of the data contained in this selection.
-    #[pyo3(signature = (*, scope = "full"))]
+    #[pyo3(signature = (*, scope))]
     fn arrow_schema(self_: PyRef<'_, Self>, scope: &str) -> PyResult<PyArrowType<ArrowSchema>> {
         let _span =
             read_trace_context_from_python(self_.py(), "DatasetSelection.arrow_schema").entered();
@@ -237,11 +237,11 @@ impl PyDatasetSelectionInternal {
     #[pyo3(signature = (
         *,
         index,
-        include_semantically_empty_columns = false,
-        include_tombstone_columns = false,
-        fill_latest_at = false,
-        using_index_values = None,
-        scope = "full",
+        include_semantically_empty_columns,
+        include_tombstone_columns,
+        fill_latest_at,
+        using_index_values,
+        scope,
     ))]
     fn reader<'py>(
         self_: PyRef<'py, Self>,
@@ -295,10 +295,10 @@ impl PyDatasetSelectionInternal {
     #[pyo3(signature = (
         *,
         index,
-        include_semantically_empty_columns = false,
-        include_tombstone_columns = false,
-        fill_latest_at = false,
-        using_index_values = None,
+        include_semantically_empty_columns,
+        include_tombstone_columns,
+        fill_latest_at,
+        using_index_values,
     ))]
     fn read_arrow(
         self_: PyRef<'_, Self>,

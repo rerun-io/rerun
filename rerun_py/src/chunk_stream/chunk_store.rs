@@ -153,7 +153,7 @@ impl PyChunkStoreInternal {
     /// Return a lazy stream of vertically optimized (merged/split) chunks.
     //TODO(ab): this is the new WIP optimizer. We will clean up this API and make it public when it
     //stabilizes.
-    #[pyo3(signature = (*, chunk_max_bytes=None, chunk_max_rows=None, chunk_max_rows_if_unsorted=None, target_timeline=None, own_chunk=None, gop_batching=None))]
+    #[pyo3(signature = (*, chunk_max_bytes, chunk_max_rows, chunk_max_rows_if_unsorted, target_timeline, own_chunk, gop_batching))]
     fn _optimized_stream(
         &self,
         py: Python<'_>,

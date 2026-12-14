@@ -99,7 +99,7 @@ impl PyMcapReaderInternal {
     /// `start_time_ns` and `end_time_ns` override the values baked in at construction, for this
     /// scan only; `None` keeps the reader's default. If either time bound is given, the pair
     /// replaces the reader's time range as a whole (a missing side opens that end).
-    #[pyo3(signature = (*, start_time_ns=None, end_time_ns=None))]
+    #[pyo3(signature = (*, start_time_ns, end_time_ns))]
     fn stream(
         &self,
         start_time_ns: Option<i64>,

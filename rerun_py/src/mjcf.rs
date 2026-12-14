@@ -23,10 +23,7 @@ pub struct PyMjcfTree(Arc<MjcfTree>);
 impl PyMjcfTree {
     /// Load the MJCF model found at `path`, along with the files it includes.
     #[staticmethod]
-    #[pyo3(signature = (path, entity_path_prefix=None, *, frame_prefix=None, static_transform_entity_path=None))]
-    #[pyo3(
-        text_signature = "(path, entity_path_prefix=None, *, frame_prefix=None, static_transform_entity_path=None)"
-    )]
+    #[pyo3(signature = (path, entity_path_prefix, *, frame_prefix, static_transform_entity_path))]
     pub fn from_file_path(
         path: PathBuf,
         entity_path_prefix: Option<String>,
@@ -122,19 +119,18 @@ impl PyMjcfTree {
     /// Log the full model (geometry + static body transforms) to a recording stream.
     ///
     /// Frame IDs respect the tree's `frame_prefix` if set.
-    #[pyo3(signature = (recording=None))]
     pub(crate) fn log(&self, recording: Option<&PyRecordingStream>) -> PyResult<()> {
         kinematic_tree::log(self.0.as_ref(), recording)
     }
 
     /// Return a new lazy stream over all chunks emitted from this MJCF tree.
-    #[pyo3(signature = (*, include_joint_transforms = true))]
+    #[pyo3(signature = (*, include_joint_transforms))]
     pub(crate) fn stream(&self, include_joint_transforms: bool) -> PyLazyChunkStreamInternal {
         kinematic_tree::stream(Arc::clone(&self.0) as _, include_joint_transforms)
     }
 
     /// Compute transform batches from per-row joint name and value arrays.
-    #[pyo3(signature = (names, values, *, clamp = false))]
+    #[pyo3(signature = (names, values, *, clamp))]
     pub fn compute_joint_transform_batches(
         &self,
         py: Python<'_>,
@@ -249,8 +245,7 @@ impl PyMjcfJoint {
     /// Returns a dict, see [`kinematic_tree::joint_transform_dict`].
     ///
     /// If `clamp` is true, values outside joint limits will be clamped and a warning is generated.
-    /// If `clamp` is false (default), values outside limits are used as-is without warnings.
-    #[pyo3(signature = (values, clamp = false))]
+    /// If `clamp` is false, values outside limits are used as-is without warnings.
     #[allow(clippy::needless_pass_by_value)] // PyO3 requires owned Vec for Python list extraction
     pub fn compute_transform(
         &self,
@@ -268,7 +263,7 @@ impl PyMjcfJoint {
     /// Compute transforms for this joint at each row of `values`, a C-contiguous array of shape `(N, num_values)`.
     ///
     /// Returns a dict, see [`kinematic_tree::joint_transform_columns`].
-    #[pyo3(signature = (values, *, clamp = false))]
+    #[pyo3(signature = (values, *, clamp))]
     #[allow(clippy::needless_pass_by_value)] // PyO3 extracts the array by value
     pub fn compute_transform_columns(
         &self,

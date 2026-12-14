@@ -34,10 +34,7 @@ pub struct PyMp4TranscodeOptions {
 #[pymethods]
 impl PyMp4TranscodeOptions {
     #[new]
-    #[pyo3(
-        signature = (gop_size = None, output_codec = None, try_gpu = false, ffmpeg_override = None),
-        text_signature = "(self, gop_size=None, output_codec=None, try_gpu=False, ffmpeg_override=None)"
-    )]
+    #[pyo3(text_signature = "(self, gop_size, output_codec, try_gpu, ffmpeg_override)")]
     fn new(
         gop_size: Option<u32>,
         output_codec: Option<u32>,
@@ -176,16 +173,7 @@ pub struct PyMp4ReaderInternal {
 impl PyMp4ReaderInternal {
     #[new]
     #[pyo3(
-        signature = (
-            path,
-            mode = "stream",
-            chunk_by_gop = true,
-            timeline_name = "video",
-            timeline_type = "duration_ns",
-            transcode = None,
-            entity_path = None,
-        ),
-        text_signature = "(self, path, mode='stream', chunk_by_gop=True, timeline_name='video', timeline_type='duration_ns', transcode=None, entity_path=None)"
+        text_signature = "(self, path, mode, chunk_by_gop, timeline_name, timeline_type, transcode, entity_path)"
     )]
     fn new(
         path: PathBuf,

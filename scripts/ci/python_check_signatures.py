@@ -3,6 +3,8 @@ Compares the signatures in `rerun_bindings.pyi` with the actual runtime signatur
 
 This does not check that the type annotations match. However, it does ensure that the number of arguments,
 the argument names, and whether the arguments are required or have defaults match between the stub and runtime.
+
+It also forbids default arguments in `*Internal` classes (see `check_internal_defaults`).
 """
 
 from __future__ import annotations
@@ -85,6 +87,11 @@ class APIDef:
 
 
 TotalSignature = dict[str, APIDef | dict[str, APIDef]]
+
+
+def is_internal_class(name: str) -> bool:
+    """Internal classes are only called by our own Python wrappers."""
+    return name.endswith("Internal")
 
 
 def parse_function_signature(node: Any) -> APIDef:
@@ -201,7 +208,7 @@ def load_runtime_signatures(module_name: str) -> TotalSignature:
             signatures[name] = api_def
         elif inspect.isclass(obj):
             class_def = {}
-            is_internal_class = name.endswith("Internal")
+            is_internal = is_internal_class(name)
 
             # Get methods within the class
             for method_name, method_obj in inspect.getmembers(obj):
@@ -213,7 +220,7 @@ def load_runtime_signatures(module_name: str) -> TotalSignature:
                     class_def[method_name] = parse_function_signature(parsed)
                     continue
                 try:
-                    api_def = APIDef(method_name, inspect.signature(method_obj), is_internal_class, method_obj.__doc__)
+                    api_def = APIDef(method_name, inspect.signature(method_obj), is_internal, method_obj.__doc__)
                     class_def[method_name] = api_def
                 except Exception:
                     pass
@@ -225,7 +232,7 @@ def load_runtime_signatures(module_name: str) -> TotalSignature:
                 api_def = APIDef(
                     method_name,
                     Signature(parameters=[Parameter("self", Parameter.POSITIONAL_ONLY)]),
-                    is_internal_class,
+                    is_internal,
                     method_obj.__doc__,
                     getset=True,
                 )
@@ -244,7 +251,7 @@ def compare_signatures(stub_signatures: TotalSignature, runtime_signatures: Tota
         if isinstance(stub_signature, dict):
             if name in runtime_signatures:
                 runtime_class_signature = runtime_signatures.get(name)
-                is_internal_class = name.endswith("Internal")
+                is_internal = is_internal_class(name)
 
                 if not isinstance(runtime_class_signature, dict):
                     print()
@@ -254,7 +261,7 @@ def compare_signatures(stub_signatures: TotalSignature, runtime_signatures: Tota
                 for method_name, stub_method_signature in stub_signature.items():
                     if isinstance(stub_method_signature, str):
                         continue
-                    if stub_method_signature.doc is None and not is_internal_class:
+                    if stub_method_signature.doc is None and not is_internal:
                         print()
                         print(f"{name}.{method_name} missing docstring")
                         result += 1
@@ -305,6 +312,34 @@ def compare_signatures(stub_signatures: TotalSignature, runtime_signatures: Tota
     return result
 
 
+def check_internal_defaults(stub_signatures: TotalSignature) -> int:
+    """
+    Forbid default arguments in `*Internal` classes.
+
+    The Python wrapper owns the defaults and passes every argument,
+    so a default here is a second source of truth that the wrapper can silently fall back to.
+    """
+    num_errors = 0
+
+    for class_name, class_def in stub_signatures.items():
+        if not isinstance(class_def, dict) or not is_internal_class(class_name):
+            continue
+        for method_name, method in class_def.items():
+            if not isinstance(method, APIDef):
+                continue
+            for param in method.signature.parameters.values():
+                if param.default is not Parameter.empty:
+                    print()
+                    print(f"{class_name}.{method_name}(…) has a default value for `{param.name}`.")
+                    print(
+                        "Internal classes must not have default arguments: pass the argument from the Python wrapper,"
+                    )
+                    print("and remove the default from the stub and from `#[pyo3(signature = …)]`.")
+                    num_errors += 1
+
+    return num_errors
+
+
 def main() -> int:
     # load the stub file
     path_to_stub = (
@@ -315,7 +350,10 @@ def main() -> int:
     # load the runtime signatures
     runtime_signatures = load_runtime_signatures("rerun_bindings")
 
-    sys.exit(compare_signatures(stub_signatures, runtime_signatures))
+    num_errors = check_internal_defaults(stub_signatures)
+    num_errors += compare_signatures(stub_signatures, runtime_signatures)
+    # An exit code is taken modulo 256, so the number of errors cannot be used as one.
+    sys.exit(1 if 0 < num_errors else 0)
 
 
 if __name__ == "__main__":

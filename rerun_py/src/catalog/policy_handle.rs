@@ -29,7 +29,6 @@ impl PyDatasetPolicyHandleInternal {
 #[pymethods]
 impl PyDatasetPolicyHandleInternal {
     /// Wait for all tasks to complete. Raises an error if one fails.
-    #[pyo3(signature = (timeout_secs=None))]
     fn wait(&self, py: Python<'_>, timeout_secs: Option<u64>) -> PyResult<()> {
         let span = read_trace_context_from_python(py, "DatasetPolicyHandle.wait");
 

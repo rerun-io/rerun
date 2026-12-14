@@ -76,7 +76,7 @@ impl PyLazyChunkStreamInternal {
 #[pymethods]
 impl PyLazyChunkStreamInternal {
     /// Keep the matching portion of each chunk. Consumes this stream.
-    #[pyo3(signature = (*, content=None, has_timeline=None, is_static=None, components=None))]
+    #[pyo3(signature = (*, content, has_timeline, is_static, components))]
     fn filter(
         &self,
         content: Option<Vec<String>>,
@@ -90,7 +90,7 @@ impl PyLazyChunkStreamInternal {
     }
 
     /// Drop the matching portion of each chunk. Consumes this stream.
-    #[pyo3(signature = (*, content=None, has_timeline=None, is_static=None, components=None))]
+    #[pyo3(signature = (*, content, has_timeline, is_static, components))]
     fn drop_matching(
         &self,
         content: Option<Vec<String>>,
@@ -104,7 +104,7 @@ impl PyLazyChunkStreamInternal {
     }
 
     /// Split into (matching, non_matching). Consumes this stream.
-    #[pyo3(signature = (*, content=None, has_timeline=None, is_static=None, components=None))]
+    #[pyo3(signature = (*, content, has_timeline, is_static, components))]
     fn split(
         &self,
         content: Option<Vec<String>>,
@@ -197,19 +197,19 @@ impl PyLazyChunkStreamInternal {
 
     /// Run the pipeline and materialize all chunks into a ChunkStore.
     ///
-    /// The defaults (`extra_passes=0`, `gop_batching=False`) produce a store that
+    /// `extra_passes=0` and `gop_batching=False` produce a store that
     /// has only received the single-pass compaction that happens naturally during
     /// chunk insertion. The Python wrapper `LazyChunkStream.collect(optimize=...)`
     /// is the intended entry point.
     #[pyo3(signature = (
         *,
-        max_bytes = None,
-        max_rows = None,
-        max_rows_if_unsorted = None,
-        extra_passes = 0,
-        gop_batching = false,
-        split_size_ratio = None,
-        fix_keyframe = false,
+        max_bytes,
+        max_rows,
+        max_rows_if_unsorted,
+        extra_passes,
+        gop_batching,
+        split_size_ratio,
+        fix_keyframe,
     ))]
     #[allow(clippy::fn_params_excessive_bools)] // PyO3 signature mirrors the Python `OptimizationProfile` dataclass; collapsed into `VideoRebatching` inside.
     fn collect(
@@ -313,7 +313,6 @@ impl PyLazyChunkStreamInternal {
     /// If `recording` is `None`, the active recording is used. Blocks until every
     /// chunk has been pushed to the recording's batcher. A silent no-op when
     /// there is no active recording.
-    #[pyo3(signature = (recording=None))]
     fn send_to_recording(
         &self,
         py: Python<'_>,

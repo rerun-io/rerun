@@ -156,7 +156,6 @@ impl PyRrdReaderInternal {
     ///
     /// If `store` is `None`, streams the first recording store found in this RRD. Errors
     /// if the file contains no recording stores.
-    #[pyo3(signature = (store=None))]
     fn stream(
         &self,
         store: Option<&PyStoreEntryInternal>,
@@ -173,7 +172,6 @@ impl PyRrdReaderInternal {
     /// If `store` is `None`, opens the first recording store. Errors if the file contains
     /// no recording stores. Errors with `RrdNoManifest` for an RRD without a
     /// footer/manifest — those must be materialized via `RrdReader.stream().collect()`.
-    #[pyo3(signature = (store=None))]
     fn store(
         &self,
         store: Option<&PyStoreEntryInternal>,

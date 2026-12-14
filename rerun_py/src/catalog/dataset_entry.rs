@@ -395,7 +395,6 @@ impl PyDatasetEntryInternal {
     ///
     /// With `expected_revision` set the write only lands if the stored revision matches, and raises
     /// otherwise. `0` means "only if the segment has no properties yet".
-    #[pyo3(signature = (segment_id, properties, expected_revision = None))]
     fn set_segment_properties(
         self_: PyRef<'_, Self>,
         py: Python<'_>,
@@ -613,7 +612,7 @@ impl PyDatasetEntryInternal {
     }
 
     /// Return the schema of the data contained in the dataset.
-    #[pyo3(signature = (*, scope = "full"))]
+    #[pyo3(signature = (*, scope))]
     fn schema(self_: PyRef<'_, Self>, scope: &str) -> PyResult<PySchemaInternal> {
         let _span = read_trace_context_from_python(self_.py(), "DatasetEntry.schema").entered();
         PySchemaInternal::from_arrow_schema(Self::fetch_arrow_schema(
@@ -720,7 +719,6 @@ impl PyDatasetEntryInternal {
     /// str
     ///     The URL for the given segment.
     ///
-    #[pyo3(signature = (segment_id, timeline=None, start=None, end=None))]
     fn segment_url(
         self_: PyRef<'_, Self>,
         py: Python<'_>,
@@ -1016,7 +1014,7 @@ impl PyDatasetEntryInternal {
     //
     // NOTE: I'm purposefully making both parameters explicit and without default values. Deletion
     // is a scary thing, end users should have to type every character of it.
-    #[pyo3(signature = (*, segments_to_drop, layers_to_drop, force=false))]
+    #[pyo3(signature = (*, segments_to_drop, layers_to_drop, force))]
     fn unregister(
         self_: PyRef<'_, Self>,
         segments_to_drop: Vec<String>,
@@ -1070,10 +1068,7 @@ impl PyDatasetEntryInternal {
     /// storage_location: str | None
     ///     The alias of the storage location that holds the data, as configured in the catalog.
     ///     If `None`, the server infers the object store from the URL.
-    #[pyo3(signature = (recordings_prefix, layer_name, on_duplicate, *, storage_location = None))]
-    #[pyo3(
-        text_signature = "(self, /, recordings_prefix, layer_name, on_duplicate, *, storage_location=None)"
-    )]
+    #[pyo3(signature = (recordings_prefix, layer_name, on_duplicate, *, storage_location))]
     fn register_prefix(
         self_: PyRef<'_, Self>,
         recordings_prefix: String,
@@ -1103,7 +1098,7 @@ impl PyDatasetEntryInternal {
     ///
     /// One round-trip on construction for the manifest. With `include_assets`, one more to list
     /// the assets and one for each of their manifests. Chunks are fetched on demand.
-    #[pyo3(signature = (segment_id, *, include_assets = true))]
+    #[pyo3(signature = (segment_id, *, include_assets))]
     fn segment_store(
         self_: PyRef<'_, Self>,
         segment_id: String,
@@ -1136,13 +1131,6 @@ impl PyDatasetEntryInternal {
     }
 
     /// Perform maintenance tasks on the datasets.
-    #[pyo3(signature = (
-            optimize_indexes = false,
-            retrain_indexes = false,
-            compact_fragments = false,
-            cleanup_before = None,
-            unsafe_allow_recent_cleanup = false,
-    ))]
     #[expect(clippy::fn_params_excessive_bools)]
     fn do_maintenance(
         self_: PyRef<'_, Self>,

@@ -1093,7 +1093,7 @@ class DatasetEntryInternal:
 
     @property
     def manifest_url(self) -> str: ...
-    def schema(self, *, scope: str = "full") -> SchemaInternal: ...
+    def schema(self, *, scope: str) -> SchemaInternal: ...
     def _dataset_revision(self) -> int | None: ...
 
     # ---
@@ -1115,9 +1115,9 @@ class DatasetEntryInternal:
     def segment_url(
         self,
         segment_id: str,
-        timeline: str | None = None,
-        start: datetime | timedelta | int | None = None,
-        end: datetime | timedelta | int | None = None,
+        timeline: str | None,
+        start: datetime | timedelta | int | None,
+        end: datetime | timedelta | int | None,
     ) -> str: ...
 
     # ---
@@ -1177,14 +1177,14 @@ class DatasetEntryInternal:
         layer_name: str,
         on_duplicate: str,
         *,
-        storage_location: str | None = None,
+        storage_location: str | None,
     ) -> RegistrationHandleInternal: ...
     def unregister(
         self,
         *,
         segments_to_drop: list[str],
         layers_to_drop: list[str],
-        force: bool = False,
+        force: bool,
     ) -> UnregistrationHandleInternal: ...
 
     # ---
@@ -1195,7 +1195,7 @@ class DatasetEntryInternal:
         self,
         segment_id: str,
         properties: pa.RecordBatch,
-        expected_revision: int | None = None,
+        expected_revision: int | None,
     ) -> int: ...
     def delete_segment_properties(self, segment_ids: list[str]) -> None: ...
     def blueprints(self) -> list[tuple[str, str | None, Literal["recording", "table"]]]: ...
@@ -1217,17 +1217,17 @@ class DatasetEntryInternal:
 
     def layer(self, name: str) -> LayerInternal: ...
     def segment(self, segment_id: str) -> SegmentInternal: ...
-    def segment_store(self, segment_id: str, *, include_assets: bool = True) -> LazyStoreInternal: ...
+    def segment_store(self, segment_id: str, *, include_assets: bool) -> LazyStoreInternal: ...
 
     # ---
 
     def do_maintenance(
         self,
-        optimize_indexes: bool = False,
-        retrain_indexes: bool = False,
-        compact_fragments: bool = False,
-        cleanup_before: datetime | None = None,
-        unsafe_allow_recent_cleanup: bool = False,
+        optimize_indexes: bool,
+        retrain_indexes: bool,
+        compact_fragments: bool,
+        cleanup_before: datetime | None,
+        unsafe_allow_recent_cleanup: bool,
     ) -> None: ...
 
 class LayerInternal:
@@ -1247,7 +1247,7 @@ class SegmentInternal:
     def dataset(self) -> DatasetEntryInternal: ...
     @property
     def url(self) -> str: ...
-    def schema(self, *, include_assets: bool = False) -> SchemaInternal: ...
+    def schema(self, *, include_assets: bool) -> SchemaInternal: ...
     def layers(self) -> set[str]: ...
     def delete_layer(self, name: str) -> UnregistrationHandleInternal: ...
 
@@ -1269,28 +1269,28 @@ class DatasetSelectionInternal:
     def content_filters(self) -> list[str] | None: ...
 
     # Methods
-    def schema(self, *, scope: str = "full") -> SchemaInternal: ...
-    def arrow_schema(self, *, scope: str = "full") -> pa.Schema: ...
+    def schema(self, *, scope: str) -> SchemaInternal: ...
+    def arrow_schema(self, *, scope: str) -> pa.Schema: ...
     def info(self) -> DatasetInfoInternal: ...
     def segment_ids(self) -> list[str]: ...
     def reader(
         self,
         *,
         index: str | None,
-        include_semantically_empty_columns: bool = False,
-        include_tombstone_columns: bool = False,
-        fill_latest_at: bool = False,
-        using_index_values: dict[str, IndexValuesLike] | None = None,
-        scope: str = "full",
+        include_semantically_empty_columns: bool,
+        include_tombstone_columns: bool,
+        fill_latest_at: bool,
+        using_index_values: dict[str, IndexValuesLike] | None,
+        scope: str,
     ) -> dfn.DataFrame: ...
     def read_arrow(
         self,
         *,
         index: str | None,
-        include_semantically_empty_columns: bool = False,
-        include_tombstone_columns: bool = False,
-        fill_latest_at: bool = False,
-        using_index_values: dict[str, IndexValuesLike] | None = None,
+        include_semantically_empty_columns: bool,
+        include_tombstone_columns: bool,
+        fill_latest_at: bool,
+        using_index_values: dict[str, IndexValuesLike] | None,
     ) -> pa.RecordBatchReader: ...
     def filter_segments(self, segment_ids: list[str]) -> DatasetSelectionInternal: ...
     def filter_contents(self, exprs: list[str]) -> DatasetSelectionInternal: ...
@@ -1336,10 +1336,10 @@ class _MjcfTreeInternal:
     @staticmethod
     def from_file_path(
         path: str | os.PathLike[str],
-        entity_path_prefix: str | None = None,
+        entity_path_prefix: str | None,
         *,
-        frame_prefix: str | None = None,
-        static_transform_entity_path: str | None = None,
+        frame_prefix: str | None,
+        static_transform_entity_path: str | None,
     ) -> _MjcfTreeInternal: ...
     @property
     def name(self) -> str: ...
@@ -1352,14 +1352,14 @@ class _MjcfTreeInternal:
     def get_joint_by_name(self, joint_name: str) -> _MjcfJointInternal | None: ...
     def get_collision_geometry_paths(self, body: _MjcfBodyInternal) -> list[str]: ...
     def get_visual_geometry_paths(self, body: _MjcfBodyInternal) -> list[str]: ...
-    def log(self, recording: PyRecordingStream | None = None) -> None: ...
-    def stream(self, *, include_joint_transforms: bool = True) -> LazyChunkStreamInternal: ...
+    def log(self, recording: PyRecordingStream | None) -> None: ...
+    def stream(self, *, include_joint_transforms: bool) -> LazyChunkStreamInternal: ...
     def compute_joint_transform_batches(
         self,
         names: pa.Array,
         values: pa.Array,
         *,
-        clamp: bool = False,
+        clamp: bool,
     ) -> pa.Array: ...
 
 class _MjcfJointInternal:
@@ -1383,8 +1383,8 @@ class _MjcfJointInternal:
     def range(self) -> tuple[float, float] | None: ...
     @property
     def num_values(self) -> int: ...
-    def compute_transform(self, values: list[float], clamp: bool = False) -> dict[str, Any]: ...
-    def compute_transform_columns(self, values: npt.NDArray[np.float64], *, clamp: bool = False) -> dict[str, Any]: ...
+    def compute_transform(self, values: list[float], clamp: bool) -> dict[str, Any]: ...
+    def compute_transform_columns(self, values: npt.NDArray[np.float64], *, clamp: bool) -> dict[str, Any]: ...
 
 class _MjcfBodyInternal:
     """Internal Rust representation of an MJCF body."""
@@ -1405,10 +1405,10 @@ class _UrdfTreeInternal:
     @staticmethod
     def from_file_path(
         path: str | os.PathLike[str],
-        entity_path_prefix: str | None = None,
+        entity_path_prefix: str | None,
         *,
-        frame_prefix: str | None = None,
-        static_transform_entity_path: str | None = None,
+        frame_prefix: str | None,
+        static_transform_entity_path: str | None,
     ) -> _UrdfTreeInternal: ...
     @property
     def name(self) -> str: ...
@@ -1421,14 +1421,14 @@ class _UrdfTreeInternal:
     def get_link_by_name(self, link_name: str) -> _UrdfLinkInternal | None: ...
     def get_collision_geometry_paths(self, link: str | _UrdfLinkInternal) -> list[str]: ...
     def get_visual_geometry_paths(self, link: str | _UrdfLinkInternal) -> list[str]: ...
-    def log(self, recording: PyRecordingStream | None = None) -> None: ...
-    def stream(self, *, include_joint_transforms: bool = True) -> LazyChunkStreamInternal: ...
+    def log(self, recording: PyRecordingStream | None) -> None: ...
+    def stream(self, *, include_joint_transforms: bool) -> LazyChunkStreamInternal: ...
     def compute_joint_transform_batches(
         self,
         names: pa.Array,
         values: pa.Array,
         *,
-        clamp: bool = False,
+        clamp: bool,
     ) -> pa.Array: ...
 
 class _UrdfJointInternal:
@@ -1462,8 +1462,8 @@ class _UrdfJointInternal:
 
     @property
     def num_values(self) -> int: ...
-    def compute_transform(self, values: list[float], clamp: bool = False) -> dict[str, Any]: ...
-    def compute_transform_columns(self, values: npt.NDArray[np.float64], *, clamp: bool = False) -> dict[str, Any]: ...
+    def compute_transform(self, values: list[float], clamp: bool) -> dict[str, Any]: ...
+    def compute_transform_columns(self, values: npt.NDArray[np.float64], *, clamp: bool) -> dict[str, Any]: ...
 
 class _UrdfMimicInternal:
     """Internal Rust representation of a URDF ``<mimic>`` tag."""
@@ -1518,9 +1518,9 @@ class CatalogClientInternal:
     def __init__(
         self,
         url: str,
-        token: str | None = None,
-        object_store_auth: BearerTokenObjectStoreAuth | None = None,
-        client_name: str | None = None,
+        token: str | None,
+        object_store_auth: BearerTokenObjectStoreAuth | None,
+        client_name: str | None,
     ) -> None: ...
 
     # ---
@@ -1568,7 +1568,7 @@ class CatalogClientInternal:
     def create_dataset(
         self,
         name: str,
-        chunk_indexing_policy: tuple[list[str] | Literal["all"], list[str] | Literal["all"]] | None = None,
+        chunk_indexing_policy: tuple[list[str] | Literal["all"], list[str] | Literal["all"]] | None,
     ) -> DatasetEntryInternal: ...
     def register_table(self, name: str, url: str) -> TableEntryInternal: ...
     def create_table(self, name: str, schema: pa.Schema, url: str | None) -> TableEntryInternal: ...
@@ -1587,16 +1587,16 @@ class WriteOperationInternal:
     def wait(self, timeout_secs: int | None) -> tuple[list[str], str, str | None]: ...
 
 class RegistrationHandleInternal:
-    def iter_results(self, timeout_secs: int | None = None) -> Iterator[tuple[str, str, str | None]]: ...
-    def wait(self, timeout_secs: int | None = None) -> list[str]: ...
+    def iter_results(self, timeout_secs: int | None) -> Iterator[tuple[str, str, str | None]]: ...
+    def wait(self, timeout_secs: int | None) -> list[str]: ...
     def cancel(self) -> None: ...
 
 class UnregistrationHandleInternal:
-    def wait(self, timeout_secs: int | None = None) -> None: ...
+    def wait(self, timeout_secs: int | None) -> None: ...
     def cancel(self) -> None: ...
 
 class DatasetPolicyHandleInternal:
-    def wait(self, timeout_secs: int | None = None) -> None: ...
+    def wait(self, timeout_secs: int | None) -> None: ...
 
 #####################################################################################################################
 ## VIEWER_CLIENT                                                                                                   ##
@@ -1639,14 +1639,14 @@ class DeriveLensInternal:
         self,
         input_component: str,
         *,
-        output_entity: str | None = None,
-        scatter: bool = False,
+        output_entity: str | None,
+        scatter: bool,
     ) -> None: ...
     def to_component(
         self,
         component: ComponentDescriptor,
         selector: SelectorInternal,
-        cast_to: pa.DataType | Literal["auto"] | None = None,
+        cast_to: pa.DataType | Literal["auto"] | None,
     ) -> DeriveLensInternal: ...
     def to_timeline(
         self, timeline_name: str, timeline_type: TimelineType, selector: SelectorInternal
@@ -1658,7 +1658,7 @@ class MutateLensInternal:
         input_component: str,
         selector: SelectorInternal,
         *,
-        keep_row_ids: bool = False,
+        keep_row_ids: bool,
     ) -> None: ...
 
 LensInternal = DeriveLensInternal | MutateLensInternal
@@ -1846,12 +1846,12 @@ class ChunkStoreInternal:
     def _optimized_stream(
         self,
         *,
-        chunk_max_bytes: int | None = None,
-        chunk_max_rows: int | None = None,
-        chunk_max_rows_if_unsorted: int | None = None,
-        target_timeline: str | None = None,
-        own_chunk: Sequence[OwnChunkRuleDict] | None = None,
-        gop_batching: Sequence[GopBatchingRuleDict] | None = None,
+        chunk_max_bytes: int | None,
+        chunk_max_rows: int | None,
+        chunk_max_rows_if_unsorted: int | None,
+        target_timeline: str | None,
+        own_chunk: Sequence[OwnChunkRuleDict] | None,
+        gop_batching: Sequence[GopBatchingRuleDict] | None,
     ) -> LazyChunkStreamInternal: ...
     def reader(
         self,
@@ -1875,12 +1875,12 @@ class LazyStoreInternal:
     def _optimized_stream(
         self,
         *,
-        chunk_max_bytes: int | None = None,
-        chunk_max_rows: int | None = None,
-        chunk_max_rows_if_unsorted: int | None = None,
-        target_timeline: str | None = None,
-        own_chunk: Sequence[OwnChunkRuleDict] | None = None,
-        gop_batching: Sequence[GopBatchingRuleDict] | None = None,
+        chunk_max_bytes: int | None,
+        chunk_max_rows: int | None,
+        chunk_max_rows_if_unsorted: int | None,
+        target_timeline: str | None,
+        own_chunk: Sequence[OwnChunkRuleDict] | None,
+        gop_batching: Sequence[GopBatchingRuleDict] | None,
     ) -> LazyChunkStreamInternal: ...
     @property
     def _chunks_loaded(self) -> int: ...
@@ -1900,8 +1900,8 @@ class RrdReaderInternal:
 
     def __init__(self, path: str) -> None: ...
     def store_entries(self) -> list[StoreEntryInternal]: ...
-    def stream(self, store: StoreEntryInternal | None = None) -> LazyChunkStreamInternal: ...
-    def store(self, store: StoreEntryInternal | None = None) -> LazyStoreInternal: ...
+    def stream(self, store: StoreEntryInternal | None) -> LazyChunkStreamInternal: ...
+    def store(self, store: StoreEntryInternal | None) -> LazyStoreInternal: ...
     @property
     def path(self) -> Path: ...
 
@@ -2011,8 +2011,8 @@ class McapReaderInternal:
     def stream(
         self,
         *,
-        start_time_ns: int | None = None,
-        end_time_ns: int | None = None,
+        start_time_ns: int | None,
+        end_time_ns: int | None,
     ) -> LazyChunkStreamInternal: ...
     def time_bounds(self) -> tuple[int, int]: ...
     def info(self) -> _McapInfoInternal: ...
@@ -2026,10 +2026,10 @@ class Mp4TranscodeOptionsInternal:
 
     def __init__(
         self,
-        gop_size: int | None = None,
-        output_codec: int | None = None,
-        try_gpu: bool = False,
-        ffmpeg_override: Path | None = None,
+        gop_size: int | None,
+        output_codec: int | None,
+        try_gpu: bool,
+        ffmpeg_override: Path | None,
     ) -> None: ...
 
 class Mp4InfoInternal:
@@ -2064,12 +2064,12 @@ class Mp4ReaderInternal:
     def __init__(
         self,
         path: Path,
-        mode: Literal["asset", "stream"] = "stream",
-        chunk_by_gop: bool = True,
-        timeline_name: str = "video",
-        timeline_type: TemporalTimelineType = "duration_ns",
-        transcode: Mp4TranscodeOptionsInternal | None = None,
-        entity_path: str | None = None,
+        mode: Literal["asset", "stream"],
+        chunk_by_gop: bool,
+        timeline_name: str,
+        timeline_type: TemporalTimelineType,
+        transcode: Mp4TranscodeOptionsInternal | None,
+        entity_path: str | None,
     ) -> None: ...
     def stream(self) -> LazyChunkStreamInternal: ...
     def info(self) -> Mp4InfoInternal: ...
@@ -2084,15 +2084,15 @@ class Hdf5ReaderInternal:
     def __init__(self, path: str) -> None: ...
     def stream(
         self,
-        root_group: str | None = None,
-        entity_path_prefix: str | None = None,
-        index_column: tuple[str, str, str | None] | None = None,
-        ignore_datasets: list[str] | None = None,
-        use_structs: bool = True,
+        root_group: str | None,
+        entity_path_prefix: str | None,
+        index_column: tuple[str, str, str | None] | None,
+        ignore_datasets: list[str] | None,
+        use_structs: bool,
     ) -> LazyChunkStreamInternal: ...
-    def groups(self, path: str = "/") -> list[str]: ...
-    def datasets(self, path: str = "/") -> list[tuple[str, list[int], str]]: ...
-    def attributes(self, path: str = "/") -> dict[str, int | float | str | bytes | list[int | float | str]]: ...
+    def groups(self, path: str) -> list[str]: ...
+    def datasets(self, path: str) -> list[tuple[str, list[int], str]]: ...
+    def attributes(self, path: str) -> dict[str, int | float | str | bytes | list[int | float | str]]: ...
     @property
     def path(self) -> Path: ...
 
@@ -2120,13 +2120,13 @@ class ParquetReaderInternal:
     def __init__(self, path: str) -> None: ...
     def stream(
         self,
-        entity_path_prefix: str | None = None,
-        column_grouping: str = "prefix",
-        delimiter: str = "_",
-        prefixes: list[str] | None = None,
-        use_structs: bool = True,
-        static_columns: list[str] | None = None,
-        index_columns: list[tuple[str, str, str | None]] | None = None,
+        entity_path_prefix: str | None,
+        column_grouping: str,
+        delimiter: str,
+        prefixes: list[str] | None,
+        use_structs: bool,
+        static_columns: list[str] | None,
+        index_columns: list[tuple[str, str, str | None]] | None,
     ) -> LazyChunkStreamInternal: ...
     @property
     def path(self) -> Path: ...
@@ -2137,26 +2137,26 @@ class LazyChunkStreamInternal:
     def filter(
         self,
         *,
-        content: list[str] | None = None,
-        has_timeline: str | None = None,
-        is_static: bool | None = None,
-        components: list[str] | None = None,
+        content: list[str] | None,
+        has_timeline: str | None,
+        is_static: bool | None,
+        components: list[str] | None,
     ) -> LazyChunkStreamInternal: ...
     def drop_matching(
         self,
         *,
-        content: list[str] | None = None,
-        has_timeline: str | None = None,
-        is_static: bool | None = None,
-        components: list[str] | None = None,
+        content: list[str] | None,
+        has_timeline: str | None,
+        is_static: bool | None,
+        components: list[str] | None,
     ) -> LazyChunkStreamInternal: ...
     def split(
         self,
         *,
-        content: list[str] | None = None,
-        has_timeline: str | None = None,
-        is_static: bool | None = None,
-        components: list[str] | None = None,
+        content: list[str] | None,
+        has_timeline: str | None,
+        is_static: bool | None,
+        components: list[str] | None,
     ) -> tuple[LazyChunkStreamInternal, LazyChunkStreamInternal]: ...
     def lenses(
         self,
@@ -2172,18 +2172,18 @@ class LazyChunkStreamInternal:
     def collect(
         self,
         *,
-        max_bytes: int | None = None,
-        max_rows: int | None = None,
-        max_rows_if_unsorted: int | None = None,
-        extra_passes: int = 0,
-        gop_batching: bool = False,
-        split_size_ratio: float | None = None,
-        fix_keyframe: bool = False,
+        max_bytes: int | None,
+        max_rows: int | None,
+        max_rows_if_unsorted: int | None,
+        extra_passes: int,
+        gop_batching: bool,
+        split_size_ratio: float | None,
+        fix_keyframe: bool,
     ) -> ChunkStoreInternal:
         """
         Run the pipeline and materialize all chunks into a ChunkStore.
 
-        The defaults (`extra_passes=0`, `gop_batching=False`) produce a store that
+        `extra_passes=0` and `gop_batching=False` produce a store that
         has only received the single-pass compaction that happens naturally during
         chunk insertion. The Python wrapper `LazyChunkStream.collect(optimize=...)`
         is the intended entry point.
@@ -2193,7 +2193,7 @@ class LazyChunkStreamInternal:
     def __iter__(self) -> LazyChunkStreamIterator: ...
     @staticmethod
     def from_iter(iterable: Iterable[ChunkInternal]) -> LazyChunkStreamInternal: ...
-    def send_to_recording(self, recording: PyRecordingStream | None = None) -> None:
+    def send_to_recording(self, recording: PyRecordingStream | None) -> None:
         """
         Drain this stream into a recording stream.
 

@@ -181,7 +181,7 @@ class CatalogClient:
             )
             url = f"rerun+{url}"
 
-        self._internal = CatalogClientInternal(url, token, object_store_auth)
+        self._internal = CatalogClientInternal(url, token, object_store_auth, client_name=None)
 
     @classmethod
     def _from_internal(cls, internal: CatalogClientInternal) -> CatalogClient:
