@@ -25,7 +25,16 @@ MINISPLIT_URL = "https://www.nuscenes.org/data/v1.0-mini.tgz"
 
 
 def download_file(url: str, dst_file_path: pathlib.Path) -> None:
-    """Download file from url to dst_fpath."""
+    """
+    Download file from url to dst_fpath.
+
+    Parameters
+    ----------
+    url:
+        URL to download.
+    dst_file_path:
+        Path to write the file to. Parent directories are created.
+    """
     dst_file_path.parent.mkdir(parents=True, exist_ok=True)
     print(f"Downloading {url} to {dst_file_path}")
     response = requests.get(url, stream=True)
@@ -41,7 +50,18 @@ def download_file(url: str, dst_file_path: pathlib.Path) -> None:
 
 
 def untar_file(tar_file_path: pathlib.Path, dst_path: pathlib.Path, *, keep_tar: bool = True) -> bool:
-    """Untar tar file at tar_file_path to dst."""
+    """
+    Untar tar file at tar_file_path to dst.
+
+    Parameters
+    ----------
+    tar_file_path:
+        Path of the tar archive.
+    dst_path:
+        Directory to extract into.
+    keep_tar:
+        Whether to keep the archive after extracting it.
+    """
     print(f"Untar file {tar_file_path}")
     try:
         with tarfile.open(tar_file_path, "r") as tf:

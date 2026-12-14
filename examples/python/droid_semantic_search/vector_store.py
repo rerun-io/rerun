@@ -48,6 +48,13 @@ class VectorStore(ABC):
 
         Returns up to *top_k* hit dicts, each with `segment_id`, `camera`,
         `timestamp_ms`, and a cosine `similarity` (higher is closer).
+
+        Parameters
+        ----------
+        vector:
+            Query embedding.
+        top_k:
+            Maximum number of hits to return.
         """
 
 

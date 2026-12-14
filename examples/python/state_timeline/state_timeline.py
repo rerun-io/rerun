@@ -42,7 +42,15 @@ PATTERN_DURATION_SEC = 48.0
 
 
 def repeat_pattern(transitions: list[tuple[float, str]], total_sec: float) -> list[tuple[float, str]]:
-    """Repeat a pattern of `(time, state)` transitions until `total_sec` is covered."""
+    """Repeat a pattern of `(time, state)` transitions until `total_sec` is covered.
+
+    Parameters
+    ----------
+    transitions:
+        `(time, state)` transitions of one pattern block, with times in seconds from the block start.
+    total_sec:
+        Total duration to cover, in seconds.
+    """
     repeated = []
     block_start = 0.0
     while block_start < total_sec:

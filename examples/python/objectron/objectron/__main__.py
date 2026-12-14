@@ -54,6 +54,17 @@ def read_ar_frames(
     Loads up to `num_frames` consecutive ARFrames from the given path on disk.
 
     `dirpath` should be of the form `dataset/bike/batch-8/16/`.
+
+    Parameters
+    ----------
+    dirpath:
+        Directory holding the recording, e.g. `dataset/bike/batch-8/16/`.
+    num_frames:
+        Maximum number of frames to load per pass.
+    run_forever:
+        Whether to restart from the first frame once the end is reached, continuing the timestamps.
+    per_frame_sleep:
+        Seconds to sleep after each frame. Only used when `run_forever` is set.
     """
 
     path = dirpath / GEOMETRY_FILENAME
@@ -109,7 +120,16 @@ def read_annotations(dirpath: Path) -> Sequence:
 
 
 def log_ar_frames(samples: Iterable[SampleARFrame], seq: Sequence) -> None:
-    """Logs a stream of `ARFrame` samples and their annotations with the Rerun SDK."""
+    """
+    Logs a stream of `ARFrame` samples and their annotations with the Rerun SDK.
+
+    Parameters
+    ----------
+    samples:
+        Frames to log.
+    seq:
+        Annotated sequence whose objects are logged as bounding boxes.
+    """
 
     rr.log("world", rr.ViewCoordinates.RIGHT_HAND_Y_UP, static=True)
 

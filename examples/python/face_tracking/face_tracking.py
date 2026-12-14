@@ -337,7 +337,16 @@ def download_file(url: str, path: Path) -> None:
 
 
 def resize_image(image: cv2.typing.MatLike, max_dim: int | None) -> cv2.typing.MatLike:
-    """Resize an image if it is larger than max_dim."""
+    """
+    Resize an image if it is larger than max_dim.
+
+    Parameters
+    ----------
+    image:
+        Image to resize.
+    max_dim:
+        Maximum length of the longer side in pixels. `None` disables resizing.
+    """
     if max_dim is None:
         return image
     height, width, _ = image.shape
@@ -412,7 +421,18 @@ def run_from_video_capture(vid: int | str, max_dim: int | None, max_frame_count:
 
 
 def run_from_sample_image(path: Path, max_dim: int | None, num_faces: int) -> None:
-    """Run the face detector on a single image."""
+    """
+    Run the face detector on a single image.
+
+    Parameters
+    ----------
+    path:
+        Path of the image file.
+    max_dim:
+        Maximum length of the longer side in pixels. `None` disables resizing.
+    num_faces:
+        Maximum number of faces to detect.
+    """
     image = cv2.imread(str(path))
     image = resize_image(image, max_dim)
     logger = FaceDetectorLogger(video_mode=False)

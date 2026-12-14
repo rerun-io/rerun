@@ -117,7 +117,15 @@ def _video_chunks(path: Path, camera_order: list[str], num_frames: int, start_ns
 
 
 def prepare_training_layer(episode: Path, output: Path) -> None:
-    """Write one training RRD under the same recording identity as the ABC-Sim base layer."""
+    """Write one training RRD under the same recording identity as the ABC-Sim base layer.
+
+    Parameters
+    ----------
+    episode:
+        Episode directory, named `episode_<uuid>`, with the metadata, numeric table and combined camera video.
+    output:
+        Path of the training RRD to write. Must not already exist.
+    """
     episode = episode.resolve(strict=True)
     metadata = json.loads((episode / "episode_metadata.json").read_text(encoding="utf-8"))
     num_frames = metadata["num_steps"]

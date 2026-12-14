@@ -86,7 +86,15 @@ def run_single(args: argparse.Namespace, urdf_path: Path) -> None:
 
 
 def run_dual(args: argparse.Namespace, urdf_path: Path) -> None:
-    """Load the same URDF twice with different frame prefixes (dual-arm demo)."""
+    """Load the same URDF twice with different frame prefixes (dual-arm demo).
+
+    Parameters
+    ----------
+    args:
+        Parsed command-line arguments, used to set up and tear down the recording.
+    urdf_path:
+        Path of the URDF file to load twice.
+    """
     rec = rr.script_setup(args, "rerun_example_animated_urdf")
 
     # Load the same URDF twice with different prefixes.
@@ -131,7 +139,19 @@ def run_dual(args: argparse.Namespace, urdf_path: Path) -> None:
 
 
 def _fake_angle(joint: rr.urdf.UrdfJoint, step: int, joint_index: int, phase: float) -> float:
-    """Generate a smooth oscillating angle within the joint's limits."""
+    """Generate a smooth oscillating angle within the joint's limits.
+
+    Parameters
+    ----------
+    joint:
+        Joint whose limits bound the returned angle.
+    step:
+        Animation step.
+    joint_index:
+        Index of the joint, used to give each joint a different oscillation speed.
+    phase:
+        Phase offset of the oscillation, in radians.
+    """
     sin_value = math.sin(step * (0.02 + joint_index / 100.0) + phase)
     return joint.limit_lower + (sin_value + 1.0) / 3.0 * (joint.limit_upper - joint.limit_lower)
 

@@ -74,7 +74,15 @@ class Policy:
         )
 
     def act(self, data: mujoco.MjData, last_action: np.ndarray) -> np.ndarray:
-        """Runs the policy on the current state, and sets the joint targets it outputs."""
+        """Runs the policy on the current state, and sets the joint targets it outputs.
+
+        Parameters
+        ----------
+        data:
+            Simulation state. The joint targets are written to its `ctrl`.
+        last_action:
+            Action output by the previous call, part of the observation.
+        """
         # The observation layout the policy was trained with in mjlab.
         gravity = data.body("robot/pelvis").xmat.reshape(3, 3).T @ np.array([0.0, 0.0, -1.0])
         observation = np.hstack([
@@ -124,7 +132,21 @@ class Episode:
 
 
 def rollout(model: mujoco.MjModel, policy: Policy, push_force: float, push_direction: float, seed: int) -> Episode:
-    """Walks forward until the episode ends or the robot falls, with one push at a random moment."""
+    """Walks forward until the episode ends or the robot falls, with one push at a random moment.
+
+    Parameters
+    ----------
+    model:
+        MuJoCo model to simulate.
+    policy:
+        Policy that controls the robot.
+    push_force:
+        Magnitude of the push, in newtons.
+    push_direction:
+        Direction of the push in degrees, relative to where the robot faces when the push starts.
+    seed:
+        Seed for the random start time of the push; the same seed gives every policy the same push.
+    """
     push_start = np.random.default_rng(seed).uniform(*PUSH_WINDOW_SECONDS)
     push = np.zeros(3)
 
@@ -216,7 +238,21 @@ def log_model(mjcf: MjcfTree) -> None:
 def log_episode(
     episode: Episode, model: mujoco.MjModel, mjcf: MjcfTree, rrd_path: Path, *, include_model: bool = False
 ) -> None:
-    """Saves one episode as an RRD, by default without the robot model: that comes from the dataset's asset."""
+    """Saves one episode as an RRD, by default without the robot model: that comes from the dataset's asset.
+
+    Parameters
+    ----------
+    episode:
+        Episode to save.
+    model:
+        MuJoCo model the episode was simulated with.
+    mjcf:
+        MJCF tree of the robot, used for logging its motion.
+    rrd_path:
+        Path of the RRD file to write.
+    include_model:
+        Whether to also log the robot model into the RRD.
+    """
     # A recording per episode, in the same application: every RRD becomes a segment of one dataset.
     with rr.RecordingStream(APPLICATION_ID, recording_id=episode.name) as rec:
         rec.save(rrd_path)
@@ -236,7 +272,15 @@ def log_episode(
 
 
 def log_outcome(rec: rr.RecordingStream, episode: Episode) -> None:
-    """Stores the outcome as recording properties, which become columns of the dataset's segment table."""
+    """Stores the outcome as recording properties, which become columns of the dataset's segment table.
+
+    Parameters
+    ----------
+    rec:
+        Recording to log to.
+    episode:
+        Episode whose outcome is stored.
+    """
     rec.send_property(
         "episode",
         rr.AnyValues(
@@ -252,7 +296,19 @@ def log_outcome(rec: rr.RecordingStream, episode: Episode) -> None:
 
 
 def log_robot_motion(rec: rr.RecordingStream, episode: Episode, model: mujoco.MjModel, mjcf: MjcfTree) -> None:
-    """Moves the bodies of the MJCF model through the whole episode, straight from MuJoCo's `qpos`."""
+    """Moves the bodies of the MJCF model through the whole episode, straight from MuJoCo's `qpos`.
+
+    Parameters
+    ----------
+    rec:
+        Recording to log to.
+    episode:
+        Episode whose joint positions are logged.
+    model:
+        MuJoCo model, used to look up each joint's `qpos` address.
+    mjcf:
+        MJCF tree of the robot.
+    """
     times = rr.TimeColumn("sim_time", duration=episode.times)
 
     for joint in mjcf.joints():
@@ -265,7 +321,15 @@ def log_robot_motion(rec: rr.RecordingStream, episode: Episode, model: mujoco.Mj
 
 
 def log_signals(rec: rr.RecordingStream, episode: Episode) -> None:
-    """Plots the velocity, uprightness, and policy actions over the episode."""
+    """Plots the velocity, uprightness, and policy actions over the episode.
+
+    Parameters
+    ----------
+    rec:
+        Recording to log to.
+    episode:
+        Episode whose signals are plotted.
+    """
     times = rr.TimeColumn("sim_time", duration=episode.times)
     num_steps = len(episode.times)
     joint_names = [name.removeprefix("robot/") for name in episode.policy.joint_names]
@@ -289,7 +353,15 @@ def log_signals(rec: rr.RecordingStream, episode: Episode) -> None:
 
 
 def log_push(rec: rr.RecordingStream, episode: Episode) -> None:
-    """Draws the push as an arrow at the torso's center of mass, for as long as it lasts."""
+    """Draws the push as an arrow at the torso's center of mass, for as long as it lasts.
+
+    Parameters
+    ----------
+    rec:
+        Recording to log to.
+    episode:
+        Episode whose push is drawn.
+    """
     if episode.push_force == 0.0 or not episode.pushing.any():
         return
     num_pushing = int(episode.pushing.sum())
@@ -309,7 +381,19 @@ def log_push(rec: rr.RecordingStream, episode: Episode) -> None:
 
 
 def run_episodes(push_forces: list[float], num_directions: int, num_seeds: int, preview_rrd: Path | None) -> None:
-    """Rolls out every policy for every push and saves each episode as an RRD."""
+    """Rolls out every policy for every push and saves each episode as an RRD.
+
+    Parameters
+    ----------
+    push_forces:
+        Push magnitudes to evaluate, in newtons.
+    num_directions:
+        Number of evenly spaced push directions per magnitude.
+    num_seeds:
+        Number of seeds per policy, force and direction.
+    preview_rrd:
+        If not `None`, path of an RRD that also receives the first episode together with the robot model.
+    """
     EPISODE_DIR.mkdir(parents=True, exist_ok=True)
     for stale_rrd in EPISODE_DIR.glob("*.rrd"):
         stale_rrd.unlink()

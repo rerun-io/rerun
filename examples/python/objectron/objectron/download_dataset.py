@@ -66,6 +66,13 @@ def ensure_recording_downloaded(recording_name: str, dataset_dir: Path) -> Path:
     Makes sure the recording is downloaded.
 
     Returns the path to where the dataset is downloaded locally.
+
+    Parameters
+    ----------
+    recording_name:
+        Name of the recording.
+    dataset_dir:
+        Directory the dataset is downloaded into.
     """
     ensure_opencv_version_ok()
 

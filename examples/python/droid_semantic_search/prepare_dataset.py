@@ -71,6 +71,15 @@ def download_episodes(repo_id: str, num_episodes: int, dest: Path) -> list[Path]
     """Download the first *num_episodes* (0 for all) `.rrd` files from *repo_id* into *dest*.
 
     `snapshot_download` renders its own per-file progress bars, so the user sees the download advance.
+
+    Parameters
+    ----------
+    repo_id:
+        Hugging Face Hub repository ID of the dataset.
+    num_episodes:
+        Number of episodes to download, or 0 for all.
+    dest:
+        Local directory to download into.
     """
     from huggingface_hub import HfApi, snapshot_download
 
@@ -85,7 +94,19 @@ def download_episodes(repo_id: str, num_episodes: int, dest: Path) -> list[Path]
 
 
 def resolve_episodes(source: str, *, num_episodes: int, repo_id: str, output_dir: Path) -> list[Path]:
-    """Pick the episode RRDs to register, per the requested *source* (`auto`/`bundled`/`huggingface`)."""
+    """Pick the episode RRDs to register, per the requested *source* (`auto`/`bundled`/`huggingface`).
+
+    Parameters
+    ----------
+    source:
+        Where to get episodes from: `auto` (bundled if present, else Hugging Face), `bundled` or `huggingface`.
+    num_episodes:
+        Number of episodes to use, or 0 for all.
+    repo_id:
+        Hugging Face Hub repository ID to download from.
+    output_dir:
+        Directory downloaded episodes are written to.
+    """
     if source in ("auto", "bundled"):
         bundled = bundled_episode_paths()
         if bundled:
@@ -104,6 +125,13 @@ def optimize_episodes(rrd_paths: list[Path], dest_dir: Path) -> list[Path]:
 
     Writes a fixed copy of each episode to *dest_dir* and returns the new paths. IDs are
     preserved, so catalog segment IDs and `segment_url` links are unchanged.
+
+    Parameters
+    ----------
+    rrd_paths:
+        Episode RRDs to optimize.
+    dest_dir:
+        Directory to write the optimized copies into. Created if missing.
     """
     dest_dir.mkdir(parents=True, exist_ok=True)
     profile = replace(OptimizationProfile.OBJECT_STORE, fix_keyframe=True)
@@ -130,6 +158,15 @@ def register_to_catalog(rrd_paths: list[Path], *, catalog_url: str, dataset_name
     Uses absolute `file://` URIs so the catalog can read the RRDs directly from the local filesystem.
     Streams `iter_results()` so a progress bar advances as each segment finishes, rather than blocking
     silently on `wait()`.
+
+    Parameters
+    ----------
+    rrd_paths:
+        Episode RRDs to register.
+    catalog_url:
+        URL of the Rerun DB server.
+    dataset_name:
+        Name of the dataset to register into. Created if it does not exist.
     """
     print(f"\nRegistering {len(rrd_paths)} episode(s) to {catalog_url} as dataset '{dataset_name}' …")
     client = rr.catalog.CatalogClient(catalog_url)

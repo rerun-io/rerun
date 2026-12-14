@@ -55,7 +55,18 @@ def setup_camera_input(video_device: str | None = None) -> av.container.InputCon
 
 
 def setup_output_stream(width: int, height: int, codec: str = "h264") -> av.video.VideoStream:
-    """Setup the output stream which encodes the video stream to the specified codec."""
+    """
+    Setup the output stream which encodes the video stream to the specified codec.
+
+    Parameters
+    ----------
+    width:
+        Frame width in pixels.
+    height:
+        Frame height in pixels.
+    codec:
+        Codec to encode with, either `"h264"` or `"av1"`.
+    """
 
     if codec == "h264":
         output_container = av.open("/dev/null", "w", format="h264")  # Use AnnexB H.264 stream.
@@ -91,7 +102,18 @@ def setup_output_stream(width: int, height: int, codec: str = "h264") -> av.vide
 def stream_video_to_rerun(
     input: av.container.InputContainer, output: av.video.VideoStream, codec: str = "h264"
 ) -> None:
-    """Streams the video continuously to Rerun."""
+    """
+    Streams the video continuously to Rerun.
+
+    Parameters
+    ----------
+    input:
+        Container to decode camera frames from.
+    output:
+        Encoder stream the frames are re-encoded with.
+    codec:
+        Codec of `output`, either `"h264"` or `"av1"`.
+    """
 
     # Log codec only once as static data (it naturally never changes). This isn't strictly necessary, but good practice.
     video_codec = rr.VideoCodec.H264 if codec == "h264" else rr.VideoCodec.AV1

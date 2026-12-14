@@ -275,7 +275,16 @@ def download_data(
 
 
 def ensure_recording_downloaded(video_id: str, *, include_highres: bool) -> Path:
-    """Only downloads from validation set."""
+    """
+    Only downloads from validation set.
+
+    Parameters
+    ----------
+    video_id:
+        ID of the validation-set video to download.
+    include_highres:
+        Whether to also download the high-resolution depth and wide images.
+    """
     data_path = DATASET_DIR / "raw" / "Validation" / video_id
     assets_to_download = [
         "lowres_wide",
@@ -303,22 +312,22 @@ def ensure_recording_available(video_id: str, *, include_highres: bool) -> Path:
     """
     Returns the path to the recording for a given video_id.
 
-    Args:
-    ----
-    video_id (str):
+    Parameters
+    ----------
+    video_id:
         Identifier for the recording.
-    include_highres (bool):
+    include_highres:
         Whether to include the high resolution recording.
 
     Returns
     -------
-    Path: Path object representing the path to the recording.
+    Path
+        Path to the recording.
 
     Raises
     ------
-    AssertionError:
+    AssertionError
         If the recording path does not exist.
-
     """
     recording_path = ensure_recording_downloaded(video_id, include_highres=include_highres)
     assert recording_path.exists(), f"Recording path {recording_path} does not exist."

@@ -36,6 +36,19 @@ def training_batches(
 
     Supply ABC's parsed checkpoint statistics and the CLIP embedding for the
     instruction shared by the selected episodes. Limit consumption to the desired step budget.
+
+    Parameters
+    ----------
+    source:
+        Data source selecting the episodes to draw samples from.
+    norm_stats:
+        Per-field normalization statistics parsed from the ABC checkpoint.
+    task_embedding:
+        CLIP embedding of the shared task instruction, shaped `(512,)` or `(1, 512)`.
+    device:
+        Device the task embedding and the yielded batches are placed on.
+    batch_size:
+        Number of samples per batch.
     """
     if task_embedding.shape not in ((512,), (1, 512)):
         raise ValueError("Expected one 512-dimensional task embedding for the pouring episodes")

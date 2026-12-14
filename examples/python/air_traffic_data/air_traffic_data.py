@@ -40,7 +40,16 @@ INVOLI_DATASETS = {
 
 
 def download_with_progress(url: str, what: str) -> io.BytesIO:
-    """Download file with tqdm progress bar."""
+    """
+    Download file with tqdm progress bar.
+
+    Parameters
+    ----------
+    url:
+        URL to download.
+    what:
+        Human-readable name of the download, used in the progress bar and error messages.
+    """
     chunk_size = 1024 * 1024
     try:
         resp = requests.get(url, stream=True, timeout=30)
@@ -88,7 +97,20 @@ def log_region_boundaries_for_country(
     color: tuple[float, float, float],
     crs: CRS,
 ) -> None:
-    """Log some boundaries for the given country and level."""
+    """
+    Log some boundaries for the given country and level.
+
+    Parameters
+    ----------
+    country_code:
+        Country code matched against the `CNTR_CODE` of each region, e.g. `"DE"`.
+    level:
+        NUTS level of the boundaries to log.
+    color:
+        RGB color of the boundary lines.
+    crs:
+        Coordinate reference system the boundaries are projected into.
+    """
 
     def download_eu_map_data() -> None:
         """Download some basic EU map data."""

@@ -52,7 +52,15 @@ def load_embedding_model(
     *,
     use_fast: bool = True,
 ) -> tuple[EmbeddingModel, EmbeddingProcessor]:
-    """Load the SigLIP-2 model and its processor."""
+    """Load the SigLIP-2 model and its processor.
+
+    Parameters
+    ----------
+    cache_dir:
+        Directory to cache the downloaded model in. `None` uses the Hugging Face default.
+    use_fast:
+        Whether to use the fast image processor.
+    """
     print(f"Loading model '{EMBEDDING_MODEL}'")
     model = AutoModel.from_pretrained(EMBEDDING_MODEL, cache_dir=cache_dir)
     processor = AutoProcessor.from_pretrained(EMBEDDING_MODEL, cache_dir=cache_dir, use_fast=use_fast)
@@ -68,6 +76,17 @@ def get_text_embeddings(
     """Embed one or more strings into the SigLIP-2 space.
 
     Returns an L2-normalized `[N, 768]` CPU tensor (one row per input string).
+
+    Parameters
+    ----------
+    text:
+        A string or a non-empty list of strings to embed.
+    model:
+        Embedding model.
+    processor:
+        Processor that tokenizes the text for `model`.
+    device:
+        Device to run on. `None` picks CUDA, then MPS, then the CPU.
     """
     if isinstance(text, str):
         text = [text]
@@ -100,6 +119,19 @@ def compute_image_embeddings(
     """Embed a list of PIL images into the SigLIP-2 space.
 
     Returns an L2-normalized `[len(images), 768]` CPU tensor.
+
+    Parameters
+    ----------
+    images:
+        Non-empty list of images to embed.
+    model:
+        Embedding model.
+    processor:
+        Processor that preprocesses the images for `model`.
+    device:
+        Device to run on. `None` picks CUDA, then MPS, then the CPU.
+    batch_size:
+        Number of images embedded per forward pass.
     """
     if not images:
         raise ValueError("Input 'images' list cannot be empty.")

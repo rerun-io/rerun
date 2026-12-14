@@ -30,6 +30,15 @@ def create_table(client: CatalogClient, table_name: str, schema: pa.Schema) -> D
     Create a table and return its DataFrame.
 
     This is a convenience function for creating the status log and result tables.
+
+    Parameters
+    ----------
+    client:
+        Catalog client to create the table with.
+    table_name:
+        Name of the table. An existing table with this name is reused.
+    schema:
+        Schema of the table, used when it has to be created.
     """
     if table_name in client.table_names():
         return client.get_table(name=table_name).reader()
@@ -61,7 +70,16 @@ def create_results_table(client: CatalogClient) -> DataFrame:
 
 
 def find_missing_segments(segment_table: DataFrame, status_log_table: DataFrame) -> list[str]:
-    """Query the status log table for segments that have not processed."""
+    """
+    Query the status log table for segments that have not processed.
+
+    Parameters
+    ----------
+    segment_table:
+        Segment table of the dataset.
+    status_log_table:
+        Status log table. Only rows with `is_complete` set count as processed.
+    """
     status_log_table = status_log_table.filter(col("is_complete"))
     segments = segment_table.join(status_log_table, on="rerun_segment_id", how="anti")
 
@@ -82,6 +100,15 @@ def process_segments(client: CatalogClient, dataset: DatasetEntry, segment_list:
     workflows may only include writing to the table when work is complete. It is sometimes favorable
     to keep track of when jobs start and finish so you can produce additional metrics around
     when the jobs ran and how long they took.
+
+    Parameters
+    ----------
+    client:
+        Catalog client holding the status log table.
+    dataset:
+        Dataset to process.
+    segment_list:
+        IDs of the segments to process.
     """
     status_log_table = client.get_table(name=STATUS_LOG_TABLE_NAME)
     status_log_table.append(

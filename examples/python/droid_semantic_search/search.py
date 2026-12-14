@@ -73,6 +73,15 @@ def embed_image_query(path: str, model: EmbeddingModel, processor: EmbeddingProc
 
     Wired to the `--image` flag: text and image features share one SigLIP-2
     vector space, so a query image retrieves frames the same way a text prompt does.
+
+    Parameters
+    ----------
+    path:
+        Path of the image file.
+    model:
+        Embedding model.
+    processor:
+        Processor that preprocesses the image for `model`.
     """
     from PIL import Image
 

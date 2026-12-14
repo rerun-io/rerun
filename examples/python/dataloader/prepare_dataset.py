@@ -31,7 +31,15 @@ _EPISODE_RE = re.compile(r"^(episode_)(\d+)$")
 
 
 def _zero_pad_episode_id(rec_id: str, width: int = 5) -> str:
-    """Turn `episode_1` into `episode_00001` so segments sort lexicographically."""
+    """Turn `episode_1` into `episode_00001` so segments sort lexicographically.
+
+    Parameters
+    ----------
+    rec_id:
+        Recording ID, e.g. `episode_1`. Returned unchanged if it does not match the episode pattern.
+    width:
+        Number of digits to pad the episode number to.
+    """
     m = _EPISODE_RE.match(rec_id)
     if m:
         return f"{m.group(1)}{int(m.group(2)):0{width}d}"
@@ -39,14 +47,30 @@ def _zero_pad_episode_id(rec_id: str, width: int = 5) -> str:
 
 
 def download_dataset(repo_id: str, dest: Path) -> Path:
-    """Download a LeRobot dataset from HuggingFace Hub into *dest* and return its path."""
+    """Download a LeRobot dataset from HuggingFace Hub into *dest* and return its path.
+
+    Parameters
+    ----------
+    repo_id:
+        HuggingFace Hub repository ID of the dataset.
+    dest:
+        Local directory to download into.
+    """
     print(f"Downloading {repo_id} to {dest} …")
     local_dir = snapshot_download(repo_id=repo_id, repo_type="dataset", local_dir=dest)
     return Path(local_dir)
 
 
 def lerobot_to_combined_rrd(dataset_dir: Path, combined_rrd: Path) -> None:
-    """Use Rerun's built-in LeRobot importer to turn the dataset into a single RRD."""
+    """Use Rerun's built-in LeRobot importer to turn the dataset into a single RRD.
+
+    Parameters
+    ----------
+    dataset_dir:
+        Local LeRobot dataset directory.
+    combined_rrd:
+        Path of the RRD file to write.
+    """
     print(f"Converting {dataset_dir} -> {combined_rrd}")
     with rr.RecordingStream(APPLICATION_ID) as rec:
         rec.save(str(combined_rrd))
@@ -59,6 +83,13 @@ def split_into_episode_rrds(combined_rrd: Path, rrd_dir: Path) -> list[Path]:
     Optimization derives the sparse `VideoStream:is_keyframe` markers required
     by `VideoFrameDecoder` and prepares chunks for catalog-backed access.
     Returns the paths of the written per-episode RRDs.
+
+    Parameters
+    ----------
+    combined_rrd:
+        Path of the combined RRD archive.
+    rrd_dir:
+        Directory to write the per-episode RRDs into. Created if missing.
     """
     rrd_dir.mkdir(parents=True, exist_ok=True)
 
@@ -90,7 +121,15 @@ def split_into_episode_rrds(combined_rrd: Path, rrd_dir: Path) -> list[Path]:
 
 
 def write_metadata_rrd(dataset_dir: Path, metadata_rrd: Path) -> None:
-    """Write the dataset-wide LeRobot metadata as a static chunk at `/__lerobot`."""
+    """Write the dataset-wide LeRobot metadata as a static chunk at `/__lerobot`.
+
+    Parameters
+    ----------
+    dataset_dir:
+        Local LeRobot dataset directory.
+    metadata_rrd:
+        Path of the RRD file to write.
+    """
     print(f"Writing dataset metadata to {metadata_rrd}")
     ChunkStore.from_chunks([LeRobotReader(dataset_dir).metadata()]).write_rrd(
         metadata_rrd,
@@ -109,6 +148,17 @@ def register_to_catalog(
     """Register per-episode RRDs to a Rerun DB server instance, with the metadata as a dataset asset.
 
     Uses absolute file:// URIs so the catalog can read the RRDs directly from the local filesystem.
+
+    Parameters
+    ----------
+    rrd_paths:
+        Per-episode RRDs to register.
+    metadata_rrd:
+        Metadata RRD, registered as a dataset asset.
+    catalog_url:
+        URL of the Rerun DB server.
+    dataset_name:
+        Name of the dataset to register into. Created if it does not exist.
     """
     print(f"\nRegistering {len(rrd_paths)} episodes to {catalog_url} as dataset '{dataset_name}' …")
     client = rr.catalog.CatalogClient(catalog_url)

@@ -44,6 +44,15 @@ def ensure_scene_available(root_dir: pathlib.Path, dataset_version: str, scene_n
     Downloads minisplit into root_dir if scene_name is part of it and root_dir is empty.
 
     Raises ValueError if scene is not available and cannot be downloaded.
+
+    Parameters
+    ----------
+    root_dir:
+        Dataset root directory.
+    dataset_version:
+        nuScenes dataset version, e.g. `v1.0-mini`.
+    scene_name:
+        Name of the scene that must be available.
     """
     try:
         nusc = nuscenes.NuScenes(version=dataset_version, dataroot=root_dir, verbose=True)
@@ -61,7 +70,16 @@ def ensure_scene_available(root_dir: pathlib.Path, dataset_version: str, scene_n
 
 
 def nuscene_sensor_names(nusc: nuscenes.NuScenes, scene_name: str) -> list[str]:
-    """Return all sensor names in the scene."""
+    """
+    Return all sensor names in the scene.
+
+    Parameters
+    ----------
+    nusc:
+        nuScenes API handle for the loaded dataset.
+    scene_name:
+        Name of the scene.
+    """
 
     sensor_names = set()
 
@@ -90,7 +108,18 @@ def nuscene_sensor_names(nusc: nuscenes.NuScenes, scene_name: str) -> list[str]:
 
 
 def log_nuscenes(nusc: nuscenes.NuScenes, scene_name: str, max_time_sec: float) -> None:
-    """Log nuScenes scene."""
+    """
+    Log nuScenes scene.
+
+    Parameters
+    ----------
+    nusc:
+        nuScenes API handle for the loaded dataset.
+    scene_name:
+        Name of the scene to log.
+    max_time_sec:
+        Duration to log, in seconds, counted from the first lidar sample.
+    """
 
     scene = next(s for s in nusc.scene if s["name"] == scene_name)
 
@@ -130,7 +159,20 @@ def log_lidar_and_ego_pose(
     nusc: nuscenes.NuScenes,
     max_timestamp_us: float,
 ) -> None:
-    """Log lidar data and vehicle pose."""
+    """
+    Log lidar data and vehicle pose.
+
+    Parameters
+    ----------
+    location:
+        Name of the map location of the scene, used to derive latitude and longitude.
+    first_lidar_token:
+        Token of the first lidar sample.
+    nusc:
+        nuScenes API handle for the loaded dataset.
+    max_timestamp_us:
+        Timestamp, in microseconds, after which samples are not logged.
+    """
     current_lidar_token = first_lidar_token
 
     ego_trajectory_lat_lon = []
@@ -179,7 +221,18 @@ def log_lidar_and_ego_pose(
 
 
 def log_cameras(first_camera_tokens: list[str], nusc: nuscenes.NuScenes, max_timestamp_us: float) -> None:
-    """Log camera data."""
+    """
+    Log camera data.
+
+    Parameters
+    ----------
+    first_camera_tokens:
+        Token of the first sample of each camera.
+    nusc:
+        nuScenes API handle for the loaded dataset.
+    max_timestamp_us:
+        Timestamp, in microseconds, after which samples are not logged.
+    """
     for first_camera_token in first_camera_tokens:
         current_camera_token = first_camera_token
         while current_camera_token != "":
@@ -194,7 +247,18 @@ def log_cameras(first_camera_tokens: list[str], nusc: nuscenes.NuScenes, max_tim
 
 
 def log_radars(first_radar_tokens: list[str], nusc: nuscenes.NuScenes, max_timestamp_us: float) -> None:
-    """Log radar data."""
+    """
+    Log radar data.
+
+    Parameters
+    ----------
+    first_radar_tokens:
+        Token of the first sample of each radar.
+    nusc:
+        nuScenes API handle for the loaded dataset.
+    max_timestamp_us:
+        Timestamp, in microseconds, after which samples are not logged.
+    """
     for first_radar_token in first_radar_tokens:
         current_camera_token = first_radar_token
         while current_camera_token != "":
@@ -216,7 +280,20 @@ def log_radars(first_radar_tokens: list[str], nusc: nuscenes.NuScenes, max_times
 
 
 def log_annotations(location: str, first_sample_token: str, nusc: nuscenes.NuScenes, max_timestamp_us: float) -> None:
-    """Log 3D bounding boxes."""
+    """
+    Log 3D bounding boxes.
+
+    Parameters
+    ----------
+    location:
+        Name of the map location of the scene, used to derive latitude and longitude.
+    first_sample_token:
+        Token of the first sample of the scene.
+    nusc:
+        nuScenes API handle for the loaded dataset.
+    max_timestamp_us:
+        Timestamp, in microseconds, after which samples are not logged.
+    """
     label2id: dict[str, int] = {}
     current_sample_token = first_sample_token
     while current_sample_token != "":
@@ -260,7 +337,16 @@ def log_annotations(location: str, first_sample_token: str, nusc: nuscenes.NuSce
 
 
 def log_sensor_calibration(sample_data: dict[str, Any], nusc: nuscenes.NuScenes) -> None:
-    """Log sensor calibration (pinhole camera, sensor poses, etc.)."""
+    """
+    Log sensor calibration (pinhole camera, sensor poses, etc.).
+
+    Parameters
+    ----------
+    sample_data:
+        Sample data record of the sensor.
+    nusc:
+        nuScenes API handle for the loaded dataset.
+    """
     sensor_name = sample_data["channel"]
     calibrated_sensor_token = sample_data["calibrated_sensor_token"]
     calibrated_sensor = nusc.get("calibrated_sensor", calibrated_sensor_token)

@@ -68,6 +68,13 @@ def extract_dataset_property_columns(seg_arrow: pa.Table, num_segments: int) -> 
 
     PLEASE EDIT THIS for your dataset. The default implementation looks for
     columns named `property:episode:*` and strips that prefix.
+
+    Parameters
+    ----------
+    seg_arrow:
+        Segment table of the dataset.
+    num_segments:
+        Number of segments, and so rows, to keep.
     """
     episode_prefix = "property:episode:"
     props: list[PropertyColumn] = []
@@ -215,7 +222,20 @@ def create_table(
     segment_uris: list[str],
     property_columns: list[PropertyColumn],
 ) -> rr.catalog.TableEntry:
-    """Create a table with the given segment data."""
+    """
+    Create a table with the given segment data.
+
+    Parameters
+    ----------
+    client:
+        Catalog client to create the table with.
+    table_name:
+        Name of the table.
+    segment_uris:
+        Segment URIs, one row each.
+    property_columns:
+        Property columns copied from the dataset, as `(name, field, values)`.
+    """
     n = len(segment_uris)
 
     fields: list[pa.Field] = [
@@ -242,7 +262,18 @@ def create_table(
 
 
 def blueprint_uri(name: str, local_path: Path, blueprint_uri_base: str | None) -> str:
-    """Return the URI to register for a blueprint."""
+    """
+    Return the URI to register for a blueprint.
+
+    Parameters
+    ----------
+    name:
+        Name of the blueprint, used as the file name.
+    local_path:
+        Local path of the blueprint file.
+    blueprint_uri_base:
+        Base URI the blueprint is served from. `None` uses the local file URI.
+    """
     if blueprint_uri_base is None:
         return local_path.absolute().as_uri()
     return blueprint_uri_base.rstrip("/") + f"/{name}.rbl"
@@ -256,7 +287,22 @@ def create_demo_tables(
     blueprint_dir: Path,
     blueprint_uri_base: str | None,
 ) -> None:
-    """Create one demo table per table blueprint, populated from the dataset's segment properties."""
+    """
+    Create one demo table per table blueprint, populated from the dataset's segment properties.
+
+    Parameters
+    ----------
+    client:
+        Catalog client to create the tables with.
+    dataset:
+        Dataset the tables are populated from.
+    dataset_name:
+        Name of the dataset, used for log output.
+    blueprint_dir:
+        Directory the table blueprints are written to.
+    blueprint_uri_base:
+        Base URI the blueprints are served from. `None` uses local file URIs.
+    """
     _, segment_uris, props = query_segment_data(dataset)
     print(f"Using {len(segment_uris)} segments from dataset '{dataset_name}'")
 
@@ -285,7 +331,18 @@ def apply_segment_table_blueprint(
     blueprint_dir: Path,
     blueprint_uri_base: str | None,
 ) -> None:
-    """Register the segment-table blueprint on the dataset's own segment table."""
+    """
+    Register the segment-table blueprint on the dataset's own segment table.
+
+    Parameters
+    ----------
+    dataset:
+        Dataset whose segment table gets the blueprint.
+    blueprint_dir:
+        Directory the blueprint is written to.
+    blueprint_uri_base:
+        Base URI the blueprint is served from. `None` uses the local file URI.
+    """
     path = make_segment_table_blueprint(blueprint_dir)
     uri = blueprint_uri(SEGMENT_TABLE_BLUEPRINT_NAME, path, blueprint_uri_base)
     dataset.register_table_blueprint(uri, name=SEGMENT_TABLE_BLUEPRINT_NAME)
@@ -300,7 +357,22 @@ def run_with_client(
     blueprint_dir: Path,
     blueprint_uri_base: str | None,
 ) -> None:
-    """Create demo tables and/or register a blueprint on the dataset's segment table, per `target`."""
+    """
+    Create demo tables and/or register a blueprint on the dataset's segment table, per `target`.
+
+    Parameters
+    ----------
+    client:
+        Catalog client to use.
+    dataset_name:
+        Name of the dataset.
+    target:
+        What to create: `tables`, `dataset` or `both`.
+    blueprint_dir:
+        Directory the blueprints are written to.
+    blueprint_uri_base:
+        Base URI the blueprints are served from. `None` uses local file URIs.
+    """
     dataset = client.get_dataset(dataset_name)
 
     if target in ("tables", "both"):

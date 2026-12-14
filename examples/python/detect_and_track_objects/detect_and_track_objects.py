@@ -68,7 +68,16 @@ class Detection:
         return self.scaled_to_fit_size(target_width=target_width, target_height=target_height)
 
     def scaled_to_fit_size(self, target_width: int, target_height: int) -> Detection:
-        """Rescales detection to fit to target image with given size."""
+        """
+        Rescales detection to fit to target image with given size.
+
+        Parameters
+        ----------
+        target_width:
+            Width of the target image in pixels.
+        target_height:
+            Height of the target image in pixels.
+        """
         if target_height == self.image_height and target_width == self.image_width:
             return self
         width_scale = target_width / self.image_width
@@ -313,7 +322,16 @@ class Tracker:
 
 
 def box_iou(first: list[float], second: list[float]) -> float:
-    """Calculate Intersection over Union (IoU) between two 2D rectangles in XYWH format."""
+    """
+    Calculate Intersection over Union (IoU) between two 2D rectangles in XYWH format.
+
+    Parameters
+    ----------
+    first:
+        First rectangle as `[x, y, width, height]`.
+    second:
+        Second rectangle as `[x, y, width, height]`.
+    """
     left = max(first[0], second[0])
     right = min(first[0] + first[2], second[0] + second[2])
     top = min(first[1] + first[3], second[1] + second[3])
@@ -350,6 +368,17 @@ def update_trackers_with_detections(
 
     Any detections that don't match existing trackers will generate new trackers.
     Returns the new set of trackers.
+
+    Parameters
+    ----------
+    trackers:
+        Trackers from the previous frame.
+    detections:
+        Detections in the current frame.
+    label_strs:
+        Class names, indexed by the class ID of a detection.
+    bgr:
+        Current frame in BGR color order.
     """
     non_updated_trackers = list(trackers)  # shallow copy
     updated_trackers: list[Tracker] = []

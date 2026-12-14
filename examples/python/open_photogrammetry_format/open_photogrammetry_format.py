@@ -71,7 +71,16 @@ def download_file(url: str, path: Path) -> None:
 
 
 def unzip_dir(archive: Path, destination: Path) -> None:
-    """Unzip the archive to the destination, using tqdm to display progress."""
+    """
+    Unzip the archive to the destination, using tqdm to display progress.
+
+    Parameters
+    ----------
+    archive:
+        Path of the zip archive.
+    destination:
+        Directory to extract into.
+    """
     logging.info("Extracting %s to %s", archive, destination)
     with zipfile.ZipFile(archive, "r") as zip_ref:
         zip_ref.extractall(destination)

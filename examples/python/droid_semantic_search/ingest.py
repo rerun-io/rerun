@@ -94,7 +94,15 @@ def resolve_cameras(arg: str) -> list[str]:
 
 
 def cameras_with_embeddings(schema: Schema, cameras: list[str]) -> set[str]:
-    """Return the subset of *cameras* that already have an embedding entity in the dataset."""
+    """Return the subset of *cameras* that already have an embedding entity in the dataset.
+
+    Parameters
+    ----------
+    schema:
+        Schema of the dataset.
+    cameras:
+        Camera roles to check.
+    """
     present = {p.strip("/") for p in schema.entity_paths()}
     return {role for role in cameras if f"camera/{role}/embedding" in present}
 
@@ -115,6 +123,17 @@ def _embedding_table(role: str, segment_ids: pa.Array, timestamps_ms: pa.Array, 
 
     Both ingest paths funnel through here, so they share a single schema and
     `pa.concat_tables` can stitch their results together with no per-row work.
+
+    Parameters
+    ----------
+    role:
+        Camera role, stored in every row.
+    segment_ids:
+        Segment ID of each row.
+    timestamps_ms:
+        Timestamp of each row, in milliseconds.
+    vectors:
+        Embedding vector of each row.
     """
     return pa.table(
         {
@@ -132,6 +151,13 @@ def _find_embedding_column(schema: pa.Schema, role: str) -> str:
     The DROID loader logs embeddings via `rr.AnyValues(embeddings=...)`, so the
     exact column name (e.g. `/camera/ext1/embedding:embeddings`) is derived by
     the platform — discover it rather than hardcoding.
+
+    Parameters
+    ----------
+    schema:
+        Schema of the query result.
+    role:
+        Camera role whose embedding column to find.
     """
     candidates: list[str] = [f.name for f in schema if _is_list_type(f.type) and "embedding" in f.name.lower()]
     if not candidates:
@@ -148,6 +174,15 @@ def read_embedding_table(dataset: DatasetEntry, segments: list[str], role: str) 
     The query result is already columnar Arrow, so we stay in Arrow the whole
     way — filter out missing rows and normalize the column types without ever
     materializing Python row objects.
+
+    Parameters
+    ----------
+    dataset:
+        Dataset to read from.
+    segments:
+        IDs of the segments to read.
+    role:
+        Camera role whose embeddings to read.
     """
     view = dataset.filter_segments(segments).filter_contents(
         [f"/camera/{role}/embedding", f"/camera/{role}/embedding/**"],
@@ -190,7 +225,23 @@ def compute_embedding_table(
     fetch_batch: int,
     num_workers: int,
 ) -> pa.Table | None:
-    """Decode frames for *role* and embed them with SigLIP-2."""
+    """Decode frames for *role* and embed them with SigLIP-2.
+
+    Parameters
+    ----------
+    dataset:
+        Dataset to read the video from.
+    segments:
+        IDs of the segments to embed.
+    role:
+        Camera role whose frames to embed.
+    rate_hz:
+        Rate, in Hz, at which frames are sampled.
+    fetch_batch:
+        Number of samples the data loader fetches per batch.
+    num_workers:
+        Number of data-loader worker processes that decode video.
+    """
     # Heavy / optional deps are imported lazily so a pure read-path run stays light.
     from embeddings import compute_image_embeddings, load_embedding_model
     from PIL import Image

@@ -48,7 +48,19 @@ def distance(point0: Point2D, point1: Point2D) -> float:
 
 
 def segments_intersect(start0: Point2D, end0: Point2D, start1: Point2D, end1: Point2D) -> bool:
-    """Checks if the segments (start0, end0) and (start1, end1) intersect."""
+    """Checks if the segments (start0, end0) and (start1, end1) intersect.
+
+    Parameters
+    ----------
+    start0:
+        Start of the first segment.
+    end0:
+        End of the first segment.
+    start1:
+        Start of the second segment.
+    end1:
+        End of the second segment.
+    """
     dir0 = end0 - start0
     dir1 = end1 - start1
     mat = np.stack([dir0, dir1], axis=1)
@@ -59,7 +71,17 @@ def segments_intersect(start0: Point2D, end0: Point2D, start1: Point2D, end1: Po
 
 
 def steer(start: Point2D, end: Point2D, radius: float) -> Point2D:
-    """Finds the point in a disc around `start` that is closest to `end`."""
+    """Finds the point in a disc around `start` that is closest to `end`.
+
+    Parameters
+    ----------
+    start:
+        Center of the disc.
+    end:
+        Point to get as close to as possible.
+    radius:
+        Radius of the disc.
+    """
     dist = distance(start, end)
     if dist < radius:
         return end

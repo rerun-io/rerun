@@ -44,7 +44,15 @@ MODEL_URLS: Final = {
 
 
 def download_with_progress(url: str, dest: Path) -> None:
-    """Download file with tqdm progress bar."""
+    """Download file with tqdm progress bar.
+
+    Parameters
+    ----------
+    url:
+        URL to download.
+    dest:
+        Path to write the file to.
+    """
     chunk_size = 1024 * 1024
     resp = requests.get(url, stream=True)
     total_size = int(resp.headers.get("content-length", 0))
@@ -76,7 +84,15 @@ def get_downloaded_model_path(model_name: str) -> Path:
 
 
 def create_sam(model: str, device: str) -> Sam:
-    """Load the segment-anything model, fetching the model-file as necessary."""
+    """Load the segment-anything model, fetching the model-file as necessary.
+
+    Parameters
+    ----------
+    model:
+        Model type, a key of `MODEL_URLS`.
+    device:
+        Device to load the model onto.
+    """
     model_path = get_downloaded_model_path(model)
 
     logging.info(f"PyTorch version: {torch.__version__}")
@@ -89,7 +105,15 @@ def create_sam(model: str, device: str) -> Sam:
 
 
 def run_segmentation(mask_generator: SamAutomaticMaskGenerator, image: cv2.typing.MatLike) -> None:
-    """Run segmentation on a single image."""
+    """Run segmentation on a single image.
+
+    Parameters
+    ----------
+    mask_generator:
+        Generator that produces the masks.
+    image:
+        Image to segment.
+    """
     rr.log("image", rr.Image(image))
 
     logging.info("Finding masks")

@@ -111,7 +111,15 @@ def read_lerobot_metadata(dataset_entry: DatasetEntry) -> tuple[dict[str, Any], 
 
 
 def normalization_stats(stats: dict[str, Any], keys: list[str]) -> dict[str, dict[str, torch.Tensor]]:
-    """The `mean`/`std` of each feature, as `make_act_pre_post_processors` expects them."""
+    """The `mean`/`std` of each feature, as `make_act_pre_post_processors` expects them.
+
+    Parameters
+    ----------
+    stats:
+        Dataset statistics, holding `mean` and `std` for each feature.
+    keys:
+        Names of the features to include.
+    """
     return {
         key: {stat: torch.tensor(stats[key][stat], dtype=torch.float32) for stat in ("mean", "std")} for key in keys
     }

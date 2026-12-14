@@ -42,7 +42,21 @@ def train(
     scheduler: torch.optim.lr_scheduler.LRScheduler,
     steps: int,
 ) -> None:
-    """Fine-tune the supplied ABC-DiT policy for up to `steps` batches."""
+    """Fine-tune the supplied ABC-DiT policy for up to `steps` batches.
+
+    Parameters
+    ----------
+    policy:
+        Policy to fine-tune, updated in place.
+    batches:
+        Batches to train on. Consumption stops after `steps` batches.
+    optimizer:
+        Optimizer stepped once per batch.
+    scheduler:
+        Learning-rate scheduler stepped once per batch.
+    steps:
+        Maximum number of batches to train on.
+    """
 
     policy.train()
     optimizer.zero_grad(set_to_none=True)
@@ -79,7 +93,21 @@ def finetune_from_rerun(
     batch_size: int = 90,
     steps: int = 25_000,
 ) -> DiTPolicy:
-    """Stream batches from the selected pouring episodes and fine-tune the pretrained policy."""
+    """Stream batches from the selected pouring episodes and fine-tune the pretrained policy.
+
+    Parameters
+    ----------
+    checkpoint:
+        Path of the pretrained policy checkpoint.
+    source:
+        Data source selecting the pouring episodes to stream.
+    device:
+        Device the policy and batches are placed on.
+    batch_size:
+        Number of samples per batch.
+    steps:
+        Maximum number of batches to train on.
+    """
 
     policy, stats = _load_policy(checkpoint, device)
     norm_stats = (
@@ -99,7 +127,19 @@ def finetune(
     device: torch.device,
     steps: int = 25_000,
 ) -> DiTPolicy:
-    """Fine-tune the pretrained XL policy on batches already prepared on `device`."""
+    """Fine-tune the pretrained XL policy on batches already prepared on `device`.
+
+    Parameters
+    ----------
+    checkpoint:
+        Path of the pretrained policy checkpoint.
+    batches:
+        Batches already placed on `device`.
+    device:
+        Device the policy is loaded onto.
+    steps:
+        Maximum number of batches to train on.
+    """
 
     policy, _ = _load_policy(checkpoint, device)
     return _fit(policy, batches, steps)

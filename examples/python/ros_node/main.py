@@ -95,7 +95,20 @@ class TurtleSubscriber(Node):  # type: ignore[misc]
     def subscribe(
         self, topic: str, msg_type: type, callback: Callable[[rclpy.MsgT], None], *, latching: bool = False
     ) -> None:
-        """Adds a subscriber to a topic with the given message type and callback."""
+        """
+        Adds a subscriber to a topic with the given message type and callback.
+
+        Parameters
+        ----------
+        topic:
+            Name of the topic to subscribe to.
+        msg_type:
+            ROS message type of the topic.
+        callback:
+            Called with each received message.
+        latching:
+            Whether to also receive the last message published before subscribing.
+        """
         # `qos_profile` can either be an int (history depth) or a QoSProfile.
         # See: https://docs.ros.org/en/rolling/p/rclpy/rclpy.node.html#rclpy.node.Node.create_subscription
         qos_profile = QoSProfile(depth=1, durability=QoSDurabilityPolicy.TRANSIENT_LOCAL) if latching else 10
@@ -174,6 +187,19 @@ class TurtleSubscriber(Node):  # type: ignore[misc]
     ) -> None:
         """
         Logs a ROS OccupancyGrid as a Rerun GridMap.
+
+        Parameters
+        ----------
+        entity_path:
+            Entity path to log the grid map to.
+        grid:
+            Received occupancy grid.
+        colormap:
+            Colormap applied to the occupancy values.
+        draw_order:
+            Draw order of the grid map. `None` uses the viewer default.
+        opacity:
+            Opacity of the grid map. `None` uses the viewer default.
         """
         time = Time.from_msg(grid.header.stamp)
         rr.set_time("ros_time", timestamp=np.datetime64(time.nanoseconds, "ns"))

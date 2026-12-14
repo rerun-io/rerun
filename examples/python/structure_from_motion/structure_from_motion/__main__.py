@@ -43,7 +43,15 @@ FILTER_MIN_VISIBLE: Final = 500
 
 
 def scale_camera(camera: Camera, resize: tuple[int, int]) -> tuple[Camera, npt.NDArray[np.float64]]:
-    """Scale the camera intrinsics to match the resized image."""
+    """Scale the camera intrinsics to match the resized image.
+
+    Parameters
+    ----------
+    camera:
+        Pinhole camera to scale.
+    resize:
+        New image size as `(width, height)` in pixels.
+    """
     assert camera.model == "PINHOLE"
     new_width = resize[0]
     new_height = resize[1]

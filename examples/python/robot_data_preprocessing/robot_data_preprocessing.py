@@ -56,7 +56,15 @@ def change_albedo_factor_lens(new_albedo: rr.components.AlbedoFactor) -> MutateL
 
 
 def joints_batch_lens(robot_urdf: UrdfTree, to_entity: str = "/tmp") -> DeriveLens:
-    """Computes intermediate transform batches from each joint state message using the URDF."""
+    """Computes intermediate transform batches from each joint state message using the URDF.
+
+    Parameters
+    ----------
+    robot_urdf:
+        URDF of the robot, used to compute the joint transforms.
+    to_entity:
+        Entity path the derived transforms are written to.
+    """
     return DeriveLens("schemas.proto.JointState:message", output_entity=to_entity).to_component(
         "rerun.urdf.JointTransformBatch",
         Selector(".").pipe(

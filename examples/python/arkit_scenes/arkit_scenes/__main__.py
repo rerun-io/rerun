@@ -89,7 +89,20 @@ def log_camera(
     poses_from_traj: dict[str, rr.Transform3D],
     entity_id: str,
 ) -> None:
-    """Logs camera transform and 3D bounding boxes in the image frame."""
+    """
+    Logs camera transform and 3D bounding boxes in the image frame.
+
+    Parameters
+    ----------
+    intri_path:
+        Path of the intrinsics file holding `width height fx fy cx cy`.
+    frame_id:
+        Key of the camera pose in `poses_from_traj`.
+    poses_from_traj:
+        Camera poses from the trajectory file, keyed by frame id.
+    entity_id:
+        Entity path to log the camera to.
+    """
     w, h, fx, fy, cx, cy = np.loadtxt(intri_path)
     intrinsic = np.array([[fx, 0, cx], [0, fy, cy], [0, 0, 1]])
     camera_from_world = poses_from_traj[frame_id]
@@ -147,7 +160,16 @@ def read_camera_from_world(traj_string: str) -> tuple[str, rr.Transform3D]:
 
 
 def find_closest_frame_id(target_id: str, frame_ids: dict[str, Any]) -> str:
-    """Finds the closest frame id to the target id."""
+    """
+    Finds the closest frame id to the target id.
+
+    Parameters
+    ----------
+    target_id:
+        Frame id, as a numeric string, to match.
+    frame_ids:
+        Mapping keyed by numeric-string frame ids. Only the keys are used.
+    """
     target_value = float(target_id)
     closest_id = min(frame_ids.keys(), key=lambda x: abs(float(x) - target_value))
     return closest_id

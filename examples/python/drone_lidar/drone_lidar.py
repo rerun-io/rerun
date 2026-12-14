@@ -27,7 +27,16 @@ TRAJECTORY_DATA_URL = "https://storage.googleapis.com/rerun-example-datasets/fly
 
 
 def download_with_progress(url: str, what: str) -> io.BytesIO:
-    """Download a file with a tqdm progress bar."""
+    """
+    Download a file with a tqdm progress bar.
+
+    Parameters
+    ----------
+    url:
+        URL to download.
+    what:
+        Human-readable name of the download, used in the progress bar.
+    """
     chunk_size = 1024 * 1024
     resp = requests.get(url, stream=True)
     total_size = int(resp.headers.get("content-length", 0))
@@ -48,7 +57,18 @@ def download_with_progress(url: str, what: str) -> io.BytesIO:
 
 
 def unzip_file_from_archive_with_progress(zip_data: typing.BinaryIO, file_name: str, dest_dir: Path) -> None:
-    """Unzip the file named `file_name` from the zip archive contained in `zip_data` to `dest_dir`."""
+    """
+    Unzip the file named `file_name` from the zip archive contained in `zip_data` to `dest_dir`.
+
+    Parameters
+    ----------
+    zip_data:
+        Binary file object holding the zip archive.
+    file_name:
+        Name of the archive member to extract.
+    dest_dir:
+        Directory to extract the file into.
+    """
     with zipfile.ZipFile(zip_data, "r") as zip_ref:
         file_info = zip_ref.getinfo(file_name)
         total_size = file_info.file_size

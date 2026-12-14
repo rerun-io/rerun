@@ -33,6 +33,15 @@ def ensure_scene_available(root_dir: pathlib.Path, dataset_version: str, scene_n
     Downloads minisplit into root_dir if scene_name is part of it and root_dir is empty.
 
     Raises ValueError if scene is not available and cannot be downloaded.
+
+    Parameters
+    ----------
+    root_dir:
+        Dataset root directory.
+    dataset_version:
+        nuScenes dataset version, e.g. `v1.0-mini`.
+    scene_name:
+        Name of the scene that must be available.
     """
     try:
         nusc = nuscenes.NuScenes(version=dataset_version, dataroot=root_dir, verbose=True)

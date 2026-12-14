@@ -185,7 +185,16 @@ def download_file(url: str, path: Path) -> None:
 
 
 def resize_image(image: cv2.typing.MatLike, max_dim: int | None) -> cv2.typing.MatLike:
-    """Resize an image if it is larger than max_dim."""
+    """
+    Resize an image if it is larger than max_dim.
+
+    Parameters
+    ----------
+    image:
+        Image to resize.
+    max_dim:
+        Maximum length of the longer side in pixels. `None` disables resizing.
+    """
     if max_dim is None:
         return image
     height, width, _ = image.shape
