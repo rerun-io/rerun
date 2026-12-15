@@ -8,6 +8,7 @@ from datafusion import DataFrameWriteOptions, InsertOp, SessionContext, col
 
 if TYPE_CHECKING:
     import pathlib
+    from collections.abc import Iterator
 
     from syrupy import SnapshotAssertion
 
@@ -189,3 +190,33 @@ def test_write_to_registered_table(entry_factory: EntryFactory, tmp_path: pathli
 
     # Verify the write succeeded
     assert ctx.table(table_name).count() == original_count + 1
+
+
+@pytest.mark.local_only
+def test_append_reader_of_another_table(entry_factory: EntryFactory, tmp_path: pathlib.Path) -> None:
+    """Appending a reader that still has requests to send to the same server copies its rows."""
+    schema = pa.schema([("id", pa.int32())])
+    source = entry_factory.create_table("source", schema, (tmp_path / "source").as_uri())
+    source.append(id=[1, 2, 3])
+    destination = entry_factory.create_table("destination", schema, (tmp_path / "destination").as_uri())
+
+    # `to_arrow_reader()` only starts scanning `source` when `append` pulls its first batch.
+    destination.append(source.to_arrow_reader())
+
+    assert sorted(pa.table(destination.reader())["id"].to_pylist()) == [1, 2, 3]
+
+
+@pytest.mark.local_only
+def test_append_raises_when_the_reader_fails(entry_factory: EntryFactory, tmp_path: pathlib.Path) -> None:
+    """An error from the reader passed to `append` is raised, after the batches read before it are written."""
+    schema = pa.schema([("id", pa.int32())])
+    table = entry_factory.create_table("test_table", schema, tmp_path.absolute().as_uri())
+
+    def batches() -> Iterator[pa.RecordBatch]:
+        yield pa.RecordBatch.from_pydict({"id": [1, 2, 3]}, schema=schema)
+        raise RuntimeError("the reader failed")
+
+    with pytest.raises(ValueError, match="the reader failed"):
+        table.append(pa.RecordBatchReader.from_batches(schema, batches()))
+
+    assert pa.table(table.reader())["id"].to_pylist() == [1, 2, 3]

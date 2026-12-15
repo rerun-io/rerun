@@ -2713,6 +2713,8 @@ class TableEntry(Entry[TableEntryInternal]):
         batches
             Arrow data to append to the table. Can be a RecordBatchReader, a single RecordBatch, a list of
             RecordBatches, or a list of lists of RecordBatches (as returned by `datafusion.DataFrame.collect()`).
+            If reading from a RecordBatchReader fails, a `ValueError` is raised, and the batches read before the
+            failure are already written.
         **named_params
             Each named parameter corresponds to a column in the table.
 
@@ -2732,6 +2734,8 @@ class TableEntry(Entry[TableEntryInternal]):
         batches
             Arrow data to overwrite the table with. Can be a RecordBatchReader, a single RecordBatch, a list of
             RecordBatches, or a list of lists of RecordBatches (as returned by `datafusion.DataFrame.collect()`).
+            If reading from a RecordBatchReader fails, a `ValueError` is raised, and the batches read before the
+            failure are already written.
 
         **named_params
             Each named parameter corresponds to a column in the table.
@@ -2760,6 +2764,8 @@ class TableEntry(Entry[TableEntryInternal]):
         batches
             Arrow data to upsert into the table. Can be a RecordBatchReader, a single RecordBatch, a list of
             RecordBatches, or a list of lists of RecordBatches (as returned by `datafusion.DataFrame.collect()`).
+            If reading from a RecordBatchReader fails, a `ValueError` is raised, and the batches read before the
+            failure are already written.
         **named_params
             Each named parameter corresponds to a column in the table
 

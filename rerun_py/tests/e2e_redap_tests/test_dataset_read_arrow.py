@@ -130,7 +130,7 @@ def test_read_arrow_close_mid_stream_stops_the_query(entry_factory: EntryFactory
 
 @pytest.mark.local_only
 def test_read_arrow_into_table(entry_factory: EntryFactory, tmp_path: Path) -> None:
-    # `TableEntry.append` pulls the reader from a tokio worker thread.
+    # `TableEntry.append` pulls the reader while its query may still have requests to send.
     selection = scalar_dataset_selection(entry_factory, tmp_path, "read_arrow_into_table", 2, 1000)
 
     reader = selection.read_arrow(index="frame")

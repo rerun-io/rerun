@@ -139,6 +139,13 @@ where
             .collect())
     }
 
+    /// Write the batches of `stream` to a table entry.
+    ///
+    /// `insert_mode` decides how the new rows combine with the rows already in the table.
+    ///
+    /// `stream` must never block when polled.
+    /// It may be polled on the task that sends every request of the connection, so a stream that
+    /// blocks on another request to the same server never gets the response.
     #[tracing::instrument(level = "info", skip_all)]
     pub async fn write_table(
         &mut self,

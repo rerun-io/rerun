@@ -357,8 +357,8 @@ async fn ordered_record_batch_stream(
 /// interface that the Arrow C stream exports to pyarrow.
 ///
 /// The stream is polled by a task on the SDK runtime, and `next` waits on a channel without
-/// entering any tokio runtime. Consumers may therefore pull from a tokio worker thread, as
-/// `TableEntry.append` does, where blocking on a runtime would panic.
+/// entering any tokio runtime. It therefore does not panic on a tokio worker thread, where
+/// blocking on a runtime would, but it does block the calling task until the next batch arrives.
 ///
 /// Dropping the reader aborts the task, which drops the stream and cancels the query.
 struct BlockingRecordBatchReader {
