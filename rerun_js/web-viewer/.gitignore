@@ -1,3 +1,7 @@
+bridge_client.d.ts
+bridge_client.d.ts.map
+web_viewer_client.d.ts
+web_viewer_client.d.ts.map
 docs/
 compat.d.ts
 compat.d.ts.map

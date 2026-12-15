@@ -66,6 +66,8 @@ import {
   viewerStateOf,
 } from "./viewer_controls.js";
 
+export { WebViewerClient } from "./web_viewer_client.js";
+
 export {
   parseStoreId,
   // oxlint-disable-next-line id-match, typescript/no-deprecated -- Deprecated public export.
@@ -1018,6 +1020,26 @@ export class WebViewer extends ViewerControls {
   #dispatchRawEvent(eventJson: string) {
     for (const callback of this.#rawEvents) {
       callback(eventJson);
+    }
+  }
+
+  /**
+   * For tests only. Sends a MessagePack-encoded `egui_inspection` request to the running
+   * viewer and returns the encoded response. Tests use `GetTree` to locate widgets on the canvas.
+   */
+  private async "_inspect"(request: Uint8Array): Promise<Uint8Array> {
+    const handle = this.#handle;
+    if (!handle) {
+      throw new ViewerControlError("FAILED_PRECONDITION", "Cannot inspect a stopped web viewer");
+    }
+
+    try {
+      return await handle.inspect(request);
+    } catch (err) {
+      if (this.#handle === handle) {
+        this.stop();
+      }
+      throw err;
     }
   }
 

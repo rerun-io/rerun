@@ -7,6 +7,7 @@
 //! Create a [`Runtime`] with [`runtime`] early in `main`.
 
 mod backend;
+mod bridge;
 mod trust_ui;
 mod view_class;
 

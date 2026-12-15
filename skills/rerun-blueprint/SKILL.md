@@ -72,6 +72,23 @@ Defaults apply across the view but do not supersede logged values or per-entity 
 For selected entities or to supersede logged values, follow the [MCP component override example](https://rerun.io/docs/agents/mcp#component-overrides).
 Verify the effective value in the entity's Visualizers section and the visual result, not just stored rows.
 
+### Read recording data in a web view
+
+With MCP, check `viewer_list_view_types` for `Web` first.
+
+Use `rrb.WebViewContent(html=…)` for a page that needs recording data.
+Inside the page, connect to its hosting view instead of hard-coding a blueprint UUID:
+
+```js
+const client = await WebViewerClient.connect();
+const { components } = await client.view.latestAt("/points", ["Points3D:positions"]);
+```
+
+The client exposes all `ViewerControls` operations, including `client.getState()` and `client.setTime(…)`.
+`client.view` is a shortcut for the hosting view.
+Only supply HTML you trust to control the viewer and read its data.
+A non-empty `url` takes precedence over `html` and is display-only.
+
 ## Tables
 
 A dataset's segment table and catalog tables have a table blueprint of their

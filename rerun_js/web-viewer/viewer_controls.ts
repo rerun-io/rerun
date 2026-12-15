@@ -1775,7 +1775,7 @@ export class ViewerControls {
 /**
  * A handle for operations scoped to a single view.
  *
- * Get one with {@link ViewerControls.viewContext}.
+ * Get one with {@link ViewerControls.viewContext}, or use {@link WebViewerClient.view} inside blueprint HTML.
  *
  * This API is experimental, and may change between releases.
  *

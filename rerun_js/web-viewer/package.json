@@ -11,7 +11,8 @@
     }
   ],
   "scripts": {
-    "build:proto": "rm -rf proto && mkdir -p proto && protoc -I ../../crates/store/re_protos/proto --plugin=protoc-gen-es=../node_modules/.bin/protoc-gen-es --es_out=proto --es_opt=target=ts,import_extension=js rerun/v1alpha1/viewer_control.proto rerun/v1alpha1/cloud.proto rerun/v1alpha1/common.proto rerun/v1alpha1/log_msg.proto",
+    "build:proto": "buf generate",
+    "build:bridge": "esbuild bridge_client.ts --bundle --format=iife --banner:js=\"// DO NOT EDIT. Generated from rerun_js/web-viewer/bridge_client.ts.\" --resolve-extensions=.ts --minify --platform=browser --target=es2022 --external:./re_viewer.js --legal-comments=inline --log-override:empty-import-meta=silent --outfile=../../crates/views/re_view_web/src/bridge_client.js",
     "prebuild:js": "npm run build:proto",
     "build:wasm": "node build-wasm.mjs --mode release",
     "build:js": "tsc --emitDeclarationOnly && esbuild index.ts --bundle --format=esm --platform=browser --target=esnext --external:./re_viewer.js --legal-comments=inline --keep-names --sourcemap --outfile=index.js",
@@ -52,6 +53,9 @@
     }
   },
   "files": [
+    "web_viewer_client.d.ts",
+    "web_viewer_client.d.ts.map",
+    "web_viewer_client.ts",
     "compat.d.ts",
     "compat.d.ts.map",
     "compat.ts",
@@ -79,6 +83,7 @@
     "viewer_controls.ts"
   ],
   "devDependencies": {
+    "@bufbuild/buf": "1.66.0",
     "@bufbuild/protoc-gen-es": "^2.17.0",
     "dts-buddy": "^0.8.3",
     "esbuild": "^0.28.2",

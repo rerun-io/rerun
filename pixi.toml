@@ -153,6 +153,9 @@ rs-codegen-protos = { cmd = "cargo run --package re_protos_builder && cargo fmt 
 js-codegen-protos = { cmd = "npm run build:proto", cwd = "rerun_js/web-viewer", depends-on = [
   "js-install",
 ] }
+js-codegen-bridge = { cmd = "npm run build:bridge", cwd = "rerun_js/web-viewer", depends-on = [
+  "js-codegen-protos",
+] }
 codegen-protos-check = "before=$(./scripts/ci/compare_path_digest.py crates/store/re_protos) ;  pixi run rs-codegen-protos && ./scripts/ci/compare_path_digest.py crates/store/re_protos $before"
 
 # Generate the Rerun CLI manual.

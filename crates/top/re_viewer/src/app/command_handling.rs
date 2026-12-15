@@ -889,6 +889,10 @@ impl AppCore {
             } => {
                 self.save_screenshot(target, view_id, notify);
             }
+
+            SystemCommand::ViewerControl { request, on_done } => {
+                self.serve_viewer_control(request, on_done, store_hub, egui_ctx);
+            }
         }
     }
 

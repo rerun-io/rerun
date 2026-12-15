@@ -69,6 +69,15 @@ You can pass those strings back to the tools without converting them to numbers.
 
 A [blueprint](../visualize/inspect-recordings.md#recording-layout-and-blueprints) describes how the Viewer displays your data. Ask “Put the two cameras side by side, with the 3D view below them”. The agent can apply the layout to your open recording, and you can undo the edit in the Viewer.
 
+To read an entity's component values with a view's blueprint settings, use `viewer_query_view_latest_at` with a view UUID from `viewer_get_state`.
+
+Both the native and web Viewers include the Web view by default.
+Check `viewer_list_view_types` for `Web`.
+When writing blueprint HTML, don't put a view UUID in the page.
+The viewer supplies it as `client.view.viewId` after `const client = await WebViewerClient.connect()`.
+`client.view.latestAt(…)` uses the hosting view's settings; the client also exposes all `ViewerControls` operations.
+Use trusted HTML for this; pages loaded from a URL are display-only.
+
 <a id="inspecting-transforms"></a>
 
 The agent can trace how coordinate frames connect at the current time. Try “Show me how the left camera connects to the robot base”.

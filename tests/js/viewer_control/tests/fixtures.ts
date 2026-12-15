@@ -1,4 +1,5 @@
-import { expect, test as base, type Page } from "@playwright/test";
+import { expect, test as base, type JSHandle, type Page } from "@playwright/test";
+import type { WebViewer } from "@rerun-io/web-viewer";
 
 /** A page whose `window.viewer` has loaded `example.rrd`, and that fails the test on a page error. */
 export const test = base.extend<{ viewer: Page }>({
@@ -43,6 +44,28 @@ export const test = base.extend<{ viewer: Page }>({
 });
 
 export { expect };
+
+export async function viewerButton(viewer: JSHandle<WebViewer>, label: string) {
+  const canvas = await viewer.evaluateHandle((viewer) => {
+    if (!viewer.canvas) {
+      throw new Error("The viewer has no canvas");
+    }
+    return viewer.canvas;
+  });
+  const frame = await canvas.ownerFrame();
+  if (!frame) {
+    throw new Error("The viewer canvas is detached");
+  }
+  const center = await frame.waitForFunction(
+    async ({ viewer, label, moduleUrl }) => {
+      const { buttonCenter }: typeof import("./inspection") = await import(moduleUrl);
+      return buttonCenter(viewer, label);
+    },
+    { viewer, label, moduleUrl: "/tests/inspection.ts" },
+  );
+  const position = await center.jsonValue();
+  return { click: () => canvas.click({ position }) };
+}
 
 /**
  * The `code` of the `ViewerControlError` that `call` rejects with, or `"resolved"` if it doesn't reject.

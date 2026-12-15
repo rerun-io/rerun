@@ -1044,6 +1044,7 @@ impl TestContext {
                 | SystemCommand::OnAuthChanged(_)
                 | SystemCommand::Logout
                 | SystemCommand::SaveScreenshot { .. }
+                | SystemCommand::ViewerControl { .. }
                 | SystemCommand::ShowNotification { .. }
                 | SystemCommand::ReadbackAndSaveTexture { .. } => handled = false,
 

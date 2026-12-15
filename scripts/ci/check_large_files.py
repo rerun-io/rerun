@@ -18,6 +18,7 @@ FILES_ALLOWED_TO_BE_LARGE = {
     "crates/store/re_sdk_types/src/encodings/tensor_buffer.rs",
     "crates/store/re_sdk_types/src/reflection/mod.rs",
     "crates/top/re_sdk/src/recording_stream.rs",
+    "crates/views/re_view_web/src/bridge_client.js",  # Generated bundle, so `cargo` builds don't need node.
     "crates/top/re_viewer/src/app/viewer_control/mod.rs",
     "crates/ui_tools/re_ui/data/Inter-Variable.ttf",
     "crates/ui_tools/re_ui/data/JetBrainsMono-Variable.ttf",

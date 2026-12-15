@@ -20,3 +20,36 @@ A page that exploits a Chromium bug could read or change files you have access t
 The build needs nothing from CEF.
 On Linux and Windows, the viewer downloads CEF into the `cef` folder of Rerun's cache directory, or into `RERUN_CEF_PATH` if set.
 Delete that folder to see the download again.
+
+### Communicate with the viewer
+
+Connect to read recording data with the hosting view’s blueprint settings:
+
+```js
+const client = await WebViewerClient.connect();
+const { recordings, views } = await client.getState();
+const { components } = await client.view.latestAt("/points", ["Points3D:positions"]);
+```
+
+Blueprint HTML includes `WebViewerClient` before page scripts run.
+The client exposes all `ViewerControls` operations, including `getState()`, `setTime(…)`, and `setLocation(…)`.
+Use `client.view` for the hosting view, or `client.viewContext(viewId)` for another view whose ID you know.
+Calls can complete out of order; if a query depends on a change, `await` the change before sending the query.
+Pages configured through `WebViewContent.url` are display-only: they cannot connect, query recording data, or receive viewer replies.
+
+Only use blueprint HTML you trust to control the viewer and read its data.
+In the Web Viewer, reloading blueprint HTML creates a new document that must call `WebViewerClient.connect()` again.
+The bridge does not support navigation to another document, including through redirects.
+Do not rely on navigation to revoke access.
+
+### Blueprint HTML bridge protocol
+
+The client sends `rerun:connect` via `window.ipc.postMessage`; the viewer returns the hosting view UUID in `{"id":0,"result":"<uuid>"}`.
+Requests are JSON strings such as `{"id":1,"request":{"getState":{}}}`.
+Each `rerun:reply` event carries the matching `id` and either a [protobuf JSON result](../../store/re_protos/proto/rerun/v1alpha1/viewer_control.proto) or `error: {code, message}` in `event.detail`.
+
+On the web, `egui_webview` adds a script receiver to blueprint HTML so the viewer can deliver replies.
+Do not copy that receiver into a hosted page: it executes JavaScript supplied by its parent window, and a hosted page can have a different embedder.
+
+Building the web viewer JS package (`pixi run js-build-base-debug` from `rerun/`) also regenerates the embedded client.
+Commit the updated bundle with the source change.
