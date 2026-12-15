@@ -17,7 +17,7 @@ use super::eye::Eye;
 use super::ui_3d::View3DState;
 use crate::Pinhole;
 use crate::SpaceKind;
-use crate::default_bounds_2d::{FitItem, fit_into_viewport};
+use crate::default_bounds_2d::{FitItem, ZERO_SIZE_SPAN, fit_into_viewport};
 use crate::pickable_textured_rect::PickableRectSourceData;
 use crate::picking::{PickableUiRect, PickingResult};
 use crate::scene_bounding_boxes::SceneBoundingBoxes;
@@ -192,7 +192,7 @@ impl SpatialViewState {
                         // Expand content without size to the default `VisualBounds2D`
                         // dimensions.
                         let sized_content = if content.size() == egui::Vec2::ZERO {
-                            content.expand(50.0)
+                            content.expand(0.5 * ZERO_SIZE_SPAN)
                         } else {
                             content
                         };
@@ -207,7 +207,7 @@ impl SpatialViewState {
                                     .with_ui_margin(label.offset)
                             }),
                         );
-                        fit_into_viewport(items, screen_space.viewport_size)
+                        fit_into_viewport(items, screen_space.viewport_size, self.fit_2d)
                     })
                     .unwrap_or(content)
             });

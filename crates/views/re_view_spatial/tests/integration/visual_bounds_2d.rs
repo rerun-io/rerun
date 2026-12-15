@@ -8,6 +8,7 @@ use re_sdk_types::blueprint::components::BoundsFit;
 use re_sdk_types::components::Radius;
 use re_sdk_types::{Archetype as _, encodings::Range2D};
 use re_test_context::TestContext;
+use re_test_context::external::egui_kittest::SnapshotResults;
 use re_test_viewport::TestContextExt as _;
 use re_view_spatial::SpatialView2D;
 use re_viewer_context::{BlueprintContext as _, ViewClass as _, ViewId};
@@ -122,6 +123,64 @@ fn test_visual_bounds_2d_stretch_default_bounds() {
             None,
         )
         .unwrap();
+}
+
+/// With `Stretch` and no range set, labeled points with a size in UI points fill the view
+/// on both axes, also when their x span is much larger than their y span.
+/// A y span of zero, or one that `f32` can barely resolve,
+/// shows the points on a line in the middle.
+#[test]
+fn test_visual_bounds_2d_stretch_default_bounds_wide() {
+    let mut snapshot_results = SnapshotResults::new();
+
+    let wide = |y: &dyn Fn(usize) -> f32| -> Vec<[f32; 2]> {
+        (0..=20).map(|i| [i as f32 * 1.0e6, y(i)]).collect()
+    };
+    let cases = [
+        (
+            "visual_bounds_2d_stretch_default_bounds_wide",
+            wide(&|i| 360.0 + 160.0 * (i as f32 * 0.6).sin()),
+        ),
+        (
+            "visual_bounds_2d_stretch_default_bounds_wide_zero_span",
+            wide(&|_| 360.0),
+        ),
+        (
+            "visual_bounds_2d_stretch_default_bounds_wide_float_noise",
+            wide(&|i| {
+                if i % 2 == 0 {
+                    360.0
+                } else {
+                    360.0_f32.next_up()
+                }
+            }),
+        ),
+    ];
+
+    for (name, points) in cases {
+        let mut test_context = TestContext::new_with_view_class::<SpatialView2D>();
+        let labels = (0..points.len()).map(|i| if i % 5 == 0 { "label" } else { "" });
+        test_context.log_entity("points", |builder| {
+            builder.with_archetype(
+                RowId::new(),
+                TimePoint::STATIC,
+                &Points2D::new(points)
+                    .with_radii([Radius::new_ui_points(5.0)])
+                    .with_labels(labels),
+            )
+        });
+        let view_id = add_view(
+            &mut test_context,
+            &VisualBounds2D::update_fields().with_fit(BoundsFit::Stretch),
+        );
+
+        snapshot_results.add(test_context.run_view_ui_and_save_renderer_snapshot(
+            view_id,
+            name,
+            SNAPSHOT_SIZE,
+            None,
+        ));
+    }
 }
 
 /// With `Stretch`, hovering a point with a size in UI points picks that point,
