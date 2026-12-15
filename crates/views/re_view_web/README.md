@@ -11,6 +11,9 @@ A view that shows a web page, using [`egui_webview`](https://github.com/rerun-io
 On the web it shows the page in an `<iframe>`, and on macOS in the webview of the system.
 On Linux and Windows it uses CEF (Chromium), which the view offers to download when it is missing.
 
+When a view is hidden for a full frame, for example when you switch tabs, the viewer closes its page.
+When the view becomes visible again, the viewer loads the page from scratch.
+
 The viewer asks you to trust the blueprint before loading its pages.
 Only approve it if you trust those pages too.
 
@@ -35,6 +38,11 @@ Blueprint HTML includes `WebViewerClient` before page scripts run.
 The client exposes all `ViewerControls` operations, including `getState()`, `setTime(…)`, and `setLocation(…)`.
 Use `client.view` for the hosting view, or `client.viewContext(viewId)` for another view whose ID you know.
 Calls can complete out of order; if a query depends on a change, `await` the change before sending the query.
+Use `const unsubscribe = client.on("time_update", callback)` to follow the viewer’s time cursor.
+Call `unsubscribe()` or `client.off("time_update", callback)` to remove the listener.
+Use `client.once("time_update", callback)` for the next update only.
+Unlike `WebViewer`, `WebViewerClient` does not emit `ready` or `fullscreen`.
+
 Pages configured through `WebViewContent.url` are display-only: they cannot connect, query recording data, or receive viewer replies.
 
 Only use blueprint HTML you trust to control the viewer and read its data.
@@ -46,7 +54,10 @@ Do not rely on navigation to revoke access.
 
 The client sends `rerun:connect` via `window.ipc.postMessage`; the viewer returns the hosting view UUID in `{"id":0,"result":"<uuid>"}`.
 Requests are JSON strings such as `{"id":1,"request":{"getState":{}}}`.
-Each `rerun:reply` event carries the matching `id` and either a [protobuf JSON result](../../store/re_protos/proto/rerun/v1alpha1/viewer_control.proto) or `error: {code, message}` in `event.detail`.
+For requests, `rerun:reply` carries the matching `id` and either a [protobuf JSON result](../../store/re_protos/proto/rerun/v1alpha1/viewer_control.proto) or `error: {code, message}` in `event.detail`.
+
+The client sends `rerun:subscribe` for its first listener and `rerun:unsubscribe` when it removes the last one.
+While subscribed, it receives each viewer event in `event.detail.event` on the same `rerun:reply` channel, without a request ID.
 
 On the web, `egui_webview` adds a script receiver to blueprint HTML so the viewer can deliver replies.
 Do not copy that receiver into a hosted page: it executes JavaScript supplied by its parent window, and a hosted page can have a different embedder.

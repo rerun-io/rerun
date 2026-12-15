@@ -32,7 +32,8 @@
  * @packageDocumentation
  */
 
-import { normalizeOptions, withLegacyFields } from "./compat.js";
+import type { LocalEvents, ViewerEvent } from "./viewer_events.js";
+import { normalizeOptions } from "./compat.js";
 // @ts-ignore
 import type { WebHandle, wasm_bindgen as wasmBindgen } from "./re_viewer.js";
 import { fromBinary, toBinary } from "@bufbuild/protobuf";
@@ -63,9 +64,11 @@ import {
   type ViewerControlTransport,
   ViewerControls,
   type ViewerState,
+  viewerEventFromJson,
   viewerStateOf,
 } from "./viewer_controls.js";
 
+export type * from "./viewer_events.js";
 export { WebViewerClient } from "./web_viewer_client.js";
 
 export {
@@ -494,204 +497,6 @@ export interface AppOptions extends WebViewerOptions {
   fullscreen?: FullscreenOptions;
 }
 
-// Types are based on `crates/top/re_viewer/src/event.rs`.
-// Important: The event names defined here are `snake_case` versions
-// of their `PascalCase` counterparts on the Rust side.
-/**
- * An event produced in the Viewer.
- *
- * @category Events and selection
- */
-export type ViewerEvent =
-  | PlayEvent
-  | PauseEvent
-  | TimeUpdateEvent
-  | TimelineChangeEvent
-  | SelectionChangeEvent
-  | RecordingOpenEvent;
-
-/**
- * Properties available on all {@link ViewerEvent} types.
- *
- * @category Events and selection
- */
-export interface ViewerEventBase {
-  applicationId: string;
-  /** @deprecated Since 0.43.0. Use `applicationId` instead. */
-  "application_id": string;
-  recordingId: string;
-  /** @deprecated Since 0.43.0. Use `recordingId` instead. */
-  "recording_id": string;
-  /** The segment of the recording's dataset, if it was opened from a Rerun server. */
-  segmentId?: string;
-  /** @deprecated Since 0.43.0. Use `segmentId` instead. */
-  "segment_id"?: string;
-  /** @deprecated Since 0.43.0. Use `segmentId` instead. */
-  "partition_id"?: string;
-}
-
-/**
- * Fired when the timeline starts playing.
- *
- * @category Events and selection
- */
-export interface PlayEvent extends ViewerEventBase {
-  type: "play";
-}
-
-/**
- * Fired when the timeline stops playing.
- *
- * @category Events and selection
- */
-export interface PauseEvent extends ViewerEventBase {
-  type: "pause";
-}
-
-/**
- * Fired when the timepoint changes.
- *
- * @category Events and selection
- */
-export interface TimeUpdateEvent extends ViewerEventBase {
-  type: "time_update";
-  time: number;
-}
-
-/**
- * Fired when a different timeline is selected.
- *
- * @category Events and selection
- */
-export interface TimelineChangeEvent extends ViewerEventBase {
-  type: "timeline_change";
-  timeline: string;
-  time: number;
-}
-
-/**
- * Fired when the selection changes.
- *
- * This event is fired each time any part of the event payload changes,
- * this includes for example clicking on different parts of the same
- * entity in a 2D or 3D view.
- *
- * @category Events and selection
- */
-export interface SelectionChangeEvent extends ViewerEventBase {
-  type: "selection_change";
-  items: SelectionChangeItem[];
-}
-
-/**
- * Fired when a new recording is opened in the Viewer.
- *
- * For `rrd` file or stream, a recording is considered "open" after
- * enough information about the recording, such as its ID and source,
- * is received.
- *
- * Contains some basic information about the origin of the recording.
- *
- * @category Events and selection
- */
-export interface RecordingOpenEvent extends ViewerEventBase {
-  type: "recording_open";
-
-  /**
-   * Where the recording came from.
-   *
-   * The value should be considered unstable, which is why we don't
-   * list the possible values here.
-   */
-  source: string;
-
-  /**
-   * Version of the SDK used to create this recording.
-   *
-   * Uses semver format.
-   */
-  version?: string;
-}
-
-// A bit of TypeScript metaprogramming to automatically produce a
-// mapping of event names to event payloads given the above type
-// definitions.
-
-// Yield the event with type `K`.
-type GetViewerEvent<K> = Extract<ViewerEvent, { type: K }>;
-
-// `ViewerEvent` is a union of all events, so its `type` field
-// is a union of all `type` fields.
-type ViewerEventNames = ViewerEvent["type"];
-
-// For every event, get its payload type.
-type ViewerEventMap = {
-  [K in ViewerEventNames]: GetViewerEvent<K>;
-};
-
-/**
- * Selected an entity, or an instance of an entity.
- *
- * If the entity was selected within a view, then this also
- * includes the view's name.
- *
- * If the entity was selected within a 2D or 3D space view,
- * then this also includes the position.
- *
- * @category Events and selection
- */
-export interface EntityItem {
-  type: "entity";
-
-  entityPath: string;
-  /** @deprecated Since 0.43.0. Use `entityPath` instead. */
-  "entity_path": string;
-  instanceId?: number;
-  /** @deprecated Since 0.43.0. Use `instanceId` instead. */
-  "instance_id"?: number;
-  viewName?: string;
-  /** @deprecated Since 0.43.0. Use `viewName` instead. */
-  "view_name"?: string;
-  position?: [number, number, number];
-}
-
-/**
- * Selected a view.
- *
- * @category Events and selection
- */
-export interface ViewItem {
-  type: "view";
-  viewId: string;
-  /** @deprecated Since 0.43.0. Use `viewId` instead. */
-  "view_id": string;
-  viewName: string;
-  /** @deprecated Since 0.43.0. Use `viewName` instead. */
-  "view_name": string;
-}
-
-/**
- * Selected a container.
- *
- * @category Events and selection
- */
-export interface ContainerItem {
-  type: "container";
-  containerId: string;
-  /** @deprecated Since 0.43.0. Use `containerId` instead. */
-  "container_id": string;
-  containerName: string;
-  /** @deprecated Since 0.43.0. Use `containerName` instead. */
-  "container_name": string;
-}
-
-/**
- * A single item in a selection.
- *
- * @category Events and selection
- */
-export type SelectionChangeItem = EntityItem | ViewItem | ContainerItem;
-
 interface FullscreenCallbacks {
   getState?: () => boolean;
   /** @deprecated Since 0.43.0. Use `getState` instead. */
@@ -711,41 +516,8 @@ type FullscreenOptions = FullscreenCallbacks &
     | { /** @deprecated Since 0.43.0. Use `onToggle` instead. */ "on_toggle": () => void }
   );
 
-/** @category Events and selection */
-export interface WebViewerEvents extends ViewerEventMap {
-  fullscreen: boolean;
-  ready: void;
-}
-
-// This abomination is a mapped type with key filtering, and is used to split the events
-// into those which take no value in their callback, and those which do.
-// https://www.typescriptlang.org/docs/handbook/2/mapped-types.html#key-remapping-via-as
-/** @category Events and selection */
-export type EventsWithValue = {
-  [K in keyof WebViewerEvents as WebViewerEvents[K] extends void
-    ? never
-    : K]: WebViewerEvents[K] extends any[] ? WebViewerEvents[K] : [WebViewerEvents[K]];
-};
-
-/** @category Events and selection */
-export type EventsWithoutValue = {
-  [K in keyof WebViewerEvents as WebViewerEvents[K] extends void ? K : never]: WebViewerEvents[K];
-};
-
 function delay(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-/** `value` with every object key in camelCase. Viewer events have no user-defined keys. */
-function camelCaseKeys(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(camelCaseKeys);
-  if (value === null || typeof value !== "object") return value;
-  return Object.fromEntries(
-    Object.entries(value).map(([key, child]) => [
-      key.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase()),
-      camelCaseKeys(child),
-    ]),
-  );
 }
 
 /** Resolve a potentially relative URL against the current origin. */
@@ -756,6 +528,23 @@ function resolveAbsoluteUrl(url: string): string {
 /** Runs operations in the wasm viewer of a {@link WebViewer}. */
 class WasmTransport implements ViewerControlTransport {
   handle: WebHandle | null = null;
+  #onEvent?: (event: ViewerEvent) => void;
+
+  subscribe(callback: (event: ViewerEvent) => void): () => void {
+    this.#onEvent = callback;
+    return () => {
+      this.#onEvent = undefined;
+    };
+  }
+
+  onViewerEvent(eventJson: string): void {
+    const callback = this.#onEvent;
+    if (!callback) return;
+    // Viewer methods can acquire the app lock only after the Wasm callback returns.
+    setTimeout(() => {
+      if (callback === this.#onEvent) callback(viewerEventFromJson(JSON.parse(eventJson)));
+    }, 0);
+  }
 
   async call(request: ViewerControlRequest): Promise<ViewerControlResponse> {
     if (!this.handle) {
@@ -796,7 +585,7 @@ class WasmTransport implements ViewerControlTransport {
  * viewer.on("time_update", (time) => console.log(`current time: {time}`));
  * ```
  *
- * For the full list of available events, see {@link ViewerEvent}.
+ * For the full list of available events, see {@link WebViewerEvents}.
  *
  * Methods that read or drive the Viewer, like {@link WebViewer.getState} and {@link WebViewer.setTime},
  * return promises, because the Viewer handles each request on its next frame.
@@ -838,7 +627,7 @@ class WasmTransport implements ViewerControlTransport {
  *
  * @category Viewer setup
  */
-export class WebViewer extends ViewerControls {
+export class WebViewer extends ViewerControls<keyof LocalEvents> {
   #wasm: WasmTransport;
 
   // NOTE: Using the handle requires wrapping all calls to its methods in try/catch.
@@ -964,14 +753,9 @@ export class WebViewer extends ViewerControls {
       : undefined;
 
     const onViewerEvent = (eventJson: string) => {
-      // for notebooks/gradio, we can avoid a whole layer
-      // of serde by sending over the raw json directly,
-      // which will be deserialized in Python instead
+      // Notebooks deserialize the raw JSON in Python.
       this.#dispatchRawEvent(eventJson);
-
-      // for JS users, we dispatch the parsed event
-      let event = withLegacyFields(camelCaseKeys(JSON.parse(eventJson))) as ViewerEvent;
-      this.#dispatchEvent(event.type as any, event);
+      this.#wasm.onViewerEvent(eventJson);
     };
 
     const login = options.login
@@ -996,7 +780,7 @@ export class WebViewer extends ViewerControls {
 
     this.#clearLoader();
     this.#state = "ready";
-    this.#dispatchEvent("ready");
+    setTimeout(() => this.dispatchEvent("ready"), 0);
 
     if (rrd) {
       this.#addReceivers(rrd);
@@ -1052,96 +836,6 @@ export class WebViewer extends ViewerControls {
   private "_on_raw_event"(callback: (event: string) => void): () => void {
     this.#rawEvents.add(callback);
     return () => this.#rawEvents.delete(callback);
-  }
-
-  #eventMap: Map<keyof WebViewerEvents, Map<(...args: any[]) => void, { once: boolean }>> =
-    new Map();
-
-  #dispatchEvent<E extends keyof EventsWithValue>(event: E, ...args: EventsWithValue[E]): void;
-  #dispatchEvent<E extends keyof EventsWithoutValue>(event: E): void;
-  #dispatchEvent(event: any, ...args: any[]): void {
-    // Dispatch events on next tick.
-    // This is necessary because we may have been called somewhere deep within the viewer's call stack,
-    // which means that `app` may be locked. The event will not actually be dispatched until the
-    // full call stack has returned or the current task has yielded to the event loop. It does not
-    // guarantee that we will be able to acquire the lock here, but it makes it a lot more likely.
-    setTimeout(() => {
-      const callbacks = this.#eventMap.get(event);
-      if (callbacks) {
-        for (const [callback, { once }] of Array.from(callbacks)) {
-          callback(...args);
-          if (once) callbacks.delete(callback);
-        }
-      }
-    }, 0);
-  }
-
-  /**
-   * Register an event listener.
-   *
-   * Returns a function which removes the listener when called.
-   *
-   * See {@link ViewerEvent} for a full list of available events.
-   *
-   * @group Handle events and selection
-   */
-  on<E extends keyof EventsWithValue>(
-    event: E,
-    callback: (...args: EventsWithValue[E]) => void,
-  ): () => void;
-  on<E extends keyof EventsWithoutValue>(event: E, callback: () => void): () => void;
-  on(event: any, callback: any): () => void {
-    const callbacks = this.#eventMap.get(event) ?? new Map();
-    callbacks.set(callback, { once: false });
-    this.#eventMap.set(event, callbacks);
-    return () => callbacks.delete(callback);
-  }
-
-  /**
-   * Register an event listener which runs only once.
-   *
-   * Returns a function which removes the listener when called.
-   *
-   * See {@link ViewerEvent} for a full list of available events.
-   *
-   * @group Handle events and selection
-   */
-  once<E extends keyof EventsWithValue>(
-    event: E,
-    callback: (value: EventsWithValue[E]) => void,
-  ): () => void;
-  once<E extends keyof EventsWithoutValue>(event: E, callback: () => void): () => void;
-  once(event: any, callback: any): () => void {
-    const callbacks = this.#eventMap.get(event) ?? new Map();
-    callbacks.set(callback, { once: true });
-    this.#eventMap.set(event, callbacks);
-    return () => callbacks.delete(callback);
-  }
-
-  /**
-   * Unregister an event listener.
-   *
-   * The event emitter relies on referential equality to store callbacks.
-   * The `callback` passed in must be the exact same _instance_ of the function passed in to `on` or `once`.
-   *
-   * See {@link ViewerEvent} for a full list of available events.
-   *
-   * @group Handle events and selection
-   */
-  off<E extends keyof EventsWithValue>(
-    event: E,
-    callback: (value: EventsWithValue[E]) => void,
-  ): void;
-  off<E extends keyof EventsWithoutValue>(event: E, callback: () => void): void;
-  off(event: any, callback: any): void {
-    const callbacks = this.#eventMap.get(event);
-    if (callbacks) {
-      callbacks.delete(callback);
-    } else {
-      console.warn(
-        "Attempted to call `WebViewer.off` with an unregistered callback. Are you passing in the same function instance?",
-      );
-    }
   }
 
   /**
@@ -1693,7 +1387,7 @@ export class WebViewer extends ViewerControls {
 
         document.body.classList.add(classes.hideScrollbars);
         document.documentElement.classList.add(classes.hideScrollbars);
-        this.#dispatchEvent("fullscreen", true);
+        setTimeout(() => this.dispatchEvent("fullscreen", true), 0);
       });
     });
 
@@ -1712,7 +1406,7 @@ export class WebViewer extends ViewerControls {
 
       minimizeCurrentFullscreenViewer = null;
       this.#fullscreen = false;
-      this.#dispatchEvent("fullscreen", false);
+      setTimeout(() => this.dispatchEvent("fullscreen", false), 0);
     };
 
     minimizeCurrentFullscreenViewer = () => this.#minimize();

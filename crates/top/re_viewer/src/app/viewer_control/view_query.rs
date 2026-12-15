@@ -148,6 +148,7 @@ impl AppCore {
             focused_item: &self.focused_item,
             drag_and_drop_manager: &drag_and_drop_manager,
             connected_receivers: &self.rx_log,
+            viewer_events: &self.event_dispatcher.events,
             auth_context: self.connections.auth.as_ref(),
             login_enabled: self.startup.options.login_enabled(),
             login_signed_in_url: self

@@ -1,4 +1,5 @@
 import * as protobuf from "@bufbuild/protobuf";
+import type { ViewerEvent } from "./viewer_events.js";
 import {
   ViewerControlRequestSchema,
   ViewerControlResponseSchema,
@@ -11,6 +12,7 @@ import {
   type ViewerControlErrorCode,
   type ViewerControlTransport,
   ViewerControls,
+  viewerEventFromJson,
 } from "./viewer_controls.js";
 
 // Give the viewer time to return its own request timeout first.
@@ -34,6 +36,7 @@ class IpcTransport implements ViewerControlTransport {
   #ipc: NonNullable<BlueprintWindow["ipc"]>;
   #pending = new Map<number, (reply: Reply) => void>();
   #nextId = 1;
+  #onEvent?: (event: ViewerEvent) => void;
 
   constructor() {
     const { ipc } = window as BlueprintWindow;
@@ -46,8 +49,12 @@ class IpcTransport implements ViewerControlTransport {
   /** Listen before posting the handshake; detach the listener if the handshake fails. */
   async connect(): Promise<string> {
     const onReply = (event: Event) => {
-      const reply = (event as CustomEvent<Reply>).detail;
-      this.#pending.get(reply.id)?.(reply);
+      const reply = (event as CustomEvent<Reply | { event: unknown }>).detail;
+      if ("event" in reply) {
+        this.#onEvent?.(viewerEventFromJson(reply.event));
+      } else {
+        this.#pending.get(reply.id)?.(reply);
+      }
     };
     window.addEventListener("rerun:reply", onReply);
     try {
@@ -60,6 +67,15 @@ class IpcTransport implements ViewerControlTransport {
       window.removeEventListener("rerun:reply", onReply);
       throw err;
     }
+  }
+
+  subscribe(callback: (event: ViewerEvent) => void): () => void {
+    this.#onEvent = callback;
+    this.#ipc.postMessage("rerun:subscribe");
+    return () => {
+      this.#onEvent = undefined;
+      this.#ipc.postMessage("rerun:unsubscribe");
+    };
   }
 
   async call(request: ViewerControlRequest): Promise<ViewerControlResponse> {
@@ -99,6 +115,11 @@ class IpcTransport implements ViewerControlTransport {
  * Call `WebViewerClient.connect()` directly; no import or IPC setup is needed.
  * Pages loaded from a URL do not support this connection.
  *
+ * You can subscribe to any {@link ViewerEvent}, but not to the {@link LocalEvents} emitted by {@link WebViewer}.
+ *
+ * The viewer closes the page when its view is hidden for a full frame, such as when you switch tabs.
+ * When the view becomes visible again, the viewer loads the page from scratch.
+ *
  * @category Viewer state and diagnostics
  */
 export class WebViewerClient extends ViewerControls {
@@ -119,7 +140,7 @@ export class WebViewerClient extends ViewerControls {
     return new WebViewerClient(viewId, transport);
   }
 
-  private constructor(viewId: string, transport: ViewerControlTransport) {
+  private constructor(viewId: string, transport: IpcTransport) {
     super(transport);
     this.view = this.viewContext(viewId);
   }

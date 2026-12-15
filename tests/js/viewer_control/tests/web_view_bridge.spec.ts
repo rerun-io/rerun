@@ -1,16 +1,21 @@
 import { expect, test, viewerButton } from "./fixtures";
 
-test("trusted blueprint HTML can read its hosting viewer's state", async ({ viewer: page }) => {
+test("trusted blueprint HTML can read viewer state and receive playback events", async ({
+  viewer: page,
+}) => {
   const viewer = await page.evaluateHandle(() => window.viewer);
   const viewId = "67e55044-10b1-426f-9247-bb680e5fe0c8";
   const containerId = "25a4a493-3bfc-4dcf-a580-50f0d7b39377";
   const html = `<output></output><script type="module">
     const client = await WebViewerClient.connect();
+    const output = document.querySelector("output");
+    client.once("play", (event) => { output.dataset.event = event.type; });
     const state = await client.getState();
-    document.querySelector("output").textContent = client.view.viewId + " " + state.activeStoreId;
+    output.textContent = client.view.viewId + " " + state.activeStoreId;
   </script>`;
   const recording = await viewer.evaluate(
     async (host, { viewId, containerId, html }) => {
+      await host.setTime({ playState: "paused" });
       const view = `/view/${viewId}`;
       await host.setBlueprint(
         {
@@ -33,5 +38,9 @@ test("trusted blueprint HTML can read its hosting viewer's state", async ({ view
   const frame = page.locator("iframe[srcdoc]");
   await expect(frame).toHaveCount(0);
   await trust.click();
-  await expect(frame.contentFrame().locator("output")).toHaveText(`${viewId} ${recording}`);
+  const output = frame.contentFrame().locator("output");
+  await expect(output).toHaveText(`${viewId} ${recording}`);
+
+  await viewer.evaluate((host) => host.setTime({ playState: "playing" }));
+  await expect(output).toHaveAttribute("data-event", "play");
 });

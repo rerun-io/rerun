@@ -2,8 +2,8 @@
 
 #![allow(clippy::allow_attributes, clippy::mem_forget)] // False positives from #[wasm_bindgen] macro
 
-use std::rc::Rc;
 use std::str::FromStr as _;
+use std::sync::Arc;
 
 use ahash::HashMap;
 use arrow::array::RecordBatch;
@@ -421,7 +421,6 @@ impl WebHandle {
     #[wasm_bindgen]
     pub fn send_rrd_to_channel(&self, id: &str, data: &[u8]) {
         use std::ops::ControlFlow;
-        use std::sync::Arc;
         let Some(app) = self.runner.app_mut::<crate::App>() else {
             return;
         };
@@ -790,8 +789,8 @@ fn create_app(
         hide_welcome_screen: hide_welcome_screen.unwrap_or(false),
 
         on_event: on_viewer_event.clone().map(|on_event| {
-            Rc::new(move |event: crate::ViewerEvent| {
-                let Some(event) = serde_json::to_string(&event).ok_or_log_error() else {
+            Arc::new(move |event: &crate::ViewerEvent| {
+                let Some(event) = serde_json::to_string(event).ok_or_log_error() else {
                     return;
                 };
                 on_event.call1(&JsValue::from_str(&event)).ok_or_log_error();

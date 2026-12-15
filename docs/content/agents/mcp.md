@@ -76,6 +76,8 @@ Check `viewer_list_view_types` for `Web`.
 When writing blueprint HTML, don't put a view UUID in the page.
 The viewer supplies it as `client.view.viewId` after `const client = await WebViewerClient.connect()`.
 `client.view.latestAt(…)` uses the hosting view's settings; the client also exposes all `ViewerControls` operations.
+Use `client.on("time_update", callback)` or `client.on("selection_change", callback)` instead of polling.
+Use `client.once(…)` for the next event only.
 Use trusted HTML for this; pages loaded from a URL are display-only.
 
 <a id="inspecting-transforms"></a>

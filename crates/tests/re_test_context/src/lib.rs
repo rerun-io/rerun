@@ -759,6 +759,7 @@ impl TestContext {
                 focused_item: &focused_item,
                 drag_and_drop_manager: &drag_and_drop_manager,
                 connected_receivers: &Default::default(),
+                viewer_events: &Default::default(),
                 auth_context: None,
                 login_enabled: false,
                 login_signed_in_url: None,

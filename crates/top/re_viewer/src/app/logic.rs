@@ -712,9 +712,7 @@ impl AppCore {
                 ));
             }
 
-            if let Some(event_dispatcher) = self.event_dispatcher.as_ref() {
-                event_dispatcher.on_recording_open(entity_db);
-            }
+            self.event_dispatcher.on_recording_open(entity_db);
         }
     }
 

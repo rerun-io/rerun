@@ -224,7 +224,7 @@ impl AppCore {
             self.egui_ctx.request_repaint();
         }
         if is_recording_cursor {
-            handle_time_ctrl_event(db, self.event_dispatcher.as_ref(), &response);
+            handle_time_ctrl_event(db, &self.event_dispatcher, &response);
         }
         Ok(())
     }
@@ -1984,13 +1984,9 @@ impl AppCore {
 /// Propagates [`re_viewer_context::TimeControlResponse`] to [`ViewerEventDispatcher`].
 pub(super) fn handle_time_ctrl_event(
     recording: &EntityDb,
-    events: Option<&ViewerEventDispatcher>,
+    events: &ViewerEventDispatcher,
     response: &re_viewer_context::TimeControlResponse,
 ) {
-    let Some(events) = events else {
-        return;
-    };
-
     if let Some(playing) = response.playing_change {
         events.on_play_state_change(recording, playing);
     }

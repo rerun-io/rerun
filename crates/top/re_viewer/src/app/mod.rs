@@ -318,7 +318,7 @@ pub struct AppCore {
     registries: Registries,
 
     /// External interactions with the Viewer host (JS, custom egui app, notebook, etc.).
-    pub event_dispatcher: Option<ViewerEventDispatcher>,
+    pub event_dispatcher: ViewerEventDispatcher,
 
     pub(crate) connections: ServerConnections,
 
@@ -596,10 +596,7 @@ impl App {
 
         let panel_state_overrides = startup_options.panel_state_overrides;
 
-        let event_dispatcher = startup_options
-            .on_event
-            .clone()
-            .map(ViewerEventDispatcher::new);
+        let event_dispatcher = ViewerEventDispatcher::new(startup_options.on_event.clone());
 
         if !state.redap_servers.is_empty() {
             command_sender.send_system(SystemCommand::ExpandFallbackBlueprintPanel);
@@ -1090,7 +1087,7 @@ impl AppCore {
 
                 command_handling::handle_time_ctrl_event(
                     recording,
-                    self.event_dispatcher.as_ref(),
+                    &self.event_dispatcher,
                     &response,
                 );
             }

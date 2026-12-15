@@ -11,7 +11,7 @@ use re_ui::Help;
 use re_viewer_context::{
     SystemCommand, SystemCommandSender as _, ViewClass, ViewClassRegistryError, ViewClassUiOutput,
     ViewId, ViewQuery, ViewSpawnHeuristics, ViewState, ViewStateExt as _, ViewSystemExecutionError,
-    ViewerContext, ViewerDiagnostic, ViewerReportSeverity,
+    ViewerContext, ViewerDiagnostic, ViewerEventSubscription, ViewerReportSeverity,
 };
 use re_viewport_blueprint::ViewProperty;
 
@@ -32,6 +32,10 @@ struct WebViewState {
     /// Loading the page alone does not enable control requests.
     connected: bool,
 
+    /// All listeners in the current document share one subscription.
+    /// Drop the handle on unsubscribe or disconnect so a new document starts without listeners.
+    subscription: Option<ViewerEventSubscription>,
+
     /// A failure persists until reload; an unknown-event warning lasts until the next event.
     page_report: Option<ViewerDiagnostic>,
 
@@ -42,8 +46,9 @@ struct WebViewState {
     /// generation still matches the one it captured for that request.
     bridge_generation: Arc<AtomicU64>,
 
-    /// The frame in which the view was last shown.
-    shown_in_frame: Option<u64>,
+    /// The event callback can run before the view draws and cannot borrow the view state.
+    /// It shares this frame number with the UI to detect when the page has closed.
+    shown_in_frame: Option<Arc<AtomicU64>>,
 }
 
 struct HtmlPage {
@@ -108,6 +113,7 @@ impl WebViewState {
     /// Disconnects the bridge and invalidates replies to outstanding requests.
     fn invalidate_connection(&mut self) {
         self.connected = false;
+        self.subscription = None;
         self.bridge_generation.fetch_add(1, Ordering::Relaxed);
     }
 }
@@ -313,11 +319,17 @@ fn show_html(
     // A page is closed in the first frame in which its view isn't shown, such as when its
     // tab isn't selected. Showing it again loads it from scratch.
     let frame = ctx.egui_ctx().cumulative_frame_nr();
-    if state.shown_in_frame.is_none_or(|shown| shown + 1 < frame) {
+    if state
+        .shown_in_frame
+        .as_ref()
+        .is_none_or(|shown| shown.load(Ordering::Relaxed) + 1 < frame)
+    {
         state.page_report = None;
         state.invalidate_connection();
     }
-    state.shown_in_frame = Some(frame);
+    let shown = state.shown_in_frame.get_or_insert_with(Default::default);
+    shown.store(frame, Ordering::Relaxed);
+    let shown = Arc::clone(shown);
 
     // The document owns the JS connection, so its lifetime must match the per-recording view state.
     let page_id = egui::Id::unique(("re_view_web", ctx.store_id(), view_id));
@@ -329,18 +341,42 @@ fn show_html(
         let Some(message) = state.page_event(ui.ctx(), event) else {
             continue;
         };
-        if message == "rerun:connect" {
-            state.invalidate_connection();
-            state.connected = true;
-            send(
-                ctx.egui_ctx(),
-                page_id,
-                &serde_json::json!({"id": 0, "result": view_id.uuid().to_string()}).to_string(),
-            );
-            continue;
-        }
-        if !state.connected {
-            continue;
+        match message.as_str() {
+            "rerun:connect" => {
+                state.invalidate_connection();
+                state.connected = true;
+                send(
+                    ctx.egui_ctx(),
+                    page_id,
+                    &serde_json::json!({"id": 0, "result": view_id.uuid().to_string()}).to_string(),
+                );
+                continue;
+            }
+            _ if !state.connected => continue,
+            "rerun:subscribe" => {
+                state.subscription.get_or_insert_with(|| {
+                    let egui_ctx = ctx.egui_ctx().clone();
+                    let shown = Arc::clone(&shown);
+                    ctx.app_ctx.viewer_events.subscribe(move |event| {
+                        use re_log::ResultExt as _;
+
+                        // Events can precede this frame's UI. After a full frame without
+                        // the view, egui_webview has closed its page but the view state persists.
+                        if shown.load(Ordering::Relaxed) + 1 < egui_ctx.cumulative_frame_nr() {
+                            return;
+                        }
+                        if let Some(json) = serde_json::to_string(event).ok_or_log_error() {
+                            send(&egui_ctx, page_id, &format!(r#"{{"event":{json}}}"#));
+                        }
+                    })
+                });
+                continue;
+            }
+            "rerun:unsubscribe" => {
+                state.subscription = None;
+                continue;
+            }
+            _ => {}
         }
         let Some((id, request)) = bridge::request(&message) else {
             continue;
@@ -512,6 +548,21 @@ mod tests {
             state.page_event(&ctx, WebViewEvent::Loading { url: url.clone() });
             assert!(state.page_report.is_none());
         }
+    }
+
+    #[test]
+    fn loading_a_new_document_drops_the_subscription() {
+        let events = re_viewer_context::ViewerEvents::default();
+        let mut state = super::WebViewState {
+            subscription: Some(events.subscribe(|_| {})),
+            ..Default::default()
+        };
+        let url = super::Url::parse("about:blank").unwrap();
+        state.page_event(
+            &egui::Context::default(),
+            super::WebViewEvent::Loading { url },
+        );
+        assert!(state.subscription.is_none());
     }
 
     use super::{UrlError, parse_url, with_prelude};

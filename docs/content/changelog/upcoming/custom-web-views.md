@@ -18,6 +18,9 @@ Add a [`WebView`](https://ref.rerun.io/docs/python/stable/blueprint_views#rerun.
 
 The new [`WebViewerClient`](../agents/mcp.md#viewer-tools) JavaScript API lets you read recording data and control the Viewer from embedded HTML.
 For example, you can build a chart that moves the time cursor when you click a point.
+The chart can also follow the time cursor or selection without polling.
+Use `const unsubscribe = client.on("time_update", callback)` to follow playback, or `client.once("time_update", callback)` for just the next update.
+Call `unsubscribe()` or `client.off("time_update", callback)` to remove the listener.
 
 In the agent panel, you can ask the agent to build a custom visualization for your recording.
 

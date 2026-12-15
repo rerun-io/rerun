@@ -86,6 +86,9 @@ const { components } = await client.view.latestAt("/points", ["Points3D:position
 
 The client exposes all `ViewerControls` operations, including `client.getState()` and `client.setTime(…)`.
 `client.view` is a shortcut for the hosting view.
+Use `client.on("time_update", callback)` or `client.on("selection_change", callback)` instead of polling.
+Use `client.once(…)` for the next event only.
+Call the function returned by `on` or `once` to unsubscribe.
 Only supply HTML you trust to control the viewer and read its data.
 A non-empty `url` takes precedence over `html` and is display-only.
 

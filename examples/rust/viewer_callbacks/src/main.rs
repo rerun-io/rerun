@@ -1,6 +1,5 @@
 //! This example shows how to wrap the Rerun Viewer in your own GUI.
 
-use std::rc::Rc;
 use std::sync::Arc;
 
 use rerun::external::parking_lot::Mutex;
@@ -48,9 +47,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let startup_options = re_viewer::StartupOptions {
         on_event: Some({
             let shared_state = shared_state.clone();
-            Rc::new(move |event: ViewerEvent| {
+            Arc::new(move |event: &ViewerEvent| {
                 let mut shared_state = shared_state.lock();
-                match event.kind {
+                match &event.kind {
                     ViewerEventKind::Play | ViewerEventKind::Pause => {}
                     ViewerEventKind::TimeUpdate { time } => {
                         shared_state.current_time = time.as_f64();
@@ -59,11 +58,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         timeline_name,
                         time,
                     } => {
-                        shared_state.current_timeline = Some(timeline_name);
+                        shared_state.current_timeline = Some(*timeline_name);
                         shared_state.current_time = time.as_f64();
                     }
                     ViewerEventKind::SelectionChange { items } => {
-                        shared_state.current_selection = items;
+                        shared_state.current_selection.clone_from(items);
                     }
                     ViewerEventKind::RecordingOpen { .. } => {}
                 }
@@ -106,7 +105,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 struct SharedState {
     current_selection: Vec<re_viewer::event::SelectionChangeItem>,
     current_time: f64,
-    current_timeline: Option<rerun::TimelineName>,
+    current_timeline: Option<rerun::external::re_log_types::TimelineName>,
 }
 
 struct MyApp {

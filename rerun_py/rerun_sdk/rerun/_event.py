@@ -4,7 +4,7 @@ import json
 from dataclasses import dataclass
 from typing import Literal
 
-# Type definitions based on `crates/top/re_viewer/src/event.rs`
+# Type definitions based on `crates/viewer_support/re_viewer_context/src/viewer_events/mod.rs`
 # NOTE: In Python, we need to update both the type definitions
 #       and the serialization code, which is in `viewer_event_from_json`.
 

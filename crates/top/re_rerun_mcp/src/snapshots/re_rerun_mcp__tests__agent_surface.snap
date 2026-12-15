@@ -58,6 +58,8 @@ Reading the data itself:
 - Check `viewer_list_view_types` for `Web` before suggesting a web view.
 - In trusted blueprint HTML, `const client = await WebViewerClient.connect()` exposes all `ViewerControls` operations.
   Use `client.getState()` to inspect the Viewer, `client.setTime(…)` to move the time cursor, and `client.view.latestAt(…)` to read component values with the hosting view's blueprint settings.
+  Use `client.on("time_update", callback)` or `client.on("selection_change", callback)` instead of polling.
+  Use `client.once(…)` for the next event only.
   URL pages are display-only.
 - `viewer_get_state` reports the Viewer's Rerun DB server as `catalog_url`; for Python, hand it straight to `CatalogClient`. Do not hardcode a port, since a viewer may serve on any of them.
 - A recording's `store_id` is the string `{kind}:{application_id}:{recording_id}`. The kind runs to the first colon, the application id to the next colon not preceded by a backslash, and the recording id is the rest; a colon inside the application id is escaped as `\:` (and a backslash as `\\`). The application id is the catalog dataset's **id** (not its name) and the recording id is the segment id. In Python, use

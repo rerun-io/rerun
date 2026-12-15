@@ -80,7 +80,10 @@
     "tsconfig.json",
     "viewer_controls.d.ts",
     "viewer_controls.d.ts.map",
-    "viewer_controls.ts"
+    "viewer_controls.ts",
+    "viewer_events.d.ts",
+    "viewer_events.d.ts.map",
+    "viewer_events.ts"
   ],
   "devDependencies": {
     "@bufbuild/buf": "1.66.0",
