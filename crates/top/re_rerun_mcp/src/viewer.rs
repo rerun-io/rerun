@@ -25,7 +25,7 @@ use rmcp::{
     tool, tool_router,
 };
 use serde::Deserialize;
-use tonic::transport::Channel;
+use tower::ServiceExt as _;
 use url::Url;
 
 use egui_inspection::protocol::{self, PROTOCOL_VERSION, Request, Response};
@@ -37,9 +37,31 @@ use re_protos::viewer_control::v1alpha1::{
 };
 use re_viewer_control_tools::ScreenshotDelivery;
 
+use crate::reverse_viewer_control::SubscriptionId;
+use crate::web_viewer::WebViewerListener;
 use crate::{ToolResult, annotations, complete, text_error};
 
 const DEFAULT_VIEWER_ENDPOINT: &str = "http://127.0.0.1:9876";
+
+/// What a [`ViewerClient`] reaches a viewer over: a gRPC connection to a viewer that serves
+/// `ViewerControlService`, or the in-process service of a web viewer that subscribed to this
+/// server.
+type ViewerChannel = tower::util::BoxCloneSyncService<
+    http::Request<tonic::body::Body>,
+    http::Response<tonic::body::Body>,
+    ViewerChannelError,
+>;
+
+/// Why a [`ViewerChannel`] failed to carry a call.
+///
+/// A concrete type rather than a boxed error, which trips up the compiler's check that the
+/// futures of a [`ViewerClient`] are `Send`.
+#[derive(Debug, thiserror::Error)]
+#[error(transparent)]
+struct ViewerChannelError(#[from] tonic::transport::Error);
+
+/// Controls one viewer, whichever way it is reached.
+type ViewerClient = ViewerControlServiceClient<ViewerChannel>;
 
 /// The viewer command that re-reads a Rerun DB server's entries ("Refresh server").
 const REFRESH_SERVER_COMMAND: &str = "server.refresh";
@@ -55,6 +77,9 @@ const CONNECT_TOOL: &str = "connect";
 
 /// Name of the hand-written disconnection tool, before [`VIEWER_PREFIX`] is added.
 const DISCONNECT_TOOL: &str = "disconnect";
+
+/// Name of the hand-written tool that opens a web viewer, before [`VIEWER_PREFIX`] is added.
+const OPEN_WEB_TOOL: &str = "open_web";
 
 /// What `viewer_connect` says of itself in a server started for one viewer, where it takes no
 /// endpoint. See [`ViewerToolset::is_started_for_one_viewer`].
@@ -110,7 +135,7 @@ pub enum ExecuteError {
 /// Send one viewer-control operation over `ViewerControlService::ViewerControl` and unwrap the
 /// matching response, so callers name a request type rather than the `oneof` variants.
 async fn execute<Op: ViewerControlOp>(
-    client: &mut ViewerControlServiceClient<Channel>,
+    client: &mut ViewerClient,
     request: Op,
 ) -> Result<Op::Response, ExecuteError> {
     let response = tokio::time::timeout(
@@ -128,7 +153,7 @@ async fn execute<Op: ViewerControlOp>(
 /// over a unary `EguiInspect` gRPC call to the running viewer.
 #[derive(Clone)]
 struct GrpcInspector {
-    client: ViewerControlServiceClient<Channel>,
+    client: ViewerClient,
 }
 
 impl Transport for GrpcInspector {
@@ -229,7 +254,7 @@ fn wrong_viewer_message(endpoint: &Url, fix: WrongViewerFix) -> re_error::Struct
 
 /// Fails unless the viewer behind `client`, dialed at `endpoint`, is the viewer `expected`.
 async fn verify_viewer_id(
-    client: &mut ViewerControlServiceClient<Channel>,
+    client: &mut ViewerClient,
     endpoint: &Url,
     own_endpoint: Option<&Url>,
     expected: &ViewerId,
@@ -268,9 +293,7 @@ struct PeerInfo {
 }
 
 /// Dial the viewer and ask it who it is.
-async fn connect_grpc(
-    endpoint: &Url,
-) -> Result<(PeerInfo, ViewerControlServiceClient<Channel>), ConnectError> {
+async fn connect_grpc(endpoint: &Url) -> Result<(PeerInfo, ViewerClient), ConnectError> {
     // No `Endpoint::timeout` here: that is one deadline for every RPC on the channel, and the
     // two kinds of call have very different expectations of how long the viewer may take.
     // Each call site applies its own instead.
@@ -283,7 +306,21 @@ async fn connect_grpc(
             endpoint: endpoint.clone(),
             source,
         })?;
-    let client = ViewerControlServiceClient::new(channel);
+    introduce(
+        endpoint,
+        ViewerChannel::new(channel.map_err(ViewerChannelError)),
+    )
+    .await
+}
+
+/// Ask the viewer behind `channel`, reached at `endpoint`, who it is.
+async fn introduce(
+    endpoint: &Url,
+    channel: ViewerChannel,
+) -> Result<(PeerInfo, ViewerClient), ConnectError> {
+    // An answer can carry a screenshot.
+    let client = ViewerControlServiceClient::new(channel)
+        .max_decoding_message_size(re_redap_client::MAX_DECODING_MESSAGE_SIZE);
     let inspector = GrpcInspector {
         client: client.clone(),
     };
@@ -310,10 +347,14 @@ async fn connect_grpc(
 /// The live connection to the viewer, established on `viewer_connect` and dropped on
 /// `viewer_disconnect`.
 struct Connection {
-    client: ViewerControlServiceClient<Channel>,
+    client: ViewerClient,
 
-    /// The Viewer gRPC endpoint this connection was dialed with.
+    /// The Viewer gRPC endpoint this connection was dialed with, or for a web viewer, the
+    /// endpoint it subscribed at.
     viewer_endpoint: Url,
+
+    /// For a web viewer, the subscription it is reached over.
+    subscription_id: Option<SubscriptionId>,
     peer: PeerInfo,
 
     /// Sequence number of the last viewer log entry appended to a tool result.
@@ -339,6 +380,9 @@ pub struct Reconnect {
     /// Why the retry failed, to show the agent if the call then fails too.
     pub failure: Option<String>,
 
+    /// How the connection changed without the agent asking, to show the agent in any case.
+    pub notice: Option<String>,
+
     /// Whether the tool list changed, since `run_command` lists the connected viewer's commands.
     pub tools_changed: bool,
 }
@@ -362,6 +406,15 @@ pub struct ViewerToolset {
     /// Set by `viewer_disconnect`, so that a tool call does not silently reconnect to
     /// `viewer_endpoint` behind the agent's back.
     disconnected_by_agent: AtomicBool,
+
+    /// Where web viewers subscribe, once `viewer_open_web` has been called.
+    web: tokio::sync::OnceCell<WebViewerListener>,
+
+    /// The last subscription of a web viewer that the toolset connected to.
+    ///
+    /// Each new one replaces the connection once, so that the agent can still connect to
+    /// another viewer afterwards.
+    followed_subscription_id: Mutex<Option<SubscriptionId>>,
 }
 
 /// Arguments for the `viewer_connect` tool.
@@ -387,6 +440,8 @@ impl ViewerToolset {
             viewer_endpoint,
             viewer_id,
             disconnected_by_agent: AtomicBool::new(false),
+            web: tokio::sync::OnceCell::new(),
+            followed_subscription_id: Mutex::new(None),
         }
     }
 
@@ -407,10 +462,7 @@ impl ViewerToolset {
     }
 
     /// Dial `endpoint`, and fail if a viewer other than [`Self::viewer_id`] answers there.
-    async fn dial(
-        &self,
-        endpoint: &Url,
-    ) -> Result<(PeerInfo, ViewerControlServiceClient<Channel>), ConnectError> {
+    async fn dial(&self, endpoint: &Url) -> Result<(PeerInfo, ViewerClient), ConnectError> {
         let (peer, mut client) = connect_grpc(endpoint).await?;
         if let Some(viewer_id) = &self.viewer_id {
             verify_viewer_id(
@@ -435,10 +487,43 @@ impl ViewerToolset {
         {
             return Ok(conn.peer.clone());
         }
-        let (peer, mut client) = self
+        let (peer, client) = self
             .dial(endpoint)
             .await
             .map_err(|err| format!("connect failed: {err}"))?;
+        self.install(endpoint.clone(), None, peer.clone(), client)
+            .await;
+        Ok(peer)
+    }
+
+    /// Connect to the web viewer of `subscription_id`.
+    async fn connect_to_web_viewer(
+        &self,
+        web: &WebViewerListener,
+        subscription_id: SubscriptionId,
+    ) -> ToolResult<()> {
+        let service = web.handler.viewer_service();
+        let channel = ViewerChannel::new(
+            tower::ServiceExt::<http::Request<tonic::body::Body>>::map_err(service, |never| {
+                match never {}
+            }),
+        );
+        let (peer, client) = introduce(&web.endpoint, channel)
+            .await
+            .map_err(|err| format!("Failed to connect to the web viewer: {err}"))?;
+        self.install(web.endpoint.clone(), Some(subscription_id), peer, client)
+            .await;
+        Ok(())
+    }
+
+    /// Make the viewer behind `client` the connected one.
+    async fn install(
+        &self,
+        viewer_endpoint: Url,
+        subscription_id: Option<SubscriptionId>,
+        peer: PeerInfo,
+        mut client: ViewerClient,
+    ) {
         let newest_log = execute(
             &mut client,
             GetLogsRequest {
@@ -472,12 +557,49 @@ impl ViewerToolset {
         });
         *self.conn.lock() = Some(Arc::new(Connection {
             client,
-            viewer_endpoint: endpoint.clone(),
-            peer: peer.clone(),
+            viewer_endpoint,
+            subscription_id,
+            peer,
             log_cursor: AtomicU64::new(newest_log),
             command_ids,
         }));
-        Ok(peer)
+    }
+
+    /// Connect to a web viewer that subscribed since the last call, or disconnect from one that
+    /// went away.
+    ///
+    /// Returns what changed, or why connecting failed, to tell the agent.
+    async fn follow_web_viewer(&self) -> Option<String> {
+        let web = self.web.get()?;
+        let subscription_id = web.handler.subscription_id();
+        let went_away = {
+            let mut conn = self.conn.lock();
+            let went_away = conn
+                .as_ref()
+                .and_then(|conn| conn.subscription_id)
+                .is_some_and(|connected| Some(connected) != subscription_id);
+            if went_away {
+                *conn = None;
+            }
+            went_away
+        };
+
+        let new_subscription_id =
+            subscription_id.filter(|id| *self.followed_subscription_id.lock() != Some(*id));
+        let Some(subscription_id) = new_subscription_id else {
+            return went_away
+                .then(|| "The web viewer went away, so the tools no longer act on it.".to_owned());
+        };
+        match self.connect_to_web_viewer(web, subscription_id).await {
+            Ok(()) => {
+                *self.followed_subscription_id.lock() = Some(subscription_id);
+                Some(
+                    "The web viewer from `viewer_open_web` has loaded, so the tools now act on it."
+                        .to_owned(),
+                )
+            }
+            Err(err) => Some(err),
+        }
     }
 
     /// The connected viewer's command ids, if known. See [`Connection::command_ids`].
@@ -521,16 +643,18 @@ impl ViewerToolset {
     /// runs, if it is not connected. Any tool of the server may need the viewer, so this is for
     /// all of them, except the ones that manage the connection themselves.
     pub async fn reconnect_before_call(&self, name: &str) -> Reconnect {
-        let manages_the_connection = [CONNECT_TOOL, DISCONNECT_TOOL]
+        let manages_the_connection = [CONNECT_TOOL, DISCONNECT_TOOL, OPEN_WEB_TOOL]
             .iter()
             .any(|tool| name.strip_prefix(VIEWER_PREFIX) == Some(tool));
         if manages_the_connection {
             return Reconnect::default();
         }
         let command_ids_before = self.command_ids();
+        let notice = self.follow_web_viewer().await;
         let failure = self.reconnect_if_needed().await;
         Reconnect {
             failure,
+            notice,
             tools_changed: self.command_ids() != command_ids_before,
         }
     }
@@ -670,6 +794,9 @@ impl ViewerToolset {
     pub fn tools(&self) -> Vec<Tool> {
         let command_ids = self.command_ids();
         let mut tools = self.tool_router.list_all();
+        if self.viewer_id.is_some() {
+            tools.retain(|tool| tool.name != OPEN_WEB_TOOL);
+        }
         if self.is_started_for_one_viewer()
             && let Some(connect) = tools.iter_mut().find(|tool| tool.name == CONNECT_TOOL)
         {
@@ -747,7 +874,7 @@ impl ViewerToolset {
     /// The connected viewer's gRPC client, for the rerun-specific tools. Returns an owned clone
     /// (tonic clients are cheap to clone and share the channel) so the RPC runs without holding
     /// the lock, and errors with `not connected` when nothing is connected.
-    fn client(&self) -> ToolResult<ViewerControlServiceClient<Channel>> {
+    fn client(&self) -> ToolResult<ViewerClient> {
         self.conn
             .lock()
             .as_ref()
@@ -821,6 +948,43 @@ impl ViewerToolset {
             Err("not connected".to_owned())
         }
     }
+
+    /// Give the user a link to a Rerun web viewer, and control that viewer once they open it.
+    ///
+    /// This does not open a browser. The first call starts a gRPC-web server for
+    /// `ReverseViewerControlService` on a free port of 127.0.0.1, in this `rerun mcp` process.
+    /// The returned link opens the web viewer that app.rerun.io hosts for this version of Rerun,
+    /// and holds the address of that server and a secret. When the user opens the link, the web
+    /// viewer loads, connects to that server with the secret, and the other tools act on it in
+    /// place of the connected viewer.
+    ///
+    /// Give the link only to the user. Ask them to open it in a browser on this machine, and to
+    /// allow the page to access the local network if the browser asks. Calling this again returns
+    /// the same link, and makes the other tools act on the web viewer again if you connected to
+    /// another viewer since.
+    #[tool(annotations(
+        read_only_hint = false,
+        destructive_hint = false,
+        idempotent_hint = true,
+        open_world_hint = false
+    ))]
+    async fn open_web(
+        &self,
+        Parameters(_args): Parameters<EmptyArgs>,
+    ) -> ToolResult<CallToolResult> {
+        if self.viewer_id.is_some() {
+            return Err("This server only controls the viewer it was started for".to_owned());
+        }
+        let web = self
+            .web
+            .get_or_try_init(WebViewerListener::start)
+            .await
+            .map_err(|err| format!("Failed to listen for web viewers: {err}"))?;
+        *self.followed_subscription_id.lock() = None;
+        Ok(CallToolResult::structured(serde_json::json!({
+            "link": web.link,
+        })))
+    }
 }
 
 /// Tell the agent to list the tools again, since `run_command` now lists other command ids.
@@ -857,8 +1021,8 @@ mod tests {
     #[tokio::test]
     async fn only_the_viewer_the_server_was_started_for_is_connected_to() {
         let own_id = || Some(ViewerId::from("own".to_owned()));
-        let own = FakeViewer::serve_on_free_port(Some("own")).await;
-        let other = FakeViewer::serve_on_free_port(Some("other")).await;
+        let own = FakeViewer::serve_on_free_port(Some("own".into())).await;
+        let other = FakeViewer::serve_on_free_port(Some("other".into())).await;
         let without_id = FakeViewer::serve_on_free_port(None).await;
 
         // What the refusal tells the agent to do depends on what the server knows.
@@ -933,7 +1097,7 @@ mod tests {
         viewer.connect_on_startup().await;
         assert!(viewer.client().is_err(), "Nothing listens yet");
 
-        FakeViewer::serve(addr, Some("own"));
+        FakeViewer::serve(addr, Some("own".into()));
 
         // The server task needs a moment to bind.
         let mut tools_changed = false;
@@ -957,9 +1121,110 @@ mod tests {
             .expect("get_state works without `viewer_connect`");
     }
 
+    /// Call `viewer_open_web`, and return its link.
+    async fn open_web(viewer: &ViewerToolset) -> Url {
+        let result = viewer
+            .open_web(Parameters(EmptyArgs {}))
+            .await
+            .expect("listens for web viewers");
+        let link = result.structured_content.expect("structured")["link"].clone();
+        Url::parse(link.as_str().expect("a string")).expect("a valid link")
+    }
+
+    /// The id of the viewer that the tools act on.
+    async fn controlled_viewer_id(viewer: &ViewerToolset) -> Option<String> {
+        let state = execute(&mut viewer.client().expect("connected"), GetStateRequest {})
+            .await
+            .expect("an answer");
+        state.viewer_id
+    }
+
+    #[tokio::test]
+    async fn the_newest_web_viewer_to_load_is_controlled() {
+        let native = FakeViewer::serve_on_free_port(Some("native".into())).await;
+        let viewer = ViewerToolset::new(None, None);
+        viewer.connect_to(&native).await.expect("the native viewer");
+        let link = open_web(&viewer).await;
+        assert_eq!(open_web(&viewer).await, link, "one listener, one secret");
+
+        let reconnect = viewer.reconnect_before_call("viewer_get_state").await;
+        assert_eq!(reconnect.notice, None, "no web viewer has loaded yet");
+        assert_eq!(
+            controlled_viewer_id(&viewer).await.as_deref(),
+            Some("native")
+        );
+
+        for id in ["web", "web again"] {
+            let _web = FakeViewer::open_link_as_web_viewer(&link, Some(id.into())).await;
+            let reconnect = viewer.reconnect_before_call("viewer_get_state").await;
+            assert_eq!(reconnect.failure, None);
+            assert!(reconnect.notice.is_some(), "the agent hears of the switch");
+            assert_eq!(controlled_viewer_id(&viewer).await.as_deref(), Some(id));
+            assert!(viewer.is_on_this_machine());
+        }
+    }
+
+    #[tokio::test]
+    async fn the_agent_may_leave_a_web_viewer_and_return_with_open_web() {
+        let native = FakeViewer::serve_on_free_port(Some("native".into())).await;
+        let viewer = ViewerToolset::new(None, None);
+        let _web =
+            FakeViewer::open_link_as_web_viewer(&open_web(&viewer).await, Some("web".into())).await;
+        viewer.reconnect_before_call("viewer_get_state").await;
+
+        viewer.connect_to(&native).await.expect("the native viewer");
+        let reconnect = viewer.reconnect_before_call("viewer_get_state").await;
+        assert_eq!(reconnect.notice, None);
+        assert_eq!(
+            controlled_viewer_id(&viewer).await.as_deref(),
+            Some("native")
+        );
+
+        open_web(&viewer).await;
+        viewer.reconnect_before_call("viewer_get_state").await;
+        assert_eq!(controlled_viewer_id(&viewer).await.as_deref(), Some("web"));
+    }
+
+    #[tokio::test]
+    async fn a_web_viewer_that_goes_away_is_no_longer_controlled() {
+        let viewer = ViewerToolset::new(None, None);
+        let web =
+            FakeViewer::open_link_as_web_viewer(&open_web(&viewer).await, Some("web".into())).await;
+        viewer.reconnect_before_call("viewer_get_state").await;
+        assert_eq!(controlled_viewer_id(&viewer).await.as_deref(), Some("web"));
+
+        web.abort();
+        let handler = &viewer.web.get().expect("listening").handler;
+        tokio::time::timeout(Duration::from_secs(10), async {
+            while handler.subscription_id().is_some() {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+        })
+        .await
+        .expect("the subscription ends");
+        let reconnect = viewer.reconnect_before_call("viewer_get_state").await;
+        assert!(
+            reconnect.notice.is_some(),
+            "the agent hears that it went away"
+        );
+        assert!(viewer.client().is_err());
+    }
+
+    #[tokio::test]
+    async fn a_server_started_for_one_viewer_opens_no_web_viewer() {
+        let viewer = ViewerToolset::new(None, Some(ViewerId::from("own".to_owned())));
+        assert!(viewer.open_web(Parameters(EmptyArgs {})).await.is_err());
+        assert!(
+            !viewer
+                .tools()
+                .iter()
+                .any(|tool| tool.name == format!("{VIEWER_PREFIX}{OPEN_WEB_TOOL}"))
+        );
+    }
+
     #[tokio::test]
     async fn a_failed_reconnect_says_why() {
-        let other = FakeViewer::serve_on_free_port(Some("other")).await;
+        let other = FakeViewer::serve_on_free_port(Some("other".into())).await;
         let viewer = ViewerToolset::new(Some(other), Some(ViewerId::from("own".to_owned())));
 
         let reconnect = viewer.reconnect_before_call("ui_screenshot").await;

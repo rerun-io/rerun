@@ -58,6 +58,12 @@ impl From<String> for ViewerId {
     }
 }
 
+impl From<&str> for ViewerId {
+    fn from(id: &str) -> Self {
+        Self(id.to_owned())
+    }
+}
+
 impl std::fmt::Display for ViewerId {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         self.0.fmt(f)

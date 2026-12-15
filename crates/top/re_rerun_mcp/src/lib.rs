@@ -26,11 +26,10 @@ mod egui;
 #[cfg(any(test, feature = "testing"))]
 #[doc(hidden)]
 pub mod fake_viewer;
-// TODO(emilk): drop the `expect` once the viewer toolset controls a subscribed viewer.
-#[cfg_attr(not(test), expect(dead_code, reason = "served in a later PR"))]
 mod reverse_viewer_control;
 mod toolbox;
 mod viewer;
+mod web_viewer;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -394,6 +393,9 @@ impl ServerHandler for RerunMcpServer {
                 0,
                 ContentBlock::text(format!("Retried the viewer connection first: {failure}")),
             );
+        }
+        if let Some(notice) = reconnect.notice {
+            result.content.insert(0, ContentBlock::text(notice));
         }
 
         let is_error = result.is_error == Some(true);

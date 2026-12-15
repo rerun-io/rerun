@@ -11,6 +11,7 @@ Do not call a tool based only on its name.
 
 Getting oriented:
 - Call `viewer_connect` before the other tools (it dials the viewer's gRPC server). A server started for a specific viewer says so above: it connects by itself, and every tool retries that connection when called.
+- To show the user a viewer in their browser instead, call `viewer_open_web` and give only the user its link. Once the web viewer has loaded, the other tools act on it. A server started for a specific viewer has no `viewer_open_web`.
 - Start most tasks with `viewer_get_state`: it names the recordings, timelines, views and Rerun DB servers that are loaded. Confirm a load with it too, not with a screenshot; a full-window screenshot costs far more and answers less. Screenshot when the question is about looks.
 - Your training data likely predates this viewer, whose version `viewer_get_state` reports. Use it for concepts, but take version numbers, URLs, file paths, API names and signatures from the tools, the Rerun docs or the installed SDK, not from memory.
 - Use `viewer_get_transform_graph` when debugging 3D transforms (TF). Read its tool description for guidance on inspecting and interpreting transform trees.
@@ -2268,6 +2269,23 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun DB server (does not 
     "destructiveHint": true,
     "idempotentHint": false,
     "openWorldHint": true
+  }
+}
+
+## viewer_open_web
+
+{
+  "name": "viewer_open_web",
+  "description": "Give the user a link to a Rerun web viewer, and control that viewer once they open it.\nThis does not open a browser. The first call starts a gRPC-web server for\n`ReverseViewerControlService` on a free port of 127.0.0.1, in this `rerun mcp` process.\nThe returned link opens the web viewer that app.rerun.io hosts for this version of Rerun,\nand holds the address of that server and a secret. When the user opens the link, the web\nviewer loads, connects to that server with the secret, and the other tools act on it in\nplace of the connected viewer.\nGive the link only to the user. Ask them to open it in a browser on this machine, and to\nallow the page to access the local network if the browser asks. Calling this again returns\nthe same link, and makes the other tools act on the web viewer again if you connected to\nanother viewer since.",
+  "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
   }
 }
 

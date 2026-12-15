@@ -156,6 +156,15 @@ pub mod viewer_control {
 }
 
 pub mod reverse_viewer_control {
+    /// The query parameter of a web viewer link that holds the endpoint of
+    /// `ReverseViewerControlService` to subscribe to.
+    pub const LINK_ENDPOINT_PARAMETER: &str = "viewer_control";
+
+    /// The key in the fragment of a web viewer link that holds the secret to subscribe with.
+    ///
+    /// A fragment, so that the browser does not send the secret to the server of the web viewer.
+    pub const LINK_SECRET_KEY: &str = "viewer_control_secret";
+
     pub mod v1alpha1 {
         pub use crate::v1alpha1::rerun_reverse_viewer_control_v1alpha1::*;
     }
