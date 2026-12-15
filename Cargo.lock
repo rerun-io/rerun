@@ -11093,6 +11093,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_path_to_error",
+ "subtle",
  "thiserror 2.0.19",
  "tonic",
  "tonic-prost",
@@ -11101,6 +11102,7 @@ dependencies = [
  "tower",
  "tracing",
  "url",
+ "uuid",
 ]
 
 [[package]]
@@ -11556,7 +11558,6 @@ dependencies = [
  "schemars 1.2.2",
  "serde",
  "serde_json",
- "subtle",
  "thiserror 2.0.19",
  "tokio",
  "tonic",
@@ -11564,7 +11565,6 @@ dependencies = [
  "tower",
  "tower-http",
  "url",
- "uuid",
 ]
 
 [[package]]

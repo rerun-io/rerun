@@ -38,6 +38,7 @@ The MCP server gives your agent access to two things:
 - An open Rerun Viewer, which the agent can inspect and control.
 
 To choose a catalog or Viewer at startup, see the [CLI options](../reference/cli.md#rerun-mcp). You can also use the [agent panel](agent-panel.md) inside the Viewer.
+The agent can also open a web Viewer for you: open the link it gives you in a browser on the same machine.
 
 <a id="reading-a-catalog"></a>
 

@@ -390,6 +390,7 @@ impl AppCore {
                     | LogSource::Sdk
                     | LogSource::RedapGrpcStream { .. }
                     | LogSource::MessageRelay { .. }
+                    | LogSource::ReverseViewerControl { .. }
                     | LogSource::Stdin => true,
                 });
             }
@@ -1962,7 +1963,8 @@ impl AppCore {
                         | LogSource::JsChannel { .. }
                         | LogSource::Sdk
                         | LogSource::Stdin
-                        | LogSource::MessageRelay(_) => false,
+                        | LogSource::MessageRelay(_)
+                        | LogSource::ReverseViewerControl { .. } => false,
                     };
 
                     if should_close {

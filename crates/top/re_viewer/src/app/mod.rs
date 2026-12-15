@@ -44,6 +44,8 @@ mod logic;
 #[cfg(not(target_arch = "wasm32"))]
 mod profile_capture;
 mod registries;
+#[cfg(target_arch = "wasm32")]
+mod reverse_viewer_control;
 mod route_ui;
 mod screenshots;
 mod ui;

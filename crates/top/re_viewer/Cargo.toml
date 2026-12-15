@@ -198,6 +198,7 @@ strum.workspace = true
 tap.workspace = true
 thiserror.workspace = true
 tokio-stream.workspace = true
+tonic.workspace = true
 url.workspace = true
 uuid.workspace = true
 web-time.workspace = true
@@ -211,7 +212,6 @@ poll-promise = { workspace = true, features = ["tokio"] }
 re_perf_telemetry = { workspace = true, optional = true }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["rt", "time"] }
-tonic.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2.workspace = true

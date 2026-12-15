@@ -28,10 +28,10 @@ use std::task::{Context, Poll, Waker};
 
 use futures::channel::oneshot;
 use parking_lot::Mutex;
-use subtle::ConstantTimeEq as _;
 use tonic::service::interceptor::InterceptedService;
 
 use re_protos::headers::RERUN_HTTP_HEADER_VIEWER_CONTROL_SECRET;
+use re_protos::reverse_viewer_control::Secret;
 use re_protos::reverse_viewer_control::v1alpha1::{
     RespondRequest, RespondResponse, SubscribeRequest, SubscribeResponse, ViewerControlError,
     ViewerControlErrorCode, respond_request,
@@ -57,34 +57,6 @@ const MAX_OUTSTANDING_REQUESTS: usize = 64;
 #[derive(Clone)]
 pub struct ReverseViewerControlHandler {
     inner: Arc<Inner>,
-}
-
-/// What a viewer must send in [`RERUN_HTTP_HEADER_VIEWER_CONTROL_SECRET`], in its [`Display`] form.
-///
-/// See "The secret" in the module docs for why, and how the viewer gets it.
-///
-/// [`Display`]: std::fmt::Display
-pub struct Secret(uuid::Uuid);
-
-impl Secret {
-    fn random() -> Self {
-        Self(uuid::Uuid::new_v4())
-    }
-
-    /// Whether `candidate` is this secret, in its [`Display`](std::fmt::Display) form.
-    ///
-    /// Constant time, so that the time to refuse a guess does not leak the secret.
-    fn is(&self, candidate: &[u8]) -> bool {
-        let mut buffer = uuid::Uuid::encode_buffer();
-        let secret = self.0.simple().encode_lower(&mut buffer);
-        candidate.ct_eq(secret.as_bytes()).into()
-    }
-}
-
-impl std::fmt::Display for Secret {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        std::fmt::Display::fmt(&self.0.simple(), f)
-    }
 }
 
 /// Identifies one subscription of a viewer.

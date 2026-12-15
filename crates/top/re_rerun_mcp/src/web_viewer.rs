@@ -4,9 +4,9 @@ use http::{HeaderName, HeaderValue};
 use tower_http::cors::{AllowOrigin, Any, CorsLayer};
 use url::Url;
 
-use re_protos::reverse_viewer_control::{LINK_ENDPOINT_PARAMETER, LINK_SECRET_KEY};
+use re_protos::reverse_viewer_control::{LINK_ENDPOINT_PARAMETER, LINK_SECRET_KEY, Secret};
 
-use crate::reverse_viewer_control::{ReverseViewerControlHandler, Secret};
+use crate::reverse_viewer_control::ReverseViewerControlHandler;
 
 /// The response headers that a gRPC-web client in a browser needs to read.
 const GRPC_WEB_EXPOSED_HEADERS: [HeaderName; 3] = [

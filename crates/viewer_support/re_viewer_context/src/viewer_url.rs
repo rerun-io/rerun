@@ -375,6 +375,10 @@ impl ViewerUrl {
             LogSource::RedapGrpcStream { uri, .. } => Ok(Self::RedapDataset(uri.clone())),
 
             LogSource::MessageRelay(relay_uri) => Ok(Self::RedapRelay(relay_uri.clone())),
+
+            LogSource::ReverseViewerControl { .. } => Err(anyhow::anyhow!(
+                "Can't share links to a viewer controller, which sends no recordings."
+            )),
         }
     }
 

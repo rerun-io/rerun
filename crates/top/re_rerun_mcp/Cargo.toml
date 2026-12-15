@@ -61,7 +61,6 @@ rmcp.workspace = true
 schemars.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
-subtle.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["io-std", "macros", "rt-multi-thread", "sync", "time"] }
 tonic = { workspace = true, features = ["router", "transport"] }
@@ -69,7 +68,6 @@ tonic-web.workspace = true
 tower = { workspace = true, features = ["util"] }
 tower-http = { workspace = true, features = ["cors"] }
 url.workspace = true
-uuid = { workspace = true, features = ["v4"] }
 
 
 [dev-dependencies]

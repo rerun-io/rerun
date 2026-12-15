@@ -690,7 +690,9 @@ fn expects_data_soon(
             open_behavior: RecordingOpenBehavior::Background,
             ..
         }
-        | LogSource::MessageRelay { .. } => false,
+        | LogSource::MessageRelay { .. }
+        // A controller sends requests, never logging data.
+        | LogSource::ReverseViewerControl { .. } => false,
 
         LogSource::File { .. }
         | LogSource::HttpStream { .. }
