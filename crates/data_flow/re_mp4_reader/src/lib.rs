@@ -46,7 +46,7 @@ use re_chunk::{Chunk, EntityPath};
 pub fn load_mp4(
     path: &std::path::Path,
     config: &Mp4Config,
-    entity_path: &EntityPath,
+    entity_path: EntityPath,
 ) -> Result<impl Iterator<Item = Result<Chunk, Mp4Error>> + use<>, Mp4Error> {
     re_tracing::profile_function!();
     let debug_name = path.display().to_string();
@@ -66,7 +66,7 @@ pub fn load_mp4(
             let iter = stream::iter_chunks(
                 stream::StreamInput::Path(path.to_path_buf()),
                 stream::Emission {
-                    entity_path: entity_path.clone(),
+                    entity_path,
                     timeline_name: config.timeline_name,
                     timeline_type: config.timeline_type,
                     chunk_by_gop: *chunk_by_gop,
@@ -98,7 +98,7 @@ pub fn load_mp4(
 pub fn load_mp4_from_bytes(
     bytes: Vec<u8>,
     config: &Mp4Config,
-    entity_path: &EntityPath,
+    entity_path: EntityPath,
     debug_name: &str,
 ) -> Result<impl Iterator<Item = Result<Chunk, Mp4Error>> + use<>, Mp4Error> {
     re_tracing::profile_function!();
@@ -118,7 +118,7 @@ pub fn load_mp4_from_bytes(
             let iter = stream::iter_chunks(
                 stream::StreamInput::Bytes(bytes),
                 stream::Emission {
-                    entity_path: entity_path.clone(),
+                    entity_path,
                     timeline_name: config.timeline_name,
                     timeline_type: config.timeline_type,
                     chunk_by_gop: *chunk_by_gop,
@@ -135,7 +135,7 @@ pub fn load_mp4_from_bytes(
 fn new_asset_iter(
     bytes: Vec<u8>,
     config: &Mp4Config,
-    entity_path: &EntityPath,
+    entity_path: EntityPath,
     timepoint: re_chunk::TimePoint,
 ) -> Result<asset::AssetChunkIter, Mp4Error> {
     asset::AssetChunkIter::new(

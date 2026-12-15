@@ -223,7 +223,7 @@ end_header
         let err = import_result("faces_only.ply", contents).unwrap_err();
         assert!(
             err.to_string()
-                .contains("PLY file is missing required \"vertex\" element"),
+                .contains("PLY vertex element must contain at least \"x\" and \"y\""),
             "{err}"
         );
     }

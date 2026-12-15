@@ -117,14 +117,14 @@ fn streaming_from_path_matches_in_memory() {
 
         // Path-based: streams the file from disk via `BufReader<File>`.
         let from_path = collect_chunks(
-            load_mp4(&path, &stream_config(), &entity_path).unwrap(),
+            load_mp4(&path, &stream_config(), entity_path.clone()).unwrap(),
             file_name,
         );
 
         // Bytes-based: same code path over an in-memory `Cursor`.
         let bytes = std::fs::read(&path).unwrap();
         let from_bytes = collect_chunks(
-            load_mp4_from_bytes(bytes, &stream_config(), &entity_path, file_name).unwrap(),
+            load_mp4_from_bytes(bytes, &stream_config(), entity_path.clone(), file_name).unwrap(),
             file_name,
         );
 
@@ -169,7 +169,7 @@ fn is_keyframe_is_a_sparse_marker_in_its_own_chunk() {
 
     for file_name in STREAMABLE_FIXTURES {
         let chunks = collect_chunks(
-            load_mp4(&fixture_path(file_name), &stream_config(), &entity_path).unwrap(),
+            load_mp4(&fixture_path(file_name), &stream_config(), entity_path.clone()).unwrap(),
             file_name,
         );
 
@@ -223,7 +223,7 @@ fn b_frames_are_transcoded_into_a_video_stream() {
         ..Default::default()
     };
 
-    let iter = match load_mp4(&path, &config, &entity_path) {
+    let iter = match load_mp4(&path, &config, entity_path.clone()) {
         Ok(iter) => iter,
         Err(err) if err.to_string().contains("FFmpeg") => {
             eprintln!("skipping: ffmpeg not available ({err})");
@@ -243,7 +243,7 @@ fn b_frames_are_transcoded_into_a_video_stream() {
         load_mp4(
             &fixture_path("Big_Buck_Bunny_1080_1s_h264_nobframes.mp4"),
             &stream_config(),
-            &entity_path,
+            entity_path,
         )
         .unwrap(),
         "h264_nobframes",
@@ -295,7 +295,7 @@ fn b_frames_without_ffmpeg_reports_missing_ffmpeg() {
         ..Default::default()
     };
 
-    let msg = match load_mp4(&path, &config, &entity_path) {
+    let msg = match load_mp4(&path, &config, entity_path) {
         Ok(_) => panic!("expected a transcode error when ffmpeg is missing"),
         Err(err) => err.to_string(),
     };
@@ -325,7 +325,7 @@ fn av1_source_transcodes_to_h264_output() {
         ..Default::default()
     };
 
-    let iter = match load_mp4(&path, &config, &entity_path) {
+    let iter = match load_mp4(&path, &config, entity_path) {
         Ok(iter) => iter,
         // Missing ffmpeg or missing libx264 encoder — environment-dependent, so skip.
         Err(err) if err.to_string().contains("FFmpeg") || err.to_string().contains("encoder") => {
@@ -373,7 +373,7 @@ fn requesting_the_source_codec_stays_on_the_direct_path() {
     };
 
     let iter =
-        load_mp4(&path, &config, &entity_path).expect("no-op output_codec must not invoke ffmpeg");
+        load_mp4(&path, &config, entity_path).expect("no-op output_codec must not invoke ffmpeg");
     let chunks = collect_chunks(iter, "h264_noop");
     assert_eq!(
         chunks.iter().filter(|c| c.is_static()).count(),
@@ -412,7 +412,7 @@ fn transcode_or_skip(
         msg.contains("FFmpeg") || msg.contains("encoder") || msg.contains("transcode")
     };
 
-    let iter = match load_mp4(path, &config, &entity_path) {
+    let iter = match load_mp4(path, &config, entity_path) {
         Ok(iter) => iter,
         Err(err) if is_env_error(&err) => {
             eprintln!("skipping {label}: ffmpeg/encoder not available ({err})");
@@ -579,7 +579,7 @@ fn aligned_window_needs_no_ffmpeg() {
     };
 
     let chunks = collect_chunks(
-        load_mp4(&path, &config, &entity_path).expect("an aligned windowed read needs no ffmpeg"),
+        load_mp4(&path, &config, entity_path).expect("an aligned windowed read needs no ffmpeg"),
         "windowed_direct",
     );
     assert!(
@@ -598,7 +598,7 @@ fn aligned_window_slices_the_direct_read_exactly() {
     let entity_path = EntityPath::from("video");
 
     let full = collect_chunks(
-        load_mp4(&path, &stream_config(), &entity_path).expect("direct read"),
+        load_mp4(&path, &stream_config(), entity_path.clone()).expect("direct read"),
         "windowed_slice_full",
     );
     let full_times = sample_times(&full);
@@ -623,7 +623,7 @@ fn aligned_window_slices_the_direct_read_exactly() {
             ..Default::default()
         };
         let windowed = collect_chunks(
-            load_mp4(&path, &config, &entity_path).expect("windowed direct read"),
+            load_mp4(&path, &config, entity_path.clone()).expect("windowed direct read"),
             &label,
         );
 
@@ -660,7 +660,7 @@ fn mid_gop_window_requires_ffmpeg() {
         ..Default::default()
     };
 
-    let msg = match load_mp4(&path, &config, &entity_path) {
+    let msg = match load_mp4(&path, &config, entity_path) {
         Ok(_) => {
             panic!(
                 "a mid-GOP windowed read must re-encode its head, so it must fail without ffmpeg"
@@ -691,7 +691,7 @@ fn mid_gop_window_is_frame_exact() {
     .expect("valid window");
 
     let full_times = sample_times(&collect_chunks(
-        load_mp4(&path, &stream_config(), &entity_path).expect("direct read"),
+        load_mp4(&path, &stream_config(), entity_path).expect("direct read"),
         "frame_exact_full",
     ));
 
@@ -749,7 +749,7 @@ fn windowed_read_at_the_end_of_a_100_frame_gop() {
 
     let entity_path = EntityPath::from("video");
     let full = collect_chunks(
-        load_mp4(&path, &stream_config(), &entity_path).expect("direct read"),
+        load_mp4(&path, &stream_config(), entity_path.clone()).expect("direct read"),
         "maximal_preroll_full",
     );
     let full_times = sample_times(&full);
@@ -779,7 +779,7 @@ fn windowed_read_at_the_end_of_a_100_frame_gop() {
         ..Default::default()
     };
     let windowed = collect_chunks(
-        load_mp4(&path, &config, &entity_path).expect("smart-cut read"),
+        load_mp4(&path, &config, entity_path).expect("smart-cut read"),
         "worst_case_gop",
     );
     let times = sample_times(&windowed);
@@ -868,11 +868,11 @@ fn truncated_file_streams_the_leading_samples() {
     std::fs::write(&path, &full[..full.len() / 4 * 3]).unwrap();
 
     let full_rows = num_sample_rows(&collect_chunks(
-        load_mp4(&fixture_path(file_name), &stream_config(), &entity_path).unwrap(),
+        load_mp4(&fixture_path(file_name), &stream_config(), entity_path.clone()).unwrap(),
         "full",
     ));
     let truncated_rows = num_sample_rows(&collect_chunks(
-        load_mp4(&path, &stream_config(), &entity_path).unwrap(),
+        load_mp4(&path, &stream_config(), entity_path).unwrap(),
         "truncated",
     ));
 

@@ -74,6 +74,9 @@ re_sdk_types = { workspace = true, features = ["ecolor", "glam"] }
 re_span.workspace = true
 re_tracing.workspace = true
 
+half.workspace = true
+smallvec.workspace = true
+ply-rs-bw.workspace = true
 ahash.workspace = true
 anyhow.workspace = true
 arrow.workspace = true
@@ -106,6 +109,8 @@ re_chunk_store.workspace = true
 re_log = { workspace = true, features = ["setup"] }
 re_log_encoding = { workspace = true, features = ["decoder", "encoder"] }
 re_video = { workspace = true, features = ["ffmpeg"] }
+re_types_core.workspace = true
+similar-asserts.workspace = true
 
 insta = { workspace = true, features = ["filters", "glob"] }
 tempfile.workspace = true
