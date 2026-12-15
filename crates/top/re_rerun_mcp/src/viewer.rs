@@ -67,7 +67,7 @@ const CONNECT_TO_OWN_VIEWER_DESCRIPTION: &str = "Connect to the Rerun viewer thi
 /// Matches the viewer's own deadline for an answer, `re_log_channel::VIEWER_CONTROL_TIMEOUT`.
 /// Slow work, like `open` waiting on a slow server, answers before that, so anything this
 /// slow means the viewer is gone rather than busy.
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
+pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// Deadline for one `egui_inspection` exchange.
 ///

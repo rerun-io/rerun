@@ -501,6 +501,7 @@ static_assertions = "1.1"
 stl_io = "0.11.0"
 strum = { version = "0.26.3", features = ["derive"] } # need to update re_rav1d first
 strum_macros = "0.26.4" # need to update re_rav1d first
+subtle = "2.6"
 syn = "3.0"
 symphonia = { version = "0.6.1", default-features = false, features = [
   "aac",

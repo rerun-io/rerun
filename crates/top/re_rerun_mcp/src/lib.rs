@@ -26,6 +26,9 @@ mod egui;
 #[cfg(any(test, feature = "testing"))]
 #[doc(hidden)]
 pub mod fake_viewer;
+// TODO(emilk): drop the `expect` once the viewer toolset controls a subscribed viewer.
+#[cfg_attr(not(test), expect(dead_code, reason = "served in a later PR"))]
+mod reverse_viewer_control;
 mod toolbox;
 mod viewer;
 

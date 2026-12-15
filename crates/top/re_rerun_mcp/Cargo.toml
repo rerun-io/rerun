@@ -59,15 +59,18 @@ rmcp.workspace = true
 schemars.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
+subtle.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["rt-multi-thread", "io-std", "macros", "sync"] }
+tokio = { workspace = true, features = ["io-std", "macros", "rt-multi-thread", "sync", "time"] }
 tonic = { workspace = true, features = ["transport"] }
 url.workspace = true
+uuid = { workspace = true, features = ["v4"] }
 
 
 [dev-dependencies]
 insta.workspace = true
 re_agent.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
 tonic = { workspace = true, features = ["router"] }
 
 [target.'cfg(rerun_workspace_hack)'.dependencies]
