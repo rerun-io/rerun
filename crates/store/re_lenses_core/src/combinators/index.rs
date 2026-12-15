@@ -1,6 +1,6 @@
 //! Index-based access to list arrays.
 
-use arrow::array::{Array as _, ArrayRef, ListArray, UInt64Array};
+use arrow::array::{Array as _, ArrayRef, FixedSizeListArray, ListArray, UInt64Array};
 use arrow::buffer::NullBuffer;
 
 use super::{error::Error, transform::Transform};
@@ -94,6 +94,68 @@ impl Transform for GetIndexList {
         result = arrow::array::make_array(new_data);
 
         Ok(Some(result))
+    }
+}
+
+/// Extracts a single element at a specific index from a fixed-size list array.
+///
+/// Returns the element at the given index from each row.
+///
+/// Unlike [`GetIndexList`], an out-of-bounds index is an error rather than a null:
+/// the length is part of the type, so no row can ever hold that index.
+///
+/// # Example
+///
+/// - `[[1, 2, 3], [4, 5, 6]]` with index 1 → `[2, 5]`
+/// - `null` → `null` (null rows produce null results)
+#[derive(Clone, Debug)]
+pub struct GetIndexFixedSizeList {
+    index: u64,
+}
+
+impl GetIndexFixedSizeList {
+    /// Create a new index extractor for the given index.
+    pub fn new(index: u64) -> Self {
+        Self { index }
+    }
+}
+
+impl Transform for GetIndexFixedSizeList {
+    type Source = FixedSizeListArray;
+    type Target = ArrayRef;
+
+    fn transform(&self, source: &FixedSizeListArray) -> Result<Option<ArrayRef>, Error> {
+        let values = source.values();
+        let value_length = source.value_length() as u64;
+
+        if value_length <= self.index {
+            return Err(Error::IndexOutOfBounds {
+                index: self.index,
+                length: value_length,
+            });
+        }
+
+        // Row `i` occupies `values[i * value_length..(i + 1) * value_length]`.
+        let indices: UInt64Array = (0..source.len() as u64)
+            .map(|row| row * value_length + self.index)
+            .collect();
+
+        // We explicitly allow `take` here because we care about nulls.
+        #[expect(clippy::disallowed_methods)]
+        let result = arrow::compute::take(values.as_ref(), &indices, None)?;
+
+        let Some(row_nulls) = source.nulls() else {
+            return Ok(Some(result));
+        };
+
+        // Null rows produce null results, on top of nulls already present in `values`.
+        let data = result
+            .to_data()
+            .into_builder()
+            .nulls(NullBuffer::union(Some(row_nulls), result.nulls()))
+            .build()?;
+
+        Ok(Some(arrow::array::make_array(data)))
     }
 }
 
