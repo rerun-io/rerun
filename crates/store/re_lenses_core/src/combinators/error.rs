@@ -46,6 +46,9 @@ pub enum Error {
     #[error("Expected list with {expected} elements, got {actual}")]
     UnexpectedListValueLength { expected: usize, actual: usize },
 
+    #[error("Index [{index}] is out of bounds for fixed-size list of length {length}")]
+    IndexOutOfBounds { index: u64, length: u64 },
+
     #[error("Fixed-size list contains unexpected value type: expected {expected}, got {actual}")]
     UnexpectedFixedSizeListValueType { expected: String, actual: DataType },
 

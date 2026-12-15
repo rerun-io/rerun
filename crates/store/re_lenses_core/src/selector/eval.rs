@@ -517,7 +517,6 @@ impl Eval for Expr {
                 }))
             }
 
-            // TODO(RR-3435): FixedSizeListArray errors must be suppressed via `?`, but ListArray should not need it.
             Self::Try(inner) => match inner.eval(source, runtime) {
                 Ok(result) => Ok(result),
                 Err(err) => {

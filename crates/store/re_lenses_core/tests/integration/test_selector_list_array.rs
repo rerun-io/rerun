@@ -391,28 +391,22 @@ fn execute_index_on_fixed_size_list() -> Result<(), Error> {
 fn execute_index_on_fixed_size_list_out_of_bounds() -> Result<(), Error> {
     let array = fixtures::fixed_size_list_column();
 
-    let result = ".[5]"
-        .parse::<Selector>()?
-        .execute_per_row(&array)?
-        .unwrap();
+    // The length is part of the type, so this is an error rather than a column of nulls.
+    let err = ".[5]".parse::<Selector>()?.execute_per_row(&array);
+    assert_matches!(
+        err,
+        Err(Error::Runtime(
+            re_lenses_core::combinators::Error::IndexOutOfBounds {
+                index: 5,
+                length: 3
+            }
+        ))
+    );
 
-    insta::assert_snapshot!(format!("{}", DisplayRB(result)), @"
-    ┌───────────────────┐
-    │ col               │
-    │ ---               │
-    │ type: List(Int32) │
-    ╞═══════════════════╡
-    │ [null, null]      │
-    ├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
-    │ [null]            │
-    ├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
-    │ null              │
-    ├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
-    │ []                │
-    ├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
-    │ [null]            │
-    └───────────────────┘
-    ");
+    // With `?`, the error is suppressed and we get `None`.
+    let result = ".[5]?".parse::<Selector>()?.execute_per_row(&array)?;
+    assert!(result.is_none(), "optional index should return None");
+
     Ok(())
 }
 

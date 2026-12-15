@@ -97,13 +97,24 @@ impl Transform for GetIndexList {
     }
 }
 
-/// Broadcast index operation over inner arrays, and flatten.
+/// Extracts a single element at a specific index from a fixed-size list array.
+///
+/// Returns the element at the given index from each row.
+///
+/// Unlike [`GetIndexList`], an out-of-bounds index is an error rather than a null:
+/// the length is part of the type, so no row can ever hold that index.
+///
+/// # Example
+///
+/// - `[[1, 2, 3], [4, 5, 6]]` with index 1 → `[2, 5]`
+/// - `null` → `null` (null rows produce null results)
 #[derive(Clone, Debug)]
 pub struct GetIndexFixedSizeList {
     index: u64,
 }
 
 impl GetIndexFixedSizeList {
+    /// Create a new index extractor for the given index.
     pub fn new(index: u64) -> Self {
         Self { index }
     }
@@ -113,35 +124,38 @@ impl Transform for GetIndexFixedSizeList {
     type Source = FixedSizeListArray;
     type Target = ArrayRef;
 
-    fn transform(&self, source: &Self::Source) -> Result<Option<Self::Target>, Error> {
-        let offset = source.value_length() as u64;
-        if source.values().is_empty() || offset <= self.index {
-            return Ok(Some(arrow::array::new_null_array(
-                source.values().data_type(),
-                source.len(),
-            )));
+    fn transform(&self, source: &FixedSizeListArray) -> Result<Option<ArrayRef>, Error> {
+        let values = source.values();
+        let value_length = source.value_length() as u64;
+
+        if value_length <= self.index {
+            return Err(Error::IndexOutOfBounds {
+                index: self.index,
+                length: value_length,
+            });
         }
 
-        let indicies: UInt64Array = (0..source.len() as u64)
-            .into_iter()
-            .map(|x| x * offset + self.index)
+        // Row `i` occupies `values[i * value_length..(i + 1) * value_length]`.
+        let indices: UInt64Array = (0..source.len() as u64)
+            .map(|row| row * value_length + self.index)
             .collect();
 
-        // We don't want to downcast to fixedSizeListArray again, so we can't use re_arrow::take_array.
+        // We explicitly allow `take` here because we care about nulls.
         #[expect(clippy::disallowed_methods)]
-        let res = arrow::compute::take(source.values(), &indicies, Default::default())?;
+        let result = arrow::compute::take(values.as_ref(), &indices, None)?;
 
-        if source.null_count() == 0 {
-            return Ok(Some(res));
-        }
+        let Some(row_nulls) = source.nulls() else {
+            return Ok(Some(result));
+        };
 
-        let res = res
+        // Null rows produce null results, on top of nulls already present in `values`.
+        let data = result
             .to_data()
             .into_builder()
-            .nulls(NullBuffer::union(source.nulls(), res.nulls()))
+            .nulls(NullBuffer::union(Some(row_nulls), result.nulls()))
             .build()?;
 
-        Ok(Some(arrow::array::make_array(res)))
+        Ok(Some(arrow::array::make_array(data)))
     }
 }
 
