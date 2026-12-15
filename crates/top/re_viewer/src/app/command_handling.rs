@@ -990,7 +990,6 @@ impl AppCore {
                 target.report_failure(SaveScreenshotError::ViewNotFound {
                     view_id: view_id.uuid(),
                 });
-                return;
             }
         } else {
             // Screenshot the entire viewer
@@ -1005,15 +1004,6 @@ impl AppCore {
                 },
             );
         }
-
-        // Screenshot commands may be triggered from receiving messages over the network, so we may not actually do any painting right now.
-        // Make sure we do at least once, so the screenshot gets saved out.
-        self.egui_ctx.request_repaint();
-
-        // TODO(#12481): Depending on the platform we a request repaint alone isn't enough to wake up the viewer.
-        // For now we do a focus switch but this isn't ideal since it breaks the flow of programmatic screenshot taking.
-        self.egui_ctx
-            .send_viewport_cmd(egui::ViewportCommand::Focus);
     }
 
     fn run_ui_command(

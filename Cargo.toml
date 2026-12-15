@@ -255,7 +255,7 @@ egui_kittest = { version = "0.38.0", default-features = false, features = [
   "snapshot",
   "wgpu",
 ] }
-egui-wgpu = "0.38.0"
+egui-wgpu = "0.38.1"
 emath = "0.38.0"
 
 # other egui crates:

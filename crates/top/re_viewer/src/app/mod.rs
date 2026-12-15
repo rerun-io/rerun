@@ -1682,13 +1682,6 @@ impl AppCore {
             ));
         }
 
-        #[cfg(not(target_arch = "wasm32"))]
-        if self.capture.screenshotter.update(ui).quit {
-            ui.send_viewport_cmd(egui::ViewportCommand::Close);
-            // More frames may run before the window actually closes.
-            return;
-        }
-
         if self.app_options().memory_limit.is_unlimited() {
             // we only warn about high memory usage if the user hasn't specified a limit
             self.memory.ram_limit_warner.update();
@@ -2016,12 +2009,6 @@ impl AppCore {
         self.run_pending_system_commands(store_hub, ui);
 
         self.update_history(store_hub);
-
-        self.capture.screenshots.process_delivered(
-            &self.egui_ctx,
-            &self.command_sender,
-            self.startup.main_thread_token,
-        );
 
         self.audio_output.finish_ui_pass(ui.will_discard());
     }

@@ -21,6 +21,11 @@ pub struct ScreenshotterOutput {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl Screenshotter {
+    /// Number of [`Self::update`] calls reserved for style changes and animations to settle.
+    /// Capture is requested on the following call, when the countdown starts at zero.
+    /// These updates can run without a UI pass, so they do not guarantee rendered frames.
+    pub const CAPTURE_DELAY_UPDATES: isize = 10;
+
     /// Used for generating screenshots in dev builds.
     ///
     /// Should only be called at startup.
@@ -36,7 +41,7 @@ impl Screenshotter {
 
     pub fn request_screenshot(&mut self, egui_ctx: &egui::Context) {
         // Give app time to change the style, and then wait for animations to finish:
-        self.countdown = Some(10);
+        self.countdown = Some(Self::CAPTURE_DELAY_UPDATES);
 
         self.pre_screenshot_zoom_factor = Some(egui_ctx.zoom_factor());
 
