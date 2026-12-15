@@ -29,6 +29,7 @@ impl ViewerControlHandler {
     ///
     /// Every request is sent on `log_tx`, so the viewer must read its channel.
     pub fn grpc_service(log_tx: LogSender) -> ViewerControlServiceServer<Self> {
+        re_log::debug!("Serving ViewerControlService to clients on this machine");
         ViewerControlServiceServer::new(Self { log_tx })
             .max_decoding_message_size(re_redap_client::MAX_DECODING_MESSAGE_SIZE)
     }
@@ -62,6 +63,10 @@ impl viewer_control_service_server::ViewerControlService for ViewerControlHandle
                 "`ViewerControlRequest.kind` is unset",
             ));
         }
+        re_log::debug!(
+            "ViewerControlService server got a `{}` request",
+            request.kind_name()
+        );
 
         let (done_tx, done_rx) = futures::channel::oneshot::channel();
         let on_done = UiCallback::new(move |result| {
@@ -104,6 +109,7 @@ impl viewer_control_service_server::ViewerControlService for ViewerControlHandle
         &self,
         request: tonic::Request<EguiInspectRequest>,
     ) -> tonic::Result<tonic::Response<EguiInspectResponse>> {
+        re_log::debug!("ViewerControlService server got an `EguiInspect` request");
         let (done_tx, done_rx) = futures::channel::oneshot::channel();
         let on_done = UiCallback::new(move |result| {
             done_tx.send(result).ok();

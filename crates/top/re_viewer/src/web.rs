@@ -654,11 +654,16 @@ fn deserialize_viewer_control_link<'de, D: serde::Deserializer<'de>>(
     match (re_uri::Origin::from_user_input(&endpoint), secret.parse()) {
         (Ok(origin), Ok(secret)) => Ok(Some(ViewerControlLink { origin, secret })),
         (Err(err), _) => {
-            re_log::warn!("Invalid viewer control endpoint {endpoint:?}: {err}");
+            re_log::warn!(
+                "Failed subscribing as a ReverseViewerControlService client: \
+                invalid endpoint: {err}. Endpoint: {endpoint:?}"
+            );
             Ok(None)
         }
         (_, Err(err)) => {
-            re_log::warn!("Invalid viewer control secret: {err}");
+            re_log::warn!(
+                "Failed subscribing as a ReverseViewerControlService client: invalid secret: {err}"
+            );
             Ok(None)
         }
     }

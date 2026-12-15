@@ -97,6 +97,16 @@ pub trait ViewerControlOp: Sized {
 /// this crate.
 macro_rules! viewer_control_ops {
     ($($name:literal => $variant:ident($request:ident, $response:ident)),* $(,)?) => {
+        impl ViewerControlRequest {
+            /// Name of the set `kind`, or `"none"` if it is unset.
+            pub fn kind_name(&self) -> &'static str {
+                match &self.kind {
+                    None => "none",
+                    $(Some(viewer_control_request::Kind::$variant(_)) => $name,)*
+                }
+            }
+        }
+
         impl ViewerControlResponse {
             /// Name of the set `kind`, or `"none"` if it is unset.
             pub fn kind_name(&self) -> &'static str {

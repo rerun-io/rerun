@@ -79,6 +79,10 @@ impl ViewerConnectionHandle {
             .max_decoding_message_size(re_relay_client::MAX_DECODING_MESSAGE_SIZE);
         let control_client = ViewerControlServiceClient::new(channel)
             .max_decoding_message_size(re_relay_client::MAX_DECODING_MESSAGE_SIZE);
+        re_log::debug!(
+            "Connected to the viewer at {origin} as a client of MessageProxyService and \
+            ViewerControlService"
+        );
 
         Ok(Self {
             client,

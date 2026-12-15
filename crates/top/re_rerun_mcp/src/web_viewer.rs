@@ -54,9 +54,11 @@ impl WebViewerListener {
             .layer(tonic_web::GrpcWebLayer::new())
             .add_service(handler.reverse_service())
             .serve_with_incoming(tonic::transport::server::TcpIncoming::from(listener));
+        re_log::info!("Serving ReverseViewerControlService for web viewers at {endpoint}");
+        let served_at = endpoint.clone();
         tokio::spawn(async move {
             if let Err(err) = server.await {
-                re_log::error!("Stopped serving web viewers: {err}");
+                re_log::error!("Stopped serving ReverseViewerControlService at {served_at}: {err}");
             }
         });
 

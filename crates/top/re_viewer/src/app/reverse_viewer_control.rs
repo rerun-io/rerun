@@ -38,14 +38,18 @@ impl crate::App {
         if !origin.is_localhost() {
             // Anyone can make a link, and a controller sees all that the viewer shows.
             re_log::warn!(
-                "Only a controller on this machine may control this viewer, not {origin}"
+                "Failed subscribing as a ReverseViewerControlService client to {origin}: \
+                Only a controller on this machine may control this viewer"
             );
             return;
         }
         let secret: tonic::metadata::AsciiMetadataValue = match secret.to_string().parse() {
             Ok(secret) => secret,
             Err(err) => {
-                re_log::warn!("Invalid viewer control secret: {err}");
+                re_log::warn!(
+                    "Failed subscribing as a ReverseViewerControlService client: \
+                    invalid secret: {err}"
+                );
                 return;
             }
         };
@@ -58,13 +62,20 @@ impl crate::App {
         let async_runtime = self.async_runtime.clone();
         self.async_runtime.spawn_future(async move {
             match serve(&async_runtime, origin.clone(), secret, log_tx).await {
-                Ok(()) => re_log::info!("Stopped being controlled by {origin}"),
+                Ok(()) => re_log::info!(
+                    "The ReverseViewerControlService server at {origin} ended the subscription of \
+                    this viewer, so it no longer controls it"
+                ),
                 Err(SubscriptionError::Grpc(status)) if status.code() == tonic::Code::Aborted => {
                     re_log::info!(
-                        "Another viewer is now controlled in place of this one by {origin}"
+                        "The ReverseViewerControlService server at {origin} now controls another \
+                        viewer in place of this one"
                     );
                 }
-                Err(err) => re_log::warn!("{err}. Stopped being controlled by {origin}"),
+                Err(err) => re_log::warn!(
+                    "The subscription of this viewer as a ReverseViewerControlService client of \
+                    {origin} failed: {err}"
+                ),
             }
         });
     }
@@ -77,7 +88,8 @@ async fn serve(
     secret: tonic::metadata::AsciiMetadataValue,
     log_tx: LogSender,
 ) -> Result<(), SubscriptionError> {
-    let channel = re_redap_client::channel(origin).await?;
+    re_log::info!("Subscribing as a ReverseViewerControlService client to {origin}");
+    let channel = re_redap_client::channel(origin.clone()).await?;
     let mut client = ReverseViewerControlServiceClient::with_interceptor(
         channel,
         move |mut request: tonic::Request<()>| {
@@ -89,9 +101,14 @@ async fn serve(
     )
     .max_decoding_message_size(re_redap_client::MAX_DECODING_MESSAGE_SIZE);
     let mut requests = client.subscribe(SubscribeRequest {}).await?.into_inner();
+    re_log::info!(
+        "Subscribed as a ReverseViewerControlService client to {origin}, which now controls this \
+        viewer"
+    );
 
     while let Some(request) = requests.next().await {
         let SubscribeResponse { request_id, kind } = request?;
+        re_log::debug!("ReverseViewerControlService client got request {request_id}");
         let mut client = client.clone();
         let log_tx = log_tx.clone();
         async_runtime.spawn_future(async move {
@@ -102,9 +119,16 @@ async fn serve(
             match client.respond(response).await {
                 Ok(_) => {}
                 Err(err) if err.code() == tonic::Code::NotFound => {
-                    re_log::debug!("The controller no longer waits for request {request_id}");
+                    re_log::debug!(
+                        "The ReverseViewerControlService server no longer waits for request \
+                        {request_id}"
+                    );
                 }
-                Err(err) => re_log::warn!("Failed to answer the controller: {}", err.message()),
+                Err(err) => re_log::warn!(
+                    "Failed to send the answer to request {request_id} to the \
+                    ReverseViewerControlService server: {}",
+                    err.message()
+                ),
             }
         });
     }

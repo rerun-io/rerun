@@ -335,6 +335,11 @@ impl futures::Stream for RequestStream {
             subscription
                 .in_flight
                 .insert(RequestId(request.request_id), reply);
+            re_log::debug!(
+                "ReverseViewerControlService server sent request {} to subscription {}",
+                request.request_id,
+                subscription.id
+            );
             Poll::Ready(Some(Ok(request)))
         } else {
             subscription.stream_waker = Some(cx.waker().clone());
@@ -350,6 +355,12 @@ impl Drop for RequestStream {
             .subscription
             .lock()
             .take_if(|sub| sub.id == self.subscription_id);
+        if ended.is_some() {
+            re_log::info!(
+                "The ReverseViewerControlService client of subscription {} unsubscribed",
+                self.subscription_id
+            );
+        }
         // Dropping the senders wakes their callers outside the subscription lock.
         drop(ended);
     }
@@ -370,6 +381,16 @@ impl ReverseViewerControlService for ReverseViewerControlHandler {
             in_flight: HashMap::new(),
             stream_waker: None,
         });
+        match &previous {
+            None => re_log::info!(
+                "A ReverseViewerControlService client subscribed, as subscription {subscription_id}"
+            ),
+            Some(previous) => re_log::info!(
+                "A ReverseViewerControlService client subscribed, as subscription \
+                {subscription_id}, in place of subscription {}",
+                previous.id
+            ),
+        }
         if let Some(waker) = previous.and_then(|sub| sub.stream_waker) {
             waker.wake();
         }

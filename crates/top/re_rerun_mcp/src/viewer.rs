@@ -369,6 +369,16 @@ struct Connection {
     command_ids: Option<Vec<String>>,
 }
 
+/// The viewer of a [`Connection`], for log messages.
+fn viewer_name(viewer_endpoint: &Url, subscription_id: Option<SubscriptionId>) -> String {
+    match subscription_id {
+        None => format!("the viewer at {viewer_endpoint}"),
+        Some(subscription_id) => {
+            format!("the web viewer of ReverseViewerControlService subscription {subscription_id}")
+        }
+    }
+}
+
 /// Prefix on every tool this toolset defines.
 const VIEWER_PREFIX: &str = re_viewer_control_tools::TOOL_NAME_PREFIX;
 
@@ -557,6 +567,10 @@ impl ViewerToolset {
                 .map(|command| command.id)
                 .collect()
         });
+        re_log::info!(
+            "Connected as a ViewerControlService client to {}",
+            viewer_name(&viewer_endpoint, subscription_id)
+        );
         *self.conn.lock() = Some(Arc::new(Connection {
             client,
             viewer_endpoint,
@@ -579,18 +593,24 @@ impl ViewerToolset {
             let went_away = conn
                 .as_ref()
                 .and_then(|conn| conn.subscription_id)
-                .is_some_and(|connected| Some(connected) != subscription_id);
-            if went_away {
+                .filter(|connected| Some(*connected) != subscription_id);
+            if went_away.is_some() {
                 *conn = None;
             }
             went_away
         };
+        if let Some(gone) = went_away {
+            re_log::info!(
+                "Disconnected the ViewerControlService client from {}, which went away",
+                viewer_name(&web.endpoint, Some(gone))
+            );
+        }
 
         let new_subscription_id =
             subscription_id.filter(|id| *self.followed_subscription_id.lock() != Some(*id));
         let Some(subscription_id) = new_subscription_id else {
             return went_away
-                .then(|| "The web viewer went away, so the tools no longer act on it.".to_owned());
+                .map(|_| "The web viewer went away, so the tools no longer act on it.".to_owned());
         };
         match self.connect_to_web_viewer(web, subscription_id).await {
             Ok(()) => {
@@ -619,9 +639,8 @@ impl ViewerToolset {
         let Some(endpoint) = &self.viewer_endpoint else {
             return;
         };
-        match self.connect_to(endpoint).await {
-            Ok(_) => re_log::info!("Connected to viewer at {endpoint}"),
-            Err(err) => re_log::warn!("Failed to connect to the viewer: {err}"),
+        if let Err(err) = self.connect_to(endpoint).await {
+            re_log::warn!("Failed to connect as a ViewerControlService client: {err}");
         }
     }
 
@@ -637,7 +656,7 @@ impl ViewerToolset {
             return None;
         }
         let err = self.connect_to(endpoint).await.err()?;
-        re_log::warn!("Failed to connect to the viewer: {err}");
+        re_log::warn!("Failed to connect as a ViewerControlService client: {err}");
         Some(err)
     }
 
@@ -950,6 +969,10 @@ impl ViewerToolset {
         self.disconnected_by_agent.store(true, Ordering::Relaxed);
         let conn = self.conn.lock().take();
         if let Some(conn) = conn {
+            re_log::info!(
+                "Disconnected the ViewerControlService client from {}",
+                viewer_name(&conn.viewer_endpoint, conn.subscription_id)
+            );
             if conn.command_ids.is_some() {
                 notify_tool_list_changed(&client).await;
             }
