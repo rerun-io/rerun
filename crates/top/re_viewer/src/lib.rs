@@ -271,20 +271,13 @@ pub(crate) fn wgpu_options(force_wgpu_backend: Option<&str>) -> egui_wgpu::WgpuC
     re_tracing::profile_function!();
 
     let instance_descriptor = re_renderer::device_caps::instance_descriptor(force_wgpu_backend);
-    let backends = instance_descriptor.backends;
 
-    egui_wgpu::WgpuConfiguration {
+    let mut config = egui_wgpu::WgpuConfiguration {
         wgpu_setup: egui_wgpu::WgpuSetup::CreateNew(egui_wgpu::WgpuSetupCreateNew {
             instance_descriptor,
 
-            // TODO(#8475): Add the ability to pick adapter by name.
-            // (user may e.g. request "nvidia" or "intel" and it should just work!)
-            // Should ideally produce structured reasoning of why which one was picked in the process.
-            native_adapter_selector: Some(std::sync::Arc::new(move |adapters, surface| {
-                re_renderer::device_caps::select_adapter(adapters, backends, surface)
-                    // relint: allow(map_err_to_string): `egui_wgpu`'s adapter selector returns `Result<_, String>`
-                    .map_err(|err| err.to_string())
-            })),
+            // Set below, once the backends are final.
+            native_adapter_selector: None,
             device_descriptor: std::sync::Arc::new(|adapter| {
                 re_renderer::device_caps::DeviceCaps::from_adapter_without_validation(adapter)
                     .device_descriptor()
@@ -302,6 +295,54 @@ pub(crate) fn wgpu_options(force_wgpu_backend: Option<&str>) -> egui_wgpu::WgpuC
         },
 
         ..Default::default()
+    };
+
+    #[cfg(target_os = "windows")]
+    draw_over_web_views(&mut config);
+
+    if let egui_wgpu::WgpuSetup::CreateNew(setup) = &mut config.wgpu_setup {
+        // The selector names the backends it looked through when it finds no adapter.
+        let backends = setup.instance_descriptor.backends;
+
+        // TODO(#8475): Add the ability to pick adapter by name.
+        // (user may e.g. request "nvidia" or "intel" and it should just work!)
+        // Should ideally produce structured reasoning of why which one was picked in the process.
+        setup.native_adapter_selector = Some(std::sync::Arc::new(move |adapters, surface| {
+            re_renderer::device_caps::select_adapter(adapters, backends, surface)
+                // relint: allow(map_err_to_string): `egui_wgpu`'s adapter selector returns `Result<_, String>`
+                .map_err(|err| err.to_string())
+        }));
+    }
+
+    config
+}
+
+/// Makes egui draw over the `WebView2` pages of the web views, so that menus, tooltips and
+/// modals show over them.
+///
+/// egui then presents into a `DirectComposition` visual above the pages. That needs:
+/// * DX12. So the configuration is left alone when the backends don't include it
+///   (e.g. `--renderer vulkan`). Web views still work then: `egui_webview` puts the pages above
+///   egui and cuts egui's windows and popups out of them, without their shadows.
+///   It also narrows the instance to DX12, so these builds don't fall back to Vulkan or GL.
+///   On Windows 10 and later there's always a DX12 adapter: WARP, if nothing else.
+/// * `WebView2` pages. With `EGUI_WEBVIEW_BACKEND=cef` CEF draws them inside egui instead.
+/// * A transparent window, which `re_ui::viewport_with_window_chrome` makes on Windows.
+///
+/// Headless runs get the DX12-only instance too, though they have no window to present in.
+#[cfg(target_os = "windows")]
+fn draw_over_web_views(config: &mut egui_wgpu::WgpuConfiguration) {
+    let egui_wgpu::WgpuSetup::CreateNew(setup) = &config.wgpu_setup else {
+        return;
+    };
+    let uses_webview2 = re_view_web::WebBackend::current() == re_view_web::WebBackend::Platform;
+    if uses_webview2
+        && setup
+            .instance_descriptor
+            .backends
+            .contains(wgpu::Backends::DX12)
+    {
+        re_view_web::apply_wgpu_configuration(config);
     }
 }
 

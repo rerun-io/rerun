@@ -42,7 +42,7 @@ re_viewport_blueprint.workspace = true
 
 egui.workspace = true
 # `cef-download` lets the view offer to download CEF (Chromium) when it is missing.
-# `system-webview` shows pages with the system webview on macOS, instead of CEF.
+# `system-webview` shows pages with the system webview on macOS and Windows, instead of CEF.
 egui_webview = { workspace = true, features = ["cef", "cef-download", "system-webview"] }
 serde_json.workspace = true
 thiserror.workspace = true

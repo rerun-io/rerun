@@ -40,5 +40,6 @@ Only embedded HTML can access the API.
 URL pages are display-only, and sites that block iframes won't load in the web Viewer.
 
 Web views are experimental and may change.
-On Linux and Windows, the native Viewer offers to download Chromium (CEF) if needed and runs it without Chromium’s sandbox.
+On macOS and Windows, the native Viewer shows pages with the system's webview (`WKWebView`, `WebView2`).
+On Linux, it offers to download Chromium (CEF) if needed and runs it without Chromium’s sandbox.
 Only load pages you trust.

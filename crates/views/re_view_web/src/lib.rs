@@ -1,8 +1,10 @@
 //! Rerun Web View
 //!
 //! Shows a web page, loaded from a URL or given as raw HTML in the blueprint.
-//! On the web it shows the page in an `<iframe>`, and on macOS in the webview of the system.
-//! On Linux and Windows it uses CEF (Chromium), which the view offers to download when it is missing.
+//! On the web it shows the page in an `<iframe>`, and on macOS and Windows in the webview of the
+//! system (`WKWebView`, `WebView2`).
+//! On Linux it uses CEF (Chromium), which the view offers to download when it is missing.
+//! `EGUI_WEBVIEW_BACKEND=cef` makes it use CEF on macOS and Windows too.
 //!
 //! Create a [`Runtime`] with [`runtime`] early in `main`.
 
@@ -25,7 +27,11 @@ cfg_select! {
 }
 
 pub use backend::runtime;
-use backend::{WebBackendKind, web_backend};
 pub use view_class::WebView;
 
-pub use egui_webview::{Runtime, WebViews, is_supported};
+pub use egui_webview::{Runtime, WebBackend, WebViews, is_supported};
+
+/// Makes egui draw over the `WebView2` pages: egui presents into a `DirectComposition` visual
+/// above them, which needs wgpu's DX12 backend and a transparent window.
+#[cfg(target_os = "windows")]
+pub use egui_webview::platform::win32::apply_wgpu_configuration;

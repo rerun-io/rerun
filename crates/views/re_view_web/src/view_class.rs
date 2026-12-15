@@ -92,14 +92,6 @@ impl WebViewState {
                 re_log::warn!("Web view: {command:?} failed: {error}");
                 return None;
             }
-            _ => {
-                self.page_report.get_or_insert_with(|| ViewerDiagnostic {
-                    severity: ViewerReportSeverity::Warning,
-                    summary: "Ignoring an unknown web view event".to_owned(),
-                    details: None,
-                });
-                return None;
-            }
         };
         self.invalidate_connection();
         self.page_report = Some(ViewerDiagnostic {
@@ -256,10 +248,9 @@ impl ViewClass for WebView {
         }
 
         // Rerun asks for Chromium in its own way, so `WebView` never shows its own install UI.
-        let showing_cef_install_ui = match crate::web_backend() {
-            crate::WebBackendKind::Cef => crate::cef_install_ui(ui),
-            crate::WebBackendKind::IFrame | crate::WebBackendKind::System => false,
-        };
+        let showing_cef_install_ui = egui_webview::WebBackend::current()
+            == egui_webview::WebBackend::Cef
+            && crate::cef_install_ui(ui);
         if showing_cef_install_ui {
             return Ok(Default::default());
         }

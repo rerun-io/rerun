@@ -132,7 +132,8 @@ pub fn viewport_with_window_chrome(
         .with_titlebar_shown(!fullsize_content)
         // Ask for transparency on every platform that supports custom decorations:
         // Rounded corners without decorations need it on Linux, and on Windows
-        // it makes resizing look better.
+        // it makes resizing look better. On Windows, the web views also need it,
+        // so that their pages show where egui clears its surface.
         .with_transparent(supports_custom_decorations(os))
 }
 

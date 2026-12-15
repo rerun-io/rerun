@@ -8,8 +8,8 @@ Part of the [`rerun`](https://github.com/rerun-io/rerun) family of crates.
 ![Apache](https://img.shields.io/badge/license-Apache-blue.svg)
 
 A view that shows a web page, using [`egui_webview`](https://github.com/rerun-io/egui_crates/tree/main/crates/egui_webview).
-On the web it shows the page in an `<iframe>`, and on macOS in the webview of the system.
-On Linux and Windows it uses CEF (Chromium), which the view offers to download when it is missing.
+On the web it shows the page in an `<iframe>`, and on macOS and Windows in the webview of the system (`WKWebView`, `WebView2`).
+On Linux it uses CEF (Chromium), which the view offers to download when it is missing.
 
 When a view is hidden for a full frame, for example when you switch tabs, the viewer closes its page.
 When the view becomes visible again, the viewer loads the page from scratch.
@@ -17,11 +17,11 @@ When the view becomes visible again, the viewer loads the page from scratch.
 The viewer asks you to trust the blueprint before loading its pages.
 Only approve it if you trust those pages too.
 
-On Linux and Windows, the native viewer runs CEF without Chromium's sandbox.
+Where the native viewer uses CEF, it runs it without Chromium's sandbox.
 A page that exploits a Chromium bug could read or change files you have access to.
 
 The build needs nothing from CEF.
-On Linux and Windows, the viewer downloads CEF into the `cef` folder of Rerun's cache directory, or into `RERUN_CEF_PATH` if set.
+On Linux, and on macOS and Windows with `EGUI_WEBVIEW_BACKEND=cef`, the viewer downloads CEF into the `cef` folder of Rerun's cache directory, or into `RERUN_CEF_PATH` if set.
 Delete that folder to see the download again.
 
 ### Communicate with the viewer
