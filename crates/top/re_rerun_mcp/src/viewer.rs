@@ -12,6 +12,7 @@
 //! derives each viewer-control tool's schema and description from the descriptor set, which
 //! carries the comments.
 
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
@@ -32,8 +33,9 @@ use egui_inspection::protocol::{self, PROTOCOL_VERSION, Request, Response};
 use egui_inspection_tools::{BoxFuture, Transport};
 use re_protos::viewer_control::v1alpha1::{
     EguiInspectRequest, GetLogsRequest, GetStateRequest, ListCommandsRequest, RunCommandRequest,
-    UnexpectedResponseKind, ViewerControlOp, ViewerId, ViewerLogEntry,
-    viewer_control_service_client::ViewerControlServiceClient,
+    SaveScreenshotResponse, UnexpectedResponseKind, ViewerControlOp, ViewerControlRequest,
+    ViewerControlResponse, ViewerId, ViewerLogEntry, viewer_control_request,
+    viewer_control_response, viewer_control_service_client::ViewerControlServiceClient,
 };
 use re_viewer_control_tools::ScreenshotDelivery;
 
@@ -839,15 +841,26 @@ impl ViewerToolset {
         name: &str,
         arguments: Option<serde_json::Map<String, serde_json::Value>>,
     ) -> ToolResult<CallToolResult> {
-        let request = re_viewer_control_tools::build_request(name, arguments, SCREENSHOT_DELIVERY)
-            // relint: allow(map_err_to_string): `ToolError` is a `String`, which `rmcp` shows to the agent
-            .map_err(|err| err.to_string())?;
-        let mut client = self.client()?;
-        let response = client
+        let mut request =
+            re_viewer_control_tools::build_request(name, arguments, SCREENSHOT_DELIVERY)
+                // relint: allow(map_err_to_string): `ToolError` is a `String`, which `rmcp` shows to the agent
+                .map_err(|err| err.to_string())?;
+        let conn = self.connection()?;
+        // A web viewer cannot write files, so this server writes its screenshots.
+        let screenshot_path = if conn.subscription_id.is_some() {
+            take_screenshot_file_path(&mut request)
+        } else {
+            None
+        };
+        let mut client = conn.client.clone();
+        let mut response = client
             .viewer_control(request)
             .await
             .map_err(|err| format!("{name} failed: {err}"))?
             .into_inner();
+        if let Some(path) = screenshot_path {
+            save_screenshot(&path, &mut response).map_err(|err| format!("{name} failed: {err}"))?;
+        }
         let json = re_viewer_control_tools::response_json(name, &response)
             .map_err(|err| format!("{name} failed: {err}"))?;
         Ok(CallToolResult::success(vec![ContentBlock::text(
@@ -871,14 +884,13 @@ impl ViewerToolset {
         }
     }
 
-    /// The connected viewer's gRPC client, for the rerun-specific tools. Returns an owned clone
-    /// (tonic clients are cheap to clone and share the channel) so the RPC runs without holding
-    /// the lock, and errors with `not connected` when nothing is connected.
-    fn client(&self) -> ToolResult<ViewerClient> {
+    /// The connection to the viewer, or why there is none.
+    ///
+    /// Returns a clone, so that the RPC runs without holding the lock.
+    fn connection(&self) -> ToolResult<Arc<Connection>> {
         self.conn
             .lock()
-            .as_ref()
-            .map(|c| c.client.clone())
+            .clone()
             .ok_or_else(|| "not connected — call `viewer_connect` first".to_owned())
     }
 
@@ -987,6 +999,69 @@ impl ViewerToolset {
     }
 }
 
+/// Why the screenshot of a web viewer could not be saved, see [`save_screenshot`].
+#[derive(Debug, thiserror::Error)]
+enum SaveScreenshotError {
+    #[error("the viewer sent no PNG")]
+    NoPng,
+
+    #[error("failed to convert the screenshot: {source}. Path: {path:?}")]
+    Convert {
+        path: PathBuf,
+        source: image::ImageError,
+    },
+
+    #[error("failed to write the screenshot: {source}. Path: {path:?}")]
+    Write {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+}
+
+/// Take the `file_path` out of a `save_screenshot` request, so that the viewer sends the PNG back.
+fn take_screenshot_file_path(request: &mut ViewerControlRequest) -> Option<PathBuf> {
+    match &mut request.kind {
+        Some(viewer_control_request::Kind::SaveScreenshot(screenshot)) => {
+            screenshot.file_path.take().map(PathBuf::from)
+        }
+        _ => None,
+    }
+}
+
+/// Save the PNG of a `save_screenshot` response to `path`, in the format that its extension names,
+/// and leave the response as a viewer that saved it itself would have sent it.
+fn save_screenshot(
+    path: &Path,
+    response: &mut ViewerControlResponse,
+) -> Result<(), SaveScreenshotError> {
+    // Another kind of answer is an error, which `response_json` reports.
+    let Some(viewer_control_response::Kind::SaveScreenshot(SaveScreenshotResponse { png })) =
+        &mut response.kind
+    else {
+        return Ok(());
+    };
+    let png = png.take().ok_or(SaveScreenshotError::NoPng)?;
+
+    // Convert in memory, so that a failure leaves an existing file alone.
+    let convert_error = |source| SaveScreenshotError::Convert {
+        path: path.to_owned(),
+        source,
+    };
+    let format = image::ImageFormat::from_path(path).map_err(convert_error)?;
+    let image = image::load_from_memory_with_format(&png, image::ImageFormat::Png)
+        .map_err(convert_error)?;
+    let mut encoded = std::io::Cursor::new(Vec::new());
+    // Screenshots have no alpha channel.
+    image
+        .into_rgb8()
+        .write_to(&mut encoded, format)
+        .map_err(convert_error)?;
+    std::fs::write(path, encoded.into_inner()).map_err(|source| SaveScreenshotError::Write {
+        path: path.to_owned(),
+        source,
+    })
+}
+
 /// Tell the agent to list the tools again, since `run_command` now lists other command ids.
 pub async fn notify_tool_list_changed(client: &Peer<RoleServer>) {
     client
@@ -1039,7 +1114,10 @@ mod tests {
                 .await
                 .expect_err("not the viewer the server was started for");
             assert!(err.contains(fix), "Expected {fix:?} in: {err}");
-            assert!(toolset.client().is_err(), "No connection is kept: {err}");
+            assert!(
+                toolset.connection().is_err(),
+                "No connection is kept: {err}"
+            );
         }
 
         ViewerToolset::new(Some(own.clone()), own_id())
@@ -1095,7 +1173,7 @@ mod tests {
         let viewer = ViewerToolset::new(Some(endpoint), Some(ViewerId::from("own".to_owned())));
 
         viewer.connect_on_startup().await;
-        assert!(viewer.client().is_err(), "Nothing listens yet");
+        assert!(viewer.connection().is_err(), "Nothing listens yet");
 
         FakeViewer::serve(addr, Some("own".into()));
 
@@ -1106,7 +1184,7 @@ mod tests {
                 .reconnect_before_call("viewer_get_state")
                 .await
                 .tools_changed;
-            if viewer.client().is_ok() {
+            if viewer.connection().is_ok() {
                 break;
             }
             tokio::time::sleep(Duration::from_millis(100)).await;
@@ -1133,9 +1211,12 @@ mod tests {
 
     /// The id of the viewer that the tools act on.
     async fn controlled_viewer_id(viewer: &ViewerToolset) -> Option<String> {
-        let state = execute(&mut viewer.client().expect("connected"), GetStateRequest {})
-            .await
-            .expect("an answer");
+        let state = execute(
+            &mut viewer.connection().expect("connected").client.clone(),
+            GetStateRequest {},
+        )
+        .await
+        .expect("an answer");
         state.viewer_id
     }
 
@@ -1207,7 +1288,63 @@ mod tests {
             reconnect.notice.is_some(),
             "the agent hears that it went away"
         );
-        assert!(viewer.client().is_err());
+        assert!(viewer.connection().is_err());
+    }
+
+    /// Call `viewer_save_screenshot` with `file_path`.
+    async fn save_screenshot_to(viewer: &ViewerToolset, file_path: &Path) -> ToolResult<String> {
+        let arguments = serde_json::json!({ "file_path": file_path });
+        let result = viewer
+            .call_operation("save_screenshot", arguments.as_object().cloned())
+            .await?;
+        Ok(format!("{:?}", result.content))
+    }
+
+    #[tokio::test]
+    async fn this_server_saves_the_screenshots_of_a_web_viewer() {
+        let viewer = ViewerToolset::new(None, None);
+        let _web =
+            FakeViewer::open_link_as_web_viewer(&open_web(&viewer).await, Some("web".into())).await;
+        viewer.reconnect_before_call("viewer_save_screenshot").await;
+
+        // A JPEG, since the extension picks the format.
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        let path = dir.path().join("screenshot.jpg");
+        let result = save_screenshot_to(&viewer, &path).await.expect("saved");
+        assert!(!result.contains("png"), "no PNG fills the agent's context");
+        let image = image::open(&path).expect("a JPEG");
+        assert_eq!((image.width(), image.height()), (2, 1));
+    }
+
+    #[tokio::test]
+    async fn a_failed_save_leaves_an_existing_file_alone() {
+        let viewer = ViewerToolset::new(None, None);
+        let _web =
+            FakeViewer::open_link_as_web_viewer(&open_web(&viewer).await, Some("web".into())).await;
+        viewer.reconnect_before_call("viewer_save_screenshot").await;
+
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        let path = dir.path().join("notes.md");
+        std::fs::write(&path, "mine").expect("written");
+        save_screenshot_to(&viewer, &path)
+            .await
+            .expect_err("not an image format");
+        assert_eq!(std::fs::read_to_string(&path).ok().as_deref(), Some("mine"));
+    }
+
+    #[tokio::test]
+    async fn a_native_viewer_saves_its_own_screenshots() {
+        let native = FakeViewer::serve_on_free_port(Some("native".into())).await;
+        let viewer = ViewerToolset::new(None, None);
+        viewer.connect_to(&native).await.expect("the native viewer");
+
+        let dir = tempfile::tempdir().expect("a temporary directory");
+        let path = dir.path().join("screenshot.png");
+        save_screenshot_to(&viewer, &path).await.expect("saved");
+        assert!(
+            !path.exists(),
+            "the fake viewer was asked to save it, and did not"
+        );
     }
 
     #[tokio::test]

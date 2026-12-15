@@ -2412,7 +2412,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun DB server (does not 
 
 {
   "name": "viewer_save_screenshot",
-  "description": "Take a screenshot of the viewer, or of a single view within it, and write it to the required `file_path`.\n\nThe screenshot is saved by the viewer process, so the path is resolved on the machine running the viewer, not on the machine making the request.\n\nFails with `INVALID_ARGUMENT` if `view_id` is not a UUID, `NOT_FOUND` if no such view is currently visible, `FAILED_PRECONDITION` if the view is too small to capture, and `INTERNAL` if the capture itself, the PNG encoding, or the write to disk failed.\n\nNeeds a connected viewer, see `viewer_connect`.",
+  "description": "Take a screenshot of the viewer, or of a single view within it, and write it to the required `file_path`.\n\nThe screenshot is saved by the viewer process, so the path is resolved on the machine running the viewer, not on the machine making the request. The MCP server saves the screenshots of a web viewer instead.\n\nFails with `INVALID_ARGUMENT` if `view_id` is not a UUID, `NOT_FOUND` if no such view is currently visible, `FAILED_PRECONDITION` if the view is too small to capture, and `INTERNAL` if the capture itself or the PNG encoding failed. Also fails if the image cannot be written to `file_path`.\n\nNeeds a connected viewer, see `viewer_connect`.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -2422,7 +2422,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun DB server (does not 
       },
       "file_path": {
         "type": "string",
-        "description": "Path at which the screenshot will be saved, which picks the image format by its extension. Required. This path is relative to the current working directory of the viewer process. Look at the saved image with a file-reading tool."
+        "description": "Path at which the screenshot will be saved, which picks the image format by its extension. Required. This path is relative to the current working directory of the viewer process, or of the MCP server for a web viewer. Look at the saved image with a file-reading tool."
       },
       "max_size": {
         "type": "integer",

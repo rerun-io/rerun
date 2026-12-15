@@ -62,7 +62,8 @@ const SCREENSHOT_FILE_PATH: &str = "file_path";
 /// as an image or as text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ScreenshotDelivery {
-    /// The agent must pass a `file_path`, and the viewer writes the image there.
+    /// The agent must pass a `file_path`, and the viewer writes the image there. For a web viewer,
+    /// which cannot write files, `re_rerun_mcp` writes it.
     ///
     /// For coding agents that reach the viewer over MCP (`re_rerun_mcp`). That server returns
     /// every response as JSON text, where a PNG would be a base64 string that fills the context
@@ -98,17 +99,20 @@ const SCREENSHOT_MAX_SIZE_DESCRIPTION: &str = "Longest side of the saved image, 
 /// Replaces the proto's description of `file_path` when the tool requires it.
 const SCREENSHOT_FILE_PATH_DESCRIPTION: &str = "Path at which the screenshot will be saved, \
     which picks the image format by its extension. Required. \
-    This path is relative to the current working directory of the viewer process. \
+    This path is relative to the current working directory of the viewer process, \
+    or of the MCP server for a web viewer. \
     Look at the saved image with a file-reading tool.";
 
 /// Replaces the proto's description of the screenshot tool when it requires a `file_path`.
 const SCREENSHOT_FILE_DESCRIPTION: &str = "Take a screenshot of the viewer, or of a single view \
     within it, and write it to the required `file_path`.\n\n\
     The screenshot is saved by the viewer process, so the path is resolved on the machine \
-    running the viewer, not on the machine making the request.\n\n\
+    running the viewer, not on the machine making the request. \
+    The MCP server saves the screenshots of a web viewer instead.\n\n\
     Fails with `INVALID_ARGUMENT` if `view_id` is not a UUID, `NOT_FOUND` if no such view is \
     currently visible, `FAILED_PRECONDITION` if the view is too small to capture, and \
-    `INTERNAL` if the capture itself, the PNG encoding, or the write to disk failed.";
+    `INTERNAL` if the capture itself or the PNG encoding failed. \
+    Also fails if the image cannot be written to `file_path`.";
 
 /// How deep to expand nested message fields before emitting an opaque object.
 ///

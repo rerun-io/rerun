@@ -55,6 +55,7 @@ re_viewer_control_tools.workspace = true
 base64.workspace = true
 futures.workspace = true
 http.workspace = true
+image.workspace = true
 itertools.workspace = true
 parking_lot.workspace = true
 rmcp.workspace = true
@@ -73,6 +74,7 @@ url.workspace = true
 [dev-dependencies]
 insta.workspace = true
 re_agent.workspace = true
+tempfile.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "test-util"] }
 tonic = { workspace = true, features = ["router"] }
 

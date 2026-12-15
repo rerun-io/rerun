@@ -11,9 +11,9 @@ use re_protos::reverse_viewer_control::v1alpha1::{
 };
 use re_protos::reverse_viewer_control::{LINK_ENDPOINT_PARAMETER, LINK_SECRET_KEY};
 use re_protos::viewer_control::v1alpha1::{
-    EguiInspectRequest, EguiInspectResponse, GetStateResponse, ViewerControlRequest,
-    ViewerControlResponse, ViewerId, viewer_control_request as request,
-    viewer_control_response as response,
+    EguiInspectRequest, EguiInspectResponse, GetStateResponse, SaveScreenshotRequest,
+    SaveScreenshotResponse, ViewerControlRequest, ViewerControlResponse, ViewerId,
+    viewer_control_request as request, viewer_control_response as response,
     viewer_control_service_server::{ViewerControlService, ViewerControlServiceServer},
 };
 use url::Url;
@@ -149,6 +149,23 @@ impl ViewerControlService for FakeViewer {
             }),
             Some(request::Kind::ListCommands(_)) => {
                 response::Kind::ListCommands(Default::default())
+            }
+            // Claims to have saved it, but writes no file.
+            Some(request::Kind::SaveScreenshot(SaveScreenshotRequest {
+                file_path: Some(_),
+                ..
+            })) => response::Kind::SaveScreenshot(SaveScreenshotResponse { png: None }),
+            // A 2×1 PNG.
+            Some(request::Kind::SaveScreenshot(SaveScreenshotRequest {
+                file_path: None, ..
+            })) => {
+                let mut png = std::io::Cursor::new(Vec::new());
+                image::RgbImage::new(2, 1)
+                    .write_to(&mut png, image::ImageFormat::Png)
+                    .map_err(|err| tonic::Status::internal(err.to_string()))?;
+                response::Kind::SaveScreenshot(SaveScreenshotResponse {
+                    png: Some(png.into_inner()),
+                })
             }
             _ => return Err(tonic::Status::unimplemented("not part of the fake")),
         };
