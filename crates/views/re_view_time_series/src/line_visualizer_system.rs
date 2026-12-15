@@ -1,3 +1,5 @@
+use std::num::NonZeroU64;
+
 use rayon::prelude::*;
 use re_sdk_types::components;
 use re_sdk_types::{Archetype as _, archetypes};
@@ -78,10 +80,10 @@ impl VisualizerSystem for SeriesLinesSystem {
 
         let output = VisualizerExecutionOutput::default();
 
-        let time_per_pixel = ctx
+        let bucket_width = ctx
             .view_state
             .downcast_ref::<crate::view_class::TimeSeriesViewState>()
-            .map_or(1.0, |state| state.time_per_pixel);
+            .map_or(NonZeroU64::MIN, |state| state.aggregation_bucket_width);
 
         let data_results: Vec<_> = query
             .iter_visualizer_instruction_for(Self::identifier())
@@ -90,14 +92,7 @@ impl VisualizerSystem for SeriesLinesSystem {
         let all_series: Vec<_> = data_results
             .par_iter()
             .map(|(data_result, instruction)| {
-                Self::load_series(
-                    ctx,
-                    query,
-                    time_per_pixel,
-                    data_result,
-                    instruction,
-                    &output,
-                )
+                Self::load_series(ctx, query, bucket_width, data_result, instruction, &output)
             })
             .collect();
 
@@ -418,7 +413,7 @@ impl SeriesLinesSystem {
     fn load_series(
         ctx: &ViewContext<'_>,
         view_query: &ViewQuery<'_>,
-        time_per_pixel: f64,
+        bucket_width: NonZeroU64,
         data_result: &re_viewer_context::DataResult,
         instruction: &re_viewer_context::VisualizerInstruction,
         output: &re_viewer_context::VisualizerExecutionOutput,
@@ -426,7 +421,7 @@ impl SeriesLinesSystem {
         load_line_series_with_styling(
             ctx,
             view_query,
-            time_per_pixel,
+            bucket_width,
             data_result,
             instruction,
             output,

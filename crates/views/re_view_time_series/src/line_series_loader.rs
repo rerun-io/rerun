@@ -4,8 +4,10 @@
 //! [`crate::measurements_visualizer_system::MeasurementsSeriesSystem`] draw a line per series and
 //! differ only in where their values and styling come from, which is captured in [`LineSeriesSource`].
 
+use std::num::NonZeroU64;
+
 use itertools::Itertools as _;
-use re_log_types::TimeInt;
+use re_log_types::{AbsoluteTimeRange, TimeInt};
 use re_sdk_types::components::{AggregationPolicy, InterpolationMode, StrokeWidth};
 use re_sdk_types::reflection::Enum as _;
 use re_sdk_types::{ComponentDescriptor, ComponentIdentifier, archetypes};
@@ -101,7 +103,7 @@ impl LineSeriesStyling {
 pub(crate) fn load_line_series_with_styling(
     ctx: &ViewContext<'_>,
     view_query: &ViewQuery<'_>,
-    time_per_pixel: f64,
+    bucket_width: NonZeroU64,
     data_result: &re_viewer_context::DataResult,
     instruction: &re_viewer_context::VisualizerInstruction,
     output: &re_viewer_context::VisualizerExecutionOutput,
@@ -114,7 +116,7 @@ pub(crate) fn load_line_series_with_styling(
 
     let data_time_range =
         util::data_result_time_range(ctx.viewer_ctx, data_result, view_query.timeline);
-    let query_range = match util::determine_query_range(ctx, data_time_range) {
+    let view_time_range = match util::view_time_range(ctx) {
         Ok(range) => range,
         Err(err) => {
             output.report_unspecified_source(
@@ -125,10 +127,15 @@ pub(crate) fn load_line_series_with_styling(
             return Vec::new();
         }
     };
-    let query = re_chunk_store::RangeQuery::new(view_query.timeline, query_range)
-        // We must fetch data with extended bounds, otherwise the query clamping would
-        // cut-off the data early at the edge of the view.
-        .include_extended_bounds(true);
+    let query = re_chunk_store::RangeQuery::new(
+        view_query.timeline,
+        util::extend_to_whole_buckets(view_time_range, bucket_width)
+            .intersection(data_time_range)
+            .unwrap_or(AbsoluteTimeRange::EMPTY),
+    )
+    // We must fetch data with extended bounds, otherwise the query clamping would
+    // cut-off the data early at the edge of the view.
+    .include_extended_bounds(true);
 
     let mut results = range_with_blueprint_resolved_data(
         ctx,
@@ -361,7 +368,7 @@ pub(crate) fn load_line_series_with_styling(
                 has_variances,
                 visualizer_instruction_id: instruction.id,
             },
-            time_per_pixel,
+            bucket_width,
             points,
             ctx.recording_engine().store(),
             view_query,

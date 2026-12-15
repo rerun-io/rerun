@@ -1,3 +1,5 @@
+use std::num::NonZeroU64;
+
 use itertools::Itertools as _;
 use rayon::prelude::*;
 use re_sdk_types::archetypes::SeriesPoints;
@@ -72,10 +74,10 @@ impl VisualizerSystem for SeriesPointsSystem {
 
         let output = VisualizerExecutionOutput::default();
 
-        let time_per_pixel = ctx
+        let bucket_width = ctx
             .view_state
             .downcast_ref::<crate::view_class::TimeSeriesViewState>()
-            .map_or(1.0, |state| state.time_per_pixel);
+            .map_or(NonZeroU64::MIN, |state| state.aggregation_bucket_width);
 
         let data_results: Vec<_> = query
             .iter_visualizer_instruction_for(Self::identifier())
@@ -84,14 +86,7 @@ impl VisualizerSystem for SeriesPointsSystem {
         let all_series: Vec<_> = data_results
             .par_iter()
             .map(|(data_result, instruction)| {
-                Self::load_series(
-                    ctx,
-                    query,
-                    time_per_pixel,
-                    data_result,
-                    instruction,
-                    &output,
-                )
+                Self::load_series(ctx, query, bucket_width, data_result, instruction, &output)
             })
             .collect();
 
@@ -190,7 +185,7 @@ impl SeriesPointsSystem {
     fn load_series(
         ctx: &ViewContext<'_>,
         view_query: &ViewQuery<'_>,
-        time_per_pixel: f64,
+        bucket_width: NonZeroU64,
         data_result: &re_viewer_context::DataResult,
         instruction: &re_viewer_context::VisualizerInstruction,
         output: &VisualizerExecutionOutput,
@@ -458,7 +453,7 @@ impl SeriesPointsSystem {
                     has_variances: false,
                     visualizer_instruction_id: instruction.id,
                 },
-                time_per_pixel,
+                bucket_width,
                 points,
                 ctx.recording_engine().store(),
                 view_query,

@@ -1,3 +1,5 @@
+use std::num::NonZeroU64;
+
 use ahash::HashMap;
 use egui::{NumExt as _, Vec2, Vec2b, emath::fast_midpoint};
 use egui_plot::{ItemId, Plot, PlotPoint};
@@ -38,7 +40,7 @@ use crate::line_visualizer_system::{SeriesLinesOutput, SeriesLinesSystem};
 use crate::measurements_visualizer_system::{MeasurementsSeriesOutput, MeasurementsSeriesSystem};
 use crate::naming::{SeriesInfo, SeriesNamesContext};
 use crate::point_visualizer_system::{SeriesPointsOutput, SeriesPointsSystem};
-use crate::util::data_result_time_range;
+use crate::util::{aggregation_bucket_width, data_result_time_range};
 use crate::{MAX_NUM_NON_INDICATED_RECOMMENDED_VISUALIZERS_PER_ENTITY, PlotSeriesKind};
 
 // ---
@@ -81,13 +83,13 @@ pub struct TimeSeriesViewState {
     #[size_bytes(ignore)]
     pub plot_transform: Option<egui_plot::PlotTransform>,
 
-    /// How many time units correspond to a single physical pixel on the plot.
+    /// The width of the aggregation buckets, in time units.
     ///
     /// Computed from the plot's transform after each frame and used by visualizers
     /// on the next frame to determine aggregation levels.
     /// This avoids relying on `egui_plot::PlotMemory` keyed by view id, which breaks
     /// when the same blueprint view is shown multiple times.
-    pub time_per_pixel: f64,
+    pub aggregation_bucket_width: NonZeroU64,
 
     /// Whether line-series data point markers are always displayed.
     pub always_show_line_data_markers: bool,
@@ -102,7 +104,7 @@ impl Default for TimeSeriesViewState {
             default_series_name_formats: Default::default(),
             num_time_series_last_frame_per_instruction: Default::default(),
             plot_transform: None,
-            time_per_pixel: 1.0,
+            aggregation_bucket_width: NonZeroU64::MIN,
             always_show_line_data_markers: false,
         }
     }
@@ -769,11 +771,18 @@ impl ViewClass for TimeSeriesView {
             }
             state.plot_transform = Some(transform);
 
-            // Update time_per_pixel from the plot transform for use by visualizers next frame.
+            // Update the bucket width from the plot transform for use by visualizers next frame.
             {
                 let points_per_time = transform.dpos_dvalue_x();
                 let pixels_per_time = ui.ctx().pixels_per_point() as f64 * points_per_time;
-                state.time_per_pixel = 1.0 / pixels_per_time.max(f64::EPSILON);
+                let time_per_pixel = 1.0 / pixels_per_time.max(f64::EPSILON);
+
+                // MinMax does zig-zag between min and max, which causes a very jagged look.
+                // It can be mitigated by lowering the aggregation duration, but that causes
+                // a lot more work for the tessellator and renderer.
+                let aggregation_duration = time_per_pixel; // aggregate all points covering one physical pixel
+
+                state.aggregation_bucket_width = aggregation_bucket_width(aggregation_duration);
             }
 
             // Cross-view time-range highlight (e.g. hovered state phase). Only paint

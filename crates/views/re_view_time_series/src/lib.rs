@@ -103,13 +103,14 @@ pub struct PlotSeries {
     pub kind: PlotSeriesKind,
     pub points: Vec<(i64, f64)>,
 
-    /// Range of finite y-values across [`PlotSeries::points`].
+    /// Range of finite y-values in the query range, plus the nearest point on each side of it.
     ///
-    /// `None` if the series has no finite values. Non-finite values (NaN, ±inf)
+    /// Covers both the logged values and the aggregated values that are drawn.
+    /// All runs of one series have the same range.
+    ///
+    /// `None` if the series has no such finite values. Non-finite values (NaN, ±inf)
     /// are excluded so a single ±inf can't blow up the range and flatten all
     /// finite data.
-    ///
-    /// This is automatically updated via [`PlotSeries::push_point`].
     pub value_range: Option<Range1D>,
 
     /// Earliest time an entity was recorded at on the current timeline.
@@ -151,23 +152,5 @@ impl PlotSeries {
     /// Whether aggregation reduced the number of rendered points.
     pub fn is_aggregated(&self) -> bool {
         self.aggregation_factor > 1.0 && self.aggregator != AggregationPolicy::Off
-    }
-
-    /// Push a point and update [`PlotSeries::value_range`] if `value` is finite.
-    pub fn push_point(&mut self, time: i64, value: f64) {
-        self.points.push((time, value));
-        if value.is_finite() {
-            match &mut self.value_range {
-                Some(range) => {
-                    if value < range.start() {
-                        *range.start_mut() = value;
-                    }
-                    if value > range.end() {
-                        *range.end_mut() = value;
-                    }
-                }
-                None => self.value_range = Some(Range1D::new(value, value)),
-            }
-        }
     }
 }
