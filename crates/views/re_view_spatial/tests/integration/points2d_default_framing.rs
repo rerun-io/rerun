@@ -56,3 +56,21 @@ fn test_single_point_scene_radius() {
         &mut snapshot_results,
     );
 }
+
+/// Frames two points when one label is wider than the viewport.
+#[test]
+fn test_label_wider_than_view() {
+    let mut snapshot_results = SnapshotResults::new();
+
+    let points = Points2D::new([[0.0, 0.0], [100.0, 50.0]])
+        .with_radii([Radius::new_scene_units(5.0), Radius::new_scene_units(5.0)])
+        .with_labels([
+            "short",
+            "a label that is a lot wider than the view it is shown in, so it can never fit",
+        ]);
+    snapshot_default_framing(
+        "points2d_default_framing_label_wider_than_view",
+        &points,
+        &mut snapshot_results,
+    );
+}

@@ -17,6 +17,7 @@ use super::eye::Eye;
 use super::ui_3d::View3DState;
 use crate::Pinhole;
 use crate::SpaceKind;
+use crate::default_bounds_2d::{FitItem, fit_into_viewport};
 use crate::pickable_textured_rect::PickableRectSourceData;
 use crate::picking::{PickableUiRect, PickingResult};
 use crate::scene_bounding_boxes::SceneBoundingBoxes;
@@ -84,6 +85,30 @@ pub struct SpatialViewState {
 
     /// What last frame's 2D view showed. `None` for 3D views.
     pub screen_space_2d: Option<ScreenSpace2D>,
+
+    /// 2D label extents from the previous frame. Empty for 3D views.
+    pub label_extents_2d: Vec<LabelExtent2D>,
+}
+
+/// A 2D label's area in scene and UI coordinates.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, re_byte_size::SizeBytes)]
+pub struct LabelExtent2D {
+    /// Label anchor in scene coordinates.
+    pub anchor: egui::Pos2,
+
+    /// Label area relative to `anchor`, in UI points.
+    ///
+    /// The axes follow the scene axes.
+    pub offset: egui::Rect,
+}
+
+/// Label position in UI coordinates.
+pub struct LabelPlacement {
+    /// Label anchor.
+    pub anchor: egui::Pos2,
+
+    /// Label background area.
+    pub rect: egui::Rect,
 }
 
 /// Scale and visible area of last frame's 2D view.
@@ -113,6 +138,7 @@ impl Clone for SpatialViewState {
             visual_bounds_2d: self.visual_bounds_2d,
             fit_2d: self.fit_2d,
             screen_space_2d: self.screen_space_2d,
+            label_extents_2d: self.label_extents_2d.clone(),
         }
     }
 }
@@ -131,10 +157,19 @@ impl ViewState for SpatialViewState {
     }
 }
 
+/// The x and y extent of a bounding box.
+fn rect_2d(bbox: re_math::BoundingBox) -> egui::Rect {
+    egui::Rect::from_min_max(
+        bbox.min.truncate().to_array().into(),
+        bbox.max.truncate().to_array().into(),
+    )
+}
+
 impl SpatialViewState {
     /// The part of the scene that the 2D view's content covers.
     ///
-    /// That is the resolution of the pinhole at the origin, or else the bounding box of the scene.
+    /// That is the resolution of the pinhole at the origin, or else the largest image,
+    /// or else the bounding box of the scene fitted with its labels into the view.
     pub fn content_bounds_2d(&self) -> egui::Rect {
         // TODO(andreas): It makes sense that we query the bounding box from the view_state,
         // but the pinhole should be an ad-hoc query instead.
@@ -143,41 +178,44 @@ impl SpatialViewState {
             .pinhole_at_origin
             .as_ref()
             .map(|pinhole| pinhole.resolution_rect())
+            .or_else(|| self.bounding_boxes.largest_image.map(rect_2d))
             .unwrap_or_else(|| {
-                // TODO(emilk): if there is a single image in this view,
-                // use that as the default bounds
                 let max_radii = self.bounding_boxes.max_point_radii;
                 let scene_radius = max_radii.scene_units().unwrap_or_default();
                 let ui_radius = max_radii.ui_points().unwrap_or_default();
 
-                let roi = self.bounding_boxes.region_of_interest_smoothed;
-                let roi = egui::Rect::from_min_max(
-                    roi.min.truncate().to_array().into(),
-                    roi.max.truncate().to_array().into(),
-                );
+                let scene_rect = rect_2d(self.bounding_boxes.smoothed);
 
-                let ui_radius_in_scene = self
-                    .screen_space_2d
-                    .map(|screen_space| screen_space.viewport_size)
-                    .filter(|size| size.x > 0.0 && size.y > 0.0)
-                    .map(|viewport_size| {
-                        let roi = roi.size();
-                        let scale = (viewport_size.x / roi.x).min(viewport_size.y / roi.y);
-                        if scale.is_finite() && scale > 0.0 {
-                            ui_radius / scale
+                let content = scene_rect.expand(scene_radius);
+                self.screen_space_2d
+                    .and_then(|screen_space| {
+                        // Expand content without size to the default `VisualBounds2D`
+                        // dimensions.
+                        let sized_content = if content.size() == egui::Vec2::ZERO {
+                            content.expand(50.0)
                         } else {
-                            // half the default VisualBounds2D size
-                            50.0
-                        }
+                            content
+                        };
+                        let items = std::iter::chain(
+                            [
+                                FitItem::scene(sized_content),
+                                FitItem::scene(scene_rect)
+                                    .with_ui_margin(egui::Rect::ZERO.expand(ui_radius)),
+                            ],
+                            self.label_extents_2d.iter().map(|label| {
+                                FitItem::scene(egui::Rect::from_min_max(label.anchor, label.anchor))
+                                    .with_ui_margin(label.offset)
+                            }),
+                        );
+                        fit_into_viewport(items, screen_space.viewport_size)
                     })
-                    .unwrap_or(0.0);
-
-                roi.expand(scene_radius.max(ui_radius_in_scene))
+                    .unwrap_or(content)
             });
 
         if default_scene_rect.is_finite() && default_scene_rect.is_positive() {
             default_scene_rect
         } else {
+            // Nothing in scene, probably.
             VisualBounds2D::default().into()
         }
     }
@@ -284,7 +322,7 @@ pub fn create_labels(
     parent_ui: &egui::Ui,
     highlights: &ViewHighlights,
     spatial_kind: SpaceKind,
-) -> (Vec<egui::Shape>, Vec<PickableUiRect>) {
+) -> (Vec<egui::Shape>, Vec<PickableUiRect>, Vec<LabelPlacement>) {
     re_tracing::profile_function!();
 
     let resolved_labels = resolve_label_positions(
@@ -311,6 +349,7 @@ pub fn create_labels(
 
     let mut label_shapes = Vec::with_capacity(resolved_labels.len() * 2);
     let mut ui_rects = Vec::with_capacity(resolved_labels.len());
+    let mut placements = Vec::with_capacity(resolved_labels.len());
 
     for (label, wrap_width, text_anchor_pos) in &resolved_labels {
         let text_color = match label.style {
@@ -433,9 +472,13 @@ pub fn create_labels(
             rect: transform_rect_unmirrored(&ui_from_scene.inverse(), bg_rect),
             instance_hash: label.labeled_instance,
         });
+        placements.push(LabelPlacement {
+            anchor: *text_anchor_pos,
+            rect: bg_rect,
+        });
     }
 
-    (label_shapes, ui_rects)
+    (label_shapes, ui_rects, placements)
 }
 
 /// Resolve screen positions for labels, culling those outside the viewport

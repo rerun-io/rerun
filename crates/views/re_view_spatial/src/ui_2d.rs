@@ -28,7 +28,8 @@ use super::ui::{create_labels, draw_bounding_boxes, draw_origin_axes};
 use crate::SpaceKind;
 use crate::contexts::TransformTreeContext;
 use crate::ui::{
-    ScreenSpace2D, SpatialViewState, transform_rect_unmirrored, validate_view_coordinates,
+    LabelExtent2D, LabelPlacement, ScreenSpace2D, SpatialViewState, transform_rect_unmirrored,
+    validate_view_coordinates,
 };
 use crate::visualizers::{Axes, collect_ui_labels};
 use crate::{Pinhole, SpatialView2D};
@@ -51,6 +52,53 @@ fn store_screen_space_2d(state: &mut SpatialViewState, screen_space: ScreenSpace
     }
     state.screen_space_2d = screen_space;
     true
+}
+
+/// Returns painted label anchors in scene coordinates and areas in UI points.
+///
+/// Leaves out labels with non-finite values.
+fn label_extents_2d(
+    placements: &[LabelPlacement],
+    ui_from_scene: &RectTransform,
+) -> Vec<LabelExtent2D> {
+    let scene_from_ui = ui_from_scene.inverse();
+    // Match UI offset axes to scene axes.
+    let axis_signs = vec2(
+        ui_from_scene.scale().x.signum(),
+        ui_from_scene.scale().y.signum(),
+    );
+
+    placements
+        .iter()
+        .map(|placement| LabelExtent2D {
+            anchor: scene_from_ui.transform_pos(placement.anchor),
+            offset: Rect::from_two_pos(
+                ((placement.rect.min - placement.anchor) * axis_signs).to_pos2(),
+                ((placement.rect.max - placement.anchor) * axis_signs).to_pos2(),
+            ),
+        })
+        .filter(|extent| extent.anchor.is_finite() && extent.offset.is_finite())
+        .collect()
+}
+
+/// Returns whether two label extent lists differ by more than half a UI point.
+fn label_extents_differ(
+    a: &[LabelExtent2D],
+    b: &[LabelExtent2D],
+    ui_from_scene: &RectTransform,
+) -> bool {
+    const TOLERANCE_POINTS: f32 = 0.5;
+    let points_per_scene_unit = ui_from_scene.scale().abs();
+
+    a.len() != b.len()
+        || std::iter::zip(a, b).any(|(a, b)| {
+            let anchor_points = (a.anchor - b.anchor) * points_per_scene_unit;
+            let min_points = a.offset.min - b.offset.min;
+            let max_points = a.offset.max - b.offset.max;
+            [anchor_points, min_points, max_points]
+                .iter()
+                .any(|delta| TOLERANCE_POINTS < delta.abs().max_elem())
+        })
 }
 
 /// Pan and zoom, and return the current transform and the bounds of the scene content.
@@ -385,7 +433,7 @@ impl SpatialView2D {
         };
 
         // Create labels now since their shapes participate are added to scene.ui for picking.
-        let (label_shapes, label_ui_rects) = create_labels(
+        let (label_shapes, label_ui_rects, label_placements) = create_labels(
             &collect_ui_labels(&system_output),
             ui_from_scene,
             ui2d_from_world(&target_config, ui_rect),
@@ -394,6 +442,16 @@ impl SpatialView2D {
             &query.highlights,
             SpaceKind::TwoD,
         );
+        if response.double_clicked() {
+            // Clear label extents from the previous framing when resetting bounds.
+            state.label_extents_2d.clear();
+        } else {
+            let label_extents = label_extents_2d(&label_placements, &ui_from_scene);
+            if label_extents_differ(&state.label_extents_2d, &label_extents, &ui_from_scene) {
+                state.label_extents_2d = label_extents;
+                ui.request_repaint();
+            }
+        }
 
         let picking_config = if let Some(pointer_pos_ui) = response.hover_pos() {
             let picking_context = crate::picking::PickingContext::new(

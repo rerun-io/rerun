@@ -4,6 +4,7 @@
 
 mod caches;
 mod contexts;
+mod default_bounds_2d;
 mod eye;
 mod heuristics;
 mod max_image_dimension_subscriber;
