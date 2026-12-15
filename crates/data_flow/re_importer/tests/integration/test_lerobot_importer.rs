@@ -90,6 +90,9 @@ fn test_lerobot_importer_schema() {
 /// across ffmpeg versions and can be snapshotted.
 #[test]
 fn native_schema_with_ffmpeg() {
+    // TODO(RR-6718): remove once we know where this test hangs on Windows.
+    re_log::setup_logging_with_filter("debug,re_video=trace");
+
     if !ffmpeg_available_or_fail_on_ci("native_schema_with_ffmpeg") {
         return;
     }
@@ -237,6 +240,9 @@ fn v3_episode_row_ranges_are_exclusive() {
 /// B-frame-free videos such as AV1 would stream directly).
 #[test]
 fn video_structure_with_ffmpeg() {
+    // TODO(RR-6718): remove once we know where this test hangs on Windows.
+    re_log::setup_logging_with_filter("debug,re_video=trace");
+
     if !ffmpeg_available_or_fail_on_ci("video_structure_with_ffmpeg") {
         return;
     }

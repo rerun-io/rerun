@@ -248,6 +248,9 @@ mod tests {
 
     #[test]
     fn imports_real_v2_and_v3_datasets_into_one_recording_per_episode() {
+        // TODO(RR-6718): remove once we know where this test hangs on Windows.
+        re_log::setup_logging_with_filter("debug,re_video=trace");
+
         for (fixture_name, expected_version) in [
             ("v21_apple_storage", LeRobotDatasetVersion::V2),
             ("v30_apple_storage", LeRobotDatasetVersion::V3),

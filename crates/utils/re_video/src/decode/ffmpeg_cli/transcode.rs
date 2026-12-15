@@ -75,7 +75,9 @@ impl Iterator for TranscodedMp4 {
                 }
 
                 // Metadata, progress, `LogEOF`, and benign logs: nothing to emit.
-                Some(_) => {}
+                Some(event) => {
+                    re_log::trace!("{} transcoder: {event:?}", self.debug_name);
+                }
             }
         }
     }
@@ -91,10 +93,12 @@ impl TranscodedMp4 {
 
     /// Reap ffmpeg once its output has ended; `Err` if it exited non-zero.
     fn finish(&mut self) -> Result<(), Error> {
+        re_log::trace!("Waiting for {} transcoder to exit", self.debug_name);
         let status = self
             .child
             .wait()
             .map_err(|err| Error::FfmpegSidecar(format!("failed to await ffmpeg: {err}")))?;
+        re_log::trace!("{} transcoder exited with {status}", self.debug_name);
         if status.success() {
             return Ok(());
         }
@@ -112,8 +116,13 @@ impl Drop for TranscodedMp4 {
             // Consumer stopped early (or an error aborted us): kill ffmpeg so its
             // reader threads unblock and it doesn't linger on a full stdout pipe.
             // The threads are detached and exit on the resulting pipe EOF.
-            self.child.kill().ok();
-            self.child.wait().ok();
+            re_log::trace!("Killing {} transcoder", self.debug_name);
+            let kill_result = self.child.kill();
+            let wait_result = self.child.wait();
+            re_log::trace!(
+                "{} transcoder kill result: {kill_result:?}, wait result: {wait_result:?}",
+                self.debug_name
+            );
         }
     }
 }
@@ -149,7 +158,12 @@ pub fn transcode_mp4(
     let spec = resolve_encoder(&target, options.hardware_acceleration, &available)?;
 
     let mut command = build_transcode_command(ffmpeg_path, input_path, &spec, options, window);
+    re_log::trace!("Spawning ffmpeg transcoder for {debug_name}");
     let mut child = command.spawn().map_err(Error::FailedToStartFfmpeg)?;
+    re_log::trace!(
+        "Spawned ffmpeg transcoder for {debug_name} with pid {}",
+        child.as_inner().id()
+    );
 
     // The same event iterator the decoder consumes: it spawns the stdout/stderr
     // reader threads internally and delivers their output over a rendezvous
@@ -357,6 +371,7 @@ fn ffmpeg_command(ffmpeg_path: Option<&Path>) -> FfmpegCommand {
 /// Returns [`Error::FFmpegNotInstalled`] if there is no such executable, and
 /// [`Error::UnsupportedFFmpegVersion`] if it is too old.
 fn available_encoders(ffmpeg_path: Option<&Path>) -> Result<BTreeSet<String>, Error> {
+    re_log::trace!("Running `ffmpeg -encoders`");
     let output = ffmpeg_command(ffmpeg_path)
         .as_inner_mut()
         .arg("-encoders")
@@ -368,6 +383,7 @@ fn available_encoders(ffmpeg_path: Option<&Path>) -> Result<BTreeSet<String>, Er
                 Error::FailedToStartFfmpeg(err)
             }
         })?;
+    re_log::trace!("`ffmpeg -encoders` exited with {}", output.status);
 
     let banner = String::from_utf8_lossy(&output.stderr);
     check_ffmpeg_version(parse_banner_version(&banner))?;

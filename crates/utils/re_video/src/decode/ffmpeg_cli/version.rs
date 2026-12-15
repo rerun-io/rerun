@@ -196,6 +196,7 @@ fn ffmpeg_version(
         re_tracing::profile_scope!("ffmpeg_path");
         ffmpeg_sidecar::paths::ffmpeg_path()
     });
+    re_log::trace!("Running `ffmpeg -version`");
     let mut cmd = match std::process::Command::new(&path)
         .arg("-version")
         .stdout(std::process::Stdio::piped()) // not stderr when calling `-version`
@@ -226,6 +227,7 @@ fn ffmpeg_version(
         }
     }
     cmd.wait().ok(); // Don't care if it fails here.
+    re_log::trace!("`ffmpeg -version` exited");
 
     let raw_version = raw_version.ok_or_else(|| FFmpegVersionParseError::ParseVersion {
         raw_version: "No version found".to_owned(),

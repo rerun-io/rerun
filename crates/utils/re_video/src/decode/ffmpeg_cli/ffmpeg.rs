@@ -329,6 +329,7 @@ impl FFmpegProcessAndListener {
             _ => unreachable!(),
         };
 
+        re_log::trace!("Spawning ffmpeg decoder for {debug_name}");
         let mut ffmpeg = ffmpeg_command
             // Keep banner enabled so we can check on the version more easily.
             //.hide_banner()
@@ -365,6 +366,10 @@ impl FFmpegProcessAndListener {
             .output("-") // Output to stdout.
             .spawn()
             .map_err(Error::FailedToStartFfmpeg)?;
+        re_log::trace!(
+            "Spawned ffmpeg decoder for {debug_name} with pid {}",
+            ffmpeg.as_inner().id()
+        );
 
         let ffmpeg_iterator = ffmpeg
             .iter()
@@ -499,8 +504,12 @@ impl Drop for FFmpegProcessAndListener {
         // Also, a nice side effect of wait is that it ensures that stdin is closed.
         // This should wake up the listen thread if it is sleeping, but that may take a while.
         {
+            let pid = self.ffmpeg.as_inner().id();
+            re_log::trace!("Killing ffmpeg decoder with pid {pid}");
             let kill_result = self.ffmpeg.kill();
+            re_log::trace!("Waiting for ffmpeg decoder with pid {pid} to exit");
             let wait_result = self.ffmpeg.wait();
+            re_log::trace!("ffmpeg decoder with pid {pid} exited");
             if kill_result.is_err() || wait_result.is_err() {
                 re_log::debug!(
                     "FFmpeg kill result: {:?}, wait result: {:?}",
@@ -1374,6 +1383,9 @@ mod tests {
     /// so every sample must come back as a decoded frame.
     #[test]
     fn hevc_end_of_video_decodes_every_sample() {
+        // TODO(RR-6718): remove once we know where this test hangs on Windows.
+        re_log::setup_logging_with_filter("debug,re_video=trace");
+
         if crate::ffmpeg_on_path().is_none() {
             // Nothing to assert without ffmpeg on this machine.
             return;
