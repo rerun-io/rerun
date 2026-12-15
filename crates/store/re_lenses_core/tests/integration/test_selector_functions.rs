@@ -173,6 +173,67 @@ fn register_multiple_functions() {
     );
 }
 
+/// Merged functions are registered under a namespace.
+#[test]
+fn merge_namespaces_functions() {
+    let mut registry = FunctionRegistry::new();
+    registry.register("double", || double_values).unwrap();
+    let mut other = FunctionRegistry::new();
+    other.register("double", || double_values).unwrap();
+    other.register("repeat3", || repeat3).unwrap();
+    registry.merge("ns", other).unwrap();
+
+    assert!(registry.get("double", &[]).is_ok());
+    assert!(registry.get("ns::double", &[]).is_ok());
+    assert!(registry.get("ns::repeat3", &[]).is_ok());
+    assert!(matches!(
+        registry.get("repeat3", &[]),
+        Err(FunctionRegistryError::UnknownFunction { .. })
+    ));
+}
+
+/// Checks that a name clash fails the merge without adding any of the other functions.
+#[test]
+fn merge_rejects_duplicates_atomically() {
+    let mut registry = FunctionRegistry::new();
+    registry.register("ns::double", || double_values).unwrap();
+    let mut other = FunctionRegistry::new();
+    other.register("double", || double_values).unwrap();
+    other.register("repeat3", || repeat3).unwrap();
+
+    assert!(matches!(
+        registry.merge("ns", other),
+        Err(FunctionRegistryError::DuplicateFunction { name }) if name == "ns::double"
+    ));
+    // Not `assert_matches!`, because the `Ok` variant is not `Debug`.
+    assert!(matches!(
+        registry.get("ns::repeat3", &[]),
+        Err(FunctionRegistryError::UnknownFunction { .. })
+    ));
+}
+
+#[test]
+fn merge_rejects_invalid_namespaces() {
+    for namespace in ["", "foo bar", "1ns", "ns::", ".ns", "ns()"] {
+        let mut registry = FunctionRegistry::new();
+        let mut other = FunctionRegistry::new();
+        other.register("double", || double_values).unwrap();
+        assert!(
+            matches!(
+                registry.merge(namespace, other),
+                Err(FunctionRegistryError::InvalidNamespace { .. })
+            ),
+            "{namespace:?} should be rejected"
+        );
+    }
+
+    let mut registry = FunctionRegistry::new();
+    let mut other = FunctionRegistry::new();
+    other.register("double", || double_values).unwrap();
+    registry.merge("outer::inner", other).unwrap();
+    assert!(registry.get("outer::inner::double", &[]).is_ok());
+}
+
 // -- Selector + function integration tests -----------------------------------
 
 #[test]
@@ -204,6 +265,29 @@ fn selector_calls_no_arg_function() -> Result<(), SelectorError> {
     │ null                │
     └─────────────────────┘
     ");
+    Ok(())
+}
+
+/// A selector supports single and nested namespaces (jq module syntax).
+#[test]
+fn selector_calls_namespaced_function() -> Result<(), SelectorError> {
+    let array = make_float_list(&[Some(&[1.0, 2.0])]);
+    let via_pipe = Selector::parse(".")?
+        .pipe(double_values)
+        .execute_per_row(&array)?
+        .unwrap();
+
+    for namespace in ["foo", "foo::bar"] {
+        let mut registry = FunctionRegistry::new();
+        let mut other = FunctionRegistry::new();
+        other.register("double", || double_values).unwrap();
+        registry.merge(namespace, other).unwrap();
+        let rt = Runtime::new(Arc::new(registry));
+
+        let selector = Selector::parse(&format!("{namespace}::double"))?;
+        let via_namespace = rt.execute_per_row(&selector, &array)?.unwrap();
+        assert_eq!(via_namespace, via_pipe, "namespace {namespace:?}");
+    }
     Ok(())
 }
 

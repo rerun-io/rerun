@@ -3,6 +3,11 @@
 //! The [`Lexer`] should roughly follow the structure from:
 //! <https://github.com/jqlang/jq/blob/ea9e41f7587e2a515c9b7d28f3ab6ed00d30e5ce/src/lexer.l>
 
+/// Checks whether `c` can start an identifier, or a segment of a `::`-qualified one.
+fn is_identifier_start(c: char) -> bool {
+    c.is_alphabetic() || c == '_'
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TokenType {
     // Literals
@@ -10,6 +15,9 @@ pub enum TokenType {
     Field(String),
 
     /// A bare identifier, e.g. `my_func` produces `Ident("my_func")`.
+    ///
+    /// It can be qualified with `::`, e.g. `ns::my_func`,
+    /// like jq qualifies functions of an imported module.
     Ident(String),
     Integer(u64), // TODO(grtlr): distinguish between float and integers.
     StringLiteral(String),
@@ -206,9 +214,22 @@ impl<'a> Lexer<'a> {
     }
 
     fn make_bare_identifier(&mut self) -> Token {
-        while let Some(next) = self.chars.peek().copied()
-            && (next.is_alphanumeric() || next == '-' || next == '_')
-        {
+        loop {
+            while let Some(next) = self.chars.peek().copied()
+                && (next.is_alphanumeric() || next == '-' || next == '_')
+            {
+                self.advance();
+            }
+
+            // Identifiers can be qualified with a namespace, e.g. `foo::bar`.
+            // Only continue if `::` is followed by the start of another identifier segment.
+            let ahead: Vec<char> = self.chars.clone().take(3).collect();
+            let is_qualified = matches!(ahead[..], [':', ':', c] if is_identifier_start(c));
+            if !is_qualified {
+                break;
+            }
+            // Consume `::` and read the next segment.
+            self.advance();
             self.advance();
         }
 
@@ -267,7 +288,7 @@ impl<'a> Lexer<'a> {
             '0'..='9' => self.make_number().map(Some),
 
             // Bare identifiers for function names
-            c if c.is_alphabetic() || c == '_' => Ok(Some(self.make_bare_identifier())),
+            c if is_identifier_start(c) => Ok(Some(self.make_bare_identifier())),
 
             unexpected => Err(Error::UnexpectedChar {
                 ch: unexpected,
@@ -435,6 +456,21 @@ mod test {
                 TokenType::RParen,
             ]
         );
+    }
+
+    /// Checks that `::`-qualified names lex as one identifier, and that incomplete ones are rejected.
+    #[test]
+    fn qualified_function_tokens() {
+        assert_eq!(
+            extract_inner(Lexer::new("ns::my_func(").scan_tokens().unwrap()),
+            vec![TokenType::Ident("ns::my_func".into()), TokenType::LParen,]
+        );
+        assert_eq!(
+            extract_inner(Lexer::new("a::b::c").scan_tokens().unwrap()),
+            vec![TokenType::Ident("a::b::c".into())]
+        );
+        assert!(Lexer::new("ns:my_func").scan_tokens().is_err());
+        assert!(Lexer::new("ns::").scan_tokens().is_err());
     }
 
     #[test]

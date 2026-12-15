@@ -24,6 +24,11 @@ pub enum FunctionRegistryError {
 
     #[error("Wrong arguments for function: `{name}`")]
     WrongArguments { name: String },
+
+    #[error(
+        "Invalid namespace `{namespace}`, use a single or nested name (e.g. `module` or `outer::inner`)"
+    )]
+    InvalidNamespace { namespace: String },
 }
 
 /// A registry of named function constructors.
@@ -84,6 +89,35 @@ impl FunctionRegistry {
         }
     }
 
+    /// Registers all functions of `other` into this registry, under a namespace.
+    ///
+    /// The namespace is required to follow the jq module syntax and can be single or nested:
+    /// - namespace `foo` -> `foo::some_function`
+    /// - namespace `foo::bar` -> `foo::bar::some_function`
+    ///
+    /// Fails without changing this registry if the namespace is invalid,
+    /// or if any of the resulting names is already registered.
+    pub fn merge(&mut self, namespace: &str, other: Self) -> Result<(), FunctionRegistryError> {
+        if !is_identifier(namespace) {
+            return Err(FunctionRegistryError::InvalidNamespace {
+                namespace: namespace.to_owned(),
+            });
+        }
+        let constructors: Vec<_> = other
+            .constructors
+            .into_iter()
+            .map(|(name, constructor)| (format!("{namespace}::{name}"), constructor))
+            .collect();
+        if let Some((name, _)) = constructors
+            .iter()
+            .find(|(name, _)| self.constructors.contains_key(name))
+        {
+            return Err(FunctionRegistryError::DuplicateFunction { name: name.clone() });
+        }
+        self.constructors.extend(constructors);
+        Ok(())
+    }
+
     /// Instantiate a function by name with the given arguments.
     pub fn get(
         &self,
@@ -100,6 +134,14 @@ impl FunctionRegistry {
             name: name.to_owned(),
         })
     }
+}
+
+/// Checks that the selector lexer reads `text` as exactly one identifier.
+fn is_identifier(text: &str) -> bool {
+    matches!(
+        super::lexer::Lexer::new(text).scan_tokens().as_deref(),
+        Ok([super::lexer::Token { typ: super::lexer::TokenType::Ident(ident), .. }]) if ident == text
+    )
 }
 
 trait FromLiteral: Sized {
