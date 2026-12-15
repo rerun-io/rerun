@@ -23,4 +23,4 @@ See https://docs.python.org/3/whatsnew/3.10.html for more details on upgrading t
 
 ## Python SDK: removed *_cursor options from `TimePanel`.
 
-The `sequence_cursor`, `duration_cursor` and `timestamp_cursor` options on the blueprint for `TimePanel` have been removed. There is no direct replacement for them in 0.27.0.
+The `sequence_cursor`, `duration_cursor`, and `timestamp_cursor` options on the blueprint for `TimePanel` have been removed. There is no direct replacement for them in 0.27.0.

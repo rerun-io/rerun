@@ -38,7 +38,7 @@ curl -fL --create-dirs --output-dir episodes \
   -O https://github.com/rerun-io/rerun/raw/latest/tests/assets/rrd/rerobot/episode_3.rrd
 ```
 
-Each file is one recording of `re`robot following the cursor, poking and grabbing for 30 to 60 seconds.
+Each file is one recording of `re`robot following the cursor, poking, and grabbing for 30 to 60 seconds.
 You can also use your own.
 Save a few runs of the [logging tutorial](../log/tutorial.md) to `.rrd` files and put them in the same folder.
 
@@ -128,7 +128,7 @@ The query covers every segment of the dataset, and the `rerun_segment_id` column
 The result is a [DataFusion dataframe](https://datafusion.apache.org/python/), which is lazy.
 Nothing is fetched until we print or collect it, so we can keep building on `df`.
 Each value of the component column is a list such as `[0.5]`, because [component columns are lists](dataframe-queries.md#why-are-component-columns-lists).
-A component column is named after its entity path, archetype and field, see [Inspecting the schema](get-data-out.md#inspecting-the-schema).
+A component column is named after its entity path, archetype, and field, see [Inspecting the schema](get-data-out.md#inspecting-the-schema).
 
 The Viewer can show these rows too.
 Add a [dataframe view](../reference/types/views/dataframe_view.md) to an open episode, and it displays the result of a query on that episode as a table.
@@ -162,7 +162,7 @@ Each grasp row also holds `/joints`, the six joint angles of the arm at that mom
 `re`robot logs every signal at the same rate, so every row holds all of them.
 For signals at different rates, see [Time-align and resample data](time_alignment.md), and for camera frames, see [Query images and video](query_videos.md).
 
-The same pattern finds any event that is a change in a signal, such as a contact, a mode switch or the start of a sub-episode.
+The same pattern finds any event that is a change in a signal, such as a contact, a mode switch, or the start of a sub-episode.
 
 `cache()` runs the query once and keeps the result in memory, because the next two steps both use it.
 Now count the grasps in each episode, and convert that small result to pandas to print it.
@@ -251,7 +251,7 @@ The selection has the same `reader()` as the dataset, and the [dataloader](../tr
 
 ## Next steps
 
-- [Query a dataset](get-data-out.md) covers inspecting, selecting and filtering a dataset, along with SQL and conversion to pandas, Polars and DuckDB.
+- [Query a dataset](get-data-out.md) covers inspecting, selecting, and filtering a dataset, along with SQL and conversion to pandas, Polars, and DuckDB.
 - The [Rerun and DataFusion skills](../agents/skills.md) teach a coding agent to write queries like these.
 - [How dataframe queries work](dataframe-queries.md) explains how rows are produced, and what happens to static and sparse data.
 - [Time-align and resample data](time_alignment.md) queries rows at the timestamps you choose.

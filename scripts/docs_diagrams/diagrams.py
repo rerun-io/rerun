@@ -156,7 +156,7 @@ def dataloader() -> Diagram:
 def chunk_pipeline() -> Diagram:
     d = Diagram(
         "chunk-pipeline",
-        "A chunk pipeline: a reader feeds a store or a LazyChunkStream, shaped by filter, lenses and map, ending in a terminal call",
+        "A chunk pipeline: a reader feeds a store or a LazyChunkStream, shaped by filter, lenses, and map, ending in a terminal call",
     )
     d.node(0, 72, 112, NH, "Reader", "para")
     d.node(184, 0, 104, 48, "Store", "cyl")
@@ -373,7 +373,7 @@ def teleop_livekit_bridge() -> Diagram:
 def chunk_anatomy() -> Diagram:
     d = Diagram(
         "chunk-anatomy",
-        "A chunk: a header with the chunk ID, entity path and metadata, then a row ID column, an index column, "
+        "A chunk: a header with the chunk ID, entity path, and metadata, then a row ID column, an index column, "
         "and component columns that hold one component batch per row, or none",
     )
     d.box(160, 40, 448, 232, tight=True)

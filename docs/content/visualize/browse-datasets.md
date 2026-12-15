@@ -176,7 +176,7 @@ snippet: howto/visualization/configure_table_blueprints[preview]
 
 `Column` takes the source column's physical name; `name` overrides its display label.
 `column_type` overrides the component the column's values are shown as.
-It takes any component class, e.g. `rr.components.Url`, `rr.components.Thumbnail` or `rr.components.Color`.
+It takes any component class, e.g. `rr.components.Url`, `rr.components.Thumbnail`, or `rr.components.Color`.
 For the UI of one archetype field, pass its component descriptor, e.g. `rr.TextDocument.descriptor_text()`.
 
 Instead of a component, `column_type` also takes a `PreviewCell`, which is what we use here.
@@ -282,7 +282,7 @@ It only builds the filters that can be edited in the Viewer's filter bar:
 - numbers: `eq()`, `ne()`, `lt()`, `le()`, `gt()`, `ge()`, or the operators `==`, `!=`, `<`, `<=`, `>`, `>=`
 - booleans: `is_true()`, `is_false()`, `is_null()`, `is_not_true()`, `is_not_false()`, `is_not_null()`
 - strings: `str.contains()`, `str.does_not_contain()`, `str.starts_with()`, `str.ends_with()`, matched as plain text ignoring case
-- timestamps: `before()`, `after()`, `between()`, and relative ranges such as `today()` and `last_week()`, and the negated ranges such as `not_between()` and `not_today()`
+- timestamps: `before()`, `after()`, `between()`, the relative ranges such as `today()` and `last_week()`, and the negated ranges such as `not_between()` and `not_today()`
 
 The negated filters such as `ne()` and `str.does_not_contain()` also select the rows where the value is null.
 For a list column, use the same filters on `.list`, e.g. `col("tags").list.str.contains("pick")`, to select the rows where any value of the list matches.

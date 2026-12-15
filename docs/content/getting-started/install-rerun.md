@@ -25,7 +25,7 @@ Conda always comes with support for all features but if using pip you may need t
 -   NumPy 1.26 or newer for the logging and chunk processing APIs.
     With NumPy 1, for example on ROS 2 Jazzy, run `pip install 'rerun-sdk[numpy1]'`, which also picks a pyarrow that works with NumPy 1.
     Ubuntu 22.04 and ROS 2 Humble ship NumPy 1.21, so there run `pip install 'rerun-sdk[numpy1]' 'numpy<2'` to get the newest NumPy 1 instead of NumPy 2.
-    The catalog and dataloader APIs require NumPy 2 or newer, so the `catalog`, `dataloader` and `all` extras that install them do too.
+    The catalog and dataloader APIs require NumPy 2 or newer, so the `catalog`, `dataloader`, and `all` extras that install them do too.
 -   One of the platforms that we publish wheels for on PyPI:
     -   Linux on x86_64 or aarch64, with glibc 2.28 or newer (the wheels are `manylinux_2_28`).
         For example, Ubuntu 18.04 is too old.
@@ -305,7 +305,7 @@ since we don't support all of these settings equally well.
 
 When using Wgpu's Vulkan backend (the default on Linux) on a computer that has both integrated and dedicated GPUs, a lot of issues can arise from Vulkan either picking the "wrong" GPU at runtime, or even simply from the fact that this choice conflicts with other driver picking technologies (e.g. NVIDIA Optimus).
 
-In both cases, forcing Vulkan to pick either the integrated or discrete GPU (try both!) using the [`VK_ICD_FILENAMES`](https://vulkan.lunarg.com/doc/view/latest/mac/LoaderDriverInterface.html#user-content-driver-discovery) environment variable might help with crashes, artifacts and bad performance. E.g.:
+In both cases, forcing Vulkan to pick either the integrated or discrete GPU (try both!) using the [`VK_ICD_FILENAMES`](https://vulkan.lunarg.com/doc/view/latest/mac/LoaderDriverInterface.html#user-content-driver-discovery) environment variable might help with crashes, artifacts, and bad performance. E.g.:
 
 -   Force the Intel integrated GPU:
     -   Linux: `export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/intel.json`.

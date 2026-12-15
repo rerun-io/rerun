@@ -89,7 +89,7 @@ snippet: views/text_log
   <source media="(max-width: 480px)" srcset="https://static.rerun.io/text_log/e8dc74f9836ba7eaf37b40074185891095a03f5a/480w.png">
   <source media="(max-width: 768px)" srcset="https://static.rerun.io/text_log/e8dc74f9836ba7eaf37b40074185891095a03f5a/768w.png">
   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/text_log/e8dc74f9836ba7eaf37b40074185891095a03f5a/1024w.png">
-  <img src="https://static.rerun.io/text_log/e8dc74f9836ba7eaf37b40074185891095a03f5a/full.png" alt="Text log view listing INFO and WARN messages with time, level, entity path and body columns">
+  <img src="https://static.rerun.io/text_log/e8dc74f9836ba7eaf37b40074185891095a03f5a/full.png" alt="Text log view listing INFO and WARN messages with time, level, entity path, and body columns">
 </picture>
 
 

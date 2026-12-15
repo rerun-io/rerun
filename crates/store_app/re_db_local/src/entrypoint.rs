@@ -39,7 +39,7 @@ pub struct Args {
     #[clap(long, value_name = "PATH")]
     pub default_storage: Option<crate::LocalStoragePath>,
 
-    /// Use a private temporary directory removed on shutdown. Cannot be combined with --storage, --read-only-storage or --default-storage.
+    /// Use a private temporary directory removed on shutdown. Cannot be combined with --storage, --read-only-storage, or --default-storage.
     #[clap(long, conflicts_with_all = ["storage", "read_only_storage", "default_storage"])]
     pub temporary: bool,
 

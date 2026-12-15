@@ -50,7 +50,7 @@ snippet: views/dataframe
   <source media="(max-width: 480px)" srcset="https://static.rerun.io/dataframe_view/2b03be4415800a6b00e9254134b29d1d32b2f51b/480w.png">
   <source media="(max-width: 768px)" srcset="https://static.rerun.io/dataframe_view/2b03be4415800a6b00e9254134b29d1d32b2f51b/768w.png">
   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/dataframe_view/2b03be4415800a6b00e9254134b29d1d32b2f51b/1024w.png">
-  <img src="https://static.rerun.io/dataframe_view/2b03be4415800a6b00e9254134b29d1d32b2f51b/full.png" alt="Dataframe view of the /trig entities with cos, sin and tan_sparse scalar columns, and its query settings in the selection panel">
+  <img src="https://static.rerun.io/dataframe_view/2b03be4415800a6b00e9254134b29d1d32b2f51b/full.png" alt="Dataframe view of the /trig entities with cos, sin, and tan_sparse scalar columns, and its query settings in the selection panel">
 </picture>
 
 

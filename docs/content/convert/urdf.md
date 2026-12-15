@@ -87,7 +87,7 @@ Each joint exposes properties from the URDF file:
 * `parent_link`, `child_link`
 * `axis`, `origin_xyz`, `origin_rpy`
 * `limit_lower`, `limit_upper`, `limit_effort`, `limit_velocity`
-* `num_values` (the number of values that pose the joint: 1 for `revolute`, `continuous` and `prismatic`, 0 for `fixed`)
+* `num_values` (the number of values that pose the joint: 1 for `revolute`, `continuous`, and `prismatic`, 0 for `fixed`)
 
 Use `compute_transform()` to get a [`Transform3D`](../reference/types/archetypes/transform3d.md) with the correct `parent_frame` and `child_frame` already set:
 

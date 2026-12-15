@@ -109,7 +109,7 @@ To add custom functionality to generated types, create `_ext` files:
 - Don't write trivial comments that add nothing new
 - In error and log messages, put the error first and any file path at the end (e.g. `Failed to import: {err}\nFile path: {path}`), never in the middle.
   Paths can be long or sensitive, so trailing placement makes them easy to strip when copy-pasting.
-- Prose style (em vs en dash, sentence endings, casing) — see [`DESIGN.md`](DESIGN.md). In short: spaced em dash ` — `, never unspaced `word—word`, and don't use `–` as a sentence dash (it's for numeric ranges only) <!-- NOLINT -->
+- Prose style (em vs en dash, sentence endings, casing, Oxford comma) — see [`DESIGN.md`](DESIGN.md). In short: spaced em dash ` — `, never unspaced `word—word`, and don't use `–` as a sentence dash (it's for numeric ranges only); use the Oxford comma (`a, b, and c`) <!-- NOLINT -->
 - One sentence per line in markdown files.
   Markdown joins consecutive lines into a paragraph, so rendering is unchanged — but diffs become much easier to review.
 

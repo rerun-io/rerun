@@ -14,7 +14,7 @@ Although it is [possible to do so](../convert/chunk-processing-api.md#build-chun
 
 ## What a chunk holds
 
-<img class="diagram" src="https://static.rerun.io/d48eb1af2ced8caa09b954be7fc80e1a3c804fd2_diagram-chunk-anatomy.svg" alt="A chunk: a header with the chunk ID, entity path and metadata, then a row ID column, an index column, and component columns that hold one component batch per row, or none">
+<img class="diagram" src="https://static.rerun.io/b56643edc0df1c5edccf642c87763a275e5471c9_diagram-chunk-anatomy.svg" alt="A chunk: a header with the chunk ID, entity path, and metadata, then a row ID column, an index column, and component columns that hold one component batch per row, or none">
 
 A chunk is a table with:
 

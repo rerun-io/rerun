@@ -39,7 +39,7 @@ This can be done by using `.` delimiters in the names.
 The screenshot below is an example of a dot-delimited dataset name showing up as a directory tree in the viewer's data source browser:
 
 <picture>
-  <img src="https://static.rerun.io/catalog_dirs/de5e3fd8158d247e1c9c6219ce56ba9915a80568/full.png" alt="Data source browser with the tree hiw_500, episodes, revision_1 and revision_2 beside a table of the two dataset entries">
+  <img src="https://static.rerun.io/catalog_dirs/de5e3fd8158d247e1c9c6219ce56ba9915a80568/full.png" alt="Data source browser with the tree hiw_500, episodes, revision_1, and revision_2 beside a table of the two dataset entries">
   <source media="(max-width: 480px)" srcset="https://static.rerun.io/catalog_dirs/de5e3fd8158d247e1c9c6219ce56ba9915a80568/480w.png">
   <source media="(max-width: 768px)" srcset="https://static.rerun.io/catalog_dirs/de5e3fd8158d247e1c9c6219ce56ba9915a80568/768w.png">
   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/catalog_dirs/de5e3fd8158d247e1c9c6219ce56ba9915a80568/1024w.png">
@@ -160,7 +160,7 @@ snippet: concepts/query-and-transform/catalog_object_model[segment_store]
 Fetching an asset's manifest costs one request per asset, so `include_assets=False` is worth it when you only care about the segment's own data.
 
 The [dataframe query APIs](../process/dataframe-queries.md) are the exception: they stay on the dataset's own segments, so assets never show up there.
-[`DatasetEntry.schema()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.schema), [`DatasetEntry.segment_ids()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.segment_ids), [`DatasetEntry.segment_table()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.segment_table) and [`DatasetEntry.reader()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.reader) all ignore the asset dataset.
+[`DatasetEntry.schema()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.schema), [`DatasetEntry.segment_ids()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.segment_ids), [`DatasetEntry.segment_table()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.segment_table), and [`DatasetEntry.reader()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.reader) all ignore the asset dataset.
 The asset dataset is hidden, so it is also left out of [`CatalogClient.datasets()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.CatalogClient.datasets) unless you pass `include_hidden=True`.
 
 To query asset data, target the asset dataset itself, which is a regular dataset with one segment per registered asset:

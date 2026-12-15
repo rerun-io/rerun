@@ -50,22 +50,22 @@ class TimeRangeBoundaryExt:
         offset:
             Offset from the cursor time.
 
-            Mutually exclusive with seq, seconds and nanos.
+            Mutually exclusive with seq, seconds, and nanos.
         seq:
             Offset in sequence numbers.
 
             Use this for sequence timelines.
-            Mutually exclusive with time, seconds and nanos.
+            Mutually exclusive with time, seconds, and nanos.
         seconds:
             Offset in seconds.
 
             Use this for time based timelines.
-            Mutually exclusive with time, seq and nanos.
+            Mutually exclusive with time, seq, and nanos.
         nanos:
             Offset in nanoseconds.
 
             Use this for time based timelines.
-            Mutually exclusive with time, seq and seconds.
+            Mutually exclusive with time, seq, and seconds.
 
         """
 

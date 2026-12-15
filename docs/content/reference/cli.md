@@ -257,7 +257,7 @@ The Rerun command-line interface:
 * `RERUN_TRACK_ALLOCATIONS`: Track memory allocations to diagnose memory leaks in the viewer. WARNING: slows down the viewer by a lot!
 * `RERUN_MAPBOX_ACCESS_TOKEN`: The Mapbox access token to use the Mapbox-provided backgrounds in the map view.
 * `RUST_LOG`: Change the log level of the viewer, e.g. `RUST_LOG=debug`.
-* `WGPU_BACKEND`: Overwrites the graphics backend used, must be one of `vulkan`, `metal`, `dx12` or `gl`. Default is `dx12` on Windows, `metal` on Mac and `vulkan` on Linux. What is supported depends on your OS.
+* `WGPU_BACKEND`: Overwrites the graphics backend used, must be one of `vulkan`, `metal`, `dx12`, or `gl`. Default is `dx12` on Windows, `metal` on Mac, and `vulkan` on Linux. What is supported depends on your OS.
 * `WGPU_POWER_PREF`: Overwrites the power setting used for choosing a graphics adapter, must be `high` or `low`. (Default is `high`)
 
 **Examples**
@@ -1128,7 +1128,7 @@ Rerun DB Local.
 > Override the `default_storage` directory in the viewer's data directory. Equivalent to `--storage default=<PATH>`.
 
 * `--temporary <TEMPORARY>`
-> Use a private temporary directory removed on shutdown. Cannot be combined with --storage, --read-only-storage or --default-storage.
+> Use a private temporary directory removed on shutdown. Cannot be combined with --storage, --read-only-storage, or --default-storage.
 >
 > [Default: `false`]
 

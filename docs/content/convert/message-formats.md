@@ -119,7 +119,7 @@ The column name includes the message's full type name, so a custom `my_robot.Gri
 You can see this also in the selection panel:
 
 <picture>
-  <img src="https://static.rerun.io/custom-proto-reflection/87bb92631ce0b667bbde2927b859bd9a6db75965/full.png" alt="Selection panel for a schemas.proto.GripperStatus message component, listing struct fields such as claw_state, position and current">
+  <img src="https://static.rerun.io/custom-proto-reflection/87bb92631ce0b667bbde2927b859bd9a6db75965/full.png" alt="Selection panel for a schemas.proto.GripperStatus message component, listing struct fields such as claw_state, position, and current">
   <source media="(max-width: 480px)" srcset="https://static.rerun.io/custom-proto-reflection/87bb92631ce0b667bbde2927b859bd9a6db75965/480w.png">
   <source media="(max-width: 768px)" srcset="https://static.rerun.io/custom-proto-reflection/87bb92631ce0b667bbde2927b859bd9a6db75965/768w.png">
   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/custom-proto-reflection/87bb92631ce0b667bbde2927b859bd9a6db75965/1024w.png">

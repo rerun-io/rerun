@@ -15,7 +15,7 @@ It covers I/O from common robotics file formats, declarative data wrangling prim
 
 The Chunk Processing API is built from three kinds of primitives — readers, stores, and lazy streams — that compose into a pipeline executed by a terminal call:
 
-<img class="diagram" src="https://static.rerun.io/4e7ae355cd031ed06e5346ff1beb866f99e7621a_diagram-chunk-pipeline.svg" alt="A chunk pipeline: a reader feeds a store or a LazyChunkStream, shaped by filter, lenses and map, ending in a terminal call">
+<img class="diagram" src="https://static.rerun.io/ac18738edaaaf58fa2d98bfe6411074c97bec0cf_diagram-chunk-pipeline.svg" alt="A chunk pipeline: a reader feeds a store or a LazyChunkStream, shaped by filter, lenses, and map, ending in a terminal call">
 
 ### Readers
 

@@ -14,7 +14,7 @@
 ///
 /// \example archetypes/mesh3d_indexed title="Simple indexed 3D mesh" image="https://static.rerun.io/mesh3d_indexed/3c1e00aeab0089b94fcbc65cf80f60b594deeae3/1024w.png" alt="3D view of a triangle mesh with red, green, and blue vertex colors blended across it"
 /// \example archetypes/mesh3d_instancing title="3D mesh with instancing" image="https://static.rerun.io/mesh3d_leaf_transforms3d/593de3816fa163933dedbede4a3b90b5323f9484/1024w.png" alt="3D view of a rainbow-colored pyramid mesh instanced four times inside a translucent magenta box"
-/// \example archetypes/mesh3d_partial_updates !api title="Update specific parts of a 3D mesh over time" image="https://static.rerun.io/mesh3d_partial_updates/8d77aefa514a62c92760204fa64f6a6008a0dcbb/1024w.png" alt="3D view of a triangle mesh with red, green and blue vertex colors, with a hover tooltip listing the hover position and the mesh components"
+/// \example archetypes/mesh3d_partial_updates !api title="Update specific parts of a 3D mesh over time" image="https://static.rerun.io/mesh3d_partial_updates/8d77aefa514a62c92760204fa64f6a6008a0dcbb/1024w.png" alt="3D view of a triangle mesh with red, green, and blue vertex colors, with a hover tooltip listing the hover position and the mesh components"
 /// \example archetypes/mesh3d_image title="Image as a 3D quad" image="https://static.rerun.io/mesh3d_image/afe2961ad755db8b5903f8037e461cb6c08948a0/1024w.png" alt="3D view showing a square quad mesh textured with an image whose corners fade between black, red, green, and yellow"
 #[rerun::rerun_type]
 #[docs(category = "Spatial 3D")]

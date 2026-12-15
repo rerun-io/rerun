@@ -10,7 +10,7 @@ Use [recording blueprints](inspect-recordings.md#recording-layout-and-blueprints
 
 A view class determines which entities a view can display, how it displays them, and how you can interact with them.
 Choose a class when you create a view in the Viewer or from code.
-Each view's reference page lists the archetypes it visualizes and has a guide to its data, its configuration and common tasks, followed by its properties and an example.
+Each view's reference page lists the archetypes it visualizes and has a guide to its data, its configuration, and common tasks, followed by its properties and an example.
 
 | View | What it shows |
 | --- | --- |

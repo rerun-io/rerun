@@ -1,7 +1,7 @@
 ---
 title: Curating and training from annotated time spans
 order: 300
-description: Annotate, query, curate and train from time spans within recordings.
+description: Annotate, query, curate, and train from time spans within recordings.
 ---
 
 Span tables attach properties to time spans of a dataset's segments.

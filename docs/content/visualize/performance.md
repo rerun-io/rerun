@@ -4,7 +4,7 @@ order: 600
 description: Diagnose latency, limit memory use, and find missing data
 ---
 
-This page covers how to find what makes the Viewer slow, limit its memory use and track down data that is not shown.
+This page covers how to find what makes the Viewer slow, limit its memory use, and track down data that is not shown.
 
 ## Diagnose latency and performance
 

@@ -2022,7 +2022,7 @@ impl RecordingStream {
     /// Swaps the underlying sink for a new one.
     ///
     /// This guarantees that:
-    /// 1. all pending rows and chunks are batched, collected and sent down the current sink,
+    /// 1. all pending rows and chunks are batched, collected, and sent down the current sink,
     /// 2. the current sink is flushed if it has pending data in its buffers,
     /// 3. the current sink's backlog, if there's any, is forwarded to the new sink.
     ///

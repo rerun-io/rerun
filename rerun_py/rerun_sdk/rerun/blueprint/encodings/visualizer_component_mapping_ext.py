@@ -68,7 +68,7 @@ class VisualizerComponentMappingExt:
         ------
         ValueError
             If neither `source_kind` nor `sources` is given, or if `sources` is given together with
-            `source_kind`, `source_component` or `selector`.
+            `source_kind`, `source_component`, or `selector`.
 
         """
         from .component_mapping_source import ComponentMappingSource

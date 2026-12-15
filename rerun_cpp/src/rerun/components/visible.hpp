@@ -10,7 +10,7 @@
 #include <memory>
 
 namespace rerun::components {
-    /// **Component**: Whether the container, view, entity or instance is currently visible.
+    /// **Component**: Whether the container, view, entity, or instance is currently visible.
     struct Visible {
         rerun::encodings::Bool visible;
 

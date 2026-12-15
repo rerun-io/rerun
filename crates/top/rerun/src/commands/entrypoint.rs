@@ -72,7 +72,7 @@ const ENVIRONMENT_VARIABLES: &[(&str, &str)] = &[
     ),
     (
         "WGPU_BACKEND",
-        "Overwrites the graphics backend used, must be one of `vulkan`, `metal`, `dx12` or `gl`.\nDefault is `dx12` on Windows, `metal` on Mac and `vulkan` on Linux. What is\nsupported depends on your OS.",
+        "Overwrites the graphics backend used, must be one of `vulkan`, `metal`, `dx12`, or `gl`.\nDefault is `dx12` on Windows, `metal` on Mac, and `vulkan` on Linux. What is\nsupported depends on your OS.",
     ),
     (
         "WGPU_POWER_PREF",

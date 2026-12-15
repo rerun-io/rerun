@@ -18,7 +18,7 @@ class MjcfJoint(_KinematicJoint):
 
     A joint moves its body relative to the body's parent.
     A body can have several joints, which MuJoCo applies in order.
-    Each of them moves a frame of its own: a body `b` with joints `j1`, `j2` and `j3` has the intermediate frames
+    Each of them moves a frame of its own: a body `b` with joints `j1`, `j2`, and `j3` has the intermediate frames
     `b::j1` and `b::j2`, so that the transforms of its joints chain up from the parent body to `b`.
 
     Its value is an angle in radians for hinge joints, and a distance in meters for slide joints, like MuJoCo's `qpos`.
@@ -34,7 +34,7 @@ class MjcfJoint(_KinematicJoint):
 
     @property
     def joint_type(self) -> str:
-        """Type of the joint (hinge, slide, ball or free)."""
+        """Type of the joint (hinge, slide, ball, or free)."""
         return self._inner.joint_type
 
     @property

@@ -75,7 +75,7 @@ snippet: archetypes/mesh3d_partial_updates
   <source media="(max-width: 480px)" srcset="https://static.rerun.io/mesh3d_partial_updates/8d77aefa514a62c92760204fa64f6a6008a0dcbb/480w.png">
   <source media="(max-width: 768px)" srcset="https://static.rerun.io/mesh3d_partial_updates/8d77aefa514a62c92760204fa64f6a6008a0dcbb/768w.png">
   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/mesh3d_partial_updates/8d77aefa514a62c92760204fa64f6a6008a0dcbb/1024w.png">
-  <img src="https://static.rerun.io/mesh3d_partial_updates/8d77aefa514a62c92760204fa64f6a6008a0dcbb/full.png" alt="3D view of a triangle mesh with red, green and blue vertex colors, with a hover tooltip listing the hover position and the mesh components">
+  <img src="https://static.rerun.io/mesh3d_partial_updates/8d77aefa514a62c92760204fa64f6a6008a0dcbb/full.png" alt="3D view of a triangle mesh with red, green, and blue vertex colors, with a hover tooltip listing the hover position and the mesh components">
 </picture>
 
 ### Image as a 3D quad

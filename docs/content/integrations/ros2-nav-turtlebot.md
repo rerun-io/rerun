@@ -240,7 +240,7 @@ Please refer to the [source code](https://github.com/rerun-io/rerun/blob/main/ex
 ## In summary
 
 Although there is a non-trivial amount of code, none of it is overly complicated. Each message callback
-operates independently of the others, processing an incoming message, adapting it to Rerun and then
+operates independently of the others, processing an incoming message, adapting it to Rerun, and then
 logging it again.
 
 This guide covers a small fraction of the ROS messages that can be sent to Rerun.

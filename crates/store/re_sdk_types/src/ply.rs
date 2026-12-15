@@ -27,7 +27,7 @@ pub(crate) enum PlyVertexLayout {
     /// `x` and `y`, but no `z`.
     Xy,
 
-    /// `x`, `y` and `z`.
+    /// `x`, `y`, and `z`.
     Xyz,
 
     /// Anything else, which we cannot read as a point cloud.
@@ -63,7 +63,7 @@ pub enum PlyGeometryClass {
     /// A point cloud whose vertices have no `z`.
     Points2D,
 
-    /// A point cloud whose vertices have `x`, `y` and `z`.
+    /// A point cloud whose vertices have `x`, `y`, and `z`.
     Points3D,
 
     /// Topology, which we hand to the viewer untouched as an `Asset3D`.

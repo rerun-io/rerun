@@ -33,6 +33,15 @@ Avoid:
 
 En dashes are reserved for numeric/range expressions (`2020–2025`, `pp. 10–15`, `~3–4 GiB`).
 
+#### Lists in prose
+Use the Oxford comma: in a list of three or more items, put a comma before the final `and` or `or`.
+
+Good: `Log images, point clouds, and tensors.`
+
+Bad: `Log images, point clouds and tensors.`
+
+If an item contains its own list, restructure the sentence so each list has one clear end.
+
 #### Byte sizes
 Use binary units (`KiB`, `MiB`, `GiB`, `TiB`) for sizes of memory, files, and buffers.
 Do not use the decimal units (`KB`, `MB`, `GB`, `TB`), because people read them as either base 1000 or base 1024.

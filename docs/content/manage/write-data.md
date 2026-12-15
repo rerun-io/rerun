@@ -105,7 +105,7 @@ for recording in RrdReader("session.rrd").recordings():
 
 Each recording becomes the segment named after its recording ID.
 `store` can also be an `(application_id, recording_id)` tuple.
-`write_asset()`, `write_blueprint()` and `Segment.write_layer()` take `store` too; for `write_blueprint()`, it names a blueprint of the file.
+`write_asset()`, `write_blueprint()`, and `Segment.write_layer()` take `store` too; for `write_blueprint()`, it names a blueprint of the file.
 
 With optimization on, a write uploads that one recording, without the file's other stores.
 With `optimize=False`, which is the default of `write_blueprint()`, it uploads the entire file and the server picks the recording, as `register()` does for a file already in storage.

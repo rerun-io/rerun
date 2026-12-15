@@ -16,7 +16,7 @@ The [Rerun skill for catalog queries](../agents/skills.md) teaches a coding agen
 
 `reader()` returns a DataFusion dataframe backed by a Rerun table provider.
 DataFusion plans the query and asks the provider which filters it can push to the server.
-The provider pushes segment, entity and time filters.
+The provider pushes segment, entity, and time filters.
 The server uses the chunk index to return the chunks that can match, and DataFusion runs the rest of the plan on those chunks, on the client.
 
 If Rerun DB reports that your query needs unindexed data, see [how to read data outside the dataset index](../rerun-db/tiered-indexing.md#what-happens-when-you-query-outside-the-index).
@@ -27,7 +27,7 @@ The server applies these filters:
 | --- | --- |
 | Segment | `filter_segments()`, or `rerun_segment_id` with `==` or `IN` |
 | Entity | `filter_contents()`, and the selected columns when `fill_latest_at` is off |
-| Time | the index column with `=`, `<`, `<=`, `>`, `>=`, `BETWEEN` or `IN` against a literal, or `using_index_values` |
+| Time | `using_index_values`, or the index column against a literal with `=`, `<`, `<=`, `>`, `>=`, `BETWEEN`, or `IN` |
 
 The server filters whole chunks, so the chunks it returns can hold rows outside the filter.
 DataFusion filters the rows again, so the result is exact.
@@ -38,13 +38,13 @@ The server compares only the bare index column with a literal.
 `is_not_null()` on a component column makes the reader produce rows only where that component has data.
 It does not reduce the chunks fetched.
 
-Everything else runs in DataFusion on the fetched rows: filters on data columns, aggregates, joins and sorts.
+Everything else runs in DataFusion on the fetched rows: filters on data columns, aggregates, joins, and sorts.
 `LIMIT` stops the fetch early but does not reach the server.
 With `fill_latest_at=True` the selected columns no longer narrow entities, because the other entities' timestamps still produce filled rows.
 Use `filter_contents()` instead.
 
 `segment_table()` reads the index and fetches no chunks.
-Use it for per-segment facts such as duration, counts and property values.
+Use it for per-segment facts such as duration, counts, and property values.
 `get_index_ranges()` reads the same table and returns each segment's start and end on every timeline.
 A finer question, such as when one entity first has data, needs a query on that entity, which fetches its chunks with their payload.
 

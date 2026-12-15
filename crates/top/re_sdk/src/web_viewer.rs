@@ -124,7 +124,7 @@ pub struct WebViewerConfig {
     /// Has no effect if [`Self::open_browser`] is false.
     pub force_wgpu_backend: Option<String>,
 
-    /// If set, adjusts the browser url to set the video decoder setting, either `auto`, `prefer_software` or `prefer_hardware`.
+    /// If set, adjusts the browser url to set the video decoder setting, either `auto`, `prefer_software`, or `prefer_hardware`.
     ///
     /// Has no effect if [`Self::open_browser`] is false.
     pub video_decoder: Option<String>,

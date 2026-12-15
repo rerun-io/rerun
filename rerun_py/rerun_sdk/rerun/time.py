@@ -49,7 +49,7 @@ def set_time(
     Set the current time of a timeline for this thread.
 
     Used for all subsequent logging on the same thread, until the next call to
-    [`rerun.set_time`][], [`rerun.reset_time`][] or [`rerun.disable_timeline`][].
+    [`rerun.set_time`][], [`rerun.reset_time`][], or [`rerun.disable_timeline`][].
 
     For example: `set_time("frame_nr", sequence=frame_nr)`.
 
