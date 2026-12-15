@@ -1322,3 +1322,31 @@ def test_schema_compatibility_contract(
     df = dataset.filter_contents("/data").reader(index="log_time").collect()
     n_rows = sum(batch.num_rows for batch in df)
     assert n_rows > 0, f"expected at least one row after adaptation, got zero for case {case}"
+
+
+@pytest.mark.local_only
+def test_read_older_segment_after_struct_gains_non_nullable_child(entry_factory: EntryFactory, tmp_path: Path) -> None:
+    """Rows from a segment without a struct child read back as nulls once a later segment adds it non-nullable."""
+    before = pa.struct([pa.field("a", pa.int32(), nullable=False)])
+    after = pa.struct([
+        pa.field("a", pa.int32(), nullable=False),
+        pa.field("source", pa.string(), nullable=False),
+    ])
+
+    uris = []
+    for name, data in [
+        ("before", pa.array([{"a": 1}], type=before)),
+        ("after", pa.array([{"a": 2, "source": "x"}], type=after)),
+    ]:
+        path = tmp_path / f"{name}.rrd"
+        with rr.RecordingStream("rerun_example_schema_contract", recording_id=name) as rec:
+            rec.save(path)
+            rec.log("/data", rr.AnyValues(value=data))
+        uris.append(path.as_uri())
+
+    dataset = entry_factory.create_dataset("test_struct_gains_non_nullable_child")
+    for uri in uris:
+        dataset.register([uri]).wait()
+
+    table = pa.Table.from_batches(dataset.filter_contents("/data").reader(index="log_time").collect())
+    assert table.num_rows == 2

@@ -365,7 +365,7 @@ impl RawRrdManifest {
     /// Unlike [`Self::concat`] — which requires identical schemas and `store_id`s — this allows
     /// each input to carry its own schema. Fields that exist in some manifests but not others are
     /// padded with nulls during merging. Sorbet schemas are unified via
-    /// [`arrow::datatypes::Schema::try_merge`] and the hash is recomputed.
+    /// [`re_arrow_util::merge_schemas`] and the hash is recomputed.
     ///
     /// The resulting manifest's `store_id` is set to the provided value — the individual inputs'
     /// `store_id`s are ignored, since this method is designed for cases where the inputs come from
@@ -413,7 +413,7 @@ impl RawRrdManifest {
 
         let (sorbet_schemas, data_batches): (Vec<_>, Vec<_>) = parts.into_iter().unzip();
 
-        let sorbet_schema = arrow::datatypes::Schema::try_merge(sorbet_schemas)
+        let sorbet_schema = re_arrow_util::merge_schemas(sorbet_schemas)
             .map_err(ChunkIndexError::ArrowDeserialization)?;
         let sorbet_schema_sha256 = Self::compute_sorbet_schema_sha256(&sorbet_schema)
             .map_err(ChunkIndexError::ArrowSerialization)?;

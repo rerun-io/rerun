@@ -610,12 +610,15 @@ impl Dataset {
             }
         }
         // Keep the merged schema so we can refresh the cache below.
-        let merged_schema =
-            Schema::try_merge([current_schema.clone(), new_layer_schema]).map_err(|err| {
-                Error::SchemaConflict(format!(
-                    "schema incompatibility on segment '{segment_id}', layer '{layer_name}': {err}"
-                ))
-            })?;
+        let merged_schema = re_arrow_util::merge_schema_fields([
+            &current_schema,
+            &new_layer_schema,
+        ])
+        .map_err(|err| {
+            Error::SchemaConflict(format!(
+                "schema incompatibility on segment '{segment_id}', layer '{layer_name}': {err}"
+            ))
+        })?;
 
         let source = Arc::new(Source::new(
             store_slot_id,

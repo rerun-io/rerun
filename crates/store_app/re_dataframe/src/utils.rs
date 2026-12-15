@@ -14,12 +14,12 @@ use re_arrow_util::format_field_datatype;
 ///
 /// # Schema-widening contract (RR-4429)
 ///
-/// The table below lists only the cases arrow's `Field::try_merge` used at registration
-/// would accept. Anything `try_merge` rejects cannot reach here.
+/// The table below lists only the cases [`re_arrow_util::try_merge_field`], used to merge
+/// dataset schemas, would accept. Anything it rejects cannot reach here.
 ///
 /// | Case                                        | Read-side widener |
 /// |---------------------------------------------|-------------------|
-/// | Struct child added (`{a,b}` → `{a,b,c}`)    | adapt (null-pad)  |
+/// | Struct child added (`{a,b}` → `{a,b,c}`)    | adapt (null-pad; the merge makes `c` nullable) |
 /// | Nullability widening (non-null → nullable)  | adapt (re-wrap)   |
 /// | `DataType::Null` → typed, at any depth      | adapt (typed null-array) |
 /// | `List` / `LargeList` inner widened          | adapt (recurse)   |
@@ -116,8 +116,8 @@ fn widen_struct(
         .map_err(|err| schema_mismatch(path, &err.to_string()))?;
     let struct_len = struct_array.len();
 
-    // Assumes target children are a superset of source children (guaranteed by
-    // `Schema::try_merge`, which only ever widens).
+    // Assumes target children are a superset of source children, and that a child missing from
+    // the source is nullable (both guaranteed by `re_arrow_util::try_merge_field`).
     let mut widened_children = Vec::with_capacity(target_fields.len());
     for t_child in target_fields {
         let child_path = format!("{path}.{}", t_child.name());
@@ -254,6 +254,41 @@ mod tests {
             .unwrap();
         assert_eq!(widened.num_columns(), 3);
         assert_eq!(widened.column_by_name("c").unwrap().null_count(), 2);
+    }
+
+    #[test]
+    fn align_older_struct_to_merged_schema_with_added_non_nullable_child() {
+        let old_fields = Fields::from(vec![Field::new("a", DataType::Int32, false)]);
+        let new_fields = Fields::from(vec![
+            Field::new("a", DataType::Int32, false),
+            Field::new("source", DataType::Utf8, false),
+        ]);
+        let before_change = new_schema(vec![Field::new(
+            "s",
+            DataType::Struct(old_fields.clone()),
+            true,
+        )]);
+        let after_change = new_schema(vec![Field::new("s", DataType::Struct(new_fields), true)]);
+        let merged =
+            Arc::new(re_arrow_util::merge_schema_fields([&after_change, &before_change]).unwrap());
+
+        let old_struct = StructArray::try_new(
+            old_fields,
+            vec![Arc::new(Int32Array::from(vec![1, 2])) as ArrayRef],
+            None,
+        )
+        .unwrap();
+        let batch = rb(
+            Arc::new(before_change),
+            vec![Arc::new(old_struct) as ArrayRef],
+        );
+
+        let aligned = align_record_batch_to_schema(&batch, &merged).unwrap();
+        let widened = aligned
+            .column(0)
+            .try_downcast_array_ref::<StructArray>()
+            .unwrap();
+        assert_eq!(widened.column_by_name("source").unwrap().null_count(), 2);
     }
 
     #[test]
@@ -402,7 +437,8 @@ mod tests {
     }
 }
 
-/// Executable documentation of arrow's `Schema::try_merge` expectations.
+/// Executable documentation of arrow's `Schema::try_merge` expectations, which
+/// [`re_arrow_util::try_merge_field`] builds on.
 ///
 /// The aligner above relies on these invariants: it only adapts cases `try_merge` actually
 /// emits, and every other shape is assumed unreachable. If arrow-rs ever changes one of these
