@@ -16,7 +16,13 @@ __all__ = ["ClearIsRecursive", "ClearIsRecursiveBatch"]
 
 
 class ClearIsRecursive(ClearIsRecursiveExt, encodings.Bool, ComponentMixin):
-    """**Component**: Configures how a clear operation should behave - recursive or not."""
+    """
+    **Component**: Configures how a clear operation should behave - recursive or not.
+
+    Recursive clears, which also clear all the entities below the one they are logged to, are
+    deprecated and will be removed in a future release.
+    Log a flat clear on each entity instead.
+    """
 
     _BATCH_TYPE = None
     # __init__ can be found in clear_is_recursive_ext.py

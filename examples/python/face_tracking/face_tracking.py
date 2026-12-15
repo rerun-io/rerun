@@ -9,7 +9,7 @@ import logging
 import math
 import os
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Final
 
 import cv2
 import mediapipe as mp
@@ -22,7 +22,7 @@ import rerun as rr  # pip install rerun-sdk
 import rerun.blueprint as rrb
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Iterator
+    from collections.abc import Iterable
 
 # If set, log everything as static.
 #
@@ -114,6 +114,7 @@ class FaceDetectorLogger:
 
     def __init__(self, *, video_mode: bool = False) -> None:
         self._video_mode = video_mode
+        self._num_logged_faces = 0
 
         # download model if necessary
         if not self.MODEL_PATH.exists():
@@ -147,7 +148,13 @@ class FaceDetectorLogger:
             if self._video_mode
             else self._detector.detect(image)
         )
-        rr.log("video/detector/faces", rr.Clear(recursive=True), static=ALL_STATIC)
+        # Clear the faces that were logged on the previous frame and are gone now.
+        num_faces = len(detection_result.detections)
+        for i in range(num_faces, self._num_logged_faces):
+            rr.log(f"video/detector/faces/{i}/bbox", rr.Clear(), static=ALL_STATIC)
+            rr.log(f"video/detector/faces/{i}/keypoints", rr.Clear(), static=ALL_STATIC)
+        self._num_logged_faces = num_faces
+
         for i, detection in enumerate(detection_result.detections):
             # log bounding box
             bbox = detection.bounding_box
@@ -190,6 +197,7 @@ class FaceLandmarkerLogger:
 
     def __init__(self, *, video_mode: bool = False, num_faces: int = 1) -> None:
         self._video_mode = video_mode
+        self._logged_faces: set[int] = set()
 
         # download model if necessary
         if not self.MODEL_PATH.exists():
@@ -260,35 +268,24 @@ class FaceLandmarkerLogger:
             else self._detector.detect(image)
         )
 
-        def is_empty(i: Iterator[Any]) -> bool:
-            try:
-                next(i)
-                return False
-            except StopIteration:
-                return True
+        faces = {
+            i: (landmark, blendshapes)
+            for i, (landmark, blendshapes) in enumerate(
+                zip(detection_result.face_landmarks, detection_result.face_blendshapes, strict=False),
+            )
+            if len(landmark) > 0 and len(blendshapes) > 0
+        }
 
-        if is_empty(zip(detection_result.face_landmarks, detection_result.face_blendshapes, strict=False)):
-            rr.log("video/landmarker/faces", rr.Clear(recursive=True), static=ALL_STATIC)
-            rr.log("reconstruction/faces", rr.Clear(recursive=True), static=ALL_STATIC)
-            rr.log("blendshapes", rr.Clear(recursive=True), static=ALL_STATIC)
+        # Clear the faces that were logged on the previous frame and are gone now.
+        for i in self._logged_faces - faces.keys():
+            rr.log(f"video/landmarker/faces/{i}/landmarks", rr.Clear(), static=ALL_STATIC)
+            rr.log(f"reconstruction/faces/{i}", rr.Clear(), static=ALL_STATIC)
+            for category_name in BLENDSHAPES_CATEGORIES:
+                # Blendshapes are always logged as temporal, and a static clear would hide them for good.
+                rr.log(f"blendshapes/{i}/{category_name}", rr.Clear())
+        self._logged_faces = set(faces)
 
-        for i, (landmark, blendshapes) in enumerate(
-            zip(detection_result.face_landmarks, detection_result.face_blendshapes, strict=False),
-        ):
-            if len(landmark) == 0 or len(blendshapes) == 0:
-                rr.log(
-                    f"video/landmarker/faces/{i}/landmarks",
-                    rr.Clear(recursive=True),
-                    static=ALL_STATIC,
-                )
-                rr.log(
-                    f"reconstruction/faces/{i}",
-                    rr.Clear(recursive=True),
-                    static=ALL_STATIC,
-                )
-                rr.log(f"blendshapes/{i}", rr.Clear(recursive=True), static=ALL_STATIC)
-                continue
-
+        for i, (landmark, blendshapes) in faces.items():
             # MediaPipe's keypoints are normalized to [0, 1], so we need to scale them to get pixel coordinates.
             pts = [(math.floor(lm.x * width), math.floor(lm.y * height)) for lm in landmark]
             keypoint_ids = list(range(len(landmark)))

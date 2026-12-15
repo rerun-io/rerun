@@ -21,7 +21,7 @@ Editing blueprints:
 - Before selecting a new view type, call `viewer_list_view_types` for the connected viewer's supported classes, descriptions, and keywords. Use its exact `class_identifier`; do not guess from prior knowledge.
 - `viewer_set_blueprint` takes `mode: "full"` (default) or `mode: "partial"` for either recordings or tables. Prefer partial for focused edits: omitted fields and entities stay untouched. Full replaces the blueprint and clears omitted fields.
 - Both modes replace arrays and struct-valued fields as a whole, including `component_map`, `instruction_ids`, and container contents; preserve entries you intend to keep. Set a field to `null` to clear it. An empty object in partial mode changes nothing.
-- A write that would break a reference is rejected, and nothing is written: a missing or unreferenced view, container, or visualizer instruction, or a loop of containers. Add a new view and the reference to it in the same call. Delete a view with `{"Clear": {"is_recursive": true}}` in the same call that takes it out of `contents`.
+- A write that would break a reference is rejected, and nothing is written: a missing or unreferenced view, container, or visualizer instruction, or a loop of containers. Add a new view and the reference to it in the same call. Delete a view in the same call that takes it out of `contents`, with `{"Clear": {"is_recursive": false}}` on the view and on every entity below it in `viewer_get_blueprint`, such as `/view/<uuid>/ViewContents`.
 - When supplying a deliberate recording layout, set `auto_layout` and `auto_views` to false. Full mode with an explicit root defaults omitted automatic options to false; partial mode preserves omitted options.
 
 Changing visualizer inputs:

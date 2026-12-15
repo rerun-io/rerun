@@ -95,6 +95,48 @@ df.filter(col("/data:Scalars:scalars")[0] > 0.95)
 ```
 
 
+### How do clears show up in dataframe queries?
+
+A [`Clear`](../reference/types/archetypes/clear.md) makes the columns of its entity null, from the row of the clear until the next row where a value is logged.
+The clear produces a row of its own, even when nothing else was logged at that index value.
+
+```python
+rr.set_time("frame", sequence=1)
+rr.log("points", rr.Points2D([[1, 1]]))
+rr.set_time("frame", sequence=2)
+rr.log("points", rr.Clear())
+rr.set_time("frame", sequence=3)
+rr.log("other", rr.Scalars(1.0))
+rr.set_time("frame", sequence=4)
+rr.log("points", rr.Points2D([[2, 2]]))
+```
+
+```
+frame  /other:Scalars:scalars  /points:Points2D:positions
+1      null                    [[1.0, 1.0]]
+2      null                    null
+3      [1.0]                   null
+4      null                    [[2.0, 2.0]]
+```
+
+With `fill_latest_at=True`, frames 2 and 3 are still null for `/points`: the fill stops at the clear.
+
+The rules are the same as in the Viewer, see [Clear](../data-model/conventions.md#clear).
+In a dataframe they have these consequences:
+
+- **Tombstone columns show where the clears are.**
+  A null cell can mean that the entity was cleared, or that nothing was logged to it yet.
+  Query with `include_tombstone_columns=True` to get a `Clear:is_recursive` column for each entity that has a `Clear`.
+  Without `fill_latest_at`, it has a value only on the rows at which a `Clear` was logged to that entity.
+  For a static clear, it has a value on every row.
+- **A clear only applies on the timelines it was logged with.**
+  A query on another index does not see it.
+- **A clear does not hide a static value.**
+  The column has the static value on every row, including the row of the clear.
+- **A [static clear](../data-model/conventions.md#static-clear) makes the columns null on every row.**
+  The data it hides produces no rows.
+  Static data logged after the clear still shows.
+
 ### What is the difference between dataset's `filter_contents()` and DataFusion's `select()`?
 
 At first glance, both methods control which columns appear in the result. However, they differ in an important way:
@@ -161,6 +203,7 @@ df = dataset.reader(
 
 There is no staleness limit: a value fills every later row until the next value is logged.
 A `Clear` logged on the entity ends the fill: the rows after it are null until the next value is logged.
+A forward fill done after the query, such as pandas `ffill`, cannot see the `Clear` and carries the old value past it, so fill with `fill_latest_at=True` instead.
 Time filters restrict which rows are returned, not which values fill them, so a row in a filtered range can be filled from before that range.
 The fill applies to all columns at once.
 

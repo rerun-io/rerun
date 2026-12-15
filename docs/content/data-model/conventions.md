@@ -31,16 +31,40 @@ A [`Clear`](../reference/types/archetypes/clear.md) is a tombstone: a row that s
 - **Latest-at queries** at or after the clear do not return the components that were logged before it.
   Components logged after the clear are not affected.
 - **Range queries** still return the values logged before the clear, when their range includes those times.
-  Time series plots also read the clear itself, and break the line there.
+  Time series plots and state timelines also read the clear itself: the line breaks there, and the current state ends there.
 - **In [dataframe queries](../process/dataframe-queries.md)**, a cleared component is null.
+  See [How do clears show up in dataframe queries?](../process/dataframe-queries.md#how-do-clears-show-up-in-dataframe-queries).
 
-A clear is a row like any other.
-It sits on the [timelines](timelines.md) it was logged with, and only applies there.
+A clear is a row like any other, so the rules for rows apply to it:
+
+- **A clear only applies on the timelines it was logged with.**
+  A query on another [timeline](timelines.md) does not see it.
+- **Ties go to the row logged last.**
+  When a clear and a value are logged to the same entity at the same time, the one with the highest [row ID](chunks.md#rows-and-row-ids) is used.
+- **A clear applies to one entity.**
+  The entities below it keep their data.
+- **A clear logged on a timeline does not hide static data.**
+  Static data takes precedence over temporal data, see [Static data](query-semantics.md#static-data).
+  A [static clear](#static-clear) does hide it.
 
 A clear does not delete anything.
-The cleared data stays in the recording, can still be queried at earlier times, and still uses memory.
+The cleared data stays in the recording, can still be queried at the times before the clear, and still uses memory.
 
 See [Clear out data using tombstones](../log/updates-and-clears.md#clear-out-data-using-tombstones) for when and how to log one.
+
+### Static clear
+
+A `Clear` logged as [static](chunks.md#static-data) hides all the data of its entity from latest-at and dataframe queries, on every timeline and at every time.
+This includes the temporal data logged after the clear, and the static data logged before it.
+These queries only return the static data logged after the clear.
+Range queries are not affected: time series plots, state timelines, and views with a visible time range still show the temporal data.
+
+> [!WARNING]
+> A static `Clear` cannot be undone.
+> No later log call brings the temporal data of the entity back, and no latest-at or dataframe query returns the data that the clear hides.
+
+Use a static clear to hide an entity whose data turned out to be invalid, for example when a sensor is found to be faulty after its data was logged.
+In every other case, log the `Clear` on a timeline.
 
 ## Recording properties
 

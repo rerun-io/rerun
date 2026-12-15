@@ -57,7 +57,8 @@ In full mode, an explicit root defaults omitted automatic options to `false`, bu
 Partial mode preserves omitted automatic options, even when changing the root.
 A write that would break a reference is rejected, and nothing is written.
 That covers a missing or unreferenced view, container, or visualizer instruction, and a loop of containers.
-So add a new view and the reference to it in the same call, and delete a view with `{"Clear": {"is_recursive": true}}` in the same call that takes it out of `contents`.
+So add a new view and the reference to it in the same call.
+Delete a view in the same call that takes it out of `contents`, with `{"Clear": {"is_recursive": false}}` on the view and on every entity below it in `viewer_get_blueprint`, such as `/view/<uuid>/ViewContents`.
 
 After each write, check the views and their `reports` in `viewer_get_state`, plus logs appended to tool results.
 If the structure differs, inspect `viewer_get_blueprint` before retrying.

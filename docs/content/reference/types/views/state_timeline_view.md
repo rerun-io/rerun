@@ -153,6 +153,7 @@ snippet: views/state_timeline
 
 ## Visualized archetypes
 
+* [`Clear`](../archetypes/clear.md)
 * [`StateChange`](../archetypes/state_change.md)
 * [`StateConfiguration`](../archetypes/state_configuration.md)
 

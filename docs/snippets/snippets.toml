@@ -18,6 +18,7 @@
 # Migration snippets rarely make sense as part of the snippet index.
 "migration/log_line" = ["cpp", "rust", "py"]
 "migration/log_tick_enabled" = ["cpp", "rust", "py"]
+"migration/recursive_clears_layer" = ["cpp", "rust", "py"]
 "migration/transactional_transforms" = ["cpp", "rust", "py"]
 
 # These archetypes will ignore the associated snippets in the snippet index.
@@ -227,6 +228,7 @@ backwards_check = [
   "howto/query-and-transform/segment_url",
   "howto/visualization/configure_table_blueprints",
   "howto/write_data",
+  "migration/recursive_clears_layer",
 ]
 
 
@@ -626,6 +628,10 @@ backwards_check = [
   "rust",
   "py",
 ]
+"migration/recursive_clears_layer" = [
+  "cpp", # Not implemented
+  "rust", # Not implemented
+]
 "howto/visualization/configure_table_blueprints" = [
   "cpp", # Python-only table blueprint API
   "rust", # Python-only table blueprint API
@@ -855,6 +861,11 @@ quick_start = [ # These examples don't have exactly the same implementation.
 ]
 "howto/dual_color_point_cloud" = ["py", "rust"] # Uses random point generation
 "howto/layers" = [ # Cloud examples don't generate rrds
+  "cpp",
+  "py",
+  "rust",
+]
+"migration/recursive_clears_layer" = [ # Rerun DB examples don't generate rrds
   "cpp",
   "py",
   "rust",

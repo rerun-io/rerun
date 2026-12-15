@@ -1354,7 +1354,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <ClearIsRecursive as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Configures how a clear operation should behave - recursive or not.",
+                docstring_md: "Configures how a clear operation should behave - recursive or not.\n\nRecursive clears, which also clear all the entities below the one they are logged to, are\ndeprecated and will be removed in a future release.\nLog a flat clear on each entity instead.",
                 deprecation_summary: None,
                 custom_placeholder: Some(ClearIsRecursive::default().to_arrow()?),
                 datatype: ClearIsRecursive::arrow_data_type(),
@@ -3190,7 +3190,7 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                     name: "is_recursive",
                     display_name: "Is recursive",
                     component_type: "rerun.components.ClearIsRecursive".into(),
-                    docstring_md: "Whether to also clear all entities below the one this is logged to.",
+                    docstring_md: "Whether to also clear all entities below the one this is logged to.\n\nRecursive clears are deprecated and will be removed in a future release.\nLog a flat clear on each entity instead.",
                     flags: ArchetypeFieldFlags::REQUIRED,
                 }],
             },
@@ -6883,6 +6883,7 @@ fn generate_view_reflection() -> ViewReflectionMap {
                 ],
                 applicability: ViewApplicability::Archetypes(
                     vec![
+                        ArchetypeName::from("rerun.archetypes.Clear"),
                         ArchetypeName::from("rerun.archetypes.StateChange"),
                         ArchetypeName::from("rerun.archetypes.StateConfiguration")
                     ],

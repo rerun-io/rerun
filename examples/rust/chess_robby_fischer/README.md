@@ -196,9 +196,7 @@ pub fn log_piece_positions(&self, board: &Board) {
                 }
             } else {
                 // To remove the bounding box/mesh from the square we moved the piece from.
-                // You could clear both in one call using rerun::Clear::recursive but that
-                // would clear the transformation logged to "a8origin/pieces/{file}/{rank}"
-                // which is why it isn't done here.
+                // The transformation logged to "a8origin/pieces/{file}/{rank}" is kept.
                 rec.log(
                     format!("a8origin/pieces/{file}/{rank}/mesh"),
                     &rerun::Clear::flat(),
