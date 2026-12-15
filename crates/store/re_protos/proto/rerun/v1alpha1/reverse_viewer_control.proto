@@ -1,0 +1,134 @@
+// Remote control of a viewer that cannot serve gRPC: `ReverseViewerControlService`.
+//
+// This interface is in flux. It carries no backwards-compatibility guarantee yet: operations,
+// fields, and field numbers may change or disappear between releases.
+//
+// It has its own package to keep transport plumbing out of `rerun.viewer_control.v1alpha1`. The
+// comments there become the tool descriptions that an agent reads, and its types ship in the
+// TypeScript types of `@rerun-io/web-viewer`.
+//
+// When you add or rename an RPC, or change who serves or calls this service, update
+// `docs/content/reference/grpc.md` and its diagrams.
+
+syntax = "proto3";
+
+package rerun.reverse_viewer_control.v1alpha1;
+
+import "rerun/v1alpha1/viewer_control.proto";
+
+// `ViewerControlService` with the roles of client and server swapped.
+//
+// A viewer that cannot serve gRPC, like the web viewer, calls this service instead of serving
+// `ViewerControlService`. The server is whoever controls the viewer. The viewer subscribes,
+// receives each request on the stream, and sends back each answer with `Respond`.
+//
+// The requests and answers are the envelopes of `ViewerControlService`, unchanged, so an operation
+// added to `ViewerControlRequest` needs no change here.
+//
+// The stream plus the separate `Respond` call stand in for one bidirectional stream, which
+// gRPC-web (and so the web viewer) does not support.
+//
+// Only the viewer that the server means to control may call this service. The server gives that
+// viewer a secret out of band, e.g. in the URL that opens it, and the viewer sends it in the `x-rerun-viewer-control-secret`
+// metadata of every call. The server answers a call without the right secret with
+// `UNAUTHENTICATED`. The `authorization` metadata is not used for this, since it carries Rerun DB
+// credentials.
+//
+// The server owns the timeout of every request. When a request times out, or the stream it was
+// sent on ends, the server fails it at once.
+service ReverseViewerControlService {
+  // Receive the requests that this viewer should answer, until either side closes the stream.
+  //
+  // Answer each one with `Respond`, in any order. A new `Subscribe` replaces the previous one: the
+  // server ends the old stream with `ABORTED`, and fails the requests on it that are still waiting
+  // for an answer. Do not subscribe again after `ABORTED` or `UNAUTHENTICATED`.
+  rpc Subscribe(SubscribeRequest) returns (stream SubscribeResponse) {}
+
+  // Answer one request received from `Subscribe`.
+  //
+  // `NOT_FOUND` if no request with that id is waiting for an answer, e.g. because it timed out.
+  // `INVALID_ARGUMENT` if `result` is unset, or its variant does not match the `kind` of the
+  // request. The request then fails with `INTERNAL`.
+  rpc Respond(RespondRequest) returns (RespondResponse) {}
+}
+
+// Request for `Subscribe`.
+//
+// To learn which viewer subscribed, the server sends it a `GetState` request, like any other
+// client of `ViewerControlService`.
+message SubscribeRequest {}
+
+// One request for the subscribed viewer to answer with `Respond`.
+//
+// Each variant of `kind` is the request of the `ViewerControlService` RPC with the same name.
+message SubscribeResponse {
+  // Identifies this request in its `Respond` call. Unique within the server, and never 0, so a
+  // `Respond` that leaves `request_id` unset answers no request.
+  uint64 request_id = 1;
+
+  // What the viewer is asked to do.
+  //
+  // Unset when the server sent a kind that this viewer does not know. Answer it with an
+  // `INVALID_ARGUMENT` error, so that the request does not wait for its timeout.
+  oneof kind {
+    // A request for `ViewerControlService.ViewerControl`.
+    rerun.viewer_control.v1alpha1.ViewerControlRequest viewer_control = 2;
+
+    // A request for `ViewerControlService.EguiInspect`.
+    rerun.viewer_control.v1alpha1.EguiInspectRequest egui_inspect = 3;
+  }
+}
+
+// Request for `Respond`: the answer to one request from `Subscribe`.
+message RespondRequest {
+  // The `request_id` of the request this answers.
+  uint64 request_id = 1;
+
+  // The answer. On success, the variant matches the `kind` of the request.
+  oneof result {
+    // The answer to a `viewer_control` request.
+    rerun.viewer_control.v1alpha1.ViewerControlResponse viewer_control = 2;
+
+    // The answer to an `egui_inspect` request.
+    rerun.viewer_control.v1alpha1.EguiInspectResponse egui_inspect = 3;
+
+    // Why the request failed, for any kind.
+    ViewerControlError error = 4;
+  }
+}
+
+// Response for `Respond`.
+message RespondResponse {}
+
+// Why a viewer-control request failed.
+//
+// `ViewerControlService` reports a failure as a gRPC status. This message carries the same codes
+// for `ReverseViewerControlService`, where the failure is part of an answer rather than of a call.
+message ViewerControlError {
+  // What kind of failure.
+  ViewerControlErrorCode code = 1;
+
+  // What went wrong, for a person to read.
+  string message = 2;
+}
+
+// The ways a viewer-control request can fail.
+//
+// Each known value has the number of the gRPC status code it is named after, so it converts to
+// that status without a lookup table. 0 (gRPC `OK`) and unknown values mean `INTERNAL`.
+enum ViewerControlErrorCode {
+  // Not set. Treat it, and any value you do not know, as `VIEWER_CONTROL_ERROR_CODE_INTERNAL`.
+  VIEWER_CONTROL_ERROR_CODE_UNSPECIFIED = 0;
+
+  // The request was malformed.
+  VIEWER_CONTROL_ERROR_CODE_INVALID_ARGUMENT = 3;
+
+  // The requested thing does not exist.
+  VIEWER_CONTROL_ERROR_CODE_NOT_FOUND = 5;
+
+  // The viewer cannot do this right now.
+  VIEWER_CONTROL_ERROR_CODE_FAILED_PRECONDITION = 9;
+
+  // The viewer failed to carry it out.
+  VIEWER_CONTROL_ERROR_CODE_INTERNAL = 13;
+}

@@ -59,6 +59,9 @@ mod v1alpha1 {
     #[path = "./rerun.viewer_control.v1alpha1.ext.rs"]
     pub mod rerun_viewer_control_v1alpha1_ext;
 
+    #[path = "./rerun.reverse_viewer_control.v1alpha1.rs"]
+    pub mod rerun_reverse_viewer_control_v1alpha1;
+
     #[path = "./rerun.cloud.v1alpha1.rs"]
     pub mod rerun_cloud_v1alpha1;
 
@@ -149,6 +152,12 @@ pub mod viewer_control {
     pub mod v1alpha1 {
         pub use crate::v1alpha1::rerun_viewer_control_v1alpha1::*;
         pub use crate::v1alpha1::rerun_viewer_control_v1alpha1_ext::*;
+    }
+}
+
+pub mod reverse_viewer_control {
+    pub mod v1alpha1 {
+        pub use crate::v1alpha1::rerun_reverse_viewer_control_v1alpha1::*;
     }
 }
 

@@ -2885,7 +2885,8 @@ pub mod viewer_control_service_client {
     /// operation, so that every client speaks the same envelope. Transports that cannot serve gRPC —
     /// notably the wasm viewer, which has no server at all — accept the same encoded
     /// `ViewerControlRequest` and return the same `ViewerControlResponse`, without restating the
-    /// operation set per transport.
+    /// operation set per transport. `ReverseViewerControlService`, in `reverse_viewer_control.proto`,
+    /// carries these envelopes over gRPC to such viewers.
     ///
     /// `EguiInspect` is deliberately *not* one of those operations. It is an opaque tunnel for a
     /// different protocol, driving widgets rather than naming a viewer action, and its payload means
@@ -3048,7 +3049,8 @@ pub mod viewer_control_service_server {
     /// operation, so that every client speaks the same envelope. Transports that cannot serve gRPC —
     /// notably the wasm viewer, which has no server at all — accept the same encoded
     /// `ViewerControlRequest` and return the same `ViewerControlResponse`, without restating the
-    /// operation set per transport.
+    /// operation set per transport. `ReverseViewerControlService`, in `reverse_viewer_control.proto`,
+    /// carries these envelopes over gRPC to such viewers.
     ///
     /// `EguiInspect` is deliberately *not* one of those operations. It is an opaque tunnel for a
     /// different protocol, driving widgets rather than naming a viewer action, and its payload means
