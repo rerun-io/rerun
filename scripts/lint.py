@@ -917,19 +917,12 @@ def lint_python_docstring_parameters(content: str) -> list[tuple[int, int, str]]
     return errors
 
 
-def docstring_parameters_unchecked_dirs() -> tuple[str, ...]:
-    """Directories that `lint_python_docstring_parameters` does not check yet, as paths from the repository root."""
-    unchecked = [f"{rerun_prefix}{path}" for path in ("rerun_py/rerun_sdk/rerun/experimental/dataloader/",)]
-    return tuple(unchecked)
-
-
 def is_python_docstring_parameters_exempt(filepath: str) -> bool:
-    """Whether `lint_python_docstring_parameters` skips this file: `dataplatform/`, tests and unchecked directories."""
+    """Whether `lint_python_docstring_parameters` skips this file: `dataplatform/` and tests."""
     parts = filepath.removeprefix("./").split("/")
     filename = parts[-1]
     return (
-        filepath.startswith(docstring_parameters_unchecked_dirs())
-        or parts[0] == "dataplatform"
+        parts[0] == "dataplatform"
         or any(part in {"test", "tests"} for part in parts[:-1])
         or filename.startswith("test_")
         or filename.endswith("_test.py")

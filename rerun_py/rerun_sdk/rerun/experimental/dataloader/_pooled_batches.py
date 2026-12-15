@@ -218,6 +218,14 @@ def _rebuild_batch(spec: pytree.TreeSpec, fields: list[_FieldTransfer]) -> dict[
     tensor views without copying the data. Track when the consumer releases its
     views so the producer can be notified that its pooled buffers are safe to reuse.
     Reassemble the tensors into the nested sample structure described by `spec`.
+
+    Parameters
+    ----------
+    spec:
+        Pytree structure of the batch, with one leaf per entry in `fields`.
+    fields:
+        One transferred shared buffer and its tensor metadata per batch leaf, in leaf order.
+
     """
     tensors = []
     for field in fields:

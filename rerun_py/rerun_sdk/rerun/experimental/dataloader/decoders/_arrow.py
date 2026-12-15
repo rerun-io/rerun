@@ -66,7 +66,17 @@ def _is_list_type(t: pa.DataType) -> bool:
 
 
 def _flatten_blob(arr: pa.Array, row: int) -> np.ndarray:
-    """Extract row *row* bytes from a `list<list<uint8>>` or `list<binary | large_binary>` array."""
+    """
+    Extract row *row* bytes from a `list<list<uint8>>` or `list<binary | large_binary>` array.
+
+    Parameters
+    ----------
+    arr:
+        Outer list array whose rows each hold one blob.
+    row:
+        Row to extract.
+
+    """
     outer_offsets = arr.offsets.to_numpy()
     lo, hi = int(outer_offsets[row]), int(outer_offsets[row + 1])
     inner = arr.values.slice(lo, hi - lo)

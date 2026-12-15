@@ -41,7 +41,17 @@ def _ns_to_timedelta64(ns: int) -> np.timedelta64:
 
 
 def _ns_to_dtype(ns: int, ns_dtype: str | None) -> IndexValue:
-    """Convert a nanosecond count to the index-typed scalar (`int`, `datetime64`, or `timedelta64`)."""
+    """
+    Convert a nanosecond count to the index-typed scalar (`int`, `datetime64`, or `timedelta64`).
+
+    Parameters
+    ----------
+    ns
+        Nanosecond count: since the epoch for timestamps, or a duration.
+    ns_dtype
+        `"datetime64[ns]"`, `"timedelta64[ns]"`, or `None` to return `ns` as a plain `int`.
+
+    """
     if ns_dtype == "datetime64[ns]":
         return _ns_to_datetime64(ns)
     if ns_dtype == "timedelta64[ns]":
@@ -180,6 +190,14 @@ class SampleIndex:
         `pos` is in `[0, seg.num_samples)`. Returns `datetime64[ns]`
         for timestamp timelines, `timedelta64[ns]` for duration
         timelines, and a plain `int` for integer indices.
+
+        Parameters
+        ----------
+        seg
+            The segment `pos` is relative to.
+        pos
+            Zero-based sample position within the segment.
+
         """
         if self._ns_per_sample is not None:
             ns = seg.index_start + int(pos) * self._ns_per_sample
@@ -196,6 +214,14 @@ class SampleIndex:
         returned. Values are plain `int` (ns-since-epoch for timestamp
         indices, ns count for duration indices); the caller casts the
         aggregated set to the right `numpy` dtype.
+
+        Parameters
+        ----------
+        lo
+            Inclusive lower bound, as a raw integer index value.
+        hi
+            Inclusive upper bound, as a raw integer index value.
+
         """
         if hi < lo:
             return ()
@@ -206,7 +232,17 @@ class SampleIndex:
         return range(lo, hi + 1)
 
     def offset_index(self, index_value: IndexValue, offset: int | float) -> IndexValue:
-        """Add an explicit field-window offset to an index value."""
+        """
+        Add an explicit field-window offset to an index value.
+
+        Parameters
+        ----------
+        index_value
+            The index value to offset.
+        offset
+            Window offset: seconds on timestamp and duration timelines, an integral step count otherwise.
+
+        """
         if self._ns_dtype is not None:
             base = int(np.asarray(index_value, dtype=self._ns_dtype).astype(np.int64).item())
             value = base + round(float(offset) * 1e9)
@@ -216,7 +252,17 @@ class SampleIndex:
         return _index_value_to_int(index_value) + int(offset)
 
     def output_index_values(self, index_value: IndexValue, field: Field) -> tuple[IndexValue, ...]:
-        """Concrete index values requested by a field, preserving its explicit offset order."""
+        """
+        Concrete index values requested by a field, preserving its explicit offset order.
+
+        Parameters
+        ----------
+        index_value
+            The sample's anchor index value.
+        field
+            The field whose window offsets to apply; without a window it requests only `index_value`.
+
+        """
         if field.window is None:
             return (index_value,)
         return tuple(self.offset_index(index_value, offset) for offset in field.window)
@@ -261,6 +307,18 @@ class SampleIndex:
 
         Intervals select anchor timestamps; field windows may read outside them.
         Overlapping selections do not duplicate anchors.
+
+        Parameters
+        ----------
+        curation
+            The selected intervals to derive candidates from.
+        fields
+            Field definitions, keyed by output name.
+        timeline_sampling
+            [`TimeAlignedSampling`][rerun.experimental.dataloader.TimeAlignedSampling] for aligned integer fields,
+            or [`FixedRateSampling`][rerun.experimental.dataloader.FixedRateSampling] for timestamps and durations.
+            `None` uses ordinary integer sampling.
+
         """
         curation = curation.materialize()
         table = curation.to_arrow()
@@ -282,7 +340,17 @@ def _ns_per_sample(rate_hz: float) -> int:
 def _validate_timeline_sampling(
     timeline_sampling: TimeAlignedSampling | FixedRateSampling | None, sample_index: SampleIndex
 ) -> None:
-    """Require an explicit sampling mode to match the index timeline and grid."""
+    """
+    Require an explicit sampling mode to match the index timeline and grid.
+
+    Parameters
+    ----------
+    timeline_sampling
+        The sampling mode to check; `None` always passes.
+    sample_index
+        The sample index whose timeline type and grid it must match.
+
+    """
     if timeline_sampling is None:
         return
     if isinstance(timeline_sampling, TimeAlignedSampling):
@@ -308,6 +376,14 @@ def _find_range_columns(column_names: list[str], index: str) -> tuple[str, str]:
     Looks for columns containing `index` and one of
     `start`/`min` (low end) or `end`/`max` (high end). Raises
     if either side is missing or ambiguous.
+
+    Parameters
+    ----------
+    column_names
+        Columns of the index-ranges table.
+    index
+        Name of the index timeline.
+
     """
     exact = (f"{index}:start", f"{index}:end")
     if all(name in column_names for name in exact):
@@ -349,7 +425,21 @@ def _build(
     *,
     timeline_sampling: TimeAlignedSampling | FixedRateSampling | None,
 ) -> SampleIndex:
-    """Build a SampleIndex from recording metadata or resolved curated intervals."""
+    """
+    Build a SampleIndex from recording metadata or resolved curated intervals.
+
+    Parameters
+    ----------
+    source
+        Data source to build from; its curation, if any, supplies the intervals.
+    index
+        Name of the index timeline column.
+    fields
+        Field definitions, used for window-trim calculation.
+    timeline_sampling
+        Explicit sampling mode, or `None` for ordinary integer sampling.
+
+    """
     if source.curation is not None:
         from rerun.experimental.spans import Curation
 
