@@ -66,3 +66,20 @@ def test_video_timestamp_scalar_matches_batch() -> None:
 def test_video_timestamp_scalar_converts_float32_exactly() -> None:
     timestamp = rr.components.VideoTimestamp(seconds=np.float32(1.001))  # type: ignore[arg-type]
     assert timestamp.timestamp_ns == 1_001_000_047
+
+
+def test_video_frame_reference_columns_keep_fractional_time() -> None:
+    # Fractional seconds/milliseconds used to be truncated to whole units before scaling.
+    def timestamps(columns: rr.ComponentColumnList) -> list[int]:
+        (column,) = columns
+        return [row[0] for row in column.as_arrow_array().to_pylist()]
+
+    assert timestamps(rr.VideoFrameReference.columns_secs([0.5, 1.5, 1.001])) == [
+        500_000_000,
+        1_500_000_000,
+        1_001_000_000,
+    ]
+    assert timestamps(rr.VideoFrameReference.columns_millis([0.5, 1.5, 1.001])) == [500_000, 1_500_000, 1_001_000]
+    # Integer input stays exact.
+    assert timestamps(rr.VideoFrameReference.columns_secs([1, 2])) == [1_000_000_000, 2_000_000_000]
+    assert timestamps(rr.VideoFrameReference.columns_millis(np.array([1, 2], dtype=np.int64))) == [1_000_000, 2_000_000]
