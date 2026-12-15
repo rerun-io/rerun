@@ -1,6 +1,7 @@
 use cargo_metadata::semver::Version;
+use url::Url;
 
-use super::{DEFAULT_INDEX, DEFAULT_KEY, DEFAULT_URL, ingest, meili};
+use super::{DEFAULT_INDEX, DEFAULT_KEY, ingest, meili};
 
 /// Index documentation, examples, and API references for all languages
 #[derive(argh::FromArgs)]
@@ -11,8 +12,8 @@ pub struct Build {
     index_name: String,
 
     /// meilisearch URL
-    #[argh(option, long = "url", default = "DEFAULT_URL.into()")]
-    meilisearch_url: String,
+    #[argh(option, long = "url")]
+    meilisearch_url: Option<Url>,
 
     /// meilisearch master key (must support both read and write)
     #[argh(option, long = "master-key", default = "DEFAULT_KEY.into()")]
@@ -31,7 +32,7 @@ impl Build {
             meilisearch_master_key,
             release_version,
         } = self;
-        let client = meili::connect(&meilisearch_url, &meilisearch_master_key)?;
+        let client = meili::connect(meilisearch_url, &meilisearch_master_key)?;
         let documents = ingest::run(release_version)?;
         client.index(&index_name, &documents)?;
         Ok(())

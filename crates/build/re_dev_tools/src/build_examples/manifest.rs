@@ -1,6 +1,8 @@
 use std::path::PathBuf;
 
+use anyhow::Context as _;
 use re_build_tools::Environment;
+use url::Url;
 
 use super::{Channel, Example};
 
@@ -21,7 +23,7 @@ pub struct Manifest {
         option,
         description = "where examples are uploaded, e.g. `https://app.rerun.io/version/main`"
     )]
-    base_url: Option<String>,
+    base_url: Option<Url>,
 
     #[argh(option, description = "include only examples in this channel")]
     channel: Channel,
@@ -32,10 +34,10 @@ impl Manifest {
         let build_env = Environment::detect();
 
         let base_url = if matches!(self.channel, Channel::Nightly) {
-            "https://app.rerun.io/version/nightly".to_owned()
+            Url::parse("https://app.rerun.io/version/nightly")?
         } else {
-            match &self.base_url {
-                Some(base_url) => base_url.clone(),
+            match self.base_url {
+                Some(base_url) => base_url,
                 None => get_base_url(build_env)?,
             }
         };
@@ -49,7 +51,7 @@ impl Manifest {
             .into_iter()
             .filter(|example| example.include_in_manifest)
             .map(|example| ManifestEntry::new(example, &base_url, &base_source_url))
-            .collect::<Vec<_>>();
+            .collect::<anyhow::Result<Vec<_>>>()?;
 
         if manifest.is_empty() {
             anyhow::bail!("No examples found!");
@@ -67,41 +69,45 @@ struct ManifestEntry {
     title: String,
     description: String,
     tags: Vec<String>,
-    rrd_url: String,
+    rrd_url: Url,
     thumbnail: Thumbnail,
-    source_url: String,
+    source_url: Url,
 }
 
 impl ManifestEntry {
-    fn new(example: Example, base_url: &str, base_source_url: &str) -> Self {
+    fn new(example: Example, base_url: &Url, base_source_url: &Url) -> anyhow::Result<Self> {
         let name = example.name;
-        Self {
+        let thumbnail_url = example
+            .thumbnail_url
+            .with_context(|| format!("example {name:?} has no thumbnail"))?;
+        let language_dir = example.language.examples_dir().to_string_lossy();
+        Ok(Self {
             title: example.title,
             description: example.description,
             tags: example.tags,
-            rrd_url: format!("{base_url}/examples/{name}.rrd"),
+            rrd_url: crate::with_path_segments(base_url, &["examples", &format!("{name}.rrd")])?,
             thumbnail: Thumbnail {
-                url: example.thumbnail_url,
+                url: thumbnail_url,
                 width: example.thumbnail_dimensions[0],
                 height: example.thumbnail_dimensions[1],
             },
-            source_url: format!(
-                "{base_source_url}/examples/{}/{name}",
-                example.language.examples_dir().to_string_lossy(),
-            ),
+            source_url: crate::with_path_segments(
+                base_source_url,
+                &["examples", &language_dir, &name],
+            )?,
             name,
-        }
+        })
     }
 }
 
 #[derive(serde::Serialize)]
 struct Thumbnail {
-    url: String,
+    url: Url,
     width: u64,
     height: u64,
 }
 
-fn get_base_url(build_env: Environment) -> anyhow::Result<String> {
+fn get_base_url(build_env: Environment) -> anyhow::Result<Url> {
     // In the CondaBuild environment we can't trust the git_branch name -- if it exists
     // at all it's going to be the feedstock branch-name, not our Rerun branch. However
     // conda should ONLY be building released versions, so we want to version the manifest.
@@ -111,7 +117,7 @@ fn get_base_url(build_env: Environment) -> anyhow::Result<String> {
             // on `main` and local builds, use `version/main`
             // this will point to data uploaded by the Buildkite `examples` job
             // (`.buildkite/jobs/rerun/examples.ts` in the reality repo) on every commit to the `main` branch
-            return Ok("https://app.rerun.io/version/main".into());
+            return Ok(Url::parse("https://app.rerun.io/version/main")?);
         }
         parse_release_version(&branch).is_some()
     };
@@ -124,27 +130,29 @@ fn get_base_url(build_env: Environment) -> anyhow::Result<String> {
 
         // on `release-x.y.z` builds, use `version/{crate_version}`
         // this will point to data uploaded by `.github/workflows/reusable_publish_web.yml`
-        return Ok(format!(
+        return Ok(Url::parse(&format!(
             "https://app.rerun.io/version/{}",
             workspace_root.version
-        ));
+        ))?);
     }
 
     // any other branch that is not `main`, use `commit/{sha}`
     // this will point to data uploaded by the Buildkite `examples` job
     // (`.buildkite/jobs/rerun/examples.ts` in the reality repo)
     let sha = re_build_tools::git_commit_short_hash()?;
-    Ok(format!("https://app.rerun.io/commit/{sha}"))
+    Ok(Url::parse(&format!("https://app.rerun.io/commit/{sha}"))?)
 }
 
-fn get_base_source_url(build_env: Environment) -> anyhow::Result<String> {
+fn get_base_source_url(build_env: Environment) -> anyhow::Result<Url> {
     if build_env == Environment::DeveloperInWorkspace {
         // There is a high chance the current commit isn't pushed to the remote, so we use main
         // instead.
-        Ok("https://github.com/rerun-io/rerun/blob/main".to_owned())
+        Ok(Url::parse("https://github.com/rerun-io/rerun/blob/main")?)
     } else {
         let commit = re_build_tools::git_commit_short_hash()?;
-        Ok(format!("https://github.com/rerun-io/rerun/tree/{commit}"))
+        Ok(Url::parse(&format!(
+            "https://github.com/rerun-io/rerun/tree/{commit}"
+        ))?)
     }
 }
 

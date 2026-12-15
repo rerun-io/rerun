@@ -2,9 +2,10 @@ use std::io::{Write as _, stdin, stdout};
 use std::ops::ControlFlow;
 
 use cargo_metadata::semver::Version;
+use url::Url;
 
 use super::meili::SearchClient;
-use super::{DEFAULT_INDEX, DEFAULT_KEY, DEFAULT_URL, ingest, meili};
+use super::{DEFAULT_INDEX, DEFAULT_KEY, ingest, meili};
 
 /// Simple terminal search client
 #[derive(argh::FromArgs)]
@@ -18,8 +19,8 @@ pub struct Repl {
     ingest: bool,
 
     /// meilisearch URL
-    #[argh(option, long = "url", default = "DEFAULT_URL.into()")]
-    meilisearch_url: String,
+    #[argh(option, long = "url")]
+    meilisearch_url: Option<Url>,
 
     /// meilisearch master key (must support both read and write)
     #[argh(option, long = "master-key", default = "DEFAULT_KEY.into()")]
@@ -32,7 +33,7 @@ pub struct Repl {
 
 impl Repl {
     pub fn run(self) -> anyhow::Result<()> {
-        let client = meili::connect(&self.meilisearch_url, &self.meilisearch_master_key)?;
+        let client = meili::connect(self.meilisearch_url.clone(), &self.meilisearch_master_key)?;
 
         if self.ingest {
             let documents = ingest::run(self.release_version.clone())?;

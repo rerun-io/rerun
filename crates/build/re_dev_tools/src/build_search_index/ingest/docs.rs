@@ -1,5 +1,7 @@
 use std::path::Path;
 
+use url::Url;
+
 use super::{Context, DocumentData, DocumentKind};
 use crate::build_search_index::util::ProgressBarExt as _;
 
@@ -17,7 +19,7 @@ pub fn ingest(ctx: &Context) -> anyhow::Result<()> {
 
         let path = path.with_extension("").display().to_string();
         progress.set(path.clone(), ctx.is_tty());
-        let url = format!("https://rerun.io/docs/{path}");
+        let url = Url::parse(&format!("https://rerun.io/docs/{path}"))?;
         let (frontmatter, body) = parse_docs_frontmatter(&entry)?;
 
         ctx.push(DocumentData {

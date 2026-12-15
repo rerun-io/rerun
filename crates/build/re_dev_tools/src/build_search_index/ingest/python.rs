@@ -3,6 +3,7 @@ use std::process::Command;
 
 use anyhow::Context as _;
 use serde::Deserialize;
+use url::Url;
 
 use super::{Context, DocumentData, DocumentKind};
 use crate::build_search_index::util::{CommandExt as _, ProgressBarExt as _};
@@ -79,14 +80,14 @@ pub fn ingest(ctx: &Context) -> anyhow::Result<()> {
     );
     // let base_url = "https://ref.rerun.io/docs/python/main";
     #[expect(clippy::iter_over_hash_type)] // Search index insertion order is irrelevant.
-    for (path, obj) in inv {
+    for (qualified_name, obj) in inv {
         ctx.push(DocumentData {
             kind: DocumentKind::Python,
             hidden_tags: vec!["py".into(), "python".into()],
             tags: vec![],
-            content: docs.get(&path).cloned().unwrap_or_default(),
-            url: format!("{base_url}/{uri}", uri = obj.uri),
-            title: path,
+            content: docs.get(&qualified_name).cloned().unwrap_or_default(),
+            url: Url::parse(&format!("{base_url}/{uri}", uri = obj.uri))?,
+            title: qualified_name,
         });
     }
 
@@ -97,101 +98,104 @@ pub fn ingest(ctx: &Context) -> anyhow::Result<()> {
 
 #[derive(Debug)]
 struct Docstrings {
-    /// `item_path -> docstring`
+    /// `qualified_name -> docstring`
     docstrings: HashMap<String, String>,
 
-    /// `alias_path -> item_path`
+    /// `qualified_name` of an alias `-> qualified_name` of the item it points to
     ///
-    /// Also includes the `item_path` itself
+    /// Also maps the `qualified_name` of each item to itself
     aliases: HashMap<String, String>,
 }
 
 impl Docstrings {
-    fn get(&self, path: &str) -> Option<&String> {
+    fn get(&self, qualified_name: &str) -> Option<&String> {
         // try get the docstring directly
-        if let Some(v) = self.docstrings.get(path) {
+        if let Some(v) = self.docstrings.get(qualified_name) {
             return Some(v);
         }
 
-        // if `path` is an alias, get the qualified path
-        let path = self.aliases.get(path)?;
+        // if `qualified_name` is an alias, get the item it points to
+        let qualified_name = self.aliases.get(qualified_name)?;
 
-        self.docstrings.get(path)
+        self.docstrings.get(qualified_name)
     }
 }
 
 fn collect_docstrings(root: &Item) -> Docstrings {
     #[derive(Default)]
     struct CollectDocstrings {
-        /// `item_path -> docstring`
+        /// `qualified_name -> docstring`
         docstrings: HashMap<String, String>,
 
-        /// `alias_path -> item_path`
+        /// `qualified_name` of an alias `-> qualified_name` of the item it points to
         ///
-        /// Also includes `item_path -> item_path`
+        /// Also maps the `qualified_name` of each item to itself
         aliases: HashMap<String, String>,
-        module_path: Vec<String>,
+
+        /// The names of the modules we are in, outermost first.
+        enclosing_modules: Vec<String>,
     }
 
     impl CollectDocstrings {
-        fn qualified_path(&self, item_name: &str) -> String {
-            let mut path = self.module_path.join(".");
-            path.push('.');
-            path.push_str(item_name);
-            path
+        fn qualified_name(&self, item_name: &str) -> String {
+            let mut qualified_name = self.enclosing_modules.join(".");
+            qualified_name.push('.');
+            qualified_name.push_str(item_name);
+            qualified_name
         }
     }
 
     impl Visitor for CollectDocstrings {
         fn visit_module(&mut self, module: &Module) {
-            let qpath = self.qualified_path(&module.name);
+            let qualified_name = self.qualified_name(&module.name);
             if let Some(docstring) = &module.docstring {
                 self.docstrings
-                    .insert(qpath.clone(), docstring.value.clone());
+                    .insert(qualified_name.clone(), docstring.value.clone());
             }
-            self.aliases.insert(qpath.clone(), qpath);
+            self.aliases.insert(qualified_name.clone(), qualified_name);
 
-            self.module_path.push(module.name.clone());
+            self.enclosing_modules.push(module.name.clone());
             module.visit(self);
-            self.module_path.pop();
+            self.enclosing_modules.pop();
         }
 
         fn visit_alias(&mut self, alias: &Alias) {
-            let qpath = self.qualified_path(&alias.name);
-            self.aliases.insert(qpath, alias.target_path.clone());
+            let qualified_name = self.qualified_name(&alias.name);
+            self.aliases
+                .insert(qualified_name, alias.target_path.clone());
 
             alias.visit(self);
         }
 
         fn visit_attribute(&mut self, attribute: &Attribute) {
-            let qpath = self.qualified_path(&attribute.name);
+            let qualified_name = self.qualified_name(&attribute.name);
             if let Some(docstring) = &attribute.docstring {
                 self.docstrings
-                    .insert(qpath.clone(), docstring.value.clone());
+                    .insert(qualified_name.clone(), docstring.value.clone());
             }
-            self.aliases.insert(qpath.clone(), qpath);
+            self.aliases.insert(qualified_name.clone(), qualified_name);
 
             attribute.visit(self);
         }
 
         fn visit_function(&mut self, function: &Function) {
-            let qpath = self.qualified_path(&function.name);
+            let qualified_name = self.qualified_name(&function.name);
             if let Some(docstring) = &function.docstring {
                 self.docstrings
-                    .insert(qpath.clone(), docstring.value.clone());
+                    .insert(qualified_name.clone(), docstring.value.clone());
             }
-            self.aliases.insert(qpath.clone(), qpath);
+            self.aliases.insert(qualified_name.clone(), qualified_name);
 
             function.visit(self);
         }
 
         fn visit_class(&mut self, class: &Class) {
-            let qpath = self.qualified_path(&class.name);
+            let qualified_name = self.qualified_name(&class.name);
             if let Some(docstring) = &class.docstring {
                 self.docstrings
-                    .insert(qpath.clone(), docstring.value.clone());
+                    .insert(qualified_name.clone(), docstring.value.clone());
             }
-            self.aliases.insert(qpath.clone(), qpath);
+            self.aliases.insert(qualified_name.clone(), qualified_name);
 
             class.visit(self);
         }
@@ -222,7 +226,7 @@ struct SphinxObjectInv {
     count: usize,
 
     /// Keys in this hashmap are the index of the object,
-    /// not the name/path.
+    /// not the `qualified_name`.
     #[serde(flatten)]
     objects: HashMap<String, Object>,
 }

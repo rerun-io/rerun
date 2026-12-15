@@ -187,7 +187,7 @@ fn one_stock_with_info(ticker: Ticker) -> ContainerLike {
 }
 
 /// Create a blueprint comparing 2 stocks for a single day.
-fn compare_two(ticker1: Ticker, ticker2: Ticker, day: &str) -> ContainerLike {
+fn compare_two(ticker1: Ticker, ticker2: Ticker, day: NaiveDate) -> ContainerLike {
     let ticker1_str = ticker1.as_str();
     let ticker2_str = ticker2.as_str();
     TimeSeriesView::new(format!("{ticker1_str} vs {ticker2_str} ({day})"))
@@ -208,7 +208,7 @@ fn one_stock_no_peaks(ticker: Ticker) -> ContainerLike {
 }
 
 /// Create a grid of stocks and their time series over all days.
-fn stock_grid(tickers: &[Ticker], dates: &[&str]) -> ContainerLike {
+fn stock_grid(tickers: &[Ticker], dates: &[NaiveDate]) -> ContainerLike {
     let rows: Vec<ContainerLike> = tickers
         .iter()
         .map(|&ticker| {
@@ -219,9 +219,9 @@ fn stock_grid(tickers: &[Ticker], dates: &[&str]) -> ContainerLike {
                     .into(),
             ];
 
-            for &day in dates {
+            for day in dates {
                 views.push(
-                    TimeSeriesView::new(day)
+                    TimeSeriesView::new(day.to_string())
                         .with_origin(format!("/stocks/{ticker_str}/{day}"))
                         .into(),
                 );
@@ -273,9 +273,6 @@ fn main() -> Result<()> {
         .map(|quotes| extract_dates_from_quotes(quotes))
         .unwrap_or_default();
 
-    let date_strings: Vec<String> = dates.iter().map(|d| d.to_string()).collect();
-    let date_strs: Vec<&str> = date_strings.iter().map(|s| s.as_str()).collect();
-
     // Select the blueprint based on the command-line argument
     let blueprint = match args.blueprint {
         BlueprintMode::Auto => auto_blueprint(),
@@ -296,7 +293,7 @@ fn main() -> Result<()> {
             }
         }
         BlueprintMode::CompareTwo => {
-            let viewport = compare_two(Ticker::META, Ticker::MSFT, date_strs.last().unwrap());
+            let viewport = compare_two(Ticker::META, Ticker::MSFT, *dates.last().unwrap());
             if args.show_panels {
                 Blueprint::new(viewport)
             } else {
@@ -312,7 +309,7 @@ fn main() -> Result<()> {
             }
         }
         BlueprintMode::Grid => {
-            let viewport = stock_grid(&tickers, &date_strs);
+            let viewport = stock_grid(&tickers, &dates);
             if args.show_panels {
                 Blueprint::new(viewport)
             } else {
@@ -328,14 +325,11 @@ fn main() -> Result<()> {
     // Log styling for plots (static)
     for &ticker in &tickers {
         let ticker_str = ticker.as_str();
-        for &date_str in &date_strs {
+        for date in &dates {
             rec.set_time_sequence("stable_time", 0);
+            rec.log_static(format!("stocks/{ticker_str}/{date}"), &style_plot(ticker))?;
             rec.log_static(
-                format!("stocks/{ticker_str}/{date_str}"),
-                &style_plot(ticker),
-            )?;
-            rec.log_static(
-                format!("stocks/{ticker_str}/peaks/{date_str}"),
+                format!("stocks/{ticker_str}/peaks/{date}"),
                 &style_peak(ticker),
             )?;
         }
@@ -373,8 +367,6 @@ fn main() -> Result<()> {
             let quotes_by_date = group_quotes_by_date(quotes);
 
             for date in &dates {
-                let date_str = date.to_string();
-
                 if let Some(day_quotes) = quotes_by_date.get(date) {
                     if day_quotes.is_empty() {
                         continue;
@@ -395,14 +387,14 @@ fn main() -> Result<()> {
                     for (i, quote) in day_quotes.iter().enumerate() {
                         rec.set_time_sequence("time", i as i64);
                         rec.log(
-                            format!("stocks/{ticker_str}/{date_str}"),
+                            format!("stocks/{ticker_str}/{date}"),
                             &rerun::Scalars::new([quote.high]),
                         )?;
 
                         // Log peak
                         if Some(i) == peak_idx {
                             rec.log(
-                                format!("stocks/{ticker_str}/peaks/{date_str}"),
+                                format!("stocks/{ticker_str}/peaks/{date}"),
                                 &rerun::Scalars::new([quote.high]),
                             )?;
                         }

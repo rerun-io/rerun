@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 use camino::{Utf8Path, Utf8PathBuf};
 use itertools::Itertools as _;
 
-use crate::codegen::common::ExampleInfo;
+use crate::codegen::common::{ExampleInfo, SnippetId};
 use crate::codegen::{Target, autogen_warning};
 use crate::objects::{FieldKind, ViewReference};
 use crate::{
@@ -925,7 +925,12 @@ fn write_example_list(o: &mut String, examples: &[ExampleInfo<'_>]) {
             putln!(o);
             // Without a dedicated alt text, the example title is the best description we have.
             let alt = alt.unwrap_or(title);
-            for line in image_url.image_stack().snippet_id(path).alt(alt).finish() {
+            for line in image_url
+                .image_stack()
+                .snippet_id(SnippetId(path.as_str()))
+                .alt(alt)
+                .finish()
+            {
                 putln!(o, "{line}");
             }
         }

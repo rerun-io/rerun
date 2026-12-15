@@ -1,3 +1,5 @@
+use url::Url;
+
 use super::{Context, DocumentData, DocumentKind};
 use crate::build_examples::{Example, ExamplesManifest, Language};
 use crate::build_search_index::util::ProgressBarExt as _;
@@ -16,7 +18,7 @@ pub fn ingest(ctx: &Context) -> anyhow::Result<()> {
             hidden_tags: vec![],
             tags: vec![],
             content: category.prelude.clone(),
-            url: format!("https://rerun.io/examples/{category_name}"),
+            url: Url::parse(&format!("https://rerun.io/examples/{category_name}"))?,
         });
 
         for example_name in &category.examples {
@@ -37,7 +39,9 @@ pub fn ingest(ctx: &Context) -> anyhow::Result<()> {
                     hidden_tags: vec![],
                     tags: example.tags,
                     content: example.readme_body,
-                    url: format!("https://rerun.io/examples/{category_name}/{example_name}"),
+                    url: Url::parse(&format!(
+                        "https://rerun.io/examples/{category_name}/{example_name}"
+                    ))?,
                 });
 
                 break;

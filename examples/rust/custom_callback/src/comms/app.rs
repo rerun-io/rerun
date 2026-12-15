@@ -7,7 +7,7 @@ use axum::response::Response;
 use axum::routing::get;
 use parking_lot::RwLock;
 use rerun::external::{re_error, re_log};
-use tokio::net::TcpListener;
+use tokio::net::{TcpListener, ToSocketAddrs};
 
 use super::protocol::Message;
 use super::web;
@@ -24,7 +24,7 @@ pub struct ControlApp {
 }
 
 impl ControlApp {
-    pub async fn bind(addr: &str) -> std::io::Result<Self> {
+    pub async fn bind(addr: impl ToSocketAddrs) -> std::io::Result<Self> {
         let listener = TcpListener::bind(addr).await?;
         let addr = listener.local_addr()?;
         Ok(Self { listener, addr })

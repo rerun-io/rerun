@@ -29,6 +29,5 @@ pub fn main(args: Args) -> anyhow::Result<()> {
     }
 }
 
-const DEFAULT_URL: &str = "http://localhost:7700";
 const DEFAULT_KEY: &str = "test";
 const DEFAULT_INDEX: &str = "temp";

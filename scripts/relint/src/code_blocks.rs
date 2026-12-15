@@ -6,13 +6,15 @@
 
 use std::ops::Range;
 
+use camino::Utf8Path;
 use ra_ap_syntax::TextSize;
 
 use crate::{diagnostic::Diagnostic, rules, source::SourceFile, suppression};
 
 /// The rules and markers to apply to code blocks.
 pub struct Context<'a> {
-    pub path: &'a str,
+    /// The file that the code blocks are in.
+    pub path: &'a Utf8Path,
 
     /// The enabled rules that apply to code blocks.
     pub rules: &'a [&'a rules::Rule],
@@ -241,12 +243,12 @@ mod tests {
     fn lint_with(text: &str, lint: fn(&Context<'_>, &str) -> Vec<Diagnostic>) -> Vec<String> {
         let (rules, known, unchecked) = context_rules();
         let context = Context {
-            path: "docs.md",
+            path: Utf8Path::new("docs.md"),
             rules: &rules,
             known_rules: &known,
             unchecked_rules: &unchecked,
         };
-        let file = SourceFile::parse("docs.md".to_owned(), text.to_owned());
+        let file = SourceFile::parse("docs.md".into(), text.to_owned());
         let mut result: Vec<String> = lint(&context, text)
             .into_iter()
             .map(|diagnostic| format!("{}: {}", file.line(diagnostic.offset) + 1, diagnostic.rule))

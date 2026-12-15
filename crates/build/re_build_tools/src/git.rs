@@ -22,6 +22,8 @@
 
 use std::path::PathBuf;
 
+use cargo_metadata::camino::Utf8Path;
+
 use crate::{rerun_if_changed, run_command};
 
 pub fn rebuild_if_branch_or_commit_changes() {
@@ -84,7 +86,7 @@ pub fn git_branch() -> anyhow::Result<String> {
 ///
 /// Resolve `$GIT_DIR/<path>` and takes other path relocation variables such as `$GIT_OBJECT_DIRECTORY`, `$GIT_INDEX_FILE…​` into account.
 /// For example, if `$GIT_OBJECT_DIRECTORY` is set to /foo/bar then `git rev-parse --git-path objects/abc` returns `/foo/bar/abc`.
-fn git_path(path: &str) -> anyhow::Result<PathBuf> {
-    let path = run_command("git", &["rev-parse", "--git-path", path])?;
+fn git_path(path: impl AsRef<Utf8Path>) -> anyhow::Result<PathBuf> {
+    let path = run_command("git", &["rev-parse", "--git-path", path.as_ref().as_str()])?;
     Ok(path.into())
 }

@@ -242,7 +242,7 @@ mod tests {
     #[test]
     fn marker_for_disabled_rule() {
         let file = crate::source::SourceFile::parse(
-            "test.rs".to_owned(),
+            "test.rs".into(),
             "fn f() {} // relint: allow(tokio_runtime): test\n".to_owned(),
         );
         let diagnostics = super::apply_markers(

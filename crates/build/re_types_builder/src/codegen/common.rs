@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use anyhow::Context as _;
-use camino::Utf8PathBuf;
+use camino::{Utf8Path, Utf8PathBuf};
 use itertools::Itertools as _;
 
 use crate::{Docs, GeneratedFiles, Reporter};
@@ -14,8 +14,8 @@ fn is_blank<T: AsRef<str>>(line: T) -> bool {
 
 #[derive(Clone, Debug)]
 pub struct ExampleInfo<'a> {
-    /// Path to the snippet relative to the snippet directory.
-    pub path: &'a str,
+    /// Path to the snippet relative to the snippet directory, without the file extension.
+    pub path: &'a Utf8Path,
 
     /// The `snake_case` name of the example.
     pub name: String,
@@ -110,7 +110,7 @@ impl<'a> ExampleInfo<'a> {
         }
 
         ExampleInfo {
-            path,
+            path: Utf8Path::new(path),
             name,
             title,
             image,
@@ -182,8 +182,8 @@ impl<'a> ImageStack<'a> {
     /// attribute set with the value of this ID.
     /// `data-inline-viewer` is not set for `<img>` elements.
     #[inline]
-    pub fn snippet_id(mut self, id: &'a str) -> Self {
-        self.snippet_id = Some(SnippetId(id));
+    pub fn snippet_id(mut self, id: SnippetId<'a>) -> Self {
+        self.snippet_id = Some(id);
         self
     }
 

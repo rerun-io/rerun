@@ -60,19 +60,20 @@ fn run(rec: &rerun::RecordingStream) -> anyhow::Result<()> {
 
 fn log_3d_entity<AS: ?Sized + rerun::AsComponents>(
     rec: &rerun::RecordingStream,
-    entity_path: &str,
+    entity_path: impl Into<rerun::EntityPath>,
     translation: [f32; 3],
     data: &AS,
 ) -> anyhow::Result<()> {
+    let entity_path = entity_path.into();
     rec.log_static(
-        entity_path,
+        entity_path.clone(),
         &rerun::Transform3D::from_translation(translation),
     )?;
     rec.log_static(entity_path, data)?;
     Ok(())
 }
 
-fn data_path(filename: &str) -> PathBuf {
+fn data_path(filename: impl AsRef<Path>) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("data")
         .join(filename)

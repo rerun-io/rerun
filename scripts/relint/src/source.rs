@@ -1,11 +1,12 @@
 //! A parsed Rust source file.
 
+use camino::Utf8PathBuf;
 use ra_ap_syntax::{AstNode as _, Edition, SourceFile as AstSourceFile, TextSize};
 
 /// A Rust source file, parsed into a lossless syntax tree.
 pub struct SourceFile {
-    /// Path relative to the project root, with `/` separators.
-    pub path: String,
+    /// Where the file is: relative to the current directory, unless an absolute path was given.
+    pub path: Utf8PathBuf,
 
     /// The full file contents.
     pub text: String,
@@ -21,7 +22,7 @@ pub struct SourceFile {
 
 impl SourceFile {
     /// Parse Rust source code. Never fails: syntax errors become error nodes in the tree.
-    pub fn parse(path: String, text: String) -> Self {
+    pub fn parse(path: Utf8PathBuf, text: String) -> Self {
         let tree = AstSourceFile::parse(&text, Edition::CURRENT).tree();
         let line_starts = std::iter::chain(
             [TextSize::new(0)],
@@ -83,7 +84,7 @@ mod tests {
 
     #[test]
     fn line_and_column() {
-        let file = SourceFile::parse("a.rs".to_owned(), "ab\nå c\n".to_owned());
+        let file = SourceFile::parse("a.rs".into(), "ab\nå c\n".to_owned());
         assert_eq!(file.line(TextSize::new(0)), 0);
         assert_eq!(file.line(TextSize::new(2)), 0);
         assert_eq!(file.line(TextSize::new(3)), 1);

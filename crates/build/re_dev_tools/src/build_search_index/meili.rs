@@ -5,12 +5,19 @@ use url::Url;
 
 use super::ingest::Document;
 
-pub fn connect(url: &str, master_key: &str) -> anyhow::Result<SearchClient> {
+const DEFAULT_URL: &str = "http://localhost:7700";
+
+/// Connect to the Meilisearch instance at `url`, or to a local one if there is no `url`.
+pub fn connect(url: Option<Url>, master_key: &str) -> anyhow::Result<SearchClient> {
+    let url = match url {
+        Some(url) => url,
+        None => Url::parse(DEFAULT_URL)?,
+    };
     SearchClient::connect(url, master_key)
 }
 
 pub struct SearchClient {
-    url: String,
+    url: Url,
     master_key: String,
     agent: ureq::Agent,
 }
@@ -20,9 +27,9 @@ impl SearchClient {
     ///
     /// `master_key` can be obtained via the Meilisearch could console,
     /// or set via the `--master-key` option when running a local instance.
-    pub fn connect(url: &str, master_key: &str) -> anyhow::Result<Self> {
+    pub fn connect(url: Url, master_key: &str) -> anyhow::Result<Self> {
         let this = Self {
-            url: url.into(),
+            url,
             master_key: master_key.into(),
             agent: ureq::Agent::new_with_defaults(),
         };
@@ -53,21 +60,19 @@ impl SearchClient {
         q: &str,
         limit: Option<usize>,
     ) -> anyhow::Result<Vec<Document>> {
-        let Self { url, .. } = self;
         let limit = limit.unwrap_or(20).to_string();
-        let url = Url::parse_with_params(
-            &format!("{url}/indexes/{index}/search"),
-            [("q", q), ("limit", limit.as_str())],
-        )?;
+        let mut url = self.route(&["indexes", index, "search"])?;
+        url.query_pairs_mut()
+            .append_pair("q", q)
+            .append_pair("limit", &limit);
 
-        let result: QueryResult<Document> =
-            self.get(url.as_str()).call()?.into_body().read_json()?;
+        let result: QueryResult<Document> = self.get(&url).call()?.into_body().read_json()?;
 
         Ok(result.hits)
     }
 
     fn index_exists(&self, index: &str) -> anyhow::Result<bool> {
-        match self.get(&format!("/indexes/{index}")).call() {
+        match self.get(&self.route(&["indexes", index])?).call() {
             Ok(_) => Ok(true),
             Err(ureq::Error::StatusCode(404)) => Ok(false),
             Err(err) => Err(err.into()),
@@ -75,7 +80,7 @@ impl SearchClient {
     }
 
     fn create_index(&self, index: &str) -> anyhow::Result<()> {
-        self.post("/indexes")
+        self.post(&self.route(&["indexes"])?)
             .send_json(serde_json::json!({ "uid": index, "primaryKey": Document::PRIMARY_KEY }))?;
         Ok(())
     }
@@ -85,7 +90,7 @@ impl SearchClient {
 
         // This call enqueues a task which we have to poll for completion
         let task: Task = self
-            .post(&format!("/indexes/{index}/documents"))
+            .post(&self.route(&["indexes", index, "documents"])?)
             .send_json(documents)?
             .into_body()
             .read_json()?;
@@ -96,7 +101,7 @@ impl SearchClient {
 
     fn delete_index(&self, index: &str) -> anyhow::Result<()> {
         let task: Task = self
-            .delete(&format!("/indexes/{index}"))
+            .delete(&self.route(&["indexes", index])?)
             .call()?
             .into_body()
             .read_json()?;
@@ -105,7 +110,7 @@ impl SearchClient {
     }
 
     fn wait_for_task(&self, mut task: Task) -> anyhow::Result<()> {
-        let task_url = format!("/tasks/{}", task.uid);
+        let task_url = self.route(&["tasks", &task.uid.to_string()])?;
         loop {
             if task.check_status()?.is_break() {
                 break;
@@ -120,28 +125,30 @@ impl SearchClient {
 
     fn check_master_key(&self) -> anyhow::Result<()> {
         // `/keys` can only be called with a valid master key
-        self.get("/keys").call()?;
+        self.get(&self.route(&["keys"])?).call()?;
         Ok(())
     }
 
-    fn get(&self, path: &str) -> ureq::RequestBuilder<ureq::typestate::WithoutBody> {
-        let url = format!("{}{path}", self.url);
+    /// The URL of an API route: `["indexes", "foo"]` is `{url}/indexes/foo`.
+    fn route(&self, segments: &[&str]) -> anyhow::Result<Url> {
+        crate::with_path_segments(&self.url, segments)
+    }
+
+    fn get(&self, url: &Url) -> ureq::RequestBuilder<ureq::typestate::WithoutBody> {
         self.agent
-            .get(&url)
+            .get(url.as_str())
             .header("Authorization", &format!("Bearer {}", self.master_key))
     }
 
-    fn post(&self, path: &str) -> ureq::RequestBuilder<ureq::typestate::WithBody> {
-        let url = format!("{}{path}", self.url);
+    fn post(&self, url: &Url) -> ureq::RequestBuilder<ureq::typestate::WithBody> {
         self.agent
-            .post(&url)
+            .post(url.as_str())
             .header("Authorization", &format!("Bearer {}", self.master_key))
     }
 
-    fn delete(&self, path: &str) -> ureq::RequestBuilder<ureq::typestate::WithoutBody> {
-        let url = format!("{}{path}", self.url);
+    fn delete(&self, url: &Url) -> ureq::RequestBuilder<ureq::typestate::WithoutBody> {
         self.agent
-            .delete(&url)
+            .delete(url.as_str())
             .header("Authorization", &format!("Bearer {}", self.master_key))
     }
 }

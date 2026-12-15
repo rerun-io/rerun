@@ -212,7 +212,7 @@ mod tests {
         );
         for path in ["src/tests.rs", "src/table/lmdb_tests.rs", "tests/common.rs"] {
             let file = crate::source::SourceFile::parse(
-                path.to_owned(),
+                path.into(),
                 "fn f() -> Result<(), String> {}".to_owned(),
             );
             let rules: Vec<&crate::rules::Rule> = vec![&super::RULE];

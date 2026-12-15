@@ -149,11 +149,13 @@ pub fn check_file(file: &SourceFile, rules: &[&Rule]) -> Vec<Diagnostic> {
 /// (see [`is_test_file_name`]), and for files with `#![cfg(test)]`.
 /// Otherwise the items with a test attribute (see [`is_test_attr`]).
 fn test_ranges(file: &SourceFile) -> Vec<TextRange> {
-    let file_name = file.path.rsplit('/').next().unwrap_or_default();
-    let is_test_file = ["tests/", "benches/"]
-        .iter()
-        .any(|dir| file.path.starts_with(dir) || file.path.contains(&format!("/{dir}")))
-        || is_test_file_name(file_name)
+    let is_in_test_dir = file.path.parent().is_some_and(|dir| {
+        dir.components()
+            .any(|dir| dir.as_str() == "tests" || dir.as_str() == "benches")
+    });
+    let has_test_file_name = file.path.file_name().is_some_and(is_test_file_name);
+    let is_test_file = is_in_test_dir
+        || has_test_file_name
         || ast::HasAttrs::attrs(&file.tree).any(|attr| is_test_attr(&attr));
     if is_test_file {
         return vec![file.syntax().text_range()];
@@ -379,7 +381,7 @@ pub mod tests {
 
     /// Run all rules on `src`, and return `"line: rule"` for each remaining diagnostic.
     pub fn lint(src: &str) -> Vec<String> {
-        let file = SourceFile::parse("lib.rs".to_owned(), src.to_owned());
+        let file = SourceFile::parse("lib.rs".into(), src.to_owned());
         let rule_names: Vec<&str> = super::RULES.iter().map(|rule| rule.name).collect();
         let rules: Vec<&super::Rule> = super::RULES.iter().collect();
         let diagnostics = super::check_file(&file, &rules);

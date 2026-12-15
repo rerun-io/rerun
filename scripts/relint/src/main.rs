@@ -24,6 +24,8 @@ use std::{
     sync::atomic::{AtomicUsize, Ordering},
 };
 
+use camino::{Utf8Path, Utf8PathBuf};
+
 use crate::{config::Config, source::SourceFile};
 
 /// The extensions of the files we lint: Rust code, and the Rust code blocks in markdown.
@@ -60,7 +62,7 @@ fn main() -> ExitCode {
                 eprintln!("Unknown option {arg:?}\n\n{USAGE}");
                 return ExitCode::from(2);
             }
-            _ => paths.push(arg),
+            _ => paths.push(Utf8PathBuf::from(arg)),
         }
     }
 
@@ -84,7 +86,7 @@ fn main() -> ExitCode {
 #[derive(Debug, thiserror::Error)]
 enum Error {
     #[error("No such file or directory: {path}")]
-    NoSuchPath { path: String },
+    NoSuchPath { path: Utf8PathBuf },
 
     #[error("Failed to run `git {command}`: {source}")]
     GitSpawn {
@@ -118,21 +120,21 @@ enum Error {
 
     #[error("Failed to read file: {source}\nFile path: {path}")]
     ReadFile {
-        path: String,
+        path: Utf8PathBuf,
         source: std::io::Error,
     },
 
     #[error("Failed to write fixes: {source}\nFile path: {path}")]
     WriteFixes {
-        path: String,
+        path: Utf8PathBuf,
         source: std::io::Error,
     },
 }
 
-fn run(paths: &[String], fix: bool) -> Result<usize, Error> {
+fn run(paths: &[Utf8PathBuf], fix: bool) -> Result<usize, Error> {
     let files = list_files(paths)?;
     let generated = generated_files(&files)?;
-    let files: Vec<String> = files
+    let files: Vec<Utf8PathBuf> = files
         .into_iter()
         .filter(|path| !generated.contains(path))
         .collect();
@@ -155,20 +157,19 @@ fn run(paths: &[String], fix: bool) -> Result<usize, Error> {
 ///
 /// With no paths, all of them. Otherwise the given files, and those under the given directories.
 /// Untracked files count, unless they are ignored. Deleted files do not.
-fn list_files(paths: &[String]) -> Result<Vec<String>, Error> {
-    let has_extension = |path: &Path| {
+fn list_files(paths: &[Utf8PathBuf]) -> Result<Vec<Utf8PathBuf>, Error> {
+    let has_extension = |path: &Utf8Path| {
         path.extension()
-            .is_some_and(|ext| EXTENSIONS.iter().any(|known| ext == *known))
+            .is_some_and(|ext| EXTENSIONS.contains(&ext))
     };
 
     let mut files = Vec::new();
     let mut dirs = Vec::new();
     for path in paths {
-        let as_path = Path::new(path);
-        if as_path.is_dir() {
-            dirs.push(path.trim_end_matches('/'));
-        } else if as_path.is_file() {
-            if has_extension(as_path) {
+        if path.is_dir() {
+            dirs.push(path.as_str().trim_end_matches('/'));
+        } else if path.is_file() {
+            if has_extension(path) {
                 files.push(path.strip_prefix("./").unwrap_or(path).to_owned());
             }
         } else {
@@ -201,18 +202,19 @@ fn list_files(paths: &[String]) -> Result<Vec<String>, Error> {
         files.extend(
             String::from_utf8_lossy(&output.stdout)
                 .split('\0')
-                .filter(|path| has_extension(Path::new(path)) && Path::new(path).is_file())
-                .map(str::to_owned),
+                .map(Utf8PathBuf::from)
+                .filter(|path| has_extension(path) && path.is_file()),
         );
     }
 
-    files.sort();
+    // In byte order, so that `a.rs` comes before `a/b.rs`.
+    files.sort_by(|a, b| a.as_str().cmp(b.as_str()));
     files.dedup();
     Ok(files)
 }
 
 /// The configuration of each file: the `relint.toml` in its nearest ancestor directory, if any.
-fn configs_for(files: &[String]) -> Result<Vec<std::sync::Arc<Config>>, Error> {
+fn configs_for(files: &[Utf8PathBuf]) -> Result<Vec<std::sync::Arc<Config>>, Error> {
     let cwd = std::env::current_dir().map_err(Error::CurrentDir)?;
     let mut by_path: HashMap<Option<PathBuf>, std::sync::Arc<Config>> = HashMap::new();
     let mut nearest_by_dir: HashMap<PathBuf, Option<PathBuf>> = HashMap::new();
@@ -257,7 +259,7 @@ fn configs_for(files: &[String]) -> Result<Vec<std::sync::Arc<Config>>, Error> {
 }
 
 /// The files that `.gitattributes` marks as `linguist-generated`.
-fn generated_files(files: &[String]) -> Result<HashSet<String>, Error> {
+fn generated_files(files: &[Utf8PathBuf]) -> Result<HashSet<Utf8PathBuf>, Error> {
     use std::io::Write as _;
 
     let mut child = std::process::Command::new("git")
@@ -271,7 +273,10 @@ fn generated_files(files: &[String]) -> Result<HashSet<String>, Error> {
             source,
         })?;
     let mut stdin = child.stdin.take().ok_or(Error::GitStdin)?;
-    let input = files.join("\0") + "\0";
+    let input: String = files
+        .iter()
+        .flat_map(|file| [file.as_str(), "\0"])
+        .collect();
     let writer = std::thread::Builder::new()
         .name("git check-attr stdin".to_owned())
         .spawn(move || stdin.write_all(input.as_bytes()))
@@ -299,13 +304,13 @@ fn generated_files(files: &[String]) -> Result<HashSet<String>, Error> {
         .0
         .iter()
         .filter(|[_, _, value]| *value == "true" || *value == "set")
-        .map(|[path, _, _]| (*path).to_owned())
+        .map(|[path, _, _]| Utf8PathBuf::from(path))
         .collect())
 }
 
 /// The formatted diagnostics of each file, in the order of `files`.
 fn lint_files_in_parallel(
-    files: &[String],
+    files: &[Utf8PathBuf],
     configs: &[std::sync::Arc<Config>],
     fix: bool,
 ) -> Vec<Result<Vec<String>, Error>> {
@@ -343,7 +348,7 @@ fn lint_files_in_parallel(
 /// Lint one file, and return the formatted diagnostics.
 ///
 /// With `fix`, apply the automatic fixes to the file, and only return the other diagnostics.
-fn lint_file(path: &str, config: &Config, fix: bool) -> Result<Vec<String>, Error> {
+fn lint_file(path: &Utf8Path, config: &Config, fix: bool) -> Result<Vec<String>, Error> {
     let text = std::fs::read_to_string(path).map_err(|source| Error::ReadFile {
         path: path.to_owned(),
         source,
@@ -372,7 +377,7 @@ fn lint_file(path: &str, config: &Config, fix: bool) -> Result<Vec<String>, Erro
     };
 
     let file = SourceFile::parse(path.to_owned(), text);
-    let mut diagnostics = if Path::new(path).extension().is_some_and(|ext| ext == "md") {
+    let mut diagnostics = if path.extension().is_some_and(|ext| ext == "md") {
         code_blocks::lint_markdown(&code_blocks, &file.text)
     } else {
         let enabled_rules: Vec<&rules::Rule> = rules::RULES
@@ -418,7 +423,7 @@ fn lint_file(path: &str, config: &Config, fix: bool) -> Result<Vec<String>, Erro
 }
 
 fn apply_fixes<'a>(
-    path: &str,
+    path: &Utf8Path,
     text: &str,
     fixes: impl Iterator<Item = &'a diagnostic::Fix>,
 ) -> Result<(), Error> {

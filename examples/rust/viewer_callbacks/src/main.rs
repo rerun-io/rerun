@@ -59,7 +59,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         timeline_name,
                         time,
                     } => {
-                        shared_state.current_timeline = timeline_name.as_str().to_owned();
+                        shared_state.current_timeline = Some(timeline_name);
                         shared_state.current_time = time.as_f64();
                     }
                     ViewerEventKind::SelectionChange { items } => {
@@ -106,7 +106,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 struct SharedState {
     current_selection: Vec<re_viewer::event::SelectionChangeItem>,
     current_time: f64,
-    current_timeline: String,
+    current_timeline: Option<rerun::TimelineName>,
 }
 
 struct MyApp {
@@ -154,7 +154,9 @@ impl MyApp {
 
                 ui.label(format!(
                     "Current timeline: {}",
-                    shared_state.current_timeline
+                    shared_state
+                        .current_timeline
+                        .map_or("", |timeline| timeline.as_str())
                 ));
                 ui.label(format!("Current time: {}", shared_state.current_time));
             });

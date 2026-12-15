@@ -21,6 +21,7 @@ use camino::Utf8Path;
 use cargo_metadata::Package;
 use cargo_metadata::semver::Version;
 use indicatif::{MultiProgress, ProgressBar};
+use url::Url;
 
 pub fn run(release_version: Option<Version>) -> anyhow::Result<Vec<Document>> {
     let ctx = Context::new(release_version)?;
@@ -119,7 +120,7 @@ impl Document {
         &self.data.title
     }
 
-    pub fn url(&self) -> &String {
+    pub fn url(&self) -> &Url {
         &self.data.url
     }
 
@@ -135,7 +136,7 @@ struct DocumentData {
     hidden_tags: Vec<String>,
     tags: Vec<String>,
     content: String,
-    url: String,
+    url: Url,
 }
 
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]

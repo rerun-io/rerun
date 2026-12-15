@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
 use anyhow::Context as _;
+use url::Url;
 
 pub struct Example {
     /// Name of the folder it's stored in.
@@ -14,7 +15,7 @@ pub struct Example {
     pub dir: PathBuf,
     pub description: String,
     pub tags: Vec<String>,
-    pub thumbnail_url: String,
+    pub thumbnail_url: Option<Url>,
     pub thumbnail_dimensions: [u64; 2],
     pub script_args: Vec<String>,
     pub readme_body: String,
@@ -316,7 +317,7 @@ struct Frontmatter {
     description: String,
 
     #[serde(default)]
-    thumbnail: String,
+    thumbnail: Option<Url>,
 
     #[serde(default)]
     thumbnail_dimensions: [u64; 2],

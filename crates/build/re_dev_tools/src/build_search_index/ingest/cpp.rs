@@ -8,6 +8,7 @@ use std::process::Command;
 use camino::Utf8PathBuf;
 use itertools::Itertools as _;
 use roxmltree::{Children, Descendants, Document, Node};
+use url::Url;
 
 use super::{Context, DocumentData, DocumentKind};
 use crate::build_search_index::util::{CommandExt as _, ProgressBarExt as _};
@@ -42,20 +43,49 @@ pub fn ingest(ctx: &Context) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// The ID that Doxygen gives to a documented item, e.g. `classrerun_1_1RecordingStream`.
+///
+/// The XML file and the HTML page of a class or namespace are named after its ID.
+#[derive(Clone, Copy)]
+struct DoxygenId<'a>(&'a str);
+
+impl<'a> DoxygenId<'a> {
+    /// Read an ID from the `id` or `refid` attribute of `node`.
+    fn from_attr<'input: 'a>(node: Node<'a, 'input>, attr: &str) -> anyhow::Result<Self> {
+        get_attr(node, attr).map(Self)
+    }
+
+    /// Is this a template specialization, e.g. `AsComponents<archetypes::AnnotationContext>`?
+    fn is_specialization(self) -> bool {
+        self.0.contains("_3")
+    }
+}
+
+impl Display for DoxygenId<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.0)
+    }
+}
+
 struct Visitor<'a> {
     ctx: &'a Context,
     base_path: Utf8PathBuf,
 
-    /// Set of visited `refid`
+    /// The IDs of the items we have visited.
     visited: HashSet<String>,
 }
 
 impl Visitor<'_> {
-    fn push(&mut self, id: &str, name: String, description: String, uri: impl Display) {
-        if self.visited.contains(id) {
-            return;
+    fn push(
+        &mut self,
+        id: DoxygenId<'_>,
+        name: String,
+        description: String,
+        uri: impl Display,
+    ) -> anyhow::Result<()> {
+        if !self.visited.insert(id.0.to_owned()) {
+            return Ok(());
         }
-        self.visited.insert(id.to_owned());
 
         self.ctx.push(DocumentData {
             kind: DocumentKind::Cpp,
@@ -63,8 +93,9 @@ impl Visitor<'_> {
             hidden_tags: vec!["c++".into(), "cpp".into()],
             tags: vec![],
             content: description,
-            url: format!("https://ref.rerun.io/docs/cpp/stable/{uri}"),
+            url: Url::parse(&format!("https://ref.rerun.io/docs/cpp/stable/{uri}"))?,
         });
+        Ok(())
     }
 
     fn visit_root(&mut self) -> anyhow::Result<()> {
@@ -76,13 +107,16 @@ impl Visitor<'_> {
         self.visit_namespace_document(&root)
     }
 
-    fn visit_children(&mut self, id: &str, children: Children<'_, '_>) -> anyhow::Result<()> {
+    fn visit_children(
+        &mut self,
+        id: DoxygenId<'_>,
+        children: Children<'_, '_>,
+    ) -> anyhow::Result<()> {
         for node in children {
             match node.tag_name().name() {
                 "innerclass" => {
-                    let refid = get_attr(node, "refid")?;
-                    if refid.contains("_3") {
-                        // skip specializations, e.g. `AsComponents<archetypes::AnnotationContext>
+                    let refid = DoxygenId::from_attr(node, "refid")?;
+                    if refid.is_specialization() {
                         continue;
                     }
 
@@ -95,7 +129,7 @@ impl Visitor<'_> {
                     self.visit_innerclass_document(&doc)?;
                 }
                 "innernamespace" => {
-                    let refid = get_attr(node, "refid")?;
+                    let refid = DoxygenId::from_attr(node, "refid")?;
 
                     document!(doc, self.base_path.join(format!("{refid}.xml")));
                     self.visit_namespace_document(&doc)?;
@@ -116,7 +150,7 @@ impl Visitor<'_> {
 
     fn visit_namespace_document(&mut self, doc: &Document<'_>) -> anyhow::Result<()> {
         let root = get_first_by_tag_name(doc, "compounddef")?;
-        let id = get_attr(root, "id")?;
+        let id = DoxygenId::from_attr(root, "id")?;
         self.visit_children(id, root.children())?;
 
         Ok(())
@@ -124,23 +158,26 @@ impl Visitor<'_> {
 
     fn visit_innerclass_document(&mut self, doc: &Document<'_>) -> anyhow::Result<()> {
         let root = get_first_by_tag_name(doc, "compounddef")?;
-        let id = get_attr(root, "id")?;
+        let id = DoxygenId::from_attr(root, "id")?;
         let name = get_first_by_tag_name(&root, "compoundname")?
             .text()
             .unwrap();
         let description = parse_description(root)?;
 
-        self.push(id, name.to_owned(), description, format_args!("{id}.html"));
+        self.push(id, name.to_owned(), description, format_args!("{id}.html"))?;
 
         self.visit_children(id, root.children())?;
 
         Ok(())
     }
 
-    fn visit_memberdef(&mut self, parent_id: &str, node: Node<'_, '_>) -> anyhow::Result<()> {
-        let id = get_attr(node, "id")?;
-        if id.contains("_3") {
-            // skip specializations, e.g. `AsComponents<archetypes::AnnotationContext>
+    fn visit_memberdef(
+        &mut self,
+        parent_id: DoxygenId<'_>,
+        node: Node<'_, '_>,
+    ) -> anyhow::Result<()> {
+        let id = DoxygenId::from_attr(node, "id")?;
+        if id.is_specialization() {
             return Ok(());
         }
 
@@ -160,13 +197,13 @@ impl Visitor<'_> {
             .unwrap();
         let description = parse_description(node)?;
 
-        if let Some(stripped_id) = id.strip_prefix(parent_id) {
+        if let Some(stripped_id) = id.0.strip_prefix(parent_id.0) {
             self.push(
                 id,
                 name.to_owned(),
                 description,
                 format_args!("{parent_id}.html#{}", &stripped_id["_1".len()..]),
-            );
+            )?;
         }
 
         Ok(())

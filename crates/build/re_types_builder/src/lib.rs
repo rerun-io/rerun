@@ -104,7 +104,6 @@
 #![expect(clippy::unimplemented)]
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
 
 use anyhow::Context as _;
 use re_build_tools::{
@@ -236,13 +235,13 @@ pub fn compute_re_types_builder_hash() -> String {
 }
 
 pub struct SourceLocations<'a> {
-    pub definitions_dir: &'a str,
-    pub snippets_dir: &'a str,
-    pub python_output_dir: &'a str,
-    pub cpp_output_dir: &'a str,
+    pub definitions_dir: &'a Utf8Path,
+    pub snippets_dir: &'a Utf8Path,
+    pub python_output_dir: &'a Utf8Path,
+    pub cpp_output_dir: &'a Utf8Path,
 
     /// Hand-written guides that the docs codegen inlines into the generated view pages.
-    pub docs_view_guides_dir: &'a str,
+    pub docs_view_guides_dir: &'a Utf8Path,
 }
 
 /// Also triggers a re-build if anything that affects the hash changes.
@@ -254,7 +253,8 @@ pub fn compute_re_types_hash(locations: &SourceLocations<'_>) -> String {
     let re_types_builder_hash = compute_re_types_builder_hash();
     let definitions_hash = compute_dir_hash(locations.definitions_dir, Some(&["rs"]));
     let snippets_hash = compute_dir_hash(locations.snippets_dir, Some(&["rs", "py", "cpp"]));
-    let snippets_index_hash = PathBuf::from(locations.snippets_dir)
+    let snippets_index_hash = locations
+        .snippets_dir
         .parent()
         .map_or(String::new(), |dir| {
             compute_dir_filtered_hash(dir, |path| path.to_str().unwrap().ends_with("INDEX.md"))
