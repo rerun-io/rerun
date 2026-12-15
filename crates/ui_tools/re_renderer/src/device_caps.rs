@@ -18,15 +18,15 @@ pub enum DeviceCapabilityTier {
     /// On desktop this happens typically with GLES 2 & OpenGL 3.x, as well as some OpenGL 4.x drivers
     /// with lack of key rendering abilities.
     ///
-    /// In theory this path can also be hit on Vulkan & Metal drivers, but this is exceedingly rare.
+    /// In theory this path can also be hit on Vulkan, Metal & DX12 drivers, but this is exceedingly rare.
     Limited = 0,
 
     /// Full support of WebGPU spec without additional feature requirements.
     ///
     /// Expecting to run either in a stable WebGPU implementation.
-    /// I.e. either natively with Vulkan/Metal or in a browser with WebGPU support.
+    /// I.e. either natively with Vulkan/Metal/DX12 or in a browser with WebGPU support.
     FullWebGpuSupport = 1,
-    // Run natively with Vulkan/Metal and require additional features.
+    // Run natively with Vulkan/Metal/DX12 and require additional features.
     //HighEnd
 }
 
@@ -369,8 +369,8 @@ pub fn testing_instance_descriptor() -> wgpu::InstanceDescriptor {
     // We don't test on GL & DX12 right now (and don't want to do so by mistake!).
     // Several reasons for this:
     // * our CI is setup to draw with native Mac & lavapipe
-    // * we generally prefer Vulkan over DX12 on Windows since it reduces the
-    //   number of backends and wgpu's DX12 backend isn't as far along as of writing.
+    // * we want snapshot tests to produce the same results across platforms, and the
+    //   software rasterizers we use in CI (lavapipe) are Vulkan-only.
     // * we don't want to use the GL backend here since we regard it as a fallback only
     //   (TODO(andreas): Ideally we'd test that as well to check it is well-behaved,
     //   but for now we only want to have a look at the happy path)
@@ -485,11 +485,11 @@ pub fn select_adapter(
         re_log::debug!("* {}", crate::adapter_info_summary(&adapter.get_info()));
     }
 
-    // Adapters are already sorted by preferred backend by wgpu, but let's be explicit.
+    // Prefer the native API of the platform: Metal on macOS, DX12 on Windows.
+    // wgpu enumerates Vulkan adapters first, so its order doesn't do that for us.
     adapters.sort_by_key(|a| match a.get_info().backend {
-        wgpu::Backend::Metal => 0,
+        wgpu::Backend::Metal | wgpu::Backend::Dx12 => 0,
         wgpu::Backend::Vulkan => 1,
-        wgpu::Backend::Dx12 => 2,
         wgpu::Backend::Gl => 4,
         wgpu::Backend::BrowserWebGpu => 6,
         wgpu::Backend::Noop => 7,
@@ -514,18 +514,22 @@ pub fn select_adapter(
 /// Other backend might work as well, but lack of support isn't regarded as a bug.
 pub fn default_backends() -> wgpu::Backends {
     if cfg!(native) {
-        // Native: Everything but DX12
-        // * Wgpu's DX12 impl isn't in a great shape yet and there's now reason to add more variation
-        //   when we can just use Vulkan
-        //   So far, the main reason against it would be that some Windows VMs only provide DX12 drivers,
-        //   observed with Parallels on Apple Silicon. In the future we might want to reconsider
-        //   based on surface/presentation support which may be better with DX12.
+        // Native: DX12, Vulkan, Metal & GL. Each platform only has the ones it supports,
+        // and `select_adapter` picks the platform's native API first.
+        // * Windows: DX12 rendered faster than Vulkan in our tests, and some Windows VMs only
+        //   provide DX12 drivers (observed with Parallels on Apple Silicon).
+        //   Vulkan and GL are only picked when there is no DX12 adapter. A DX12 driver that is
+        //   broken but present is still picked; users then switch with `WGPU_BACKEND=vulkan`.
         // * We'd like to exclude GL, but on Linux this can be a very useful fallback for users with
-        //   with old hardware or bad/missing drivers. Wgpu automatically prefers Vulkan over GL when possible.
+        //   old hardware or bad/missing drivers. Wgpu automatically prefers Vulkan over GL when possible.
         //
         // For changing the backend we use standard wgpu env var, i.e. WGPU_BACKEND.
-        wgpu::Backends::from_env()
-            .unwrap_or(wgpu::Backends::VULKAN | wgpu::Backends::METAL | wgpu::Backends::GL)
+        wgpu::Backends::from_env().unwrap_or(
+            wgpu::Backends::DX12
+                | wgpu::Backends::VULKAN
+                | wgpu::Backends::METAL
+                | wgpu::Backends::GL,
+        )
     } else if browser::is_chromium() {
         // Chromium based browsers (Chrome, Edge, Brave, etc.) work already really well with WebGPU!
         wgpu::Backends::GL | wgpu::Backends::BROWSER_WEBGPU
@@ -588,14 +592,17 @@ pub fn validate_graphics_backend_applicability(backend: wgpu::Backend) -> Result
                 return Err("Can only run with WebGL or WebGPU on the web.");
             }
             if cfg!(target_os = "linux") || cfg!(target_os = "windows") {
-                return Err("Cannot run with DX12 backend on Linux & Windows.");
+                return Err("Cannot run with Metal backend on Linux & Windows.");
             }
         }
         wgpu::Backend::Dx12 => {
-            // We don't have DX12 enabled right now, but someone could.
-            // TODO(gfx-rs/wgpu#5166): But if we get this wrong we might crash.
-            // TODO(gfx-rs/wgpu#5167): And we also can't query the config.
-            return Err("DX12 backend is currently not supported.");
+            if cfg!(target_arch = "wasm32") {
+                return Err("Can only run with WebGL or WebGPU on the web.");
+            }
+            // wgpu's DX12 backend is only compiled on Windows.
+            if !cfg!(target_os = "windows") {
+                return Err("DX12 backend is only supported on Windows.");
+            }
         }
         wgpu::Backend::Gl => {
             // Using Angle Mac might actually run GL, but we don't enable this.

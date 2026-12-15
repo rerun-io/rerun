@@ -357,8 +357,8 @@ def main() -> None:
     if os.name == "nt" and platform.machine() == "AMD64":
         # Note that we could also use WARP, the DX12 software rasterizer.
         # (wgpu tests with both llvmpip and WARP)
-        # But practically speaking we prefer Vulkan anyways on Windows today and as such this is
-        # both less variation and closer to what Rerun uses when running on a "real" machine.
+        # But our tests render with Vulkan on every platform (see `testing_instance_descriptor`
+        # in `re_renderer`), so lavapipe gives the same results as on Linux.
         env_vars = setup_lavapipe_for_windows()
         vulkan_info(env_vars)
     elif os.name == "posix" and sys.platform != "darwin" and platform.machine() == "x86_64":

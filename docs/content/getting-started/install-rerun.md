@@ -279,11 +279,13 @@ Make sure to keep your graphics drivers updated.
 
 The native Viewer supports these graphics backends:
 
-* Vulkan: the default on Linux and Windows.
+* DirectX 12: the default on Windows.
+* Vulkan: the default on Linux, and a fallback on Windows, used when DirectX 12 is not available.
 * Metal: the default on macOS.
-* OpenGL: a fallback on Linux and Windows, used when Vulkan is not available.
+* OpenGL: a fallback on Linux and Windows, used when there is no Vulkan or DirectX 12 adapter.
 
-DirectX 12 is not supported.
+If you see graphics problems on Windows, switch to Vulkan with `rerun --renderer=vulkan`, or by setting the `WGPU_BACKEND=vulkan` environment variable.
+The environment variable also works when the Viewer is spawned from the SDK, e.g. with `rr.spawn()`.
 
 The web Viewer uses WebGPU in Chromium-based browsers, and falls back to WebGL if WebGPU is not available.
 In Safari, other WebKit browsers (including every browser on iOS), and Firefox, it always uses WebGL.
@@ -301,7 +303,7 @@ since we don't support all of these settings equally well.
 
 #### Multiple GPUs
 
-When using Wgpu's Vulkan backend (the default on Windows & Linux) on a computer that has both integrated and dedicated GPUs, a lot of issues can arise from Vulkan either picking the "wrong" GPU at runtime, or even simply from the fact that this choice conflicts with other driver picking technologies (e.g. NVIDIA Optimus).
+When using Wgpu's Vulkan backend (the default on Linux) on a computer that has both integrated and dedicated GPUs, a lot of issues can arise from Vulkan either picking the "wrong" GPU at runtime, or even simply from the fact that this choice conflicts with other driver picking technologies (e.g. NVIDIA Optimus).
 
 In both cases, forcing Vulkan to pick either the integrated or discrete GPU (try both!) using the [`VK_ICD_FILENAMES`](https://vulkan.lunarg.com/doc/view/latest/mac/LoaderDriverInterface.html#user-content-driver-discovery) environment variable might help with crashes, artifacts and bad performance. E.g.:
 
@@ -309,13 +311,13 @@ In both cases, forcing Vulkan to pick either the integrated or discrete GPU (try
     -   Linux: `export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/intel.json`.
 -   Force the discrete Nvidia GPU:
     -   Linux: `export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia.json`.
-    -   Windows: `set VK_ICD_FILENAMES=\windows\system32\nv-vk64.json`.
+    -   Windows, when running with Vulkan (`--renderer=vulkan`): `set VK_ICD_FILENAMES=\windows\system32\nv-vk64.json`.
 
 #### Virtual machines and machines without a GPU
 
-The native Viewer needs Vulkan, Metal, or OpenGL.
-Some virtual machines only provide a DirectX 12 driver (for example some Windows VMs on Apple silicon), and the native Viewer can't start there.
-In that case, use the web Viewer instead: `rerun --web-viewer` runs it in your browser, which uses its own graphics stack.
+The native Viewer needs DirectX 12 (on Windows), Vulkan, Metal, or OpenGL.
+On Windows machines without a GPU, it renders on the CPU with WARP, the software rasterizer of DirectX 12.
+If the native Viewer can't start, use the web Viewer instead: `rerun --web-viewer` runs it in your browser, which uses its own graphics stack.
 
 On Linux machines without a GPU, install a software Vulkan driver.
 On Ubuntu and Debian, the `mesa-vulkan-drivers` package includes one (lavapipe).

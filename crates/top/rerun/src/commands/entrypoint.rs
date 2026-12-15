@@ -72,7 +72,7 @@ const ENVIRONMENT_VARIABLES: &[(&str, &str)] = &[
     ),
     (
         "WGPU_BACKEND",
-        "Overwrites the graphics backend used, must be one of `vulkan`, `metal` or `gl`.\nDefault is `vulkan` everywhere except on Mac where we use `metal`. What is\nsupported depends on your OS.",
+        "Overwrites the graphics backend used, must be one of `vulkan`, `metal`, `dx12` or `gl`.\nDefault is `dx12` on Windows, `metal` on Mac and `vulkan` on Linux. What is\nsupported depends on your OS.",
     ),
     (
         "WGPU_POWER_PREF",
@@ -445,13 +445,14 @@ If no arguments are given, a server will be hosted which a Rerun SDK can connect
     ///
     /// When starting a native viewer instead this should be one of:
     ///
-    /// * `vulkan` (Linux & Windows only)
+    /// * `dx12` (Windows only, the default on Windows)
+    ///
+    /// * `vulkan` (Linux & Windows only, the default on Linux)
     ///
     /// * `gl` (Linux & Windows only)
     ///
     /// * `metal` (macOS only)
     //
-    // Note that we don't compile with DX12 right now, but we could (we don't since this adds permutation and wgpu still has some issues with it).
     // GL could be enabled on MacOS via `angle` but given prior issues with ANGLE this seems to be a bad idea!
     #[clap(long)]
     renderer: Option<String>,
