@@ -3,12 +3,7 @@ use crate::util;
 use std::assert_matches;
 use std::sync::Arc;
 
-use arrow::{
-    array::{Array as _, FixedSizeListArray, Int32Array, ListArray},
-    buffer::OffsetBuffer,
-    datatypes::{DataType, Field},
-    error::ArrowError,
-};
+use arrow::error::ArrowError;
 use re_lenses_core::{Selector, SelectorError as Error};
 use util::DisplayRB;
 
@@ -339,64 +334,111 @@ fn execute_index_out_of_bounds() -> Result<(), Error> {
     Ok(())
 }
 
-// TODO(RR-3435): Implement indexing into `FixedSizeListArray`.
 #[test]
 fn execute_index_on_fixed_size_list() -> Result<(), Error> {
-    let values = Int32Array::from(vec![1, 2, 3, 4, 5, 6, 7, 8, 9]);
-    let fixed_field = Arc::new(Field::new("item", DataType::Int32, true));
-    let fixed_list = FixedSizeListArray::new(fixed_field, 3, Arc::new(values), None);
+    let array = fixtures::fixed_size_list_column();
 
-    let offsets = OffsetBuffer::new(vec![0, 2, 3].into());
-    let list_field = Arc::new(Field::new_list_field(fixed_list.data_type().clone(), true));
-    let array = ListArray::new(list_field, offsets, Arc::new(fixed_list), None);
+    let result = ".[1]"
+        .parse::<Selector>()?
+        .execute_per_row(&array)?
+        .unwrap();
 
-    insta::assert_snapshot!(format!("{}", DisplayRB(array.clone())), @r"
-    ┌──────────────────────────────────────┐
-    │ col                                  │
-    │ ---                                  │
-    │ type: List(FixedSizeList(3 x Int32)) │
-    ╞══════════════════════════════════════╡
-    │ [[1, 2, 3], [4, 5, 6]]               │
-    ├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
-    │ [[7, 8, 9]]                          │
-    └──────────────────────────────────────┘
+    insta::assert_snapshot!(format!("{}", DisplayRB(result)), @"
+    ┌───────────────────┐
+    │ col               │
+    │ ---               │
+    │ type: List(Int32) │
+    ╞═══════════════════╡
+    │ [2, null]         │
+    ├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+    │ [null]            │
+    ├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+    │ null              │
+    ├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+    │ []                │
+    ├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+    │ [8]               │
+    └───────────────────┘
     ");
 
-    let result = ".[0][1]".parse::<Selector>()?.execute_per_row(&array);
+    // A null at another position in the same row must not leak.
+    let result = ".[2]"
+        .parse::<Selector>()?
+        .execute_per_row(&array)?
+        .unwrap();
 
-    assert_matches!(result, Err(Error::Runtime(..)));
+    insta::assert_snapshot!(format!("{}", DisplayRB(result)), @"
+    ┌───────────────────┐
+    │ col               │
+    │ ---               │
+    │ type: List(Int32) │
+    ╞═══════════════════╡
+    │ [3, 6]            │
+    ├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+    │ [null]            │
+    ├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+    │ null              │
+    ├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+    │ []                │
+    ├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+    │ [9]               │
+    └───────────────────┘
+    ");
+    Ok(())
+}
 
+#[test]
+fn execute_index_on_fixed_size_list_out_of_bounds() -> Result<(), Error> {
+    let array = fixtures::fixed_size_list_column();
+
+    let result = ".[5]"
+        .parse::<Selector>()?
+        .execute_per_row(&array)?
+        .unwrap();
+
+    insta::assert_snapshot!(format!("{}", DisplayRB(result)), @"
+    ┌───────────────────┐
+    │ col               │
+    │ ---               │
+    │ type: List(Int32) │
+    ╞═══════════════════╡
+    │ [null, null]      │
+    ├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+    │ [null]            │
+    ├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+    │ null              │
+    ├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+    │ []                │
+    ├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+    │ [null]            │
+    └───────────────────┘
+    ");
     Ok(())
 }
 
 #[test]
 fn execute_each_on_fixed_size_list() -> Result<(), Error> {
-    // Build List<FixedSizeList<Int32, 3>>
-    //   Row 0: [[1,2,3], [4,5,6]]  -> flatten to [1,2,3,4,5,6]
-    //   Row 1: [[7,8,9]]           -> flatten to [7,8,9]
-
-    let values = Int32Array::from(vec![1, 2, 3, 4, 5, 6, 7, 8, 9]);
-    let fixed_field = Arc::new(Field::new("item", DataType::Int32, true));
-    let fixed_list = FixedSizeListArray::new(fixed_field, 3, Arc::new(values), None);
-
-    let offsets = OffsetBuffer::new(vec![0, 2, 3].into());
-    let list_field = Arc::new(Field::new_list_field(fixed_list.data_type().clone(), true));
-    let array = ListArray::new(list_field, offsets, Arc::new(fixed_list), None);
+    let array = fixtures::fixed_size_list_column();
 
     let result = ".[]".parse::<Selector>()?.execute_per_row(&array)?.unwrap();
 
     insta::assert_snapshot!(format!("{}", DisplayRB(result)), @"
-    ┌────────────────────┐
-    │ col                │
-    │ ---                │
-    │ type: List(Int32)  │
-    ╞════════════════════╡
-    │ [1, 2, 3, 4, 5, 6] │
-    ├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
-    │ [7, 8, 9]          │
-    └────────────────────┘
+    ┌───────────────────────┐
+    │ col                   │
+    │ ---                   │
+    │ type: List(Int32)     │
+    ╞═══════════════════════╡
+    │ [1, 2, 3, 4, null, 6] │
+    ├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+    │ null                  │
+    ├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+    │ null                  │
+    ├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+    │ []                    │
+    ├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+    │ [7, 8, 9]             │
+    └───────────────────────┘
     ");
-
     Ok(())
 }
 

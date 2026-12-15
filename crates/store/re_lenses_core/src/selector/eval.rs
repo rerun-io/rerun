@@ -10,7 +10,7 @@ use arrow::buffer::{NullBuffer, OffsetBuffer, ScalarBuffer};
 use arrow::datatypes::{DataType, Field};
 use arrow::error::ArrowError;
 
-use crate::combinators::{GetField, GetIndexList, GetIndexFixedSizeList, Transform as _};
+use crate::combinators::{GetField, GetIndexFixedSizeList, GetIndexList, Transform as _};
 
 use super::DynExpr;
 use super::parser::{Expr, Literal, PathExpr};
