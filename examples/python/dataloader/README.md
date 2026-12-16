@@ -71,6 +71,64 @@ uv run python train.py \
 
 Pass `--num-segments 0` to train on all segments in the dataset.
 
+### 5. Train with `lerobot-train` (experimental)
+
+LeRobot's own training script can also read a dataset from the catalog, with no export to a LeRobot dataset.
+The `lerobot_rerun` package in this directory is a LeRobot storage backend, built on `RerunMapDataset`.
+It trains from any dataset in which each segment is one episode, not only from one that was converted from LeRobot.
+
+First describe the dataset: say which column is which LeRobot feature.
+`describe_dataset.py` saves the frames to train on as a [curation](https://rerun.io/docs/train/dataloader#train-on-selected-spans), works out the shapes, computes the normalization statistics, and stores it all with the dataset.
+For the dataset of step 3:
+
+```bash
+uv run python describe_dataset.py \
+    --dataset rerun_so101-pick-and-place \
+    --index frame_index \
+    --fps 30 \
+    --feature observation.state=/observation.state:Scalars:scalars \
+    --feature action=/action:Scalars:scalars \
+    --feature observation.images.laptop=/observation.images.laptop:VideoStream:sample \
+    --feature observation.images.phone=/observation.images.phone:VideoStream:sample \
+    --feature observation.images.side=/observation.images.side:VideoStream:sample \
+    --task "Pick up the tape and put it on top of the ping-pong ball." \
+    --curation lerobot-v1
+```
+
+- `--index` is the timeline to sample on.
+  A timestamp or duration timeline is sampled every `1 / fps` seconds, counted from the timeline's zero, taking the latest value of every feature at that time.
+  A frame can therefore hold a state that was logged after its camera image.
+  A sequence timeline has one frame per index, and `--fps` must be its rate.
+- `--curation` is a new tag for the saved frames.
+  Each segment is one episode, from its first frame at which every feature has a value to its last frame.
+  A saved curation cannot be replaced, so pass a new tag when you describe the dataset again.
+- The features must have the names that LeRobot policies look for: `observation.state`, `action`, and `observation.images.<name>` for cameras.
+- A camera is a `VideoStream` or an `EncodedImage` column. Every other column must hold numbers.
+- Every episode gets the one `--task`.
+- A feature keeps its latest value through later gaps.
+  `describe_dataset.py` fails if a feature has no value at a frame, which happens where its value was cleared.
+- For recordings of your own, run [`rerun rrd optimize`](https://rerun.io/docs/reference/cli#rerun-rrd-optimize) on them before registering: it compacts their chunks and derives the keyframe markers that video decoding needs.
+
+Then train. LeRobot loads the backend through `--dataset.discover_packages_path`:
+
+```bash
+uv run python -m lerobot.scripts.lerobot_train \
+    --dataset.discover_packages_path=lerobot_rerun \
+    --dataset.root=rerun+http://127.0.0.1:51234 \
+    --dataset.repo_id=rerun_so101-pick-and-place \
+    --policy.type=act \
+    --policy.push_to_hub=false
+```
+
+`--dataset.root` is the catalog URL and `--dataset.repo_id` is the name of the dataset in the catalog.
+Other `lerobot-train` options work as usual, except `--dataset.streaming=true`, `--dataset.storage_options` and `--dataset.video_decoder_cache_size`, which this backend does not support.
+Run it from this directory with `python -m`, so that Python can import `lerobot_rerun`.
+This does not work in an environment that has `lancedb` installed: LeRobot asks its Lance backend to open the dataset first, and that backend rejects a catalog URL.
+
+`lerobot-train` asks a storage backend for frames by index, so the backend fetches one batch at a time and loads slower than `train.py`, which uses `RerunIterableDataset`.
+
+`uv run pytest` checks the backend against LeRobot's own reader, using a small LeRobot dataset from the Rerun repository.
+
 ### Training with traces
 
 ```sh

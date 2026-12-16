@@ -642,6 +642,7 @@ For large-scale training (hundreds of recordings, multi-node), consider [Rerun D
 ## References
 
 - [LeRobot ACT training example](https://github.com/rerun-io/rerun/tree/main/examples/python/dataloader)
+- [Train with `lerobot-train`](lerobot_train.md) (LeRobot's own training script, reading from a catalog)
 - [`rerun.experimental.dataloader`](https://ref.rerun.io/docs/python/stable/experimental_dataloader/) API reference
 - [The data layer tax in robot learning](https://rerun.io/blog/data-layer-tax) (figures used in this guide)
 - [Export recordings to LeRobot datasets](lerobot_export.md) (inverse: Rerun → LeRobot dataset)

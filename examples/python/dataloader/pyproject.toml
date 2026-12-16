@@ -8,9 +8,12 @@ dependencies = [
   "huggingface-hub>=1.0",
   # LeRobot 0.7.0 requires torch<2.16 and setuptools<85. Raise the dependabot
   # ignore ranges once LeRobot supports newer versions
-  # No `dataset` extra: it caps datasets<5
-  "lerobot==0.7.0",
+  # `lerobot.datasets` needs the `dataset` extra and `lerobot-train` needs `accelerate`
+  "lerobot[dataset,accelerate-dep]==0.7.0",
 ]
+
+[dependency-groups]
+dev = ["pytest>=8"]
 
 [tool.rerun-example]
 # Picked up by scripts/ci/isolated_examples.py and the `py-lint-isolated-examples` pixi task.
