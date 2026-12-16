@@ -5,8 +5,8 @@ use uuid::Uuid;
 
 use re_log_types::EntityPath;
 use re_sdk_types::blueprint::archetypes::{
-    ActiveVisualizers, ForceCenter, ForceCollisionRadius, ForceLink, ForceManyBody, ForcePosition,
-    GraphBackground, MapBackground, ViewBlueprint, ViewContents, VisualBounds2D,
+    ActiveVisualizers, Background, ForceCenter, ForceCollisionRadius, ForceLink, ForceManyBody,
+    ForcePosition, GraphBackground, MapBackground, ViewBlueprint, ViewContents, VisualBounds2D,
     VisualizerInstruction,
 };
 use re_sdk_types::blueprint::components::{QueryExpression, ViewClass};
@@ -292,6 +292,12 @@ impl Spatial3DView {
             name: Some(name.into()),
             ..Default::default()
         })
+    }
+
+    /// Configure the background of the 3D view.
+    pub fn with_background(mut self, background: &Background) -> Self {
+        self.0.add_property("Background", background);
+        self
     }
 
     /// Set the origin entity path.
@@ -851,5 +857,24 @@ impl TensorView {
     ) -> Self {
         self.0.add_overrides(entity_path, visualizers);
         self
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{AsComponents as _, Background, Spatial3DView};
+    use re_sdk_types::blueprint::components::BackgroundKind;
+
+    #[test]
+    fn spatial_3d_background_uses_the_renderer_property_and_replaces_it() {
+        let original = Background::new(BackgroundKind::GradientDark);
+        let replacement = Background::new(BackgroundKind::SolidColor);
+        let view = Spatial3DView::new("3D")
+            .with_background(&original)
+            .with_background(&replacement);
+        assert_eq!(
+            view.0.properties.get("Background"),
+            Some(&replacement.as_serialized_batches())
+        );
     }
 }

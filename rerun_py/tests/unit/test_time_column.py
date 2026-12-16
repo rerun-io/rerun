@@ -7,6 +7,7 @@ import numpy as np
 import pyarrow as pa
 import pytest
 import rerun as rr
+from rerun._send_columns import build_column_args
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -147,6 +148,57 @@ def test_float_array_columns_round_to_nearest_nano() -> None:
     expected = [1_001_000_000, -1_001_000_000]
     assert rr.TimeColumn("t", duration=seconds).as_arrow_array().cast(pa.int64()).to_pylist() == expected
     assert rr.TimeColumn("t", timestamp=seconds).as_arrow_array().cast(pa.int64()).to_pylist() == expected
+
+
+@pytest.mark.parametrize("kind", ["duration", "timestamp"])
+@pytest.mark.parametrize(
+    "seconds",
+    [
+        np.array([10_000_000_000], dtype=np.int64),
+        np.array([10_000_000_000], dtype=np.uint64),
+        np.array([-10_000_000_000.0]),
+        np.array([np.inf]),
+        np.array([np.nan]),
+    ],
+)
+def test_numeric_time_columns_reject_invalid_nanosecond_values(kind: str, seconds: np.ndarray) -> None:
+    with pytest.raises(ValueError, match="finite and fit in signed 64-bit nanoseconds"):
+        if kind == "timestamp":
+            rr.TimeColumn("t", timestamp=seconds)
+        else:
+            rr.TimeColumn("t", duration=seconds)
+
+
+def test_duplicate_timeline_columns_are_rejected_before_logging() -> None:
+    columns = [rr.TimeColumn("t", sequence=[0]), rr.TimeColumn("t", sequence=[1])]
+    with pytest.raises(ValueError, match="Repeated timeline column 't'"):
+        build_column_args(columns, [])
+
+
+def test_complex_time_columns_reject_imaginary_values() -> None:
+    seconds = np.array([1.0 + 2.0j])
+    with pytest.raises(TypeError, match="Unsupported NumPy time column dtype"):
+        rr.TimeColumn("t", duration=seconds)
+    with pytest.raises(TypeError, match="Unsupported NumPy time column dtype"):
+        rr.TimeColumn("t", timestamp=seconds)
+
+
+def test_temporal_arrays_reject_overflow_before_it_wraps() -> None:
+    with pytest.raises(ValueError, match="fit in signed 64-bit nanoseconds"):
+        rr.TimeColumn("t", timestamp=np.array(["2500-01-01"], dtype="datetime64[D]"))
+    with pytest.raises(ValueError, match="fit in signed 64-bit nanoseconds"):
+        rr.TimeColumn("t", duration=np.array([200_000], dtype="timedelta64[D]"))
+
+
+def test_subnanosecond_arrays_keep_truncation() -> None:
+    column = rr.TimeColumn("t", duration=np.array([1500, -1500], dtype="timedelta64[ps]"))
+    assert column.as_arrow_array().cast(pa.int64()).to_pylist() == [1, -2]
+
+
+def test_duplicate_component_columns_are_rejected_before_logging() -> None:
+    columns = list(rr.Scalars.columns(scalars=[1.0]))
+    with pytest.raises(ValueError, match="Repeated component column"):
+        build_column_args([], columns + columns)
 
 
 def test_float32_array_columns_convert_exactly() -> None:
