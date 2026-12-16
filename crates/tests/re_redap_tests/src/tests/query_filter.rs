@@ -4,8 +4,10 @@ use crate::tests::common::{
 };
 use crate::tests::find_chunks::{find_chunks_ids, range_request};
 use crate::utils::client::{RecordedRequest, TestClient, create_test_client};
+use crate::utils::point_chunk;
 use crate::utils::rerun::{TWO_TIMELINE_ENTITY_PATH, next_chunk_id_generator};
-use arrow::array::RecordBatch;
+use arrow::array::{AsArray as _, RecordBatch};
+use arrow::datatypes::Int64Type;
 use datafusion::datasource::{MemTable, TableProvider as _};
 use datafusion::execution::SessionState;
 use datafusion::physical_plan::ExecutionPlanProperties as _;
@@ -13,17 +15,18 @@ use datafusion::prelude::{Expr, SessionConfig, SessionContext, col, lit};
 use datafusion::scalar::ScalarValue;
 use futures::{StreamExt as _, TryStreamExt as _};
 use itertools::Itertools as _;
+use re_chunk::RowId;
 use re_datafusion::{
     DataframeClientAPI, DataframeQueryTableProvider, NoOpObjectStoreAuthenticator,
 };
 use re_log_types::example_components::MyPoints;
-use re_log_types::{EntityPath, EntryId};
+use re_log_types::{EntityPath, EntryId, TimeInt};
 use re_protos::cloud::v1alpha1::ext::{
     ChunkMode, ComponentSelection, ContentSelection, EntitySelection, FillMode, SegmentSelection,
 };
 use re_protos::cloud::v1alpha1::rerun_cloud_service_server::RerunCloudService;
-use re_types_core::ChunkId;
-use std::collections::BTreeSet;
+use re_types_core::{ChunkId, SegmentId};
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 pub async fn query_dataset_simple_filter(service: impl RerunCloudService) {
@@ -1111,6 +1114,104 @@ async fn assert_filter_matches_oracle<T: RerunCloudService>(
         format_rows(&oracle),
         "case {case}: the filtered read and the unfiltered-plus-filter oracle disagree"
     );
+}
+
+/// A filter on a column being not null drops every row that shows null in that column, and
+/// keeps the ones on which it shows a filled or a static value, whether the index values are
+/// sampled or come from the data.
+pub async fn query_dataset_not_null_filter_matches_unfiltered(service: impl RerunCloudService) {
+    let service = Arc::new(service);
+    let points = MyPoints::descriptor_points();
+    let segment_id = "my_segment";
+    let chunk = point_chunk(
+        ChunkId::new(),
+        "points",
+        &[
+            (RowId::new(), Some(10), &[(&points, 1.0)]),
+            (RowId::new(), Some(30), &[(&points, 3.0)]),
+        ],
+    );
+
+    // Another entity gives frame 20 a row, on which `/points` is only filled.
+    let other_chunk = point_chunk(
+        ChunkId::new(),
+        "other",
+        &[(RowId::new(), Some(20), &[(&points, 2.0)])],
+    );
+    let static_chunk = point_chunk(
+        ChunkId::new(),
+        "fixed",
+        &[(RowId::new(), None, &[(&points, 0.0)])],
+    );
+    let dataset_name = "not_null_filter_with_index_values";
+    let data_sources_def = DataSourcesDefinition::new_with_tuid_prefix(
+        1,
+        [LayerDefinition::chunks(
+            segment_id,
+            [chunk, other_chunk, static_chunk],
+        )],
+    );
+    let dataset_entry = service.create_dataset_entry_with_name(dataset_name).await;
+    service
+        .register_with_dataset_name_blocking(dataset_name, data_sources_def.to_data_sources())
+        .await;
+
+    let sampled_frames = [5, 10, 20, 30];
+    let index_values = BTreeMap::from([(
+        SegmentId::from(segment_id),
+        sampled_frames.map(TimeInt::new_temporal).into(),
+    )]);
+    let not_null = |entity: &str| col(format!("\"/{entity}:{}\"", points.component)).is_not_null();
+
+    use re_chunk_store::SparseFillStrategy::{LatestAtGlobal, None as NoFill};
+    for (entity, sampled, sparse_fill_strategy, expected_frames) in [
+        ("points", true, NoFill, vec![10, 30]),
+        ("points", true, LatestAtGlobal, vec![10, 20, 30]),
+        ("points", false, NoFill, vec![10, 30]),
+        ("points", false, LatestAtGlobal, vec![10, 20, 30]),
+        // A static value shows on every row.
+        ("fixed", true, NoFill, vec![5, 10, 20, 30]),
+        ("fixed", true, LatestAtGlobal, vec![5, 10, 20, 30]),
+        ("fixed", false, NoFill, vec![10, 20, 30]),
+        ("fixed", false, LatestAtGlobal, vec![10, 20, 30]),
+    ] {
+        let filter = not_null(entity);
+        let query = re_chunk_store::QueryExpression {
+            filtered_index: Some("frame_nr".into()),
+            sparse_fill_strategy,
+            ..Default::default()
+        };
+        let provider = DataframeQueryTableProvider::new_from_client(
+            TestClient::new(Arc::clone(&service)),
+            dataset_entry.details.id,
+            &query,
+            &[],
+            sampled.then(|| Arc::new(index_values.clone())),
+            None,
+            None,
+            Vec::new(),
+            Arc::new(NoOpObjectStoreAuthenticator::default()),
+        )
+        .await
+        .expect("build the table provider");
+
+        let rows = concat_record_batches(
+            &collect_through_datafusion(provider, Some(filter.clone())).await,
+        );
+        let mut frames = rows
+            .column_by_name("frame_nr")
+            .expect("the index column")
+            .as_primitive::<Int64Type>()
+            .values()
+            .to_vec();
+        frames.sort_unstable();
+
+        assert_eq!(
+            frames, expected_frames,
+            "/{entity} with {:?}, sampled: {sampled}",
+            query.sparse_fill_strategy
+        );
+    }
 }
 
 async fn two_timeline_provider<T: RerunCloudService>(

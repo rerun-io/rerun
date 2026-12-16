@@ -43,7 +43,9 @@ use datafusion::physical_plan::ExecutionPlan;
 use futures::StreamExt as _;
 use parking_lot::Mutex;
 use re_async::AsyncRuntimeHandle;
-use re_dataframe::{Index, IndexValue, QueryExpression, SparseFillStrategy};
+use re_dataframe::{
+    Index, IndexValue, NotNullFilter, NotNullFilterMode, QueryExpression, SparseFillStrategy,
+};
 use re_log_types::EntryId;
 use re_protos::capabilities::DATASET_FIND_CHUNKS;
 use re_protos::cloud::v1alpha1::ext::ScanSegmentTableDataframe;
@@ -1009,11 +1011,16 @@ impl<T: DataframeClientAPI> TableProvider for DataframeQueryTableProvider<T> {
             // Find the first column selection that is a component
             if query_expression.filtered_is_not_null.is_none() {
                 let filters = filters.iter().collect::<Vec<_>>();
-                query_expression.filtered_is_not_null =
-                    Self::compute_column_is_neq_null_filter(&filters)
-                        .into_iter()
-                        .flatten()
-                        .next();
+                if let Some(not_null) = Self::compute_column_is_neq_null_filter(&filters)
+                    .into_iter()
+                    .flatten()
+                    .next()
+                {
+                    query_expression.filtered_is_not_null = Some(NotNullFilter {
+                        column: not_null,
+                        mode: NotNullFilterMode::AfterFill,
+                    });
+                }
             }
 
             // `SegmentStreamExec` already emits batches sized by

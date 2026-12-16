@@ -7,8 +7,8 @@ pub mod utils;
 pub use self::engine::QueryEngine;
 #[doc(no_inline)]
 pub use self::external::re_chunk_store::{
-    ChunkStoreConfig, ChunkStoreHandle, Index, IndexRange, IndexValue, QueryExpression,
-    SparseFillStrategy, ViewContentsSelector,
+    ChunkStoreConfig, ChunkStoreHandle, Index, IndexRange, IndexValue, NotNullFilter,
+    NotNullFilterMode, QueryExpression, SparseFillStrategy, ViewContentsSelector,
 };
 #[doc(no_inline)]
 pub use self::external::re_log_types::{

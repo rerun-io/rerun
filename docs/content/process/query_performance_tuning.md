@@ -35,7 +35,8 @@ DataFusion filters the rows again, so the result is exact.
 The server compares only the bare index column with a literal.
 `col("time").cast(pa.int64()) >= t0` is not pushed: the client fetches every chunk of the selected entities and compares the rows.
 
-`is_not_null()` on a component column makes the reader produce rows only where that component has data.
+`is_not_null()` on a component column makes the reader produce only the rows on which that column is not null.
+With `fill_latest_at=True` that includes the rows on which the column is filled.
 It does not reduce the chunks fetched.
 
 Everything else runs in DataFusion on the fetched rows: filters on data columns, aggregates, joins, and sorts.

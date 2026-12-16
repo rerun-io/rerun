@@ -41,6 +41,56 @@ impl std::fmt::Display for SparseFillStrategy {
     }
 }
 
+/// Which rows a [`NotNullFilter`] keeps.
+///
+/// The two only differ with [`SparseFillStrategy::LatestAtGlobal`], or when the column has a
+/// static value, which shows on every row.
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum NotNullFilterMode {
+    /// Only the index values at which the column itself shows a value get a row.
+    ///
+    /// The other columns are still filled on those rows.
+    #[default]
+    OwnIndexValues,
+
+    /// Every row on which the column is not null in the final dataset is kept, the rows on which
+    /// it is filled included.
+    ///
+    /// This is what an `IS NOT NULL` filter applied to the final dataset would return.
+    AfterFill,
+}
+
+impl NotNullFilterMode {
+    /// Whether a row on which the column shows a filled or static value, rather than one logged
+    /// at that index value, is kept.
+    pub fn keeps_filled_cells(self) -> bool {
+        match self {
+            Self::OwnIndexValues => false,
+            Self::AfterFill => true,
+        }
+    }
+}
+
+/// Keeps only the rows of a [`QueryExpression`] on which `column` is not null.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct NotNullFilter {
+    /// The column that must not be null.
+    pub column: ComponentColumnSelector,
+
+    /// Whether a filled cell of `column` counts as not null.
+    pub mode: NotNullFilterMode,
+}
+
+impl NotNullFilter {
+    /// A filter with [`NotNullFilterMode::OwnIndexValues`].
+    pub fn new(column: ComponentColumnSelector) -> Self {
+        Self {
+            column,
+            mode: NotNullFilterMode::OwnIndexValues,
+        }
+    }
+}
+
 /// The view contents specify which subset of the database (i.e., which columns) the query runs on.
 ///
 /// Contents are expressed as a set of [`EntityPath`]s and their associated [`re_types_core::ComponentIdentifier`]s.
@@ -206,6 +256,8 @@ pub struct QueryExpression {
     ///
     /// The final dataset will contain one row per sampled index value, regardless of whether data
     /// existed for that index value in the view contents.
+    /// With [`QueryExpression::filtered_is_not_null`], only the sampled index values that filter
+    /// keeps are left, as its [`NotNullFilter::mode`] describes.
     /// The semantics of the query are consistent with all other settings: the results will be
     /// sorted on the `filtered_index`, and only contain unique index values.
     ///
@@ -220,11 +272,12 @@ pub struct QueryExpression {
     /// The component column used to filter out _rows_ from the view contents.
     ///
     /// Only rows where this column contains non-null data be kept in the final dataset.
+    /// [`NotNullFilter::mode`] decides whether a filled cell counts.
     ///
-    /// Example: `ComponentColumnSelector("Points3D:positions")`.
+    /// Example: `NotNullFilter::new(ComponentColumnSelector("Points3D:positions"))`.
     //
     // TODO(cmc): multi-pov support
-    pub filtered_is_not_null: Option<ComponentColumnSelector>,
+    pub filtered_is_not_null: Option<NotNullFilter>,
 
     /// Specifies how null values should be filled in the returned dataframe.
     ///

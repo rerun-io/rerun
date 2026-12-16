@@ -53,8 +53,8 @@ pub use {
 
 pub use self::compact::{CompactionOptions, IsStartOfGop};
 pub use self::dataframe::{
-    Index, IndexRange, IndexValue, QueryExpression, SparseFillStrategy, StaticColumnSelection,
-    ViewContentsSelector,
+    Index, IndexRange, IndexValue, NotNullFilter, NotNullFilterMode, QueryExpression,
+    SparseFillStrategy, StaticColumnSelection, ViewContentsSelector,
 };
 pub use self::entity_tree::EntityTree;
 pub use self::events::{

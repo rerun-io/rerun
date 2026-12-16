@@ -22,8 +22,12 @@
 //!
 //! The output has one row per time at which a selected column logged a
 //! temporal value or was cleared, within the query's index range. If the
-//! query names a `filtered_is_not_null` column, only the times at which that
-//! column shows a value get a row, which leaves out its clears. A column
+//! query names a `filtered_is_not_null` column with
+//! [`NotNullFilterMode::OwnIndexValues`], only the times at which that column
+//! shows a value get a row, which leaves out its clears. With
+//! [`NotNullFilterMode::AfterFill`], the rows are those of the same query
+//! without the filter, minus the ones on which that column is null: a filled
+//! or a static value keeps its row. A column
 //! with a static value adds no times of its own, only those of its clears,
 //! and a column hidden by a static `Clear` adds none (rules 1 and 3).
 //!
@@ -132,9 +136,11 @@
 //!    and `/joint:value` repeats `2` on each. A time at which the driving
 //!    column has nothing, or only a `Clear`, is one row with the driving cell
 //!    null and every other column showing its own value.
-//!    `filtered_is_not_null` picks the times, not the rows: if it names a
-//!    following column, a driving value whose row did not log that column
-//!    still gets a row, with that column null.
+//!    With [`NotNullFilterMode::OwnIndexValues`], `filtered_is_not_null`
+//!    picks the times, not the rows: if it names a following column, a
+//!    driving value whose row did not log that column still gets a row, with
+//!    that column null. With [`NotNullFilterMode::AfterFill`] it drops that
+//!    row.
 //! 6. Every timeline other than the index shows, per row, the latest time on
 //!    it among the rows the row's cells show, a `Clear` included. A null
 //!    cell, a static value and a row that a newer row or a `Clear` hides add
@@ -147,6 +153,7 @@ use std::sync::Arc;
 use arrow::array::{Array as _, ArrayRef};
 use arrow::row::{RowConverter, SortField};
 use re_dataframe::external::re_chunk::{Chunk, RowId};
+use re_dataframe::{NotNullFilter, NotNullFilterMode};
 use re_log_types::{AbsoluteTimeRange, TimeInt, TimelineName};
 use re_sorbet::ComponentColumnSelector;
 use re_types_core::{ComponentIdentifier, archetypes};
@@ -161,6 +168,26 @@ fn component_of(column: &ComponentColumnSelector) -> ComponentIdentifier {
         .unwrap_or_else(|err| panic!("invalid component in {column:?}: {err}"))
 }
 
+/// `NotNullFilter` on one of [`ReferenceQuery::columns`].
+#[derive(Clone, Copy, Debug)]
+pub struct ReferenceNotNull {
+    /// The filtered column, as an index into [`ReferenceQuery::columns`].
+    pub column: usize,
+
+    /// Which rows the filter keeps.
+    pub mode: NotNullFilterMode,
+}
+
+impl ReferenceNotNull {
+    /// A filter with [`NotNullFilterMode::OwnIndexValues`].
+    pub fn new(column: usize) -> Self {
+        Self {
+            column,
+            mode: NotNullFilterMode::OwnIndexValues,
+        }
+    }
+}
+
 /// One dataframe query, in the subset of `QueryExpression` the reference models.
 pub struct ReferenceQuery {
     /// The timeline the rows are on.
@@ -173,9 +200,8 @@ pub struct ReferenceQuery {
     /// `None` keeps every time. Fill still reads values logged before it.
     pub range: Option<AbsoluteTimeRange>,
 
-    /// `filtered_is_not_null`, as an index into `columns`: the grid is the
-    /// times at which that column shows a value, instead of the union.
-    pub filtered_is_not_null: Option<usize>,
+    /// `filtered_is_not_null`.
+    pub filtered_is_not_null: Option<ReferenceNotNull>,
 
     /// `SparseFillStrategy::LatestAtGlobal`: carry values forward to times
     /// at which a column logged nothing (rule 4).
@@ -494,7 +520,18 @@ pub fn evaluate(chunks: &[Arc<Chunk>], query: &ReferenceQuery) -> Vec<ReferenceR
         })
         .collect();
 
-    let grid_source: Vec<usize> = match query.filtered_is_not_null {
+    let (own_index_values, after_fill) = match query.filtered_is_not_null {
+        None => (None, None),
+        Some(ReferenceNotNull {
+            column,
+            mode: NotNullFilterMode::OwnIndexValues,
+        }) => (Some(column), None),
+        Some(ReferenceNotNull {
+            column,
+            mode: NotNullFilterMode::AfterFill,
+        }) => (None, Some(column)),
+    };
+    let grid_source: Vec<usize> = match own_index_values {
         Some(c) => vec![c],
         None => (0..query.columns.len()).collect(),
     };
@@ -514,7 +551,7 @@ pub fn evaluate(chunks: &[Arc<Chunk>], query: &ReferenceQuery) -> Vec<ReferenceR
         .filter(|t| query.range.is_none_or(|r| r.contains(*t)))
         // The not-null column only keeps the times at which it shows a value.
         .filter(|t| {
-            query.filtered_is_not_null.is_none_or(|c| {
+            own_index_values.is_none_or(|c| {
                 static_winner[c].is_some()
                     || values_at(&facts[c], *t, is_driving(c))
                         .into_iter()
@@ -573,6 +610,9 @@ pub fn evaluate(chunks: &[Arc<Chunk>], query: &ReferenceQuery) -> Vec<ReferenceR
                     set.first().copied()
                 })
                 .collect();
+            if after_fill.is_some_and(|c| shown[c].is_none_or(|f| f.kind != FactKind::Data)) {
+                continue;
+            }
             rows.push(ReferenceRow {
                 time: t,
                 cells: shown
@@ -674,7 +714,10 @@ mod tests {
             view_contents: Some(re_dataframe::ViewContentsSelector(view_contents)),
             filtered_index: Some(q.index),
             filtered_index_range: q.range,
-            filtered_is_not_null: q.filtered_is_not_null.map(|c| q.columns[c].clone()),
+            filtered_is_not_null: q.filtered_is_not_null.map(|not_null| NotNullFilter {
+                column: q.columns[not_null.column].clone(),
+                mode: not_null.mode,
+            }),
             sparse_fill_strategy: if q.fill_latest_at {
                 SparseFillStrategy::LatestAtGlobal
             } else {
@@ -904,8 +947,46 @@ mod tests {
         q.fill_latest_at = true;
         assert_matches_query_handle(&chunks, &q);
 
-        q.filtered_is_not_null = Some(2);
+        q.filtered_is_not_null = Some(ReferenceNotNull::new(2));
         assert_matches_query_handle(&chunks, &q);
+
+        // With fill, `/other:value` shows a value on every row, and `/points:value` on every row
+        // but that of the clear at 35.
+        for fill_latest_at in [false, true] {
+            q.fill_latest_at = fill_latest_at;
+            for column in 0..3 {
+                q.filtered_is_not_null = Some(ReferenceNotNull {
+                    column,
+                    mode: NotNullFilterMode::AfterFill,
+                });
+                assert_matches_query_handle(&chunks, &q);
+            }
+        }
+        insta::assert_snapshot!(table(&chunks, &q), @r"
+        | `frame` | `/points:value` | `/points:other` | `/other:value` | `other_timeline` |
+        |---------|-----------------|-----------------|----------------|------------------|
+        | 10      | 1               | 99              | 100            | null             |
+        | 20      | 2               | 99              | 100            | null             |
+        | 30      | 33              | 99              | 100            | null             |
+        | 35      | null            | 99              | 100            | null             |
+        | 40      | 4               | 99              | 400            | null             |
+        | 50      | 5               | 99              | 400            | null             |
+        | 70      | 73              | 99              | 400            | null             |
+        ");
+        q.filtered_is_not_null = Some(ReferenceNotNull {
+            column: 0,
+            mode: NotNullFilterMode::AfterFill,
+        });
+        insta::assert_snapshot!(table(&chunks, &q), @r"
+        | `frame` | `/points:value` | `/points:other` | `/other:value` | `other_timeline` |
+        |---------|-----------------|-----------------|----------------|------------------|
+        | 10      | 1               | 99              | 100            | null             |
+        | 20      | 2               | 99              | 100            | null             |
+        | 30      | 33              | 99              | 100            | null             |
+        | 40      | 4               | 99              | 400            | null             |
+        | 50      | 5               | 99              | 400            | null             |
+        | 70      | 73              | 99              | 400            | null             |
+        ");
 
         q.filtered_is_not_null = None;
         q.range = Some(AbsoluteTimeRange::new(20, 40));
@@ -985,7 +1066,7 @@ mod tests {
         assert_matches_query_handle(&chunks, &q);
         assert_eq!(table(&chunks, &q), without_fill, "fill adds nothing here");
 
-        q.filtered_is_not_null = Some(0);
+        q.filtered_is_not_null = Some(ReferenceNotNull::new(0));
         assert_matches_query_handle(&chunks, &q);
         insta::assert_snapshot!(table(&chunks, &q), @r"
         | `frame` | `/points:value` | `/other:value` |
@@ -1099,7 +1180,7 @@ mod tests {
         )]);
         let mut q = query(vec![child_frame, translation]);
         q.driving = Some(0);
-        q.filtered_is_not_null = Some(1);
+        q.filtered_is_not_null = Some(ReferenceNotNull::new(1));
         insta::assert_snapshot!(table(&chunks, &q), @r"
         | `frame` | `/tf:child_frame` | `/tf:translation` |
         |---------|-------------------|-------------------|
@@ -1665,7 +1746,7 @@ mod tests {
             scalar_rows_chunk(TEST_ENTITY, INDEX, &[(20, 2)]),
         ]);
         let mut q = query(vec![scalar_column()]);
-        q.filtered_is_not_null = Some(0);
+        q.filtered_is_not_null = Some(ReferenceNotNull::new(0));
         assert_matches_query_handle(&chunks, &q);
         insta::assert_snapshot!(table(&chunks, &q), @r"
         | `frame` | `/points:value` |

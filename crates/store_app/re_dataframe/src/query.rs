@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 use std::iter::repeat_n;
 use std::sync::{Arc, OnceLock};
 
@@ -21,7 +21,7 @@ use re_chunk::{
 };
 use re_chunk_store::{
     ChunkStore, ChunkTrackingMode, ColumnDescriptor, ComponentColumnDescriptor, Index,
-    IndexColumnDescriptor, IndexValue, QueryExpression, SparseFillStrategy,
+    IndexColumnDescriptor, IndexValue, NotNullFilterMode, QueryExpression, SparseFillStrategy,
 };
 use re_log::{ResultExt as _, debug_assert, debug_assert_eq, debug_panic};
 use re_log_types::AbsoluteTimeRange;
@@ -304,6 +304,58 @@ impl ChunkBundle {
 
 /// The `(index value, RowId)` of each of the temporal `Clear`s of one entity, sorted.
 type ClearIndices = Arc<[(TimeInt, RowId)]>;
+
+/// The column of [`QueryExpression::filtered_is_not_null`], when it can show a value: it is in
+/// the view, and no static `Clear` empties it.
+struct NotNullColumn<'a> {
+    descr: &'a ComponentColumnDescriptor,
+
+    mode: NotNullFilterMode,
+
+    /// Every chunk of the column over the queried range, its temporal clears included.
+    chunks: &'a [ChunkBundle],
+
+    /// The clears of the column for latest-at fill.
+    fill_clears: Option<&'a ClearIndices>,
+
+    /// Whether the column has a static value, which shows on every row.
+    has_static_value: bool,
+}
+
+/// Whether a temporal `Clear` of the entity hides `unit`, a latest-at result at `at`.
+///
+/// The latest `Clear` at or before `at` hides the values logged before it.
+/// The query cache only applies the `Clear`s it received store events for, so latest-at fill
+/// must apply `fill_clears` itself.
+fn is_hidden_by_clear(
+    unit: &UnitChunkShared,
+    filtered_index: Option<&Index>,
+    fill_clears: Option<&ClearIndices>,
+    at: &TimeInt,
+) -> bool {
+    let Some(index) = unit.index(filtered_index) else {
+        return false;
+    };
+    if index.0.is_static() {
+        return false;
+    }
+    let Some(clears) = fill_clears else {
+        return false;
+    };
+
+    let clears_up_to_at = &clears[..clears.partition_point(|(time, _)| time <= at)];
+    clears_up_to_at
+        .last()
+        .is_some_and(|&clear_index| index <= clear_index)
+}
+
+/// Whether one of `fill_clears` is at the index value `at`.
+fn has_clear_at(fill_clears: Option<&ClearIndices>, at: &TimeInt) -> bool {
+    fill_clears.is_some_and(|clears| {
+        let idx = clears.partition_point(|(time, _)| time < at);
+        clears.get(idx).is_some_and(|(time, _)| time == at)
+    })
+}
 
 /// The `Clear`s that apply to an entity: those logged on it, and the temporal recursive ones
 /// logged on its ancestors.
@@ -752,48 +804,96 @@ impl<E: StorageEngineLike> QueryHandle<E> {
         //
         // Used to achieve ~O(log(n)) pagination.
         let unique_index_values = if let Some(filtered_index) = filtered_index.as_ref() {
+            let not_null_column = Option::zip(
+                query.filtered_is_not_null.as_ref(),
+                view_pov_chunks_idx,
+            )
+            .and_then(|(filter, idx)| {
+                let (Some(ColumnDescriptor::Component(descr)), Some(chunks)) =
+                    (view_contents.get(idx), view_chunks.get(idx))
+                else {
+                    return None;
+                };
+
+                (view_cleared.get(idx) != Some(&true)).then(|| NotNullColumn {
+                    descr,
+                    mode: filter.mode,
+                    chunks,
+                    fill_clears: view_fill_clears.get(idx).and_then(|clears| clears.as_ref()),
+                    has_static_value: Self::static_value_row_id(cache, descr).is_some(),
+                })
+            });
+
             if let Some(using_index_values) = query.using_index_values.as_ref() {
-                using_index_values
+                let sampled_index_values = using_index_values
                     .iter()
                     .filter(|index_value| !index_value.is_static())
-                    .copied()
-                    .collect_vec()
+                    .copied();
+
+                if view_pov_chunks_idx.is_some() {
+                    Self::index_values_where_not_null(
+                        query,
+                        cache,
+                        filtered_index,
+                        not_null_column.as_ref(),
+                        sampled_index_values,
+                    )
+                } else {
+                    sampled_index_values.collect_vec()
+                }
             } else {
                 re_tracing::profile_scope!("index_values");
 
-                let mut all_unique_index_values: BTreeSet<TimeInt> =
-                    if let Some(view_pov_chunks_idx) = view_pov_chunks_idx {
-                        Option::zip(
-                            view_chunks.get(view_pov_chunks_idx),
-                            view_contents.get(view_pov_chunks_idx),
-                        )
-                        .map(|(chunks, descr)| {
-                            Self::non_null_index_values(cache, chunks, descr, filtered_index)
-                        })
-                        .unwrap_or_default()
-                    } else {
-                        view_chunks
-                            .iter()
-                            .flat_map(|chunks| {
-                                chunks.iter().filter_map(|cc| {
-                                    cc.chunk
-                                        .timelines()
-                                        .get(filtered_index)
-                                        .map(|time_column| time_column.times())
-                                })
+                // The filtered column can be not null at the index values of the other columns
+                // too: there it shows a filled value, or its static one.
+                // Without either, it is only not null at its own index values, which are much
+                // cheaper to collect.
+                let pov_shows_at_other_index_values =
+                    not_null_column.as_ref().is_some_and(|column| {
+                        column.mode.keeps_filled_cells()
+                            && (query.sparse_fill_strategy == SparseFillStrategy::LatestAtGlobal
+                                || column.has_static_value)
+                    });
+
+                let mut all_unique_index_values: BTreeSet<TimeInt> = match view_pov_chunks_idx {
+                    Some(_) if !pov_shows_at_other_index_values => not_null_column
+                        .as_ref()
+                        .map(|column| Self::non_null_index_values(column, filtered_index))
+                        .unwrap_or_default(),
+
+                    _ => view_chunks
+                        .iter()
+                        .flat_map(|chunks| {
+                            chunks.iter().filter_map(|cc| {
+                                cc.chunk
+                                    .timelines()
+                                    .get(filtered_index)
+                                    .map(|time_column| time_column.times())
                             })
-                            .flatten()
-                            .collect()
-                    };
+                        })
+                        .flatten()
+                        .collect(),
+                };
 
                 if let Some(filtered_index_values) = query.filtered_index_values.as_ref() {
                     all_unique_index_values.retain(|time| filtered_index_values.contains(time));
                 }
 
-                all_unique_index_values
+                let index_values = all_unique_index_values
                     .into_iter()
-                    .filter(|index_value| !index_value.is_static())
-                    .collect_vec()
+                    .filter(|index_value| !index_value.is_static());
+
+                if pov_shows_at_other_index_values {
+                    Self::index_values_where_not_null(
+                        query,
+                        cache,
+                        filtered_index,
+                        not_null_column.as_ref(),
+                        index_values,
+                    )
+                } else {
+                    index_values.collect_vec()
+                }
             }
         } else {
             vec![TimeInt::STATIC] // static-only
@@ -852,23 +952,33 @@ impl<E: StorageEngineLike> QueryHandle<E> {
         }
     }
 
-    /// The index values of `chunks` at which their column shows a value.
+    /// The index values at which `column` itself shows a value.
+    fn non_null_index_values(
+        column: &NotNullColumn<'_>,
+        filtered_index: &Index,
+    ) -> BTreeSet<TimeInt> {
+        Self::own_index_values(column, filtered_index)
+            .filter_map(|(time, shows_value)| shows_value.then_some(time))
+            .collect()
+    }
+
+    /// Every index value at which `column` has a row, sorted, with whether the
+    /// column shows a value there.
     ///
     /// Must pick the same row per index value as [`Self::resolve_one_row`]: within a chunk the
     /// last row at an index value, across chunks the highest `RowId`, with the earlier chunk
-    /// winning a tie. An index value whose winning row is a `Clear` is left out, unless the
+    /// winning a tie. An index value whose winning row is a `Clear` shows no value, unless the
     /// column has a static value to show there.
-    fn non_null_index_values(
-        cache: &QueryCache,
-        chunks: &[ChunkBundle],
-        descr: &ColumnDescriptor,
+    fn own_index_values(
+        column: &NotNullColumn<'_>,
         filtered_index: &Index,
-    ) -> BTreeSet<TimeInt> {
-        let ColumnDescriptor::Component(descr) = descr else {
-            return BTreeSet::new();
-        };
-
-        let has_static_value = Self::static_value_row_id(cache, descr).is_some();
+    ) -> impl Iterator<Item = (TimeInt, bool)> {
+        let &NotNullColumn {
+            descr,
+            chunks,
+            has_static_value,
+            ..
+        } = column;
 
         #[derive(Clone, Copy)]
         struct Winner {
@@ -876,7 +986,7 @@ impl<E: StorageEngineLike> QueryHandle<E> {
             shows_value: bool,
         }
 
-        let mut winners: HashMap<TimeInt, Winner> = HashMap::new();
+        let mut winners: BTreeMap<TimeInt, Winner> = BTreeMap::new();
         for cc in chunks {
             let (Some(time_column), Some(list_array)) = (
                 cc.chunk.timelines().get(filtered_index),
@@ -912,8 +1022,7 @@ impl<E: StorageEngineLike> QueryHandle<E> {
 
         winners
             .into_iter()
-            .filter_map(|(time, winner)| winner.shows_value.then_some(time))
-            .collect()
+            .map(|(time, winner)| (time, winner.shows_value))
     }
 
     /// The `RowId` of the column's latest static value, if it has one.
@@ -928,6 +1037,106 @@ impl<E: StorageEngineLike> QueryHandle<E> {
             .components
             .into_values()
             .find_map(|unit| unit.row_id())
+    }
+
+    /// Keeps the index values at which the filtered column is not null in the output.
+    ///
+    /// Must agree with [`Self::resolve_one_row`]: a row of the column at an index value shows
+    /// that row's cell, and only an index value without one is latest-at filled.
+    /// A filled cell, or a static value away from the column's own index values, only counts
+    /// with [`NotNullFilterMode::AfterFill`].
+    ///
+    /// `column` is `None` when the column is null everywhere.
+    /// `index_values` must be sorted.
+    fn index_values_where_not_null(
+        query: &QueryExpression,
+        cache: &QueryCache,
+        filtered_index: &Index,
+        column: Option<&NotNullColumn<'_>>,
+        index_values: impl Iterator<Item = IndexValue>,
+    ) -> Vec<IndexValue> {
+        re_tracing::profile_function!();
+
+        let Some(column) = column else {
+            return Vec::new();
+        };
+
+        let keeps_filled_cells = column.mode.keeps_filled_cells();
+
+        // A static value shows on every row.
+        if keeps_filled_cells && column.has_static_value {
+            return index_values.collect_vec();
+        }
+
+        let own_index_values = Self::own_index_values(column, filtered_index).collect_vec();
+
+        // Both lists are sorted, so `num_preceding` only moves forward: it counts the
+        // `own_index_values` that are at or before the current index value.
+        let mut num_preceding = 0;
+
+        // The filled value of the column only changes at one of `own_index_values`, its clears
+        // included, so a single answer holds for every index value that follows the same
+        // one.
+        let mut filled: Option<(usize, bool)> = None;
+
+        let fills =
+            keeps_filled_cells && query.sparse_fill_strategy == SparseFillStrategy::LatestAtGlobal;
+
+        index_values
+            .filter(|index_value| {
+                while own_index_values
+                    .get(num_preceding)
+                    .is_some_and(|(time, _)| time <= index_value)
+                {
+                    num_preceding += 1;
+                }
+                let preceding = num_preceding
+                    .checked_sub(1)
+                    .and_then(|idx| own_index_values.get(idx));
+                if let Some((time, shows_value)) = preceding
+                    && time == index_value
+                {
+                    return *shows_value;
+                }
+
+                if !fills {
+                    return false;
+                }
+
+                if let Some((at, is_filled)) = filled
+                    && at == num_preceding
+                {
+                    return is_filled;
+                }
+
+                // After one of the column's own values, that value is the one filled in: a
+                // `Clear` logged after it would be the preceding row instead.
+                // A `Clear` at the same index value can share the value's row, which shows the
+                // value on that row but hides it from the fill.
+                let follows_value = preceding.is_some_and(|(time, shows_value)| {
+                    *shows_value && !has_clear_at(column.fill_clears, time)
+                });
+
+                let is_filled = follows_value || {
+                    let results = cache.latest_at(
+                        ChunkTrackingMode::Report,
+                        &re_chunk::LatestAtQuery::new(*filtered_index, *index_value),
+                        &column.descr.entity_path,
+                        [column.descr.component],
+                    );
+                    results.components.values().next().is_some_and(|unit| {
+                        !is_hidden_by_clear(
+                            unit,
+                            Some(filtered_index),
+                            column.fill_clears,
+                            index_value,
+                        )
+                    })
+                };
+                filled = Some((num_preceding, is_filled));
+                is_filled
+            })
+            .collect_vec()
     }
 
     /// Fills [`ChunkBundle`] bulk-emit metadata for every view-column chunk.
@@ -1028,8 +1237,8 @@ impl<E: StorageEngineLike> QueryHandle<E> {
                     )
                     .unwrap_or_default();
 
-                    if let Some(pov) = query.filtered_is_not_null.as_ref()
-                        && column.matches(pov)
+                    if let Some(filter) = query.filtered_is_not_null.as_ref()
+                        && column.matches(&filter.column)
                     {
                         view_pov_chunks_idx = Some(idx);
                     }
@@ -1812,36 +2021,23 @@ impl<E: StorageEngineLike> QueryHandle<E> {
                         [descr.component],
                     );
 
-                    // NOTE: The query cache only applies the `Clear`s it received store events
-                    // for, so they are applied here.
-                    let is_cleared = |unit: &UnitChunkShared| {
-                        let Some(index) = unit.index(state.filtered_index.as_ref()) else {
-                            return false;
-                        };
-
-                        // The latest `Clear` of the entity at or before the current index
-                        // value hides the values logged before it.
-                        let latest_clear = state
-                            .view_fill_clears
-                            .get(view_idx)
-                            .and_then(|clears| clears.as_ref())
-                            .and_then(|clears| {
-                                let idx = clears
-                                    .partition_point(|(time, _)| time <= cur_index_value)
-                                    .checked_sub(1)?;
-                                clears.get(idx)
-                            })
-                            .copied();
-
-                        !index.0.is_static()
-                            && latest_clear.is_some_and(|clear_index| index <= clear_index)
-                    };
+                    let fill_clears = state
+                        .view_fill_clears
+                        .get(view_idx)
+                        .and_then(|clears| clears.as_ref());
 
                     *streaming_state = results
                         .components
                         .into_values()
                         .next()
-                        .filter(|unit| !is_cleared(unit))
+                        .filter(|unit| {
+                            !is_hidden_by_clear(
+                                unit,
+                                state.filtered_index.as_ref(),
+                                fill_clears,
+                                cur_index_value,
+                            )
+                        })
                         .map(|unit| StreamingJoinState::Retrofilled(unit.clone()));
                 }
             }
@@ -2780,12 +2976,12 @@ impl<E: StorageEngineLike> QueryHandle<E> {
 mod tests {
     use std::ops::RangeInclusive;
 
-    use arrow::array::{StringArray, UInt32Array};
+    use arrow::array::{AsArray as _, StringArray, UInt32Array};
     use arrow::compute::concat_batches;
     use insta::assert_snapshot;
     use re_arrow_util::format_record_batch;
     use re_chunk::{ChunkId, TimePoint};
-    use re_chunk_store::{ChunkStoreConfig, ChunkStoreHandle, QueryExpression};
+    use re_chunk_store::{ChunkStoreConfig, ChunkStoreHandle, NotNullFilter, QueryExpression};
     use re_log_types::example_components::{MyColor, MyLabel, MyPoint, MyPoints};
     use re_log_types::{Timeline, build_frame_nr, build_log_time};
     use re_query::StorageEngine;
@@ -3084,10 +3280,10 @@ mod tests {
 
             let query = QueryExpression {
                 filtered_index,
-                filtered_is_not_null: Some(ComponentColumnSelector {
+                filtered_is_not_null: Some(NotNullFilter::new(ComponentColumnSelector {
                     entity_path: "no/such/entity".into(),
                     component: component.to_string(),
-                }),
+                })),
                 ..Default::default()
             };
             eprintln!("{query:#?}:");
@@ -3109,10 +3305,10 @@ mod tests {
         {
             let query = QueryExpression {
                 filtered_index,
-                filtered_is_not_null: Some(ComponentColumnSelector {
+                filtered_is_not_null: Some(NotNullFilter::new(ComponentColumnSelector {
                     entity_path: entity_path.clone(),
                     component: "AFieldThatDoesntExist".to_owned(),
-                }),
+                })),
                 ..Default::default()
             };
             eprintln!("{query:#?}:");
@@ -3136,10 +3332,10 @@ mod tests {
 
             let query = QueryExpression {
                 filtered_index,
-                filtered_is_not_null: Some(ComponentColumnSelector {
+                filtered_is_not_null: Some(NotNullFilter::new(ComponentColumnSelector {
                     entity_path: entity_path.clone(),
                     component: component.to_string(),
-                }),
+                })),
                 ..Default::default()
             };
             eprintln!("{query:#?}:");
@@ -3163,10 +3359,10 @@ mod tests {
 
             let query = QueryExpression {
                 filtered_index,
-                filtered_is_not_null: Some(ComponentColumnSelector {
+                filtered_is_not_null: Some(NotNullFilter::new(ComponentColumnSelector {
                     entity_path: entity_path.clone(),
                     component: component.to_string(),
-                }),
+                })),
                 ..Default::default()
             };
             eprintln!("{query:#?}:");
@@ -3182,6 +3378,254 @@ mod tests {
             eprintln!("{}", format_record_batch(&dataframe.clone()));
 
             assert_snapshot!(DisplayRB(dataframe));
+        }
+
+        Ok(())
+    }
+
+    /// Every frame of the nasty store, and the frames around it.
+    fn every_frame() -> BTreeSet<IndexValue> {
+        (0..=90).map(TimeInt::new_temporal).collect()
+    }
+
+    /// The frames of the rows of a query on the nasty store, with [`NotNullFilterMode::AfterFill`].
+    ///
+    /// With `filtered`, the query filters on `component` being not null and every returned row
+    /// counts.
+    /// Without it, only the rows on which `component` is not null count.
+    fn not_null_after_fill_frames(
+        query_engine: &QueryEngine<StorageEngine>,
+        component: &ComponentDescriptor,
+        sparse_fill_strategy: SparseFillStrategy,
+        using_index_values: Option<BTreeSet<IndexValue>>,
+        filtered: bool,
+    ) -> anyhow::Result<Vec<i64>> {
+        let entity_path: EntityPath = "this/that".into();
+        let selector = ComponentColumnSelector {
+            entity_path: entity_path.clone(),
+            component: component.component.to_string(),
+        };
+        let query = QueryExpression {
+            filtered_index: Some(TimelineName::from("frame_nr")),
+            using_index_values,
+            filtered_is_not_null: filtered.then_some(NotNullFilter {
+                column: selector,
+                mode: NotNullFilterMode::AfterFill,
+            }),
+            sparse_fill_strategy,
+            ..Default::default()
+        };
+
+        let mut query_handle = query_engine.query(query.clone());
+        assert_eq!(
+            query_engine.query(query.clone()).into_iter().count() as u64,
+            query_handle.num_rows()
+        );
+        let schema = query_handle.schema().clone();
+        let batches = query_handle.batch_iter().collect_vec();
+        let dataframe = concat_batches(&schema, &batches)?;
+
+        Ok(not_null_frames(
+            &dataframe,
+            &format!("{entity_path}:{}", component.component),
+            filtered,
+        ))
+    }
+
+    /// The `frame_nr` of the rows of `dataframe`: with `filtered` every row, without it only
+    /// those on which the column `column_name` is not null.
+    fn not_null_frames(
+        dataframe: &ArrowRecordBatch,
+        column_name: &str,
+        filtered: bool,
+    ) -> Vec<i64> {
+        let frames = dataframe
+            .column_by_name("frame_nr")
+            .expect("the index column is always returned")
+            .as_primitive::<arrow::datatypes::Int64Type>();
+        let column = dataframe
+            .column_by_name(column_name)
+            .expect("the filtered column is in the view");
+
+        (0..dataframe.num_rows())
+            .filter(|row| filtered || column.is_valid(*row))
+            .map(|row| frames.value(row))
+            .collect_vec()
+    }
+
+    /// A query with [`NotNullFilterMode::AfterFill`] must return the rows of the same query
+    /// without the filter on which the column is not null, sampled or not.
+    #[test]
+    fn filtered_is_not_null_after_fill_matches_unfiltered() -> anyhow::Result<()> {
+        re_log::setup_logging();
+
+        let mut store_with_clears = create_nasty_store()?;
+        extend_nasty_store_with_clears(&mut store_with_clears)?;
+
+        for store in [create_nasty_store()?, store_with_clears] {
+            let store = ChunkStoreHandle::new(store);
+            let query_cache = QueryCache::new_handle(store.clone());
+            let query_engine = QueryEngine::new(store.clone(), query_cache.clone());
+
+            for component in [
+                MyPoints::descriptor_points(),
+                MyPoints::descriptor_colors(),
+                MyPoints::descriptor_labels(), // static
+            ] {
+                for sparse_fill_strategy in
+                    [SparseFillStrategy::None, SparseFillStrategy::LatestAtGlobal]
+                {
+                    for sampled in [true, false] {
+                        let expected = not_null_after_fill_frames(
+                            &query_engine,
+                            &component,
+                            sparse_fill_strategy.clone(),
+                            sampled.then(every_frame),
+                            false,
+                        )?;
+                        let got = not_null_after_fill_frames(
+                            &query_engine,
+                            &component,
+                            sparse_fill_strategy.clone(),
+                            sampled.then(every_frame),
+                            true,
+                        )?;
+                        assert_eq!(
+                            expected, got,
+                            "{} with {sparse_fill_strategy:?}, sampled: {sampled}",
+                            component.component
+                        );
+                    }
+                }
+            }
+        }
+
+        Ok(())
+    }
+
+    /// With [`NotNullFilterMode::AfterFill`] and latest-at fill, the rows on which the column is
+    /// filled are kept.
+    #[test]
+    fn filtered_is_not_null_after_fill_keeps_filled_rows() -> anyhow::Result<()> {
+        re_log::setup_logging();
+
+        // Colors are logged at frames 30, 40, 50 and 70.
+        let colors = MyPoints::descriptor_colors();
+        let store = ChunkStoreHandle::new(create_nasty_store()?);
+        let query_engine = QueryEngine::new(store.clone(), QueryCache::new_handle(store.clone()));
+
+        assert_eq!(
+            not_null_after_fill_frames(
+                &query_engine,
+                &colors,
+                SparseFillStrategy::None,
+                Some(every_frame()),
+                true
+            )?,
+            [30, 40, 50, 70],
+        );
+        assert_eq!(
+            not_null_after_fill_frames(
+                &query_engine,
+                &colors,
+                SparseFillStrategy::LatestAtGlobal,
+                Some(every_frame()),
+                true
+            )?,
+            (30..=90).collect_vec(),
+        );
+
+        // Not sampled, the filled rows are those of the other columns.
+        assert_eq!(
+            not_null_after_fill_frames(
+                &query_engine,
+                &colors,
+                SparseFillStrategy::LatestAtGlobal,
+                None,
+                true
+            )?,
+            [30, 40, 50, 60, 70],
+        );
+
+        Ok(())
+    }
+
+    /// With [`NotNullFilterMode::OwnIndexValues`], sampling at every index value of the data
+    /// keeps the same rows as not sampling: those at which the column itself shows a value,
+    /// its static one included.
+    #[test]
+    fn filtered_is_not_null_sampled_matches_unsampled() -> anyhow::Result<()> {
+        re_log::setup_logging();
+
+        let entity_path: EntityPath = "this/that".into();
+
+        let frames = |query_engine: &QueryEngine<StorageEngine>,
+                      component: &ComponentDescriptor,
+                      sparse_fill_strategy,
+                      sampled: bool| {
+            let query = QueryExpression {
+                filtered_index: Some(TimelineName::from("frame_nr")),
+                using_index_values: sampled.then(|| (0..=90).map(TimeInt::new_temporal).collect()),
+                filtered_is_not_null: Some(NotNullFilter {
+                    column: ComponentColumnSelector {
+                        entity_path: entity_path.clone(),
+                        component: component.component.to_string(),
+                    },
+                    mode: NotNullFilterMode::OwnIndexValues,
+                }),
+                sparse_fill_strategy,
+                ..Default::default()
+            };
+
+            let mut query_handle = query_engine.query(query);
+            let schema = query_handle.schema().clone();
+            let batches = query_handle.batch_iter().collect_vec();
+            let dataframe = concat_batches(&schema, &batches)?;
+
+            anyhow::Ok(
+                dataframe
+                    .column_by_name("frame_nr")
+                    .expect("the index column is always returned")
+                    .as_primitive::<arrow::datatypes::Int64Type>()
+                    .values()
+                    .to_vec(),
+            )
+        };
+
+        let mut store_with_clears = create_nasty_store()?;
+        extend_nasty_store_with_clears(&mut store_with_clears)?;
+
+        for store in [create_nasty_store()?, store_with_clears] {
+            let store = ChunkStoreHandle::new(store);
+            let query_engine =
+                QueryEngine::new(store.clone(), QueryCache::new_handle(store.clone()));
+
+            for component in [
+                MyPoints::descriptor_points(),
+                MyPoints::descriptor_colors(),
+                MyPoints::descriptor_labels(), // static
+            ] {
+                for sparse_fill_strategy in
+                    [SparseFillStrategy::None, SparseFillStrategy::LatestAtGlobal]
+                {
+                    assert_eq!(
+                        frames(
+                            &query_engine,
+                            &component,
+                            sparse_fill_strategy.clone(),
+                            false
+                        )?,
+                        frames(
+                            &query_engine,
+                            &component,
+                            sparse_fill_strategy.clone(),
+                            true
+                        )?,
+                        "{} with {sparse_fill_strategy:?}",
+                        component.component
+                    );
+                }
+            }
         }
 
         Ok(())
@@ -3826,13 +4270,78 @@ mod tests {
                 points_chunk(&cleared, &frames(&[2]))?,
             ],
             &QueryExpression {
-                filtered_is_not_null: Some(ComponentColumnSelector {
+                filtered_is_not_null: Some(NotNullFilter::new(ComponentColumnSelector {
                     entity_path: cleared.clone(),
                     component: MyPoints::descriptor_points().component.to_string(),
-                }),
+                })),
                 ..view_of([cleared, other])
             },
         )
+    }
+
+    /// A value and a `Clear` logged in one row: the row shows the value, but the `Clear` hides
+    /// it from latest-at fill, so a query with [`NotNullFilterMode::AfterFill`] keeps only that
+    /// row, like the rows of the same query without the filter on which the column is not null.
+    #[test]
+    fn clear_in_the_row_of_a_value_leaves_no_filled_row_for_a_not_null_filter() -> anyhow::Result<()>
+    {
+        re_log::setup_logging();
+
+        let cleared = EntityPath::from("/cleared");
+        let other = EntityPath::from("/other");
+
+        let point = [MyPoint::new(1.0, 1.0)];
+        let flat = [components::ClearIsRecursive(false.into())];
+        let value_and_clear = Chunk::builder(cleared.clone())
+            .with_component_batches(
+                RowId::new(),
+                frames(&[20])[0].clone(),
+                [
+                    (MyPoints::descriptor_points(), &point as _),
+                    (archetypes::Clear::descriptor_is_recursive(), &flat as _),
+                ],
+            )
+            .build()?;
+        let chunks = [value_and_clear, points_chunk(&other, &frames(&[30]))?];
+
+        let column_name = format!("{cleared}:{}", MyPoints::descriptor_points().component);
+
+        for cache_setup in [CacheSetup::WithoutStoreEvents, CacheSetup::WithStoreEvents] {
+            for using_index_values in [None, Some((0..=40).map(TimeInt::new_temporal).collect())] {
+                let unfiltered = QueryExpression {
+                    filtered_index: Some(TimelineName::from("frame_nr")),
+                    sparse_fill_strategy: SparseFillStrategy::LatestAtGlobal,
+                    using_index_values,
+                    ..view_of([cleared.clone(), other.clone()])
+                };
+                let filtered = QueryExpression {
+                    filtered_is_not_null: Some(NotNullFilter {
+                        column: ComponentColumnSelector {
+                            entity_path: cleared.clone(),
+                            component: MyPoints::descriptor_points().component.to_string(),
+                        },
+                        mode: NotNullFilterMode::AfterFill,
+                    }),
+                    ..unfiltered.clone()
+                };
+                let sampled = unfiltered.using_index_values.is_some();
+
+                let expected = not_null_frames(
+                    &query_dataframe(cache_setup, chunks.iter().cloned(), unfiltered)?,
+                    &column_name,
+                    false,
+                );
+                let got = not_null_frames(
+                    &query_dataframe(cache_setup, chunks.iter().cloned(), filtered)?,
+                    &column_name,
+                    true,
+                );
+                assert_eq!(expected, [20], "{cache_setup:?}, sampled: {sampled}");
+                assert_eq!(expected, got, "{cache_setup:?}, sampled: {sampled}");
+            }
+        }
+
+        Ok(())
     }
 
     /// A column with a static value shows it on the row of a temporal `Clear`, so a query that
@@ -3852,10 +4361,10 @@ mod tests {
                 temporal_clear_chunk(&cleared, 2, &archetypes::Clear::flat())?,
             ],
             &QueryExpression {
-                filtered_is_not_null: Some(ComponentColumnSelector {
+                filtered_is_not_null: Some(NotNullFilter::new(ComponentColumnSelector {
                     entity_path: cleared.clone(),
                     component: MyPoints::descriptor_points().component.to_string(),
-                }),
+                })),
                 ..view_of([cleared, other])
             },
         )
@@ -4256,10 +4765,10 @@ mod tests {
                 static_clear_chunk(&cleared, &archetypes::Clear::flat())?,
             ],
             &QueryExpression {
-                filtered_is_not_null: Some(ComponentColumnSelector {
+                filtered_is_not_null: Some(NotNullFilter::new(ComponentColumnSelector {
                     entity_path: cleared.clone(),
                     component: MyPoints::descriptor_points().component.to_string(),
-                }),
+                })),
                 ..view_of([cleared, other])
             },
         )
@@ -4381,10 +4890,10 @@ mod tests {
             let ComponentDescriptor { component, .. } = MyPoints::descriptor_points();
             let query = QueryExpression {
                 filtered_index,
-                filtered_is_not_null: Some(ComponentColumnSelector {
+                filtered_is_not_null: Some(NotNullFilter::new(ComponentColumnSelector {
                     entity_path: entity_path.clone(),
                     component: component.to_string(),
-                }),
+                })),
                 ..Default::default()
             };
             eprintln!("{query:#?}:");

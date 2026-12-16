@@ -164,6 +164,7 @@ define_redap_tests! {
     query_dataset::query_simple_dataset_with_layers,
     query_filter::query_dataset_entity_without_filtered_timeline_reads_null,
     query_filter::query_dataset_foreign_selection_timeline_matches_oracle,
+    query_filter::query_dataset_not_null_filter_matches_unfiltered,
     query_filter::query_dataset_or_of_ranges_fans_out,
     query_filter::query_dataset_or_of_ranges_fans_out_query_dataset_path,
     query_filter::query_dataset_or_with_empty_branch_and_projection,

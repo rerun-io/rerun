@@ -1,6 +1,6 @@
 use std::any::Any;
 
-use re_chunk_store::{ColumnDescriptor, SparseFillStrategy};
+use re_chunk_store::{ColumnDescriptor, NotNullFilter, SparseFillStrategy};
 use re_dataframe::QueryEngine;
 use re_log_types::TimeInt;
 use re_types_core::ViewClassIdentifier;
@@ -168,7 +168,7 @@ Configure in the selection panel:
             view_contents: Some(view_contents),
             filtered_index: Some(*timeline.name()),
             filtered_index_range: Some(view_query.filter_by_range()?),
-            filtered_is_not_null: view_query.filter_is_not_null()?,
+            filtered_is_not_null: view_query.filter_is_not_null()?.map(NotNullFilter::new),
             sparse_fill_strategy,
             selection: None,
 

@@ -1,13 +1,13 @@
 use arrow::compute::concat_batches;
-use re_dataframe::ViewContentsSelector;
 use re_dataframe::external::re_chunk_store::ChunkStoreConfig;
+use re_dataframe::{NotNullFilter, NotNullFilterMode, ViewContentsSelector};
 use re_log_types::{StoreId, StoreKind, TimePoint, TimeType, Timeline};
 use re_sorbet::ComponentColumnSelector;
 use re_types_core::ComponentDescriptor;
 
 use super::super::RowEmitterKind;
 use super::super::emitter::SegmentRowEmitter;
-use super::super::reference::{self, ReferenceQuery};
+use super::super::reference::{self, ReferenceNotNull, ReferenceQuery};
 use super::super::test_support::{
     FetchBehavior, TEST_ENTITY, chunk_info_batch_sized, clear_chunk, column_header,
     emitted_component_values, emitted_segment_ids, recursive_clear_chunk,
@@ -38,9 +38,11 @@ fn query(
     QueryExpression {
         view_contents: Some(ViewContentsSelector(contents)),
         filtered_index: Some(index()),
-        filtered_is_not_null: not_null.map(|(entity, descr)| ComponentColumnSelector {
-            entity_path: EntityPath::from(entity),
-            component: descr.component.to_string(),
+        filtered_is_not_null: not_null.map(|(entity, descr)| {
+            NotNullFilter::new(ComponentColumnSelector {
+                entity_path: EntityPath::from(entity),
+                component: descr.component.to_string(),
+            })
         }),
         ..Default::default()
     }
@@ -341,6 +343,28 @@ async fn nasty_shapes_match_query_handle_and_gc_frees_chunks() {
     }
 }
 
+/// With `NotNullFilterMode::AfterFill`, a not-null filter on a column with a static value
+/// keeps the rows of every column.
+#[tokio::test]
+async fn not_null_after_fill_on_a_static_column_keeps_every_row() {
+    let other = ComponentDescriptor::partial("other");
+    let chunks = nasty_chunks(&other);
+
+    let unfiltered = nasty_query(&other, false);
+    let mut filtered = unfiltered.clone();
+    filtered.filtered_is_not_null = Some(NotNullFilter {
+        column: column(TEST_ENTITY, &other),
+        mode: NotNullFilterMode::AfterFill,
+    });
+
+    let projected = projected_schema(&chunks, &unfiltered);
+    let expected = query_handle_rows(&chunks, &unfiltered, &projected).await;
+    for kind in [RowEmitterKind::QueryHandle, RowEmitterKind::Columnar] {
+        let (actual, _) = emit(kind, &chunks, &filtered, &projected, &[], None).await;
+        assert_same_rows(&actual, &expected);
+    }
+}
+
 #[tokio::test]
 async fn limit_rows_caps_the_output() {
     let other = ComponentDescriptor::partial("other");
@@ -604,7 +628,7 @@ fn reference_query(
         index: index(),
         columns,
         range: None,
-        filtered_is_not_null: not_null,
+        filtered_is_not_null: not_null.map(ReferenceNotNull::new),
         fill_latest_at: false,
         driving: None,
     }
@@ -623,17 +647,26 @@ fn query_expression(rq: &ReferenceQuery) -> QueryExpression {
     QueryExpression {
         view_contents: Some(ViewContentsSelector(contents)),
         filtered_index: Some(rq.index),
-        filtered_is_not_null: rq.filtered_is_not_null.map(|p| rq.columns[p].clone()),
+        filtered_is_not_null: rq.filtered_is_not_null.map(|not_null| NotNullFilter {
+            column: rq.columns[not_null.column].clone(),
+            mode: not_null.mode,
+        }),
+        sparse_fill_strategy: if rq.fill_latest_at {
+            SparseFillStrategy::LatestAtGlobal
+        } else {
+            SparseFillStrategy::None
+        },
         include_tombstone_columns: true,
         ..Default::default()
     }
 }
 
-/// The emitter's rows on the columnar path, with chunks arriving as in
+/// The emitter's rows on the `kind` path, with chunks arriving as in
 /// [`emit_arriving`] and emitted over `horizons`, against the reference
 /// oracle: same times, and the same value or null in every cell of every
 /// selected column.
 async fn assert_matches_reference(
+    kind: RowEmitterKind,
     chunks: &[Arc<Chunk>],
     arrivals: &[usize],
     rq: &ReferenceQuery,
@@ -641,16 +674,8 @@ async fn assert_matches_reference(
 ) {
     let query = query_expression(rq);
     let projected = projected_schema(chunks, &query);
-    let (actual, _) = emit_arriving(
-        RowEmitterKind::Columnar,
-        chunks,
-        arrivals,
-        &query,
-        &projected,
-        horizons,
-        None,
-    )
-    .await;
+    let (actual, _) =
+        emit_arriving(kind, chunks, arrivals, &query, &projected, horizons, None).await;
     let expected = reference::evaluate(chunks, rq);
 
     // A view without temporal data on the index has no index column.
@@ -794,7 +819,8 @@ async fn clear_does_not_clear_its_own_column() {
             assert_same_rows(&actual, &expected);
         }
         let arrivals = vec![0; chunks.len()];
-        assert_matches_reference(&chunks, &arrivals, &rq, &[15, 25]).await;
+        assert_matches_reference(RowEmitterKind::Columnar, &chunks, &arrivals, &rq, &[15, 25])
+            .await;
     }
 }
 
@@ -876,8 +902,8 @@ impl std::fmt::Display for RandomSegment {
         let columns: Vec<String> = self.rq.columns.iter().map(column_header).collect();
         write!(
             f,
-            "columns: {columns:?}\nnot_null: {:?}\nhorizons: {:?}",
-            self.rq.filtered_is_not_null, self.horizons
+            "columns: {columns:?}\nnot_null: {:?}\nfill_latest_at: {}\nhorizons: {:?}",
+            self.rq.filtered_is_not_null, self.rq.fill_latest_at, self.horizons
         )
     }
 }
@@ -1052,10 +1078,17 @@ fn random_segment(rng: &mut SplitMix) -> (RandomSegment, Vec<RandomRow>) {
         }
     }
 
+    let mut rq = reference_query(columns, not_null);
+    if let Some(not_null) = &mut rq.filtered_is_not_null
+        && rng.chance(50)
+    {
+        not_null.mode = NotNullFilterMode::AfterFill;
+    }
+
     let segment = RandomSegment {
         chunks,
         arrivals,
-        rq: reference_query(columns, not_null),
+        rq,
         horizons,
     };
     (segment, rows)
@@ -1064,7 +1097,7 @@ fn random_segment(rng: &mut SplitMix) -> (RandomSegment, Vec<RandomRow>) {
 /// Every edge case the random segments must keep producing, so a generator
 /// change that stops producing one fails the test instead of silently
 /// weakening it.
-const EDGE_CASES: [&str; 11] = [
+const EDGE_CASES: [&str; 12] = [
     "same time in one column",
     "temporal clear on a column",
     "recursive clear on an ancestor",
@@ -1073,6 +1106,7 @@ const EDGE_CASES: [&str; 11] = [
     "static value shadowing temporal",
     "value and clear in one row",
     "not_null",
+    "not_null after fill",
     "incremental",
     "late arrival",
     "other timeline",
@@ -1140,6 +1174,10 @@ fn edge_cases(segment: &RandomSegment, rows: &[RandomRow]) -> Vec<&'static str> 
                 if selected.contains(&(entity, component.component.as_str())))
         }),
         segment.rq.filtered_is_not_null.is_some(),
+        segment
+            .rq
+            .filtered_is_not_null
+            .is_some_and(|not_null| not_null.mode.keeps_filled_cells()),
         !segment.horizons.is_empty(),
         segment.arrivals.iter().any(|&a| a > 0),
         segment.chunks.iter().any(|chunk| {
@@ -1184,6 +1222,7 @@ async fn random_segments_match_the_reference() {
         let description = format!("seed {:#x}\n{segment}", SEED.wrapping_add(case));
         let _report = ReportOnPanic(&description);
         assert_matches_reference(
+            RowEmitterKind::Columnar,
             &segment.chunks,
             &segment.arrivals,
             &segment.rq,
@@ -1195,6 +1234,80 @@ async fn random_segments_match_the_reference() {
     for (name, count) in counts {
         assert!(count >= 10, "only {count} of {CASES} cases have {name}");
     }
+}
+
+/// Random segments match the reference oracle on the `QueryHandle` path too,
+/// with and without latest-at fill, which the columnar path doesn't run.
+///
+/// Leaves out the two cases in which `QueryHandle` differs from the reference
+/// by design (rule 3 in [`reference`]): a recursive `Clear` on an ancestor of
+/// a selected column, and a row that logs a value and a `Clear` together.
+#[tokio::test]
+async fn random_segments_match_the_reference_on_query_handle() {
+    const CASES: u64 = 5000;
+    const SEED: u64 = 0x0F11_5EED;
+
+    let mut num_checked = 0;
+    let mut num_after_fill_with_fill = 0;
+    for case in 0..CASES {
+        let mut rng = SplitMix(SEED.wrapping_add(case));
+        let (mut segment, rows) = random_segment(&mut rng);
+        let differs_by_design = rows.iter().any(|row| match row {
+            RandomRow::Data(data) => data.with_clear,
+            RandomRow::Clear {
+                entity,
+                recursive: true,
+                ..
+            } => segment
+                .rq
+                .columns
+                .iter()
+                .any(|c| c.entity_path.is_descendant_of(entity)),
+            RandomRow::Clear { .. } => false,
+        });
+        if differs_by_design {
+            continue;
+        }
+        // The filter, its mode and fill are drawn again, more often, for the paths only
+        // `QueryHandle` runs.
+        let column = rng.chance(75).then(|| rng.below(segment.rq.columns.len()));
+        let mode = if rng.chance(75) {
+            NotNullFilterMode::AfterFill
+        } else {
+            NotNullFilterMode::OwnIndexValues
+        };
+        segment.rq.filtered_is_not_null = column.map(|column| ReferenceNotNull { column, mode });
+        segment.rq.fill_latest_at = rng.chance(75);
+        num_checked += 1;
+        if segment.rq.fill_latest_at
+            && segment
+                .rq
+                .filtered_is_not_null
+                .is_some_and(|not_null| not_null.mode.keeps_filled_cells())
+        {
+            num_after_fill_with_fill += 1;
+        }
+
+        let description = format!("seed {:#x}\n{segment}", SEED.wrapping_add(case));
+        let _report = ReportOnPanic(&description);
+        assert_matches_reference(
+            RowEmitterKind::QueryHandle,
+            &segment.chunks,
+            &segment.arrivals,
+            &segment.rq,
+            &segment.horizons,
+        )
+        .await;
+    }
+
+    assert!(
+        num_checked >= 1000,
+        "only {num_checked} of {CASES} cases checked"
+    );
+    assert!(
+        num_after_fill_with_fill >= 1000,
+        "only {num_after_fill_with_fill} cases filter after fill with fill"
+    );
 }
 
 /// Latest-at fill stops at a clear even when the clear and the value it

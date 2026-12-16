@@ -478,15 +478,22 @@ impl Window {
             })
             .collect::<Vec<_>>();
 
-        let grid_source: Vec<&ColumnRows> = match &query.filtered_is_not_null {
-            Some(not_null) => columns
-                .iter()
-                .filter(|c| c.descr.matches(not_null))
-                .collect(),
-            None => columns.iter().collect(),
-        };
+        let not_null_columns: Option<Vec<&ColumnRows>> =
+            query.filtered_is_not_null.as_ref().and_then(|filter| {
+                let not_null_columns: Vec<&ColumnRows> = columns
+                    .iter()
+                    .filter(|c| c.descr.matches(&filter.column))
+                    .collect();
+                // A static value shows on the rows of every column, so with
+                // `NotNullFilterMode::AfterFill` the filter keeps them all.
+                let shows_on_every_row = filter.mode.keeps_filled_cells()
+                    && not_null_columns.iter().any(|c| c.static_cell.is_some());
+                (!shows_on_every_row).then_some(not_null_columns)
+            });
         // The not-null column only keeps the times at which it shows a value.
-        let not_null = query.filtered_is_not_null.is_some();
+        let not_null = not_null_columns.is_some();
+        let grid_source: Vec<&ColumnRows> =
+            not_null_columns.unwrap_or_else(|| columns.iter().collect());
         let mut grid: Vec<TimeInt> = grid_source
             .iter()
             .filter(|c| !c.cleared)
