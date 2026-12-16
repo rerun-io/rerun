@@ -9,7 +9,7 @@
 
 use std::borrow::Cow;
 use std::fmt::Display;
-use std::net::{SocketAddr, TcpListener};
+use std::net::{IpAddr, SocketAddr, TcpListener};
 use std::path::Path;
 use std::str::FromStr;
 use std::sync::Arc;
@@ -452,11 +452,14 @@ impl WebViewerServer {
     /// ``` no_run
     /// # use re_web_viewer_server::{WebViewerServer, WebViewerServerPort, WebViewerServerError};
     /// # async fn example() -> Result<(), WebViewerServerError> {
-    /// let server = WebViewerServer::new("127.0.0.1", WebViewerServerPort::AUTO)?;
+    /// let server = WebViewerServer::new(
+    ///     std::net::Ipv4Addr::LOCALHOST.into(),
+    ///     WebViewerServerPort::AUTO,
+    /// )?;
     /// let server_url = server.server_url();
     /// # Ok(()) }
     /// ```
-    pub fn new(bind_ip: &str, port: WebViewerServerPort) -> Result<Self, WebViewerServerError> {
+    pub fn new(bind_ip: IpAddr, port: WebViewerServerPort) -> Result<Self, WebViewerServerError> {
         Self::with_archive(bind_ip, port, IfPortInUse::Fail, None)
     }
 
@@ -466,7 +469,7 @@ impl WebViewerServer {
     ///
     /// With [`IfPortInUse::UseFreePort`], a `port` that is already in use is replaced by a free port.
     pub fn with_archive(
-        bind_ip: &str,
+        bind_ip: IpAddr,
         port: WebViewerServerPort,
         if_port_in_use: IfPortInUse,
         assets_archive_path: Option<&Path>,
@@ -492,7 +495,7 @@ impl WebViewerServer {
     ///
     /// With [`IfPortInUse::UseFreePort`], a `port` that is already in use is replaced by a free port.
     pub fn with_data(
-        bind_ip: &str,
+        bind_ip: IpAddr,
         port: WebViewerServerPort,
         if_port_in_use: IfPortInUse,
         data: WebViewerData,
@@ -501,7 +504,7 @@ impl WebViewerServer {
         #[cfg(disable_web_viewer_server)]
         drop(data);
 
-        let bind_addr = SocketAddr::new(bind_ip.parse()?, port.0);
+        let bind_addr = SocketAddr::new(bind_ip, port.0);
 
         let server = if_port_in_use
             .bind(
@@ -682,11 +685,14 @@ impl WebViewerServerInner {
 
 #[cfg(test)]
 mod tests {
+    use std::net::Ipv4Addr;
+
     use super::*;
 
     #[test]
     fn unspecified_bind_address_has_distinct_bound_and_connect_urls() {
-        let server = WebViewerServer::new("0.0.0.0", WebViewerServerPort::AUTO).unwrap();
+        let server =
+            WebViewerServer::new(Ipv4Addr::UNSPECIFIED.into(), WebViewerServerPort::AUTO).unwrap();
         let port = server.inner.server.server_addr().to_ip().unwrap().port();
 
         assert_eq!(server.bound_url(), format!("http://0.0.0.0:{port}"));
@@ -699,7 +705,7 @@ mod tests {
         let port = taken.local_addr().unwrap().port();
 
         let Err(WebViewerServerError::CreateServerFailed { source, .. }) =
-            WebViewerServer::new("127.0.0.1", WebViewerServerPort(port))
+            WebViewerServer::new(Ipv4Addr::LOCALHOST.into(), WebViewerServerPort(port))
         else {
             panic!("Expected port {port} to be busy");
         };
@@ -713,7 +719,7 @@ mod tests {
         let port = taken.local_addr().unwrap().port();
 
         let server = WebViewerServer::with_archive(
-            "127.0.0.1",
+            Ipv4Addr::LOCALHOST.into(),
             WebViewerServerPort(port),
             IfPortInUse::UseFreePort,
             None,

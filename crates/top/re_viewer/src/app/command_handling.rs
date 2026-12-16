@@ -1696,10 +1696,10 @@ impl AppCore {
     }
 
     /// Copies text to the clipboard, and gives a notification about it.
-    fn copy_text(&mut self, url: String) {
+    fn copy_text(&mut self, text: String) {
         self.notifications
-            .success(format!("Copied {url:?} to clipboard"));
-        self.egui_ctx.copy_text(url);
+            .success(format!("Copied {text:?} to clipboard"));
+        self.egui_ctx.copy_text(text);
     }
 
     fn copy_entity_hierarchy_to_clipboard(

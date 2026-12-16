@@ -916,8 +916,10 @@ fn create_app(
         install_popstate_listener(&mut app).ok_or_log_error();
     }
 
-    if let Some(manifest_url) = manifest_url {
-        app.set_examples_manifest_url(manifest_url);
+    if let Some(manifest_url) = manifest_url
+        && let Err(err) = app.set_examples_manifest_url(&manifest_url)
+    {
+        re_log::error!(url = ?manifest_url, "Invalid examples manifest URL: {err}");
     }
 
     if let Some(ViewerControlLink { origin, secret }) = viewer_control {

@@ -66,11 +66,11 @@ pub fn set_settings(
     let new_settings = Value::Object(to_object(&new_options)?);
     check_applied(&new_settings, &patch, "")?;
 
-    for path in READ_ONLY_SETTINGS {
-        let pointer = format!("/{}", path.replace('.', "/"));
+    for dotted_key in READ_ONLY_SETTINGS {
+        let pointer = format!("/{}", dotted_key.replace('.', "/"));
         if old_settings.pointer(&pointer) != new_settings.pointer(&pointer) {
             return Err(ViewerControlError::invalid_argument(format!(
-                "{path:?} cannot be changed with set_settings"
+                "{dotted_key:?} cannot be changed with set_settings"
             )));
         }
     }
@@ -137,28 +137,35 @@ fn merge(target: &mut Value, patch: Value) {
 }
 
 /// Checks that every value in `patch` is in `settings`.
-fn check_applied(settings: &Value, patch: &Value, path: &str) -> Result<(), ViewerControlError> {
+///
+/// `dotted_key` names `patch` in the error messages, e.g. `video.ffmpeg_path`.
+/// It is empty at the root.
+fn check_applied(
+    settings: &Value,
+    patch: &Value,
+    dotted_key: &str,
+) -> Result<(), ViewerControlError> {
     match (settings, patch) {
         (Value::Object(settings), Value::Object(patch)) => {
             for (key, value) in patch {
-                let path = if path.is_empty() {
+                let dotted_key = if dotted_key.is_empty() {
                     key.clone()
                 } else {
-                    format!("{path}.{key}")
+                    format!("{dotted_key}.{key}")
                 };
                 let Some(setting) = settings.get(key) else {
                     return Err(ViewerControlError::invalid_argument(format!(
-                        "Unknown setting {path:?}. Call get_settings to see the available settings."
+                        "Unknown setting {dotted_key:?}. Call get_settings to see the available settings."
                     )));
                 };
-                check_applied(setting, value, &path)?;
+                check_applied(setting, value, &dotted_key)?;
             }
             Ok(())
         }
         (Value::Number(setting), Value::Number(value)) if same_number(setting, value) => Ok(()),
         (setting, value) if setting == value => Ok(()),
         _ => Err(ViewerControlError::invalid_argument(format!(
-            "Invalid value for setting {path:?}: {patch} does not fit. \
+            "Invalid value for setting {dotted_key:?}: {patch} does not fit. \
              Use the form get_settings reports, e.g. {settings}."
         ))),
     }

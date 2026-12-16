@@ -8,7 +8,9 @@ use crate::viewer_url_description::ViewerUrlDescription;
 #[derive(Default)]
 pub struct OpenUrlModal {
     modal: ModalHandler,
-    url: String,
+
+    /// What the user has typed so far.
+    url_text: String,
     just_opened: bool,
 
     /// Used in tests to hide the platform dependent shortcut text.
@@ -42,7 +44,7 @@ impl OpenUrlModal {
 
                 let response = ui
                     .add(
-                        ReTextEdit::singleline(&mut self.url)
+                        ReTextEdit::singleline(&mut self.url_text)
                             .size(Size::Tiny)
                             .desired_width(f32::INFINITY),
                     )
@@ -59,7 +61,7 @@ impl OpenUrlModal {
                 }
 
                 let open_url = ViewerUrl::parse_with_options(
-                    &self.url,
+                    &self.url_text,
                     &re_data_source::FromUriOptions {
                         accept_extensionless_http: true,
                     },
@@ -80,7 +82,7 @@ impl OpenUrlModal {
                     }
                     // Our parse errors aren't terribly informative when you're just typing malformed links.
                     Err(_err) => {
-                        if self.url.is_empty() {
+                        if self.url_text.is_empty() {
                             ui.error_label("Please paste a valid URL.");
                         } else {
                             ui.error_label(
@@ -101,7 +103,7 @@ impl OpenUrlModal {
                     if open_response.clicked()
                         || can_import && ui.input(|i| i.key_pressed(egui::Key::Enter))
                     {
-                        ui.open_url(egui::OpenUrl::same_tab(self.url.clone()));
+                        ui.open_url(egui::OpenUrl::same_tab(self.url_text.clone()));
                         ui.close();
                     }
 
@@ -138,7 +140,7 @@ mod tests {
             .with_context_setup(re_ui::apply_style_and_install_loaders)
             .with_size(egui::Vec2::new(450.0, 200.0))
             .build_ui(|ui| {
-                modal.url = url.lock().clone();
+                modal.url_text = url.lock().clone();
                 modal.ui(ui);
             });
 

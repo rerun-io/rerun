@@ -221,7 +221,7 @@ impl RerunArgs {
                 )?;
 
                 crate::serve_web_viewer(crate::web_viewer::WebViewerConfig {
-                    bind_ip: self.bind.clone(),
+                    bind_ip: self.bind.parse()?,
                     open_browser: true,
                     connect_to: vec!["rerun+http://localhost:9876/relay".to_owned()],
                     ..Default::default()

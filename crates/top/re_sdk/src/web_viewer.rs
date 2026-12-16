@@ -1,3 +1,5 @@
+use std::net::{IpAddr, Ipv4Addr};
+
 use re_chunk::ChunkBatcherConfig;
 use re_log_msg::LogMsg;
 use re_web_viewer_server::{WebViewerServer, WebViewerServerError, WebViewerServerPort};
@@ -47,7 +49,7 @@ impl WebViewerSink {
             RelayServerSink::new(bind_ip, grpc_port, IfPortInUse::Fail, server_options)?;
 
         let webviewer_server = WebViewerConfig {
-            bind_ip: bind_ip.to_owned(),
+            bind_ip: bind_ip.parse().map_err(WebViewerServerError::from)?,
             web_port,
             if_port_in_use: IfPortInUse::Fail,
             connect_to: vec![grpc_server.uri().to_string()],
@@ -101,7 +103,7 @@ pub struct WebViewerConfig {
     /// Ip to which the http server is bound.
     ///
     /// Defaults to `127.0.0.1`, which only accepts connections from this machine.
-    pub bind_ip: String,
+    pub bind_ip: IpAddr,
 
     /// The port to which the webviewer should bind.
     ///
@@ -145,7 +147,7 @@ pub struct WebViewerConfig {
 impl Default for WebViewerConfig {
     fn default() -> Self {
         Self {
-            bind_ip: "127.0.0.1".to_owned(),
+            bind_ip: Ipv4Addr::LOCALHOST.into(),
             web_port: WebViewerServerPort::AUTO,
             if_port_in_use: IfPortInUse::Fail,
             connect_to: Vec::new(),
@@ -179,7 +181,7 @@ impl WebViewerConfig {
         } = self;
 
         let web_server = WebViewerServer::with_archive(
-            &bind_ip,
+            bind_ip,
             web_port,
             if_port_in_use,
             assets_archive_path.as_deref(),

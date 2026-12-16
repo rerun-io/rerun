@@ -30,7 +30,7 @@ impl BrowserConnection {
         let data = WebViewerData::from_dir(&TestEnv::get().resolve_web_viewer_dir())
             .expect("Failed to load the built web viewer assets");
         let server = WebViewerServer::with_data(
-            "127.0.0.1",
+            std::net::Ipv4Addr::LOCALHOST.into(),
             WebViewerServerPort::AUTO,
             IfPortInUse::Fail,
             data,

@@ -17,6 +17,22 @@ struct LatestRelease {
 
 type OnResponse = Box<dyn FnOnce(Result<BufferedResponse, re_http::Error>) + Send>;
 
+/// The page that tells the user how to get the new version.
+#[derive(Clone, Copy)]
+enum DownloadPage {
+    InstallRerun,
+    PythonSdk,
+}
+
+impl DownloadPage {
+    fn url(self) -> &'static str {
+        match self {
+            Self::InstallRerun => INSTALL_RERUN_URL,
+            Self::PythonSdk => PYTHON_SDK_URL,
+        }
+    }
+}
+
 /// Checks GitHub for a newer stable Rerun release without blocking viewer startup.
 ///
 /// The supplied `fetch` function starts an asynchronous request to GitHub's latest-release API.
@@ -45,15 +61,15 @@ pub fn check_for_new_version(
         .header("X-GitHub-Api-Version", "2022-11-28")
         .timeout(Duration::from_secs(5));
 
-    let download_url = match app_env {
-        AppEnvironment::PythonSdk(_) => PYTHON_SDK_URL,
-        _ => INSTALL_RERUN_URL,
+    let download_page = match app_env {
+        AppEnvironment::PythonSdk(_) => DownloadPage::PythonSdk,
+        _ => DownloadPage::InstallRerun,
     };
 
     fetch(
         request,
         Box::new(move |response| {
-            if let Some(notification) = handle_response(current_version, download_url, response) {
+            if let Some(notification) = handle_response(current_version, download_page, response) {
                 notify(notification);
             }
         }),
@@ -62,7 +78,7 @@ pub fn check_for_new_version(
 
 fn handle_response(
     current_version: CrateVersion<'static>,
-    download_url: &'static str,
+    download_page: DownloadPage,
     response: Result<BufferedResponse, re_http::Error>,
 ) -> Option<Notification> {
     let response = match response {
@@ -100,6 +116,7 @@ fn handle_response(
     };
 
     (current_version < latest_version).then(|| {
+        let download_url = download_page.url();
         let text = format!(
             "Rerun {latest_version} is available (you are running {current_version}). [Download…]({download_url})"
         );
@@ -128,8 +145,12 @@ mod tests {
 
     fn new_version_notice(tag: &str) -> Notification {
         let response = release_response(LATEST_RELEASE_URL.parse().unwrap(), tag);
-        handle_response(CrateVersion::new(0, 35, 0), INSTALL_RERUN_URL, Ok(response))
-            .expect("a newer release should produce a notification")
+        handle_response(
+            CrateVersion::new(0, 35, 0),
+            DownloadPage::InstallRerun,
+            Ok(response),
+        )
+        .expect("a newer release should produce a notification")
     }
 
     #[test]

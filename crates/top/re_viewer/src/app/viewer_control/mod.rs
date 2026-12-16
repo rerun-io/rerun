@@ -398,7 +398,8 @@ impl AppCore {
             }
             Kind::GetTableSchema(GetTableSchemaRequest { table_url }) => {
                 on_done.call(
-                    self.collect_table_schema(table_url, egui_ctx)
+                    self.requested_table(table_url)
+                        .and_then(|table| collect_table_schema(&table, egui_ctx))
                         .map(ViewerControlResponse::from),
                 );
             }
@@ -1466,7 +1467,7 @@ impl AppCore {
                     ))
                 })
                 .and_then(|schema| {
-                    let asset_ids = assets
+                    let asset_ids: Vec<SegmentId> = assets
                         .map_err(|err| {
                             ViewerControlError::internal(format!(
                                 "failed to fetch the assets of {entry}: {err}"
@@ -1475,14 +1476,14 @@ impl AppCore {
                         .map(|registered| {
                             registered
                                 .assets
-                                .iter()
-                                .map(|asset| asset.id.to_string())
+                                .into_iter()
+                                .map(|asset| asset.id)
                                 .collect()
                         })
                         .unwrap_or_default();
                     describe_dataset_schema(
                         &schema.schema,
-                        asset_ids,
+                        &asset_ids,
                         root.as_ref(),
                         max_entities,
                         paths_only,
@@ -1587,32 +1588,6 @@ impl AppCore {
             .pending_replies
             .push(PendingReply { on_done, answer });
         egui_ctx.request_repaint();
-    }
-
-    /// The columns of a table as it was last shown, for the `get_table_schema` operation.
-    fn collect_table_schema(
-        &self,
-        table_url: Option<String>,
-        egui_ctx: &egui::Context,
-    ) -> Result<GetTableSchemaResponse, ViewerControlError> {
-        let table = self.requested_table(table_url)?;
-        let columns = re_dataframe_ui::DataFusionTableWidget::table_schema(egui_ctx, &table)
-            .ok_or_else(|| {
-                ViewerControlError::not_found(format!(
-                    "table {table:?} has not been shown yet. Open it with `open` first"
-                ))
-            })?;
-
-        Ok(GetTableSchemaResponse {
-            columns: columns
-                .iter()
-                .map(|column| TableColumnSchema {
-                    name: column.physical_name.to_string(),
-                    display_name: column.display_name.clone(),
-                    datatype: column.datatype.to_string(),
-                })
-                .collect(),
-        })
     }
 
     /// Check the filters of a table blueprint against the columns the table last showed.
@@ -2115,7 +2090,7 @@ fn parse_schema_root(
 /// Describe a dataset's schema, as the server sends it, for the `get_dataset_schema` operation.
 fn describe_dataset_schema(
     schema: &arrow::datatypes::Schema,
-    asset_ids: Vec<String>,
+    asset_ids: &[SegmentId],
     root: Option<&EntityPath>,
     max_entities: usize,
     paths_only: bool,
@@ -2148,7 +2123,7 @@ fn describe_dataset_schema(
             .collect(),
         entities,
         omitted_entities,
-        asset_ids,
+        asset_ids: asset_ids.iter().map(SegmentId::to_string).collect(),
     })
 }
 
@@ -2189,6 +2164,30 @@ fn describe_dataset_assets_schema(
     }
 
     Ok(GetDatasetAssetsSchemaResponse { assets })
+}
+
+/// The columns of a table as it was last shown, for the `get_table_schema` operation.
+fn collect_table_schema(
+    table: &re_uri::TableReference,
+    egui_ctx: &egui::Context,
+) -> Result<GetTableSchemaResponse, ViewerControlError> {
+    let columns = re_dataframe_ui::DataFusionTableWidget::table_schema(egui_ctx, table)
+        .ok_or_else(|| {
+            ViewerControlError::not_found(format!(
+                "table {table:?} has not been shown yet. Open it with `open` first"
+            ))
+        })?;
+
+    Ok(GetTableSchemaResponse {
+        columns: columns
+            .iter()
+            .map(|column| TableColumnSchema {
+                name: column.physical_name.to_string(),
+                display_name: column.display_name.clone(),
+                datatype: column.datatype.to_string(),
+            })
+            .collect(),
+    })
 }
 
 fn sorbet_columns(
@@ -3551,13 +3550,12 @@ mod tests {
         let dataset = sorbet_schema(&["/world/camera"]);
         let robot = EntityPath::from("/world/robot");
 
-        let err =
-            describe_dataset_schema(&dataset, vec!["robot".to_owned()], Some(&robot), 10, false)
-                .expect_err("the segments do not have the path");
+        let err = describe_dataset_schema(&dataset, &["robot".into()], Some(&robot), 10, false)
+            .expect_err("the segments do not have the path");
         assert_eq!(err.code, ViewerControlErrorCode::NotFound);
         assert!(err.message.contains("GetDatasetAssetsSchema"));
 
-        let err = describe_dataset_schema(&dataset, Vec::new(), Some(&robot), 10, false)
+        let err = describe_dataset_schema(&dataset, &[], Some(&robot), 10, false)
             .expect_err("the segments do not have the path");
         assert!(!err.message.contains("GetDatasetAssetsSchema"));
     }

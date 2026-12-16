@@ -1,6 +1,7 @@
 use egui::{IntoAtoms as _, NumExt as _, Ui};
 use itertools::Itertools as _;
 use poll_promise::Promise;
+use url::Url;
 
 use crate::ui::CloudState;
 use crate::ui::welcome_screen::entrance_animation::{EntranceAnimation, EntranceAnimationItem};
@@ -31,11 +32,11 @@ struct ExampleDesc {
 
     tags: Vec<String>,
 
-    rrd_url: String,
+    rrd_url: Url,
     thumbnail: ExampleThumbnail,
 
     /// URL of the source code in GitHub
-    source_url: Option<String>,
+    source_url: Option<Url>,
 }
 
 pub(super) const MIN_COLUMN_WIDTH: f32 = 250.0;
@@ -66,7 +67,7 @@ struct ExampleDescLayout {
 
 enum MetadataItem<'a> {
     Tag(&'a str),
-    Source(&'a str),
+    Source(&'a Url),
     FileSize(String),
 }
 
@@ -152,6 +153,7 @@ type ManifestPromise = Promise<Result<Manifest, LoadError>>;
 enum LoadError {
     Deserialize(serde_json::Error),
     Fetch(re_http::Error),
+    InvalidUrl(url::ParseError),
 }
 
 impl std::fmt::Display for LoadError {
@@ -161,11 +163,19 @@ impl std::fmt::Display for LoadError {
                 write!(f, "manifest is invalid, it may be outdated: {err}")
             }
             Self::Fetch(err) => err.fmt(f),
+            Self::InvalidUrl(err) => write!(f, "the default manifest URL is invalid: {err}"),
         }
     }
 }
 
-fn load_manifest(egui_ctx: &egui::Context, url: String) -> ManifestPromise {
+fn load_default_manifest(egui_ctx: &egui::Context) -> ManifestPromise {
+    match default_manifest_url() {
+        Ok(url) => load_manifest(egui_ctx, url),
+        Err(err) => Promise::from_ready(Err(LoadError::InvalidUrl(err))),
+    }
+}
+
+fn load_manifest(egui_ctx: &egui::Context, url: Url) -> ManifestPromise {
     let (sender, promise) = Promise::new();
     let egui_ctx = egui_ctx.clone(); // So we can wake up the ui thread
 
@@ -196,12 +206,12 @@ fn load_manifest(egui_ctx: &egui::Context, url: String) -> ManifestPromise {
 ///
 /// In case of an error, it is logged as DEBUG and
 /// the promise is resolved to `None`.
-fn load_file_size(egui_ctx: &egui::Context, url: String) -> Promise<Option<u64>> {
+fn load_file_size(egui_ctx: &egui::Context, url: Url) -> Promise<Option<u64>> {
     let (sender, promise) = Promise::new();
     let egui_ctx = egui_ctx.clone(); // So we can wake up the ui thread
 
     let request = re_http::client()
-        .head(&url)
+        .head(url.clone())
         .timeout(re_http::SMALL_REQUEST_TIMEOUT);
     re_http::spawn(async move {
         match re_http::fetch(request).await {
@@ -213,12 +223,16 @@ fn load_file_size(egui_ctx: &egui::Context, url: String) -> Promise<Option<u64>>
                         .and_then(|s| s.parse::<u64>().ok());
                     sender.send(content_length);
                 } else {
-                    re_log::debug!("Failed to load file size of {url:?}: {}", response.status);
+                    re_log::debug!(
+                        "Failed to load file size of {:?}: {}",
+                        url.as_str(),
+                        response.status
+                    );
                     sender.send(None);
                 }
             }
             Err(err) => {
-                re_log::debug!(?url, "Failed to load file size: {err}");
+                re_log::debug!(url = url.as_str(), "Failed to load file size: {err}");
                 sender.send(None);
             }
         }
@@ -230,15 +244,17 @@ fn load_file_size(egui_ctx: &egui::Context, url: String) -> Promise<Option<u64>>
 
 pub(super) struct ExampleSection {
     id: egui::Id,
-    manifest_url: String,
+
+    /// Where the examples are loaded from, if not from the default manifest.
+    custom_manifest_url: Option<Url>,
     examples: Option<ManifestPromise>,
     entrance_animation: EntranceAnimation,
 }
 
-fn default_manifest_url() -> String {
+fn default_manifest_url() -> Result<Url, url::ParseError> {
     // Sometimes we want the default to point somewhere else, such as when doing nightly builds.
     if let Some(url) = option_env!("DEFAULT_EXAMPLES_MANIFEST_URL") {
-        return url.into();
+        return Url::parse(url);
     }
 
     let version = re_build_info::CrateVersion::LOCAL;
@@ -246,11 +262,13 @@ fn default_manifest_url() -> String {
     if version.is_rc() || version.is_release() {
         // If this is versioned as a release or rc, always point to the versioned
         // example manifest. This applies even if doing a local source build.
-        format!("https://app.rerun.io/version/{version}/examples_manifest.json")
+        Url::parse(&format!(
+            "https://app.rerun.io/version/{version}/examples_manifest.json"
+        ))
     } else {
         // We don't build examples on each PR, so we don't have much to point to except for the nightly examples
         // We could point to the main branch, but it's not always finished building, and so doesn't always work.
-        "https://app.rerun.io/version/nightly/examples_manifest.json".into()
+        Url::parse("https://app.rerun.io/version/nightly/examples_manifest.json")
     }
 }
 
@@ -258,7 +276,7 @@ impl Default for ExampleSection {
     fn default() -> Self {
         Self {
             id: egui::Id::unique("example_section"),
-            manifest_url: default_manifest_url(),
+            custom_manifest_url: None,
             examples: None,
             entrance_animation: EntranceAnimation::default(),
         }
@@ -266,10 +284,10 @@ impl Default for ExampleSection {
 }
 
 impl ExampleSection {
-    pub fn set_manifest_url(&mut self, egui_ctx: &egui::Context, url: String) {
-        if self.manifest_url != url {
-            self.manifest_url.clone_from(&url);
-            self.examples = Some(load_manifest(egui_ctx, url));
+    pub fn set_manifest_url(&mut self, egui_ctx: &egui::Context, url: Url) {
+        if self.custom_manifest_url.as_ref() != Some(&url) {
+            self.examples = Some(load_manifest(egui_ctx, url.clone()));
+            self.custom_manifest_url = Some(url);
         }
     }
 
@@ -284,7 +302,7 @@ impl ExampleSection {
 
         let examples = self
             .examples
-            .get_or_insert_with(|| load_manifest(ui.ctx(), self.manifest_url.clone()));
+            .get_or_insert_with(|| load_default_manifest(ui.ctx()));
 
         let section_x_range = ui.clip_rect().x_range();
         let visible_width = ui
@@ -425,7 +443,7 @@ impl ExampleSection {
                                     ui.input_mut(|i| i.pointer = Default::default());
 
                                     ui.open_url(egui::output::OpenUrl {
-                                        url: example.desc.rrd_url.clone(),
+                                        url: example.desc.rrd_url.to_string(),
                                         new_tab: false,
                                     });
                                 }
@@ -468,7 +486,7 @@ impl ExampleDescLayout {
             .sorted()
             .map(|tag| MetadataItem::Tag(tag))
             .collect_vec();
-        if let Some(source_url) = self.desc.source_url.as_deref() {
+        if let Some(source_url) = &self.desc.source_url {
             items.push(MetadataItem::Source(source_url));
         }
         if let Some(Some(size)) = self.rrd_byte_size_promise.ready().copied() {
@@ -536,7 +554,7 @@ impl ExampleDescLayout {
                 if response.clicked() {
                     source_clicked = true;
                     ui.open_url(egui::output::OpenUrl {
-                        url: source_url.to_owned(),
+                        url: source_url.to_string(),
                         new_tab: true,
                     });
                 }
@@ -612,5 +630,15 @@ impl ExampleDescLayout {
             .truncate(),
         );
         self.metadata_ui(&mut main_ui)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_manifest_url_is_valid() {
+        default_manifest_url().expect("a valid URL");
     }
 }

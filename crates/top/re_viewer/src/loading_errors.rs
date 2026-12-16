@@ -23,12 +23,12 @@ impl LoadingErrors {
         self.by_source
             .iter()
             .find(|(candidate, _)| candidate.is_same_ignoring_uri_fragments(source))
-            .map(|(_, error)| error.as_str())
+            .map(|(_, error_message)| error_message.as_str())
     }
 
     /// Records that `source` failed to load.
-    pub fn insert(&mut self, source: LogSource, error: String) {
-        self.by_source.insert(source, error);
+    pub fn insert(&mut self, source: LogSource, error_message: String) {
+        self.by_source.insert(source, error_message);
     }
 
     /// Forgets the error of `source`, e.g. because it is being loaded again.

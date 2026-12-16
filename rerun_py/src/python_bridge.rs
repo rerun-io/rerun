@@ -1826,6 +1826,11 @@ fn serve_web_viewer(
                     re_sdk::IfPortInUse::UseFreePort,
                 ),
             };
+            let bind_ip = bind_ip.parse().map_err(|err| {
+                PyRuntimeError::new_err(
+                    re_web_viewer_server::WebViewerServerError::AddrParseFailed(err).to_string(),
+                )
+            })?;
             re_sdk::web_viewer::WebViewerConfig {
                 bind_ip,
                 open_browser,
@@ -2508,7 +2513,7 @@ fn start_web_viewer_server(
 
             *web_handle = Some(
                 re_web_viewer_server::WebViewerServer::with_archive(
-                    "127.0.0.1",
+                    std::net::Ipv4Addr::LOCALHOST.into(),
                     WebViewerServerPort(port),
                     re_sdk::IfPortInUse::Fail,
                     assets_archive_path.as_deref(),

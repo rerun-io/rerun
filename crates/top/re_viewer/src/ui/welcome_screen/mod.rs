@@ -37,7 +37,7 @@ pub struct WelcomeScreen {
 }
 
 impl WelcomeScreen {
-    pub fn set_examples_manifest_url(&mut self, egui_ctx: &egui::Context, url: String) {
+    pub fn set_examples_manifest_url(&mut self, egui_ctx: &egui::Context, url: url::Url) {
         self.example_page.set_manifest_url(egui_ctx, url);
     }
 

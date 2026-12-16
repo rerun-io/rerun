@@ -117,8 +117,13 @@ pub enum ViewerCatalogError {
     #[error("Failed to read the viewer's state: {source}")]
     ReadState { source: ExecuteError },
 
-    #[error("The viewer reported an invalid catalog URL: {source}. URL: {url:?}")]
-    InvalidUrl { source: re_uri::Error, url: String },
+    #[error("The viewer reported an invalid catalog URL: {source}. URL: {input:?}")]
+    InvalidUrl {
+        source: re_uri::Error,
+
+        /// The text that is not a valid URL.
+        input: String,
+    },
 }
 
 /// Why a viewer-control operation got no usable answer.
@@ -731,9 +736,10 @@ impl ViewerToolset {
             .map_err(|source| ViewerCatalogError::ReadState { source })?;
         state
             .catalog_url
-            .map(|url| {
-                url.parse()
-                    .map_err(|source| ViewerCatalogError::InvalidUrl { source, url })
+            .map(|input| {
+                input
+                    .parse()
+                    .map_err(|source| ViewerCatalogError::InvalidUrl { source, input })
             })
             .transpose()
     }

@@ -1575,8 +1575,10 @@ fn start_native_viewer(
                 app.open_url_or_file(&url);
             }
         }
-        if let Ok(url) = std::env::var("EXAMPLES_MANIFEST_URL") {
-            app.set_examples_manifest_url(url);
+        if let Ok(url) = std::env::var("EXAMPLES_MANIFEST_URL")
+            && let Err(err) = app.set_examples_manifest_url(&url)
+        {
+            re_log::error!(?url, "Invalid `EXAMPLES_MANIFEST_URL`: {err}");
         }
 
         app
@@ -1736,7 +1738,7 @@ fn serve_web(
 
     // This is the server that serves the Wasm+HTML:
     WebViewerConfig {
-        bind_ip: server_addr.ip().to_string(),
+        bind_ip: server_addr.ip(),
         web_port: re_web_viewer_server::WebViewerServerPort(web_viewer_port),
         if_port_in_use: IfPortInUse::Fail,
         connect_to: urls_to_pass_on_to_viewer,

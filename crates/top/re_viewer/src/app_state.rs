@@ -71,7 +71,7 @@ impl Default for AppState {
 }
 
 impl AppState {
-    pub fn set_examples_manifest_url(&mut self, egui_ctx: &egui::Context, url: String) {
+    pub fn set_examples_manifest_url(&mut self, egui_ctx: &egui::Context, url: url::Url) {
         self.welcome_screen.set_examples_manifest_url(egui_ctx, url);
     }
 

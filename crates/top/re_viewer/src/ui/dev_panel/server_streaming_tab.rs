@@ -487,8 +487,12 @@ fn streaming_plots(ui: &mut egui::Ui, history: &StreamingHistory) {
     let cursor_group = ui.make_persistent_id("streaming_cursor");
 
     /// Common plot setup shared by all streaming plots.
-    fn base_plot(id: &str, axis_group: egui::Id, cursor_group: egui::Id) -> egui_plot::Plot<'_> {
-        egui_plot::Plot::new(id)
+    fn base_plot<'a>(
+        id_salt: impl egui::AsIdSalt,
+        axis_group: egui::Id,
+        cursor_group: egui::Id,
+    ) -> egui_plot::Plot<'a> {
+        egui_plot::Plot::new(id_salt)
             .min_size(egui::Vec2::splat(100.0))
             .x_axis_formatter(|time, _| format!("{} s", time.value))
             .show_x(false)
