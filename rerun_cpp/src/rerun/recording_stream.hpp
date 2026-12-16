@@ -50,7 +50,8 @@ namespace rerun {
     /// TODO(andreas): The only way of having two instances of a `RecordingStream` is currently to
     /// set it as a the global.
     ///
-    /// Shutting down cannot ever block.
+    /// Destroying the last owner may block while pending imports finish and the logging pipeline
+    /// shuts down. A timeout passed to `flush_blocking` applies to that flush call only.
     ///
     /// ## Logging
     ///

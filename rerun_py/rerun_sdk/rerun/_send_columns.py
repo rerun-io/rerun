@@ -19,9 +19,31 @@ if TYPE_CHECKING:
 
 
 def _seconds_to_nanos(seconds: np.ndarray) -> np.ndarray:
+    error = "Time column values must be finite and fit in signed 64-bit nanoseconds."
     if np.issubdtype(seconds.dtype, np.integer):
+        limit = np.iinfo(np.int64).max // 1_000_000_000
+        if seconds.size and (int(seconds.min()) < -limit or int(seconds.max()) > limit):
+            raise ValueError(error)
         return seconds.astype(np.int64) * 1_000_000_000
-    return np.round(seconds.astype(np.float64) * 1e9).astype(np.int64)
+
+    if not np.issubdtype(seconds.dtype, np.floating):
+        raise TypeError(f"Unsupported NumPy time column dtype: {seconds.dtype}")
+    with np.errstate(over="ignore", invalid="ignore"):
+        nanos = np.round(seconds.astype(np.float64) * 1e9)
+    # NumPy reserves the lowest int64 value as NaT for timestamps and durations.
+    if np.any(~np.isfinite(nanos) | (nanos <= -(2.0**63)) | (nanos >= 2.0**63)):
+        raise ValueError(error)
+    return nanos.astype(np.int64)
+
+
+def _temporal_array_to_nanos(values: np.ndarray, dtype: str) -> np.ndarray:
+    nanos = values.astype(dtype)
+    # Coarser time units should round-trip exactly. Finer units intentionally
+    # lose sub-nanosecond precision when converted.
+    if np.datetime_data(values.dtype)[0] not in ("ps", "fs", "as"):
+        if np.any(~np.isnat(values) & (nanos.astype(values.dtype) != values)):
+            raise ValueError("Time column values must fit in signed 64-bit nanoseconds.")
+    return nanos
 
 
 class TimeColumnLike(Protocol):
@@ -108,7 +130,7 @@ class TimeColumn(TimeColumnLike):
             if isinstance(duration, np.ndarray):
                 if np.issubdtype(duration.dtype, np.timedelta64):
                     # Already a timedelta array, just ensure it's in nanoseconds
-                    self.times = pa.array(duration.astype("timedelta64[ns]"), pa.duration("ns"))
+                    self.times = pa.array(_temporal_array_to_nanos(duration, "timedelta64[ns]"), pa.duration("ns"))
                 elif np.issubdtype(duration.dtype, np.number):
                     # Numeric array that needs conversion to nanoseconds
                     self.times = pa.array(_seconds_to_nanos(duration).astype("timedelta64[ns]"), pa.duration("ns"))
@@ -123,7 +145,7 @@ class TimeColumn(TimeColumnLike):
             if isinstance(timestamp, np.ndarray):
                 if np.issubdtype(timestamp.dtype, np.datetime64):
                     # Already a datetime array, just ensure it's in nanoseconds
-                    self.times = pa.array(timestamp.astype("datetime64[ns]"), pa.timestamp("ns"))
+                    self.times = pa.array(_temporal_array_to_nanos(timestamp, "datetime64[ns]"), pa.timestamp("ns"))
                 elif np.issubdtype(timestamp.dtype, np.number):
                     # Numeric array that needs conversion to nanoseconds
                     self.times = pa.array(_seconds_to_nanos(timestamp).astype("datetime64[ns]"), pa.timestamp("ns"))
@@ -166,7 +188,7 @@ def build_column_args(
     Raises
     ------
     ValueError
-        If column lengths don't match.
+        If column lengths don't match or a timeline or component appears more than once.
 
     """
     expected_length = None
@@ -174,6 +196,8 @@ def build_column_args(
     timelines_args: dict[str, pa.Array] = {}
     for t in indexes:
         timeline_name = t.timeline_name()
+        if timeline_name in timelines_args:
+            raise ValueError(f"Repeated timeline column '{timeline_name}'.")
         time_column = t.as_arrow_array()
         if expected_length is None:
             expected_length = len(time_column)
@@ -187,6 +211,8 @@ def build_column_args(
     columns_args: dict[ComponentDescriptor, pa.Array] = {}
     for c in columns:
         descriptor = c.component_descriptor()
+        if descriptor in columns_args:
+            raise ValueError(f"Repeated component column '{descriptor}'.")
         arrow_array = c.as_arrow_array()
         if expected_length is None:
             expected_length = len(arrow_array)

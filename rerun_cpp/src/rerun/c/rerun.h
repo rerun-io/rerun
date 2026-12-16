@@ -525,7 +525,7 @@ extern rr_recording_stream rr_recording_stream_new(
 
 /// Free the given recording stream. The handle will be invalid after this.
 ///
-/// Flushes the stream before freeing it, but does *not* block.
+/// Freeing the last owner may block while pending imports finish and the logging pipeline shuts down.
 ///
 /// Does nothing for `RR_REC_STREAM_CURRENT_RECORDING` and `RR_REC_STREAM_CURRENT_BLUEPRINT`.
 ///
