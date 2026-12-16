@@ -1,2 +1,0 @@
-^https://docs\.rs/re_relay_client
-^https://crates\.io/crates/re_relay_client
