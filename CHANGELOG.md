@@ -13,8 +13,8 @@
 
 These may change in future releases.
 
-- [Interactive web views](https://rerun.io/docs/changelog/changeset-0-47#build-interactive-web-views-with-webviewerclient): show dashboards and HTML reports next to your recording, and read recording data and control the Viewer from embedded HTML with the [`WebViewerClient`](https://rerun.io/docs/agents/mcp#viewer-tools) API
-  <img width="640" src="https://static.rerun.io/custom-web-view/0bdbb2ab310738368c83485052d96877fcadd4a2/full.png" alt="An xkcd comic displayed in a custom web view in Rerun">
+- [Interactive web views](https://rerun.io/docs/changelog/changeset-0-47#build-interactive-web-views-with-webviewerclient): show dashboards and HTML reports next to your recording, and read recording data and control the Viewer from embedded HTML with the [`WebViewerClient`](https://rerun.io/docs/agents/mcp#viewer-tools) API, as in the [custom web view example](https://github.com/rerun-io/rerun/tree/main/examples/python/web_view_latest_at)
+  <img width="640" src="https://static.rerun.io/custom-view/7bbc0c0979998292e00e9e20615ae012ea900d07/full.png" alt="A custom web view next to a nuScenes drive, showing the heading, the closest objects, and a bird's-eye radar of nearby objects">
 - [Let your coding agent control a web Viewer](https://rerun.io/docs/changelog/changeset-0-47#let-your-coding-agent-control-a-web-viewer) with the new `viewer_open_web` tool of the [MCP server](https://rerun.io/docs/agents/mcp)
 - [The dataloader says what it skipped](https://rerun.io/docs/changelog/changeset-0-47#the-dataloader-says-what-it-skipped): [`dataset.metrics.issues()`](https://rerun.io/docs/train/dataloader#measure-pipeline-performance) lists the samples and fields it recovered from
 
@@ -77,6 +77,7 @@ These may change in future releases.
 - Stop screenshots from stealing viewer focus [5d167f3](https://github.com/rerun-io/rerun/commit/5d167f329ca4d816cad8b905f325dab7767a08b6)
 - Disable the container kind that would merge a container into its parent [#13082](https://github.com/rerun-io/rerun/pull/13082) (thanks [@shanmukhram](https://github.com/shanmukhram)!)
 - Fix the agent settings menu growing wider while open [829c49c](https://github.com/rerun-io/rerun/commit/829c49caded947d12c8ab18a789c5f6c834cbce4)
+- Give model API agents a tool to fetch docs [d4e1e93](https://github.com/rerun-io/rerun/commit/d4e1e9341ba15995b4f0ec3a19633c335ebfaa83)
 - Fix COLLADA `<rotate>` with a non-unit axis, and lint for it [fe50af9](https://github.com/rerun-io/rerun/commit/fe50af933846ea0ac8484e0e69bb987fc8b918d8)
 - Accept hex and `0`/`1` literals in ROS 2 message constants [#13072](https://github.com/rerun-io/rerun/pull/13072) (thanks [@Manoj7ar](https://github.com/Manoj7ar)!)
 
@@ -93,6 +94,7 @@ These may change in future releases.
 - Bound the gRPC server's ingest queue by bytes [3a88f1d](https://github.com/rerun-io/rerun/commit/3a88f1ddd076a5f40c6c07dccfc4b6f5bb51b95f)
 
 #### 🧑‍🏫 Examples
+- [Example](https://github.com/rerun-io/rerun/tree/main/examples/python/web_view_latest_at) for custom web views with queries [a01f6ee](https://github.com/rerun-io/rerun/commit/a01f6ee170d9770b0e4c71a77236c0137c0ff62c)
 - Document [`Clear`](https://rerun.io/docs/reference/types/archetypes/clear) and add a [recursive clear migration guide](https://rerun.io/docs/changelog/changeset-0-47#rerun-rrd-migrate-rewrites-recursive-clears) [e6ce286](https://github.com/rerun-io/rerun/commit/e6ce286b4f43f351d7aa4c6e21991c08f5aaae11)
 
 #### 🖼 UI improvements
