@@ -19,6 +19,7 @@ import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
 from datafusion import col
+from torch.utils.data import get_worker_info
 
 from rerun._tracing import (
     attach_parent_carrier,
@@ -309,6 +310,10 @@ class _WorkerConnection:
         if self._initialized and self._init_pid == pid:
             assert self._view is not None  # always set once `_initialized`
             return self._view, self._decoders
+
+        # Set the worker default before the SDK caches its CPU budget.
+        if get_worker_info() is not None:
+            os.environ.setdefault("RERUN_SDK_NUM_CPUS", "1")
 
         client = CatalogClient._from_internal(
             CatalogClientInternal(
