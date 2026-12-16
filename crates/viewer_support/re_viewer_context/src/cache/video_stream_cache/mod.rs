@@ -1370,6 +1370,10 @@ fn update_frame_numbers(
             }
             SampleMetadataState::Clear { .. } => {}
             SampleMetadataState::Unloaded { .. } => {
+                if changed_end <= idx {
+                    // Counting restarts at the index, so no later number changes.
+                    break;
+                }
                 next_frame_nr = (idx + 1) as re_video::FrameNumber;
             }
         }
@@ -2269,10 +2273,13 @@ fn handle_out_of_order_chunk(
         video_descr.keyframe_indices.extend(shifted);
     }
 
-    update_frame_numbers(
-        SampleIndexSpan::from_start_len(*sample_range.start(), new_count),
-        &mut video_descr.samples,
-    );
+    // A size change shifts every later sample, so their frame numbers change too.
+    let renumbered = if size_delta == 0 {
+        SampleIndexSpan::from_start_len(*sample_range.start(), new_count)
+    } else {
+        SampleIndexSpan::from_start_end(*sample_range.start(), video_descr.samples.next_index())
+    };
+    update_frame_numbers(renumbered, &mut video_descr.samples);
 
     update_sample_durations(
         SampleIndexSpan::from_start_len(*sample_range.start(), new_count),

@@ -484,6 +484,56 @@ fn cache_with_out_of_order_chunk_arrival() {
     player.expect_decoded_samples(0..40);
 }
 
+/// After a late chunk is merged in, frame numbers count up across present samples and restart at
+/// the index after an unloaded one, as a full renumbering would give.
+#[test]
+fn cache_out_of_order_chunk_keeps_frame_numbers_consistent() {
+    let mut cache = VideoStreamCache::default();
+    let mut store = EntityDb::new(StoreId::recording("test", "test"));
+
+    let codec = Arc::new(codec_chunk());
+    let loaded_before = Arc::new(video_chunk(1.0, 1.0, 1, 4));
+    let unloaded = Arc::new(video_chunk(10.0, 1.0, 1, 4));
+    let loaded_after = Arc::new(video_chunk(20.0, 1.0, 1, 4));
+    load_into_rrd_manifest(
+        &mut store,
+        &[
+            codec.clone(),
+            loaded_before.clone(),
+            unloaded,
+            loaded_after.clone(),
+        ],
+    );
+
+    load_chunks(&mut store, &mut cache, &[codec, loaded_before]);
+    let video_stream = playable_stream(&mut cache, &store);
+    load_chunks(&mut store, &mut cache, &[loaded_after]);
+
+    // Unknown to the manifest, and interleaved with the first loaded chunk, so the merge grows
+    // the stream and shifts every later sample.
+    let late = Arc::new(video_chunk(0.5, 1.0, 2, 1));
+    load_chunks(&mut store, &mut cache, &[late]);
+
+    let stream = video_stream.read();
+    let samples = &stream.video_descr().samples;
+    assert!(
+        samples.iter().any(|s| s.is_unloaded()),
+        "a chunk must stay unloaded"
+    );
+    let mut expected = None;
+    for (idx, sample) in samples.iter_indexed() {
+        match sample {
+            re_video::SampleMetadataState::Present(sample) => {
+                let frame_nr = expected.unwrap_or(idx as re_video::FrameNumber);
+                assert_eq!(sample.frame_nr, frame_nr, "frame number of sample {idx}");
+                expected = Some(frame_nr + 1);
+            }
+            re_video::SampleMetadataState::Clear { .. } => {}
+            re_video::SampleMetadataState::Unloaded { .. } => expected = None,
+        }
+    }
+}
+
 /// Out-of-order chunk arrival followed by compaction, where a
 /// `ChunkSampleRange` has less samples than the amount of samples it spans.
 #[test]
