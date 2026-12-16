@@ -3600,7 +3600,13 @@ mod tests {
 
     const CONFIG_CHANGE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(1);
 
-    fn clear_environment() {
+    /// Clears the batcher environment variables, and serializes the tests that use them.
+    ///
+    /// The environment is shared by all test threads, so hold the guard for the whole test.
+    fn lock_and_clear_environment() -> parking_lot::MutexGuard<'static, ()> {
+        static ENV_LOCK: Mutex<()> = Mutex::new(());
+        let guard = ENV_LOCK.lock();
+
         // SAFETY: only used in tests.
         #[expect(unsafe_code)]
         unsafe {
@@ -3610,11 +3616,13 @@ mod tests {
             std::env::remove_var("RERUN_FLUSH_TICK_SECS");
             std::env::remove_var("RERUN_MAX_CHUNK_ROWS_IF_UNSORTED");
         }
+
+        guard
     }
 
     #[test]
     fn test_sink_dependent_batcher_config() {
-        clear_environment();
+        let _env_lock = lock_and_clear_environment();
 
         let (tx, rx) = crossbeam::channel::bounded(16);
 
@@ -3673,7 +3681,7 @@ mod tests {
 
     #[test]
     fn test_explicit_batcher_config() {
-        clear_environment();
+        let _env_lock = lock_and_clear_environment();
 
         // This environment variable should *not* override the explicit config.
         let _scoped_env_guard = ScopedEnvVarSet::new("RERUN_FLUSH_TICK_SECS", "456");
