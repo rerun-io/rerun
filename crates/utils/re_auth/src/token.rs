@@ -41,6 +41,11 @@ impl HostPattern {
         Self(pattern.into())
     }
 
+    /// The pattern as it is written in the `allowed_hosts` claim of a token.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
     /// Whether `host` matches this pattern.
     ///
     /// Both sides are normalized via [`url::Host::parse`] (IDNA / lowercase / punycode)
