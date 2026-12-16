@@ -182,11 +182,11 @@ impl<'a> Position3DIter<'a> {
     }
 }
 
-fn unwrap(res: std::io::Result<f32>, component: &str) -> f32 {
+fn unwrap(res: std::io::Result<f32>, field_name: &str) -> f32 {
     match res {
         Ok(x) => x,
         Err(err) => {
-            re_log::debug_panic!("failed to read `{component}`: {err}");
+            re_log::debug_panic!("failed to read `{field_name}`: {err}");
             f32::NAN
         }
     }

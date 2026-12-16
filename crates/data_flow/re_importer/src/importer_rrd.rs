@@ -73,8 +73,6 @@ impl crate::Importer for RrdImporter {
                                     .opened_store_id
                                     .as_ref()
                                     .map(|store_id| store_id.application_id()),
-                                // We never want to patch blueprints' store IDs, only their app IDs.
-                                None,
                             );
                         }
                     })
@@ -97,7 +95,7 @@ impl crate::Importer for RrdImporter {
                             decode_and_stream(
                                 &filepath, &tx, messages,
                                 // Never use import semantics for .rrd files
-                                None, None,
+                                None,
                             );
                         }
                     })
@@ -137,8 +135,7 @@ impl crate::Importer for RrdImporter {
             },
         };
 
-        // * We never want to patch blueprints' store IDs, only their app IDs.
-        // * We never use import semantics at all for .rrd files.
+        // We never use import semantics at all for .rrd files.
         let forced_application_id = if extension == "rbl" {
             settings
                 .opened_store_id
@@ -147,15 +144,8 @@ impl crate::Importer for RrdImporter {
         } else {
             None
         };
-        let forced_recording_id = None;
 
-        decode_and_stream(
-            &filepath,
-            &tx,
-            messages,
-            forced_application_id,
-            forced_recording_id,
-        );
+        decode_and_stream(&filepath, &tx, messages, forced_application_id);
 
         Ok(())
     }
@@ -166,7 +156,6 @@ fn decode_and_stream(
     tx: &crossbeam::channel::Sender<crate::ImportedData>,
     msgs: impl Iterator<Item = Result<re_log_msg::LogMsg, re_log_encoding::DecodeError>>,
     forced_application_id: Option<&ApplicationId>,
-    forced_recording_id: Option<&String>,
 ) {
     re_tracing::profile_function!(filepath.display().to_string());
 
@@ -179,15 +168,12 @@ fn decode_and_stream(
             }
         };
 
-        let msg = if forced_application_id.is_some() || forced_recording_id.is_some() {
+        let msg = if forced_application_id.is_some() {
             match msg {
                 re_log_msg::LogMsg::SetStoreInfo(set_store_info) => {
                     let mut store_id = set_store_info.info.store_id.clone();
                     if let Some(forced_application_id) = forced_application_id {
                         store_id = store_id.with_application_id(forced_application_id.clone());
-                    }
-                    if let Some(forced_recording_id) = forced_recording_id {
-                        store_id = store_id.with_recording_id(forced_recording_id.clone());
                     }
 
                     re_log_msg::LogMsg::SetStoreInfo(re_log_msg::SetStoreInfo {
@@ -202,9 +188,6 @@ fn decode_and_stream(
                 re_log_msg::LogMsg::ArrowMsg(mut store_id, arrow_msg) => {
                     if let Some(forced_application_id) = forced_application_id {
                         store_id = store_id.with_application_id(forced_application_id.clone());
-                    }
-                    if let Some(forced_recording_id) = forced_recording_id {
-                        store_id = store_id.with_recording_id(forced_recording_id.clone());
                     }
 
                     re_log_msg::LogMsg::ArrowMsg(store_id, arrow_msg)
