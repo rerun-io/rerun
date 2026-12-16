@@ -4,16 +4,16 @@ use egui::emath::{TSTransform, easing};
 
 #[derive(Clone, Copy)]
 pub struct EntranceAnimationItem {
-    duration: f32,
-    next_item_offset: f32,
+    duration_secs: f32,
+    next_item_offset_secs: f32,
     translation_y: f32,
 }
 
 impl EntranceAnimationItem {
-    pub const fn new(duration: f32, next_item_offset: f32) -> Self {
+    pub const fn new(duration_secs: f32, next_item_offset_secs: f32) -> Self {
         Self {
-            duration,
-            next_item_offset,
+            duration_secs,
+            next_item_offset_secs,
             translation_y: 0.0,
         }
     }
@@ -41,8 +41,8 @@ impl EntranceAnimation {
         self.enabled = enabled;
     }
 
-    pub fn add_delay(&mut self, delay: f32) {
-        self.cursor += f64::from(delay);
+    pub fn add_delay(&mut self, delay_secs: f32) {
+        self.cursor += f64::from(delay_secs);
     }
 
     /// `id` must identify the same logical item across frames so that inserting or removing
@@ -70,20 +70,20 @@ impl EntranceAnimation {
     }
 
     fn item_progress(&mut self, id: egui::Id, item: EntranceAnimationItem) -> f32 {
-        re_log::debug_assert!(item.duration > 0.0);
-        re_log::debug_assert!(item.next_item_offset >= 0.0);
+        re_log::debug_assert!(item.duration_secs > 0.0);
+        re_log::debug_assert!(item.next_item_offset_secs >= 0.0);
 
         let first_seen_at = self.cursor.max(self.now);
         let started_at = *self.item_started_at.entry(id).or_insert(first_seen_at);
         self.cursor = self
             .cursor
-            .max(started_at + f64::from(item.next_item_offset));
+            .max(started_at + f64::from(item.next_item_offset_secs));
 
         if !self.enabled {
             return 1.0;
         }
 
-        let progress = ((self.now - started_at) as f32 / item.duration).clamp(0.0, 1.0);
+        let progress = ((self.now - started_at) as f32 / item.duration_secs).clamp(0.0, 1.0);
         easing::cubic_out(progress)
     }
 }

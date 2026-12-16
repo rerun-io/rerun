@@ -236,7 +236,7 @@ pub fn apply_aggregation(
     (actual_aggregation_factor, points)
 }
 
-/// The smallest width on the ladder 1, 2, 3, 4, 6, 8, 12, 16, 24, … that covers `aggregation_duration`.
+/// The smallest width on the ladder 1, 2, 3, 4, 6, 8, 12, 16, 24, … that covers `time_per_pixel`.
 ///
 /// The width is quantized so that it stays exactly constant while panning: `time_per_pixel` is
 /// derived from the plot transform and jitters in its last bits from frame to frame, and far from
@@ -244,14 +244,14 @@ pub fn apply_aggregation(
 ///
 /// Rounding up keeps each bucket at least one pixel wide, so `MinMax`-style aggregators don't
 /// zig-zag within a pixel; the ladder keeps the coarsening below 1.5x.
-pub fn aggregation_bucket_width(aggregation_duration: f64) -> NonZeroU64 {
-    if aggregation_duration.is_nan() || aggregation_duration < 2.0 {
+pub fn aggregation_bucket_width(time_per_pixel: f64) -> NonZeroU64 {
+    if time_per_pixel.is_nan() || time_per_pixel < 2.0 {
         return NonZeroU64::MIN;
     }
-    let exponent = aggregation_duration.log2().ceil().min(61.0) as u32;
+    let exponent = time_per_pixel.log2().ceil().min(61.0) as u32;
     let power_of_two = 1_u64 << exponent;
     let three_quarters = 3 * (power_of_two / 4);
-    let bucket_width = if aggregation_duration <= three_quarters as f64 {
+    let bucket_width = if time_per_pixel <= three_quarters as f64 {
         three_quarters
     } else {
         power_of_two
@@ -518,11 +518,11 @@ mod tests {
             (9.0, 12),
             (1e30, 1 << 61),
         ];
-        for (duration, expected) in cases {
+        for (time_per_pixel, expected) in cases {
             assert_eq!(
-                aggregation_bucket_width(duration).get(),
+                aggregation_bucket_width(time_per_pixel).get(),
                 expected,
-                "{duration}"
+                "{time_per_pixel}"
             );
         }
     }

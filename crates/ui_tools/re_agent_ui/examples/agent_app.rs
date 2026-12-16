@@ -59,8 +59,12 @@ struct Args {
     headless: bool,
 
     /// How long a headless run stays alive, in seconds.
-    #[arg(long, default_value_t = 600)]
-    timeout: u64,
+    #[arg(
+        long,
+        default_value = "600",
+        value_parser = |secs: &str| secs.parse().map(Duration::from_secs)
+    )]
+    timeout: Duration,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -117,7 +121,7 @@ fn run_headless(args: &Args, async_runtime: re_async::AsyncRuntimeHandle) {
         Err(err) => re_log::warn!("Failed to enable egui inspection: {err}"),
     }
 
-    let deadline = Instant::now() + Duration::from_secs(args.timeout);
+    let deadline = Instant::now() + args.timeout;
     while Instant::now() < deadline {
         harness.step();
         std::thread::sleep(Duration::from_millis(30));
