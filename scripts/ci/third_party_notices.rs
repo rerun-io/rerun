@@ -116,7 +116,36 @@ struct ClarifyFile {
     license: Option<Expression>,
     start: Option<String>,
     end: Option<String>,
-    checksum: String,
+    checksum: Checksum,
+}
+
+/// A sha256 digest of a text.
+#[derive(PartialEq)]
+struct Checksum([u8; 32]);
+
+impl Checksum {
+    fn of(text: &str) -> Self {
+        Self(Sha256::digest(text.as_bytes()).into())
+    }
+
+    /// Returns `None` if `text` is not a sha256 digest in hexadecimal.
+    fn parse(text: &str) -> Option<Self> {
+        let mut bytes = [0; 32];
+        // `from_str_radix` also accepts a sign, so only let hexadecimal digits through.
+        if text.len() != 2 * bytes.len() || !text.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return None;
+        }
+        for (i, byte) in bytes.iter_mut().enumerate() {
+            *byte = u8::from_str_radix(&text[2 * i..2 * i + 2], 16).ok()?;
+        }
+        Some(Self(bytes))
+    }
+}
+
+impl std::fmt::Display for Checksum {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.iter().try_for_each(|byte| write!(f, "{byte:02x}"))
+    }
 }
 
 struct LicenseFile {
@@ -353,8 +382,13 @@ fn parse_clarify_file(name: &str, value: &toml::Value) -> Result<ClarifyFile> {
         },
         start: string("start"),
         end: string("end"),
-        checksum: string("checksum")
-            .with_context(|| format!("{name}.clarify.files entry is missing `checksum`"))?,
+        checksum: {
+            let checksum = string("checksum")
+                .with_context(|| format!("{name}.clarify.files entry is missing `checksum`"))?;
+            Checksum::parse(&checksum).with_context(|| {
+                format!("{name}.clarify.files checksum {checksum:?} is not a sha256 digest")
+            })?
+        },
     })
 }
 
@@ -576,7 +610,7 @@ fn clarified_files(root: &Path, clarify: &Clarify) -> Result<Vec<LicenseFile>> {
                 None => contents.len(),
             };
             let text = &contents[start..end];
-            let checksum = format!("{:x}", Sha256::digest(text.as_bytes()));
+            let checksum = Checksum::of(text);
             if checksum != file.checksum {
                 anyhow::bail!(
                     "checksum mismatch for {}: expected {}, got {checksum}",
