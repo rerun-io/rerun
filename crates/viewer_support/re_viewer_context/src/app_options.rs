@@ -84,7 +84,7 @@ pub struct AppOptions {
     /// Mapbox API key (used to enable Mapbox-based map view backgrounds).
     ///
     /// Can also be set using the `RERUN_MAPBOX_ACCESS_TOKEN` environment variable.
-    pub mapbox_access_token: String,
+    pub mapbox_access_token: MapboxAccessToken,
 
     /// When the total process RAM reaches this limit, we GC old data.
     pub memory_limit: MemoryLimit,
@@ -147,7 +147,7 @@ impl AppOptions {
 
             visualizer_limits_enabled: true,
 
-            mapbox_access_token: String::new(),
+            mapbox_access_token: MapboxAccessToken::default(),
 
             memory_limit: MemoryLimit::default_for_current_platform(),
 
@@ -180,9 +180,11 @@ impl AppOptions {
         }
     }
 
-    pub fn mapbox_access_token(&self) -> Option<String> {
+    pub fn mapbox_access_token(&self) -> Option<MapboxAccessToken> {
         if self.mapbox_access_token.is_empty() {
-            std::env::var(MAPBOX_ACCESS_TOKEN_ENV_VAR).ok()
+            std::env::var(MAPBOX_ACCESS_TOKEN_ENV_VAR)
+                .ok()
+                .map(MapboxAccessToken::new)
         } else {
             Some(self.mapbox_access_token.clone())
         }
@@ -216,6 +218,43 @@ impl AppOptions {
                 .override_ffmpeg_path
                 .then(|| std::path::PathBuf::from(&self.video.ffmpeg_path)),
         }
+    }
+}
+
+/// A Mapbox access token.
+///
+/// `Debug` does not show the token: use [`Self::as_str`] for the text.
+///
+/// Serialized as the token text. An empty token means that none is set.
+#[derive(Clone, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(transparent)]
+pub struct MapboxAccessToken(String);
+
+static_assertions::assert_not_impl_any!(MapboxAccessToken: std::fmt::Display);
+
+impl MapboxAccessToken {
+    pub fn new(token: impl Into<String>) -> Self {
+        Self(token.into())
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// The token text, to send to Mapbox.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    /// The token text, for a text field that edits it.
+    pub fn as_mut_string(&mut self) -> &mut String {
+        &mut self.0
+    }
+}
+
+impl std::fmt::Debug for MapboxAccessToken {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("MapboxAccessToken").field(&"…").finish()
     }
 }
 

@@ -6,7 +6,7 @@ use re_log_types::{Timestamp, TimestampFormat};
 use re_memory::MemoryLimit;
 use re_ui::syntax_highlighting::SyntaxHighlightedBuilder;
 use re_ui::{DesignTokens, UiExt as _};
-use re_viewer_context::{AppOptions, ExperimentalAppOptions, VideoOptions};
+use re_viewer_context::{AppOptions, ExperimentalAppOptions, MapboxAccessToken, VideoOptions};
 
 use crate::StartupOptions;
 
@@ -513,7 +513,7 @@ fn time_format_section_ui(ui: &mut Ui, timestamp_format: &mut TimestampFormat) {
     timestamp_example_ui(ui, timestamp, TimestampFormat::unix_epoch());
 }
 
-fn map_view_section_ui(ui: &mut Ui, mapbox_access_token: &mut String) {
+fn map_view_section_ui(ui: &mut Ui, mapbox_access_token: &mut MapboxAccessToken) {
     ui.horizontal(|ui| {
         // TODO(ab): needed for alignment, we should use egui flex instead
         ui.set_height(19.0);
@@ -527,7 +527,7 @@ fn map_view_section_ui(ui: &mut Ui, mapbox_access_token: &mut String) {
             );
         });
 
-        ui.add(egui::TextEdit::singleline(mapbox_access_token).password(true))
+        ui.add(egui::TextEdit::singleline(mapbox_access_token.as_mut_string()).password(true))
             .labelled_by(label.id);
     });
 }

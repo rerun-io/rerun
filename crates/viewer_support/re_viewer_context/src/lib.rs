@@ -77,7 +77,7 @@ pub use self::annotations::{
     Annotations, ResolvedAnnotationInfo,
 };
 pub use self::app_context::{AppContext, AuthContext};
-pub use self::app_options::{AppOptions, ExperimentalAppOptions, VideoOptions};
+pub use self::app_options::{AppOptions, ExperimentalAppOptions, MapboxAccessToken, VideoOptions};
 pub use self::audio_output::AudioOutput;
 pub use self::blueprint_helpers::{
     AppBlueprintCtx, BlueprintContext, HeuristicsBlueprintCtx, blueprint_timeline,
