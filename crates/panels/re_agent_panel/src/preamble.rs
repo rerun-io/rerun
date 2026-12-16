@@ -24,12 +24,21 @@ const OUTRO: &str = "- Before answering how Rerun works, read the docs for the v
      - Teach the user: point them to the scripts you wrote, and show how to do what they could do themselves.\n\
      - Keep answers short: the panel is narrow. Omit internal tool commentary unless the user asks for it.\n";
 
-const MODEL_API_OUTRO: &str = "- Before answering how Rerun works, read the documentation for the version of this \
-     viewer, which `viewer_get_state` reports: the docs source at \
-     `https://raw.githubusercontent.com/rerun-io/rerun/<version>/docs/` and the Python API reference \
-     at `https://ref.rerun.io/docs/python/<version>/`. Use `main` for a development build. \
-     <https://rerun.io/docs> shows only the latest release, which can be newer than this viewer.\n\
-     - Rerun is open source, and its examples are worth reading and worth linking: \
+/// Where a model-API agent reads the docs: through [`crate::docs_toolbox`], and the Python API
+/// reference at a literal URL, since its provider-hosted fetch tool cannot fetch a URL it builds.
+fn read_docs_with_tool() -> String {
+    let docs_read = crate::docs_toolbox::DOCS_READ;
+    let git_ref = crate::docs_toolbox::git_ref_of_this_viewer();
+    format!(
+        "- Before answering how Rerun works, read the documentation for this viewer's version \
+         with `{docs_read}`. Do not fetch the docs from GitHub or build docs URLs yourself. \
+         The Python API reference for this version is at \
+         <https://ref.rerun.io/docs/python/{git_ref}/>. \
+         <https://rerun.io/docs> shows only the latest release, which can be newer than this viewer.\n"
+    )
+}
+
+const MODEL_API_OUTRO: &str = "- Rerun is open source, and its examples are worth reading and worth linking: \
      their code is under `examples/` in <https://github.com/rerun-io/rerun>, and \
      <https://rerun.io/examples> walks through collecting, preparing, and training on robot \
      data. Larger applications — SLAM, gaussian splatting, \
@@ -199,6 +208,7 @@ pub fn model_api_text() -> String {
              Read the relevant one with it before starting the task.\n",
         );
     }
+    text.push_str(&read_docs_with_tool());
     text.push_str(MODEL_API_OUTRO);
     text
 }
@@ -220,6 +230,8 @@ mod tests {
                     re_viewer_control_tools::is_operation(operation),
                     "unknown tool: {name}"
                 );
+            } else if name.starts_with("docs_") {
+                assert_eq!(name, crate::docs_toolbox::DOCS_READ, "unknown tool");
             } else if name.starts_with("skill_") {
                 assert_eq!(name, crate::skills_toolbox::SKILL_READ, "unknown tool");
             } else if name.starts_with("catalog_") && name != "catalog_url" {
