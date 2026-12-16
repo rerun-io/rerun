@@ -19,7 +19,7 @@ fn lance_provider_details() -> ProviderDetails {
 
 fn dummy_table_query_info() -> TableQueryInfo {
     TableQueryInfo {
-        table_id: "tbl-42".to_owned(),
+        table: EntryId::from(re_log_types::external::re_tuid::Tuid::from_u128(0x42)).into(),
         table_kind: TableKind::Lance,
         caller: TableQueryCaller::BrowserDetailView,
         schema_total_columns: 12,
@@ -127,7 +127,10 @@ fn build_table_query_span_minimal_emits_only_required_attributes() {
     );
 
     // Spot-check key values from the dummy info.
-    assert_eq!(find_string(&span, "table_id"), Some("tbl-42"));
+    assert_eq!(
+        find_string(&span, "table_id"),
+        Some("00000000000000000000000000000042")
+    );
     assert_eq!(find_string(&span, "table_kind"), Some("lance"));
     assert_eq!(find_string(&span, "caller"), Some("browser_detail_view"));
     assert_eq!(find_int(&span, "schema_total_columns"), Some(12));
@@ -139,7 +142,8 @@ fn build_table_query_span_minimal_emits_only_required_attributes() {
 
 #[test]
 fn build_table_query_span_records_scan_stats() {
-    let info = dummy_table_query_info();
+    let mut info = dummy_table_query_info();
+    info.table = "my_table".into();
     let stats = TableScanStatsSnapshot {
         grpc_requests: 7,
         batches: 7,
@@ -158,6 +162,7 @@ fn build_table_query_span_records_scan_stats() {
         None,
     );
 
+    assert_eq!(find_string(&span, "table_id"), Some("my_table"));
     assert_eq!(find_int(&span, "fetch_grpc_requests"), Some(7));
     assert_eq!(find_int(&span, "num_record_batches"), Some(7));
     assert_eq!(find_int(&span, "rows_returned"), Some(12_345));
@@ -179,7 +184,7 @@ fn build_table_query_span_emits_optional_attributes_when_present() {
         Some(Duration::from_micros(50)),
         Some(Duration::from_micros(75)),
         Some(trace_id),
-        Some(QueryErrorKind::Decode.as_str()),
+        Some(QueryErrorKind::Decode),
     );
 
     // All optional keys are present.
@@ -364,7 +369,7 @@ async fn record_error_is_once_only() {
     pending.record_error(QueryErrorKind::Decode);
     assert_eq!(
         pending.inner.error_kind.get().copied(),
-        Some(QueryErrorKind::GrpcFetch.as_str())
+        Some(QueryErrorKind::GrpcFetch)
     );
 }
 

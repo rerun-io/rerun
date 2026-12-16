@@ -22,7 +22,7 @@ use crate::CatalogClient;
 /// The outcome of one completed segment registration.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SegmentRegistrationResult {
-    pub recording_uri: String,
+    pub recording_uri: url::Url,
     pub segment_id: SegmentId,
     pub error: Option<String>,
 }
@@ -314,7 +314,7 @@ fn completion_results(
             Ok(IndexedRegistrationResult {
                 descriptor_index,
                 result: SegmentRegistrationResult {
-                    recording_uri: descriptor.storage_url.to_string(),
+                    recording_uri: descriptor.storage_url.clone(),
                     segment_id: descriptor.segment_id.clone(),
                     error: error.clone(),
                 },

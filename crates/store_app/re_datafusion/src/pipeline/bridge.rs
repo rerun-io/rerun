@@ -349,6 +349,7 @@ mod tests {
     use super::super::test_support::{
         FetchBehavior, chunk_info_batch, chunk_info_batch_sized, run_bridge, scalar_chunk,
     };
+    use super::QueryErrorKind;
 
     fn one_chunk_segment() -> Vec<RecordBatch> {
         vec![chunk_info_batch(
@@ -388,7 +389,7 @@ mod tests {
             0,
             "a partition that fails during setup must still count itself down",
         );
-        assert_eq!(error_kind, Some("other"));
+        assert_eq!(error_kind, Some(QueryErrorKind::Other));
     }
 
     /// A driver panic must reach the consumer as an error, not as a clean
@@ -465,7 +466,7 @@ mod tests {
             format!("{err}").contains("injected driver panic"),
             "error should carry the panic, got: {err}",
         );
-        assert_eq!(pending_analytics.error_kind(), Some("other"));
+        assert_eq!(pending_analytics.error_kind(), Some(QueryErrorKind::Other));
         assert!(
             stream.next().await.is_none(),
             "polling past termination must keep yielding end-of-stream",
@@ -530,7 +531,7 @@ mod tests {
             );
             assert_eq!(
                 error_kind,
-                Some("grpc_fetch"),
+                Some(QueryErrorKind::GrpcFetch),
                 "the transport kind must survive the bridge's store-path fallback",
             );
         }
@@ -553,7 +554,7 @@ mod tests {
             format!("{err}").contains("under-delivered"),
             "error should carry the under-delivery, got: {err}",
         );
-        assert_eq!(error_kind, Some("incomplete"));
+        assert_eq!(error_kind, Some(QueryErrorKind::Incomplete));
     }
 
     /// The clean path still terminates, delivers its rows, and counts the

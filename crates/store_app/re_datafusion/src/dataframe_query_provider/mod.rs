@@ -1153,7 +1153,7 @@ mod plan_properties_tests {
 
     fn query_info() -> QueryInfo {
         QueryInfo {
-            dataset_id: "ds-test".to_owned(),
+            dataset_id: re_log_types::EntryId::new(),
             query_chunks: 0,
             query_segments: 0,
             query_layers: 0,

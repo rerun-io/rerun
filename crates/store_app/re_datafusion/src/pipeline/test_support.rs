@@ -406,7 +406,7 @@ pub fn test_pending_analytics() -> crate::PendingQueryAnalytics {
     crate::analytics::begin_query(
         None,
         crate::analytics::QueryInfo {
-            dataset_id: "ds-test".to_owned(),
+            dataset_id: re_log_types::EntryId::new(),
             query_chunks: 0,
             query_segments: 0,
             query_layers: 0,
@@ -629,7 +629,7 @@ pub async fn run_bridge(
 ) -> (
     Result<Vec<RecordBatch>, datafusion::error::DataFusionError>,
     Arc<std::sync::atomic::AtomicUsize>,
-    Option<&'static str>,
+    Option<crate::analytics::QueryErrorKind>,
 ) {
     use std::sync::atomic::{AtomicBool, AtomicUsize};
 

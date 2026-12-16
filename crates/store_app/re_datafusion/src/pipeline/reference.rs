@@ -608,6 +608,7 @@ pub fn cell_value(
     }
 }
 
+#[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
 

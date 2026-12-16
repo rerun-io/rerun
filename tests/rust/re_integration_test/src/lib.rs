@@ -38,7 +38,7 @@ impl TestServer {
 
         let args = re_db_local::Args {
             temporary: true,
-            host: "127.0.0.1".to_owned(),
+            host: std::net::Ipv4Addr::LOCALHOST.into(),
             port,
             ..Default::default()
         };

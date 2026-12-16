@@ -4,7 +4,7 @@ use super::*;
 
 fn test_query_metrics() -> Arc<QueryMetrics> {
     Arc::new(QueryMetrics::new(QueryInfo {
-        dataset_id: "test".to_owned(),
+        dataset_id: re_log_types::EntryId::new(),
         query_chunks: 0,
         query_segments: 0,
         query_layers: 0,
@@ -447,7 +447,7 @@ async fn test_reservation_guard_drop_vacates_segments() {
         for i in 0..MAX_CONCURRENT_SEGMENTS {
             guards.push(
                 budget
-                    .reserve_guarded_with_priority(1, ti(0), vec![format!("seg{i}")])
+                    .reserve_guarded_with_priority(1, ti(0), vec![format!("seg{i}").into()])
                     .await,
             );
         }
@@ -467,7 +467,7 @@ async fn test_reservation_guard_drop_vacates_segments() {
     // The gate is fully reusable: a fresh reservation that would have
     // been wedged out by the leaked slots is admitted immediately.
     let reserved = budget
-        .reserve_with_priority(1, ti(0), &["fresh".to_owned()])
+        .reserve_with_priority(1, ti(0), &["fresh".into()])
         .await;
     assert_eq!(reserved, 1);
     assert!(budget.active_segments.lock().all.contains("fresh"));
@@ -485,19 +485,17 @@ async fn test_reservation_guard_drop_wakes_segment_gated_waiter() {
     // drop. Byte budget is huge so only the segment gate can block.
     for i in 0..(MAX_CONCURRENT_SEGMENTS - 1) {
         budget
-            .reserve_with_priority(1, ti(0), &[format!("seg{i}")])
+            .reserve_with_priority(1, ti(0), &[format!("seg{i}").into()])
             .await;
     }
     let guard = budget
-        .reserve_guarded_with_priority(1, ti(0), vec!["doomed".to_owned()])
+        .reserve_guarded_with_priority(1, ti(0), vec!["doomed".into()])
         .await;
 
     // A new-segment reserver must park on the segment cap.
     let b = Arc::clone(&budget);
-    let waiter = tokio::spawn(async move {
-        b.reserve_with_priority(1, ti(0), &["late".to_owned()])
-            .await
-    });
+    let waiter =
+        tokio::spawn(async move { b.reserve_with_priority(1, ti(0), &["late".into()]).await });
     for _ in 0..16 {
         tokio::task::yield_now().await;
     }
@@ -637,7 +635,7 @@ async fn test_admission_metrics_record_combined_pressure_after_parking() {
     ));
     budget.set_multiplier(1.0);
 
-    let active = vec!["s1".to_owned(), "s2".to_owned(), "s3".to_owned()];
+    let active = ["s1", "s2", "s3"].map(SegmentId::from);
     budget
         .reserve_with_priority(100, TimeInt::MAX, &active)
         .await;
@@ -645,7 +643,7 @@ async fn test_admission_metrics_record_combined_pressure_after_parking() {
     let waiter_budget = Arc::clone(&budget);
     let waiter = tokio::spawn(async move {
         waiter_budget
-            .reserve_with_priority(1, TimeInt::MAX, &["s4".to_owned()])
+            .reserve_with_priority(1, TimeInt::MAX, &["s4".into()])
             .await;
     });
 
@@ -1061,25 +1059,21 @@ async fn test_segment_count_gate_admits_atomically() {
     // we know the gate is exactly full of distinct segments.
     for i in 0..MAX_CONCURRENT_SEGMENTS {
         budget
-            .reserve_with_priority(1, ti(0), &[format!("seg{i}")])
+            .reserve_with_priority(1, ti(0), &[format!("seg{i}").into()])
             .await;
     }
 
     // Free one slot; only one new segment id should be admittable.
     let freed = format!("seg{}", MAX_CONCURRENT_SEGMENTS - 1);
-    budget.publish_segment_finalized(&freed);
+    budget.publish_segment_finalized(&freed.into());
 
     // A multi-segment fetch that would push past the cap must
     // stay parked. We test this by polling once and asserting
     // it didn't complete.
     let b = Arc::clone(&budget);
     let three_new = tokio::spawn(async move {
-        b.reserve_with_priority(
-            1,
-            ti(0),
-            &["new-a".to_owned(), "new-b".to_owned(), "new-c".to_owned()],
-        )
-        .await;
+        b.reserve_with_priority(1, ti(0), &["new-a", "new-b", "new-c"].map(SegmentId::from))
+            .await;
     });
     // Give the spawn a chance to park.
     for _ in 0..16 {
@@ -1093,7 +1087,7 @@ async fn test_segment_count_gate_admits_atomically() {
     // Free the other two slots; now the 3-segment fetch can be
     // admitted atomically.
     for i in 0..(MAX_CONCURRENT_SEGMENTS - 1) {
-        budget.publish_segment_finalized(&format!("seg{i}"));
+        budget.publish_segment_finalized(&format!("seg{i}").into());
     }
     three_new.await.unwrap();
 }
@@ -1108,7 +1102,7 @@ async fn test_segment_count_gate_caps_at_max() {
 
     for i in 0..MAX_CONCURRENT_SEGMENTS {
         budget
-            .reserve_with_priority(1, ti(0), &[format!("seg{i}")])
+            .reserve_with_priority(1, ti(0), &[format!("seg{i}").into()])
             .await;
     }
     assert_eq!(
@@ -1119,7 +1113,7 @@ async fn test_segment_count_gate_caps_at_max() {
     // One more must park.
     let b = Arc::clone(&budget);
     let parked = tokio::spawn(async move {
-        b.reserve_with_priority(1, ti(0), &["overflow".to_owned()])
+        b.reserve_with_priority(1, ti(0), &["overflow".into()])
             .await;
     });
     for _ in 0..16 {
@@ -1128,7 +1122,7 @@ async fn test_segment_count_gate_caps_at_max() {
     assert!(!parked.is_finished());
 
     // Vacate a slot; the parked waiter advances.
-    budget.publish_segment_finalized("seg0");
+    budget.publish_segment_finalized(&"seg0".into());
     parked.await.unwrap();
 }
 
@@ -1144,7 +1138,7 @@ async fn test_segment_count_gate_uses_query_limit() {
 
     for i in 0..SEGMENT_LIMIT {
         budget
-            .reserve_with_priority(1, ti(0), &[format!("seg{i}")])
+            .reserve_with_priority(1, ti(0), &[format!("seg{i}").into()])
             .await;
     }
     assert_eq!(budget.segment_limit(), SEGMENT_LIMIT);
@@ -1153,7 +1147,7 @@ async fn test_segment_count_gate_uses_query_limit() {
     let waiter_budget = Arc::clone(&budget);
     let waiter = tokio::spawn(async move {
         waiter_budget
-            .reserve_with_priority(1, ti(0), &["overflow".to_owned()])
+            .reserve_with_priority(1, ti(0), &["overflow".into()])
             .await;
     });
     for _ in 0..16 {
@@ -1161,7 +1155,7 @@ async fn test_segment_count_gate_uses_query_limit() {
     }
     assert!(!waiter.is_finished());
 
-    budget.publish_segment_finalized("seg0");
+    budget.publish_segment_finalized(&"seg0".into());
     waiter.await.unwrap();
 }
 
@@ -1178,8 +1172,8 @@ async fn test_reserve_spanning_more_than_cap_segments_does_not_deadlock() {
     let budget = Arc::new(PipelineBudget::with_exact_budget(1 << 30));
     budget.set_multiplier(1.0);
 
-    let segments: Vec<String> = (0..(MAX_CONCURRENT_SEGMENTS + 4))
-        .map(|i| format!("seg{i}"))
+    let segments: Vec<SegmentId> = (0..(MAX_CONCURRENT_SEGMENTS + 4))
+        .map(|i| format!("seg{i}").into())
         .collect();
 
     // Must resolve immediately — no `publish_segment_finalized` /
@@ -1260,7 +1254,7 @@ async fn test_delayed_head_fetch_recovers_after_later_work_saturates_budget() {
     // A later segment arrives while the ordered head fetch is delayed and consumes the entire
     // byte budget. Its bytes cannot be released until the missing head segment makes progress.
     budget
-        .reserve_with_priority(100, ti(100), &["later-complete".to_owned()])
+        .reserve_with_priority(100, ti(100), &["later-complete".into()])
         .await;
 
     let release_delayed_head = Arc::new(Notify::new());
@@ -1269,7 +1263,7 @@ async fn test_delayed_head_fetch_recovers_after_later_work_saturates_budget() {
     let head = tokio::spawn(async move {
         head_release.notified().await;
         head_budget
-            .reserve_with_priority(40, ti(0), &["ordered-head".to_owned()])
+            .reserve_with_priority(40, ti(0), &["ordered-head".into()])
             .await
     });
     release_delayed_head.notify_one();
@@ -1279,7 +1273,7 @@ async fn test_delayed_head_fetch_recovers_after_later_work_saturates_budget() {
     let future_budget = Arc::clone(&budget);
     let future = tokio::spawn(async move {
         future_budget
-            .reserve_with_priority(10, ti(200), &["future".to_owned()])
+            .reserve_with_priority(10, ti(200), &["future".into()])
             .await
     });
     for _ in 0..16 {
@@ -1318,10 +1312,10 @@ async fn test_delayed_head_fetch_recovers_after_later_work_saturates_budget() {
     // Ordered-head progress clears the emergency bypass. The future waiter remains blocked until
     // the later segment can finally retire and release the bytes it held behind the head.
     budget.release(head_reserved);
-    budget.publish_segment_finalized("ordered-head");
+    budget.publish_segment_finalized(&"ordered-head".into());
     assert!(!future.is_finished());
     budget.release(100);
-    budget.publish_segment_finalized("later-complete");
+    budget.publish_segment_finalized(&"later-complete".into());
 
     let future_reserved = tokio::time::timeout(std::time::Duration::from_secs(1), future)
         .await
@@ -1329,7 +1323,7 @@ async fn test_delayed_head_fetch_recovers_after_later_work_saturates_budget() {
         .unwrap();
     assert_eq!(future_reserved, 10);
     budget.release(future_reserved);
-    budget.publish_segment_finalized("future");
+    budget.publish_segment_finalized(&"future".into());
     assert_eq!(budget.current.load(std::sync::atomic::Ordering::Acquire), 0);
     assert!(budget.active_segments.lock().all.is_empty());
 }
@@ -1350,7 +1344,7 @@ async fn test_stall_breaker_bypasses_segment_count_gate() {
     // huge so this isolates the segment-gate path.
     for i in 0..MAX_CONCURRENT_SEGMENTS {
         budget
-            .reserve_with_priority(1, ti(0), &[format!("seg{i}")])
+            .reserve_with_priority(1, ti(0), &[format!("seg{i}").into()])
             .await;
     }
     assert_eq!(
@@ -1361,7 +1355,7 @@ async fn test_stall_breaker_bypasses_segment_count_gate() {
     // A new-segment reserve normally parks at this point. Confirm.
     let b = Arc::clone(&budget);
     let blocked = tokio::spawn(async move {
-        b.reserve_with_priority(1, ti(0), &["new-cap-blocked".to_owned()])
+        b.reserve_with_priority(1, ti(0), &["new-cap-blocked".into()])
             .await
     });
     for _ in 0..16 {
@@ -1521,7 +1515,7 @@ async fn test_segment_cap_self_heals_after_bypass() {
     // Fill the cap with normal segments.
     for i in 0..MAX_CONCURRENT_SEGMENTS {
         budget
-            .reserve_with_priority(1, ti(0), &[format!("seg{i}")])
+            .reserve_with_priority(1, ti(0), &[format!("seg{i}").into()])
             .await;
     }
     assert_eq!(
@@ -1534,7 +1528,7 @@ async fn test_segment_cap_self_heals_after_bypass() {
         .force_overcommit
         .store(true, std::sync::atomic::Ordering::Release);
     budget
-        .reserve_with_priority(1, ti(0), &["bypass-a".to_owned()])
+        .reserve_with_priority(1, ti(0), &["bypass-a".into()])
         .await;
     {
         let segments = budget.active_segments.lock();
@@ -1553,7 +1547,7 @@ async fn test_segment_cap_self_heals_after_bypass() {
     // critical check is the next step.
     let b = Arc::clone(&budget);
     let parked = tokio::spawn(async move {
-        b.reserve_with_priority(1, ti(0), &["after-bypass".to_owned()])
+        b.reserve_with_priority(1, ti(0), &["after-bypass".into()])
             .await;
     });
     for _ in 0..16 {
@@ -1566,7 +1560,7 @@ async fn test_segment_cap_self_heals_after_bypass() {
     // still MAX (bypass segment still in flight). Pre-fix this
     // would have stayed blocked because the cap check used
     // `all.len()` directly.
-    budget.publish_segment_finalized("seg0");
+    budget.publish_segment_finalized(&"seg0".into());
     parked.await.unwrap();
 
     // Post-state: seg0 finalized (removed), after-bypass admitted
@@ -1692,29 +1686,27 @@ async fn test_release_wakes_admittable_not_segment_blocked_waiter() {
 
     // Fill the segment gate (3 distinct) and saturate the bytes.
     budget
-        .reserve_with_priority(60, ti(5), &["seg0".to_owned()])
+        .reserve_with_priority(60, ti(5), &["seg0".into()])
         .await;
     budget
-        .reserve_with_priority(20, ti(5), &["seg1".to_owned()])
+        .reserve_with_priority(20, ti(5), &["seg1".into()])
         .await;
     budget
-        .reserve_with_priority(20, ti(5), &["seg2".to_owned()])
+        .reserve_with_priority(20, ti(5), &["seg2".into()])
         .await;
 
     // W1: earliest time, but wants a NEW (4th) segment → blocked on
     // the segment-count gate even once bytes free.
     let b1 = Arc::clone(&budget);
     let w1 = tokio::spawn(async move {
-        b1.reserve_with_priority(10, ti(1), &["seg-new".to_owned()])
+        b1.reserve_with_priority(10, ti(1), &["seg-new".into()])
             .await
     });
     // W2: later time, wants bytes for an ALREADY-active segment →
     // only byte-blocked, admittable as soon as bytes free.
     let b2 = Arc::clone(&budget);
-    let w2 = tokio::spawn(async move {
-        b2.reserve_with_priority(40, ti(9), &["seg0".to_owned()])
-            .await
-    });
+    let w2 =
+        tokio::spawn(async move { b2.reserve_with_priority(40, ti(9), &["seg0".into()]).await });
 
     // Let both park.
     for _ in 0..32 {
@@ -1743,7 +1735,7 @@ async fn test_release_wakes_admittable_not_segment_blocked_waiter() {
     );
 
     // Cleanup: free a segment slot and bytes so W1 can finish.
-    budget.publish_segment_finalized("seg1");
+    budget.publish_segment_finalized(&"seg1".into());
     budget.release(60);
     tokio::time::timeout(std::time::Duration::from_secs(1), w1)
         .await

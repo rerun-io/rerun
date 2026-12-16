@@ -232,6 +232,7 @@ use std::sync::atomic::{
 use re_format::format_bytes;
 use re_int::SaturatingInto as _;
 use re_log_types::TimeInt;
+use re_types_core::SegmentId;
 
 use parking_lot::Mutex;
 use tokio::sync::Notify;
@@ -657,7 +658,7 @@ struct PriorityWaiter {
     /// is handed to a waiter that can use it rather than wasted on a
     /// higher-priority waiter still blocked on the segment-count gate.
     reserved_bytes: usize,
-    segment_ids: Vec<String>,
+    segment_ids: Vec<SegmentId>,
 }
 
 impl PartialEq for PriorityWaiter {
@@ -691,14 +692,14 @@ impl Ord for PriorityWaiter {
 struct SegmentGate {
     /// Every segment that currently has at least one reservation
     /// outstanding against the byte budget.
-    all: HashSet<String>,
+    all: HashSet<SegmentId>,
 
     /// Subset of `all` that was admitted while
     /// [`PipelineBudget::force_overcommit`] was set. These segments do
     /// NOT consume a slot of the query-level segment limit for future
     /// admissions — they are over-cap by design, and the cap contract
     /// is restored as soon as they finalize.
-    bypass: HashSet<String>,
+    bypass: HashSet<SegmentId>,
 }
 
 impl SegmentGate {
@@ -1314,7 +1315,7 @@ impl PipelineBudget {
         let new_segments = waiter
             .segment_ids
             .iter()
-            .filter(|s| !segments.all.contains(s.as_str()))
+            .filter(|s| !segments.all.contains(*s))
             .count();
         if segments.effective_len() + new_segments > self.segment_limit {
             return false;
@@ -1372,7 +1373,7 @@ impl PipelineBudget {
     fn try_admit(
         &self,
         reserved_bytes: usize,
-        segment_ids: &[String],
+        segment_ids: &[SegmentId],
     ) -> Result<usize, AdmissionBlockers> {
         let mut segments = self.active_segments.lock();
 
@@ -1400,7 +1401,7 @@ impl PipelineBudget {
         // free a normal slot.
         let new_segments = segment_ids
             .iter()
-            .filter(|s| !segments.all.contains(s.as_str()))
+            .filter(|s| !segments.all.contains(*s))
             .count();
         let segments_blocked = segments.effective_len() + new_segments > self.segment_limit;
         if segments_blocked {
@@ -1485,7 +1486,7 @@ impl PipelineBudget {
         &self,
         estimated_bytes: usize,
         task_time_min: TimeInt,
-        segment_ids: &[String],
+        segment_ids: &[SegmentId],
     ) -> usize {
         let reserved_bytes = ((estimated_bytes as f64) * self.current_multiplier()) as usize;
 
@@ -1712,7 +1713,7 @@ impl PipelineBudget {
     /// incrementally (via `gc_up_to_horizon` as the safe horizon
     /// advances) while the segment's "slot" in the segment-count
     /// gate is held until the CPU worker fully drops the segment.
-    pub(crate) fn publish_segment_finalized(&self, segment_id: &str) {
+    pub(crate) fn publish_segment_finalized(&self, segment_id: &SegmentId) {
         let mut segments = self.active_segments.lock();
         // Remove from `bypass` too so the effective_len reflects the
         // departure correctly. The two cases:
@@ -1823,7 +1824,7 @@ impl PipelineBudget {
         &self,
         estimated: usize,
         task_time_min: TimeInt,
-        segment_ids: Vec<String>,
+        segment_ids: Vec<SegmentId>,
     ) -> ReservationGuard<'_> {
         let reserved = self
             .reserve_with_priority(estimated, task_time_min, &segment_ids)
@@ -1864,7 +1865,7 @@ pub(crate) struct ReservationGuard<'a> {
     /// Distinct segments this reservation admitted into the gate. Vacated
     /// on uncommitted drop; on commit the segments stay active until the
     /// CPU worker finalizes them via `publish_segment_finalized`.
-    segment_ids: Vec<String>,
+    segment_ids: Vec<SegmentId>,
     committed: bool,
 }
 

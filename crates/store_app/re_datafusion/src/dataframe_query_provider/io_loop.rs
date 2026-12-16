@@ -175,16 +175,17 @@ fn count_chunks_per_segment(
 fn extend_distinct_segment_ids(
     origin: &re_uri::Origin,
     batch: &RecordBatch,
-    seen: &mut HashSet<String>,
-    order: &mut Vec<String>,
+    seen: &mut HashSet<SegmentId>,
+    order: &mut Vec<SegmentId>,
 ) -> ApiResult<()> {
     let segment_ids = ChunkCandidatesDataframe::COLUMN_CHUNK_SEGMENT_ID
         .extract(batch)
         .map_err(|err| ApiError::internal(origin, err.to_string()))?;
     for segment_id in &segment_ids {
         if !seen.contains(segment_id) {
-            seen.insert(segment_id.to_owned());
-            order.push(segment_id.to_owned());
+            let segment_id = SegmentId::from(segment_id);
+            seen.insert(segment_id.clone());
+            order.push(segment_id);
         }
     }
     Ok(())
@@ -340,7 +341,7 @@ fn create_grpc_batch_groups_with_segment_limit<'a>(
 ) -> ApiResult<Vec<&'a [RecordBatch]>> {
     let mut groups = Vec::new();
     let mut group_start = 0usize;
-    let mut group_segments: HashSet<String> = HashSet::new();
+    let mut group_segments: HashSet<SegmentId> = HashSet::new();
 
     for (idx, batch) in batches.iter().enumerate() {
         let mut batch_seen = HashSet::new();
@@ -392,14 +393,14 @@ fn create_grpc_batch_groups<'a>(
 fn distinct_segment_ids_for_batch(
     origin: &re_uri::Origin,
     batch: &RecordBatch,
-) -> ApiResult<Vec<String>> {
+) -> ApiResult<Vec<SegmentId>> {
     distinct_segment_ids_for_batches(origin, std::iter::once(batch))
 }
 
 fn distinct_segment_ids_for_batches<'a>(
     origin: &re_uri::Origin,
     batches: impl IntoIterator<Item = &'a RecordBatch>,
-) -> ApiResult<Vec<String>> {
+) -> ApiResult<Vec<SegmentId>> {
     let mut seen = HashSet::new();
     let mut segment_ids = Vec::new();
     for batch in batches {
@@ -410,8 +411,8 @@ fn distinct_segment_ids_for_batches<'a>(
 
 fn segment_wave_index(
     origin: &re_uri::Origin,
-    segment_id: &str,
-    segment_to_wave: &HashMap<String, usize>,
+    segment_id: &SegmentId,
+    segment_to_wave: &HashMap<SegmentId, usize>,
 ) -> ApiResult<usize> {
     segment_to_wave.get(segment_id).copied().ok_or_else(|| {
         ApiError::internal(origin, format!(
@@ -436,7 +437,7 @@ fn batches_by_segment_wave_with_segment_limit(
     let n_waves = global_segment_order.len().div_ceil(segment_limit);
     let mut segment_to_wave = HashMap::new();
     for (idx, segment_id) in global_segment_order.iter().enumerate() {
-        segment_to_wave.insert(segment_id.as_ref().to_owned(), idx / segment_limit);
+        segment_to_wave.insert(segment_id.clone(), idx / segment_limit);
     }
 
     let mut waves = vec![Vec::new(); n_waves];
@@ -506,10 +507,7 @@ async fn admit_segment_wave(
         .map(|b| extract_task_time_min(b, starts_eligible))
         .min()
         .unwrap_or(TimeInt::MAX);
-    let segment_ids = wave_segments
-        .iter()
-        .map(|segment_id| segment_id.as_ref().to_owned())
-        .collect();
+    let segment_ids = wave_segments.to_vec();
 
     // Admit the segment wave before it can allocate CPU-worker state or enter
     // the fetch buffer. This keeps the segment-count gate's O(open segments)
@@ -595,9 +593,9 @@ async fn fetch_remaining_via_grpc<T: DataframeClientAPI>(
             .map(|b| extract_task_time_min(b, starts_eligible))
             .min()
             .unwrap_or(TimeInt::MAX);
-        let mut segment_ids: Vec<String> = Vec::new();
+        let mut segment_ids: Vec<SegmentId> = Vec::new();
         {
-            let mut seen: HashSet<String> = HashSet::new();
+            let mut seen: HashSet<SegmentId> = HashSet::new();
             for b in batch_group {
                 extend_distinct_segment_ids(origin, b, &mut seen, &mut segment_ids)?;
             }
@@ -895,8 +893,8 @@ pub(super) async fn chunk_stream_io_loop<T: DataframeClientAPI>(
                         .unwrap_or_else(|| batch_byte_size(batch_ref))
                         as usize;
                     let task_time_min = extract_task_time_min(batch_ref, starts_eligible);
-                    let mut seen: HashSet<String> = HashSet::new();
-                    let mut segment_ids: Vec<String> = Vec::new();
+                    let mut seen: HashSet<SegmentId> = HashSet::new();
+                    let mut segment_ids: Vec<SegmentId> = Vec::new();
                     extend_distinct_segment_ids(origin, batch_ref, &mut seen, &mut segment_ids)?;
                     // RAII guard: refunds the byte reservation on any early
                     // `return Err(_)`. Segment slots are already admitted by the
@@ -1242,7 +1240,7 @@ mod tests {
 
     fn distinct_segments_in_batches<'a>(
         batches: impl IntoIterator<Item = &'a RecordBatch>,
-    ) -> HashSet<String> {
+    ) -> HashSet<SegmentId> {
         let mut seen = HashSet::new();
         let mut order = Vec::new();
         for batch in batches {
@@ -1272,11 +1270,11 @@ mod tests {
         assert_eq!(waves[1].len(), 1);
         assert_eq!(
             distinct_segments_in_batches(&waves[0]),
-            HashSet::from_iter(["seg1".to_owned(), "seg2".to_owned(), "seg3".to_owned()])
+            HashSet::from_iter(["seg1", "seg2", "seg3"].map(SegmentId::from))
         );
         assert_eq!(
             distinct_segments_in_batches(&waves[1]),
-            HashSet::from_iter(["seg4".to_owned(), "seg5".to_owned()])
+            HashSet::from_iter(["seg4", "seg5"].map(SegmentId::from))
         );
     }
 

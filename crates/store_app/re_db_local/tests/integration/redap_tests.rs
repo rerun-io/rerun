@@ -18,7 +18,7 @@ async fn version() {
     let build_info = re_build_info::cargo_build_info!();
     let handle = re_db_local::Args {
         temporary: true,
-        host: "127.0.0.1".into(),
+        host: std::net::Ipv4Addr::LOCALHOST.into(),
         port: 0,
         ..Default::default()
     }

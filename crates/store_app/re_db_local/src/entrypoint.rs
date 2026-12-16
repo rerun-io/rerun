@@ -1,6 +1,5 @@
-use std::net::SocketAddr;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
-use anyhow::Context as _;
 use re_protos::common::v1alpha1::ext;
 #[cfg(unix)]
 use tokio::signal::unix::{SignalKind, signal};
@@ -9,6 +8,8 @@ use tokio::signal::windows::{ctrl_break, ctrl_close};
 use tracing::{info, warn};
 
 use crate::{NamedPath, NamedPathCollection, ServerBuilder, ServerHandle};
+
+const DEFAULT_HOST: IpAddr = IpAddr::V4(Ipv4Addr::LOCALHOST);
 
 // ---
 
@@ -19,8 +20,8 @@ pub struct Args {
     ///
     /// The default is `127.0.0.1` and so only accepts connections from this machine.
     /// Use `0.0.0.0` to also accept connections from other machines.
-    #[clap(long, default_value = "127.0.0.1")]
-    pub host: String,
+    #[clap(long, default_value_t = DEFAULT_HOST)]
+    pub host: IpAddr,
 
     /// Port to bind to.
     #[clap(long, short = 'p', default_value_t = 51234)]
@@ -95,7 +96,7 @@ fn parse_bandwidth_limit(s: &str) -> Result<u64, InvalidBandwidthLimit> {
 impl Default for Args {
     fn default() -> Self {
         Self {
-            host: "127.0.0.1".into(),
+            host: DEFAULT_HOST,
             port: 51234,
             storage: vec![],
             read_only_storage: vec![],
@@ -123,7 +124,7 @@ impl Args {
         build_info: re_build_info::BuildInfo,
     ) -> anyhow::Result<ServerHandle> {
         let Self {
-            host: ip,
+            host,
             port,
             mut storage,
             read_only_storage,
@@ -151,9 +152,7 @@ impl Args {
             "temporary mode cannot be combined with configured storage locations"
         );
 
-        let ip = ip.parse().with_context(|| format!("IP: {ip:?}"))?;
-        let ip_port = SocketAddr::new(ip, port);
-        let server_builder = ServerBuilder::bind(ip_port)?;
+        let server_builder = ServerBuilder::bind(SocketAddr::new(host, port))?;
 
         let (handler, write_upload_route) = {
             let mut builder = if temporary {

@@ -71,7 +71,7 @@ impl PyRegistrationHandleInternal {
                     let result = response
                         .map(|result| {
                             (
-                                result.recording_uri,
+                                result.recording_uri.to_string(),
                                 result.segment_id.to_string(),
                                 result.error,
                             )

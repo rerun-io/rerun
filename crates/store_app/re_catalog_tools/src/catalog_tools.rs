@@ -156,7 +156,7 @@ impl CatalogTools {
     /// Parse a catalog URL, see [`Origin::from_user_input`].
     pub fn parse_url(url: &str) -> Result<Origin, CatalogToolError> {
         Origin::from_user_input(url).map_err(|source| CatalogToolError::InvalidUrl {
-            url: url.to_owned(),
+            input: url.to_owned(),
             source,
         })
     }
@@ -230,7 +230,7 @@ impl CatalogTools {
         match tool {
             CatalogTool::Connect => {
                 let ConnectArgs { url } = parse_args(arguments)?;
-                self.connect(&url).await
+                self.connect(Self::parse_url(&url)?).await
             }
             CatalogTool::ListServers => {
                 let ListServersArgs {} = parse_args(arguments)?;
@@ -298,8 +298,7 @@ impl CatalogTools {
 
     /// The `connect` tool: switches catalogs only once the new one answers, and only if no
     /// later `connect` call was issued in the meantime.
-    async fn connect(&self, url: &str) -> Result<Value, CatalogToolError> {
-        let origin = Self::parse_url(url)?;
+    async fn connect(&self, origin: Origin) -> Result<Value, CatalogToolError> {
         let this_connect = {
             let mut state = self.state.lock();
             state.latest_connect += 1;
@@ -329,9 +328,7 @@ impl CatalogTools {
         })?;
         let mut state = self.state.lock();
         if state.latest_connect != this_connect {
-            return Err(CatalogToolError::ConnectSuperseded {
-                url: url.to_owned(),
-            });
+            return Err(CatalogToolError::ConnectSuperseded { origin });
         }
         state.catalog = Some(catalog);
         state.chosen_by_agent = true;

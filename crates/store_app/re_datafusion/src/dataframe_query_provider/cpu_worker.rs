@@ -132,7 +132,7 @@ impl CurrentStores {
     fn release_segment_slot(&mut self) {
         if !self.segment_slot_released {
             self.pipeline_budget
-                .publish_segment_finalized(self.inner.segment_id.as_str());
+                .publish_segment_finalized(&self.inner.segment_id);
             self.segment_slot_released = true;
         }
     }
@@ -767,17 +767,17 @@ mod tests {
 
         let ready_segment = SegmentId::from("ready-pending");
         budget
-            .reserve_with_priority(1, TimeInt::MAX, &[ready_segment.as_ref().to_owned()])
+            .reserve_with_priority(1, TimeInt::MAX, std::slice::from_ref(&ready_segment))
             .await;
         for i in 1..crate::pipeline_budget::MAX_CONCURRENT_SEGMENTS {
             budget
-                .reserve_with_priority(1, TimeInt::MAX, &[format!("held-{i}")])
+                .reserve_with_priority(1, TimeInt::MAX, &[format!("held-{i}").into()])
                 .await;
         }
 
         let b = Arc::clone(&budget);
         let parked = tokio::spawn(async move {
-            b.reserve_with_priority(1, TimeInt::MAX, &["new-segment".to_owned()])
+            b.reserve_with_priority(1, TimeInt::MAX, &["new-segment".into()])
                 .await;
         });
         for _ in 0..16 {

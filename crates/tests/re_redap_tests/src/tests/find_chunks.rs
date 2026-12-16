@@ -1141,7 +1141,7 @@ pub async fn find_chunks_dispatch_follows_advertised_capabilities<T: RerunCloudS
             connection,
             dataset_entry.details.id,
             &re_chunk_store::QueryExpression::default(),
-            &[] as &[&str],
+            &[],
             None,
             Some(Schema::empty()),
             None,

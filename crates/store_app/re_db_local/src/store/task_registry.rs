@@ -7,24 +7,41 @@ use re_protos::common::v1alpha1::TaskId;
 /// A constant task ID used for all successful tasks.
 pub const TASK_ID_SUCCESS: &str = "task_00000000DEADBEEF";
 
+/// How a completed task ended.
+#[derive(Clone, Copy, Debug)]
+pub enum TaskExecStatus {
+    Failed,
+    Success,
+}
+
+impl TaskExecStatus {
+    /// The status as written to the `exec_status` column of a task query.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Failed => "failed",
+            Self::Success => "success",
+        }
+    }
+}
+
 /// Result of a completed task.
 #[derive(Clone, Debug)]
 pub struct TaskResult {
-    pub exec_status: String,
+    pub exec_status: TaskExecStatus,
     pub msgs: String,
 }
 
 impl TaskResult {
     pub fn success() -> Self {
         Self {
-            exec_status: "success".to_owned(),
+            exec_status: TaskExecStatus::Success,
             msgs: String::new(),
         }
     }
 
     pub fn failed(msg: impl Into<String>) -> Self {
         Self {
-            exec_status: "failed".to_owned(),
+            exec_status: TaskExecStatus::Failed,
             msgs: msg.into(),
         }
     }

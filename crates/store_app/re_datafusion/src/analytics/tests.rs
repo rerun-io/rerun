@@ -4,7 +4,7 @@ use super::*;
 
 fn dummy_query_info() -> QueryInfo {
     QueryInfo {
-        dataset_id: "ds-123".to_owned(),
+        dataset_id: EntryId::from(re_log_types::external::re_tuid::Tuid::from_u128(0x123)),
         query_chunks: 42,
         query_segments: 5,
         query_layers: 2,
@@ -253,7 +253,10 @@ fn build_query_span_minimal_emits_only_required_attributes() {
     );
 
     // Spot-check a few values.
-    assert_eq!(find_string(&span, "dataset_id"), Some("ds-123"));
+    assert_eq!(
+        find_string(&span, "dataset_id"),
+        Some("00000000000000000000000000000123")
+    );
     assert_eq!(find_int(&span, "query_chunks"), Some(42));
     assert_eq!(find_int(&span, "query_chunks_per_segment_min"), Some(4));
     assert_eq!(find_int(&span, "query_chunks_per_segment_max"), Some(12));
@@ -399,7 +402,7 @@ fn build_query_span_emits_all_optional_attributes_when_present() {
     snap.total_duration = Duration::from_micros(999);
     snap.time_to_first_chunk = Some(Duration::from_micros(456));
     snap.direct_terminal_reason = Some(DirectFetchFailureReason::Http5xx);
-    snap.error_kind = Some(QueryErrorKind::DirectFetch.as_str());
+    snap.error_kind = Some(QueryErrorKind::DirectFetch);
 
     let span = build_query_span(
         &snap,

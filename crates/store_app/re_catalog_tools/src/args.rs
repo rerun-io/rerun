@@ -1,7 +1,9 @@
 //! The arguments of each tool, whose doc comments become the agent-facing field descriptions.
 
+use re_log_types::EntityPath;
+use re_types_core::SegmentId;
 use schemars::JsonSchema;
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -68,8 +70,9 @@ pub struct DatasetSchemaArgs {
     pub dataset: String,
 
     /// One entity to describe in full, e.g. `/camera/image`.
-    #[serde(default)]
-    pub entity_path: Option<String>,
+    #[serde(default, deserialize_with = "optional_from_string")]
+    #[schemars(with = "Option<String>")]
+    pub entity_path: Option<EntityPath>,
 
     /// Without `entity_path`: how many entities to skip, to list those past the first 200.
     #[serde(default)]
@@ -120,7 +123,9 @@ pub struct SegmentPropertiesArgs {
     pub dataset: String,
 
     /// The segment's id, from `catalog_list_segments`.
-    pub segment_id: String,
+    #[serde(deserialize_with = "from_string")]
+    #[schemars(with = "String")]
+    pub segment_id: SegmentId,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -147,13 +152,15 @@ pub struct QueryDatasetArgs {
     pub index: Option<String>,
 
     /// The segments to query, from `catalog_list_segments`. All of them when left out.
-    #[serde(default)]
-    pub segments: Option<Vec<String>>,
+    #[serde(default, deserialize_with = "optional_from_strings")]
+    #[schemars(with = "Option<Vec<String>>")]
+    pub segments: Option<Vec<SegmentId>>,
 
     /// The entities whose components become columns, from `catalog_get_dataset_schema`. All
     /// entities when left out.
-    #[serde(default)]
-    pub entity_paths: Option<Vec<String>>,
+    #[serde(default, deserialize_with = "optional_from_strings")]
+    #[schemars(with = "Option<Vec<String>>")]
+    pub entity_paths: Option<Vec<EntityPath>>,
 
     /// A DataFusion SQL query over the result, as a table named `dataset`, e.g.
     /// `SELECT rerun_segment_id, count(*) FROM dataset GROUP BY rerun_segment_id`.
@@ -263,4 +270,71 @@ pub struct RegisterTableBlueprintArgs {
     /// who opens the dataset. `false` (the default) only registers it.
     #[serde(default)]
     pub set_default: bool,
+}
+
+/// Reads a JSON string as a `T` whose own serde form is not a string.
+fn from_string<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+    T: From<String>,
+{
+    String::deserialize(deserializer).map(T::from)
+}
+
+/// Like [`from_string`], for an argument that may be left out.
+fn optional_from_string<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: From<String>,
+{
+    Ok(Option::<String>::deserialize(deserializer)?.map(T::from))
+}
+
+/// Like [`from_string`], for a list that may be left out.
+fn optional_from_strings<'de, D, T>(deserializer: D) -> Result<Option<Vec<T>>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: From<String>,
+{
+    Ok(Option::<Vec<String>>::deserialize(deserializer)?
+        .map(|strings| strings.into_iter().map(T::from).collect()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn typed_arguments_are_read_from_json_strings() {
+        let args: QueryDatasetArgs = serde_json::from_value(serde_json::json!({
+            "dataset": "d",
+            "segments": ["seg"],
+            "entity_paths": ["camera/image", "/a b"],
+        }))
+        .unwrap();
+        assert_eq!(args.segments, Some(vec![SegmentId::from("seg")]));
+        assert_eq!(
+            args.entity_paths,
+            Some(vec![
+                EntityPath::parse_forgiving("/camera/image"),
+                EntityPath::parse_forgiving("/a b"),
+            ])
+        );
+
+        let args: QueryDatasetArgs =
+            serde_json::from_value(serde_json::json!({ "dataset": "d", "segments": null }))
+                .unwrap();
+        assert_eq!((args.segments, args.entity_paths), (None, None));
+
+        let args: SegmentPropertiesArgs =
+            serde_json::from_value(serde_json::json!({ "dataset": "d", "segment_id": "seg" }))
+                .unwrap();
+        assert_eq!(args.segment_id, SegmentId::from("seg"));
+
+        let err = serde_json::from_value::<SegmentPropertiesArgs>(serde_json::json!({
+            "dataset": "d"
+        }))
+        .unwrap_err();
+        assert_eq!(err.to_string(), "missing field `segment_id`");
+    }
 }

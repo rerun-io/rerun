@@ -24,6 +24,7 @@ use re_chunk_store::{QueryExpression, StaticColumnSelection};
 use re_datafusion::{DataframeQueryTableProvider, TableEntryTableProvider};
 use re_log_types::{EntityPath, TimelineName};
 use re_protos::cloud::v1alpha1::DatasetQueryScope;
+use re_types_core::SegmentId;
 
 use crate::CatalogToolError;
 use crate::args::{QueryDatasetArgs, QueryTablesArgs};
@@ -195,7 +196,7 @@ async fn query_dataset_within_deadline(
         .map_err(|source| CatalogToolError::Schema { source })?;
     let index = resolve_index(&columns, index)?;
     let entity_paths = entity_paths
-        .map(|paths| resolve_entity_paths(&columns, &paths))
+        .map(|paths| resolve_entity_paths(&columns, paths))
         .transpose()?;
 
     let query = QueryExpression {
@@ -247,14 +248,13 @@ async fn query_dataset_within_deadline(
 async fn check_segments_exist(
     catalog: &CatalogClient,
     dataset_id: re_log_types::EntryId,
-    segments: &[String],
+    segments: &[SegmentId],
 ) -> Result<(), CatalogToolError> {
-    let known: std::collections::BTreeSet<String> = catalog
+    let known: std::collections::BTreeSet<SegmentId> = catalog
         .get_dataset_segment_ids(dataset_id)
         .await
         .map_err(|err| CatalogToolError::catalog("list the segments", err))?
         .into_iter()
-        .map(|segment_id| segment_id.to_string())
         .collect();
     match segments.iter().find(|segment| !known.contains(*segment)) {
         Some(unknown) => Err(CatalogToolError::NoSuchSegment {
@@ -294,16 +294,15 @@ fn resolve_index(
 /// The entities the agent named, each of which must be in the dataset.
 fn resolve_entity_paths(
     columns: &re_sorbet::SorbetColumnDescriptors,
-    paths: &[String],
+    entity_paths: Vec<EntityPath>,
 ) -> Result<Vec<EntityPath>, CatalogToolError> {
     let known: std::collections::BTreeSet<&EntityPath> = columns
         .component_columns()
         .map(|column| &column.entity_path)
         .collect();
-    paths
-        .iter()
-        .map(|path| {
-            let entity_path = EntityPath::parse_forgiving(path);
+    entity_paths
+        .into_iter()
+        .map(|entity_path| {
             if known.contains(&entity_path) {
                 Ok(entity_path)
             } else {

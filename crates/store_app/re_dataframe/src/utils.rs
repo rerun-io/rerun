@@ -58,11 +58,11 @@ pub fn align_record_batch_to_schema(
 
 /// Widen `array` to match the shape of `target`'s data type.
 ///
-/// `path` is a dotted breadcrumb used only for error messages
+/// `breadcrumb` is the dotted field names down to `array`, used only for error messages.
 fn widen_array_to_field(
     array: &ArrayRef,
     target: &FieldRef,
-    path: &str,
+    breadcrumb: &str,
 ) -> Result<ArrayRef, ArrowError> {
     // A `Null`-typed source column converts to a typed null-array of the target type.
     if matches!(array.data_type(), DataType::Null) {
@@ -80,49 +80,49 @@ fn widen_array_to_field(
         DataType::Struct(t_fields) => {
             let t_fields = t_fields.clone();
             if !matches!(array.data_type(), DataType::Struct(_)) {
-                return Err(type_differs_error(path, target, array.data_type()));
+                return Err(type_differs_error(breadcrumb, target, array.data_type()));
             }
-            widen_struct(array, &t_fields, path)
+            widen_struct(array, &t_fields, breadcrumb)
         }
         DataType::List(t_inner) => {
             let t_inner = t_inner.clone();
             let DataType::List(_) = array.data_type() else {
-                return Err(type_differs_error(path, target, array.data_type()));
+                return Err(type_differs_error(breadcrumb, target, array.data_type()));
             };
-            widen_list_like::<i32>(array, &t_inner, path)
+            widen_list_like::<i32>(array, &t_inner, breadcrumb)
         }
         DataType::LargeList(t_inner) => {
             let t_inner = t_inner.clone();
             let DataType::LargeList(_) = array.data_type() else {
-                return Err(type_differs_error(path, target, array.data_type()));
+                return Err(type_differs_error(breadcrumb, target, array.data_type()));
             };
-            widen_list_like::<i64>(array, &t_inner, path)
+            widen_list_like::<i64>(array, &t_inner, breadcrumb)
         }
         // `FixedSizeList` and other leaf-equality types are caught by the fast-path above when
         // identical; `try_merge` rejects any non-identical shape, so reaching this arm means an
         // upstream invariant violated the contract.
-        _ => Err(type_differs_error(path, target, array.data_type())),
+        _ => Err(type_differs_error(breadcrumb, target, array.data_type())),
     }
 }
 
 fn widen_struct(
     array: &ArrayRef,
     target_fields: &Fields,
-    path: &str,
+    breadcrumb: &str,
 ) -> Result<ArrayRef, ArrowError> {
     // defensive
     let struct_array = array
         .try_downcast_array_ref::<StructArray>()
-        .map_err(|err| schema_mismatch(path, &err.to_string()))?;
+        .map_err(|err| schema_mismatch(breadcrumb, &err.to_string()))?;
     let struct_len = struct_array.len();
 
     // Assumes target children are a superset of source children, and that a child missing from
     // the source is nullable (both guaranteed by `re_arrow_util::try_merge_field`).
     let mut widened_children = Vec::with_capacity(target_fields.len());
     for t_child in target_fields {
-        let child_path = format!("{path}.{}", t_child.name());
+        let child_breadcrumb = format!("{breadcrumb}.{}", t_child.name());
         let child = if let Some(source_col) = struct_array.column_by_name(t_child.name()) {
-            widen_array_to_field(source_col, t_child, &child_path)?
+            widen_array_to_field(source_col, t_child, &child_breadcrumb)?
         } else {
             new_null_array(t_child.data_type(), struct_len)
         };
@@ -139,14 +139,14 @@ fn widen_struct(
 fn widen_list_like<O: OffsetSizeTrait>(
     array: &ArrayRef,
     target_inner: &FieldRef,
-    path: &str,
+    breadcrumb: &str,
 ) -> Result<ArrayRef, ArrowError> {
     let list_array = array
         .try_downcast_array_ref::<GenericListArray<O>>()
-        .map_err(|err| schema_mismatch(path, &err.to_string()))?;
+        .map_err(|err| schema_mismatch(breadcrumb, &err.to_string()))?;
 
-    let item_path = format!("{path}.{}", target_inner.name());
-    let widened_values = widen_array_to_field(list_array.values(), target_inner, &item_path)?;
+    let item_breadcrumb = format!("{breadcrumb}.{}", target_inner.name());
+    let widened_values = widen_array_to_field(list_array.values(), target_inner, &item_breadcrumb)?;
 
     Ok(Arc::new(GenericListArray::<O>::try_new(
         target_inner.clone(),
@@ -157,9 +157,9 @@ fn widen_list_like<O: OffsetSizeTrait>(
 }
 
 #[inline]
-fn type_differs_error(path: &str, target: &Field, actual: &DataType) -> ArrowError {
+fn type_differs_error(breadcrumb: &str, target: &Field, actual: &DataType) -> ArrowError {
     schema_mismatch(
-        path,
+        breadcrumb,
         &format!(
             "type differs (expected {}, got {actual})",
             format_field_datatype(target),
@@ -168,8 +168,8 @@ fn type_differs_error(path: &str, target: &Field, actual: &DataType) -> ArrowErr
 }
 
 #[inline]
-fn schema_mismatch(path: &str, detail: &str) -> ArrowError {
-    ArrowError::SchemaError(format!("rerun schema mismatch at `{path}`: {detail}"))
+fn schema_mismatch(breadcrumb: &str, detail: &str) -> ArrowError {
+    ArrowError::SchemaError(format!("rerun schema mismatch at `{breadcrumb}`: {detail}"))
 }
 
 #[cfg(test)]

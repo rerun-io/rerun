@@ -36,6 +36,7 @@ use opentelemetry_proto::tonic::{
 };
 use re_async::AsyncRuntimeHandle;
 use re_dataframe::QueryExpression;
+use re_log_types::{EntryId, EntryIdOrName};
 use re_protos::cloud::v1alpha1::SystemTableKind;
 use re_protos::cloud::v1alpha1::ext::ProviderDetails;
 use re_redap_client::ConnectionAnalyticsExporter;
@@ -309,7 +310,7 @@ impl QueryType {
 pub struct QueryInfo {
     /// The dataset being queried. Sent to the server so it can enrich the
     /// analytics event with full dataset stats (total chunks, bytes, etc.).
-    pub dataset_id: String,
+    pub dataset_id: EntryId,
 
     /// Number of unique chunks returned by `query_dataset` (subset of the dataset).
     pub query_chunks: usize,
@@ -445,8 +446,7 @@ pub(crate) struct PendingInner {
     direct_terminal_reason: OnceLock<DirectFetchFailureReason>,
 
     /// Error classification, if the query failed. `None` ⇒ success.
-    /// Stored as `&'static str` from [`QueryErrorKind::as_str`] so emission is zero-copy.
-    error_kind: OnceLock<&'static str>,
+    error_kind: OnceLock<QueryErrorKind>,
 }
 
 /// Bounded set of query-failure classifications for the analytics span.
@@ -455,7 +455,6 @@ pub(crate) struct PendingInner {
 /// site cannot silently introduce a new `error_kind` value and inflate the
 /// analytics cardinality. Add a variant here if you need a new bucket.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(target_arch = "wasm32", expect(dead_code))]
 pub enum QueryErrorKind {
     /// A gRPC fetch (`FetchChunks` or the fast-path gRPC-only fetch) failed.
     GrpcFetch,
@@ -556,13 +555,13 @@ impl PendingQueryAnalytics {
     /// Only the first call has effect.
     pub fn record_error(&self, kind: QueryErrorKind) {
         #[expect(clippy::let_underscore_must_use)]
-        let _ = self.inner.error_kind.set(kind.as_str());
+        let _ = self.inner.error_kind.set(kind);
     }
 
-    /// Current error label, if any. Used by the in-process `metrics_capture`
+    /// Current error classification, if any. Used by the in-process `metrics_capture`
     /// path so cancelled / failed queries still surface an `error_kind` in
     /// the [`crate::QuerySnapshot`].
-    pub fn error_kind(&self) -> Option<&'static str> {
+    pub fn error_kind(&self) -> Option<QueryErrorKind> {
         self.inner.error_kind.get().copied()
     }
 
@@ -988,7 +987,7 @@ fn build_query_span(snap: &QuerySnapshot, wall_clock_range: Range<SystemTime>) -
         reason = "OTLP proto uses i64 for int values"
     )]
     let mut attributes = vec![
-        kv_string("dataset_id", dataset_id),
+        kv_string("dataset_id", &dataset_id.to_string()),
         kv_int("query_chunks", *query_chunks as i64),
         kv_int("query_segments", *query_segments as i64),
         kv_int("query_layers", *query_layers as i64),
@@ -1151,7 +1150,7 @@ fn build_query_span(snap: &QuerySnapshot, wall_clock_range: Range<SystemTime>) -
     }
 
     if let Some(kind) = error_kind {
-        attributes.push(kv_string("error_kind", kind));
+        attributes.push(kv_string("error_kind", kind.as_str()));
     }
 
     Span {
@@ -1297,9 +1296,9 @@ impl TableQueryCaller {
 /// Information about the table-scan planning phase, collected in `scan()`.
 #[derive(Clone, Debug)]
 pub struct TableQueryInfo {
-    /// Server-assigned id of the table being scanned. Stringified so it
-    /// matches `dataset_id` formatting on the dataset-query span.
-    pub table_id: String,
+    /// The table being scanned: its server-assigned id, or its name when the id was not
+    /// resolved before the scan started.
+    pub table: EntryIdOrName,
 
     /// Underlying table kind. See [`TableKind`].
     pub table_kind: TableKind,
@@ -1412,8 +1411,7 @@ struct PendingTableInner {
     trace_id: OnceLock<opentelemetry::TraceId>,
 
     /// Error classification, if the scan failed. `None` ⇒ success.
-    /// Stored as `&'static str` from [`QueryErrorKind::as_str`] so emission is zero-copy.
-    error_kind: OnceLock<&'static str>,
+    error_kind: OnceLock<QueryErrorKind>,
 }
 
 impl PendingTableQueryAnalytics {
@@ -1465,7 +1463,7 @@ impl PendingTableQueryAnalytics {
     /// has effect.
     pub fn record_error(&self, kind: QueryErrorKind) {
         #[expect(clippy::let_underscore_must_use)]
-        let _ = self.inner.error_kind.set(kind.as_str());
+        let _ = self.inner.error_kind.set(kind);
     }
 
     /// Build the OTLP span using the current accumulated state, without
@@ -1525,10 +1523,10 @@ pub(crate) fn build_table_query_span(
     time_to_first_response: Option<Duration>,
     time_to_first_batch: Option<Duration>,
     _trace_id: Option<opentelemetry::TraceId>,
-    error_kind: Option<&'static str>,
+    error_kind: Option<QueryErrorKind>,
 ) -> Span {
     let TableQueryInfo {
-        ref table_id,
+        ref table,
         table_kind,
         caller,
         schema_total_columns,
@@ -1543,13 +1541,18 @@ pub(crate) fn build_table_query_span(
     let start_time_unix_nano = nanos_since_epoch(&wall_clock_range.start);
     let end_time_unix_nano = nanos_since_epoch(&wall_clock_range.end);
 
+    let table_id = match table {
+        EntryIdOrName::Id(id) => id.to_string(),
+        EntryIdOrName::Name(name) => name.clone(),
+    };
+
     #[expect(
         clippy::cast_possible_wrap,
         reason = "OTLP proto uses i64 for int values"
     )]
     let mut attributes = vec![
         // Identification
-        kv_string("table_id", table_id),
+        kv_string("table_id", &table_id),
         kv_string("table_kind", table_kind.as_str()),
         kv_string("caller", caller.as_str()),
         // Schema / projection
@@ -1586,7 +1589,7 @@ pub(crate) fn build_table_query_span(
     }
 
     if let Some(kind) = error_kind {
-        attributes.push(kv_string("error_kind", kind));
+        attributes.push(kv_string("error_kind", kind.as_str()));
     }
 
     if filters_total > 0 {

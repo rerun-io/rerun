@@ -536,9 +536,9 @@ fn build_dataframe_query_table_provider(
     drop(dataset_ref);
 
     let view_contents = build_view_contents(&schema, selection);
-    let segment_ids: Vec<&str> = selection
+    let segment_ids: Vec<SegmentId> = selection
         .segment_filter()
-        .map(|ids| ids.iter().map(SegmentId::as_str).collect())
+        .map(|ids| ids.iter().cloned().collect())
         .unwrap_or_default();
 
     let static_only = index.is_none();

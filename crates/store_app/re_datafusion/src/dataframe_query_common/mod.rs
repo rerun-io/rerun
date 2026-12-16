@@ -296,7 +296,7 @@ impl DataframeQueryTableProvider<ConnectionClient> {
         connection: ConnectionHandle,
         dataset_id: EntryId,
         query_expression: &QueryExpression,
-        segment_ids: &[impl AsRef<str> + Sync],
+        segment_ids: &[SegmentId],
         index_values: IndexValuesMap,
         arrow_schema: Option<Schema>,
         #[cfg(not(target_arch = "wasm32"))] trace_headers: Option<crate::TraceHeaders>,
@@ -347,7 +347,7 @@ impl<T: DataframeClientAPI> DataframeQueryTableProvider<T> {
         mut client: T,
         dataset_id: EntryId,
         query_expression: &QueryExpression,
-        segment_ids: &[impl AsRef<str> + Sync],
+        segment_ids: &[SegmentId],
         index_values: IndexValuesMap,
         arrow_schema: Option<Schema>,
         #[cfg(not(target_arch = "wasm32"))] trace_headers: Option<crate::TraceHeaders>,
@@ -434,10 +434,7 @@ impl<T: DataframeClientAPI> DataframeQueryTableProvider<T> {
             .collect();
 
         let query_dataset_request = QueryDatasetRequest {
-            segment_ids: segment_ids
-                .iter()
-                .map(|id| id.as_ref().to_owned().into())
-                .collect(),
+            segment_ids: segment_ids.to_vec(),
             chunk_ids: vec![],
             entity_paths,
             select_all_entity_paths,
@@ -966,7 +963,7 @@ impl<T: DataframeClientAPI> TableProvider for DataframeQueryTableProvider<T> {
                 .unwrap_or_default();
             let target_partitions = state.config().target_partitions();
             let query_info = QueryInfo {
-                dataset_id: self.dataset_id.to_string(),
+                dataset_id: self.dataset_id,
                 query_chunks: agg.chunks,
                 query_segments: agg.segments,
                 query_layers: agg.layers,
@@ -1912,7 +1909,7 @@ mod tests {
                     client,
                     EntryId::new(),
                     &QueryExpression::default(),
-                    &["segment"],
+                    &[SegmentId::from("segment")],
                     None,
                     Some(Schema::empty()),
                     None,
@@ -1962,7 +1959,7 @@ mod tests {
                 filtered_index: Some(*timeline.name()),
                 ..Default::default()
             },
-            &["segment"],
+            &[SegmentId::from("segment")],
             None,
             Some(schema),
             None,

@@ -37,11 +37,12 @@ impl InjectedErrors {
         self.0.lock().clear();
     }
 
-    /// Check if the given URI path should fail.
+    /// Check if a request to the given URI should fail.
     ///
-    /// Extracts the method name (last `/`-separated segment) from the path
+    /// Extracts the method name (last `/`-separated segment) from the URI's path
     /// and checks it against the set.
-    fn check_path(&self, path: &str) -> Option<String> {
+    fn check_uri(&self, uri: &http::Uri) -> Option<String> {
+        let path = uri.path();
         let method = path.rsplit('/').next().unwrap_or(path);
         let set = self.0.lock();
         if set.contains(method) {
@@ -111,7 +112,7 @@ where
     }
 
     fn call(&mut self, req: http::Request<ReqBody>) -> Self::Future {
-        if let Some(method) = self.errors.check_path(req.uri().path()) {
+        if let Some(method) = self.errors.check_uri(req.uri()) {
             let status = tonic::Status::not_found(format!(
                 "injected error for testing: {method} deliberately failed"
             ));

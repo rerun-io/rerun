@@ -8,7 +8,7 @@ use re_log_types::{EntryId, StoreId, StoreKind};
 use re_protos::cloud::v1alpha1::ext::{
     DataSource, DataSourceKind, InvalidObjectKeyError, ObjectKey, StorageLocationAlias,
 };
-use re_protos::common::v1alpha1::ext::{IfDuplicateBehavior, SegmentId};
+use re_protos::common::v1alpha1::ext::{DatasetKind, IfDuplicateBehavior, SegmentId};
 use re_redap_client::ApiError;
 use re_types_core::LayerName;
 
@@ -98,10 +98,10 @@ pub enum WriteError {
         source: Box<ApiError>,
     },
 
-    #[error("failed to resolve {kind} dataset for write: {source}\nDataset: {dataset_id}")]
+    #[error("failed to resolve {} for write: {source}\nDataset: {dataset_id}", kind.name())]
     ResolveDataset {
         dataset_id: EntryId,
-        kind: &'static str,
+        kind: DatasetKind,
 
         #[source]
         source: Box<ApiError>,
@@ -331,7 +331,7 @@ impl CatalogClient {
             })
             .map_err(|source| WriteError::ResolveDataset {
                 dataset_id,
-                kind: "blueprint",
+                kind: DatasetKind::Blueprint,
                 source: Box::new(source),
             })?;
         self.upload_and_register(
@@ -409,7 +409,7 @@ impl CatalogClient {
             .await
             .map_err(|source| WriteError::ResolveDataset {
                 dataset_id,
-                kind: "asset",
+                kind: DatasetKind::Asset,
                 source: Box::new(source),
             })?;
         self.upload_and_register(
