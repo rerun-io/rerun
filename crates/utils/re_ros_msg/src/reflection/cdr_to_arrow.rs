@@ -19,7 +19,7 @@ use arrow::datatypes::{
     UInt8Type, UInt16Type, UInt32Type, UInt64Type,
 };
 
-use super::decode_plan::{FieldLayout, MessageDecodePlan, ValueLayout};
+use super::decode_plan::{FieldLayout, MessageDecodePlan, MessageId, ValueLayout};
 
 /// CDR has no notion of an unset field: every field of every message is always present on the
 /// wire, so a successfully decoded row is never null.
@@ -188,7 +188,10 @@ fn array_item_nullable(element: &ValueLayout) -> bool {
 }
 
 /// Creates Arrow builders whose recursive structure mirrors `message_id` in `plan`.
-fn struct_builder_for_message(plan: &MessageDecodePlan, message_id: usize) -> MessageStructBuilder {
+fn struct_builder_for_message(
+    plan: &MessageDecodePlan,
+    message_id: MessageId,
+) -> MessageStructBuilder {
     let (fields, field_builders): (Vec<Field>, Vec<Box<dyn ArrayBuilder>>) = plan
         .message(message_id)
         .fields()
@@ -319,7 +322,7 @@ fn decode_bytes_into_arrow(
 fn decode_message_into_arrow<BO: re_cdr::CdrEndian>(
     plan: &MessageDecodePlan,
     reader: &mut re_cdr::CdrReader<'_, BO>,
-    message_id: usize,
+    message_id: MessageId,
     builder: &mut StructBuilder,
 ) -> anyhow::Result<()> {
     let message_layout = plan.message(message_id);
@@ -524,7 +527,7 @@ fn downcast_builder<T: std::any::Any>(
 /// to advance every field builder.
 fn append_null_for_message(
     plan: &MessageDecodePlan,
-    message_id: usize,
+    message_id: MessageId,
     builder: &mut StructBuilder,
 ) -> Result<(), ReflectionBuilderError> {
     let fields = plan.message(message_id).fields();
@@ -547,7 +550,7 @@ fn append_null_for_message(
 /// Such a row shows up as a field builder that has advanced further than the struct itself.
 fn cancel_partial_struct_row(
     plan: &MessageDecodePlan,
-    message_id: usize,
+    message_id: MessageId,
     builder: &mut StructBuilder,
 ) -> Result<(), ReflectionBuilderError> {
     let row_len = builder.len() + 1;

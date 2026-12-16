@@ -105,9 +105,14 @@ impl Context {
     }
 }
 
+/// The primary key of a [`Document`] in the search index.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(transparent)]
+struct DocumentId(u64);
+
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct Document {
-    id: u64,
+    id: DocumentId,
 
     #[serde(flatten)]
     data: DocumentData,
@@ -157,7 +162,7 @@ impl IdGen {
         Self { v: Cell::new(0) }
     }
 
-    fn next(&self) -> u64 {
-        self.v.replace(self.v.get() + 1)
+    fn next(&self) -> DocumentId {
+        DocumentId(self.v.replace(self.v.get() + 1))
     }
 }

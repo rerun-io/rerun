@@ -199,7 +199,7 @@ impl TextLogIndexCache {
         &mut self,
         key: TextLogQueryKey,
         layout: RowId,
-        span_id: usize,
+        span_idx: usize,
         index: Arc<TextLogIndex>,
     ) -> Option<TextLogCachedIndex> {
         let entry = self.entries.get_mut(&key)?;
@@ -212,7 +212,7 @@ impl TextLogIndexCache {
             .values()
             .map(|(_, range)| *range)
             .collect::<Vec<_>>();
-        Arc::make_mut(&mut entry.navigation.index).resolve_protected(span_id, index, &protected);
+        Arc::make_mut(&mut entry.navigation.index).resolve_protected(span_idx, index, &protected);
         entry.last_used_frame = self.frame;
 
         Some(entry.navigation.clone())

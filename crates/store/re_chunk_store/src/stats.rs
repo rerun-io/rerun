@@ -369,8 +369,7 @@ impl SizeBytes for ChunkStore {
             temporal_physical_chunks_stats,
             static_chunks_stats,
             queried_chunk_id_tracker,
-            insert_id,
-            gc_id,
+            generation,
             event_id: _, // no heap data
         } = self;
 
@@ -448,8 +447,7 @@ impl SizeBytes for ChunkStore {
                 profile_scope!("queried_chunk_id_tracker");
                 queried_chunk_id_tracker.heap_size_bytes()
             }
-            + insert_id.heap_size_bytes()
-            + gc_id.heap_size_bytes()
+            + generation.heap_size_bytes()
     }
 }
 

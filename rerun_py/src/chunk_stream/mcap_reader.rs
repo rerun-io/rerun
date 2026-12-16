@@ -378,7 +378,7 @@ pub struct PyMcapSchemaInfoInternal {
 impl From<&re_mcap::McapSchemaInfo> for PyMcapSchemaInfoInternal {
     fn from(info: &re_mcap::McapSchemaInfo) -> Self {
         Self {
-            id: info.id,
+            id: info.id.0,
             name: info.name.clone(),
             encoding: info.encoding.clone(),
             data_size_bytes: info.data_size_bytes,
@@ -406,7 +406,7 @@ pub struct PyMcapChannelInfoInternal {
 impl From<&re_mcap::McapChannelInfo> for PyMcapChannelInfoInternal {
     fn from(info: &re_mcap::McapChannelInfo) -> Self {
         Self {
-            id: info.id,
+            id: info.id.0,
             topic: info.topic.clone(),
             message_encoding: info.message_encoding.clone(),
             metadata: info.metadata.clone(),

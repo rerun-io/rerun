@@ -486,11 +486,11 @@ impl LineDrawData {
         {
             fn uniforms_from_batch_info(
                 batch_info: &LineBatchInfo,
-                outline_mask_ids: [u8; 2],
+                outline_mask_ids: OutlineMaskPreference,
             ) -> gpu_data::BatchUniformBuffer {
                 gpu_data::BatchUniformBuffer {
                     world_from_obj: batch_info.world_from_obj.into(),
-                    outline_mask_ids: outline_mask_ids.into(),
+                    outline_mask_ids: outline_mask_ids.0.unwrap_or_default().into(),
                     picking_object_id: batch_info.picking_object_id,
                     depth_offset: batch_info.depth_offset as f32,
                     triangle_cap_length_factor: batch_info.triangle_cap_length_factor,
@@ -504,10 +504,7 @@ impl LineDrawData {
                 ctx,
                 "lines batch uniform buffers".into(),
                 batches.iter().map(|batch_info| {
-                    uniforms_from_batch_info(
-                        batch_info,
-                        batch_info.overall_outline_mask_ids.0.unwrap_or_default(),
-                    )
+                    uniforms_from_batch_info(batch_info, batch_info.overall_outline_mask_ids)
                 }),
             );
 
@@ -523,9 +520,7 @@ impl LineDrawData {
                             batch_info
                                 .additional_outline_mask_ids_vertex_ranges
                                 .iter()
-                                .map(|(_, mask)| {
-                                    uniforms_from_batch_info(batch_info, mask.0.unwrap_or_default())
-                                })
+                                .map(|(_, mask)| uniforms_from_batch_info(batch_info, *mask))
                         })
                         .collect::<Vec<_>>()
                         .into_iter(),

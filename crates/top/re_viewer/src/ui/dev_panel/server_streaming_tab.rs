@@ -162,7 +162,7 @@ fn progress_ui(ui: &mut egui::Ui, recording: &re_entity_db::EntityDb) {
 
         let mut overall = Progress::default();
         for info in manifest_index.root_chunks() {
-            overall.add(uncompressed_sizes[info.row_id], info.is_fully_loaded());
+            overall.add(uncompressed_sizes[info.row_idx], info.is_fully_loaded());
         }
         ui.list_item_flat_noninteractive(
             list_item::PropertyContent::new("Overall").value_text(overall.value_text()),
@@ -177,7 +177,7 @@ fn progress_ui(ui: &mut egui::Ui, recording: &re_entity_db::EntityDb) {
             #[expect(clippy::iter_over_hash_type, reason = "order-independent sum")]
             for id in protected_roots {
                 if let Some(info) = manifest_index.root_chunk_info(id) {
-                    target.add(uncompressed_sizes[info.row_id], info.is_fully_loaded());
+                    target.add(uncompressed_sizes[info.row_idx], info.is_fully_loaded());
                 }
             }
             ui.list_item_flat_noninteractive(
@@ -363,7 +363,7 @@ fn prioritization_ui(ui: &mut egui::Ui, recording: &re_entity_db::EntityDb, is_p
                 .roots
                 .iter()
                 .filter_map(|id| manifest_index.root_chunk_info(id))
-                .map(|info| sizes[info.row_id])
+                .map(|info| sizes[info.row_idx])
                 .sum();
             Progress {
                 loaded_bytes: roots_bytes,

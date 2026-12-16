@@ -10,7 +10,7 @@ use re_arrow_util::ArrowArrayDowncastRef as _;
 
 use crate::message_spec::BuiltInType;
 
-use super::decode_plan::{FieldLayout, MessageDecodePlan, MessageLayout, ValueLayout};
+use super::decode_plan::{FieldLayout, MessageDecodePlan, MessageId, MessageLayout, ValueLayout};
 
 /// Why [`MessageDecodePlan::timestamp_nanos`] could not read a message's ROS timestamp.
 #[derive(Debug, thiserror::Error)]
@@ -51,7 +51,7 @@ impl TimestampLocation {
     ///
     /// If the root message declares a `header` field, only `header.stamp` is considered.
     /// A top-level `stamp` is considered only when the root has no `header` field.
-    pub(super) fn from_messages(messages: &[MessageLayout], root: usize) -> Self {
+    pub(super) fn from_messages(messages: &[MessageLayout], root: MessageId) -> Self {
         if let Some((header_index, header)) = field_by_name(messages, root, "header") {
             let ValueLayout::Message(header_id) = header.value() else {
                 return Self::None;
@@ -81,10 +81,10 @@ impl TimestampLocation {
 /// Finds the field named `name` in `message_id`, along with its index.
 fn field_by_name<'a>(
     messages: &'a [MessageLayout],
-    message_id: usize,
+    message_id: MessageId,
     name: &str,
 ) -> Option<(usize, &'a FieldLayout)> {
-    messages[message_id]
+    messages[message_id.0]
         .fields()
         .iter()
         .enumerate()
@@ -95,12 +95,15 @@ fn field_by_name<'a>(
 ///
 /// `builtin_interfaces/Time` is fixed as `int32 sec` / `uint32 nanosec`, so any other shape is not
 /// a stamp we can read.
-fn stamp_indexes(messages: &[MessageLayout], message_id: usize) -> Option<(usize, usize, usize)> {
+fn stamp_indexes(
+    messages: &[MessageLayout],
+    message_id: MessageId,
+) -> Option<(usize, usize, usize)> {
     let (stamp_index, stamp) = field_by_name(messages, message_id, "stamp")?;
     let ValueLayout::Message(timestamp_id) = stamp.value() else {
         return None;
     };
-    let timestamp = &messages[*timestamp_id];
+    let timestamp = &messages[timestamp_id.0];
 
     let sec = timestamp.fields().iter().position(|field| {
         field.name() == "sec" && matches!(field.value(), ValueLayout::BuiltIn(BuiltInType::Int32))

@@ -313,7 +313,7 @@ impl ChunkPredicateView for ManifestRow<'_> {
 struct IndexedChunkStream {
     lazy: Arc<LazyStore>,
     chunk_ids: Vec<ChunkId>,
-    next_id: usize,
+    next_idx: usize,
     buffer: VecDeque<Arc<Chunk>>,
 }
 
@@ -337,20 +337,20 @@ impl IndexedChunkStream {
         Self {
             lazy,
             chunk_ids,
-            next_id: 0,
+            next_idx: 0,
             buffer: VecDeque::new(),
         }
     }
 
-    /// End index (exclusive) of the next batch starting at `self.next_id`,
+    /// End index (exclusive) of the next batch starting at `self.next_idx`,
     /// chosen so the cumulative byte size stays under [`Self::BATCH_BYTE_BUDGET`].
     /// Always advances by at least one chunk to guarantee progress on huge chunks.
     fn next_batch_end(&self) -> usize {
-        let mut end = self.next_id;
+        let mut end = self.next_idx;
         let mut accumulated: u64 = 0;
         while end < self.chunk_ids.len() {
             let size = self.lazy.chunk_byte_size(&self.chunk_ids[end]).unwrap_or(0);
-            if end > self.next_id && accumulated.saturating_add(size) > Self::BATCH_BYTE_BUDGET {
+            if end > self.next_idx && accumulated.saturating_add(size) > Self::BATCH_BYTE_BUDGET {
                 break;
             }
             accumulated = accumulated.saturating_add(size);
@@ -366,18 +366,18 @@ impl ChunkStream for IndexedChunkStream {
             if let Some(chunk) = self.buffer.pop_front() {
                 return Ok(Some(chunk));
             }
-            if self.next_id >= self.chunk_ids.len() {
+            if self.next_idx >= self.chunk_ids.len() {
                 return Ok(None);
             }
 
             let end = self.next_batch_end();
-            let ids = &self.chunk_ids[self.next_id..end];
+            let ids = &self.chunk_ids[self.next_idx..end];
             let chunks = Python::attach(|py| wait_for_future(py, self.lazy.load_chunks(ids)))
                 .map_err(|err| ChunkPipelineError::IndexedLoad {
                     from: self.lazy.source(),
                     reason: err.to_string(),
                 })?;
-            self.next_id = end;
+            self.next_idx = end;
             self.buffer = chunks.into();
         }
     }

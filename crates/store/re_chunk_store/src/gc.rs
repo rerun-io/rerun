@@ -191,7 +191,7 @@ impl ChunkStore {
     ) -> (Vec<ChunkStoreEvent>, ChunkStoreStats) {
         re_tracing::profile_function!();
 
-        self.gc_id += 1;
+        self.generation.gc_id += 1;
 
         let stats_before = self.stats();
 
@@ -206,7 +206,7 @@ impl ChunkStore {
 
         re_log::trace!(
             kind = "gc",
-            id = self.gc_id,
+            id = self.generation.gc_id,
             %options.target,
             total_num_chunks_before = re_format::format_uint(total_num_chunks_before),
             total_num_rows_before = re_format::format_uint(total_num_rows_before),
@@ -225,7 +225,7 @@ impl ChunkStore {
 
         re_log::trace!(
             kind = "gc",
-            id = self.gc_id,
+            id = self.generation.gc_id,
             %options.target,
             total_num_chunks_before = re_format::format_uint(total_num_chunks_before),
             total_num_rows_before = re_format::format_uint(total_num_rows_before),
@@ -647,8 +647,7 @@ impl ChunkStore {
             static_chunk_ids_per_entity: _,    // we don't GC static data
             static_chunks_stats: _,            // we don't GC static data
             queried_chunk_id_tracker: _,
-            insert_id: _,
-            gc_id: _,
+            generation: _,
             event_id: _,
         } = self;
 
@@ -723,8 +722,7 @@ impl ChunkStore {
             static_chunk_ids_per_entity: _, // we don't GC static data
             static_chunks_stats: _,         // we don't GC static data
             queried_chunk_id_tracker: _,
-            insert_id: _,
-            gc_id: _,
+            generation: _,
             event_id: _,
         } = self;
 

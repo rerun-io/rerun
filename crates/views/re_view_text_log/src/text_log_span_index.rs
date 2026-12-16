@@ -29,7 +29,7 @@ pub struct TextLogSpanIndex {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, re_byte_size::SizeBytes)]
 pub struct TextLogSpanAnchor {
     /// Position of the span in the index; refinement does not reorder spans.
-    span_id: usize,
+    span_idx: usize,
 
     /// Position within the span, not a recording row ID; clamped when the span shrinks.
     local_row: usize,
@@ -138,10 +138,10 @@ impl TextLogSpanIndex {
     /// Returns `None` for positions outside the current layout.
     pub fn anchor(&self, row: usize) -> Option<TextLogSpanAnchor> {
         let mut start = 0;
-        for (id, span) in self.spans.iter().enumerate() {
+        for (span_idx, span) in self.spans.iter().enumerate() {
             if row < start + span.count {
                 return Some(TextLogSpanAnchor {
-                    span_id: id,
+                    span_idx,
                     local_row: row - start,
                 });
             }
@@ -154,15 +154,18 @@ impl TextLogSpanIndex {
     /// Refinement of earlier spans shifts the offset; shrinking the anchored span clamps
     /// the local row to its last row, or its insertion boundary when empty.
     pub fn anchor_row(&self, anchor: TextLogSpanAnchor) -> usize {
-        let TextLogSpanAnchor { span_id, local_row } = anchor;
+        let TextLogSpanAnchor {
+            span_idx,
+            local_row,
+        } = anchor;
         self.spans
             .iter()
-            .take(span_id)
+            .take(span_idx)
             .map(|span| span.count)
             .sum::<usize>()
             + local_row.min(
                 self.spans
-                    .get(span_id)
+                    .get(span_idx)
                     .map_or(0, |span| span.count.saturating_sub(1)),
             )
     }
@@ -242,24 +245,24 @@ impl TextLogSpanIndex {
         };
         let last = self
             .anchor(rows.end - 1)
-            .map_or(self.spans.len() - 1, |anchor| anchor.span_id);
+            .map_or(self.spans.len() - 1, |anchor| anchor.span_idx);
         AbsoluteTimeRange::new(
-            self.spans[first.span_id].range.min(),
+            self.spans[first.span_idx].range.min(),
             self.spans[last].range.max(),
         )
     }
 
     /// Replaces a span's estimate with complete, time-sorted, filtered row identities.
-    /// `id` must belong to this layout; protected ranges cover every active consumer's viewport.
+    /// `span_idx` must belong to this layout; protected ranges cover every active consumer's viewport.
     /// Distant identities may be evicted, but their counts and protected spans remain.
     pub fn resolve_protected(
         &mut self,
-        id: usize,
+        span_idx: usize,
         index: Arc<TextLogIndex>,
         protected: &[AbsoluteTimeRange],
     ) {
-        self.spans[id].count = index.rows.len();
-        self.spans[id].index = Some(if index.rows.is_empty() {
+        self.spans[span_idx].count = index.rows.len();
+        self.spans[span_idx].index = Some(if index.rows.is_empty() {
             Arc::new(TextLogIndex::default())
         } else {
             index
@@ -280,7 +283,7 @@ impl TextLogSpanIndex {
             })
             .map(|(other, _)| other)
             .collect();
-        loaded.sort_by_key(|other| other.abs_diff(id));
+        loaded.sort_by_key(|other| other.abs_diff(span_idx));
         for other in loaded.into_iter().skip(RETAIN_SPANS) {
             if !protected
                 .iter()

@@ -330,7 +330,7 @@ impl ChunkStore {
             }
         }
 
-        self.insert_id += 1;
+        self.generation.insert_id += 1;
 
         let chunk_before_processing = Arc::clone(chunk); // we'll need it to create the store event
 
@@ -695,7 +695,7 @@ impl ChunkStore {
     pub fn drop_entity_path(&mut self, entity_path: &EntityPath) -> Vec<ChunkStoreEvent> {
         re_tracing::profile_function!(entity_path.to_string());
 
-        self.gc_id += 1; // close enough
+        self.generation.gc_id += 1; // close enough
 
         let Self {
             id: _,
@@ -713,8 +713,7 @@ impl ChunkStore {
             static_chunk_ids_per_entity,
             static_chunks_stats,
             queried_chunk_id_tracker: _,
-            insert_id: _,
-            gc_id: _,
+            generation: _,
             event_id: _,
         } = self;
 

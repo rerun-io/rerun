@@ -24,6 +24,10 @@ use crate::{UiExt as _, icons};
 /// occurrence carries its own trace id, so the details of old ones are dropped (but still counted).
 const MAX_EARLIER_OCCURRENCES: usize = 100;
 
+/// Identifies one [`Notification`] among those that a [`NotificationUi`] holds.
+#[derive(Clone, Copy, Debug, Default, Hash)]
+struct NotificationId(u64);
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum NotificationLevel {
     Tip,
@@ -225,7 +229,7 @@ pub struct Notification {
     is_unread: bool,
 
     /// A unique id that just this notification has.
-    unique_id: u64,
+    unique_id: NotificationId,
 }
 
 impl Notification {
@@ -244,7 +248,7 @@ impl Notification {
             toast_was_shown: false,
             is_unread: true,
             // Filled in later when added to the notification ui.
-            unique_id: 0,
+            unique_id: NotificationId::default(),
         }
     }
 
@@ -567,7 +571,7 @@ pub struct NotificationUi {
     /// Toasts that show up for a short time.
     toasts: Toasts,
 
-    next_id: u64,
+    next_id: NotificationId,
 }
 
 impl NotificationUi {
@@ -578,7 +582,7 @@ impl NotificationUi {
             unread_notification_level: None,
             was_open_last_frame: false,
             toasts: Toasts::new(),
-            next_id: 0,
+            next_id: NotificationId::default(),
         }
     }
 
@@ -659,7 +663,7 @@ impl NotificationUi {
         }
 
         notification.unique_id = self.next_id;
-        self.next_id += 1;
+        self.next_id.0 += 1;
 
         self.notifications.push(notification);
     }
@@ -936,7 +940,7 @@ enum DisplayMode {
 ///
 /// The same notification can be shown in both modes at once, each with its own details section,
 /// so the two must not share a key.
-fn details_openness_id(unique_id: u64, mode: DisplayMode) -> egui::Id {
+fn details_openness_id(unique_id: NotificationId, mode: DisplayMode) -> egui::Id {
     let mode = match mode {
         DisplayMode::Panel => "panel",
         DisplayMode::Toast => "toast",
@@ -947,7 +951,11 @@ fn details_openness_id(unique_id: u64, mode: DisplayMode) -> egui::Id {
 /// How open the details section of this notification is, from 0 (collapsed) to 1 (expanded).
 ///
 /// This is what the previous frame drew, since the details are shown after the width is decided.
-fn details_openness(data: &egui::util::IdTypeMap, unique_id: u64, mode: DisplayMode) -> f32 {
+fn details_openness(
+    data: &egui::util::IdTypeMap,
+    unique_id: NotificationId,
+    mode: DisplayMode,
+) -> f32 {
     data.get_temp::<f32>(details_openness_id(unique_id, mode))
         .unwrap_or(0.0)
 }

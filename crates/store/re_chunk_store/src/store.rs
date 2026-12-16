@@ -372,8 +372,11 @@ pub struct ColumnMetadataState {
     Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd, re_byte_size::SizeBytes,
 )]
 pub struct ChunkStoreGeneration {
-    insert_id: u64,
-    gc_id: u64,
+    /// Monotonically increasing ID for insertions.
+    pub(crate) insert_id: u64,
+
+    /// Monotonically increasing ID for GCs.
+    pub(crate) gc_id: u64,
 }
 
 /// A ref-counted, inner-mutable handle to a [`ChunkStore`].
@@ -677,11 +680,8 @@ pub struct ChunkStore {
     /// struct as well as clearing it.
     pub(crate) queried_chunk_id_tracker: RwLock<QueriedChunkIdTracker>,
 
-    /// Monotonically increasing ID for insertions.
-    pub(crate) insert_id: u64,
-
-    /// Monotonically increasing ID for GCs.
-    pub(crate) gc_id: u64,
+    /// Incremented on each insertion and each GC.
+    pub(crate) generation: ChunkStoreGeneration,
 
     /// Monotonically increasing ID for store events.
     pub(crate) event_id: AtomicU64,
@@ -723,8 +723,7 @@ impl Clone for ChunkStore {
             static_chunk_ids_per_entity: self.static_chunk_ids_per_entity.clone(),
             static_chunks_stats: self.static_chunks_stats,
             queried_chunk_id_tracker: Default::default(),
-            insert_id: Default::default(),
-            gc_id: Default::default(),
+            generation: Default::default(),
             event_id: Default::default(),
         }
     }
@@ -748,8 +747,7 @@ impl std::fmt::Display for ChunkStore {
             static_chunk_ids_per_entity: _,
             static_chunks_stats,
             queried_chunk_id_tracker: _,
-            insert_id: _,
-            gc_id: _,
+            generation: _,
             event_id: _,
         } = self;
 
@@ -830,8 +828,7 @@ impl ChunkStore {
             static_chunk_ids_per_entity: Default::default(),
             static_chunks_stats: Default::default(),
             queried_chunk_id_tracker: Default::default(),
-            insert_id: 0,
-            gc_id: 0,
+            generation: Default::default(),
             event_id: AtomicU64::new(0),
         }
     }
@@ -856,10 +853,7 @@ impl ChunkStore {
     /// database has been modified since the last time it was queried.
     #[inline]
     pub fn generation(&self) -> ChunkStoreGeneration {
-        ChunkStoreGeneration {
-            insert_id: self.insert_id,
-            gc_id: self.gc_id,
-        }
+        self.generation
     }
 
     /// See [`ChunkStoreConfig`] for more information about configuration.

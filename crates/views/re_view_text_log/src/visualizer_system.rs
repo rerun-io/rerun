@@ -273,7 +273,7 @@ impl TextLogSystem {
 
         // Resolve at most one estimated span per frame into exact rows, so large recordings
         // load progressively instead of querying everything up front.
-        if let Some((span_id, range)) = plan.next_span {
+        if let Some((span_idx, range)) = plan.next_span {
             let mut all_chunks_loaded = true;
             let mut exact_index = TextLogIndex::default();
             for (source_id, (source, source_key)) in
@@ -319,7 +319,7 @@ impl TextLogSystem {
                     ctx.viewer_ctx
                         .store_context
                         .memoizer(|cache: &mut TextLogIndexCache| {
-                            cache.refine(key, cached.layout, span_id, Arc::new(exact_index))
+                            cache.refine(key, cached.layout, span_idx, Arc::new(exact_index))
                         })
             {
                 index = updated.index;

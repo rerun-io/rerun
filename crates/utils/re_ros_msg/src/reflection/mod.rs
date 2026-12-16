@@ -26,5 +26,7 @@ mod decode_plan;
 mod timestamp;
 
 pub use self::cdr_to_arrow::{CdrArrowDecoder, CdrDecodeError, ReflectionBuilderError};
-pub use self::decode_plan::{FieldLayout, MessageDecodePlan, MessageLayout, ValueLayout};
+pub use self::decode_plan::{
+    FieldLayout, MessageDecodePlan, MessageId, MessageLayout, ValueLayout,
+};
 pub use self::timestamp::TimestampError;

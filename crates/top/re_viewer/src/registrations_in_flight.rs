@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// Identifies one registration in progress. Later registrations get larger ids.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct RegistrationId(u64);
 
 /// A registration in progress.
@@ -22,7 +22,7 @@ pub struct InFlightRegistration {
 
 #[derive(Default)]
 struct State {
-    next_id: u64,
+    next_id: RegistrationId,
     in_flight: BTreeMap<RegistrationId, InFlightRegistration>,
 }
 
@@ -39,8 +39,8 @@ impl RegistrationsInFlight {
     /// the segment it produced: until then, this is all that shows it.
     pub fn begin(&self, registration: InFlightRegistration) -> RegistrationGuard {
         let mut state = self.0.lock();
-        let id = RegistrationId(state.next_id);
-        state.next_id += 1;
+        let id = state.next_id;
+        state.next_id.0 += 1;
         state.in_flight.insert(id, registration);
         RegistrationGuard {
             registrations: self.clone(),

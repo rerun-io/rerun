@@ -1337,7 +1337,7 @@ impl ChunkFetcher<'_> {
                         self.state.all_required_are_loaded = Some(false);
                     }
 
-                    let row_idx = root_chunk.row_id;
+                    let row_idx = root_chunk.row_idx;
 
                     // We count only the chunks we are interested in as being part of the memory budget.
                     // The others can/will be evicted as needed.
