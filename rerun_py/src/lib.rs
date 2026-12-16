@@ -34,6 +34,7 @@ mod lenses;
 mod mjcf;
 mod python_bridge;
 mod query_metrics;
+mod relay_server_sink;
 mod selector;
 mod server;
 mod timeline_type;

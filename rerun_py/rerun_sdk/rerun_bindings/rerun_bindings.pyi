@@ -691,7 +691,12 @@ class RelayServerSink:
 
     @property
     def uri(self) -> str:
-        """URI that a Rerun Viewer can use to connect to this server."""
+        """
+        URI that a Rerun Viewer can use to connect to this server.
+
+        With `port=0`, the server uses a free port,
+        and the URI has that port once [`rerun.RecordingStream.set_sinks`][] has started the server.
+        """
 
 class FileSink:
     """

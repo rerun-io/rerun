@@ -45,6 +45,7 @@ impl PyRuntimeErrorExt for PyRuntimeError {
 }
 
 use crate::chunk::PyChunkInternal;
+use crate::relay_server_sink::PyRelayServerSink;
 
 // The bridge needs to have complete control over the lifetimes of the individual recordings,
 // otherwise all the recording shutdown machinery (which includes deallocating C, Rust and Python
@@ -1136,110 +1137,6 @@ impl PyGrpcSink {
     }
 }
 
-#[cfg(feature = "server")]
-#[pyclass(
-    frozen,
-    eq,
-    hash,
-    name = "RelayServerSink",
-    module = "rerun_bindings.rerun_bindings"
-)]
-#[derive(PartialEq, Hash)]
-struct PyRelayServerSink {
-    bind_ip: String,
-    port: u16,
-    server_memory_limit: String,
-    newest_first: bool,
-    cors_allow_origin: Vec<String>,
-}
-
-#[cfg(feature = "server")]
-#[pymethods]
-impl PyRelayServerSink {
-    #[new]
-    #[pyo3(signature = (bind_ip="127.0.0.1".to_owned(), port=9876, *, server_memory_limit="1GiB".to_owned(), newest_first=false, cors_allow_origin=None))]
-    #[pyo3(
-        text_signature = "(self, bind_ip='127.0.0.1', port=9876, *, server_memory_limit='1GiB', newest_first=False, cors_allow_origin=None)"
-    )]
-    fn new(
-        bind_ip: String,
-        port: u16,
-        server_memory_limit: String,
-        newest_first: bool,
-        cors_allow_origin: Option<Vec<String>>,
-    ) -> Self {
-        Self {
-            bind_ip,
-            port,
-            server_memory_limit,
-            newest_first,
-            cors_allow_origin: cors_allow_origin.unwrap_or_default(),
-        }
-    }
-
-    /// URI that a Rerun Viewer can use to connect to this server.
-    #[getter]
-    fn uri(&self) -> String {
-        format!("rerun+http://{}:{}/relay", self.bind_ip, self.port)
-    }
-
-    fn __repr__(&self) -> String {
-        let Self {
-            bind_ip,
-            port,
-            server_memory_limit,
-            newest_first,
-            cors_allow_origin,
-        } = self;
-
-        format!(
-            "RelayServerSink(bind_ip={bind_ip:?}, port={port}, server_memory_limit={server_memory_limit:?}, newest_first={newest_first}, cors_allow_origin={cors_allow_origin:?})"
-        )
-    }
-}
-
-#[cfg(not(feature = "server"))] // relint: allow(non_additive_feature): stub class when server feature is disabled
-#[pyclass(name = "RelayServerSink", module = "rerun_bindings.rerun_bindings")] // relint: allow(pyclass_eq): stub that always fails to construct
-struct PyRelayServerSink;
-
-#[cfg(not(feature = "server"))] // relint: allow(non_additive_feature): stub methods when server feature is disabled
-#[pymethods]
-impl PyRelayServerSink {
-    /// Create a sink that hosts a Rerun Relay.
-    #[new]
-    #[pyo3(signature = (bind_ip="127.0.0.1".to_owned(), port=9876, *, server_memory_limit="1GiB".to_owned(), newest_first=false, cors_allow_origin=None))]
-    #[pyo3(
-        text_signature = "(self, bind_ip='127.0.0.1', port=9876, *, server_memory_limit='1GiB', newest_first=False, cors_allow_origin=None)"
-    )]
-    fn new(
-        bind_ip: String,
-        port: u16,
-        server_memory_limit: String,
-        newest_first: bool,
-        cors_allow_origin: Option<Vec<String>>,
-    ) -> PyResult<Self> {
-        let _ = (
-            bind_ip,
-            port,
-            server_memory_limit,
-            newest_first,
-            cors_allow_origin,
-        );
-        Err(PyRuntimeError::new_err(
-            "The Rerun SDK was not compiled with the 'server' feature",
-        ))
-    }
-
-    /// URI that a Rerun Viewer can use to connect to this server.
-    #[getter]
-    fn uri(&self) -> PyResult<String> {
-        let _ = self;
-        Err(PyRuntimeError::new_err(
-            "The Rerun SDK was not compiled with the 'server' feature",
-        ))
-    }
-}
-
 #[pyclass(
     frozen,
     eq,
@@ -1297,20 +1194,7 @@ fn set_sinks<'py>(
         } else if let Ok(sink) = sink.cast::<PyRelayServerSink>() {
             cfg_select! {
                 feature = "server" => {
-                    let sink = sink.get();
-                    let server_options = server_options(
-                        &sink.server_memory_limit,
-                        sink.newest_first,
-                        &sink.cors_allow_origin,
-                    )?;
-                    let sink = re_sdk::relay_server::RelayServerSink::new(
-                        &sink.bind_ip,
-                        sink.port,
-                        re_sdk::IfPortInUse::Fail,
-                        server_options,
-                    )
-                    .map_err(|err| PyRuntimeError::new_err(err.to_string()))?;
-                    resolved_sinks.push(Box::new(sink));
+                    resolved_sinks.push(Box::new(sink.get().start_server()?));
                 }
                 _ => {
                     let _unused = sink;
@@ -1827,7 +1711,7 @@ fn duration_from_sec(seconds: f64) -> PyResult<Duration> {
 }
 
 #[cfg(feature = "server")]
-fn server_options(
+pub fn server_options(
     server_memory_limit: &str,
     newest_first: bool,
     cors_allow_origin: &[String],

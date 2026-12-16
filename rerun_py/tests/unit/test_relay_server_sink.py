@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import socket
+
 import pytest
 import rerun as rr
 
 
-def test_relay_server_sink_creation() -> None:
+@pytest.fixture(autouse=True)
+def _require_server_feature() -> None:
     try:
         rr.RelayServerSink()
     except RuntimeError as err:
@@ -14,6 +17,8 @@ def test_relay_server_sink_creation() -> None:
             pytest.skip("Rerun SDK was built without the server feature")
         raise
 
+
+def test_relay_server_sink_creation() -> None:
     sink = rr.RelayServerSink(
         "127.0.0.1",
         9877,
@@ -31,6 +36,21 @@ def test_relay_server_sink_creation() -> None:
         pass
     else:
         raise AssertionError("RelayServerSink must be frozen")
+
+
+def test_relay_server_sink_on_port_zero_gets_its_port_from_the_server() -> None:
+    sink = rr.RelayServerSink("127.0.0.1", 0)
+    hash_before = hash(sink)
+    assert sink.uri == "rerun+http://127.0.0.1:0/relay"
+
+    rec = rr.RecordingStream("rerun_example_relay_server_sink")
+    rec.set_sinks(sink)
+
+    port = int(sink.uri.removeprefix("rerun+http://127.0.0.1:").removesuffix("/relay"))
+    socket.create_connection(("127.0.0.1", port)).close()
+
+    assert hash(sink) == hash_before
+    assert sink == rr.RelayServerSink("127.0.0.1", 0)
 
 
 def test_grpc_server_sink_is_a_deprecated_alias() -> None:
