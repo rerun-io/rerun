@@ -1,6 +1,6 @@
 //! AST-like definitions of lenses.
 //!
-//! **Note**: Apart from high-level entry points (like [`Lens`]),
+//! **Note**: Apart from high-level entry points (like [`Lens`]) and [`ComponentOutput`],
 //! we should not leak these elements into the public API. This allows us to
 //! evolve the definition of lenses over time, if requirements change.
 
@@ -223,6 +223,18 @@ impl Lenses {
     /// Sets the output mode for this collection.
     pub fn set_output_mode(&mut self, mode: OutputMode) {
         self.mode = mode;
+    }
+
+    /// The input and component outputs of each lens that applies to all entities
+    /// and keeps the input's `RowId`s.
+    pub fn unfiltered_row_preserving_outputs(
+        &self,
+    ) -> impl Iterator<Item = (ComponentIdentifier, &[ComponentOutput])> {
+        let all_entities = re_log_types::EntityPathFilter::all().resolve_without_substitutions();
+        self.same_entity_derives
+            .iter()
+            .filter(move |(filter, lens)| filter == &all_entities && lens.is_merge_candidate())
+            .map(|(_, lens)| (lens.input, lens.output_components.as_slice()))
     }
 
     /// Applies all relevant lenses and returns the results.
