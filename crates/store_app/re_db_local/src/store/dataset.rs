@@ -460,6 +460,7 @@ impl Dataset {
             schema_sha256s.push(source.schema_sha256());
 
             // Rejected sources are never stored, so every entry here is `Done`.
+            // TODO(RR-6731): Stop sending the status once the manifest no longer has the column.
             registration_statuses.push(cloud_ext::LayerRegistrationStatus::Done);
 
             properties.push(source.compute_properties().await?);

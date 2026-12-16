@@ -283,6 +283,7 @@ pub struct ScanDatasetManifestDataframe {
 
     /// The registration status of this row's source
     /// (see [`LayerRegistrationStatus`](crate::cloud::v1alpha1::ext::LayerRegistrationStatus)).
+    // TODO(RR-6731): Remove this column once the manifest no longer lists failed registrations.
     pub rerun_registration_status: quiver::Column<quiver::Utf8>,
 
     /// Any per-dataset property and index-range columns appended at runtime.

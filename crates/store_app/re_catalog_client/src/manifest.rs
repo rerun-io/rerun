@@ -33,6 +33,7 @@ pub struct ManifestSegment {
     ///
     /// A registration that failed leaves its segment listed, so a segment being listed does not
     /// mean the server took it.
+    // TODO(RR-6731): Learn about failed registrations from the registration itself, not from the manifest.
     pub status: LayerRegistrationStatus,
 }
 
@@ -65,6 +66,7 @@ const MANIFEST_COLUMNS: [&str; 7] = [
     ScanDatasetManifestDataframe::COLUMN_RERUN_LAST_UPDATED_AT_NAME,
     ScanDatasetManifestDataframe::COLUMN_RERUN_LAYER_NAME_NAME,
     ScanDatasetManifestDataframe::COLUMN_RERUN_STORAGE_URL_NAME,
+    // TODO(RR-6731): Stop reading the status once the manifest no longer lists failed registrations.
     ScanDatasetManifestDataframe::COLUMN_RERUN_REGISTRATION_STATUS_NAME,
 ];
 

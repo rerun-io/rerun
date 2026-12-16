@@ -200,6 +200,7 @@ where
             );
             for (segment_id, layer_name, schema_sha256, status) in batch_rows {
                 // Servers may ignore the filter hints, and errored registrations stay listed.
+                // TODO(RR-6731): Stop reading the status once the manifest no longer lists failed registrations.
                 if !rows.contains(&segment_id, &layer_name)
                     || status != LayerRegistrationStatus::Done.as_str()
                 {

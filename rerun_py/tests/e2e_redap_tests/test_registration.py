@@ -933,8 +933,8 @@ def test_failed_registration_not_in_segment_table(entry_factory: EntryFactory, t
 
 
 @pytest.mark.local_only
-def test_failed_layer_registration_not_in_segment_table(entry_factory: EntryFactory, tmp_path: Path) -> None:
-    """Test that a failed segment registration does not show up in the segment table (same segment id, different layers)."""
+def test_failed_layer_registration_is_not_listed(entry_factory: EntryFactory, tmp_path: Path) -> None:
+    """Test that a failed layer registration shows up in neither the segment table nor the manifest."""
 
     import pyarrow as pa
 
@@ -962,16 +962,53 @@ def test_failed_layer_registration_not_in_segment_table(entry_factory: EntryFact
     assert dataset.segment_ids() == ["segment1"]
     assert dataset.segment("segment1").layers() == {"base"}
 
+    # Rerun DB keeps the failed layer as a manifest row, which `manifest()` must hide.
+    layers = pa.table(dataset.manifest().select("rerun_segment_id", "rerun_layer_name")).to_pylist()
+    assert layers == [{"rerun_segment_id": "segment1", "rerun_layer_name": "base"}]
+
+
+def test_manifest(readonly_test_dataset: DatasetEntry) -> None:
+    """The manifest has one row per layer, keeps the schema hash, and hides the diagnostic columns."""
+    from datafusion import col
+
+    manifest = readonly_test_dataset.manifest()
+
+    # Exact, so that a column the server starts sending cannot become public API unnoticed.
+    assert {name for name in manifest.schema().names if name.startswith("rerun_")} == {
+        "rerun_segment_id",
+        "rerun_layer_name",
+        "rerun_storage_url",
+        "rerun_registration_time",
+        "rerun_last_updated_at",
+        "rerun_num_chunks",
+        "rerun_size_bytes",
+        "rerun_schema_sha256",
+    }
+
+    projected = pa.table(manifest.select("rerun_segment_id", "rerun_layer_name", "rerun_schema_sha256"))
+    assert projected.column_names == ["rerun_segment_id", "rerun_layer_name", "rerun_schema_sha256"]
+    assert projected["rerun_schema_sha256"].type == pa.binary(32)
+    assert projected["rerun_schema_sha256"].null_count == 0
+
+    segment_ids = projected["rerun_segment_id"].to_pylist()
+    layers = list(zip(segment_ids, projected["rerun_layer_name"].to_pylist(), strict=True))
+    assert len(layers) == len(set(layers)), "one row per layer of each segment"
+    assert sorted(set(segment_ids)) == sorted(readonly_test_dataset.segment_ids())
+
+    segment_id = segment_ids[0]
+    filtered = pa.table(manifest.filter(col("rerun_segment_id") == segment_id).select("rerun_segment_id"))
+    assert set(filtered["rerun_segment_id"].to_pylist()) == {segment_id}
+
 
 def test_manifest_diagnostic_data(readonly_test_dataset: DatasetEntry) -> None:
-    assert "rerun_registration_status" not in readonly_test_dataset._manifest().schema().names
-
     manifest = readonly_test_dataset._manifest(include_diagnostic_data=True)
+    assert {"rerun_registration_status", "rerun_layer_type"} <= set(manifest.schema().names)
+
     statuses = pa.table(manifest.select("rerun_registration_status")).column(0).to_pylist()
 
     assert statuses
     assert set(statuses) == {"done"}
-    assert readonly_test_dataset._manifest().count() == len(statuses)
+    assert readonly_test_dataset.manifest().count() == len(statuses)
 
 
 @pytest.mark.local_only

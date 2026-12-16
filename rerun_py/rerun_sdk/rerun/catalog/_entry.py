@@ -987,17 +987,65 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
 
         return segment_table_df
 
-    def _manifest(self, *, include_diagnostic_data: bool = False) -> datafusion.DataFrame:
-        """Return the dataset manifest as a DataFusion DataFrame. Intended for internal and debugging use only."""
+    def manifest(self) -> datafusion.DataFrame:
+        """
+        Return the dataset manifest as a DataFusion DataFrame.
+
+        The manifest has one row for each layer of each segment, so a layer that three segments have takes three rows.
+        For one row per segment, use [`segment_table`][rerun.catalog.DatasetEntry.segment_table].
+        Layers whose registration failed are not listed.
+
+        The manifest has these columns:
+
+        - `rerun_segment_id` (string): the segment the layer belongs to.
+        - `rerun_layer_name` (string): the name of the layer.
+        - `rerun_storage_url` (string): where the layer's recording is stored.
+        - `rerun_registration_time` (timestamp): when the layer was first registered.
+        - `rerun_last_updated_at` (timestamp): when the layer was last changed.
+        - `rerun_num_chunks` (unsigned integer): the number of chunks in the layer.
+        - `rerun_size_bytes` (unsigned integer): the size of the layer's recording, in bytes.
+        - `rerun_schema_sha256` (32 bytes of binary): the SHA-256 hash that identifies the layer's schema.
+          Two layers with the same hash have the same schema.
+        - `property:*`: the properties recorded in the layer, one column per property.
+        - `<timeline>:start` and `<timeline>:end`: the range the layer covers on that timeline.
+          Both are null if the layer has no data on the timeline.
+
+        Column selections are sent to the server, as are equality and `in_list` filters on `rerun_segment_id`
+        and `rerun_layer_name`, so on a large dataset select the columns you need before collecting:
+
+        ```python
+        from datafusion import col
+
+        schema_ids = (
+            dataset.manifest()
+            .filter(col("rerun_layer_name") == "base")
+            .select("rerun_segment_id", "rerun_schema_sha256")
+        )
+        ```
+        """
 
         from datafusion import col
 
-        df = self._internal.manifest()
+        # TODO(RR-6731): Drop the status filter once the manifest no longer lists failed registrations.
+        return (
+            self._internal
+            .manifest()
+            .filter(col("rerun_registration_status") == "done")
+            .drop("rerun_registration_status", "rerun_layer_type")
+        )
 
-        if not include_diagnostic_data:
-            df = df.filter(col("rerun_registration_status") == "done").drop("rerun_registration_status")
+    def _manifest(self, *, include_diagnostic_data: bool = False) -> datafusion.DataFrame:
+        """
+        Return the dataset manifest, with every row and column the server sends if `include_diagnostic_data`.
 
-        return df
+        Intended for internal and debugging use only.
+        """
+
+        # TODO(RR-6731): Remove once registration failures are reported by the registration itself.
+        if include_diagnostic_data:
+            return self._internal.manifest()
+
+        return self.manifest()
 
     def segment_url(  # noqa: PLR0917
         self,

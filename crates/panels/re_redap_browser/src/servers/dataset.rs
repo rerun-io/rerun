@@ -674,6 +674,7 @@ impl Server {
                                     // The manifest stores the status of a registration but not the
                                     // reason it failed, so after a reload all the viewer knows is
                                     // that it failed.
+                                    // TODO(RR-6731): Show failed registrations from the registration itself, with their reason.
                                     let reason = self
                                         .asset_registrations
                                         .failure_reason(dataset.id(), &asset.id)
