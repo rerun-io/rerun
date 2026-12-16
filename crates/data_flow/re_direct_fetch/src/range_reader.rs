@@ -127,7 +127,7 @@ impl HttpRangeReader {
                         DirectFetchError::transient(
                             "the object was replaced while it was being opened; open it again",
                         )
-                        .with_url(url.as_str())
+                        .with_url(&url)
                     } else {
                         err
                     }
@@ -314,8 +314,7 @@ async fn get_range(
 ) -> Result<RangeBody, DirectFetchError> {
     retry_direct_fetch(
         || async {
-            let request =
-                build_range_request(http_client, url.as_str(), span, expected.etag.as_ref())?;
+            let request = build_range_request(http_client, url, span, expected.etag.as_ref())?;
             let url = url.clone();
             let expected = expected.clone();
             crate::http::execute(
@@ -366,7 +365,7 @@ async fn send_range_request(
              be too small to read {span:?}",
             span.len
         ))
-        .with_url(url.as_str()));
+        .with_url(url));
     }
 
     let bytes = read_body(response, span.len, url).await?;
@@ -378,7 +377,7 @@ async fn send_range_request(
             span.len,
             bytes.len()
         ))
-        .with_url(url.as_str()));
+        .with_url(url));
     }
 
     Ok(RangeBody {
@@ -397,7 +396,7 @@ async fn read_body(
     url: &url::Url,
 ) -> Result<bytes::Bytes, DirectFetchError> {
     let read_error = |err: reqwest::Error| {
-        DirectFetchError::transient(format!("failed to read body: {err}")).with_url(url.as_str())
+        DirectFetchError::transient(format!("failed to read body: {err}")).with_url(url)
     };
 
     cfg_select! {
@@ -415,7 +414,7 @@ async fn read_body(
                     return Err(DirectFetchError::permanent(format!(
                         "server answered a {max_len} byte range with a longer body"
                     ))
-                    .with_url(url.as_str()));
+                    .with_url(url));
                 }
                 body.extend_from_slice(&frame);
             }
@@ -474,7 +473,7 @@ async fn send_head_request(
             || status == reqwest::StatusCode::METHOD_NOT_ALLOWED
             || status == reqwest::StatusCode::NOT_IMPLEMENTED;
         if !refuses_head {
-            return Err(err.with_url(url.as_str()));
+            return Err(err.with_url(url));
         }
 
         let hint = if cfg!(target_arch = "wasm32") {
@@ -486,7 +485,7 @@ async fn send_head_request(
             "cannot learn the object's size: range responses carry no readable Content-Range, \
              and the server answered HEAD with {status}.{hint}"
         ))
-        .with_url(url.as_str()));
+        .with_url(url));
     }
 
     content_length(response.headers()).ok_or_else(|| {
@@ -494,7 +493,7 @@ async fn send_head_request(
             "cannot learn the object's size: the server exposes neither Content-Range nor a \
              Content-Length on HEAD",
         )
-        .with_url(url.as_str())
+        .with_url(url)
     })
 }
 

@@ -1,3 +1,5 @@
+use std::path::{Path, PathBuf};
+
 use re_log::ResultExt as _;
 use re_log_channel::{LogReceiver, LogSender, LogSource, url_display_name};
 use re_log_msg::FileSource;
@@ -10,11 +12,11 @@ use re_log_types::RecordingId;
 ///
 /// This works for all file types supported by the importers (MCAP, images, 3D models, etc.).
 pub fn fetch_and_load(url: &url::Url) -> LogReceiver {
-    let filename = url
-        .path_segments()
-        .and_then(|mut segments| segments.next_back())
-        .unwrap_or("downloaded_file")
-        .to_owned();
+    let filename = PathBuf::from(
+        url.path_segments()
+            .and_then(|mut segments| segments.next_back())
+            .unwrap_or("downloaded_file"),
+    );
 
     let (tx, rx) = re_log_channel::log_channel(LogSource::HttpStream { url: url.clone() });
 
@@ -44,7 +46,7 @@ pub fn fetch_and_load(url: &url::Url) -> LogReceiver {
 
 fn load_response(
     result: Result<re_http::BufferedResponse, re_http::Error>,
-    filename: &str,
+    filename: &Path,
     url: &url::Url,
     tx: &LogSender,
 ) {
@@ -83,11 +85,11 @@ fn load_response(
             if let Err(err) = re_importer::import_from_file_contents(
                 &settings,
                 FileSource::Uri,
-                &std::path::PathBuf::from(&filename),
+                &filename,
                 std::borrow::Cow::Borrowed(&response.bytes),
                 tx,
             ) {
-                re_log::error!(path = filename, "Failed to load: {err}");
+                re_log::error!(path = %filename.display(), "Failed to load: {err}");
                 tx.quit(Some(Box::new(err)))
                     .warn_on_err_once("Failed to send quit marker");
             }
@@ -107,8 +109,8 @@ fn load_response(
 
 /// If `url_filename` has no recognized extension, try to detect the format
 /// from the Content-Type header, then from magic bytes.
-fn detect_filename(url_filename: &str, response: &re_http::BufferedResponse) -> String {
-    let has_known_extension = std::path::Path::new(url_filename)
+fn detect_filename(url_filename: &Path, response: &re_http::BufferedResponse) -> PathBuf {
+    let has_known_extension = url_filename
         .extension()
         .and_then(|e| e.to_str())
         .is_some_and(re_importer::is_supported_file_extension);
@@ -117,16 +119,23 @@ fn detect_filename(url_filename: &str, response: &re_http::BufferedResponse) -> 
         return url_filename.to_owned();
     }
 
+    let with_extension = |ext: &str| {
+        let mut filename = url_filename.as_os_str().to_owned();
+        filename.push(".");
+        filename.push(ext);
+        PathBuf::from(filename)
+    };
+
     // Try Content-Type header
     if let Some(content_type) = response.content_type()
         && let Some(ext) = re_importer::content_type_to_extension(content_type)
     {
-        return format!("{url_filename}.{ext}");
+        return with_extension(&ext);
     }
 
     // Try magic bytes
     if let Some(ext) = re_importer::detect_format_from_bytes(&response.bytes) {
-        return format!("{url_filename}.{ext}");
+        return with_extension(&ext);
     }
 
     url_filename.to_owned()

@@ -176,9 +176,11 @@ const DEFAULT_CORS_PATTERNS: &[&str] = &[
     "*://*.rerun.io:*",
 ];
 
-/// Returns true if the given origin is allowed by the given patterns.
-fn is_origin_allowed(origin: &str, patterns: &[wildmatch::WildMatch]) -> bool {
-    patterns.iter().any(|pat| pat.matches(origin))
+/// Returns true if the value of the `Origin` header is allowed by the given patterns.
+fn is_origin_allowed(origin: &axum::http::HeaderValue, patterns: &[wildmatch::WildMatch]) -> bool {
+    origin
+        .to_str()
+        .is_ok_and(|origin| patterns.iter().any(|pat| pat.matches(origin)))
 }
 
 /// Build a CORS layer that allows only localhost, 127.0.0.1, rerun.io and its subdomains,
@@ -194,12 +196,7 @@ pub fn cors_layer(extra_allowed_origins: &[String]) -> CorsLayer {
     .map(wildmatch::WildMatch::new)
     .collect();
     CorsLayer::very_permissive().allow_origin(AllowOrigin::predicate(
-        move |origin, _request_parts| {
-            let Ok(origin) = origin.to_str() else {
-                return false;
-            };
-            is_origin_allowed(origin, &allowed_origin_patterns)
-        },
+        move |origin, _request_parts| is_origin_allowed(origin, &allowed_origin_patterns),
     ))
 }
 
@@ -2132,12 +2129,21 @@ mod tests {
     mod cors_tests {
         use super::super::{DEFAULT_CORS_PATTERNS, is_origin_allowed};
 
-        fn check(origin: &str, extra: &[&str]) -> bool {
+        fn check(origin: &'static str, extra: &[&str]) -> bool {
             let patterns: Vec<wildmatch::WildMatch> =
                 std::iter::chain(DEFAULT_CORS_PATTERNS.iter().copied(), extra.iter().copied())
                     .map(wildmatch::WildMatch::new)
                     .collect();
-            is_origin_allowed(origin, &patterns)
+            is_origin_allowed(&axum::http::HeaderValue::from_static(origin), &patterns)
+        }
+
+        #[test]
+        fn non_utf8_origin_is_rejected() {
+            let origin = axum::http::HeaderValue::from_bytes(b"\xff").unwrap();
+            assert!(!is_origin_allowed(
+                &origin,
+                &[wildmatch::WildMatch::new("*")]
+            ));
         }
 
         #[test]

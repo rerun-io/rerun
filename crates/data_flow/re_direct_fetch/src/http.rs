@@ -59,7 +59,7 @@ pub static DIRECT_FETCH_HTTP_CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|
 /// Build a GET for `file_range` of `url`.
 pub fn build_range_request(
     http_client: &reqwest::Client,
-    url: &str,
+    url: &reqwest::Url,
     file_range: Span<u64>,
     expected_etag: Option<&ETag>,
 ) -> Result<reqwest::Request, DirectFetchError> {
@@ -72,7 +72,7 @@ pub fn build_range_request(
     let range_start = file_range.start;
 
     let mut request = http_client
-        .get(url)
+        .get(url.clone())
         .header("Range", format!("bytes={range_start}-{range_end}"));
 
     // If-Match makes the object store reject the request if the object changed.
@@ -161,7 +161,7 @@ pub fn check_range_response(
     expected_size: Option<u64>,
     segment_id: Option<&SegmentId>,
 ) -> Result<RangeResponseHead, DirectFetchError> {
-    let url = response.url().as_str();
+    let url = response.url();
     let error = |make_err: fn(String) -> DirectFetchError, msg: String| make_err(msg).with_url(url);
     let source_changed = || DirectFetchError::source_changed(segment_id).with_url(url);
 
@@ -345,7 +345,7 @@ pub async fn fetch_range_bytes(
 
     // A short body is worth retrying, a long one will not get better.
     let body_error = |make_err: fn(String) -> DirectFetchError, err: &dyn std::error::Error| {
-        make_err(format!("failed to read body: {err}")).with_url(source_url.as_str())
+        make_err(format!("failed to read body: {err}")).with_url(&source_url)
     };
 
     let chunk_bytes = {
