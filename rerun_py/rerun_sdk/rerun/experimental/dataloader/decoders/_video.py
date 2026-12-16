@@ -295,10 +295,10 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
     Samples may be raw H.264 AVC1/AVCC (length-prefixed NAL units) or Annex B;
     the format is detected automatically per sample.
 
-    A batch's requests are grouped by GOP: each GOP's packets are extracted
-    and fed through the codec once, and every requested frame is captured as
-    it is emitted. A batch (or a later batch) whose window extends an earlier
-    one reuses the open codec context and decodes only the new packets.
+    Overlapping requests share one decode pass. For sparse windows the decoder
+    skips unrequested packets whenever it can resume at a verified keyframe.
+    A later batch that extends the same packet sequence can reuse the open
+    codec context and decode only the new packets.
 
     With `output_format="rgb"`, a
     [`Field.window`][rerun.experimental.dataloader.Field] returns one frame
@@ -573,7 +573,7 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
         out: list[DecodedValue | None],
     ) -> None:
         """
-        Decode one run of requests whose windows form a single contiguous GOP walk.
+        Decode one run of requests whose windows form a contiguous row range.
 
         Parameters
         ----------
@@ -630,7 +630,7 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
         if not output_slots_by_packet_position:
             return
 
-        # 3. Walk the GOP once, retaining only frames requested by at least one output slot.
+        # 3. Capture each requested packet once across all overlapping windows.
         wanted_packet_positions = sorted(output_slots_by_packet_position)
         packets_to_decode = samples[: wanted_packet_positions[-1] + 1]
         captured_frame_bank: DecodedValue | None = None
@@ -851,6 +851,30 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
                 ])
         return True
 
+    def _decode_blocks(self, samples: Sequence[bytes], wanted: Sequence[int]) -> list[range]:
+        """
+        Return the packet ranges needed to decode all requested frames.
+
+        Parameters
+        ----------
+        samples:
+            Encoded packets in decode order, starting at a keyframe.
+        wanted:
+            Sorted, unique positions in `samples` whose frames to capture.
+
+        """
+        blocks: list[range] = []
+        start = 0
+        for previous, target in pairwise(wanted):
+            # Only a keyframe strictly after the next packet lets us skip any work.
+            for position in range(target, previous + 1, -1):
+                if self._is_keyframe(samples[position]):
+                    blocks.append(range(start, previous + 1))
+                    start = position
+                    break
+        blocks.append(range(start, wanted[-1] + 1))
+        return blocks
+
     def _feed_run(
         self,
         segment_id: str,
@@ -884,6 +908,17 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
             output format.
 
         """
+        window_samples = len(feed)
+        # Decoder positions count only packets fed. Captures and output slots use
+        # the original packet positions, even when a single session spans gaps.
+        wanted_by_position = {pos: pos for pos in wanted}
+        if self._video_codec is not None and wanted[-1] - wanted[0] + 1 != len(wanted):
+            blocks = self._decode_blocks(feed, wanted)
+            if len(blocks) > 1:
+                positions = [pos for block in blocks for pos in block]
+                feed = [feed[pos] for pos in positions]
+                wanted_by_position = {i: pos for i, pos in enumerate(positions) if pos in wanted_by_position}
+
         session_key = (segment_id, feed[0])
         session = self._sessions.pop(session_key, None)
         if (
@@ -904,7 +939,7 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
             "rerun.dataloader.video.session_cache_misses": self._cache_misses,
             "rerun.dataloader.video.session_cache_hit_rate": self._cache_hits / total,
             "rerun.dataloader.video.session_cache_miss_rate": self._cache_misses / total,
-            "rerun.dataloader.video.window_samples": len(feed),
+            "rerun.dataloader.video.window_samples": window_samples,
             "rerun.dataloader.video.packets_fed": len(feed) - len(session.fed_samples),
             "rerun.dataloader.video.frames_wanted": len(wanted),
         })
@@ -920,7 +955,6 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
             frame_capture = capture_frame
 
         captured: dict[int, DecodedValue] = {}
-        wanted_set = set(wanted)
         saw_reordered_frame = False
         frames_decoded = 0
 
@@ -931,13 +965,13 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
             session.frames_emitted += 1
             session.last_frame = frame
             saw_reordered_frame |= _is_reordered(frame, pos)
-            if pos in wanted_set:
-                captured[pos] = frame_capture(pos, frame)
+            if (packet_position := wanted_by_position.get(pos)) is not None:
+                captured[packet_position] = frame_capture(packet_position, frame)
 
-        if session.last_frame is not None and session.frames_emitted - 1 in wanted_set:
+        last_position = wanted_by_position.get(session.frames_emitted - 1)
+        if session.last_frame is not None and last_position is not None:
             # The session's last emitted frame is still at hand (repeated target).
-            position = session.frames_emitted - 1
-            captured[position] = frame_capture(position, session.last_frame)
+            captured[last_position] = frame_capture(last_position, session.last_frame)
 
         # The session stays popped while feeding, so a raising packet can't
         # leave a corrupt context behind.

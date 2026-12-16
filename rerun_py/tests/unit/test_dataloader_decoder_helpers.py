@@ -7,6 +7,7 @@ import os
 import pickle
 import sys
 import weakref
+from dataclasses import replace
 from fractions import Fraction
 from itertools import pairwise
 from typing import Any, Literal, cast
@@ -728,7 +729,12 @@ def _encode_h264(num_frames: int, gop: int, b_frames: int = 0) -> list[bytes]:
     encoder.pix_fmt = "yuv420p"
     encoder.time_base = Fraction(1, 30)
     encoder.framerate = Fraction(30, 1)
-    encoder.options = {"g": str(gop), "bf": str(b_frames), "tune": "zerolatency" if b_frames == 0 else "psnr"}
+    encoder.options = {
+        "g": str(gop),
+        "bf": str(b_frames),
+        "tune": "zerolatency" if b_frames == 0 else "psnr",
+        "x264-params": "scenecut=0",
+    }
     samples: list[bytes] = []
     for i in range(num_frames):
         pixels = np.empty((64, 64, 3), dtype=np.uint8)
@@ -1070,6 +1076,71 @@ def test_video_frame_decoder_returns_window_stack() -> None:
         expected = _decode_one(VideoFrameDecoder(codec="h264"), samples, target)
         assert expected is not None
         assert torch.equal(decoded[slot], expected)
+
+
+@pytest.mark.parametrize("backend", _BACKENDS)
+@pytest.mark.parametrize(("window_storage", "thread_count"), [("copy", 1), ("view", 2)])
+def test_video_frame_decoder_sparse_windows_feed_only_required_packets(
+    monkeypatch: pytest.MonkeyPatch,
+    backend: Literal["pyav", "torchcodec"],
+    window_storage: Literal["copy", "view"],
+    thread_count: int,
+) -> None:
+    """Overlapping windows share GOP prefixes while preserving output order and repeated frames."""
+    samples = _encode_h264(num_frames=101, gop=10)
+    batch = _sample_batch(samples, is_windowed=True)
+    rows = tuple(range(len(samples)))
+    dense = DecodeRequest(
+        sample_position=0,
+        segment_id="seg",
+        index_value=100,
+        decode_row_indices=rows,
+        output_row_indices=rows,
+        starts_at_keyframe=True,
+    )
+    (reference,) = VideoFrameDecoder(backend=backend).decode(batch, [dense])
+    assert reference is not None
+    requests = [
+        replace(dense, output_row_indices=(0, 25, 50, 75, 100)),
+        replace(dense, sample_position=1, decode_row_indices=rows[20:], output_row_indices=(100, 75, 75, 50, 25)),
+    ]
+    decode_sample = Mock(wraps=_video._decode_sample)
+    monkeypatch.setattr(_video, "_decode_sample", decode_sample)
+
+    decoder = VideoFrameDecoder(backend=backend, window_storage=window_storage, thread_count=thread_count)
+    decoded = decoder.decode(batch, requests)
+
+    fed = [call.args[1] for call in decode_sample.call_args_list if call.args[1] is not None]
+    assert fed == [samples[0], *samples[20:26], samples[50], *samples[70:76], samples[100]]
+    for actual, request in zip(decoded, requests, strict=True):
+        assert actual is not None
+        assert torch.equal(actual, reference[list(request.output_row_indices)])
+
+
+def test_video_frame_decoder_sparse_window_extends_cached_gop() -> None:
+    samples = _encode_h264(num_frames=26, gop=10)
+    decoder = VideoFrameDecoder()
+    first = _decode_one(decoder, samples, 3)
+    assert first is not None
+    contexts = _session_contexts(decoder)
+    request = DecodeRequest(
+        sample_position=0,
+        segment_id="seg",
+        index_value=25,
+        decode_row_indices=tuple(range(26)),
+        output_row_indices=(3, 6, 25),
+        starts_at_keyframe=True,
+    )
+
+    (actual,) = decoder.decode(_sample_batch(samples, is_windowed=True), [request])
+
+    assert _session_contexts(decoder) == contexts
+    assert actual is not None
+    assert torch.equal(actual[0], first)
+    for slot, target in enumerate((6, 25), start=1):
+        expected = _decode_one(VideoFrameDecoder(), samples, target, window_start=target // 10 * 10)
+        assert expected is not None
+        assert torch.equal(actual[slot], expected)
 
 
 def test_video_frame_decoder_window_stacks_do_not_share_memory() -> None:
