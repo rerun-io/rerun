@@ -374,13 +374,13 @@ impl CrateVersion<'_> {
             }
         }
 
-        const fn maybe_token<'a>(s: &'a [u8], token: &[u8]) -> (bool, &'a [u8]) {
-            if s.len() < token.len() {
+        const fn maybe_keyword<'a>(s: &'a [u8], keyword: &[u8]) -> (bool, &'a [u8]) {
+            if s.len() < keyword.len() {
                 return (false, s);
             }
 
-            let (left, right) = split_at(s, token.len());
-            if equals(left, token) {
+            let (left, right) = split_at(s, keyword.len());
+            if equals(left, keyword) {
                 (true, right)
             } else {
                 (false, s)
@@ -440,14 +440,14 @@ impl CrateVersion<'_> {
             s = remainder;
 
             let build;
-            if let (true, remainder) = maybe_token(s, b"alpha") {
+            if let (true, remainder) = maybe_keyword(s, b"alpha") {
                 s = eat!(remainder, b'.', "expected `.` after `-alpha`");
                 (build, s) = eat_u8!(s, "expected digit after `-alpha.`");
                 if build > meta::MAX_VALUE {
                     return Err("`-alpha` build number is larger than 63");
                 }
                 meta = Some(Meta::Alpha(build));
-            } else if let (true, remainder) = maybe_token(s, b"rc") {
+            } else if let (true, remainder) = maybe_keyword(s, b"rc") {
                 s = eat!(remainder, b'.', "expected `.` after `-rc`");
                 (build, s) = eat_u8!(s, "expected digit after `-rc.`");
                 if build > meta::MAX_VALUE {
@@ -463,7 +463,7 @@ impl CrateVersion<'_> {
             s = remainder;
             match meta {
                 Some(Meta::Alpha(build)) => {
-                    if let (true, remainder) = maybe_token(s, b"dev") {
+                    if let (true, remainder) = maybe_keyword(s, b"dev") {
                         s = remainder;
                         meta = Some(Meta::DevAlpha {
                             alpha: build,
