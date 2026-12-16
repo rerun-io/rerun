@@ -1085,6 +1085,9 @@ pub struct CreateTableEntryRequest {
     pub name: EntryName,
     pub schema: Schema,
     pub provider_details: Option<ProviderDetails>,
+
+    /// The storage location to create the table in, or the server's table default.
+    pub storage_location: Option<StorageLocationAlias>,
 }
 
 impl TryFrom<CreateTableEntryRequest> for crate::cloud::v1alpha1::CreateTableEntryRequest {
@@ -1098,6 +1101,7 @@ impl TryFrom<CreateTableEntryRequest> for crate::cloud::v1alpha1::CreateTableEnt
                 .provider_details
                 .map(|d| (&d).try_into())
                 .transpose()?,
+            storage_location: value.storage_location.map(Into::into),
         })
     }
 }
@@ -1124,6 +1128,18 @@ impl TryFrom<&crate::cloud::v1alpha1::CreateTableEntryRequest> for CreateTableEn
                 .as_ref()
                 .map(|v| ProviderDetails::try_from(v))
                 .transpose()?,
+            storage_location: value
+                .storage_location
+                .clone()
+                .map(StorageLocationAlias::try_new)
+                .transpose()
+                .map_err(|err| {
+                    invalid_field!(
+                        crate::cloud::v1alpha1::CreateTableEntryRequest,
+                        "storage_location",
+                        err.to_string()
+                    )
+                })?,
         })
     }
 }
@@ -1781,6 +1797,11 @@ impl From<SystemTable> for crate::cloud::v1alpha1::SystemTable {
 #[derive(Debug, Clone)]
 pub struct LanceTable {
     pub table_url: url::Url,
+
+    /// The storage location that holds `table_url`.
+    ///
+    /// `None` for a table that is reached with the server's own credentials.
+    pub storage_location: Option<StorageLocationAlias>,
 }
 
 impl TryFrom<crate::cloud::v1alpha1::LanceTable> for LanceTable {
@@ -1789,6 +1810,17 @@ impl TryFrom<crate::cloud::v1alpha1::LanceTable> for LanceTable {
     fn try_from(value: crate::cloud::v1alpha1::LanceTable) -> Result<Self, Self::Error> {
         Ok(Self {
             table_url: url::Url::parse(&value.table_url)?,
+            storage_location: value
+                .storage_location
+                .map(StorageLocationAlias::try_new)
+                .transpose()
+                .map_err(|err| {
+                    invalid_field!(
+                        crate::cloud::v1alpha1::LanceTable,
+                        "storage_location",
+                        err.to_string()
+                    )
+                })?,
         })
     }
 }
@@ -1797,6 +1829,7 @@ impl From<LanceTable> for crate::cloud::v1alpha1::LanceTable {
     fn from(value: LanceTable) -> Self {
         Self {
             table_url: value.table_url.to_string(),
+            storage_location: value.storage_location.map(Into::into),
         }
     }
 }

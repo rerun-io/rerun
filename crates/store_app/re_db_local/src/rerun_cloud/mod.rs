@@ -2441,6 +2441,7 @@ impl RerunCloudService for RerunCloudHandler {
                                 dir.path
                             ))
                         })?,
+                        storage_location: None,
                     })
                 };
             }

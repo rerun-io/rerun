@@ -93,7 +93,10 @@ where
     ) -> ApiResult<TableEntry> {
         let request = cloud_ext::RegisterTableRequest {
             name,
-            provider_details: ProviderDetails::LanceTable(LanceTable { table_url: url }),
+            provider_details: ProviderDetails::LanceTable(LanceTable {
+                table_url: url,
+                storage_location: None,
+            }),
         };
 
         let origin = self.origin.clone();
@@ -179,12 +182,17 @@ where
         url: Option<Url>,
         schema: SchemaRef,
     ) -> ApiResult<TableEntry> {
-        let provider_details =
-            url.map(|url| ProviderDetails::LanceTable(LanceTable { table_url: url }));
+        let provider_details = url.map(|url| {
+            ProviderDetails::LanceTable(LanceTable {
+                table_url: url,
+                storage_location: None,
+            })
+        });
         let request = CreateTableEntryRequest {
             name,
             schema: schema.as_ref().clone(),
             provider_details,
+            storage_location: None,
         };
 
         let origin = self.origin.clone();

@@ -10,6 +10,7 @@ fn lance_provider_details() -> ProviderDetails {
     // dependency in this crate just for tests.
     let proto = re_protos::cloud::v1alpha1::LanceTable {
         table_url: "s3://bucket/path".to_owned(),
+        storage_location: None,
     };
     ProviderDetails::LanceTable(LanceTable::try_from(proto).unwrap())
 }
