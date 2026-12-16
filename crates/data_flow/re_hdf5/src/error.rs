@@ -1,5 +1,26 @@
 //! Error type for HDF5 loading.
 
+use crate::walk::H5Path;
+
+/// What defines the file-wide row count that every dataset must align to.
+#[derive(Debug, Clone, Copy)]
+pub enum RowIndexKind {
+    /// The dataset named by `Hdf5Config::index_column`.
+    IndexColumn,
+
+    /// The synthesized `row_index` timeline, as long as the first loaded non-scalar dataset.
+    RowIndexTimeline,
+}
+
+impl std::fmt::Display for RowIndexKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::IndexColumn => "index column",
+            Self::RowIndexTimeline => "row_index timeline",
+        })
+    }
+}
+
 /// Errors that can occur during HDF5 loading.
 #[derive(Debug, thiserror::Error)]
 pub enum Hdf5Error {
@@ -18,13 +39,13 @@ pub enum Hdf5Error {
 
     #[error("Failed to read the metadata of {path:?}: {source}")]
     Metadata {
-        path: String,
+        path: H5Path,
         source: hdf5_pure::Error,
     },
 
     #[error("Failed to read dataset {path:?}: {source}")]
     ReadDataset {
-        path: String,
+        path: H5Path,
         source: hdf5_pure::Error,
     },
 
@@ -34,31 +55,31 @@ pub enum Hdf5Error {
          (add them to `ignore_datasets` or pick a compatible `index_column`)"
     )]
     RowAlignment {
-        kind: &'static str,
+        kind: RowIndexKind,
         expected: u64,
         offenders: String,
     },
 
     #[error("Root group {path:?} not found in the file")]
-    RootGroupNotFound { path: String },
+    RootGroupNotFound { path: H5Path },
 
     #[error("Root group {path:?} is a dataset, not a group")]
-    RootGroupNotAGroup { path: String },
+    RootGroupNotAGroup { path: H5Path },
 
     #[error("Index dataset {path:?} not found in the file")]
-    IndexNotFound { path: String },
+    IndexNotFound { path: H5Path },
 
     #[error("Index dataset {path:?} must be 1-dimensional, but has shape {shape:?}")]
-    IndexNotOneDimensional { path: String, shape: Vec<u64> },
+    IndexNotOneDimensional { path: H5Path, shape: Vec<u64> },
 
     #[error(
         "Index dataset {path:?} has non-numeric type {dtype}; a timeline requires a numeric dataset"
     )]
-    IndexNotNumeric { path: String, dtype: String },
+    IndexNotNumeric { path: H5Path, dtype: String },
 
     // --- Missing object for the metadata accessors → the PyO3 layer maps this to `KeyError`. ---
     #[error("Object {path:?} not found in the file")]
-    ObjectNotFound { path: String },
+    ObjectNotFound { path: H5Path },
 
     #[error("Invalid component name {name:?}: {source}")]
     InvalidComponentName {
@@ -89,17 +110,17 @@ impl Hdf5Error {
     }
 
     /// A metadata-read failure of the object at `path`.
-    pub(crate) fn metadata(path: impl std::fmt::Display, source: hdf5_pure::Error) -> Self {
+    pub(crate) fn metadata(path: &H5Path, source: hdf5_pure::Error) -> Self {
         Self::Metadata {
-            path: path.to_string(),
+            path: path.clone(),
             source,
         }
     }
 
     /// A value-read failure of the dataset at `path`.
-    pub(crate) fn read_dataset(path: impl std::fmt::Display, source: hdf5_pure::Error) -> Self {
+    pub(crate) fn read_dataset(path: &H5Path, source: hdf5_pure::Error) -> Self {
         Self::ReadDataset {
-            path: path.to_string(),
+            path: path.clone(),
             source,
         }
     }

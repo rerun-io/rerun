@@ -8,7 +8,7 @@ use re_log_types::{EntityPathPart, TimeType};
 
 use crate::config::{Hdf5Config, IndexType};
 use crate::convert;
-use crate::error::Hdf5Error;
+use crate::error::{Hdf5Error, RowIndexKind};
 use crate::walk::{self, DatasetDesc, H5Path, IgnoreSet, Walk};
 
 /// The entity under which HDF5 attributes are emitted as static components.
@@ -59,7 +59,7 @@ struct RowResolution {
     row_count: Option<u64>,
 
     /// What defined the row count, for the `RowAlignment` error message.
-    kind: &'static str,
+    kind: RowIndexKind,
 
     /// The index dataset; it is consumed and not emitted as data.
     index_path: Option<H5Path>,
@@ -106,7 +106,7 @@ fn resolve_root_group(file: &hdf5_pure::File, config: &Hdf5Config) -> Result<H5P
     let Some(root_group) = &config.root_group else {
         return Ok(H5Path::root());
     };
-    let root = H5Path::parse(root_group);
+    let root = H5Path::root().join(root_group);
     if root.is_root() {
         return Ok(root);
     }
@@ -171,7 +171,7 @@ fn resolve_rows(
     root: &H5Path,
 ) -> Result<RowResolution, Hdf5Error> {
     if let Some(index) = &config.index_column {
-        let target = root.join(&H5Path::parse(&index.path));
+        let target = root.join(&index.path);
         let desc = walked
             .datasets
             .iter()
@@ -195,7 +195,7 @@ fn resolve_rows(
 
         Ok(RowResolution {
             row_count: Some(desc.shape[0]),
-            kind: "index column",
+            kind: RowIndexKind::IndexColumn,
             index_path: Some(desc.path.clone()),
         })
     } else {
@@ -208,7 +208,7 @@ fn resolve_rows(
 
         Ok(RowResolution {
             row_count: reference.map(|dataset| dataset.shape[0]),
-            kind: "row_index timeline",
+            kind: RowIndexKind::RowIndexTimeline,
             index_path: None,
         })
     }

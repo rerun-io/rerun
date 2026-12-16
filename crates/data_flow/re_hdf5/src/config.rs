@@ -2,6 +2,8 @@
 
 use re_chunk::EntityPath;
 
+use crate::walk::H5Path;
+
 /// Configuration for HDF5 loading.
 #[derive(Debug, Clone)]
 pub struct Hdf5Config {
@@ -10,7 +12,7 @@ pub struct Hdf5Config {
     /// Everything is scoped to this subtree as if it were the root: only its
     /// datasets are loaded and aligned, and all other paths in this config —
     /// as well as the emitted entity paths — are interpreted relative to it.
-    pub root_group: Option<String>,
+    pub root_group: Option<H5Path>,
 
     /// The single file-wide timeline index.
     ///
@@ -20,7 +22,7 @@ pub struct Hdf5Config {
 
     /// Dataset or group paths to exclude entirely (a group path excludes its whole subtree).
     /// Interpreted relative to [`Self::root_group`].
-    pub ignore_datasets: Vec<String>,
+    pub ignore_datasets: Vec<H5Path>,
 
     /// Pack each group's row-aligned datasets into a single struct component (default)
     /// vs one component per dataset.
@@ -59,8 +61,10 @@ impl Default for Hdf5Config {
 /// Specifies which HDF5 dataset provides the file-wide timeline.
 #[derive(Debug, Clone)]
 pub struct IndexColumn {
-    /// Full dataset path within the file, e.g. `/time`.
-    pub path: String,
+    /// The path of the dataset, from [`Hdf5Config::root_group`], e.g. `/time`.
+    ///
+    /// This is the full path within the file only when there is no `root_group`.
+    pub path: H5Path,
 
     /// What kind of timeline this represents.
     pub index_type: IndexType,
