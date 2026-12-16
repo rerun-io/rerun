@@ -454,6 +454,90 @@ fn video_stream_cache_from_chunk_per_frame_with_gc() {
     assert_eq!(data_descr.keyframe_indices.first(), Some(&10));
 }
 
+/// A store event that drops the cache entry must not list the rebuilt entry's key twice:
+/// every later event would be handled once per listing.
+#[test]
+fn video_stream_cache_rebuilt_entry_handles_each_event_once() {
+    let mut cache = VideoStreamCache::default();
+    let enable_viewer_indexes = true;
+    let mut store = re_entity_db::EntityDb::with_store_config(
+        StoreId::random(re_log_types::StoreKind::Recording, "test_app"),
+        enable_viewer_indexes,
+        re_chunk_store::ChunkStoreConfig::COMPACTION_DISABLED,
+    );
+    let timeline = Timeline::new_sequence("frame");
+    let frame_chunk = |i: usize, frame_bytes: &[u8]| {
+        Arc::new(
+            ChunkBuilder::new(ChunkId::new(), "vid".into())
+                .with_archetype(
+                    RowId::new(),
+                    TimePoint::from_iter([(timeline, i as i64)]),
+                    &VideoStream::new(VideoCodec::H264).with_sample(frame_bytes),
+                )
+                .build()
+                .unwrap(),
+        )
+    };
+
+    let frames: Vec<_> = iter_h264_frames(RAW_H264_DATA).collect();
+    let (last_frame, frames) = frames.split_last().unwrap();
+    for (i, frame_bytes) in frames.iter().enumerate() {
+        store.add_chunk(&frame_chunk(i, frame_bytes)).unwrap();
+    }
+
+    let video_entry = |cache: &mut VideoStreamCache, store: &re_entity_db::EntityDb| {
+        cache
+            .video_entry(
+                store,
+                &"vid".into(),
+                *timeline.name(),
+                DecodeSettings::default(),
+                ChunkTrackingMode::Report,
+            )
+            .unwrap()
+    };
+    video_entry(&mut cache, &store);
+
+    // Samples can't be removed from the middle of a stream, so this deletion drops the entry.
+    let middle_chunk = {
+        let storage_engine = store.storage_engine();
+        storage_engine
+            .store()
+            .iter_physical_chunks()
+            .nth(frames.len() / 2)
+            .unwrap()
+            .clone()
+    };
+    cache.on_store_events(
+        &[&ChunkStoreEvent {
+            store_id: store.store_id().clone(),
+            store_generation: store.generation(),
+            event_id: 0, // Wrong but don't care.
+            diff: ChunkStoreDiff::deletion(
+                middle_chunk,
+                re_chunk_store::ChunkDeletionReason::GarbageCollection,
+            ),
+        }],
+        &store,
+    );
+    video_entry(&mut cache, &store);
+
+    let keys_listed: Vec<_> = cache.keys_per_entity.values().map(Vec::len).collect();
+    assert_eq!(
+        keys_listed,
+        [1],
+        "each event would reach the rebuilt entry once per listing"
+    );
+
+    let events = store
+        .add_chunk(&frame_chunk(frames.len(), last_frame))
+        .unwrap();
+    cache.on_store_events(&events.iter().collect::<Vec<_>>(), &store);
+
+    let video_stream_lock = video_entry(&mut cache, &store);
+    validate_stream_from_test_data(&video_stream_lock.read(), NUM_FRAMES);
+}
+
 /// A single statically-logged encoded image should produce a valid one-sample
 /// video description.
 #[test]

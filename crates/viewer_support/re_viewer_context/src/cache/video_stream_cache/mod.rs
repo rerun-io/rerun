@@ -280,9 +280,6 @@ impl VideoStreamCache {
                 occupied_entry.into_mut()
             }
             entry => {
-                // Reloading an existing entry on a codec change keeps the same key.
-                let is_new_entry = matches!(entry, std::collections::hash_map::Entry::Vacant(_));
-
                 let (video_descr, known_chunk_ranges) = load_video_data_from_chunks(
                     store,
                     entity_path,
@@ -297,11 +294,11 @@ impl VideoStreamCache {
                     decode_settings,
                 );
 
-                if is_new_entry {
-                    self.keys_per_entity
-                        .entry(key.entity_path)
-                        .or_default()
-                        .push(key);
+                // The key is already listed if the entry is reloaded on a codec change, or was
+                // dropped by a store event and not yet purged.
+                let keys = self.keys_per_entity.entry(key.entity_path).or_default();
+                if !keys.contains(&key) {
+                    keys.push(key);
                 }
 
                 entry

@@ -794,7 +794,7 @@ impl VideoDataDescription {
                             // Use average duration of all samples so far.
                             (last.presentation_timestamp - first.presentation_timestamp)
                                 .duration(timescale)
-                                / (last.frame_nr - first.frame_nr)
+                                / last.frame_nr.abs_diff(first.frame_nr).max(1)
                         },
                         |d| d.duration(timescale),
                     );
@@ -1993,6 +1993,27 @@ mod tests {
             source_id: Tuid::new(),
             min_dts: Time(dts),
         }
+    }
+
+    #[test]
+    fn test_stream_duration_with_one_present_sample() {
+        let mut last = sample(5, true);
+        if let Some(meta) = last.sample_mut() {
+            meta.duration = None;
+        }
+        let samples: StableIndexDeque<_> = [unloaded(0), last].into_iter().collect();
+        let video = VideoDataDescription {
+            codec: VideoCodec::H264,
+            encoding_details: None,
+            timescale: Some(Timescale::new(30)),
+            delivery_method: VideoDeliveryMethod::new_stream(),
+            keyframe_indices: vec![1],
+            samples_statistics: SamplesStatistics::new(&samples),
+            samples,
+            mp4_tracks: Default::default(),
+        };
+
+        assert_eq!(video.duration(), Some(std::time::Duration::ZERO));
     }
 
     #[test]
