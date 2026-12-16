@@ -446,9 +446,9 @@ pub enum ImporterError {
     #[error("{}", re_error::format(.0))]
     Other(#[from] anyhow::Error),
 
-    #[error("{source}\nFile path: {path}")]
+    #[error("{source}\nFile path: {}", path.display())]
     File {
-        path: String,
+        path: std::path::PathBuf,
 
         #[source]
         source: Box<Self>,
@@ -465,7 +465,7 @@ impl ImporterError {
             Self::Mp4 { .. } => self,
             Self::Incompatible { .. } | Self::File { .. } => self,
             err => Self::File {
-                path: path.display().to_string(),
+                path: path.to_owned(),
                 source: Box::new(err),
             },
         }

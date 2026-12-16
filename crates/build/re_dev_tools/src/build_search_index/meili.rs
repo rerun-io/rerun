@@ -7,8 +7,43 @@ use super::ingest::Document;
 
 const DEFAULT_URL: &str = "http://localhost:7700";
 
+/// The master key of a Meilisearch instance, which grants read and write access.
+///
+/// `Debug` does not show the key.
+#[derive(Clone)]
+pub struct MasterKey(String);
+
+static_assertions::assert_not_impl_any!(MasterKey: std::fmt::Display);
+
+impl MasterKey {
+    /// The value of the `Authorization` header of a request that uses this key.
+    fn authorization_header(&self) -> String {
+        format!("Bearer {}", self.0)
+    }
+}
+
+impl std::fmt::Debug for MasterKey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("MasterKey").field(&"…").finish()
+    }
+}
+
+impl Default for MasterKey {
+    fn default() -> Self {
+        Self(super::DEFAULT_KEY.to_owned())
+    }
+}
+
+impl std::str::FromStr for MasterKey {
+    type Err = std::convert::Infallible;
+
+    fn from_str(key: &str) -> Result<Self, Self::Err> {
+        Ok(Self(key.to_owned()))
+    }
+}
+
 /// Connect to the Meilisearch instance at `url`, or to a local one if there is no `url`.
-pub fn connect(url: Option<Url>, master_key: &str) -> anyhow::Result<SearchClient> {
+pub fn connect(url: Option<Url>, master_key: MasterKey) -> anyhow::Result<SearchClient> {
     let url = match url {
         Some(url) => url,
         None => Url::parse(DEFAULT_URL)?,
@@ -18,7 +53,7 @@ pub fn connect(url: Option<Url>, master_key: &str) -> anyhow::Result<SearchClien
 
 pub struct SearchClient {
     url: Url,
-    master_key: String,
+    master_key: MasterKey,
     agent: ureq::Agent,
 }
 
@@ -27,10 +62,10 @@ impl SearchClient {
     ///
     /// `master_key` can be obtained via the Meilisearch could console,
     /// or set via the `--master-key` option when running a local instance.
-    pub fn connect(url: Url, master_key: &str) -> anyhow::Result<Self> {
+    pub fn connect(url: Url, master_key: MasterKey) -> anyhow::Result<Self> {
         let this = Self {
             url,
-            master_key: master_key.into(),
+            master_key,
             agent: ureq::Agent::new_with_defaults(),
         };
 
@@ -137,19 +172,19 @@ impl SearchClient {
     fn get(&self, url: &Url) -> ureq::RequestBuilder<ureq::typestate::WithoutBody> {
         self.agent
             .get(url.as_str())
-            .header("Authorization", &format!("Bearer {}", self.master_key))
+            .header("Authorization", &self.master_key.authorization_header())
     }
 
     fn post(&self, url: &Url) -> ureq::RequestBuilder<ureq::typestate::WithBody> {
         self.agent
             .post(url.as_str())
-            .header("Authorization", &format!("Bearer {}", self.master_key))
+            .header("Authorization", &self.master_key.authorization_header())
     }
 
     fn delete(&self, url: &Url) -> ureq::RequestBuilder<ureq::typestate::WithoutBody> {
         self.agent
             .delete(url.as_str())
-            .header("Authorization", &format!("Bearer {}", self.master_key))
+            .header("Authorization", &self.master_key.authorization_header())
     }
 }
 

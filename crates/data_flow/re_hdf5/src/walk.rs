@@ -9,24 +9,43 @@ use hdf5_pure::{AttrValue, DType, File, Group};
 
 use crate::error::Hdf5Error;
 
-/// An absolute in-file HDF5 object path, stored as its name segments (the
-/// root group is the empty path).
+/// The path of an object (a group or a dataset) inside an HDF5 file, stored as its name segments.
+///
+/// This is not a file-system path.
+/// Every function of this crate that takes a path resolves it from the root group of the file,
+/// and the paths in an [`crate::Hdf5Config`] from its [`crate::Hdf5Config::root_group`].
+/// A leading `/` does not change which object a path names: `/time` and `time` are the same
+/// dataset. It is only kept so that `Display` prints the path as it was written.
+/// The empty path is the root.
 ///
 /// HDF5 object names cannot contain `/`, so segment ↔ string conversions are
-/// lossless. `Display` yields the absolute form (`/observations/qpos`, `/` for
-/// the root); [`Self::as_hdf5`] the relative form `hdf5_pure` navigates by.
-
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(crate) struct H5Path {
+/// lossless. `Display` yields `/observations/qpos` (`/` for the root), or
+/// `observations/qpos` for a path that was written without the leading `/`;
+/// [`Self::as_hdf5`] the relative form `hdf5_pure` navigates by.
+#[derive(Clone, Eq)]
+pub struct H5Path {
     segments: Vec<String>,
+
+    /// Whether the text form starts with `/`.
+    absolute: bool,
+}
+
+impl PartialEq for H5Path {
+    fn eq(&self, other: &Self) -> bool {
+        self.segments == other.segments
+    }
 }
 
 impl H5Path {
+    /// The root group.
     pub fn root() -> Self {
-        Self::default()
+        Self {
+            segments: Vec::new(),
+            absolute: true,
+        }
     }
 
-    /// Parse a user-provided object path; leading/trailing/repeated slashes
+    /// Parse a user-provided object path; trailing and repeated slashes
     /// are ignored (`"/"`, `""` → the root).
     pub fn parse(path: &str) -> Self {
         Self {
@@ -35,22 +54,30 @@ impl H5Path {
                 .filter(|segment| !segment.is_empty())
                 .map(ToOwned::to_owned)
                 .collect(),
+            absolute: path.starts_with('/'),
         }
     }
 
+    /// True for the root group.
     pub fn is_root(&self) -> bool {
         self.segments.is_empty()
     }
 
+    /// The object called `name` directly inside this group.
     pub fn child(&self, name: &str) -> Self {
         let mut segments = self.segments.clone();
         segments.push(name.to_owned());
-        Self { segments }
+        Self {
+            segments,
+            absolute: self.absolute,
+        }
     }
 
+    /// The group that holds this object (the root for the root).
     pub fn parent(&self) -> Self {
         Self {
             segments: self.segments[..self.segments.len().saturating_sub(1)].to_vec(),
+            absolute: self.absolute,
         }
     }
 
@@ -59,6 +86,7 @@ impl H5Path {
         self.segments.last().map(String::as_str)
     }
 
+    /// The names along the path, starting below the root.
     pub fn segments(&self) -> impl Iterator<Item = &str> {
         self.segments.iter().map(String::as_str)
     }
@@ -73,7 +101,10 @@ impl H5Path {
     pub fn join(&self, other: &Self) -> Self {
         let mut segments = self.segments.clone();
         segments.extend(other.segments.iter().cloned());
-        Self { segments }
+        Self {
+            segments,
+            absolute: self.absolute,
+        }
     }
 
     /// The path of `self` relative to `ancestor` (`None` if `self` is not
@@ -81,6 +112,7 @@ impl H5Path {
     pub fn relative_to(&self, ancestor: &Self) -> Option<Self> {
         self.is_or_under(ancestor).then(|| Self {
             segments: self.segments[ancestor.segments.len()..].to_vec(),
+            absolute: self.absolute,
         })
     }
 
@@ -90,13 +122,19 @@ impl H5Path {
     }
 }
 
+/// The quoted `Display` form, e.g. `"/observations/qpos"`.
+impl std::fmt::Debug for H5Path {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:?}", self.to_string())
+    }
+}
+
 impl std::fmt::Display for H5Path {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        if self.is_root() {
-            f.write_str("/")
-        } else {
-            write!(f, "/{}", self.segments.join("/"))
+        if self.absolute {
+            f.write_str("/")?;
         }
+        f.write_str(&self.segments.join("/"))
     }
 }
 
@@ -137,12 +175,9 @@ pub(crate) struct IgnoreSet {
 
 impl IgnoreSet {
     /// The entries are interpreted relative to `root` (the stream's root group).
-    pub fn new(root: &H5Path, ignore_paths: &[String]) -> Self {
+    pub fn new(root: &H5Path, ignore_paths: &[H5Path]) -> Self {
         Self {
-            entries: ignore_paths
-                .iter()
-                .map(|path| root.join(&H5Path::parse(path)))
-                .collect(),
+            entries: ignore_paths.iter().map(|path| root.join(path)).collect(),
         }
     }
 
@@ -165,9 +200,7 @@ pub(crate) fn open_group(file: &File, path: &H5Path) -> Result<Group, Hdf5Error>
     } else {
         file.group(&path.as_hdf5()).map_err(|err| match err {
             hdf5_pure::Error::Format(hdf5_pure::FormatError::PathNotFound(_))
-            | hdf5_pure::Error::NotAGroup(_) => Hdf5Error::ObjectNotFound {
-                path: path.to_string(),
-            },
+            | hdf5_pure::Error::NotAGroup(_) => Hdf5Error::ObjectNotFound { path: path.clone() },
             err => Hdf5Error::metadata(path, err),
         })
     }
@@ -177,6 +210,7 @@ pub(crate) fn open_group(file: &File, path: &H5Path) -> Result<Group, Hdf5Error>
 pub(crate) fn walk(file: &File, start: &H5Path, ignore: &IgnoreSet) -> Result<Walk, Hdf5Error> {
     re_tracing::profile_function!();
 
+    let start = &H5Path::root().join(start);
     let group = open_group(file, start)?;
     let mut out = Walk::default();
     walk_group(&group, start, ignore, &mut out)?;

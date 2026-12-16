@@ -179,7 +179,7 @@ fn main() {
 
     report.finalize(warnings_as_errors);
 
-    write_versioning_hash(re_types_source_hash_path, new_hash);
+    write_versioning_hash(re_types_source_hash_path, &new_hash);
 
     re_log::info!("Done.");
 }

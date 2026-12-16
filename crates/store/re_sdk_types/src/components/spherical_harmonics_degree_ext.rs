@@ -12,7 +12,7 @@ impl SphericalHarmonicsDegree {
     /// The highest degree [`super::SphericalHarmonics3Rgb`] can express.
     pub const MAX: u32 = 3;
 
-    /// How many coefficients this degree needs: `(degree + 1)² - 1`, i.e. 0, 3, 8 or 15.
+    /// How many coefficients this degree needs: `(degree + 1)² - 1`, i.e. 0, 3, 8, or 15.
     ///
     /// The degree-0 (DC) term is the gaussian's color and not counted here.
     #[inline]

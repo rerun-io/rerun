@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use crate::Error;
+use crate::parsers::ChannelId;
 
 /// Whether the summary backing an [`McapInfo`] came from the file or was reconstructed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -114,7 +115,7 @@ impl McapCompressionInfo {
 #[derive(Debug, Clone, PartialEq)]
 pub struct McapChannelInfo {
     /// MCAP channel ID.
-    pub id: u16,
+    pub id: ChannelId,
 
     /// Topic name declared by the channel.
     pub topic: String,
@@ -139,11 +140,15 @@ pub struct McapChannelInfo {
     pub frequency_hz: Option<(f64, f64)>,
 }
 
+/// The ID of an MCAP schema, unique within one file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SchemaId(pub u16);
+
 /// Schema metadata referenced by an MCAP channel.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct McapSchemaInfo {
     /// MCAP schema ID.
-    pub id: u16,
+    pub id: SchemaId,
 
     /// Schema name.
     pub name: String,
@@ -226,12 +231,12 @@ impl McapInfo {
                 let frequency_hz = Option::zip(message_count, duration_ns)
                     .and_then(|(count, duration)| frequency_hz(count, duration));
                 McapChannelInfo {
-                    id: channel.id,
+                    id: ChannelId(channel.id),
                     topic: channel.topic.clone(),
                     message_encoding: channel.message_encoding.clone(),
                     metadata: channel.metadata.clone(),
                     schema: channel.schema.as_ref().map(|schema| McapSchemaInfo {
-                        id: schema.id,
+                        id: SchemaId(schema.id),
                         name: schema.name.clone(),
                         encoding: schema.encoding.clone(),
                         data_size_bytes: schema.data.len(),

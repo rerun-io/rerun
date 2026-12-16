@@ -36,7 +36,7 @@ pub(crate) use self::errors::IntoDfError;
 pub(crate) use analytics::{
     ConnectionAnalytics, PendingQueryAnalytics, PendingTableQueryAnalytics,
 };
-pub use analytics::{TableKind, TableQueryCaller};
+pub use analytics::{QueryErrorKind, TableKind, TableQueryCaller};
 #[cfg(not(target_arch = "wasm32"))]
 pub use catalog_provider::RedapCatalogProviderList;
 #[cfg(not(target_arch = "wasm32"))]

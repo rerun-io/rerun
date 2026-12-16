@@ -326,9 +326,9 @@ impl GrpcStreamToTable for TableEntryTableProvider {
         // `table_id` is `None` until the first `scan()` resolves it. For
         // name-based providers this is normally cached by the time we get
         // here (the schema fetch in `prepare()` calls `table_id()`).
-        let table_id = match (&self.table_id, &self.table) {
-            (Some(id), _) | (None, EntryIdOrName::Id(id)) => id.to_string(),
-            (None, EntryIdOrName::Name(name)) => name.clone(),
+        let table = match self.table_id {
+            Some(id) => EntryIdOrName::Id(id),
+            None => self.table.clone(),
         };
 
         let schema_total_columns = schema.fields().len() as u32;
@@ -343,7 +343,7 @@ impl GrpcStreamToTable for TableEntryTableProvider {
             .unwrap_or((0, String::new()));
 
         let info = TableQueryInfo {
-            table_id,
+            table,
             table_kind: self.table_kind,
             caller: self.caller,
             schema_total_columns,

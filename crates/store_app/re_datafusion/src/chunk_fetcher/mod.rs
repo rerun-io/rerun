@@ -362,7 +362,7 @@ fn first_overlap(chunks: &[(usize, Span<u64>)]) -> Option<(Span<u64>, u64)> {
 /// Merge byte ranges of a single URL into fewer, larger HTTP Range requests.
 fn merge_ranges_for_url(
     http_client: &reqwest::Client,
-    url: &str,
+    url: &reqwest::Url,
     chunks: Vec<(usize, Span<u64>)>, // (original_row_index, byte span in file)
     max_gap_size: u64,
     segment_id: Option<&SegmentId>,
@@ -443,7 +443,7 @@ async fn fetch_batch_via_direct_urls(
         expected_etag: Option<ETag>,
         registration_time: Option<jiff::Timestamp>,
     }
-    let mut url_groups: BTreeMap<String, UrlGroup> = BTreeMap::new();
+    let mut url_groups: BTreeMap<&str, UrlGroup> = BTreeMap::new();
     let mut all_ranges: Vec<Span<u64>> = Vec::with_capacity(num_rows);
 
     // `chunk_key` is non-nullable, so `extract` has already rejected any nulls there.
@@ -463,10 +463,8 @@ async fn fetch_batch_via_direct_urls(
                 ))
             })?;
 
-        let url = direct_url.to_owned();
-
         url_groups
-            .entry(url)
+            .entry(direct_url)
             .or_insert_with(|| UrlGroup {
                 ranges: Vec::new(),
                 segment_id: segment_ids.as_ref().map(|col| col.value_owned(i)),
@@ -482,7 +480,11 @@ async fn fetch_batch_via_direct_urls(
     let max_gap_size = calculate_optimal_gap_size(&all_ranges, None);
     let mut merged_requests: Vec<MergedRangeRequest> = url_groups
         .into_iter()
-        .map(|(url, group)| {
+        .map(|(direct_url, group)| {
+            let url = reqwest::Url::parse(direct_url).map_err(|err| {
+                let row = group.ranges[0].0;
+                DirectFetchError::permanent(format!("invalid direct_url at row {row}: {err}"))
+            })?;
             merge_ranges_for_url(
                 http_client,
                 &url,
@@ -641,7 +643,7 @@ async fn fetch_merged_range(
     let layout =
         RangeLayout::new(chunks.iter().map(|chunk| &chunk.span_in_merged)).map_err(|err| {
             DirectFetchError::permanent(format!("invalid merged range: {err}"))
-                .with_url(request.url().as_str())
+                .with_url(request.url())
         })?;
     re_log::debug_assert_eq!(layout.total_len() as u64, file_range.len);
 
@@ -995,7 +997,9 @@ mod tests {
             .collect();
         let merged = merge_ranges_for_url(
             &re_http::test_client(),
-            "http://127.0.0.1:9/segment.rrd?X-Sig=secret",
+            &"http://127.0.0.1:9/segment.rrd?X-Sig=secret"
+                .parse()
+                .unwrap(),
             chunks,
             max_gap_size,
             None,

@@ -29,9 +29,86 @@ test("constructing a viewer in Node reports the browser requirement", async () =
   });
 });
 
+test("local listeners neither start nor keep a transport subscription", async () => {
+  const { ViewerControls } = await import("./index.js");
+  let subscribed = false;
+  const controls = new ViewerControls({
+    call: () => assert.fail("unexpected request"),
+    subscribe() {
+      subscribed = true;
+      return () => {
+        subscribed = false;
+      };
+    },
+  });
+
+  controls.on("ready", () => {});
+  controls.on("fullscreen", () => {});
+  assert.equal(subscribed, false);
+
+  const unsubscribe = controls.on("play", () => {});
+  assert.equal(subscribed, true);
+  unsubscribe();
+  assert.equal(subscribed, false);
+});
+
+test("ViewerControls releases all transport subscriptions after the last listener", async () => {
+  const { ViewerControls } = await import("./index.js");
+  const subscribers = new Set();
+  const controls = new ViewerControls({
+    call: () => assert.fail("unexpected request"),
+    subscribe(callback) {
+      subscribers.add(callback);
+      return () => subscribers.delete(callback);
+    },
+  });
+  const emit = (event) => subscribers.forEach((callback) => callback(event));
+  assert.equal(subscribers.size, 0);
+
+  const seen = [];
+  const onPlay = (event) => seen.push(event.type);
+  const unsubscribe = controls.on("play", onPlay);
+  controls.once("time_update", (event) => seen.push(event.time));
+  emit({ type: "play" });
+  controls.off("play", onPlay);
+  emit({ type: "time_update", time: 12 });
+  assert.deepEqual(seen, ["play", 12]);
+  assert.equal(subscribers.size, 0);
+
+  const unsubscribeAgain = controls.on("play", onPlay);
+  unsubscribe(); // The previous registration must not remove the new one.
+  emit({ type: "play" });
+  unsubscribeAgain();
+  assert.deepEqual(seen, ["play", 12, "play"]);
+  assert.equal(subscribers.size, 0);
+});
+
+test("a synchronous play event can register a pause listener during subscribe", async () => {
+  const { ViewerControls } = await import("./index.js");
+  const subscribers = new Set();
+  const controls = new ViewerControls({
+    call: () => assert.fail("unexpected request"),
+    subscribe(callback) {
+      subscribers.add(callback);
+      callback({ type: "play" });
+      return () => subscribers.delete(callback);
+    },
+  });
+
+  const seen = [];
+  controls.once("play", () => {
+    seen.push("play");
+    controls.once("pause", () => seen.push("pause"));
+  });
+  subscribers.forEach((callback) => callback({ type: "pause" }));
+  assert.deepEqual(seen, ["play", "pause"]);
+  assert.equal(subscribers.size, 0);
+});
+
 test("getState reads from the supplied transport without a browser", async () => {
   const { ViewerControls } = await import("./index.js");
   const controls = new ViewerControls({
+    subscribe: () => assert.fail("unexpected subscription"),
     async call({ kind }) {
       assert.equal(kind.case, "getState");
       return {
@@ -50,6 +127,7 @@ test("latestAt sends the requested time and preserves exact component values", a
   const viewId = "67e55044-10b1-426f-9247-bb680e5fe0c8";
   const instructionId = "d7e55044-10b1-426f-9247-bb680e5fe0c8";
   const controls = new ViewerControls({
+    subscribe: () => assert.fail("unexpected subscription"),
     async call({ kind }) {
       assert.equal(kind.case, "queryViewLatestAt");
       assert.equal(kind.value.viewId, viewId);

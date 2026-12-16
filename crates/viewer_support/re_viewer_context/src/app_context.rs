@@ -101,6 +101,10 @@ pub struct AppContext<'a> {
     /// Where we are getting our data from.
     pub connected_receivers: &'a re_log_channel::LogReceiverSet,
 
+    /// Subscribe to viewer-wide events, including changes to playback and selection.
+    /// Keep the subscription in the view state to receive events between frames.
+    pub viewer_events: &'a crate::ViewerEvents,
+
     /// Are we logged in to Rerun DB?
     pub auth_context: Option<&'a AuthContext>,
 

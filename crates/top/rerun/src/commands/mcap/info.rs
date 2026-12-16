@@ -144,7 +144,7 @@ fn print_info(path: &std::path::Path, info: &re_mcap::McapInfo) -> std::io::Resu
                 None => channel.message_encoding.clone(),
             };
             vec![
-                channel.id.to_string(),
+                channel.id.0.to_string(),
                 channel.topic.clone(),
                 format_optional_uint(channel.message_count),
                 channel.frequency_hz.map_or_else(

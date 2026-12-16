@@ -73,11 +73,11 @@ impl DirectFetchError {
     ///
     /// The URL's query string is stripped, since it may carry presigned credentials.
     #[must_use]
-    pub fn with_url(self, source_url: &str) -> Self {
+    pub fn with_url(self, source_url: &reqwest::Url) -> Self {
         Self {
             msg: re_error::format_with_details(
                 self.msg,
-                format!("URL: {}", url_strip_query(source_url)),
+                format!("URL: {}", url_strip_query(source_url.as_str())),
             ),
             kind: self.kind,
         }

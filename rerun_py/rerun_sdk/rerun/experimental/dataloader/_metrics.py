@@ -206,7 +206,25 @@ class _WorkerMetricsPublisher:
         grpc_requests: int,
         delivered_bytes: int,
     ) -> None:
-        """Record one completed synchronous fetch block and its consumer wait."""
+        """
+        Record one completed synchronous fetch block and its consumer wait.
+
+        Parameters
+        ----------
+        stall_ns:
+            Nanoseconds the consumer waited for the block.
+        samples_fetched:
+            Number of samples in the fetch block.
+        direct_original_ranges:
+            Byte ranges the block needed from direct object-store reads, before merging.
+        direct_merged_ranges:
+            Direct object-store requests issued after merging adjacent ranges.
+        grpc_requests:
+            Requests the block issued over gRPC.
+        delivered_bytes:
+            Bytes received for the block.
+
+        """
         with self._lock:
             if not self._ensure_attached():
                 return
@@ -230,7 +248,23 @@ class _WorkerMetricsPublisher:
         grpc_requests: int,
         delivered_bytes: int,
     ) -> None:
-        """Record physical work as soon as an asynchronous fetch block completes."""
+        """
+        Record physical work as soon as an asynchronous fetch block completes.
+
+        Parameters
+        ----------
+        samples_fetched:
+            Number of samples in the fetch block.
+        direct_original_ranges:
+            Byte ranges the block needed from direct object-store reads, before merging.
+        direct_merged_ranges:
+            Direct object-store requests issued after merging adjacent ranges.
+        grpc_requests:
+            Requests the block issued over gRPC.
+        delivered_bytes:
+            Bytes received for the block.
+
+        """
         with self._lock:
             if not self._ensure_attached():
                 return
@@ -277,8 +311,20 @@ class _WorkerMetricsPublisher:
         """
         Record one issue of a reason and field.
 
-        A field the dataset doesn't have is counted as no field.
-        Returns how often this worker has recorded the reason and field so far, or `None` if it has no slot to record in.
+        Parameters
+        ----------
+        reason:
+            Why the issue happened.
+        field:
+            Field the issue is about, or `None` for none.
+            A field the dataset doesn't have is counted as no field.
+        wait_ns:
+            Nanoseconds spent waiting because of this issue.
+
+        Returns
+        -------
+        How often this worker has recorded the reason and field so far, or `None` if it has no slot to record in.
+
         """
         with self._lock:
             if not self._ensure_attached():
@@ -294,7 +340,17 @@ class _WorkerMetricsPublisher:
             return issues[word]
 
     def record_video_frames(self, *, decoded: int = 0, output: int = 0) -> None:
-        """Record actual codec output and distinct requested output frames."""
+        """
+        Record actual codec output and distinct requested output frames.
+
+        Parameters
+        ----------
+        decoded:
+            Frames the video decoder produced, including those decoded only as references.
+        output:
+            Distinct frames requested as output.
+
+        """
         with self._lock:
             if not self._ensure_attached():
                 return
@@ -471,7 +527,17 @@ def _worker_metrics_scope(metrics: _WorkerMetricsPublisher | None) -> Generator[
 
 
 def _record_video_frames(*, decoded: int = 0, output: int = 0) -> None:
-    """Record video decoder work on the active dataset worker, if any."""
+    """
+    Record video decoder work on the active dataset worker, if any.
+
+    Parameters
+    ----------
+    decoded:
+        Frames the video decoder produced, including those decoded only as references.
+    output:
+        Distinct frames requested as output.
+
+    """
     metrics = _active_worker_metrics.get()
     if metrics is not None:
         metrics.record_video_frames(decoded=decoded, output=output)

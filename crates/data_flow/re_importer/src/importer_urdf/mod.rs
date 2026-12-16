@@ -499,7 +499,10 @@ fn load_ros_resource(
                 .with_context(|| format!("Failed to read file: {path}"))
                 .map_err(|err| RosResourceError::Other(format!("{err:#}"))),
             "package" => read_ros_package_resource(root_dir, path),
-            "http" | "https" => fetch_http_resource(resource_path, MAX_MESH_DOWNLOAD_SIZE)
+            "http" | "https" => resource_path
+                .parse()
+                .context("Invalid URL")
+                .and_then(|url| fetch_http_resource(&url, MAX_MESH_DOWNLOAD_SIZE))
                 .map_err(|err| RosResourceError::Other(format!("{err:#}"))),
             _ => Err(RosResourceError::Other(format!(
                 "Unknown resource scheme: {scheme:?} in {resource_path}"
@@ -528,11 +531,11 @@ const MAX_MESH_DOWNLOAD_SIZE: u64 = 512 * 1024 * 1024;
 /// Never call this from a callback of `re_http`: those run on the one thread that sends all
 /// requests, so blocking there would stop every request in the process.
 #[cfg(not(target_arch = "wasm32"))]
-fn fetch_http_resource(url: &str, max_size: u64) -> anyhow::Result<Vec<u8>> {
+fn fetch_http_resource(url: &re_http::Url, max_size: u64) -> anyhow::Result<Vec<u8>> {
     re_log::debug!("Fetching mesh resource from {url}");
 
     let bytes = futures::executor::block_on(async {
-        let mut response = re_http::fetch_streaming(re_http::client().get(url))
+        let mut response = re_http::fetch_streaming(re_http::client().get(url.clone()))
             .await
             .context("Failed to download")?;
         anyhow::ensure!(response.status.is_success(), "HTTP {}", response.status);
@@ -772,11 +775,13 @@ mod tests {
 
     /// Answers the first request with the raw HTTP `response`, and returns the URL to request.
     #[cfg(not(target_arch = "wasm32"))]
-    fn serve_once(response: &'static str) -> String {
+    fn serve_once(response: &'static str) -> re_http::Url {
         use std::io::{Read as _, Write as _};
 
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let url = format!("http://{}/mesh.stl", listener.local_addr().unwrap());
+        let url = format!("http://{}/mesh.stl", listener.local_addr().unwrap())
+            .parse()
+            .unwrap();
         std::thread::Builder::new()
             .name("test_http_server".to_owned())
             .spawn(move || {
@@ -816,8 +821,19 @@ mod tests {
     fn http_error_status_is_the_reason() {
         let url = serve_once("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n");
         assert_eq!(
-            super::load_ros_resource(None, &url),
+            super::load_ros_resource(None, url.as_str()),
             Err(RosResourceError::Other("HTTP 404 Not Found".to_owned()))
+        );
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn invalid_url_is_the_reason() {
+        assert_eq!(
+            super::load_ros_resource(None, "http://"),
+            Err(RosResourceError::Other(
+                "Invalid URL: empty host".to_owned()
+            ))
         );
     }
 

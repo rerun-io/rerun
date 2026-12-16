@@ -35,7 +35,7 @@ You can also drag a compatible component from the streams panel onto a time seri
 Suitable components show up in the source dropdown:
 
 <picture>
-  <img src="https://static.rerun.io/source_dropdown_scalars/9fb672d6984475010dfb58df485281c327f80368/full.png" alt="Source dropdown for the scalars of a SeriesLines visualizer, listing JointState joint_positions, velocities, efforts and timestamp fields">
+  <img src="https://static.rerun.io/source_dropdown_scalars/9fb672d6984475010dfb58df485281c327f80368/full.png" alt="Source dropdown for the scalars of a SeriesLines visualizer, listing JointState joint_positions, velocities, efforts, and timestamp fields">
   <source media="(max-width: 480px)" srcset="https://static.rerun.io/source_dropdown_scalars/9fb672d6984475010dfb58df485281c327f80368/480w.png">
 </picture>
 
@@ -80,7 +80,7 @@ You can find the full example here:
 * 🦀 [Rust](https://github.com/rerun-io/rerun/blob/latest/docs/snippets/all/howto/dual_color_point_cloud.rs)
 
 <picture>
-  <img src="https://static.rerun.io/component-mappings-viewer-overview/6235e9c02e94083c281d92c636b4492d49f22478/full.png" alt="Two 3D views of the same torus point cloud side by side: Height Colors in a red, white and blue map and Spin Colors in a rainbow map">
+  <img src="https://static.rerun.io/component-mappings-viewer-overview/6235e9c02e94083c281d92c636b4492d49f22478/full.png" alt="Two 3D views of the same torus point cloud side by side: Height Colors in a red, white, and blue map and Spin Colors in a rainbow map">
   <source media="(max-width: 480px)" srcset="https://static.rerun.io/component-mappings-viewer-overview/6235e9c02e94083c281d92c636b4492d49f22478/480w.png">
   <source media="(max-width: 768px)" srcset="https://static.rerun.io/component-mappings-viewer-overview/6235e9c02e94083c281d92c636b4492d49f22478/768w.png">
   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/component-mappings-viewer-overview/6235e9c02e94083c281d92c636b4492d49f22478/1024w.png">

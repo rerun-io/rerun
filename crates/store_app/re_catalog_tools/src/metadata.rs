@@ -189,7 +189,6 @@ pub async fn get_dataset_schema(
         .collect();
 
     if let Some(entity_path) = entity_path {
-        let entity_path = re_log_types::EntityPath::parse_forgiving(&entity_path);
         let components: Vec<Value> = columns
             .component_columns()
             .filter(|column| column.entity_path == entity_path)
@@ -285,10 +284,9 @@ pub async fn get_segment_properties(
 ) -> Result<Value, CatalogToolError> {
     let SegmentPropertiesArgs {
         dataset,
-        segment_id: segment,
+        segment_id,
     } = args;
     let id = dataset_id(catalog, &dataset).await?;
-    let segment_id = SegmentId::new(segment.clone());
     let properties = catalog
         .get_segment_properties(id, segment_id.clone())
         .await
@@ -296,18 +294,16 @@ pub async fn get_segment_properties(
     let properties = if let Some((properties, _revision)) = properties {
         first_row_json(&properties)?
     } else {
-        match catalog.ensure_segment_exists(id, segment_id).await {
+        match catalog.ensure_segment_exists(id, segment_id.clone()).await {
             Ok(()) => json!({}),
             Err(err) if err.kind == ApiErrorKind::NotFound => {
-                return Err(CatalogToolError::NoSuchSegment {
-                    segment_id: segment,
-                });
+                return Err(CatalogToolError::NoSuchSegment { segment_id });
             }
             Err(err) => return Err(CatalogToolError::catalog("look up the segment", err)),
         }
     };
     Ok(json!({
-        "segment_id": segment,
+        "segment_id": segment_id.as_str(),
         "properties": properties,
     }))
 }

@@ -6,6 +6,7 @@ use datafusion::common::TableReference;
 use datafusion::error::DataFusionError;
 use re_log_types::{EntityPath, InvalidTimelineNameError, TimelineName};
 use re_redap_client::ApiError;
+use re_types_core::SegmentId;
 
 /// What the agent should do about a catalog that needs a login.
 const LOGIN_NEXT_STEP: &str = if cfg!(target_arch = "wasm32") {
@@ -52,9 +53,13 @@ pub enum CatalogToolError {
 
     #[error(
         "{}",
-        re_error::format_with_details(format!("Invalid catalog URL: {source}"), format!("URL: {url}"))
+        re_error::format_with_details(format!("Invalid catalog URL: {source}"), format!("URL: {input}"))
     )]
-    InvalidUrl { url: String, source: re_uri::Error },
+    InvalidUrl {
+        /// The text that failed to parse as a catalog URL.
+        input: String,
+        source: re_uri::Error,
+    },
 
     #[error("No dataset named {dataset:?}. Call `catalog_list_entries` for the names.")]
     NoSuchDataset { dataset: String },
@@ -65,13 +70,17 @@ pub enum CatalogToolError {
     )]
     NoSuchEntity { entity_path: EntityPath },
 
-    #[error("The dataset has no segment {segment_id:?}. Call `catalog_list_segments` for the ids.")]
-    NoSuchSegment { segment_id: String },
+    #[error(
+        "The dataset has no segment {:?}. Call `catalog_list_segments` for the ids.",
+        segment_id.as_str()
+    )]
+    NoSuchSegment { segment_id: SegmentId },
 
     #[error(
-        "Did not switch to {url:?}: a later `catalog_connect` call was issued before it answered."
+        "Did not switch to {:?}: a later `catalog_connect` call was issued before it answered.",
+        origin.to_string()
     )]
-    ConnectSuperseded { url: String },
+    ConnectSuperseded { origin: re_uri::Origin },
 
     #[cfg(not(target_arch = "wasm32"))]
     #[error(transparent)]
@@ -107,11 +116,12 @@ pub enum CatalogToolError {
     },
 
     #[error(
-        "Invalid storage URL {url:?}: {source}. For a file on this machine, use \
+        "Invalid storage URL {input:?}: {source}. For a file on this machine, use \
          `catalog_upload_recordings`."
     )]
     InvalidStorageUrl {
-        url: String,
+        /// The text that failed to parse as a URL.
+        input: String,
         source: url::ParseError,
     },
 

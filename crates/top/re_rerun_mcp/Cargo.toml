@@ -42,6 +42,7 @@ egui_inspection_tools.workspace = true
 re_agent_tools.workspace = true
 re_analytics.workspace = true
 re_async.workspace = true
+re_build_info.workspace = true
 re_catalog_tools.workspace = true
 re_error.workspace = true
 re_log = { workspace = true, features = ["setup"] }
@@ -53,6 +54,8 @@ re_viewer_control_tools.workspace = true
 
 base64.workspace = true
 futures.workspace = true
+http.workspace = true
+image.workspace = true
 itertools.workspace = true
 parking_lot.workspace = true
 rmcp.workspace = true
@@ -60,14 +63,19 @@ schemars.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["rt-multi-thread", "io-std", "macros", "sync"] }
-tonic = { workspace = true, features = ["transport"] }
+tokio = { workspace = true, features = ["io-std", "macros", "rt-multi-thread", "sync", "time"] }
+tonic = { workspace = true, features = ["router", "transport"] }
+tonic-web.workspace = true
+tower = { workspace = true, features = ["util"] }
+tower-http = { workspace = true, features = ["cors"] }
 url.workspace = true
 
 
 [dev-dependencies]
 insta.workspace = true
 re_agent.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["io-util", "net", "test-util"] }
 tonic = { workspace = true, features = ["router"] }
 
 [target.'cfg(rerun_workspace_hack)'.dependencies]

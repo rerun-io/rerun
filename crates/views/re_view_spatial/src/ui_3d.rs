@@ -217,7 +217,7 @@ impl SpatialView3D {
         draw_bounding_boxes(ctx.tokens(), &mut line_builder, state);
 
         // Create labels now since their shapes participate are added to scene.ui for picking.
-        let (label_shapes, ui_rects) = create_labels(
+        let (label_shapes, ui_rects, _label_placements) = create_labels(
             &collect_ui_labels(&system_output),
             RectTransform::from_to(ui_rect, ui_rect),
             eye.ui_from_world(ui_rect),

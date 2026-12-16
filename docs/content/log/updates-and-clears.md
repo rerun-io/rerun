@@ -54,6 +54,25 @@ For example, if you have an object tracking application, your code might look so
 
 snippet: howto/clears[tracker]
 
+A `Clear` applies to one entity, and to everything logged to it.
+The tracker above logs to an entity and to a child of it, so it clears both.
+
+Log the `Clear` at the time the data stops being valid.
+A `Clear` logged as static hides the entity at all times and cannot be undone, see [Static clear](../data-model/conventions.md#static-clear).
+
+### Clear a single component
+
+To clear one component and keep the rest of the entity, log an empty batch to that component:
+
+```python
+rr.log("points", rr.Points3D.from_fields(colors=[]))
+```
+
+`rr.Points3D.cleared()` does this for every component of the archetype.
+Unlike a `Clear`, it does not affect the other archetypes logged to the same entity.
+
+In a [dataframe query](../process/dataframe-queries.md#how-do-clears-show-up-in-dataframe-queries) the two look different: a component cleared with an empty batch is an empty list, and an entity cleared with a `Clear` is null.
+
 ### Clarify data meaning
 
 In some cases, the best approach may be to rethink how you log data to better express what is actually happening.

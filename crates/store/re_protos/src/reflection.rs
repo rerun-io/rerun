@@ -85,6 +85,7 @@ mod tests {
             services,
             [
                 "rerun.cloud.v1alpha1.RerunCloudService",
+                "rerun.reverse_viewer_control.v1alpha1.ReverseViewerControlService",
                 "rerun.sdk_comms.v1alpha1.MessageProxyService",
                 "rerun.sdk_comms.v1alpha1.MessageRelayService",
                 "rerun.viewer_control.v1alpha1.ViewerControlService",

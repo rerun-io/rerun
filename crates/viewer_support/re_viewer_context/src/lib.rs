@@ -55,6 +55,7 @@ mod undo;
 mod utils;
 mod view;
 mod viewer_context;
+mod viewer_events;
 pub mod viewer_url;
 
 // TODO(andreas): Move to its own crate?
@@ -76,7 +77,7 @@ pub use self::annotations::{
     Annotations, ResolvedAnnotationInfo,
 };
 pub use self::app_context::{AppContext, AuthContext};
-pub use self::app_options::{AppOptions, ExperimentalAppOptions, VideoOptions};
+pub use self::app_options::{AppOptions, ExperimentalAppOptions, MapboxAccessToken, VideoOptions};
 pub use self::audio_output::AudioOutput;
 pub use self::blueprint_helpers::{
     AppBlueprintCtx, BlueprintContext, HeuristicsBlueprintCtx, blueprint_timeline,
@@ -184,6 +185,9 @@ pub use self::view::{
     VisualizersSectionOutput, VisualizersSectionUi, default_view_entity_drop,
 };
 pub use self::viewer_context::ViewerContext;
+pub use self::viewer_events::{
+    SelectionChangeItem, ViewerEvent, ViewerEventKind, ViewerEventSubscription, ViewerEvents,
+};
 pub use self::visitor_flow_control::VisitorControlFlow; // Historical reasons
 pub use re_uri::TableReference;
 

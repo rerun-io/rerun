@@ -4,6 +4,7 @@
 Cargo.lock linguist-generated=false
 crates/ui_tools/re_renderer/src/workspace_shaders.rs linguist-generated=true
 crates/utils/re_workspace_hack/Cargo.toml linguist-generated=true
+crates/views/re_view_web/src/bridge_client.js linguist-generated=true -diff
 docs/content/reference/cli.md linguist-generated=true
 examples/python/objectron/objectron/proto/objectron/proto.py linguist-generated=true
 examples/rust/objectron/src/objectron.rs linguist-generated=true

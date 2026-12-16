@@ -1,0 +1,63 @@
+<section class="card" id="heading">
+  <svg viewBox="-50 -50 100 100" aria-label="Heading">
+    <circle r="44" fill="none" stroke="var(--line)" stroke-width="6" />
+    <g font-size="11" fill="var(--dim)" text-anchor="middle">
+      <text y="-32" dy="0.35em">N</text>
+      <text x="32" dy="0.35em">E</text>
+      <text y="32" dy="0.35em">S</text>
+      <text x="-32" dy="0.35em">W</text>
+    </g>
+    <g id="needle">
+      <path d="M 0 -26 L 6 0 L -6 0 Z" fill="var(--accent)" />
+      <path d="M 0 26 L 6 0 L -6 0 Z" fill="var(--line)" />
+    </g>
+  </svg>
+  <div>
+    <h2>Heading</h2>
+    <div id="bearing">…</div>
+    <div id="position"></div>
+  </div>
+</section>
+
+<section id="closest"></section>
+
+<section class="card" id="surroundings">
+  <h2>Annotated objects within 30 m</h2>
+  <svg
+    id="radar"
+    viewBox="-32 -32 64 64"
+    aria-label="Objects around the vehicle"
+  >
+    <g fill="none" stroke="var(--line)" stroke-width="0.2">
+      <circle r="10" />
+      <circle r="20" />
+      <circle r="30" />
+    </g>
+    <g font-size="1.8" fill="var(--dim)">
+      <text x="0.6" y="-8">10 m</text>
+      <text x="0.6" y="-18">20 m</text>
+      <text x="0.6" y="-28">30 m</text>
+    </g>
+    <rect
+      id="lane"
+      x="-2"
+      y="-30"
+      width="4"
+      height="30"
+      fill="var(--accent)"
+      opacity="0.08"
+    />
+    <g id="objects"></g>
+    <g
+      id="rings"
+      fill="none"
+      stroke="var(--text)"
+      stroke-width="0.25"
+      pointer-events="none"
+    ></g>
+    <path d="M 0 -2.6 L 0.95 -1.6 V 2 H -0.95 V -1.6 Z" fill="var(--text)" />
+  </svg>
+  <div id="legend"></div>
+</section>
+
+<footer id="status">Connecting…</footer>

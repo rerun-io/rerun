@@ -190,3 +190,82 @@ fn scaled_rgb_image(rgba: &egui::ColorImage, max_size: Option<u32>) -> Option<im
     }
     Some(image.to_rgb8())
 }
+
+#[cfg(all(test, feature = "testing", not(target_arch = "wasm32")))]
+mod tests {
+    use eframe::App as _;
+    use re_log_channel::UiCallback;
+    use re_ui::UICommandSender as _;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn screenshot_countdown_advances_without_a_ui_pass() {
+        let mut harness = crate::viewer_test_utils::viewer_harness(&Default::default());
+        let ctx = harness.ctx.clone();
+        let app = harness.state_mut();
+        app.core
+            .command_sender
+            .send_ui(re_ui::UICommand::CopyScreenshotToClipboard);
+
+        let mut requested_capture = false;
+        // Capture is requested on the update that starts at zero.
+        for _ in 0..=crate::screenshotter::Screenshotter::CAPTURE_DELAY_UPDATES {
+            let output = ctx.run_logic(&egui::RawInput::default(), |ctx| {
+                app.logic(ctx, &mut eframe::Frame::_new_kittest());
+            });
+            requested_capture |= output.viewport_commands.values().any(|commands| {
+                commands
+                    .iter()
+                    .any(|command| matches!(command, egui::ViewportCommand::Screenshot(_)))
+            });
+            if requested_capture {
+                break;
+            }
+        }
+
+        assert!(
+            requested_capture,
+            "logic must request the frame capture without a UI pass"
+        );
+    }
+
+    #[tokio::test]
+    async fn delivered_screenshots_complete_without_a_ui_pass() {
+        let mut harness = crate::viewer_test_utils::viewer_harness(&Default::default());
+        let ctx = harness.ctx.clone();
+        let app = harness.state_mut();
+        let (tx, rx) = std::sync::mpsc::sync_channel(1);
+        app.core
+            .capture
+            .screenshots
+            .tx
+            .send((
+                ScreenshotInfo {
+                    ui_rect: None,
+                    pixels_per_point: 1.0,
+                    name: "screenshot".to_owned(),
+                    target: ScreenshotTarget::EncodePng {
+                        max_size: None,
+                        on_done: UiCallback::new(move |result| {
+                            tx.send(result).expect("receive PNG result");
+                        }),
+                    },
+                    notify: false,
+                },
+                Arc::new(egui::ColorImage::filled([2, 2], egui::Color32::RED)),
+            ))
+            .expect("deliver captured image");
+
+        app.logic(&ctx, &mut eframe::Frame::_new_kittest());
+
+        let png = rx
+            .try_recv()
+            .expect("logic must complete the PNG request without a UI pass")
+            .expect("encode screenshot");
+        assert_eq!(
+            image::load_from_memory(&png).expect("decode PNG").to_rgb8(),
+            image::RgbImage::from_pixel(2, 2, image::Rgb([255, 0, 0]))
+        );
+    }
+}

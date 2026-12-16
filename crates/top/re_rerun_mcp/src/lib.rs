@@ -26,8 +26,10 @@ mod egui;
 #[cfg(any(test, feature = "testing"))]
 #[doc(hidden)]
 pub mod fake_viewer;
+mod reverse_viewer_control;
 mod toolbox;
 mod viewer;
+mod web_viewer;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -391,6 +393,9 @@ impl ServerHandler for RerunMcpServer {
                 0,
                 ContentBlock::text(format!("Retried the viewer connection first: {failure}")),
             );
+        }
+        if let Some(notice) = reconnect.notice {
+            result.content.insert(0, ContentBlock::text(notice));
         }
 
         let is_error = result.is_error == Some(true);

@@ -35,12 +35,18 @@ class Clear(ClearExt, Archetype):
     This implies that a range query that includes time points that are before the clear,
     still returns all components at the given path(s).
     Meaning that in practice clears are ineffective when making use of visible time ranges.
-    Scalar plots are an exception: they track clears and use them to represent holes in the
-    data (i.e. discontinuous lines).
+    Scalar plots and state timelines are an exception: they track clears, and use them to
+    represent holes in the data (i.e. discontinuous lines) and to end the current state.
 
-    Recursive clears, which also clear all the entities below the one they are logged to, are
-    deprecated and will be removed in a future release.
-    Log a flat clear on each entity instead.
+    A clear logged on a timeline only applies on that timeline, and does not hide static data.
+
+    A clear logged as static hides all the data of its entity from latest-at and dataframe
+    queries, on every timeline and at every time.
+    This includes the temporal data logged after the clear, and the static data logged before it.
+    Range queries, such as the ones of time series plots, are not affected.
+    A static clear cannot be undone.
+
+    See <https://rerun.io/docs/data-model/conventions#clear> for how queries treat a clear.
 
     Example
     -------
@@ -116,6 +122,9 @@ class Clear(ClearExt, Archetype):
         is_recursive:
             Whether to also clear all entities below the one this is logged to.
 
+            Recursive clears are deprecated and will be removed in a future release.
+            Log a flat clear on each entity instead.
+
         """
 
         inst = cls.__new__(cls)
@@ -164,6 +173,9 @@ class Clear(ClearExt, Archetype):
         ----------
         is_recursive:
             Whether to also clear all entities below the one this is logged to.
+
+            Recursive clears are deprecated and will be removed in a future release.
+            Log a flat clear on each entity instead.
 
         """
 
@@ -217,6 +229,9 @@ class Clear(ClearExt, Archetype):
         converter=components.ClearIsRecursiveBatch._converter,  # type: ignore[misc]
     )
     # Whether to also clear all entities below the one this is logged to.
+    #
+    # Recursive clears are deprecated and will be removed in a future release.
+    # Log a flat clear on each entity instead.
     #
     # (Docstring intentionally commented out to hide this field from the docs)
 

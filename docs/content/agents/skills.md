@@ -15,7 +15,7 @@ Browse the [full list of Rerun skills](https://github.com/rerun-io/rerun/tree/ma
 
 ## DataFusion skill
 
-The Rerun skill for catalog queries builds on the DataFusion Python skill, which covers the DataFrame API, SQL and expressions.
+The Rerun skill for catalog queries builds on the DataFusion Python skill, which covers the DataFrame API, SQL, and expressions.
 If you query datasets, install it alongside the Rerun skills:
 
 ```sh

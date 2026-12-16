@@ -50,8 +50,8 @@ impl PyQueryMetrics {
 
     /// The dataset being queried.
     #[getter]
-    fn dataset_id(&self) -> &str {
-        &self.snap.query_info.dataset_id
+    fn dataset_id(&self) -> String {
+        self.snap.query_info.dataset_id.to_string()
     }
 
     /// Number of unique chunks returned by `query_dataset` (subset of the dataset).
@@ -176,7 +176,7 @@ impl PyQueryMetrics {
     /// `"grpc_fetch"`, `"direct_fetch"`, `"decode"`, or `"other"`.
     #[getter]
     fn error_kind(&self) -> Option<&'static str> {
-        self.snap.error_kind
+        self.snap.error_kind.map(|kind| kind.as_str())
     }
 
     /// Reason a direct (HTTP Range) fetch hit a terminal failure — i.e. a
@@ -434,7 +434,7 @@ impl PyQueryMetrics {
              entity_path_narrowing_applied={}, fetch_grpc_bytes={}, fetch_direct_bytes={}, \
              total_duration={:?}, \
              error_kind={:?})",
-            qi.dataset_id,
+            qi.dataset_id.to_string(),
             qi.query_type.as_str(),
             qi.query_chunks,
             qi.query_segments,
@@ -445,7 +445,7 @@ impl PyQueryMetrics {
             re_format::format_bytes(self.snap.fetch_grpc_bytes as _),
             re_format::format_bytes(self.snap.fetch_direct_bytes as _),
             self.snap.total_duration,
-            self.snap.error_kind,
+            self.snap.error_kind.map(|kind| kind.as_str()),
         )
     }
 }

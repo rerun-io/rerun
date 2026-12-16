@@ -44,7 +44,7 @@ def set_sinks(
     use the same `url` will cause this function to throw a `ValueError`.
 
     This _replaces_ existing sinks. Calling `rr.init(spawn=True)`, `rr.spawn()`,
-    `rr.connect_grpc()` or similar followed by `set_sinks` will result in only
+    `rr.connect_grpc()`, or similar followed by `set_sinks` will result in only
     the sinks passed to `set_sinks` remaining active.
 
     Only data logged _after_ the `set_sinks` call will be logged to the newly attached sinks.
@@ -312,7 +312,7 @@ def disconnect(recording: RecordingStream | None = None) -> None:
     Closes all gRPC connections, servers, and files.
 
     Closes all gRPC connections, servers, and files that have been opened with
-    [`rerun.connect_grpc`][], [`rerun.serve_relay`][], [`rerun.save`][] or [`rerun.spawn`][].
+    [`rerun.connect_grpc`][], [`rerun.serve_relay`][], [`rerun.save`][], or [`rerun.spawn`][].
 
     Parameters
     ----------

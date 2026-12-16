@@ -203,7 +203,7 @@ pub async fn register_recordings(
         .map(|url| {
             DataSource::new_rrd_layer(layer.clone(), url, None).map_err(|source| {
                 CatalogToolError::InvalidStorageUrl {
-                    url: url.clone(),
+                    input: url.clone(),
                     source,
                 }
             })

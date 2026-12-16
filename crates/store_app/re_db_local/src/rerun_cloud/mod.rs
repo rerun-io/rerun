@@ -78,6 +78,22 @@ enum Storage {
     Temporary,
 }
 
+/// The kinds of entry that can refer to a blueprint dataset.
+#[derive(Clone, Copy)]
+enum BlueprintOwnerKind {
+    Dataset,
+    Table,
+}
+
+impl std::fmt::Display for BlueprintOwnerKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Dataset => "dataset",
+            Self::Table => "table",
+        })
+    }
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 impl RerunCloudHandlerSettings {
     fn new(storage: Storage) -> Result<Self, crate::store::Error> {
@@ -800,7 +816,7 @@ impl RerunCloudHandler {
 fn validate_blueprint_dataset(
     store: &InMemoryStore,
     blueprint_dataset: Option<EntryId>,
-    entry_kind: &str,
+    owner_kind: BlueprintOwnerKind,
 ) -> tonic::Result<()> {
     let Some(blueprint_dataset) = blueprint_dataset else {
         return Ok(());
@@ -808,13 +824,13 @@ fn validate_blueprint_dataset(
 
     let blueprint_dataset = store.dataset(blueprint_dataset).map_err(|err| {
         tonic::Status::invalid_argument(format!(
-            "{entry_kind} blueprint dataset does not exist: {err}"
+            "{owner_kind} blueprint dataset does not exist: {err}"
         ))
     })?;
 
     if blueprint_dataset.store_kind() != StoreKind::Blueprint {
         return Err(tonic::Status::invalid_argument(format!(
-            "{entry_kind} blueprint dataset must be a blueprint dataset"
+            "{owner_kind} blueprint dataset must be a blueprint dataset"
         )));
     }
 
@@ -1144,7 +1160,11 @@ impl RerunCloudService for RerunCloudHandler {
             .map_err(|err| tonic::Status::invalid_argument(err.to_string()))?;
 
         let mut store = self.store.write().await;
-        validate_blueprint_dataset(&store, request.dataset_details.blueprint_dataset, "dataset")?;
+        validate_blueprint_dataset(
+            &store,
+            request.dataset_details.blueprint_dataset,
+            BlueprintOwnerKind::Dataset,
+        )?;
 
         let mut dataset_details = request.dataset_details;
 
@@ -1266,7 +1286,11 @@ impl RerunCloudService for RerunCloudHandler {
         table_details
             .validate_consistency()
             .map_err(|err| tonic::Status::invalid_argument(err.to_string()))?;
-        validate_blueprint_dataset(&store, table_details.blueprint_dataset, "table")?;
+        validate_blueprint_dataset(
+            &store,
+            table_details.blueprint_dataset,
+            BlueprintOwnerKind::Table,
+        )?;
 
         let table = store.table_mut(request.id).ok_or_else(|| {
             tonic::Status::not_found(format!("table with entry ID '{}' not found", request.id))
@@ -2321,7 +2345,7 @@ impl RerunCloudService for RerunCloudHandler {
                 .unwrap_or_else(TaskResult::success);
 
             ids.push(task_id);
-            exec_statuses.push(result.exec_status);
+            exec_statuses.push(result.exec_status.as_str());
             msgs.push(if result.msgs.is_empty() {
                 None
             } else {
@@ -2441,6 +2465,7 @@ impl RerunCloudService for RerunCloudHandler {
                                 dir.path
                             ))
                         })?,
+                        storage_location: None,
                     })
                 };
             }

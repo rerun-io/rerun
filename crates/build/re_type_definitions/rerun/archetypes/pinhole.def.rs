@@ -11,7 +11,7 @@
 ///
 /// \example archetypes/pinhole_simple title="Simple pinhole camera" image="https://static.rerun.io/pinhole_simple/b2630b1cbf44d4d6a6f1fdb7363ed3ed5cbff09b/1024w.png" alt="3D view of a pinhole camera frustum with a 3 by 3 grid of colored squares on its image plane, next to a 2D view of the same image"
 /// \example archetypes/pinhole_perspective title="Perspective pinhole camera" image="https://static.rerun.io/pinhole_perspective/bc871745182364acdf5d1b6c3af6902a85163ff6/1024w.png" alt="3D view showing an orange wireframe pinhole camera frustum above three magenta points rendered as spheres"
-/// \example archetypes/pinhole_projections title="Projection setup with blueprints" !api image="https://static.rerun.io/pinhole-projections/8842c4886ece37f459dc1995a690bf78eddf3dd0/1024w.png" alt="3D view of colored spheres, a red box and a checkerboard pinhole camera, beside the 2D camera view of their projection"
+/// \example archetypes/pinhole_projections title="Projection setup with blueprints" !api image="https://static.rerun.io/pinhole-projections/8842c4886ece37f459dc1995a690bf78eddf3dd0/1024w.png" alt="3D view of colored spheres, a red box, and a checkerboard pinhole camera, beside the 2D camera view of their projection"
 #[rerun::rerun_type]
 #[docs(category = "Transforms")]
 #[docs(view_types = "Spatial2DView, Spatial3DView, TransformsView")]

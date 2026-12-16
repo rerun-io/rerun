@@ -355,7 +355,7 @@ pub(crate) fn read_index_to_ns(
         non_numeric => {
             // Planning validates this before any read; kept as a real error for safety.
             return Err(Hdf5Error::IndexNotNumeric {
-                path: path.to_string(),
+                path: path.clone(),
                 dtype: non_numeric.to_string(),
             });
         }

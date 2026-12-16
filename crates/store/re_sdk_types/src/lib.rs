@@ -3,7 +3,7 @@
 //! This crate contains the code generated from the type definitions in `re_type_definitions`,
 //! using `re_types_builder`.
 //!
-//! All builtin archetypes, components, encodings and view definitions can be found in their
+//! All builtin archetypes, components, encodings, and view definitions can be found in their
 //! respective top-level modules.
 //!
 //! ## Contributing

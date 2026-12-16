@@ -11,6 +11,7 @@ Do not call a tool based only on its name.
 
 Getting oriented:
 - Call `viewer_connect` before the other tools (it dials the viewer's gRPC server). A server started for a specific viewer says so above: it connects by itself, and every tool retries that connection when called.
+- To show the user a viewer in their browser instead, call `viewer_open_web` and give only the user its link. Once the web viewer has loaded, the other tools act on it. A server started for a specific viewer has no `viewer_open_web`.
 - Start most tasks with `viewer_get_state`: it names the recordings, timelines, views and Rerun DB servers that are loaded. Confirm a load with it too, not with a screenshot; a full-window screenshot costs far more and answers less. Screenshot when the question is about looks.
 - Your training data likely predates this viewer, whose version `viewer_get_state` reports. Use it for concepts, but take version numbers, URLs, file paths, API names and signatures from the tools, the Rerun docs or the installed SDK, not from memory.
 - Use `viewer_get_transform_graph` when debugging 3D transforms (TF). Read its tool description for guidance on inspecting and interpreting transform trees.
@@ -26,7 +27,7 @@ Editing blueprints:
 - Before selecting a new view type, call `viewer_list_view_types` for the connected viewer's supported classes, descriptions, and keywords. Use its exact `class_identifier`; do not guess from prior knowledge.
 - `viewer_set_blueprint` takes `mode: "full"` (default) or `mode: "partial"` for either recordings or tables. Prefer partial for focused edits: omitted fields and entities stay untouched. Full replaces the blueprint and clears omitted fields.
 - Both modes replace arrays and struct-valued fields as a whole, including `component_map`, `instruction_ids`, and container contents; preserve entries you intend to keep. Set a field to `null` to clear it. An empty object in partial mode changes nothing.
-- A write that would break a reference is rejected, and nothing is written: a missing or unreferenced view, container, or visualizer instruction, or a loop of containers. Add a new view and the reference to it in the same call. Delete a view with `{"Clear": {"is_recursive": true}}` in the same call that takes it out of `contents`.
+- A write that would break a reference is rejected, and nothing is written: a missing or unreferenced view, container, or visualizer instruction, or a loop of containers. Add a new view and the reference to it in the same call. Delete a view in the same call that takes it out of `contents`, with `{"Clear": {"is_recursive": false}}` on the view and on every entity below it in `viewer_get_blueprint`, such as `/view/<uuid>/ViewContents`.
 - When supplying a deliberate recording layout, set `auto_layout` and `auto_views` to false. Full mode with an explicit root defaults omitted automatic options to false; partial mode preserves omitted options.
 
 Changing visualizer inputs:
@@ -52,8 +53,16 @@ Acting and verifying:
 
 Reading the data itself:
 - `viewer_get_recording_schema` names every entity of an open recording, the components logged on each, and their Arrow datatypes, whatever the recording was loaded from. Read it before you write a query, a blueprint, or a sentence describing the data.
-- That is the schema, not the values: it says what was logged at some point, not what is there at the current time. These tools do not read values — the viewer hosts a Rerun DB server, so read the real values from it.
-- `viewer_get_state` reports that server as `catalog_url`; for Python, hand it straight to `CatalogClient`. Do not hardcode a port, since a viewer may serve on any of them.
+- Use `viewer_query_view_latest_at` with a view UUID from `viewer_get_state` to read component values with that view's blueprint settings.
+  To read logged values across many frames or recordings, query the dataset through the catalog tools or Python SDK rather than calling `latestAt()` once per frame.
+  This requires the data to be registered in a catalog.
+- Check `viewer_list_view_types` for `Web` before suggesting a web view.
+- In trusted blueprint HTML, `const client = await WebViewerClient.connect()` exposes all `ViewerControls` operations.
+  Use `client.getState()` to inspect the Viewer, `client.setTime(…)` to move the time cursor, and `client.view.latestAt(…)` to read component values with the hosting view's blueprint settings.
+  Use `client.on("time_update", callback)` or `client.on("selection_change", callback)` instead of polling.
+  Use `client.once(…)` for the next event only.
+  URL pages are display-only.
+- `viewer_get_state` reports the Viewer's Rerun DB server as `catalog_url`; for Python, hand it straight to `CatalogClient`. Do not hardcode a port, since a viewer may serve on any of them.
 - A recording's `store_id` is the string `{kind}:{application_id}:{recording_id}`. The kind runs to the first colon, the application id to the next colon not preceded by a backslash, and the recording id is the rest; a colon inside the application id is escaped as `\:` (and a backslash as `\\`). The application id is the catalog dataset's **id** (not its name) and the recording id is the segment id. In Python, use
   `CatalogClient(catalog_url).get_dataset(id=application_id)`, then `.schema().entity_paths()` for the schema and `.segment_store(recording_id)` for the data.
 - Only local `.rrd` and `.rbl` files are registered, so a recording streamed from an SDK, opened from an `http(s)` URL, or imported from a directory or another file format is absent from the catalog, and its application id is the plain application id rather than a dataset id. Read those from the source instead (`rerun.chunk.RrdReader(path).store(...).schema()` and friends), fetching a URL to a temporary file first.
@@ -2263,6 +2272,23 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun DB server (does not 
   }
 }
 
+## viewer_open_web
+
+{
+  "name": "viewer_open_web",
+  "description": "Give the user a link to a Rerun web viewer, and control that viewer once they open it.\nThis does not open a browser. The first call starts a gRPC-web server for\n`ReverseViewerControlService` on a free port of 127.0.0.1, in this `rerun mcp` process.\nThe returned link opens the web viewer that app.rerun.io hosts for this version of Rerun,\nand holds the address of that server and a secret. When the user opens the link, the web\nviewer loads, connects to that server with the secret, and the other tools act on it in\nplace of the connected viewer.\nGive the link only to the user. Ask them to open it in a browser on this machine, and to\nallow the page to access the local network if the browser asks. Calling this again returns\nthe same link, and makes the other tools act on the web viewer again if you connected to\nanother viewer since.",
+  "inputSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  }
+}
+
 ## viewer_query_view_latest_at
 
 {
@@ -2386,7 +2412,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun DB server (does not 
 
 {
   "name": "viewer_save_screenshot",
-  "description": "Take a screenshot of the viewer, or of a single view within it, and write it to the required `file_path`.\n\nThe screenshot is saved by the viewer process, so the path is resolved on the machine running the viewer, not on the machine making the request.\n\nFails with `INVALID_ARGUMENT` if `view_id` is not a UUID, `NOT_FOUND` if no such view is currently visible, `FAILED_PRECONDITION` if the view is too small to capture, and `INTERNAL` if the capture itself, the PNG encoding, or the write to disk failed.\n\nNeeds a connected viewer, see `viewer_connect`.",
+  "description": "Take a screenshot of the viewer, or of a single view within it, and write it to the required `file_path`.\n\nThe screenshot is saved by the viewer process, so the path is resolved on the machine running the viewer, not on the machine making the request. The MCP server saves the screenshots of a web viewer instead.\n\nFails with `INVALID_ARGUMENT` if `view_id` is not a UUID, `NOT_FOUND` if no such view is currently visible, `FAILED_PRECONDITION` if the view is too small to capture, and `INTERNAL` if the capture itself or the PNG encoding failed. Also fails if the image cannot be written to `file_path`.\n\nNeeds a connected viewer, see `viewer_connect`.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -2396,7 +2422,7 @@ Catalog tools (`catalog_*`) work on the contents of a Rerun DB server (does not 
       },
       "file_path": {
         "type": "string",
-        "description": "Path at which the screenshot will be saved, which picks the image format by its extension. Required. This path is relative to the current working directory of the viewer process. Look at the saved image with a file-reading tool."
+        "description": "Path at which the screenshot will be saved, which picks the image format by its extension. Required. This path is relative to the current working directory of the viewer process, or of the MCP server for a web viewer. Look at the saved image with a file-reading tool."
       },
       "max_size": {
         "type": "integer",

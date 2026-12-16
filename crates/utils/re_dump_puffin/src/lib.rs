@@ -16,7 +16,7 @@ use serde::Serialize;
 #[derive(Serialize)]
 struct Out<'a> {
     file: &'a str,
-    scopes: BTreeMap<u32, ScopeOut>,
+    scopes: BTreeMap<ScopeId, ScopeOut>,
     frames: Vec<FrameOut>,
 }
 
@@ -58,7 +58,7 @@ struct ThreadOut {
 
 #[derive(Serialize)]
 struct ScopeNode {
-    id: u32,
+    id: ScopeId,
     name: String,
     start_ns: i64,
     duration_ns: i64,
@@ -73,14 +73,18 @@ fn scope_kind(d: &ScopeDetails) -> ScopeKind {
     }
 }
 
-fn resolve_name(id: ScopeId, scopes: &BTreeMap<u32, ScopeOut>) -> String {
+fn resolve_name(id: ScopeId, scopes: &BTreeMap<ScopeId, ScopeOut>) -> String {
     scopes
-        .get(&id.0.get())
+        .get(&id)
         .map(|s| s.name.clone())
         .unwrap_or_else(|| format!("scope#{}", id.0.get()))
 }
 
-fn walk(stream: &Stream, offset: u64, scopes: &BTreeMap<u32, ScopeOut>) -> Result<Vec<ScopeNode>> {
+fn walk(
+    stream: &Stream,
+    offset: u64,
+    scopes: &BTreeMap<ScopeId, ScopeOut>,
+) -> Result<Vec<ScopeNode>> {
     let reader = Reader::with_offset(stream, offset)
         .map_err(|err| anyhow::anyhow!("invalid stream offset: {err:?}"))?; // relint: allow(debug_formatted_error): `puffin::Error` only implements `Debug`
     let mut out = Vec::new();
@@ -89,7 +93,7 @@ fn walk(stream: &Stream, offset: u64, scopes: &BTreeMap<u32, ScopeOut>) -> Resul
             scope.map_err(|err| anyhow::anyhow!("stream parse error: {err:?}"))?; // relint: allow(debug_formatted_error): `puffin::Error` only implements `Debug`
         let children = walk(stream, scope.child_begin_position, scopes)?;
         out.push(ScopeNode {
-            id: scope.id.0.get(),
+            id: scope.id,
             name: resolve_name(scope.id, scopes),
             start_ns: scope.record.start_ns,
             duration_ns: scope.record.duration_ns,
@@ -129,11 +133,11 @@ pub fn dump_to_json_writer(path: &Path, writer: impl Write) -> Result<()> {
         raw_frames.push(unpacked);
     }
 
-    let mut scopes: BTreeMap<u32, ScopeOut> = BTreeMap::new();
+    let mut scopes: BTreeMap<ScopeId, ScopeOut> = BTreeMap::new();
     #[expect(clippy::iter_over_hash_type)] // Inserting into a `BTreeMap`, so order is irrelevant.
     for (id, d) in collection.scopes_by_id() {
         scopes.insert(
-            id.0.get(),
+            *id,
             ScopeOut {
                 name: d.name().to_string(),
                 function: d.function_name.to_string(),

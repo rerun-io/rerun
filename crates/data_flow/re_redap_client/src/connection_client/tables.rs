@@ -93,7 +93,10 @@ where
     ) -> ApiResult<TableEntry> {
         let request = cloud_ext::RegisterTableRequest {
             name,
-            provider_details: ProviderDetails::LanceTable(LanceTable { table_url: url }),
+            provider_details: ProviderDetails::LanceTable(LanceTable {
+                table_url: url,
+                storage_location: None,
+            }),
         };
 
         let origin = self.origin.clone();
@@ -139,6 +142,13 @@ where
             .collect())
     }
 
+    /// Write the batches of `stream` to a table entry.
+    ///
+    /// `insert_mode` decides how the new rows combine with the rows already in the table.
+    ///
+    /// `stream` must never block when polled.
+    /// It may be polled on the task that sends every request of the connection, so a stream that
+    /// blocks on another request to the same server never gets the response.
     #[tracing::instrument(level = "info", skip_all)]
     pub async fn write_table(
         &mut self,
@@ -172,12 +182,17 @@ where
         url: Option<Url>,
         schema: SchemaRef,
     ) -> ApiResult<TableEntry> {
-        let provider_details =
-            url.map(|url| ProviderDetails::LanceTable(LanceTable { table_url: url }));
+        let provider_details = url.map(|url| {
+            ProviderDetails::LanceTable(LanceTable {
+                table_url: url,
+                storage_location: None,
+            })
+        });
         let request = CreateTableEntryRequest {
             name,
             schema: schema.as_ref().clone(),
             provider_details,
+            storage_location: None,
         };
 
         let origin = self.origin.clone();

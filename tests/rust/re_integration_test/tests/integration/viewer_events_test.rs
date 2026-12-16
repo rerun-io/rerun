@@ -1,45 +1,46 @@
 //! Tests for time control callbacks and viewer events.
-use std::cell::RefCell;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use egui_kittest::Harness;
+use parking_lot::Mutex;
 use re_integration_test::HarnessExt as _;
 use re_sdk::Timeline;
 use re_sdk::external::re_log_types::TimeReal;
 use re_sdk::log::RowId;
 use re_viewer::App;
-use re_viewer::event::{ViewerEvent, ViewerEventDispatcher, ViewerEventKind};
+use re_viewer::event::{ViewerEvent, ViewerEventKind};
 use re_viewer::external::re_sdk_types::archetypes::TextLog;
 use re_viewer::external::re_sdk_types::blueprint::components::PlayState;
-use re_viewer::external::re_viewer_context::TimeControlCommand;
+use re_viewer::external::re_viewer_context::{TimeControlCommand, ViewerEventSubscription};
 use re_viewer::viewer_test_utils::{self, HarnessOptions};
 
 /// A simple event collector that records viewer events for later inspection.
 struct EventCollector {
-    events: Rc<RefCell<Vec<ViewerEvent>>>,
+    events: Arc<Mutex<Vec<ViewerEvent>>>,
+    _subscription: ViewerEventSubscription,
 }
 
 impl EventCollector {
     /// Creates a new event collector and hooks it into the given harness.
     fn init(harness: &mut Harness<'_, App>) -> Self {
-        let events = Rc::new(RefCell::new(Vec::new()));
-        {
-            let events_clone = Rc::clone(&events);
-            harness.state_mut().event_dispatcher =
-                Some(ViewerEventDispatcher::new(Rc::new(move |event| {
-                    events_clone.borrow_mut().push(event);
-                })));
-        }
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let subscription = harness.state().event_dispatcher.events.subscribe({
+            let events = Arc::clone(&events);
+            move |event| events.lock().push(event.clone())
+        });
         harness.run_ok();
-        Self { events }
+        Self {
+            events,
+            _subscription: subscription,
+        }
     }
 
     fn take(&self) -> Vec<ViewerEvent> {
-        self.events.borrow_mut().drain(..).collect()
+        std::mem::take(&mut *self.events.lock())
     }
 
     fn received_event<F: Fn(&ViewerEventKind) -> bool>(&self, f: F) -> bool {
-        self.events.borrow().iter().any(|event| f(&event.kind))
+        self.events.lock().iter().any(|event| f(&event.kind))
     }
 }
 

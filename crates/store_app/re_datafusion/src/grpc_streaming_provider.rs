@@ -783,7 +783,7 @@ mod table_query_pipeline_tests {
         let analytics = ConnectionAnalytics::disabled_for_test(origin);
         analytics.begin_table_query(
             TableQueryInfo {
-                table_id: "tbl-pipeline".to_owned(),
+                table: re_log_types::EntryId::new().into(),
                 table_kind: TableKind::Lance,
                 caller: TableQueryCaller::CatalogResolver,
                 schema_total_columns: 1,
@@ -1019,7 +1019,7 @@ mod table_query_pipeline_tests {
         // Required keys present in both forms.
         let direct = build_table_query_span(
             &TableQueryInfo {
-                table_id: "tbl-pipeline".to_owned(),
+                table: re_log_types::EntryId::new().into(),
                 table_kind: TableKind::Lance,
                 caller: TableQueryCaller::CatalogResolver,
                 schema_total_columns: 1,

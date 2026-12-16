@@ -323,7 +323,10 @@ impl InMemoryStore {
         })?;
 
         let entry_id = EntryId::new();
-        let provider_details = LanceTable { table_url };
+        let provider_details = LanceTable {
+            table_url,
+            storage_location: None,
+        };
 
         match self.table_by_name(&entry_name) {
             None => {

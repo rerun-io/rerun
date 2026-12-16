@@ -376,7 +376,7 @@ async fn query_dataset_emits_per_segment_pushdown_by_time_type<T: RerunCloudServ
     // Keep the temp RRD files alive: some backends re-read them during `query_dataset`.
     let _data_sources = data_sources_def;
 
-    let segment_ids = ["seg1", "seg2", "seg3"];
+    let segment_ids = ["seg1", "seg2", "seg3"].map(SegmentId::from);
     let index_values: BTreeMap<SegmentId, BTreeSet<IndexValue>> = [
         (SegmentId::from("seg1"), 1010),
         (SegmentId::from("seg2"), 2010),
@@ -405,7 +405,7 @@ async fn query_dataset_emits_per_segment_pushdown_by_time_type<T: RerunCloudServ
         service: &Arc<T>,
         dataset_id: re_log_types::EntryId,
         query: &re_chunk_store::QueryExpression,
-        segment_ids: &[&str],
+        segment_ids: &[SegmentId],
         index_values: &BTreeMap<SegmentId, BTreeSet<IndexValue>>,
         supports_find_chunks: bool,
     ) -> (BTreeMap<SegmentId, Vec<i64>>, Vec<RecordedRequest>, usize) {
@@ -530,7 +530,7 @@ async fn query_dataset_emits_per_segment_pushdown_by_time_type<T: RerunCloudServ
     // empty. Both paths must return no rows.
     let empty_index_values: BTreeMap<SegmentId, BTreeSet<IndexValue>> = segment_ids
         .iter()
-        .map(|&segment_id| (SegmentId::from(segment_id), BTreeSet::new()))
+        .map(|segment_id| (segment_id.clone(), BTreeSet::new()))
         .collect();
     let (empty_pushed, empty_captured, empty_rows) = emitted_per_segment_values(
         service,
@@ -778,7 +778,7 @@ async fn query_dataset_snapshot<T: RerunCloudService>(
         client,
         dataset_entry.details.id,
         &query,
-        &[] as &[&str],
+        &[],
         Some(Arc::new(index_values)),
         None,       // arrow_schema — let the provider fetch it
         None,       // trace_headers

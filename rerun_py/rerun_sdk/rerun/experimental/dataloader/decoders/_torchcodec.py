@@ -49,6 +49,18 @@ class TorchCodecContext:
 
         A GPU decoder needs `stream_format`, the `(width, height, pixel_format)` of `read_stream_format`:
         without it, torchcodec silently decodes on the CPU and only uploads the frames.
+
+        Parameters
+        ----------
+        codec:
+            FFmpeg codec name, e.g. `"h264"` or `"hevc"`.
+        thread_count:
+            FFmpeg decode thread count; `0` lets FFmpeg choose.
+        device:
+            Device to decode on: the CPU or a CUDA device for NVDEC.
+        stream_format:
+            `(width, height, pixel_format)` of the stream, or `None` when unknown.
+
         """
         if stream_format is None:
             params = VideoCodecParameters(codec, time_base=Fraction(1))
@@ -60,7 +72,17 @@ class TorchCodecContext:
         self._decoder = VideoPacketDecoder(params, device=device, num_ffmpeg_threads=thread_count)
 
     def decode(self, sample: bytes | None, position: int) -> list[RawFrame]:
-        """Feed the encoded sample at *position*, or flush with `None`, and return the frames the codec emits."""
+        """
+        Feed the encoded sample at *position*, or flush with `None`, and return the frames the codec emits.
+
+        Parameters
+        ----------
+        sample:
+            Encoded sample bytes, or `None` to drain the decoder.
+        position:
+            Position of the sample in the fed sequence, stamped as the packet's `pts`.
+
+        """
         try:
             if sample is None:
                 return self._decoder.drain()
@@ -70,7 +92,17 @@ class TorchCodecContext:
 
 
 def read_stream_format(codec: str, keyframe: bytes) -> tuple[int, int, str]:
-    """The width, height, and pixel format of the frames that `keyframe` starts, found by decoding it on the CPU."""
+    """
+    The width, height, and pixel format of the frames that `keyframe` starts, found by decoding it on the CPU.
+
+    Parameters
+    ----------
+    codec:
+        FFmpeg codec name, e.g. `"h264"` or `"hevc"`.
+    keyframe:
+        Encoded keyframe sample that starts the stream.
+
+    """
     context = TorchCodecContext(codec, thread_count=1, device=torch.device("cpu"), stream_format=None)
     frames = context.decode(keyframe, 0) + context.decode(None, 1)
     if not frames:

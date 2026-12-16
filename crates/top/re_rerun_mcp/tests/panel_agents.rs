@@ -63,7 +63,7 @@ async fn agent_can_use_the_viewer_without_connecting(profile: &'static str) {
 
     // Late on purpose: `rerun mcp` has already tried, and failed, to connect at startup.
     tokio::time::sleep(VIEWER_START_DELAY).await;
-    let viewer = FakeViewer::serve(addr, Some(VIEWER_ID));
+    let viewer = FakeViewer::serve(addr, Some(VIEWER_ID.into()));
 
     let start = Instant::now();
     let mut sent = false;

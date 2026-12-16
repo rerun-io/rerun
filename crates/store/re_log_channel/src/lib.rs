@@ -95,6 +95,15 @@ pub enum LogSource {
     /// The data is streaming in via a Rerun Relay.
     #[serde(alias = "MessageProxy")]
     MessageRelay(re_uri::RelayUri),
+
+    /// The requests of a controller, like `rerun mcp`, that this viewer subscribed to over
+    /// `ReverseViewerControlService`.
+    ///
+    /// Carries no logging data.
+    ReverseViewerControl {
+        /// Where the controller serves `ReverseViewerControlService`.
+        origin: re_uri::Origin,
+    },
 }
 
 impl std::fmt::Display for LogSource {
@@ -108,6 +117,7 @@ impl std::fmt::Display for LogSource {
             Self::JsChannel { channel_name } => write!(f, "Javascript channel: {channel_name}"),
             Self::Sdk => "SDK".fmt(f),
             Self::Stdin => "stdin".fmt(f),
+            Self::ReverseViewerControl { origin } => write!(f, "Viewer controller at {origin}"),
         }
     }
 }
@@ -128,7 +138,8 @@ impl LogSource {
             Self::File { .. }
             | Self::HttpStream { .. }
             | Self::RrdWebEvent
-            | Self::RedapGrpcStream { .. } => false,
+            | Self::RedapGrpcStream { .. }
+            | Self::ReverseViewerControl { .. } => false,
             Self::JsChannel { .. } | Self::MessageRelay { .. } | Self::Sdk | Self::Stdin => true,
         }
     }
@@ -139,7 +150,8 @@ impl LogSource {
             Self::HttpStream { .. }
             | Self::JsChannel { .. }
             | Self::RedapGrpcStream { .. }
-            | Self::MessageRelay { .. } => true,
+            | Self::MessageRelay { .. }
+            | Self::ReverseViewerControl { .. } => true,
         }
     }
 
@@ -151,7 +163,8 @@ impl LogSource {
             | Self::Stdin
             | Self::HttpStream { .. }
             | Self::JsChannel { .. }
-            | Self::MessageRelay { .. } => RecordingOpenBehavior::OpenAndSelect,
+            | Self::MessageRelay { .. }
+            | Self::ReverseViewerControl { .. } => RecordingOpenBehavior::OpenAndSelect,
 
             Self::RedapGrpcStream { open_behavior, .. } => *open_behavior,
         }
@@ -165,7 +178,11 @@ impl LogSource {
             Self::MessageRelay(uri) => Some(uri.to_string().into()),
             Self::RedapGrpcStream { uri, .. } => Some(uri.to_string().into()),
 
-            Self::Sdk | Self::RrdWebEvent | Self::Stdin | Self::JsChannel { .. } => None,
+            Self::Sdk
+            | Self::RrdWebEvent
+            | Self::Stdin
+            | Self::JsChannel { .. }
+            | Self::ReverseViewerControl { .. } => None,
         }
     }
 
@@ -179,7 +196,8 @@ impl LogSource {
             | Self::RrdWebEvent
             | Self::Stdin
             | Self::HttpStream { .. }
-            | Self::JsChannel { .. } => None,
+            | Self::JsChannel { .. }
+            | Self::ReverseViewerControl { .. } => None,
         }
     }
 
@@ -212,7 +230,8 @@ impl LogSource {
             | Self::JsChannel { .. }
             | Self::MessageRelay { .. }
             | Self::Sdk
-            | Self::Stdin => {
+            | Self::Stdin
+            | Self::ReverseViewerControl { .. } => {
                 // For all of these sources we're not actively loading data, but rather waiting for data to be sent.
                 // These show up in the top panel - see `top_panel.rs`.
                 None
@@ -238,6 +257,7 @@ impl LogSource {
             }
             Self::RrdWebEvent | Self::JsChannel { .. } => "Waiting for logging data…".to_owned(),
             Self::Sdk => "Waiting for logging data from SDK".to_owned(),
+            Self::ReverseViewerControl { origin } => format!("Controlled by {origin}"),
         }
     }
 

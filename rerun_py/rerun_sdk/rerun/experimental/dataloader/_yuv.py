@@ -123,6 +123,23 @@ class Yuv420Frame:
         `color_space` and `color_range` override the metadata carried by the
         decoded frame. Unspecified metadata falls back to BT.601 limited range
         with a warning, matching FFmpeg's conventional SD-video default.
+
+        Parameters
+        ----------
+        device:
+            Device to convert on and return the tensor on. `None` keeps the planes' current device.
+            A CUDA device raises `RuntimeError` inside a `DataLoader` worker.
+        dtype:
+            Floating-point output dtype; a non-floating dtype raises `TypeError`.
+        normalize:
+            Whether to scale output values to `[0, 1]` instead of `[0, 255]`.
+        non_blocking:
+            Passed to `Tensor.to` for the plane transfer; useful with pinned CPU memory.
+        color_space:
+            Matrix coefficients to use instead of the frame's metadata.
+        color_range:
+            Value range to use instead of the frame's metadata.
+
         """
         if not dtype.is_floating_point:
             raise TypeError(f"YUV to RGB conversion requires a floating-point dtype, got {dtype}")

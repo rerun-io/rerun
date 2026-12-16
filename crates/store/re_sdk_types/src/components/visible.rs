@@ -22,7 +22,7 @@ use ::re_types_core::SerializationResult;
 use ::re_types_core::{DeserializationError, DeserializationResult};
 use ::std::borrow::Cow;
 
-/// **Component**: Whether the container, view, entity or instance is currently visible.
+/// **Component**: Whether the container, view, entity, or instance is currently visible.
 #[derive(Clone, Debug, Copy, PartialEq, Eq, PartialOrd, Ord, ::re_byte_size::SizeBytes)]
 #[repr(transparent)]
 pub struct Visible(pub crate::encodings::Bool);

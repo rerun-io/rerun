@@ -60,7 +60,20 @@ def _skip_incomplete(
     max_consecutive_skipped_samples: int | None = _DEFAULT_MAX_CONSECUTIVE_SKIPPED_SAMPLES,
     metrics: _WorkerMetricsPublisher | None = None,
 ) -> Generator[DecodedSample, None, None]:
-    """Drop emitted samples with missing fields up to the configured limit."""
+    """
+    Drop emitted samples with missing fields up to the configured limit.
+
+    Parameters
+    ----------
+    samples
+        Decoded samples; a sample is incomplete if any of its field values is `None`.
+    max_consecutive_skipped_samples
+        Raise once more than this many incomplete samples are skipped in a row.
+        `None` applies no limit.
+    metrics
+        Publisher to count skipped samples on, if any.
+
+    """
     if max_consecutive_skipped_samples is not None and max_consecutive_skipped_samples < 0:
         raise ValueError(f"max_consecutive_skipped_samples must be non-negative, got {max_consecutive_skipped_samples}")
 
@@ -232,6 +245,18 @@ def _resumed_fetch_blocks(
 
     `blocks` are the fetch blocks of a whole shard. Blocks after `start` keep their uninterrupted
     boundaries, and only one block before `start` is materialized at a time.
+
+    Parameters
+    ----------
+    blocks
+        The shard's fetch blocks of sample indices, in fetch order.
+    start
+        First fetch-order position not yet consumed when the state was saved.
+    restored
+        Sorted fetch-order positions before `start` to fetch again (the saved shuffle buffer).
+    fetch_block_size
+        Maximum number of samples per block yielded for the `restored` positions.
+
     """
     wanted = np.asarray(restored, dtype=np.int64)
     refetched: list[np.ndarray] = []
@@ -261,7 +286,19 @@ def _with_positions(
     positions: Iterable[int],
     progress: _Progress,
 ) -> Generator[tuple[int, _RawSample], None, None]:
-    """Pair each sample with its fetch-order position, advancing `progress.next_position` past it."""
+    """
+    Pair each sample with its fetch-order position, advancing `progress.next_position` past it.
+
+    Parameters
+    ----------
+    samples
+        Decoded samples, in fetch order.
+    positions
+        Fetch-order position of each sample in `samples`; must have the same length.
+    progress
+        Iterator progress to advance.
+
+    """
     try:
         for position, sample in zip(positions, samples, strict=True):
             # Re-fetched buffer positions lie before `next_position`, so only new positions advance it.
@@ -278,7 +315,21 @@ def _emit(
     shuffle_buffer: ShuffleBuffer | None,
     progress: _Progress,
 ) -> Generator[_RawSample, None, None]:
-    """Yield `samples` in the buffer's pick order: `progress.buffered` holds positions, `held` their decoded samples."""
+    """
+    Yield `samples` in the buffer's pick order: `progress.buffered` holds positions, `held` their decoded samples.
+
+    Parameters
+    ----------
+    samples
+        `(position, sample)` pairs, in fetch order.
+    held
+        Decoded samples waiting in the shuffle buffer, keyed by position; filled and drained in place.
+    shuffle_buffer
+        Post-decode buffer that picks the emission order. `None` yields samples in fetch order.
+    progress
+        Iterator progress whose `rng` and `buffered` drive the shuffle buffer.
+
+    """
 
     def positions() -> Generator[int, None, None]:
         try:
@@ -366,6 +417,7 @@ class RerunIterableDataset(torch.utils.data.IterableDataset[DecodedSample]):
         Base shuffle seed. The epoch selects a reproducible order using `seed + epoch`.
     decode_threads
         Fields to decode concurrently within each `DataLoader` worker.
+        Defaults to one per video field, and at least one.
     max_consecutive_skipped_samples
         Maximum number of consecutive incomplete samples to skip in each
         iterator, independently for every rank and `DataLoader` worker. A valid
@@ -452,6 +504,43 @@ class RerunIterableDataset(torch.utils.data.IterableDataset[DecodedSample]):
         are resolved at runtime; missing samples are skipped
         after shuffling without replacement. Reproducing assignments requires the same
         source contents, settings, epoch, and rank/worker counts.
+
+        Parameters
+        ----------
+        curation
+            The selected intervals; its index name becomes the dataset's index.
+        source
+            The dataset to read from (with optional segment filter); it must not already have a curation.
+        fields
+            Sample fields, keyed by output name.
+        timeline_sampling
+            `None` uses ordinary integer sampling.
+            [`TimeAlignedSampling`][rerun.experimental.dataloader.TimeAlignedSampling] declares aligned integer fields.
+            Use [`FixedRateSampling`][rerun.experimental.dataloader.FixedRateSampling]
+            for timestamp and duration timelines.
+        fetch_block_size
+            Number of samples to fetch per block. Larger values
+            amortize network overhead but use more memory. Defaults to 128.
+        shuffle_strategy
+            The [`ShuffleStrategy`][rerun.experimental.dataloader.ShuffleStrategy]
+            that determines the order samples are fetched in, and — for
+            [`BlockShuffle`][rerun.experimental.dataloader.BlockShuffle] — the
+            optional post-decode buffer samples are emitted through. Defaults to
+            [`SampleShuffle`][rerun.experimental.dataloader.SampleShuffle]; pass
+            [`NoShuffle`][rerun.experimental.dataloader.NoShuffle] for natural order.
+        seed
+            Base shuffle seed. The epoch selects a reproducible order using `seed + epoch`.
+        decode_threads
+            Fields to decode concurrently within each `DataLoader` worker.
+            Defaults to one per video field, and at least one.
+        max_consecutive_skipped_samples
+            Maximum number of consecutive incomplete samples to skip in each
+            iterator, independently for every rank and `DataLoader` worker. A valid
+            sample resets the count. The next missing sample raises
+            [`TooManySkippedSamplesError`][rerun.experimental.dataloader.TooManySkippedSamplesError]
+            with total and per-field counts. Defaults to 1000; pass `None` to apply
+            no limit, or 0 to raise on the first skipped sample.
+
         """
         return cls(
             source._with_curation(curation),
@@ -589,6 +678,14 @@ class RerunIterableDataset(torch.utils.data.IterableDataset[DecodedSample]):
         Check `RerunDataLoader` worker states against this dataset, in the main process.
 
         Runs before the workers start, so a failed check leaves the loader's pending resume intact.
+
+        Parameters
+        ----------
+        worker_states
+            Saved per-worker states, keyed by `DataLoader` worker id.
+        num_workers
+            Number of `DataLoader` workers the loader will start.
+
         """
         main = self._new_progress()
         for state in worker_states.values():
@@ -597,7 +694,17 @@ class RerunIterableDataset(torch.utils.data.IterableDataset[DecodedSample]):
             self._check_resume(restored, replace(main, setup=setup))
 
     def _check_resume(self, restored: _Checkpoint, fresh: _Progress) -> None:
-        """Raise unless `restored` addresses the same samples in the same order as `fresh` would."""
+        """
+        Raise unless `restored` addresses the same samples in the same order as `fresh` would.
+
+        Parameters
+        ----------
+        restored
+            The checkpoint to resume from.
+        fresh
+            The progress this iterator would start the current epoch with.
+
+        """
         changed: list[str] = []
         for saved, current in ((restored.progress.setup, fresh.setup), (restored.key, self._checkpoint_key())):
             for f in dataclasses.fields(saved):

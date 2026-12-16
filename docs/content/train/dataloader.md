@@ -17,7 +17,7 @@ The experimental [`dataloader`](https://ref.rerun.io/docs/python/stable/experime
 The full code for this guide lives in [`examples/python/dataloader/`](https://github.com/rerun-io/rerun/tree/main/examples/python/dataloader), which trains a [LeRobot ACT](https://tonyzhaozh.github.io/aloha/) policy from a HuggingFace dataset.
 
 <picture>
-  <img src="https://static.rerun.io/howto-dataloader/d23e007fba96597889319a9320c2086dc389fcae/full.png" alt="Rerun Viewer showing a robot arm episode with a 3D view, joint and gripper position plots, three camera feeds and a language instruction">
+  <img src="https://static.rerun.io/howto-dataloader/d23e007fba96597889319a9320c2086dc389fcae/full.png" alt="Rerun Viewer showing a robot arm episode with a 3D view, joint and gripper position plots, three camera feeds, and a language instruction">
   <source media="(max-width: 480px)" srcset="https://static.rerun.io/howto-dataloader/d23e007fba96597889319a9320c2086dc389fcae/480w.png">
   <source media="(max-width: 768px)" srcset="https://static.rerun.io/howto-dataloader/d23e007fba96597889319a9320c2086dc389fcae/768w.png">
   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/howto-dataloader/d23e007fba96597889319a9320c2086dc389fcae/1024w.png">
@@ -341,7 +341,7 @@ With the map dataset, swap in `sampler=DistributedSampler(ds)` and call `sampler
 ### Missing values
 
 `RerunIterableDataset` drops a sample when any decoder returns `None`.
-It logs a warning for the first sample a worker skips for each field, naming the segment and index value, and again at the 10th, 100th and so on.
+It logs a warning for the first sample a worker skips for each field, naming the segment and index value, and again at the 10th, 100th, and so on.
 The warnings go to the `rerun.experimental.dataloader` logger of the standard `logging` module.
 `None` is the decoder contract for unresolved data; a valid zero-sized tensor is still yielded.
 Null source rows and expected encoded-image or video decode failures are converted to `None`; a corrupt video GOP does not prevent later GOPs in the fetch block from decoding.
@@ -642,6 +642,7 @@ For large-scale training (hundreds of recordings, multi-node), consider [Rerun D
 ## References
 
 - [LeRobot ACT training example](https://github.com/rerun-io/rerun/tree/main/examples/python/dataloader)
+- [Train with `lerobot-train`](lerobot_train.md) (LeRobot's own training script, reading from a catalog)
 - [`rerun.experimental.dataloader`](https://ref.rerun.io/docs/python/stable/experimental_dataloader/) API reference
 - [The data layer tax in robot learning](https://rerun.io/blog/data-layer-tax) (figures used in this guide)
 - [Export recordings to LeRobot datasets](lerobot_export.md) (inverse: Rerun → LeRobot dataset)

@@ -31,13 +31,21 @@ use ::std::borrow::Cow;
 pub struct WebViewContent {
     /// The URL of the page to load.
     ///
-    /// Takes precedence over `html`.
+    /// Takes precedence over `html`. URL pages are display-only and do not receive the viewer bridge.
     pub url: Option<SerializedComponentBatch>,
 
     /// The page, as raw HTML.
     ///
-    /// On the web, the page runs in a sandboxed `<iframe>` with an opaque origin,
-    /// and so does every page it navigates to.
+    /// The viewer sets `window.WebViewerClient` before page scripts run.
+    /// Call `const client = await WebViewerClient.connect()` to connect to the hosting view.
+    /// `client.view.viewId` is its UUID. `client.view.latestAt(…)` reads recording data with
+    /// that view's blueprint settings. The client also exposes all viewer control operations.
+    ///
+    /// **Only supply HTML you trust to control the viewer and read its recording data.**
+    ///
+    /// On the web, the page and any document it navigates to run in a sandboxed `<iframe>`
+    /// with an opaque origin. Navigation does not guarantee that the new document loses
+    /// viewer control or that pending replies are discarded.
     pub html: Option<SerializedComponentBatch>,
 }
 
@@ -198,7 +206,7 @@ impl WebViewContent {
 
     /// The URL of the page to load.
     ///
-    /// Takes precedence over `html`.
+    /// Takes precedence over `html`. URL pages are display-only and do not receive the viewer bridge.
     #[inline]
     pub fn with_url(mut self, url: impl Into<crate::components::Text>) -> Self {
         self.url = try_serialize_field(Self::descriptor_url(), [url]);
@@ -207,8 +215,16 @@ impl WebViewContent {
 
     /// The page, as raw HTML.
     ///
-    /// On the web, the page runs in a sandboxed `<iframe>` with an opaque origin,
-    /// and so does every page it navigates to.
+    /// The viewer sets `window.WebViewerClient` before page scripts run.
+    /// Call `const client = await WebViewerClient.connect()` to connect to the hosting view.
+    /// `client.view.viewId` is its UUID. `client.view.latestAt(…)` reads recording data with
+    /// that view's blueprint settings. The client also exposes all viewer control operations.
+    ///
+    /// **Only supply HTML you trust to control the viewer and read its recording data.**
+    ///
+    /// On the web, the page and any document it navigates to run in a sandboxed `<iframe>`
+    /// with an opaque origin. Navigation does not guarantee that the new document loses
+    /// viewer control or that pending replies are discarded.
     #[inline]
     pub fn with_html(mut self, html: impl Into<crate::components::Text>) -> Self {
         self.html = try_serialize_field(Self::descriptor_html(), [html]);

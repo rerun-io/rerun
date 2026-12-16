@@ -1,3 +1,7 @@
+bridge_client.d.ts
+bridge_client.d.ts.map
+web_viewer_client.d.ts
+web_viewer_client.d.ts.map
 docs/
 compat.d.ts
 compat.d.ts.map
@@ -19,3 +23,5 @@ store_id.d.ts
 store_id.d.ts.map
 viewer_controls.d.ts
 viewer_controls.d.ts.map
+viewer_events.d.ts
+viewer_events.d.ts.map

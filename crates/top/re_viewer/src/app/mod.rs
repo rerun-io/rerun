@@ -44,6 +44,8 @@ mod logic;
 #[cfg(not(target_arch = "wasm32"))]
 mod profile_capture;
 mod registries;
+#[cfg(target_arch = "wasm32")]
+mod reverse_viewer_control;
 mod route_ui;
 mod screenshots;
 mod ui;
@@ -318,7 +320,7 @@ pub struct AppCore {
     registries: Registries,
 
     /// External interactions with the Viewer host (JS, custom egui app, notebook, etc.).
-    pub event_dispatcher: Option<ViewerEventDispatcher>,
+    pub event_dispatcher: ViewerEventDispatcher,
 
     pub(crate) connections: ServerConnections,
 
@@ -596,10 +598,7 @@ impl App {
 
         let panel_state_overrides = startup_options.panel_state_overrides;
 
-        let event_dispatcher = startup_options
-            .on_event
-            .clone()
-            .map(ViewerEventDispatcher::new);
+        let event_dispatcher = ViewerEventDispatcher::new(startup_options.on_event.clone());
 
         if !state.redap_servers.is_empty() {
             command_sender.send_system(SystemCommand::ExpandFallbackBlueprintPanel);
@@ -1090,7 +1089,7 @@ impl AppCore {
 
                 command_handling::handle_time_ctrl_event(
                     recording,
-                    self.event_dispatcher.as_ref(),
+                    &self.event_dispatcher,
                     &response,
                 );
             }
@@ -1683,13 +1682,6 @@ impl AppCore {
             ));
         }
 
-        #[cfg(not(target_arch = "wasm32"))]
-        if self.capture.screenshotter.update(ui).quit {
-            ui.send_viewport_cmd(egui::ViewportCommand::Close);
-            // More frames may run before the window actually closes.
-            return;
-        }
-
         if self.app_options().memory_limit.is_unlimited() {
             // we only warn about high memory usage if the user hasn't specified a limit
             self.memory.ram_limit_warner.update();
@@ -2017,12 +2009,6 @@ impl AppCore {
         self.run_pending_system_commands(store_hub, ui);
 
         self.update_history(store_hub);
-
-        self.capture.screenshots.process_delivered(
-            &self.egui_ctx,
-            &self.command_sender,
-            self.startup.main_thread_token,
-        );
 
         self.audio_output.finish_ui_pass(ui.will_discard());
     }

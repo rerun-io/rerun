@@ -2722,6 +2722,14 @@ pub struct CreateTableEntryRequest {
     /// Schema of the table to create
     #[prost(message, optional, tag = "3")]
     pub schema: ::core::option::Option<super::super::common::v1alpha1::Schema>,
+    /// Alias of the storage location to create the table in. If omitted, the server selects its table default.
+    ///
+    /// The server chooses where in the location the table goes.
+    ///
+    /// Mutually exclusive with `provider_details`. A server that does not support this field ignores it and creates
+    /// the table in its own default location.
+    #[prost(string, optional, tag = "4")]
+    pub storage_location: ::core::option::Option<::prost::alloc::string::String>,
 }
 impl ::prost::Name for CreateTableEntryRequest {
     const NAME: &'static str = "CreateTableEntryRequest";
@@ -3313,6 +3321,12 @@ pub struct LanceTable {
     /// The URL of the Lance table.
     #[prost(string, tag = "1")]
     pub table_url: ::prost::alloc::string::String,
+    /// Alias of the storage location that holds `table_url`, set by the server.
+    ///
+    /// Absent for a table that predates storage locations, that a server without storage locations created, or that
+    /// was registered from a URL: such a table is reached with the server's own credentials.
+    #[prost(string, optional, tag = "2")]
+    pub storage_location: ::core::option::Option<::prost::alloc::string::String>,
 }
 impl ::prost::Name for LanceTable {
     const NAME: &'static str = "LanceTable";

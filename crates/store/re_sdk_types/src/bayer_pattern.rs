@@ -19,7 +19,7 @@ pub enum BayerPattern {
 }
 
 impl BayerPattern {
-    /// The color channel sampled at the given pixel, where 0 is red, 1 is green and 2 is blue.
+    /// The color channel sampled at the given pixel, where 0 is red, 1 is green, and 2 is blue.
     #[inline]
     pub fn channel_at(self, [x, y]: [u32; 2]) -> usize {
         let [even_row, odd_row] = match self {

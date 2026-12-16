@@ -87,7 +87,7 @@ This section explains how Rerun picks an importer for a file, and the two ways t
 
 Internally, the [`Importer`](https://docs.rs/re_importer/latest/re_importer/trait.Importer.html) trait takes care of loading files into the Viewer and/or SDK.
 
-There are 3 broad kinds of `Importer`s: _builtin_, _external_ and _custom_.
+There are 3 broad kinds of `Importer`s: _builtin_, _external_, and _custom_.
 _External_ and _custom_ are the two ways of extending the file loading system that we'll describe below.
 
 When a user attempts to open a file in the Viewer/SDK, **all** known `Importer`s are notified of the path to be opened, unconditionally.
@@ -158,12 +158,12 @@ When the Viewer and/or SDK executes an external importer, it will pass to it a s
 
     The timestamps are expected to be in nanoseconds since Unix epoch: use `rr.set_time(timeline, timestamp=np.datetime64(nanos, "ns"))` (Python) / `RecordingStream::set_time_timestamp_nanos_since_epoch` (C++) / `RecordingStream::set_timestamp_nanos_since_epoch` (Rust) appropriately.
 
-Check out our examples for [C++](https://github.com/rerun-io/rerun/tree/main/examples/cpp/external_importer), [Python](https://github.com/rerun-io/rerun/tree/main/examples/python/external_importer) and [Rust](https://github.com/rerun-io/rerun/tree/main/examples/rust/external_importer) that cover every step in detail.
+Check out our examples for [C++](https://github.com/rerun-io/rerun/tree/main/examples/cpp/external_importer), [Python](https://github.com/rerun-io/rerun/tree/main/examples/python/external_importer), and [Rust](https://github.com/rerun-io/rerun/tree/main/examples/rust/external_importer) that cover every step in detail.
 
 ### Custom Rust importers
 
 Another Rust-specific approach is to implement the `Importer` trait yourself and register it in the Rerun Viewer/SDK.
 
-To do so, you'll need to import `rerun` as a library, register your `Importer` and then start the Viewer/SDK from code.
+To do so, you'll need to import `rerun` as a library, register your `Importer`, and then start the Viewer/SDK from code.
 
 Check out our [example](https://github.com/rerun-io/rerun/tree/main/examples/rust/custom_importer) that covers all these steps in detail.

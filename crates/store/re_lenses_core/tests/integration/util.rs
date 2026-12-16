@@ -29,7 +29,8 @@ pub mod fixtures {
 
     use arrow::{
         array::{
-            Array as _, ArrayData, Float64Array, ListArray, StringArray, StructArray, UInt8Array,
+            Array as _, ArrayData, FixedSizeListArray, Float64Array, Int32Array, ListArray,
+            StringArray, StructArray, UInt8Array,
         },
         buffer::{Buffer, NullBuffer, OffsetBuffer},
         datatypes::{DataType, Field, Fields},
@@ -542,6 +543,63 @@ pub mod fixtures {
             outer_field,
             outer_offsets,
             Arc::new(middle_list),
+            Some(outer_nulls),
+        )
+    }
+
+    #[test]
+    fn example_fixed_size_list_column() {
+        let array = fixed_size_list_column();
+        insta::assert_snapshot!(format!("{}", super::DisplayRB(array)), @"
+        ┌──────────────────────────────────────┐
+        │ col                                  │
+        │ ---                                  │
+        │ type: List(FixedSizeList(3 x Int32)) │
+        ╞══════════════════════════════════════╡
+        │ [[1, 2, 3], [4, null, 6]]            │
+        ├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+        │ [null]                               │
+        ├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+        │ null                                 │
+        ├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+        │ []                                   │
+        ├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+        │ [[7, 8, 9]]                          │
+        └──────────────────────────────────────┘
+        ");
+    }
+
+    /// `List<FixedSizeList<Int32, 3>>` with a null element, a null inner list, a null row and an empty row.
+    pub fn fixed_size_list_column() -> ListArray {
+        let values = Int32Array::from(vec![
+            Some(1),
+            Some(2),
+            Some(3),
+            Some(4),
+            None,
+            Some(6),
+            None,
+            None,
+            None,
+            Some(7),
+            Some(8),
+            Some(9),
+        ]);
+        let inner_nulls = NullBuffer::from(vec![true, true, false, true]);
+        let inner = FixedSizeListArray::new(
+            Arc::new(Field::new_list_field(DataType::Int32, true)),
+            3,
+            Arc::new(values),
+            Some(inner_nulls),
+        );
+
+        let outer_offsets = OffsetBuffer::from_lengths([2, 1, 0, 0, 1]);
+        let outer_nulls = NullBuffer::from(vec![true, true, false, true, true]);
+
+        ListArray::new(
+            Arc::new(Field::new_list_field(inner.data_type().clone(), true)),
+            outer_offsets,
+            Arc::new(inner),
             Some(outer_nulls),
         )
     }

@@ -44,7 +44,7 @@ class Filter:
     the Viewer shows as an editable filter in the filter bar.
     Any other SQL expression also filters the table, and the Viewer shows it as SQL text.
 
-    A filter has no truth value, so `not`, `and` and `or` raise a `TypeError`.
+    A filter has no truth value, so `not`, `and`, and `or` raise a `TypeError`.
 
     Parameters
     ----------
@@ -326,21 +326,21 @@ class FilterColumn(_ValueFilters):
 
     * numbers: [`eq`][rerun.blueprint.table.FilterColumn.eq], [`ne`][rerun.blueprint.table.FilterColumn.ne],
       [`lt`][rerun.blueprint.table.FilterColumn.lt], [`le`][rerun.blueprint.table.FilterColumn.le],
-      [`gt`][rerun.blueprint.table.FilterColumn.gt] and [`ge`][rerun.blueprint.table.FilterColumn.ge],
-      or the operators `==`, `!=`, `<`, `<=`, `>` and `>=`
+      [`gt`][rerun.blueprint.table.FilterColumn.gt], and [`ge`][rerun.blueprint.table.FilterColumn.ge]
+      (or the operators `==`, `!=`, `<`, `<=`, `>`, and `>=`)
     * booleans: [`is_true`][rerun.blueprint.table.FilterColumn.is_true] and
       [`is_false`][rerun.blueprint.table.FilterColumn.is_false], and for nullable columns also
       [`is_null`][rerun.blueprint.table.FilterColumn.is_null],
       [`is_not_true`][rerun.blueprint.table.FilterColumn.is_not_true],
-      [`is_not_false`][rerun.blueprint.table.FilterColumn.is_not_false] and
+      [`is_not_false`][rerun.blueprint.table.FilterColumn.is_not_false], and
       [`is_not_null`][rerun.blueprint.table.FilterColumn.is_not_null]
     * strings: [`str.contains`][rerun.blueprint.table.StringFilters.contains],
       [`str.does_not_contain`][rerun.blueprint.table.StringFilters.does_not_contain],
-      [`str.starts_with`][rerun.blueprint.table.StringFilters.starts_with] and
+      [`str.starts_with`][rerun.blueprint.table.StringFilters.starts_with], and
       [`str.ends_with`][rerun.blueprint.table.StringFilters.ends_with]
     * timestamps: [`before`][rerun.blueprint.table.FilterColumn.before],
       [`after`][rerun.blueprint.table.FilterColumn.after],
-      [`between`][rerun.blueprint.table.FilterColumn.between] and the relative ranges such as
+      [`between`][rerun.blueprint.table.FilterColumn.between], the relative ranges such as
       [`today`][rerun.blueprint.table.FilterColumn.today], and the negated ranges such as
       [`not_between`][rerun.blueprint.table.FilterColumn.not_between] and
       [`not_today`][rerun.blueprint.table.FilterColumn.not_today]
@@ -448,7 +448,7 @@ def _number_sql(value: Number) -> str:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise TypeError(
             f"Can't compare a column to a value of type {type(value).__name__}. "
-            "Comparisons take a number. Use `is_true`, `before` or `str.contains` for other columns."
+            "Comparisons take a number. Use `is_true`, `before`, or `str.contains` for other columns."
         )
     if isinstance(value, int) or math.isfinite(value):
         return repr(value)

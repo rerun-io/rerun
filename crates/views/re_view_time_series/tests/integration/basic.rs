@@ -695,7 +695,7 @@ fn test_all_inf_values() {
 /// A lone spike is logged so the snapshot also pins what that does to an outlier: the window
 /// holding it plots the midpoint of its two extremes, so the spike is damped but still stands
 /// clearly above the signal. Averaging every point in the window instead would nearly erase
-/// it, which is why the default is not `Average`.
+/// it, which is why the default is not `Average`. The scalar axis still fits the logged spike.
 #[test]
 fn test_default_aggregation_on_dense_series() {
     let mut test_context = TestContext::new_with_view_class::<TimeSeriesView>();

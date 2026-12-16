@@ -37,6 +37,12 @@ pub const RERUN_HTTP_HEADER_CLIENT_VERSION: &str = "x-rerun-client-version";
 /// propagating it into our gRPC metrics and traces.
 pub const RERUN_HTTP_HEADER_SERVER_VERSION: &str = "x-rerun-server-version";
 
+/// The HTTP header key that a viewer sends its secret in, on every call to
+/// `ReverseViewerControlService`.
+///
+/// Not [`HTTP_HEADER_AUTHORIZATION`], since that one carries Rerun DB credentials.
+pub const RERUN_HTTP_HEADER_VIEWER_CONTROL_SECRET: &str = "x-rerun-viewer-control-secret";
+
 /// HTTP authorization header key, used to transport authorization tokens
 pub const HTTP_HEADER_AUTHORIZATION: &str = "authorization";
 

@@ -23,9 +23,9 @@ pub use error::Error;
 pub use file::McapFile;
 pub use info::{
     McapChannelInfo, McapChunkInfo, McapCompressionInfo, McapInfo, McapSchemaInfo,
-    McapSummarySource,
+    McapSummarySource, SchemaId,
 };
 pub use mcap::Summary;
-pub use parsers::{MessageParser, ParserContext, cdr};
+pub use parsers::{ChannelId, MessageParser, ParserContext, cdr};
 pub use recover::{ScanResult, build_chunk_index, read_or_reconstruct_summary};
 pub use util::read_summary;

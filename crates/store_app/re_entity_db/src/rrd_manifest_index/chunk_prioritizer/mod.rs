@@ -232,7 +232,7 @@ impl<'a> ChunkRequestBatcher<'a> {
     }
 }
 
-fn warn_entity_exceeds_memory(entity_path: &str) {
+fn warn_entity_exceeds_memory(entity_path: &re_log_types::EntityPath) {
     // TODO(RR-3344): improve this error message
     if cfg!(target_arch = "wasm32") {
         re_log::debug_once!(
@@ -1337,14 +1337,14 @@ impl ChunkFetcher<'_> {
                         self.state.all_required_are_loaded = Some(false);
                     }
 
-                    let row_idx = root_chunk.row_id;
+                    let row_idx = root_chunk.row_idx;
 
                     // We count only the chunks we are interested in as being part of the memory budget.
                     // The others can/will be evicted as needed.
                     let uncompressed_chunk_size = batcher.chunk_byte_size_uncompressed[row_idx];
 
                     if budget.total_bytes_in_memory < uncompressed_chunk_size {
-                        warn_entity_exceeds_memory(entity_paths.value(row_idx));
+                        warn_entity_exceeds_memory(&entity_paths.value_owned(row_idx));
                         self.state.some_chunks_too_big = true;
                         self.chunk_id_scratch.clear();
                         continue;

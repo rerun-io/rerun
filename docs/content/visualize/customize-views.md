@@ -47,7 +47,7 @@ The view now displays a series of points in addition to connecting the values wi
 Here is how the visualizers are displayed in the user interface:
 
 <picture style="zoom: 0.5">
-  <img src="https://static.rerun.io/series_points_visualizer/892bcad92f5d4bdc7c9e340b3aacaa8ad5f66a4e/full.png" alt="SeriesPoints visualizer in the selection panel with scalars, colors, markers set to Circle, names, visible_series and marker_sizes">
+  <img src="https://static.rerun.io/series_points_visualizer/892bcad92f5d4bdc7c9e340b3aacaa8ad5f66a4e/full.png" alt="SeriesPoints visualizer in the selection panel with scalars, colors, markers set to Circle, names, visible_series, and marker_sizes">
   <source media="(max-width: 480px)" srcset="https://static.rerun.io/series_points_visualizer/892bcad92f5d4bdc7c9e340b3aacaa8ad5f66a4e/480w.png">
 </picture>
 

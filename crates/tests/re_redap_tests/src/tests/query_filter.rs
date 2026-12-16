@@ -101,7 +101,7 @@ pub async fn query_dataset_simple_filter(service: impl RerunCloudService) {
             client.clone(),
             dataset_entry.details.id,
             &query,
-            &[] as &[&str],
+            &[],
             None,
             None,       // arrow_schema — let the provider fetch it
             None,       // trace_headers
@@ -190,7 +190,7 @@ pub async fn query_dataset_range_filter_with_and_without_latest_at_fill(
         client.clone(),
         dataset_entry.details.id,
         &no_fill_query,
-        &[] as &[&str],
+        &[],
         None,
         None,
         None,
@@ -218,7 +218,7 @@ pub async fn query_dataset_range_filter_with_and_without_latest_at_fill(
         client,
         dataset_entry.details.id,
         &fill_query,
-        &[] as &[&str],
+        &[],
         None,
         None,
         None,
@@ -306,7 +306,7 @@ pub async fn query_dataset_with_limit(service: impl RerunCloudService) {
         client,
         dataset_entry.details.id,
         &query,
-        &[] as &[&str],
+        &[],
         None,
         None,       // arrow_schema — let the provider fetch it
         None,       // trace_headers
@@ -535,7 +535,7 @@ async fn scan_collect_rows<T: RerunCloudService>(
         client.clone(),
         dataset_id,
         query,
-        &[] as &[&str],
+        &[],
         None,
         None,
         None,
@@ -618,7 +618,7 @@ pub async fn query_dataset_or_with_empty_branch_and_projection(service: impl Rer
         client.clone(),
         dataset_entry.details.id,
         &query,
-        &[] as &[&str],
+        &[],
         None,
         None,       // arrow_schema — let the provider fetch it
         None,       // trace_headers
@@ -711,7 +711,7 @@ pub async fn query_dataset_projection_narrows_components_without_view_contents(
         client.clone(),
         dataset_entry.details.id,
         &query,
-        &[] as &[&str],
+        &[],
         None,
         None,
         None,
@@ -1123,7 +1123,7 @@ async fn two_timeline_provider<T: RerunCloudService>(
         TestClient::new(Arc::clone(service)),
         dataset_id,
         query,
-        &[] as &[&str],
+        &[],
         None,
         None,
         None,

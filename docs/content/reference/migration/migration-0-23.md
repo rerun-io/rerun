@@ -56,7 +56,7 @@ We've deprecated the following functions, with the following replacements:
 
 ### 🐍 Python: replaced `rr.set_time_*` functions with a single `rr.set_time`
 We've deprecated `rr.set_time_seconds`, `rr.set_time_nanos`, as well as `rr.set_time_sequence` and replaced them with `rr.set_time`.
-`set_time` takes either a `sequence=`, `duration=` or `timestamp=` argument.
+`set_time` takes either a `sequence=`, `duration=`, or `timestamp=` argument.
 
 `duration` must be either:
 * seconds as `int` or `float`
@@ -180,7 +180,7 @@ Calls to these functions must be changed to use [`connect_grpc`](https://docs.rs
 
 Note that the string passed to `connect_grpc` must now be a valid Rerun URL. If you were previously calling `connect("127.0.0.1:9876")`, it must be changed to `connect_grpc("rerun+http://127.0.0.1:9876/proxy")`.
 
-The following schemes are supported: `rerun+http://`, `rerun+https://` and `rerun://`, which is an alias for `rerun+https://`.
+The following schemes are supported: `rerun+http://`, `rerun+https://`, and `rerun://`, which is an alias for `rerun+https://`.
 These schemes are then converted on the fly to either `http://` or `https://`.
 Rerun uses gRPC-based protocols under the hood, which means that the paths (`/catalog`, `/recording/12345`, …) are mapped to gRPC services and methods on the fly.
 

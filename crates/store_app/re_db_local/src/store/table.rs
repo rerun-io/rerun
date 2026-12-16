@@ -296,6 +296,7 @@ impl Table {
         let now = jiff::Timestamp::now();
         let provider_details = LanceTable {
             table_url: url.clone(),
+            storage_location: None,
         };
 
         Ok(Self::new(

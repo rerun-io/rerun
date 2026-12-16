@@ -413,7 +413,7 @@ pub fn collect_snippets_for_api_docs<'a>(
 pub trait StringExt {
     fn push_indented(
         &mut self,
-        indent_level: usize,
+        indent_depth: usize,
         text: impl AsRef<str>,
         linefeeds: usize,
     ) -> &mut Self;
@@ -424,11 +424,11 @@ pub trait StringExt {
 impl StringExt for String {
     fn push_indented(
         &mut self,
-        indent_level: usize,
+        indent_depth: usize,
         text: impl AsRef<str>,
         linefeeds: usize,
     ) -> &mut Self {
-        self.push_str(&indent::indent_all_by(indent_level * 4, text.as_ref()));
+        self.push_str(&indent::indent_all_by(indent_depth * 4, text.as_ref()));
         self.push_str(&vec!["\n"; linefeeds].join(""));
         self
     }

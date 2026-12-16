@@ -47,7 +47,6 @@ use winit::keyboard::Key;
 
 mod framework;
 
-const POINT_COUNTS: [usize; 3] = [1_000_000, 4_000_000, 16_000_000];
 const CAMERA_DISTANCES: [f32; 3] = [1.2, 20.0, 100.0];
 const CAMERA_LOOKING_AWAY_INDEX: usize = CAMERA_DISTANCES.len();
 const CAMERA_COUNT: usize = CAMERA_DISTANCES.len() + 1;
@@ -92,7 +91,7 @@ struct CommandLine {
 
     /// Select point count, or run only matching point count in benchmark mode.
     #[arg(long = "points", value_name = "1m|4m|16m", value_parser = parse_points_arg)]
-    selected_tier: Option<usize>,
+    selected_tier: Option<PointCountTier>,
 
     /// Select camera, or run only matching camera in benchmark mode.
     #[arg(long = "camera", value_name = "near|medium|far|away", value_parser = parse_camera_arg)]
@@ -105,6 +104,26 @@ struct CommandLine {
     /// Select experiment.
     #[arg(long = "experiment", value_name = "none|occluder-rectangle|sorted-front-to-back", value_parser = parse_experiment_arg)]
     selected_experiment: Option<Experiment>,
+}
+
+/// How many points the benchmark draws.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+enum PointCountTier {
+    Small,
+    Medium,
+    Large,
+}
+
+impl PointCountTier {
+    const ALL: [Self; 3] = [Self::Small, Self::Medium, Self::Large];
+
+    fn point_count(self) -> usize {
+        match self {
+            Self::Small => 1_000_000,
+            Self::Medium => 4_000_000,
+            Self::Large => 16_000_000,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -165,7 +184,7 @@ impl Experiment {
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 struct Config {
-    tier: usize,
+    tier: PointCountTier,
     camera: usize,
     size_mode: PointSizeMode,
     experiment: Experiment,
@@ -216,7 +235,7 @@ impl PointCloudBench {
     fn config_label(config: Config) -> String {
         format!(
             "{} pts, {} camera, {} size, {} experiment",
-            POINT_COUNTS[config.tier],
+            config.tier.point_count(),
             camera_label(config.camera),
             config.size_mode.label(),
             config.experiment.label()
@@ -255,7 +274,7 @@ impl PointCloudBench {
             return;
         }
 
-        let point_count = POINT_COUNTS[config.tier];
+        let point_count = config.tier.point_count();
         let radius = config.size_mode.base_size();
         re_log::info!(
             "Generating deterministic dense point cloud CPU data: {} points, {} size, {} experiment",
@@ -462,7 +481,7 @@ impl PointCloudBench {
             BENCHMARK_WARMUP_FRAMES,
             benchmark.frames_seen,
             benchmark.frames_per_config,
-            POINT_COUNTS[config.tier],
+            config.tier.point_count(),
             camera_label(config.camera),
             config.size_mode.label(),
             config.experiment.label()
@@ -497,7 +516,7 @@ impl PointCloudBench {
             frame_times.sort_unstable();
             println!(
                 "{:<10} {:<8} {:<22} {:<6} {:>10.3} {:>10.3} {:>10.3} {:>10.3} {:>10.3}",
-                POINT_COUNTS[result.config.tier],
+                result.config.tier.point_count(),
                 camera_label(result.config.camera),
                 result.config.experiment.label(),
                 result.config.size_mode.label(),
@@ -647,15 +666,15 @@ impl framework::Example for PointCloudBench {
 
         match event.logical_key {
             Key::Character(key) if key == "1" => self.set_config(Config {
-                tier: 0,
+                tier: PointCountTier::Small,
                 ..self.config
             }),
             Key::Character(key) if key == "2" => self.set_config(Config {
-                tier: 1,
+                tier: PointCountTier::Medium,
                 ..self.config
             }),
             Key::Character(key) if key == "3" => self.set_config(Config {
-                tier: 2,
+                tier: PointCountTier::Large,
                 ..self.config
             }),
             Key::Character(key) if key.eq_ignore_ascii_case("c") => self.set_config(Config {
@@ -764,7 +783,7 @@ fn command_line() -> &'static CommandLine {
 
 fn initial_config(command_line: &CommandLine) -> Config {
     Config {
-        tier: command_line.selected_tier.unwrap_or(0),
+        tier: command_line.selected_tier.unwrap_or(PointCountTier::Small),
         camera: command_line.selected_camera.unwrap_or(1),
         size_mode: command_line
             .selected_size_mode
@@ -777,10 +796,10 @@ fn selected_experiment(command_line: &CommandLine) -> Option<Experiment> {
     command_line.selected_experiment
 }
 
-fn matching_tiers(selected_tier: Option<usize>) -> Vec<usize> {
+fn matching_tiers(selected_tier: Option<PointCountTier>) -> Vec<PointCountTier> {
     match selected_tier {
         Some(tier) => vec![tier],
-        None => (0..POINT_COUNTS.len()).collect(),
+        None => PointCountTier::ALL.to_vec(),
     }
 }
 
@@ -798,11 +817,11 @@ fn matching_size_modes(selected_size_mode: Option<PointSizeMode>) -> Vec<PointSi
     }
 }
 
-fn parse_points_arg(value: &str) -> Result<usize, ArgError> {
+fn parse_points_arg(value: &str) -> Result<PointCountTier, ArgError> {
     match value.to_ascii_lowercase().replace('_', "").as_str() {
-        "1" | "1000000" | "1m" => Ok(0),
-        "2" | "4000000" | "4m" => Ok(1),
-        "3" | "16000000" | "16m" => Ok(2),
+        "1" | "1000000" | "1m" => Ok(PointCountTier::Small),
+        "2" | "4000000" | "4m" => Ok(PointCountTier::Medium),
+        "3" | "16000000" | "16m" => Ok(PointCountTier::Large),
         _ => Err(ArgError::Points {
             value: value.to_owned(),
         }),

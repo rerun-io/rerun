@@ -56,6 +56,18 @@ const FIELD_NAMES = {
   "viewer_version": "viewerVersion",
 } as const;
 
+/** `value` with every object key in camelCase. Viewer events have no user-defined keys. */
+export function camelCaseKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(camelCaseKeys);
+  if (value === null || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, child]) => [
+      key.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase()),
+      camelCaseKeys(child),
+    ]),
+  );
+}
+
 type FieldNames = typeof FIELD_NAMES;
 
 /** Only add an alias when its camelCase field exists on the object. */

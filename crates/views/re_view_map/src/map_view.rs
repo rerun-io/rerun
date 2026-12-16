@@ -571,7 +571,7 @@ fn get_tile_manager(
         MapProvider::MapboxStreets => HttpTiles::with_options(
             walkers::sources::Mapbox {
                 style: walkers::sources::MapboxStyle::Streets,
-                access_token: mapbox_access_token.clone(),
+                access_token: mapbox_access_token.as_str().to_owned(),
                 high_resolution: false,
             },
             options,
@@ -580,7 +580,7 @@ fn get_tile_manager(
         MapProvider::MapboxDark => HttpTiles::with_options(
             walkers::sources::Mapbox {
                 style: walkers::sources::MapboxStyle::Dark,
-                access_token: mapbox_access_token.clone(),
+                access_token: mapbox_access_token.as_str().to_owned(),
                 high_resolution: false,
             },
             options,
@@ -589,7 +589,7 @@ fn get_tile_manager(
         MapProvider::MapboxSatellite => HttpTiles::with_options(
             walkers::sources::Mapbox {
                 style: walkers::sources::MapboxStyle::Satellite,
-                access_token: mapbox_access_token.clone(),
+                access_token: mapbox_access_token.as_str().to_owned(),
                 high_resolution: true,
             },
             options,
@@ -598,7 +598,7 @@ fn get_tile_manager(
         MapProvider::MapboxLight => HttpTiles::with_options(
             walkers::sources::Mapbox {
                 style: walkers::sources::MapboxStyle::Light,
-                access_token: mapbox_access_token.clone(),
+                access_token: mapbox_access_token.as_str().to_owned(),
                 high_resolution: false,
             },
             options,

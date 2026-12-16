@@ -195,7 +195,11 @@ pub async fn write_table_rejects_bad_batches(service: impl RerunCloudService) {
             CreateTableEntryRequest {
                 name: entry_name("bad_batches_table"),
                 schema: Schema::new(table_fields.clone()),
-                provider_details: Some(ProviderDetails::LanceTable(LanceTable { table_url })),
+                provider_details: Some(ProviderDetails::LanceTable(LanceTable {
+                    table_url,
+                    storage_location: None,
+                })),
+                storage_location: None,
             }
             .try_into()
             .expect("Unable to create table request"),

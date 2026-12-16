@@ -14,12 +14,11 @@ mod cast;
 mod chunk;
 mod error;
 mod execute;
-mod heuristic_mappings;
 mod plan;
 mod selector;
 
 pub use self::{
-    ast::{CastTo, Lens, Lenses, OutputMode},
+    ast::{CastTo, ComponentOutput, Lens, Lenses, OutputMode},
     builder::{DeriveLensBuilder, MutateLensBuilder},
     chunk::ChunkExt,
     error::{LensBuilderError, LensError, LensRuntimeError},

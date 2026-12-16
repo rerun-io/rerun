@@ -156,7 +156,7 @@ def dataloader() -> Diagram:
 def chunk_pipeline() -> Diagram:
     d = Diagram(
         "chunk-pipeline",
-        "A chunk pipeline: a reader feeds a store or a LazyChunkStream, shaped by filter, lenses and map, ending in a terminal call",
+        "A chunk pipeline: a reader feeds a store or a LazyChunkStream, shaped by filter, lenses, and map, ending in a terminal call",
     )
     d.node(0, 72, 112, NH, "Reader", "para")
     d.node(184, 0, 104, 48, "Store", "cyl")
@@ -373,7 +373,7 @@ def teleop_livekit_bridge() -> Diagram:
 def chunk_anatomy() -> Diagram:
     d = Diagram(
         "chunk-anatomy",
-        "A chunk: a header with the chunk ID, entity path and metadata, then a row ID column, an index column, "
+        "A chunk: a header with the chunk ID, entity path, and metadata, then a row ID column, an index column, "
         "and component columns that hold one component batch per row, or none",
     )
     d.box(160, 40, 448, 232, tight=True)
@@ -797,6 +797,30 @@ def grpc_mcp() -> Diagram:
     return d
 
 
+def grpc_mcp_web_viewer() -> Diagram:
+    d = Diagram(
+        "grpc-mcp-web-viewer",
+        "A coding agent starts rerun mcp and talks MCP to it over stdio. Once the agent calls viewer_open_web, rerun mcp serves ReverseViewerControlService on 127.0.0.1. The web Viewer that the user opens from the link calls Subscribe on it over gRPC-Web, gets the requests of ViewerControlService on that stream, and sends back each answer with Respond",
+    )
+    sx = GRPC_SERVER_X
+
+    d.process(0, 0, 296, 96, "Coding agent: Claude Code, …")
+    d.node(32, 32, 232, NH, "MCP client")
+
+    d.process(0, 144, 296, 144, "Browser")
+    d.group(16, 176, 264, 96, "Web Viewer (Wasm)", dotted=True)
+    d.node(32, 208, 232, 48, "`ReverseViewerControlService`\n~client, over gRPC-Web")
+
+    d.process(sx, 0, 304, 288, "`rerun mcp`, started by the agent")
+    d.node(sx + 32, 32, 240, NH, "MCP server")
+    d.group(sx + 16, 176, 272, 96, "gRPC server on `127.0.0.1`", dotted=True)
+    d.node(sx + 32, 208, 240, 48, "`ReverseViewerControlService`\n~server, from `viewer_open_web`")
+
+    d.arrow([(264, 52), (sx + 32, 52)], "MCP over stdio")
+    d.arrow([(264, 232), (sx + 32, 232)], "`Subscribe`\n`Respond`")
+    return d
+
+
 def grpc_web_viewer() -> Diagram:
     d = Diagram(
         "grpc-web-viewer",
@@ -914,5 +938,6 @@ DIAGRAMS = [
     grpc_relay,
     grpc_web_viewer,
     grpc_mcp,
+    grpc_mcp_web_viewer,
     grpc_rerun_db,
 ]

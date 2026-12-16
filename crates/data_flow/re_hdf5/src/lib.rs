@@ -19,11 +19,12 @@ mod walk;
 
 pub use config::{Hdf5Config, IndexColumn, IndexType, TimeUnit};
 pub use convert::DatasetDtype;
-pub use error::Hdf5Error;
+pub use error::{Hdf5Error, RowIndexKind};
 pub use load::{
     DatasetInfo, list_datasets, list_groups, load_hdf5, load_hdf5_from_bytes, read_attributes,
     validate_layout,
 };
+pub use walk::H5Path;
 
 // The attribute value type returned by `read_attributes`.
 pub use hdf5_pure::AttrValue;

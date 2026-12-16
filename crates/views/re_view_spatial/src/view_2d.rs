@@ -114,7 +114,10 @@ impl ViewClass for SpatialView2D {
 
         let (width, height) = state.visual_bounds_2d.map_or_else(
             || {
-                let bbox = &state.bounding_boxes.region_of_interest_smoothed;
+                let bbox = state
+                    .bounding_boxes
+                    .largest_image
+                    .unwrap_or(state.bounding_boxes.smoothed);
                 (
                     (bbox.max.x - bbox.min.x).abs(),
                     (bbox.max.y - bbox.min.y).abs(),

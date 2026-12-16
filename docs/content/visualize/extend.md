@@ -25,7 +25,7 @@ snippet: howto/visualization/playback_blueprint[blueprint]
 | `state`          | `"expanded"`, `"collapsed"`, or `"hidden"`.                               |
 
 The time panel blueprint has no field for the play state or the position of the time cursor.
-To pause, play or start at a specific time, use one of the methods below.
+To pause, play, or start at a specific time, use one of the methods below.
 
 ### Open a recording at a specific time
 

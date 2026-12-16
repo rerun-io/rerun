@@ -56,8 +56,7 @@ impl ChunkStore {
             static_chunk_ids_per_entity,
             static_chunks_stats: _, // stats are for physical data only
             queried_chunk_id_tracker: _,
-            insert_id: _,
-            gc_id: _,
+            generation: _,
             event_id: _,
         } = self;
 

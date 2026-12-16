@@ -48,7 +48,7 @@ snippet: views/text_document
   <source media="(max-width: 480px)" srcset="https://static.rerun.io/text_log/3e563282ec2aaabd925efb21ac6c903d8f3bc52d/480w.png">
   <source media="(max-width: 768px)" srcset="https://static.rerun.io/text_log/3e563282ec2aaabd925efb21ac6c903d8f3bc52d/768w.png">
   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/text_log/3e563282ec2aaabd925efb21ac6c903d8f3bc52d/1024w.png">
-  <img src="https://static.rerun.io/text_log/3e563282ec2aaabd925efb21ac6c903d8f3bc52d/full.png" alt="Text document view rendering a Markdown example with headings, a formatting table, checkbox lists, links and an image">
+  <img src="https://static.rerun.io/text_log/3e563282ec2aaabd925efb21ac6c903d8f3bc52d/full.png" alt="Text document view rendering a Markdown example with headings, a formatting table, checkbox lists, links, and an image">
 </picture>
 
 

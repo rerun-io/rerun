@@ -1,0 +1,13 @@
+version: v2
+clean: true
+inputs:
+  - directory: ../../crates/store/re_protos/proto
+    # The bridge embeds file descriptors. Include only types reachable from Viewer Control.
+    types:
+      - rerun.viewer_control.v1alpha1
+plugins:
+  - local: protoc-gen-es
+    out: proto
+    opt:
+      - target=ts
+      - import_extension=js

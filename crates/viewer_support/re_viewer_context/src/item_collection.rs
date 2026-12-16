@@ -230,6 +230,7 @@ impl ItemCollection {
                         Some((ClipboardTextDesc::Url, uri.to_string()))
                     }
                     LogSource::MessageRelay(uri) => Some((ClipboardTextDesc::Url, uri.to_string())),
+                    LogSource::ReverseViewerControl { .. } => None,
                 },
 
                 Item::AppId(id) => Some((ClipboardTextDesc::AppId, id.to_string())),

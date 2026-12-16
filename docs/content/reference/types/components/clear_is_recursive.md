@@ -5,6 +5,10 @@ title: "ClearIsRecursive"
 
 Configures how a clear operation should behave - recursive or not.
 
+Recursive clears, which also clear all the entities below the one they are logged to, are
+deprecated and will be removed in a future release.
+Log a flat clear on each entity instead.
+
 ## Rerun encoding
 [`Bool`](../encodings/bool.md)
 

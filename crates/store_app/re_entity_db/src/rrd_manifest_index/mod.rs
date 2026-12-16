@@ -109,7 +109,7 @@ pub struct RootChunkInfo {
     pub entity_path: EntityPath,
 
     /// What row in the source RRD manifest is this chunk in?
-    pub row_id: usize,
+    pub row_idx: usize,
 
     state: LoadState,
 
@@ -139,7 +139,7 @@ impl RootChunkInfo {
             state: LoadState::Unloaded,
             loaded_at: None,
             fetch_alone: false,
-            row_id: row_idx,
+            row_idx,
             temporals: Default::default(),
         }
     }

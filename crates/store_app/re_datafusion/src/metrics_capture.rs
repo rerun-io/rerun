@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use parking_lot::Mutex;
 use web_time::Duration;
 
-use crate::analytics::{DirectFetchFailureReason, QueryInfo};
+use crate::analytics::{DirectFetchFailureReason, QueryErrorKind, QueryInfo};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u64)]
@@ -255,10 +255,8 @@ pub struct QuerySnapshot {
     /// result).
     pub time_to_first_chunk: Option<Duration>,
 
-    /// `None` on success. On failure, one of the stable
-    /// `QueryErrorKind` string labels
-    /// (`"grpc_fetch"`, `"direct_fetch"`, `"decode"`, `"other"`).
-    pub error_kind: Option<&'static str>,
+    /// How the query failed. `None` on success.
+    pub error_kind: Option<QueryErrorKind>,
 
     /// Reason a direct (HTTP Range) fetch hit a terminal failure — i.e. a
     /// non-retryable error or retries exhausted. `None` when no direct fetch
@@ -430,7 +428,7 @@ pub(crate) fn build_query_snapshot(
     metrics: &QueryMetrics,
     total_duration: Duration,
     time_to_first_chunk: Option<Duration>,
-    error_kind: Option<&'static str>,
+    error_kind: Option<QueryErrorKind>,
     direct_terminal_reason: Option<DirectFetchFailureReason>,
 ) -> QuerySnapshot {
     let load = |a: &AtomicU64| a.load(Ordering::Relaxed);
@@ -550,9 +548,13 @@ mod tests {
     use super::*;
     use crate::analytics::QueryType;
 
+    fn test_dataset_id() -> re_log_types::EntryId {
+        re_log_types::external::re_tuid::Tuid::from_u128(0x123).into()
+    }
+
     fn dummy_query_info() -> QueryInfo {
         QueryInfo {
-            dataset_id: "ds-test".to_owned(),
+            dataset_id: test_dataset_id(),
             query_chunks: 10,
             query_segments: 2,
             query_layers: 1,
@@ -692,7 +694,7 @@ mod tests {
         assert_eq!(snap.decode_duration, Duration::from_millis(2));
         // `fetch_max`, so the peak is the max across partitions, not the sum.
         assert_eq!(snap.peak_inflight_fetches, 7);
-        assert_eq!(snap.query_info.dataset_id, "ds-test");
+        assert_eq!(snap.query_info.dataset_id, test_dataset_id());
         assert_eq!(snap.query_info.target_partitions, 4);
         assert_eq!(snap.total_duration, Duration::from_millis(42));
         assert!(snap.query_info.entity_path_narrowing_applied);
@@ -708,12 +710,12 @@ mod tests {
             &metrics,
             Duration::from_micros(999),
             Some(Duration::from_micros(123)),
-            Some("direct_fetch"),
+            Some(QueryErrorKind::DirectFetch),
             Some(DirectFetchFailureReason::Http5xx),
         );
 
         assert_eq!(snap.time_to_first_chunk, Some(Duration::from_micros(123)));
-        assert_eq!(snap.error_kind, Some("direct_fetch"));
+        assert_eq!(snap.error_kind, Some(QueryErrorKind::DirectFetch));
         assert_eq!(
             snap.direct_terminal_reason,
             Some(DirectFetchFailureReason::Http5xx)

@@ -145,7 +145,17 @@ class FieldBatch:
         return self._column
 
     def rows(self, start: int, stop: int) -> pa.Array:
-        """Rows `[start, stop)` as one array: zero-copy within a chunk, a copy of just these rows across chunks."""
+        """
+        Rows `[start, stop)` as one array: zero-copy within a chunk, a copy of just these rows across chunks.
+
+        Parameters
+        ----------
+        start:
+            First row to include.
+        stop:
+            Row after the last one to include.
+
+        """
         if self._column is not None:
             return self._column.slice(start, stop - start)
         chunk = int(np.searchsorted(self._chunk_starts, start, side="right")) - 1
@@ -224,6 +234,14 @@ class ColumnDecoder(ABC, Generic[_DecodedT_co]):
         internal order (e.g. grouped by GOP), but the result must align 1:1 with
         the input: `result[i]` is `requests[i]`'s decoded value, or `None` to
         signal data missing for that sample.
+
+        Parameters
+        ----------
+        batch:
+            One field's fetched column for the whole fetch block.
+        requests:
+            Samples to decode, each naming the batch rows it needs.
+
         """
         ...
 

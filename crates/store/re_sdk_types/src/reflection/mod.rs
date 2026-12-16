@@ -1354,7 +1354,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <ClearIsRecursive as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Configures how a clear operation should behave - recursive or not.",
+                docstring_md: "Configures how a clear operation should behave - recursive or not.\n\nRecursive clears, which also clear all the entities below the one they are logged to, are\ndeprecated and will be removed in a future release.\nLog a flat clear on each entity instead.",
                 deprecation_summary: None,
                 custom_placeholder: Some(ClearIsRecursive::default().to_arrow()?),
                 datatype: ClearIsRecursive::arrow_data_type(),
@@ -2630,7 +2630,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <Visible as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Whether the container, view, entity or instance is currently visible.",
+                docstring_md: "Whether the container, view, entity, or instance is currently visible.",
                 deprecation_summary: None,
                 custom_placeholder: Some(Visible::default().to_arrow()?),
                 datatype: Visible::arrow_data_type(),
@@ -3190,7 +3190,7 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                     name: "is_recursive",
                     display_name: "Is recursive",
                     component_type: "rerun.components.ClearIsRecursive".into(),
-                    docstring_md: "Whether to also clear all entities below the one this is logged to.",
+                    docstring_md: "Whether to also clear all entities below the one this is logged to.\n\nRecursive clears are deprecated and will be removed in a future release.\nLog a flat clear on each entity instead.",
                     flags: ArchetypeFieldFlags::REQUIRED,
                 }],
             },
@@ -6067,7 +6067,7 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         name: "filters",
                         display_name: "Filters",
                         component_type: "rerun.blueprint.components.SqlFilterExpression".into(),
-                        docstring_md: "Filters for the table's rows.\n\nA row in the table is only shown when *all* filters evaluate to true for it.\nEach filter only sees the values of a single row, so functions that combine rows, such as `sum` or `count`, are not allowed.\nWrite one condition per filter instead of joining them with `AND`.\n\nUsers cannot write SQL in the viewer.\nThey add filters with \"Filter\" in a column header's menu, which only writes the forms below.\nThe viewer shows these forms on a single column `\"c\"` as filters the user can edit.\nAny other expression shows as a `Custom \"c\" filter` chip, which the user can only remove and whose SQL only shows on hover:\n* Numbers: `\"c\" = 7`, `\"c\" < 7`, `\"c\" <= 7`, `\"c\" > 7`, `\"c\" >= 7`.\n  For a 32-bit float column, write the value as `CAST(0.1 AS REAL)`.\n* Strings: `\"c\" ILIKE '%text%'` for contains, `'text%'` for starts with, `'%text'` for ends with.\n  Put a backslash before a literal `%`, `_` or backslash, and follow the pattern with an ESCAPE clause that names a quoted backslash.\n* Booleans: `\"c\" = true`, `\"c\" = false`, and `\"c\" IS NULL` for a nullable column.\n* Timestamps: `\"c\" < TIMESTAMPTZ '2026-01-01T00:00:00Z'` for before, `>=` for after, and both joined with `AND` for between.\n  Relative ranges have the same shape, such as `\"c\" >= now() - INTERVAL '24 hours' AND \"c\" < now()` for the last 24 hours,\n  or `\"c\" >= date_trunc('day', now()) AND \"c\" < date_trunc('day', now()) + INTERVAL '1 day'` for today.\n  Use `'week'` with `INTERVAL '7 days'` for this week, and shift both bounds back for yesterday or last week.\n  For an `Int64` column of nanoseconds, use `to_timestamp_nanos(\"c\")`.\n* Lists: any form above on `x` inside `any_match(\"c\", x -> …)`, true when any element is.\n\nWrapping a form in `(…) IS NOT TRUE` gives its opposite, such as not equal or does not contain.",
+                        docstring_md: "Filters for the table's rows.\n\nA row in the table is only shown when *all* filters evaluate to true for it.\nEach filter only sees the values of a single row, so functions that combine rows, such as `sum` or `count`, are not allowed.\nWrite one condition per filter instead of joining them with `AND`.\n\nUsers cannot write SQL in the viewer.\nThey add filters with \"Filter\" in a column header's menu, which only writes the forms below.\nThe viewer shows these forms on a single column `\"c\"` as filters the user can edit.\nAny other expression shows as a `Custom \"c\" filter` chip, which the user can only remove and whose SQL only shows on hover:\n* Numbers: `\"c\" = 7`, `\"c\" < 7`, `\"c\" <= 7`, `\"c\" > 7`, `\"c\" >= 7`.\n  For a 32-bit float column, write the value as `CAST(0.1 AS REAL)`.\n* Strings: `\"c\" ILIKE '%text%'` for contains, `'text%'` for starts with, `'%text'` for ends with.\n  Put a backslash before a literal `%`, `_`, or backslash, and follow the pattern with an ESCAPE clause that names a quoted backslash.\n* Booleans: `\"c\" = true`, `\"c\" = false`, and `\"c\" IS NULL` for a nullable column.\n* Timestamps: `\"c\" < TIMESTAMPTZ '2026-01-01T00:00:00Z'` for before, `>=` for after, and both joined with `AND` for between.\n  Relative ranges have the same shape, such as `\"c\" >= now() - INTERVAL '24 hours' AND \"c\" < now()` for the last 24 hours,\n  or `\"c\" >= date_trunc('day', now()) AND \"c\" < date_trunc('day', now()) + INTERVAL '1 day'` for today.\n  Use `'week'` with `INTERVAL '7 days'` for this week, and shift both bounds back for yesterday or last week.\n  For an `Int64` column of nanoseconds, use `to_timestamp_nanos(\"c\")`.\n* Lists: any form above on `x` inside `any_match(\"c\", x -> …)`, true when any element is.\n\nWrapping a form in `(…) IS NOT TRUE` gives its opposite, such as not equal or does not contain.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                     ArchetypeFieldReflection {
@@ -6622,14 +6622,14 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         name: "url",
                         display_name: "Url",
                         component_type: "rerun.components.Text".into(),
-                        docstring_md: "The URL of the page to load.\n\nTakes precedence over `html`.",
+                        docstring_md: "The URL of the page to load.\n\nTakes precedence over `html`. URL pages are display-only and do not receive the viewer bridge.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                     ArchetypeFieldReflection {
                         name: "html",
                         display_name: "Html",
                         component_type: "rerun.components.Text".into(),
-                        docstring_md: "The page, as raw HTML.\n\nOn the web, the page runs in a sandboxed `<iframe>` with an opaque origin,\nand so does every page it navigates to.",
+                        docstring_md: "The page, as raw HTML.\n\nThe viewer sets `window.WebViewerClient` before page scripts run.\nCall `const client = await WebViewerClient.connect()` to connect to the hosting view.\n`client.view.viewId` is its UUID. `client.view.latestAt(…)` reads recording data with\nthat view's blueprint settings. The client also exposes all viewer control operations.\n\n**Only supply HTML you trust to control the viewer and read its recording data.**\n\nOn the web, the page and any document it navigates to run in a sandboxed `<iframe>`\nwith an opaque origin. Navigation does not guarantee that the new document loses\nviewer control or that pending replies are discarded.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                 ],
@@ -6883,6 +6883,7 @@ fn generate_view_reflection() -> ViewReflectionMap {
                 ],
                 applicability: ViewApplicability::Archetypes(
                     vec![
+                        ArchetypeName::from("rerun.archetypes.Clear"),
                         ArchetypeName::from("rerun.archetypes.StateChange"),
                         ArchetypeName::from("rerun.archetypes.StateConfiguration")
                     ],

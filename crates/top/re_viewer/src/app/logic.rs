@@ -125,6 +125,19 @@ impl AppCore {
             preview_state.cleanup_recordings(|id| store_hub.store_bundle().contains(id));
         }
 
+        // Hidden windows must advance the countdown to request the frame capture.
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.capture.screenshotter.update(egui_ctx).quit {
+            egui_ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            return;
+        }
+
+        self.capture.screenshots.process_delivered(
+            egui_ctx,
+            &self.command_sender,
+            self.startup.main_thread_token,
+        );
+
         self.sync_native_window_decorations(egui_ctx);
     }
 
@@ -712,9 +725,7 @@ impl AppCore {
                 ));
             }
 
-            if let Some(event_dispatcher) = self.event_dispatcher.as_ref() {
-                event_dispatcher.on_recording_open(entity_db);
-            }
+            self.event_dispatcher.on_recording_open(entity_db);
         }
     }
 

@@ -1398,9 +1398,14 @@ fn container_top_level_properties(
         container.set_display_name(ctx, if name.is_empty() { None } else { Some(name) });
     }));
 
+    let parent_kind = viewport
+        .parent(&Contents::Container(*container_id))
+        .and_then(|parent_id| viewport.container(&parent_id))
+        .map(|parent| parent.container_kind);
+
     ui.list_item_flat_noninteractive(PropertyContent::new("Container kind").value_fn(|ui, _| {
         let mut container_kind = container.container_kind;
-        container_kind_selection_ui(ui, &mut container_kind);
+        container_kind_selection_ui(ui, &mut container_kind, parent_kind);
         viewport.set_container_kind(*container_id, container_kind);
     }));
 
@@ -1478,7 +1483,15 @@ fn container_top_level_properties(
     }
 }
 
-fn container_kind_selection_ui(ui: &mut egui::Ui, in_out_kind: &mut ContainerKind) {
+/// Drop-down for picking a container kind.
+///
+/// A linear kind equal to `parent_kind` is disabled, because simplifying the tree would merge
+/// the container into its parent. `parent_kind` is `None` for the root container.
+fn container_kind_selection_ui(
+    ui: &mut egui::Ui,
+    in_out_kind: &mut ContainerKind,
+    parent_kind: Option<ContainerKind>,
+) {
     let selected_text = format!("{in_out_kind:?}");
 
     ui.drop_down_menu("container_kind", selected_text, |ui| {
@@ -1489,10 +1502,22 @@ fn container_kind_selection_ui(ui: &mut egui::Ui, in_out_kind: &mut ContainerKin
             (ContainerKind::Horizontal, &icons::CONTAINER_HORIZONTAL),
             (ContainerKind::Vertical, &icons::CONTAINER_VERTICAL),
         ] {
-            let response = ui.list_item().selected(*in_out_kind == kind).show_flat(
-                ui,
-                list_item::LabelContent::new(format!("{kind:?}")).with_icon(icon),
-            );
+            let enabled = match kind {
+                ContainerKind::Tabs | ContainerKind::Grid => true,
+                ContainerKind::Horizontal | ContainerKind::Vertical => Some(kind) != parent_kind,
+            };
+
+            let response = ui
+                .add_enabled_ui(enabled, |ui| {
+                    ui.list_item().selected(*in_out_kind == kind).show_flat(
+                        ui,
+                        list_item::LabelContent::new(format!("{kind:?}")).with_icon(icon),
+                    )
+                })
+                .inner
+                .on_disabled_hover_text(
+                    "The parent container has the same kind, so this container would be merged into it",
+                );
 
             if response.clicked() {
                 *in_out_kind = kind;
@@ -1593,7 +1618,8 @@ mod tests {
     use re_log_types::example_components::{MyPoint, MyPoints};
     use re_sdk_types::archetypes;
     use re_test_context::TestContext;
-    use re_test_context::external::egui_kittest::kittest::Queryable as _;
+    use re_test_context::external::egui_kittest;
+    use re_test_context::external::egui_kittest::kittest::{NodeT as _, Queryable as _};
     use re_test_viewport::{TestContextExt as _, TestView};
     use re_viewer_context::{
         RecommendedView, TimeControlCommand, ViewClass as _, blueprint_timeline,
@@ -2341,6 +2367,37 @@ mod tests {
             ],
             Some("robot"),
             "selection_panel_component_asset_layers",
+        );
+    }
+
+    /// In a horizontal parent, the "Horizontal" kind is disabled and can't be picked.
+    #[test]
+    fn container_kind_same_as_linear_parent_is_disabled() {
+        let mut harness = egui_kittest::Harness::builder()
+            .with_context_setup(re_ui::apply_style_and_install_loaders)
+            .build_ui_state(
+                |ui, kind| container_kind_selection_ui(ui, kind, Some(ContainerKind::Horizontal)),
+                ContainerKind::Vertical,
+            );
+        harness.get_by_label("Container kind").click();
+        harness.run();
+
+        for (label, expected_disabled) in [
+            ("Tabs", false),
+            ("Grid", false),
+            ("Horizontal", true),
+            ("Vertical", false),
+        ] {
+            let disabled = harness.get_by_label(label).accesskit_node().is_disabled();
+            assert_eq!(disabled, expected_disabled, "disabled state of {label:?}");
+        }
+
+        harness.get_by_label("Horizontal").click();
+        harness.run();
+        assert_eq!(
+            *harness.state(),
+            ContainerKind::Vertical,
+            "clicking a disabled kind should not change the kind"
         );
     }
 }

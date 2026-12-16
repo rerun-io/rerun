@@ -27,7 +27,7 @@ Open a segment, file, or live stream to explore its data in views.
 ### Command palette
 
 Open the command palette with `Cmd`/`Ctrl` + `K` or `Cmd`/`Ctrl` + `P`, the search box in the top bar, or the menu.
-Use it to search for Viewer commands, entities and components in the active recording, or servers, datasets, and tables known to the Viewer.
+Use it to search for Viewer commands, entities, and components in the active recording, or servers, datasets, and tables known to the Viewer.
 You can also enter a URL or file path to open it.
 
 <picture>
@@ -135,7 +135,7 @@ For a recording opened from a catalog dataset, there's a dropdown in the top bar
 The default recording blueprint is marked with a star.
 
 The dropdown also has **Heuristic** to switch to the automatic heuristic recording blueprint.
-A recording blueprint with local changes shows an asterisk on its icon, on the dropdown button and in the list.
+A recording blueprint with local changes shows an asterisk on its icon, on the dropdown button, and in the list.
 
 In the list, the "…" button of the current recording blueprint has **Export .rbl…**, which saves it to a file, and **Revert changes**, which reverts local changes to the recording blueprint.
 **Revert changes** is disabled while a dataset recording blueprint has no changes.

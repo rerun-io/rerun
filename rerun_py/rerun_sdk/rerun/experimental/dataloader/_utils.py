@@ -228,7 +228,19 @@ _DATALOADER_CLIENT_NAME = "rerun-py-dataloader"
 
 
 def _validate_source_schema(source: DataSource, index: str, fields: dict[str, Field]) -> None:
-    """Check timeline and field configuration using catalog metadata without reading recording rows."""
+    """
+    Check timeline and field configuration using catalog metadata without reading recording rows.
+
+    Parameters
+    ----------
+    source:
+        Dataset source whose catalog schema is checked.
+    index:
+        Name of the timeline that must exist in the schema.
+    fields:
+        Fields whose column paths (and keyframe paths) must resolve in the schema.
+
+    """
     schema = source._selection(include_segments=False).schema()
     if index not in {column.name for column in schema.index_columns()}:
         raise ValueError(f"Timeline {index!r} does not exist in the dataset schema")
@@ -269,7 +281,17 @@ class _WorkerConnection:
 
     @classmethod
     def from_source(cls, source: DataSource, fields: dict[str, Field]) -> _WorkerConnection:
-        """Build a connection for a [`DataSource`][rerun.experimental.dataloader.DataSource]'s catalog."""
+        """
+        Build a connection for a [`DataSource`][rerun.experimental.dataloader.DataSource]'s catalog.
+
+        Parameters
+        ----------
+        source:
+            Dataset source providing the catalog URL, token, dataset, segments, and content filters.
+        fields:
+            Fields the worker decodes, keyed by output name.
+
+        """
         catalog = source.dataset.catalog
         return cls(
             catalog_url=catalog.url,
@@ -336,7 +358,19 @@ def _locate_samples(
     sample_index: SampleIndex,
     num_fields: int,
 ) -> list[tuple[SegmentMetadata, IndexValue]]:
-    """Resolve global sample positions to typed index values within their segments."""
+    """
+    Resolve global sample positions to typed index values within their segments.
+
+    Parameters
+    ----------
+    indices:
+        Global sample positions to resolve.
+    sample_index:
+        Index that maps global positions to segment-local index values.
+    num_fields:
+        Number of fields being fetched, recorded as a tracing attribute only.
+
+    """
     located = [sample_index.global_to_local(int(idx)) for idx in indices]
     set_current_span_attributes({
         "rerun.dataloader.fetch.num_requested_indices": len(indices),
@@ -355,7 +389,24 @@ def _build_targets(
     sample_index: SampleIndex,
     timeline_sampling: TimeAlignedSampling | FixedRateSampling | None = None,
 ) -> list[Target]:
-    """Compute each sample's output and decode ranges."""
+    """
+    Compute each sample's output and decode ranges.
+
+    Parameters
+    ----------
+    located:
+        `(segment, index_value)` pair for each sample, in sampler order.
+    keyframes:
+        Known keyframe index values (int64), keyed by field and then by segment ID.
+    fields:
+        Fields to resolve, keyed by output name.
+    sample_index:
+        Index used to compute each field's output index values.
+    timeline_sampling:
+        Sampling configuration. With time-aligned sampling, prior keyframes are derived from its
+        `keyframe_interval` instead of `keyframes`.
+
+    """
     _validate_timeline_sampling(timeline_sampling, sample_index)
     keyframe_interval = (
         timeline_sampling.keyframe_interval if isinstance(timeline_sampling, TimeAlignedSampling) else None
@@ -402,7 +453,21 @@ def _pipeline_blocks(
     process: Callable[[_FetchedT], Iterator[_RawSample]],
     metrics: _WorkerMetricsPublisher | None = None,
 ) -> Generator[_RawSample, None, None]:
-    """Process a lazy block stream while fetching the next block on a background thread."""
+    """
+    Process a lazy block stream while fetching the next block on a background thread.
+
+    Parameters
+    ----------
+    blocks:
+        Lazy stream of blocks to fetch, in processing order.
+    fetch:
+        Fetches one block; runs on a single background thread.
+    process:
+        Turns one fetched block into decoded samples; runs on the calling thread.
+    metrics:
+        Optional publisher that records fetch completion and wait times.
+
+    """
     block_iter = iter(blocks)
     try:
         first_block = next(block_iter)
@@ -473,6 +538,14 @@ def _run_parallel(tasks: list[Callable[[], Any]], *, max_workers: int | None = N
     Intended for catalog queries, which release the GIL while waiting on the server.
     `max_workers` caps the pool so a large task list runs in bounded waves rather
     than one thread per task (defaults to one thread per task).
+
+    Parameters
+    ----------
+    tasks:
+        Zero-argument callables to run.
+    max_workers:
+        Upper bound on pool threads; `None` uses one thread per task.
+
     """
     if not tasks:
         return []
@@ -490,7 +563,19 @@ def _fetch_queries_parallel(
     view: DatasetEntry | DatasetSelection,
     index: str,
 ) -> list[FetchedGroup]:
-    """Execute every query plan, overlapping the independent server round-trips."""
+    """
+    Execute every query plan, overlapping the independent server round-trips.
+
+    Parameters
+    ----------
+    plans:
+        Query plans to execute.
+    view:
+        Dataset or selection the queries run against.
+    index:
+        Name of the timeline to query on.
+
+    """
 
     def fetch_group(plan: QueryPlan) -> FetchedGroup:
         table = _fetch_query(
@@ -537,6 +622,20 @@ def _build_query_plans(
 
     Time-aligned sampling disables latest-at filling for every field and expands
     dense video ranges into exact indices, retaining the original decode requests.
+
+    Parameters
+    ----------
+    targets:
+        Samples in the fetch block, with their per-field fetch requests.
+    fields:
+        Fields to partition into query plans, keyed by output name.
+    sample_index:
+        Index providing the timeline's temporal dtype for exact-index queries.
+    timeline_sampling:
+        Sampling configuration; time-aligned sampling changes how plans are built.
+    index:
+        Name of the timeline, reserved so keyframe column aliases cannot collide with it.
+
     """
     _validate_timeline_sampling(timeline_sampling, sample_index)
     aligned = isinstance(timeline_sampling, TimeAlignedSampling)
@@ -613,7 +712,19 @@ def _fetch_query(
     index: str,
     plan: QueryPlan,
 ) -> pa.Table:
-    """Execute one fully resolved query plan and materialize its Arrow table."""
+    """
+    Execute one fully resolved query plan and materialize its Arrow table.
+
+    Parameters
+    ----------
+    view:
+        Dataset or selection the query runs against.
+    index:
+        Name of the timeline to query on.
+    plan:
+        Resolved query plan to execute.
+
+    """
     fields, query_indices, query_ranges = plan.fields, plan.query_indices, plan.query_ranges
     is_range_query = bool(query_ranges)
     label = f"{'range' if is_range_query else 'indices'},{'fill' if plan.fill_latest_at else 'exact'}"
@@ -675,7 +786,17 @@ def _fetch_query(
 
 
 def _resolve_decode_threads(decode_threads: int | None, fields: dict[str, Field]) -> int:
-    """The per-worker decode fan-out, defaulting to one thread per video field."""
+    """
+    The per-worker decode fan-out, defaulting to one thread per video field.
+
+    Parameters
+    ----------
+    decode_threads:
+        Requested per-worker decode thread count, or `None` for one per video field.
+    fields:
+        Fields being decoded, used to count video fields for the default.
+
+    """
     if decode_threads is None:
         return max(1, sum(1 for field in fields.values() if is_video_field(field)))
     if decode_threads < 1:
@@ -690,6 +811,14 @@ def _decode_pool(decode_threads: int, num_fields: int) -> Generator[ThreadPoolEx
 
     Sized to `min(decode_threads, num_fields)`: a sample's fields are joined before
     it is yielded, so threads beyond the field count would never be scheduled.
+
+    Parameters
+    ----------
+    decode_threads:
+        Requested per-worker decode thread count.
+    num_fields:
+        Number of fields decoded per sample, which caps the pool size.
+
     """
     workers = min(decode_threads, num_fields)
     if workers <= 1:
@@ -716,6 +845,14 @@ def _find_segment_boundaries(table: pa.Table, index: str) -> IndexedTable:
     the common path only verifies that — no copy. A table that violates it is
     sorted once here, so a reader change degrades to a one-time sort rather than
     silently slicing the wrong rows.
+
+    Parameters
+    ----------
+    table:
+        Fetched group table with `index` and `rerun_segment_id` columns.
+    index:
+        Name of the timeline column.
+
     """
     values = table.column(index).combine_chunks().to_numpy(zero_copy_only=False)
     values = values.view(np.int64) if values.dtype.kind in "mM" else values.astype(np.int64, copy=False)
@@ -745,7 +882,17 @@ def _find_segment_boundaries(table: pa.Table, index: str) -> IndexedTable:
 
 
 def _index_fetched_block(fetched: FetchedBlock, index: str) -> IndexedBlock:
-    """Index every fetched group's table for segment-local row lookup."""
+    """
+    Index every fetched group's table for segment-local row lookup.
+
+    Parameters
+    ----------
+    fetched:
+        Fetched block whose group tables are indexed.
+    index:
+        Name of the timeline column.
+
+    """
     return IndexedBlock(
         targets=fetched.targets,
         groups=[
@@ -791,6 +938,20 @@ def _resolve_decode_requests(
     Each window is normalized to `int64` index values and then to the rows that
     hold them, so decoders never search. Row lookup goes segment by segment
     because index values only ascend — and only compare — inside a segment's span.
+
+    Parameters
+    ----------
+    fetch_requests:
+        One field's fetch requests for the block.
+    indexed_table:
+        Fetched table indexed by segment, used to map index values to rows.
+    keyframe_column:
+        Per-row keyframe markers for the field. When given, a request that must start at a keyframe is dropped
+        unless its first row has exactly the requested start index value and is marked as a keyframe.
+    data_column:
+        Field data column. Only consulted when `keyframe_column` is given, to also drop keyframe-starting
+        requests whose first row is null or empty.
+
     """
     requests: list[DecodeRequest] = []
     by_segment: dict[str, list[FieldFetchRequest]] = {}
@@ -928,6 +1089,20 @@ def _decode_field_batch(
     The whole block goes to the decoder in a single `decode` call, so a
     stateless decoder gathers every sample at once; results are scattered back
     into target order.
+
+    Parameters
+    ----------
+    prepared_field:
+        Field batch and resolved decode requests for the block.
+    num_samples:
+        Number of targets in the block, which sets the output length.
+    key:
+        Field name, used in tracing attributes and error messages.
+    decoder:
+        Decoder applied to the whole batch.
+    metrics:
+        Optional publisher scoped around the decode call.
+
     """
     set_current_span_attributes({
         "rerun.dataloader.decode.field": key,
@@ -966,6 +1141,20 @@ def _decode_iter(
 
     The returned iterator holds only decoded values, not `prepared`, so the
     block's fetched Arrow data can be freed before its samples are consumed.
+
+    Parameters
+    ----------
+    prepared:
+        Block with every field's batch and decode requests resolved.
+    decoders:
+        Decoder for each field, keyed by field name.
+    executor:
+        Pool to decode fields concurrently, or `None` to decode them sequentially.
+    metrics:
+        Optional publisher that records decode time.
+    preparation_elapsed_ns:
+        Time already spent preparing the block, added to the recorded decode time.
+
     """
     with tracing_scope("RerunDataset._decode_block"):
         set_current_span_attributes({"rerun.dataloader.decode.block_size": prepared.num_samples})
@@ -1010,7 +1199,17 @@ def _decode_iter(
 
 
 def _iter_samples(per_field: dict[str, list[_RawResult]], num_samples: int) -> Iterator[_RawSample]:
-    """Yield one sample per position from per-field decoded columns."""
+    """
+    Yield one sample per position from per-field decoded columns.
+
+    Parameters
+    ----------
+    per_field:
+        Decoded values per field, each aligned to sample positions.
+    num_samples:
+        Number of samples to yield.
+
+    """
     for i in range(num_samples):
         yield {key: values[i] for key, values in per_field.items()}
 
@@ -1027,6 +1226,18 @@ def _resolve_decode_index_range(
 
     The output bounds define the requested values; a prior keyframe may extend
     the decode start farther back.
+
+    Parameters
+    ----------
+    idx_val:
+        Sample index value.
+    field:
+        Field whose window determines the output range.
+    output_index_values:
+        Index values the field outputs for this sample.
+    prior_keyframe:
+        Index value (int64) of the prior keyframe to start decoding from, if any.
+
     """
     output_lo = min(output_index_values, key=_index_value_to_int)
     output_hi = max(output_index_values, key=_index_value_to_int)
@@ -1038,7 +1249,17 @@ def _resolve_decode_index_range(
 
 
 def _index_value_like(value: int, example: IndexValue) -> IndexValue:
-    """Represent an integer timeline value using `example`'s concrete scalar type."""
+    """
+    Represent an integer timeline value using `example`'s concrete scalar type.
+
+    Parameters
+    ----------
+    value:
+        Integer timeline value, in nanoseconds for temporal timelines.
+    example:
+        Index value whose scalar type (`datetime64`, `timedelta64`, or `int`) is used.
+
+    """
     if isinstance(example, np.datetime64):
         return _ns_to_datetime64(value)
     if isinstance(example, np.timedelta64):
@@ -1055,7 +1276,25 @@ def _build_target(
     sample_index: SampleIndex,
     prior_keyframes: dict[str, int] | None = None,
 ) -> Target:
-    """Resolve every field's timeline-level fetch requirements for one sample."""
+    """
+    Resolve every field's timeline-level fetch requirements for one sample.
+
+    Parameters
+    ----------
+    sample_position:
+        Position of the sample within its fetch block.
+    segment:
+        Segment that holds the sample.
+    index_value:
+        Sample index value.
+    fields:
+        Fields to resolve, keyed by output name.
+    sample_index:
+        Index used to compute each field's output index values.
+    prior_keyframes:
+        Prior keyframe index value (int64) per video field; fields without one decode without pre-roll.
+
+    """
     prior_keyframes = prior_keyframes or {}
     fetch_requests: dict[str, FieldFetchRequest] = {}
     for key, field in fields.items():
@@ -1099,6 +1338,14 @@ def _build_query_indices(
     ndarrays among the temporal numpy dtypes, so temporal values cross
     the binding as pyarrow arrays — matching the convention used by
     `TimeColumn` in `_send_columns.py`.
+
+    Parameters
+    ----------
+    fetch_requests:
+        Fetch requests per field.
+    sample_index:
+        Index whose `ns_dtype` selects the output array type.
+
     """
     ns_dtype = sample_index.ns_dtype
     groups: dict[str, set[int]] = defaultdict(set)
@@ -1188,7 +1435,17 @@ def _merge_integer_ranges(ranges: Iterable[tuple[int, int]]) -> list[tuple[int, 
 
 
 def _uncovered_integer_ranges(ranges: list[tuple[int, int]], covered: list[tuple[int, int]]) -> list[tuple[int, int]]:
-    """Subtract previously queried ranges from merged, ordered inclusive ranges."""
+    """
+    Subtract previously queried ranges from merged, ordered inclusive ranges.
+
+    Parameters
+    ----------
+    ranges:
+        Merged, sorted inclusive ranges to reduce.
+    covered:
+        Merged, sorted inclusive ranges that were already queried.
+
+    """
     result: list[tuple[int, int]] = []
     for lo, hi in ranges:
         for covered_lo, covered_hi in covered:
@@ -1215,7 +1472,23 @@ def _fetch_keyframe_ranges(
     ranges: dict[str, list[tuple[int, int]]],
     sample_index: SampleIndex,
 ) -> dict[str, dict[str, np.ndarray]]:
-    """Read true markers inside bounded ranges, retaining their original timeline values."""
+    """
+    Read true markers inside bounded ranges, retaining their original timeline values.
+
+    Parameters
+    ----------
+    view:
+        Dataset or selection the query runs against.
+    index:
+        Name of the timeline to query on.
+    paths:
+        Keyframe marker column paths to read.
+    ranges:
+        Inclusive int64 index ranges to read, keyed by segment ID.
+    sample_index:
+        Index whose timeline type decides between exact-index and range-filter queries.
+
+    """
     scoped = view.filter_contents(_content_filter_for_paths(paths)).filter_segments(list(ranges))
     # Integer indices can be enumerated exactly. Time-based sample grids cannot:
     # an actual keyframe may lie between two requested sampling timestamps.
@@ -1285,6 +1558,20 @@ def _discover_prior_keyframes(
     has been read, so sparse markers and unrelated target windows cannot hide a
     nearer keyframe. Selected annotation intervals do not limit decode pre-roll;
     missing recording minima are read from range metadata before searching.
+
+    Parameters
+    ----------
+    view:
+        Dataset or selection the queries run against.
+    index:
+        Name of the timeline to query on.
+    fields:
+        Fields to resolve; only those with a `prior_keyframe_path` are searched.
+    located:
+        `(segment, index_value)` pair for each sample.
+    sample_index:
+        Index used for output index values and the initial look-back width.
+
     """
     keyframe_fields = {key: path for key, field in fields.items() if (path := field.prior_keyframe_path) is not None}
     if not keyframe_fields or not located:
@@ -1371,7 +1658,17 @@ def _discover_prior_keyframes(
 
 
 def _prior_keyframe(sorted_kfs: np.ndarray | None, target: int) -> int | None:
-    """Largest value in *sorted_kfs* that is `<=` *target*, or `None` if none exists."""
+    """
+    Largest value in *sorted_kfs* that is `<=` *target*, or `None` if none exists.
+
+    Parameters
+    ----------
+    sorted_kfs:
+        Ascending keyframe index values, or `None` when the segment has none.
+    target:
+        Index value to search back from.
+
+    """
     if sorted_kfs is None or len(sorted_kfs) == 0:
         return None
     pos = int(np.searchsorted(sorted_kfs, target, side="right")) - 1

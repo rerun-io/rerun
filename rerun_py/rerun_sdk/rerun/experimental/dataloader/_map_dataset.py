@@ -79,6 +79,7 @@ class RerunMapDataset(torch.utils.data.Dataset[DecodedSample]):
         for timestamp and duration timelines.
     decode_threads
         Fields to decode concurrently within each `DataLoader` worker.
+        Defaults to one per video field, and at least one.
 
     Examples
     --------
@@ -143,6 +144,24 @@ class RerunMapDataset(torch.utils.data.Dataset[DecodedSample]):
         produce one candidate per anchor. Missing values remain in returned sample
         dictionaries; the DataLoader's sampler controls ordering and worker ownership.
         Fields and keyframes are resolved at runtime within the source selection.
+
+        Parameters
+        ----------
+        curation
+            The selected intervals; its index name becomes the dataset's index.
+        source
+            The dataset to read from (with optional segment filter); it must not already have a curation.
+        fields
+            Sample fields, keyed by output name.
+        timeline_sampling
+            `None` uses ordinary integer sampling.
+            [`TimeAlignedSampling`][rerun.experimental.dataloader.TimeAlignedSampling] declares aligned integer fields.
+            Use [`FixedRateSampling`][rerun.experimental.dataloader.FixedRateSampling]
+            for timestamp and duration timelines.
+        decode_threads
+            Fields to decode concurrently within each `DataLoader` worker.
+            Defaults to one per video field, and at least one.
+
         """
         return cls(
             source._with_curation(curation),

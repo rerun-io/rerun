@@ -123,6 +123,30 @@ pub fn from_json_str<M>(json: &str) -> Result<M, JsonError>
 where
     M: prost::Message + prost::Name + Default,
 {
+    let mut deserializer = serde_json::Deserializer::from_str(json);
+    let message = deserialize_message(&mut deserializer)?;
+    deserializer.end().map_err(|err| JsonError::Deserialize {
+        type_name: M::full_name(),
+        path: serde_path_to_error::Track::new().path(),
+        err,
+    })?;
+    Ok(message)
+}
+
+/// Decode an already parsed JSON value with the same field checks as [`from_json_str`].
+pub fn from_json_value<M>(value: &serde_json::Value) -> Result<M, JsonError>
+where
+    M: prost::Message + prost::Name + Default,
+{
+    deserialize_message(value)
+}
+
+fn deserialize_message<'de, M>(
+    deserializer: impl serde::Deserializer<'de, Error = serde_json::Error>,
+) -> Result<M, JsonError>
+where
+    M: prost::Message + prost::Name + Default,
+{
     use prost::Message as _;
 
     let type_name = M::full_name();
@@ -131,15 +155,13 @@ where
         .get_message_by_name(&type_name)
         .ok_or_else(|| JsonError::UnknownMessage(type_name.clone()))?;
 
-    let mut deserializer = serde_json::Deserializer::from_str(json);
     let mut track = serde_path_to_error::Track::new();
     let options = DeserializeOptions::new().deny_unknown_fields(true);
     let dynamic = DynamicMessage::deserialize_with_options(
         descriptor,
-        serde_path_to_error::Deserializer::new(&mut deserializer, &mut track),
+        serde_path_to_error::Deserializer::new(deserializer, &mut track),
         &options,
     )
-    .and_then(|dynamic| deserializer.end().map(|()| dynamic))
     .map_err(|err| JsonError::Deserialize {
         type_name: type_name.clone(),
         path: track.path(),
@@ -173,7 +195,7 @@ mod tests {
         let json = to_json_value(&response).expect("a generated type must have a descriptor");
         assert_eq!(json["time"]["time"], "-9007199254740993");
         assert_eq!(
-            from_json_str::<SetTimeCursorResponse>(&json.to_string()).ok(),
+            from_json_value::<SetTimeCursorResponse>(&json).ok(),
             Some(response)
         );
 

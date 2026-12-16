@@ -79,7 +79,7 @@ class TableBlueprint(Archetype):
             * Numbers: `"c" = 7`, `"c" < 7`, `"c" <= 7`, `"c" > 7`, `"c" >= 7`.
               For a 32-bit float column, write the value as `CAST(0.1 AS REAL)`.
             * Strings: `"c" ILIKE '%text%'` for contains, `'text%'` for starts with, `'%text'` for ends with.
-              Put a backslash before a literal `%`, `_` or backslash, and follow the pattern with an ESCAPE clause that names a quoted backslash.
+              Put a backslash before a literal `%`, `_`, or backslash, and follow the pattern with an ESCAPE clause that names a quoted backslash.
             * Booleans: `"c" = true`, `"c" = false`, and `"c" IS NULL` for a nullable column.
             * Timestamps: `"c" < TIMESTAMPTZ '2026-01-01T00:00:00Z'` for before, `>=` for after, and both joined with `AND` for between.
               Relative ranges have the same shape, such as `"c" >= now() - INTERVAL '24 hours' AND "c" < now()` for the last 24 hours,
@@ -161,7 +161,7 @@ class TableBlueprint(Archetype):
             * Numbers: `"c" = 7`, `"c" < 7`, `"c" <= 7`, `"c" > 7`, `"c" >= 7`.
               For a 32-bit float column, write the value as `CAST(0.1 AS REAL)`.
             * Strings: `"c" ILIKE '%text%'` for contains, `'text%'` for starts with, `'%text'` for ends with.
-              Put a backslash before a literal `%`, `_` or backslash, and follow the pattern with an ESCAPE clause that names a quoted backslash.
+              Put a backslash before a literal `%`, `_`, or backslash, and follow the pattern with an ESCAPE clause that names a quoted backslash.
             * Booleans: `"c" = true`, `"c" = false`, and `"c" IS NULL` for a nullable column.
             * Timestamps: `"c" < TIMESTAMPTZ '2026-01-01T00:00:00Z'` for before, `>=` for after, and both joined with `AND` for between.
               Relative ranges have the same shape, such as `"c" >= now() - INTERVAL '24 hours' AND "c" < now()` for the last 24 hours,
@@ -275,7 +275,7 @@ class TableBlueprint(Archetype):
     # * Numbers: `"c" = 7`, `"c" < 7`, `"c" <= 7`, `"c" > 7`, `"c" >= 7`.
     #   For a 32-bit float column, write the value as `CAST(0.1 AS REAL)`.
     # * Strings: `"c" ILIKE '%text%'` for contains, `'text%'` for starts with, `'%text'` for ends with.
-    #   Put a backslash before a literal `%`, `_` or backslash, and follow the pattern with an ESCAPE clause that names a quoted backslash.
+    #   Put a backslash before a literal `%`, `_`, or backslash, and follow the pattern with an ESCAPE clause that names a quoted backslash.
     # * Booleans: `"c" = true`, `"c" = false`, and `"c" IS NULL` for a nullable column.
     # * Timestamps: `"c" < TIMESTAMPTZ '2026-01-01T00:00:00Z'` for before, `>=` for after, and both joined with `AND` for between.
     #   Relative ranges have the same shape, such as `"c" >= now() - INTERVAL '24 hours' AND "c" < now()` for the last 24 hours,

@@ -15,7 +15,7 @@ __all__ = ["Visible", "VisibleBatch"]
 
 
 class Visible(encodings.Bool, ComponentMixin):
-    """**Component**: Whether the container, view, entity or instance is currently visible."""
+    """**Component**: Whether the container, view, entity, or instance is currently visible."""
 
     _BATCH_TYPE = None
     # You can define your own __init__ function as a member of VisibleExt in visible_ext.py

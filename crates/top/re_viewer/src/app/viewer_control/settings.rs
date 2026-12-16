@@ -177,6 +177,7 @@ fn same_number(a: &serde_json::Number, b: &serde_json::Number) -> bool {
 #[cfg(test)]
 mod tests {
     use re_log_channel::ViewerControlErrorCode;
+    use re_viewer_context::MapboxAccessToken;
 
     use super::*;
 
@@ -209,20 +210,21 @@ mod tests {
     #[test]
     fn get_hides_secrets() -> TestResult {
         let app_options = AppOptions {
-            mapbox_access_token: "pk.MAPBOX_TOKEN".to_owned(),
+            mapbox_access_token: MapboxAccessToken::new("pk.MAPBOX_TOKEN"),
             ..AppOptions::test()
         };
         let json = get_settings(&app_options)?.settings_json;
         assert!(json.contains("show_metrics"), "{json}");
         assert!(!json.contains("mapbox_access_token"), "{json}");
         assert!(!json.contains("MAPBOX_TOKEN"), "{json}");
+        assert!(!format!("{app_options:?}").contains("MAPBOX_TOKEN"));
         Ok(())
     }
 
     #[test]
     fn set_changes_only_the_given_keys_also_when_nested() -> TestResult {
         let mut app_options = AppOptions {
-            mapbox_access_token: "secret".to_owned(),
+            mapbox_access_token: MapboxAccessToken::new("secret"),
             ..AppOptions::test()
         };
         app_options.show_metrics = false;

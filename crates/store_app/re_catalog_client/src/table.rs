@@ -55,6 +55,8 @@ impl CatalogClient {
     /// Write the batches of `stream` to a table entry.
     ///
     /// `insert_mode` decides how the new rows combine with the rows already in the table.
+    ///
+    /// `stream` must never block when polled: see [`re_redap_client::ConnectionClient::write_table`].
     pub async fn write_table(
         &self,
         stream: impl Stream<Item = RecordBatch> + Send + 'static,

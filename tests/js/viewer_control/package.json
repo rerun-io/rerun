@@ -4,13 +4,16 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "pretest": "tsc",
     "test": "playwright test"
   },
   "dependencies": {
     "@rerun-io/web-viewer": "file:../../../rerun_js/web-viewer"
   },
   "devDependencies": {
+    "@msgpack/msgpack": "3.1.3",
     "@playwright/test": "1.65.1",
+    "@types/node": "24.19.5",
     "typescript": "7.0.2",
     "vite": "8.4.0"
   }

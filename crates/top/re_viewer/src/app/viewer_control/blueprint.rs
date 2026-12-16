@@ -326,6 +326,71 @@ mod tests {
     }
 
     #[test]
+    fn a_view_is_deleted_with_a_flat_clear_on_each_of_its_entities() {
+        use re_protos::viewer_control::v1alpha1::BlueprintUpdateMode;
+
+        let root = "/container/aaaaaaaa-0000-4000-8000-000000000001";
+        let kept = "/view/aaaaaaaa-0000-4000-8000-000000000002";
+        let deleted = "/view/aaaaaaaa-0000-4000-8000-000000000003";
+        let deleted_contents = format!("{deleted}/ViewContents");
+        let reflection = re_sdk_types::reflection::reflection();
+        let mut db = re_entity_db::EntityDb::new(StoreId::random(StoreKind::Blueprint, "test"));
+        let write = |db: &mut re_entity_db::EntityDb,
+                     mode: BlueprintUpdateMode,
+                     json: serde_json::Value| {
+            let chunks = chunks_from_json(db, &json, mode, true, reflection).unwrap();
+            check_references(db, None, &chunks).map_err(|err| err.message)?;
+            for chunk in chunks {
+                db.add_chunk(&Arc::new(chunk)).unwrap();
+            }
+            Ok::<_, String>(())
+        };
+        let read = |db: &re_entity_db::EntityDb| {
+            re_arrow_json::json_from_components(
+                reflection,
+                db.storage_engine().latest_at_all(&LatestAtQuery::latest(
+                    re_viewer_context::blueprint_timeline(),
+                )),
+            )
+        };
+
+        write(
+            &mut db,
+            BlueprintUpdateMode::Full,
+            json!({
+                "/viewport": {"ViewportBlueprint": {"root_container": root.strip_prefix("/container/")}},
+                root: {"ContainerBlueprint": {"container_kind": "Tabs", "contents": [kept, deleted]}},
+                kept: {"ViewBlueprint": {"class_identifier": "3D"}},
+                deleted: {"ViewBlueprint": {"class_identifier": "3D"}},
+                deleted_contents.clone(): {"ViewContents": {"query": ["+ /**"]}},
+            }),
+        )
+        .unwrap();
+
+        write(
+            &mut db,
+            BlueprintUpdateMode::Partial,
+            json!({
+                root: {"ContainerBlueprint": {"contents": [kept]}},
+                deleted: {"Clear": {"is_recursive": false}},
+                deleted_contents.clone(): {"Clear": {"is_recursive": false}},
+            }),
+        )
+        .unwrap();
+
+        let json = read(&db);
+        assert!(json.get(kept).is_some(), "the other view is kept: {json}");
+        assert!(json.get(deleted).is_none(), "the view is gone: {json}");
+        assert!(
+            json.get(&deleted_contents).is_none(),
+            "the entity below the view is gone: {json}"
+        );
+
+        // What is read back must be accepted as a full write.
+        write(&mut db, BlueprintUpdateMode::Full, json).unwrap();
+    }
+
+    #[test]
     fn reports_only_entities_the_write_creates() {
         use re_protos::viewer_control::v1alpha1::BlueprintUpdateMode;
 

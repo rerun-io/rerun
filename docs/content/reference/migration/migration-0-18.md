@@ -103,7 +103,7 @@ For this purpose `TranslationRotationScale3D` and `TranslationAndMat3x3` datatyp
    * `from_parent` is still available in all SDK languages, but deprecated
 
 All components are applied to the final transform in the opposite order they're listed in.
-This means that if translation, rotation & scale are applied, then (just as in 0.17 and earlier), the object is first scaled, then rotated and then translated (from the point of view of the parent space).
+This means that if translation, rotation & scale are applied, then (just as in 0.17 and earlier), the object is first scaled, then rotated, and then translated (from the point of view of the parent space).
 
 When a `Transform3D` archetype is sent, _all_ components are written, even if you don't set them.
 This means that if you first log a `Transform3D` with a `Translation3D` and then later another `Transform3D` with a `RotationQuat`, this will result in an entity that is only rotated.

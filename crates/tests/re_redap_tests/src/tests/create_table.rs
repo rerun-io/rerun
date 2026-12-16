@@ -27,12 +27,16 @@ pub async fn create_table_entry(service: impl RerunCloudService) {
 
     let table_url =
         url::Url::from_directory_path(tmp_dir.path()).expect("create url from tmp directory");
-    let provider_details = ProviderDetails::LanceTable(LanceTable { table_url });
+    let provider_details = ProviderDetails::LanceTable(LanceTable {
+        table_url,
+        storage_location: None,
+    });
 
     let create_table_request = CreateTableEntryRequest {
         name: entry_name(table_name),
         schema: schema.clone(),
         provider_details: Some(provider_details),
+        storage_location: None,
     }
     .try_into()
     .expect("Unable to create table request");
@@ -90,12 +94,14 @@ pub async fn create_table_entry_duplicate_url(service: impl RerunCloudService) {
         url::Url::from_directory_path(tmp_dir.path()).expect("create url from tmp directory");
     let provider_details = ProviderDetails::LanceTable(LanceTable {
         table_url: table_url.clone(),
+        storage_location: None,
     });
 
     let create_table_request = CreateTableEntryRequest {
         name: entry_name("table_1"),
         schema: schema.clone(),
         provider_details: Some(provider_details.clone()),
+        storage_location: None,
     }
     .try_into()
     .expect("Unable to create table request");
@@ -110,6 +116,7 @@ pub async fn create_table_entry_duplicate_url(service: impl RerunCloudService) {
         name: entry_name("table_2"),
         schema,
         provider_details: Some(provider_details),
+        storage_location: None,
     }
     .try_into()
     .expect("Unable to create table request");
@@ -132,12 +139,14 @@ pub async fn create_table_entry_failed_does_not_leak_name(service: impl RerunClo
     // First attempt: use an unsupported URL scheme, which should fail.
     let bad_provider = ProviderDetails::LanceTable(LanceTable {
         table_url: url::Url::parse("surprise://bad").expect("parse url"),
+        storage_location: None,
     });
 
     let create_table_request = CreateTableEntryRequest {
         name: entry_name(table_name),
         schema: schema.clone(),
         provider_details: Some(bad_provider),
+        storage_location: None,
     }
     .try_into()
     .expect("Unable to create table request");
@@ -153,12 +162,14 @@ pub async fn create_table_entry_failed_does_not_leak_name(service: impl RerunClo
     let good_provider = ProviderDetails::LanceTable(LanceTable {
         table_url: url::Url::from_directory_path(tmp_dir.path())
             .expect("create url from tmp directory"),
+        storage_location: None,
     });
 
     let create_table_request = CreateTableEntryRequest {
         name: entry_name(table_name),
         schema,
         provider_details: Some(good_provider),
+        storage_location: None,
     }
     .try_into()
     .expect("Unable to create table request");

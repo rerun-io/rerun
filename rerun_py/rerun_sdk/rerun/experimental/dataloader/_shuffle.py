@@ -33,6 +33,14 @@ class _WorkOrder(ABC):
         Return one contiguous sample-granular shard, with the final shard taking the remainder.
 
         Shard sizes differ by at most `world_size - 1`; block boundaries may be clipped at shard edges.
+
+        Parameters
+        ----------
+        rank
+            Zero-based index of the shard to return.
+        world_size
+            Total number of shards.
+
         """
 
     @abstractmethod
@@ -235,10 +243,32 @@ class ShuffleStrategy(ABC):
 
         `block_bounds` are cumulative end positions of blocks within `indices`;
         each block must be a contiguous, segment-local span of the global index space.
+
+        Parameters
+        ----------
+        sample_index
+            The samples to order.
+        fetch_block_size
+            Number of samples per fetch block.
+        seed
+            Seed for this epoch's order; the caller already combines the base seed with the epoch.
+
         """
 
     def _work_order(self, sample_index: SampleIndex, *, fetch_block_size: int, seed: int) -> _WorkOrder:
-        """Return a shardable order whose fetch blocks are materialized lazily."""
+        """
+        Return a shardable order whose fetch blocks are materialized lazily.
+
+        Parameters
+        ----------
+        sample_index
+            The samples to order.
+        fetch_block_size
+            Number of samples per fetch block.
+        seed
+            Seed for this epoch's order; the caller already combines the base seed with the epoch.
+
+        """
         indices, block_bounds = self.epoch_order(
             sample_index,
             fetch_block_size=fetch_block_size,
@@ -420,6 +450,16 @@ class ShuffleBuffer:
 
         `buffer` is used and mutated in place, so a caller can start from items it already
         held and read what is held whenever the generator is suspended.
+
+        Parameters
+        ----------
+        items
+            The items to shuffle.
+        rng
+            Random generator that picks which buffered item to emit next.
+        buffer
+            Items already held, mutated in place; `None` starts with an empty buffer.
+
         """
         if buffer is None:
             buffer = []
@@ -442,14 +482,36 @@ class ShuffleBuffer:
 
 
 def _pick(buffer: list[T], rng: np.random.Generator) -> T:
-    """Remove and return a uniformly random element, O(1) via swap-with-last."""
+    """
+    Remove and return a uniformly random element, O(1) via swap-with-last.
+
+    Parameters
+    ----------
+    buffer
+        Non-empty list to pick from; the element is removed in place and the order of the rest changes.
+    rng
+        Random generator to pick with.
+
+    """
     j = int(rng.integers(len(buffer)))
     buffer[j], buffer[-1] = buffer[-1], buffer[j]
     return buffer.pop()
 
 
 def _shard_interval(length: int, *, rank: int, world_size: int) -> tuple[int, int]:
-    """Return the rank's contiguous interval, assigning all remainder samples to the final rank."""
+    """
+    Return the rank's contiguous interval, assigning all remainder samples to the final rank.
+
+    Parameters
+    ----------
+    length
+        Number of items to split.
+    rank
+        Zero-based index of the shard to return.
+    world_size
+        Total number of shards.
+
+    """
     per_shard = length // world_size
     start = rank * per_shard
     end = start + per_shard if rank < world_size - 1 else length
@@ -538,6 +600,18 @@ def _block_order(
     With `shuffle`, the block order is permuted; samples within a block keep their natural order
     (this preserves decoder cache locality). This is a generic block-cutting primitive; the
     strategies always pass `fetch_block_size` as the block size, so in practice each block is one fetch wide.
+
+    Parameters
+    ----------
+    sample_index
+        The samples to cut into blocks.
+    block_size
+        Maximum number of samples per block; blocks never cross a segment boundary.
+    shuffle
+        Whether to permute the block order.
+    seed
+        Seed for the block permutation; ignored without `shuffle`.
+
     """
     if shuffle:
         return _block_work_order(sample_index, block_size=block_size, seed=seed).materialize()

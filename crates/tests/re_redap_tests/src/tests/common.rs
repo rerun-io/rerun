@@ -45,13 +45,16 @@ pub async fn create_table_entry_with_name(
     let schema = Schema::new(vec![Field::new("column_a", DataType::Utf8, false)]);
     let table_url =
         Url::from_directory_path(tmp_dir.path()).expect("create url from tmp directory");
-    let provider_details =
-        cloud_ext::ProviderDetails::LanceTable(cloud_ext::LanceTable { table_url });
+    let provider_details = cloud_ext::ProviderDetails::LanceTable(cloud_ext::LanceTable {
+        table_url,
+        storage_location: None,
+    });
 
     let request = cloud_ext::CreateTableEntryRequest {
         name: entry_name(table_name),
         schema,
         provider_details: Some(provider_details),
+        storage_location: None,
     }
     .try_into()
     .expect("Unable to create table request");
@@ -242,8 +245,10 @@ impl<T: RerunCloudService> RerunCloudServiceExt for T {
     async fn register_table_with_name(&self, table_name: &str, path: &std::path::Path) {
         let table_url =
             Url::from_directory_path(path).expect("Unable to create URL from directory path");
-        let provider_details =
-            cloud_ext::ProviderDetails::LanceTable(cloud_ext::LanceTable { table_url });
+        let provider_details = cloud_ext::ProviderDetails::LanceTable(cloud_ext::LanceTable {
+            table_url,
+            storage_location: None,
+        });
         let request = cloud_ext::RegisterTableRequest {
             name: entry_name(table_name),
             provider_details,

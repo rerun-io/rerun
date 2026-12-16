@@ -1085,6 +1085,9 @@ pub struct CreateTableEntryRequest {
     pub name: EntryName,
     pub schema: Schema,
     pub provider_details: Option<ProviderDetails>,
+
+    /// The storage location to create the table in, or the server's table default.
+    pub storage_location: Option<StorageLocationAlias>,
 }
 
 impl TryFrom<CreateTableEntryRequest> for crate::cloud::v1alpha1::CreateTableEntryRequest {
@@ -1098,6 +1101,7 @@ impl TryFrom<CreateTableEntryRequest> for crate::cloud::v1alpha1::CreateTableEnt
                 .provider_details
                 .map(|d| (&d).try_into())
                 .transpose()?,
+            storage_location: value.storage_location.map(Into::into),
         })
     }
 }
@@ -1124,6 +1128,18 @@ impl TryFrom<&crate::cloud::v1alpha1::CreateTableEntryRequest> for CreateTableEn
                 .as_ref()
                 .map(|v| ProviderDetails::try_from(v))
                 .transpose()?,
+            storage_location: value
+                .storage_location
+                .clone()
+                .map(StorageLocationAlias::try_new)
+                .transpose()
+                .map_err(|err| {
+                    invalid_field!(
+                        crate::cloud::v1alpha1::CreateTableEntryRequest,
+                        "storage_location",
+                        err.to_string()
+                    )
+                })?,
         })
     }
 }
@@ -1781,6 +1797,11 @@ impl From<SystemTable> for crate::cloud::v1alpha1::SystemTable {
 #[derive(Debug, Clone)]
 pub struct LanceTable {
     pub table_url: url::Url,
+
+    /// The storage location that holds `table_url`.
+    ///
+    /// `None` for a table that is reached with the server's own credentials.
+    pub storage_location: Option<StorageLocationAlias>,
 }
 
 impl TryFrom<crate::cloud::v1alpha1::LanceTable> for LanceTable {
@@ -1789,6 +1810,17 @@ impl TryFrom<crate::cloud::v1alpha1::LanceTable> for LanceTable {
     fn try_from(value: crate::cloud::v1alpha1::LanceTable) -> Result<Self, Self::Error> {
         Ok(Self {
             table_url: url::Url::parse(&value.table_url)?,
+            storage_location: value
+                .storage_location
+                .map(StorageLocationAlias::try_new)
+                .transpose()
+                .map_err(|err| {
+                    invalid_field!(
+                        crate::cloud::v1alpha1::LanceTable,
+                        "storage_location",
+                        err.to_string()
+                    )
+                })?,
         })
     }
 }
@@ -1797,6 +1829,7 @@ impl From<LanceTable> for crate::cloud::v1alpha1::LanceTable {
     fn from(value: LanceTable) -> Self {
         Self {
             table_url: value.table_url.to_string(),
+            storage_location: value.storage_location.map(Into::into),
         }
     }
 }
@@ -2323,8 +2356,9 @@ impl std::fmt::Display for ObjectKey {
 ///
 /// The alias is only meaningful within one deployment: it does not identify the underlying storage.
 ///
-/// An alias has at most 253 characters: lowercase ASCII letters, digits, `-`, and `.`.
-/// Each dot-separated part must be non-empty and start and end with a letter or digit.
+/// An alias has 1 to 253 characters: ASCII letters, digits, `-`, `_`, and `.`.
+/// It must not be `.` or start with `..`.
+/// These are the rules for Kubernetes Secret data keys, which name keychain entries.
 #[derive(
     Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
 )]
@@ -2334,24 +2368,20 @@ pub struct StorageLocationAlias(String);
 /// Returned when an alias does not follow the [`StorageLocationAlias`] format.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error(
-    "storage location alias must use 1 to 253 lowercase ASCII letters, digits, `-`, and `.`, \
-     with each dot-separated part starting and ending with a letter or digit"
+    "storage location alias must use 1 to 253 ASCII letters, digits, `-`, `_`, and `.`, \
+     and must not be `.` or start with `..`"
 )]
 pub struct InvalidStorageLocationAliasError;
 
 impl StorageLocationAlias {
     pub fn try_new(alias: impl Into<String>) -> Result<Self, InvalidStorageLocationAliasError> {
         let alias = alias.into();
-        let is_alphanumeric = |byte: u8| byte.is_ascii_lowercase() || byte.is_ascii_digit();
-        let is_valid = alias.len() <= 253
-            && alias.split('.').all(|label| {
-                let bytes = label.as_bytes();
-                bytes.first().is_some_and(|&byte| is_alphanumeric(byte))
-                    && bytes.last().is_some_and(|&byte| is_alphanumeric(byte))
-                    && bytes
-                        .iter()
-                        .all(|&byte| is_alphanumeric(byte) || byte == b'-')
-            });
+        let is_valid = (1..=253).contains(&alias.len())
+            && alias
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
+            && alias != "."
+            && !alias.starts_with("..");
         if !is_valid {
             return Err(InvalidStorageLocationAliasError);
         }
@@ -2759,11 +2789,42 @@ pub enum Redemption {
     MultipartSession(MultipartSession),
 }
 
+/// The opaque bearer token of a multipart upload session.
+///
+/// The server issues it, and the client returns it unchanged to get part grants, and to
+/// complete or abort the upload.
+/// `Debug` does not show the token: use [`Self::as_bytes`] for the value.
+#[derive(Clone)]
+pub struct UploadToken(prost::bytes::Bytes);
+
+impl UploadToken {
+    /// Wraps the bytes of a token, without checking them.
+    pub fn new(bytes: prost::bytes::Bytes) -> Self {
+        Self(bytes)
+    }
+
+    /// The raw token bytes.
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.0
+    }
+
+    /// Unwraps the token into its bytes.
+    pub fn into_bytes(self) -> prost::bytes::Bytes {
+        self.0
+    }
+}
+
+impl std::fmt::Debug for UploadToken {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("UploadToken").field(&"…").finish()
+    }
+}
+
 /// A multipart session with initial part requests and an opaque token.
 #[derive(Debug, Clone)]
 pub struct MultipartSession {
-    /// Bearer token for part grants, completion, and abort. Return unchanged; do not log it.
-    pub upload_token: prost::bytes::Bytes,
+    /// Bearer token for part grants, completion, and abort.
+    pub upload_token: UploadToken,
 
     /// Size of each part except the last, which may be smaller.
     pub part_size_bytes: std::num::NonZeroU64,
@@ -2805,7 +2866,7 @@ impl TryFrom<crate::cloud::v1alpha1::MultipartSession> for MultipartSession {
             })
             .transpose()?;
         Ok(Self {
-            upload_token,
+            upload_token: UploadToken::new(upload_token),
             part_size_bytes,
             max_part_count,
             part_requests: part_requests
@@ -2827,7 +2888,7 @@ impl TryFrom<MultipartSession> for crate::cloud::v1alpha1::MultipartSession {
             max_part_count,
         } = value;
         Ok(Self {
-            upload_token,
+            upload_token: upload_token.into_bytes(),
             part_size_bytes: part_size_bytes.get(),
             max_part_count: max_part_count.map(NonZeroU32::get),
             part_requests: part_requests
@@ -3766,28 +3827,27 @@ mod tests {
 
     #[test]
     fn storage_location_alias_validation() {
-        for input in ["a", "0", "robot-storage.json", "a--b.0-1", &"a".repeat(253)] {
+        for input in [
+            "a",
+            "0",
+            "robot-storage.json",
+            "a--b.0-1",
+            "__healthcheck",
+            "A",
+            "Robot-Storage",
+            "a_b",
+            "_",
+            "-",
+            ".a",
+            "a.",
+            "a..b",
+            &"a".repeat(253),
+        ] {
             let alias = StorageLocationAlias::try_new(input).unwrap();
             assert_eq!(String::from(alias), input);
         }
 
-        for input in [
-            "",
-            ".",
-            ".a",
-            "a.",
-            "-a",
-            "a-",
-            "a..b",
-            "a.-b",
-            "a-.b",
-            "A",
-            "a_b",
-            "a/b",
-            "a b",
-            "é",
-            &"a".repeat(254),
-        ] {
+        for input in ["", ".", "..", "..a", "a/b", "a b", "é", &"a".repeat(254)] {
             assert!(StorageLocationAlias::try_new(input).is_err(), "{input:?}");
             assert!(
                 serde_json::from_value::<StorageLocationAlias>(serde_json::json!(input)).is_err(),
@@ -3899,8 +3959,8 @@ mod tests {
             (Some("a"), Some("b")),
             (Some(""), None),
             (None, Some("")),
-            (Some("My_Store.json"), None),
-            (None, Some("My_Store.json")),
+            (Some("my/store"), None),
+            (None, Some("my/store")),
         ] {
             let err = DataSource::try_from(proto(location, legacy)).unwrap_err();
             assert_eq!(
@@ -4141,6 +4201,12 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn upload_token_debug_hides_the_token() {
+        let token = UploadToken::new(prost::bytes::Bytes::from_static(b"opaque-token"));
+        assert_eq!(format!("{token:?}"), "UploadToken(\"…\")");
     }
 
     #[test]

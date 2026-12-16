@@ -20,9 +20,25 @@
       const fallbackToken = new URLSearchParams(window.location.search).get(
         "token",
       );
-      if (fallbackToken != null) {
+      // Likewise the link of `viewer_open_web` (`rerun mcp`), whose fragment holds a secret.
+      // Keep its names in sync with `re_protos::reverse_viewer_control`.
+      const viewerControlEndpoint = new URLSearchParams(
+        window.location.search,
+      ).get("viewer_control");
+      const viewerControlSecret = new URLSearchParams(
+        window.location.hash.slice(1),
+      ).get("viewer_control_secret");
+      if (
+        fallbackToken != null ||
+        viewerControlEndpoint != null ||
+        viewerControlSecret != null
+      ) {
         const cleanUrl = new URL(window.location.href);
         cleanUrl.searchParams.delete("token");
+        cleanUrl.searchParams.delete("viewer_control");
+        if (viewerControlSecret != null) {
+          cleanUrl.hash = "";
+        }
         history.replaceState(history.state, "", cleanUrl);
       }
     </script>
@@ -562,6 +578,10 @@
           notebook: get_query_bool(query, "notebook", false),
           persist: get_query_bool(query, "persist", true),
           fallbackToken,
+          viewerControl:
+            viewerControlEndpoint != null && viewerControlSecret != null
+              ? { endpoint: viewerControlEndpoint, secret: viewerControlSecret }
+              : undefined,
           theme: query.get("theme"),
           // A local server (`rerun --web-viewer`) sets the mode in a meta tag, which survives
           // reloads; otherwise the `analytics` query parameter, else the viewer's default.

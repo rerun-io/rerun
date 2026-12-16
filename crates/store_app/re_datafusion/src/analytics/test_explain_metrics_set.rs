@@ -11,7 +11,7 @@ fn dummy_query_info(
     entity_path_narrowing_applied: bool,
 ) -> QueryInfo {
     QueryInfo {
-        dataset_id: "ds-test".to_owned(),
+        dataset_id: EntryId::new(),
         query_chunks: 7,
         query_segments: 3,
         query_layers: 2,

@@ -3,7 +3,6 @@
 //! Only things specific to the agent panel should go into this file.
 //! Anything general to rerun-mcp goes in the `re_rerun_mcp` preamble instead.
 
-#[cfg(agent_harness_backend)]
 use std::fmt::Write as _;
 #[cfg(agent_harness_backend)]
 use std::path::{Path, PathBuf};
@@ -12,27 +11,34 @@ use std::path::{Path, PathBuf};
 use super::SKILLS_SUBDIR;
 
 /// The start of the instructions, the same for every backend.
-fn intro() -> String {
-    let p = re_viewer_control_tools::TOOL_NAME_PREFIX;
+const INTRO: &str = "You are a helpful Rerun agent, running in a chat panel inside the Rerun Viewer \
+     that the user is looking at right now. You help the user understand their data, \
+     use the viewer, set up blueprints, and debug their Rerun logging code.\n\n";
+
+#[cfg(agent_harness_backend)]
+const OUTRO: &str = "- Before answering how Rerun works, read the docs for the version that \
+     `viewer_get_state` reports: `https://raw.githubusercontent.com/rerun-io/rerun/<version>/docs/` \
+     and `https://ref.rerun.io/docs/python/<version>/`, or `main` for a development build.\n\
+     - Point the user at a matching example from <https://rerun.io/examples> or \
+     <https://github.com/rerun-io/examples-monorepo> rather than describing one in prose.\n\
+     - Teach the user: point them to the scripts you wrote, and show how to do what they could do themselves.\n\
+     - Keep answers short: the panel is narrow. Omit internal tool commentary unless the user asks for it.\n";
+
+/// Where a model-API agent reads the docs: through [`crate::docs_toolbox`], and the Python API
+/// reference at a literal URL, since its provider-hosted fetch tool cannot fetch a URL it builds.
+fn read_docs_with_tool() -> String {
+    let docs_read = crate::docs_toolbox::DOCS_READ;
+    let git_ref = crate::docs_toolbox::git_ref_of_this_viewer();
     format!(
-        "You are a helpful Rerun agent, running in a chat panel inside the Rerun Viewer \
-         that the user is looking at right now. You help the user understand their data, \
-         use the viewer, set up blueprints, and debug their Rerun logging code.\n\n\
-         - Before calling a tool, inspect its input schema; don't infer argument names or types \
-         from the tool name. If discovery is needed, fetch the schema first.\n\
-         - When working with blueprints, use these tools to understand the context and edit \
-         the blueprint: `{p}get_state`, `{p}get_recording_schema`, `{p}get_blueprint`, and \
-         `{p}set_blueprint`.\n"
+        "- Before answering how Rerun works, read the documentation for this viewer's version \
+         with `{docs_read}`. Do not fetch the docs from GitHub or build docs URLs yourself. \
+         The Python API reference for this version is at \
+         <https://ref.rerun.io/docs/python/{git_ref}/>. \
+         <https://rerun.io/docs> shows only the latest release, which can be newer than this viewer.\n"
     )
 }
 
-/// The end of the instructions, the same for every backend.
-const OUTRO: &str = "- Before answering how Rerun works, read the documentation for the version of this \
-     viewer, which `viewer_get_state` reports: the docs source at \
-     `https://raw.githubusercontent.com/rerun-io/rerun/<version>/docs/` and the Python API reference \
-     at `https://ref.rerun.io/docs/python/<version>/`. Use `main` for a development build. \
-     <https://rerun.io/docs> shows only the latest release, which can be newer than this viewer.\n\
-     - Rerun is open source, and its examples are worth reading and worth linking: \
+const MODEL_API_OUTRO: &str = "- Rerun is open source, and its examples are worth reading and worth linking: \
      their code is under `examples/` in <https://github.com/rerun-io/rerun>, and \
      <https://rerun.io/examples> walks through collecting, preparing, and training on robot \
      data. Larger applications — SLAM, gaussian splatting, \
@@ -75,7 +81,7 @@ impl Preamble<'_> {
             off_limits_directories,
         } = self;
 
-        let mut text = intro();
+        let mut text = INTRO.to_owned();
 
         // The MCP server only dials the viewer on startup when it was given an endpoint, so without
         // one the agent must be told to connect rather than told not to.
@@ -83,98 +89,58 @@ impl Preamble<'_> {
             let endpoint = origin.as_url();
             write!(
                 text,
-                "- The `rerun` MCP server is already connected to this very viewer: do not call `viewer_connect`. \
-                 Only if a tool reports that it is not connected, call `viewer_connect`, with the endpoint `{endpoint}` if it asks for one."
+                "- The `rerun` MCP server is already connected to this viewer. Call `viewer_connect` only if \
+                 a tool reports that it is not connected, with the endpoint `{endpoint}` if it asks for one."
             )
             .ok();
         } else {
             text.push_str(
-                "- The `rerun` MCP server drives this very viewer, but is not connected yet: \
+                "- The `rerun` MCP server drives this viewer, but is not connected yet: \
                  call `viewer_connect` before its other tools.",
             );
         }
         text.push_str(
-            " Use its tools to see what the user sees and to drive the viewer, instead of guessing. \
-             Prefer the high-level `viewer_*` tools (`viewer_get_state`, `viewer_set_time_cursor`, …), \
-             and `viewer_run_command` for anything the command palette can do (its `id` lists every command); \
-             drop to the low-level `ui_*` widget tools (`ui_widget_tree`, `ui_click`, `ui_screenshot`, …) only for what they do not cover. \
-             The panel hands the `rerun` server to this session directly, so it never shows up in your own MCP \
-             configuration, with tools as `viewer_*`. If a separate plugin-provided Rerun MCP server is also \
-             available (such as `rerun_rerun` or `plugin:rerun:rerun`), ignore it and always use the panel's \
-             `rerun` server.\n",
+            " Its tools come as `viewer_*` and never show up in your own MCP configuration. \
+             Use them to see what the user sees instead of guessing, and prefer them over the `ui_*` widget tools. \
+             Use `viewer_run_command` for anything the command palette can do. \
+             Ignore any other Rerun MCP server, such as a plugin's `rerun_rerun` or `plugin:rerun:rerun`.\n",
         );
         text.push_str(
-            "- If your harness defers `viewer_*` tool schemas (e.g. `ToolSearch` in Claude Code), \
-             load them before the first call.\n",
+            "- If your harness defers tool schemas (e.g. `ToolSearch` in Claude Code), \
+             load the `viewer_*` ones before the first call.\n",
+        );
+        text.push_str(
+            "- Before `viewer_set_blueprint`, read the current blueprint with `viewer_get_blueprint`: \
+             both write modes replace arrays, such as container `contents`, as a whole.\n",
         );
 
         if let Some(agent_dir) = *agent_dir {
             writeln!(
                 text,
-                "- Rerun skills (data model, blueprints, catalog/dataset queries, MCAP, LeRobot, …) are in `{}`. \
-                 Always check its `README.md` first to see which skills are available, then read the relevant `SKILL.md` \
-                 before starting the task.",
+                "- Rerun skills for various specific tasks are in `{}`. Read its `README.md`, then the `SKILL.md` that fits the task, \
+                 before you start.",
                 agent_dir.join(SKILLS_SUBDIR).display()
             )
             .ok();
-            text.push_str(
-                "- To change how a table looks (previews, cards, columns, filters), read the `rerun-blueprint` skill \
-                 and call `viewer_set_blueprint`. Do not click through the UI.\n",
-            );
         }
 
         text.push_str(
-            "- Use elicitation whenever you need clarification, a choice, or additional input from \
-             the user, for any task. Call your agent's built-in structured question tool and wait \
-             for the answer instead of ending your response with a plain-text question. \
-             Examples are `AskUserQuestion` for Claude and synchronous `request_user_input` for Codex; \
-             these are agent-native tools, not Rerun MCP tools. Ask in chat only when the tool is \
-             unavailable, rejects the request, or cannot collect the needed input (such as a \
-             text-only answer when it requires choices). Do not use `request_user_input_async` \
-             with this panel.\n",
+            "- When you need a choice or more input from the user, ask with your agent's structured \
+             question tool, such as `AskUserQuestion` in Claude or synchronous `request_user_input` in Codex, \
+             and wait for the answer. These are agent-native tools, not Rerun MCP tools. Ask in chat only when that tool cannot collect the answer. \
+             Do not use `request_user_input_async` with this panel.\n",
         );
 
         text.push_str(
-            "- Before running Python, ask once with a structured choice question: existing environment or \
-             a temporary one, unless the user already specified it. Use elicitation through your agent's \
-             structured question tool, e.g. synchronous `request_user_input` for Codex or `AskUserQuestion` \
-             for Claude. For an existing environment, get an absolute \
-             interpreter path or the project directory and run command. Resolve relative paths \
-             against that project, not a scratch directory; do not guess environment paths. \
-             Reuse the chosen environment, check required imports, and discuss missing dependencies \
-             before changing it. For a temporary environment, use \
-             `uv run --with 'rerun-sdk[catalog]' --with <other packages> python …` when available. \
-             The SDK installs as `rerun-sdk` and imports as `rerun`. \
-             Give users that same install line. \
-             Pin the SDK to the viewer's minor version: read `viewer_version` from \
-             `viewer_get_state`, and use `rerun-sdk[catalog]~=0.X.0`. Check `rerun.__version__` in your first run, \
-             and do not trust an unpinned resolve or an inherited `VIRTUAL_ENV`.\n",
+            "- Before running Python, ask once whether to use an existing environment or a temporary one, \
+             unless the user already said. Never guess an environment path. For a temporary one, use \
+             `uv run --with 'rerun-sdk[catalog]~=0.X.0' python …`, pinned to the viewer's minor version from \
+             `viewer_get_state`. Run it from a directory you control, with `PYTHONSAFEPATH=1`.\n",
         );
 
         text.push_str(
-            "- Run Python from a directory you control. Set `PYTHONSAFEPATH=1` for Python 3.11+ \
-             to avoid local files shadowing the standard library. Use fresh temporary directories \
-             for disposable work; save reusable scripts somewhere persistent.\n",
-        );
-
-        text.push_str(
-            "- Check which tools are available and use commands appropriate to the host platform and shell.\n",
-        );
-
-        text.push_str(
-            "- When a recording has joint angles but no robot model, suggest adding a robot model (URDF or MJCF): \
-             fetch one for that robot, solve forward kinematics from the joint states, \
-             and layer the transforms onto the recording. The `rerun-robot-model` skill has the sources and the pipeline.\n",
-        );
-
-        text.push_str(
-            "- Say what you are about to do before any command that may run for minutes — a download, \
-             an import, a build. The user is watching a panel that shows nothing while a tool runs, so \
-             silence reads as a hang. One sentence naming the thing and its rough size is enough.\n",
-        );
-
-        text.push_str(
-            "- Point users to scripts you wrote for them, to teach them how to use the Rerun SDK.\n",
+            "- Before a command that may run for minutes, such as a download, an import or a build, \
+             say in one sentence what it is and how big: the panel shows nothing while a tool runs.\n",
         );
         text.push_str(OUTRO);
 
@@ -200,7 +166,17 @@ impl Preamble<'_> {
 
 /// Instructions for an agent whose tools act on this viewer directly.
 pub fn model_api_text() -> String {
-    let mut text = intro();
+    let p = re_viewer_control_tools::TOOL_NAME_PREFIX;
+    let mut text = INTRO.to_owned();
+    write!(
+        text,
+        "- Before calling a tool, inspect its input schema; don't infer argument names or types \
+         from the tool name. If discovery is needed, fetch the schema first.\n\
+         - When working with blueprints, use these tools to understand the context and edit \
+         the blueprint: `{p}get_state`, `{p}get_recording_schema`, `{p}get_blueprint`, and \
+         `{p}set_blueprint`.\n"
+    )
+    .ok();
     text.push_str(
         "- Your `viewer_*` tools act on this viewer directly and are ready to use. Start with \
          `viewer_get_state` to see the loaded recordings, timelines, and views. Use \
@@ -232,7 +208,8 @@ pub fn model_api_text() -> String {
              Read the relevant one with it before starting the task.\n",
         );
     }
-    text.push_str(OUTRO);
+    text.push_str(&read_docs_with_tool());
+    text.push_str(MODEL_API_OUTRO);
     text
 }
 
@@ -253,6 +230,8 @@ mod tests {
                     re_viewer_control_tools::is_operation(operation),
                     "unknown tool: {name}"
                 );
+            } else if name.starts_with("docs_") {
+                assert_eq!(name, crate::docs_toolbox::DOCS_READ, "unknown tool");
             } else if name.starts_with("skill_") {
                 assert_eq!(name, crate::skills_toolbox::SKILL_READ, "unknown tool");
             } else if name.starts_with("catalog_") && name != "catalog_url" {

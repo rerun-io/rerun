@@ -166,6 +166,7 @@ pub fn open_recording(
         re_log_channel::LogSource::JsChannel { .. } => "javascript", // mediated via rerun-js
         re_log_channel::LogSource::Sdk => "sdk",                     // show()
         re_log_channel::LogSource::Stdin => "stdin",
+        re_log_channel::LogSource::ReverseViewerControl { .. } => "reverse_viewer_control",
     });
 
     OpenRecording {

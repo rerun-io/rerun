@@ -18,7 +18,7 @@ use std::assert_matches;
 
 use re_arrow_util::ArrowArrayDowncastRef as _;
 use re_chunk::{Chunk, EntityPath};
-use re_hdf5::{DatasetDtype, Hdf5Config, Hdf5Error, IndexColumn, IndexType, TimeUnit};
+use re_hdf5::{DatasetDtype, H5Path, Hdf5Config, Hdf5Error, IndexColumn, IndexType, TimeUnit};
 use re_log_types::TimeType;
 
 // ---------------------------------------------------------------------------
@@ -202,7 +202,7 @@ fn index_column_types_and_units() {
     ] {
         let config = Hdf5Config {
             index_column: Some(IndexColumn {
-                path: "/ts".into(),
+                path: H5Path::parse("/ts"),
                 index_type,
             }),
             ..Default::default()
@@ -232,7 +232,7 @@ fn float_seconds_index_preserves_subsecond_precision() {
 
     let config = Hdf5Config {
         index_column: Some(IndexColumn {
-            path: "/time".into(),
+            path: H5Path::parse("/time"),
             index_type: IndexType::Timestamp(TimeUnit::Seconds),
         }),
         ..Default::default()
@@ -256,7 +256,7 @@ fn index_in_nested_group_is_consumed() {
 
     let config = Hdf5Config {
         index_column: Some(IndexColumn {
-            path: "/nav/stamp".into(),
+            path: H5Path::parse("/nav/stamp"),
             index_type: IndexType::Sequence,
         }),
         ..Default::default()
@@ -292,7 +292,7 @@ fn unsorted_index_rows_are_stably_reordered() {
 
     let config = Hdf5Config {
         index_column: Some(IndexColumn {
-            path: "/ts".into(),
+            path: H5Path::parse("/ts"),
             index_type: IndexType::Sequence,
         }),
         ..Default::default()
@@ -585,9 +585,9 @@ fn root_group_scopes_to_subtree() {
     // Scoped to one episode it loads, with the index resolved *relative* to
     // the root group and entity paths relative to it as well.
     let config = Hdf5Config {
-        root_group: Some("/demo_0".into()),
+        root_group: Some(H5Path::parse("/demo_0")),
         index_column: Some(IndexColumn {
-            path: "t".into(),
+            path: H5Path::parse("t"),
             index_type: IndexType::Sequence,
         }),
         ..Default::default()
@@ -621,8 +621,8 @@ fn root_group_relative_ignore_and_prefix() {
     // `ignore_datasets` is root-relative, and `entity_path_prefix` still
     // applies on top (the multiplex-into-one-recording pattern).
     let config = Hdf5Config {
-        root_group: Some("/demo_0".into()),
-        ignore_datasets: vec!["obs".into()],
+        root_group: Some(H5Path::parse("/demo_0")),
+        ignore_datasets: vec![H5Path::parse("obs")],
         entity_path_prefix: EntityPath::from("/demo_0"),
         ..Default::default()
     };
@@ -644,11 +644,22 @@ fn root_group_relative_ignore_and_prefix() {
 }
 
 #[test]
+fn h5_path_ignores_extra_slashes() {
+    let path = H5Path::parse("/a//b/");
+    assert_eq!(path, H5Path::parse("/a/b"));
+    assert_eq!(path.to_string(), "/a/b");
+    assert_eq!(format!("{path:?}"), "\"/a/b\"");
+    assert_eq!(H5Path::parse("a//b/").to_string(), "a/b");
+    assert_eq!(H5Path::parse("a/b"), path);
+    assert_eq!(H5Path::parse(""), H5Path::root());
+}
+
+#[test]
 fn root_group_validation_errors() {
     let (_dir, path) = write_two_episode_file();
 
     let with_root = |root: &str| Hdf5Config {
-        root_group: Some(root.into()),
+        root_group: Some(H5Path::parse(root)),
         ..Default::default()
     };
 
@@ -656,6 +667,10 @@ fn root_group_validation_errors() {
         .err()
         .unwrap();
     assert_matches!(err, Hdf5Error::RootGroupNotFound { .. }, "{err}");
+    assert_eq!(
+        err.to_string(),
+        "Root group \"/nope\" not found in the file"
+    );
     assert!(err.is_config_error());
 
     let err = re_hdf5::validate_layout(&path, &with_root("/demo_0/t"))
@@ -669,6 +684,25 @@ fn root_group_validation_errors() {
         .err()
         .unwrap();
     assert_matches!(err, Hdf5Error::RowAlignment { .. }, "{err}");
+
+    // Errors print a path as the user wrote it, also when it is relative to the root group.
+    let err = re_hdf5::validate_layout(&path, &with_root("nope"))
+        .err()
+        .unwrap();
+    assert_eq!(err.to_string(), "Root group \"nope\" not found in the file");
+
+    let config = Hdf5Config {
+        index_column: Some(IndexColumn {
+            path: H5Path::parse("tt"),
+            index_type: IndexType::Sequence,
+        }),
+        ..with_root("/demo_0")
+    };
+    let err = re_hdf5::validate_layout(&path, &config).err().unwrap();
+    assert_eq!(
+        err.to_string(),
+        "Index dataset \"tt\" not found in the file"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -698,7 +732,7 @@ fn misaligned_datasets_error_and_ignore_resolves() {
 
     // Explicitly ignoring the offender resolves the mismatch.
     let config = Hdf5Config {
-        ignore_datasets: vec!["/b".into()],
+        ignore_datasets: vec![H5Path::parse("/b")],
         ..Default::default()
     };
     let chunks = load_chunks(&path, &config);
@@ -718,7 +752,7 @@ fn ignore_group_subtree() {
     });
 
     let config = Hdf5Config {
-        ignore_datasets: vec!["/g".into()],
+        ignore_datasets: vec![H5Path::parse("/g")],
         ..Default::default()
     };
     let chunks = load_chunks(&path, &config);
@@ -729,7 +763,7 @@ fn ignore_group_subtree() {
 
     // Ignoring the single dataset (not the group) keeps the group's attributes.
     let config = Hdf5Config {
-        ignore_datasets: vec!["/g/x".into()],
+        ignore_datasets: vec![H5Path::parse("/g/x")],
         ..Default::default()
     };
     let chunks = load_chunks(&path, &config);
@@ -884,7 +918,7 @@ fn read_attributes_accessor() {
     });
 
     // Sorted by name.
-    let root_attrs = re_hdf5::read_attributes(&path, "/").unwrap();
+    let root_attrs = re_hdf5::read_attributes(&path, &H5Path::parse("/")).unwrap();
     assert_eq!(
         root_attrs,
         vec![
@@ -893,16 +927,18 @@ fn read_attributes_accessor() {
         ]
     );
 
-    let group_attrs = re_hdf5::read_attributes(&path, "/g").unwrap();
+    let group_attrs = re_hdf5::read_attributes(&path, &H5Path::parse("/g")).unwrap();
     assert_eq!(group_attrs, vec![("freq".to_owned(), AttrValue::F64(30.0))]);
 
-    let dataset_attrs = re_hdf5::read_attributes(&path, "/g/d").unwrap();
+    let dataset_attrs = re_hdf5::read_attributes(&path, &H5Path::parse("/g/d")).unwrap();
     assert_eq!(
         dataset_attrs,
         vec![("unit".to_owned(), AttrValue::String("m".into()))]
     );
 
-    let err = re_hdf5::read_attributes(&path, "/missing").err().unwrap();
+    let err = re_hdf5::read_attributes(&path, &H5Path::parse("/missing"))
+        .err()
+        .unwrap();
     assert!(err.is_not_found(), "{err}");
 }
 
@@ -1031,33 +1067,47 @@ fn list_groups_and_datasets() {
     });
 
     assert_eq!(
-        re_hdf5::list_groups(&path, "/").unwrap(),
-        vec!["/observations", "/observations/images"]
+        re_hdf5::list_groups(&path, &H5Path::parse("/")).unwrap(),
+        vec![
+            H5Path::parse("/observations"),
+            H5Path::parse("/observations/images")
+        ]
     );
     assert_eq!(
-        re_hdf5::list_groups(&path, "/observations").unwrap(),
-        vec!["/observations/images"]
+        re_hdf5::list_groups(&path, &H5Path::parse("/observations")).unwrap(),
+        vec![H5Path::parse("/observations/images")]
     );
 
-    let datasets = re_hdf5::list_datasets(&path, "/").unwrap();
+    let datasets = re_hdf5::list_datasets(&path, &H5Path::parse("/")).unwrap();
     let described = datasets
         .iter()
-        .map(|info| (info.path.as_str(), info.shape.clone(), info.dtype))
+        .map(|info| (info.path.to_string(), info.shape.clone(), info.dtype))
         .collect_vec();
     assert_eq!(
         described,
         vec![
-            ("/time", vec![2], DatasetDtype::Float64),
-            ("/observations/qpos", vec![2, 3], DatasetDtype::UInt8),
-            ("/observations/images/cam0", vec![2], DatasetDtype::Float32),
+            ("/time".to_owned(), vec![2], DatasetDtype::Float64),
+            (
+                "/observations/qpos".to_owned(),
+                vec![2, 3],
+                DatasetDtype::UInt8
+            ),
+            (
+                "/observations/images/cam0".to_owned(),
+                vec![2],
+                DatasetDtype::Float32
+            ),
         ]
     );
 
-    let under_group = re_hdf5::list_datasets(&path, "/observations/images").unwrap();
+    let under_group =
+        re_hdf5::list_datasets(&path, &H5Path::parse("/observations/images")).unwrap();
     assert_eq!(under_group.len(), 1);
-    assert_eq!(under_group[0].path, "/observations/images/cam0");
+    assert_eq!(under_group[0].path.to_string(), "/observations/images/cam0");
 
-    let err = re_hdf5::list_groups(&path, "/missing").err().unwrap();
+    let err = re_hdf5::list_groups(&path, &H5Path::parse("/missing"))
+        .err()
+        .unwrap();
     assert!(err.is_not_found(), "{err}");
 }
 
@@ -1074,11 +1124,12 @@ fn dtype_names_are_numpy_style() {
             .with_compound_data(compound_dtype, vec![0_u8; 2 * 8], 2);
     });
 
-    let dtypes: std::collections::HashMap<String, String> = re_hdf5::list_datasets(&path, "/")
-        .unwrap()
-        .into_iter()
-        .map(|info| (info.path, info.dtype.to_string()))
-        .collect();
+    let dtypes: std::collections::HashMap<String, String> =
+        re_hdf5::list_datasets(&path, &H5Path::parse("/"))
+            .unwrap()
+            .into_iter()
+            .map(|info| (info.path.to_string(), info.dtype.to_string()))
+            .collect();
 
     // Numpy-style names, not `DType`'s short `Display` names ("u8"/"f64").
     assert_eq!(dtypes["/bytes"], "uint8");
@@ -1103,7 +1154,7 @@ fn validate_layout_index_errors() {
 
     let config_with_index = |index_path: &str| Hdf5Config {
         index_column: Some(IndexColumn {
-            path: index_path.into(),
+            path: H5Path::parse(index_path),
             index_type: IndexType::Sequence,
         }),
         ..Default::default()
@@ -1185,6 +1236,6 @@ fn reads_h5py_written_file() {
         .unwrap();
     assert_eq!(version_values.values(), &[2]);
 
-    let attrs = re_hdf5::read_attributes(&path, "/observations").unwrap();
+    let attrs = re_hdf5::read_attributes(&path, &H5Path::parse("/observations")).unwrap();
     assert_eq!(attrs, vec![("frequency".to_owned(), AttrValue::F64(50.0))]);
 }

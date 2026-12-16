@@ -2,8 +2,8 @@
 
 #![allow(clippy::allow_attributes, clippy::mem_forget)] // False positives from #[wasm_bindgen] macro
 
-use std::rc::Rc;
 use std::str::FromStr as _;
+use std::sync::Arc;
 
 use ahash::HashMap;
 use arrow::array::RecordBatch;
@@ -421,7 +421,6 @@ impl WebHandle {
     #[wasm_bindgen]
     pub fn send_rrd_to_channel(&self, id: &str, data: &[u8]) {
         use std::ops::ControlFlow;
-        use std::sync::Arc;
         let Some(app) = self.runner.app_mut::<crate::App>() else {
             return;
         };
@@ -620,6 +619,54 @@ pub struct AppOptions {
     #[serde(alias = "on_viewer_event")]
     on_viewer_event: Option<Callback>,
     fullscreen: Option<FullscreenOptions>,
+
+    /// Set by `web_viewer/index.html` when the page was opened with a link of `viewer_open_web`.
+    ///
+    /// A bad link only costs a warning, not the whole viewer.
+    #[serde(default, deserialize_with = "deserialize_viewer_control_link")]
+    viewer_control: Option<ViewerControlLink>,
+}
+
+/// Where a controller of this viewer, like `rerun mcp`, waits for it to subscribe to
+/// `ReverseViewerControlService`.
+#[derive(Clone)]
+struct ViewerControlLink {
+    /// The endpoint of `ReverseViewerControlService`.
+    origin: re_uri::Origin,
+
+    /// The secret to subscribe with.
+    secret: re_protos::reverse_viewer_control::Secret,
+}
+
+/// Parses a [`ViewerControlLink`] as `web_viewer/index.html` gives it, or warns and returns `None`.
+fn deserialize_viewer_control_link<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<ViewerControlLink>, D::Error> {
+    #[derive(Deserialize)]
+    struct RawLink {
+        endpoint: String,
+        secret: String,
+    }
+
+    let Some(RawLink { endpoint, secret }) = Option::<RawLink>::deserialize(deserializer)? else {
+        return Ok(None);
+    };
+    match (re_uri::Origin::from_user_input(&endpoint), secret.parse()) {
+        (Ok(origin), Ok(secret)) => Ok(Some(ViewerControlLink { origin, secret })),
+        (Err(err), _) => {
+            re_log::warn!(
+                "Failed subscribing as a ReverseViewerControlService client: \
+                invalid endpoint: {err}. Endpoint: {endpoint:?}"
+            );
+            Ok(None)
+        }
+        (_, Err(err)) => {
+            re_log::warn!(
+                "Failed subscribing as a ReverseViewerControlService client: invalid secret: {err}"
+            );
+            Ok(None)
+        }
+    }
 }
 
 /// The web counterpart of the native viewer's first-run analytics disclaimer.
@@ -755,6 +802,7 @@ fn create_app(
         theme,
         login,
         analytics,
+        viewer_control,
     } = app_options;
 
     let analytics_mode = parse_analytics_mode(analytics.as_deref());
@@ -790,8 +838,8 @@ fn create_app(
         hide_welcome_screen: hide_welcome_screen.unwrap_or(false),
 
         on_event: on_viewer_event.clone().map(|on_event| {
-            Rc::new(move |event: crate::ViewerEvent| {
-                let Some(event) = serde_json::to_string(&event).ok_or_log_error() else {
+            Arc::new(move |event: &crate::ViewerEvent| {
+                let Some(event) = serde_json::to_string(event).ok_or_log_error() else {
                     return;
                 };
                 on_event.call1(&JsValue::from_str(&event)).ok_or_log_error();
@@ -870,6 +918,10 @@ fn create_app(
 
     if let Some(manifest_url) = manifest_url {
         app.set_examples_manifest_url(manifest_url);
+    }
+
+    if let Some(ViewerControlLink { origin, secret }) = viewer_control {
+        app.subscribe_to_viewer_control(origin, &secret);
     }
 
     if let Some(urls) = url {

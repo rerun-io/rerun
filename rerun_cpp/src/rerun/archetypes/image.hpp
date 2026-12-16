@@ -228,7 +228,7 @@ namespace rerun::archetypes {
             *this = std::move(*this).with_buffer(bytes).with_format(format_);
         }
 
-        /// Construct an image from resolution, pixel format and bytes.
+        /// Construct an image from resolution, pixel format, and bytes.
         ///
         /// @param bytes The raw image data as bytes.
         /// If the data does not outlive the image, use `std::move` or create the `rerun::Collection`
@@ -241,7 +241,7 @@ namespace rerun::archetypes {
         )
             : Image{std::move(bytes), encodings::ImageFormat{resolution, pixel_format}} {}
 
-        /// Construct an image from resolution, color model, channel datatype and bytes.
+        /// Construct an image from resolution, color model, channel datatype, and bytes.
         ///
         /// @param bytes The raw image data.
         /// If the data does not outlive the image, use `std::move` or create the `rerun::Collection`
@@ -256,7 +256,7 @@ namespace rerun::archetypes {
         )
             : Image(std::move(bytes), encodings::ImageFormat(resolution, color_model, datatype)) {}
 
-        /// Construct an image from resolution, color model and elements,
+        /// Construct an image from resolution, color model, and elements,
         /// inferring the channel datatype from the element type.
         ///
         /// @param elements Pixel data as a `rerun::Collection`.
@@ -270,7 +270,7 @@ namespace rerun::archetypes {
         Image(Collection<T> elements, WidthHeight resolution, encodings::ColorModel color_model)
             : Image(elements.to_uint8(), resolution, color_model, get_datatype(elements.data())) {}
 
-        /// Construct an image from resolution, color model and element pointer,
+        /// Construct an image from resolution, color model, and element pointer,
         /// inferring the channel datatype from the element type.
         ///
         /// @param elements The raw image data.

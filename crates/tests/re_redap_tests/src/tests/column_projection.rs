@@ -25,7 +25,7 @@ pub async fn test_dataset_manifest_column_projections(service: impl RerunCloudSe
 
 async fn test_column_projections<T>(
     service: T,
-    project_fn: &impl AsyncFn(&T, Vec<String>, &str) -> Vec<String>,
+    project_fn: &impl AsyncFn(&T, Vec<String>, &str) -> tonic::Result<Vec<String>>,
     case_name: &'static str,
 ) where
     T: RerunCloudService,
@@ -57,7 +57,7 @@ async fn test_column_projections<T>(
     // check we get all columns when no projection is specified
     //
 
-    let all_columns = project_fn(&service, vec![], dataset_name).await;
+    let all_columns = project_fn(&service, vec![], dataset_name).await.unwrap();
     insta::assert_debug_snapshot!(format!("{case_name}_all_columns"), &all_columns);
 
     //
@@ -69,7 +69,8 @@ async fn test_column_projections<T>(
         vec![ScanSegmentTableDataframe::COLUMN_RERUN_SEGMENT_ID_NAME.to_owned()],
         dataset_name,
     )
-    .await;
+    .await
+    .unwrap();
 
     assert_eq!(
         partition_id_columns,
@@ -82,7 +83,9 @@ async fn test_column_projections<T>(
     //
 
     let prop_col = "property:points:Points2D:positions".to_owned();
-    let partition_id_columns = project_fn(&service, vec![prop_col.clone()], dataset_name).await;
+    let partition_id_columns = project_fn(&service, vec![prop_col.clone()], dataset_name)
+        .await
+        .unwrap();
 
     assert_eq!(
         partition_id_columns,
@@ -103,7 +106,8 @@ async fn test_column_projections<T>(
         ],
         dataset_name,
     )
-    .await;
+    .await
+    .unwrap();
 
     assert_eq!(
         ordered_columns,
@@ -118,65 +122,56 @@ async fn test_column_projections<T>(
     // check for unknown column
     //
 
-    let result = service
-        .scan_segment_table(
-            tonic::Request::new(ScanSegmentTableRequest::with_columns(["unknown_column"]))
-                .with_entry_name(entry_name(dataset_name)),
-        )
-        .await;
+    let err = project_fn(&service, vec!["unknown_column".to_owned()], dataset_name)
+        .await
+        .expect_err("expected an error for an unknown column");
 
-    match result {
-        Err(err) => {
-            assert_eq!(err.code(), tonic::Code::InvalidArgument);
-            assert!(err.message().contains("unknown_column"));
-            assert!(err.message().contains("not found"));
-        }
-        Ok(_) => panic!("expected InvalidArgument error for unknown column"),
-    }
+    let message = err.message();
+    assert_eq!(err.code(), tonic::Code::InvalidArgument, "{message}");
+    assert!(message.contains("unknown_column"), "{message}");
+    assert!(message.contains("not found"), "{message}");
 
     //
     // check for duplicate column
     //
 
-    let result = service
-        .scan_segment_table(
-            tonic::Request::new(ScanSegmentTableRequest::with_columns([
-                ScanSegmentTableDataframe::COLUMN_RERUN_SEGMENT_ID_NAME,
-                ScanSegmentTableDataframe::COLUMN_RERUN_SEGMENT_ID_NAME,
-            ]))
-            .with_entry_name(entry_name(dataset_name)),
-        )
-        .await;
+    let err = project_fn(
+        &service,
+        vec![
+            ScanSegmentTableDataframe::COLUMN_RERUN_SEGMENT_ID_NAME.to_owned(),
+            ScanSegmentTableDataframe::COLUMN_RERUN_SEGMENT_ID_NAME.to_owned(),
+        ],
+        dataset_name,
+    )
+    .await
+    .expect_err("expected an error for a duplicate column");
 
-    match result {
-        Err(err) => {
-            assert_eq!(err.code(), tonic::Code::InvalidArgument);
-            assert!(
-                err.message()
-                    .contains(ScanSegmentTableDataframe::COLUMN_RERUN_SEGMENT_ID_NAME)
-            );
-            assert!(err.message().contains("twice") || err.message().contains("duplicate"));
-        }
-        Ok(_) => panic!("expected InvalidArgument error for duplicate column"),
-    }
+    let message = err.message();
+    assert_eq!(err.code(), tonic::Code::InvalidArgument, "{message}");
+    assert!(
+        message.contains(ScanSegmentTableDataframe::COLUMN_RERUN_SEGMENT_ID_NAME),
+        "{message}"
+    );
+    assert!(
+        message.contains("twice") || message.contains("duplicate"),
+        "{message}"
+    );
 }
 
 async fn projected_segment_table_batch(
     service: &impl RerunCloudService,
     column_projection: Vec<String>,
     dataset_name: &str,
-) -> Vec<String> {
+) -> tonic::Result<Vec<String>> {
     let responses: Vec<_> = service
         .scan_segment_table(
             tonic::Request::new(ScanSegmentTableRequest::with_columns(column_projection))
                 .with_entry_name(entry_name(dataset_name)),
         )
-        .await
-        .unwrap()
+        .await?
         .into_inner()
         .try_collect()
-        .await
-        .unwrap();
+        .await?;
 
     let batches: Vec<RecordBatch> = responses
         .into_iter()
@@ -192,30 +187,28 @@ async fn projected_segment_table_batch(
     )
     .unwrap();
 
-    batch
+    Ok(batch
         .schema()
         .fields()
         .iter()
         .map(|f| f.name().to_owned())
-        .collect_vec()
+        .collect_vec())
 }
 
 async fn projected_dataset_manifest_batch(
     service: &impl RerunCloudService,
     column_projection: Vec<String>,
     dataset_name: &str,
-) -> Vec<String> {
+) -> tonic::Result<Vec<String>> {
     let responses: Vec<_> = service
         .scan_dataset_manifest(
             tonic::Request::new(ScanDatasetManifestRequest::with_columns(column_projection))
                 .with_entry_name(entry_name(dataset_name)),
         )
-        .await
-        .unwrap()
+        .await?
         .into_inner()
         .try_collect()
-        .await
-        .unwrap();
+        .await?;
 
     let batches: Vec<RecordBatch> = responses
         .into_iter()
@@ -231,10 +224,10 @@ async fn projected_dataset_manifest_batch(
     )
     .unwrap();
 
-    batch
+    Ok(batch
         .schema()
         .fields()
         .iter()
         .map(|f| f.name().to_owned())
-        .collect_vec()
+        .collect_vec())
 }

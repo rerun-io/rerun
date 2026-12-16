@@ -4,7 +4,7 @@ use super::*;
 
 fn dummy_info_with_filters(offered: u32, signatures: &str) -> TableQueryInfo {
     TableQueryInfo {
-        table_id: "tbl-1".to_owned(),
+        table: EntryId::new().into(),
         table_kind: TableKind::Lance,
         caller: TableQueryCaller::CatalogResolver,
         schema_total_columns: 4,

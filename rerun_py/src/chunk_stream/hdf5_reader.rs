@@ -5,7 +5,7 @@ use pyo3::exceptions::{PyFileNotFoundError, PyKeyError, PyRuntimeError, PyValueE
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 use re_chunk::{Chunk, EntityPath};
-use re_hdf5::{AttrValue, Hdf5Config, Hdf5Error, IndexColumn, IndexType, TimeUnit};
+use re_hdf5::{AttrValue, H5Path, Hdf5Config, Hdf5Error, IndexColumn, IndexType, TimeUnit};
 
 use super::error::ChunkPipelineError;
 use super::py_stream::PyLazyChunkStreamInternal;
@@ -98,16 +98,20 @@ impl PyHdf5ReaderInternal {
                     }
                 };
                 Ok(IndexColumn {
-                    path: dataset_path,
+                    path: H5Path::parse(&dataset_path),
                     index_type,
                 })
             })
             .transpose()?;
 
         let config = Hdf5Config {
-            root_group,
+            root_group: root_group.map(|root_group| H5Path::parse(&root_group)),
             index_column,
-            ignore_datasets: ignore_datasets.unwrap_or_default(),
+            ignore_datasets: ignore_datasets
+                .unwrap_or_default()
+                .iter()
+                .map(|path| H5Path::parse(path))
+                .collect(),
             use_structs,
             entity_path_prefix: entity_path_prefix
                 .map(EntityPath::from)
@@ -130,22 +134,26 @@ impl PyHdf5ReaderInternal {
 
     /// List the group paths under `path`, recursively.
     fn groups(&self, path: &str) -> PyResult<Vec<String>> {
-        re_hdf5::list_groups(&self.path, path).map_err(|err| accessor_err_to_py(&err))
+        Ok(re_hdf5::list_groups(&self.path, &H5Path::parse(path))
+            .map_err(|err| accessor_err_to_py(&err))?
+            .iter()
+            .map(ToString::to_string)
+            .collect())
     }
 
     /// List the datasets under `path`, recursively, as `(path, shape, dtype)` tuples.
     fn datasets(&self, path: &str) -> PyResult<Vec<(String, Vec<u64>, String)>> {
-        Ok(re_hdf5::list_datasets(&self.path, path)
+        Ok(re_hdf5::list_datasets(&self.path, &H5Path::parse(path))
             .map_err(|err| accessor_err_to_py(&err))?
             .into_iter()
-            .map(|info| (info.path, info.shape, info.dtype.to_string()))
+            .map(|info| (info.path.to_string(), info.shape, info.dtype.to_string()))
             .collect())
     }
 
     /// Read the attributes of the object at `path` as a typed Python dict.
     fn attributes<'py>(&self, py: Python<'py>, path: &str) -> PyResult<Bound<'py, PyDict>> {
-        let attrs =
-            re_hdf5::read_attributes(&self.path, path).map_err(|err| accessor_err_to_py(&err))?;
+        let attrs = re_hdf5::read_attributes(&self.path, &H5Path::parse(path))
+            .map_err(|err| accessor_err_to_py(&err))?;
 
         let dict = PyDict::new(py);
         // `AttrValue` is `#[non_exhaustive]`: leave an unlisted attribute type out of

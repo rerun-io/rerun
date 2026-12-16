@@ -17,6 +17,10 @@ use crate::message_spec::{
 
 use super::timestamp::TimestampLocation;
 
+/// Identifies one message type within a [`MessageDecodePlan`].
+#[derive(Clone, Copy, Debug)]
+pub struct MessageId(pub usize);
+
 /// Immutable, schema-derived instructions for decoding one ROS message type.
 ///
 /// Complex ROS types are resolved to message indexes while this plan is built, so the message
@@ -35,7 +39,7 @@ pub struct MessageDecodePlan {
 
 impl MessageDecodePlan {
     /// The ID of a plan's top-level message type.
-    pub const ROOT_ID: usize = 0;
+    pub const ROOT_ID: MessageId = MessageId(0);
 
     /// Builds a plan by resolving every message reference in `schema`.
     ///
@@ -51,7 +55,7 @@ impl MessageDecodePlan {
         let message_ids = specs
             .iter()
             .enumerate()
-            .map(|(id, spec)| (spec.name.as_str(), id))
+            .map(|(id, spec)| (spec.name.as_str(), MessageId(id)))
             .collect::<std::collections::HashMap<_, _>>();
 
         // Turn each spec into a `MessageLayout`, resolving every field's type to a `ValueLayout`.
@@ -90,8 +94,8 @@ impl MessageDecodePlan {
     /// Returns the layout of the message with `id`.
     ///
     /// IDs originate from [`Self::ROOT_ID`] or [`ValueLayout::Message`].
-    pub fn message(&self, id: usize) -> &MessageLayout {
-        &self.messages[id]
+    pub fn message(&self, id: MessageId) -> &MessageLayout {
+        &self.messages[id.0]
     }
 
     /// The pre-resolved Arrow location of the conventional ROS timestamp fields.
@@ -139,7 +143,7 @@ pub enum ValueLayout {
     BuiltIn(BuiltInType),
 
     /// A nested ROS message, identified by an ID in [`MessageDecodePlan`].
-    Message(usize),
+    Message(MessageId),
 
     /// A fixed-size, bounded, or unbounded ROS array.
     Array { element: Box<Self>, size: ArraySize },
@@ -151,7 +155,7 @@ impl ValueLayout {
         scope: &MessageSpecification,
         ty: &Type,
         specs: &[&MessageSpecification],
-        message_ids: &std::collections::HashMap<&str, usize>,
+        message_ids: &std::collections::HashMap<&str, MessageId>,
     ) -> anyhow::Result<Self> {
         Ok(match ty {
             Type::BuiltIn(ty) => Self::BuiltIn(ty.clone()),
@@ -171,7 +175,7 @@ impl ValueLayout {
                         "relative ROS type `{name}` must resolve within the containing message package as `{full_name}`, but no such message definition was found"
                     ),
                 })?;
-                let spec = specs[id];
+                let spec = specs[id.0];
                 if let Some(primitive_type) = spec.underlying_type_if_enum_like()? {
                     Self::BuiltIn(primitive_type.clone())
                 } else {
@@ -208,7 +212,7 @@ uint32 value
         let plan = MessageDecodePlan::from_schema(&schema).unwrap();
         let field = &plan.message(MessageDecodePlan::ROOT_ID).fields()[0];
 
-        assert_matches!(field.value(), ValueLayout::Message(1));
+        assert_matches!(field.value(), ValueLayout::Message(MessageId(1)));
     }
 
     #[test]

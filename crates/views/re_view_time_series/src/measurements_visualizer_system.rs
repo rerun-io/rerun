@@ -1,3 +1,5 @@
+use std::num::NonZeroU64;
+
 use rayon::prelude::*;
 use re_sdk_types::components;
 use re_sdk_types::{Archetype as _, archetypes};
@@ -71,10 +73,10 @@ impl VisualizerSystem for MeasurementsSeriesSystem {
 
         let output = VisualizerExecutionOutput::default();
 
-        let time_per_pixel = ctx
+        let bucket_width = ctx
             .view_state
             .downcast_ref::<crate::view_class::TimeSeriesViewState>()
-            .map_or(1.0, |state| state.time_per_pixel);
+            .map_or(NonZeroU64::MIN, |state| state.aggregation_bucket_width);
 
         let data_results: Vec<_> = query
             .iter_visualizer_instruction_for(Self::identifier())
@@ -94,7 +96,7 @@ impl VisualizerSystem for MeasurementsSeriesSystem {
                 load_line_series_with_styling(
                     ctx,
                     query,
-                    time_per_pixel,
+                    bucket_width,
                     data_result,
                     instruction,
                     &output,

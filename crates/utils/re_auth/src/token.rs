@@ -15,10 +15,7 @@ pub const DEFAULT_ALLOWED_HOSTS: &str = ".cloud.rerun.io";
 pub const INSECURE_SKIP_HOST_CHECK_ENV: &str = "RERUN_INSECURE_SKIP_HOST_CHECK";
 
 #[derive(Debug, thiserror::Error)]
-#[error(
-    "token is not allowed for host '{host}'; \
-     set {INSECURE_SKIP_HOST_CHECK_ENV}=1 to override"
-)]
+#[error("token is not allowed for host '{host}'. Use a token issued for this host.")]
 pub struct HostMismatchError {
     /// The host that the token must not be sent to.
     pub host: url::Host,
@@ -96,6 +93,10 @@ pub enum JwtDecodeError {
     #[error("failed to decode base64 payload: {0}")]
     Base64(#[from] base64::DecodeError),
 
+    /// JWT claims must form a JSON object.
+    #[error("expected a JSON object for JWT claims")]
+    ExpectedClaimsObject,
+
     #[error("failed to deserialize payload: {0}")]
     Serde(#[from] serde_json::Error),
 }
@@ -116,6 +117,9 @@ impl Jwt {
             .split_once('.')
             .ok_or(JwtDecodeError::MissingPayloadSignatureSeparator)?;
         let payload = BASE64_URL_SAFE_NO_PAD.decode(payload)?;
+        if !payload.trim_ascii_start().starts_with(b"{") {
+            return Err(JwtDecodeError::ExpectedClaimsObject);
+        }
         Ok(serde_json::from_slice(&payload)?)
     }
 
@@ -164,17 +168,20 @@ fn extract_allowed_hosts_from_jwt(jwt: &Jwt) -> Result<Vec<HostPattern>, JwtDeco
 
     #[derive(serde::Deserialize)]
     struct AllowedHostsOnly {
-        #[serde(default)]
-        allowed_hosts: Option<StringOrVec>,
+        #[serde(default = "default_hosts")]
+        allowed_hosts: StringOrVec,
     }
 
-    let parsed: AllowedHostsOnly = jwt.decode_claims()?;
+    fn default_hosts() -> StringOrVec {
+        StringOrVec::One(HostPattern::new(DEFAULT_ALLOWED_HOSTS))
+    }
 
-    Ok(match parsed.allowed_hosts {
-        Some(StringOrVec::One(s)) => vec![s],
-        Some(StringOrVec::Many(v)) => v,
-        None => vec![],
-    })
+    Ok(
+        match jwt.decode_claims::<AllowedHostsOnly>()?.allowed_hosts {
+            StringOrVec::One(pattern) => vec![pattern],
+            StringOrVec::Many(patterns) => patterns,
+        },
+    )
 }
 
 /// Check if a token's `allowed_hosts` claim permits the given host.
@@ -187,26 +194,24 @@ fn extract_allowed_hosts_from_jwt(jwt: &Jwt) -> Result<Vec<HostPattern>, JwtDeco
 /// - Any of the token's `allowed_hosts` values matches the host
 ///   (or [`DEFAULT_ALLOWED_HOSTS`] if no `allowed_hosts` claim is present)
 ///
-/// Returns `false` if no pattern matches, meaning the token
-/// should NOT be sent to this host.
+/// Returns `false` if the host restrictions cannot be read or no pattern matches.
 pub fn token_allowed_for_host(jwt: &Jwt, host: &url::Host) -> bool {
     if std::env::var(INSECURE_SKIP_HOST_CHECK_ENV).ok().as_deref() == Some("1") {
         re_log::debug!("{INSECURE_SKIP_HOST_CHECK_ENV} is set, skipping host check");
         return true;
     }
 
+    claims_allow_host(jwt, host)
+}
+
+fn claims_allow_host(jwt: &Jwt, host: &url::Host) -> bool {
     let allowed_hosts = match extract_allowed_hosts_from_jwt(jwt) {
         Ok(hosts) => hosts,
         Err(err) => {
             re_log::debug!("failed to parse token for host check: {err}");
-            return true;
+            return false;
         }
     };
-
-    // If no allowed_hosts claim, fall back to the default.
-    if allowed_hosts.is_empty() {
-        return HostPattern::new(DEFAULT_ALLOWED_HOSTS).matches(host);
-    }
 
     allowed_hosts.iter().any(|pattern| pattern.matches(host))
 }
@@ -218,6 +223,24 @@ mod tests {
     fn host_matches_pattern(pattern: &str, host: &str) -> bool {
         let host = url::Host::parse(host).expect("valid host");
         HostPattern::new(pattern).matches(&host)
+    }
+
+    #[test]
+    fn only_a_missing_host_claim_uses_the_default_hosts() {
+        let host = domain("api.example.cloud.rerun.io");
+        for (claims, allowed) in [
+            (r#"{}"#, true),
+            (r#"{"allowed_hosts": "api.example.cloud.rerun.io"}"#, true),
+            (r#"{"allowed_hosts": ["other.example"]}"#, false),
+            (r#"{"allowed_hosts": []}"#, false),
+            (r#"{"allowed_hosts": null}"#, false),
+            (r#"{"allowed_hosts": 123}"#, false),
+            (r#"[]"#, false),
+        ] {
+            let payload = BASE64_URL_SAFE_NO_PAD.encode(claims);
+            let jwt = Jwt(format!("e30.{payload}.sig"));
+            assert_eq!(claims_allow_host(&jwt, &host), allowed, "{claims}");
+        }
     }
 
     #[test]

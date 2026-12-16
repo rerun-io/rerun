@@ -35,7 +35,7 @@ use re_log_types::{AbsoluteTimeRange, EntityPath, TimeInt, TimelineName};
 use re_protos::cloud::v1alpha1::ext::ScanSegmentTableDataframe;
 use re_redap_client::{ApiError, ApiResult};
 use re_sorbet::{BatchType, ComponentColumnDescriptor};
-use re_types_core::archetypes;
+use re_types_core::{SegmentId, archetypes};
 use tokio::sync::mpsc::Sender;
 
 use crate::dataframe_query_provider::segment_store::{
@@ -80,7 +80,7 @@ pub async fn emit(
     };
     store.mark_processed(range);
 
-    let segment_id = store.segment_id.as_str();
+    let segment_id = &store.segment_id;
     let row_bytes = window.estimated_row_bytes(projected_schema);
     let mut start = 0;
     while start < window.grid.len() {
@@ -562,7 +562,7 @@ impl Window {
     fn batch(
         &self,
         rows: std::ops::Range<usize>,
-        segment_id: &str,
+        segment_id: &SegmentId,
         projected_schema: &Schema,
     ) -> Result<RecordBatch, arrow::error::ArrowError> {
         re_tracing::profile_function!();
@@ -575,7 +575,7 @@ impl Window {
             let name = field.name().as_str();
             let array: ArrayRef = if name == ScanSegmentTableDataframe::COLUMN_RERUN_SEGMENT_ID_NAME
             {
-                Arc::new(StringArray::from(vec![segment_id; times.len()]))
+                Arc::new(StringArray::from(vec![segment_id.as_str(); times.len()]))
             } else if name == self.index.as_str() {
                 let raw = Int64Array::from_iter_values(times.iter().map(|t| t.as_i64()));
                 cast(&raw, field.data_type())?

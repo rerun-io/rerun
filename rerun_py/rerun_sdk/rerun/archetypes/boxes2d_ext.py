@@ -71,7 +71,7 @@ class Boxes2DExt:
         array:
             An array of boxes in the format specified by `array_format`.
             *Requires* specifying `array_format`.
-            Incompatible with `sizes`, `half_sizes`, `mins` and `centers`.
+            Incompatible with `sizes`, `half_sizes`, `mins`, and `centers`.
         array_format:
             How to interpret the data in `array`.
         centers:

@@ -81,7 +81,7 @@ impl Claims {
     }
 }
 
-/// Deserializes either a string of an array of strings into an array of strings.
+/// Deserializes either a string or an array of strings into an array of strings.
 fn deser_string_or_vec<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>
 where
     D: serde::Deserializer<'de>,

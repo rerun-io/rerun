@@ -21,6 +21,7 @@ use re_redap_client::ConnectionRegistryHandle;
 use re_ui::{ContextExt as _, UiExt as _};
 
 mod agent_analytics;
+mod docs_toolbox;
 mod embedded;
 mod example_prompts;
 mod feedback;
@@ -450,13 +451,17 @@ impl ViewerAgentPanel {
     }
 }
 
-/// The tools of a model-API agent: the viewer-control tools, the catalog tools, and the Rerun
-/// skills.
+/// The tools of a model-API agent: the viewer-control tools, the catalog tools, the Rerun docs,
+/// and the Rerun skills.
 fn model_api_toolbox(
     viewer_tools: Arc<viewer_toolbox::ViewerToolbox>,
     catalog_tools: re_catalog_tools::CatalogTools,
 ) -> Arc<dyn AgentToolbox> {
-    let mut toolboxes: Vec<Arc<dyn AgentToolbox>> = vec![viewer_tools, Arc::new(catalog_tools)];
+    let mut toolboxes: Vec<Arc<dyn AgentToolbox>> = vec![
+        viewer_tools,
+        Arc::new(catalog_tools),
+        Arc::new(docs_toolbox::DocsToolbox::for_this_viewer()),
+    ];
     if let Some(skills) = skills_toolbox::SkillsToolbox::embedded() {
         toolboxes.push(Arc::new(skills));
     }
@@ -490,6 +495,7 @@ mod toolbox_tests {
             .map(|definition| definition.name)
             .collect();
         assert!(names.iter().any(|name| name == "viewer_get_state"));
+        assert!(names.iter().any(|name| name == docs_toolbox::DOCS_READ));
         if cfg!(feature = "agent_skills") {
             assert!(names.iter().any(|name| name == skills_toolbox::SKILL_READ));
         }

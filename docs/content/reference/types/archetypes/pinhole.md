@@ -71,6 +71,6 @@ snippet: archetypes/pinhole_projections
   <source media="(max-width: 480px)" srcset="https://static.rerun.io/pinhole-projections/8842c4886ece37f459dc1995a690bf78eddf3dd0/480w.png">
   <source media="(max-width: 768px)" srcset="https://static.rerun.io/pinhole-projections/8842c4886ece37f459dc1995a690bf78eddf3dd0/768w.png">
   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/pinhole-projections/8842c4886ece37f459dc1995a690bf78eddf3dd0/1024w.png">
-  <img src="https://static.rerun.io/pinhole-projections/8842c4886ece37f459dc1995a690bf78eddf3dd0/full.png" alt="3D view of colored spheres, a red box and a checkerboard pinhole camera, beside the 2D camera view of their projection">
+  <img src="https://static.rerun.io/pinhole-projections/8842c4886ece37f459dc1995a690bf78eddf3dd0/full.png" alt="3D view of colored spheres, a red box, and a checkerboard pinhole camera, beside the 2D camera view of their projection">
 </picture>
 

@@ -217,7 +217,17 @@ class _ReplayingSampler:
         return epoch if isinstance(epoch, int) else None
 
     def _check(self, checkpoint: _MapCheckpoint, *, epoch: bool) -> None:
-        """Raise unless `checkpoint` can be replayed by this loader as it is set up now, at its epoch if `epoch`."""
+        """
+        Raise unless `checkpoint` can be replayed by this loader as it is set up now, at its epoch if `epoch`.
+
+        Parameters
+        ----------
+        checkpoint:
+            The parsed loader state to validate.
+        epoch:
+            Whether to also require that the sampler is at the epoch the state was saved in.
+
+        """
         if checkpoint.sample_index != self._dataset.sample_index._fingerprint:
             raise ValueError(
                 "Cannot resume: the samples differ from those the state was saved with "

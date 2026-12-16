@@ -27,6 +27,25 @@ pub struct MjcfBodyId(pub usize);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct MjcfJointId(pub usize);
 
+/// The kinds of MJCF element that get a generated name when the file gives them none.
+#[derive(Clone, Copy)]
+enum ElementKind {
+    Body,
+    Geom,
+    Joint,
+}
+
+impl ElementKind {
+    /// The MJCF tag of the element, which starts its generated name.
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Body => "body",
+            Self::Geom => "geom",
+            Self::Joint => "joint",
+        }
+    }
+}
+
 /// Whether `text` is an XML document whose root element is `<mujoco>`.
 ///
 /// Only inspects the prolog and the root tag, so it is cheap to call on arbitrary `.xml` files.
@@ -168,7 +187,7 @@ impl MjcfModel {
                 name: match (&body.name, index) {
                     (Some(name), _) => name.clone(),
                     (None, 0) => WORLD_BODY_NAME.to_owned(),
-                    (None, _) => unnamed("body", index, &body_names),
+                    (None, _) => unnamed(ElementKind::Body, index, &body_names),
                 },
                 parent: entry.parent.map(MjcfBodyId),
                 pose,
@@ -223,7 +242,7 @@ fn convert_joint(
     let name = joint
         .name
         .clone()
-        .unwrap_or_else(|| unnamed("joint", id.0, joint_names));
+        .unwrap_or_else(|| unnamed(ElementKind::Joint, id.0, joint_names));
 
     let mut axis = DVec3::from_array(joint.axis);
     if matches!(joint.type_, MjcfJointType::Hinge | MjcfJointType::Slide) {
@@ -256,8 +275,8 @@ fn convert_joint(
 }
 
 /// `{kind}_{index}`, extended until it differs from every name in `taken`.
-fn unnamed(kind: &str, index: usize, taken: &HashSet<&str>) -> String {
-    let mut name = format!("{kind}_{index}");
+fn unnamed(kind: ElementKind, index: usize, taken: &HashSet<&str>) -> String {
+    let mut name = format!("{}_{index}", kind.as_str());
     while taken.contains(name.as_str()) {
         name.push('_');
     }
@@ -288,7 +307,7 @@ pub fn drawable_geoms(body: &Body) -> impl Iterator<Item = (String, &Geom)> {
             let name = geom
                 .name
                 .clone()
-                .unwrap_or_else(|| unnamed("geom", index, &geom_names));
+                .unwrap_or_else(|| unnamed(ElementKind::Geom, index, &geom_names));
             (name, geom)
         })
 }

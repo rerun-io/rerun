@@ -293,6 +293,22 @@ pub enum SystemCommand {
         /// Whether to show a user-facing notification (info toast) when the screenshot is done.
         notify: bool,
     },
+
+    /// Run one operation of the `ViewerControlService` API, defined by `viewer_control.proto`.
+    ///
+    /// Use it to call the API from inside the viewer, such as from a view.
+    /// The viewer runs it the same way as a request from a gRPC client.
+    ViewerControl {
+        request: re_protos::viewer_control::v1alpha1::ViewerControlRequest,
+
+        /// Gets the response, or why the operation failed. May be called in a later frame.
+        on_done: re_log_channel::UiCallback<
+            Result<
+                re_protos::viewer_control::v1alpha1::ViewerControlResponse,
+                re_log_channel::ViewerControlError,
+            >,
+        >,
+    },
 }
 
 impl SystemCommand {

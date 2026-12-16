@@ -464,7 +464,7 @@ class RecordingStream:
         use the same `url` will cause this function to throw a `ValueError`.
 
         This _replaces_ existing sinks. Calling `rr.init(spawn=True)`, `rr.spawn()`,
-        `rr.connect_grpc()` or similar followed by `set_sinks` will result in only
+        `rr.connect_grpc()`, or similar followed by `set_sinks` will result in only
         the sinks passed to `set_sinks` remaining active.
 
         Only data logged _after_ the `set_sinks` call will be logged to the newly attached sinks.
@@ -629,7 +629,7 @@ class RecordingStream:
 
         Closes all gRPC connections, servers, and files that have been opened with
         [`rerun.RecordingStream.connect_grpc`][], [`rerun.RecordingStream.serve_relay`][],
-        [`rerun.RecordingStream.save`][] or [`rerun.RecordingStream.spawn`][].
+        [`rerun.RecordingStream.save`][], or [`rerun.RecordingStream.spawn`][].
         """
 
         from .sinks import disconnect
@@ -940,7 +940,7 @@ class RecordingStream:
         Set the current time of a timeline for this thread.
 
         Used for all subsequent logging on the same thread, until the next call to
-        [`rerun.RecordingStream.set_time`][], [`rerun.RecordingStream.reset_time`][] or
+        [`rerun.RecordingStream.set_time`][], [`rerun.RecordingStream.reset_time`][], or
         [`rerun.RecordingStream.disable_timeline`][].
 
         For example: `set_time("frame_nr", sequence=frame_nr)`.

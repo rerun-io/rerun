@@ -21,8 +21,8 @@ mod rustfmt;
 
 pub use self::git::{git_branch, git_commit_hash, git_commit_short_hash};
 pub use self::hashing::{
-    compute_crate_hash, compute_dir_filtered_hash, compute_dir_hash, compute_file_hash,
-    compute_strings_hash, iter_dir, read_versioning_hash, write_versioning_hash,
+    ContentHash, compute_crate_hash, compute_dir_filtered_hash, compute_dir_hash,
+    compute_file_hash, iter_dir, read_versioning_hash, write_versioning_hash,
 };
 pub(crate) use self::rebuild_detector::Packages;
 pub use self::rebuild_detector::{

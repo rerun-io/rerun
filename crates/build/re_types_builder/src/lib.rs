@@ -107,7 +107,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::Context as _;
 use re_build_tools::{
-    compute_crate_hash, compute_dir_filtered_hash, compute_dir_hash, compute_strings_hash,
+    ContentHash, compute_crate_hash, compute_dir_filtered_hash, compute_dir_hash,
 };
 
 use crate::format::NoopCodeFormatter;
@@ -228,7 +228,7 @@ pub(crate) fn mark_as_generated(
 }
 
 /// This will automatically emit a `rerun-if-changed` clause for all the files that were hashed.
-pub fn compute_re_types_builder_hash() -> String {
+pub fn compute_re_types_builder_hash() -> ContentHash {
     re_tracing::profile_function!();
 
     compute_crate_hash("re_types_builder")
@@ -245,7 +245,7 @@ pub struct SourceLocations<'a> {
 }
 
 /// Also triggers a re-build if anything that affects the hash changes.
-pub fn compute_re_types_hash(locations: &SourceLocations<'_>) -> String {
+pub fn compute_re_types_hash(locations: &SourceLocations<'_>) -> ContentHash {
     re_tracing::profile_function!();
 
     // NOTE: We need to hash both the type definitions as well as the source code of the
@@ -253,12 +253,9 @@ pub fn compute_re_types_hash(locations: &SourceLocations<'_>) -> String {
     let re_types_builder_hash = compute_re_types_builder_hash();
     let definitions_hash = compute_dir_hash(locations.definitions_dir, Some(&["rs"]));
     let snippets_hash = compute_dir_hash(locations.snippets_dir, Some(&["rs", "py", "cpp"]));
-    let snippets_index_hash = locations
-        .snippets_dir
-        .parent()
-        .map_or(String::new(), |dir| {
-            compute_dir_filtered_hash(dir, |path| path.to_str().unwrap().ends_with("INDEX.md"))
-        });
+    let snippets_index_hash = locations.snippets_dir.parent().map(|dir| {
+        compute_dir_filtered_hash(dir, |path| path.to_str().unwrap().ends_with("INDEX.md"))
+    });
     let python_extensions_hash = compute_dir_filtered_hash(locations.python_output_dir, |path| {
         path.to_str().unwrap().ends_with("_ext.py")
     });
@@ -267,23 +264,27 @@ pub fn compute_re_types_hash(locations: &SourceLocations<'_>) -> String {
     });
     let docs_view_guides_hash = compute_dir_hash(locations.docs_view_guides_dir, Some(&["md"]));
 
-    let new_hash = compute_strings_hash(&[
-        &re_types_builder_hash,
-        &definitions_hash,
-        &snippets_hash,
-        &snippets_index_hash,
-        &python_extensions_hash,
-        &cpp_extensions_hash,
-        &docs_view_guides_hash,
-    ]);
+    let new_hash = ContentHash::combine(
+        [
+            Some(&re_types_builder_hash),
+            Some(&definitions_hash),
+            Some(&snippets_hash),
+            snippets_index_hash.as_ref(),
+            Some(&python_extensions_hash),
+            Some(&cpp_extensions_hash),
+            Some(&docs_view_guides_hash),
+        ]
+        .into_iter()
+        .flatten(),
+    );
 
-    re_log::debug!("re_types_builder_hash: {re_types_builder_hash:?}");
-    re_log::debug!("definitions_hash: {definitions_hash:?}");
-    re_log::debug!("snippets_hash: {snippets_hash:?}");
+    re_log::debug!("re_types_builder_hash: {re_types_builder_hash}");
+    re_log::debug!("definitions_hash: {definitions_hash}");
+    re_log::debug!("snippets_hash: {snippets_hash}");
     re_log::debug!("snippets_index_hash: {snippets_index_hash:?}");
-    re_log::debug!("python_extensions_hash: {python_extensions_hash:?}");
-    re_log::debug!("cpp_extensions_hash: {cpp_extensions_hash:?}");
-    re_log::debug!("new_hash: {new_hash:?}");
+    re_log::debug!("python_extensions_hash: {python_extensions_hash}");
+    re_log::debug!("cpp_extensions_hash: {cpp_extensions_hash}");
+    re_log::debug!("new_hash: {new_hash}");
 
     new_hash
 }

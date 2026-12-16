@@ -76,7 +76,6 @@ impl AppCore {
         let component_ui_registry = &registries.component_uis;
         let component_fallback_registry = &registries.component_fallbacks;
         let view_class_registry = &registries.view_classes;
-        let event_dispatcher = event_dispatcher.as_ref();
 
         let egui_ctx = ui.ctx().clone();
 
@@ -173,6 +172,7 @@ impl AppCore {
             focused_item,
             drag_and_drop_manager: &drag_and_drop_manager,
             connected_receivers: rx_log,
+            viewer_events: &event_dispatcher.events,
             auth_context: connections.auth.as_ref(),
             login_enabled: startup_options.login_enabled(),
             login_signed_in_url: startup_options.login.as_ref().map(|l| &l.signed_in_url),
@@ -732,7 +732,7 @@ fn selection_on_frame_start(
     selection_state: &mut ApplicationSelectionState,
     recording_panel: &mut re_recording_panel::RecordingPanel,
     storage_context: &StorageContext<'_>,
-    event_dispatcher: Option<&crate::event::ViewerEventDispatcher>,
+    event_dispatcher: &crate::event::ViewerEventDispatcher,
     active_store_context: Option<&ActiveStoreContext<'_>>,
     route: &Route,
     viewport_ui: Option<&ViewportUi>,
@@ -778,8 +778,7 @@ fn selection_on_frame_start(
     if let SelectionChange::SelectionChanged(selection) = selection_change {
         recording_panel.on_selection_changed(selection);
 
-        if let Some(event_dispatcher) = event_dispatcher
-            && let Some(active_store_context) = active_store_context
+        if let Some(active_store_context) = active_store_context
             && let Some(viewport_ui) = viewport_ui
         {
             event_dispatcher.on_selection_change(

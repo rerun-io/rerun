@@ -38,6 +38,7 @@ The MCP server gives your agent access to two things:
 - An open Rerun Viewer, which the agent can inspect and control.
 
 To choose a catalog or Viewer at startup, see the [CLI options](../reference/cli.md#rerun-mcp). You can also use the [agent panel](agent-panel.md) inside the Viewer.
+The agent can also open a web Viewer for you: open the link it gives you in a browser on the same machine.
 
 <a id="reading-a-catalog"></a>
 
@@ -68,6 +69,17 @@ You can pass those strings back to the tools without converting them to numbers.
 <a id="reading-and-writing-the-blueprint"></a>
 
 A [blueprint](../visualize/inspect-recordings.md#recording-layout-and-blueprints) describes how the Viewer displays your data. Ask “Put the two cameras side by side, with the 3D view below them”. The agent can apply the layout to your open recording, and you can undo the edit in the Viewer.
+
+To read an entity's component values with a view's blueprint settings, use `viewer_query_view_latest_at` with a view UUID from `viewer_get_state`.
+
+Both the native and web Viewers include the Web view by default.
+Check `viewer_list_view_types` for `Web`.
+When writing blueprint HTML, don't put a view UUID in the page.
+The viewer supplies it as `client.view.viewId` after `const client = await WebViewerClient.connect()`.
+`client.view.latestAt(…)` uses the hosting view's settings; the client also exposes all `ViewerControls` operations.
+Use `client.on("time_update", callback)` or `client.on("selection_change", callback)` instead of polling.
+Use `client.once(…)` for the next event only.
+Use trusted HTML for this; pages loaded from a URL are display-only.
 
 <a id="inspecting-transforms"></a>
 

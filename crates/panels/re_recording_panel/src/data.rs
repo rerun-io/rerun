@@ -103,7 +103,8 @@ impl<'a> RecordingPanelData<'a> {
                 | LogSource::JsChannel { .. }
                 | LogSource::Sdk
                 | LogSource::Stdin
-                | LogSource::MessageRelay(_) => {}
+                | LogSource::MessageRelay(_)
+                | LogSource::ReverseViewerControl { .. } => {}
             }
         }
 

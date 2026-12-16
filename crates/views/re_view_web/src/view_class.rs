@@ -1,20 +1,133 @@
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
-use egui_webview::WebViewEvent;
 use egui_webview::url::{Host, ParseError, Url};
+use egui_webview::{WebViewEvent, WebViewSource};
+use re_log_channel::UiCallback;
 use re_sdk_types::blueprint::archetypes::WebViewContent;
 use re_sdk_types::components::Text;
 use re_sdk_types::{View as _, ViewClassIdentifier};
 use re_ui::Help;
 use re_viewer_context::{
-    SystemCommand, SystemCommandSender as _, ViewClass, ViewClassRegistryError, ViewQuery,
-    ViewSpawnHeuristics, ViewState, ViewSystemExecutionError, ViewerContext,
+    SystemCommand, SystemCommandSender as _, ViewClass, ViewClassRegistryError, ViewClassUiOutput,
+    ViewId, ViewQuery, ViewSpawnHeuristics, ViewState, ViewStateExt as _, ViewSystemExecutionError,
+    ViewerContext, ViewerDiagnostic, ViewerEventSubscription, ViewerReportSeverity,
 };
 use re_viewport_blueprint::ViewProperty;
+
+use crate::bridge;
 
 /// A view that shows a web page, loaded from a URL or given as raw HTML in the blueprint.
 #[derive(Default)]
 pub struct WebView;
+
+#[derive(Default)]
+struct WebViewState {
+    /// The page from the blueprint's HTML, with the client before it.
+    ///
+    /// Kept so that we only build it again when the HTML changes.
+    html_page: Option<HtmlPage>,
+
+    /// True once the viewer receives `rerun:connect` from this document.
+    /// Loading the page alone does not enable control requests.
+    connected: bool,
+
+    /// All listeners in the current document share one subscription.
+    /// Drop the handle on unsubscribe or disconnect so a new document starts without listeners.
+    subscription: Option<ViewerEventSubscription>,
+
+    /// A failure persists until reload; an unknown-event warning lasts until the next event.
+    page_report: Option<ViewerDiagnostic>,
+
+    /// Changes when a page loads or the bridge reconnects.
+    ///
+    /// The widget keeps its ID across reloads, but the new document can reuse a request ID
+    /// while the old request is still running. A callback must only send its reply if the
+    /// generation still matches the one it captured for that request.
+    bridge_generation: Arc<AtomicU64>,
+
+    /// The event callback can run before the view draws and cannot borrow the view state.
+    /// It shares this frame number with the UI to detect when the page has closed.
+    shown_in_frame: Option<Arc<AtomicU64>>,
+}
+
+struct HtmlPage {
+    html: String,
+    source: WebViewSource,
+}
+
+impl WebViewState {
+    /// Returns the raw IPC text for a `Message` event so the caller can handle the bridge protocol.
+    /// All other events return `None`; they may update the connection or the view's diagnostics.
+    fn page_event(&mut self, ctx: &egui::Context, event: WebViewEvent) -> Option<String> {
+        if self
+            .page_report
+            .as_ref()
+            .is_some_and(|report| report.severity == ViewerReportSeverity::Warning)
+        {
+            self.page_report = None;
+        }
+        let (summary, details) = match event {
+            WebViewEvent::Loading { .. } => {
+                self.invalidate_connection();
+                self.page_report = None;
+                return None;
+            }
+            WebViewEvent::Loaded { .. } => {
+                self.page_report = None;
+                return None;
+            }
+            WebViewEvent::LoadFailed { error, .. } => {
+                ("Web view failed to load the page", error.to_string())
+            }
+            WebViewEvent::Crashed { error } => ("Web view process crashed", error.to_string()),
+            WebViewEvent::Message(message) => return Some(message),
+            WebViewEvent::NewWindowRequested { url, user_gesture } => {
+                if user_gesture && is_web_url(&url) {
+                    ctx.open_url(egui::OpenUrl::new_tab(url));
+                }
+                return None;
+            }
+            WebViewEvent::CommandFailed { command, error } => {
+                re_log::warn!("Web view: {command:?} failed: {error}");
+                return None;
+            }
+        };
+        self.invalidate_connection();
+        self.page_report = Some(ViewerDiagnostic {
+            severity: ViewerReportSeverity::Error,
+            summary: summary.to_owned(),
+            details: Some(details),
+        });
+        None
+    }
+
+    /// Disconnects the bridge and invalidates replies to outstanding requests.
+    fn invalidate_connection(&mut self) {
+        self.connected = false;
+        self.subscription = None;
+        self.bridge_generation.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+impl ViewState for WebViewState {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
+        self
+    }
+
+    fn heap_size_bytes(&self) -> u64 {
+        use re_byte_size::SizeBytes as _;
+
+        self.page_report.heap_size_bytes()
+            + self.html_page.as_ref().map_or(0, |page| {
+                page.html.heap_size_bytes() + page.source.html().map_or(0, |html| html.len() as u64)
+            })
+    }
+}
 
 type ViewType = re_sdk_types::blueprint::views::WebView;
 
@@ -53,6 +166,10 @@ impl ViewClass for WebView {
         Ok(())
     }
 
+    fn new_state(&self) -> Box<dyn ViewState> {
+        Box::<WebViewState>::default()
+    }
+
     fn layout_priority(&self) -> re_viewer_context::ViewClassLayoutPriority {
         re_viewer_context::ViewClassLayoutPriority::Low
     }
@@ -70,20 +187,11 @@ impl ViewClass for WebView {
         ctx: &ViewerContext<'_>,
         _missing_chunk_reporter: &re_viewer_context::MissingChunkReporter,
         ui: &mut egui::Ui,
-        _state: &mut dyn ViewState,
+        state: &mut dyn ViewState,
         query: &ViewQuery<'_>,
         _system_output: re_viewer_context::SystemExecutionOutput,
-    ) -> Result<re_viewer_context::ViewClassUiOutput, ViewSystemExecutionError> {
+    ) -> Result<ViewClassUiOutput, ViewSystemExecutionError> {
         re_tracing::profile_function!();
-
-        // Rerun asks for Chromium in its own way, so `WebView` never shows its own install UI.
-        let showing_cef_install_ui = match crate::web_backend() {
-            crate::WebBackendKind::Cef => crate::cef_install_ui(ui),
-            crate::WebBackendKind::IFrame | crate::WebBackendKind::System => false,
-        };
-        if showing_cef_install_ui {
-            return Ok(Default::default());
-        }
 
         let content = ViewProperty::from_archetype_for_view::<WebViewContent>(ctx, query.view_id);
         let non_empty = |component| -> Result<Option<Text>, ViewSystemExecutionError> {
@@ -92,12 +200,27 @@ impl ViewClass for WebView {
                 .filter(|text| !text.as_str().is_empty()))
         };
 
+        let state = state.downcast_mut::<WebViewState>()?;
         let url = non_empty(WebViewContent::descriptor_url().component)?;
         let html = non_empty(WebViewContent::descriptor_html().component)?;
-        if url.is_none() && html.is_none() {
-            ui.centered_and_justified(|ui| {
-                ui.weak("No page. Set the URL or HTML of this view in the selection panel.");
-            });
+        let parsed = if let Some(url) = &url {
+            Some(match parse_url(url.as_str()) {
+                Ok(parsed) => parsed,
+                Err(err) => {
+                    state.page_report = None;
+                    return Ok(ViewClassUiOutput::default().with_report(ViewerDiagnostic {
+                        severity: ViewerReportSeverity::Error,
+                        summary: "Invalid web view URL".to_owned(),
+                        details: Some(err.to_string()),
+                    }));
+                }
+            })
+        } else {
+            None
+        };
+        if parsed.is_none() && html.is_none() {
+            state.page_report = None;
+            show_missing(ui);
             return Ok(Default::default());
         }
 
@@ -124,86 +247,202 @@ impl ViewClass for WebView {
             return Ok(Default::default());
         }
 
-        // A page is closed in the first frame in which its view isn't shown, such as when its
-        // tab isn't selected. Showing it again loads it from scratch.
-        let webview = egui_webview::WebView::new(egui::Id::unique(("re_view_web", query.view_id)));
-
-        let (response, shown_url) = if let Some(url) = url {
-            let parsed =
-                parse_url(url.as_str()).map_err(|err| ViewSystemExecutionError::InvalidUrl {
-                    err: Arc::new(err),
-                    url: url.as_str().to_owned(),
-                })?;
-            (webview.url(&parsed).show(ui), Some(parsed))
-        } else if let Some(html) = html {
-            (webview.html(html.as_str()).show(ui), None)
-        } else {
+        // Rerun asks for Chromium in its own way, so `WebView` never shows its own install UI.
+        let showing_cef_install_ui = egui_webview::WebBackend::current()
+            == egui_webview::WebBackend::Cef
+            && crate::cef_install_ui(ui);
+        if showing_cef_install_ui {
             return Ok(Default::default());
+        }
+
+        if let Some(parsed) = parsed {
+            if let Some(loading) = show_url(ui, query.view_id, state, &parsed)
+                && loading != parsed
+                && is_web_url(&loading)
+            {
+                content.save_blueprint_component(
+                    ctx,
+                    &WebViewContent::descriptor_url(),
+                    &Text::from(loading.as_str()),
+                );
+            }
+        } else if let Some(html) = html {
+            show_html(ctx, ui, query.view_id, state, html.as_str());
+        }
+        Ok(ViewClassUiOutput {
+            reports: state.page_report.iter().cloned().collect(),
+        })
+    }
+}
+
+fn show_url(
+    ui: &mut egui::Ui,
+    view_id: ViewId,
+    state: &mut WebViewState,
+    url: &Url,
+) -> Option<Url> {
+    if state.shown_in_frame.take().is_some() {
+        state.invalidate_connection();
+        state.page_report = None;
+    }
+    // URL pages are display-only. Keep their widget ID separate so that a queued HTML
+    // reply cannot execute in a URL page after a blueprint change.
+    let response = egui_webview::WebView::new(egui::Id::unique(("re_view_web_url", view_id)))
+        .url(url)
+        .show(ui);
+    let mut loading = None;
+    for event in response.events {
+        if let WebViewEvent::Loading { url } = &event {
+            loading = Some(url.clone());
+        }
+        state.page_event(ui.ctx(), event);
+    }
+    loading
+}
+
+fn show_html(
+    ctx: &ViewerContext<'_>,
+    ui: &mut egui::Ui,
+    view_id: ViewId,
+    state: &mut WebViewState,
+    html: &str,
+) {
+    // A page is closed in the first frame in which its view isn't shown, such as when its
+    // tab isn't selected. Showing it again loads it from scratch.
+    let frame = ctx.egui_ctx().cumulative_frame_nr();
+    if state
+        .shown_in_frame
+        .as_ref()
+        .is_none_or(|shown| shown.load(Ordering::Relaxed) + 1 < frame)
+    {
+        state.page_report = None;
+        state.invalidate_connection();
+    }
+    let shown = state.shown_in_frame.get_or_insert_with(Default::default);
+    shown.store(frame, Ordering::Relaxed);
+    let shown = Arc::clone(shown);
+
+    // The document owns the JS connection, so its lifetime must match the per-recording view state.
+    let page_id = egui::Id::unique(("re_view_web", ctx.store_id(), view_id));
+    let response = egui_webview::WebView::new(page_id)
+        .source(html_page(state, html))
+        .show(ui);
+
+    for event in response.events {
+        let Some(message) = state.page_event(ui.ctx(), event) else {
+            continue;
         };
-
-        let mut loading = None;
-        for event in response.events {
-            if let WebViewEvent::Loading { url } = &event {
-                loading = Some(url.clone());
+        match message.as_str() {
+            "rerun:connect" => {
+                state.invalidate_connection();
+                state.connected = true;
+                send(
+                    ctx.egui_ctx(),
+                    page_id,
+                    &serde_json::json!({"id": 0, "result": view_id.uuid().to_string()}).to_string(),
+                );
+                continue;
             }
-            handle_event(ui.ctx(), event);
-        }
+            _ if !state.connected => continue,
+            "rerun:subscribe" => {
+                state.subscription.get_or_insert_with(|| {
+                    let egui_ctx = ctx.egui_ctx().clone();
+                    let shown = Arc::clone(&shown);
+                    ctx.app_ctx.viewer_events.subscribe(move |event| {
+                        use re_log::ResultExt as _;
 
-        // When the user follows a link, the blueprint follows the page.
-        if let Some(shown_url) = &shown_url
-            && let Some(loading) = loading
-            && &loading != shown_url
-            && is_web_url(&loading)
-        {
-            content.save_blueprint_component(
-                ctx,
-                &WebViewContent::descriptor_url(),
-                &Text::from(loading.as_str()),
-            );
+                        // Events can precede this frame's UI. After a full frame without
+                        // the view, egui_webview has closed its page but the view state persists.
+                        if shown.load(Ordering::Relaxed) + 1 < egui_ctx.cumulative_frame_nr() {
+                            return;
+                        }
+                        if let Some(json) = serde_json::to_string(event).ok_or_log_error() {
+                            send(&egui_ctx, page_id, &format!(r#"{{"event":{json}}}"#));
+                        }
+                    })
+                });
+                continue;
+            }
+            "rerun:unsubscribe" => {
+                state.subscription = None;
+                continue;
+            }
+            _ => {}
         }
-
-        Ok(Default::default())
+        let Some((id, request)) = bridge::request(&message) else {
+            continue;
+        };
+        let request = match request {
+            Ok(request) => request,
+            Err(err) => {
+                send(ctx.egui_ctx(), page_id, &bridge::reply(id, Err(err)));
+                continue;
+            }
+        };
+        let egui_ctx = ctx.egui_ctx().clone();
+        let bridge_generation = Arc::clone(&state.bridge_generation);
+        let request_generation = bridge_generation.load(Ordering::Relaxed);
+        let on_done = UiCallback::new(move |result| {
+            if request_generation == bridge_generation.load(Ordering::Relaxed) {
+                send(&egui_ctx, page_id, &bridge::reply(id, result));
+                egui_ctx.request_repaint();
+            }
+        });
+        ctx.command_sender()
+            .send_system(SystemCommand::ViewerControl { request, on_done });
     }
 }
 
-/// Acts on what happened in a page since the last frame.
-fn handle_event(egui_ctx: &egui::Context, event: WebViewEvent) {
-    match event {
-        WebViewEvent::Loading { url } => re_log::debug!(%url, "Web view: loading page"),
-        WebViewEvent::Loaded { url } => re_log::debug!(%url, "Web view: loaded page"),
-        WebViewEvent::LoadFailed { url, error } => {
-            re_log::warn!(%url, "Web view: failed to load page: {error}");
-        }
-        WebViewEvent::Crashed { error } => {
-            re_log::warn!("Web view: the page crashed: {error}");
-        }
-        // The page asked for a new tab, such as with a `target="_blank"` link.
-        // The view has only one page, so the system browser opens it.
-        WebViewEvent::NewWindowRequested { url, user_gesture } => {
-            if !is_web_url(&url) {
-                re_log::info!(%url, "Web view: blocked a page from opening a non-web URL");
-            } else if user_gesture {
-                re_log::debug!(%url, "Web view: opening a new tab in the browser");
-                egui_ctx.open_url(egui::OpenUrl::new_tab(url));
-            } else {
-                // Without a click, this is usually an unwanted popup.
-                re_log::info!(%url, "Web view: blocked a page from opening a new window");
-            }
-        }
-        WebViewEvent::Message(message) => {
-            re_log::debug!("Web view: the page sent a message: {message:?}");
-        }
-        WebViewEvent::CommandFailed { command, error } => {
-            re_log::warn!("Web view: {command:?} failed: {error}");
-        }
-        // TODO(rerun-io/egui_crates#263): remove this arm.
-        event => re_log::debug!("Web view: {event:?}"),
-    }
+fn show_missing(ui: &mut egui::Ui) {
+    ui.centered_and_justified(|ui| {
+        ui.weak("No page. Set the URL or HTML of this view in the selection panel.");
+    });
 }
 
-/// Whether `url` is `http` or `https`, the only URLs a web view loads, saves, or opens.
-///
-/// On the web, a `javascript:` URL would run with the viewer's origin.
+/// The page for `html`, built again only when the HTML changed.
+fn html_page<'a>(state: &'a mut WebViewState, html: &str) -> &'a WebViewSource {
+    if state
+        .html_page
+        .as_ref()
+        .is_some_and(|page| page.html != html)
+    {
+        state.html_page = None;
+    }
+    &state
+        .html_page
+        .get_or_insert_with(|| HtmlPage {
+            html: html.to_owned(),
+            source: WebViewSource::Html(with_prelude(bridge::CLIENT_JS, html)),
+        })
+        .source
+}
+
+fn send(ctx: &egui::Context, page_id: egui::Id, json: &str) {
+    // TODO(andreas): Before enabling URL pages, design a data-only reply path with verified
+    // endpoints. egui_webview's HTML prelude executes arbitrary scripts from its parent;
+    // copying that receiver into an external page would grant its embedder code execution.
+    egui_webview::WebView::evaluate_script(
+        ctx,
+        page_id,
+        format!("window.dispatchEvent(new CustomEvent('rerun:reply', {{detail:{json}}}));"),
+    );
+}
+
+/// Inserts the client before page scripts, but after the doctype to preserve standards mode.
+fn with_prelude(client: &str, html: &str) -> String {
+    let body = html.trim_start();
+    let doctype_len = if body
+        .get(..9)
+        .is_some_and(|start| start.eq_ignore_ascii_case("<!doctype"))
+    {
+        body.find('>').map_or(0, |end| end + 1)
+    } else {
+        0
+    };
+    let (doctype, rest) = body.split_at(doctype_len);
+    format!("{doctype}<script>{client}</script>{rest}")
+}
+
 fn is_web_url(url: &Url) -> bool {
     matches!(url.scheme(), "http" | "https")
 }
@@ -258,7 +497,66 @@ fn is_loopback(url: &Url) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{UrlError, parse_url};
+    #[test]
+    fn page_failure_survives_messages_until_reload() {
+        use super::{ViewerReportSeverity, WebViewEvent, WebViewState};
+
+        let url = super::Url::parse("about:blank").unwrap();
+        for (event, details) in [
+            (
+                WebViewEvent::Crashed {
+                    error: egui_webview::PageCrashError {
+                        kind: egui_webview::PageCrashKind::AbnormalExit,
+                        message: "process exited".to_owned(),
+                    },
+                },
+                "process exited",
+            ),
+            (
+                WebViewEvent::LoadFailed {
+                    url: url.clone(),
+                    error: egui_webview::PageLoadError {
+                        kind: egui_webview::PageLoadErrorKind::Other,
+                        message: "load failed".to_owned(),
+                    },
+                },
+                "load failed",
+            ),
+        ] {
+            let mut state = WebViewState::default();
+            let ctx = egui::Context::default();
+            state.page_event(&ctx, event);
+            state.page_event(&ctx, WebViewEvent::Message("rerun:connect".to_owned()));
+            let report = state.page_report.as_ref().expect("expected a page failure");
+            assert_eq!(report.severity, ViewerReportSeverity::Error);
+            assert!(
+                report
+                    .details
+                    .as_deref()
+                    .is_some_and(|text| text.contains(details))
+            );
+
+            state.page_event(&ctx, WebViewEvent::Loading { url: url.clone() });
+            assert!(state.page_report.is_none());
+        }
+    }
+
+    #[test]
+    fn loading_a_new_document_drops_the_subscription() {
+        let events = re_viewer_context::ViewerEvents::default();
+        let mut state = super::WebViewState {
+            subscription: Some(events.subscribe(|_| {})),
+            ..Default::default()
+        };
+        let url = super::Url::parse("about:blank").unwrap();
+        state.page_event(
+            &egui::Context::default(),
+            super::WebViewEvent::Loading { url },
+        );
+        assert!(state.subscription.is_none());
+    }
+
+    use super::{UrlError, parse_url, with_prelude};
 
     fn parsed(url: &str) -> Result<String, UrlError> {
         parse_url(url).map(|url| url.to_string())
@@ -320,5 +618,23 @@ mod tests {
             );
         }
         assert!(parsed("").is_err(), "an empty URL must be rejected");
+    }
+
+    #[test]
+    fn prelude_goes_after_doctype() {
+        let prelude = "<script>Y</script>";
+        assert_eq!(
+            with_prelude("Y", "\n<!DOCTYPE html><p>hi</p>"),
+            format!("<!DOCTYPE html>{prelude}<p>hi</p>")
+        );
+        assert_eq!(
+            with_prelude("Y", "<p>hi</p>"),
+            format!("{prelude}<p>hi</p>")
+        );
+        assert_eq!(with_prelude("Y", "<!doc"), format!("{prelude}<!doc"));
+        assert_eq!(
+            with_prelude("Y", "<!doctype"),
+            format!("{prelude}<!doctype")
+        );
     }
 }

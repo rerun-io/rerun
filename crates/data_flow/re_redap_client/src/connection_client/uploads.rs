@@ -1,4 +1,6 @@
-use re_protos::cloud::v1alpha1::ext::{self as cloud_ext, GetWriteAccessGrantResponse};
+use re_protos::cloud::v1alpha1::ext::{
+    self as cloud_ext, GetWriteAccessGrantResponse, UploadToken,
+};
 use re_protos::external::prost::bytes::Bytes;
 use tonic::codegen::{Body, StdError};
 
@@ -110,7 +112,7 @@ where
     #[tracing::instrument(level = "info", skip_all)]
     pub async fn get_multipart_upload_part_grants(
         &mut self,
-        upload_token: Bytes,
+        upload_token: UploadToken,
         part_numbers: Vec<u32>,
     ) -> ApiResult<Vec<cloud_ext::HttpRequest>> {
         let expected_count = part_numbers.len();
@@ -118,7 +120,7 @@ where
             self.inner()
                 .get_multipart_upload_part_grants(
                     re_protos::cloud::v1alpha1::GetMultipartUploadPartGrantsRequest {
-                        upload_token,
+                        upload_token: upload_token.into_bytes(),
                         part_numbers,
                     },
                 )
@@ -155,12 +157,12 @@ where
     #[tracing::instrument(level = "info", skip_all)]
     pub async fn complete_multipart_upload(
         &mut self,
-        upload_token: Bytes,
+        upload_token: UploadToken,
         parts: Vec<re_protos::cloud::v1alpha1::UploadedPart>,
     ) -> ApiResult<()> {
         self.inner()
             .complete_multipart_upload(re_protos::cloud::v1alpha1::CompleteMultipartUploadRequest {
-                upload_token,
+                upload_token: upload_token.into_bytes(),
                 parts,
             })
             .await
@@ -169,10 +171,10 @@ where
     }
 
     #[tracing::instrument(level = "info", skip_all)]
-    pub async fn abort_multipart_upload(&mut self, upload_token: Bytes) -> ApiResult<()> {
+    pub async fn abort_multipart_upload(&mut self, upload_token: UploadToken) -> ApiResult<()> {
         self.inner()
             .abort_multipart_upload(re_protos::cloud::v1alpha1::AbortMultipartUploadRequest {
-                upload_token,
+                upload_token: upload_token.into_bytes(),
             })
             .await
             .map_err(|err| ApiError::tonic(&self.origin, err, "/AbortMultipartUpload failed"))?;

@@ -922,7 +922,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
     @with_tracing("DatasetEntry.info")
     def info(self) -> DatasetInfo:
         """
-        Return an overview of the dataset: segments, size, layers, timelines, contents and properties.
+        Return an overview of the dataset: segments, size, layers, timelines, contents, and properties.
 
         This fetches the schema and scans a few columns of the segment table.
         It reads no recording data, and its output grows with the number of layers and timelines, not segments.
@@ -1800,7 +1800,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         Parameters
         ----------
         exprs:
-            A `ContentFilter` built with the fluent builder API, an entity path expression or list of entity
+            A `ContentFilter` built with the fluent builder API, an entity path expression, or list of entity
             path expressions. Passing `[]` results in filtering out all contents.
 
         Returns
@@ -2076,7 +2076,7 @@ class DatasetSelection:
     @with_tracing("DatasetSelection.info")
     def info(self) -> DatasetInfo:
         """
-        Return an overview of this selection: segments, size, layers, timelines, contents and properties.
+        Return an overview of this selection: segments, size, layers, timelines, contents, and properties.
 
         This fetches schemas and scans a few columns of the segment table.
         It reads no recording data.
@@ -2398,7 +2398,7 @@ class DatasetSelection:
         Parameters
         ----------
         exprs:
-            A `ContentFilter` built with the fluent builder API, an entity path expression or list of entity
+            A `ContentFilter` built with the fluent builder API, an entity path expression, or list of entity
             path expressions. Passing `[]` results in filtering out all contents.
 
         Returns
@@ -2713,6 +2713,8 @@ class TableEntry(Entry[TableEntryInternal]):
         batches
             Arrow data to append to the table. Can be a RecordBatchReader, a single RecordBatch, a list of
             RecordBatches, or a list of lists of RecordBatches (as returned by `datafusion.DataFrame.collect()`).
+            If reading from a RecordBatchReader fails, a `ValueError` is raised, and the batches read before the
+            failure are already written.
         **named_params
             Each named parameter corresponds to a column in the table.
 
@@ -2732,6 +2734,8 @@ class TableEntry(Entry[TableEntryInternal]):
         batches
             Arrow data to overwrite the table with. Can be a RecordBatchReader, a single RecordBatch, a list of
             RecordBatches, or a list of lists of RecordBatches (as returned by `datafusion.DataFrame.collect()`).
+            If reading from a RecordBatchReader fails, a `ValueError` is raised, and the batches read before the
+            failure are already written.
 
         **named_params
             Each named parameter corresponds to a column in the table.
@@ -2760,6 +2764,8 @@ class TableEntry(Entry[TableEntryInternal]):
         batches
             Arrow data to upsert into the table. Can be a RecordBatchReader, a single RecordBatch, a list of
             RecordBatches, or a list of lists of RecordBatches (as returned by `datafusion.DataFrame.collect()`).
+            If reading from a RecordBatchReader fails, a `ValueError` is raised, and the batches read before the
+            failure are already written.
         **named_params
             Each named parameter corresponds to a column in the table
 

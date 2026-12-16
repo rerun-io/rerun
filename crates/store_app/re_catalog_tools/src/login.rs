@@ -85,17 +85,21 @@ impl Flow for OauthLoginFlow {
     }
 }
 
+/// Identifies one login among those that a [`Login`] started.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct LoginId(u64);
+
 /// Where the login stands, shared by the calls and the task that polls the login.
 #[derive(Default)]
 struct Shared {
     /// Counts the logins started, so that each finishes only itself.
     num_started: u64,
 
-    /// The login the user may be finishing, by number, and its link.
-    pending: Option<(u64, url::Url)>,
+    /// The login the user may be finishing, and its link.
+    pending: Option<(LoginId, url::Url)>,
 
-    /// The last login that finished, by number, and how.
-    finished: Option<(u64, Result<(), Arc<Error>>)>,
+    /// The last login that finished, and how.
+    finished: Option<(LoginId, Result<(), Arc<Error>>)>,
 }
 
 /// How far one login got.
@@ -170,7 +174,7 @@ impl Login {
             return LoginStatus::waiting(login_url.clone());
         }
         shared.num_started += 1;
-        let id = shared.num_started;
+        let id = LoginId(shared.num_started);
         let login_url = flow.login_url().clone();
         shared.pending = Some((id, login_url.clone()));
         drop(shared);
@@ -187,7 +191,7 @@ impl Login {
     /// Wait up to `wait` for the login `id` to end.
     async fn wait(
         &self,
-        id: u64,
+        id: LoginId,
         login_url: url::Url,
         wait: Duration,
     ) -> Result<LoginStatus, CatalogToolError> {
@@ -206,7 +210,7 @@ impl Login {
         }
     }
 
-    fn progress(&self, id: u64) -> Progress {
+    fn progress(&self, id: LoginId) -> Progress {
         let shared = self.shared.lock();
         if let Some((finished, outcome)) = &shared.finished
             && *finished == id
@@ -228,12 +232,12 @@ impl Login {
     }
 
     /// End the login `id`, unless a newer one replaced it.
-    fn end(&self, id: u64, outcome: Result<(), Arc<Error>>) {
+    fn end(&self, id: LoginId, outcome: Result<(), Arc<Error>>) {
         end(&mut self.shared.lock(), id, outcome);
     }
 }
 
-fn end(shared: &mut Shared, id: u64, outcome: Result<(), Arc<Error>>) {
+fn end(shared: &mut Shared, id: LoginId, outcome: Result<(), Arc<Error>>) {
     if shared
         .pending
         .as_ref()
@@ -250,7 +254,7 @@ fn end(shared: &mut Shared, id: u64, outcome: Result<(), Arc<Error>>) {
 /// Polling answers the browser, which waits on the callback until then.
 async fn poll_until_done(
     shared: Weak<Mutex<Shared>>,
-    id: u64,
+    id: LoginId,
     flow: Arc<dyn Flow>,
     lifetime: Duration,
 ) {
@@ -269,7 +273,12 @@ async fn poll_until_done(
 }
 
 /// Record the poll `outcome` of the login `id`, and whether to poll it again.
-fn keeps_going(shared: &mut Shared, id: u64, outcome: Result<bool, Error>, expired: bool) -> bool {
+fn keeps_going(
+    shared: &mut Shared,
+    id: LoginId,
+    outcome: Result<bool, Error>,
+    expired: bool,
+) -> bool {
     if shared
         .pending
         .as_ref()
@@ -345,7 +354,7 @@ mod tests {
         )
     }
 
-    fn pending_id(login: &Login) -> Option<u64> {
+    fn pending_id(login: &Login) -> Option<LoginId> {
         login.shared.lock().pending.as_ref().map(|(id, _)| *id)
     }
 
@@ -356,7 +365,7 @@ mod tests {
         login.start_flow(flow.clone(), PENDING_LIFETIME);
         flow.set(FakeFlow::LOGGED_IN);
         let status = login
-            .wait(1, link(), Duration::from_secs(5))
+            .wait(LoginId(1), link(), Duration::from_secs(5))
             .await
             .expect("logged in");
         assert!(matches!(status, LoginStatus::LoggedIn { .. }));
@@ -369,7 +378,7 @@ mod tests {
         let flow = Arc::new(FakeFlow::default());
         login.start_flow(flow.clone(), PENDING_LIFETIME);
         flow.set(FakeFlow::FAILED);
-        let result = login.wait(1, link(), Duration::from_secs(5)).await;
+        let result = login.wait(LoginId(1), link(), Duration::from_secs(5)).await;
         assert!(matches!(result, Err(CatalogToolError::Login { .. })));
         assert_eq!(pending_id(&login), None);
     }
@@ -378,11 +387,14 @@ mod tests {
     async fn the_wait_returns_the_link_while_the_user_is_not_done() {
         let login = login();
         login.start_flow(Arc::new(FakeFlow::default()), PENDING_LIFETIME);
-        let status = login.wait(1, link(), POLL_INTERVAL).await.expect("waiting");
+        let status = login
+            .wait(LoginId(1), link(), POLL_INTERVAL)
+            .await
+            .expect("waiting");
         assert!(
             matches!(status, LoginStatus::WaitingForUser { login_url, .. } if login_url == link())
         );
-        assert_eq!(pending_id(&login), Some(1));
+        assert_eq!(pending_id(&login), Some(LoginId(1)));
     }
 
     #[tokio::test]
@@ -390,7 +402,7 @@ mod tests {
         let login = login();
         login.start_flow(Arc::new(FakeFlow::default()), PENDING_LIFETIME);
         login.start_flow(Arc::new(FakeFlow::default()), PENDING_LIFETIME);
-        assert_eq!(pending_id(&login), Some(1));
+        assert_eq!(pending_id(&login), Some(LoginId(1)));
     }
 
     #[tokio::test]
@@ -399,8 +411,8 @@ mod tests {
         login.start_flow(Arc::new(FakeFlow::default()), PENDING_LIFETIME);
         login.shared.lock().pending = None;
         login.start_flow(Arc::new(FakeFlow::default()), PENDING_LIFETIME);
-        login.end(1, Err(Arc::new(Error::Generic("old".into()))));
-        assert_eq!(pending_id(&login), Some(2));
+        login.end(LoginId(1), Err(Arc::new(Error::Generic("old".into()))));
+        assert_eq!(pending_id(&login), Some(LoginId(2)));
     }
 
     #[tokio::test]

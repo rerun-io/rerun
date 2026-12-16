@@ -1,12 +1,14 @@
 use arrow::array::RecordBatch;
 use arrow::datatypes::SchemaRef;
+use arrow::error::ArrowError;
 use arrow::ffi_stream::ArrowArrayStreamReader;
+use futures::SinkExt as _;
+use futures::channel::mpsc;
 use itertools::Itertools as _;
-use pyo3::exceptions::{PyOSError, PyValueError};
+use pyo3::exceptions::{PyOSError, PyRuntimeError, PyValueError};
 use pyo3::{PyResult, Python};
 
 use re_catalog_client::{CatalogClient, DatasetSelection, RegistrationHandle, StageOpt};
-use re_log::external::log::warn;
 use re_log_types::{EntryId, EntryName, StoreId};
 use re_protos::cloud::v1alpha1::ext as cloud_ext;
 use re_protos::cloud::v1alpha1::ext::{
@@ -396,25 +398,41 @@ impl PyConnectionHandle {
         &self,
         py: Python<'_>,
         entry_id: EntryId,
-        stream: ArrowArrayStreamReader,
+        reader: ArrowArrayStreamReader,
         insert_mode: PyTableInsertModeInternal,
     ) -> PyResult<()> {
         wait_for_future(py, async {
-            // Since the errors occur during streaming, we cannot let this method
-            // fail without doing a collect operation. Instead, we log a warning to
-            // the user.
-            let stream = futures::stream::iter(stream.filter_map(move |rb| match rb {
-                Ok(rb) => Some(rb),
-                Err(err) => {
-                    warn!("write_table input stream contains an error. {err}");
-                    None
-                }
-            }));
+            let (mut batches_tx, batches_rx) = mpsc::channel(0);
 
+            // `reader` blocks until its next batch is ready, which may depend on another request
+            // to the same server. The HTTP/2 client first polls the body of a request on the task
+            // that sends every request of the connection, so the body must never wait on `reader`.
+            let read = tokio::task::spawn_blocking(move || {
+                for batch in reader {
+                    let sent = futures::executor::block_on(batches_tx.send(batch?));
+                    if sent.is_err() || batches_tx.is_closed() {
+                        break;
+                    }
+                }
+                Ok::<(), ArrowError>(())
+            });
+
+            // When the write fails, `read` is left to end on its own: it only does so once
+            // `reader` returns from its current batch, which can take arbitrarily long.
             self.inner
-                .write_table(stream, entry_id, insert_mode.into())
+                .write_table(batches_rx, entry_id, insert_mode.into())
                 .await
-                .map_err(to_py_err)
+                .map_err(to_py_err)?;
+
+            read.await
+                .map_err(|err| {
+                    PyRuntimeError::new_err(format!("Failed to read the batches to write: {err}"))
+                })?
+                .map_err(|err| {
+                    PyValueError::new_err(format!(
+                        "Failed to read the batches to write (those read before the failure were written): {err}"
+                    ))
+                })
         })
     }
 

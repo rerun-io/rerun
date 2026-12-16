@@ -150,12 +150,16 @@ pub async fn create_dataset_tests(service: impl RerunCloudService) {
 
     let table_url =
         url::Url::from_directory_path(tmp_dir.path()).expect("create url from tmp directory");
-    let provider_details = ProviderDetails::LanceTable(LanceTable { table_url });
+    let provider_details = ProviderDetails::LanceTable(LanceTable {
+        table_url,
+        storage_location: None,
+    });
 
     let create_table_request = CreateTableEntryRequest {
         name: entry_name(table_name),
         schema: schema.clone(),
         provider_details: Some(provider_details),
+        storage_location: None,
     }
     .try_into()
     .expect("Unable to create table request");

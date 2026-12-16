@@ -40,9 +40,13 @@ impl PyServerInternal {
             )
         };
 
+        let host: std::net::IpAddr = host
+            .parse()
+            .map_err(|err| PyValueError::new_err(format!("Invalid IP: {host:?}: {err}")))?;
+
         // we can re-use the CLI argument to construct the server
         let args = ServerArgs {
-            host: host.to_owned(),
+            host,
             port,
             datasets,
             dataset_prefixes,
@@ -63,10 +67,6 @@ impl PyServerInternal {
             bandwidth_limit: None,
             cors_allow_origin: vec![],
         };
-
-        let host: std::net::IpAddr = host
-            .parse()
-            .map_err(|err| PyValueError::new_err(format!("Invalid IP: {host:?}: {err}")))?;
 
         crate::utils::wait_for_future(py, async {
             let handle = args

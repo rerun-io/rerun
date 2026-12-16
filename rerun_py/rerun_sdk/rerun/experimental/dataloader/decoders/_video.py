@@ -72,7 +72,17 @@ _OutputFormatT = TypeVar(
 
 
 def _decoded_frames_are_compatible(frame: DecodedValue, reference: DecodedValue) -> bool:
-    """Whether frames may share one stacked bank without losing shape or color metadata."""
+    """
+    Whether frames may share one stacked bank without losing shape or color metadata.
+
+    Parameters
+    ----------
+    frame:
+        Decoded frame or frame window to check.
+    reference:
+        Frame that sets the bank's shape and color metadata.
+
+    """
     if isinstance(frame, Yuv420Frame) and isinstance(reference, Yuv420Frame):
         return (
             frame.y.shape == reference.y.shape
@@ -128,14 +138,36 @@ def _decoder_name(codec: str) -> str:
 def _decode_sample(
     context: av.VideoCodecContext | TorchCodecContext, sample: bytes | None, position: int
 ) -> Sequence[_Frame]:
-    """Feed the encoded sample at *position* in the session's feed to *context*, or flush it with `None`."""
+    """
+    Feed the encoded sample at *position* in the session's feed to *context*, or flush it with `None`.
+
+    Parameters
+    ----------
+    context:
+        PyAV codec context or torchcodec decoder to feed.
+    sample:
+        Encoded sample bytes, or `None` to flush.
+    position:
+        Position of the sample in the session's feed; only torchcodec uses it.
+
+    """
     if isinstance(context, av.VideoCodecContext):
         return context.decode(None if sample is None else av.Packet(sample))
     return context.decode(sample, position)
 
 
 def _is_reordered(frame: _Frame, position: int) -> bool:
-    """Whether *frame*, emitted at *position*, may come from another sample (decode order != presentation order)."""
+    """
+    Whether *frame*, emitted at *position*, may come from another sample (decode order != presentation order).
+
+    Parameters
+    ----------
+    frame:
+        Frame the codec emitted.
+    position:
+        Position in the session's emission order at which `frame` came out.
+
+    """
     if isinstance(frame, av.VideoFrame):
         return frame.pict_type == av.video.frame.PictureType.B
     return frame.pts != position
@@ -169,7 +201,17 @@ class _DecoderSession:
 
 
 def _starts_with(samples: list[bytes], prefix: list[bytes]) -> bool:
-    """True if *samples* begins with *prefix*."""
+    """
+    True if *samples* begins with *prefix*.
+
+    Parameters
+    ----------
+    samples:
+        Sequence to check.
+    prefix:
+        Expected leading samples.
+
+    """
     return len(samples) >= len(prefix) and samples[: len(prefix)] == prefix
 
 
@@ -209,6 +251,16 @@ def _extract_video_samples(
 
     Empty rows do not contain codec packets. Length-prefixed H.264 packets are
     converted to Annex B before being fed to the raw codec context.
+
+    Parameters
+    ----------
+    batch:
+        Field batch holding the encoded video column.
+    rows:
+        Physical rows of the batch to extract.
+    video_codec:
+        Codec of the samples; H.264 samples are converted to Annex B. `None` leaves samples unchanged.
+
     """
     column = batch.rows(rows.start, rows.stop)
     samples: list[bytes] = []
@@ -454,6 +506,13 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
         """
         Decode each request's frame or frame window, feeding every GOP once.
 
+        Parameters
+        ----------
+        batch:
+            One field's fetched video column for the whole fetch block.
+        requests:
+            Samples to decode, in row order, each naming its decode and output rows.
+
         Raises
         ------
         NotImplementedError
@@ -485,7 +544,21 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
         *,
         out: list[DecodedValue | None],
     ) -> None:
-        """Decode one GOP run, leaving its outputs unresolved when its encoded data is invalid."""
+        """
+        Decode one GOP run, leaving its outputs unresolved when its encoded data is invalid.
+
+        Parameters
+        ----------
+        batch:
+            Field batch holding the encoded video column.
+        requests:
+            All requests of the decode call.
+        request_positions:
+            Positions in `requests` that form this run.
+        out:
+            Output list, indexed like `requests`, that decoded values are written into.
+
+        """
         try:
             self._decode_run(batch, requests, request_positions, out=out)
         except (av.FFmpegError, ValueError):
@@ -499,7 +572,21 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
         *,
         out: list[DecodedValue | None],
     ) -> None:
-        """Decode one run of requests whose windows form a single contiguous GOP walk."""
+        """
+        Decode one run of requests whose windows form a single contiguous GOP walk.
+
+        Parameters
+        ----------
+        batch:
+            Field batch holding the encoded video column.
+        requests:
+            All requests of the decode call.
+        request_positions:
+            Positions in `requests` that form this run; they share a segment and chain into one row window.
+        out:
+            Output list, indexed like `requests`, that decoded values are written into.
+
+        """
         segment_id = requests[request_positions[0]].segment_id
 
         # 1. Extract one continuous packet sequence for the run.
@@ -688,7 +775,28 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
         captured_frame_bank_written: set[int],
         out: list[DecodedValue | None],
     ) -> bool:
-        """Populate view-mode outputs from one shared frame bank when at least one window is contiguous."""
+        """
+        Populate view-mode outputs from one shared frame bank when at least one window is contiguous.
+
+        Parameters
+        ----------
+        packet_positions_by_request:
+            Packet position for each output slot, keyed by request position; `None` where a slot has no
+            packet.
+        wanted_packet_positions:
+            Ascending packet positions the run wanted decoded.
+        decoded_frames_by_packet_position:
+            Captured frame for each decoded packet position.
+        captured_frame_bank:
+            Frame bank that frames may have been captured into directly, if one was allocated.
+        captured_frame_bank_compatible:
+            Whether every captured frame fitted the bank's shape and color metadata.
+        captured_frame_bank_written:
+            Packet positions whose frames were written into the bank.
+        out:
+            Output list, indexed by request position, that windows are written into.
+
+        """
         decoded_packet_positions = [
             position for position in wanted_packet_positions if position in decoded_frames_by_packet_position
         ]
@@ -762,6 +870,19 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
         Returns `None` when the stream turns out to be delayed (B-frames or
         pipelining) and more than the final frame was wanted: emitted frames
         then don't map 1:1 to samples, and the caller must decode per request.
+
+        Parameters
+        ----------
+        segment_id:
+            Segment the samples come from; part of the session cache key.
+        feed:
+            Encoded samples starting at a keyframe, in decode order.
+        wanted:
+            Ascending positions in `feed` whose frames to capture, ending at `len(feed) - 1`.
+        capture_frame:
+            Converts a wanted frame, given its position, to the output value. `None` uses the configured
+            output format.
+
         """
         session_key = (segment_id, feed[0])
         session = self._sessions.pop(session_key, None)
@@ -884,12 +1005,33 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
 
         Unlike a multi-frame `_feed_run`, the final frame is the last frame the
         codec emits, so on a delayed stream the flush can serve it directly.
+
+        Parameters
+        ----------
+        segment_id:
+            Segment the samples come from; part of the session cache key.
+        feed:
+            Encoded samples starting at a keyframe, in decode order.
+        capture_frame:
+            Converts the final frame, given its position, to the output value. `None` uses the configured
+            output format.
+
         """
         captured = self._feed_run(segment_id, feed, [len(feed) - 1], capture_frame=capture_frame)
         return None if captured is None else captured.get(len(feed) - 1)
 
     def _decode_selected(self, batch: FieldBatch, request: DecodeRequest) -> DecodedValue | None:
-        """Decode one request whose context went through a row-preserving selector."""
+        """
+        Decode one request whose context went through a row-preserving selector.
+
+        Parameters
+        ----------
+        batch:
+            Field batch whose selector is applied to the decode rows.
+        request:
+            Request to decode.
+
+        """
         decode_rows = batch.take_decode_rows(request)
         if len(decode_rows) != len(request.decode_row_indices):
             raise ValueError(
@@ -921,7 +1063,17 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
             return False
 
     def _create_context(self, segment_id: str, keyframe: bytes) -> av.VideoCodecContext | TorchCodecContext:
-        """A fresh raw-packet decoder (no container) for the GOP that starts with `keyframe`."""
+        """
+        A fresh raw-packet decoder (no container) for the GOP that starts with `keyframe`.
+
+        Parameters
+        ----------
+        segment_id:
+            Segment the GOP belongs to; keys the cached stream format for GPU decoding.
+        keyframe:
+            Encoded keyframe sample that starts the GOP.
+
+        """
         match self.backend:
             case "torchcodec":
                 from ._torchcodec import TorchCodecContext, read_stream_format
@@ -1015,6 +1167,16 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
 
     @staticmethod
     def _copy_yuv420_planes(planes: Sequence[torch.Tensor], out: Yuv420Frame) -> None:
-        """Copy the Y, U, and V planes from `_yuv420_planes` into `out`."""
+        """
+        Copy the Y, U, and V planes from `_yuv420_planes` into `out`.
+
+        Parameters
+        ----------
+        planes:
+            Y, U, and V planes, as returned by `_yuv420_planes`.
+        out:
+            Frame whose `y` and `uv` tensors receive the planes.
+
+        """
         for plane, destination in zip(planes, (out.y[0], out.uv[0], out.uv[1]), strict=True):
             destination.copy_(plane)

@@ -52,7 +52,7 @@ pub use self::grpc::{
     stream_blueprint_and_segment_from_server, stream_table_blueprint_segment_from_server,
 };
 pub use self::renamed_env_var::RenamedEnvVar;
-pub use self::tasks::TaskCompletion;
+pub use self::tasks::{TaskCompletion, TaskStatus};
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use self::grpc::PoolChannel;

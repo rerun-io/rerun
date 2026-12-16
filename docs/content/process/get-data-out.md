@@ -21,11 +21,11 @@ To follow along with an `.rrd` file, start Rerun DB Local with a dataset that co
 
 snippet: howto/get_data_out[start_server]
 
-[Rerun DB Local](../manage/rerun-db-local.md) covers serving several datasets or a directory, connecting from another process, adding more recordings and connecting a Viewer.
+[Rerun DB Local](../manage/rerun-db-local.md) covers serving several datasets or a directory, connecting from another process, adding more recordings, and connecting a Viewer.
 
 ## Getting an overview
 
-Before querying, `info()` summarizes what a dataset holds: its segments, layers, timeline ranges, contents and property columns.
+Before querying, `info()` summarizes what a dataset holds: its segments, layers, timeline ranges, contents, and property columns.
 It reads only the segment table and the schema, so it stays fast on large datasets.
 
 ```python
@@ -146,7 +146,7 @@ Streaming can still download all matching chunks, so restrict segments and entit
 
 ## Filtering with DataFusion
 
-`reader()` returns a DataFusion dataframe, so everything DataFusion supports works on it, including filters, projections, aggregates, joins, window functions and [full SQL](#querying-with-sql).
+`reader()` returns a DataFusion dataframe, so everything DataFusion supports works on it, including filters, projections, aggregates, joins, window functions, and [full SQL](#querying-with-sql).
 This page shows only a few simple examples.
 The [DataFusion Python documentation](https://datafusion.apache.org/python/) is the reference, and the [Rerun and DataFusion skills](../agents/skills.md) teach a coding agent to write these queries.
 [Where a query runs](query_performance_tuning.md#where-a-query-runs) lists the filters that the server applies.

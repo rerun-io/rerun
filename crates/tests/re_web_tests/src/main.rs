@@ -106,7 +106,7 @@ async fn run_package(args: &Args, package: &WebTestPackage) -> anyhow::Result<()
         Some(
             re_db_local::Args {
                 temporary: true,
-                host: "127.0.0.1".to_owned(),
+                host: std::net::Ipv4Addr::LOCALHOST.into(),
                 port: 0,
                 cors_allow_origin: vec!["http://127.0.0.2:*".to_owned()],
                 ..Default::default()

@@ -161,7 +161,7 @@ and 2D image coordinates through pinhole projections.
 snippet: archetypes/pinhole_projections
 
 <picture data-inline-viewer="snippets/archetypes/pinhole_projections">
-  <img src="https://static.rerun.io/pinhole-projections/2d4ceba3d54473baaf77a688ceca434c2af5d1ff/full.png" alt="3D view of colored spheres, a translucent red box and a checkerboard pinhole camera, beside the 2D camera view of their projection">
+  <img src="https://static.rerun.io/pinhole-projections/2d4ceba3d54473baaf77a688ceca434c2af5d1ff/full.png" alt="3D view of colored spheres, a translucent red box, and a checkerboard pinhole camera, beside the 2D camera view of their projection">
   <source media="(max-width: 480px)" srcset="https://static.rerun.io/pinhole-projections/2d4ceba3d54473baaf77a688ceca434c2af5d1ff/480w.png">
   <source media="(max-width: 768px)" srcset="https://static.rerun.io/pinhole-projections/2d4ceba3d54473baaf77a688ceca434c2af5d1ff/768w.png">
   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/pinhole-projections/2d4ceba3d54473baaf77a688ceca434c2af5d1ff/1024w.png">

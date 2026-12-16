@@ -105,7 +105,7 @@ on [Components and archetypes](../../data-model/components-and-archetypes.md).
 * [`VideoSample`](components/video_sample.md): Video sample data (also known as "video chunk").
 * [`VideoTimestamp`](components/video_timestamp.md): Timestamp inside a [`archetypes.AssetVideo`](https://rerun.io/docs/reference/types/archetypes/asset_video).
 * [`ViewCoordinates`](components/view_coordinates.md): An orientation convention for a camera or 3D view.
-* [`Visible`](components/visible.md): Whether the container, view, entity or instance is currently visible.
+* [`Visible`](components/visible.md): Whether the container, view, entity, or instance is currently visible.
 * [`VoxelIndex`](components/voxel_index.md): Integer index of a voxel in a sparse 3D voxel grid.
 * [`VoxelSize`](components/voxel_size.md): The scene-unit dimensions of one voxel in a sparse 3D voxel grid.
 * [`VoxelValue`](components/voxel_value.md): Optional scalar occupancy or value associated with a voxel.

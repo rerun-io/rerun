@@ -84,7 +84,7 @@ snippet: archetypes/transform3d_row_updates
   <source media="(max-width: 480px)" srcset="https://static.rerun.io/transform3d_column_updates/5bedc73c6d818308381e5da2b8862c5d20b60e67/480w.png">
   <source media="(max-width: 768px)" srcset="https://static.rerun.io/transform3d_column_updates/5bedc73c6d818308381e5da2b8862c5d20b60e67/768w.png">
   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/transform3d_column_updates/5bedc73c6d818308381e5da2b8862c5d20b60e67/1024w.png">
-  <img src="https://static.rerun.io/transform3d_column_updates/5bedc73c6d818308381e5da2b8862c5d20b60e67/full.png" alt="3D view of a rotated orange box with red, green and blue axis arrows at its origin, at tick 100 of the timeline">
+  <img src="https://static.rerun.io/transform3d_column_updates/5bedc73c6d818308381e5da2b8862c5d20b60e67/full.png" alt="3D view of a rotated orange box with red, green, and blue axis arrows at its origin, at tick 100 of the timeline">
 </picture>
 
 ### Update a transform over time, in a single operation
@@ -95,7 +95,7 @@ snippet: archetypes/transform3d_column_updates
   <source media="(max-width: 480px)" srcset="https://static.rerun.io/transform3d_column_updates/5bedc73c6d818308381e5da2b8862c5d20b60e67/480w.png">
   <source media="(max-width: 768px)" srcset="https://static.rerun.io/transform3d_column_updates/5bedc73c6d818308381e5da2b8862c5d20b60e67/768w.png">
   <source media="(max-width: 1024px)" srcset="https://static.rerun.io/transform3d_column_updates/5bedc73c6d818308381e5da2b8862c5d20b60e67/1024w.png">
-  <img src="https://static.rerun.io/transform3d_column_updates/5bedc73c6d818308381e5da2b8862c5d20b60e67/full.png" alt="3D view of a rotated orange box with red, green and blue axis arrows at its origin, at tick 100 of the timeline">
+  <img src="https://static.rerun.io/transform3d_column_updates/5bedc73c6d818308381e5da2b8862c5d20b60e67/full.png" alt="3D view of a rotated orange box with red, green, and blue axis arrows at its origin, at tick 100 of the timeline">
 </picture>
 
 ### Update specific properties of a transform over time

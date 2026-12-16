@@ -126,7 +126,7 @@ For direct reads using signed URLs, grant **Storage Blob Delegator** on the stor
 ### Verify Rerun DB can read a recording
 
 Use the [registration example](onboarding.md#run-the-examples-on-rerun-db) with the full URL of a known RRD and wait for registration to complete.
-If registration reports access denied, check the identity, bucket name and prefix in the grant.
+If registration reports access denied, check the identity, bucket name, and prefix in the grant.
 Then open the segment in your Web Viewer and scrub through it.
 If playback works but the browser warns that it could not read the recording directly, check the bucket's CORS settings below.
 
@@ -209,7 +209,7 @@ gcloud storage buckets update gs://my-bucket --cors-file=gcs-cors.json
 ```
 
 The Google Cloud CLI expects an array of CORS rules. [Google Cloud CORS examples](https://cloud.google.com/storage/docs/cors-configurations)
-For other providers, configure the same origins, methods and headers using the provider's bucket or storage-account settings.
+For other providers, configure the same origins, methods, and headers using the provider's bucket or storage-account settings.
 
 <a id="multipart-uploads-from-browsers"></a>
 
