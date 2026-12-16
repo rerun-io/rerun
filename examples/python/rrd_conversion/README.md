@@ -18,7 +18,7 @@ We've converted several open-source datasets into Rerun's [`.rrd` format](https:
 In this example, we share:
 
 1. [Sample dataset episodes](#1-sample-dataset-episodes) that you can see on this page.
-2. [Fully converted datasets](#2-fully-converted-datasets) that you can download or copy directly to your own bucket.
+2. [Fully converted datasets](#2-fully-converted-datasets) that you can download or copy to your own bucket.
 3. [Example code and agent skills](#3-example-code-and-agent-skills) for converting your own data into `.rrd`.
 
 ## 1. Sample dataset episodes
@@ -136,14 +136,16 @@ The 3D view shows both cameras as frustums, so you can see where each camera ima
 ## 2. Fully converted datasets
 
 The samples above only show how the datasets look in the viewer.
-If you're interested in exploring more features that Rerun provides or obtaining the full datasets in `.rrd`, download them from Hugging Face at [rerun/buckets](https://huggingface.co/rerun/buckets).
+If you're interested in exploring more features that Rerun provides or obtaining the full datasets in `.rrd`, download them from our public bucket at [public.rrd.store](https://public.rrd.store).
 Use them in your own experiments and try Rerun's catalog, query, and dataloader APIs.
 Here's the list of currently available datasets:
 
-- [ABC-130k](https://huggingface.co/buckets/rerun/abc-130k)
-- [HIW-500](https://huggingface.co/buckets/rerun/hiw-500)
-- [LIBERO](https://huggingface.co/buckets/rerun/libero)
-- [MolmoAct2-BimanualYAM](https://huggingface.co/buckets/rerun/molmoact2)
+- [ABC-130k](https://public.rrd.store/?dataset=abc-130k)
+- [HIW-500](https://public.rrd.store/?dataset=hiw-500)
+- [LIBERO](https://public.rrd.store/?dataset=libero)
+- [MolmoAct2-BimanualYAM](https://public.rrd.store/?dataset=molmoact2)
+
+To download sample episodes, part of a dataset, or all of it, follow the rclone steps in the [`rrd-datasets-download`](https://github.com/rerun-io/rrd-datasets/tree/main/.agents/skills/rrd-datasets-download) skill, or ask your coding agent to use it.
 
 ## 3. Example code and agent skills
 
