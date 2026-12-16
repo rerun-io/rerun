@@ -136,6 +136,7 @@ examples = [
   "stdio",
   "structure_from_motion",
   "using_index_values",
+  "web_view_latest_at",
   # TODO(RR-3223): fix opentelemetry conflicts
   # "face_tracking",
   # "gesture_detection",
@@ -225,6 +226,7 @@ state_timeline = { workspace = true }
 stdio = { workspace = true }
 structure_from_motion = { workspace = true }
 using_index_values = { workspace = true }
+web_view_latest_at = { workspace = true }
 
 [tool.uv.workspace]
 members = [
@@ -287,6 +289,7 @@ members = [
   "examples/python/table_zoo",
   "examples/python/template",
   "examples/python/using_index_values",
+  "examples/python/web_view_latest_at",
 ]
 
 [tool.ruff]

@@ -24,20 +24,25 @@ Call `unsubscribe()` or `client.off("time_update", callback)` to remove the list
 
 In the agent panel, you can ask the agent to build a custom visualization for your recording.
 
-In this example, the “Drive stats” view uses `client.view.latestAt(…)` to show nearby objects at the current time in the [nuScenes demo](https://github.com/rerun-io/rerun/tree/main/examples/python/nuscenes_dataset):
+The new [custom web view example](https://github.com/rerun-io/rerun/tree/main/examples/python/web_view_latest_at) subscribes to `time_update` events and calls `client.view.latestAt(…)` to show nearby objects on a radar as you scrub through a nuScenes recording.
+By listening for `selection_change` events it even highlights objects you select in other views!
 
-<!-- TODO(andreas): Push the `web_view_latest_at` example that this screenshot shows, then link it here. -->
+<video width="100%" autoplay loop muted controls>
+    <source src="https://static.rerun.io/0ead8006e3375a251a54a58f1d39960d667176c5_custom-view.mp4" type="video/mp4" />
+</video>
+
+<!--
+GitHub changelog can use this:
+
 <picture>
-  <source media="(max-width: 480px)" srcset="https://static.rerun.io/web-view-latest-at/ef3235d4947971f7d6a4673200078be3e55b8c54/480w.png">
-  <source media="(max-width: 768px)" srcset="https://static.rerun.io/web-view-latest-at/ef3235d4947971f7d6a4673200078be3e55b8c54/768w.png">
-  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/web-view-latest-at/ef3235d4947971f7d6a4673200078be3e55b8c54/1024w.png">
-  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/web-view-latest-at/ef3235d4947971f7d6a4673200078be3e55b8c54/1200w.png">
-  <img src="https://static.rerun.io/web-view-latest-at/ef3235d4947971f7d6a4673200078be3e55b8c54/full.png" alt="A custom web view next to a nuScenes drive, showing the heading, the closest objects, and a bird's-eye radar of nearby objects">
-</picture>
+  <img src="https://static.rerun.io/custom-view/7bbc0c0979998292e00e9e20615ae012ea900d07/full.png"  alt="A custom web view next to a nuScenes drive, showing the heading, the closest objects, and a bird's-eye radar of nearby objects">
+  <source media="(max-width: 480px)" srcset="https://static.rerun.io/custom-view/7bbc0c0979998292e00e9e20615ae012ea900d07/480w.png">
+  <source media="(max-width: 768px)" srcset="https://static.rerun.io/custom-view/7bbc0c0979998292e00e9e20615ae012ea900d07/768w.png">
+  <source media="(max-width: 1024px)" srcset="https://static.rerun.io/custom-view/7bbc0c0979998292e00e9e20615ae012ea900d07/1024w.png">
+  <source media="(max-width: 1200px)" srcset="https://static.rerun.io/custom-view/7bbc0c0979998292e00e9e20615ae012ea900d07/1200w.png">
+</picture> -->
 
-The Viewer asks you to trust the blueprint before loading its pages.
-Only embedded HTML can access the API.
-URL pages are display-only, and sites that block iframes won't load in the web Viewer.
+The Viewer asks you to trust the blueprint before loading its pages. Note that currently only embedded HTML can access the API.
 
 Web views are experimental and may change.
 On macOS and Windows, the native Viewer shows pages with the system's webview (`WKWebView`, `WebView2`).
