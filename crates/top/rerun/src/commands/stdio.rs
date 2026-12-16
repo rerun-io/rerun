@@ -1,6 +1,5 @@
-use std::path::PathBuf;
-
 use anyhow::Context as _;
+use camino::Utf8PathBuf;
 use crossbeam::channel;
 use itertools::Itertools as _;
 use re_chunk_index::RawRrdManifest;
@@ -11,7 +10,7 @@ use re_quota_channel::send_crossbeam;
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum InputSource {
     Stdin,
-    File(PathBuf),
+    File(Utf8PathBuf),
 }
 
 impl std::fmt::Display for InputSource {
@@ -39,7 +38,7 @@ impl std::fmt::Display for InputSource {
 /// This function is capable of decoding multiple independent recordings from a single stream.
 #[expect(clippy::type_complexity)] // internal private API for the CLI impl
 pub fn read_rrd_streams_from_file_or_stdin(
-    paths: &[String],
+    paths: &[Utf8PathBuf],
 ) -> (
     channel::Receiver<(InputSource, anyhow::Result<re_log_msg::LogMsg>)>,
     channel::Receiver<(u64, Vec<(InputSource, anyhow::Result<RawRrdManifest>)>)>,
@@ -73,7 +72,7 @@ pub fn read_rrd_streams_from_file_or_stdin(
 // this tool would cache orphan `ArrowMsg` until a matching `SetStoreInfo` arrives.
 #[expect(clippy::type_complexity)] // internal private API for the CLI impl
 pub fn read_raw_rrd_streams_from_file_or_stdin(
-    paths: &[String],
+    paths: &[Utf8PathBuf],
 ) -> (
     channel::Receiver<(
         InputSource,
@@ -88,15 +87,15 @@ pub fn read_raw_rrd_streams_from_file_or_stdin(
 fn read_any_rrd_streams_from_file_or_stdin<
     T: re_log_encoding::DecoderEntrypoint + Send + std::fmt::Debug + 'static,
 >(
-    paths: &[String],
+    paths: &[Utf8PathBuf],
 ) -> (
     channel::Receiver<(InputSource, anyhow::Result<T>)>,
     channel::Receiver<(u64, Vec<(InputSource, anyhow::Result<RawRrdManifest>)>)>,
 ) {
     let path_to_input_rrds = paths
         .iter()
-        .filter(|s| !s.is_empty()) // Avoid a problem with `pixi run check-backwards-compatibility`
-        .map(PathBuf::from)
+        .filter(|path| !path.as_str().is_empty()) // Avoid a problem with `pixi run check-backwards-compatibility`
+        .cloned()
         .collect_vec();
 
     // TODO(cmc): might want to make this configurable at some point.

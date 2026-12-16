@@ -260,12 +260,12 @@ impl PyConnectionHandle {
         &self,
         py: Python<'_>,
         asset_dataset: EntryId,
-        segment_id: String,
+        segment_id: SegmentId,
     ) -> PyResult<Vec<String>> {
         wait_for_future(py, async {
             Ok(self
                 .inner
-                .get_assets_for_segment(asset_dataset, Some(&SegmentId::from(segment_id)))
+                .get_assets_for_segment(asset_dataset, Some(&segment_id))
                 .await
                 .map_err(to_py_err)?
                 .iter()
@@ -282,11 +282,11 @@ impl PyConnectionHandle {
         &self,
         py: Python<'_>,
         entry_id: EntryId,
-        segment_id: String,
+        segment_id: SegmentId,
     ) -> PyResult<Option<(RecordBatch, u64)>> {
         wait_for_future(py, async {
             self.inner
-                .get_segment_properties(entry_id, SegmentId::from(segment_id))
+                .get_segment_properties(entry_id, segment_id)
                 .await
                 .map_err(to_py_err)
         })
@@ -301,18 +301,13 @@ impl PyConnectionHandle {
         &self,
         py: Python<'_>,
         entry_id: EntryId,
-        segment_id: String,
+        segment_id: SegmentId,
         properties: &RecordBatch,
         expected_revision: Option<u64>,
     ) -> PyResult<u64> {
         wait_for_future(py, async {
             self.inner
-                .set_segment_properties(
-                    entry_id,
-                    SegmentId::from(segment_id),
-                    properties,
-                    expected_revision,
-                )
+                .set_segment_properties(entry_id, segment_id, properties, expected_revision)
                 .await
                 .map_err(to_py_err)
         })
@@ -324,14 +319,11 @@ impl PyConnectionHandle {
         &self,
         py: Python<'_>,
         entry_id: EntryId,
-        segment_ids: Vec<String>,
+        segment_ids: Vec<SegmentId>,
     ) -> PyResult<()> {
         wait_for_future(py, async {
             self.inner
-                .delete_segment_properties(
-                    entry_id,
-                    segment_ids.into_iter().map(SegmentId::from).collect(),
-                )
+                .delete_segment_properties(entry_id, segment_ids)
                 .await
                 .map_err(to_py_err)
         })

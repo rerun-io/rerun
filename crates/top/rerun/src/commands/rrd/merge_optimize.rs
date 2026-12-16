@@ -1,6 +1,7 @@
 use std::io::{IsTerminal as _, Write as _};
 
 use anyhow::Context as _;
+use camino::Utf8PathBuf;
 use itertools::Either;
 use re_byte_size::SizeBytes as _;
 use re_chunk_store::{ChunkStoreConfig, CompactionOptions, OptimizationProfile};
@@ -14,7 +15,7 @@ use crate::commands::read_rrd_streams_from_file_or_stdin;
 #[derive(Debug, Clone, clap::Parser)]
 pub struct MergeCommand {
     /// Paths to read from. Reads from standard input if none are specified.
-    path_to_input_rrds: Vec<String>,
+    path_to_input_rrds: Vec<Utf8PathBuf>,
 
     /// Path to write to. Writes to standard output if unspecified.
     #[arg(short = 'o', long = "output", value_name = "dst.(rrd|rbl)")]
@@ -129,7 +130,7 @@ impl ProfileArg {
 #[derive(Debug, Clone, clap::Parser)]
 pub struct OptimizeCommand {
     /// Paths to read from. Reads from standard input if none are specified.
-    path_to_input_rrds: Vec<String>,
+    path_to_input_rrds: Vec<Utf8PathBuf>,
 
     /// Path to write the optimized recording to.
     ///
@@ -312,9 +313,7 @@ impl OptimizeCommand {
         // Directory mirror mode: if any input is a directory, recursively expand it
         // to its `*.rrd`/`*.rbl` files and optimize each one independently, mirroring
         // the input folder structure under the output path.
-        let any_input_is_dir = path_to_input_rrds
-            .iter()
-            .any(|p| std::path::Path::new(p).is_dir());
+        let any_input_is_dir = path_to_input_rrds.iter().any(|path| path.is_dir());
 
         if any_input_is_dir {
             let output_root = path_to_output_rrd.as_ref().ok_or_else(|| {
@@ -348,20 +347,19 @@ fn optimize_dir_mirror(
     continue_on_error: bool,
     store_config: &ChunkStoreConfig,
     compaction_options: &CompactionOptions,
-    inputs: &[String],
+    inputs: &[Utf8PathBuf],
     output_root: &str,
 ) -> anyhow::Result<()> {
-    let output_root = std::path::PathBuf::from(output_root);
+    let output_root = Utf8PathBuf::from(output_root);
     if output_root.exists() && !output_root.is_dir() {
         anyhow::bail!(
             "output path {output_root:?} must be a directory when any input is a directory"
         );
     }
 
-    let mut pairs: Vec<(std::path::PathBuf, std::path::PathBuf)> = Vec::new();
+    let mut pairs: Vec<(Utf8PathBuf, Utf8PathBuf)> = Vec::new();
 
-    for input in inputs {
-        let input_path = std::path::Path::new(input);
+    for input_path in inputs {
         if input_path.is_dir() {
             for entry in walkdir::WalkDir::new(input_path).follow_links(false) {
                 let entry = entry.with_context(|| format!("walking {input_path:?}"))?;
@@ -371,17 +369,19 @@ fn optimize_dir_mirror(
                 if !is_rrd_like(entry.path()) {
                     continue;
                 }
-                let relative = entry
-                    .path()
+                let src = Utf8PathBuf::try_from(entry.into_path())
+                    .context("directory mirror mode needs UTF-8 file names")?;
+                let relative = src
                     .strip_prefix(input_path)
-                    .with_context(|| format!("strip_prefix({input_path:?}, {:?})", entry.path()))?;
-                pairs.push((entry.path().to_path_buf(), output_root.join(relative)));
+                    .with_context(|| format!("strip_prefix({input_path:?}, {src:?})"))?;
+                let dst = output_root.join(relative);
+                pairs.push((src, dst));
             }
         } else if input_path.is_file() {
             let file_name = input_path
                 .file_name()
                 .ok_or_else(|| anyhow::anyhow!("input path has no file name: {input_path:?}"))?;
-            pairs.push((input_path.to_path_buf(), output_root.join(file_name)));
+            pairs.push((input_path.clone(), output_root.join(file_name)));
         } else {
             anyhow::bail!("input path does not exist or is not a file/directory: {input_path:?}");
         }
@@ -396,7 +396,7 @@ fn optimize_dir_mirror(
 
     re_log::info!(
         num_files = pairs.len(),
-        output_root = %output_root.display(),
+        output_root = %output_root,
         "optimizing files in directory mirror mode",
     );
 
@@ -412,18 +412,13 @@ fn optimize_dir_mirror(
                     .with_context(|| format!("creating output dir {parent:?}"))?;
             }
             let idx = done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
-            re_log::info!(
-                "[{idx}/{total}] optimizing {} -> {}",
-                src.display(),
-                dst.display(),
-            );
-            let src_str = src.to_string_lossy().into_owned();
-            let dst_str = dst.to_string_lossy().into_owned();
+            re_log::info!("[{idx}/{total}] optimizing {src} -> {dst}");
+            let dst_str = dst.to_string();
             merge_and_compact(
                 continue_on_error,
                 store_config,
                 Some(compaction_options),
-                std::slice::from_ref(&src_str),
+                std::slice::from_ref(src),
                 Some(&dst_str),
             )
         })?;
@@ -464,7 +459,7 @@ fn merge_and_compact(
     continue_on_error: bool,
     store_config: &ChunkStoreConfig,
     compaction_options: Option<&CompactionOptions>,
-    path_to_input_rrds: &[String],
+    path_to_input_rrds: &[Utf8PathBuf],
     path_to_output_rrd: Option<&String>,
 ) -> anyhow::Result<()> {
     let file_size_to_string = |size: Option<u64>| {

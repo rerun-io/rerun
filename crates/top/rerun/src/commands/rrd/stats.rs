@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use ahash::{HashMap, HashMapExt as _};
 use anyhow::Context as _;
+use camino::Utf8PathBuf;
 use itertools::Itertools as _;
 use re_arrow_util::ArrowArrayDowncastRef as _;
 use re_chunk::Chunk;
@@ -27,7 +28,7 @@ pub struct StatsCommand {
     no_decode: bool,
 
     /// Paths to read from. Reads from standard input if none are specified.
-    path_to_input_rrds: Vec<String>,
+    path_to_input_rrds: Vec<Utf8PathBuf>,
 
     /// If set, will try to proceed even in the face of IO and/or decoding errors in the input data.
     #[clap(long = "continue-on-error", default_value_t = true)]

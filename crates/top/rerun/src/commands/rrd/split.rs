@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use ahash::{HashMap, HashSet};
 use anyhow::Context as _;
 use arrow::compute::kernels::cast_utils::Parser as _;
+use camino::Utf8PathBuf;
 use itertools::Itertools as _;
 
 use re_build_info::CrateVersion;
@@ -28,11 +28,11 @@ use crate::commands::read_rrd_streams_from_file_or_stdin;
 #[derive(Debug, Clone, clap::Parser)]
 pub struct SplitCommand {
     /// Path to read from.
-    path_to_input_rrd: String,
+    path_to_input_rrd: Utf8PathBuf,
 
     /// Path to the output directory. All generated RRD files will end up there.
     #[arg(short = 'o', long = "output-dir", value_name = "output directory")]
-    path_to_output_dir: String,
+    path_to_output_dir: Utf8PathBuf,
 
     /// The timeline used to compute the splits.
     ///
@@ -90,13 +90,12 @@ impl SplitCommand {
             discard_unused_timelines: _,
         } = self;
 
-        let input_rrd_stem = PathBuf::from(&path_to_input_rrd)
+        let input_rrd_stem = path_to_input_rrd
             .file_stem()
             .with_context(|| {
                 format!("couldn't grab file stem from input RRD file {path_to_input_rrd:?}")
             })?
-            .to_string_lossy()
-            .to_string();
+            .to_owned();
 
         anyhow::ensure!(
             !times.is_empty() || num_parts.is_some(),
@@ -199,8 +198,6 @@ impl SplitCommand {
         // This block computes the list of output paths for the newly split recordings.
         // There are always exactly as many output paths as there are cutoff times.
         let path_to_output_rrds = {
-            let path_to_output_dir = PathBuf::from(path_to_output_dir.clone());
-
             cutoff_times
                 .iter()
                 .copied()
@@ -212,10 +209,7 @@ impl SplitCommand {
                         time_to_human_string(cutoff_timeline, t2),
                     );
 
-                    path_to_output_dir
-                        .join(filename)
-                        .to_string_lossy()
-                        .to_string()
+                    path_to_output_dir.join(filename)
                 })
                 .collect_vec()
         };
@@ -235,12 +229,12 @@ impl SplitCommand {
                 .unzip();
 
         type Receiver = re_log::Receiver<(StoreId, Vec<re_log_msg::LogMsg>)>;
-        let spawn_encoding_thread = move |split_idx, path: String, msgs: Receiver| {
+        let spawn_encoding_thread = move |split_idx, path: Utf8PathBuf, msgs: Receiver| {
             std::thread::Builder::new()
                 .name(format!("rerun-rrd-split-out-{split_idx}"))
                 .spawn({
                     let recording_id_prefix = recording_id_prefix.clone();
-                    move || -> anyhow::Result<(String, u64)> {
+                    move || -> anyhow::Result<(Utf8PathBuf, u64)> {
                         use std::io::Write as _;
 
                         let mut rrd_out = std::io::BufWriter::new(
@@ -361,7 +355,7 @@ impl SplitCommand {
         }
 
         re_log::info!(
-            src = path_to_input_rrd,
+            src = ?path_to_input_rrd,
             src_size_bytes = %file_size_to_string(rrd_in_size),
             dsts = ?rrd_out_paths,
             dsts_size_bytes = ?rrd_out_sizes,

@@ -2538,6 +2538,31 @@ mod cli_data_source_tests {
             );
         }
     }
+
+    /// An empty value parses for every `rerun rrd` argument that holds a typed value.
+    #[test]
+    fn rrd_arguments_accept_empty_values() {
+        for cli_args in [
+            &["rerun", "rrd", "filter", "--drop-entity", ""][..],
+            &["rerun", "rrd", "print", "--entity", ""],
+            &["rerun", "rrd", "route", "--recording-id", ""],
+            &[
+                "rerun",
+                "rrd",
+                "split",
+                "-o",
+                "",
+                "--timeline",
+                "log_time",
+                "",
+            ],
+            &["rerun", "rrd", "verify", ""],
+        ] {
+            if let Err(err) = Args::try_parse_from(cli_args) {
+                panic!("{cli_args:?} must parse: {err}");
+            }
+        }
+    }
 }
 
 #[cfg(all(test, feature = "native_viewer"))]

@@ -69,7 +69,7 @@ pub struct ConvertCommand {
     /// blueprint activation commands will be dropped from the resulting
     /// output.
     #[clap(long = "recording-id")]
-    recording_id: Option<String>,
+    recording_id: Option<RecordingId>,
 
     /// If set, an offset in nanoseconds to add to all timestamp timelines.
     ///
@@ -227,10 +227,7 @@ impl ConvertCommand {
             None => ApplicationId::try_new(path_to_input_mcap.clone())?,
         };
 
-        let recording_id = recording_id
-            .to_owned()
-            .map(RecordingId::from)
-            .unwrap_or_else(RecordingId::random);
+        let recording_id = recording_id.clone().unwrap_or_else(RecordingId::random);
 
         let selected_decoders = if selected_decoders.is_empty() {
             SelectedDecoders::All

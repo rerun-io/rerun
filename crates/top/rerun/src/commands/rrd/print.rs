@@ -1,4 +1,5 @@
 use arrow::array::RecordBatch;
+use camino::Utf8PathBuf;
 use itertools::Itertools as _;
 use re_arrow_util::RecordBatchExt as _;
 use re_byte_size::SizeBytes as _;
@@ -13,7 +14,7 @@ use crate::commands::read_rrd_streams_from_file_or_stdin;
 #[derive(Debug, Clone, clap::Parser)]
 pub struct PrintCommand {
     /// Paths to read from. Reads from standard input if none are specified.
-    path_to_input_rrds: Vec<String>,
+    path_to_input_rrds: Vec<Utf8PathBuf>,
 
     /// If set, print out table contents.
     ///
@@ -45,7 +46,7 @@ pub struct PrintCommand {
 
     /// Show only chunks belonging to this entity.
     #[clap(long)]
-    entity: Option<String>,
+    entity: Option<EntityPath>,
 
     /// If true, displays all the parsed footers at the end.
     #[clap(long, default_missing_value="true", num_args=0..=1)]
@@ -83,7 +84,6 @@ impl PrintCommand {
 
         let migrate = migrate.unwrap_or(true);
         let full_metadata = full_metadata.unwrap_or(false);
-        let entity = entity.map(|e| EntityPath::parse_forgiving(&e));
         let footers = footers.unwrap_or(false);
         let transposed = transposed.unwrap_or(false);
 

@@ -2,7 +2,7 @@ use std::io::Write;
 
 use re_log_encoding::{Encoder, EncodingOptions};
 use re_log_msg::{LogMsg, PythonVersion, SetStoreInfo, StoreInfo, StoreSource};
-use re_log_types::{ApplicationId, StoreId, StoreKind};
+use re_log_types::{ApplicationId, RecordingId, StoreId, StoreKind};
 
 use super::ChunkStream;
 
@@ -10,7 +10,7 @@ use super::ChunkStream;
 pub fn store_info(
     kind: StoreKind,
     application_id: &str,
-    recording_id: &str,
+    recording_id: RecordingId,
     python_version: PythonVersion,
 ) -> anyhow::Result<SetStoreInfo> {
     let app_id = ApplicationId::try_new(application_id)?;

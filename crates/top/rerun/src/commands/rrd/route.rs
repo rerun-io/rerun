@@ -1,13 +1,14 @@
 use std::fs::File;
 use std::io::BufWriter;
 
+use camino::Utf8PathBuf;
 use crossbeam::channel::Receiver;
 use itertools::Itertools as _;
 
 use re_chunk::ChunkId;
 use re_chunk_index::RawRrdManifest;
 use re_log_encoding::Encoder;
-use re_log_types::ApplicationId;
+use re_log_types::{ApplicationId, RecordingId};
 use re_protos::log_msg::v1alpha1::log_msg::Msg;
 use re_protos::log_msg::v1alpha1::{ArrowMsg, BlueprintActivationCommand, SetStoreInfo, StoreInfo};
 
@@ -17,7 +18,7 @@ use crate::commands::stdio::InputSource;
 #[derive(Debug, Clone, clap::Parser)]
 pub struct RouteCommand {
     /// Paths to read from. Reads from standard input if none are specified.
-    path_to_input_rrds: Vec<String>,
+    path_to_input_rrds: Vec<Utf8PathBuf>,
 
     /// Path to write to. Writes to standard output if unspecified.
     #[arg(short = 'o', long = "output", value_name = "dst.rrd")]
@@ -37,12 +38,12 @@ pub struct RouteCommand {
     /// blueprint activation commands will be dropped from the resulting
     /// output.
     #[clap(long = "recording-id")]
-    recording_id: Option<String>,
+    recording_id: Option<RecordingId>,
 }
 
 struct Rewrites {
     application_id: Option<ApplicationId>,
-    recording_id: Option<String>,
+    recording_id: Option<RecordingId>,
 }
 
 impl RouteCommand {
@@ -166,7 +167,9 @@ fn process_messages<W: std::io::Write>(
                     }) => {
                         if let Some(target_store_id) = store_id {
                             if let Some(recording_id) = &rewrites.recording_id {
-                                target_store_id.recording_id.clone_from(recording_id);
+                                recording_id
+                                    .as_str()
+                                    .clone_into(&mut target_store_id.recording_id);
                             }
 
                             if let Some(application_id) = &rewrites.application_id {
@@ -239,7 +242,7 @@ fn process_messages<W: std::io::Write>(
                 rewrites
                     .recording_id
                     .clone()
-                    .unwrap_or_else(|| store_id.recording_id().to_string()),
+                    .unwrap_or_else(|| store_id.recording_id().clone()),
             );
 
             let window = re_span::Span::from_start_len(i, data.num_rows());

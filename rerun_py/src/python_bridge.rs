@@ -681,7 +681,7 @@ fn new_recording(
     let recording_id = if let Some(recording_id) = recording_id {
         RecordingId::from(recording_id)
     } else {
-        default_recording_id(py, application_id.as_str())
+        default_recording_id(py, &application_id)
     };
 
     let mut hooks = re_chunk::BatcherHooks::NONE;
@@ -2608,7 +2608,7 @@ pub fn python_version(py: Python<'_>) -> re_log_msg::PythonVersion {
     }
 }
 
-fn default_recording_id(py: Python<'_>, application_id: &str) -> RecordingId {
+fn default_recording_id(py: Python<'_>, application_id: &ApplicationId) -> RecordingId {
     use std::hash::{Hash as _, Hasher as _};
 
     use rand::{Rng as _, SeedableRng as _};

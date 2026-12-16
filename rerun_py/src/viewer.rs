@@ -6,6 +6,7 @@
 use arrow::array::RecordBatch;
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
+use re_log_types::TableId;
 use re_protos::viewer_control::v1alpha1::viewer_control_service_client::ViewerControlServiceClient;
 use re_relay_client::write_table::channel;
 
@@ -48,7 +49,7 @@ impl PyViewerClientInternal {
     ) -> PyResult<()> {
         let mut conn = self_.borrow(py).conn.clone();
 
-        conn.send_table(py, id, table)
+        conn.send_table(py, TableId::new(id), table)
     }
 
     /// Send any viewer-control operation, as a `ViewerControlRequest` in canonical protobuf JSON,
@@ -95,14 +96,14 @@ impl ViewerConnectionHandle {
     fn send_table(
         &mut self,
         py: Python<'_>,
-        id: String,
+        table_id: TableId,
         table: arrow::pyarrow::PyArrowType<RecordBatch>,
     ) -> PyResult<()> {
         wait_for_future(
             py,
             self.client
                 .write_table(re_protos::sdk_comms::v1alpha1::WriteTableRequest {
-                    id: Some(re_protos::common::v1alpha1::TableId { id }),
+                    id: Some(table_id.into()),
                     data: Some(table.0.into()),
                 }),
         )

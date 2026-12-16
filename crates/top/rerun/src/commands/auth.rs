@@ -1,4 +1,6 @@
+use clap::builder::TypedValueParser as _;
 use clap::{Parser, Subcommand};
+use re_auth::oauth::OrganizationId;
 
 #[derive(Debug, Clone, Subcommand)]
 pub enum AuthCommands {
@@ -49,8 +51,12 @@ pub struct LoginCommand {
     /// If you belong to multiple organizations, this selects which one
     /// to use. Without this flag, the browser will prompt you to choose
     /// (or reuse the previous selection).
-    #[clap(long, hide = true)]
-    org_id: Option<String>,
+    #[clap(
+        long,
+        hide = true,
+        value_parser = clap::builder::StringValueParser::new().map(OrganizationId::new)
+    )]
+    org_id: Option<OrganizationId>,
 }
 
 #[derive(Debug, Clone, Parser)]
@@ -89,7 +95,7 @@ impl AuthCommands {
                 let options = re_auth::cli::LoginOptions {
                     open_browser: !args.no_open_browser,
                     force_login: args.force,
-                    org_id: args.org_id.map(re_auth::oauth::OrganizationId::new),
+                    org_id: args.org_id,
                 };
                 runtime.block_on(re_auth::cli::login(options))
             }

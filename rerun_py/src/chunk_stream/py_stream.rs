@@ -177,7 +177,7 @@ impl PyLazyChunkStreamInternal {
             let store_info = super::rrd_writer::store_info(
                 StoreKind::Recording,
                 application_id,
-                recording_id,
+                recording_id.into(),
                 python_version,
             )?;
             let file = std::fs::File::create(path)

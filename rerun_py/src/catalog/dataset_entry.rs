@@ -371,7 +371,7 @@ impl PyDatasetEntryInternal {
         };
         let connection = self_.client.borrow(py).connection().clone();
 
-        connection.get_assets_for_segment(py, asset_dataset, segment_id)
+        connection.get_assets_for_segment(py, asset_dataset, SegmentId::new(segment_id))
     }
 
     /// One segment's mutable properties as a single-row `RecordBatch`, plus its revision.
@@ -387,7 +387,7 @@ impl PyDatasetEntryInternal {
         let connection = self_.client.borrow(py).connection().clone();
 
         Ok(connection
-            .get_segment_properties(py, self_.entry_details.id, segment_id)?
+            .get_segment_properties(py, self_.entry_details.id, SegmentId::new(segment_id))?
             .map(|(batch, revision)| (PyArrowType(batch), revision)))
     }
 
@@ -409,7 +409,7 @@ impl PyDatasetEntryInternal {
         connection.set_segment_properties(
             py,
             self_.entry_details.id,
-            segment_id,
+            SegmentId::new(segment_id),
             &properties.0,
             expected_revision,
         )
@@ -425,7 +425,11 @@ impl PyDatasetEntryInternal {
             read_trace_context_from_python(py, "DatasetEntry.delete_segment_properties").entered();
         let connection = self_.client.borrow(py).connection().clone();
 
-        connection.delete_segment_properties(py, self_.entry_details.id, segment_ids)
+        connection.delete_segment_properties(
+            py,
+            self_.entry_details.id,
+            segment_ids.into_iter().map(SegmentId::new).collect(),
+        )
     }
 
     /// Each blueprint, with this dataset as the blueprint dataset.
@@ -892,7 +896,7 @@ impl PyDatasetEntryInternal {
                         let info = chunk_stream::store_info(
                             store_kind,
                             &application_id,
-                            segment_id,
+                            segment_id.into(),
                             version,
                         )?;
                         if optimize {
@@ -943,7 +947,7 @@ impl PyDatasetEntryInternal {
             kind,
             layer,
             on_duplicate,
-            segment_id,
+            segment_id.map(SegmentId::new),
             store,
             storage_location,
             optimize,
@@ -978,7 +982,7 @@ impl PyDatasetEntryInternal {
             kind,
             layer,
             on_duplicate,
-            segment_id,
+            segment_id.map(SegmentId::new),
             store,
             storage_location,
             optimize,
@@ -1280,7 +1284,7 @@ impl PyDatasetEntryInternal {
         kind: &str,
         layer: String,
         on_duplicate: &str,
-        segment_id: Option<String>,
+        segment_id: Option<SegmentId>,
         store: Option<PyStoreSelection>,
         storage_location: Option<String>,
         optimize: bool,
@@ -1289,7 +1293,6 @@ impl PyDatasetEntryInternal {
         let kind = WriteKind::parse(kind)?;
         let layer = LayerName::try_new(layer).map_err(to_py_err)?;
         let on_duplicate = parse_on_duplicate(on_duplicate)?;
-        let segment_id = segment_id.map(SegmentId::new);
         let prefix = storage_prefix.map(parse_storage_prefix).transpose()?;
         let location = parse_storage_location(storage_location)?;
         let store_kind = kind.store_kind(self_.dataset_handle.dataset_kind);

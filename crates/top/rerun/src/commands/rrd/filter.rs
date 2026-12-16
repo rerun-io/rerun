@@ -4,6 +4,7 @@ use std::io::IsTerminal as _;
 use anyhow::Context as _;
 use arrow::array::{RecordBatch as ArrowRecordBatch, RecordBatchOptions};
 use arrow::datatypes::{Field as ArrowField, Schema as ArrowSchema};
+use camino::Utf8PathBuf;
 use itertools::Either;
 use re_build_info::CrateVersion;
 use re_sdk::EntityPath;
@@ -15,7 +16,7 @@ use crate::commands::read_rrd_streams_from_file_or_stdin;
 #[derive(Debug, Clone, clap::Parser)]
 pub struct FilterCommand {
     /// Paths to read from. Reads from standard input if none are specified.
-    path_to_input_rrds: Vec<String>,
+    path_to_input_rrds: Vec<Utf8PathBuf>,
 
     /// Path to write to. Writes to standard output if unspecified.
     #[arg(short = 'o', long = "output", value_name = "dst.(rrd|rbl)")]
@@ -27,7 +28,7 @@ pub struct FilterCommand {
 
     /// Paths of the entities to be filtered out.
     #[clap(long = "drop-entity")]
-    dropped_entity_paths: Vec<String>,
+    dropped_entity_paths: Vec<EntityPath>,
 
     /// If set, will try to proceed even in the face of IO and/or decoding errors in the input data.
     #[clap(long = "continue-on-error", default_value_t = false)]
@@ -56,10 +57,8 @@ impl FilterCommand {
         re_log::info!(srcs = ?path_to_input_rrds, ?dropped_timelines, "filter started");
 
         let dropped_timelines: HashSet<_> = dropped_timelines.iter().cloned().collect();
-        let dropped_entity_paths: HashSet<EntityPath> = dropped_entity_paths
-            .iter()
-            .map(|s| EntityPath::parse_forgiving(s))
-            .collect();
+        let dropped_entity_paths: HashSet<EntityPath> =
+            dropped_entity_paths.iter().cloned().collect();
 
         let (rx_decoder, rx_size_bytes) = read_rrd_streams_from_file_or_stdin(path_to_input_rrds);
 

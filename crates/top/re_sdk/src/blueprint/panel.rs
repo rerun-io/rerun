@@ -85,7 +85,7 @@ impl SelectionPanel {
 #[derive(Debug, Default)]
 pub struct TimePanel {
     state: Option<PanelState>,
-    timeline: Option<String>,
+    timeline: Option<TimelineName>,
     playback_speed: Option<f64>,
     fps: Option<f64>,
     loop_mode: Option<LoopMode>,
@@ -106,7 +106,7 @@ impl TimePanel {
 
     /// Set the timeline name.
     pub fn with_timeline(mut self, timeline: impl Into<String>) -> Self {
-        self.timeline = Some(timeline.into());
+        self.timeline = Some(TimelineName::from(timeline.into()));
         self
     }
 
@@ -146,7 +146,7 @@ impl TimePanel {
             arch = arch.with_state(state);
         }
         if let Some(ref timeline) = self.timeline {
-            arch = arch.with_timeline(TimelineName(timeline.clone().into()));
+            arch = arch.with_timeline(timeline.clone());
         }
         if let Some(speed) = self.playback_speed {
             arch = arch.with_playback_speed(PlaybackSpeed(Float64(speed)));

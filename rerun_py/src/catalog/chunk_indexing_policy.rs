@@ -75,8 +75,8 @@ fn policy_from_selections(
     entity_paths: PyNameSelection,
     timelines: PyNameSelection,
 ) -> Result<ChunkIndexingPolicy, PolicyError> {
-    if let PyNameSelection::Explicit(entity_paths) = &entity_paths
-        && let Some(entry) = find_wildcard(entity_paths)
+    if let PyNameSelection::Explicit(entries) = &entity_paths
+        && let Some(entry) = find_wildcard(entries)
     {
         return Err(PolicyError::WildcardEntityPath(entry.to_owned()));
     }
@@ -93,8 +93,8 @@ pub fn to_py_tuple(py: Python<'_>, policy: &ChunkIndexingPolicy) -> PyResult<Py<
     Ok(PyTuple::new(py, [entity_paths, timelines])?.unbind())
 }
 
-fn find_wildcard(entity_paths: &[String]) -> Option<&str> {
-    entity_paths
+fn find_wildcard(entries: &[String]) -> Option<&str> {
+    entries
         .iter()
         .find(|entry| entry.trim_start().starts_with(['+', '-']) || has_unescaped_star(entry))
         .map(String::as_str)
