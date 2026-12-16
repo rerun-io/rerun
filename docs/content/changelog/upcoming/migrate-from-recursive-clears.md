@@ -6,7 +6,11 @@ type: breaking
 ### Migrate from recursive clears
 
 Recursive clears were deprecated in 0.45, and this release adds the tool that converts existing recordings.
-The only change in this release is that `rerun rrd migrate` rewrites recursive clears by default.
+This release changes two things:
+
+- `rerun rrd migrate` rewrites recursive clears by default.
+- Anything that loads a recording holding a recursive `Clear` logs a warning, once per process: the Viewer, dataframe queries, and `rerun rrd` commands such as `split` and `compare`.
+
 Two things will change in future releases:
 
 - The SDKs stop offering recursive clears: `rr.Clear(recursive=True)`, `rr.Clear.recursive()`, `Clear::recursive()` and `Clear::RECURSIVE` are removed, and logging a recursive `Clear` is an error.
@@ -67,6 +71,7 @@ See the [CLI reference](../reference/cli.md#rerun-rrd-migrate).
 You don't need the original `.rrd` files for these.
 Instead, add a [layer](../manage/layers.md) to each segment that holds the flat clears that `rerun rrd migrate` would add.
 The recursive clears stay where they are, and nothing else is uploaded again.
+Because they stay, a process that queries these segments still logs the warning.
 
 snippet: migration/recursive_clears_layer[flat_clears_layer]
 

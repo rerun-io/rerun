@@ -76,6 +76,16 @@ impl Chunk {
         )
     }
 
+    /// Whether any row of this chunk holds a recursive [`Clear`].
+    ///
+    /// See [`Self::recursive_clear_rows`] for what counts as recursive.
+    ///
+    /// [`Clear`]: archetypes::Clear
+    pub fn has_recursive_clear(&self) -> bool {
+        self.clear_row_indices()
+            .any(|(_row, is_recursive)| is_recursive)
+    }
+
     /// The rows of this chunk that hold a [`Clear`] that is not recursive, with all their columns.
     ///
     /// These are the rows whose `Clear:is_recursive` cell is not null, and that
@@ -153,6 +163,7 @@ mod tests {
             recursive_row_ids(&chunk),
             Some(vec![row_ids[1], row_ids[5]])
         );
+        assert!(chunk.has_recursive_clear());
         assert_eq!(
             chunk
                 .flat_clear_rows()

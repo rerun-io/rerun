@@ -41,6 +41,15 @@ pub fn preserves_static_transforms(archetype_name: Option<ArchetypeName>) -> boo
 
 // ---
 
+/// Logged once per process.
+///
+/// Holds nothing that differs between stores: a dataframe query loads each segment into a store
+/// of its own.
+const RECURSIVE_CLEAR_WARNING: &str = "Found a recursive `Clear` in a recording. Recursive clears \
+     are deprecated: a future release will treat them as flat clears, and the data they clear on \
+     the entities below will show again. Convert `.rrd` files with `rerun rrd migrate`, and see \
+     the migration guide for recordings registered to a dataset.";
+
 impl ChunkStore {
     /// Inserts a [`Chunk`] in the store.
     ///
@@ -56,8 +65,20 @@ impl ChunkStore {
             return Ok(vec![]);
         }
 
+        if self.warns_about_recursive_clear(chunk) {
+            re_log::warn_once!("{RECURSIVE_CLEAR_WARNING}");
+        }
+
         let diffs = self.insert_chunk_impl(chunk, ChunkDirectLineageReport::Volatile)?;
         Ok(self.finalize_events(diffs))
+    }
+
+    /// Whether inserting `chunk` should log [`RECURSIVE_CLEAR_WARNING`].
+    fn warns_about_recursive_clear(&self, chunk: &Chunk) -> bool {
+        match self.id().kind() {
+            re_log_types::StoreKind::Recording => chunk.has_recursive_clear(),
+            re_log_types::StoreKind::Blueprint => false,
+        }
     }
 
     fn insert_lineage_if_missing(&mut self, chunk_id: ChunkId, lineage: &ChunkDirectLineageReport) {
@@ -802,6 +823,47 @@ mod tests {
     use crate::ChunkStoreConfig;
 
     use super::*;
+
+    #[test]
+    fn recursive_clear_warns_once_per_process() -> anyhow::Result<()> {
+        use re_log_types::{StoreId, StoreKind};
+
+        let clear_chunk = |entity_path: &str, clear: &archetypes::Clear| {
+            Chunk::builder(entity_path)
+                .with_archetype(RowId::new(), TimePoint::STATIC, clear)
+                .build()
+                .map(Arc::new)
+        };
+        #[expect(deprecated)]
+        let recursive = archetypes::Clear::recursive();
+        let flat = archetypes::Clear::flat();
+
+        let store = |kind, application_id: &'static str| {
+            ChunkStore::new(StoreId::random(kind, application_id), Default::default())
+        };
+
+        re_log::setup_logging();
+        let warnings = re_log::add_log_msg_receiver(re_log::LevelFilter::WARN);
+        let num_warnings = || {
+            warnings
+                .try_iter()
+                .filter(|msg| msg.message == RECURSIVE_CLEAR_WARNING)
+                .count()
+        };
+
+        store(StoreKind::Recording, "app").insert_chunk(&clear_chunk("/a", &flat)?)?;
+        store(StoreKind::Blueprint, "app").insert_chunk(&clear_chunk("/a", &recursive)?)?;
+        assert_eq!(num_warnings(), 0);
+
+        store(StoreKind::Recording, "app").insert_chunk(&clear_chunk("/a", &recursive)?)?;
+        assert_eq!(num_warnings(), 1);
+
+        store(StoreKind::Recording, "app").insert_chunk(&clear_chunk("/b", &recursive)?)?;
+        store(StoreKind::Recording, "other_app").insert_chunk(&clear_chunk("/a", &recursive)?)?;
+        assert_eq!(num_warnings(), 0);
+
+        Ok(())
+    }
 
     #[test]
     fn no_components() -> anyhow::Result<()> {
