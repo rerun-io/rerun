@@ -2323,8 +2323,9 @@ impl std::fmt::Display for ObjectKey {
 ///
 /// The alias is only meaningful within one deployment: it does not identify the underlying storage.
 ///
-/// An alias has at most 253 characters: lowercase ASCII letters, digits, `-`, and `.`.
-/// Each dot-separated part must be non-empty and start and end with a letter or digit.
+/// An alias has 1 to 253 characters: ASCII letters, digits, `-`, `_`, and `.`.
+/// It must not be `.` or start with `..`.
+/// These are the rules for Kubernetes Secret data keys, which name keychain entries.
 #[derive(
     Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
 )]
@@ -2334,24 +2335,20 @@ pub struct StorageLocationAlias(String);
 /// Returned when an alias does not follow the [`StorageLocationAlias`] format.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error(
-    "storage location alias must use 1 to 253 lowercase ASCII letters, digits, `-`, and `.`, \
-     with each dot-separated part starting and ending with a letter or digit"
+    "storage location alias must use 1 to 253 ASCII letters, digits, `-`, `_`, and `.`, \
+     and must not be `.` or start with `..`"
 )]
 pub struct InvalidStorageLocationAliasError;
 
 impl StorageLocationAlias {
     pub fn try_new(alias: impl Into<String>) -> Result<Self, InvalidStorageLocationAliasError> {
         let alias = alias.into();
-        let is_alphanumeric = |byte: u8| byte.is_ascii_lowercase() || byte.is_ascii_digit();
-        let is_valid = alias.len() <= 253
-            && alias.split('.').all(|label| {
-                let bytes = label.as_bytes();
-                bytes.first().is_some_and(|&byte| is_alphanumeric(byte))
-                    && bytes.last().is_some_and(|&byte| is_alphanumeric(byte))
-                    && bytes
-                        .iter()
-                        .all(|&byte| is_alphanumeric(byte) || byte == b'-')
-            });
+        let is_valid = (1..=253).contains(&alias.len())
+            && alias
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
+            && alias != "."
+            && !alias.starts_with("..");
         if !is_valid {
             return Err(InvalidStorageLocationAliasError);
         }
@@ -3766,28 +3763,27 @@ mod tests {
 
     #[test]
     fn storage_location_alias_validation() {
-        for input in ["a", "0", "robot-storage.json", "a--b.0-1", &"a".repeat(253)] {
+        for input in [
+            "a",
+            "0",
+            "robot-storage.json",
+            "a--b.0-1",
+            "__healthcheck",
+            "A",
+            "Robot-Storage",
+            "a_b",
+            "_",
+            "-",
+            ".a",
+            "a.",
+            "a..b",
+            &"a".repeat(253),
+        ] {
             let alias = StorageLocationAlias::try_new(input).unwrap();
             assert_eq!(String::from(alias), input);
         }
 
-        for input in [
-            "",
-            ".",
-            ".a",
-            "a.",
-            "-a",
-            "a-",
-            "a..b",
-            "a.-b",
-            "a-.b",
-            "A",
-            "a_b",
-            "a/b",
-            "a b",
-            "é",
-            &"a".repeat(254),
-        ] {
+        for input in ["", ".", "..", "..a", "a/b", "a b", "é", &"a".repeat(254)] {
             assert!(StorageLocationAlias::try_new(input).is_err(), "{input:?}");
             assert!(
                 serde_json::from_value::<StorageLocationAlias>(serde_json::json!(input)).is_err(),
@@ -3899,8 +3895,8 @@ mod tests {
             (Some("a"), Some("b")),
             (Some(""), None),
             (None, Some("")),
-            (Some("My_Store.json"), None),
-            (None, Some("My_Store.json")),
+            (Some("my/store"), None),
+            (None, Some("my/store")),
         ] {
             let err = DataSource::try_from(proto(location, legacy)).unwrap_err();
             assert_eq!(
