@@ -2756,11 +2756,42 @@ pub enum Redemption {
     MultipartSession(MultipartSession),
 }
 
+/// The opaque bearer token of a multipart upload session.
+///
+/// The server issues it, and the client returns it unchanged to get part grants, and to
+/// complete or abort the upload.
+/// `Debug` does not show the token: use [`Self::as_bytes`] for the value.
+#[derive(Clone)]
+pub struct UploadToken(prost::bytes::Bytes);
+
+impl UploadToken {
+    /// Wraps the bytes of a token, without checking them.
+    pub fn new(bytes: prost::bytes::Bytes) -> Self {
+        Self(bytes)
+    }
+
+    /// The raw token bytes.
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.0
+    }
+
+    /// Unwraps the token into its bytes.
+    pub fn into_bytes(self) -> prost::bytes::Bytes {
+        self.0
+    }
+}
+
+impl std::fmt::Debug for UploadToken {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("UploadToken").field(&"…").finish()
+    }
+}
+
 /// A multipart session with initial part requests and an opaque token.
 #[derive(Debug, Clone)]
 pub struct MultipartSession {
-    /// Bearer token for part grants, completion, and abort. Return unchanged; do not log it.
-    pub upload_token: prost::bytes::Bytes,
+    /// Bearer token for part grants, completion, and abort.
+    pub upload_token: UploadToken,
 
     /// Size of each part except the last, which may be smaller.
     pub part_size_bytes: std::num::NonZeroU64,
@@ -2802,7 +2833,7 @@ impl TryFrom<crate::cloud::v1alpha1::MultipartSession> for MultipartSession {
             })
             .transpose()?;
         Ok(Self {
-            upload_token,
+            upload_token: UploadToken::new(upload_token),
             part_size_bytes,
             max_part_count,
             part_requests: part_requests
@@ -2824,7 +2855,7 @@ impl TryFrom<MultipartSession> for crate::cloud::v1alpha1::MultipartSession {
             max_part_count,
         } = value;
         Ok(Self {
-            upload_token,
+            upload_token: upload_token.into_bytes(),
             part_size_bytes: part_size_bytes.get(),
             max_part_count: max_part_count.map(NonZeroU32::get),
             part_requests: part_requests
@@ -4137,6 +4168,12 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn upload_token_debug_hides_the_token() {
+        let token = UploadToken::new(prost::bytes::Bytes::from_static(b"opaque-token"));
+        assert_eq!(format!("{token:?}"), "UploadToken(\"…\")");
     }
 
     #[test]

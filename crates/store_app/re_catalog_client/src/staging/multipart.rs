@@ -3,8 +3,7 @@ use std::time::Duration;
 
 use re_async::{AsyncReadAt, AsyncRuntimeHandle};
 use re_protos::cloud::v1alpha1::UploadedPart;
-use re_protos::cloud::v1alpha1::ext::MultipartSession;
-use re_protos::external::prost::bytes::Bytes;
+use re_protos::cloud::v1alpha1::ext::{MultipartSession, UploadToken};
 use re_redap_client::ApiResult;
 use re_span::Span;
 
@@ -255,11 +254,11 @@ fn should_retry(err: &StagingError, attempts: u32) -> bool {
 
 struct AbortUploadGuard<'a> {
     client: &'a CatalogClient,
-    token: Option<Bytes>,
+    token: Option<UploadToken>,
 }
 
 impl<'a> AbortUploadGuard<'a> {
-    fn new(client: &'a CatalogClient, token: Bytes) -> Self {
+    fn new(client: &'a CatalogClient, token: UploadToken) -> Self {
         Self {
             client,
             token: Some(token),
@@ -293,7 +292,7 @@ impl Drop for AbortUploadGuard<'_> {
     }
 }
 
-async fn abort_upload(client: &CatalogClient, token: Bytes) {
+async fn abort_upload(client: &CatalogClient, token: UploadToken) {
     let request = async { client.client().await?.abort_multipart_upload(token).await };
     match re_async::timeout(Duration::from_secs(5), request).await {
         Ok(Ok(())) => {}
@@ -304,6 +303,8 @@ async fn abort_upload(client: &CatalogClient, token: Bytes) {
 
 #[cfg(test)]
 mod tests {
+    use re_protos::external::prost::bytes::Bytes;
+
     use super::*;
     use crate::staging::error_code;
 
@@ -371,7 +372,7 @@ mod tests {
             .connection_handle(re_uri::Origin::test());
         let client = CatalogClient::new(connection, runtime);
         let session = MultipartSession {
-            upload_token: Bytes::from_static(b"token"),
+            upload_token: UploadToken::new(Bytes::from_static(b"token")),
             part_size_bytes: NonZeroU64::new(3).expect("positive part size"),
             part_requests: vec![],
             max_part_count: NonZeroU32::new(2),
