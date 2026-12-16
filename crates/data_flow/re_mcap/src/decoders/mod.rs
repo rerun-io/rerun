@@ -227,12 +227,13 @@ type Parser = (ParserContext, Box<dyn MessageParser>);
 struct McapChunkDecoder<'a> {
     /// Per-channel parsers.
     ///
-    /// Built lazily from [`Self::decoder`] in [`Self::decode_next`], so parsers aren't constructed
-    /// for channels whose messages are skipped entirely before decoding (e.g. by time filters).
+    /// Built lazily from [`Self::decoder_by_channel`] in [`Self::decode_next`], so parsers
+    /// aren't constructed for channels whose messages are skipped entirely before decoding
+    /// (e.g. by time filters).
     parsers: IntMap<ChannelId, Parser>,
 
-    decoder: &'a dyn MessageDecoder,
-    allowed: &'a BTreeSet<ChannelId>,
+    /// Message decoder assigned to each channel.
+    decoder_by_channel: &'a IntMap<ChannelId, &'a dyn MessageDecoder>,
 
     /// The expected number of messages per channel in the chunk.
     ///
@@ -244,15 +245,13 @@ struct McapChunkDecoder<'a> {
 
 impl<'a> McapChunkDecoder<'a> {
     pub fn new(
-        decoder: &'a dyn MessageDecoder,
-        allowed: &'a BTreeSet<ChannelId>,
+        decoder_by_channel: &'a IntMap<ChannelId, &'a dyn MessageDecoder>,
         capacity_hints: IntMap<ChannelId, usize>,
         time_type: TimeType,
     ) -> Self {
         Self {
             parsers: IntMap::default(),
-            decoder,
-            allowed,
+            decoder_by_channel,
             capacity_hints,
             time_type,
         }
@@ -265,9 +264,11 @@ impl<'a> McapChunkDecoder<'a> {
         let channel = msg.channel.as_ref();
         let channel_id = ChannelId(channel.id);
 
-        if !self.parsers.contains_key(&channel_id) && self.allowed.contains(&channel_id) {
+        if !self.parsers.contains_key(&channel_id)
+            && let Some(decoder) = self.decoder_by_channel.get(&channel_id)
+        {
             let num_rows = self.capacity_hints.get(&channel_id).copied().unwrap_or(0);
-            if let Some(parser) = self.decoder.message_parser(channel, num_rows) {
+            if let Some(parser) = decoder.message_parser(channel, num_rows) {
                 let entity_path = EntityPath::from(channel.topic.as_str());
                 let ctx = ParserContext::new(entity_path, channel.topic.clone(), self.time_type);
                 self.parsers.insert(channel_id, (ctx, parser));
@@ -373,222 +374,213 @@ pub enum Fallback {
     Global(DecoderIdentifier),
 }
 
-/// A runner that constrains a [`MessageDecoder`] to a specific set of channels.
-pub struct MessageDecoderRunner {
-    inner: Box<dyn MessageDecoder>,
-    allowed: BTreeSet<ChannelId>,
-}
-
-impl MessageDecoderRunner {
-    fn new(inner: Box<dyn MessageDecoder>, allowed: BTreeSet<ChannelId>) -> Self {
-        Self { inner, allowed }
+/// Decode messages and emit them.
+fn process(
+    decoder_channel_mapping: Vec<(Box<dyn MessageDecoder>, BTreeSet<ChannelId>)>,
+    mcap_bytes: &[u8],
+    summary: &mcap::Summary,
+    time_type: TimeType,
+    time_range: Option<Span<u64>>,
+    emit: &(dyn Fn(Chunk) + Send + Sync),
+) -> Result<(), Error> {
+    if decoder_channel_mapping.is_empty() {
+        return Ok(());
     }
 
-    fn process(
-        &mut self,
-        mcap_bytes: &[u8],
-        summary: &mcap::Summary,
-        time_type: TimeType,
-        time_range: Option<Span<u64>>,
-        emit: &(dyn Fn(Chunk) + Send + Sync),
-    ) -> Result<(), Error> {
-        self.inner.init(summary)?;
+    let decoder_by_channel: IntMap<ChannelId, &dyn MessageDecoder> = decoder_channel_mapping
+        .iter()
+        .flat_map(|(decoder, channels)| channels.iter().map(move |&id| (id, decoder.as_ref())))
+        .collect();
 
-        let allowed = &self.allowed;
-        let inner = &*self.inner;
+    let decode_chunk = |chunk: &::mcap::records::ChunkIndex| -> Result<Vec<Chunk>, Error> {
+        // Absent or partial in a recovered file, hence the fallible read is not propagated.
+        let capacity_hints = summary
+            .read_message_indexes(mcap_bytes, chunk)
+            .map(|indexes| {
+                indexes
+                    .iter()
+                    .map(|(channel, msg_offsets)| (ChannelId::from(channel.id), msg_offsets.len()))
+                    .collect::<IntMap<_, _>>()
+            })
+            .unwrap_or_default();
 
-        let decode_chunk = |chunk: &::mcap::records::ChunkIndex| -> Result<Vec<Chunk>, Error> {
-            // Absent or partial in a recovered file, hence the fallible read is not propagated.
-            let capacity_hints = summary
-                .read_message_indexes(mcap_bytes, chunk)
-                .map(|indexes| {
-                    indexes
-                        .iter()
-                        .map(|(channel, msg_offsets)| {
-                            (ChannelId::from(channel.id), msg_offsets.len())
-                        })
-                        .collect::<IntMap<_, _>>()
-                })
-                .unwrap_or_default();
+        let mut decoder = McapChunkDecoder::new(&decoder_by_channel, capacity_hints, time_type);
 
-            let mut decoder = McapChunkDecoder::new(inner, allowed, capacity_hints, time_type);
-
-            for msg in summary.stream_chunk(mcap_bytes, chunk)? {
-                match msg {
-                    Ok(message) => {
-                        // Skip messages outside the `[start, end)` `log_time` range.
-                        if let Some(time_range) = time_range
-                            && !time_range.contains(message.log_time)
-                        {
-                            continue;
-                        }
-                        if let Err(err) = decoder.decode_next(&message) {
-                            re_log::error_once!(
-                                "Failed to decode message on channel {}: {err}",
-                                message.channel.topic
-                            );
-                        }
+        for msg in summary.stream_chunk(mcap_bytes, chunk)? {
+            match msg {
+                Ok(message) => {
+                    // Skip messages outside the `[start, end)` `log_time` range.
+                    if let Some(time_range) = time_range
+                        && !time_range.contains(message.log_time)
+                    {
+                        continue;
                     }
-                    Err(err) => {
-                        re_log::error_once!("Failed to read message from MCAP file: {err}");
+                    if let Err(err) = decoder.decode_next(&message) {
+                        re_log::error_once!(
+                            "Failed to decode message on channel {}: {err}",
+                            message.channel.topic
+                        );
                     }
                 }
-            }
-
-            let mut batch = Vec::new();
-            for mut chunk in decoder.finish() {
-                if let Ok(chunk) = &mut chunk {
-                    chunk.sort_by_row_ids_if_needed();
-
-                    // If we hit this warning, we may be producing unnecessarily slow .rrd files.
-                    // See RR-4658 for details.
-                    chunk.warn_if_out_of_order();
-                }
-
-                match chunk {
-                    Ok(c) => batch.push(c),
-                    Err(err) => re_log::error!("Failed to decode chunk: {err}"),
+                Err(err) => {
+                    re_log::error_once!("Failed to read message from MCAP file: {err}");
                 }
             }
-
-            Ok(batch)
-        };
-
-        // Drop out-of-range chunks here, *before* `stream_chunk` decompresses them.
-        // Collected into a `Vec` so the parallel path can index a contiguous `0..total`:
-        // its reorder buffer keys on gap-free indices, so skipping inside the worker loop would stall it.
-        let selected: Vec<&::mcap::records::ChunkIndex> = match time_range {
-            Some(time_range) => summary
-                .chunk_indexes
-                .iter()
-                .filter(|c| {
-                    // The chunk index bounds are inclusive on both ends.
-                    let chunk_span = Span::from_start_end(
-                        c.message_start_time,
-                        c.message_end_time.saturating_add(1),
-                    );
-                    chunk_span.intersects(time_range)
-                })
-                .collect(),
-            None => summary.chunk_indexes.iter().collect(),
-        };
-
-        let workers = cfg_select! {
-            target_arch = "wasm32" => 1,
-            _ => rayon::current_num_threads().max(1),
-        };
-
-        if workers <= 2 {
-            // Serial path. Used on wasm32 and on small worker counts.
-            for chunk in selected.iter().copied() {
-                for c in decode_chunk(chunk)? {
-                    emit(c);
-                }
-            }
-            return Ok(());
         }
 
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            // Count-bounded channel: cap how many decoded batches can sit in the queue ahead of
-            // the consumer. Workers block on `send` once the queue is full, which gives the
-            // reordering time to process.
-            let max_in_flight = workers * 2;
+        let mut batch = Vec::new();
+        for mut chunk in decoder.finish() {
+            if let Ok(chunk) = &mut chunk {
+                chunk.sort_by_row_ids_if_needed();
 
-            let (batch_tx, batch_rx) =
-                crossbeam::channel::bounded::<(usize, Vec<Chunk>)>(max_in_flight);
+                // If we hit this warning, we may be producing unnecessarily slow .rrd files.
+                // See RR-4658 for details.
+                chunk.warn_if_out_of_order();
+            }
 
-            // Decode chunks in parallel on a producer thread, and re-order them
-            // to be deterministic on another thread.
-            //
-            // Workers pull chunk indices in FIFO order from a shared atomic counter.
-            //
-            // Note that we specifically don't use `rayon::join` for the outer completion work here,
-            // as it could cause a deadlock: it would wait for a rayon worker, and the pool can be
-            // fully occupied by jobs that only finish once this decode is done. The importer
-            // forwards the chunks emitted here from such a job.
-            let (producer_result, ()) = join_without_pool(
-                || {
-                    let next_idx = std::sync::atomic::AtomicUsize::new(0);
-                    let total = selected.len();
-                    let chunk_indexes = &selected;
+            match chunk {
+                Ok(c) => batch.push(c),
+                Err(err) => re_log::error!("Failed to decode chunk: {err}"),
+            }
+        }
 
-                    let result: Result<(), Error> = std::thread::scope(|scope| {
-                        let handles: Vec<_> = (0..workers)
-                            .map(|_| {
-                                let batch_tx = batch_tx.clone();
-                                let next_idx = &next_idx;
-                                let decode_chunk = &decode_chunk;
-                                scope.spawn(move || -> Result<(), Error> {
-                                    loop {
-                                        let idx = next_idx
-                                            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                                        if idx >= total {
-                                            return Ok(());
-                                        }
-                                        let batch = decode_chunk(chunk_indexes[idx])?;
-                                        // Blocks once `max_in_flight` batches are queued.
-                                        re_quota_channel::send_crossbeam(&batch_tx, (idx, batch))
-                                            .map_err(|err| {
+        Ok(batch)
+    };
+
+    // Drop out-of-range chunks here, *before* `stream_chunk` decompresses them.
+    // Collected into a `Vec` so the parallel path can index a contiguous `0..total`:
+    // its reorder buffer keys on gap-free indices, so skipping inside the worker loop would stall it.
+    let selected: Vec<&::mcap::records::ChunkIndex> = match time_range {
+        Some(time_range) => summary
+            .chunk_indexes
+            .iter()
+            .filter(|c| {
+                // The chunk index bounds are inclusive on both ends.
+                let chunk_span = Span::from_start_end(
+                    c.message_start_time,
+                    c.message_end_time.saturating_add(1),
+                );
+                chunk_span.intersects(time_range)
+            })
+            .collect(),
+        None => summary.chunk_indexes.iter().collect(),
+    };
+
+    let workers = cfg_select! {
+        target_arch = "wasm32" => 1,
+        _ => rayon::current_num_threads().max(1),
+    };
+
+    if workers <= 2 {
+        // Serial path. Used on wasm32 and on small worker counts.
+        for chunk in selected.iter().copied() {
+            for c in decode_chunk(chunk)? {
+                emit(c);
+            }
+        }
+        return Ok(());
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        // Count-bounded channel: cap how many decoded batches can sit in the queue ahead of
+        // the consumer. Workers block on `send` once the queue is full, which gives the
+        // reordering time to process.
+        let max_in_flight = workers * 2;
+
+        let (batch_tx, batch_rx) =
+            crossbeam::channel::bounded::<(usize, Vec<Chunk>)>(max_in_flight);
+
+        // Decode chunks in parallel on a producer thread, and re-order them
+        // to be deterministic on another thread.
+        //
+        // Workers pull chunk indices in FIFO order from a shared atomic counter.
+        //
+        // Note that we specifically don't use `rayon::join` for the outer completion work here,
+        // as it could cause a deadlock: it would wait for a rayon worker, and the pool can be
+        // fully occupied by jobs that only finish once this decode is done. The importer
+        // forwards the chunks emitted here from such a job.
+        let (producer_result, ()) = join_without_pool(
+            || {
+                let next_idx = std::sync::atomic::AtomicUsize::new(0);
+                let total = selected.len();
+                let chunk_indexes = &selected;
+
+                let result: Result<(), Error> = std::thread::scope(|scope| {
+                    let handles: Vec<_> = (0..workers)
+                        .map(|_| {
+                            let batch_tx = batch_tx.clone();
+                            let next_idx = &next_idx;
+                            let decode_chunk = &decode_chunk;
+                            scope.spawn(move || -> Result<(), Error> {
+                                loop {
+                                    let idx =
+                                        next_idx.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                                    if idx >= total {
+                                        return Ok(());
+                                    }
+                                    let batch = decode_chunk(chunk_indexes[idx])?;
+                                    // Blocks once `max_in_flight` batches are queued.
+                                    re_quota_channel::send_crossbeam(&batch_tx, (idx, batch))
+                                        .map_err(|err| {
                                             Error::Other(anyhow::format_err!(
                                                 "Failed to send batch: {err}"
                                             ))
                                         })?;
-                                    }
-                                })
+                                }
                             })
-                            .collect();
+                        })
+                        .collect();
 
-                        let mut first_err: Result<(), Error> = Ok(());
-                        for handle in handles {
-                            match handle.join().expect("decoder worker panicked") {
-                                Err(err) if first_err.is_ok() => first_err = Err(err),
-                                Ok(()) | Err(_) => {}
-                            }
+                    let mut first_err: Result<(), Error> = Ok(());
+                    for handle in handles {
+                        match handle.join().expect("decoder worker panicked") {
+                            Err(err) if first_err.is_ok() => first_err = Err(err),
+                            Ok(()) | Err(_) => {}
                         }
-                        first_err
-                    });
-                    // Close the channel so the consumer's iteration terminates.
-                    drop(batch_tx);
-                    result
-                },
-                || {
-                    // Re-create `RowId`s on this single thread so they are monotonically
-                    // increasing in emission order. Workers generate `RowId`s from
-                    // thread-local counters that are not comparable across threads.
-                    let emit_with_new_row_ids = |chunk: Chunk| {
-                        let chunk = chunk.clone_as(chunk.id(), RowId::new());
-                        emit(chunk);
-                    };
+                    }
+                    first_err
+                });
+                // Close the channel so the consumer's iteration terminates.
+                drop(batch_tx);
+                result
+            },
+            || {
+                // Re-create `RowId`s on this single thread so they are monotonically
+                // increasing in emission order. Workers generate `RowId`s from
+                // thread-local counters that are not comparable across threads.
+                let emit_with_new_row_ids = |chunk: Chunk| {
+                    let chunk = chunk.clone_as(chunk.id(), RowId::new());
+                    emit(chunk);
+                };
 
-                    let mut buffer: BTreeMap<usize, Vec<Chunk>> = BTreeMap::new();
-                    let mut current_idx = 0usize;
-                    for (idx, batch) in &batch_rx {
-                        if idx == current_idx {
-                            for chunk in batch {
+                let mut buffer: BTreeMap<usize, Vec<Chunk>> = BTreeMap::new();
+                let mut current_idx = 0usize;
+                for (idx, batch) in &batch_rx {
+                    if idx == current_idx {
+                        for chunk in batch {
+                            emit_with_new_row_ids(chunk);
+                        }
+                        current_idx += 1;
+                        while let Some(b) = buffer.remove(&current_idx) {
+                            for chunk in b {
                                 emit_with_new_row_ids(chunk);
                             }
                             current_idx += 1;
-                            while let Some(b) = buffer.remove(&current_idx) {
-                                for chunk in b {
-                                    emit_with_new_row_ids(chunk);
-                                }
-                                current_idx += 1;
-                            }
-                        } else {
-                            buffer.insert(idx, batch);
                         }
+                    } else {
+                        buffer.insert(idx, batch);
                     }
+                }
 
-                    re_log::debug_assert!(buffer.is_empty(), "All batches should've been consumed");
-                },
-            );
+                re_log::debug_assert!(buffer.is_empty(), "All batches should've been consumed");
+            },
+        );
 
-            producer_result?;
-        }
-
-        Ok(())
+        producer_result?;
     }
+
+    Ok(())
 }
 
 /// A printable assignment used for dry-runs / UI.
@@ -604,7 +596,7 @@ pub struct DecoderAssignment {
 /// A concrete execution plan for a given MCAP source.
 pub struct ExecutionPlan {
     pub file_decoders: Vec<Box<dyn Decoder>>,
-    pub runners: Vec<MessageDecoderRunner>,
+    pub decoder_channel_mapping: Vec<(Box<dyn MessageDecoder>, BTreeSet<ChannelId>)>,
     pub assignments: Vec<DecoderAssignment>,
     pub topic_filter: TopicFilter,
 
@@ -634,7 +626,7 @@ impl ExecutionPlan {
     ) -> anyhow::Result<()> {
         let Self {
             file_decoders,
-            mut runners,
+            decoder_channel_mapping,
             assignments: _,
             topic_filter,
             time_range,
@@ -654,9 +646,14 @@ impl ExecutionPlan {
                 time_range.end(),
             );
         }
-        for runner in &mut runners {
-            runner.process(mcap_bytes, summary, time_type, time_range, emit)?;
-        }
+        process(
+            decoder_channel_mapping,
+            mcap_bytes,
+            summary,
+            time_type,
+            time_range,
+            emit,
+        )?;
         Ok(())
     }
 }
@@ -906,17 +903,16 @@ impl DecoderRegistry {
             }
         }
 
-        let mut runners = Vec::new();
-        for (decoder_id, allowed) in by_decoder {
-            if let Some(factory) = self.msg_factories.get(&decoder_id) {
-                let inner = factory();
-                runners.push(MessageDecoderRunner::new(inner, allowed));
-            }
-        }
+        // Pair each assigned decoder with its channels, reusing the already-initialized instances.
+        let mut msg_decoders: BTreeMap<_, _> = msg_decoders.into_iter().collect();
+        let decoder_channel_mapping = by_decoder
+            .into_iter()
+            .filter_map(|(id, channels)| Some((msg_decoders.remove(&id)?, channels)))
+            .collect();
 
         Ok(ExecutionPlan {
             file_decoders,
-            runners,
+            decoder_channel_mapping,
             assignments,
             topic_filter: topic_filter.clone(),
             time_range: None,
