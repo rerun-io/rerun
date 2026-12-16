@@ -19,6 +19,7 @@ import ast
 import os
 import re
 import sys
+import tomllib
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import redirect_stdout
 from functools import cache
@@ -1083,6 +1084,32 @@ def lint_workspace_dependency_headings(cargo_file_content: str) -> str | None:
     return None
 
 
+def lint_crate_description(cargo_file_content: str) -> str | None:
+    """
+    Checks that a crate has a `description`, and that it uses the current product name.
+
+    The description is what `ARCHITECTURE.md` and crates.io show for the crate.
+    """
+
+    description = tomllib.loads(cargo_file_content).get("package", {}).get("description")
+    if not description:
+        return "Missing `description` in [package]: say in one line what the crate is for"
+    # A description is prose, so `dataplatform` is the product here, not the directory.
+    if deprecated_dataplatform.search(str(description)):
+        return "Write 'Rerun DB' instead of 'dataplatform' in the crate `description`"
+    return None
+
+
+def test_lint_cargo() -> None:
+    assert lint_crate_description('[package]\nname = "x"\ndescription = "Does x."\n') is None
+    assert lint_crate_description('[package]\nname = "x"\ndescription.workspace = true\n') is None
+    assert lint_crate_description('[package]\nname = "x"\n# description = "Does x."\n') is not None
+    assert lint_crate_description('[package]\nname = "x"\ndescription = ""\n') is not None
+    assert lint_crate_description('[package]\nname = "x"\n\n[lib]\ndescription = "Does x."\n') is not None
+    assert lint_crate_description('[package]\nname = "x"\ndescription = "Errors for Rerun DB."\n') is None
+    assert lint_crate_description('[package]\nname = "x"\ndescription = "Errors for the dataplatform."\n') is not None
+
+
 # -----------------------------------------------------------------------------
 
 force_capitalized = [
@@ -1686,6 +1713,9 @@ def lint_file(filepath: str, args: Any, content: str | None = None) -> int:
             lint_workspace_dependency_headings(source.content) if is_workspace else lint_workspace_lints(source.content)
         )
 
+        if error is None and not is_workspace and "/crates/" in filepath:
+            error = lint_crate_description(source.content)
+
         if error is not None:
             print(source.error(error))
             num_errors += 1
@@ -1922,6 +1952,7 @@ def main() -> None:
     test_split_words()
     test_lint_line()
     test_lint_byte_units()
+    test_lint_cargo()
     test_is_emoji()
     test_lint_docs_redirect_links()
     test_lint_docs_page()
