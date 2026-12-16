@@ -712,7 +712,7 @@ impl<T: Default> VideoPlayer<T> {
                     let _res = self.reset(video_description);
                 })?;
 
-        self.handle_errors_and_reset_decoder_if_needed(
+        let did_reset = self.handle_errors_and_reset_decoder_if_needed(
             video_description,
             requested_sample_idx,
             requested_keyframe_idx,
@@ -748,7 +748,9 @@ impl<T: Default> VideoPlayer<T> {
                 keyframe_idx
             }
         } else {
-            self.reset(video_description)?;
+            if !did_reset {
+                self.reset(video_description)?;
+            }
             // We haven't enqueued anything so far. Enqueue the requested keyframe range.
             self.enqueue_keyframe_range(
                 video_description,
@@ -886,15 +888,17 @@ impl<T: Default> VideoPlayer<T> {
         })
     }
 
+    /// Returns `Ok(true)` if the decoder was reset.
     fn handle_errors_and_reset_decoder_if_needed(
         &mut self,
         video_description: &crate::VideoDataDescription,
         requested: SampleIndex,
         requested_keyframe: KeyframeIndex,
-    ) -> Result<(), VideoPlayerError> {
+    ) -> Result<bool, VideoPlayerError> {
         // If we haven't decoded anything at all yet, reset the decoder.
         let Some(last_requested) = self.last_requested else {
-            return self.reset(video_description);
+            self.reset(video_description)?;
+            return Ok(true);
         };
 
         // Decoding errors
@@ -910,6 +914,7 @@ impl<T: Default> VideoPlayer<T> {
             // For each new (!) error after entering the error state, we reset the decoder.
             // This way, it might later recover from the error as we progress in the video.
             self.reset(video_description)?;
+            return Ok(true);
         }
         // Reset if seeking forward by more than one GOP
         // (starting over is more efficient than trying to have the decoder catch up)
@@ -919,6 +924,7 @@ impl<T: Default> VideoPlayer<T> {
             })
         {
             self.reset(video_description)?;
+            return Ok(true);
         }
         // Previously signaled the end of the video, but encountering frames that are newer than the last enqueued.
         else if self.signaled_end_of_video
@@ -928,6 +934,7 @@ impl<T: Default> VideoPlayer<T> {
                 "Reset because new frames appeared since we previously signaled the end of video."
             );
             self.reset(video_description)?;
+            return Ok(true);
         }
         // Backwards seeking within the current GOP
         else if requested != last_requested {
@@ -966,10 +973,11 @@ impl<T: Default> VideoPlayer<T> {
                 // Therefore, it's important to compare presentation timestamps instead of sample indices.
                 // (comparing decode timestamps should be equivalent to comparing sample indices)
                 self.reset(video_description)?;
+                return Ok(true);
             }
         }
 
-        Ok(())
+        Ok(false)
     }
 
     fn enqueue_keyframe_range(
@@ -1297,5 +1305,147 @@ mod tests {
         ] {
             assert!(source.get_video_chunk(VideoSource::Span(span)).is_empty());
         }
+    }
+
+    /// Verifies that initial playback, forward cross-GOP seeks, and backward seeks each reset the decoder only once.
+    #[test]
+    fn test_seek_resets_decoder_once() {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        use super::{VideoPlayer, VideoSampleDecoder};
+        use crate::{
+            AsyncDecoder, Chunk, Frame, FrameContent, FrameInfo, FrameResult, PixelFormat,
+            SampleMetadata, SampleMetadataState, SamplesStatistics, StableIndexDeque, Time,
+            Timescale, VideoCodec, VideoDataDescription,
+        };
+
+        struct CountingDecoder {
+            output_sender: crate::Sender<FrameResult>,
+            resets: Arc<AtomicUsize>,
+        }
+
+        impl AsyncDecoder for CountingDecoder {
+            fn submit_chunk(&mut self, chunk: Chunk) -> crate::decode::Result<()> {
+                let frame = Frame {
+                    content: FrameContent {
+                        data: vec![0; 4],
+                        width: 2,
+                        height: 1,
+                        format: PixelFormat::L16,
+                    },
+                    info: FrameInfo {
+                        is_sync: Some(chunk.is_sync),
+                        frame_nr: Some(chunk.frame_nr),
+                        presentation_timestamp: chunk.presentation_timestamp,
+                        duration: chunk.duration,
+                        latest_decode_timestamp: Some(chunk.decode_timestamp),
+                        source: Some(chunk.source),
+                    },
+                };
+                self.output_sender.send(Ok(frame)).ok();
+                Ok(())
+            }
+
+            fn end_of_video(&mut self) -> crate::decode::Result<()> {
+                Ok(())
+            }
+
+            fn reset(&mut self, _video_descr: &VideoDataDescription) -> crate::decode::Result<()> {
+                self.resets.fetch_add(1, Ordering::Relaxed);
+                Ok(())
+            }
+        }
+
+        // 60 samples, 6 GOPs of 10 frames each (keyframes at 0, 10, 20, 30, 40, 50).
+        let data = vec![0_u8; 60];
+        let samples: StableIndexDeque<SampleMetadataState> = (0..60_u32)
+            .map(|i| {
+                SampleMetadataState::Present(SampleMetadata {
+                    is_sync: i.is_multiple_of(10),
+                    frame_nr: i,
+                    decode_timestamp: Time(i64::from(i)),
+                    presentation_timestamp: Time(i64::from(i)),
+                    duration: Some(Time(1)),
+                    source: VideoSource::Span(Span {
+                        start: u64::from(i),
+                        len: 1,
+                    }),
+                })
+            })
+            .collect();
+        let samples_statistics = SamplesStatistics::new(&samples);
+        let video_descr = VideoDataDescription {
+            codec: VideoCodec::H265,
+            encoding_details: None,
+            timescale: Some(Timescale::new(30)),
+            delivery_method: crate::VideoDeliveryMethod::Static { duration: Time(60) },
+            keyframe_indices: vec![0, 10, 20, 30, 40, 50],
+            samples,
+            samples_statistics,
+            mp4_tracks: Default::default(),
+        };
+
+        let resets = Arc::new(AtomicUsize::new(0));
+        let resets_clone = Arc::clone(&resets);
+        let decoder = VideoSampleDecoder::new("counting".to_owned(), move |tx| {
+            Ok(Box::new(CountingDecoder {
+                output_sender: tx,
+                resets: resets_clone,
+            }))
+        })
+        .unwrap();
+        let mut player = VideoPlayer::<()>::new_with_decoder(decoder);
+        let source = VideoSliceSource(&data);
+
+        let step = |player: &mut VideoPlayer<()>, idx: i64| {
+            player
+                .frame_at(Time(idx), &video_descr, &mut |(), _| Ok(()), &source)
+                .unwrap();
+        };
+
+        // Initial frame: 1 reset (not 2).
+        step(&mut player, 0);
+        assert_eq!(resets.swap(0, Ordering::Relaxed), 1, "initial frame");
+
+        // Sequential playback across GOP boundary 0 -> 1: 0 resets.
+        for i in 1..=12 {
+            step(&mut player, i);
+        }
+        assert_eq!(resets.swap(0, Ordering::Relaxed), 0, "sequential playback");
+
+        // Verify `last_enqueued` is strictly before keyframe 4 (sample 40), so seeking to 55
+        // (GOP 5, keyframe 50) actually exercises the forward cross-GOP reset branch.
+        assert!(
+            player
+                .last_enqueued
+                .is_some_and(|idx| idx < video_descr.keyframe_indices[4]),
+            "expected last_enqueued < keyframe[4] (40), got {:?}",
+            player.last_enqueued
+        );
+
+        // Forward jump skipping > 1 GOP beyond enqueued lookahead (12 -> 55): 1 reset (not 2).
+        step(&mut player, 55);
+        assert_eq!(
+            resets.swap(0, Ordering::Relaxed),
+            1,
+            "forward cross-GOP seek"
+        );
+
+        // Backward seek across GOPs (55 -> 5): 1 reset (not 2).
+        step(&mut player, 5);
+        assert_eq!(
+            resets.swap(0, Ordering::Relaxed),
+            1,
+            "backward cross-GOP seek"
+        );
+
+        // Backward seek within the same GOP (5 -> 2): 1 reset (not 2).
+        step(&mut player, 2);
+        assert_eq!(
+            resets.swap(0, Ordering::Relaxed),
+            1,
+            "backward intra-GOP seek"
+        );
     }
 }
