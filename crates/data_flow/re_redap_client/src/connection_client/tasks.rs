@@ -151,7 +151,10 @@ where
                 message,
             } = completion;
             let message = message.unwrap_or_default();
-            failures.push(format!("task '{task_id}' ended as {status}: {message}"));
+            failures.push(format!(
+                "task '{}' ended as {status}: {message}",
+                task_id.id
+            ));
         }
 
         if failures.is_empty() {
@@ -235,7 +238,7 @@ mod tests {
             .await
             .expect("the wait starts over and succeeds");
 
-        let reported: Vec<_> = completions.iter().map(|c| c.task_id.as_str()).collect();
+        let reported: Vec<_> = completions.iter().map(|c| c.task_id.id.as_str()).collect();
         assert_eq!(reported, ["a", "b"]);
         let requests = requests.lock();
         assert_eq!(requests.len(), 2);

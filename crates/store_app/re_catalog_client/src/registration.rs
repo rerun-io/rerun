@@ -13,7 +13,7 @@ use re_protos::protocol_level::ProtocolLevel;
 
 use re_redap_client::{
     ApiError, ApiErrorKind, ApiResponseStream, ApiResult, ConnectionHandle, TaskCompletion,
-    TraceId, format_trace_ids,
+    TaskStatus, TraceId, format_trace_ids,
 };
 use re_types_core::LayerName;
 
@@ -294,7 +294,6 @@ fn completion_results(
         Ok(completion) => completion,
         Err(err) => return vec![Err(err)],
     };
-    let task_id = TaskId { id: task_id };
     let Some(indices) = registration.descriptor_indices_by_task_id.get(&task_id) else {
         return vec![Err(ApiError::with_kind_and_source(
             origin,
@@ -324,11 +323,15 @@ fn completion_results(
         .collect()
 }
 
-fn registration_error(task_id: &TaskId, status: &str, message: Option<&str>) -> Option<String> {
+fn registration_error(
+    task_id: &TaskId,
+    status: &TaskStatus,
+    message: Option<&str>,
+) -> Option<String> {
     match status {
-        "success" => None,
-        "cancelled" => Some("registration was cancelled".to_owned()),
-        _ => message
+        TaskStatus::Success => None,
+        TaskStatus::Cancelled => Some("registration was cancelled".to_owned()),
+        TaskStatus::Other(_) => message
             .filter(|message| !message.is_empty())
             .map(ToOwned::to_owned)
             .or_else(|| {
@@ -514,8 +517,10 @@ mod tests {
 
     fn completion(task_id: &str, status: &str, message: Option<&str>) -> TaskCompletion {
         TaskCompletion {
-            task_id: task_id.to_owned(),
-            status: status.to_owned(),
+            task_id: TaskId {
+                id: task_id.to_owned(),
+            },
+            status: TaskStatus::parse(status),
             message: message.map(ToOwned::to_owned),
         }
     }
@@ -580,21 +585,29 @@ mod tests {
     #[test]
     fn converts_registration_statuses() {
         let task_id = TaskId { id: "A".into() };
-        assert_eq!(registration_error(&task_id, "success", None), None);
         assert_eq!(
-            registration_error(&task_id, "cancelled", None).as_deref(),
+            registration_error(&task_id, &TaskStatus::parse("success"), None),
+            None
+        );
+        assert_eq!(
+            registration_error(&task_id, &TaskStatus::parse("cancelled"), None).as_deref(),
             Some("registration was cancelled")
         );
         assert_eq!(
-            registration_error(&task_id, "failed", Some("specific failure")).as_deref(),
+            registration_error(
+                &task_id,
+                &TaskStatus::parse("failed"),
+                Some("specific failure")
+            )
+            .as_deref(),
             Some("specific failure")
         );
         assert_eq!(
-            registration_error(&task_id, "not found", None).as_deref(),
+            registration_error(&task_id, &TaskStatus::parse("not found"), None).as_deref(),
             Some("registration task 'A' finished with status 'not found'")
         );
         assert_eq!(
-            registration_error(&task_id, "not found", Some("")).as_deref(),
+            registration_error(&task_id, &TaskStatus::parse("not found"), Some("")).as_deref(),
             Some("registration task 'A' finished with status 'not found'")
         );
     }

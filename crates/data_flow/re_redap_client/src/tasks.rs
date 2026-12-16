@@ -2,16 +2,64 @@
 
 use futures::StreamExt as _;
 use re_protos::cloud::v1alpha1::ext::QueryTasksDataframe;
+use re_protos::common::v1alpha1::TaskId;
 
 use crate::{ApiError, ApiResponseStream};
+
+/// How a task ended, as the server reports it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TaskStatus {
+    /// The task was cancelled (`cancelled`).
+    Cancelled,
+
+    /// Any other status, as the server wrote it, e.g. `failure`.
+    ///
+    /// Servers differ in what they call a failed task, and a newer server may add a status.
+    Other(String),
+
+    /// The task succeeded (`success`).
+    Success,
+}
+
+impl TaskStatus {
+    const CANCELLED_STR: &str = "cancelled";
+    const SUCCESS_STR: &str = "success";
+
+    /// The status for the text that the server reports.
+    ///
+    /// Text that is not a known status becomes [`Self::Other`].
+    pub fn parse(status: &str) -> Self {
+        match status {
+            Self::CANCELLED_STR => Self::Cancelled,
+            Self::SUCCESS_STR => Self::Success,
+            other => Self::Other(other.to_owned()),
+        }
+    }
+
+    /// The status as the server writes it.
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Cancelled => Self::CANCELLED_STR,
+            Self::Other(status) => status,
+            Self::Success => Self::SUCCESS_STR,
+        }
+    }
+}
+
+impl std::fmt::Display for TaskStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
 
 /// One task that reached a terminal state.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TaskCompletion {
-    pub task_id: String,
+    /// The task that ended.
+    pub task_id: TaskId,
 
-    /// The terminal status, such as `success` or `cancelled`.
-    pub status: String,
+    /// How the task ended.
+    pub status: TaskStatus,
 
     /// What the task reported, such as its error message.
     pub message: Option<String>,
@@ -19,7 +67,10 @@ pub struct TaskCompletion {
 
 impl TaskCompletion {
     pub fn is_success(&self) -> bool {
-        self.status == "success"
+        match self.status {
+            TaskStatus::Success => true,
+            TaskStatus::Cancelled | TaskStatus::Other(_) => false,
+        }
     }
 }
 
@@ -74,8 +125,10 @@ pub(crate) fn task_completion_stream(
 
                 Ok(itertools::izip!(&task_ids, &statuses, &messages)
                     .map(|(task_id, status, message)| TaskCompletion {
-                        task_id: task_id.to_owned(),
-                        status: status.to_owned(),
+                        task_id: TaskId {
+                            id: task_id.to_owned(),
+                        },
+                        status: TaskStatus::parse(status),
                         message: message.map(ToOwned::to_owned),
                     })
                     .map(Ok)
@@ -115,6 +168,17 @@ mod tests {
     use std::num::NonZeroU64;
 
     use super::*;
+
+    #[test]
+    fn task_status_keeps_the_text_of_the_server() {
+        for status in ["success", "cancelled", "failure", ""] {
+            assert_eq!(TaskStatus::parse(status).as_str(), status);
+        }
+        assert_eq!(
+            TaskStatus::parse("failed"),
+            TaskStatus::Other("failed".to_owned())
+        );
+    }
 
     #[test]
     fn observe_task_meta_updates_watermark() {
@@ -182,7 +246,7 @@ mod tests {
             let mut completions = task_completion_stream(responses);
             let completion = completions.next().await.unwrap().unwrap();
             assert!(completion.is_success());
-            assert_eq!(completion.task_id, "task");
+            assert_eq!(completion.task_id.id, "task");
             assert_eq!(
                 revisions.get(id),
                 include_blob.then_some(NonZeroU64::new(17).unwrap())
