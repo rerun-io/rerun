@@ -1,5 +1,120 @@
 # Rerun changelog
 
+## [0.47.0](https://github.com/rerun-io/rerun/compare/0.46.1...0.47.0) - 2026-12-16
+
+### ✨ Overview
+
+- [Table view layout](https://rerun.io/docs/changelog/changeset-0-47#table-view-layout): a table blueprint can [show its rows in a view](https://rerun.io/docs/visualize/browse-datasets#showing-rows-in-a-view), e.g. columns as the positions and colors of points
+  <img width="640" src="https://static.rerun.io/table_view_layout_segments/9a825eac292f8b695151bd312da6f5d36c614ae1/full.png" alt="Segment table of a dataset with 130 703 segments, shown as one point per segment in a 2D view">
+- [Stretch the 2D view](https://rerun.io/docs/changelog/changeset-0-47#stretch-the-2d-view) over its whole area with `visual_bounds=rrb.VisualBounds2D(fit="stretch")` ([video](https://static.rerun.io/e5bebd4cb075c29dd2a1f39d1a2bf3fa46dfd92e_stretch_2d_view.mp4))
+- [DirectX 12 is the default graphics backend on Windows](https://rerun.io/docs/changelog/changeset-0-47#directx-12-is-the-default-graphics-backend-on-windows), so the native Viewer also runs on VMs that only have a DirectX 12 driver ([graphics issues](https://rerun.io/docs/getting-started/install-rerun#graphics-issues))
+
+#### 🧪 Experimental and unstable
+
+These may change in future releases.
+
+- [Interactive web views](https://rerun.io/docs/changelog/changeset-0-47#build-interactive-web-views-with-webviewerclient): show dashboards and HTML reports next to your recording, and read recording data and control the Viewer from embedded HTML with the [`WebViewerClient`](https://rerun.io/docs/agents/mcp#viewer-tools) API, as in the [custom web view example](https://github.com/rerun-io/rerun/tree/main/examples/python/web_view_latest_at)
+  <img width="640" src="https://static.rerun.io/custom-view/7bbc0c0979998292e00e9e20615ae012ea900d07/full.png" alt="A custom web view next to a nuScenes drive, showing the heading, the closest objects, and a bird's-eye radar of nearby objects">
+- [Let your coding agent control a web Viewer](https://rerun.io/docs/changelog/changeset-0-47#let-your-coding-agent-control-a-web-viewer) with the new `viewer_open_web` tool of the [MCP server](https://rerun.io/docs/agents/mcp)
+- [The dataloader says what it skipped](https://rerun.io/docs/changelog/changeset-0-47#the-dataloader-says-what-it-skipped): [`dataset.metrics.issues()`](https://rerun.io/docs/train/dataloader#measure-pipeline-performance) lists the samples and fields it recovered from
+
+📖 Release notes: https://rerun.io/docs/changelog/changeset-0-47#new-features
+
+### ⚠️ Breaking changes
+
+- [Servers listen on 127.0.0.1 by default](https://rerun.io/docs/changelog/changeset-0-47#servers-listen-on-127001-by-default)
+- [The message proxy is now the Rerun Relay](https://rerun.io/docs/changelog/changeset-0-47#the-message-proxy-is-now-the-rerun-relay)
+- [Python `bool` parameters are keyword-only](https://rerun.io/docs/changelog/changeset-0-47#python-bool-parameters-are-keyword-only)
+- [A cleared cell is now null in dataframe queries](https://rerun.io/docs/changelog/changeset-0-47#a-cleared-cell-is-now-null-in-dataframe-queries)
+- [`rerun rrd migrate` rewrites recursive clears](https://rerun.io/docs/changelog/changeset-0-47#rerun-rrd-migrate-rewrites-recursive-clears)
+- [`TensorViewFit` is replaced](https://rerun.io/docs/changelog/changeset-0-47#tensorviewfit-is-replaced)
+- [Storage locations report separate defaults for files and tables](https://rerun.io/docs/changelog/changeset-0-47#storage-locations-report-separate-defaults-for-files-and-tables)
+- [64-bit integers in viewer-control JSON are decimal strings](https://rerun.io/docs/changelog/changeset-0-47#64-bit-integers-in-viewer-control-json-are-decimal-strings)
+- [C++ timestamps only take `std::chrono::system_clock`](https://rerun.io/docs/changelog/changeset-0-47#c-timestamps-only-take-stdchronosystem_clock)
+- [Custom Rust viewers serve `ViewerControlService` themselves](https://rerun.io/docs/changelog/changeset-0-47#custom-rust-viewers-serve-viewercontrolservice-themselves)
+- [Rust viewer event callbacks borrow events](https://rerun.io/docs/changelog/changeset-0-47#rust-viewer-event-callbacks-borrow-events)
+
+🧳 Migration guide: https://rerun.io/docs/changelog/changeset-0-47#breaking-changes
+
+### 🔎 Details
+
+#### 🪵 Log API
+- [Listen on 127.0.0.1 by default](https://rerun.io/docs/changelog/changeset-0-47#servers-listen-on-127001-by-default) instead of 0.0.0.0 [6fac7a9](https://github.com/rerun-io/rerun/commit/6fac7a93488f518d9547b850ab7159bdf855a57f)
+- Fix hang when sending messages over 2 GiB via gRPC [1a62615](https://github.com/rerun-io/rerun/commit/1a62615bcd07553ea4d6f32ffad138344f6eec84)
+
+#### 🌊 C++ API
+- Rename `serve_grpc()` to [`serve_relay()`](https://rerun.io/docs/changelog/changeset-0-47#the-message-proxy-is-now-the-rerun-relay) in the SDKs [fb79448](https://github.com/rerun-io/rerun/commit/fb79448d2bb81e3b013466ce15176e3c56f7c7da)
+- Use `/relay` in [Rerun Relay](https://rerun.io/docs/log/remote-viewing) URLs [626f30e](https://github.com/rerun-io/rerun/commit/626f30e631586f9911548eea24a295d1bb4ce484)
+- C++: [only take `system_clock` time points](https://rerun.io/docs/changelog/changeset-0-47#c-timestamps-only-take-stdchronosystem_clock) for timestamps [1560cd2](https://github.com/rerun-io/rerun/commit/1560cd2c2e7417be9ce04564b713bb546ca8eb14)
+
+#### 🐍 Python API
+- Rename `serve_grpc()` to [`serve_relay()`](https://rerun.io/docs/changelog/changeset-0-47#the-message-proxy-is-now-the-rerun-relay) in the SDKs [fb79448](https://github.com/rerun-io/rerun/commit/fb79448d2bb81e3b013466ce15176e3c56f7c7da)
+- Use `/relay` in [Rerun Relay](https://rerun.io/docs/log/remote-viewing) URLs [626f30e](https://github.com/rerun-io/rerun/commit/626f30e631586f9911548eea24a295d1bb4ce484)
+- Python: [Forbid positional boolean parameters](https://rerun.io/docs/changelog/changeset-0-47#python-bool-parameters-are-keyword-only) [648d4c8](https://github.com/rerun-io/rerun/commit/648d4c8e9c26a1d0e57e1bb25b89c1596b3ce040)
+- [Table view modes](https://rerun.io/docs/visualize/browse-datasets#showing-rows-in-a-view) [1302900](https://github.com/rerun-io/rerun/commit/1302900f730f211b074e1af1f88f87f7f656cad0)
+- [Stretch the 2D view](https://rerun.io/docs/reference/types/views/spatial2d_view) with fit="stretch" [80524e4](https://github.com/rerun-io/rerun/commit/80524e467a059aa418b5ed36538c41cc6ac3bb33)
+- [Show a cleared cell as null](https://rerun.io/docs/changelog/changeset-0-47#a-cleared-cell-is-now-null-in-dataframe-queries) in dataframe queries [3f3328d](https://github.com/rerun-io/rerun/commit/3f3328da08898c7e0fb0dada09f221d60ef39e10)
+- [Choose which recording of an RRD](https://rerun.io/docs/manage/write-data#files-that-hold-several-recordings) a dataset write registers [a1900c7](https://github.com/rerun-io/rerun/commit/a1900c7a8924a56d7f9ffd747cce18fd7048ad89)
+- Report separate file and table [storage location](https://rerun.io/docs/manage/storage-locations) defaults [cdb1fd6](https://github.com/rerun-io/rerun/commit/cdb1fd658f405a5bc5e2515a6f35cf78319b94fe)
+- Fix `TableEntry.append` hanging and dropping reader errors [1a67e81](https://github.com/rerun-io/rerun/commit/1a67e810d5ef5a0424438eca6782bdc02b562d05)
+- Report what the [dataloader](https://rerun.io/docs/train/dataloader#measure-pipeline-performance) skipped, by reason and field [6310692](https://github.com/rerun-io/rerun/commit/631069282e1d80abb47c8325ea03a0e4c020b82e)
+- Indexing into `FixedSizeListArrays` using [selectors](https://rerun.io/docs/convert/lenses#selectors) [#13024](https://github.com/rerun-io/rerun/pull/13024) (thanks [@ArvidHammarlund](https://github.com/ArvidHammarlund)!)
+
+#### 🦀 Rust API
+- Rename `serve_grpc()` to [`serve_relay()`](https://rerun.io/docs/changelog/changeset-0-47#the-message-proxy-is-now-the-rerun-relay) in the SDKs [fb79448](https://github.com/rerun-io/rerun/commit/fb79448d2bb81e3b013466ce15176e3c56f7c7da)
+- Use `/relay` in [Rerun Relay](https://rerun.io/docs/log/remote-viewing) URLs [626f30e](https://github.com/rerun-io/rerun/commit/626f30e631586f9911548eea24a295d1bb4ce484)
+- Rename the gRPC service to `MessageRelayService` [11f78d9](https://github.com/rerun-io/rerun/commit/11f78d9366cd2aeb5819d46806d63858ee0f22b8)
+- Rename `re_grpc_client` to `re_relay_client` [c8b63e9](https://github.com/rerun-io/rerun/commit/c8b63e995ddbcb5c3bc66fbcffe4fec1aab362ee)
+- [Move `ViewerControlService`](https://rerun.io/docs/changelog/changeset-0-47#custom-rust-viewers-serve-viewercontrolservice-themselves) out of the message proxy [1719ce1](https://github.com/rerun-io/rerun/commit/1719ce1c3ee8ea94c63fc1b4c0ac3ecb86e12d53)
+- Indexing into `FixedSizeListArrays` using [selectors](https://rerun.io/docs/convert/lenses#selectors) [#13024](https://github.com/rerun-io/rerun/pull/13024) (thanks [@ArvidHammarlund](https://github.com/ArvidHammarlund)!)
+- Reject tokens with unreadable host restrictions [537de3f](https://github.com/rerun-io/rerun/commit/537de3f9465284f5d22e62a9ba8c370184604588)
+
+#### 🪳 Bug fixes
+- Give up on chunk loads that cannot succeed [70a0458](https://github.com/rerun-io/rerun/commit/70a045840353ff58c2b4fe212b09655acc24dbf7)
+- Read older segments after a struct gains a non-nullable child [94bc60a](https://github.com/rerun-io/rerun/commit/94bc60a18b562ec838aaa9fac9ac76ae8adf55a3)
+- Detect a running Viewer on Windows when it listens on `0.0.0.0` [#13074](https://github.com/rerun-io/rerun/pull/13074) (thanks [@shanmukhram](https://github.com/shanmukhram)!)
+- Stop time series plots flickering at the edges during playback [d3146bf](https://github.com/rerun-io/rerun/commit/d3146bfa0fba5682efbbb019f2bbdc51c07f3ab5)
+- Stop screenshots from stealing viewer focus [5d167f3](https://github.com/rerun-io/rerun/commit/5d167f329ca4d816cad8b905f325dab7767a08b6)
+- Disable the container kind that would merge a container into its parent [#13082](https://github.com/rerun-io/rerun/pull/13082) (thanks [@shanmukhram](https://github.com/shanmukhram)!)
+- Fix the agent settings menu growing wider while open [829c49c](https://github.com/rerun-io/rerun/commit/829c49caded947d12c8ab18a789c5f6c834cbce4)
+- Give model API agents a tool to fetch docs [d4e1e93](https://github.com/rerun-io/rerun/commit/d4e1e9341ba15995b4f0ec3a19633c335ebfaa83)
+- Fix COLLADA `<rotate>` with a non-unit axis, and lint for it [fe50af9](https://github.com/rerun-io/rerun/commit/fe50af933846ea0ac8484e0e69bb987fc8b918d8)
+- Accept hex and `0`/`1` literals in ROS 2 message constants [#13072](https://github.com/rerun-io/rerun/pull/13072) (thanks [@Manoj7ar](https://github.com/Manoj7ar)!)
+
+#### 🌁 Viewer improvements
+- Enable [custom web views](https://rerun.io/docs/changelog/changeset-0-47#build-interactive-web-views-with-webviewerclient) by default in the native and web Viewers [37425f6](https://github.com/rerun-io/rerun/commit/37425f62cd1bdd1c3fc59427d3a94bf881d1f95f)
+- Query recording data from blueprint HTML [c47210b](https://github.com/rerun-io/rerun/commit/c47210bb30e0a034fb0787d4d7b796b90bcd4746)
+- Follow viewer events from blueprint HTML [0126fef](https://github.com/rerun-io/rerun/commit/0126fef46ec0efe6188b21a95dca92cecddfa7dd)
+- Show web views with WebView2 on Windows [8db9831](https://github.com/rerun-io/rerun/commit/8db9831333d91bb13286245e151f2de52e154a49)
+- Let the web viewer follow a [`viewer_open_web`](https://rerun.io/docs/agents/mcp) link [4b1b606](https://github.com/rerun-io/rerun/commit/4b1b6064a6782d319d329fbb26409407e7fb5bf0)
+- [Return 64-bit integers as strings](https://rerun.io/docs/changelog/changeset-0-47#64-bit-integers-in-viewer-control-json-are-decimal-strings) in viewer-control JSON [9eabbdd](https://github.com/rerun-io/rerun/commit/9eabbddc9d19cbc417e262da8c156e232bb4e881)
+- Return the CLI's exit code from `python -m rerun_cli` [c5c0915](https://github.com/rerun-io/rerun/commit/c5c0915aa09395c388b55cd9b519b2b53cd42ac5) (thanks [@jeongseok-meta](https://github.com/jeongseok-meta)!)
+
+#### 🚀 Performance improvements
+- Bound the gRPC server's ingest queue by bytes [3a88f1d](https://github.com/rerun-io/rerun/commit/3a88f1ddd076a5f40c6c07dccfc4b6f5bb51b95f)
+
+#### 🧑‍🏫 Examples
+- [Example](https://github.com/rerun-io/rerun/tree/main/examples/python/web_view_latest_at) for custom web views with queries [a01f6ee](https://github.com/rerun-io/rerun/commit/a01f6ee170d9770b0e4c71a77236c0137c0ff62c)
+- Document [`Clear`](https://rerun.io/docs/reference/types/archetypes/clear) and add a [recursive clear migration guide](https://rerun.io/docs/changelog/changeset-0-47#rerun-rrd-migrate-rewrites-recursive-clears) [e6ce286](https://github.com/rerun-io/rerun/commit/e6ce286b4f43f351d7aa4c6e21991c08f5aaae11)
+
+#### 🖼 UI improvements
+- Show all points and labels in default 2D view bounds [876732e](https://github.com/rerun-io/rerun/commit/876732e0aa191fbc077edeff6bffc8670affc8d8)
+
+#### 🎨 Renderer improvements
+- Render with [DirectX 12](https://rerun.io/docs/getting-started/install-rerun#graphics-issues) by default on Windows [f26c611](https://github.com/rerun-io/rerun/commit/f26c61175693494cbb9915bb86b20c54596e4099)
+
+#### ✨ Other enhancement
+- Rewrite recursive clears in [`rerun rrd migrate`](https://rerun.io/docs/reference/cli#rerun-rrd-migrate) [bc07eac](https://github.com/rerun-io/rerun/commit/bc07eacfc217a9456d74b25cc9123584b54fe671)
+
+#### 🗣 Refactors
+- Rename `rerun --serve-grpc` to [`rerun --serve-relay`](https://rerun.io/docs/reference/cli) [c921339](https://github.com/rerun-io/rerun/commit/c9213392eff2c51be634e0aeae6d6da9979c3183)
+
+#### 🤷‍ Other
+- Stop latest-at fill from bringing back cleared data [682b750](https://github.com/rerun-io/rerun/commit/682b750e86e2c633db0a444eb996f3453a51c530)
+- Rename `re_grpc_server` to `re_relay_server` [dab4963](https://github.com/rerun-io/rerun/commit/dab4963c817b633f5d1293bd5c1f422bf21bf6b4)
+- Let `rerun mcp` save the screenshots of a web viewer [330eb15](https://github.com/rerun-io/rerun/commit/330eb153927d6fd46c8cc76aa2166f42c3822e5c)
+- Add integration tests for disabling the Rerun plugin in Claude Code and Codex [b14ec31](https://github.com/rerun-io/rerun/commit/b14ec312e5a349a78257509e9b59f5be7d159085)
+
 ## [0.46.1](https://github.com/rerun-io/rerun/compare/0.46.0...0.46.1) - 2026-12-11
 
 ### 🔎 Details
