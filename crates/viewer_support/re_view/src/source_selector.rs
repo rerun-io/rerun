@@ -171,7 +171,7 @@ fn warn_for_missing_mapping(target_component: ComponentIdentifier) {
     );
 }
 
-fn resolve_current_selection_error<'a>(
+fn resolve_current_selection_error_message<'a>(
     mapping_error: Option<&ComponentMappingError>,
     component_reports: &'a [&re_viewer_context::VisualizerInstructionReport],
 ) -> Option<Cow<'a, str>> {
@@ -231,7 +231,8 @@ pub fn source_selector_ui(
     mapping_error: Option<&ComponentMappingError>,
     component_reports: &[&re_viewer_context::VisualizerInstructionReport],
 ) {
-    let current_selection_error = resolve_current_selection_error(mapping_error, component_reports);
+    let current_selection_error_message =
+        resolve_current_selection_error_message(mapping_error, component_reports);
 
     ui.push_id("source_component", |ui| {
         ui.list_item_flat_noninteractive(list_item::PropertyContent::new(label).value_fn(
@@ -241,7 +242,7 @@ pub fn source_selector_ui(
                 } else {
                     mapping_ctx.source.summary()
                 };
-                let selected_text = if current_selection_error.is_some() {
+                let selected_text = if current_selection_error_message.is_some() {
                     egui::RichText::new(&summary).color(ui.tokens().error_fg_color)
                 } else {
                     egui::RichText::new(&summary)
@@ -257,7 +258,7 @@ pub fn source_selector_ui(
                             entity_components_with_datatype,
                             query_info,
                             show_default_and_override,
-                            current_selection_error.as_deref(),
+                            current_selection_error_message.as_deref(),
                         );
                     });
                 let response = if mapping_ctx.is_combined() {
@@ -326,11 +327,11 @@ fn combined_hover_text(source: &VisualizerComponentSource) -> String {
 fn combined_item_ui(
     ui: &mut egui::Ui,
     mapping_ctx: &SourceMappingContext<'_>,
-    current_selection_error: Option<&str>,
+    current_selection_error_message: Option<&str>,
 ) {
     let item = ComboItem::new("Combined")
         .selected(true)
-        .error(current_selection_error.map(ToOwned::to_owned));
+        .error(current_selection_error_message.map(ToOwned::to_owned));
     let mut hover_text = combined_hover_text(mapping_ctx.source);
     if mapping_ctx.is_ui_editable {
         hover_text.push_str(" Pick a source to replace them.");
@@ -346,12 +347,12 @@ fn source_component_items_ui(
     entity_components_with_datatype: &[(ComponentIdentifier, DataType)],
     query_info: &VisualizerQueryInfo,
     show_default_and_override: bool,
-    current_selection_error: Option<&str>,
+    current_selection_error_message: Option<&str>,
 ) {
     let current = mapping_ctx.current();
 
     if current.is_none() {
-        combined_item_ui(ui, mapping_ctx, current_selection_error);
+        combined_item_ui(ui, mapping_ctx, current_selection_error_message);
     }
 
     if !mapping_ctx.is_ui_editable {
@@ -361,7 +362,7 @@ fn source_component_items_ui(
                 ui,
                 mapping_ctx,
                 Some(current),
-                current_selection_error,
+                current_selection_error_message,
                 current,
             );
         }
@@ -417,14 +418,26 @@ fn source_component_items_ui(
         ui.add(re_ui::ComboItemHeader::new("Recommended"));
     }
     for source in &recommended_options {
-        source_component_item_ui(ui, mapping_ctx, current, current_selection_error, source);
+        source_component_item_ui(
+            ui,
+            mapping_ctx,
+            current,
+            current_selection_error_message,
+            source,
+        );
     }
 
     if show_sections {
         ui.add(re_ui::ComboItemHeader::new("Other values"));
     }
     for source in &other_options {
-        source_component_item_ui(ui, mapping_ctx, current, current_selection_error, source);
+        source_component_item_ui(
+            ui,
+            mapping_ctx,
+            current,
+            current_selection_error_message,
+            source,
+        );
     }
 
     // Last: "Add Custom" if we don't have an override already, we're allowed to edit it and there's an editor ui available.
@@ -620,7 +633,7 @@ fn source_component_item_ui(
     ui: &mut egui::Ui,
     mapping_ctx: &SourceMappingContext<'_>,
     current: Option<&VisualizerComponentSource>,
-    current_selection_error: Option<&str>,
+    current_selection_error_message: Option<&str>,
     source: &VisualizerComponentSource,
 ) {
     let selected = Some(source) == current;
@@ -629,8 +642,8 @@ fn source_component_item_ui(
 
     let mut item = ComboItem::new(source.summary()).selected(selected);
 
-    if selected && let Some(error) = current_selection_error {
-        item = item.error(Some(error.to_owned()));
+    if selected && let Some(error_message) = current_selection_error_message {
+        item = item.error(Some(error_message.to_owned()));
     } else if let Some((row_id, raw_value)) = raw_value {
         let num_values = raw_value.len();
         item = item.value_widget(move |ui: &mut Ui| {

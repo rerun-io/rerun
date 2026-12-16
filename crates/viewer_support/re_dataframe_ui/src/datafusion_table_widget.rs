@@ -673,7 +673,9 @@ impl<'a> DataFusionTableWidget<'a> {
             ui.loading_screen(
                 self.loading_header.as_str(),
                 self.display_name().as_ref(),
-                error_string.as_deref(),
+                error_string
+                    .as_deref()
+                    .map(re_error::StructuredError::parse),
                 None,
             );
             return if let Some(error) = error_string {
@@ -839,7 +841,7 @@ impl<'a> DataFusionTableWidget<'a> {
             ToolbarTitle {
                 title: self.title.as_deref(),
                 summary_ui: self.toolbar_summary_fn.as_deref(),
-                url: self.table_ref.url().map(|url| url.to_string()).as_deref(),
+                url: self.table_ref.url().as_ref(),
                 should_show_loading_indicator: false,
             },
             |_| {},
@@ -1099,7 +1101,7 @@ impl<'a> DataFusionTableWidget<'a> {
             ToolbarTitle {
                 title: self.title.as_deref(),
                 summary_ui: self.toolbar_summary_fn.as_deref(),
-                url: self.table_ref.url().map(|url| url.to_string()).as_deref(),
+                url: self.table_ref.url().as_ref(),
                 should_show_loading_indicator,
             },
             |ui| {
@@ -1523,7 +1525,7 @@ fn play_all_button_width(ui: &egui::Ui) -> f32 {
 struct ToolbarTitle<'a> {
     title: Option<&'a str>,
     summary_ui: Option<&'a dyn Fn(&mut Ui)>,
-    url: Option<&'a str>,
+    url: Option<&'a re_uri::RedapUri>,
     should_show_loading_indicator: bool,
 }
 
@@ -1629,14 +1631,16 @@ fn toolbar_title_ui(ui: &mut egui::Ui, content: ToolbarTitle<'_>) {
 
     if let Some(title) = title {
         ui.heading(RichText::new(title).strong());
-        if let Some(url) = url
-            && ui
+        if let Some(url) = url {
+            let url = url.to_string();
+            if ui
                 .small_icon_button(&re_ui::icons::COPY, "Copy URL")
-                .on_hover_text(url)
+                .on_hover_text(&url)
                 .clicked()
-        {
-            re_log::info!("Copied {url:?} to clipboard");
-            ui.copy_text(url.to_owned());
+            {
+                re_log::info!("Copied {url:?} to clipboard");
+                ui.copy_text(url);
+            }
         }
     }
 

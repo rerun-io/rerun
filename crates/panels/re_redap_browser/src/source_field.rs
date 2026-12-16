@@ -312,7 +312,7 @@ impl SourceField {
         ui.add_space(4.0);
 
         let show_invalid = previous_source_is_invalid && !self.text.is_empty();
-        let (field, picker_clicked) = source_uri_field(
+        let (field, picker_clicked) = source_text_field(
             ui,
             &mut self.text,
             &sources.source_example(self.kind),
@@ -376,9 +376,9 @@ impl SourceField {
 ///
 /// This draws the frame instead of the [`egui::TextEdit`], so the picker sits inside it. An
 /// `invalid` source is outlined in the error color, whatever the field's state.
-fn source_uri_field(
+fn source_text_field(
     ui: &mut egui::Ui,
-    source_uri: &mut String,
+    text: &mut String,
     hint_text: &str,
     picker: Option<FilePicker>,
     invalid: bool,
@@ -424,7 +424,7 @@ fn source_uri_field(
                     });
 
                     let response = ui.add(
-                        egui::TextEdit::singleline(source_uri)
+                        egui::TextEdit::singleline(text)
                             .id(textedit_id)
                             .font(egui::TextStyle::Monospace)
                             .frame(egui::Frame::new())

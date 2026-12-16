@@ -129,13 +129,12 @@ impl State {
         let on_storage_event = Closure::wrap(Box::new({
             let result = Rc::clone(&result);
             let pkce = pkce.clone();
-            let stored_state = state.to_string();
             let waker = egui_ctx.ui_waker();
             move |e: web_sys::StorageEvent| {
                 AsyncRuntimeHandle::new_web().spawn_future(try_handle_storage_event(
                     e,
                     pkce.clone(),
-                    stored_state.clone(),
+                    state,
                     result.clone(),
                     waker.clone(),
                 ));
@@ -160,11 +159,11 @@ impl State {
 async fn try_handle_storage_event(
     e: web_sys::StorageEvent,
     pkce: Rc<Pkce>,
-    stored_state: String,
+    stored_state: Uuid,
     result: Rc<RefCell<Option<Result<Credentials, LoginError>>>>,
     waker: UiWaker,
 ) {
-    match handle_storage_event(e, &pkce, &stored_state).await {
+    match handle_storage_event(e, &pkce, stored_state).await {
         Ok(Some(credentials)) => {
             // Notify the UI that the login succeeded:
             *result.borrow_mut() = Some(Ok(credentials));
@@ -182,7 +181,7 @@ async fn try_handle_storage_event(
 async fn handle_storage_event(
     e: web_sys::StorageEvent,
     pkce: &Pkce,
-    stored_state: &str,
+    stored_state: Uuid,
 ) -> Result<Option<Credentials>, LoginError> {
     // Instead of setting the credentials in localstorage directly,
     // we instead first set it to a different key, and then only
@@ -216,7 +215,7 @@ async fn handle_storage_event(
         .map(|(_, v)| v)
         .ok_or(LoginError::MissingState)?;
 
-    if state != stored_state {
+    if state != stored_state.to_string() {
         return Err(LoginError::InvalidState);
     }
 

@@ -13,7 +13,7 @@ use itertools::Itertools as _;
 use re_arrow_util::ArrowArrayDowncastRef as _;
 use re_dataframe::external::re_chunk::{TimeColumn, TimeColumnError};
 use re_log_types::hash::Hash64;
-use re_log_types::{EntityPath, TimeInt, Timeline, TimestampFormat};
+use re_log_types::{EntityPath, TimeInt, Timeline, TimelineName, TimestampFormat};
 use re_sdk_types::components::{Blob, Thumbnail};
 use re_sdk_types::{ComponentDescriptor, ComponentType};
 use re_sorbet::ColumnDescriptorRef;
@@ -25,7 +25,7 @@ use re_viewer_context::{AppContext, UiLayout};
 pub enum DisplayRecordBatchError {
     #[error("Bad column for timeline '{timeline}': {error}")]
     BadTimeColumn {
-        timeline: String,
+        timeline: TimelineName,
         error: TimeColumnError,
     },
 
@@ -306,7 +306,7 @@ impl DisplayColumn {
 
                 let (time_data, time_nulls) = TimeColumn::read_nullable_array(column_data)
                     .map_err(|err| DisplayRecordBatchError::BadTimeColumn {
-                        timeline: timeline.name().as_str().to_owned(),
+                        timeline: *timeline.name(),
                         error: err,
                     })?;
 

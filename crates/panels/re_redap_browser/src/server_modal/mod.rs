@@ -83,7 +83,11 @@ pub struct ServerModal {
 
     mode: ServerModalMode,
     scheme: Scheme,
-    host: String,
+
+    /// What the user typed in the host field: a host, or a pasted URL that is yet to be split
+    /// into scheme, host, and port.
+    host_text: String,
+
     auth: Authentication,
     port: u16,
 }
@@ -94,7 +98,7 @@ impl Default for ServerModal {
             modal: Default::default(),
             mode: ServerModalMode::Add,
             scheme: Scheme::RerunHttps,
-            host: String::new(),
+            host_text: String::new(),
             auth: Authentication::new(AuthKind::RerunAccount(None)),
             port: 443,
         }
@@ -142,7 +146,7 @@ impl ServerModal {
                     modal: Default::default(),
                     mode: ServerModalMode::Edit(edit),
                     scheme,
-                    host: host.to_string(),
+                    host_text: host.to_string(),
                     auth,
                     port,
                 }
@@ -205,16 +209,16 @@ impl ServerModal {
                                 });
 
                             ui.scope(|ui| {
-                                let host_is_invalid = url::Host::parse(&self.host).is_err();
+                                let host_is_invalid = url::Host::parse(&self.host_text).is_err();
                                 ui.add(
-                                    egui::TextEdit::singleline(&mut self.host)
+                                    egui::TextEdit::singleline(&mut self.host_text)
                                         .lock_focus(false)
                                         .hint_text("Host name")
                                         .desired_width(ui.available_width())
                                         .invalid(host_is_invalid),
                                 )
                                 .labelled_by(label.id);
-                                self.host = self.host.trim().to_owned();
+                                self.host_text = self.host_text.trim().to_owned();
                             });
                         },
                         |ui| {
@@ -222,9 +226,9 @@ impl ServerModal {
                         },
                     );
 
-                let mut host = url::Host::parse(&self.host);
+                let mut host = url::Host::parse(&self.host_text);
                 if host.is_err()
-                    && let Ok(url) = url::Url::parse(&self.host)
+                    && let Ok(url) = url::Url::parse(&self.host_text)
                 {
                     // Maybe the user pasted a full URL, with scheme and port?
                     // Then handle that gracefully! `from_str` requires the url
@@ -233,15 +237,15 @@ impl ServerModal {
                         "https" => self.scheme = Scheme::RerunHttps,
                         "http" => self.scheme = Scheme::RerunHttp,
                         _ => {
-                            if let Ok(scheme) = Scheme::from_str(&self.host) {
+                            if let Ok(scheme) = Scheme::from_str(&self.host_text) {
                                 self.scheme = scheme;
                             }
                         }
                     }
 
                     if let Some(url_host) = url.host_str() {
-                        self.host = url_host.to_owned();
-                        host = url::Host::parse(&self.host);
+                        self.host_text = url_host.to_owned();
+                        host = url::Host::parse(&self.host_text);
                     }
 
                     if let Some(port) = url.port() {

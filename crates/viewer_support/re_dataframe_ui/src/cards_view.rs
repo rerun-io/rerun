@@ -30,6 +30,25 @@ pub struct CellChangeEvent {
     pub new_value: arrow::array::ArrayRef,
 }
 
+/// What a card uses a column that the card layout names for.
+#[derive(Clone, Copy)]
+enum CardColumnRole {
+    /// The card opens the value of the column when clicked.
+    Link,
+
+    /// The value of the column is the title of the card.
+    Title,
+}
+
+impl CardColumnRole {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Link => "Link",
+            Self::Title => "Title",
+        }
+    }
+}
+
 /// Shared parameters that are the same for every card in the grid.
 struct CardConfig<'a> {
     title_col_index: Option<usize>,
@@ -97,10 +116,10 @@ pub fn cards_ui(
     // so we only need a direct name lookup here.
     let title_col_index = card_layout
         .title()
-        .and_then(|name| lookup_column(columns, name, "Title"));
+        .and_then(|name| lookup_column(columns, name, CardColumnRole::Title));
     let url_col_index = card_layout
         .link()
-        .and_then(|name| lookup_column(columns, name, "Link"));
+        .and_then(|name| lookup_column(columns, name, CardColumnRole::Link));
 
     let tokens = ui.tokens();
     let card_spacing = tokens.table_grid_view_card_spacing;
@@ -212,10 +231,17 @@ fn preview_card_columns(
 }
 
 /// Look up a column by its physical name, warning once if it is missing.
-fn lookup_column(columns: &DataColumns<'_>, name: &ColumnName, kind: &str) -> Option<usize> {
+fn lookup_column(
+    columns: &DataColumns<'_>,
+    name: &ColumnName,
+    role: CardColumnRole,
+) -> Option<usize> {
     let found = columns.index_by_physical_name(name);
     if found.is_none() {
-        re_log::warn_once!("{kind} column {name:?} was not found in the table.");
+        re_log::warn_once!(
+            "{} column {name:?} was not found in the table.",
+            role.as_str()
+        );
     }
     found
 }

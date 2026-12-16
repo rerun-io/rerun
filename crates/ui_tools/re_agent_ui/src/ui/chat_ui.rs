@@ -543,7 +543,7 @@ fn config_choice_text(
 ) -> RichText {
     let mut text = RichText::new(name);
     if option.category == Some(SessionConfigOptionCategory::Mode)
-        && let Some(color) = mode_warning_color(ui, value.0.as_ref(), name)
+        && let Some(color) = mode_warning_color(ui, value, name)
     {
         text = text.color(color);
     }
@@ -715,7 +715,11 @@ fn on_off_value(select: &SessionConfigSelect) -> Option<bool> {
 /// Modes that let the agent act without asking are shown in warning colors.
 ///
 /// ACP has no flag for this, so we go by the mode's id and name.
-fn mode_warning_color(ui: &egui::Ui, id: &str, name: &str) -> Option<egui::Color32> {
+fn mode_warning_color(
+    ui: &egui::Ui,
+    id: &SessionConfigValueId,
+    name: &str,
+) -> Option<egui::Color32> {
     let haystack = format!("{id} {name}").to_lowercase();
     let tokens = ui.tokens();
     if ["bypass", "yolo", "danger", "full", "never"]

@@ -761,7 +761,7 @@ fn filter_pill_ui(
 fn custom_filter_ui(
     ui: &mut egui::Ui,
     custom_filter: &CustomFilter,
-    error: Option<&str>,
+    error_message: Option<&str>,
 ) -> DisplayFilterUiResult {
     let has_shown_custom_filter_id = egui::Id::unique("has_shown_custom_table_filter");
     let has_shown_custom_filter = ui.data_mut(|data| {
@@ -774,7 +774,7 @@ fn custom_filter_ui(
         re_analytics::record(|| re_analytics::event::CustomTableFilterShown {});
     }
 
-    let layout_job = match (&custom_filter.column, error) {
+    let layout_job = match (&custom_filter.column, error_message) {
         (None, None) => SyntaxHighlightedBuilder::new().with_keyword("Custom"),
         (Some(column), None) => SyntaxHighlightedBuilder::new()
             .with_keyword("Custom ")
@@ -790,14 +790,14 @@ fn custom_filter_ui(
     }
     .to_job(ui.style());
 
-    let icon = error.map(|_| error_icon(ui));
+    let icon = error_message.map(|_| error_icon(ui));
 
     let (response, should_delete_filter) = filter_pill_ui(ui, icon, layout_job, "Remove filter");
     response.on_hover_ui(|ui| {
         let theme = egui_extras::syntax_highlighting::CodeTheme::from_style(ui.style());
         egui_extras::syntax_highlighting::code_view_ui(ui, &theme, &custom_filter.sql, "sql");
-        if let Some(error) = error {
-            ui.error_label(error);
+        if let Some(error_message) = error_message {
+            ui.error_label(error_message);
         }
     });
 

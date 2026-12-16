@@ -486,13 +486,15 @@ impl AppCore {
                     .show(ui, |ui| {
                         ui.name_panel("Loading screen");
 
-                        let error = loading_errors
-                            .get(log_source)
-                            .map(|error| format!("Failed to load {source_name}: {error}"));
+                        let error = loading_errors.get(log_source).map(|error| {
+                            re_error::StructuredError::parse(format!(
+                                "Failed to load {source_name}: {error}"
+                            ))
+                        });
                         if ui.loading_screen(
                             "Loading data source",
                             &*source_name,
-                            error.as_deref(),
+                            error,
                             Some("Go Back"),
                         ) {
                             command_sender.send_system(SystemCommand::ReturnFromLoading);

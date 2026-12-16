@@ -350,11 +350,13 @@ impl Server {
             match table.primary_table_session(&self.client, ui.ctx(), app_ctx.command_sender()) {
                 ServerValue::Completed(session) => session,
                 value => {
-                    let error = value.get_err().map(ToString::to_string);
+                    let error = value
+                        .get_err()
+                        .map(|err| re_error::StructuredError::parse(err.to_string()));
                     if ui.loading_screen(
                         "Loading table",
                         table.name().as_str(),
-                        error.as_deref(),
+                        error,
                         Some("Retry"),
                     ) {
                         app_ctx.command_sender().send_table_command(TableCommand {
@@ -821,15 +823,15 @@ pub enum Command {
         origin: re_uri::Origin,
         entry_id: EntryId,
 
-        /// Where the asset is read from, as typed by the user.
-        source_uri: String,
+        /// The text the source field showed for the asset, which identifies the registration.
+        source_label: String,
     },
 
     /// The server answered an asset registration.
     AssetRegistrationFinished {
         origin: re_uri::Origin,
         entry_id: EntryId,
-        source_uri: String,
+        source_label: String,
         result: Result<(), AssetRegistrationError>,
     },
 
@@ -837,7 +839,7 @@ pub enum Command {
     DismissAssetRegistration {
         origin: re_uri::Origin,
         entry_id: EntryId,
-        source_uri: String,
+        source_label: String,
     },
 
     /// The server was asked to drop an asset of a dataset.
@@ -1360,17 +1362,17 @@ impl RedapServers {
             Command::AssetRegistrationStarted {
                 origin,
                 entry_id,
-                source_uri,
+                source_label,
             } => {
                 if let Some(server) = self.servers.get_mut(&origin) {
-                    server.asset_registrations.start(entry_id, source_uri);
+                    server.asset_registrations.start(entry_id, source_label);
                 }
             }
 
             Command::AssetRegistrationFinished {
                 origin,
                 entry_id,
-                source_uri,
+                source_label,
                 result,
             } => {
                 // A registration that failed before the server wrote the asset's row did not
@@ -1383,7 +1385,7 @@ impl RedapServers {
                 if let Some(server) = self.servers.get_mut(&origin) {
                     server
                         .asset_registrations
-                        .finish(entry_id, &source_uri, result);
+                        .finish(entry_id, &source_label, result);
                 }
 
                 send_crossbeam(
@@ -1401,10 +1403,10 @@ impl RedapServers {
             Command::DismissAssetRegistration {
                 origin,
                 entry_id,
-                source_uri,
+                source_label,
             } => {
                 if let Some(server) = self.servers.get_mut(&origin) {
-                    server.asset_registrations.dismiss(entry_id, &source_uri);
+                    server.asset_registrations.dismiss(entry_id, &source_label);
                 }
             }
 

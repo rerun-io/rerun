@@ -867,7 +867,7 @@ impl DatastoreUi {
 
 fn store_selector_combo_ui<'a>(
     ui: &mut egui::Ui,
-    combo_id: &str,
+    id_salt: impl egui::AsIdSalt,
     placeholder: &str,
     stores: impl Iterator<Item = &'a EntityDb>,
     selected_id: &mut Option<StoreId>,
@@ -883,7 +883,7 @@ fn store_selector_combo_ui<'a>(
         },
     );
 
-    egui::ComboBox::new(combo_id, "")
+    egui::ComboBox::new(id_salt, "")
         .selected_text(selected_text)
         .show_ui(ui, |ui| {
             for store in stores {

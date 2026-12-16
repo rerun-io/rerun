@@ -1,5 +1,5 @@
 use re_agent::RedactionAgent;
-use re_agent::acp::schema::v1::{ContentBlock, ToolCallContent, ToolCallStatus};
+use re_agent::acp::schema::v1::{ContentBlock, ToolCallContent, ToolCallId, ToolCallStatus};
 use re_agent::{
     AgentSession, ToolCallState, Transcript, TranscriptItem, message_text, truncate_bytes,
 };
@@ -237,7 +237,7 @@ enum Source {
 
 #[derive(Serialize)]
 struct ToolCall {
-    tool_call_id: String,
+    tool_call_id: ToolCallId,
 
     /// The ACP tool call title, e.g. `Read app.ron`. ACP reports no function name.
     function_name: String,
@@ -254,7 +254,7 @@ struct Observation {
 #[derive(Serialize)]
 struct ObservationResult {
     /// The `tool_call_id` of the call this is the output of.
-    source_call_id: String,
+    source_call_id: ToolCallId,
 
     /// The tool output cut to `MAX_OBSERVATION_BYTES`, with a `Failed: ` prefix if the call failed.
     content: String,
@@ -361,9 +361,8 @@ impl Step {
     }
 
     fn push_tool_call(&mut self, call: &ToolCallState) {
-        let id = call.id.to_string();
         self.tool_calls.push(ToolCall {
-            tool_call_id: id.clone(),
+            tool_call_id: call.id.clone(),
             function_name: call.title.clone(),
             arguments: call
                 .raw_input
@@ -376,7 +375,7 @@ impl Step {
             })
             .results
             .push(ObservationResult {
-                source_call_id: id,
+                source_call_id: call.id.clone(),
                 content: if call.status == ToolCallStatus::Failed {
                     format!("Failed: {}", tool_output(call))
                 } else {

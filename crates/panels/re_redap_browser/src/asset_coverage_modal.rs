@@ -621,7 +621,7 @@ struct State {
     saving: Option<Receiver<Result<u64, ApiError>>>,
 
     /// Why the last write failed.
-    error: Option<String>,
+    error: Option<ApiError>,
 }
 
 impl State {
@@ -747,7 +747,7 @@ impl AssetCoverageModal {
                         // started.
                         Ok(_revision) => ui.close(),
 
-                        Err(err) => state.error = Some(err.to_string()),
+                        Err(err) => state.error = Some(err),
                     }
                 }
 
@@ -778,7 +778,7 @@ impl AssetCoverageModal {
 
                         if let Some(err) = &state.error {
                             ui.add_space(4.0);
-                            ui.error_label(err);
+                            ui.error_label(err.to_string());
                         }
                     });
 

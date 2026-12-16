@@ -718,10 +718,10 @@ fn column_groups_for_entity(
     }
 }
 
-fn error_ui(ui: &mut egui::Ui, error: impl AsRef<str>) {
-    let error = error.as_ref();
-    ui.error_with_details_on_hover(error);
-    re_log::warn_once!("{error}");
+fn error_ui(ui: &mut egui::Ui, message: impl AsRef<str>) {
+    let message = message.as_ref();
+    ui.error_with_details_on_hover(message);
+    re_log::warn_once!("{message}");
 }
 
 /// Style for [`cell_with_hover_button_ui`].

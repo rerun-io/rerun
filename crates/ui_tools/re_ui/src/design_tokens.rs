@@ -1443,14 +1443,14 @@ impl DesignTokens {
 // ----------------------------------------------------------------------------
 
 trait RonExt {
-    /// Supports path-like access to the value structure.
-    fn get(&self, path: &str) -> anyhow::Result<&Self> {
+    /// Looks up a child by its key. A `.` in the key steps into a nested value, as in `a.b.c`.
+    fn get(&self, key: &str) -> anyhow::Result<&Self> {
         let mut value = self;
-        for component in path.split('.') {
+        for component in key.split('.') {
             if let Some(child) = value.get_child(component) {
                 value = child;
             } else {
-                anyhow::bail!("Failed to find {component:?} in path {path:?}");
+                anyhow::bail!("Failed to find {component:?} in path {key:?}");
             }
         }
         Ok(value)
@@ -1509,8 +1509,8 @@ fn contrast_ratio(a: Color32, b: Color32) -> f32 {
 
 /// Build the [`ColorTable`] based on the content of `design_token.ron`
 fn load_color_table(value: &ron::Value) -> ColorTable {
-    fn get_color_from_value(value: &ron::Value, global_path: &str) -> Option<Color32> {
-        let value = follow_path(value, global_path)?;
+    fn get_color_from_value(value: &ron::Value, reference: &str) -> Option<Color32> {
+        let value = follow_reference(value, reference)?;
         let hex = value.get_child("value")?.as_str()?;
         Some(Color32::from_hex(hex).unwrap())
     }
@@ -1518,8 +1518,8 @@ fn load_color_table(value: &ron::Value) -> ColorTable {
     // Not all hues define every scale (e.g. Gray uses step-50 while others use step-25).
     // Missing entries get magenta so they're obvious if ever accidentally referenced.
     ColorTable::new(|color_token| {
-        let path = format!("{{Global.Color.{}.{}}}", color_token.hue, color_token.scale);
-        get_color_from_value(value, &path).unwrap_or(Color32::DEBUG_COLOR)
+        let reference = format!("{{Global.Color.{}.{}}}", color_token.hue, color_token.scale);
+        get_color_from_value(value, &reference).unwrap_or(Color32::DEBUG_COLOR)
     })
 }
 
@@ -1578,65 +1578,75 @@ fn stroke_from_value(color_table: &ColorTable, value: &ron::Value) -> anyhow::Re
     Ok(Stroke::new(width, color))
 }
 
-fn try_get_scalar(value: &ron::Value, path: &str) -> anyhow::Result<f32> {
+fn try_get_scalar(value: &ron::Value, scalar_name: &str) -> anyhow::Result<f32> {
     value
-        .get(path)?
+        .get(scalar_name)?
         .as_f32()
-        .ok_or_else(|| anyhow::anyhow!("'{path}' not a number"))
+        .ok_or_else(|| anyhow::anyhow!("'{scalar_name}' not a number"))
 }
 
-fn get_aliased_color(color_table: &ColorTable, value: &ron::Value, alias_path: &str) -> Color32 {
-    try_get_alias_color(color_table, value, alias_path).unwrap_or_else(|err| {
-        panic!("Failed to get aliased color at {alias_path:?}: {err}");
+fn get_aliased_color(color_table: &ColorTable, value: &ron::Value, color_name: &str) -> Color32 {
+    try_get_alias_color(color_table, value, color_name).unwrap_or_else(|err| {
+        panic!("Failed to get aliased color at {color_name:?}: {err}");
     })
 }
 
-fn get_aliased_stroke(color_table: &ColorTable, value: &ron::Value, alias_path: &str) -> Stroke {
-    try_get_aliased_stroke(color_table, value, alias_path).unwrap_or_else(|err| {
-        panic!("Failed to get aliased stroke at {alias_path:?}: {err}");
+fn get_aliased_stroke(color_table: &ColorTable, value: &ron::Value, stroke_name: &str) -> Stroke {
+    try_get_aliased_stroke(color_table, value, stroke_name).unwrap_or_else(|err| {
+        panic!("Failed to get aliased stroke at {stroke_name:?}: {err}");
     })
 }
 
 fn try_get_aliased_stroke(
     color_table: &ColorTable,
     value: &ron::Value,
-    alias_path: &str,
+    stroke_name: &str,
 ) -> anyhow::Result<Stroke> {
-    let color_alias = value.get("Alias")?.get(alias_path)?;
+    let color_alias = value.get("Alias")?.get(stroke_name)?;
 
     let color = color_from_value(color_table, color_alias)?;
     let width = color_alias
         .get("width")?
         .as_f32()
-        .ok_or_else(|| anyhow::anyhow!("'Alias.{alias_path}.width' not a number"))?;
+        .ok_or_else(|| anyhow::anyhow!("'Alias.{stroke_name}.width' not a number"))?;
     let stroke = Stroke::new(width, color);
     Ok(stroke)
 }
 
-fn global_path_value<'value>(value: &'value ron::Value, global_path: &str) -> &'value ron::Value {
-    follow_path_or_panic(value, global_path)
+fn referenced_value<'value>(value: &'value ron::Value, reference: &str) -> &'value ron::Value {
+    follow_reference_or_panic(value, reference)
         .get("value")
         .unwrap()
 }
 
-fn parse_path<T: serde::de::DeserializeOwned>(value: &ron::Value, global_path: &str) -> T {
-    let global_value = global_path_value(value, global_path);
+fn parse_referenced_value<T: serde::de::DeserializeOwned>(
+    value: &ron::Value,
+    reference: &str,
+) -> T {
+    let global_value = referenced_value(value, reference);
     global_value.clone().into_rust().unwrap_or_else(|err| {
         panic!(
-            "Failed to convert {global_path:?} to {}: {err}. value: {value:?}",
+            "Failed to convert {reference:?} to {}: {err}. value: {value:?}",
             std::any::type_name::<T>()
         )
     })
 }
 
-fn follow_path_or_panic<'value>(value: &'value ron::Value, value_path: &str) -> &'value ron::Value {
-    follow_path(value, value_path).unwrap_or_else(|| panic!("Failed to find {value_path:?}"))
+fn follow_reference_or_panic<'value>(
+    value: &'value ron::Value,
+    reference: &str,
+) -> &'value ron::Value {
+    follow_reference(value, reference).unwrap_or_else(|| panic!("Failed to find {reference:?}"))
 }
 
-fn follow_path<'value>(mut value: &'value ron::Value, path: &str) -> Option<&'value ron::Value> {
-    let path = path.strip_prefix('{')?;
-    let path = path.strip_suffix('}')?;
-    for component in path.split('.') {
+/// Looks up the value that a design-token reference like `{Global.Color.Gray.50}` names.
+fn follow_reference<'value>(
+    mut value: &'value ron::Value,
+    reference: &str,
+) -> Option<&'value ron::Value> {
+    let dotted_key = reference.strip_prefix('{')?;
+    let dotted_key = dotted_key.strip_suffix('}')?;
+    for component in dotted_key.split('.') {
         value = value.get_child(component)?;
     }
     Some(value)
@@ -1713,7 +1723,7 @@ struct Typography {
 impl Typography {
     fn load(theme_value: &ron::Value) -> anyhow::Result<Self> {
         let load_style = |name: &str| {
-            TypographyStyle::try_from(parse_path::<TypographyValue>(
+            TypographyStyle::try_from(parse_referenced_value::<TypographyValue>(
                 theme_value,
                 &format!("{{Global.Typography.{name}}}"),
             ))

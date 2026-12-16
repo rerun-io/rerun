@@ -8,6 +8,7 @@ use ahash::HashMap;
 use egui::{AtomExt as _, Theme};
 
 use re_log_types::{EntryId, EntryName};
+use re_types_core::SegmentId;
 use re_ui::{LinkButton, icons};
 
 use crate::viewer_url::{INTRA_RECORDING_URL_SCHEME, ViewerUrl};
@@ -76,7 +77,7 @@ pub fn url_atoms(url: &str, lookup: &UrlNameLookup, theme: Theme) -> Option<Link
         ViewerUrl::RedapDataset(uri) => {
             let (kind, dataset_label) = resolve(lookup, &uri.origin, EntryId::from(uri.dataset_id));
             let atoms = if let Some(segment_id) = &uri.segment_id {
-                dataset_segment_button(&dataset_label, segment_id.as_str(), theme)
+                dataset_segment_button(&dataset_label, segment_id, theme)
             } else {
                 egui::Atoms::new((kind.icon(theme), dataset_label))
             };
@@ -171,18 +172,25 @@ pub fn url_atoms(url: &str, lookup: &UrlNameLookup, theme: Theme) -> Option<Link
 
 /// Button atoms for a lone segment, used where the dataset is already implied by context (e.g. a
 /// segment link shown within its own dataset's table, where repeating the dataset name is redundant).
-pub fn segment_button_atoms(segment_id: &str, theme: Theme) -> egui::Atoms<'static> {
-    egui::Atoms::new((LinkKind::Recording.icon(theme), segment_id.to_owned()))
+pub fn segment_button_atoms(segment_id: &SegmentId, theme: Theme) -> egui::Atoms<'static> {
+    egui::Atoms::new((
+        LinkKind::Recording.icon(theme),
+        segment_id.as_str().to_owned(),
+    ))
 }
 
-fn dataset_segment_button(dataset: &str, segment: &str, theme: Theme) -> egui::Atoms<'static> {
+fn dataset_segment_button(
+    dataset: &str,
+    segment_id: &SegmentId,
+    theme: Theme,
+) -> egui::Atoms<'static> {
     let tint = icon_tint(theme);
     egui::Atoms::new((
         icons::DATASET.as_image().tint(tint),
         dataset.to_owned(),
         icons::BREADCRUMBS_SEPARATOR.as_image().tint(tint),
         LinkKind::Recording.icon(theme),
-        segment.to_owned().atom_shrink(true),
+        segment_id.as_str().to_owned().atom_shrink(true),
     ))
 }
 
@@ -195,17 +203,18 @@ fn resolve(
     if let Some(resolved) = lookup.get(&(origin.clone(), entry_id)) {
         (resolved.kind, resolved.name.to_string())
     } else {
-        (LinkKind::Dataset, short_id(&entry_id.to_string()))
+        (LinkKind::Dataset, short_id(entry_id))
     }
 }
 
 /// First few characters of a hex id — enough to recognize, while the full URL is shown on hover.
-fn short_id(id: &str) -> String {
+fn short_id(entry_id: EntryId) -> String {
     const N: usize = 8;
+    let id = entry_id.to_string();
     if id.len() > N {
         format!("{}…", &id[..N])
     } else {
-        id.to_owned()
+        id
     }
 }
 

@@ -731,7 +731,7 @@ fn chevron_with_popup(
 /// Shows `<copy icon> label` by default. After clicking, switches to `<checkmark> Copied!`
 /// for 1.5 seconds, then reverts. The tooltip stays open while the cursor is inside it
 /// (via `selectable_labels = true`) and closes when the cursor moves away.
-fn copy_path_button_ui(ui: &mut egui::Ui, label: &str, path: &str) {
+fn copy_path_button_ui(ui: &mut egui::Ui, label: &str, copy_text: &str) {
     // Keep the tooltip sticky so the user can move into it and click.
     ui.style_mut().interaction.selectable_labels = true;
 
@@ -770,7 +770,7 @@ fn copy_path_button_ui(ui: &mut egui::Ui, label: &str, path: &str) {
             egui::Sense::click(),
         );
         if response.clicked() {
-            ui.copy_text(path.to_owned());
+            ui.copy_text(copy_text.to_owned());
             ui.ctx().data_mut(|d| d.insert_temp(copied_at_id, now));
         }
         if response.hovered() {

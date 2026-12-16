@@ -683,10 +683,10 @@ pub trait UiExt {
     /// Two-column grid to be used in selection view.
     ///
     /// Use this when you expect the right column to have multi-line entries.
-    fn selection_grid(&self, id: &str) -> egui::Grid {
+    fn selection_grid(&self, id_salt: impl egui::AsIdSalt) -> egui::Grid {
         // Spread rows a bit to make it easier to see the groupings
         let spacing = egui::vec2(8.0, 16.0);
-        egui::Grid::new(id).num_columns(2).spacing(spacing)
+        egui::Grid::new(id_salt).num_columns(2).spacing(spacing)
     }
 
     /// Draws a shadow into the given rect with the shadow direction given from dark to light.
@@ -842,14 +842,13 @@ pub trait UiExt {
         &mut self,
         header: impl Into<egui::RichText>,
         source: impl Into<egui::RichText>,
-        error: Option<&str>,
+        error: Option<re_error::StructuredError>,
         error_action: Option<&str>,
     ) -> bool {
         let header = header.into();
         let source = source.into();
 
         if let Some(error) = error {
-            let error = re_error::StructuredError::parse(error);
             let details = error.details_joined();
 
             // Derive the limit before `center` inserts space based on the previous frame's content

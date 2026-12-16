@@ -236,13 +236,14 @@ impl Server {
             match dataset.primary_table_session(&self.client, ui.ctx(), app_ctx.command_sender()) {
                 ServerValue::Completed(session) => session,
                 value => {
-                    let error = value.get_err().map(ToString::to_string);
+                    let error = value
+                        .get_err()
+                        .map(|err| re_error::StructuredError::parse(err.to_string()));
                     let source = table_ref
                         .url()
                         .map(|url| url.to_string())
                         .unwrap_or_default();
-                    if ui.loading_screen("Loading dataset", source, error.as_deref(), Some("Retry"))
-                    {
+                    if ui.loading_screen("Loading dataset", source, error, Some("Retry")) {
                         app_ctx.command_sender().send_table_command(TableCommand {
                             table: table_ref,
                             kind: TableCommandKind::Refresh,
@@ -382,7 +383,7 @@ impl Server {
     ) -> AssetSlots {
         AssetSlots {
             registered_count: assets.get().map_or(0, |assets| assets.len()),
-            pending_source_uris: self.asset_registrations.pending_source_uris(dataset_id),
+            pending_source_labels: self.asset_registrations.pending_source_labels(dataset_id),
         }
     }
 
@@ -1106,11 +1107,11 @@ fn asset_registration_ui(
                 ui.vertical(|ui| {
                     title_with_pill_ui(
                         ui,
-                        source_uri_file_name(&registration.source_uri),
+                        source_file_name(&registration.source_label),
                         pill_text,
                         color,
                     )
-                    .on_hover_text(&registration.source_uri);
+                    .on_hover_text(&registration.source_label);
 
                     match &registration.state {
                         RegistrationState::Pending | RegistrationState::Registered => {
@@ -1142,7 +1143,7 @@ fn asset_registration_ui(
                             Command::DismissAssetRegistration {
                                 origin: dataset.origin.clone(),
                                 entry_id: dataset.id(),
-                                source_uri: registration.source_uri.clone(),
+                                source_label: registration.source_label.clone(),
                             },
                         )
                         .ok();
@@ -1226,18 +1227,19 @@ fn title_with_pill_ui(
     )))
 }
 
-/// The file name at the end of the uri an asset is registered from.
+/// The file name at the end of a source label: the last part of a uri, or the whole label when
+/// it is the name of an uploaded file.
 ///
-/// A card has room for the file name but not for the whole uri, and the file name is what tells one
+/// A card has room for the file name but not for a whole uri, and the file name is what tells one
 /// registration from another.
-fn source_uri_file_name(source_uri: &str) -> &str {
-    let path = source_uri
+fn source_file_name(source_label: &str) -> &str {
+    let path = source_label
         .split_once(['?', '#'])
-        .map_or(source_uri, |(path, _)| path);
+        .map_or(source_label, |(path, _)| path);
 
     match path.trim_end_matches('/').rsplit('/').next() {
         Some(file_name) if !file_name.is_empty() => file_name,
-        _ => source_uri,
+        _ => source_label,
     }
 }
 
@@ -1647,7 +1649,7 @@ fn refresh_button_ui(
 
 #[cfg(test)]
 mod tests {
-    use super::{centered_row, source_uri_file_name};
+    use super::{centered_row, source_file_name};
 
     /// A centered row with a fractional width stays at the same position across frames.
     #[test]
@@ -1690,28 +1692,22 @@ mod tests {
         }
     }
 
-    /// A registration card is titled with the file name of the uri it registers, whatever scheme
-    /// the uri uses and whatever query it carries. A uri with nothing to take a file name from
-    /// keeps the whole uri as its title.
+    /// A registration card is titled with the file name of its source label. For a uri that is its
+    /// last part, whatever scheme the uri uses and whatever query it carries. A label that is a
+    /// file name, or that has nothing to take a file name from, is the title as it is.
     #[test]
-    fn source_uri_file_name_takes_the_last_part_of_the_uri() {
+    fn source_file_name_takes_the_last_part_of_the_label() {
+        assert_eq!(source_file_name("file:///recordings/data.rrd"), "data.rrd");
         assert_eq!(
-            source_uri_file_name("file:///recordings/data.rrd"),
-            "data.rrd"
-        );
-        assert_eq!(
-            source_uri_file_name("s3://a-bucket/assets/robot_urdf.rrd"),
+            source_file_name("s3://a-bucket/assets/robot_urdf.rrd"),
             "robot_urdf.rrd"
         );
         assert_eq!(
-            source_uri_file_name("https://example.com/assets/robot_urdf.rrd?token=secret#layer"),
+            source_file_name("https://example.com/assets/robot_urdf.rrd?token=secret#layer"),
             "robot_urdf.rrd"
         );
-        assert_eq!(
-            source_uri_file_name("https://example.com/assets/"),
-            "assets"
-        );
-        assert_eq!(source_uri_file_name("robot_urdf.rrd"), "robot_urdf.rrd");
-        assert_eq!(source_uri_file_name(""), "");
+        assert_eq!(source_file_name("https://example.com/assets/"), "assets");
+        assert_eq!(source_file_name("robot_urdf.rrd"), "robot_urdf.rrd");
+        assert_eq!(source_file_name(""), "");
     }
 }

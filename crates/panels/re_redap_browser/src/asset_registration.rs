@@ -11,10 +11,11 @@ pub struct AssetRegistration {
     /// The dataset the asset is registered with.
     pub dataset_id: EntryId,
 
-    /// Where the asset is read from, as typed by the user.
+    /// The text the source field showed for the asset: the source uri as typed by the user, or
+    /// the label of the file picked for upload.
     ///
-    /// A dataset registers one source uri at a time, so this identifies the registration.
-    pub source_uri: String,
+    /// A dataset registers one source at a time, so this identifies the registration.
+    pub source_label: String,
 
     pub state: RegistrationState,
 }
@@ -55,15 +56,15 @@ pub struct AssetRegistrations(Vec<AssetRegistration>);
 impl AssetRegistrations {
     /// Lists a registration the server has been asked for.
     ///
-    /// Registering a source uri again takes over its registration, so a failed one can be retried.
-    pub fn start(&mut self, dataset_id: EntryId, source_uri: String) {
+    /// Registering a source again takes over its registration, so a failed one can be retried.
+    pub fn start(&mut self, dataset_id: EntryId, source_label: String) {
         let registration = AssetRegistration {
             dataset_id,
-            source_uri,
+            source_label,
             state: RegistrationState::Pending,
         };
 
-        match self.find(dataset_id, &registration.source_uri) {
+        match self.find(dataset_id, &registration.source_label) {
             Some(index) => self.0[index] = registration,
             None => self.0.push(registration),
         }
@@ -76,10 +77,10 @@ impl AssetRegistrations {
     pub fn finish(
         &mut self,
         dataset_id: EntryId,
-        source_uri: &str,
+        source_label: &str,
         result: Result<(), AssetRegistrationError>,
     ) {
-        let Some(index) = self.find(dataset_id, source_uri) else {
+        let Some(index) = self.find(dataset_id, source_label) else {
             return;
         };
 
@@ -89,8 +90,8 @@ impl AssetRegistrations {
         };
     }
 
-    pub fn dismiss(&mut self, dataset_id: EntryId, source_uri: &str) {
-        if let Some(index) = self.find(dataset_id, source_uri) {
+    pub fn dismiss(&mut self, dataset_id: EntryId, source_label: &str) {
+        if let Some(index) = self.find(dataset_id, source_label) {
             self.0.remove(index);
         }
     }
@@ -143,7 +144,7 @@ impl AssetRegistrations {
     /// The registrations of one dataset that hold an asset slot, oldest first.
     ///
     /// A registration holds a slot from the moment it is started until the dataset's asset list
-    /// shows the asset, and its source uri cannot be registered again until then.
+    /// shows the asset, and its source cannot be registered again until then.
     fn pending_for_dataset(&self, dataset_id: EntryId) -> impl Iterator<Item = &AssetRegistration> {
         self.for_dataset(dataset_id)
             .filter(|registration| !matches!(registration.state, RegistrationState::Failed(_)))
@@ -164,16 +165,16 @@ impl AssetRegistrations {
             })
     }
 
-    /// The source uris of a dataset the server is still working on.
-    pub fn pending_source_uris(&self, dataset_id: EntryId) -> Vec<String> {
+    /// The source labels of a dataset the server is still working on.
+    pub fn pending_source_labels(&self, dataset_id: EntryId) -> Vec<String> {
         self.pending_for_dataset(dataset_id)
-            .map(|registration| registration.source_uri.clone())
+            .map(|registration| registration.source_label.clone())
             .collect()
     }
 
-    fn find(&self, dataset_id: EntryId, source_uri: &str) -> Option<usize> {
+    fn find(&self, dataset_id: EntryId, source_label: &str) -> Option<usize> {
         self.0.iter().position(|registration| {
-            registration.dataset_id == dataset_id && registration.source_uri == source_uri
+            registration.dataset_id == dataset_id && registration.source_label == source_label
         })
     }
 }
@@ -307,10 +308,10 @@ mod tests {
         false
     }
 
-    fn source_uris(registrations: &AssetRegistrations, dataset_id: EntryId) -> Vec<&str> {
+    fn source_labels(registrations: &AssetRegistrations, dataset_id: EntryId) -> Vec<&str> {
         registrations
             .for_dataset(dataset_id)
-            .map(|registration| registration.source_uri.as_str())
+            .map(|registration| registration.source_label.as_str())
             .collect()
     }
 
@@ -326,22 +327,22 @@ mod tests {
         registrations.start(other_dataset, "s3://bucket/other.rrd".to_owned());
 
         assert_eq!(
-            source_uris(&registrations, dataset),
+            source_labels(&registrations, dataset),
             ["s3://bucket/first.rrd"]
         );
         assert_eq!(
-            registrations.pending_source_uris(dataset),
+            registrations.pending_source_labels(dataset),
             ["s3://bucket/first.rrd"]
         );
 
         registrations.finish(dataset, "s3://bucket/first.rrd", Ok(()));
 
         assert_eq!(
-            source_uris(&registrations, dataset),
+            source_labels(&registrations, dataset),
             ["s3://bucket/first.rrd"]
         );
         assert_eq!(
-            registrations.pending_source_uris(dataset),
+            registrations.pending_source_labels(dataset),
             ["s3://bucket/first.rrd"]
         );
 
@@ -349,14 +350,14 @@ mod tests {
         // it while the asset list is still catching up.
         registrations.clear_failed(dataset);
         registrations.clear_registered(still_waiting);
-        assert_eq!(registrations.pending_source_uris(dataset).len(), 1);
+        assert_eq!(registrations.pending_source_labels(dataset).len(), 1);
 
         registrations.clear_registered(caught_up);
 
-        assert!(source_uris(&registrations, dataset).is_empty());
+        assert!(source_labels(&registrations, dataset).is_empty());
 
         // The other dataset's registration is still pending, so its slot outlives the catch-up.
-        assert_eq!(source_uris(&registrations, other_dataset).len(), 1);
+        assert_eq!(source_labels(&registrations, other_dataset).len(), 1);
     }
 
     /// An asset the server was asked to drop is marked for the dataset it belongs to, and stays
@@ -463,20 +464,20 @@ mod tests {
 
         assert_eq!(registrations.for_dataset(dataset).count(), 2);
         assert_eq!(
-            registrations.pending_source_uris(dataset),
+            registrations.pending_source_labels(dataset),
             ["s3://bucket/pending.rrd"]
         );
 
         registrations.clear_failed(dataset);
 
         assert_eq!(
-            source_uris(&registrations, dataset),
+            source_labels(&registrations, dataset),
             ["s3://bucket/pending.rrd"]
         );
 
         registrations.dismiss(dataset, "s3://bucket/pending.rrd");
 
-        assert!(source_uris(&registrations, dataset).is_empty());
+        assert!(source_labels(&registrations, dataset).is_empty());
     }
 
     /// The server writes an asset's row before it reads it, so an asset stays registered even
@@ -538,16 +539,16 @@ mod tests {
         registrations.clear_failed_for_asset(dataset, &kept);
 
         assert_eq!(
-            source_uris(&registrations, dataset),
+            source_labels(&registrations, dataset),
             ["s3://bucket/gone.rrd"]
         );
         assert!(registrations.failure_reason(dataset, &kept).is_none());
     }
 
-    /// Registering the same source uri again takes over its registration instead of listing it
+    /// Registering the same source label again takes over its registration instead of listing it
     /// twice, which is what a retry after a failure does.
     #[test]
-    fn registering_a_source_uri_again_takes_over_its_registration() {
+    fn registering_a_source_label_again_takes_over_its_registration() {
         let dataset = EntryId::new();
         let mut registrations = AssetRegistrations::default();
 
@@ -556,11 +557,11 @@ mod tests {
         registrations.start(dataset, "s3://bucket/asset.rrd".to_owned());
 
         assert_eq!(
-            source_uris(&registrations, dataset),
+            source_labels(&registrations, dataset),
             ["s3://bucket/asset.rrd"]
         );
         assert_eq!(
-            registrations.pending_source_uris(dataset),
+            registrations.pending_source_labels(dataset),
             ["s3://bucket/asset.rrd"]
         );
     }

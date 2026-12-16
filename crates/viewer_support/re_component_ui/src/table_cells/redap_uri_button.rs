@@ -86,7 +86,7 @@ pub fn redap_uri_button(
 
     let mut atoms = if let Some(segment_id) = segment_in_active_dataset {
         // A segment is a recording within the active dataset, so show just the segment button.
-        re_viewer_context::segment_button_atoms(segment_id.as_str(), ui.ctx().theme())
+        re_viewer_context::segment_button_atoms(segment_id, ui.ctx().theme())
     } else {
         re_ui::UrlDecorator::get(ui.ctx())
             .and_then(|decorator| decorator(url_str))

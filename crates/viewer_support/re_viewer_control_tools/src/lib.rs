@@ -766,10 +766,13 @@ fn default_screenshot_max_size(arguments: &mut Map<String, Value>) {
 ///
 /// Recurses into set message fields, so a present-but-empty submessage is rejected too. Type
 /// errors are left to the deserializer, which reports them better.
+///
+/// `field_prefix` is put before each field name in the errors: empty for the top-level message,
+/// and the names of the enclosing fields, each followed by a `.`, for a nested one.
 fn validate(
     message: &MessageDescriptor,
     value: &Value,
-    path: &str,
+    field_prefix: &str,
     depth: usize,
 ) -> Result<(), ArgumentsError> {
     if depth >= MAX_SCHEMA_DEPTH {
@@ -796,7 +799,7 @@ fn validate(
         }
         if set.len() != 1 {
             return Err(ArgumentsError::OneofArms {
-                oneof: format!("{path}{}", oneof.name()),
+                oneof: format!("{field_prefix}{}", oneof.name()),
                 omittable: is_omittable(&oneof),
                 arms,
                 set,
@@ -808,7 +811,7 @@ fn validate(
         let child = present(&field);
         if is_required(&field) && child.is_none() {
             return Err(ArgumentsError::MissingRequiredField {
-                field: format!("{path}{}", field.name()),
+                field: format!("{field_prefix}{}", field.name()),
             });
         }
         if let (Kind::Message(nested), Some(child)) = (field.kind(), child)
@@ -818,7 +821,7 @@ fn validate(
             validate(
                 &nested,
                 child,
-                &format!("{path}{}.", field.name()),
+                &format!("{field_prefix}{}.", field.name()),
                 depth + 1,
             )?;
         }

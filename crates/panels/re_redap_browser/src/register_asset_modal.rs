@@ -35,8 +35,8 @@ pub struct AssetSlots {
     /// How many assets the dataset holds.
     pub registered_count: usize,
 
-    /// The source uris the server is already registering with the dataset.
-    pub pending_source_uris: Vec<String>,
+    /// The source labels the server is already registering with the dataset.
+    pub pending_source_labels: Vec<String>,
 }
 
 impl AssetSlots {
@@ -44,7 +44,7 @@ impl AssetSlots {
     ///
     /// A pending registration has taken its slot even though the server has yet to answer.
     pub fn taken(&self) -> usize {
-        self.registered_count + self.pending_source_uris.len()
+        self.registered_count + self.pending_source_labels.len()
     }
 
     /// How many more assets the dataset accepts, if their number is limited.
@@ -63,7 +63,7 @@ impl AssetSlots {
             return None;
         }
 
-        let pending = self.pending_source_uris.len();
+        let pending = self.pending_source_labels.len();
 
         Some(if pending == 0 {
             format!(
@@ -79,11 +79,11 @@ impl AssetSlots {
         })
     }
 
-    /// Whether the server is already registering `source_uri` with the dataset.
-    pub fn is_registering(&self, source_uri: &str) -> bool {
-        self.pending_source_uris
+    /// Whether the server is already registering `source_label` with the dataset.
+    pub fn is_registering(&self, source_label: &str) -> bool {
+        self.pending_source_labels
             .iter()
-            .any(|pending| pending == source_uri)
+            .any(|pending| pending == source_label)
     }
 
     /// The rules the server applies to the assets of a dataset, one per rule.
@@ -303,7 +303,7 @@ impl RegisterAssetModal {
                                 let coverage =
                                     (!keep_coverage).then(|| state.edit_state.coverage.coverage());
                                 let source = state.source.take();
-                                let source_uri = source.label().to_owned();
+                                let source_label = source.label().to_owned();
                                 let command_sender = ctx.command_sender.clone();
                                 let egui_ctx = ui.ctx().clone();
 
@@ -312,7 +312,7 @@ impl RegisterAssetModal {
                                     Command::AssetRegistrationStarted {
                                         origin: origin.clone(),
                                         entry_id: dataset_id,
-                                        source_uri: source_uri.clone(),
+                                        source_label: source_label.clone(),
                                     },
                                 )
                                 .ok();
@@ -331,7 +331,7 @@ impl RegisterAssetModal {
                                         Command::AssetRegistrationFinished {
                                             origin,
                                             entry_id: dataset_id,
-                                            source_uri,
+                                            source_label,
                                             result,
                                         },
                                     )
@@ -367,7 +367,7 @@ async fn register_asset(
     source: Source,
     coverage: Option<&AssetCoverage>,
 ) -> Result<(), AssetRegistrationError> {
-    let source_uri = source.label().to_owned();
+    let source_label = source.label().to_owned();
 
     let registered = match source {
         Source::Uri(uri) => {
@@ -403,11 +403,11 @@ async fn register_asset(
 
     match registered {
         Ok(asset_id) => {
-            re_log::info!("Registered asset as '{asset_id}'\nSource: {source_uri}");
+            re_log::info!("Registered asset as '{asset_id}'\nSource: {source_label}");
             Ok(())
         }
         Err(err) => {
-            re_log::error!("Failed registering asset: {err}\nSource: {source_uri}");
+            re_log::error!("Failed registering asset: {err}\nSource: {source_label}");
             Err(err)
         }
     }
@@ -428,7 +428,7 @@ mod tests {
     fn slots(registered_count: usize, pending: usize) -> AssetSlots {
         AssetSlots {
             registered_count,
-            pending_source_uris: (0..pending)
+            pending_source_labels: (0..pending)
                 .map(|idx| format!("s3://bucket/pending-{idx}.rrd"))
                 .collect(),
         }
