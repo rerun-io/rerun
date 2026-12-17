@@ -85,7 +85,7 @@ pub struct GenerateTokenCommand {
     ///
     /// [`read`, `read-write`]
     #[clap(long, default_value = "read")]
-    permission: String,
+    permission: re_auth::Permission,
 }
 
 impl AuthCommands {
@@ -116,14 +116,10 @@ impl AuthCommands {
                     .expiration
                     .parse::<jiff::Span>()
                     .map_err(|err| re_auth::cli::Error::Generic(err.into()))?;
-                let permission = args
-                    .permission
-                    .parse::<re_auth::Permission>()
-                    .map_err(|err| re_auth::cli::Error::Generic(err.into()))?;
                 let options = re_auth::cli::GenerateTokenOptions {
                     server,
                     expiration,
-                    permission,
+                    permission: args.permission,
                 };
                 runtime.block_on(re_auth::cli::generate_token(options))
             }
