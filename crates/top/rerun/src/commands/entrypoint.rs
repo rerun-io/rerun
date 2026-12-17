@@ -1701,13 +1701,13 @@ fn serve_web(
     if spawn_server {
         // The relay URL must use the bound address because `server_addr` may contain port zero.
         let listener = re_relay_server::ServerListener::bind(server_addr, IfPortInUse::Fail)?;
-        let local_addr = listener.local_addr();
+        let connect_addr = listener.connect_addr();
 
-        if local_addr.port() == web_viewer_port {
+        if connect_addr.port() == web_viewer_port {
             anyhow::bail!(
                 "Trying to spawn a Web Viewer server on {}, but this port is \
                     already used by the server we're connecting to. Please specify a different port.",
-                local_addr.port()
+                connect_addr.port()
             );
         }
 
@@ -1722,11 +1722,7 @@ fn serve_web(
         );
 
         // Add the relay URL to the url parameters.
-        let relay_url = if local_addr.ip().is_unspecified() || local_addr.ip().is_loopback() {
-            format!("rerun+http://localhost:{}/relay", local_addr.port())
-        } else {
-            format!("rerun+http://{local_addr}/relay")
-        };
+        let relay_url = format!("rerun+http://{connect_addr}/relay");
 
         re_log::debug_assert!(
             relay_url.parse::<re_uri::RedapUri>().is_ok(),

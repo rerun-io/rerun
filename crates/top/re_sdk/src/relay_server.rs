@@ -70,7 +70,7 @@ impl RelayServerSink {
 
         let uri = re_uri::RelayUri::new(re_uri::Origin::from_scheme_and_socket_addr(
             re_uri::Scheme::RerunHttp,
-            listener.local_addr(),
+            listener.connect_addr(),
         ));
         let (channel_tx, channel_rx) = re_log_channel::log_channel(re_log_channel::LogSource::Sdk);
         let server_handle = std::thread::Builder::new()

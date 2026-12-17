@@ -340,6 +340,11 @@ impl ServerListener {
         self.0.local_addr()
     }
 
+    /// The address at which a client on this machine reaches the server.
+    pub fn connect_addr(&self) -> SocketAddr {
+        re_tcp::connect_addr(self.local_addr())
+    }
+
     /// The source of the messages that a server on this listener forwards to a log channel.
     pub fn log_source(&self) -> re_log_channel::LogSource {
         re_log_channel::LogSource::MessageRelay(re_uri::RelayUri::new(
@@ -352,14 +357,9 @@ impl ServerListener {
 
     /// Tells the user where the server listens and how to connect a Viewer to it.
     pub fn connect_hint(&self) -> String {
-        let local_addr = self.local_addr();
-        let connect_addr = if local_addr.ip().is_loopback() || local_addr.ip().is_unspecified() {
-            format!("rerun+http://127.0.0.1:{}/relay", local_addr.port())
-        } else {
-            format!("rerun+http://{local_addr}/relay")
-        };
+        let connect_addr = self.connect_addr();
         format!(
-            "Listening for gRPC connections on {self}. Connect by running `rerun --connect {connect_addr}`"
+            "Listening for gRPC connections on {self}. Connect by running `rerun --connect rerun+http://{connect_addr}/relay`"
         )
     }
 

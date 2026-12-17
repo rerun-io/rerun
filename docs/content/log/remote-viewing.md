@@ -91,7 +91,7 @@ rerun --serve-web
 
 This starts a gRPC server on port `9876` (`--port`) and serves the web Viewer over HTTP on port `9090` (`--web-viewer-port`).
 Your logging code sends data to it with `rr.connect_grpc()`.
-The command prints the URL to open, which looks like `http://127.0.0.1:9090?url=rerun%2Bhttp%3A%2F%2Flocalhost%3A9876%2Frelay`.
+The command prints the URL to open, which looks like `http://127.0.0.1:9090/?url=rerun%2Bhttp%3A%2F%2F127.0.0.1%3A9876%2Frelay`.
 
 The `url` parameter in that page URL tells the web Viewer, which runs in your browser, where to find the gRPC server.
 The simplest way to make both ports reachable is to forward both:
