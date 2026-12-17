@@ -1000,6 +1000,10 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         - `rerun_segment_id` (string): the segment the layer belongs to.
         - `rerun_layer_name` (string): the name of the layer.
         - `rerun_storage_url` (string): where the layer's recording is stored.
+        - `rerun_storage_location` (string): the alias of the storage location that holds the layer's recording,
+          as the server recorded it when the layer was registered.
+          Null if it recorded none.
+          Servers older than Rerun 0.47 or Rerun DB 0.22 have no such column.
         - `rerun_registration_time` (timestamp): when the layer was first registered.
         - `rerun_last_updated_at` (timestamp): when the layer was last changed.
         - `rerun_num_chunks` (unsigned integer): the number of chunks in the layer.

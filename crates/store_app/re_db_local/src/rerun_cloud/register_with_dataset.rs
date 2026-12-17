@@ -57,6 +57,9 @@ struct ValidatedFileSource {
     rrd_path: PathBuf,
     layer_info: Arc<LayerInfo>,
     storage_url: url::Url,
+
+    /// `None` means that a file was registered outside any known storage location.
+    storage_location: Option<ext::StorageLocationAlias>,
     store_id: StoreId,
     segment_id: SegmentId,
 }
@@ -68,6 +71,7 @@ struct ReadySource {
     segment_id: SegmentId,
     layer_info: Arc<LayerInfo>,
     storage_url: Url,
+    storage_location: Option<ext::StorageLocationAlias>,
 }
 
 // ---
@@ -107,7 +111,7 @@ async fn validate_sources(
             is_prefix,
             layer,
             kind,
-            storage_location: _,
+            storage_location,
             object_store_config: _,
             store_id,
             segment_id_override,
@@ -150,6 +154,7 @@ async fn validate_sources(
             validate_file_source(
                 store_kind,
                 &storage_url,
+                storage_location,
                 layer_info,
                 store_id,
                 segment_id_override,
@@ -209,6 +214,7 @@ fn validate_memory_source(
 async fn validate_file_source(
     store_kind: StoreKind,
     storage_url: &url::Url,
+    storage_location: Option<ext::StorageLocationAlias>,
     layer_info: Arc<LayerInfo>,
     requested_store_id: Option<StoreId>,
     segment_id_override: Option<SegmentId>,
@@ -243,6 +249,7 @@ async fn validate_file_source(
         rrd_path,
         layer_info,
         storage_url: storage_url.clone(),
+        storage_location,
         store_id,
         segment_id,
     }))
@@ -343,6 +350,7 @@ async fn load_sources(validated: Vec<ValidatedSource>) -> tonic::Result<Vec<Read
                     segment_id,
                     layer_info,
                     storage_url,
+                    storage_location: None,
                 });
             }
 
@@ -350,6 +358,7 @@ async fn load_sources(validated: Vec<ValidatedSource>) -> tonic::Result<Vec<Read
                 rrd_path,
                 layer_info,
                 storage_url,
+                storage_location,
                 store_id,
                 segment_id,
             }) => {
@@ -370,6 +379,7 @@ async fn load_sources(validated: Vec<ValidatedSource>) -> tonic::Result<Vec<Read
                     segment_id,
                     layer_info,
                     storage_url,
+                    storage_location,
                 });
             }
         }
@@ -405,6 +415,7 @@ async fn register_sources(
                     source.store_slot_id,
                     source.resolved,
                     source.storage_url.clone(),
+                    source.storage_location,
                     jiff::Timestamp::now(),
                     on_duplicate,
                 )

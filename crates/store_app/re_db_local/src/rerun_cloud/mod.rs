@@ -626,7 +626,29 @@ impl RerunCloudHandler {
             }
         }
 
+        #[cfg(not(target_arch = "wasm32"))]
+        for source in &mut resolved {
+            if source.storage_location.is_none() {
+                source.storage_location = self.storage_location_of(&source.storage_url).await;
+            }
+        }
+
         Ok(resolved)
+    }
+
+    /// The storage location that holds the file at `storage_url`, if any does.
+    #[cfg(not(target_arch = "wasm32"))]
+    async fn storage_location_of(
+        &self,
+        storage_url: &url::Url,
+    ) -> Option<re_protos::cloud::v1alpha1::ext::StorageLocationAlias> {
+        if storage_url.scheme() != "file" || storage_url.host().is_some() {
+            return None;
+        }
+        let path = storage_url.to_file_path().ok()?;
+        // A file that cannot be resolved is reported when the registration reads it.
+        let path = tokio::fs::canonicalize(path).await.ok()?;
+        self.settings.storage_locations.containing(&path).cloned()
     }
 }
 

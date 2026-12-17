@@ -1,5 +1,5 @@
-//! Tests for the `rerun_storage_url` column of the dataset manifest, and for the `memory://` URLs
-//! it reports for layers written straight into the server.
+//! Tests for the `rerun_storage_url` and `rerun_storage_location` columns of the dataset manifest,
+//! and for the `memory://` URLs it reports for layers written straight into the server.
 
 #![cfg(feature = "lance")]
 #![expect(clippy::unwrap_used)]
@@ -50,6 +50,74 @@ async fn file_registration_reports_its_file_url() {
         .unwrap();
 
     assert_eq!(urls.value_owned(0), registered_url);
+}
+
+/// A layer reports the storage location that holds its file, whether or not the registration
+/// named it, and none for a file outside every storage location.
+#[tokio::test]
+async fn file_registration_reports_its_storage_location() {
+    let root = tempfile::tempdir().unwrap();
+    let service = RerunCloudHandlerBuilder::new_with_storage(
+        re_build_info::cargo_build_info!(),
+        vec![
+            re_db_local::LocalStorageLocation::new("default".parse().unwrap(), root.path().into())
+                .unwrap(),
+        ],
+    )
+    .build()
+    .unwrap();
+    let sources = DataSourcesDefinition::new_with_tuid_prefix(
+        1,
+        [
+            LayerDefinition::simple("named", &["my/entity"]),
+            LayerDefinition::simple("unnamed", &["my/entity"]),
+            LayerDefinition::simple("outside", &["my/entity"]),
+        ],
+    );
+    let originals = sources
+        .to_data_sources_ext()
+        .into_iter()
+        .map(|source| source.storage_url)
+        .collect_vec();
+    let inside = |original: &url::Url, name: &str| {
+        let path = root.path().join(name);
+        std::fs::copy(original.to_file_path().unwrap(), &path).unwrap();
+        url::Url::from_file_path(path).unwrap()
+    };
+    let named = inside(&originals[0], "named.rrd");
+    let unnamed = inside(&originals[1], "unnamed.rrd");
+    let outside = originals[2].clone();
+
+    service.create_dataset_entry_with_name("located").await;
+    service
+        .register_with_dataset_name_blocking(
+            "located",
+            vec![
+                ext::DataSource::new_rrd_url(named.clone(), Some("default".parse().unwrap()))
+                    .into(),
+                ext::DataSource::new_rrd_url(unnamed.clone(), None).into(),
+                ext::DataSource::new_rrd_url(outside.clone(), None).into(),
+            ],
+        )
+        .await;
+
+    let manifest = scan_manifest(&service, "located").await;
+    let urls = ScanDatasetManifestDataframe::COLUMN_RERUN_STORAGE_URL
+        .extract(&manifest)
+        .unwrap();
+    let locations = ScanDatasetManifestDataframe::COLUMN_RERUN_STORAGE_LOCATION
+        .extract(&manifest)
+        .unwrap();
+    let location_of = |url: &url::Url| {
+        let row = (0..manifest.num_rows())
+            .find(|row| urls.value_owned(*row) == url.as_str())
+            .unwrap();
+        locations.iter().nth(row).unwrap()
+    };
+
+    assert_eq!(location_of(&named), Some("default"));
+    assert_eq!(location_of(&unnamed), Some("default"));
+    assert_eq!(location_of(&outside), None);
 }
 
 #[tokio::test]

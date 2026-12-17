@@ -42,6 +42,7 @@ rerun_registration_time: non-null Timestamp(ns)
 rerun_schema_sha256: FixedSizeBinary(32)
 rerun_segment_id: non-null Utf8
 rerun_size_bytes: UInt64
+rerun_storage_location: Utf8
 rerun_storage_url: non-null Utf8
 timestamp:end: Timestamp(ns) [
     rerun:index: "timestamp"

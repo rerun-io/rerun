@@ -256,6 +256,13 @@ pub struct ScanDatasetManifestDataframe {
     /// Where the data of this row's source is stored.
     pub rerun_storage_url: quiver::Column<quiver::Utf8>,
 
+    /// The alias of the storage location that holds [`Self::rerun_storage_url`], as the server
+    /// recorded it when this row's source was registered. Null when it recorded none.
+    ///
+    /// Servers older than Rerun 0.47 / Rerun DB 0.22 don't send this column.
+    #[quiver(null_if_missing)]
+    pub rerun_storage_location: quiver::Column<Option<quiver::Utf8>>,
+
     /// The kind of data source backing this row, e.g. `rrd`
     /// (see [`DataSourceKind`](crate::cloud::v1alpha1::ext::DataSourceKind)).
     pub rerun_layer_type: quiver::Column<quiver::Utf8>,
@@ -302,12 +309,13 @@ impl ScanDatasetManifestDataframe {
     /// once it has succeeded), so `num_chunks` / `size_bytes` / `schema_sha256`
     /// are always present. They are wrapped as `Some` into the nullable columns.
     /// Callers that need to emit null (errored rows) build the columns
-    /// directly against [`Self::min_schema`].
+    /// directly against [`Self::max_schema`].
     #[expect(clippy::too_many_arguments)]
     pub fn new(
         layer_names: Vec<LayerName>,
         segment_ids: Vec<SegmentId>,
         storage_urls: Vec<url::Url>,
+        storage_locations: Vec<Option<crate::cloud::v1alpha1::ext::StorageLocationAlias>>,
         layer_types: Vec<crate::cloud::v1alpha1::ext::DataSourceKind>,
         registration_times: Vec<i64>,
         last_updated_at_times: Vec<i64>,
@@ -320,6 +328,11 @@ impl ScanDatasetManifestDataframe {
             rerun_layer_name: Self::COLUMN_RERUN_LAYER_NAME.new_from_values(layer_names),
             rerun_segment_id: Self::COLUMN_RERUN_SEGMENT_ID.new_from_values(segment_ids),
             rerun_storage_url: Self::COLUMN_RERUN_STORAGE_URL.new_from_values(storage_urls),
+            rerun_storage_location: Self::COLUMN_RERUN_STORAGE_LOCATION.new_from_values(
+                storage_locations
+                    .into_iter()
+                    .map(|alias| alias.map(String::from)),
+            ),
             rerun_layer_type: Self::COLUMN_RERUN_LAYER_TYPE.new_from_values(layer_types),
             rerun_registration_time: Self::COLUMN_RERUN_REGISTRATION_TIME
                 .new_from_values(registration_times),

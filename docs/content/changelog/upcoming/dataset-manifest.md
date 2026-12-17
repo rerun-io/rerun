@@ -7,7 +7,7 @@ type: feature
 
 [`DatasetEntry.manifest()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.manifest), removed in 0.45, is back as a supported API.
 It returns one row for each layer of each segment, where `segment_table()` returns one row per segment.
-Use it to see what each layer contributes to a segment: its storage URL, size, properties, timeline ranges and schema hash.
+Use it to see what each layer contributes to a segment: its storage URL and storage location, size, properties, timeline ranges, and schema hash.
 
 ```python
 from datafusion import col

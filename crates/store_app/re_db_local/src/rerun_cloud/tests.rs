@@ -116,6 +116,49 @@ async fn registration_selectors_validate_before_expanding_prefixes() {
     );
 }
 
+/// A source that names no storage location gets the one whose directory holds its file.
+#[cfg(not(target_arch = "wasm32"))]
+#[tokio::test]
+async fn registration_finds_the_storage_location_of_a_file() {
+    let fixture = tempfile::tempdir().unwrap();
+    let root = fixture.path().join("inbox");
+    let outside = fixture.path().join("elsewhere");
+    std::fs::create_dir_all(&outside).unwrap();
+    let handler = RerunCloudHandlerBuilder::new_with_storage(
+        re_build_info::cargo_build_info!(),
+        vec![crate::LocalStorageLocation::new("default".parse().unwrap(), root.clone()).unwrap()],
+    )
+    .build()
+    .unwrap();
+    std::fs::write(root.join("a.rrd"), b"content").unwrap();
+    std::fs::write(outside.join("a.rrd"), b"content").unwrap();
+    let source = |path: &std::path::Path| {
+        DataSource::new_rrd_url(url::Url::from_file_path(path).unwrap(), None)
+    };
+    let mut prefix = DataSource::new_rrd_url(url::Url::from_directory_path(&root).unwrap(), None);
+    prefix.is_prefix = true;
+
+    let resolved = handler
+        .resolve_data_sources(&[
+            source(&root.join("a.rrd")),
+            prefix,
+            source(&outside.join("a.rrd")),
+            source(&root.join("missing.rrd")),
+            DataSource::new_rrd_url("memory:///store/123".parse().unwrap(), None),
+        ])
+        .await
+        .unwrap();
+
+    let default = Some("default".parse().unwrap());
+    assert_eq!(
+        resolved
+            .into_iter()
+            .map(|source| source.storage_location)
+            .collect::<Vec<_>>(),
+        [default.clone(), default, None, None, None]
+    );
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn registration_rejects_symlinks_outside_selected_root() {

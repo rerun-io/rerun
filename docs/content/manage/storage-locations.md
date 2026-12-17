@@ -63,4 +63,6 @@ These writes land under `__files__/` in the location, followed by the optional `
 When [registering existing data](write-data.md#register-files-already-in-storage), you can pass a location alias explicitly.
 If you omit the alias, the server infers the storage configuration from the URL.
 
+The `rerun_storage_location` column of [`dataset.manifest()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.manifest) shows the alias recorded for each layer.
+
 For Rerun DB bucket permissions, direct browser reads, and multipart uploads, see [Object stores](../rerun-db/object-stores.md).

@@ -251,6 +251,13 @@ impl LocalStorageLocations {
         }
     }
 
+    /// The location whose directory holds `path`, which must be canonical.
+    pub fn containing(&self, path: &Path) -> Option<&StorageLocationAlias> {
+        self.storage_locations
+            .iter()
+            .find_map(|(alias, dir)| path.starts_with(&dir.path).then_some(alias))
+    }
+
     /// The default location when `alias` is `None`.
     pub fn get(
         &self,

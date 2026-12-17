@@ -184,6 +184,7 @@ mod tests {
             ResolvedStore::Eager(ChunkStoreHandle::new(store)),
             DataSourceKind::Rrd,
             url::Url::parse("memory:///store/test").expect("valid url"),
+            None,
             Arc::new(LayerInfo {
                 name: LayerName::from_static_str(layer_name),
             }),

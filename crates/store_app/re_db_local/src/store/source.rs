@@ -8,7 +8,7 @@ use itertools::Itertools as _;
 use re_byte_size::SizeBytes as _;
 use re_chunk_index::{ChunkProvider as _, RawRrdManifest, RrdManifestBuilder};
 use re_log_types::{AbsoluteTimeRange, Timeline};
-use re_protos::cloud::v1alpha1::ext::DataSourceKind;
+use re_protos::cloud::v1alpha1::ext::{DataSourceKind, StorageLocationAlias};
 use url::Url;
 
 use crate::store::LayerInfo;
@@ -36,6 +36,9 @@ pub struct Source {
     /// was originally loaded from a file.
     storage_url: Url,
 
+    /// The storage location that holds [`Self::storage_url`], if any does.
+    storage_location: Option<StorageLocationAlias>,
+
     /// All sources in the same layer share the same [`LayerInfo`].
     layer_info: Arc<LayerInfo>,
 
@@ -50,6 +53,7 @@ impl Source {
         resolved: ResolvedStore,
         data_source_kind: DataSourceKind,
         storage_url: Url,
+        storage_location: Option<StorageLocationAlias>,
         layer_info: Arc<LayerInfo>,
         registration_time: jiff::Timestamp,
     ) -> Result<Self, ArrowError> {
@@ -62,6 +66,7 @@ impl Source {
             registration_time,
             data_source_kind,
             storage_url,
+            storage_location,
             layer_info,
             schema_sha256,
         })
@@ -81,6 +86,10 @@ impl Source {
 
     pub fn storage_url(&self) -> &Url {
         &self.storage_url
+    }
+
+    pub fn storage_location(&self) -> Option<&StorageLocationAlias> {
+        self.storage_location.as_ref()
     }
 
     pub fn resolved_store(&self) -> &ResolvedStore {
@@ -396,6 +405,7 @@ mod tests {
             ResolvedStore::Eager(ChunkStoreHandle::new(eager_store)),
             DataSourceKind::Rrd,
             Url::parse("memory:///store/eager").expect("valid url"),
+            None,
             test_layer_info.clone(),
             jiff::Timestamp::UNIX_EPOCH,
         )
@@ -423,6 +433,7 @@ mod tests {
             ResolvedStore::Lazy(lazy),
             DataSourceKind::Rrd,
             Url::from_file_path(&rrd_path).expect("test RRD path should be absolute"),
+            None,
             test_layer_info,
             jiff::Timestamp::UNIX_EPOCH,
         )

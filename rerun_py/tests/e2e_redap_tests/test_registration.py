@@ -967,23 +967,29 @@ def test_failed_layer_registration_is_not_listed(entry_factory: EntryFactory, tm
     assert layers == [{"rerun_segment_id": "segment1", "rerun_layer_name": "base"}]
 
 
-def test_manifest(readonly_test_dataset: DatasetEntry) -> None:
+def test_manifest(readonly_test_dataset: DatasetEntry, rerun_db_predates: Callable[[str], bool]) -> None:
     """The manifest has one row per layer, keeps the schema hash, and hides the diagnostic columns."""
     from datafusion import col
 
     manifest = readonly_test_dataset.manifest()
 
-    # Exact, so that a column the server starts sending cannot become public API unnoticed.
-    assert {name for name in manifest.schema().names if name.startswith("rerun_")} == {
+    expected_columns = {
         "rerun_segment_id",
         "rerun_layer_name",
         "rerun_storage_url",
+        "rerun_storage_location",
         "rerun_registration_time",
         "rerun_last_updated_at",
         "rerun_num_chunks",
         "rerun_size_bytes",
         "rerun_schema_sha256",
     }
+    # TODO(ab): Expect the column from every server once the oldest supported Rerun DB is 0.22.
+    if rerun_db_predates("0.22.0"):
+        expected_columns.remove("rerun_storage_location")
+
+    # Exact, so that a column the server starts sending cannot become public API unnoticed.
+    assert {name for name in manifest.schema().names if name.startswith("rerun_")} == expected_columns
 
     projected = pa.table(manifest.select("rerun_segment_id", "rerun_layer_name", "rerun_schema_sha256"))
     assert projected.column_names == ["rerun_segment_id", "rerun_layer_name", "rerun_schema_sha256"]

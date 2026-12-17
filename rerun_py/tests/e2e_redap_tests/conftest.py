@@ -342,13 +342,34 @@ def _server_compat_gate(request: pytest.FixtureRequest) -> None:
         if missing:
             pytest.skip(f"server does not advertise feature(s): {missing}")
 
+    if version_marker is not None:
+        min_version = version_marker.args[0]
+        if _rerun_db_predates(request.config, info, min_version):
+            pytest.skip(f"Rerun DB version {info.version} < required {min_version}")
+
+
+def _rerun_db_predates(config: pytest.Config, info: VersionInfo, version: str) -> bool:
+    """Whether the server is a Rerun DB that reports a version older than `version`."""
     # Rerun DB Local reports rerun versions (e.g. 0.36.x) while Rerun DB has its own versioning
     # scheme (e.g. 0.16.x), so a version bound is only meaningful when targeting Rerun DB.
-    if version_marker is not None and request.config.getoption("--profile") != "local":
-        min_version = version_marker.args[0]
-        server_version = _server_major_minor_patch(info.version)
-        if server_version is not None and server_version < _major_minor_patch(min_version):
-            pytest.skip(f"Rerun DB version {info.version} < required {min_version}")
+    if config.getoption("--profile") == "local":
+        return False
+    server_version = _server_major_minor_patch(info.version)
+    return server_version is not None and server_version < _major_minor_patch(version)
+
+
+@pytest.fixture(scope="session")
+def rerun_db_predates(request: pytest.FixtureRequest, server_version_info: VersionInfo) -> Callable[[str], bool]:
+    """
+    Tell whether the server is a Rerun DB older than a version, as `min_rerun_db_version` decides it.
+
+    For a test that expects something else from an older Rerun DB, where the marker would skip it.
+    """
+
+    def predates(version: str) -> bool:
+        return _rerun_db_predates(request.config, server_version_info, version)
+
+    return predates
 
 
 class EntryFactory:

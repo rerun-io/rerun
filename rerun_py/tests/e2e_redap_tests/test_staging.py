@@ -15,7 +15,7 @@ from rerun.catalog import AlreadyExistsError
 from rerun_bindings import _get_write_access_grant  # noqa: TID251
 
 if TYPE_CHECKING:
-    from rerun.catalog import CatalogClient
+    from rerun.catalog import CatalogClient, DatasetEntry
 
     from .conftest import EntryFactory, StorageRoles
 
@@ -78,6 +78,37 @@ def test_named_storage_location(
             dataset.write_segments(path).wait(timeout_secs=30)
     else:
         assert dataset.write_segments(path).wait(timeout_secs=30).storage_location == default.alias
+
+
+@pytest.mark.requires_write_access_grants
+@pytest.mark.min_rerun_db_version("0.22.0")
+def test_manifest_reports_storage_locations(
+    entry_factory: EntryFactory, recording_file: tuple[Path, str], storage_roles: StorageRoles
+) -> None:
+    """The manifest names the storage location that holds each layer, whether or not the registration named it."""
+    alias = storage_roles.scratch.alias
+    path, recording_id = recording_file
+
+    def storage_locations(dataset: DatasetEntry) -> list[dict[str, str | None]]:
+        rows: list[dict[str, str | None]] = pa.table(
+            dataset.manifest().select("rerun_segment_id", "rerun_storage_location")
+        ).to_pylist()
+        return rows
+
+    expected = [{"rerun_segment_id": recording_id, "rerun_storage_location": alias}]
+
+    uri, _ = entry_factory.client.stage(path, key=f"staging/{uuid4().hex}/staged.rrd", storage_location=alias)
+    named = entry_factory.create_dataset("named")
+    named.register([uri], storage_location=alias).wait(timeout_secs=30)
+    assert storage_locations(named) == expected
+
+    unnamed = entry_factory.create_dataset("unnamed")
+    unnamed.register([uri]).wait(timeout_secs=30)
+    assert storage_locations(unnamed) == expected
+
+    written = entry_factory.create_dataset("written")
+    written.write_segments(path.read_bytes(), storage_location=alias, optimize=False).wait(timeout_secs=30)
+    assert storage_locations(written) == expected
 
 
 @pytest.mark.requires_write_access_grants

@@ -4046,6 +4046,7 @@ mod tests {
         let layer_name = vec![LayerName::from("a")];
         let segment_id = vec![SegmentId::from("1")];
         let storage_url = vec!["s3://bucket/d".parse().unwrap()];
+        let storage_location = vec![Some("archive".parse().unwrap())];
         let layer_type = vec![DataSourceKind::Rrd];
         let registration_time = vec![1];
         let last_updated_at = vec![2];
@@ -4058,6 +4059,7 @@ mod tests {
             layer_name,
             segment_id,
             storage_url,
+            storage_location,
             layer_type,
             registration_time,
             last_updated_at,

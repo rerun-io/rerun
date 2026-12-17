@@ -437,6 +437,7 @@ impl Dataset {
         let mut layer_names = Vec::with_capacity(row_count);
         let mut segment_ids = Vec::with_capacity(row_count);
         let mut storage_urls = Vec::with_capacity(row_count);
+        let mut storage_locations = Vec::with_capacity(row_count);
         let mut layer_types = Vec::with_capacity(row_count);
         let mut registration_times = Vec::with_capacity(row_count);
         let mut last_updated_at = Vec::with_capacity(row_count);
@@ -451,6 +452,7 @@ impl Dataset {
         for (layer_name, segment_id, source) in layers {
             layer_names.push(layer_name.clone());
             storage_urls.push(source.storage_url().clone());
+            storage_locations.push(source.storage_location().cloned());
             segment_ids.push(segment_id.into());
             layer_types.push(source.data_source_kind());
             registration_times.push(source.registration_time().as_nanosecond() as i64);
@@ -471,6 +473,7 @@ impl Dataset {
             layer_names,
             segment_ids,
             storage_urls,
+            storage_locations,
             layer_types,
             registration_times,
             last_updated_at,
@@ -584,6 +587,7 @@ impl Dataset {
         store_slot_id: StoreSlotId,
         resolved: ResolvedStore,
         storage_url: Url,
+        storage_location: Option<cloud_ext::StorageLocationAlias>,
         registration_time: jiff::Timestamp,
         on_duplicate: IfDuplicateBehavior,
     ) -> Result<(), Error> {
@@ -626,6 +630,7 @@ impl Dataset {
             resolved,
             DataSourceKind::Rrd,
             storage_url,
+            storage_location,
             layer_info,
             registration_time,
         )?);
@@ -749,6 +754,7 @@ impl Dataset {
                 slot_id,
                 resolved,
                 storage_url.clone(),
+                None,
                 jiff::Timestamp::now(),
                 on_duplicate,
             )
