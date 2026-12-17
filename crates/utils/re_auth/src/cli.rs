@@ -189,5 +189,5 @@ pub async fn generate_token(options: GenerateTokenOptions) -> Result<(), Error> 
     .await
     .map_err(|err| Error::Generic(err.into()))?;
 
-    try_println!("{}", res.token).map_err(Error::Stdout)
+    try_println!("{}", res.token.as_str()).map_err(Error::Stdout)
 }

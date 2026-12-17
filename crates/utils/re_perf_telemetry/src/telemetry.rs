@@ -172,7 +172,7 @@ where
 
         match self.provider.get_token().await {
             Ok(Some(jwt)) => {
-                *self.token_cache.write() = jwt.to_string();
+                *self.token_cache.write() = jwt.as_str().to_owned();
                 self.refresh_failing.store(false, Ordering::Relaxed);
             }
             Ok(None) => {

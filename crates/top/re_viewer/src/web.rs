@@ -521,20 +521,19 @@ impl WebHandle {
 
     #[wasm_bindgen]
     pub fn set_credentials(&self, access_token: &str, email: &str) {
-        let Some(mut app) = self.runner.app_mut::<crate::App>() else {
+        let Some(app) = self.runner.app_mut::<crate::App>() else {
             return;
         };
-        let crate::AppCore {
-            command_sender,
-            egui_ctx,
-            ..
-        } = &mut **app;
 
-        command_sender.send_system(SystemCommand::SetAuthCredentials {
-            access_token: access_token.to_owned(),
-            email: email.to_owned(),
-        });
-        egui_ctx.request_repaint();
+        match re_auth::oauth::Credentials::try_new(access_token.to_owned(), email.to_owned()) {
+            Ok(credentials) => {
+                if let Err(err) = credentials.ensure_stored() {
+                    re_log::error!("Failed to store credentials: {err}");
+                }
+            }
+            Err(err) => re_log::error!("Failed to create credentials: {err}"),
+        }
+        app.egui_ctx.request_repaint();
     }
 }
 
@@ -569,6 +568,20 @@ impl From<PanelState> for re_sdk_types::blueprint::components::PanelState {
     }
 }
 
+/// A token that is not a well-formed JWT is skipped with a warning.
+fn deserialize_fallback_token<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<re_auth::Jwt>, D::Error> {
+    let token: Option<String> = Deserialize::deserialize(deserializer)?;
+    Ok(token.and_then(|token| match re_auth::Jwt::try_from(token) {
+        Ok(token) => Some(token),
+        Err(err) => {
+            re_log::warn!("Failed to parse JWT token: {err}");
+            None
+        }
+    }))
+}
+
 // Keep in sync with the `AppOptions` interface in `rerun_js/web-viewer/index.ts`.
 #[derive(Clone, Default, Deserialize)]
 // `WebViewer.start` passes its camelCase options through without converting the keys,
@@ -600,8 +613,12 @@ pub struct AppOptions {
     enable_history: Option<bool>,
     // width: Option<String>, // Width & height aren't serialized and only used to configure the canvas.
     // height: Option<String>,
-    #[serde(alias = "fallback_token")]
-    fallback_token: Option<String>,
+    #[serde(
+        default,
+        alias = "fallback_token",
+        deserialize_with = "deserialize_fallback_token"
+    )]
+    fallback_token: Option<re_auth::Jwt>,
     theme: Option<String>,
     login: Option<crate::LoginOptions>,
     analytics: Option<String>,
@@ -808,12 +825,7 @@ fn create_app(
     let analytics_mode = parse_analytics_mode(analytics.as_deref());
 
     if let Some(fallback_token) = fallback_token {
-        match re_auth::Jwt::try_from(fallback_token) {
-            Ok(token) => connection_registry.set_fallback_token(token),
-            Err(err) => {
-                re_log::warn!("Failed to parse JWT token: {err}");
-            }
-        }
+        connection_registry.set_fallback_token(fallback_token);
     }
 
     let enable_history = enable_history.unwrap_or(false);

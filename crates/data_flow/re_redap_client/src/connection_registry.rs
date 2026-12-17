@@ -820,24 +820,13 @@ impl ConnectionRegistryHandle {
     pub fn dump_tokens(&self) -> SerializedTokens {
         wrap_blocking_lock(|| {
             let this = self.inner.blocking_read();
-            let per_origin = this
-                .saved_credentials
-                .iter()
-                .map(|(origin, credentials)| {
-                    (
-                        origin.clone(),
-                        match credentials {
-                            Credentials::Token(jwt) => SerializedCredentials::Jwt(jwt.to_string()),
-                            Credentials::Stored => SerializedCredentials::Stored,
-                        },
-                    )
-                })
-                .collect();
-            let fallback = this.fallback_token.clone().map(|v| v.to_string());
-
             SerializedTokens {
-                tokens_per_origin: per_origin,
-                fallback_token: fallback,
+                tokens_per_origin: this
+                    .saved_credentials
+                    .iter()
+                    .map(|(origin, credentials)| (origin.clone(), credentials.clone()))
+                    .collect(),
+                fallback_token: this.fallback_token.clone(),
             }
         })
     }
@@ -849,28 +838,15 @@ impl ConnectionRegistryHandle {
     pub fn load_tokens(&self, tokens: SerializedTokens) {
         wrap_blocking_lock(|| {
             let mut inner = self.inner.blocking_write();
-            for (origin, token) in tokens.tokens_per_origin {
+            for (origin, credentials) in tokens.tokens_per_origin {
                 if let Entry::Vacant(e) = inner.saved_credentials.entry(origin.clone()) {
-                    match token {
-                        SerializedCredentials::Stored => {
-                            e.insert(Credentials::Stored);
-                        }
-                        SerializedCredentials::Jwt(token) => {
-                            if let Ok(jwt) = Jwt::try_from(token) {
-                                e.insert(Credentials::Token(jwt));
-                            } else {
-                                re_log::debug!("Failed to parse token for origin {origin}");
-                            }
-                        }
-                    }
+                    e.insert(credentials);
                 } else {
                     re_log::trace!("Ignoring token for origin {origin} as it is already set");
                 }
             }
 
-            if let Some(fallback_token) = tokens
-                .fallback_token
-                .and_then(|token| Jwt::try_from(token).ok())
+            if let Some(fallback_token) = tokens.fallback_token
                 && inner.fallback_token.is_none()
             {
                 inner.fallback_token = Some(fallback_token);
@@ -910,41 +886,62 @@ where
 
 // ---
 
+/// The tokens of a [`ConnectionRegistry`], in the form that is persisted.
+///
+/// A persisted token that is not a well-formed JWT is skipped when loading.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct SerializedTokens {
-    tokens_per_origin: Vec<(re_uri::Origin, SerializedCredentials)>,
-    fallback_token: Option<String>,
+    #[serde(with = "credentials_per_origin")]
+    tokens_per_origin: Vec<(re_uri::Origin, Credentials)>,
+
+    #[serde(default, deserialize_with = "deserialize_well_formed_token")]
+    fallback_token: Option<Jwt>,
 }
 
-#[derive(Debug, Clone)]
-enum SerializedCredentials {
-    Stored,
-    Jwt(String),
+/// What [`Credentials::Stored`] is persisted as. A token is persisted as its text.
+const STORED_CREDENTIALS: &str = "stored";
+
+fn deserialize_well_formed_token<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Jwt>, D::Error> {
+    let token: Option<String> = serde::Deserialize::deserialize(deserializer)?;
+    Ok(token.and_then(|token| Jwt::try_from(token).ok()))
 }
 
-impl<'de> serde::Deserialize<'de> for SerializedCredentials {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        let s: String = String::deserialize(deserializer)?;
-        if s == "stored" {
-            Ok(Self::Stored)
-        } else {
-            Ok(Self::Jwt(s))
-        }
+/// Persists each [`Credentials`] as a string, next to its origin.
+mod credentials_per_origin {
+    use super::{Credentials, Jwt, STORED_CREDENTIALS};
+
+    pub fn serialize<S: serde::Serializer>(
+        tokens: &[(re_uri::Origin, Credentials)],
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(tokens.iter().map(|(origin, credentials)| {
+            let text = match credentials {
+                Credentials::Token(jwt) => jwt.as_str(),
+                Credentials::Stored => STORED_CREDENTIALS,
+            };
+            (origin, text)
+        }))
     }
-}
 
-impl serde::Serialize for SerializedCredentials {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        match self {
-            Self::Stored => serializer.serialize_str("stored"),
-            Self::Jwt(token) => serializer.serialize_str(token),
-        }
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Vec<(re_uri::Origin, Credentials)>, D::Error> {
+        let tokens: Vec<(re_uri::Origin, String)> = serde::Deserialize::deserialize(deserializer)?;
+        Ok(tokens
+            .into_iter()
+            .filter_map(|(origin, text)| {
+                if text == STORED_CREDENTIALS {
+                    Some((origin, Credentials::Stored))
+                } else if let Ok(jwt) = Jwt::try_from(text) {
+                    Some((origin, Credentials::Token(jwt)))
+                } else {
+                    re_log::debug!("Failed to parse token for origin {origin}");
+                    None
+                }
+            })
+            .collect())
     }
 }
 
@@ -1003,6 +1000,43 @@ mod tests {
         };
 
         tokio::join!(check(None), check(Some(Credentials::Token(token))));
+    }
+
+    #[test]
+    fn persisted_tokens_keep_their_format_and_skip_malformed_tokens() {
+        use super::{STORED_CREDENTIALS, SerializedTokens};
+
+        const TOKEN: &str = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.e30.sig";
+
+        let origin = |url: &str| -> re_uri::Origin { url.parse().expect("origin should be valid") };
+        let stored = origin("rerun+http://stored.example:1");
+        let explicit = origin("rerun+http://explicit.example:2");
+        let json = |token: &str| {
+            serde_json::json!({
+                "tokens_per_origin": [[stored, STORED_CREDENTIALS], [explicit, token]],
+                "fallback_token": token,
+            })
+        };
+
+        let tokens: SerializedTokens =
+            serde_json::from_value(json(TOKEN)).expect("tokens should load");
+        assert_eq!(
+            tokens
+                .tokens_per_origin
+                .iter()
+                .map(|(origin, _)| origin)
+                .collect::<Vec<_>>(),
+            [&stored, &explicit]
+        );
+        assert_eq!(
+            serde_json::to_value(&tokens).expect("tokens should serialize"),
+            json(TOKEN)
+        );
+
+        let tokens: SerializedTokens =
+            serde_json::from_value(json("malformed")).expect("tokens should load");
+        assert_eq!(tokens.tokens_per_origin, [(stored, Credentials::Stored)]);
+        assert_eq!(tokens.fallback_token, None);
     }
 
     /// Only a failure that looks like a wrong host, against a `rerun.io` host without the `api.`

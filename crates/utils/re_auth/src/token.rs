@@ -83,13 +83,15 @@ impl HostPattern {
 
 /// A JWT that is used to authenticate the client.
 ///
-/// `Debug` does not show the token: use [`Jwt::as_str`] or `Display` for the text.
+/// `Debug` does not show the token: use [`Jwt::as_str`] for the text.
 ///
 /// Serialized as the token text.
 #[derive(Clone, PartialEq, Eq, Hash, re_byte_size::SizeBytes, serde::Serialize)]
 #[serde(transparent)]
 #[repr(transparent)]
 pub struct Jwt(pub(crate) String);
+
+static_assertions::assert_not_impl_any!(Jwt: std::fmt::Display);
 
 /// Error from decoding a JWT payload.
 #[derive(Debug, thiserror::Error)]
@@ -167,12 +169,6 @@ impl<'de> serde::Deserialize<'de> for Jwt {
 impl std::fmt::Debug for Jwt {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_tuple("Jwt").field(&"…").finish()
-    }
-}
-
-impl std::fmt::Display for Jwt {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.0)
     }
 }
 

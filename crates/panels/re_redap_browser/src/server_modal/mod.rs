@@ -134,7 +134,7 @@ impl ServerModal {
                 let credentials = connection_registry.credentials(&edit.origin);
                 let auth = match credentials {
                     Some(re_redap_client::Credentials::Token(token)) => {
-                        Authentication::new(AuthKind::Token(token.to_string()))
+                        Authentication::new(AuthKind::Token(token.as_str().to_owned()))
                     }
                     Some(re_redap_client::Credentials::Stored) => {
                         Authentication::new(AuthKind::RerunAccount(None))

@@ -272,12 +272,6 @@ pub enum SystemCommand {
     /// Notify about authentication changes.
     OnAuthChanged(Option<AuthContext>),
 
-    /// Set authentication credentials from an external source.
-    SetAuthCredentials {
-        access_token: String,
-        email: String,
-    },
-
     /// Logout from Rerun DB
     Logout,
 
