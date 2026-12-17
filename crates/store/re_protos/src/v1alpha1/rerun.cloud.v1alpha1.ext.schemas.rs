@@ -6,6 +6,7 @@
 use re_log_types::EntityPath;
 use re_types_core::LayerName;
 
+use crate::cloud::v1alpha1::ext::DataSourceKind;
 use crate::common::v1alpha1::TaskId;
 use crate::common::v1alpha1::ext::SegmentId;
 
@@ -187,8 +188,8 @@ impl RegisterWithDatasetDataframe {
     pub fn new(
         segment_ids: impl IntoIterator<Item = SegmentId>,
         segment_layers: impl IntoIterator<Item = LayerName>,
-        segment_types: impl IntoIterator<Item = impl Into<String>>,
-        storage_urls: impl IntoIterator<Item = impl Into<String>>,
+        segment_types: impl IntoIterator<Item = DataSourceKind>,
+        storage_urls: impl IntoIterator<Item = url::Url>,
         task_ids: impl IntoIterator<Item = TaskId>,
     ) -> Self {
         Self {
@@ -264,7 +265,7 @@ pub struct ScanDatasetManifestDataframe {
     pub rerun_storage_location: quiver::Column<Option<quiver::Utf8>>,
 
     /// The kind of data source backing this row, e.g. `rrd`
-    /// (see [`DataSourceKind`](crate::cloud::v1alpha1::ext::DataSourceKind)).
+    /// (see [`DataSourceKind`]).
     pub rerun_layer_type: quiver::Column<quiver::Utf8>,
 
     /// Time at which this row's source was initially registered.

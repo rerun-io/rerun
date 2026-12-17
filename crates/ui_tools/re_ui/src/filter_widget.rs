@@ -319,16 +319,22 @@ impl FilterMatcher {
     /// `None`: the filter is active, but the path didn't match the keyword
     /// `Some(ranges)`: either the filter is inactive (i.e., it matches everything), or it is active
     /// all keywords matched at least once (including when there are no keywords at all).
-    pub fn match_path<'a>(&self, path: impl IntoIterator<Item = &'a str>) -> Option<PathRanges> {
+    pub fn match_path<'a>(
+        &self,
+        path_parts: impl IntoIterator<Item = &'a str>,
+    ) -> Option<PathRanges> {
         match self.keywords.as_deref() {
             None | Some([]) => Some(PathRanges::default()),
 
             Some(keywords) => {
-                let path = path.into_iter().map(str::to_lowercase).collect_vec();
+                let lowercase_path_parts =
+                    path_parts.into_iter().map(str::to_lowercase).collect_vec();
 
                 let all_ranges = keywords
                     .iter()
-                    .map(|keyword| keyword.match_path(path.iter().map(String::as_str)))
+                    .map(|keyword| {
+                        keyword.match_path(lowercase_path_parts.iter().map(String::as_str))
+                    })
                     .collect_vec();
 
                 // all keywords must match!
@@ -412,12 +418,15 @@ impl Keyword {
     ///   trying to find some "alignment" yielding a match.
     /// - We must be thorough as we want to find _all_ match highlights (i.e., we don't early out as
     ///   soon as we find a match).
-    fn match_path<'a>(&self, lowercase_path: impl ExactSizeIterator<Item = &'a str>) -> PathRanges {
+    fn match_path<'a>(
+        &self,
+        lowercase_path_parts: impl ExactSizeIterator<Item = &'a str>,
+    ) -> PathRanges {
         let mut state_machines = vec![];
 
-        let path_length = lowercase_path.len();
+        let path_length = lowercase_path_parts.len();
 
-        for (path_part_index, path_part) in lowercase_path.into_iter().enumerate() {
+        for (path_part_index, path_part) in lowercase_path_parts.into_iter().enumerate() {
             // Only start a new state machine if it has a chance to be matched entirely.
             if self.parts.len() <= (path_length - path_part_index) {
                 state_machines.push(MatchStateMachine::new(self));
