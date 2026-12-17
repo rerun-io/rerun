@@ -4,6 +4,7 @@ description = "Assemble a robot recording from multiple file sources with Rerun'
 tags = ["API example"]
 thumbnail = "https://static.rerun.io/robot_data_preprocessing_thumbnail/1d64ea2972f5861bb3a8443d16f9c210bda37fdd/768w.png"
 thumbnail_dimensions = [768, 576]
+channel = "main"
 -->
 
 This example demonstrates how Rerun's [chunk processing API](https://rerun.io/docs/convert/chunk-processing-api) can be used to assemble a robot recording from multiple file sources, including preprocessing to modify or augment the data.

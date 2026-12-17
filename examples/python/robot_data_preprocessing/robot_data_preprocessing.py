@@ -14,7 +14,10 @@ opened in the Rerun viewer or registered to a dataset catalog.
 
 from __future__ import annotations
 
+import argparse
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import pyarrow as pa
@@ -201,4 +204,13 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--save", type=Path)
+    args = parser.parse_args()
+
     main()
+
+    # The CI example builder expects one RRD containing both layers.
+    if args.save is not None:
+        layers = [OUTPUT_DIR / "data.rrd", OUTPUT_DIR / "urdf.rrd"]
+        subprocess.run([sys.executable, "-m", "rerun", "rrd", "merge", *layers, "-o", args.save], check=True)
