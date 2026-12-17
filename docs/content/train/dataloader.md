@@ -199,7 +199,10 @@ Call `to_rgb` in the training process rather than inside a `DataLoader` worker w
 
 `VideoFrameDecoder` decodes video on the CPU with PyAV by default.
 With `backend="torchcodec", device="cuda"`, it decodes on the GPU's hardware video decoder (NVDEC) instead.
-Which is faster depends on the frame size, the codec, and how frames are read.
+For a sparse history such as `[0, 25, 50, 75, 100]`, NVDEC still decodes the reference frames but can skip copying them into output tensors.
+This can make GPU decoding faster even for small frames.
+
+The benchmark below includes the cost of copying every decoded frame, including references.
 The table shows the GPU's frame rate divided by the CPU's, with 1 and 8 `DataLoader` workers: above 1× the GPU returns more frames per second.
 
 | Video | Frames read | L4, 1 worker | L4, 8 workers | H100, 1 worker | H100, 8 workers | B200, 1 worker | B200, 8 workers |
@@ -221,7 +224,7 @@ Keyframes come every 10 frames at 400×300 and every 30 frames otherwise, unless
 
 ¹ The H100's hardware video decoder doesn't support AV1, so torchcodec decodes AV1 on the CPU instead, at CPU speed and without raising an error.
 
-- Keep small frames on the CPU: at 400×300 the GPU gains little or nothing.
+- For small frames, compare both decoders with your observation history and worker count.
 - Use the GPU for 1080p and larger, especially with HEVC and AV1.
   It also frees the CPU: with 8 workers it keeps about 2–4 cores busy instead of 7–8.
 - Check that your GPU's NVDEC decodes your codec, for example by watching the decoder utilization in `nvidia-smi` while training.
@@ -385,7 +388,8 @@ The compact report answers:
 Fetch wait measures only latency that background lookahead did not hide.
 The merge factor describes only the direct HTTP path; requests per sample combines direct and gRPC chunk fetches and is omitted when neither path issued a request.
 Fetched sample targets are counted when their fetch block completes, so shuffle buffers, DataLoader prefetching, skipped outputs, and early iterator termination do not bias the denominator.
-Video decode amplification counts actual codec output; contiguous block fetching should approach `1.0`, while uniformly sampled positions in a GOP of length 10 average approximately `5.5`.
+Video decode amplification includes reference frames even when NVDEC skips copying them into output tensors.
+Contiguous block fetching should approach `1.0`, while uniformly sampled positions in a GOP of length 10 average approximately `5.5`.
 Skipped samples are counted once even when multiple fields are unresolved.
 
 `dataset.metrics.issues()` breaks down what the dataset recovered from, by reason and field:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import threading
 from collections import OrderedDict
-from itertools import pairwise
+from itertools import chain, pairwise
 from typing import TYPE_CHECKING, Any, Generic, Literal, cast, overload
 
 import av
@@ -23,7 +23,7 @@ from ._arrow import _flatten_blob
 from ._base import ColumnDecoder, DecodedValue, DecodeRequest, FieldBatch
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable, Mapping, Sequence
 
     from torchcodec.decoders import RawFrame
 
@@ -154,6 +154,47 @@ def _decode_sample(
     if isinstance(context, av.VideoCodecContext):
         return context.decode(None if sample is None else av.Packet(sample))
     return context.decode(sample, position)
+
+
+def _decode_cuda_window(
+    context: TorchCodecContext,
+    feed: Sequence[bytes],
+    wanted_by_position: Mapping[int, int],
+    *,
+    capture_frame: Callable[[int, _Frame], DecodedValue],
+) -> tuple[dict[int, DecodedValue] | None, int]:
+    """
+    Let NVDEC skip copying reference-only frames and count the packets it consumed.
+
+    The frame map is `None` if packet timestamps are unreliable.
+
+    Parameters
+    ----------
+    context:
+        Fresh decoder to drain at the end of the window.
+    feed:
+        Encoded packets in decode order, starting at a keyframe.
+    wanted_by_position:
+        Maps requested positions in the compact feed to their original packet positions.
+    capture_frame:
+        Converts a wanted frame given its original packet position.
+
+    """
+    captured: dict[int, DecodedValue] = {}
+    last_pts = -1
+    for position, sample in enumerate(chain(feed, (None,))):
+        discard = sample is not None and position not in wanted_by_position
+        for frame in context.decode(sample, position, discard=discard):
+            # NVDEC delays output, and a software fallback may emit discarded frames too.
+            # Only the PTS stamped on the packet identifies its position in the feed.
+            pts = frame.pts
+            if pts is None or not last_pts < pts < len(feed) or pts > position:
+                return None, min(position + 1, len(feed))
+            last_pts = pts
+            if (packet_position := wanted_by_position.get(pts)) is not None:
+                captured[packet_position] = capture_frame(packet_position, frame)
+
+    return (captured if len(captured) == len(wanted_by_position) else None), len(feed)
 
 
 def _is_reordered(frame: _Frame, position: int) -> bool:
@@ -388,9 +429,9 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
             decoder-session reuse, and `output_format="yuv420p"` supports 8-bit 4:2:0 video only.
         device:
             Where `backend="torchcodec"` decodes and returns frames: `"cpu"`, or a CUDA device for
-            the GPU's NVDEC decoder, where `thread_count` has no effect. The GPU pays off for large
-            frames, costly codecs such as AV1 and HEVC, and frames far from their keyframe, and frees
-            CPU cores; for small frames the CPU is faster. On the GPU, video without color tags may
+            the GPU's NVDEC decoder, where `thread_count` has no effect. NVDEC can skip copying frames
+            needed only as references. This helps when requested frames are far from their keyframes
+            or spaced far apart within a GOP. On the GPU, video without color tags may
             report BT.601 and limited range, which `Yuv420Frame.to_rgb` assumes for it anyway. NVDEC
             holds back a frame, so GPU decoding never reuses decoder sessions. Each DataLoader worker
             decodes in its own CUDA context and returns CUDA tensors, so use `spawn` workers,
@@ -881,6 +922,7 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
         feed: list[bytes],
         wanted: list[int],
         *,
+        allow_discard: bool = True,
         capture_frame: Callable[[int, _Frame], DecodedValue] | None = None,
     ) -> dict[int, DecodedValue] | None:
         """
@@ -903,6 +945,8 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
             Encoded samples starting at a keyframe, in decode order.
         wanted:
             Ascending positions in `feed` whose frames to capture, ending at `len(feed) - 1`.
+        allow_discard:
+            Disable when replaying a reordered stream, where the final displayed frame may come from any packet.
         capture_frame:
             Converts a wanted frame, given its position, to the output value. `None` uses the configured
             output format.
@@ -953,6 +997,27 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
             frame_capture = default_capture
         else:
             frame_capture = capture_frame
+
+        if (
+            self.device.type == "cuda"
+            and allow_discard
+            and len(wanted_by_position) < len(feed)
+            and not session.fed_samples
+        ):
+            selected, packets_fed = _decode_cuda_window(
+                cast("TorchCodecContext", session.context), feed, wanted_by_position, capture_frame=frame_capture
+            )
+            _record_video_frames(decoded=packets_fed)
+            if selected is not None:
+                set_current_span_attributes({
+                    "rerun.dataloader.video.session_kept": False,
+                    "rerun.dataloader.video.live_sessions": len(self._sessions),
+                })
+                return selected
+
+            # Unreliable timestamps require a fresh pass with every output available for positional matching.
+            set_current_span_attributes({"rerun.dataloader.video.packets_fed": packets_fed + len(feed)})
+            session = _DecoderSession(self._create_context(segment_id, feed[0]))
 
         captured: dict[int, DecodedValue] = {}
         saw_reordered_frame = False
@@ -1051,7 +1116,7 @@ class VideoFrameDecoder(ColumnDecoder[DecodedValue], Generic[_OutputFormatT]):
             output format.
 
         """
-        captured = self._feed_run(segment_id, feed, [len(feed) - 1], capture_frame=capture_frame)
+        captured = self._feed_run(segment_id, feed, [len(feed) - 1], allow_discard=False, capture_frame=capture_frame)
         return None if captured is None else captured.get(len(feed) - 1)
 
     def _decode_selected(self, batch: FieldBatch, request: DecodeRequest) -> DecodedValue | None:

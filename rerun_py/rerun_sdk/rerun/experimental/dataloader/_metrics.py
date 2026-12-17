@@ -341,7 +341,7 @@ class _WorkerMetricsPublisher:
 
     def record_video_frames(self, *, decoded: int = 0, output: int = 0) -> None:
         """
-        Record actual codec output and distinct requested output frames.
+        Record decoded frames, including references, and distinct requested output frames.
 
         Parameters
         ----------

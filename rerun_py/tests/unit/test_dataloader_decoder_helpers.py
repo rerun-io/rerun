@@ -980,20 +980,84 @@ def test_video_frame_decoder_gives_gpu_decoder_the_stream_format(monkeypatch: py
     assert opened_on_gpu == [(64, 64, "yuv420p")]
 
 
+def _mock_cuda_decoder(monkeypatch: pytest.MonkeyPatch, *contexts: Mock) -> VideoFrameDecoder:
+    from rerun.experimental.dataloader.decoders import _torchcodec
+
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(_torchcodec, "read_stream_format", lambda *_: (64, 64, "yuv420p"))
+    monkeypatch.setattr(_torchcodec, "VideoPacketDecoder", Mock(side_effect=contexts))
+    decoder = VideoFrameDecoder(backend="torchcodec", device="cuda")
+    monkeypatch.setattr(decoder, "_frame_to_output", lambda frame: torch.tensor(frame.pts))
+    return decoder
+
+
+@pytest.mark.skipif(torchcodec.ffmpeg_major_version is None, reason="torchcodec found no FFmpeg libraries to load")
+@pytest.mark.parametrize("honors_discard", [True, False])
+def test_video_frame_decoder_cuda_discards_only_reference_outputs(
+    monkeypatch: pytest.MonkeyPatch, *, honors_discard: bool
+) -> None:
+    """A discarded packet can emit a previous frame, and a software fallback can emit every frame."""
+    from rerun.experimental.dataloader.decoders._torchcodec import _AV_PKT_FLAG_DISCARD
+
+    # After skipping the tail of the first GOP, the compact feed is [0, 4, 5, 6].
+    packets = Mock()
+    packets.decode.side_effect = [
+        [],
+        [Mock(pts=0)],
+        [] if honors_discard else [Mock(pts=1)],
+        [] if honors_discard else [Mock(pts=2)],
+    ]
+    packets.drain.return_value = [Mock(pts=3)]
+    decoder = _mock_cuda_decoder(monkeypatch, packets)
+
+    captured = decoder._feed_run("seg", _encode_h264(num_frames=7, gop=4), [0, 6])
+
+    fed = [call.args[0] for call in packets.decode.call_args_list]
+    assert [(packet.pts, packet.flags) for packet in fed] == [
+        (0, 0),
+        (1, _AV_PKT_FLAG_DISCARD),
+        (2, _AV_PKT_FLAG_DISCARD),
+        (3, 0),
+    ]
+    packets.drain.assert_called_once()
+    assert captured == {0: torch.tensor(0), 6: torch.tensor(3)}
+    assert not decoder._sessions
+
+
+@pytest.mark.skipif(torchcodec.ffmpeg_major_version is None, reason="torchcodec found no FFmpeg libraries to load")
+def test_video_frame_decoder_cuda_replays_unreliable_timestamps(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Missing timestamps require a fresh decoder with all outputs available for positional matching."""
+    first, replay = Mock(), Mock()
+    first.decode.side_effect = [[], [Mock(pts=None)]]
+    replay.decode.side_effect = [[Mock(pts=i)] for i in range(3)]
+    decoder = _mock_cuda_decoder(monkeypatch, first, replay)
+    attributes: dict[str, object] = {}
+    monkeypatch.setattr(_video, "set_current_span_attributes", attributes.update)
+
+    captured = decoder._feed_run("seg", _encode_h264(num_frames=3, gop=3), [0, 2])
+
+    assert [call.args[0].flags for call in replay.decode.call_args_list] == [0, 0, 0]
+    assert captured == {0: torch.tensor(0), 2: torch.tensor(2)}
+    assert attributes["rerun.dataloader.video.packets_fed"] == 5
+
+
 @pytest.mark.skipif(
     not torch.cuda.is_available() or torchcodec.ffmpeg_major_version is None,
     reason="needs a CUDA GPU and torchcodec with FFmpeg",
 )
 @pytest.mark.parametrize("output_format", ["rgb", "yuv420p"])
-def test_video_frame_decoder_torchcodec_gpu_windows_match_cpu(output_format: Literal["rgb", "yuv420p"]) -> None:
+@pytest.mark.parametrize("rows", [(10, 11, 12, 13), (0, 3, 10, 13)])
+def test_video_frame_decoder_torchcodec_gpu_windows_match_cpu(
+    output_format: Literal["rgb", "yuv420p"], rows: tuple[int, int, int, int]
+) -> None:
     """On the GPU, windows land in a frame bank on the GPU and match decoding on the CPU."""
     samples = _encode_h264(num_frames=16, gop=8)
     request = DecodeRequest(
         sample_position=0,
         segment_id="seg",
         index_value=13,
-        decode_row_indices=tuple(range(8, 14)),
-        output_row_indices=(10, 11, 12, 13),
+        decode_row_indices=tuple(range(rows[0] // 8 * 8, 14)),
+        output_row_indices=rows,
         starts_at_keyframe=True,
     )
     batch = _sample_batch(samples, is_windowed=True)

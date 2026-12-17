@@ -20,6 +20,10 @@ if TYPE_CHECKING:
     from torchcodec.decoders import RawFrame
 
 
+# FFmpeg's AV_PKT_FLAG_DISCARD keeps the picture available as a reference.
+_AV_PKT_FLAG_DISCARD = 0x0004
+
+
 def check_ffmpeg() -> None:
     """Raise `ImportError` unless torchcodec can load FFmpeg's shared libraries."""
     if torchcodec.ffmpeg_major_version is None:
@@ -71,7 +75,7 @@ class TorchCodecContext:
             )
         self._decoder = VideoPacketDecoder(params, device=device, num_ffmpeg_threads=thread_count)
 
-    def decode(self, sample: bytes | None, position: int) -> list[RawFrame]:
+    def decode(self, sample: bytes | None, position: int, *, discard: bool = False) -> list[RawFrame]:
         """
         Feed the encoded sample at *position*, or flush with `None`, and return the frames the codec emits.
 
@@ -81,12 +85,15 @@ class TorchCodecContext:
             Encoded sample bytes, or `None` to drain the decoder.
         position:
             Position of the sample in the fed sequence, stamped as the packet's `pts`.
+        discard:
+            Decode this packet for reference only. Earlier packets can still emit frames on this call.
 
         """
         try:
             if sample is None:
                 return self._decoder.drain()
-            return self._decoder.decode(Packet.from_bytes(sample, pts=position))
+            flags = _AV_PKT_FLAG_DISCARD if discard else 0
+            return self._decoder.decode(Packet.from_bytes(sample, pts=position, flags=flags))
         except RuntimeError as err:
             raise ValueError(f"torchcodec failed to decode a video sample: {err}") from err
 
