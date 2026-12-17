@@ -143,6 +143,15 @@ impl LoginFlow {
         }
     }
 
+    /// Whether an `OAuth` popup flow has been started.
+    #[allow(clippy::allow_attributes, clippy::unused_self)] // Only used on web.
+    pub fn is_started(&self) -> bool {
+        cfg_select! {
+            target_arch = "wasm32" => self.started,
+            _ => false,
+        }
+    }
+
     pub fn ui(&mut self, ui: &mut egui::Ui, cmd: &CommandSender) -> Option<LoginFlowResult> {
         cfg_select! {
             target_arch = "wasm32" => {

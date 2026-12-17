@@ -552,6 +552,17 @@
 
         const query = new URLSearchParams(window.location.search);
 
+        function is_cross_origin_iframe() {
+          if (window.self === window.top) {
+            return false;
+          }
+          try {
+            return window.top.location.origin !== window.location.origin;
+          } catch {
+            return true;
+          }
+        }
+
         /*
           url: Option<StringOrStringArray>,
           manifestUrl: Option<String>,
@@ -588,10 +599,10 @@
           analytics:
             document.querySelector('meta[name="rerun-analytics"]')?.content ??
             query.get("analytics"),
-          // An opaque origin (`file://`, sandboxed iframe) is the string "null",
-          // which has no absolute URL to redirect to after login.
+          // An opaque origin (`file://`, sandboxed iframe) or cross-origin iframe
+          // cannot complete popup + `localStorage` OAuth redirects.
           login:
-            location.origin === "null"
+            location.origin === "null" || is_cross_origin_iframe()
               ? undefined
               : {
                   signedInUrl: location.origin + "/signed-in",

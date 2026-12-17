@@ -69,7 +69,6 @@ impl Authentication {
         match result {
             Ok(flow) => {
                 self.kind = AuthKind::RerunAccount(Some(Box::new(flow)));
-                self.error = None;
             }
             Err(err) => {
                 self.error = Some(err);
@@ -136,10 +135,12 @@ impl ServerModal {
                     Some(re_redap_client::Credentials::Token(token)) => {
                         Authentication::new(AuthKind::Token(token.as_str().to_owned()))
                     }
-                    Some(re_redap_client::Credentials::Stored) => {
+                    Some(re_redap_client::Credentials::Stored) if login_enabled => {
                         Authentication::new(AuthKind::RerunAccount(None))
                     }
-                    None => Authentication::new(AuthKind::None),
+                    Some(re_redap_client::Credentials::Stored) | None => {
+                        Authentication::new(AuthKind::None)
+                    }
                 };
 
                 Self {
@@ -274,6 +275,7 @@ impl ServerModal {
                                         .clicked()
                                     {
                                         self.auth.kind = AuthKind::RerunAccount(None);
+                                        self.auth.error = None;
                                     }
                                 });
                             }
@@ -287,6 +289,7 @@ impl ServerModal {
                                     .clicked()
                                 {
                                     self.auth.kind = AuthKind::Token(String::new());
+                                    self.auth.error = None;
                                 }
                             });
 
@@ -299,6 +302,7 @@ impl ServerModal {
                                     .clicked()
                                 {
                                     self.auth.kind = AuthKind::None;
+                                    self.auth.error = None;
                                 }
                             });
                         });
@@ -384,7 +388,12 @@ impl ServerModal {
 
                     let cancel_button_response = ui.add(egui::Button::new("Cancel").size_small());
                     if cancel_button_response.clicked() {
-                        self.auth = Authentication::new(AuthKind::RerunAccount(None));
+                        let default_auth_kind = if app_ctx.login_enabled {
+                            AuthKind::RerunAccount(None)
+                        } else {
+                            AuthKind::None
+                        };
+                        self.auth = Authentication::new(default_auth_kind);
                         self.auth.reset_login_flow();
                         ui.close();
                     }
@@ -407,15 +416,19 @@ fn auth_ui(ui: &mut egui::Ui, ctx: &AppContext<'_>, auth: &mut Authentication) {
 
             if let Some(flow) = login_flow {
                 // Login flow is in progress - show login buttons or loading indicator
-                if let Some(result) = flow.ui(ui, ctx.command_sender) {
-                    match result {
-                        LoginFlowResult::Success => {
+                let was_started = flow.is_started();
+                match flow.ui(ui, ctx.command_sender) {
+                    Some(LoginFlowResult::Success) => {
+                        auth.error = None;
+                        auth.reset_login_flow();
+                    }
+                    Some(LoginFlowResult::Failure(err)) => {
+                        auth.error = Some(err);
+                        auth.reset_login_flow();
+                    }
+                    None => {
+                        if !was_started && flow.is_started() {
                             auth.error = None;
-                            auth.reset_login_flow();
-                        }
-                        LoginFlowResult::Failure(err) => {
-                            auth.error = Some(err);
-                            auth.reset_login_flow();
                         }
                     }
                 }
@@ -462,5 +475,62 @@ fn auth_ui(ui: &mut egui::Ui, ctx: &AppContext<'_>, auth: &mut Authentication) {
         AuthKind::None => {
             // No UI needed for "No authentication"
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use egui_kittest::kittest::Queryable as _;
+    use re_test_context::TestContext;
+
+    use super::*;
+
+    #[test]
+    fn edit_server_without_login_hides_account_login_and_shows_access_token() {
+        let test_context = TestContext::new();
+        let origin: re_uri::Origin = "rerun+https://api.latest-eu.cloud.rerun.io:443"
+            .parse()
+            .expect("valid origin");
+        test_context
+            .connection_registry
+            .set_credentials(&origin, re_redap_client::Credentials::Stored);
+
+        let mut modal = ServerModal::default();
+        modal.open(
+            ServerModalMode::Edit(EditRedapServerModalCommand {
+                origin,
+                open_on_success: None,
+                title: None,
+            }),
+            &test_context.connection_registry,
+            false,
+        );
+
+        let (command_sender, _command_receiver) = crossbeam::channel::bounded(1);
+        let modal = std::cell::RefCell::new(modal);
+        let mut harness = test_context
+            .setup_kittest_for_rendering_ui([560.0, 420.0])
+            .with_accessibility_check(false)
+            .build_ui(|ui| {
+                test_context.run(&ui.ctx().clone(), |viewer_ctx| {
+                    let ctx = Context {
+                        command_sender: &command_sender,
+                    };
+                    modal.borrow_mut().ui(&viewer_ctx.app_ctx, &ctx, ui);
+                });
+            });
+        harness.run();
+
+        assert!(harness.query_by_label("Account login").is_none());
+        assert!(harness.query_by_label("Access token").is_some());
+        assert!(harness.query_by_label("No authentication").is_some());
+
+        harness.get_by_label("Access token").click();
+        harness.run();
+        assert!(
+            harness
+                .query_by_label("Access token (will be stored in plain text)")
+                .is_some()
+        );
     }
 }
