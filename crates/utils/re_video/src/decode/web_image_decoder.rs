@@ -1,12 +1,33 @@
 use js_sys::Uint8Array;
 use wasm_bindgen::JsCast as _;
 
+use re_tuid::Tuid;
+
+use super::web_image_queue;
 use super::{
     AsyncDecoder, Chunk, Frame, FrameContent, FrameInfo, Result, webcodecs::string_from_js_value,
 };
 use crate::{ChromaSubsamplingModes, DecodeError, FrameResult, Sender, VideoDataDescription};
 
+pub struct DecodeJob {
+    chunk: Chunk,
+    mime_type: String,
+    output_sender: Sender<FrameResult>,
+}
+
+impl DecodeJob {
+    pub async fn run(self) {
+        let result = match decode_image_with_browser(&self.chunk, &self.mime_type).await {
+            Ok(frame) => Ok(frame),
+            Err(_) => decode_image_on_cpu(self.chunk, &self.mime_type),
+        };
+        self.output_sender.send(result).ok();
+    }
+}
+
 pub struct WebImageDecoder {
+    /// Groups this decoder's jobs for round-robin scheduling and cancellation on reset or drop.
+    id: Tuid,
     image_mime_type: String,
     bit_depth: Option<u8>,
     chroma_subsampling: Option<ChromaSubsamplingModes>,
@@ -19,6 +40,7 @@ impl WebImageDecoder {
         output_sender: Sender<FrameResult>,
     ) -> Option<Self> {
         Some(Self {
+            id: Tuid::new(),
             image_mime_type: video_descr.image_codec_mime_type()?.to_owned(),
             bit_depth: video_descr
                 .encoding_details
@@ -37,24 +59,27 @@ impl AsyncDecoder for WebImageDecoder {
     fn submit_chunk(&mut self, chunk: Chunk) -> Result<()> {
         let output_sender = self.output_sender.clone();
         let mime_type = self.image_mime_type.clone();
-        let bit_depth = self.bit_depth;
-        let chroma_subsampling = self.chroma_subsampling;
-
-        re_async::spawn_local(async move {
-            match decode_image(chunk, &mime_type, bit_depth, chroma_subsampling).await {
-                Ok(frame) => {
-                    output_sender.send(Ok(frame)).ok();
-                }
-                Err(err) => {
-                    output_sender.send(Err(err)).ok();
-                }
-            }
-        });
-
+        if should_decode_on_cpu(self.bit_depth, self.chroma_subsampling) {
+            // Unlike `createImageBitmap` requests, CPU decodes cannot overlap on the main thread.
+            // `spawn_local` defers the work, but limiting its duration would require a time budget.
+            re_async::spawn_local(async move {
+                output_sender
+                    .send(decode_image_on_cpu(chunk, &mime_type))
+                    .ok();
+            });
+        } else {
+            let job = DecodeJob {
+                chunk,
+                mime_type,
+                output_sender,
+            };
+            web_image_queue::enqueue(self.id, job);
+        }
         Ok(())
     }
 
     fn reset(&mut self, descr: &VideoDataDescription) -> Result<()> {
+        web_image_queue::cancel_pending(self.id);
         if let Some(encoding_details) = &descr.encoding_details {
             self.image_mime_type = encoding_details.codec_string.clone();
             self.bit_depth = encoding_details.bit_depth;
@@ -64,19 +89,9 @@ impl AsyncDecoder for WebImageDecoder {
     }
 }
 
-async fn decode_image(
-    chunk: Chunk,
-    mime_type: &str,
-    bit_depth: Option<u8>,
-    chroma_subsampling: Option<ChromaSubsamplingModes>,
-) -> Result<Frame> {
-    if should_decode_on_cpu(bit_depth, chroma_subsampling) {
-        decode_image_on_cpu(chunk, mime_type)
-    } else {
-        match decode_image_with_browser(&chunk, mime_type).await {
-            Ok(frame) => Ok(frame),
-            Err(_) => decode_image_on_cpu(chunk, mime_type),
-        }
+impl Drop for WebImageDecoder {
+    fn drop(&mut self) {
+        web_image_queue::cancel_pending(self.id);
     }
 }
 
@@ -139,10 +154,11 @@ async fn decode_image_with_browser(chunk: &Chunk, mime_type: &str) -> Result<Fra
     // The timestamp is required by the VideoFrame constructor.
     let init = web_sys::VideoFrameInit::new();
     init.set_timestamp(0);
-    let video_frame = web_sys::VideoFrame::new_with_image_bitmap_and_video_frame_init(
-        &bitmap, &init,
-    )
-    .map_err(|err| {
+    let video_frame =
+        web_sys::VideoFrame::new_with_image_bitmap_and_video_frame_init(&bitmap, &init);
+    // The frame holds its own reference to the pixels. Release the bitmap even if construction failed.
+    bitmap.close();
+    let video_frame = video_frame.map_err(|err| {
         DecodeError::WebDecoder(super::webcodecs::WebError::Decoding(format!(
             "Failed to create VideoFrame from ImageBitmap: {}",
             string_from_js_value(&err)

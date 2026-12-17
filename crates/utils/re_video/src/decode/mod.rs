@@ -102,6 +102,8 @@ pub use ffmpeg_cli::{
 #[cfg(target_arch = "wasm32")]
 mod web_image_decoder;
 #[cfg(target_arch = "wasm32")]
+mod web_image_queue;
+#[cfg(target_arch = "wasm32")]
 mod webcodecs;
 
 #[cfg(target_arch = "wasm32")]

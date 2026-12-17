@@ -112,11 +112,15 @@ web-sys = { workspace = true, features = [
   "Window",
 ] }
 
-[dev-dependencies]
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+criterion.workspace = true
+
 # For the `frames` example:
 indicatif.workspace = true
-criterion.workspace = true
 re_log = { workspace = true, features = ["setup"] }
+
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+wasm-bindgen-test.workspace = true
 
 # For build.rs:
 [build-dependencies]

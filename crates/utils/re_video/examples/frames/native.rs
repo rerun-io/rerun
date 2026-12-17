@@ -1,5 +1,3 @@
-//! Decodes an mp4 to a folder of images.
-
 #![expect(clippy::unwrap_used)]
 #![expect(clippy::print_stdout)] // Example
 
@@ -13,7 +11,7 @@ use indicatif::ProgressBar;
 use re_mutex::Mutex;
 use re_video::player::VideoSliceSource;
 
-fn main() {
+pub fn run() {
     re_log::setup_logging();
 
     // frames <video.mp4>

@@ -12178,6 +12178,7 @@ dependencies = [
  "thiserror 2.0.19",
  "tiff",
  "wasm-bindgen",
+ "wasm-bindgen-test",
  "web-sys",
  "web-time",
 ]

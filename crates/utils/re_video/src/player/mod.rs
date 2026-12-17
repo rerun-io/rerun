@@ -1315,7 +1315,7 @@ mod tests {
 
         use super::{VideoPlayer, VideoSampleDecoder};
         use crate::{
-            AsyncDecoder, Chunk, Frame, FrameContent, FrameInfo, FrameResult, PixelFormat,
+            AsyncDecoder, Chunk, DecodedFrameContent, Frame, FrameInfo, FrameResult, PixelFormat,
             SampleMetadata, SampleMetadataState, SamplesStatistics, StableIndexDeque, Time,
             Timescale, VideoCodec, VideoDataDescription,
         };
@@ -1327,13 +1327,18 @@ mod tests {
 
         impl AsyncDecoder for CountingDecoder {
             fn submit_chunk(&mut self, chunk: Chunk) -> crate::decode::Result<()> {
+                let decoded = DecodedFrameContent {
+                    data: vec![0; 4],
+                    width: 2,
+                    height: 1,
+                    format: PixelFormat::L16,
+                };
+                let content = cfg_select! {
+                    target_arch = "wasm32" => crate::decode::FrameContent::Decoded(decoded),
+                    _ => decoded,
+                };
                 let frame = Frame {
-                    content: FrameContent {
-                        data: vec![0; 4],
-                        width: 2,
-                        height: 1,
-                        format: PixelFormat::L16,
-                    },
+                    content,
                     info: FrameInfo {
                         is_sync: Some(chunk.is_sync),
                         frame_nr: Some(chunk.frame_nr),
