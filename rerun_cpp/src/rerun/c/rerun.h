@@ -580,6 +580,9 @@ extern void rr_recording_stream_connect_grpc(
 /// Swaps the underlying sink for a gRPC server sink pre-configured to listen on `rerun+http://{bind_ip}:{port}/relay`.
 ///
 /// Fails if the port is already in use.
+/// A `port` of zero uses any free port.
+/// Returns the port that the server listens on.
+/// On failure, sets `error` and returns zero.
 ///
 /// The gRPC server will buffer all log data in memory so that late connecting viewers will get all the data.
 /// You can control the amount of data buffered by the gRPC server with the `server_memory_limit` argument.
@@ -592,7 +595,7 @@ extern void rr_recording_stream_connect_grpc(
 /// Patterns are matched against the full Origin header (e.g. "https://example.com:8080"),
 /// using glob-style matching where `*` matches any sequence of characters.
 /// Examples: "https://*.example.com", "https://example.com:8080", "https://example.com:*".
-extern void rr_recording_stream_serve_grpc(
+extern uint16_t rr_recording_stream_serve_grpc(
     rr_recording_stream stream, rr_string bind_ip, uint16_t port, rr_string server_memory_limit,
     bool newest_first, const rr_string* cors_allow_origins, uint32_t num_cors_allow_origins,
     rr_error* error

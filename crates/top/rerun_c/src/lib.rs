@@ -967,7 +967,7 @@ fn rr_recording_stream_serve_grpc_impl(
     server_memory_limit: CStringView,
     newest_first: bool,
     cors_allow_origins: &[CStringView],
-) -> Result<(), CError> {
+) -> Result<u16, CError> {
     let stream = recording_stream(stream)?;
 
     let bind_ip = bind_ip.as_nonempty_str("bind_ip")?;
@@ -986,7 +986,7 @@ fn rr_recording_stream_serve_grpc_impl(
         cors_allowed_origins,
     };
 
-    stream
+    let uri = stream
         .serve_relay_opts(bind_ip, port, server_options)
         .map_err(|err| {
             CError::new(
@@ -995,7 +995,7 @@ fn rr_recording_stream_serve_grpc_impl(
             )
         })?;
 
-    Ok(())
+    Ok(uri.origin.port)
 }
 
 #[expect(unsafe_code)]
@@ -1009,7 +1009,7 @@ pub unsafe extern "C" fn rr_recording_stream_serve_grpc(
     cors_allow_origins: *const CStringView,
     num_cors_allow_origins: u32,
     error: *mut CError,
-) {
+) -> u16 {
     // SAFETY: the caller must ensure `cors_allow_origins` points to at least
     // `num_cors_allow_origins` valid `CStringView` elements (or is null / count is 0).
     let cors_allow_origins = if cors_allow_origins.is_null() || num_cors_allow_origins == 0 {
@@ -1017,7 +1017,7 @@ pub unsafe extern "C" fn rr_recording_stream_serve_grpc(
     } else {
         unsafe { std::slice::from_raw_parts(cors_allow_origins, num_cors_allow_origins as usize) }
     };
-    if let Err(err) = rr_recording_stream_serve_grpc_impl(
+    match rr_recording_stream_serve_grpc_impl(
         id,
         bind_ip,
         port,
@@ -1025,7 +1025,11 @@ pub unsafe extern "C" fn rr_recording_stream_serve_grpc(
         newest_first,
         cors_allow_origins,
     ) {
-        err.write_error(error);
+        Ok(bound_port) => bound_port,
+        Err(err) => {
+            err.write_error(error);
+            0
+        }
     }
 }
 

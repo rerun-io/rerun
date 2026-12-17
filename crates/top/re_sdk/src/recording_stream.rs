@@ -2304,7 +2304,7 @@ impl RecordingStream {
     ///
     /// To configure the Rerun Relay's IP and port, use [`Self::serve_relay_opts`] instead.
     ///
-    /// You can connect a viewer to it with `rerun --connect`.
+    /// Returns the URI of the server. You can connect a viewer to it with `rerun --connect`.
     ///
     /// The Rerun Relay will buffer all log data in memory so that late connecting viewers will get all the data.
     /// You can limit the amount of data buffered by the Rerun Relay with the `server_options` argument.
@@ -2312,7 +2312,7 @@ impl RecordingStream {
     pub fn serve_relay(
         &self,
         server_options: re_relay_server::ServerOptions,
-    ) -> RecordingStreamResult<()> {
+    ) -> RecordingStreamResult<re_uri::RelayUri> {
         self.serve_relay_opts("127.0.0.1", crate::DEFAULT_SERVER_PORT, server_options)
     }
 
@@ -2324,7 +2324,7 @@ impl RecordingStream {
         &self,
         server_options: re_relay_server::ServerOptions,
     ) -> RecordingStreamResult<()> {
-        self.serve_relay(server_options)
+        self.serve_relay(server_options).map(|_uri| ())
     }
 
     #[cfg(feature = "server")]
@@ -2334,6 +2334,9 @@ impl RecordingStream {
     /// Use `127.0.0.1` to accept connections only from this machine, or `0.0.0.0` to also accept them from other machines.
     /// Returns an error if `port` is already in use.
     ///
+    /// Returns the URI of the server.
+    /// A `port` of zero uses any free port, and the URI has that port.
+    ///
     /// The Rerun Relay will buffer all log data in memory so that late connecting viewers will get all the data.
     /// You can limit the amount of data buffered by the Rerun Relay with the `server_options` argument.
     /// Once reached, the earliest logged data will be dropped. Static data is never dropped.
@@ -2342,10 +2345,21 @@ impl RecordingStream {
         bind_ip: impl AsRef<str>,
         port: u16,
         server_options: re_relay_server::ServerOptions,
-    ) -> RecordingStreamResult<()> {
+    ) -> RecordingStreamResult<re_uri::RelayUri> {
         if forced_sink_path().is_some() {
             re_log::debug!("Ignored setting RelayServerSink since {ENV_FORCE_SAVE} is set");
-            return Ok(());
+
+            // No server runs, so this is the URI of the server that the caller asked for.
+            let bind_ip = bind_ip
+                .as_ref()
+                .parse()
+                .map_err(crate::relay_server::RelayServerSinkError::from)?;
+            return Ok(re_uri::RelayUri::new(
+                re_uri::Origin::from_scheme_and_socket_addr(
+                    re_uri::Scheme::RerunHttp,
+                    std::net::SocketAddr::new(bind_ip, port),
+                ),
+            ));
         }
 
         let sink = crate::relay_server::RelayServerSink::new(
@@ -2354,9 +2368,10 @@ impl RecordingStream {
             crate::IfPortInUse::Fail,
             server_options,
         )?;
+        let uri = sink.uri();
 
         self.set_sink(Box::new(sink));
-        Ok(())
+        Ok(uri)
     }
 
     // TODO(RR-6696): remove the deprecated `serve_grpc_opts`.
@@ -2370,6 +2385,7 @@ impl RecordingStream {
         server_options: re_relay_server::ServerOptions,
     ) -> RecordingStreamResult<()> {
         self.serve_relay_opts(bind_ip, port, server_options)
+            .map(|_uri| ())
     }
 
     /// Spawns a new Rerun Viewer process from an executable available in PATH, then swaps the
@@ -3369,6 +3385,20 @@ mod tests {
             // That's all.
             assert!(msgs.pop().is_none());
         }
+    }
+
+    #[cfg(feature = "server")]
+    #[test]
+    fn serve_relay_on_port_zero_returns_the_uri_of_the_server() {
+        let rec = RecordingStreamBuilder::new("rerun_example_serve_relay")
+            .buffered()
+            .unwrap();
+        let uri = rec
+            .serve_relay_opts("127.0.0.1", 0, Default::default())
+            .unwrap();
+
+        assert_ne!(uri.origin.port, 0);
+        std::net::TcpStream::connect(("127.0.0.1", uri.origin.port)).unwrap();
     }
 
     #[test]

@@ -190,6 +190,7 @@ namespace rerun {
         ///
         /// Returns the URI of the Rerun Relay so you can connect to it from a viewer.
         /// Returns an error if the port is already in use.
+        /// A `port` of zero uses any free port; the returned URI has that port.
         ///
         /// This function returns immediately.
         Result<std::string> serve_relay(

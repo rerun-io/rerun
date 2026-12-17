@@ -172,7 +172,7 @@ namespace rerun {
         }
 
         rr_error status = {};
-        rr_recording_stream_serve_grpc(
+        const uint16_t bound_port = rr_recording_stream_serve_grpc(
             _id,
             detail::to_rr_string(bind_ip),
             port,
@@ -186,7 +186,7 @@ namespace rerun {
 
         // Constructing the string from scratch is easier than passing it via the C FFI:
         std::stringstream ss;
-        ss << "rerun+http://" << bind_ip << ":" << port << "/relay";
+        ss << "rerun+http://" << bind_ip << ":" << bound_port << "/relay";
         return ss.str();
     }
 
