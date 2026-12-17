@@ -776,8 +776,17 @@ fn record_catalog_load_analytics(
 ) {
     #[cfg(feature = "analytics")]
     if let Some(analytics) = re_analytics::Analytics::global_or_init() {
+        use re_analytics::event::DataSourceType;
+        use re_data_source::LogDataSourceType;
+
         analytics.record(re_analytics::event::LoadDataSource {
-            source_type: data_source.source_type,
+            source_type: match data_source.source_type {
+                LogDataSourceType::FilePath => DataSourceType::FilePath,
+                LogDataSourceType::HttpUrl => DataSourceType::HttpUrl,
+                LogDataSourceType::RedapDatasetSegment => DataSourceType::RedapDatasetSegment,
+                LogDataSourceType::RedapRelay => DataSourceType::RedapProxy,
+                LogDataSourceType::Stdin => DataSourceType::Stdin,
+            },
             file_extension: data_source.file_extension,
             file_source: data_source.file_source,
             catalog_kind,

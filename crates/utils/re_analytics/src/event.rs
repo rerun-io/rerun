@@ -164,6 +164,64 @@ impl GraphicsDeviceType {
     }
 }
 
+/// Which graphics API a graphics adapter is used through.
+///
+/// Mirrors [`wgpu::Backend`](https://docs.rs/wgpu/latest/wgpu/enum.Backend.html).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GraphicsBackend {
+    /// WebGPU in a browser.
+    BrowserWebGpu,
+
+    /// `Direct3D` 12.
+    Dx12,
+
+    /// OpenGL, OpenGL ES, or WebGL.
+    Gl,
+
+    /// Metal, on Apple platforms.
+    Metal,
+
+    /// A backend that draws nothing.
+    Noop,
+
+    /// Vulkan.
+    Vulkan,
+}
+
+impl GraphicsBackend {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::BrowserWebGpu => "webgpu",
+            Self::Dx12 => "dx12",
+            Self::Gl => "gl",
+            Self::Metal => "metal",
+            Self::Noop => "noop",
+            Self::Vulkan => "vulkan",
+        }
+    }
+}
+
+/// The device tier that `re_renderer` identified for a graphics adapter.
+///
+/// Mirrors [`re_renderer::device_caps::DeviceCapabilityTier`](https://docs.rs/re_renderer/latest/re_renderer/device_caps/enum.DeviceCapabilityTier.html).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RendererDeviceTier {
+    /// The limited features of WebGL and of some OpenGL drivers.
+    Limited,
+
+    /// Everything in the WebGPU spec.
+    FullWebGpuSupport,
+}
+
+impl RendererDeviceTier {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Limited => "limited",
+            Self::FullWebGpuSupport => "full_webgpu_support",
+        }
+    }
+}
+
 /// Some sparse information about the runtime environment the viewer is running in.
 pub struct ViewerRuntimeInformation {
     /// Does it look like the viewer is running inside a Docker container?
@@ -173,9 +231,7 @@ pub struct ViewerRuntimeInformation {
     pub is_wsl: bool,
 
     /// The wgpu graphics backend used by the viewer.
-    ///
-    /// For possible values see [`wgpu::Backend`](https://docs.rs/wgpu/latest/wgpu/enum.Backend.html).
-    pub graphics_adapter_backend: String,
+    pub graphics_adapter_backend: GraphicsBackend,
 
     /// What kind of device the graphics adapter is, or `None` without a graphics adapter.
     ///
@@ -186,12 +242,11 @@ pub struct ViewerRuntimeInformation {
 
     /// The device tier `re_renderer` identified for the graphics adapter.
     ///
-    /// For possible values see [`re_renderer::config::DeviceTier`](https://docs.rs/re_renderer/latest/re_renderer/config/enum.DeviceTier.html).
     /// This is a very rough indication of the capabilities of the graphics adapter.
     /// We do not want to send details graphics driver/capability information here since
     /// it's too detailed (could be used for fingerprinting which we don't want) and not as useful
     /// anyways since it's hard to learn about the typically identified capabilities.
-    pub re_renderer_device_tier: String,
+    pub re_renderer_device_tier: RendererDeviceTier,
 
     pub screen_info: ScreenInfo,
 }
@@ -209,12 +264,15 @@ impl Properties for ViewerRuntimeInformation {
 
         event.insert("is_docker", is_docker);
         event.insert("is_wsl", is_wsl);
-        event.insert("graphics_adapter_backend", graphics_adapter_backend);
+        event.insert(
+            "graphics_adapter_backend",
+            graphics_adapter_backend.as_str(),
+        );
         event.insert_opt(
             "graphics_adapter_device_type",
             graphics_adapter_device_type.map(GraphicsDeviceType::as_str),
         );
-        event.insert("re_renderer_device_tier", re_renderer_device_tier);
+        event.insert("re_renderer_device_tier", re_renderer_device_tier.as_str());
         screen_info.serialize(event);
     }
 }
@@ -521,13 +579,32 @@ impl Properties for HelpButtonFirstClicked {
 
 // -----------------------------------------------
 
+/// How an agent in the Rerun Viewer's agent panel runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AgentBackend {
+    /// A subprocess such as Claude Code.
+    AgentHarness,
+
+    /// Our own agent loop, which calls a model provider's API.
+    ModelApi,
+}
+
+impl AgentBackend {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::AgentHarness => "agent_harness",
+            Self::ModelApi => "model_api",
+        }
+    }
+}
+
 /// An agent in the Rerun Viewer's agent panel was started, and either opened a session or failed to.
 ///
 /// This event contains no text from the agent or its errors.
 /// It is emitted regardless of whether the user shares redacted prompts and responses.
 pub struct AgentStartup {
-    /// How the agent runs: `agent_harness` (a subprocess such as Claude Code) or `model_api`.
-    pub backend: String,
+    /// How the agent runs.
+    pub backend: AgentBackend,
 
     /// Which agent was started, e.g. "Claude Code", if it introduced itself before the outcome.
     pub agent: Option<String>,
@@ -559,7 +636,7 @@ impl Properties for AgentStartup {
             outcome,
             auth_required,
         } = self;
-        event.insert("backend", backend);
+        event.insert("backend", backend.as_str());
         event.insert_opt("agent", agent);
         event.insert_opt("model", model);
         event.insert("duration_secs", duration_secs);
@@ -1195,12 +1272,43 @@ impl CatalogKind {
     }
 }
 
+/// Where a [`LoadDataSource`] loads its data from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DataSourceType {
+    /// A local file.
+    FilePath,
+
+    /// A remote file, served over HTTP.
+    HttpUrl,
+
+    /// A `rerun://` URI pointing to a recording.
+    RedapDatasetSegment,
+
+    /// A `rerun+http://` URI pointing to a proxy.
+    RedapProxy,
+
+    /// The standard input stream.
+    Stdin,
+}
+
+impl DataSourceType {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::FilePath => "file_path",
+            Self::HttpUrl => "http_url",
+            Self::RedapDatasetSegment => "redap_dataset_segment",
+            Self::RedapProxy => "redap_proxy",
+            Self::Stdin => "stdin",
+        }
+    }
+}
+
 /// Tracks when a data source is loaded from the viewer.
 ///
 /// This is sent when a user opens a file, URL, or other data source.
 pub struct LoadDataSource {
-    /// The type of data source being loaded (e.g., "file", "http" etc.).
-    pub source_type: &'static str,
+    /// The type of data source being loaded.
+    pub source_type: DataSourceType,
 
     /// The file extension if applicable (e.g., "rrd", "png", "glb").
     /// None for non-file sources like stdin or gRPC streams.
@@ -1231,7 +1339,7 @@ impl Properties for LoadDataSource {
             started_successfully,
         } = self;
 
-        event.insert("source_type", source_type);
+        event.insert("source_type", source_type.as_str());
         event.insert_opt("file_extension", file_extension);
         event.insert_opt("file_source", file_source.map(|s| s.to_owned()));
         event.insert_opt(
@@ -1379,13 +1487,32 @@ impl Properties for McpToolCalled {
 
 // -----------------------------------------------
 
+/// Which card on the welcome screen a [`WelcomeScreenNavigation`] is about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WelcomeCardType {
+    /// A card that links to the documentation.
+    Docs,
+
+    /// The card that offers to connect to Rerun DB.
+    Redap,
+}
+
+impl WelcomeCardType {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Docs => "docs",
+            Self::Redap => "redap",
+        }
+    }
+}
+
 /// Tracks navigation clicks on the welcome screen cards.
 ///
 /// This event is sent when users click on cards on the welcome screen,
 /// such as documentation links or cloud-related call-to-actions (CTAs).
 pub struct WelcomeScreenNavigation {
-    /// Type of the card. E.g. "docs", "redap".
-    pub card_type: String,
+    /// Type of the card.
+    pub card_type: WelcomeCardType,
 
     /// The destination URL that was navigated to.
     /// Empty string if the click was on a CTA that opened a modal instead.
@@ -1415,7 +1542,7 @@ impl Properties for WelcomeScreenNavigation {
             has_server,
         } = self;
 
-        event.insert("card_type", card_type);
+        event.insert("card_type", card_type.as_str());
         event.insert("destination", destination);
         event.insert("cta_cloud", cta_cloud);
         event.insert("is_logged_in", is_logged_in);
@@ -1483,9 +1610,9 @@ mod tests {
             runtime_info: ViewerRuntimeInformation {
                 is_docker: false,
                 is_wsl: false,
-                graphics_adapter_backend: "vulkan".to_owned(),
+                graphics_adapter_backend: GraphicsBackend::Vulkan,
                 graphics_adapter_device_type: Some(GraphicsDeviceType::Cpu),
-                re_renderer_device_tier: "full_webgpu_support".to_owned(),
+                re_renderer_device_tier: RendererDeviceTier::FullWebGpuSupport,
                 screen_info: ScreenInfo {
                     pixels_per_point: 1.0,
                     native_pixels_per_point: None,
@@ -1497,6 +1624,45 @@ mod tests {
 
         assert_matches!(&event.props["graphics_adapter_device_type"],
             Property::String(device_type) if device_type == "cpu");
+    }
+
+    /// The dashboards filter on these values, which `wgpu` and `re_renderer` gave before the enums.
+    #[test]
+    fn graphics_properties_keep_their_values() {
+        use GraphicsBackend::{BrowserWebGpu, Dx12, Gl, Metal, Noop, Vulkan};
+        assert_eq!(
+            [BrowserWebGpu, Dx12, Gl, Metal, Noop, Vulkan].map(GraphicsBackend::as_str),
+            ["webgpu", "dx12", "gl", "metal", "noop", "vulkan"]
+        );
+        assert_eq!(RendererDeviceTier::Limited.as_str(), "limited");
+        assert_eq!(
+            RendererDeviceTier::FullWebGpuSupport.as_str(),
+            "full_webgpu_support"
+        );
+    }
+
+    /// The dashboards filter on these values, which were string literals before the enums.
+    #[test]
+    fn agent_data_source_and_card_properties_keep_their_values() {
+        use DataSourceType::{FilePath, HttpUrl, RedapDatasetSegment, RedapProxy, Stdin};
+        assert_eq!(
+            [AgentBackend::AgentHarness, AgentBackend::ModelApi].map(AgentBackend::as_str),
+            ["agent_harness", "model_api"]
+        );
+        assert_eq!(
+            [FilePath, HttpUrl, RedapDatasetSegment, RedapProxy, Stdin].map(DataSourceType::as_str),
+            [
+                "file_path",
+                "http_url",
+                "redap_dataset_segment",
+                "redap_proxy",
+                "stdin"
+            ]
+        );
+        assert_eq!(
+            [WelcomeCardType::Docs, WelcomeCardType::Redap].map(WelcomeCardType::as_str),
+            ["docs", "redap"]
+        );
     }
 
     /// The text fields must not overwrite the counts that [`AgentTurnUsage`] already inserted.

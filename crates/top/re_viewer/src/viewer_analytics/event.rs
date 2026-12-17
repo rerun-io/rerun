@@ -1,6 +1,6 @@
 use re_analytics::event::{
-    GraphicsDeviceType, Id, Identify, OpenRecording, StoreInfo, ViewerRuntimeInformation,
-    ViewerStarted,
+    GraphicsBackend, GraphicsDeviceType, Id, Identify, OpenRecording, RendererDeviceTier,
+    StoreInfo, ViewerRuntimeInformation, ViewerStarted,
 };
 use re_analytics::{Config, Property};
 
@@ -52,7 +52,7 @@ pub fn viewer_started(
         runtime_info: ViewerRuntimeInformation {
             is_docker: crate::docker_detection::is_docker(),
             is_wsl: super::wsl::is_wsl(),
-            graphics_adapter_backend: adapter_backend.to_string(),
+            graphics_adapter_backend: graphics_backend(adapter_backend),
             graphics_adapter_device_type: adapter_device_type.map(
                 |device_type| match device_type {
                     wgpu::DeviceType::Cpu => GraphicsDeviceType::Cpu,
@@ -62,9 +62,31 @@ pub fn viewer_started(
                     wgpu::DeviceType::VirtualGpu => GraphicsDeviceType::VirtualGpu,
                 },
             ),
-            re_renderer_device_tier: device_tier.to_string(),
+            re_renderer_device_tier: renderer_device_tier(device_tier),
             screen_info,
         },
+    }
+}
+
+fn graphics_backend(backend: wgpu::Backend) -> GraphicsBackend {
+    match backend {
+        wgpu::Backend::BrowserWebGpu => GraphicsBackend::BrowserWebGpu,
+        wgpu::Backend::Dx12 => GraphicsBackend::Dx12,
+        wgpu::Backend::Gl => GraphicsBackend::Gl,
+        wgpu::Backend::Metal => GraphicsBackend::Metal,
+        wgpu::Backend::Noop => GraphicsBackend::Noop,
+        wgpu::Backend::Vulkan => GraphicsBackend::Vulkan,
+    }
+}
+
+fn renderer_device_tier(
+    device_tier: re_renderer::device_caps::DeviceCapabilityTier,
+) -> RendererDeviceTier {
+    use re_renderer::device_caps::DeviceCapabilityTier;
+
+    match device_tier {
+        DeviceCapabilityTier::Limited => RendererDeviceTier::Limited,
+        DeviceCapabilityTier::FullWebGpuSupport => RendererDeviceTier::FullWebGpuSupport,
     }
 }
 

@@ -16,5 +16,5 @@ mod load_stdin;
 pub use re_log_channel::RecordingOpenBehavior;
 
 pub use self::data_source::{
-    AuthErrorHandler, FromUriOptions, LogDataSource, LogDataSourceAnalytics,
+    AuthErrorHandler, FromUriOptions, LogDataSource, LogDataSourceAnalytics, LogDataSourceType,
 };

@@ -1,8 +1,8 @@
 //! Sends agent starts and finished agent turns as analytics. The text of a turn is only sent
 //! after a fresh agent session has removed sensitive data from it.
 
+use re_agent::{AgentBackendKind, StartupReport, TurnReport};
 use re_agent::{RedactionAgent, RedactionError, Redactor};
-use re_agent::{StartupReport, TurnReport};
 
 /// Used for text that could not be redacted. The reason follows the colon.
 const REDACTION_FAILED: &str = "<redaction failed";
@@ -116,7 +116,10 @@ pub fn record_startup(report: &StartupReport) {
         auth_required,
     } = report;
     re_analytics::record(|| re_analytics::event::AgentStartup {
-        backend: backend.name().to_owned(),
+        backend: match backend {
+            AgentBackendKind::AgentHarness => re_analytics::event::AgentBackend::AgentHarness,
+            AgentBackendKind::ModelApi => re_analytics::event::AgentBackend::ModelApi,
+        },
         agent: agent.clone(),
         model: model.clone(),
         duration_secs: duration.as_secs_f64(),

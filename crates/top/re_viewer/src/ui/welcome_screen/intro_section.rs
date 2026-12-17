@@ -140,7 +140,7 @@ impl IntroItem {
                         ui.open_url(egui::OpenUrl::new_tab(*url));
                         #[cfg(feature = "analytics")]
                         re_analytics::record(|| re_analytics::event::WelcomeScreenNavigation {
-                            card_type: "docs".to_owned(),
+                            card_type: re_analytics::event::WelcomeCardType::Docs,
                             destination: (*url).to_owned(),
                             cta_cloud: false,
                             is_logged_in: cloud_state.is_logged_in(),
@@ -171,7 +171,7 @@ impl IntroItem {
                     if connect.clicked() {
                         #[cfg(feature = "analytics")]
                         re_analytics::record(|| re_analytics::event::WelcomeScreenNavigation {
-                            card_type: "redap".to_owned(),
+                            card_type: re_analytics::event::WelcomeCardType::Redap,
                             destination: String::new(),
                             cta_cloud: true,
                             is_logged_in: cloud_state.is_logged_in(),

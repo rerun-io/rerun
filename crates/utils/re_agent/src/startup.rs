@@ -14,15 +14,6 @@ pub enum AgentBackendKind {
     ModelApi,
 }
 
-impl AgentBackendKind {
-    pub fn name(&self) -> &'static str {
-        match self {
-            Self::AgentHarness => "agent_harness",
-            Self::ModelApi => "model_api",
-        }
-    }
-}
-
 /// Bookkeeping for a start in progress, turned into a [`StartupReport`] when it ends.
 pub struct StartupStart {
     pub backend: AgentBackendKind,

@@ -73,6 +73,25 @@ pub struct FromUriOptions {
     pub accept_extensionless_http: bool,
 }
 
+/// Which variant of [`LogDataSource`] a [`LogDataSourceAnalytics`] is about.
+#[derive(Clone, Copy, Debug)]
+pub enum LogDataSourceType {
+    /// [`LogDataSource::File`].
+    FilePath,
+
+    /// [`LogDataSource::HttpUrl`].
+    HttpUrl,
+
+    /// [`LogDataSource::RedapDatasetSegment`].
+    RedapDatasetSegment,
+
+    /// [`LogDataSource::RedapRelay`].
+    RedapRelay,
+
+    /// `LogDataSource::Stdin`, which only native builds have.
+    Stdin,
+}
+
 impl LogDataSource {
     /// Tries to classify a URI into a [`LogDataSource`].
     ///
@@ -376,7 +395,7 @@ impl LogDataSource {
                     .and_then(|e| e.to_str())
                     .map(|s| s.to_lowercase());
                 LogDataSourceAnalytics {
-                    source_type: "http_url",
+                    source_type: LogDataSourceType::HttpUrl,
                     file_extension,
                     file_source: None,
                 }
@@ -390,7 +409,7 @@ impl LogDataSource {
                     .and_then(|e| e.to_str())
                     .map(|s| s.to_lowercase());
                 LogDataSourceAnalytics {
-                    source_type: "file_path",
+                    source_type: LogDataSourceType::FilePath,
                     file_extension,
                     file_source: Some(Self::file_source_to_analytics_str(file_source)),
                 }
@@ -398,19 +417,19 @@ impl LogDataSource {
 
             #[cfg(not(target_arch = "wasm32"))]
             Self::Stdin => LogDataSourceAnalytics {
-                source_type: "stdin",
+                source_type: LogDataSourceType::Stdin,
                 file_extension: None,
                 file_source: None,
             },
 
             Self::RedapDatasetSegment { .. } => LogDataSourceAnalytics {
-                source_type: "redap_dataset_segment",
+                source_type: LogDataSourceType::RedapDatasetSegment,
                 file_extension: None,
                 file_source: None,
             },
 
             Self::RedapRelay(_) => LogDataSourceAnalytics {
-                source_type: "redap_proxy",
+                source_type: LogDataSourceType::RedapRelay,
                 file_extension: None,
                 file_source: None,
             },
@@ -451,8 +470,8 @@ impl LogDataSource {
 /// Analytics data extracted from a [`LogDataSource`].
 #[derive(Clone, Debug)]
 pub struct LogDataSourceAnalytics {
-    /// The type of data source (e.g., "file", "http", `redap_grpc`, "stdin").
-    pub source_type: &'static str,
+    /// The type of data source.
+    pub source_type: LogDataSourceType,
 
     /// The file extension if applicable (e.g., "rrd", "png", "glb").
     pub file_extension: Option<String>,
