@@ -20,9 +20,16 @@ pub fn log(time_type: TimeType) -> Result<Lens, LensBuilderError> {
         .to_component(TextLog::descriptor_text(), Selector::parse(".message")?)
         .to_component(
             TextLog::descriptor_level(),
-            Selector::parse(".level.name")?.pipe(foxglove_to_rerun_log_level()),
+            Selector::parse(".level.name | foxglove::log_level()")?,
         )
         .build()
+}
+
+pub fn register_functions(
+    registry: &mut re_lenses_core::function_registry::FunctionRegistry,
+) -> Result<(), re_lenses_core::function_registry::FunctionRegistryError> {
+    registry.register("log_level", foxglove_to_rerun_log_level)?;
+    Ok(())
 }
 
 /// Returns a pipe-compatible function that maps Foxglove log level strings to Rerun

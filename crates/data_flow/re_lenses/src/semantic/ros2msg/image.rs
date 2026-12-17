@@ -4,7 +4,7 @@ use re_sdk_types::archetypes::{CoordinateFrame, DepthImage, Image};
 use crate::{Lens, LensBuilderError, op};
 
 use super::IMAGE_PLANE_SUFFIX;
-use super::ros_image_helpers::{ImageKind, encoding_to_image_format_if, extract_image_buffer_if};
+use super::ros_image_helpers::{encoding_to_image_format_if, extract_image_buffer_if};
 
 /// Creates a lens for `sensor_msgs/msg/Image` messages.
 ///
@@ -18,21 +18,33 @@ pub fn image() -> Result<Lens, LensBuilderError> {
         )
         .to_component(
             Image::descriptor_format(),
-            Selector::parse(".")?.pipe(encoding_to_image_format_if(ImageKind::Color)),
+            Selector::parse("ros2::image_format(\"color\")")?,
         )
         .to_component(
             Image::descriptor_buffer(),
-            Selector::parse(".")?.pipe(extract_image_buffer_if(ImageKind::Color)),
+            Selector::parse("ros2::image_buffer(\"color\")")?,
         )
         .to_component(
             DepthImage::descriptor_format(),
-            Selector::parse(".")?.pipe(encoding_to_image_format_if(ImageKind::Depth)),
+            Selector::parse("ros2::image_format(\"depth\")")?,
         )
         .to_component(
             DepthImage::descriptor_buffer(),
-            Selector::parse(".")?.pipe(extract_image_buffer_if(ImageKind::Depth)),
+            Selector::parse("ros2::image_buffer(\"depth\")")?,
         )
         .build()
+}
+
+pub fn register_functions(
+    registry: &mut re_lenses_core::function_registry::FunctionRegistry,
+) -> Result<(), re_lenses_core::function_registry::FunctionRegistryError> {
+    registry.register("image_format", |kind: String| {
+        move |source: &arrow::array::ArrayRef| encoding_to_image_format_if(kind.parse()?)(source)
+    })?;
+    registry.register("image_buffer", |kind: String| {
+        move |source: &arrow::array::ArrayRef| extract_image_buffer_if(kind.parse()?)(source)
+    })?;
+    Ok(())
 }
 
 #[cfg(test)]

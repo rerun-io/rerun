@@ -25,6 +25,14 @@ pub fn default_runtime() -> Arc<Runtime> {
             registry
                 .register("color_for", crate::op::color_for)
                 .expect("built-in function names must be unique");
+            registry
+                .register("string_to_video_codec", crate::op::string_to_video_codec)
+                .expect("built-in function names must be unique");
+
+            #[cfg(feature = "semantic")]
+            crate::semantic::register_functions(&mut registry)
+                .expect("built-in function names must be unique");
+
             Arc::new(Runtime::new(Arc::new(registry)))
         })
         .clone()

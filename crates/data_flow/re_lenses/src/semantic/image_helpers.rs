@@ -17,6 +17,17 @@ use crate::semantic::helpers::{get_blob_field_as_binary, get_field_as};
 
 const ENCODING_FIELD: &str = "encoding";
 
+/// Image functions shared by the ROS 2 and Foxglove lenses.
+pub fn functions() -> Result<
+    re_lenses_core::function_registry::FunctionRegistry,
+    re_lenses_core::function_registry::FunctionRegistryError,
+> {
+    let mut registry = re_lenses_core::function_registry::FunctionRegistry::new();
+    registry.register("encoding_to_format", encoding_to_image_format)?;
+    registry.register("extract_buffer", extract_image_buffer)?;
+    Ok(registry)
+}
+
 pub(crate) fn extract_blob_data(source: &StructArray) -> Result<Option<ArrayRef>, Error> {
     let data = source
         .column_by_name("data")

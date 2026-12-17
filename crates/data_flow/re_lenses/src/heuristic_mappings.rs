@@ -13,6 +13,10 @@ pub fn register_heuristic_mappings(
     let lenses = crate::semantic::ros2msg::all()?
         .into_iter()
         .fold(lenses, Lenses::add_lens);
+    #[cfg(feature = "semantic")]
+    let lenses = crate::semantic::foxglove::all(re_log_types::TimeType::TimestampNs)?
+        .into_iter()
+        .fold(lenses, Lenses::add_lens);
     register_lens_mappings(&lenses, reflection);
     Ok(())
 }
@@ -20,10 +24,10 @@ pub fn register_heuristic_mappings(
 /// Adds heuristic component mappings from these lenses to the reflection map,
 /// preserving existing component descriptors and heuristic mappings.
 ///
-/// Component mappings cannot represent entity filters, opaque operations, or explicit casts.
+/// Component mappings cannot represent entity filters, scatter, opaque operations, or explicit casts.
 /// Each representable output is registered independently.
 fn register_lens_mappings(lenses: &Lenses, reflection: &mut ComponentIdentifierReflectionMap) {
-    for (input, outputs) in lenses.unfiltered_row_preserving_outputs() {
+    for (input, outputs) in lenses.unfiltered_one_to_one_outputs() {
         for output in outputs {
             match output.cast {
                 None | Some(CastTo::Auto) => {}
@@ -102,7 +106,7 @@ mod tests {
     }
 
     /// Component mappings cannot express mutation, scattering, entity redirection or filtering,
-    /// timeline outputs, explicit casts, or opaque selectors.
+    /// explicit casts, or opaque selectors.
     /// An opaque selector on one output must not prevent a representable sibling output
     /// from being registered as a heuristic mapping.
     #[test]
@@ -123,7 +127,7 @@ mod tests {
                 .to_component(output.clone(), selector.clone())
                 .build()
                 .unwrap(),
-            // Not representable: the lens also produces a timeline output.
+            // The component mapping is independent of the timeline output.
             Lens::derive("timeline:source")
                 .to_component(output.clone(), selector.clone())
                 .to_timeline("time", re_log_types::TimeType::Sequence, selector.clone())
@@ -165,7 +169,13 @@ mod tests {
         let mut reflection = ComponentIdentifierReflectionMap::default();
         register_lens_mappings(&lenses, &mut reflection);
 
-        assert_eq!(reflection.len(), 1);
+        assert_eq!(reflection.len(), 2);
+        assert_eq!(
+            reflection[&"timeline:source".into()]
+                .heuristic_mappings()
+                .len(),
+            1
+        );
         assert_eq!(
             reflection[&"opaque:source".into()].heuristic_mappings(),
             vec![HeuristicMapping {

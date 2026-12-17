@@ -1,5 +1,7 @@
 //! Lenses for converting ROS 2 messages to Rerun components and archetypes.
 
+use re_lenses_core::function_registry::{FunctionRegistry, FunctionRegistryError};
+
 use crate::{Lens, LensBuilderError};
 
 use super::IMAGE_PLANE_SUFFIX;
@@ -57,4 +59,15 @@ pub fn all() -> Result<Vec<Lens>, LensBuilderError> {
         tf_message()?,
         voxel_grid()?,
     ])
+}
+
+/// Functions used by the ROS 2 lenses.
+pub(super) fn functions() -> Result<FunctionRegistry, FunctionRegistryError> {
+    let mut registry = FunctionRegistry::new();
+    image::register_functions(&mut registry)?;
+    compressed_image::register_functions(&mut registry)?;
+    log::register_functions(&mut registry)?;
+    voxel_grid::register_functions(&mut registry)?;
+    occupancy_grid::register_functions(&mut registry)?;
+    Ok(registry)
 }

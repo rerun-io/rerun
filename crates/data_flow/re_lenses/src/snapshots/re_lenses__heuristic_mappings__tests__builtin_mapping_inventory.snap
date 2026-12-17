@@ -3,6 +3,56 @@ source: crates/data_flow/re_lenses/src/heuristic_mappings.rs
 expression: mappings
 ---
 {
+    "foxglove.CameraCalibration:message": {
+        "Pinhole:parent_frame": ".frame_id",
+        "Pinhole:resolution": "pack(.width!, .height!)",
+    },
+    "foxglove.CompressedImage:message": {
+        "EncodedImage:blob": ".data | binary_to_list_uint8()",
+        "EncodedImage:media_type": ".format | string_prefix(\"image/\")",
+    },
+    "foxglove.CompressedVideo:message": {
+        "VideoStream:codec": ".format | string_to_video_codec()",
+        "VideoStream:sample": ".data | binary_to_list_uint8()",
+    },
+    "foxglove.LocationFix:message": {
+        "CoordinateFrame:frame": ".frame_id!",
+        "GeoPoints:colors": ".color! | rgba_struct_to_uint32()",
+        "GeoPoints:positions": "lat_lon_to_position()",
+    },
+    "foxglove.Log:message": {
+        "TextLog:level": ".level.name | foxglove::log_level()",
+        "TextLog:text": ".message",
+    },
+    "foxglove.PointCloud:message": {
+        "CoordinateFrame:frame": ".frame_id",
+        "InstancePoses3D:quaternions": ".pose.orientation! | pack(.x!, .y!, .z!, .w!)",
+        "InstancePoses3D:translations": ".pose.position! | pack(.x!, .y!, .z!)",
+        "Points3D:colors": "foxglove::packed_colors(\"point_stride\") | []",
+        "Points3D:positions": "foxglove::point_positions() | []",
+    },
+    "foxglove.PoseInFrame:message": {
+        "CoordinateFrame:frame": ".frame_id",
+        "InstancePoses3D:quaternions": ".pose.orientation | pack(.x!, .y!, .z!, .w!)",
+        "InstancePoses3D:translations": ".pose.position | pack(.x!, .y!, .z!)",
+    },
+    "foxglove.PosesInFrame:message": {
+        "CoordinateFrame:frame": ".frame_id",
+        "InstancePoses3D:quaternions": ".poses[].orientation | pack(.x!, .y!, .z!, .w!)",
+        "InstancePoses3D:translations": ".poses[].position | pack(.x!, .y!, .z!)",
+    },
+    "foxglove.RawImage:message": {
+        "Image:buffer": "image::extract_buffer()",
+        "Image:format": "image::encoding_to_format()",
+    },
+    "foxglove.VoxelGrid:message": {
+        "CoordinateFrame:frame": ".frame_id",
+        "VoxelGridMap:colors": "foxglove::packed_colors(\"cell_stride\") | []",
+        "VoxelGridMap:quaternion": ".pose.orientation! | pack(.x!, .y!, .z!, .w!)",
+        "VoxelGridMap:translation": ".pose.position! | pack(.x!, .y!, .z!)",
+        "VoxelGridMap:voxel_indices": "foxglove::voxel_indices() | []",
+        "VoxelGridMap:voxel_size": ".cell_size | pack(.x!, .y!, .z!)",
+    },
     "geometry_msgs.msg.PoseStamped:message": {
         "CoordinateFrame:frame": ".header.frame_id",
         "InstancePoses3D:quaternions": ".pose.orientation | pack(.x!, .y!, .z!, .w!)",
@@ -10,16 +60,26 @@ expression: mappings
     },
     "nav2_msgs.msg.VoxelGrid:message": {
         "CoordinateFrame:frame": ".header.frame_id",
+        "VoxelGridMap:colors": "ros2::voxel_colors() | []",
+        "VoxelGridMap:opacity": "ros2::voxel_opacity()",
         "VoxelGridMap:translation": ".origin | pack(.x!, .y!, .z!)",
+        "VoxelGridMap:values": "ros2::voxel_values() | []",
+        "VoxelGridMap:voxel_indices": "ros2::voxel_indices() | []",
         "VoxelGridMap:voxel_size": ".resolutions | pack(.x!, .y!, .z!)",
     },
     "nav_msgs.msg.OccupancyGrid:message": {
         "CoordinateFrame:frame": ".header.frame_id",
         "GridMap:cell_size": ".info.resolution",
+        "GridMap:colormap": "ros2::occupancy_colormap()",
+        "GridMap:data": "ros2::occupancy_buffer()",
+        "GridMap:format": ".info | ros2::occupancy_format()",
         "GridMap:quaternion": ".info.origin.orientation | pack(.x!, .y!, .z!, .w!)",
         "GridMap:translation": ".info.origin.position | pack(.x!, .y!, .z!)",
     },
     "rcl_interfaces.msg.Log:message": {
+        "TextLog:color": ".level | ros2::log_color()",
+        "TextLog:level": ".level | ros2::log_level()",
+        "TextLog:text": "ros2::log_text()",
         "file": ".file",
         "function": ".function",
         "line": ".line",
@@ -27,6 +87,13 @@ expression: mappings
     "sensor_msgs.msg.CameraInfo:message": {
         "Pinhole:parent_frame": ".header.frame_id",
         "Pinhole:resolution": "pack(.width!, .height!)",
+    },
+    "sensor_msgs.msg.CompressedImage:message": {
+        "EncodedDepthImage:blob": "ros2::rvl_image_blob()",
+        "EncodedDepthImage:media_type": "ros2::rvl_media_type()",
+        "EncodedImage:blob": "ros2::encoded_image_blob()",
+        "VideoStream:codec": "ros2::h264_codec()",
+        "VideoStream:sample": "ros2::h264_sample()",
     },
     "sensor_msgs.msg.FluidPressure:message": {
         "CoordinateFrame:frame": ".header.frame_id",
@@ -40,12 +107,19 @@ expression: mappings
         "Measurements:values": ".illuminance",
         "Measurements:variances": ".variance",
     },
+    "sensor_msgs.msg.Image:message": {
+        "DepthImage:buffer": "ros2::image_buffer(\"depth\")",
+        "DepthImage:format": "ros2::image_format(\"depth\")",
+        "Image:buffer": "ros2::image_buffer(\"color\")",
+        "Image:format": "ros2::image_format(\"color\")",
+    },
     "sensor_msgs.msg.MagneticField:message": {
         "Arrows3D:vectors": ".magnetic_field | pack(.x!, .y!, .z!)",
         "CoordinateFrame:frame": ".header.frame_id",
     },
     "sensor_msgs.msg.NavSatFix:message": {
         "CoordinateFrame:frame": ".header.frame_id",
+        "GeoPoints:positions": "lat_lon_to_position()",
         "altitude": ".altitude",
     },
     "sensor_msgs.msg.RelativeHumidity:message": {

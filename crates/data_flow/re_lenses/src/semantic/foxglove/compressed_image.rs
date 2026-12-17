@@ -23,11 +23,11 @@ pub fn compressed_image(time_type: TimeType) -> Result<Lens, LensBuilderError> {
         // We prefix with "image/" to get valid MIME types for Rerun.
         .to_component(
             EncodedImage::descriptor_media_type(),
-            Selector::parse(".format")?.pipe(op::string_prefix("image/")),
+            Selector::parse(".format | string_prefix(\"image/\")")?,
         )
         .to_component(
             EncodedImage::descriptor_blob(),
-            Selector::parse(".data")?.pipe(op::binary_to_list_uint8()),
+            Selector::parse(".data | binary_to_list_uint8()")?,
         )
         .build()
 }

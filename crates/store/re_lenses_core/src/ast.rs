@@ -226,14 +226,20 @@ impl Lenses {
     }
 
     /// The input and component outputs of each lens that applies to all entities
-    /// and keeps the input's `RowId`s.
-    pub fn unfiltered_row_preserving_outputs(
+    /// and derives exactly one output row per input row on the input's entity.
+    pub fn unfiltered_one_to_one_outputs(
         &self,
     ) -> impl Iterator<Item = (ComponentIdentifier, &[ComponentOutput])> {
         let all_entities = re_log_types::EntityPathFilter::all().resolve_without_substitutions();
         self.same_entity_derives
             .iter()
-            .filter(move |(filter, lens)| filter == &all_entities && lens.is_merge_candidate())
+            .filter(move |(filter, lens)| {
+                let one_to_one = match lens.rows {
+                    Rows::OneToOne => true,
+                    Rows::OneToMany => false,
+                };
+                filter == &all_entities && one_to_one
+            })
             .map(|(_, lens)| (lens.input, lens.output_components.as_slice()))
     }
 

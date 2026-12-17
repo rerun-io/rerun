@@ -3,8 +3,6 @@ use re_lenses_core::Selector;
 use re_log_types::TimeType;
 use re_sdk_types::archetypes::{CoordinateFrame, GeoPoints};
 
-use crate::semantic::helpers::lat_lon_struct_to_fixed;
-
 use super::FOXGLOVE_TIMESTAMP;
 
 /// Creates a lens for [`foxglove.LocationFix`] messages.
@@ -26,12 +24,12 @@ pub fn location_fix(time_type: TimeType) -> Result<Lens, LensBuilderError> {
         )
         .to_component(
             GeoPoints::descriptor_positions(),
-            Selector::parse(".")?.pipe(lat_lon_struct_to_fixed()),
+            Selector::parse("lat_lon_to_position()")?,
         )
         // `color` field is optional.
         .to_component(
             GeoPoints::descriptor_colors(),
-            Selector::parse(".color!")?.pipe(op::rgba_struct_to_uint32()),
+            Selector::parse(".color! | rgba_struct_to_uint32()")?,
         )
         .build()
 }

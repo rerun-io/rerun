@@ -16,11 +16,11 @@ pub fn occupancy_grid() -> Result<Lens, LensBuilderError> {
         )
         .to_component(
             GridMap::descriptor_data(),
-            Selector::parse(".")?.pipe(map_buffer_to_image_buffer("info", "width", "height")),
+            Selector::parse("ros2::occupancy_buffer()")?,
         )
         .to_component(
             GridMap::descriptor_format(),
-            Selector::parse(".info")?.pipe(map_dimensions_to_l8_image_format()),
+            Selector::parse(".info | ros2::occupancy_format()")?,
         )
         .to_component(
             GridMap::descriptor_cell_size(),
@@ -38,7 +38,20 @@ pub fn occupancy_grid() -> Result<Lens, LensBuilderError> {
         )
         .to_component(
             GridMap::descriptor_colormap(),
-            Selector::parse(".")?.pipe(default_ros_map_colormap(Colormap::RvizMap)),
+            Selector::parse("ros2::occupancy_colormap()")?,
         )
         .build()
+}
+
+pub fn register_functions(
+    registry: &mut re_lenses_core::function_registry::FunctionRegistry,
+) -> Result<(), re_lenses_core::function_registry::FunctionRegistryError> {
+    registry.register("occupancy_buffer", || {
+        map_buffer_to_image_buffer("info", "width", "height")
+    })?;
+    registry.register("occupancy_format", map_dimensions_to_l8_image_format)?;
+    registry.register("occupancy_colormap", || {
+        default_ros_map_colormap(Colormap::RvizMap)
+    })?;
+    Ok(())
 }

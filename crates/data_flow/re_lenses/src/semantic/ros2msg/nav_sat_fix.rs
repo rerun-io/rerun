@@ -3,8 +3,6 @@ use re_lenses_core::Selector;
 use re_sdk_types::ComponentDescriptor;
 use re_sdk_types::archetypes::{CoordinateFrame, GeoPoints};
 
-use crate::semantic::helpers::lat_lon_struct_to_fixed;
-
 /// Creates a lens for `sensor_msgs/msg/NavSatFix` messages.
 pub fn nav_sat_fix() -> Result<Lens, LensBuilderError> {
     Lens::derive("sensor_msgs.msg.NavSatFix:message")
@@ -14,7 +12,7 @@ pub fn nav_sat_fix() -> Result<Lens, LensBuilderError> {
         )
         .to_component(
             GeoPoints::descriptor_positions(),
-            Selector::parse(".")?.pipe(lat_lon_struct_to_fixed()),
+            Selector::parse("lat_lon_to_position()")?,
         )
         .to_component(
             // TODO(michael): use a common archetype for altitude?

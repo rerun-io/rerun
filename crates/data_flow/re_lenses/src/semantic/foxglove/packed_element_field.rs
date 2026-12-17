@@ -19,6 +19,15 @@ use arrow::array::{
 };
 use arrow::datatypes::{DataType, Field};
 
+pub fn register_functions(
+    registry: &mut re_lenses_core::function_registry::FunctionRegistry,
+) -> Result<(), re_lenses_core::function_registry::FunctionRegistryError> {
+    registry.register("point_positions", || extract_positions)?;
+    registry.register("voxel_indices", || extract_voxel_indices)?;
+    registry.register("packed_colors", foxglove_packed_colors)?;
+    Ok(())
+}
+
 /// Foxglove [`NumericType`] enum.
 ///
 /// [`NumericType`]: https://docs.foxglove.dev/docs/sdk/schemas/numeric-type
@@ -311,10 +320,22 @@ pub(crate) fn extract_voxel_indices(
 }
 
 /// Extracts RGBA color data from packed element messages as a `List<UInt32>`.
-pub(crate) fn extract_colors(
-    stride_field_name: &'static str,
-) -> impl Fn(&ArrayRef) -> Result<Option<ArrayRef>, re_lenses_core::combinators::Error> {
-    move |source| extract_colors_with_stride(source, stride_field_name)
+fn foxglove_packed_colors(
+    stride_field_name: String,
+) -> impl Fn(&ArrayRef) -> Result<Option<ArrayRef>, re_lenses_core::combinators::Error> + Send + Sync
+{
+    move |source| {
+        let stride_field_name = match stride_field_name.as_str() {
+            "point_stride" => "point_stride",
+            "cell_stride" => "cell_stride",
+            _ => {
+                return Err(re_lenses_core::combinators::Error::Other(format!(
+                    "Unknown packed element stride field: {stride_field_name}"
+                )));
+            }
+        };
+        extract_colors_with_stride(source, stride_field_name)
+    }
 }
 
 fn extract_colors_with_stride(

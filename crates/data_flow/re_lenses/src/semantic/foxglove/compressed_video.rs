@@ -21,11 +21,11 @@ pub fn compressed_video(time_type: TimeType) -> Result<Lens, LensBuilderError> {
         )
         .to_component(
             VideoStream::descriptor_codec(),
-            Selector::parse(".format")?.pipe(op::string_to_video_codec()),
+            Selector::parse(".format | string_to_video_codec()")?,
         )
         .to_component(
             VideoStream::descriptor_sample(),
-            Selector::parse(".data")?.pipe(op::binary_to_list_uint8()),
+            Selector::parse(".data | binary_to_list_uint8()")?,
         )
         .build()
 }

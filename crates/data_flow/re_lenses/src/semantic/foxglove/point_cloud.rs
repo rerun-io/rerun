@@ -4,14 +4,11 @@ use re_log_types::TimeType;
 use re_sdk_types::archetypes::{CoordinateFrame, InstancePoses3D, Points3D};
 
 use super::FOXGLOVE_TIMESTAMP;
-use super::packed_element_field::{extract_colors, extract_positions};
 
 /// Creates a lens for [`foxglove.PointCloud`] messages.
 ///
 /// [`foxglove.PointCloud`]: https://docs.foxglove.dev/docs/sdk/schemas/point-cloud
 pub fn point_cloud(time_type: TimeType) -> Result<Lens, LensBuilderError> {
-    let flatten = Selector::parse(".[]")?;
-
     Lens::derive("foxglove.PointCloud:message")
         .to_timeline(
             FOXGLOVE_TIMESTAMP,
@@ -28,9 +25,7 @@ pub fn point_cloud(time_type: TimeType) -> Result<Lens, LensBuilderError> {
             // `extract_positions` returns a `List<FixedSizeList<f32, 3>>`.
             // The `.[]` flatten unwraps this extra list level so the component
             // column contains the points directly.
-            Selector::parse(".")?
-                .pipe(extract_positions)
-                .pipe(flatten.clone()),
+            Selector::parse("foxglove::point_positions() | .[]")?,
         )
         .to_component(
             Points3D::descriptor_colors(),
@@ -38,9 +33,7 @@ pub fn point_cloud(time_type: TimeType) -> Result<Lens, LensBuilderError> {
             // `extract_colors` returns a `List<UInt32>`. The `.[]` flatten
             // unwraps this extra list level so the component column contains
             // the colors directly.
-            Selector::parse(".")?
-                .pipe(extract_colors("point_stride"))
-                .pipe(flatten),
+            Selector::parse("foxglove::packed_colors(\"point_stride\") | .[]")?,
         )
         // The pose field is optional.
         .to_component_with_cast(

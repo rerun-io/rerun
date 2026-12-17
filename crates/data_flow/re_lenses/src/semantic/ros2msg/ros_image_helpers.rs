@@ -21,6 +21,20 @@ pub(crate) enum ImageKind {
     Depth,
 }
 
+impl std::str::FromStr for ImageKind {
+    type Err = Error;
+
+    fn from_str(kind: &str) -> Result<Self, Self::Err> {
+        match kind {
+            "color" => Ok(Self::Color),
+            "depth" => Ok(Self::Depth),
+            _ => Err(Error::Other(format!(
+                "Unknown ROS image kind: {kind:?}; expected color or depth"
+            ))),
+        }
+    }
+}
+
 /// Returns a pipe-compatible function that conditionally converts a ROS image message to a Rerun
 /// image format.
 ///

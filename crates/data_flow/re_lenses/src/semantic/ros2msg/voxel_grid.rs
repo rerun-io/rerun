@@ -23,8 +23,6 @@ const DEFAULT_VOXEL_OPACITY: f32 = 0.5;
 /// Marked voxels are colored red, free voxels are colored green,
 /// and unknown voxels are omitted in the output [`VoxelGridMap`].
 pub fn voxel_grid() -> Result<Lens, LensBuilderError> {
-    let flatten = Selector::parse(".[]")?;
-
     Lens::derive("nav2_msgs.msg.VoxelGrid:message")
         .to_component(
             CoordinateFrame::descriptor_frame(),
@@ -32,9 +30,7 @@ pub fn voxel_grid() -> Result<Lens, LensBuilderError> {
         )
         .to_component(
             VoxelGridMap::descriptor_voxel_indices(),
-            Selector::parse(".")?
-                .pipe(extract_voxel_indices)
-                .pipe(flatten.clone()),
+            Selector::parse("ros2::voxel_indices() | []")?,
         )
         .to_component_with_cast(
             VoxelGridMap::descriptor_voxel_size(),
@@ -43,22 +39,18 @@ pub fn voxel_grid() -> Result<Lens, LensBuilderError> {
         )
         .to_component(
             VoxelGridMap::descriptor_colors(),
-            Selector::parse(".")?
-                .pipe(extract_voxel_colors)
-                .pipe(flatten.clone()),
+            Selector::parse("ros2::voxel_colors() | []")?,
         )
         // Store also a float representation of the voxel values.
         // This can be used for queries or as an alternative coloring source in blueprints
         // (change `colors` to view default and select a colormap).
         .to_component(
             VoxelGridMap::descriptor_values(),
-            Selector::parse(".")?
-                .pipe(extract_voxel_values)
-                .pipe(flatten),
+            Selector::parse("ros2::voxel_values() | []")?,
         )
         .to_component(
             VoxelGridMap::descriptor_opacity(),
-            Selector::parse(".")?.pipe(default_voxel_opacity),
+            Selector::parse("ros2::voxel_opacity()")?,
         )
         .to_component_with_cast(
             VoxelGridMap::descriptor_translation(),
@@ -66,6 +58,16 @@ pub fn voxel_grid() -> Result<Lens, LensBuilderError> {
             CastTo::Auto,
         )
         .build()
+}
+
+pub fn register_functions(
+    registry: &mut re_lenses_core::function_registry::FunctionRegistry,
+) -> Result<(), re_lenses_core::function_registry::FunctionRegistryError> {
+    registry.register("voxel_indices", || extract_voxel_indices)?;
+    registry.register("voxel_colors", || extract_voxel_colors)?;
+    registry.register("voxel_values", || extract_voxel_values)?;
+    registry.register("voxel_opacity", || default_voxel_opacity)?;
+    Ok(())
 }
 
 /// The three possible states of a voxel.

@@ -1,5 +1,6 @@
 //! Lenses for converting Foxglove Protobuf messages to Rerun components and archetypes.
 
+use re_lenses_core::function_registry::{FunctionRegistry, FunctionRegistryError};
 use re_log_types::TimeType;
 
 use crate::{Lens, LensBuilderError};
@@ -55,4 +56,12 @@ pub fn all(time_type: TimeType) -> Result<Vec<Lens>, LensBuilderError> {
         raw_image(time_type)?,
         voxel_grid(time_type)?,
     ])
+}
+
+/// Functions used by the Foxglove lenses.
+pub(super) fn functions() -> Result<FunctionRegistry, FunctionRegistryError> {
+    let mut registry = FunctionRegistry::new();
+    log::register_functions(&mut registry)?;
+    packed_element_field::register_functions(&mut registry)?;
+    Ok(registry)
 }

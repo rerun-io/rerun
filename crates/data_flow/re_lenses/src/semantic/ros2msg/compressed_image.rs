@@ -32,29 +32,42 @@ pub fn compressed_image() -> Result<Lens, LensBuilderError> {
         // Only set for regular encoded images.
         .to_component(
             EncodedImage::descriptor_blob(),
-            Selector::parse(".")?.pipe(extract_data_if(PayloadKind::EncodedImage)),
+            Selector::parse("ros2::encoded_image_blob()")?,
         )
         // Only set for RVL-compressed depth images.
         .to_component(
             EncodedDepthImage::descriptor_blob(),
-            Selector::parse(".")?.pipe(extract_data_if(PayloadKind::DepthRvl)),
+            Selector::parse("ros2::rvl_image_blob()")?,
         )
         // Only set for RVL-compressed depth images.
         .to_component(
             EncodedDepthImage::descriptor_media_type(),
-            Selector::parse(".")?.pipe(rvl_media_type_if_depth()),
+            Selector::parse("ros2::rvl_media_type()")?,
         )
         // Only set for H.264 video samples.
         .to_component(
             VideoStream::descriptor_sample(),
-            Selector::parse(".")?.pipe(extract_data_if(PayloadKind::H264)),
+            Selector::parse("ros2::h264_sample()")?,
         )
         // Only set for H.264 video samples.
         .to_component(
             VideoStream::descriptor_codec(),
-            Selector::parse(".")?.pipe(h264_codec_if_video()),
+            Selector::parse("ros2::h264_codec()")?,
         )
         .build()
+}
+
+pub fn register_functions(
+    registry: &mut re_lenses_core::function_registry::FunctionRegistry,
+) -> Result<(), re_lenses_core::function_registry::FunctionRegistryError> {
+    registry.register("encoded_image_blob", || {
+        extract_data_if(PayloadKind::EncodedImage)
+    })?;
+    registry.register("rvl_image_blob", || extract_data_if(PayloadKind::DepthRvl))?;
+    registry.register("h264_sample", || extract_data_if(PayloadKind::H264))?;
+    registry.register("rvl_media_type", rvl_media_type_if_depth)?;
+    registry.register("h264_codec", h264_codec_if_video)?;
+    Ok(())
 }
 
 /// Returns the compressed payload when every message has the expected payload kind.
