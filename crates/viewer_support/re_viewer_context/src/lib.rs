@@ -117,7 +117,7 @@ pub use self::file_dialog::sanitize_file_name;
 pub use self::focus_target::FocusTarget;
 pub use self::heuristics::{suggest_root_view_if_indicated_for, suggest_view_for_each_entity};
 pub use self::image_info::{
-    ColormapWithRange, ImageInfo, StoredBlobCacheKey, resolution_of_image_at,
+    ColormapWithRange, ImageInfo, StoredBlobCacheKey, default_depth_meter, resolution_of_image_at,
 };
 pub use self::item::{
     DataResultInteractionAddress, Item, RedapEntryKind, resolve_mono_instance_path,

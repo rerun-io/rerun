@@ -9,6 +9,15 @@ use re_sdk_types::image::ImageKind;
 use re_sdk_types::tensor_data::TensorElement;
 use re_sdk_types::{ComponentIdentifier, archetypes};
 
+/// Defaults to meters for floating-point depth and millimeters for integer or unknown formats.
+pub fn default_depth_meter(format: Option<&ImageFormat>) -> components::DepthMeter {
+    components::DepthMeter::from(if format.is_some_and(ImageFormat::is_float) {
+        1.0
+    } else {
+        1000.0
+    })
+}
+
 /// Get a fallback resolution for an image on a specific entity.
 pub fn resolution_of_image_at(
     ctx: &crate::ViewerContext<'_>,

@@ -14,7 +14,7 @@ use re_viewer_context::{
     ColormapWithRange, IdentifiedViewSystem, ImageInfo, ImageStatsCache, QueryContext,
     ViewClass as _, ViewContext, ViewContextCollection, ViewQuery, ViewSystemExecutionError,
     ViewerReportSeverity, VisualizerExecutionOutput, VisualizerQueryInfo, VisualizerSystem,
-    typed_fallback_for,
+    default_depth_meter, typed_fallback_for,
 };
 
 use super::entity_iterator::process_archetype;
@@ -57,7 +57,6 @@ pub fn process_depth_image_data(
     transforms: &TransformTreeContext,
     component_data: DepthImageComponentData,
     archetype_name: ArchetypeName,
-    depth_meter_identifier: ComponentIdentifier,
     colormap_identifier: ComponentIdentifier,
     report_error: &mut impl FnMut(String),
 ) {
@@ -73,8 +72,7 @@ pub fn process_depth_image_data(
         magnification_filter,
     } = component_data;
 
-    let depth_meter =
-        depth_meter.unwrap_or_else(|| typed_fallback_for(ctx, depth_meter_identifier));
+    let depth_meter = depth_meter.unwrap_or_else(|| default_depth_meter(Some(&image_info.format)));
 
     // All depth images must have a colormap:
     let colormap = colormap.unwrap_or_else(|| typed_fallback_for(ctx, colormap_identifier));
@@ -342,7 +340,6 @@ impl VisualizerSystem for DepthImageVisualizer {
                         transforms,
                         component_data,
                         DepthImage::name(),
-                        DepthImage::descriptor_meter().component,
                         DepthImage::descriptor_colormap().component,
                         &mut report_error,
                     );

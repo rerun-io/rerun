@@ -334,10 +334,67 @@ fn process_entity_components(
         }
 
         VisualizabilityConstraints::BufferAndFormat(constraint) => {
+            let reflection = reflection.read_recursive();
             for c in components {
                 let Some(arrow_data_type) = &c.inner_arrow_datatype else {
                     continue;
                 };
+
+                // A heuristic match derives pixels and format from the same source component
+                // so they describe the same image.
+                let candidates = reflection
+                    .component_identifiers
+                    .get(&c.descriptor.component)
+                    .map_or(&[][..], |r| r.heuristic_mappings());
+                let required = [constraint.buffer_target(), constraint.format_target()];
+                if required.iter().all(|target| {
+                    candidates
+                        .iter()
+                        .any(|mapping| mapping.descriptor.component == *target)
+                }) {
+                    let mappings = candidates
+                        .iter()
+                        .filter_map(|mapping| {
+                            let target = mapping.descriptor.component;
+                            (required.contains(&target)
+                                || query_info
+                                    .queried_components()
+                                    .any(|queried| queried == target))
+                            .then(|| {
+                                (
+                                    target,
+                                    SourceComponent {
+                                        component: c.descriptor.component,
+                                        selector: mapping.selector.clone(),
+                                    }
+                                    .into(),
+                                )
+                            })
+                        })
+                        .collect();
+                    store_mapping
+                        .indicated_entities
+                        .0
+                        .insert(entity_path.clone());
+                    store_mapping.add_visualizability_reason(
+                        entity_path,
+                        visualizer,
+                        VisualizableReason::BufferAndFormatMatch(BufferAndFormatMatch {
+                            buffer_target: constraint.buffer_target(),
+                            format_target: constraint.format_target(),
+                            buffer_matches: std::iter::once((
+                                c.descriptor.component,
+                                ComponentMatch::HeuristicMapping {
+                                    component_type: c.descriptor.component_type,
+                                    mappings: RecommendedMappings::from_mappings(mappings),
+                                },
+                            ))
+                            .collect(),
+                            format_matches: Default::default(),
+                        }),
+                    );
+                    continue;
+                }
 
                 let buffer_match = constraint.check_buffer_match(arrow_data_type, &c.descriptor);
                 let is_format_match = constraint.check_format_match(arrow_data_type, &c.descriptor);
@@ -611,6 +668,106 @@ mod tests {
 
     fn test_store_id() -> StoreId {
         StoreId::random(re_log_types::StoreKind::Recording, "test_app")
+    }
+
+    /// Checks that image mappings require both a format and a buffer, and that components with
+    /// matching Arrow datatypes and semantic types take precedence.
+    #[test]
+    fn buffer_and_format_heuristics_require_both_outputs_and_yield_to_native_data() {
+        use arrow::datatypes::DataType;
+        use re_types_core::reflection::HeuristicMapping;
+
+        let source = descriptor("custom:image", None);
+        let buffer = descriptor("TestArch:buffer", Some(BUFFER_CTYPE));
+        let format = descriptor("TestArch:format", Some(FORMAT_CTYPE));
+        let entity = EntityPath::from("raw");
+
+        // Creates a subscriber that has seen `source` with the given heuristic mappings.
+        let subscriber_with_mappings = |include_buffer: bool, include_format: bool| {
+            let mut reflection = re_sdk_types::reflection::reflection().clone();
+            let entry = reflection
+                .component_identifiers
+                .entry(source.component)
+                .or_insert_with(|| source.clone().into());
+            for (include, descriptor, selector) in [
+                (include_buffer, buffer.clone(), ".data"),
+                (include_format, format.clone(), ".format"),
+                (true, descriptor("unqueried", None), ".extra"),
+            ] {
+                if include {
+                    entry
+                        .add_heuristic_mapping(HeuristicMapping {
+                            descriptor,
+                            selector: selector.to_owned(),
+                        })
+                        .unwrap();
+                }
+            }
+            let mut subscriber = test_subscriber_with_buffer_and_format_constraint();
+            subscriber.config.query_info = Arc::new(VisualizerQueryInfo {
+                relevant_archetype: Some("TestArch".into()),
+                constraints: VisualizabilityConstraints::BufferAndFormat(test_constraint()),
+                ..VisualizerQueryInfo::empty()
+            });
+            subscriber.config.reflection = Arc::new(RwLock::new(reflection));
+            subscriber.on_events(&[schema_addition_event(
+                &test_store_id(),
+                &entity,
+                &[(source.clone(), DataType::UInt32)],
+            )]);
+            subscriber
+        };
+
+        // A partial mapping (either only format or only buffer)
+        // cannot make the entity visualizable.
+        for (include_buffer, include_format) in [(false, false), (true, false), (false, true)] {
+            let subscriber = subscriber_with_mappings(include_buffer, include_format);
+            assert!(!subscriber.indicated_entities().contains(&entity));
+            assert!(!subscriber.visualizable_entities().contains_key(&entity));
+        }
+
+        let mut subscriber = subscriber_with_mappings(true, true);
+        assert!(subscriber.indicated_entities().contains(&entity));
+
+        // Recommend only the two inputs, both from the same source.
+        let recommended = subscriber.visualizable_entities()[&entity].recommended_mappings();
+        assert_eq!(recommended.len(), 1);
+        assert_eq!(
+            *recommended[0].mappings(),
+            [
+                (
+                    buffer.component,
+                    SourceComponent {
+                        component: source.component,
+                        selector: ".data".to_owned(),
+                    }
+                    .into()
+                ),
+                (
+                    format.component,
+                    SourceComponent {
+                        component: source.component,
+                        selector: ".format".to_owned(),
+                    }
+                    .into()
+                ),
+            ]
+            .into_iter()
+            .collect()
+        );
+
+        // Directly matching components take precedence over the mapping.
+        subscriber.on_events(&[schema_addition_event(
+            &test_store_id(),
+            &entity,
+            &[
+                (buffer, BufferAndFormatConstraint::buffer_arrow_datatype()),
+                (format, DataType::UInt32),
+            ],
+        )]);
+        let reason = &subscriber.visualizable_entities()[&entity];
+        assert_eq!(reason.heuristic_mappings().count(), 0);
+        assert!(reason.recommended_mappings()[0].mappings().is_empty());
     }
 
     /// Create a subscriber with a [`VisualizabilityConstraints::BufferAndFormat`] constraint.

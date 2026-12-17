@@ -87,7 +87,8 @@ pub struct SingleRequiredComponentMatch {
 /// [`crate::VisualizabilityConstraints::BufferAndFormat`] matched for this entity.
 ///
 /// Both a buffer component (matched by arrow datatype) and a format component
-/// (matched by arrow datatype AND semantic type) were found on the entity.
+/// (matched by arrow datatype AND semantic type) were found on the entity,
+/// or one source supplies both through a heuristic mapping.
 #[derive(Clone, Debug, re_byte_size::SizeBytes)]
 pub struct BufferAndFormatMatch {
     /// The buffer slot on the visualizer that needs to be mapped.
@@ -97,14 +98,27 @@ pub struct BufferAndFormatMatch {
     pub format_target: ComponentIdentifier,
 
     /// All entity components whose arrow datatype matched the buffer's expected type.
+    /// Also includes sources that supply both inputs through a heuristic mapping.
     ///
     /// Guaranteed to have at least one entry.
     pub buffer_matches: IntMap<ComponentIdentifier, ComponentMatch>,
 
     /// The entity components that matched the format (by arrow datatype AND semantic type).
     ///
-    /// Guaranteed to have at least one entry.
+    /// Guaranteed to have at least one entry when the buffer and format are matched separately.
+    /// Formats supplied by heuristic mappings are recorded in [`Self::buffer_matches`].
     pub format_matches: IntSet<ComponentIdentifier>,
+}
+
+impl BufferAndFormatMatch {
+    /// Checks whether both inputs match by Arrow datatype and semantic type.
+    fn has_native_buffer_and_format(&self) -> bool {
+        !self.format_matches.is_empty()
+            && self
+                .buffer_matches
+                .values()
+                .any(|info| matches!(info, ComponentMatch::NativeSemantics { .. }))
+    }
 }
 
 /// Describes why a given entity was marked as visualizable.
@@ -126,11 +140,13 @@ pub enum VisualizableReason {
 impl VisualizableReason {
     /// Recommends native sources, then heuristics, otherwise identity mapping.
     pub fn recommended_mappings(&self) -> vec1::Vec1<RecommendedMappings> {
-        // Currently only single-required-component matches can have complex mappings,
-        // other mappings retain their default-identity mapping only.
         let single_component_match = match self {
             Self::SingleRequiredComponentMatch(m) => m,
-            Self::Always | Self::ExactMatchAny | Self::BufferAndFormatMatch(_) => {
+            Self::BufferAndFormatMatch(_) => {
+                return vec1::Vec1::try_from_vec(self.heuristic_mappings().cloned().collect())
+                    .unwrap_or_else(|_| vec1::vec1![RecommendedMappings::default()]);
+            }
+            Self::Always | Self::ExactMatchAny => {
                 return vec1::vec1![RecommendedMappings::default()];
             }
         };
@@ -167,6 +183,8 @@ impl VisualizableReason {
     }
 
     /// Heuristic recommendations in source order, omitted when a native source matches.
+    /// For buffer-and-format visualizers, this requires both inputs to match by Arrow datatype
+    /// and semantic type.
     pub fn heuristic_mappings(&self) -> impl Iterator<Item = &RecommendedMappings> {
         let mappings = match self {
             Self::SingleRequiredComponentMatch(m)
@@ -176,6 +194,9 @@ impl VisualizableReason {
                     .any(|info| matches!(info, ComponentMatch::NativeSemantics { .. })) =>
             {
                 Some(&m.matches)
+            }
+            Self::BufferAndFormatMatch(m) if !m.has_native_buffer_and_format() => {
+                Some(&m.buffer_matches)
             }
             _ => None,
         };

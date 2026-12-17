@@ -169,12 +169,21 @@ pub fn cast_list_values(
     array: &arrow::array::ListArray,
     value_datatype: arrow::datatypes::DataType,
 ) -> Result<arrow::array::ListArray, ComponentMappingError> {
-    let target_list_datatype = arrow::datatypes::DataType::List(Arc::new(
-        // TODO(grtlr): Ideally we'd make a more informed guess about nullability here.
-        // But in the context of components setting the `ListArray` to nullable is the safe choice.
-        arrow::datatypes::Field::new_list_field(value_datatype, true),
+    // TODO(grtlr): Ideally we'd make a more informed guess about nullability here.
+    // But in the context of components setting the `ListArray` to nullable is the safe choice.
+    let target_field = Arc::new(arrow::datatypes::Field::new_list_field(
+        value_datatype,
+        true,
     ));
 
+    // If every row is null, there are no values to convert, so the nulls can take the target type
+    // directly. This happens e.g. when a selector produces no output: its nulls keep the source
+    // type, and Arrow refuses to cast between unrelated types even when no row holds a value.
+    if array.null_count() == array.len() {
+        return Ok(arrow::array::ListArray::new_null(target_field, array.len()));
+    }
+
+    let target_list_datatype = arrow::datatypes::DataType::List(target_field);
     cast_list_array(array, &target_list_datatype).map_err(|err| ComponentMappingError::CastFailed {
         source_datatype: array.data_type().clone(),
         target_datatype: target_list_datatype,
@@ -1044,7 +1053,9 @@ mod tests {
     /// Invalid selectors and incompatible selector outputs must remain distinguishable to callers.
     #[test]
     fn mapped_component_with_incompatible_schema_reports_query_errors() {
-        use re_log_types::external::arrow::array::{ArrayRef, Float64Array, StructArray};
+        use re_log_types::external::arrow::array::{
+            Array as _, ArrayRef, Float64Array, StructArray,
+        };
 
         let mut test_context = TestContext::new();
         let source = ComponentDescriptor::partial("custom:message");
@@ -1052,6 +1063,19 @@ mod tests {
         let number = Arc::new(Float64Array::from(vec![1.0])) as ArrayRef;
         for (entity, input) in [
             ("scalar", number.clone()),
+            // `.data` exists but is a struct where the target expects a number.
+            (
+                "incompatible_field",
+                Arc::new(
+                    StructArray::try_from(vec![(
+                        "data",
+                        Arc::new(StructArray::try_from(vec![("nested", number.clone())]).unwrap())
+                            as ArrayRef,
+                    )])
+                    .unwrap(),
+                ) as ArrayRef,
+            ),
+            // No `.data` field, so the selector suppresses the output.
             (
                 "missing_field",
                 Arc::new(StructArray::try_from(vec![("other", number)]).unwrap()) as ArrayRef,
@@ -1071,7 +1095,7 @@ mod tests {
         )]));
 
         run_with_test_view_context(&test_context, |ctx| {
-            for entity in ["scalar", "missing_field"] {
+            for entity in ["scalar", "incompatible_field", "missing_field"] {
                 let data_result = test_data_result(entity);
                 let latest = latest_at_with_blueprint_resolved_data(
                     ctx,
@@ -1080,16 +1104,25 @@ mod tests {
                     [target],
                     Some(&instruction),
                 );
-                let error = latest
-                    .get_unit_chunk_with_source(target, true)
-                    .unwrap()
-                    .1
-                    .unwrap_err();
+                let result = latest.get_unit_chunk_with_source(target, true).unwrap().1;
+                if entity == "missing_field" {
+                    // The selector suppresses the missing `.data` field. If the query returns a
+                    // chunk, the mapped component must be all nulls.
+                    if let Some(chunk) = result.unwrap() {
+                        let array = chunk.components().get_array(target).unwrap();
+                        assert_eq!(array.null_count(), array.len());
+                    }
+                    continue;
+                }
+                let error = result.unwrap_err();
                 assert!(
                     matches!(
                         (entity, &error),
                         ("scalar", ComponentMappingError::SelectorExecutionFailed(_))
-                            | ("missing_field", ComponentMappingError::CastFailed { .. })
+                            | (
+                                "incompatible_field",
+                                ComponentMappingError::CastFailed { .. }
+                            )
                     ),
                     "{entity}: {error:?}"
                 );

@@ -2,7 +2,7 @@ use re_sdk_types::{archetypes, components, encodings};
 use re_viewer_context::{
     ColormapWithRange, EncodedDepthImageStatsCache, FallbackProviderRegistry, ImageInfo,
     ImageStatsCache, QueryContext, TensorStats, TensorStatsAccessor, TensorStatsCache,
-    VideoStreamCache, auto_color_for_entity_path,
+    VideoStreamCache, auto_color_for_entity_path, default_depth_meter,
 };
 
 pub fn type_fallbacks(registry: &mut FallbackProviderRegistry) {
@@ -273,16 +273,16 @@ pub fn archetype_field_fallbacks(registry: &mut FallbackProviderRegistry) {
     registry.register_component_fallback_provider(
         archetypes::DepthImage::descriptor_meter().component,
         |ctx| {
-            let is_float_image = ctx
+            let format = ctx
                 .recording()
                 .latest_at_component::<components::ImageFormat>(
                     ctx.target_entity_path,
                     &ctx.query,
                     archetypes::DepthImage::descriptor_format().component,
                 )
-                .is_some_and(|(_index, format)| format.is_float());
+                .map(|(_index, format)| format.0);
 
-            components::DepthMeter::from(if is_float_image { 1.0 } else { 1000.0 })
+            default_depth_meter(format.as_ref())
         },
     );
     registry.register_component_fallback_provider(
