@@ -6,7 +6,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pyarrow as pa
-import pyarrow.compute as pc
 from datafusion import col, lit
 from datafusion import functions as F
 
@@ -48,21 +47,20 @@ def create_sub_dataset(
         IDs of the segments of `source` to include.
     """
 
-    # Look up the storage URLs of the selected segments.
+    # Look up the storage URL and name of each layer of the selected segments.
     selected = pa.table(
         source
-        .segment_table()
+        .manifest()
         .filter(
             F.in_list(col("rerun_segment_id"), [lit(s) for s in segment_ids])
         )
-        .select("rerun_storage_urls", "rerun_layer_names")
+        .select("rerun_storage_url", "rerun_layer_name")
     )
 
     sub_dataset = client.create_dataset(name)
 
-    # Flatten the per-segment lists into the (url, layer) pairs to register.
-    uris = pc.list_flatten(selected.column("rerun_storage_urls")).to_pylist()
-    layers = pc.list_flatten(selected.column("rerun_layer_names")).to_pylist()
+    uris = selected.column("rerun_storage_url").to_pylist()
+    layers = selected.column("rerun_layer_name").to_pylist()
 
     if uris:
         sub_dataset.register(uris, layer_name=layers).wait()
@@ -105,9 +103,9 @@ print(
 print("\nSub-dataset storage URLs:")
 print(
     sub_dataset
-    .segment_table()
-    .select("rerun_segment_id", "rerun_layer_names", "rerun_storage_urls")
-    .sort("rerun_segment_id")
+    .manifest()
+    .select("rerun_segment_id", "rerun_layer_name", "rerun_storage_url")
+    .sort("rerun_segment_id", "rerun_layer_name")
 )
 # endregion: verify
 

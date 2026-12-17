@@ -947,6 +947,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
 
         The segment table contains metadata about each segment in the dataset,
         including segment IDs, layer names, storage URLs, and size information.
+        For one row for each layer of each segment, use [`manifest`][rerun.catalog.DatasetEntry.manifest].
 
         Parameters
         ----------
@@ -1003,7 +1004,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         - `rerun_storage_location` (string): the alias of the storage location that holds the layer's recording,
           as the server recorded it when the layer was registered.
           Null if it recorded none.
-          Servers older than Rerun 0.47 or Rerun DB 0.22 have no such column.
+          Servers older than Rerun 0.48 or Rerun DB 0.22 have no such column.
         - `rerun_registration_time` (timestamp): when the layer was first registered.
         - `rerun_last_updated_at` (timestamp): when the layer was last changed.
         - `rerun_num_chunks` (unsigned integer): the number of chunks in the layer.

@@ -166,10 +166,47 @@ layer = dataset.layer("tracking_error")
 print(sorted(layer.segment_ids()))
 # endregion: inspect_layer
 
+# region: layer_sizes
+layer_sizes = (
+    dataset
+    .manifest()
+    .aggregate(
+        col("rerun_layer_name"),
+        [F.sum(col("rerun_size_bytes")).alias("total_size_bytes")],
+    )
+    .sort("rerun_layer_name")
+)
+print(layer_sizes)
+# endregion: layer_sizes
+
+# region: layer_schemas
+base_schemas = (
+    dataset
+    .manifest()
+    .filter(col("rerun_layer_name") == "base")
+    .aggregate(
+        col("rerun_schema_sha256"),
+        [F.count(col("rerun_segment_id")).alias("num_segments")],
+    )
+)
+print(base_schemas)
+# endregion: layer_schemas
+
 # region: inspect_segment
 segment = dataset.segment(min(dataset.segment_ids()))
 print(sorted(segment.layers()))
 # endregion: inspect_segment
+
+# region: inspect_segment_manifest
+segment_manifest = (
+    dataset
+    .manifest()
+    .filter(col("rerun_segment_id") == segment.id)
+    .select("rerun_layer_name", "rerun_size_bytes", "rerun_num_chunks")
+    .sort("rerun_layer_name")
+)
+print(segment_manifest)
+# endregion: inspect_segment_manifest
 
 # region: delete_layer
 segment.delete_layer("tracking_error").wait()

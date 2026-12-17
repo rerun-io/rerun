@@ -73,6 +73,42 @@ See [Appending data](layers.md) for examples.
 
 <img class="diagram" src="https://static.rerun.io/2dd28f2d77208125fcec239ae8207bd49972d628_diagram-catalog-object-model.svg" alt="A catalog dataset with segment_a and segment_b, whose base and extra layers each point to an .rrd file in an object store">
 
+### Segment table and manifest
+
+A dataset describes its segments and layers in two [DataFusion](https://datafusion.apache.org/) DataFrames:
+
+- [`DatasetEntry.segment_table()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.segment_table) has one row per segment, which summarizes the segment's layers.
+  See [Querying the segment table](properties-and-segments.md#querying-the-segment-table).
+- [`DatasetEntry.manifest()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.manifest) has one row for each layer of each segment.
+  Each row has the layer's storage URL, [storage location](storage-locations.md), size, chunk count, registration time, properties, timeline ranges, and schema hash.
+  Layers whose registration failed are not listed.
+
+Use the manifest when a question is about layers and not whole segments, such as where a layer is stored or how much data it adds:
+
+snippet: concepts/query-and-transform/catalog_object_model[manifest]
+
+Output:
+
+```
+┌─────────────────────┬─────────────────────┬──────────────────┬──────────────────┐
+│ rerun_segment_id    ┆ rerun_layer_name    ┆ rerun_size_bytes ┆ rerun_num_chunks │
+│ ---                 ┆ ---                 ┆ ---              ┆ ---              │
+│ type: non-null Utf8 ┆ type: non-null Utf8 ┆ type: UInt64     ┆ type: UInt64     │
+╞═════════════════════╪═════════════════════╪══════════════════╪══════════════════╡
+│ segment_a           ┆ base                ┆ 2101             ┆ 2                │
+├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+│ segment_a           ┆ predictions         ┆ 2105             ┆ 2                │
+├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+│ segment_b           ┆ base                ┆ 2101             ┆ 2                │
+└─────────────────────┴─────────────────────┴──────────────────┴──────────────────┘
+```
+
+`segment_a` takes two rows, one for each of its layers.
+Its row in the segment table has the sum of their sizes and chunk counts.
+
+Both DataFrames send their column selection to the server, so on a large dataset select the columns you need before collecting the result.
+See [Where a query runs](../process/query_performance_tuning.md#where-a-query-runs) for the filters that reach the server too.
+
 ### Managing segment layers with the Python catalog API
 
 Use `DatasetEntry.segment()` to get a handle to a segment, inspect its current layers, or get its Viewer URL.
@@ -105,6 +141,35 @@ Use `dataset.layer(name).schema()` to fetch the union of one layer's schemas acr
 snippet: concepts/query-and-transform/catalog_object_model[schema]
 
 <img class="diagram" src="https://static.rerun.io/bc1a17a0fcf2b80955c08e35b7561641540d0ca3_diagram-schema-stack.svg" alt="my_dataset schema stacked on segment_a schema (base and extra layer schemas) and segment_b schema (base schema)">
+
+The `rerun_schema_sha256` column of the [manifest](#segment-table-and-manifest) identifies the schema of each layer.
+The hash is computed from the columns of the schema, and not from the file or the data in it.
+It is order-independent: the same columns in another order give the same hash.
+Two layers with the same hash therefore have the same schema, whichever segment or file they come from:
+
+snippet: concepts/query-and-transform/catalog_object_model[schema_hash]
+
+Output:
+
+```
+┌─────────────────────┬─────────────────────┬──────────────────────────────────────────────────────────────────┐
+│ rerun_segment_id    ┆ rerun_layer_name    ┆ rerun_schema_sha256                                              │
+│ ---                 ┆ ---                 ┆ ---                                                              │
+│ type: non-null Utf8 ┆ type: non-null Utf8 ┆ type: FixedSizeBinary(32)                                        │
+╞═════════════════════╪═════════════════════╪══════════════════════════════════════════════════════════════════╡
+│ segment_a           ┆ base                ┆ 93b243c6c43338fdd34a5dbcbf80dab4cee40ba01f3f608431bc73fa9b456142 │
+├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+│ segment_a           ┆ predictions         ┆ 71188b3fbadf4985ac643946373375871998d83aa199bf4092aee085e5e58249 │
+├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+│ segment_b           ┆ base                ┆ 93b243c6c43338fdd34a5dbcbf80dab4cee40ba01f3f608431bc73fa9b456142 │
+└─────────────────────┴─────────────────────┴──────────────────────────────────────────────────────────────────┘
+```
+
+Both `base` layers have the same columns, so they share a hash.
+The `predictions` layer has other columns, and another hash.
+Group the manifest by this column to count the distinct schemas of a dataset, or to find the segments whose layer differs from the others: see [this example](layers.md#how-can-i-tell-whether-layers-have-the-same-schema).
+
+<!-- TODO(RR-6763): show how to get the schema behind a hash once `dataset.get_schema(sha)` exists -->
 
 Datasets maintain a minimal level of schema self-consistency.
 A write fails if the new data has a column with the same entity, archetype, and component as an existing column, but a different Arrow type.
@@ -157,10 +222,10 @@ Assets also show up in the [python chunk processing api](../convert/chunk-proces
 
 snippet: concepts/query-and-transform/catalog_object_model[segment_store]
 
-Fetching an asset's manifest costs one request per asset, so `include_assets=False` is worth it when you only care about the segment's own data.
+Fetching an asset's [RRD manifest](../data-model/rrd-format.md#footer) costs one request per asset, so `include_assets=False` is worth it when you only care about the segment's own data.
 
 The [dataframe query APIs](../process/dataframe-queries.md) are the exception: they stay on the dataset's own segments, so assets never show up there.
-[`DatasetEntry.schema()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.schema), [`DatasetEntry.segment_ids()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.segment_ids), [`DatasetEntry.segment_table()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.segment_table), and [`DatasetEntry.reader()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.reader) all ignore the asset dataset.
+[`DatasetEntry.schema()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.schema), [`DatasetEntry.segment_ids()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.segment_ids), [`DatasetEntry.segment_table()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.segment_table), [`DatasetEntry.manifest()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.manifest), and [`DatasetEntry.reader()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.reader) all ignore the asset dataset.
 The asset dataset is hidden, so it is also left out of [`CatalogClient.datasets()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.CatalogClient.datasets) unless you pass `include_hidden=True`.
 
 To query asset data, target the asset dataset itself, which is a regular dataset with one segment per registered asset:

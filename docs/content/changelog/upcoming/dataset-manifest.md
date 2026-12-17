@@ -15,4 +15,6 @@ from datafusion import col
 dataset.manifest().filter(col("rerun_layer_name") == "base").select("rerun_segment_id", "rerun_schema_sha256")
 ```
 
+See [Segment table and manifest](../manage/catalog-object-model.md#segment-table-and-manifest) for an example.
+
 Compared to the method removed in 0.45, it has no `include_diagnostic_data` parameter and no `rerun_layer_type` column.

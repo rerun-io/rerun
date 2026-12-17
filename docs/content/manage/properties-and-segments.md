@@ -75,6 +75,9 @@ The segment table also has built-in columns that the catalog fills in:
 - `rerun_last_updated_at`: when a layer was last registered to the segment.
 - `<timeline>:start` and `<timeline>:end`: the segment's range on each of the dataset's timelines, such as `frame_index:start`. This gives episode lengths without reading any data.
 
+Each row summarizes all the layers of its segment.
+For the same facts about each layer on its own, use the [dataset manifest](catalog-object-model.md#segment-table-and-manifest).
+
 Since the segment table is a [DataFusion](https://datafusion.apache.org/) DataFrame, you can use standard DataFrame operations for further processing and/or data conversion.
 For example, this is how the segment table can be filtered based on the values of a custom property:
 

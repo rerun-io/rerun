@@ -65,6 +65,25 @@ def main() -> None:
             print(dataset.schema().to_arrow())
             # endregion: schema
 
+            # region: manifest
+            manifest = dataset.manifest().select(
+                "rerun_segment_id",
+                "rerun_layer_name",
+                "rerun_size_bytes",
+                "rerun_num_chunks",
+            )
+            print(manifest.sort("rerun_segment_id", "rerun_layer_name"))
+            # endregion: manifest
+
+            # region: schema_hash
+            schema_hashes = dataset.manifest().select(
+                "rerun_segment_id",
+                "rerun_layer_name",
+                "rerun_schema_sha256",
+            )
+            print(schema_hashes.sort("rerun_segment_id", "rerun_layer_name"))
+            # endregion: schema_hash
+
             # region: segment_layers
             segment = dataset.segment(segment_id)
             print(segment.layers())
@@ -109,7 +128,7 @@ def main() -> None:
             for chunk in store.stream().to_chunks():
                 print(chunk.entity_path)
 
-            # Covers only the segment, and no asset manifests are fetched.
+            # Covers only the segment, and no asset RRD manifests are fetched.
             segment_only = dataset.segment_store(
                 segment_id, include_assets=False
             )

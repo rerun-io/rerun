@@ -47,6 +47,9 @@ Use `filter_contents()` instead.
 `segment_table()` reads the index and fetches no chunks.
 Use it for per-segment facts such as duration, counts, and property values.
 `get_index_ranges()` reads the same table and returns each segment's start and end on every timeline.
+`manifest()` has the same facts for each layer of each segment, and fetches no chunks either.
+Both send their column selection to the server, and `==` and `IN` filters on `rerun_segment_id`, so select the columns you need before collecting.
+`manifest()` also sends such filters on `rerun_layer_name`.
 A finer question, such as when one entity first has data, needs a query on that entity, which fetches its chunks with their payload.
 
 ## Leverage sparsity to minimize scans

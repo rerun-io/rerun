@@ -259,6 +259,8 @@ Output:
 └───────────────────────────────────────┴─────────────────────────────────┘
 ```
 
+For one row for each layer of each segment instead, use [`DatasetEntry.manifest()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.manifest): see [Segment table and manifest](catalog-object-model.md#segment-table-and-manifest).
+
 ### How many segments contain each layer?
 
 [`DatasetEntry.info()`](https://ref.rerun.io/docs/python/stable/catalog/#rerun.catalog.DatasetEntry.info) counts the distinct segments of each layer:
@@ -269,6 +271,52 @@ Output:
 ```
 
 A segment with several layers counts once for each of them, so the counts can add up to more than the number of segments.
+
+### How much data does each layer hold?
+
+The [dataset manifest](catalog-object-model.md#segment-table-and-manifest) has the size of each layer of each segment.
+Add the sizes up by layer name.
+A file registered as a layer of several segments counts once for each of them.
+
+snippet: howto/layers[layer_sizes]
+
+Output:
+
+```
+┌─────────────────────┬──────────────────┐
+│ rerun_layer_name    ┆ total_size_bytes │
+│ ---                 ┆ ---              │
+│ type: non-null Utf8 ┆ type: UInt64     │
+╞═════════════════════╪══════════════════╡
+│ base                ┆ 160950534        │
+├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+│ quality             ┆ 9588             │
+├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+│ tracking_error      ┆ 48845            │
+└─────────────────────┴──────────────────┘
+```
+
+### How can I tell whether layers have the same schema?
+
+The `rerun_schema_sha256` column of the [dataset manifest](catalog-object-model.md#segment-table-and-manifest) is a hash of the layer's [schema](catalog-object-model.md#schema).
+Two layers with the same hash have the same schema.
+Group by the hash to count the distinct schemas of a layer across the dataset:
+
+snippet: howto/layers[layer_schemas]
+
+Output:
+
+```
+┌──────────────────────────────────────────────────────────────────┬──────────────────────┐
+│ rerun_schema_sha256                                              ┆ num_segments         │
+│ ---                                                              ┆ ---                  │
+│ type: FixedSizeBinary(32)                                        ┆ type: non-null Int64 │
+╞══════════════════════════════════════════════════════════════════╪══════════════════════╡
+│ 027684dd29578e72e6fb15ba6e878958c15e57284d8e87d0763387f5909c428d ┆ 5                    │
+└──────────────────────────────────────────────────────────────────┴──────────────────────┘
+```
+
+All five `base` layers have the same schema.
 
 ### How can I find the segments containing a layer?
 
@@ -286,6 +334,26 @@ Use [`DatasetEntry.segment()`](https://ref.rerun.io/docs/python/stable/catalog/#
 Its `layers()` method reads the current layer names:
 
 snippet: howto/layers[inspect_segment]
+
+For more than the names, filter the [dataset manifest](catalog-object-model.md#segment-table-and-manifest) on the segment, which leaves one row per layer:
+
+snippet: howto/layers[inspect_segment_manifest]
+
+Output:
+
+```
+┌─────────────────────┬──────────────────┬──────────────────┐
+│ rerun_layer_name    ┆ rerun_size_bytes ┆ rerun_num_chunks │
+│ ---                 ┆ ---              ┆ ---              │
+│ type: non-null Utf8 ┆ type: UInt64     ┆ type: UInt64     │
+╞═════════════════════╪══════════════════╪══════════════════╡
+│ base                ┆ 19647661         ┆ 441              │
+├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+│ quality             ┆ 1914             ┆ 2                │
+├╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+│ tracking_error      ┆ 5326             ┆ 1                │
+└─────────────────────┴──────────────────┴──────────────────┘
+```
 
 ### How can I remove one layer from a segment?
 

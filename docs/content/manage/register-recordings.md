@@ -28,6 +28,7 @@ This query lists the IDs, sizes, and chunk counts for up to five segments.
 snippet: howto/get_data_out[inspect_registration]
 
 You can also [filter segments by a property](properties-and-segments.md#querying-the-segment-table) such as capture location.
+To check which URL each segment and layer was registered from, read the `rerun_storage_url` column of the [dataset manifest](catalog-object-model.md#segment-table-and-manifest).
 
 ## Register a batch and retry failures
 

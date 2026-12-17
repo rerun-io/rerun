@@ -18,7 +18,9 @@ snippet: howto/sub_dataset[setup]
 
 ## Helper function
 
-Query the source dataset's storage [manifest](catalog-object-model.md), the list of file URLs per (segment, layer) pair, and re-register them into a new dataset.
+The source dataset's [manifest](catalog-object-model.md#segment-table-and-manifest) has one row for each layer of each segment, with the URL of the layer's file.
+Read the URLs and layer names of the selected segments from it, and register them to a new dataset.
+The helper registers each file under its recording ID, so it does not carry over a segment that was [registered under another segment ID](layers.md#how-can-i-register-a-recording-under-another-segment-id).
 
 snippet: howto/sub_dataset[create_sub_dataset]
 
