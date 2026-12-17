@@ -1,8 +1,8 @@
 use std::fmt::Write as _;
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::Context as _;
+use camino::{Utf8Path, Utf8PathBuf};
 use itertools::{Itertools as _, izip};
 use re_chunk::Chunk;
 use re_error::try_println;
@@ -11,8 +11,8 @@ use re_error::try_println;
 
 #[derive(Debug, Clone, clap::Parser)]
 pub struct CompareCommand {
-    path_to_rrd1: String,
-    path_to_rrd2: String,
+    path_to_rrd1: Utf8PathBuf,
+    path_to_rrd2: Utf8PathBuf,
 
     /// If specified, the comparison will focus purely on semantics, ignoring order.
     ///
@@ -62,12 +62,9 @@ impl CompareCommand {
 
         re_log::debug!("Comparing {path_to_rrd1:?} to {path_to_rrd2:?}…");
 
-        let path_to_rrd1 = PathBuf::from(path_to_rrd1);
-        let path_to_rrd2 = PathBuf::from(path_to_rrd2);
-
-        let (app_id1, chunks1) = load_chunks(&path_to_rrd1, *ignore_chunks_without_components)
+        let (app_id1, chunks1) = load_chunks(path_to_rrd1, *ignore_chunks_without_components)
             .with_context(|| format!("path: {path_to_rrd1:?}"))?;
-        let (app_id2, chunks2) = load_chunks(&path_to_rrd2, *ignore_chunks_without_components)
+        let (app_id2, chunks2) = load_chunks(path_to_rrd2, *ignore_chunks_without_components)
             .with_context(|| format!("path: {path_to_rrd2:?}"))?;
 
         if *full_dump {
@@ -170,8 +167,8 @@ impl CompareCommand {
                         similar_asserts::SimpleDiff::from_str(
                             &format_chunk(&chunk1),
                             &format_chunk(&chunk2),
-                            &path_to_rrd1.display().to_string(),
-                            &path_to_rrd2.display().to_string(),
+                            path_to_rrd1.as_str(),
+                            path_to_rrd2.as_str(),
                         ),
                     )
                 })?;
@@ -189,7 +186,7 @@ impl CompareCommand {
 ///
 /// Fails if there are more than one data recordings present in the rrd file.
 fn load_chunks(
-    path_to_rrd: &Path,
+    path_to_rrd: &Utf8Path,
     ignore_chunks_without_components: bool,
 ) -> anyhow::Result<(re_log_types::ApplicationId, Vec<Arc<re_chunk::Chunk>>)> {
     use re_entity_db::EntityDb;

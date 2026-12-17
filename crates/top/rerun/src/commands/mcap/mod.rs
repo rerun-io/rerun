@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 use std::fs::File;
 use std::io::BufWriter;
 
+use camino::Utf8PathBuf;
 use clap::Subcommand;
 use clap::builder::TypedValueParser as _;
 use re_log_encoding::Encoder;
@@ -43,11 +44,11 @@ fn possible_decoders() -> clap::builder::PossibleValuesParser {
 #[derive(Debug, Clone, clap::Parser)]
 pub struct ConvertCommand {
     /// Paths to read from. Reads from standard input if none are specified.
-    path_to_input_mcap: String,
+    path_to_input_mcap: Utf8PathBuf,
 
     /// Path to write to. Writes to standard output if unspecified.
     #[arg(short = 'o', long = "output", value_name = "dst.rrd")]
-    path_to_output_rrd: Option<String>,
+    path_to_output_rrd: Option<Utf8PathBuf>,
 
     /// If set, specifies the application id of the output.
     #[clap(long = "application-id")]
@@ -224,7 +225,7 @@ impl ConvertCommand {
 
         let application_id = match application_id {
             Some(application_id) => ApplicationId::try_new(application_id.clone())?,
-            None => ApplicationId::try_new(path_to_input_mcap.clone())?,
+            None => ApplicationId::try_new(path_to_input_mcap.as_str())?,
         };
 
         let recording_id = recording_id.clone().unwrap_or_else(RecordingId::random);

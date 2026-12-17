@@ -653,10 +653,7 @@ fn scan_license_files(
     let mut files = Vec::new();
     let mut others = Vec::new();
     for path in paths {
-        let Some(file_name) = path.file_name().and_then(|n| n.to_str()) else {
-            continue;
-        };
-        let Some(by_name) = candidate(file_name, declared) else {
+        let Some(by_name) = candidate(&path, declared) else {
             others.push(path);
             continue;
         };
@@ -737,13 +734,13 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-fn candidate(file_name: &str, declared: &[LicenseId]) -> Option<Option<LicenseId>> {
-    let upper = file_name.to_ascii_uppercase();
+fn candidate(path: &Path, declared: &[LicenseId]) -> Option<Option<LicenseId>> {
+    let upper = path.file_name()?.to_str()?.to_ascii_uppercase();
     let tokens: Vec<&str> = upper
         .split(|c: char| !c.is_ascii_alphanumeric())
         .filter(|t| !t.is_empty())
         .collect();
-    let extension = Path::new(file_name)
+    let extension = path
         .extension()
         .and_then(|ext| ext.to_str())
         .unwrap_or_default()

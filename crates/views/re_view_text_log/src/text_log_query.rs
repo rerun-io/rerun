@@ -5,6 +5,7 @@ use re_chunk_store::RowId;
 use re_log_types::{EntityPath, TimeInt, TimelineName};
 use re_query::{range_zip_1x1, range_zip_1x2};
 use re_sdk_types::ArrowString;
+use re_sdk_types::components::TextLogLevel;
 use re_view::ChunksWithComponent;
 
 use crate::text_log_index_cache::IndexedRow;
@@ -28,7 +29,7 @@ impl TextLogQuery<'_> {
         source: usize,
         rows: &[IndexedRow],
         entries: &mut [Option<Entry>],
-        discovered: &mut BTreeSet<String>,
+        discovered: &mut BTreeSet<TextLogLevel>,
     ) {
         re_tracing::profile_function!();
         re_log::debug_assert_eq!(
@@ -149,7 +150,6 @@ mod tests {
     use re_chunk_store::{Chunk, Span};
     use re_log_types::Timeline;
     use re_sdk_types::archetypes::TextLog;
-    use re_sdk_types::components::TextLogLevel;
 
     use crate::text_log_index_cache::TextLogIndex;
 
@@ -279,7 +279,7 @@ mod tests {
     fn query_index(
         chunks: &[Chunk],
         filter: Option<&BTreeSet<ArrowString>>,
-    ) -> (TextLogIndex, Vec<Entry>, BTreeSet<String>) {
+    ) -> (TextLogIndex, Vec<Entry>, BTreeSet<TextLogLevel>) {
         let components = [
             TextLog::descriptor_text().component,
             TextLog::descriptor_level().component,

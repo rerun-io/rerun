@@ -1,7 +1,7 @@
 use std::io::{IsTerminal as _, Write as _};
 
 use anyhow::Context as _;
-use camino::Utf8PathBuf;
+use camino::{Utf8Path, Utf8PathBuf};
 use itertools::Either;
 use re_byte_size::SizeBytes as _;
 use re_chunk_store::{ChunkStoreConfig, CompactionOptions, OptimizationProfile};
@@ -19,7 +19,7 @@ pub struct MergeCommand {
 
     /// Path to write to. Writes to standard output if unspecified.
     #[arg(short = 'o', long = "output", value_name = "dst.(rrd|rbl)")]
-    path_to_output_rrd: Option<String>,
+    path_to_output_rrd: Option<Utf8PathBuf>,
 
     /// If set, will try to proceed even in the face of IO and/or decoding errors in the input data.
     #[clap(long = "continue-on-error", default_value_t = false)]
@@ -52,7 +52,7 @@ impl MergeCommand {
             &store_config,
             None, // no compaction for merge
             path_to_input_rrds,
-            path_to_output_rrd.as_ref(),
+            path_to_output_rrd.as_deref(),
         )
     }
 }
@@ -141,7 +141,7 @@ pub struct OptimizeCommand {
     /// is treated as the output directory root: the input folder structure is mirrored
     /// underneath it, with each `.rrd`/`.rbl` file optimized independently.
     #[arg(short = 'o', long = "output", value_name = "dst.(rrd|rbl)")]
-    path_to_output_rrd: Option<String>,
+    path_to_output_rrd: Option<Utf8PathBuf>,
 
     /// Optimization profile to start from.
     ///
@@ -316,7 +316,7 @@ impl OptimizeCommand {
         let any_input_is_dir = path_to_input_rrds.iter().any(|path| path.is_dir());
 
         if any_input_is_dir {
-            let output_root = path_to_output_rrd.as_ref().ok_or_else(|| {
+            let output_root = path_to_output_rrd.as_deref().ok_or_else(|| {
                 anyhow::anyhow!(
                     "directory inputs require an output path (`-o <dir>`); cannot mirror to stdout"
                 )
@@ -335,7 +335,7 @@ impl OptimizeCommand {
             &store_config,
             Some(&compaction_options),
             path_to_input_rrds,
-            path_to_output_rrd.as_ref(),
+            path_to_output_rrd.as_deref(),
         )
     }
 }
@@ -348,9 +348,8 @@ fn optimize_dir_mirror(
     store_config: &ChunkStoreConfig,
     compaction_options: &CompactionOptions,
     inputs: &[Utf8PathBuf],
-    output_root: &str,
+    output_root: &Utf8Path,
 ) -> anyhow::Result<()> {
-    let output_root = Utf8PathBuf::from(output_root);
     if output_root.exists() && !output_root.is_dir() {
         anyhow::bail!(
             "output path {output_root:?} must be a directory when any input is a directory"
@@ -413,13 +412,12 @@ fn optimize_dir_mirror(
             }
             let idx = done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
             re_log::info!("[{idx}/{total}] optimizing {src} -> {dst}");
-            let dst_str = dst.to_string();
             merge_and_compact(
                 continue_on_error,
                 store_config,
                 Some(compaction_options),
                 std::slice::from_ref(src),
-                Some(&dst_str),
+                Some(dst),
             )
         })?;
 
@@ -460,7 +458,7 @@ fn merge_and_compact(
     store_config: &ChunkStoreConfig,
     compaction_options: Option<&CompactionOptions>,
     path_to_input_rrds: &[Utf8PathBuf],
-    path_to_output_rrd: Option<&String>,
+    path_to_output_rrd: Option<&Utf8Path>,
 ) -> anyhow::Result<()> {
     let file_size_to_string = |size: Option<u64>| {
         size.map_or_else(

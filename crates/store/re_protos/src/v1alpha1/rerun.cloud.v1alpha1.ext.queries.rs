@@ -933,9 +933,9 @@ impl QueryDatasetResponse {
     /// `:end` column.
     ///
     /// The column type is `Int64` because all rerun time types store `i64` internally.
-    pub fn field_timeline_start(timeline_name: &str) -> FieldRef {
+    pub fn field_timeline_start(timeline_name: &TimelineName) -> FieldRef {
         let metadata = std::collections::HashMap::from([
-            ("rerun:index".to_owned(), timeline_name.to_owned()),
+            ("rerun:index".to_owned(), timeline_name.to_string()),
             (
                 re_sorbet::metadata::RERUN_KIND.to_owned(),
                 "index".to_owned(),

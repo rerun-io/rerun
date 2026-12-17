@@ -416,9 +416,7 @@ pub fn encode_legacy_candidates(
             .ok_or_else(|| {
                 tonic::Status::internal("candidate batch is missing column `chunk_timeline_start`")
             })?;
-        fields.push(QueryDatasetResponse::field_timeline_start(
-            timeline.as_str(),
-        ));
+        fields.push(QueryDatasetResponse::field_timeline_start(timeline));
         columns.push(Arc::clone(start_array));
     }
 
@@ -1192,8 +1190,7 @@ mod tests {
 
             match &case.timeline {
                 Some(timeline) => {
-                    let expected_field =
-                        QueryDatasetResponse::field_timeline_start(timeline.as_str());
+                    let expected_field = QueryDatasetResponse::field_timeline_start(timeline);
                     let actual_field = encoded
                         .schema_ref()
                         .field_with_name(expected_field.name())

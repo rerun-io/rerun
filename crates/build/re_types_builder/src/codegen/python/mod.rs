@@ -147,7 +147,7 @@ struct ExtensionClass {
     found: bool,
 
     /// The name of the file where the `ObjectExt` is implemented
-    file_name: String,
+    file_name: Utf8PathBuf,
 
     /// The name of the module where `ObjectExt` is implemented
     module_name: String,
@@ -199,8 +199,8 @@ struct ExtensionClass {
 
 impl ExtensionClass {
     fn new(reporter: &Reporter, base_path: &Utf8Path, obj: &Object, objects: &Objects) -> Self {
-        let file_name = format!("{}_ext.py", obj.snake_case_name());
-        let ext_filepath = base_path.join(file_name.clone());
+        let file_name = Utf8PathBuf::from(format!("{}_ext.py", obj.snake_case_name()));
+        let ext_filepath = base_path.join(&file_name);
         let module_name = ext_filepath.file_stem().unwrap().to_owned();
         let mut name = obj.name.clone();
         name.push_str("Ext");

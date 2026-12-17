@@ -6,6 +6,7 @@ use re_log_types::hash::Hash64;
 use re_log_types::{AbsoluteTimeRange, TimeInt, TimelineName};
 use re_sdk_types::ArrowString;
 use re_sdk_types::archetypes::TextLog;
+use re_sdk_types::components::TextLogLevel;
 use re_view::ChunksWithComponent;
 use re_viewer_context::external::re_entity_db::EntityDb;
 use re_viewer_context::{Cache, ViewId};
@@ -94,7 +95,7 @@ impl TextLogIndex {
         filter: Option<&BTreeSet<ArrowString>>,
         texts: &ChunksWithComponent<'_>,
         levels: &ChunksWithComponent<'_>,
-        discovered: &mut BTreeSet<String>,
+        discovered: &mut BTreeSet<TextLogLevel>,
     ) {
         re_tracing::profile_function!();
 

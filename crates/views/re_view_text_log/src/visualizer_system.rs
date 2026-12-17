@@ -47,7 +47,7 @@ pub struct TextLogEntries {
     pub entries: Vec<Option<Entry>>,
 
     /// Unfiltered level names accumulated from queried spans for this configuration.
-    pub levels: Arc<BTreeSet<String>>,
+    pub levels: Arc<BTreeSet<TextLogLevel>>,
 }
 
 impl TextLogEntries {
@@ -119,7 +119,7 @@ impl<'a> TextLogSource<'a> {
         rows: &[IndexedRow],
         entries: &mut [Option<Entry>],
         output: &VisualizerExecutionOutput,
-        discovered: &mut BTreeSet<String>,
+        discovered: &mut BTreeSet<TextLogLevel>,
     ) {
         let mut times = rows
             .iter()
@@ -356,7 +356,7 @@ impl TextLogSystem {
         index: &TextLogSpanIndex,
         display_rows: Range<usize>,
         output: &VisualizerExecutionOutput,
-        discovered: &mut BTreeSet<String>,
+        discovered: &mut BTreeSet<TextLogLevel>,
     ) -> TextLogEntries {
         let first = display_rows.start.min(index.len());
         let end = display_rows.end.min(index.len());

@@ -10,7 +10,7 @@ use re_sdk_types::blueprint::archetypes::{TextLogColumns, TextLogFormat, TextLog
 use re_sdk_types::blueprint::components::{Enabled, TextLogColumn, TimelineColumn};
 use re_sdk_types::blueprint::encodings as bp_encodings;
 use re_sdk_types::components::TextLogLevel;
-use re_sdk_types::{View as _, ViewClassIdentifier, encodings};
+use re_sdk_types::{View as _, ViewClassIdentifier};
 use re_ui::list_item::LabelContent;
 use re_ui::table::{apply_table_style_fixes, cell_ui, header_ui};
 use re_ui::{Help, TableStyle, UiExt as _};
@@ -30,7 +30,7 @@ pub struct TextViewState {
     pub navigation: TextLogNavigationController,
 
     /// Shared discovery labels remain independent of per-view navigation.
-    levels: Arc<BTreeSet<String>>,
+    levels: Arc<BTreeSet<TextLogLevel>>,
 }
 
 impl ViewState for TextViewState {
@@ -117,11 +117,7 @@ Filter message types and toggle column visibility in a selection panel.",
 
                     return Vec::new();
                 };
-                state
-                    .levels
-                    .iter()
-                    .map(|lvl| TextLogLevel(encodings::Utf8::from(lvl.as_str())))
-                    .collect::<Vec<_>>()
+                state.levels.iter().cloned().collect::<Vec<_>>()
             },
         );
         system_registry.register_visualizer::<TextLogSystem>()
@@ -531,14 +527,14 @@ fn view_property_ui_rows(ctx: &ViewContext<'_>, ui: &mut egui::Ui) {
                         };
 
                         let mut new_levels = std::iter::chain(
-                            state.levels.iter().map(|s| {
-                                let level_active = levels.iter().any(|l| l.as_str() == s.as_str());
-                                (s.clone(), level_active)
-                            }),
+                            state
+                                .levels
+                                .iter()
+                                .map(|lvl| (lvl.clone(), levels.contains(lvl))),
                             levels
                                 .iter()
-                                .filter(|lvl| !state.levels.contains(lvl.as_str()))
-                                .map(|lvl| (lvl.as_str().to_owned(), true)),
+                                .filter(|lvl| !state.levels.contains(*lvl))
+                                .map(|lvl| (lvl.clone(), true)),
                         )
                         .collect::<Vec<_>>();
 
@@ -552,7 +548,7 @@ fn view_property_ui_rows(ctx: &ViewContext<'_>, ui: &mut egui::Ui) {
                             let log_levels: Vec<_> = new_levels
                                 .into_iter()
                                 .filter(|(_, active)| *active)
-                                .map(|(lvl, _)| TextLogLevel(lvl.into()))
+                                .map(|(lvl, _)| lvl)
                                 .collect();
 
                             property.save_blueprint_component(

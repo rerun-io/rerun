@@ -1,18 +1,20 @@
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
+use re_sdk_types::components::TextLogLevel;
 use re_viewer_context::Cache;
 
 use crate::text_log_index_cache::TextLogQueryKey;
 
 struct CachedLevels {
-    levels: Arc<BTreeSet<String>>,
+    levels: Arc<BTreeSet<TextLogLevel>>,
     last_used_generation: u64,
 }
 
 /// Distinct level labels keyed by timeline and ordered sources and component mappings.
 /// Keys exclude the level filter so discovery is shared across filters.
-/// Owned strings do not retain recording buffers.
+/// Each level must own its text (see [`collect_levels`]),
+/// so that the cache does not retain recording buffers.
 /// Stale labels may remain until cache eviction or memory purging; discovery only adds labels.
 #[derive(Default)]
 pub struct TextLogLevelCache {
@@ -26,8 +28,8 @@ impl TextLogLevelCache {
     pub fn extend_discovered_levels(
         &mut self,
         unfiltered_key: TextLogQueryKey,
-        levels: BTreeSet<String>,
-    ) -> Arc<BTreeSet<String>> {
+        levels: BTreeSet<TextLogLevel>,
+    ) -> Arc<BTreeSet<TextLogLevel>> {
         let entry = self
             .entries
             .entry(unfiltered_key)
@@ -73,13 +75,13 @@ impl re_byte_size::MemUsageTreeCapture for TextLogLevelCache {
 
 /// Collects levels attached to text instances, excluding unused optional instances.
 pub fn collect_levels(
-    seen: &mut BTreeSet<String>,
+    seen: &mut BTreeSet<TextLogLevel>,
     num_instances: usize,
     levels: Option<&[re_sdk_types::ArrowString]>,
 ) {
     for level in levels.into_iter().flatten().take(num_instances) {
         if !seen.contains(level.as_str()) {
-            seen.insert(level.as_str().to_owned());
+            seen.insert(TextLogLevel::from(level.as_str()));
         }
     }
 }

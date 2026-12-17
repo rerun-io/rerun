@@ -22,7 +22,7 @@ pub struct RouteCommand {
 
     /// Path to write to. Writes to standard output if unspecified.
     #[arg(short = 'o', long = "output", value_name = "dst.rrd")]
-    path_to_output_rrd: Option<String>,
+    path_to_output_rrd: Option<Utf8PathBuf>,
 
     /// If set, will try to proceed even in the face of IO and/or decoding errors in the input data.
     #[clap(long = "continue-on-error", default_value_t = false)]

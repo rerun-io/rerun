@@ -7,6 +7,8 @@ use arrow::datatypes::{Field as ArrowField, Schema as ArrowSchema};
 use camino::Utf8PathBuf;
 use itertools::Either;
 use re_build_info::CrateVersion;
+use re_chunk::TimelineName;
+use re_chunk::external::nohash_hasher::IntSet;
 use re_sdk::EntityPath;
 
 use crate::commands::read_rrd_streams_from_file_or_stdin;
@@ -20,7 +22,7 @@ pub struct FilterCommand {
 
     /// Path to write to. Writes to standard output if unspecified.
     #[arg(short = 'o', long = "output", value_name = "dst.(rrd|rbl)")]
-    path_to_output_rrd: Option<String>,
+    path_to_output_rrd: Option<Utf8PathBuf>,
 
     /// Names of the timelines to be filtered out.
     #[clap(long = "drop-timeline")]
@@ -56,7 +58,10 @@ impl FilterCommand {
         let now = std::time::Instant::now();
         re_log::info!(srcs = ?path_to_input_rrds, ?dropped_timelines, "filter started");
 
-        let dropped_timelines: HashSet<_> = dropped_timelines.iter().cloned().collect();
+        let dropped_timelines: IntSet<TimelineName> = dropped_timelines
+            .iter()
+            .map(TimelineName::try_new)
+            .collect::<Result<_, _>>()?;
         let dropped_entity_paths: HashSet<EntityPath> =
             dropped_entity_paths.iter().cloned().collect();
 
@@ -202,7 +207,7 @@ impl FilterCommand {
 // ---
 
 // Does the given field represent a timeline that is in the given set?
-fn is_field_timeline_of(field: &ArrowField, dropped_timelines: &HashSet<String>) -> bool {
+fn is_field_timeline_of(field: &ArrowField, dropped_timelines: &IntSet<TimelineName>) -> bool {
     re_sorbet::IndexColumnDescriptor::try_from(field)
-        .is_ok_and(|schema| dropped_timelines.contains(schema.column_name()))
+        .is_ok_and(|schema| dropped_timelines.contains(&schema.timeline_name()))
 }
