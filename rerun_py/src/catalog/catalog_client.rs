@@ -495,40 +495,12 @@ impl PyCatalogClientInternal {
         )
     }
 
-    fn register_table(
-        self_: Py<Self>,
-        py: Python<'_>,
-        name: String,
-        url: String,
-    ) -> PyResult<Py<PyTableEntryInternal>> {
-        let _span = read_trace_context_from_python(py, "CatalogClient.register_table").entered();
-        let connection = self_.borrow_mut(py).connection.clone();
-
-        let url = url
-            .parse::<url::Url>()
-            .map_err(|err| PyValueError::new_err(format!("Invalid URL: {err}")))?;
-
-        let name = EntryName::new(name).map_err(|err| PyValueError::new_err(err.to_string()))?;
-        let table_entry = connection.register_table(py, name, url)?;
-
-        Py::new(
-            py,
-            PyTableEntryInternal::new(self_.clone_ref(py), table_entry),
-        )
-    }
-
     /// Create a table entry.
-    ///
-    /// NOTE: when provided, `url` is a _prefix_ for the table location, and we must ensure that
-    /// the actual url is unique by inserting a UUID in the path. This is different from the
-    /// semantics of the layers below ([`re_redap_client::ConnectionClient::create_table_entry`] and
-    /// redap), which expect a full url that we must guarantee is free to use.
     fn create_table(
         self_: Py<Self>,
         py: Python<'_>,
         name: String,
         schema: PyArrowType<Schema>,
-        url: Option<String>,
     ) -> PyResult<Py<PyTableEntryInternal>> {
         let _span = read_trace_context_from_python(py, "CatalogClient.create_table").entered();
         let connection = self_.borrow_mut(py).connection.clone();
@@ -540,27 +512,9 @@ impl PyCatalogClientInternal {
             .and_then(|mut parser| parser.parse_multipart_identifier())
             .map_err(|err| PyValueError::new_err(format!("Invalid table name. {err}")))?;
 
-        let url = url
-            .map(|url| {
-                let mut url = url
-                    .parse::<url::Url>()
-                    .map_err(|err| PyValueError::new_err(format!("Invalid URL: {err}")))?;
-
-                if url.cannot_be_a_base() {
-                    return Err(PyValueError::new_err(format!(
-                        "URL cannot be a base: {url}"
-                    )));
-                }
-                url.path_segments_mut()
-                    .expect("just checked with cannot_be_a_base()")
-                    .push(&re_tuid::Tuid::new().to_string());
-                Ok::<_, PyErr>(url)
-            })
-            .transpose()?;
-
         let schema = Arc::new(schema.0);
         let name = EntryName::new(name).map_err(|err| PyValueError::new_err(err.to_string()))?;
-        let table_entry = connection.create_table_entry(py, &name, schema, url)?;
+        let table_entry = connection.create_table_entry(py, &name, schema)?;
 
         Py::new(
             py,

@@ -94,7 +94,7 @@ async fn create_and_populate(
         re_log_types::EntryName::new(name).expect("test name must be a valid EntryName");
 
     let table = client
-        .create_table_entry(entry_name, None, schema.clone())
+        .create_table_entry(entry_name, schema.clone())
         .await
         .expect("create_table_entry");
 

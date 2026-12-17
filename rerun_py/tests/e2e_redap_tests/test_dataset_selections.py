@@ -13,8 +13,6 @@ from inline_snapshot import snapshot as inline_snapshot
 from rerun.catalog import ContentFilter
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     import datafusion
     from rerun.catalog import DatasetEntry, IndexValuesLike, Schema
     from syrupy import SnapshotAssertion
@@ -92,9 +90,8 @@ def test_using_index_values_mixed_known_unknown(readonly_test_dataset: DatasetEn
     assert pa.table(df).column("rerun_segment_id").to_pylist() == [known]
 
 
-@pytest.mark.local_only
 def test_dataset_selection_filter_segments_with_dataframe(
-    readonly_test_dataset: DatasetEntry, entry_factory: EntryFactory, tmp_path: Path
+    readonly_test_dataset: DatasetEntry, entry_factory: EntryFactory
 ) -> None:
     """Test filtering a dataset using a metadata table."""
 
@@ -111,7 +108,6 @@ def test_dataset_selection_filter_segments_with_dataframe(
         pa.schema([
             ("rerun_segment_id", pa.string()),
         ]),
-        tmp_path.as_uri(),
     )
     segments.append(
         rerun_segment_id=test_segments,

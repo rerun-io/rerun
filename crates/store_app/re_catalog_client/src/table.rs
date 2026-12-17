@@ -10,29 +10,9 @@ use tokio_stream::Stream;
 use crate::CatalogClient;
 
 impl CatalogClient {
-    /// Register a foreign Lance table to a new table entry in the catalog.
-    // TODO(RR-6671): Remove `register_table`.
-    #[deprecated(
-        since = "0.46.0",
-        note = "Will be removed in a future release. It has no replacement yet: if you depend on it, please reach out to the Rerun team."
-    )]
-    pub async fn register_table(&self, name: EntryName, url: url::Url) -> ApiResult<TableEntry> {
-        self.client().await?.register_table(name, url).await
-    }
-
-    /// Create a table entry.
-    ///
-    /// If `url` is provided, the caller must ensure that it is writable and yet unused.
-    pub async fn create_table(
-        &self,
-        name: EntryName,
-        url: Option<url::Url>,
-        schema: SchemaRef,
-    ) -> ApiResult<TableEntry> {
-        self.client()
-            .await?
-            .create_table_entry(name, url, schema)
-            .await
+    /// Create a table entry, in storage that the server chooses.
+    pub async fn create_table(&self, name: EntryName, schema: SchemaRef) -> ApiResult<TableEntry> {
+        self.client().await?.create_table_entry(name, schema).await
     }
 
     /// Get information on a table entry.

@@ -28,7 +28,7 @@ def test_version_info(catalog_client: CatalogClient) -> None:
 
 
 def test_urls(prefilled_catalog: PrefilledCatalog) -> None:
-    """Tests the url property on the catalog and dataset."""
+    """Tests the url property on the catalog and the storage url of a table."""
 
     catalog = prefilled_catalog.prefilled_dataset.catalog
     url = urllib.parse.urlparse(catalog.url)
@@ -38,7 +38,8 @@ def test_urls(prefilled_catalog: PrefilledCatalog) -> None:
     table = prefilled_catalog.client.get_table(name=table_name)
     url = urllib.parse.urlparse(table.storage_url)
 
-    assert url.path.endswith("/simple_datatypes") or url.path.endswith("/simple_datatypes/")
+    assert url.scheme
+    assert url.path
 
 
 # TODO(#12122): It'd be nice if the connection timeout was configurable, so we would not have to wait for 30 seconds for this test.

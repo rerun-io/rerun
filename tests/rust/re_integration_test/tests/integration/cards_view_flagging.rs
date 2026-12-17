@@ -45,11 +45,7 @@ pub async fn cards_view_flagging() {
     .unwrap();
 
     let table = client
-        .create_table_entry(
-            re_log_types::EntryName::new("flag_test").unwrap(),
-            None,
-            schema,
-        )
+        .create_table_entry(re_log_types::EntryName::new("flag_test").unwrap(), schema)
         .await
         .expect("Failed to create table");
 

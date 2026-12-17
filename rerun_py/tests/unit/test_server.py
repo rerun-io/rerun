@@ -8,7 +8,6 @@ import sys
 from pathlib import Path
 from urllib.parse import urlparse
 
-import pyarrow as pa
 import pytest
 from rerun.server import Server
 
@@ -223,25 +222,3 @@ def test_server_version_info() -> None:
         assert isinstance(info.version, str)
         assert info.cloud_provider is None
         assert info.cloud_region is None
-
-
-def test_server_failed_table_creation_does_not_leak_entry(tmp_path: Path) -> None:
-    """Regression test for https://linear.app/rerun/issue/RR-3644/create-table-failure-leads-to-unlisted-existing-table."""
-
-    with Server(temporary=True, host="127.0.0.1") as server:
-        client = server.client()
-
-        schema = pa.schema([])
-
-        # TODO(RR-6671): Find another way to make the creation fail once `url` is removed.
-        with pytest.warns(DeprecationWarning, match="`url` argument"):
-            try:
-                # This must fail because the URI is unsupported
-                t = client.create_table("test", schema, url="surprise://bucket/does/not/exist")  # ty: ignore[deprecated]
-            except Exception:
-                pass
-
-            assert "t" not in locals()
-
-            # We should be free to
-            t = client.create_table("test", schema, url=tmp_path.as_uri())  # ty: ignore[deprecated]

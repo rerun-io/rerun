@@ -7,7 +7,6 @@ import pytest
 from datafusion import DataFrameWriteOptions, InsertOp, SessionContext, col
 
 if TYPE_CHECKING:
-    import pathlib
     from collections.abc import Iterator
 
     from syrupy import SnapshotAssertion
@@ -15,8 +14,7 @@ if TYPE_CHECKING:
     from .conftest import EntryFactory
 
 
-@pytest.mark.local_only
-def test_datafusion_write_table(entry_factory: EntryFactory, tmp_path: pathlib.Path) -> None:
+def test_datafusion_write_table(entry_factory: EntryFactory) -> None:
     """Test DataFusion write operations (append/overwrite) on a table created from scratch."""
     base_name = "test_table"
     table_name = entry_factory.apply_prefix(base_name)
@@ -24,7 +22,7 @@ def test_datafusion_write_table(entry_factory: EntryFactory, tmp_path: pathlib.P
 
     # Create a table from scratch
     schema = pa.schema([("id", pa.int32()), ("value", pa.float64())])
-    table = entry_factory.create_table(base_name, schema, tmp_path.absolute().as_uri())
+    table = entry_factory.create_table(base_name, schema)
 
     # Write initial data
     initial_data = pa.RecordBatch.from_pydict(
@@ -48,8 +46,7 @@ def test_datafusion_write_table(entry_factory: EntryFactory, tmp_path: pathlib.P
     assert ctx.table(table_name).count() == smaller_count
 
 
-@pytest.mark.local_only
-def test_client_write_table(entry_factory: EntryFactory, tmp_path: pathlib.Path) -> None:
+def test_client_write_table(entry_factory: EntryFactory) -> None:
     """Test client write operations with various input formats on a table created from scratch."""
     base_name = "test_table"
     table_name = entry_factory.apply_prefix(base_name)
@@ -57,7 +54,7 @@ def test_client_write_table(entry_factory: EntryFactory, tmp_path: pathlib.Path)
 
     # Create a table from scratch
     schema = pa.schema([("id", pa.int32()), ("bool_col", pa.bool_()), ("double_col", pa.float64())])
-    table = entry_factory.create_table(base_name, schema, tmp_path.absolute().as_uri())
+    table = entry_factory.create_table(base_name, schema)
 
     # No initial data, start with empty table
     original_count = 0
@@ -101,8 +98,7 @@ def test_client_write_table(entry_factory: EntryFactory, tmp_path: pathlib.Path)
     assert final_count == 3
 
 
-@pytest.mark.local_only
-def test_client_append_to_table(entry_factory: EntryFactory, tmp_path: pathlib.Path) -> None:
+def test_client_append_to_table(entry_factory: EntryFactory) -> None:
     """Test TableEntry.append() convenience method on a table created from scratch."""
     base_name = "test_table"
     table_name = entry_factory.apply_prefix(base_name)
@@ -110,7 +106,7 @@ def test_client_append_to_table(entry_factory: EntryFactory, tmp_path: pathlib.P
 
     # Create a table from scratch
     schema = pa.schema([("id", pa.int32()), ("bool_col", pa.bool_()), ("double_col", pa.float64())])
-    table = entry_factory.create_table(base_name, schema, tmp_path.absolute().as_uri())
+    table = entry_factory.create_table(base_name, schema)
 
     # Start with empty table
     original_rows = 0
@@ -122,8 +118,7 @@ def test_client_append_to_table(entry_factory: EntryFactory, tmp_path: pathlib.P
     assert ctx.table(table_name).count() == original_rows + 4
 
 
-@pytest.mark.local_only
-def test_table_upsert(entry_factory: EntryFactory, tmp_path: pathlib.Path, snapshot: SnapshotAssertion) -> None:
+def test_table_upsert(entry_factory: EntryFactory, snapshot: SnapshotAssertion) -> None:
     """Test TableEntry.upsert() method on a table with an index column."""
     base_name = "test_table"
     table_name = entry_factory.apply_prefix(base_name)
@@ -134,7 +129,7 @@ def test_table_upsert(entry_factory: EntryFactory, tmp_path: pathlib.Path, snaps
         pa.field("id", pa.int32(), metadata={"rerun:is_table_index": "true"}),
         pa.field("value", pa.string()),
     ])
-    table = entry_factory.create_table(base_name, schema, tmp_path.absolute().as_uri())
+    table = entry_factory.create_table(base_name, schema)
 
     # Insert initial data
     initial_batch = pa.RecordBatch.from_pydict({"id": [1, 2, 3], "value": ["a", "b", "c"]}, schema=schema)
@@ -155,50 +150,12 @@ def test_table_upsert(entry_factory: EntryFactory, tmp_path: pathlib.Path, snaps
     assert str(batch) == snapshot
 
 
-@pytest.mark.local_only
-def test_write_to_registered_table(entry_factory: EntryFactory, tmp_path: pathlib.Path) -> None:
-    """
-    Test writing to a pre-registered table (not created from scratch).
-
-    This test is marked as local_only because:
-    1. It needs to copy the table to avoid polluting the original
-    2. Remote deployments can't access local file:// URIs for the copy
-    """
-    import shutil
-
-    from .conftest import TABLE_FILEPATH
-
-    # Copy table to temp directory to avoid polluting the original
-    temp_table_path = tmp_path / "simple_datatypes_copy"
-    shutil.copytree(TABLE_FILEPATH, temp_table_path)
-
-    # Register the copied table
-    base_name = "registered_table"
-    table_name = entry_factory.apply_prefix(base_name)
-    entry_factory.register_table(base_name, temp_table_path.as_uri())
-
-    # Verify we can query the registered table
-    ctx: SessionContext = entry_factory.client.ctx
-    original_count = ctx.table(table_name).count()
-    assert original_count > 0  # Should have some data
-
-    # Write to it
-    schema = pa.schema([("id", pa.int32()), ("bool_col", pa.bool_()), ("double_col", pa.float64())])
-    batch = pa.RecordBatch.from_pydict({"id": [999], "bool_col": [True], "double_col": [99.9]}, schema=schema)
-    table = entry_factory.client.get_table(name=table_name)
-    table.append(batch)
-
-    # Verify the write succeeded
-    assert ctx.table(table_name).count() == original_count + 1
-
-
-@pytest.mark.local_only
-def test_append_reader_of_another_table(entry_factory: EntryFactory, tmp_path: pathlib.Path) -> None:
+def test_append_reader_of_another_table(entry_factory: EntryFactory) -> None:
     """Appending a reader that still has requests to send to the same server copies its rows."""
     schema = pa.schema([("id", pa.int32())])
-    source = entry_factory.create_table("source", schema, (tmp_path / "source").as_uri())
+    source = entry_factory.create_table("source", schema)
     source.append(id=[1, 2, 3])
-    destination = entry_factory.create_table("destination", schema, (tmp_path / "destination").as_uri())
+    destination = entry_factory.create_table("destination", schema)
 
     # `to_arrow_reader()` only starts scanning `source` when `append` pulls its first batch.
     destination.append(source.to_arrow_reader())
@@ -206,11 +163,10 @@ def test_append_reader_of_another_table(entry_factory: EntryFactory, tmp_path: p
     assert sorted(pa.table(destination.reader())["id"].to_pylist()) == [1, 2, 3]
 
 
-@pytest.mark.local_only
-def test_append_raises_when_the_reader_fails(entry_factory: EntryFactory, tmp_path: pathlib.Path) -> None:
+def test_append_raises_when_the_reader_fails(entry_factory: EntryFactory) -> None:
     """An error from the reader passed to `append` is raised, after the batches read before it are written."""
     schema = pa.schema([("id", pa.int32())])
-    table = entry_factory.create_table("test_table", schema, tmp_path.absolute().as_uri())
+    table = entry_factory.create_table("test_table", schema)
 
     def batches() -> Iterator[pa.RecordBatch]:
         yield pa.RecordBatch.from_pydict({"id": [1, 2, 3]}, schema=schema)

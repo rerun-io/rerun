@@ -326,33 +326,16 @@ impl PyConnectionHandle {
         })
     }
 
-    #[expect(deprecated)] // TODO(RR-6671): Remove together with `CatalogClient.register_table`.
-    #[tracing::instrument(level = "info", skip_all)]
-    pub fn register_table(
-        &self,
-        py: Python<'_>,
-        name: EntryName,
-        url: url::Url,
-    ) -> PyResult<TableEntry> {
-        wait_for_future(py, async {
-            self.inner
-                .register_table(name, url)
-                .await
-                .map_err(to_py_err)
-        })
-    }
-
     #[tracing::instrument(level = "info", skip_all)]
     pub fn create_table_entry(
         &self,
         py: Python<'_>,
         name: &EntryName,
         schema: SchemaRef,
-        url: Option<url::Url>,
     ) -> PyResult<TableEntry> {
         let entry_id = wait_for_future(py, async {
             self.inner
-                .create_table(name.clone(), url, schema)
+                .create_table(name.clone(), schema)
                 .await
                 .map_err(to_py_err)
         })?;

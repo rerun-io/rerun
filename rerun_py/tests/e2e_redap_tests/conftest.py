@@ -168,7 +168,6 @@ DATASET_NAME = "dataset"
 
 # Test resources are stored locally in the e2e_redap_tests/resources directory
 RESOURCES_DIR = pathlib.Path(__file__).parent / "resources"
-TABLE_FILEPATH = RESOURCES_DIR / "simple_datatypes"
 
 
 @pytest.fixture(scope="session")
@@ -203,17 +202,6 @@ def setup_windows_tzdata() -> None:
     """
     if platform.system() == "Windows":
         pa.util.download_tzdata_on_windows()
-
-
-@pytest.fixture(scope="session")
-def readonly_table_uri(resource_prefix: str) -> str:
-    """
-    Returns the URI to the read-only test table (simple_datatypes).
-
-    Uses the resource_prefix, so it can point to local or remote (e.g., S3) resources.
-    Tests should NOT write to this table.
-    """
-    return resource_prefix + "simple_datatypes"
 
 
 @pytest.fixture(scope="session")
@@ -415,24 +403,10 @@ class EntryFactory:
         self._created_entries.append(entry)
         return entry
 
-    # TODO(RR-6671): Replace `url` with a storage location.
-    def create_table(self, name: str, schema: pa.Schema, url: str | None = None) -> TableEntry:
+    def create_table(self, name: str, schema: pa.Schema) -> TableEntry:
         """Create a table with automatic cleanup. Mirrors CatalogClient.create_table()."""
         prefixed_name = self.apply_prefix(name)
-        if url is None:
-            entry = self._client.create_table(prefixed_name, schema)
-        else:
-            with pytest.warns(DeprecationWarning, match="`url` argument"):
-                entry = self._client.create_table(prefixed_name, schema, url)  # ty: ignore[deprecated]
-        self._created_entries.append(entry)
-        return entry
-
-    # TODO(RR-6671): Replace with whatever succeeds `CatalogClient.register_table()`.
-    def register_table(self, name: str, url: str) -> TableEntry:
-        """Register a table with automatic cleanup. Mirrors CatalogClient.register_table()."""
-        prefixed_name = self.apply_prefix(name)
-        with pytest.warns(DeprecationWarning, match="register_table"):
-            entry = self._client.register_table(prefixed_name, url)  # ty: ignore[deprecated]
+        entry = self._client.create_table(prefixed_name, schema)
         self._created_entries.append(entry)
         return entry
 
@@ -570,16 +544,18 @@ class PrefilledCatalog:
 
 # TODO(ab): this feels somewhat ad hoc and should probably be replaced by dedicated local fixtures
 @pytest.fixture(scope="function")
-def prefilled_catalog(entry_factory: EntryFactory, readonly_table_uri: str) -> Generator[PrefilledCatalog, None, None]:
+def prefilled_catalog(entry_factory: EntryFactory, resource_prefix: str) -> Generator[PrefilledCatalog, None, None]:
     """Sets up a catalog to server prefilled with a test dataset and tables associated to various (SQL) catalogs and schemas."""
 
     dataset = entry_factory.create_dataset(DATASET_NAME)
-    handle = dataset.register_prefix(readonly_table_uri.rsplit("/", 1)[0] + "/dataset")
+    handle = dataset.register_prefix(resource_prefix + "dataset")
     handle.wait(timeout_secs=50)
 
-    # Register the read-only table with different catalog/schema qualifications
+    # Create the same table with different catalog/schema qualifications
+    schema = pa.schema([("id", pa.int32()), ("bool_col", pa.bool_()), ("double_col", pa.float64())])
     for table_name in ["simple_datatypes", "second_schema.second_table", "alternate_catalog.third_schema.third_table"]:
-        entry_factory.register_table(table_name, readonly_table_uri)
+        table = entry_factory.create_table(table_name, schema)
+        table.append(id=[0, 1, 2, 3], bool_col=[True, False, True, False], double_col=[0.0, 10.1, 0.0, 10.1])
 
     resource = PrefilledCatalog(entry_factory, dataset)
     yield resource

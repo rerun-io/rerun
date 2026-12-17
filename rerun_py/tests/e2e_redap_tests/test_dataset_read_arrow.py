@@ -134,7 +134,7 @@ def test_read_arrow_into_table(entry_factory: EntryFactory, tmp_path: Path) -> N
     selection = scalar_dataset_selection(entry_factory, tmp_path, "read_arrow_into_table", 2, 1000)
 
     reader = selection.read_arrow(index="frame")
-    table = entry_factory.create_table("read_arrow_table", reader.schema, (tmp_path / "table").as_uri())
+    table = entry_factory.create_table("read_arrow_table", reader.schema)
     table.append(reader)
 
     assert_same_rows(pa.table(table.reader()), selection.read_arrow(index="frame").read_all())

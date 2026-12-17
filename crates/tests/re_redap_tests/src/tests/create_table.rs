@@ -137,6 +137,7 @@ pub async fn create_table_entry_failed_does_not_leak_name(service: impl RerunClo
     let table_name = "should_not_leak";
 
     // First attempt: use an unsupported URL scheme, which should fail.
+    // TODO(RR-6671): Find another way to make the creation fail once servers reject table URLs.
     let bad_provider = ProviderDetails::LanceTable(LanceTable {
         table_url: url::Url::parse("surprise://bad").expect("parse url"),
         storage_location: None,

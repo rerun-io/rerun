@@ -3,8 +3,7 @@ use arrow::datatypes::SchemaRef;
 use re_log_types::EntryId;
 use re_protos::EntryName;
 use re_protos::cloud::v1alpha1::ext::{
-    self as cloud_ext, CreateTableEntryRequest, LanceTable, ProviderDetails,
-    ReadTableEntryResponse, RegisterTableResponse, TableDetails, TableEntry, TableInsertMode,
+    CreateTableEntryRequest, ReadTableEntryResponse, TableDetails, TableEntry, TableInsertMode,
     UpdateTableEntryRequest, UpdateTableEntryResponse,
 };
 use re_protos::cloud::v1alpha1::{EntryKind, ReadTableEntryRequest, WriteTableRequest};
@@ -13,7 +12,6 @@ use re_protos::headers::RerunHeadersInjectorExt as _;
 use tokio_stream::{Stream, StreamExt as _};
 use tonic::IntoStreamingRequest as _;
 use tonic::codegen::{Body, StdError};
-use url::Url;
 
 use super::RedapClient;
 use super::client::TonicResponseExt;
@@ -83,47 +81,6 @@ where
         Ok(response.table_entry)
     }
 
-    /// Register a foreign Lance table to a new table entry in the catalog.
-    //TODO(ab): in the future, we will probably support my types of tables (parquet on S3, etc.)
-    #[tracing::instrument(level = "info", skip_all)]
-    pub async fn register_table(
-        &mut self,
-        name: EntryName,
-        url: url::Url,
-    ) -> ApiResult<TableEntry> {
-        let request = cloud_ext::RegisterTableRequest {
-            name,
-            provider_details: ProviderDetails::LanceTable(LanceTable {
-                table_url: url,
-                storage_location: None,
-            }),
-        };
-
-        let origin = self.origin.clone();
-        let (inner, trace_id) = TonicResponseExt::into_inner_and_trace_id(
-            self.inner()
-                .register_table(tonic::Request::new(request.try_into().map_err(|err| {
-                    ApiError::serialization_with_source(
-                        &origin,
-                        err,
-                        "failed building /RegisterTable request",
-                    )
-                })?))
-                .await
-                .map_err(|err| ApiError::tonic(&self.origin, err, "/RegisterTable"))?,
-        );
-        let response: RegisterTableResponse = inner.try_into().map_err(|err| {
-            ApiError::deserialization_with_source(
-                &self.origin,
-                trace_id,
-                err,
-                "failed parsing /RegisterTable response",
-            )
-        })?;
-
-        Ok(response.table_entry)
-    }
-
     #[tracing::instrument(level = "info", skip_all)]
     pub async fn get_table_names(&mut self) -> ApiResult<Vec<EntryName>> {
         Ok(self
@@ -172,26 +129,18 @@ where
             .map_err(|err| ApiError::tonic(&self.origin, err, "/WriteTable"))
     }
 
-    /// Create a table entry.
-    ///
-    /// NOTE: if `url` is provided, the caller must ensure that it is writable and yet unused.
+    /// Create a table entry, in storage that the server chooses.
     #[tracing::instrument(level = "info", skip_all)]
     pub async fn create_table_entry(
         &mut self,
         name: EntryName,
-        url: Option<Url>,
         schema: SchemaRef,
     ) -> ApiResult<TableEntry> {
-        let provider_details = url.map(|url| {
-            ProviderDetails::LanceTable(LanceTable {
-                table_url: url,
-                storage_location: None,
-            })
-        });
         let request = CreateTableEntryRequest {
             name,
             schema: schema.as_ref().clone(),
-            provider_details,
+            // TODO(RR-6671): Remove `provider_details` from the request.
+            provider_details: None,
             storage_location: None,
         };
 

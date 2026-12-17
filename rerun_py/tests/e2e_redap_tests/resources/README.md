@@ -11,13 +11,6 @@ Collection of 20 .rrd files for testing dataset registration, querying, and part
 See [README.md](dataset/README.md) for more details.
 
 
-### `simple_datatypes/`
-Lance table containing sample data with basic datatypes (int, bool, float).
-
-- Format: Lance table (_transactions, _versions, data directories)
-- Used by: `readonly_table_uri` fixture, table read/write tests
-- Used for testing DataFusion operations and table registration
-
 ### `blueprints/`
 Static `.rbl` blueprint files for table blueprint tests.
 
@@ -63,4 +56,4 @@ When running tests against remote deployments, use `--resource-prefix` to point 
 pytest … --resource-prefix=s3://bucket/path/to/resources/
 ```
 
-The prefix should point to a directory containing the resource subdirectories used by the selected tests, such as `dataset/`, `simple_datatypes/`, `blueprints/`, `schema_change/`, and `multi_store/`.
+The prefix should point to a directory containing the resource subdirectories used by the selected tests, such as `dataset/`, `blueprints/`, `schema_change/`, and `multi_store/`.
