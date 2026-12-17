@@ -188,8 +188,8 @@ pub enum AgentErrorSource {
 
     /// A model provider's API, called by our own agent loop.
     ModelApi {
-        /// The provider's name, e.g. `Anthropic`.
-        provider: Option<String>,
+        /// Whose API was called.
+        provider: crate::ModelApiProvider,
     },
 }
 
@@ -232,10 +232,7 @@ impl AgentError {
                 version: None,
             } => name.clone(),
             AgentErrorSource::Agent { name: None, .. } => "the agent".to_owned(),
-            AgentErrorSource::ModelApi {
-                provider: Some(provider),
-            } => format!("the {provider} API"),
-            AgentErrorSource::ModelApi { provider: None } => "the model API".to_owned(),
+            AgentErrorSource::ModelApi { provider } => format!("the {} API", provider.name()),
         }
     }
 

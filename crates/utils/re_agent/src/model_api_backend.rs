@@ -101,6 +101,25 @@ const OPENAI_CODE_INTERPRETER: &str = "code_interpreter";
 /// <https://platform.openai.com/docs/guides/tools-web-search>
 const OPENAI_WEB_SEARCH: &str = "web_search";
 
+/// A tool that Anthropic runs on its own servers.
+#[derive(Clone, Copy)]
+enum AnthropicHostedTool {
+    CodeExecution,
+    WebFetch,
+    WebSearch,
+}
+
+impl AnthropicHostedTool {
+    fn definition(self) -> ProviderToolDefinition {
+        let (tool_type, name) = match self {
+            Self::CodeExecution => (ANTHROPIC_CODE_EXECUTION, "code_execution"),
+            Self::WebFetch => (ANTHROPIC_WEB_FETCH, "web_fetch"),
+            Self::WebSearch => (ANTHROPIC_WEB_SEARCH, "web_search"),
+        };
+        ProviderToolDefinition::new(tool_type).with_config("name", serde_json::Value::from(name))
+    }
+}
+
 /// A one-line message for a failed provider request, for the user to read.
 ///
 /// A provider reply is summarized from its HTTP status and the `error.message` in its body,
@@ -257,21 +276,17 @@ impl ModelApiProvider {
             web_fetch,
             web_search,
         } = hosted;
-        let named = |tool_type: &str, name: &str| {
-            ProviderToolDefinition::new(tool_type)
-                .with_config("name", serde_json::Value::from(name))
-        };
         let mut tools = Vec::new();
         match self {
             Self::Anthropic => {
                 if code_execution {
-                    tools.push(named(ANTHROPIC_CODE_EXECUTION, "code_execution"));
+                    tools.push(AnthropicHostedTool::CodeExecution.definition());
                 }
                 if web_fetch {
-                    tools.push(named(ANTHROPIC_WEB_FETCH, "web_fetch"));
+                    tools.push(AnthropicHostedTool::WebFetch.definition());
                 }
                 if web_search {
-                    tools.push(named(ANTHROPIC_WEB_SEARCH, "web_search"));
+                    tools.push(AnthropicHostedTool::WebSearch.definition());
                 }
             }
             Self::OpenAi => {

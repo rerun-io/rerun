@@ -237,8 +237,8 @@ struct LaunchContext {
 /// What the agent reported about itself, and what was asked of it.
 #[derive(Default)]
 struct AgentInfo {
-    /// How the agent runs, once it has been started.
-    backend: Option<AgentBackendKind>,
+    /// Whose API a model-API agent calls. `None` for an agent harness.
+    model_api_provider: Option<crate::ModelApiProvider>,
 
     /// The session the agent opened, once it has.
     session_id: Option<SessionId>,
@@ -352,7 +352,6 @@ impl AgentSession {
         let connection = match launch {
             AgentLaunch::AgentHarness(config) => {
                 session.startup = Some(StartupStart::new(AgentBackendKind::AgentHarness));
-                session.agent.backend = Some(AgentBackendKind::AgentHarness);
                 session.phase = Phase::Connecting {
                     status_text: format!("Starting {}…", config.command.display()),
                 };
@@ -371,7 +370,7 @@ impl AgentSession {
             }
             AgentLaunch::ModelApi(config) => {
                 session.startup = Some(StartupStart::new(AgentBackendKind::ModelApi));
-                session.agent.backend = Some(AgentBackendKind::ModelApi);
+                session.agent.model_api_provider = Some(config.provider);
                 session.phase = Phase::Connecting {
                     status_text: format!("Connecting to {}…", config.model),
                 };
@@ -471,16 +470,14 @@ impl AgentSession {
 
     fn push_agent_error(&mut self, request: FailedRequest, message: String) {
         let AgentInfo {
-            backend,
+            model_api_provider,
             name,
             version,
             ..
         } = &self.agent;
-        let source = match backend {
-            Some(AgentBackendKind::ModelApi) => AgentErrorSource::ModelApi {
-                provider: name.clone(),
-            },
-            Some(AgentBackendKind::AgentHarness) | None => AgentErrorSource::Agent {
+        let source = match *model_api_provider {
+            Some(provider) => AgentErrorSource::ModelApi { provider },
+            None => AgentErrorSource::Agent {
                 name: name.clone(),
                 version: version.clone(),
             },
