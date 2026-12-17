@@ -111,6 +111,10 @@ We log problems using our own `re_log` crate (which is currently a wrapper aroun
 * Invalid configuration (env vars, CLI args, config files) is an error, not a silent fallback to the default.
 * `unwrap_or(…)` and `unwrap_or_default()` on a `Result` silently drop the error: log it or propagate it, unless ignoring it is intended.
 * An error message says what failed, the offending value (sensitive values last, see below), and, when it can, what the user should do instead.
+* Keep the `summary` of a `ViewerDiagnostic` short enough to show inline in the UI.
+  Use `details` to attach further information that doesn't need to be directly user-facing.
+  `details` can be especially valuable for agents (agent panel, MCP).
+  For example, if the user-facing `summary` suggests changing a value in the selection panel UI, the `details` could contain a short hint on how to set the equivalent value in a blueprint override.
 * Classify a failure by who caused it.
   If a server logs a rejected request, it uses `DEBUG` or `INFO`, never `ERROR`: `ERROR` is for our own failures.
   Only blame the client for what you validated as its fault: errors from deeper layers (storage, I/O, dependencies) may be our bugs, and misclassifying them as client errors hides them from alerting.
