@@ -53,6 +53,13 @@ def test_relay_server_sink_on_port_zero_gets_its_port_from_the_server() -> None:
     assert sink == rr.RelayServerSink("127.0.0.1", 0)
 
 
+def test_relay_server_sink_rejects_a_host_name_as_bind_ip() -> None:
+    rec = rr.RecordingStream("rerun_example_relay_server_sink")
+
+    with pytest.raises(RuntimeError, match="invalid IP address syntax"):
+        rec.set_sinks(rr.RelayServerSink("localhost", 0))
+
+
 def test_grpc_server_sink_is_a_deprecated_alias() -> None:
     with pytest.warns(DeprecationWarning, match="RelayServerSink"):
         assert rr.GrpcServerSink is rr.RelayServerSink

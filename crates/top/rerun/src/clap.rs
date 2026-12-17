@@ -89,8 +89,8 @@ pub struct RerunArgs {
     ///
     /// The default is `127.0.0.1` and only accepts connections from this machine.
     /// Use `0.0.0.0` to also accept them from other machines.
-    #[clap(long, default_value = "127.0.0.1")]
-    bind: String,
+    #[clap(long, default_value_t = std::net::Ipv4Addr::LOCALHOST.into())]
+    bind: std::net::IpAddr,
 }
 
 /// [`RerunArgs::init`] might have to spawn a bunch of background tasks depending on what arguments
@@ -215,13 +215,13 @@ impl RerunArgs {
                 };
 
                 let rec = builder.serve_relay_opts(
-                    &self.bind,
+                    self.bind,
                     crate::DEFAULT_SERVER_PORT,
                     server_options,
                 )?;
 
                 crate::serve_web_viewer(crate::web_viewer::WebViewerConfig {
-                    bind_ip: self.bind.parse()?,
+                    bind_ip: self.bind,
                     open_browser: true,
                     connect_to: vec!["rerun+http://localhost:9876/relay".to_owned()],
                     ..Default::default()

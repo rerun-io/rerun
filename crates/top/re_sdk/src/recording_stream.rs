@@ -515,7 +515,7 @@ impl RecordingStreamBuilder {
         use re_relay_server::ServerOptions;
 
         self.serve_relay_opts(
-            "127.0.0.1",
+            [127, 0, 0, 1],
             crate::DEFAULT_SERVER_PORT,
             ServerOptions {
                 memory_limit: re_memory::MemoryLimit::from_fraction_of_total(0.25),
@@ -549,13 +549,13 @@ impl RecordingStreamBuilder {
     /// NOTE: When the `RecordingStream` is dropped or disconnected, it will shut down the Rerun Relay.
     pub fn serve_relay_opts(
         self,
-        bind_ip: impl AsRef<str>,
+        bind_ip: impl Into<std::net::IpAddr>,
         port: u16,
         server_options: re_relay_server::ServerOptions,
     ) -> RecordingStreamResult<RecordingStream> {
         self.create_recording_stream("serve_relay", || {
             Ok(Box::new(crate::relay_server::RelayServerSink::new(
-                bind_ip.as_ref(),
+                bind_ip,
                 port,
                 crate::IfPortInUse::Fail,
                 server_options,
@@ -569,7 +569,7 @@ impl RecordingStreamBuilder {
     #[deprecated(since = "0.47.0", note = "renamed to `serve_relay_opts`")]
     pub fn serve_grpc_opts(
         self,
-        bind_ip: impl AsRef<str>,
+        bind_ip: impl Into<std::net::IpAddr>,
         port: u16,
         server_options: re_relay_server::ServerOptions,
     ) -> RecordingStreamResult<RecordingStream> {
@@ -2313,7 +2313,7 @@ impl RecordingStream {
         &self,
         server_options: re_relay_server::ServerOptions,
     ) -> RecordingStreamResult<re_uri::RelayUri> {
-        self.serve_relay_opts("127.0.0.1", crate::DEFAULT_SERVER_PORT, server_options)
+        self.serve_relay_opts([127, 0, 0, 1], crate::DEFAULT_SERVER_PORT, server_options)
     }
 
     // TODO(RR-6696): remove the deprecated `serve_grpc`.
@@ -2342,7 +2342,7 @@ impl RecordingStream {
     /// Once reached, the earliest logged data will be dropped. Static data is never dropped.
     pub fn serve_relay_opts(
         &self,
-        bind_ip: impl AsRef<str>,
+        bind_ip: impl Into<std::net::IpAddr>,
         port: u16,
         server_options: re_relay_server::ServerOptions,
     ) -> RecordingStreamResult<re_uri::RelayUri> {
@@ -2350,20 +2350,16 @@ impl RecordingStream {
             re_log::debug!("Ignored setting RelayServerSink since {ENV_FORCE_SAVE} is set");
 
             // No server runs, so this is the URI of the server that the caller asked for.
-            let bind_ip = bind_ip
-                .as_ref()
-                .parse()
-                .map_err(crate::relay_server::RelayServerSinkError::from)?;
             return Ok(re_uri::RelayUri::new(
                 re_uri::Origin::from_scheme_and_socket_addr(
                     re_uri::Scheme::RerunHttp,
-                    std::net::SocketAddr::new(bind_ip, port),
+                    std::net::SocketAddr::new(bind_ip.into(), port),
                 ),
             ));
         }
 
         let sink = crate::relay_server::RelayServerSink::new(
-            bind_ip.as_ref(),
+            bind_ip,
             port,
             crate::IfPortInUse::Fail,
             server_options,
@@ -2380,7 +2376,7 @@ impl RecordingStream {
     #[deprecated(since = "0.47.0", note = "renamed to `serve_relay_opts`")]
     pub fn serve_grpc_opts(
         &self,
-        bind_ip: impl AsRef<str>,
+        bind_ip: impl Into<std::net::IpAddr>,
         port: u16,
         server_options: re_relay_server::ServerOptions,
     ) -> RecordingStreamResult<()> {
@@ -3394,7 +3390,7 @@ mod tests {
             .buffered()
             .unwrap();
         let uri = rec
-            .serve_relay_opts("127.0.0.1", 0, Default::default())
+            .serve_relay_opts([127, 0, 0, 1], 0, Default::default())
             .unwrap();
 
         assert_ne!(uri.origin.port, 0);

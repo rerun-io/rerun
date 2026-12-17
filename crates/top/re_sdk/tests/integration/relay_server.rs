@@ -26,7 +26,7 @@ fn wait_for_server_shutdown(addr: SocketAddr) {
 fn relay_server_sink_streams_recording_data_and_shuts_down()
 -> Result<(), Box<dyn std::error::Error>> {
     let sink = RelayServerSink::new(
-        "127.0.0.1",
+        [127, 0, 0, 1],
         0,
         IfPortInUse::Fail,
         re_sdk::ServerOptions::default(),
@@ -85,7 +85,7 @@ fn relay_server_sink_fails_when_port_is_taken() {
     let port = taken.local_addr().expect("failed to read the port").port();
 
     let result = RelayServerSink::new(
-        "127.0.0.1",
+        [127, 0, 0, 1],
         port,
         IfPortInUse::Fail,
         re_sdk::ServerOptions::default(),
@@ -108,7 +108,7 @@ fn relay_server_sink_uses_a_free_port_when_port_is_taken() -> Result<(), RelaySe
     let taken_port = taken.local_addr().expect("failed to read the port").port();
 
     let sink = RelayServerSink::new(
-        "127.0.0.1",
+        [127, 0, 0, 1],
         taken_port,
         IfPortInUse::UseFreePort,
         re_sdk::ServerOptions::default(),

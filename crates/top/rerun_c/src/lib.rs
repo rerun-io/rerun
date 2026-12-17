@@ -877,7 +877,7 @@ fn rr_recording_stream_set_sinks_impl(
                 };
                 sinks.push(Box::new(
                     re_sdk::relay_server::RelayServerSink::new(
-                        bind_ip,
+                        parse_bind_ip(bind_ip)?,
                         grpc_server.port,
                         re_sdk::IfPortInUse::Fail,
                         server_options,
@@ -959,6 +959,17 @@ pub extern "C" fn rr_recording_stream_connect_grpc(
     }
 }
 
+/// Parses the `bind_ip` argument of the functions that host a Rerun Relay.
+#[expect(clippy::result_large_err)]
+fn parse_bind_ip(bind_ip: &str) -> Result<std::net::IpAddr, CError> {
+    bind_ip.parse().map_err(|err: std::net::AddrParseError| {
+        CError::new(
+            CErrorCode::RecordingStreamServeGrpcFailure,
+            &err.to_string(),
+        )
+    })
+}
+
 #[expect(clippy::result_large_err)]
 fn rr_recording_stream_serve_grpc_impl(
     stream: CRecordingStream,
@@ -987,7 +998,7 @@ fn rr_recording_stream_serve_grpc_impl(
     };
 
     let uri = stream
-        .serve_relay_opts(bind_ip, port, server_options)
+        .serve_relay_opts(parse_bind_ip(bind_ip)?, port, server_options)
         .map_err(|err| {
             CError::new(
                 CErrorCode::RecordingStreamServeGrpcFailure,

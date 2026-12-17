@@ -9,7 +9,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             rerun::sink::GrpcSink::default(),
             // To host a Rerun Relay instead, replace the sink above with:
             // rerun::relay_server::RelayServerSink::new(
-            //     "127.0.0.1",
+            //     [127, 0, 0, 1],
             //     rerun::DEFAULT_SERVER_PORT,
             //     rerun::IfPortInUse::Fail,
             //     rerun::ServerOptions::default(),

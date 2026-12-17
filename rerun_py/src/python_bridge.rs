@@ -1724,6 +1724,14 @@ pub fn server_options(
     })
 }
 
+/// Parses the `bind_ip` argument of the functions that host a Rerun Relay.
+#[cfg(feature = "server")]
+pub fn parse_bind_ip(bind_ip: &str) -> PyResult<std::net::IpAddr> {
+    bind_ip
+        .parse()
+        .map_err(|err: std::net::AddrParseError| PyRuntimeError::new_err(err.to_string()))
+}
+
 /// Host a Rerun Relay which an SDK or Viewer can connect to.
 ///
 /// Returns the URI of the server so you can connect the viewer to it.
@@ -1765,7 +1773,7 @@ fn serve_relay(
                     ),
                 };
                 let sink = re_sdk::relay_server::RelayServerSink::new(
-                    &bind_ip,
+                    parse_bind_ip(&bind_ip)?,
                     grpc_port,
                     if_port_in_use,
                     server_options,
@@ -1898,7 +1906,7 @@ fn serve_web(
             py.detach(|| {
                 let sink = re_sdk::web_viewer::new_sink(
                     open_browser,
-                    "127.0.0.1",
+                    [127, 0, 0, 1],
                     web_port.map(WebViewerServerPort).unwrap_or_default(),
                     assets_archive_path.as_deref(),
                     grpc_port.unwrap_or(re_relay_server::DEFAULT_SERVER_PORT),

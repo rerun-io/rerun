@@ -1,4 +1,4 @@
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
 
 use re_chunk::ChunkBatcherConfig;
@@ -10,10 +10,6 @@ use crate::sink::SinkFlushError;
 /// Failure to host a Rerun Relay.
 #[derive(thiserror::Error, Debug)]
 pub enum RelayServerSinkError {
-    /// Invalid bind IP.
-    #[error(transparent)]
-    InvalidAddress(#[from] std::net::AddrParseError),
-
     /// Failure to listen on the address, e.g. because its port is already in use.
     #[error("Failed to listen: {err}. Address: {addr}")]
     Listen {
@@ -57,12 +53,12 @@ impl RelayServerSink {
     /// In that case, and with [`IfPortInUse::UseFreePort`],
     /// use [`Self::uri`] to find out which port the server uses.
     pub fn new(
-        bind_ip: &str,
+        bind_ip: impl Into<IpAddr>,
         grpc_port: u16,
         if_port_in_use: IfPortInUse,
         server_options: re_relay_server::ServerOptions,
     ) -> Result<Self, RelayServerSinkError> {
-        let addr = SocketAddr::new(bind_ip.parse()?, grpc_port);
+        let addr = SocketAddr::new(bind_ip.into(), grpc_port);
         let listener = ServerListener::bind(addr, if_port_in_use)
             .map_err(|err| RelayServerSinkError::Listen { addr, err })?;
 

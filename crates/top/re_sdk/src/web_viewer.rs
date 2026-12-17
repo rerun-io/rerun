@@ -39,7 +39,7 @@ impl WebViewerSink {
     /// Use `127.0.0.1` to accept connections only from this machine, or `0.0.0.0` to also accept them from other machines.
     pub fn new(
         open_browser: bool,
-        bind_ip: &str,
+        bind_ip: IpAddr,
         web_port: WebViewerServerPort,
         assets_archive_path: Option<&std::path::Path>,
         grpc_port: u16,
@@ -49,7 +49,7 @@ impl WebViewerSink {
             RelayServerSink::new(bind_ip, grpc_port, IfPortInUse::Fail, server_options)?;
 
         let webviewer_server = WebViewerConfig {
-            bind_ip: bind_ip.parse().map_err(WebViewerServerError::from)?,
+            bind_ip,
             web_port,
             if_port_in_use: IfPortInUse::Fail,
             connect_to: vec![grpc_server.uri().to_string()],
@@ -243,7 +243,7 @@ impl WebViewerConfig {
 #[must_use = "the sink must be kept around to keep the servers running"]
 pub fn new_sink(
     open_browser: bool,
-    bind_ip: &str,
+    bind_ip: impl Into<IpAddr>,
     web_port: WebViewerServerPort,
     assets_archive_path: Option<&std::path::Path>,
     grpc_port: u16,
@@ -251,7 +251,7 @@ pub fn new_sink(
 ) -> Result<Box<dyn crate::sink::LogSink>, WebViewerSinkError> {
     Ok(Box::new(WebViewerSink::new(
         open_browser,
-        bind_ip,
+        bind_ip.into(),
         web_port,
         assets_archive_path,
         grpc_port,

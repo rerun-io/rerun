@@ -54,7 +54,7 @@ impl PyRelayServerSink {
             &self.cors_allow_origin,
         )?;
         let server_sink = re_sdk::relay_server::RelayServerSink::new(
-            &self.bind_ip,
+            crate::python_bridge::parse_bind_ip(&self.bind_ip)?,
             self.port,
             re_sdk::IfPortInUse::Fail,
             server_options,
