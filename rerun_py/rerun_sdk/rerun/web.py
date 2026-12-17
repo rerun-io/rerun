@@ -23,7 +23,7 @@ def serve_web_viewer(
     web_port: int | None = None,
     open_browser: bool = True,
     connect_to: str | None = None,
-) -> None:
+) -> str:
     """
     Host a web viewer over HTTP.
 
@@ -49,11 +49,17 @@ def serve_web_viewer(
     web_port:
         The port to serve the web viewer on.
         Defaults to 9090, or to a free port if 9090 is already in use.
-        Pass `0` to always use a free port; the URL of the web viewer is logged.
+        Pass `0` to always use a free port; the returned URL has the port.
     open_browser:
         Open the default browser to the viewer.
     connect_to:
-        If `open_browser` is true, then this is the URL the web viewer will connect to.
+        The URL the web viewer will connect to.
+
+    Returns
+    -------
+    str
+        The URL of the web viewer.
+        A browser that opens it gets a viewer that connects to `connect_to`.
 
     Raises
     ------
@@ -62,7 +68,7 @@ def serve_web_viewer(
 
     """
 
-    bindings.serve_web_viewer(
+    return bindings.serve_web_viewer(
         bind_ip=bind_ip,
         web_port=web_port,
         open_browser=open_browser,

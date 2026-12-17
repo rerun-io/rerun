@@ -1815,6 +1815,8 @@ fn serve_relay(
 /// Serve a web-viewer over HTTP.
 ///
 /// This only serves HTML+JS+Wasm, but does NOT host a gRPC server.
+///
+/// Returns the URL of the web viewer.
 #[allow(clippy::allow_attributes, clippy::unnecessary_wraps)] // False positive
 #[pyfunction]
 #[pyo3(signature = (bind_ip, web_port = None, open_browser = true, connect_to = None, assets_archive_path = None))]
@@ -1824,7 +1826,7 @@ fn serve_web_viewer(
     open_browser: bool,
     connect_to: Option<String>,
     assets_archive_path: Option<std::path::PathBuf>,
-) -> PyResult<()> {
+) -> PyResult<String> {
     cfg_select! {
         feature = "web_viewer" => {
             let (web_port, if_port_in_use) = match web_port {
@@ -1839,7 +1841,7 @@ fn serve_web_viewer(
                     re_web_viewer_server::WebViewerServerError::AddrParseFailed(err).to_string(),
                 )
             })?;
-            re_sdk::web_viewer::WebViewerConfig {
+            let server = re_sdk::web_viewer::WebViewerConfig {
                 bind_ip,
                 open_browser,
                 connect_to: connect_to.into_iter().collect(),
@@ -1849,10 +1851,11 @@ fn serve_web_viewer(
                 ..Default::default()
             }
             .host_web_viewer()
-            .map_err(|err| PyRuntimeError::new_err(err.to_string()))?
-            .detach();
+            .map_err(|err| PyRuntimeError::new_err(err.to_string()))?;
+            let url = server.viewer_url().to_string();
+            server.detach();
 
-            Ok(())
+            Ok(url)
         }
         _ => {
             _ = web_port;
@@ -2485,7 +2488,7 @@ fn is_dev_build() -> bool {
 fn get_app_url() -> String {
     #[cfg(feature = "web_viewer")]
     if let Some(hosted_assets) = &*global_web_viewer_server() {
-        return hosted_assets.server_url();
+        return hosted_assets.server_url().into();
     }
 
     let build_info = re_build_info::build_info!();

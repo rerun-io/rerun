@@ -85,6 +85,7 @@ re_tcp.workspace = true
 document-features.workspace = true
 tiny_http.workspace = true
 thiserror.workspace = true
+url.workspace = true
 zip.workspace = true
 
 [dev-dependencies]

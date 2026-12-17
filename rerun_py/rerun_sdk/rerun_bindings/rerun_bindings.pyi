@@ -807,11 +807,13 @@ def serve_web_viewer(
     open_browser: bool = True,
     connect_to: str | None = None,
     assets_archive_path: str | None = None,
-) -> None:
+) -> str:
     """
     Serve a web-viewer over HTTP.
 
     This only serves HTML+JS+Wasm, but does NOT host a gRPC server.
+
+    Returns the URL of the web viewer.
     """
 
 def serve_web(

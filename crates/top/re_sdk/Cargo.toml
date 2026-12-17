@@ -78,7 +78,6 @@ document-features.workspace = true
 itertools.workspace = true
 nohash-hasher.workspace = true
 parking_lot.workspace = true
-percent-encoding.workspace = true
 thiserror.workspace = true
 uuid = { workspace = true, features = ["v4"] }
 

@@ -37,6 +37,9 @@ pub enum WebViewerServerError {
 
     #[error(transparent)]
     FailedToLoadData(#[from] WebViewerDataError),
+
+    #[error("Invalid web viewer URL: {0}")]
+    InvalidUrl(#[from] url::ParseError),
 }
 
 /// Failure to load the [`WebViewerData`].
@@ -425,6 +428,7 @@ fn with_analytics_mode(index_html: &[u8], mode: re_analytics::AnalyticsMode) -> 
 pub struct WebViewerServer {
     inner: Arc<WebViewerServerInner>,
     thread_handle: Option<std::thread::JoinHandle<()>>,
+    viewer_url: url::Url,
 }
 
 struct WebViewerServerInner {
@@ -519,6 +523,10 @@ impl WebViewerServer {
                 address: bind_addr,
                 source: err,
             })?;
+        let viewer_url = url::Url::parse(&match server.server_addr().to_ip() {
+            Some(local_addr) => format!("http://{}", re_tcp::connect_addr(local_addr)),
+            None => format!("http://{}", server.server_addr()),
+        })?;
         let shutdown = AtomicBool::new(false);
 
         let inner = Arc::new(WebViewerServerInner {
@@ -546,18 +554,29 @@ impl WebViewerServer {
         Ok(Self {
             inner,
             thread_handle,
+            viewer_url,
         })
     }
 
-    /// Includes `http://` prefix
-    pub fn server_url(&self) -> String {
-        let local_addr = self.inner.server.server_addr();
-        if let Some(local_addr) = local_addr.clone().to_ip()
-            && local_addr.ip().is_unspecified()
-        {
-            return format!("http://127.0.0.1:{}", local_addr.port());
-        }
-        format!("http://{local_addr}")
+    /// The URL of the server, for a client on this machine.
+    pub fn server_url(&self) -> url::Url {
+        let mut server_url = self.viewer_url.clone();
+        server_url.set_query(None);
+        server_url
+    }
+
+    /// The URL of the web viewer, for a browser on this machine.
+    ///
+    /// It is [`Self::server_url`], plus what [`Self::add_viewer_url_param`] added.
+    pub fn viewer_url(&self) -> &url::Url {
+        &self.viewer_url
+    }
+
+    /// Adds a query parameter to [`Self::viewer_url`].
+    ///
+    /// The web viewer connects to each `url` parameter.
+    pub fn add_viewer_url_param(&mut self, name: &str, value: &str) {
+        self.viewer_url.query_pairs_mut().append_pair(name, value);
     }
 
     pub fn bound_url(&self) -> String {
@@ -696,7 +715,10 @@ mod tests {
         let port = server.inner.server.server_addr().to_ip().unwrap().port();
 
         assert_eq!(server.bound_url(), format!("http://0.0.0.0:{port}"));
-        assert_eq!(server.server_url(), format!("http://127.0.0.1:{port}"));
+        assert_eq!(
+            server.server_url().as_str(),
+            format!("http://127.0.0.1:{port}/")
+        );
     }
 
     #[test]

@@ -10652,7 +10652,6 @@ dependencies = [
  "tempfile",
  "tokio",
  "tonic",
- "url",
  "uuid",
 ]
 
@@ -11618,7 +11617,6 @@ dependencies = [
  "libc",
  "nohash-hasher",
  "parking_lot",
- "percent-encoding",
  "re_async",
  "re_build_info",
  "re_build_tools",
@@ -12986,6 +12984,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.19",
  "tiny_http",
+ "url",
  "zip",
 ]
 

@@ -118,17 +118,17 @@ pub struct WebViewerConfig {
     /// The urls to which any spawned webviewer should connect.
     ///
     /// This url is a redap uri or a hosted RRD file that we retrieve via the Rerun Relay.
-    /// Has no effect if [`Self::open_browser`] is false.
+    /// Only affects [`WebViewerServer::viewer_url`].
     pub connect_to: Vec<String>,
 
     /// If set, adjusts the browser url to force a specific backend, either `webgl` or `webgpu`.
     ///
-    /// Has no effect if [`Self::open_browser`] is false.
+    /// Only affects [`WebViewerServer::viewer_url`].
     pub force_wgpu_backend: Option<String>,
 
     /// If set, adjusts the browser url to set the video decoder setting, either `auto`, `prefer_software`, or `prefer_hardware`.
     ///
-    /// Has no effect if [`Self::open_browser`] is false.
+    /// Only affects [`WebViewerServer::viewer_url`].
     pub video_decoder: Option<String>,
 
     /// If set to `true`, opens the default browser after hosting the webviewer.
@@ -180,48 +180,30 @@ impl WebViewerConfig {
             assets_archive_path,
         } = self;
 
-        let web_server = WebViewerServer::with_archive(
+        let mut web_server = WebViewerServer::with_archive(
             bind_ip,
             web_port,
             if_port_in_use,
             assets_archive_path.as_deref(),
         )?;
-        let http_web_viewer_bound_url = web_server.bound_url();
-        let http_web_viewer_url = web_server.server_url();
 
-        let mut viewer_url = http_web_viewer_url;
-
-        let mut first_arg = true;
-        let mut append_argument = |arg| {
-            let arg_delimiter = if first_arg {
-                first_arg = false;
-                "?"
-            } else {
-                "&"
-            };
-            viewer_url = format!("{viewer_url}{arg_delimiter}{arg}");
-        };
-
-        for source_url in connect_to {
-            // TODO(jan): remove after we change from `rerun+http` to `rerun-http`
-            let source_url = percent_encoding::utf8_percent_encode(
-                &source_url,
-                percent_encoding::NON_ALPHANUMERIC,
-            );
-            append_argument(format!("url={source_url}"));
+        for source_url in &connect_to {
+            web_server.add_viewer_url_param("url", source_url);
         }
-        if let Some(force_graphics) = force_wgpu_backend {
-            append_argument(format!("renderer={force_graphics}"));
+        if let Some(force_graphics) = &force_wgpu_backend {
+            web_server.add_viewer_url_param("renderer", force_graphics);
         }
-        if let Some(video_decoder) = video_decoder {
-            append_argument(format!("video_decoder={video_decoder}"));
+        if let Some(video_decoder) = &video_decoder {
+            web_server.add_viewer_url_param("video_decoder", video_decoder);
         }
 
+        let viewer_url = web_server.viewer_url();
         re_log::info!(
-            "Hosting a web-viewer at {http_web_viewer_bound_url} - connect at {viewer_url}"
+            "Hosting a web-viewer at {} - connect at {viewer_url}",
+            web_server.bound_url()
         );
         if open_browser {
-            webbrowser::open(&viewer_url).ok();
+            webbrowser::open(viewer_url.as_str()).ok();
         }
 
         Ok(web_server)
@@ -272,4 +254,28 @@ pub fn new_sink(
 /// for convenience, visibility, and for symmetry with our Python SDK.
 pub fn serve_web_viewer(config: WebViewerConfig) -> Result<WebViewerServer, WebViewerServerError> {
     config.host_web_viewer()
+}
+
+#[cfg(all(test, feature = "web_viewer"))]
+mod tests {
+    use super::{WebViewerConfig, WebViewerServerPort};
+
+    #[test]
+    fn viewer_url_has_the_port_of_the_server_and_what_to_connect_to() {
+        let server = WebViewerConfig {
+            web_port: WebViewerServerPort(0),
+            connect_to: vec!["rerun+http://127.0.0.1:9876/relay".to_owned()],
+            open_browser: false,
+            ..Default::default()
+        }
+        .host_web_viewer()
+        .unwrap();
+
+        let server_url = server.server_url();
+        assert_ne!(server_url.port(), Some(0));
+        assert_eq!(
+            server.viewer_url().as_str(),
+            format!("{server_url}?url=rerun%2Bhttp%3A%2F%2F127.0.0.1%3A9876%2Frelay")
+        );
+    }
 }

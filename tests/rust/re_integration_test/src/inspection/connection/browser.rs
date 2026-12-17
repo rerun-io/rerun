@@ -37,7 +37,7 @@ impl BrowserConnection {
         )
         .expect("Failed to start the web viewer server");
 
-        let mut page_url = url::Url::parse(&server.server_url()).expect("valid base URL");
+        let mut page_url = server.server_url();
         {
             let mut query = page_url.query_pairs_mut();
             query.append_pair("integration_test", "");

@@ -399,8 +399,9 @@ If you use `rr.serve_relay()` together with `rr.serve_web_viewer()`, and the web
   rr.serve_web_viewer(connect_to=server_uri)
   ```
 
-* `connect_to` is only used for the browser tab that `serve_web_viewer` opens.
-  With `open_browser=False`, or if you open the page yourself, add the gRPC server to the page URL as the `url` parameter:
+* `connect_to` is only used for the page URL that `serve_web_viewer` opens in the browser and returns.
+  With `open_browser=False`, open the URL that `serve_web_viewer` returns.
+  If you type the page URL yourself, add the gRPC server to it as the `url` parameter:
   `http://localhost:9090/?url=rerun%2Bhttp%3A%2F%2Flocalhost%3A9876%2Frelay`.
   See [Viewer URLs](../visualize/extend.md#in-the-web-viewer).
   If port 9090 or 9876 is already in use, Rerun uses a free port instead, and logs a warning with that port.
