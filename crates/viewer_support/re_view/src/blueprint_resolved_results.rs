@@ -180,6 +180,8 @@ pub type ComponentSourcesMap<'a> = IntMap<ComponentIdentifier, CheckedComponentS
 /// Although overrides are never temporal, when accessed via the [`crate::BlueprintResolvedResultsExt`] trait
 /// they will be merged into the results appropriately.
 pub struct BlueprintResolvedLatestAtResults<'a> {
+    pub(crate) pending_data: bool,
+
     /// Resolved class/keypoint inputs used to synthesize annotation components.
     pub(crate) annotation_input_hash: Hash64,
 
@@ -266,11 +268,9 @@ impl<'a> BlueprintResolvedLatestAtResults<'a> {
         }
     }
 
-    /// Are there any chunks that need to be fetched from a remote store?
+    /// Can pending recording or blueprint data change this answer, even if no chunk ID is known yet?
     pub fn any_missing_chunks(&self) -> bool {
-        self.overrides.any_missing_chunks()
-            || self.store_results.any_missing_chunks()
-            || self.view_defaults.any_missing_chunks()
+        self.pending_data
     }
 
     /// Returns the [`UnitChunkShared`] for the given component, respecting overrides, store results, annotation context, and defaults.
@@ -356,6 +356,8 @@ impl<'a> BlueprintResolvedLatestAtResults<'a> {
 /// Although overrides are never temporal, when accessed via the [`crate::BlueprintResolvedResultsExt`] trait
 /// they will be merged into the results appropriately.
 pub struct BlueprintResolvedRangeResults<'a> {
+    pub(crate) pending_data: bool,
+
     /// Resolved class/keypoint inputs used to synthesize annotation components.
     pub(crate) annotation_input_hash: Hash64,
 
@@ -445,11 +447,9 @@ impl BlueprintResolvedRangeResults<'_> {
         }
     }
 
-    /// Are there any chunks that need to be fetched from a remote store?
+    /// Can pending recording or blueprint data change this answer, even if no chunk ID is known yet?
     pub fn any_missing_chunks(&self) -> bool {
-        self.overrides.any_missing_chunks()
-            || self.store_results.any_missing_chunks()
-            || self.view_defaults.any_missing_chunks()
+        self.pending_data
     }
 
     /// Returns the [`QueryContext`] for this result.
@@ -565,7 +565,7 @@ impl BlueprintResolvedResults<'_> {
         }
     }
 
-    /// Are there any chunks that need to be fetched from a remote store?
+    /// Can pending recording or blueprint data change this answer, even if no chunk ID is known yet?
     pub fn any_missing_chunks(&self) -> bool {
         match self {
             Self::LatestAt { results, .. } => results.any_missing_chunks(),

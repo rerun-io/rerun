@@ -1,15 +1,7 @@
-use std::collections::BTreeMap;
-use std::sync::{Arc, OnceLock};
-
-use ahash::{HashMap, HashSet};
-use nohash_hasher::IntMap;
-use re_chunk::{Chunk, ChunkId, RowId};
-use re_chunk_store::{
-    ChunkDirectLineageReport, ChunkStore, ChunkStoreDiff, ChunkStoreEvent,
-    ChunkStoreSubscriberHandle, LatestAtQuery, PerStoreChunkSubscriber,
-};
+use ahash::HashMap;
+use re_chunk::RowId;
+use re_chunk_store::LatestAtQuery;
 use re_entity_db::EntityPath;
-use re_log_types::StoreId;
 use re_sdk_types::archetypes;
 use re_sdk_types::components::{AnnotationContext, Color, Text};
 use re_sdk_types::encodings::{AnnotationInfo, ClassDescription, ClassId, KeypointId};
@@ -242,142 +234,44 @@ impl ResolvedAnnotationInfo {
 
 // ----------------------------------------------------------------------------
 
-#[derive(Default, Clone, Debug, re_byte_size::SizeBytes)]
-pub struct AnnotationMap(BTreeMap<EntityPath, Arc<Annotations>>);
-
-impl AnnotationMap {
-    /// Loads the annotation contexts in effect at `time_query`.
-    pub fn load(db: &re_entity_db::EntityDb, time_query: &LatestAtQuery) -> Self {
-        re_tracing::profile_function!();
-
-        let mut contexts = BTreeMap::new();
-        for entity in AnnotationContextStoreSubscriber::entities(db.store_id()) {
-            if let Some(((_time, row_id), ann_ctx)) = db.latest_at_component::<AnnotationContext>(
-                &entity,
-                time_query,
-                archetypes::AnnotationContext::descriptor_context().component,
-            ) {
-                let annotations = Annotations {
-                    row_id,
-                    class_map: ann_ctx
-                        .0
-                        .into_iter()
-                        .map(|elem| {
-                            (
-                                elem.class_id,
-                                CachedClassDescription::from(elem.class_description),
-                            )
-                        })
-                        .collect(),
-                };
-                contexts.insert(entity, Arc::new(annotations));
-            }
+impl Annotations {
+    pub fn from_context(row_id: RowId, context: AnnotationContext) -> Self {
+        Self {
+            row_id,
+            class_map: context
+                .0
+                .into_iter()
+                .map(|elem| {
+                    (
+                        elem.class_id,
+                        CachedClassDescription::from(elem.class_description),
+                    )
+                })
+                .collect(),
         }
-        Self(contexts)
     }
 
-    /// Finds the nearest annotation context for an entity path.
-    pub fn find(&self, entity_path: &EntityPath) -> Option<&Annotations> {
-        let mut next_parent = Some(entity_path.clone());
-        while let Some(parent) = next_parent {
-            if let Some(legend) = self.0.get(&parent) {
-                return Some(legend);
-            }
-
-            next_parent = parent.parent();
-        }
-
-        None
-    }
-}
-
-/// Keeps track of all entities that have an annotation context.
-#[derive(Default)]
-pub struct AnnotationContextStoreSubscriber {
-    /// An entity can have several chunks holding an annotation context at once, e.g. temporal ones
-    /// logged at different times, or a static one alongside the newer one overwriting it.
-    /// It keeps its annotation context until the last of them is removed.
-    chunks_per_entity: IntMap<EntityPath, HashSet<ChunkId>>,
-}
-
-impl AnnotationContextStoreSubscriber {
-    /// The entities that have an annotation context at some point in time.
-    fn entities(store_id: &StoreId) -> Vec<EntityPath> {
-        ChunkStore::with_per_store_subscriber_once(
-            Self::subscription_handle(),
-            store_id,
-            |subscriber: &Self| subscriber.chunks_per_entity.keys().cloned().collect(),
+    /// The nearest loaded annotation context; ignores contexts that are still loading.
+    pub fn find(
+        db: &re_entity_db::EntityDb,
+        query: &LatestAtQuery,
+        entity: &EntityPath,
+    ) -> Option<Self> {
+        db.latest_at_component_at_closest_ancestor(
+            entity,
+            query,
+            archetypes::AnnotationContext::descriptor_context().component,
         )
-        .unwrap_or_default()
-    }
-
-    /// Accesses the global store subscriber.
-    ///
-    /// Lazily registers the subscriber if it hasn't been registered yet.
-    pub fn subscription_handle() -> ChunkStoreSubscriberHandle {
-        static SUBSCRIPTION: OnceLock<ChunkStoreSubscriberHandle> = OnceLock::new();
-        *SUBSCRIPTION.get_or_init(ChunkStore::register_per_store_subscriber::<Self>)
-    }
-
-    fn add_chunk(&mut self, chunk: &Chunk) {
-        if chunk
-            .components()
-            .contains_key(&archetypes::AnnotationContext::descriptor_context().component)
-        {
-            self.chunks_per_entity
-                .entry(chunk.entity_path().clone())
-                .or_default()
-                .insert(chunk.id());
-        }
-    }
-
-    fn remove_chunk(&mut self, chunk: &Chunk) {
-        if let Some(chunk_ids) = self.chunks_per_entity.get_mut(chunk.entity_path()) {
-            chunk_ids.remove(&chunk.id());
-            if chunk_ids.is_empty() {
-                self.chunks_per_entity.remove(chunk.entity_path());
-            }
-        }
-    }
-}
-
-impl re_byte_size::MemUsageTreeCapture for AnnotationContextStoreSubscriber {
-    fn capture_mem_usage_tree(&self) -> re_byte_size::MemUsageTree {
-        use re_byte_size::SizeBytes as _;
-        re_byte_size::MemUsageTree::Bytes(self.chunks_per_entity.total_size_bytes())
-    }
-}
-
-impl PerStoreChunkSubscriber for AnnotationContextStoreSubscriber {
-    #[inline]
-    fn name() -> String {
-        "AnnotationContextStoreSubscriber".to_owned()
-    }
-
-    fn on_events<'a>(&mut self, events: impl Iterator<Item = &'a ChunkStoreEvent>) {
-        for event in events {
-            match &event.diff {
-                ChunkStoreDiff::Addition(addition) => {
-                    // Compaction removes the chunks it merges without firing deletions for them.
-                    if let ChunkDirectLineageReport::CompactedFrom(sources) =
-                        &addition.direct_lineage
-                    {
-                        for source in sources.values() {
-                            self.remove_chunk(source);
-                        }
-                    }
-                    self.add_chunk(&addition.chunk_after_processing);
-                }
-                ChunkStoreDiff::Deletion(deletion) => self.remove_chunk(&deletion.chunk),
-                ChunkStoreDiff::VirtualAddition(_) | ChunkStoreDiff::SchemaAddition(_) => {}
-            }
-        }
+        .map(|(_, (_, row_id), context)| Self::from_context(row_id, context))
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use re_log_types::{StoreKind, TimePoint, TimelineName};
+    use std::sync::Arc;
+
+    use re_chunk::Chunk;
+    use re_log_types::{StoreId, StoreKind, TimePoint, TimelineName};
     use re_sdk_types::encodings::Rgba32;
 
     use super::*;
@@ -400,10 +294,12 @@ mod tests {
             db.add_chunk(&Arc::new(chunk)).unwrap();
         }
 
-        let annotation_map =
-            AnnotationMap::load(db, &LatestAtQuery::latest(TimelineName::log_tick()));
-
-        let color = annotation_map.find(&entity_path).map(|annotations| {
+        let lookup = Annotations::find(
+            db,
+            &LatestAtQuery::latest(TimelineName::log_tick()),
+            &entity_path,
+        );
+        let color = lookup.map(|annotations| {
             annotations
                 .resolved_class_description(Some(1.into()))
                 .annotation_info()

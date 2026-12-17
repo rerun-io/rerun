@@ -5,7 +5,7 @@ use re_log_types::Instance;
 use re_renderer::ViewPickingConfiguration;
 use re_ui::UiExt as _;
 use re_ui::list_item::{PropertyContent, list_item_scope};
-use re_view::{AnnotationMapCache, TextureInteractionId};
+use re_view::TextureInteractionId;
 use re_viewer_context::{
     DataResultInteractionAddress, IdentifiedViewSystem as _, Item, ItemCollection, ItemContext,
     UiLayout, ViewContext, ViewQuery, ViewSystemExecutionError, ViewerContext,
@@ -60,8 +60,6 @@ pub fn picking(
         readback_identifier: query.view_id.gpu_readback_id(),
         show_debug_view: ctx.app_options().show_picking_debug_overlay,
     };
-
-    let annotations = AnnotationMapCache::for_query(ctx, &query.latest_at_query());
 
     let picking_result = picking_context.pick(
         ctx.render_ctx(),
@@ -161,7 +159,6 @@ pub fn picking(
                             query,
                             spatial_kind,
                             picking_context.camera_plane_from_ui,
-                            &annotations,
                             picked_pixel,
                             hit_idx as _,
                         );

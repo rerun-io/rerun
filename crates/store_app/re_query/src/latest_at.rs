@@ -256,7 +256,7 @@ impl QueryCache {
 // --- Results ---
 
 /// What a query knows about one component of an entity.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, re_byte_size::SizeBytes)]
 pub enum ComponentState<T> {
     /// The latest value at the query time.
     Loaded(T),

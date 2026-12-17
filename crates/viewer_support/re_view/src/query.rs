@@ -19,7 +19,7 @@ use re_viewer_context::{
 
 use crate::blueprint_resolved_results::{
     ActiveRemapping, BlueprintResolvedLatestAtResults, BlueprintResolvedRangeResults,
-    CheckedComponentSource, ComponentSourcesMap, RemappingSource,
+    CheckedComponentSource, ComponentSourcesMap, RemappingSource, ValueSource,
 };
 use crate::combined_sources::{combine_latest_at, combine_range};
 use crate::component_mapping_query_plan::{
@@ -308,6 +308,7 @@ fn component_not_found_error(
     component: ComponentIdentifier,
     entity_path: &re_log_types::EntityPath,
     missing_virtual_chunks: &[re_chunk_store::ChunkId],
+    manifest_pending: bool,
     entity_db: &re_entity_db::EntityDb,
     store_engine: &re_query::StorageEngineReadGuard<'_>,
     timeline_name: Option<re_log_types::TimelineName>,
@@ -356,8 +357,9 @@ fn component_not_found_error(
 
         // Seems the lack of data is just specific to our current query.
         let available_components = store_engine.schema().all_components_for_entity(entity_path);
-        if available_components.is_some_and(|components| components.contains(&component)) {
-            // The component exists on the entity, but there is no data for it in the current query.
+        if manifest_pending
+            || available_components.is_some_and(|components| components.contains(&component))
+        {
             ComponentMappingError::NoComponentDataForQuery(component)
         } else {
             // The component does not exist on the entity - maybe it's a typo, so provide similar.
@@ -395,21 +397,12 @@ pub fn range_with_blueprint_resolved_data<'a>(
         .viewer_ctx
         .view_class_registry()
         .visualizer_query_info(visualizer_instruction.visualizer_type);
-    let annotation_query = query_info.and_then(|info| info.annotation_context.as_ref());
-    let annotation_map = annotation_query.map(|_| {
-        let range_start = LatestAtQuery::new(range_query.timeline, range_query.range.min);
-        crate::AnnotationMapCache::for_query(ctx.viewer_ctx, &range_start)
-    });
-    let annotation_context = annotation_map
-        .as_ref()
-        .and_then(|map| map.find(&data_result.entity_path));
+    let mut queried_components = components.into_iter().collect::<IntSet<_>>();
+    let annotation_query = add_annotation_context_components(&mut queried_components, query_info);
     let visualizer_constraints = query_info.map(|info| &info.constraints);
 
     // TODO(andreas): It would be great to avoid querying for overrides & store values that aren't used due to explicit source components.
     // Logic gets surprisingly complicated quickly though.
-
-    let mut queried_components = components.into_iter().collect::<IntSet<_>>();
-    add_annotation_context_components(&mut queried_components, annotation_query);
 
     let overrides = query_overrides(
         ctx.viewer_ctx,
@@ -427,6 +420,7 @@ pub fn range_with_blueprint_resolved_data<'a>(
         queried_components,
     );
 
+    let manifest_pending = ctx.recording().is_downloading_manifest();
     let engine = ctx.recording_engine();
     let mut store_results = engine.cache().range(
         re_chunk_store::ChunkTrackingMode::Report,
@@ -473,6 +467,7 @@ pub fn range_with_blueprint_resolved_data<'a>(
                         *component,
                         &data_result.entity_path,
                         store_results.missing_chunks(),
+                        manifest_pending,
                         ctx.recording(),
                         &engine,
                         Some(range_query.timeline),
@@ -531,7 +526,15 @@ pub fn range_with_blueprint_resolved_data<'a>(
         annotation_context: None,
     };
 
+    drop(engine);
+    let resolved_annotations = lookup_annotations(&query_context, &component_sources);
+    let annotation_context = resolved_annotations.annotations();
     let mut results = BlueprintResolvedRangeResults {
+        pending_data: manifest_pending
+            || store_results.any_missing_chunks()
+            || resolved_annotations.is_pending()
+            || overrides.any_missing_chunks()
+            || ctx.query_result.view_defaults.any_missing_chunks(),
         annotation_input_hash: Hash64::ZERO,
         overrides,
         store_results,
@@ -598,19 +601,14 @@ pub fn latest_at_with_blueprint_resolved_data_and_cast_policy<'a>(
             .view_class_registry()
             .visualizer_query_info(instruction.visualizer_type)
     });
-    let annotation_query = query_info.and_then(|info| info.annotation_context.as_ref());
-    let annotation_map = annotation_query
-        .map(|_| crate::AnnotationMapCache::for_query(ctx.viewer_ctx, latest_at_query));
-    let annotation_context = annotation_map
-        .as_ref()
-        .and_then(|map| map.find(&data_result.entity_path));
+    let mut recording_queried_components = components.into_iter().collect::<IntSet<_>>();
+    let annotation_query =
+        add_annotation_context_components(&mut recording_queried_components, query_info);
     let visualizer_constraints = query_info.map(|info| &info.constraints);
 
     // TODO(andreas): It would be great to avoid querying for overrides & store values that aren't used due to explicit source components.
     // Logic gets surprisingly complicated quickly though.
 
-    let mut recording_queried_components = components.into_iter().collect::<IntSet<_>>();
-    add_annotation_context_components(&mut recording_queried_components, annotation_query);
     let overrides = if let Some(visualizer_instruction) = visualizer_instruction {
         query_overrides(
             ctx.viewer_ctx,
@@ -635,6 +633,7 @@ pub fn latest_at_with_blueprint_resolved_data_and_cast_policy<'a>(
         recording_queried_components,
     );
 
+    let manifest_pending = ctx.recording().is_downloading_manifest();
     let engine = ctx.viewer_ctx.recording_engine();
     let mut store_results = engine.cache().latest_at(
         re_chunk_store::ChunkTrackingMode::Report,
@@ -680,6 +679,7 @@ pub fn latest_at_with_blueprint_resolved_data_and_cast_policy<'a>(
                         *component,
                         &data_result.entity_path,
                         store_results.missing_chunks(),
+                        manifest_pending,
                         ctx.viewer_ctx.recording(),
                         &engine,
                         latest_at_query.timeline(),
@@ -739,7 +739,15 @@ pub fn latest_at_with_blueprint_resolved_data_and_cast_policy<'a>(
         annotation_context: None,
     };
 
+    drop(engine);
+    let resolved_annotations = lookup_annotations(&query_context, &component_sources);
+    let annotation_context = resolved_annotations.annotations();
     let mut results = BlueprintResolvedLatestAtResults {
+        pending_data: manifest_pending
+            || store_results.any_missing_chunks()
+            || resolved_annotations.is_pending()
+            || overrides.any_missing_chunks()
+            || ctx.query_result.view_defaults.any_missing_chunks(),
         annotation_input_hash: Hash64::ZERO,
         overrides,
         store_results,
@@ -798,16 +806,41 @@ fn auto_determine_remaining_sources(
     }
 }
 
-fn add_annotation_context_components(
-    components: &mut IntSet<ComponentIdentifier>,
-    annotation_context: Option<&re_viewer_context::AnnotationContextQuery>,
-) {
-    let Some(annotation_context) = annotation_context else {
-        return;
-    };
+fn lookup_annotations(
+    ctx: &QueryContext<'_>,
+    sources: &ComponentSourcesMap<'_>,
+) -> crate::AnnotationLookup {
+    if sources
+        .values()
+        .any(|source| matches!(source.value_source(), Some(ValueSource::AnnotationContext)))
+    {
+        crate::AnnotationMapCache::find(
+            &ctx.view_ctx
+                .viewer_ctx
+                .active_recording_store_view_context(),
+            &ctx.query,
+            ctx.target_entity_path,
+        )
+    } else {
+        crate::AnnotationLookup::Ready(None)
+    }
+}
 
-    components.insert(annotation_context.class_ids);
-    components.extend(annotation_context.keypoint_ids);
+fn add_annotation_context_components<'a>(
+    components: &mut IntSet<ComponentIdentifier>,
+    info: Option<&'a re_viewer_context::VisualizerQueryInfo>,
+) -> Option<&'a re_viewer_context::AnnotationContextQuery> {
+    let query = info?.annotation_context.as_ref()?;
+    if !query
+        .targets
+        .iter()
+        .any(|target| components.contains(&target.descriptor().component))
+    {
+        return None;
+    }
+    components.insert(query.class_ids);
+    components.extend(query.keypoint_ids);
+    Some(query)
 }
 
 fn query_overrides(

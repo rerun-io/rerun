@@ -32,7 +32,7 @@ mod zoomed_texture_region;
 use std::borrow::Cow;
 
 pub use annotation_context_utils::{process_color_slice, process_keypoint_slices};
-pub use annotation_map_cache::AnnotationMapCache;
+pub use annotation_map_cache::{AnnotationLookup, AnnotationMapCache};
 pub use blueprint_resolved_results::{
     BlueprintResolvedLatestAtResults, BlueprintResolvedRangeResults, BlueprintResolvedResults,
     BlueprintResolvedResultsExt, HybridResultsChunkIter,

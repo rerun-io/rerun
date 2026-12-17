@@ -1,5 +1,5 @@
 use re_sdk_types::Archetype;
-use re_view::{AnnotationMapCache, DataResultQuery as _, VisualizerInstructionQueryResults};
+use re_view::{DataResultQuery as _, VisualizerInstructionQueryResults};
 use re_viewer_context::{
     IdentifiedViewSystem, QueryContext, ViewContext, ViewContextCollection, ViewQuery,
     ViewSystemExecutionError, VisualizerExecutionOutput, VisualizerSystem,
@@ -44,7 +44,7 @@ where
     let depth_offsets = context_systems.get::<EntityDepthOffsets>(output)?;
 
     let latest_at = query.latest_at_query();
-    let annotations = AnnotationMapCache::for_query(ctx.viewer_ctx, &query.latest_at_query());
+    let store_ctx = ctx.viewer_ctx.active_recording_store_view_context();
 
     let system_identifier = V::identifier();
     let archetype_kind = spatial_view_kind_from_affinity(visualizer.affinity());
@@ -66,6 +66,7 @@ where
         };
 
         let depth_offset_key = (system_identifier, entity_path.hash());
+        let lookup = re_view::AnnotationMapCache::find(&store_ctx, &latest_at, entity_path);
         let instruction_context = SpatialSceneVisualizerInstructionContext {
             visualizer_instruction: visualizer_instruction.id,
             transform_info,
@@ -74,7 +75,7 @@ where
                 .get(&depth_offset_key)
                 .copied()
                 .unwrap_or_default(),
-            annotations: annotations.find(entity_path),
+            annotations: lookup.annotations(),
             highlight: query.highlights.entity_outline_mask(entity_path.hash()),
             view_class_identifier: context_systems.view_class_identifier(),
         };

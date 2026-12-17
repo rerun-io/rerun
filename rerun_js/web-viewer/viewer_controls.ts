@@ -207,9 +207,8 @@ export interface ViewLatestAt {
   components: Partial<Record<string, unknown[]>>;
 
   /**
-   * Whether some of the data isn't loaded yet.
-   * Then components may be missing, or older than they are in the recording.
-   * The viewer starts loading it, so ask again later.
+   * Whether loading data could change this result. Values can be present but provisional.
+   * This is always true while the recording manifest is loading. Query again later.
    */
   awaitingData: boolean;
 }
@@ -1994,7 +1993,8 @@ export class ViewContext {
    * Components without a value are left out of the result.
    * For rendering, request only the components you draw and reuse the result between updates.
    *
-   * Rejects with `NOT_FOUND` if the view, timeline, or specified instruction for this entity in this view doesn't exist,
+   * While the manifest is loading, an unknown timeline gives a pending result. The view and any specified instruction must already exist.
+   * Rejects with `NOT_FOUND` if the view, instruction, or timeline cannot be found,
    * `FAILED_PRECONDITION` if no recording is shown,
    * and `INVALID_ARGUMENT` if the entity path or a component name is malformed.
    */

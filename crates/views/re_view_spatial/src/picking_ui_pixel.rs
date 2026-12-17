@@ -6,9 +6,10 @@ use re_sdk_types::encodings::ColorModel;
 use re_sdk_types::image::ImageKind;
 use re_sdk_types::tensor_data::TensorElement;
 use re_view::{
-    TextureInteractionId, paint_zoomed_texture_region_outline, zoomed_texture_region_ui,
+    AnnotationMapCache, TextureInteractionId, paint_zoomed_texture_region_outline,
+    zoomed_texture_region_ui,
 };
-use re_viewer_context::{AnnotationMap, Annotations, ImageInfo, StoreViewContext, ViewQuery};
+use re_viewer_context::{Annotations, ImageInfo, StoreViewContext, ViewQuery};
 
 use crate::PickableRectSourceData;
 use crate::SpaceKind;
@@ -26,7 +27,6 @@ pub fn textured_rect_hover_ui(
     query: &ViewQuery<'_>,
     spatial_kind: SpaceKind,
     ui_pan_and_zoom_from_ui: egui::emath::RectTransform,
-    annotations: &AnnotationMap,
     picked_pixel_info: PickedPixelInfo,
     hover_overlay_index: u32,
 ) {
@@ -73,7 +73,8 @@ pub fn textured_rect_hover_ui(
             None
         };
 
-        let annotations = annotations.find(&instance_path.entity_path);
+        let lookup =
+            AnnotationMapCache::find(ctx, &query.latest_at_query(), &instance_path.entity_path);
 
         let interaction_id = TextureInteractionId {
             entity_path: &instance_path.entity_path,
@@ -84,7 +85,9 @@ pub fn textured_rect_hover_ui(
             PixelValueSource::GpuTexture(&texture.texture),
             PixelValueSource::Image,
         );
-        let annotations = annotations.unwrap_or_else(|| Annotations::missing_ref());
+        let annotations = lookup
+            .annotations()
+            .unwrap_or_else(|| Annotations::missing_ref());
 
         zoomed_texture_region_ui(
             render_ctx,

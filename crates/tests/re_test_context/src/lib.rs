@@ -624,16 +624,24 @@ impl TestContext {
     }
 
     pub fn add_rrd_manifest(&mut self, rrd_manifest: Arc<re_chunk_index::RrdManifest>) {
+        self.add_rrd_manifest_part(rrd_manifest)
+            .mark_rrd_manifest_complete();
+    }
+
+    pub fn add_rrd_manifest_part(
+        &mut self,
+        rrd_manifest: Arc<re_chunk_index::RrdManifest>,
+    ) -> &mut EntityDb {
         let store_hub = self.store_hub.get_mut();
         let active_recording = store_hub.entity_db_mut(&self.recording_store_id).unwrap();
         active_recording.add_rrd_manifest_message(rrd_manifest);
-        active_recording.mark_rrd_manifest_complete();
 
         // Pretend like we are connected to a real redap server:
         active_recording.add_data_source(&Arc::new(re_log_channel::LogSource::RedapGrpcStream {
             uri: "rerun+http://localhost:51234/dataset/187A3200CAE4DD795748a7ad187e21a3?segment_id=6977dcfd524a45b3b786c9a5a0bde4e1".parse().unwrap(),
             open_behavior: re_log_channel::RecordingOpenBehavior::OpenAndSelect,
         }));
+        active_recording
     }
 
     /// Register a view class.

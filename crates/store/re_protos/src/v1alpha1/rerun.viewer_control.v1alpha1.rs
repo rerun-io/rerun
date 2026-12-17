@@ -2581,8 +2581,8 @@ pub struct QueryViewLatestAtResponse {
     /// The requested components that have a value, in the order they were requested.
     #[prost(message, repeated, tag = "3")]
     pub components: ::prost::alloc::vec::Vec<QueriedComponent>,
-    /// Whether some of the data isn't loaded yet. Then components may be missing, or older than
-    /// they are in the recording. The viewer starts loading it, so ask again later.
+    /// Whether loading data could change this result. Values can be present but provisional.
+    /// This is always true while the recording manifest is loading.
     #[prost(bool, tag = "4")]
     pub awaiting_data: bool,
 }

@@ -34,7 +34,7 @@ pub enum ComponentMappingError {
         components_with_same_suffix: Vec<ComponentIdentifier>,
     },
 
-    #[error("Component '{0}' exists on the entity but no data is available at the given time.")]
+    #[error("No data is available for component '{0}' at the given time.")]
     NoComponentDataForQuery(ComponentIdentifier),
 
     // Note that we don't know whether we're actively fetching data for it.

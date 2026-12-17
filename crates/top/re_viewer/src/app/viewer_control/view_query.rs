@@ -371,7 +371,9 @@ fn resolve_time(
 ) -> Result<(LatestAtQuery, TimeCursor), ViewerControlError> {
     let name = timeline.unwrap_or_else(|| *time_ctrl.timeline_name());
     let time_type = recording.storage_engine().schema().time_column_type(&name);
-    if timeline.is_some() && time_type.is_none() {
+    // Direct reads deliver one manifest per segment layer, so a later layer can introduce the timeline.
+    // Therefore, recording.is_downloading_first_part_of_manifest is not enough.
+    if timeline.is_some() && time_type.is_none() && !recording.is_downloading_manifest() {
         return Err(ViewerControlError::not_found(format!(
             "The recording has no timeline {name:?}"
         )));
@@ -545,6 +547,95 @@ mod tests {
             query(&test_context, request).unwrap_err().code,
             ViewerControlErrorCode::NotFound
         );
+    }
+
+    #[test]
+    fn pending_manifest_then_pending_ancestor_annotations() {
+        use re_sdk_types::archetypes::AnnotationContext;
+
+        let mut ctx = TestContext::new_with_view_class::<SpatialView2D>();
+        ctx.log_entity("/", |builder| {
+            builder.with_archetype_auto_row(
+                TimePoint::STATIC,
+                &AnnotationContext::new([(1, "inherited")]),
+            )
+        });
+        ctx.log_entity("scene/points", |builder| {
+            builder.with_archetype_auto_row(
+                TimePoint::STATIC,
+                &Points2D::new([(1.0, 2.0)]).with_class_ids([1]),
+            )
+        });
+        let view_id = ctx.setup_viewport_blueprint(|ctx, blueprint| {
+            let view = ViewBlueprint::new_with_root_wildcard(SpatialView2D::identifier());
+            ctx.save_visualizers(&"scene/points".into(), view.id, [&Points2D::default()]);
+            blueprint.add_view_at_root(view)
+        });
+        // The root label is loaded. The partial manifest lists a nearer context at /scene, but its chunk is not loaded.
+        let ancestor = re_chunk::Chunk::builder("scene")
+            .with_archetype_auto_row(TimePoint::STATIC, &AnnotationContext::new([(1, "one")]))
+            .build()
+            .unwrap();
+        ctx.add_rrd_manifest_part(
+            re_chunk_index::RrdManifest::build_in_memory_from_chunks(
+                ctx.active_store_id(),
+                [&ancestor].into_iter(),
+            )
+            .unwrap(),
+        );
+
+        // A partial manifest cannot rule out the requested timeline.
+        let mut request = points_request(view_id);
+        request.entity_path = "scene/points".to_owned();
+        request.components = vec!["Points2D:positions".to_owned()];
+        request.timeline = Some(TimelineName::from_static_str("unknown").into());
+        assert!(query(&ctx, request.clone()).unwrap().awaiting_data);
+
+        // Once the manifest is complete, the unknown timeline must return NOT_FOUND.
+        ctx.store_hub
+            .get_mut()
+            .entity_db_mut(&ctx.recording_store_id)
+            .unwrap()
+            .mark_rrd_manifest_complete();
+        assert_eq!(
+            query(&ctx, request.clone()).unwrap_err().code,
+            ViewerControlErrorCode::NotFound
+        );
+
+        // On the default timeline, positions do not depend on the missing context.
+        request.timeline = None;
+        request.visualizer_instruction_id = Some(Uuid {
+            uuid: VisualizerInstructionId::new_deterministic(&"scene/points".into(), 0).to_string(),
+        });
+        assert!(!query(&ctx, request.clone()).unwrap().awaiting_data);
+
+        // The label inherits the root value, but remains pending and requests the nearer context.
+        request.components = vec!["Points2D:labels".to_owned()];
+        let pending = query(&ctx, request.clone()).unwrap();
+        assert!(pending.awaiting_data);
+        assert_eq!(
+            values(&pending),
+            [("Points2D:labels", json!(["inherited"]))]
+        );
+        {
+            let hub = ctx.store_hub.get_mut();
+            let db = hub.entity_db(&ctx.recording_store_id).unwrap();
+            let engine = db.storage_engine();
+            let store = engine.store();
+            assert!(
+                store
+                    .tracked_chunk_ids()
+                    .missing_virtual
+                    .keys()
+                    .any(|id| { store.find_root_chunks(id).contains(&ancestor.id()) })
+            );
+        }
+
+        // Loading /scene replaces the inherited label and clears the pending flag.
+        ctx.add_chunks(std::iter::once(ancestor));
+        let loaded = query(&ctx, request).unwrap();
+        assert!(!loaded.awaiting_data);
+        assert_eq!(values(&loaded), [("Points2D:labels", json!(["one"]))]);
     }
 
     /// A chunk listed in the manifest but not loaded is pending; a loaded chunk after the query time is not.
