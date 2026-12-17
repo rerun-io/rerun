@@ -40,7 +40,7 @@ Start `rerun server` with `--host 0.0.0.0`, so that users on other machines can 
 [Generate segment URLs in dataframes](../process/segment_url.md) shows how to create a link per segment.
 Put the segment URL, URL-encoded, in the `url` parameter of the web Viewer page.
 
-The server only accepts browser requests from pages on `localhost`, `127.0.0.1`, and `rerun.io` (and its subdomains) by default.
+The server only accepts browser requests from pages on `localhost`, `127.0.0.1`, `[::1]`, and `rerun.io` (and its subdomains) by default.
 If you serve the Viewer from your own domain, allow it with `rerun server --cors-allow-origin "https://viewer.example.com"`.
 
 ## Where to host the Viewer
