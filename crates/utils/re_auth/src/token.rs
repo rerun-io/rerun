@@ -82,7 +82,12 @@ impl HostPattern {
 }
 
 /// A JWT that is used to authenticate the client.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, re_byte_size::SizeBytes)]
+///
+/// `Debug` does not show the token: use [`Jwt::as_str`] or `Display` for the text.
+///
+/// Serialized as the token text.
+#[derive(Clone, PartialEq, Eq, Hash, re_byte_size::SizeBytes, serde::Serialize)]
+#[serde(transparent)]
 #[repr(transparent)]
 pub struct Jwt(pub(crate) String);
 
@@ -149,6 +154,19 @@ impl TryFrom<String> for Jwt {
         let token = token.trim();
         let _ = decode_header(token).map_err(Self::Error::MalformedToken)?;
         Ok(Self(token.to_owned()))
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for Jwt {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let token: String = serde::Deserialize::deserialize(deserializer)?;
+        Self::try_from(token).map_err(serde::de::Error::custom)
+    }
+}
+
+impl std::fmt::Debug for Jwt {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Jwt").field(&"…").finish()
     }
 }
 
@@ -342,6 +360,21 @@ mod tests {
     fn jwt_with_claims(claims_json: &str) -> Jwt {
         let payload = BASE64_URL_SAFE_NO_PAD.encode(claims_json);
         Jwt(format!("e30.{payload}.sig"))
+    }
+
+    #[test]
+    fn test_jwt_debug_hides_the_token() {
+        let jwt = jwt_with_claims("{}");
+        assert_eq!(format!("{jwt:?}"), r#"Jwt("…")"#);
+    }
+
+    #[test]
+    fn test_jwt_is_serialized_as_its_text() {
+        let jwt = jwt_with_claims("{}");
+        assert_eq!(
+            serde_json::to_string(&jwt).ok().as_deref(),
+            Some(r#""e30.e30.sig""#)
+        );
     }
 
     fn domain(host: &str) -> url::Host {

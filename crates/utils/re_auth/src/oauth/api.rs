@@ -9,7 +9,7 @@ use url::Url;
 use uuid::Uuid;
 
 use super::{ClientId, OrganizationId, RefreshToken, SessionId, UserId};
-use crate::{Permission, oauth::OAUTH_CLIENT_ID};
+use crate::{Jwt, Permission, oauth::OAUTH_CLIENT_ID};
 
 /// Panics on an invalid `RERUN_OAUTH_SERVER_URL`, rather than sending its auth traffic to the
 /// production `WorkOS` API.
@@ -133,7 +133,7 @@ pub trait IntoRequest: Sized {
 pub struct AuthenticateWithRefresh<'a> {
     grant_type: &'a str,
     client_id: &'a ClientId,
-    refresh_token: &'a str,
+    refresh_token: &'a RefreshToken,
 
     #[serde(skip_serializing_if = "Option::is_none")]
     organization_id: Option<&'a OrganizationId>,
@@ -151,8 +151,9 @@ impl IntoRequest for AuthenticateWithRefresh<'_> {
 pub struct RefreshResponse {
     pub user: super::User,
     pub organization_id: Option<OrganizationId>,
-    pub access_token: String,
-    pub refresh_token: String,
+
+    pub access_token: Jwt,
+    pub refresh_token: RefreshToken,
 }
 
 pub(crate) async fn refresh(
@@ -162,7 +163,7 @@ pub(crate) async fn refresh(
     send_async(AuthenticateWithRefresh {
         grant_type: "refresh_token",
         client_id: &OAUTH_CLIENT_ID,
-        refresh_token: &refresh_token.0,
+        refresh_token,
         organization_id,
     })
     .await
@@ -265,7 +266,7 @@ pub fn authorization_url(redirect_uri: &Url, state: Uuid, pkce: &Pkce) -> Url {
     url
 }
 
-#[derive(Debug, serde::Serialize)]
+#[derive(serde::Serialize)]
 pub struct AuthenticateWithCode<'a> {
     grant_type: &'a str,
     client_id: &'a ClientId,
@@ -296,8 +297,9 @@ impl IntoRequest for AuthenticateWithCode<'_> {
 pub struct AuthenticateWithCodeResponse {
     user: User,
     organization_id: Option<OrganizationId>,
-    access_token: String,
-    refresh_token: String,
+
+    access_token: Jwt,
+    refresh_token: RefreshToken,
 }
 
 impl From<AuthenticateWithCodeResponse> for RefreshResponse {
@@ -361,7 +363,7 @@ impl IntoRequest for GetDeviceAuthUrl<'_> {
     }
 }
 
-#[derive(Debug, serde::Serialize)]
+#[derive(serde::Serialize)]
 pub struct AuthenticateWithDeviceCode<'a> {
     client_id: &'a ClientId,
     device_code: &'a str,
@@ -384,8 +386,9 @@ pub enum AuthenticateWithDeviceCodeResponse {
     Success {
         user: super::User,
         organization_id: Option<OrganizationId>,
-        access_token: String,
-        refresh_token: String,
+
+        access_token: Jwt,
+        refresh_token: RefreshToken,
     },
     Error {
         error: DeviceCodeFlowStatus,
@@ -425,7 +428,7 @@ pub struct GenerateToken<'a> {
 
 #[derive(serde::Deserialize)]
 pub struct GenerateTokenResponse {
-    pub token: String,
+    pub token: Jwt,
 }
 
 impl IntoRequest for GenerateToken<'_> {

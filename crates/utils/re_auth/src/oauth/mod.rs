@@ -318,28 +318,30 @@ impl Credentials {
     pub fn from_auth_response(
         res: api::RefreshResponse,
     ) -> Result<InMemoryCredentials, JwtDecodeError> {
-        let jwt = Jwt(res.access_token);
-        let claims = RerunCloudClaims::try_from_unverified_jwt(&jwt)?;
-        let access_token = AccessToken::try_from_unverified_jwt(jwt)?;
+        let claims = RerunCloudClaims::try_from_unverified_jwt(&res.access_token)?;
+        let access_token = AccessToken::try_from_unverified_jwt(res.access_token)?;
         let mut user: User = res.user;
         user.org_name.clone_from(&claims.org_name);
         Ok(InMemoryCredentials(Self {
             user,
-            refresh_token: Some(RefreshToken(res.refresh_token)),
+            refresh_token: Some(res.refresh_token),
             access_token,
             claims,
         }))
     }
 
-    /// Creates credentials from raw token strings.
+    /// Creates credentials from the raw text of an access token.
+    ///
+    /// The credentials have no refresh token: whoever handed out the access token must
+    /// also replace it before it expires.
     ///
     /// Warning: it does not check the signature of the access token.
     pub fn try_new(
         access_token: String,
-        refresh_token: Option<String>,
         email: String,
     ) -> Result<InMemoryCredentials, JwtDecodeError> {
-        let claims = RerunCloudClaims::try_from_unverified_jwt(&Jwt(access_token.clone()))?;
+        let access_token = Jwt(access_token);
+        let claims = RerunCloudClaims::try_from_unverified_jwt(&access_token)?;
 
         let user = User {
             id: UserId::new(claims.sub.clone()),
@@ -350,11 +352,10 @@ impl Credentials {
             token: access_token,
             expires_at: claims.exp,
         };
-        let refresh_token = refresh_token.map(RefreshToken);
 
         Ok(InMemoryCredentials(Self {
             user,
-            refresh_token,
+            refresh_token: None,
             access_token,
             claims,
         }))
@@ -396,17 +397,19 @@ pub struct User {
 /// Every time it's used, you should first check if it's expired, and refresh it if so.
 #[derive(Clone, serde::Deserialize, serde::Serialize)]
 pub struct AccessToken {
-    token: String,
+    token: Jwt,
     expires_at: i64,
 }
 
+static_assertions::assert_not_impl_any!(AccessToken: std::fmt::Display);
+
 impl AccessToken {
     pub fn jwt(&self) -> Jwt {
-        Jwt(self.token.clone())
+        self.token.clone()
     }
 
     pub fn as_str(&self) -> &str {
-        &self.token
+        self.token.as_str()
     }
 
     pub fn is_expired(&self) -> bool {
@@ -427,7 +430,7 @@ impl AccessToken {
     pub(crate) fn try_from_unverified_jwt(jwt: Jwt) -> Result<Self, JwtDecodeError> {
         let claims = RerunCloudClaims::try_from_unverified_jwt(&jwt)?;
         Ok(Self {
-            token: jwt.0,
+            token: jwt,
             expires_at: claims.exp,
         })
     }
@@ -442,12 +445,34 @@ impl std::fmt::Debug for AccessToken {
     }
 }
 
-#[derive(serde::Deserialize, serde::Serialize)]
+/// A token that the auth provider exchanges for a new access token.
+///
+/// It is opaque: only the auth provider knows how to read it.
+/// `Debug` does not show the token.
+#[derive(Clone, serde::Deserialize, serde::Serialize)]
 #[serde(transparent)]
-pub(crate) struct RefreshToken(String);
+pub struct RefreshToken(String);
+
+static_assertions::assert_not_impl_any!(RefreshToken: std::fmt::Display);
 
 impl std::fmt::Debug for RefreshToken {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_tuple("RefreshToken").field(&"…").finish()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::AccessToken;
+
+    #[test]
+    fn access_token_is_validated_when_loaded() -> Result<(), serde_json::Error> {
+        let json = r#"{"token":"eyJhbGciOiJIUzI1NiJ9.e30.sig","expires_at":1}"#;
+        let token: AccessToken = serde_json::from_str(json)?;
+        assert_eq!(serde_json::to_string(&token)?, json);
+
+        let header_without_alg = r#"{"token":"e30.e30.sig","expires_at":1}"#;
+        assert!(serde_json::from_str::<AccessToken>(header_without_alg).is_err());
+        Ok(())
     }
 }

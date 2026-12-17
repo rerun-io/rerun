@@ -78,7 +78,7 @@ where
                         match format!("{TOKEN_PREFIX}{token}")
                             .parse::<http::HeaderValue>()
                             .map_err(|err: InvalidHeaderValue| {
-                                re_log::debug!("malformed token '{token}': {err}");
+                                re_log::debug!("malformed token: {err}");
                                 err
                             }) {
                             Ok(token) => {

@@ -45,12 +45,17 @@ struct RerunCloudProvider {
     org_id: crate::oauth::OrganizationId,
 }
 
+/// The HS256 key that signs and verifies tokens.
+///
+/// `Debug` does not show the key: use [`Self::as_bytes`] for the bytes.
 #[derive(Clone, PartialEq, Eq)]
 pub struct SecretKey(Vec<u8>);
 
+static_assertions::assert_not_impl_any!(SecretKey: std::fmt::Display);
+
 impl SecretKey {
     #[inline]
-    pub fn reveal(&self) -> &[u8] {
+    pub fn as_bytes(&self) -> &[u8] {
         &self.0
     }
 
@@ -81,7 +86,7 @@ impl SecretKey {
 
 impl std::fmt::Debug for SecretKey {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("********")
+        f.debug_tuple("SecretKey").field(&"…").finish()
     }
 }
 
@@ -230,7 +235,7 @@ impl RedapProvider {
         let token = encode(
             &Header::default(),
             &claims,
-            &EncodingKey::from_secret(self.secret_key.reveal()),
+            &EncodingKey::from_secret(self.secret_key.as_bytes()),
         )?;
 
         Ok(Jwt(token))
@@ -258,7 +263,7 @@ impl RedapProvider {
             let validation = options.for_provider(KeyProvider::RerunCloud);
             (key, validation)
         } else {
-            let key = DecodingKey::from_secret(self.secret_key.reveal());
+            let key = DecodingKey::from_secret(self.secret_key.as_bytes());
             let validation = options.for_provider(KeyProvider::Redap);
             (key, validation)
         };
@@ -266,7 +271,7 @@ impl RedapProvider {
         // relint: allow(non_additive_feature): secret-key fallback when oauth is disabled
         #[cfg(not(feature = "oauth"))]
         let (key, validation) = {
-            let key = DecodingKey::from_secret(self.secret_key.reveal());
+            let key = DecodingKey::from_secret(self.secret_key.as_bytes());
             let validation = options.for_provider(KeyProvider::Redap);
             (key, validation)
         };
