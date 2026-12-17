@@ -13,7 +13,7 @@ The source of <https://rerun.io/docs> and every code snippet it shows are plain 
 
 - In a Rerun checkout: `docs/`.
 - Anywhere else: fetch the files for the Rerun version in use from GitHub, e.g. <https://raw.githubusercontent.com/rerun-io/rerun/0.27.0/docs/snippets/INDEX.md> for 0.27.0.
-  Get the version from `rerun --version`, `rerun.__version__`, or the Viewer you are connected to.
+  Get the version from `rerun --version`, `rerun.__version__`, or `viewer_get_state` for the Viewer you are connected to.
   Use `main` only for a development build: it may describe features that are not released yet.
   <https://rerun.io/docs> shows only the latest release, which can be newer than the version in use.
 
@@ -40,3 +40,10 @@ Each markdown page starts with front matter (`title`, `order`); the body is the 
 3. For "how does X work": the matching product-area folder, or `docs/content/getting-started/how-does-rerun-work.md` for the big picture.
 4. When pointing the user at a page, give the website URL derived from the file path, not the local path.
 5. The Python API reference (`https://ref.rerun.io/docs/python/<version>/`) and `docs.rs/rerun/<version>` are not on disk; fetch them for the version in use.
+
+## Examples
+
+Point the user at the example that matches what they are building, rather than describing one in prose.
+
+- <https://rerun.io/examples> lists the examples, and their code is under `examples/` in <https://github.com/rerun-io/rerun>.
+- <https://github.com/rerun-io/examples-monorepo> holds larger applications, one runnable package each in a Pixi workspace.

@@ -31,7 +31,7 @@ Standalone:
 
 | Skill                                                     | What it covers                                                                                               |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| [`rerun-docs`](rerun-docs/SKILL.md)                       | Where the docs and code snippets live, and how to search them                                                |
+| [`rerun-docs`](rerun-docs/SKILL.md)                       | Where the docs, snippets and examples live. Read before answering how Rerun works                            |
 | [`rerun-blueprint`](rerun-blueprint/SKILL.md)             | Designing and editing blueprints, verifying state and appearance, and configuring segment and catalog tables |
 | [`rerun-catalog-queries`](rerun-catalog-queries/SKILL.md) | Performance patterns for querying a catalog from Python                                                      |
 | [`rerun-update`](rerun-update/SKILL.md)                   | Checking for a newer release, updating the SDK and the Viewer, and migrating the code                        |
