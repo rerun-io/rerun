@@ -56,7 +56,11 @@ impl<O1: OffsetSizeTrait, O2: OffsetSizeTrait> Transform for BinaryToListUInt8<O
                 let offset_usize = offset.as_usize();
                 O2::from_usize(offset_usize).ok_or_else(|| Error::OffsetOverflow {
                     actual: offset_usize,
-                    expected_type: std::any::type_name::<O2>(),
+                    expected_type: if O2::IS_LARGE {
+                        DataType::Int64
+                    } else {
+                        DataType::Int32
+                    },
                 })
             })
             .collect();
@@ -429,7 +433,7 @@ mod tests {
                 expected_type,
             } => {
                 assert_eq!(actual, large_offset as usize);
-                assert_eq!(expected_type, "i32");
+                assert_eq!(expected_type, DataType::Int32);
             }
             other => panic!("Expected OffsetOverflow error, got: {other:?}"),
         }

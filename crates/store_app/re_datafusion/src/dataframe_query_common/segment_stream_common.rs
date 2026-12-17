@@ -232,7 +232,7 @@ pub(crate) fn group_chunk_infos_by_segment_id(
 /// (without `ANALYZE`) shows the most useful planning-phase decisions.
 #[derive(Debug, Clone)]
 pub(crate) struct PlanSummary {
-    pub query_type: &'static str,
+    pub query_type: crate::analytics::QueryType,
     pub query_chunks: usize,
     pub query_segments: usize,
     pub query_bytes: u64,
@@ -244,7 +244,7 @@ pub(crate) struct PlanSummary {
 impl PlanSummary {
     pub fn from_query_info(info: &crate::analytics::QueryInfo) -> Self {
         Self {
-            query_type: info.query_type.as_str(),
+            query_type: info.query_type,
             query_chunks: info.query_chunks,
             query_segments: info.query_segments,
             query_bytes: info.query_bytes,

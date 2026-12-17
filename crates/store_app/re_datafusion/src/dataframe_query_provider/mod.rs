@@ -931,7 +931,7 @@ impl<T: DataframeClientAPI> DisplayAs for SegmentStreamExec<T> {
                     ", query_type={}, chunks={}, segments={}, bytes={}, \
                      filters_pushed_down={}, filters_applied_client_side={}, \
                      entity_path_narrowing={}",
-                    s.query_type,
+                    s.query_type.as_str(),
                     s.query_chunks,
                     s.query_segments,
                     re_format::format_bytes(s.query_bytes as _),

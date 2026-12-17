@@ -25,7 +25,8 @@ use crate::catalog::table_entry::PyTableInsertModeInternal;
 use crate::catalog::to_py_err;
 use crate::utils::{get_tokio_runtime, wait_for_future};
 
-fn stage_options(method: &str) -> PyResult<StageOpt> {
+/// Parses the `upload_method` argument of the Python staging functions.
+pub fn stage_options(method: &str) -> PyResult<StageOpt> {
     Ok(match method {
         "auto" => StageOpt::default(),
         "single" => StageOpt::single(),
@@ -73,12 +74,10 @@ impl PyConnectionHandle {
         &self,
         py: Python<'_>,
         path: std::path::PathBuf,
-        key: String,
-        upload_method: &str,
+        key: ObjectKey,
+        opt: StageOpt,
         storage_location: Option<String>,
     ) -> PyResult<(String, Option<String>)> {
-        let key = ObjectKey::try_new(key).map_err(|err| PyValueError::new_err(err.to_string()))?;
-        let opt = stage_options(upload_method)?;
         let storage_location = super::dataset_entry::parse_storage_location(storage_location)?;
 
         wait_for_future(py, async move {
@@ -100,12 +99,10 @@ impl PyConnectionHandle {
         &self,
         py: Python<'_>,
         bytes: &[u8],
-        key: String,
-        upload_method: &str,
+        key: ObjectKey,
+        opt: StageOpt,
         storage_location: Option<String>,
     ) -> PyResult<(String, Option<String>)> {
-        let key = ObjectKey::try_new(key).map_err(|err| PyValueError::new_err(err.to_string()))?;
-        let opt = stage_options(upload_method)?;
         let storage_location = super::dataset_entry::parse_storage_location(storage_location)?;
         let bytes = bytes::Bytes::copy_from_slice(bytes);
 

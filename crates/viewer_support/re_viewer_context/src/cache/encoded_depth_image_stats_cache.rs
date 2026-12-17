@@ -108,7 +108,7 @@ fn decode_depth_image(
         blob_row_id,
         blob_component,
         image_bytes,
-        media_type.as_str(),
+        &media_type,
         ImageKind::Depth,
     )
 }

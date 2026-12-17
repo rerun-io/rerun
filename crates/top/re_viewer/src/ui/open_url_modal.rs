@@ -71,11 +71,11 @@ impl OpenUrlModal {
                         let description = ViewerUrlDescription::from_url(url);
                         if let Some(target_short) = description.target_short {
                             ui.horizontal(|ui| {
-                                ui.label(description.category);
+                                ui.label(description.category.to_string());
                                 ui.strong(target_short);
                             });
                         } else {
-                            ui.label(description.category);
+                            ui.label(description.category.to_string());
                         }
 
                         true

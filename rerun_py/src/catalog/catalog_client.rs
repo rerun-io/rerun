@@ -328,7 +328,10 @@ impl PyCatalogClientInternal {
     ) -> PyResult<(String, Option<String>)> {
         let _span = read_trace_context_from_python(py, "CatalogClient.stage").entered();
         let connection = self_.borrow(py).connection.clone();
-        connection.stage_file(py, path.into(), key, upload_method, storage_location)
+        let key = re_protos::cloud::v1alpha1::ext::ObjectKey::try_new(key)
+            .map_err(|err| PyValueError::new_err(err.to_string()))?;
+        let opt = super::connection_handle::stage_options(upload_method)?;
+        connection.stage_file(py, path.into(), key, opt, storage_location)
     }
 
     fn stage_bytes(
@@ -341,7 +344,10 @@ impl PyCatalogClientInternal {
     ) -> PyResult<(String, Option<String>)> {
         let _span = read_trace_context_from_python(py, "CatalogClient.stage").entered();
         let connection = self_.borrow(py).connection.clone();
-        connection.stage_bytes(py, &data, key, upload_method, storage_location)
+        let key = re_protos::cloud::v1alpha1::ext::ObjectKey::try_new(key)
+            .map_err(|err| PyValueError::new_err(err.to_string()))?;
+        let opt = super::connection_handle::stage_options(upload_method)?;
+        connection.stage_bytes(py, &data, key, opt, storage_location)
     }
 
     /// Get a list of all dataset entries in the catalog.

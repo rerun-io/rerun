@@ -11,6 +11,19 @@ use uuid::Uuid;
 use super::{ClientId, OrganizationId, RefreshToken, SessionId, UserId};
 use crate::{Jwt, Permission, oauth::OAUTH_CLIENT_ID};
 
+/// The `OAuth` 2.0 grant that an `authenticate` request uses.
+#[derive(Debug, Clone, Copy, serde::Serialize)]
+enum GrantType {
+    #[serde(rename = "authorization_code")]
+    AuthorizationCode,
+
+    #[serde(rename = "urn:ietf:params:oauth:grant-type:device_code")]
+    DeviceCode,
+
+    #[serde(rename = "refresh_token")]
+    RefreshToken,
+}
+
 /// Panics on an invalid `RERUN_OAUTH_SERVER_URL`, rather than sending its auth traffic to the
 /// production `WorkOS` API.
 #[expect(clippy::panic)]
@@ -131,7 +144,7 @@ pub trait IntoRequest: Sized {
 // NOTE: We use PKCE, so refresh token doesn't require client secret.
 #[derive(serde::Serialize)]
 pub struct AuthenticateWithRefresh<'a> {
-    grant_type: &'a str,
+    grant_type: GrantType,
     client_id: &'a ClientId,
     refresh_token: &'a RefreshToken,
 
@@ -161,7 +174,7 @@ pub(crate) async fn refresh(
     organization_id: Option<&OrganizationId>,
 ) -> Result<RefreshResponse, Error> {
     send_async(AuthenticateWithRefresh {
-        grant_type: "refresh_token",
+        grant_type: GrantType::RefreshToken,
         client_id: &OAUTH_CLIENT_ID,
         refresh_token,
         organization_id,
@@ -268,7 +281,7 @@ pub fn authorization_url(redirect_uri: &Url, state: Uuid, pkce: &Pkce) -> Url {
 
 #[derive(serde::Serialize)]
 pub struct AuthenticateWithCode<'a> {
-    grant_type: &'a str,
+    grant_type: GrantType,
     client_id: &'a ClientId,
     code: &'a str,
     code_verifier: &'a str,
@@ -277,7 +290,7 @@ pub struct AuthenticateWithCode<'a> {
 impl<'a> AuthenticateWithCode<'a> {
     pub fn new(code: &'a str, pkce: &'a Pkce) -> Self {
         Self {
-            grant_type: "authorization_code",
+            grant_type: GrantType::AuthorizationCode,
             client_id: &OAUTH_CLIENT_ID,
             code,
             code_verifier: &pkce.code_verifier,
@@ -367,7 +380,7 @@ impl IntoRequest for GetDeviceAuthUrl<'_> {
 pub struct AuthenticateWithDeviceCode<'a> {
     client_id: &'a ClientId,
     device_code: &'a str,
-    grant_type: &'a str,
+    grant_type: GrantType,
 }
 
 impl<'a> AuthenticateWithDeviceCode<'a> {
@@ -375,7 +388,7 @@ impl<'a> AuthenticateWithDeviceCode<'a> {
         Self {
             client_id,
             device_code,
-            grant_type: "urn:ietf:params:oauth:grant-type:device_code",
+            grant_type: GrantType::DeviceCode,
         }
     }
 }
@@ -459,6 +472,21 @@ impl IntoRequest for GenerateToken<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn grant_types_keep_their_wire_names() {
+        let json =
+            |grant_type: GrantType| serde_json::to_string(&grant_type).expect("serializable");
+        assert_eq!(
+            json(GrantType::AuthorizationCode),
+            r#""authorization_code""#
+        );
+        assert_eq!(
+            json(GrantType::DeviceCode),
+            r#""urn:ietf:params:oauth:grant-type:device_code""#
+        );
+        assert_eq!(json(GrantType::RefreshToken), r#""refresh_token""#);
+    }
 
     #[test]
     fn join_path_appends_segments() {

@@ -274,7 +274,7 @@ fn push_offset(buffer: &[u8], offsets: &mut Vec<i32>) -> Result<(), Error> {
     offsets.push(
         i32::try_from(buffer.len()).map_err(|_err| Error::OffsetOverflow {
             actual: buffer.len(),
-            expected_type: "i32",
+            expected_type: DataType::Int32,
         })?,
     );
     Ok(())

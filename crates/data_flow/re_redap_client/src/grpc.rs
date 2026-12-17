@@ -350,12 +350,13 @@ where
     }
 }
 
-/// Whether `response` has the given gRPC content type, with or without a `+proto`-style suffix.
+/// Whether `response` has the content type of `transport`, with or without a `+proto`-style suffix.
 #[cfg(not(target_arch = "wasm32"))]
 fn is_grpc_response(
     response: &tonic::codegen::http::Response<tonic::body::Body>,
-    content_type: &str,
+    transport: GrpcTransport,
 ) -> bool {
+    let content_type = transport.content_type();
     response
         .headers()
         .get(http::header::CONTENT_TYPE)
@@ -379,8 +380,7 @@ pub fn check_response(
     response: tonic::codegen::http::Response<tonic::body::Body>,
     transport: GrpcTransport,
 ) -> tonic::Result<tonic::codegen::http::Response<tonic::body::Body>> {
-    let content_type = transport.content_type();
-    if is_grpc_response(&response, content_type) || response.headers().contains_key("grpc-status") {
+    if is_grpc_response(&response, transport) || response.headers().contains_key("grpc-status") {
         return Ok(response);
     }
     // The mapping from the gRPC spec, which tonic also uses once a body ends without a status:
@@ -399,8 +399,9 @@ pub fn check_response(
     Err(tonic::Status::new(
         code,
         format!(
-            "server returned HTTP {} without an expected {content_type} response; check the server or proxy configuration",
+            "server returned HTTP {} without an expected {} response; check the server or proxy configuration",
             response.status(),
+            transport.content_type(),
         ),
     ))
 }

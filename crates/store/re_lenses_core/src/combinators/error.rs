@@ -17,13 +17,6 @@ pub enum Error {
         available_fields: Vec<String>,
     },
 
-    #[error("Field '{field_name}' has wrong type: expected {expected_type}, got {actual_type}")]
-    FieldTypeMismatch {
-        field_name: String,
-        expected_type: String,
-        actual_type: DataType,
-    },
-
     #[error("Type mismatch in {context}: expected {expected}, got {actual}")]
     TypeMismatch {
         expected: String,
@@ -85,7 +78,7 @@ pub enum Error {
     #[error("Offset overflow: cannot fit {actual} into {expected_type}")]
     OffsetOverflow {
         actual: usize,
-        expected_type: &'static str,
+        expected_type: DataType,
     },
 
     #[error("Unexpected null in '{field_name}' in {context}")]

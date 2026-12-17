@@ -111,7 +111,7 @@ impl AudioAssetCache {
                 start_decoding(
                     debug_name.clone(),
                     blob.0.clone(),
-                    media_type.map(|mt| mt.as_str().to_owned()),
+                    media_type.cloned(),
                     &result,
                 );
                 Entry {
@@ -126,9 +126,9 @@ impl AudioAssetCache {
     }
 }
 
-fn decode(bytes: &[u8], media_type: Option<&str>) -> DecodeResult {
+fn decode(bytes: &[u8], media_type: Option<&MediaType>) -> DecodeResult {
     // The player only outputs stereo, so fold surround sources down once here.
-    let buffer = re_audio::decode(bytes, media_type)?.downmix_to_stereo();
+    let buffer = re_audio::decode(bytes, media_type.map(|mt| mt.as_str()))?.downmix_to_stereo();
     let envelope = buffer.waveform_envelope(ENVELOPE_BUCKETS);
     Ok(Arc::new(DecodedAudio {
         buffer: Arc::new(buffer),
@@ -139,14 +139,14 @@ fn decode(bytes: &[u8], media_type: Option<&str>) -> DecodeResult {
 fn start_decoding(
     debug_name: String,
     bytes: arrow::buffer::ScalarBuffer<u8>,
-    media_type: Option<String>,
+    media_type: Option<MediaType>,
     result: &Arc<OnceLock<DecodeResult>>,
 ) {
     let run = {
         let result = result.clone();
         move || {
             re_tracing::profile_scope!("decode_audio", &debug_name);
-            result.set(decode(&bytes, media_type.as_deref())).ok();
+            result.set(decode(&bytes, media_type.as_ref())).ok();
         }
     };
 

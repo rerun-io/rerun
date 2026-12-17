@@ -7,7 +7,7 @@ use arrow::array::{
     Array, ArrayRef, FixedSizeListArray, ListArray, StructArray, UInt32Array, UInt64Array,
 };
 use arrow::buffer::{NullBuffer, OffsetBuffer, ScalarBuffer};
-use arrow::datatypes::Field;
+use arrow::datatypes::{DataType, Field};
 
 use re_arrow_util::ArrowArrayDowncastRef as _;
 use re_log::debug_assert_eq;
@@ -75,7 +75,7 @@ fn fixed_size_list_to_list(fixed: &FixedSizeListArray) -> Result<ListArray, Erro
     let (field, size, values, nulls) = fixed.clone().into_parts();
     let len = i32::try_from(fixed.len()).map_err(|_err| Error::OffsetOverflow {
         actual: fixed.len(),
-        expected_type: "i32",
+        expected_type: DataType::Int32,
     })?;
     let offsets: Vec<i32> = (0..=len).map(|i| i * size).collect();
     Ok(ListArray::new(

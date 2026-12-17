@@ -60,12 +60,7 @@ impl ImageDecodeCache {
         let inner_key = Hash64::hash(&media_type);
 
         self.cache_lookup_or_decode(blob_row_id, blob_component, inner_key, || {
-            decode_color_image(
-                blob_row_id,
-                blob_component,
-                image_bytes,
-                media_type.as_str(),
-            )
+            decode_color_image(blob_row_id, blob_component, image_bytes, &media_type)
         })
     }
 
@@ -111,7 +106,7 @@ fn decode_color_image(
     blob_row_id: RowId,
     blob_component: ComponentIdentifier,
     image_bytes: &[u8],
-    media_type: &str,
+    media_type: &MediaType,
 ) -> Result<ImageInfo, ImageLoadError> {
     decode_image(
         blob_row_id,
@@ -127,17 +122,19 @@ pub(crate) fn decode_image(
     blob_row_id: RowId,
     blob_component: ComponentIdentifier,
     image_bytes: &[u8],
-    media_type: &str,
+    media_type: &MediaType,
     kind: ImageKind,
 ) -> Result<ImageInfo, ImageLoadError> {
-    re_tracing::profile_function!(media_type);
+    re_tracing::profile_function!(media_type.as_str());
 
     let mut reader = image::ImageReader::new(std::io::Cursor::new(image_bytes));
 
-    if let Some(format) = image::ImageFormat::from_mime_type(media_type) {
+    if let Some(format) = image::ImageFormat::from_mime_type(media_type.as_str()) {
         reader.set_format(format);
     } else {
-        return Err(ImageLoadError::UnsupportedMimeType(media_type.to_owned()));
+        return Err(ImageLoadError::UnsupportedMimeType(
+            media_type.as_str().to_owned(),
+        ));
     }
 
     let dynamic_image = reader.decode()?;
