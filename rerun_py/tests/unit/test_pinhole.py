@@ -61,6 +61,15 @@ def test_pinhole_numpy_scalar_focal_length() -> None:
         assert arch.image_from_camera.as_arrow_array().to_pylist() == expected, f"{focal_length!r}"
 
 
+def test_pinhole_focal_length_single_element_array() -> None:
+    expected = [[500.0, 0.0, 0.0, 0.0, 500.0, 0.0, 320.0, 240.0, 1.0]]
+    focal_lengths: list[npt.ArrayLike] = [[500.0], np.array([500], dtype=np.float32)]
+    for focal_length in focal_lengths:
+        arch = rr.Pinhole(focal_length=focal_length, width=640, height=480)
+        assert arch.image_from_camera is not None, f"{focal_length!r}"
+        assert arch.image_from_camera.as_arrow_array().to_pylist() == expected, f"{focal_length!r}"
+
+
 def test_pinhole_focal_length_pair() -> None:
     focal_lengths: list[npt.ArrayLike] = [(500, 600), np.array([500, 600], dtype=np.float32)]
     for focal_length in focal_lengths:
