@@ -126,7 +126,12 @@ fn process_screenshot(
                         return;
                     };
 
-                    let result = match rgb_image.save(&file_path) {
+                    let saved = match file_path.parent().map_or(Ok(()), std::fs::create_dir_all)
+                    {
+                        Ok(()) => rgb_image.save(&file_path).map_err(|err| err.to_string()),
+                        Err(err) => Err(format!("failed to create the parent directory: {err}")),
+                    };
+                    let result = match saved {
                         Ok(()) => {
                             // Only show a user-facing toast for user-initiated screenshots.
                             if notify {
@@ -136,13 +141,13 @@ fn process_screenshot(
                             }
                             Ok(())
                         }
-                        Err(err) => {
-                            re_log::error!(?file_path, "Failed to save screenshot: {err}");
+                        Err(reason) => {
+                            re_log::error!(?file_path, "Failed to save screenshot: {reason}");
                             // Image library has the bad habit of creating the file even when it fails e.g. due to unsupported format. Remove it again.
                             std::fs::remove_file(&file_path).ok();
                             Err(SaveScreenshotError::SaveToPathFailed {
                                 path: file_path.into(),
-                                reason: err.to_string(),
+                                reason,
                             })
                         }
                     };

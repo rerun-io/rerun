@@ -1085,10 +1085,14 @@ fn save_screenshot(
         .into_rgb8()
         .write_to(&mut encoded, format)
         .map_err(convert_error)?;
-    std::fs::write(path, encoded.into_inner()).map_err(|source| SaveScreenshotError::Write {
+    let write_error = |source| SaveScreenshotError::Write {
         path: path.to_owned(),
         source,
-    })
+    };
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(write_error)?;
+    }
+    std::fs::write(path, encoded.into_inner()).map_err(write_error)
 }
 
 /// Tell the agent to list the tools again, since `run_command` now lists other command ids.
@@ -1338,7 +1342,7 @@ mod tests {
 
         // A JPEG, since the extension picks the format.
         let dir = tempfile::tempdir().expect("a temporary directory");
-        let path = dir.path().join("screenshot.jpg");
+        let path = dir.path().join("new_dir/screenshot.jpg");
         let result = save_screenshot_to(&viewer, &path).await.expect("saved");
         assert!(!result.contains("png"), "no PNG fills the agent's context");
         let image = image::open(&path).expect("a JPEG");
