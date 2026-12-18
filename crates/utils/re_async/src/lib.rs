@@ -120,8 +120,9 @@ impl<T> WasmNotSend for T {}
 #[derive(Debug, thiserror::Error)]
 pub enum AsyncRuntimeError {
     /// Tokio returned an error.
+    #[cfg(not(target_arch = "wasm32"))]
     #[error("Tokio error: {0}")]
-    TokioError(String),
+    TokioError(#[from] tokio::runtime::TryCurrentError),
 }
 
 /// A handle to an async executor supplied by the application.
@@ -162,9 +163,7 @@ impl AsyncRuntimeHandle {
         cfg_select! {
             target_arch = "wasm32" => Ok(Self::new_web()),
             _ => Ok(Self::new_native(
-                tokio::runtime::Handle::try_current()
-                    .map_err(|err| AsyncRuntimeError::TokioError(err.to_string()))?
-                    .clone(),
+                tokio::runtime::Handle::try_current()?.clone(),
             )),
         }
     }
