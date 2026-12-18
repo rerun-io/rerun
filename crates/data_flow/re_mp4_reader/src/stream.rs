@@ -476,13 +476,14 @@ fn transcoded_segments(
 
     let chunks = re_video::transcode_mp4(&path, source_codec, transcode, time_window, debug_name)
         .map_err(|err| map_ffmpeg_err(&err))?;
-    let scanner = FragmentScanner::new(ChunkReader::new(chunks), debug_name)?;
+    let scanner =
+        FragmentScanner::new(ChunkReader::new(chunks), debug_name).map_err(unwrap_ffmpeg_err)?;
 
     let debug_name = debug_name.to_owned();
     Ok(scanner.map(move |mini_mp4| {
         // Each item is a complete `init + fragment` mini-mp4 the ordinary demuxer
         // handles, so sample/timestamp/keyframe/Annex-B logic is all reused.
-        let mini_mp4 = mini_mp4?;
+        let mini_mp4 = mini_mp4.map_err(unwrap_ffmpeg_err)?;
         let size = mini_mp4.len() as u64;
         let mut reader = std::io::Cursor::new(mini_mp4);
         let desc = VideoDataDescription::load_mp4_from_reader(&mut reader, size, &debug_name)?;
@@ -509,6 +510,19 @@ fn map_ffmpeg_err(err: &re_video::FFmpegError) -> Mp4Error {
         msg = format!("{msg} You can download a build of FFmpeg at {url}");
     }
     Mp4Error::Transcode(msg)
+}
+
+/// Turn an [`Mp4Error::Io`] that wraps a mid-stream [`re_video::FFmpegError`]
+/// into the same error [`map_ffmpeg_err`] gives for a startup failure.
+#[cfg(not(target_arch = "wasm32"))]
+fn unwrap_ffmpeg_err(err: Mp4Error) -> Mp4Error {
+    match err {
+        Mp4Error::Io(err) => match err.downcast::<re_video::FFmpegError>() {
+            Ok(err) => map_ffmpeg_err(&err),
+            Err(err) => Mp4Error::Io(err),
+        },
+        err => err,
+    }
 }
 
 /// Adapts the transcode's chunk iterator into a [`Read`] for [`FragmentScanner`].
@@ -548,9 +562,9 @@ impl<I: Iterator<Item = Result<Vec<u8>, re_video::FFmpegError>>> Read for ChunkR
                     self.current = chunk;
                     self.pos = 0;
                 }
-                // A transcode failure surfaces here; `read_box`'s `?` turns it
-                // into `Mp4Error::Io`, matching the previous `Read`-based design.
-                Some(Err(err)) => return Err(std::io::Error::other(err.to_string())),
+                // A transcode failure surfaces here as `Mp4Error::Io`;
+                // `unwrap_ffmpeg_err` recovers the `FFmpegError` inside it.
+                Some(Err(err)) => return Err(std::io::Error::other(err)),
                 None => return Ok(0),
             }
         }
