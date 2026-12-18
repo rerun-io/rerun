@@ -479,14 +479,16 @@ pub fn paint_loaded_indicator_bar(
                 offset as f32,
             ));
 
-            ui.interact(
+            let response = ui.interact(
                 dashed_line.visual_bounding_rect(),
                 ui.make_persistent_id("chunk_fetching_indicator"),
                 egui::Sense::hover(),
-            )
-            .widget_info(|| {
+            );
+            response.widget_info(|| {
                 egui::WidgetInfo::labeled(egui::Role::ProgressIndicator, true, "Fetching chunks")
             });
+            ui.ctx()
+                .accesskit_node_builder(response.id, |node| node.set_busy());
 
             ui.painter()
                 // Need to clip because offsetting the dashed line may end up outside otherwise

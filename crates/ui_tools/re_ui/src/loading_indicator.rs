@@ -80,8 +80,8 @@ pub fn calc_radius(available_space: Vec2) -> f32 {
 ///
 /// `reason` describes why we are loading. In debug builds, it is shown on hover.
 ///
-/// The indicator reports itself to `AccessKit` as a `ProgressIndicator`, so tests can wait for all
-/// loading to finish.
+/// The indicator reports itself to `AccessKit` as a busy `ProgressIndicator`, so tests can wait
+/// for all loading to finish.
 #[doc(alias = "spinner")]
 pub fn paint_loading_indicator_inside(
     ui: &mut egui::Ui,
@@ -141,6 +141,8 @@ pub fn paint_loading_indicator_inside(
     // Tell tests and screen readers that something is loading here
     let response = ui.allocate_rect(rect_pts, egui::Sense::hover());
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ProgressIndicator, true, reason));
+    ui.ctx()
+        .accesskit_node_builder(response.id, |node| node.set_busy());
 
     #[cfg(debug_assertions)]
     {
@@ -151,4 +153,24 @@ pub fn paint_loading_indicator_inside(
     }
 
     ui.request_repaint();
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn loading_indicator_is_busy() {
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut output = ctx.run_ui(Default::default(), |ui| {
+            super::loading_indicator_ui(ui, "Loading test data");
+        });
+        output.textures_delta.clear(); // Dropping an unapplied delta panics
+        let is_busy = output
+            .platform_output
+            .accesskit_update
+            .into_iter()
+            .flat_map(|update| update.nodes)
+            .any(|(_, node)| node.is_busy() && node.label() == Some("Loading test data"));
+        assert!(is_busy, "The loading indicator should be marked as busy");
+    }
 }
