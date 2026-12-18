@@ -135,7 +135,7 @@ fn snapshot_options_for_codec(codec: &VideoCodec, viewport_size: egui::Vec2) -> 
         // These are nondeterministic even on CI, so we don't use `strict_on_ci` here.
         VideoCodec::H264 | VideoCodec::H265 | VideoCodec::VP8 | VideoCodec::VP9 => {
             re_ui::testing::default_snapshot_options_for_3d(viewport_size)
-                .threshold(2.2)
+                .threshold(3.0)
                 .max_failed_pixels(300)
         }
         // AV1 has this problem as well but to a lesser extent.

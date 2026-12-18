@@ -260,12 +260,7 @@ export interface ViewerServerEntry {
  * @category Viewer state and diagnostics
  */
 export type EntryKind =
-  | "dataset"
-  | "dataset_view"
-  | "table"
-  | "table_view"
-  | "blueprint_dataset"
-  | "asset_dataset";
+  "dataset" | "dataset_view" | "table" | "table_view" | "blueprint_dataset" | "asset_dataset";
 
 /**
  * Something the viewer is still loading.
@@ -527,12 +522,7 @@ interface LegacyStoreIdsTarget {
  * @category Data sources and store IDs
  */
 export type CloseTarget =
-  | (string & {})
-  | string[]
-  | StoreIdsTarget
-  | LegacyStoreIdsTarget
-  | "current"
-  | "all";
+  (string & {}) | string[] | StoreIdsTarget | LegacyStoreIdsTarget | "current" | "all";
 
 /**
  * How {@link WebViewer.open} opens URLs.
@@ -1202,10 +1192,7 @@ export type TimeValue =
  * @category Viewer state and diagnostics
  */
 export type ViewerControlErrorCode =
-  | "INVALID_ARGUMENT"
-  | "NOT_FOUND"
-  | "FAILED_PRECONDITION"
-  | "INTERNAL";
+  "INVALID_ARGUMENT" | "NOT_FOUND" | "FAILED_PRECONDITION" | "INTERNAL";
 
 /**
  * A failed operation of the viewer's control API, such as {@link WebViewer.setTime}.

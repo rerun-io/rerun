@@ -11,9 +11,9 @@ type WithValue = {
 };
 
 type WithoutValue = {
-  [K in keyof WebViewerEvents as WebViewerEvents[K] extends void
-    ? `on${PascalCase<K>}`
-    : never]?: () => void;
+  [
+    K in keyof WebViewerEvents as WebViewerEvents[K] extends void ? `on${PascalCase<K>}` : never
+  ]?: () => void;
 };
 
 export type ViewerEvents = WithValue & WithoutValue;

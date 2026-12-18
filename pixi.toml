@@ -30,8 +30,8 @@ license = "MIT OR Apache-2.0"
 platforms = [
   { name = "linux-64-glibc-2-28", platform = "linux-64", glibc = "2.28" },
   { name = "linux-aarch64-glibc-2-28", platform = "linux-aarch64", glibc = "2.28" },
-  { name = "osx-arm64-macos-11", platform = "osx-arm64", macos = "11.0" },
-  { name = "osx-64-macos-11", platform = "osx-64", macos = "11.0" },
+  { name = "osx-arm64-macos-12", platform = "osx-arm64", macos = "12.0" },
+  { name = "osx-64-macos-12", platform = "osx-64", macos = "12.0" },
   "win-64",
 ]
 readme = "README.md"
@@ -704,11 +704,11 @@ cargo-hakari = ">=0.9.36"
 cargo-nextest = ">=0.9.140"
 clang = "19.1.7.*"
 clang-tools = "19.1.7.*" # clang-format
-cmake = "3.27.6.*"
+cmake = "3.31.11.*"
 colorama = ">=0.4.6,<0.5"
 doxygen = "1.9.7.*" # Make sure to use a version that is compatible with the theme we're using, see https://github.com/jothepro/doxygen-awesome-css/blob/v2.2.1/README.md
 fd-find = ">=10.1.0" # Used by `cpp-fmt` to find C++ files
-ffmpeg = ">=7.1.0,<8" # Needed for consistent results on tests that use ffmpeg to render video.
+ffmpeg = "9.1.*" # Needed for consistent results on tests that use ffmpeg to render video.
 fonts-conda-ecosystem = "1.*" # Ships the fonts `scripts/generate_crate_graph.py` renders with, and a fontconfig that sees only them, so the checked-in SVG is the same on every platform.
 gitignore-parser = ">=0.1.9"
 gitpython = ">=3.1.40"
@@ -720,8 +720,8 @@ nasm = ">=2.16" # Required by https://github.com/memorysafety/rav1d for native v
 pyyaml = ">=6.0" # For `check_doc_redirects.py` and `lint.py`
 nbstripout = "*"
 ninja = "1.11.1.*"
-libprotobuf = "6.*" # Provides `protoc` compiler needed by lance and prost-build
-protobuf = "6.*" # Python bindings for protobuf
+libprotobuf = "7.*" # Provides `protoc` compiler needed by lance and prost-build
+protobuf = "7.*" # Python bindings for protobuf
 prettier = ">=3.6"
 python = "=3.11" # We use the latest Python version here, so we get the latest mypy etc, EXCEPT 3.12 is too new for some of our examples. We run our CI tests on ALL supported versions though.
 ruff = "0.16.9.*"
@@ -738,7 +738,7 @@ wasm-bindgen-cli = "==0.2.130"
 wasm-pack = "0.15.*"
 urllib3 = ">=2.8" # Pinned only to hold a security floor.
 gh = ">=2.79.0,<3"
-nodejs = ">=22.0" # rerun_notebook needs nodejs to build the wheel
+nodejs = ">=26.15.1,<27" # Building the rerun_notebook wheel requires Node.js.
 packaging = ">=26.3,<27" # For `publish_wheels.py` and `test_wheel_extra.py`
 pip = ">=26.2.2"
 wheel = ">=0.38,<0.39"
@@ -760,16 +760,16 @@ uv = "==0.13.4"
 cargo-llvm-cov = ">=0.8.7" # Source-based Rust test coverage
 
 [target.linux-64.dependencies]
-lld = "19.1.7.*"
+lld = "21.1.8.*"
 llvm-tools = "19.1.7.*"
-libudev = "257.4.*" # for `gilrs` Linux backend
+libudev = "263.*" # for `gilrs` Linux backend
 patchelf = ">=0.17"
 pkgconf = ">=2" # Provides `pkg-config` for `gilrs` Linux backend.
 meilisearch = "1.5.1.*" # not available for linux-aarch64
 buf = "1.*" # not available for linux-aarch64
 
 [target.linux-aarch64.dependencies]
-libudev = "257.4.*" # for `gilrs` Linux backend
+libudev = "263.*" # for `gilrs` Linux backend
 pkgconf = ">=2" # Provides `pkg-config` for `gilrs` Linux backend.
 
 [target.osx-arm64.dependencies]

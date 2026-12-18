@@ -221,9 +221,9 @@ export interface WebViewerEvents extends ViewerEventMap, LocalEvents {}
 // https://www.typescriptlang.org/docs/handbook/2/mapped-types.html#key-remapping-via-as
 /** @category Events and selection */
 export type EventsWithValue = {
-  [K in keyof WebViewerEvents as WebViewerEvents[K] extends void
-    ? never
-    : K]: WebViewerEvents[K] extends any[] ? WebViewerEvents[K] : [WebViewerEvents[K]];
+  [
+    K in keyof WebViewerEvents as WebViewerEvents[K] extends void ? never : K
+  ]: WebViewerEvents[K] extends any[] ? WebViewerEvents[K] : [WebViewerEvents[K]];
 };
 
 /** @category Events and selection */

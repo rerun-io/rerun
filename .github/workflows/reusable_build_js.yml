@@ -36,7 +36,7 @@ jobs:
 
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
-          node-version: "24.x"
+          node-version: "26.15.1"
 
       - name: Set up Rust
         uses: ./.github/actions/setup-rust

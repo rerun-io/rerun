@@ -72,9 +72,9 @@ type FieldNames = typeof FIELD_NAMES;
 
 /** Only add an alias when its camelCase field exists on the object. */
 type LegacyAliases<T> = {
-  [K in keyof FieldNames as FieldNames[K] extends keyof T
-    ? K
-    : never]: FieldNames[K] extends keyof T ? T[FieldNames[K]] : never;
+  [
+    K in keyof FieldNames as FieldNames[K] extends keyof T ? K : never
+  ]: FieldNames[K] extends keyof T ? T[FieldNames[K]] : never;
 };
 
 type LegacyFields<T> = T extends readonly (infer Item)[]
