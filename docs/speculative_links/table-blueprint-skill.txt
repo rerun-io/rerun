@@ -1,0 +1,1 @@
+^https://github\.com/rerun-io/rerun/blob/main/skills/rerun-table-blueprint/SKILL\.md

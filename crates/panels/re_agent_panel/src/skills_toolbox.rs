@@ -389,6 +389,8 @@ mod tests {
     fn every_embedded_skill_has_a_description() {
         let toolbox = SkillsToolbox::embedded().expect("embedded skills");
         assert!(toolbox.skills.contains_key("rerun-blueprint"));
+        // The instructions name this skill.
+        assert!(toolbox.skills.contains_key("rerun-table-blueprint"));
         for (name, files) in &toolbox.skills {
             let skill_md = std::str::from_utf8(files[SKILL_MD]).expect("UTF-8");
             let description = frontmatter_description(skill_md);

@@ -29,13 +29,14 @@ Ingestion is ordered: decide the data model first, then the mechanism, then read
 
 Standalone:
 
-| Skill                                                     | What it covers                                                                                               |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| [`rerun-docs`](rerun-docs/SKILL.md)                       | Where the docs, snippets and examples live. Read before answering how Rerun works                            |
-| [`rerun-blueprint`](rerun-blueprint/SKILL.md)             | Designing and editing blueprints, verifying state and appearance, and configuring segment and catalog tables |
-| [`rerun-catalog-queries`](rerun-catalog-queries/SKILL.md) | Performance patterns for querying a catalog from Python                                                      |
-| [`rerun-update`](rerun-update/SKILL.md)                   | Checking for a newer release, updating the SDK and the Viewer, and migrating the code                        |
-| [`investigate-puffin`](investigate-puffin/SKILL.md)       | Finding slow scopes in a Puffin profile of the Viewer, and comparing two profiles                            |
+| Skill                                                     | What it covers                                                                         |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| [`rerun-docs`](rerun-docs/SKILL.md)                       | Where the docs, snippets and examples live. Read before answering how Rerun works      |
+| [`rerun-blueprint`](rerun-blueprint/SKILL.md)             | Designing and editing the blueprint of a recording, and verifying state and appearance |
+| [`rerun-table-blueprint`](rerun-table-blueprint/SKILL.md) | Columns, row filters, cards and scatter plots of tables                                |
+| [`rerun-catalog-queries`](rerun-catalog-queries/SKILL.md) | Performance patterns for querying a catalog from Python                                |
+| [`rerun-update`](rerun-update/SKILL.md)                   | Checking for a newer release, updating the SDK and the Viewer, and migrating the code  |
+| [`investigate-puffin`](investigate-puffin/SKILL.md)       | Finding slow scopes in a Puffin profile of the Viewer, and comparing two profiles      |
 
 Internal, not aimed at users of the SDK:
 

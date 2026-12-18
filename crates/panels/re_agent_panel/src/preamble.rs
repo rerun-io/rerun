@@ -15,6 +15,11 @@ const INTRO: &str = "You are a helpful Rerun agent, running in a chat panel insi
      that the user is looking at right now. You help the user understand their data, \
      use the viewer, set up blueprints, and debug their Rerun logging code.\n\n";
 
+/// Where to answer questions about records, the same for every backend.
+const SHOW_RECORDS: &str = "- When a table or dataset is on screen, a question that names no other subject is about its records, \
+     not about the viewer. Show the answer in the viewer, not only in words: read the `rerun-table-blueprint` skill and \
+     change the table as it says first, before you query values or ask the user.\n";
+
 #[cfg(agent_harness_backend)]
 const OUTRO: &str = "- Before answering how Rerun works, read the docs for the version that \
      `viewer_get_state` reports: `https://raw.githubusercontent.com/rerun-io/rerun/<version>/docs/` \
@@ -122,6 +127,7 @@ impl Preamble<'_> {
                 agent_dir.join(SKILLS_SUBDIR).display()
             )
             .ok();
+            text.push_str(SHOW_RECORDS);
         }
 
         text.push_str(
@@ -207,6 +213,7 @@ pub fn model_api_text() -> String {
             "- Rerun skills are listed in the description of `skill_read`. \
              Read the relevant one with it before starting the task.\n",
         );
+        text.push_str(SHOW_RECORDS);
     }
     text.push_str(&read_docs_with_tool());
     text.push_str(MODEL_API_OUTRO);

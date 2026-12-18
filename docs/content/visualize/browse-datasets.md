@@ -312,13 +312,15 @@ It works on catalog tables and on dataset segment tables.
 The view shows one entity, `/rows`, with one instance per row.
 All data on `/rows` is static, so views that show data over time, such as `TimeSeriesView`, show nothing.
 A visualizer on `/rows` reads the columns of the table through component mappings with a column source, defined by the column's physical name.
-A mapping with several columns combines them into one value, such as two number columns into the positions of `Points2D`.
+A mapping with several columns combines them into one value, such as two number columns into the positions of `Points2D`, with `VisualizerComponentMapping.columns("Points2D:positions", ["x", "y"])`.
+`/rows` also has a `row_index` component with the index of each row.
 
-This draws each segment of the dataset as a point, at its trajectory length and its number of chunks:
+This draws each segment of the dataset as a point, with its row index on X and its trajectory length on Y:
 
 snippet: howto/visualization/configure_table_blueprints[view_layout]
 
 A cell with exactly one value gives that value, and any other cell gives null.
+To color the points by a column with categories, map it to their colors with `VisualizerComponentMapping.column("Points2D:colors", "my_column", selector="color_for()")`, which gives equal values the same color.
 Setting `view_layout` makes the view layout available, and `default_layout="view"` makes it the initial layout.
 Mappings read every column of the query result, also hidden ones.
 
@@ -354,7 +356,7 @@ A column with a `TableColumnPreview` shows as a preview.
 
 An agent changes the table on screen through the [Viewer MCP server](../agents/mcp.md#table-blueprints), which reads and writes the same blueprint as JSON.
 It writes the table blueprint rather than clicking through the **Columns** menu.
-The [`rerun-blueprint` skill](https://github.com/rerun-io/rerun/blob/main/skills/rerun-blueprint/SKILL.md) covers both the Python API and the MCP tools.
+The [`rerun-table-blueprint` skill](https://github.com/rerun-io/rerun/blob/main/skills/rerun-table-blueprint/SKILL.md) covers both the Python API and the MCP tools.
 
 ### Further examples
 

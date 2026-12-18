@@ -148,28 +148,40 @@ def register_segments(client: rr.catalog.CatalogClient) -> None:
 
 def register_segments_chart(client: rr.catalog.CatalogClient) -> None:
     # region: view_layout
-    from rerun.blueprint.encodings import VisualizerComponentMapping
+    from rerun.blueprint.encodings import (
+        ComponentMappingSource,
+        ComponentSourceKind,
+        VisualizerComponentMapping,
+    )
 
-    # Draw one point per segment, at its trajectory length and chunk count.
+    # Draw one point per segment, at its row index and trajectory length.
     chart = rrb.Spatial2DView(
+        name="Trajectory length",
         contents="/rows",
         spatial_information=rrb.SpatialInformation.from_fields(
             axes=rr.components.ViewCoordinates.RUB
         ),
-        rulers=rrb.Rulers(
-            visible=True, name_x="trajectory length", name_y="chunks"
-        ),
+        # Scale each axis on its own.
+        visual_bounds=rrb.VisualBounds2D(fit="stretch"),
+        rulers=rrb.Rulers(visible=True),
         overrides={
             "/rows": [
                 rr.Points2D.from_fields(
                     radii=rr.Radius.ui_points(6.0)
                 ).visualizer(
                     mappings=[
-                        VisualizerComponentMapping.columns(
+                        VisualizerComponentMapping(
                             "Points2D:positions",
-                            [
-                                "property:episode:trajectory_length",
-                                "rerun_num_chunks",
+                            sources=[
+                                # The index of each row is logged to `/rows`.
+                                ComponentMappingSource(
+                                    ComponentSourceKind.SourceComponent,
+                                    source="row_index",
+                                ),
+                                ComponentMappingSource(
+                                    ComponentSourceKind.Column,
+                                    source="property:episode:trajectory_length",
+                                ),
                             ],
                         ),
                     ]

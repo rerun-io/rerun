@@ -1543,11 +1543,11 @@ message SetBlueprintRequest {
     // A view layout draws all records in one view, such as points in a 2D view at the values of two columns. It is a
     // `ViewLayout` at `/table/layouts/view`. Its view shows one entity, `/rows`, with one instance per record. A visualizer instruction on
     // `/rows` reads the columns through component mappings with `{"kind": 5, "source": "<column>"}`
-    // sources. The `rerun-blueprint` skill has an example.
+    // sources. The `rerun-table-blueprint` skill has an example.
     //
-    // Learn what the dataset holds with `GetDatasetSchema` before choosing a preview. Then ask the
-    // user what the preview shows, and suggest what tells the segments apart at a glance, such as
-    // a moving robot model, a trajectory, or a video. To refine a preview, inspect the recordings
+    // Learn what the dataset holds with `GetDatasetSchema` before choosing a preview. Show what
+    // tells the segments apart at a glance, such as a moving robot model, a trajectory, or a video.
+    // If it isn't clear what that is, ask the user first, and suggest some of these. To refine a preview, inspect the recordings
     // it loads rather than opening a segment.
     // Each card's recording shows in `recordings` of `GetState`, with the dataset id as its
     // application id and the segment id as its recording id, and works with `GetRecordingSchema`.

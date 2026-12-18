@@ -17,6 +17,9 @@ that catch teams off guard.
 
 Once per session, before you start, check the Rerun version with the `rerun-update` skill.
 
+When a viewer shows the dataset or table you queried, end your answer by offering to show it there too, such as a scatter plot of the records you compared.
+The `rerun-table-blueprint` skill says how.
+
 ---
 
 ## Install and version
