@@ -622,6 +622,7 @@ fn connection_status_ui(
             LatencyResult::NoConnection => {
                 ui.label(format!("no connection to {url}"));
             }
+            LatencyResult::MostRecent(duration) if duration.as_millis() == 0 => {}
             LatencyResult::MostRecent(duration) => {
                 let mut layout_job = egui::text::LayoutJob::default();
 
