@@ -342,6 +342,7 @@ impl ViewClass for MapView {
             query.view_id.render_view_id(),
             map_rect,
             &query.highlights,
+            has_bright_tiles(map_provider),
             picking_config,
         )?;
 
@@ -374,6 +375,14 @@ impl ViewClass for MapView {
     }
 }
 
+/// Whether the map tiles are bright. Hover and selection outlines depend on this.
+fn has_bright_tiles(provider: MapProvider) -> bool {
+    match provider {
+        MapProvider::OpenStreetMap | MapProvider::MapboxStreets | MapProvider::MapboxLight => true,
+        MapProvider::MapboxDark | MapProvider::MapboxSatellite => false,
+    }
+}
+
 /// Create a view builder mapped to the provided rectangle.
 ///
 /// The scene coordinates are 1:1 mapped to egui UI points.
@@ -384,6 +393,7 @@ fn create_view_builder(
     view_id: re_renderer::ViewBuilderId,
     view_rect: Rect,
     highlights: &ViewHighlights,
+    background_is_bright: bool,
     picking_config: Option<ViewPickingConfiguration>,
 ) -> Result<ViewBuilder, ViewBuilderError> {
     let pixels_per_point = egui_ctx.pixels_per_point();
@@ -415,7 +425,7 @@ fn create_view_builder(
             pixels_per_point,
             outline_config: highlights
                 .any_outlines()
-                .then(|| re_view::outline_config(egui_ctx)),
+                .then(|| re_view::outline_config(egui_ctx, background_is_bright)),
 
             // Make sure the map in the background is not completely overwritten
             blend_with_background: re_renderer::BlendWithBackground::AlphaToCoverage,

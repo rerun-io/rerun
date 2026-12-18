@@ -17,6 +17,8 @@
 //! * Render scene into a mask texture
 //! * Extract a contour from the mask texture, for each contour pixel write the position in the (to-be) voronoi texture.
 //!     * in our case we extract all pixels at which the mask changes (details below)
+//!     * each pixel stores the position as an offset from itself,
+//!       since 16 bit floats are exact for small values only
 //! * Jump-flooding iterations: For each pixel in the voronoi texture,
 //!   sample the current pixel and an 8-neighborhood at a certain, for each pass decreasing, distance and write out the closest position seen so far.
 //!     * This is repeated for `log2(outline_width)` iterations.
@@ -38,7 +40,7 @@
 //!         * It might be possible to mask out inner outlines during composition, but it's not clear what the exact masking rules are for this.
 //! * We use two channels (A and B) for outlines, so that we can have two independent outlines (even for the same object if desired)
 //!     * We do this in a single pass by using a 2 channel texture on the mask (object id A, object id B) and
-//!       a 4 channel texture on the voronoi texture (xy coordinates for A, xy coordinates for B)
+//!       a 4 channel texture on the voronoi texture (xy offsets for A, xy offsets for B)
 //!
 //! More details can be found in the respective shader code.
 //!
@@ -102,18 +104,33 @@ impl OutlineMaskPreference {
     }
 }
 
+/// How outlines look.
+///
+/// An outline has an outer part and an inner part, which meet at the edge of the outlined object.
 #[derive(Clone, Debug)]
 pub struct OutlineConfig {
-    /// Outline radius for both layers in pixels. Fractional pixels are valid.
+    /// Width of the outer part of the outline for both layers in pixels. Fractional pixels are valid.
     ///
     /// Could do different radius for both layers if the need arises, but for now this simplifies things.
     pub outline_radius_pixel: f32,
+
+    /// Width of the inner part of the outline for both layers in pixels. Fractional pixels are valid.
+    ///
+    /// Zero for an outline that does not cover the object.
+    pub inner_radius_pixel: f32,
 
     /// Premultiplied RGBA color for the first outline layer.
     pub color_layer_a: crate::Rgba,
 
     /// Premultiplied RGBA color for the second outline layer.
+    ///
+    /// Covers the first layer where the two overlap.
     pub color_layer_b: crate::Rgba,
+
+    /// Premultiplied RGBA color for the inner part of the outline of both layers.
+    ///
+    /// Scaled by the alpha of each layer. If `None`, the inner part has the color of its layer.
+    pub inner_color: Option<crate::Rgba>,
 }
 
 // TODO(andreas): Is this a sort of DrawPhase implementor? Need a system for this.
@@ -123,6 +140,7 @@ pub struct OutlineMaskProcessor {
     mask_texture: GpuTexture,
     mask_depth: GpuTexture,
     voronoi_textures: [GpuTexture; 2],
+    coverage_texture: GpuTexture,
 
     bind_group_jumpflooding_init: GpuBindGroup,
     bind_group_jumpflooding_steps: Vec<GpuBindGroup>,
@@ -190,8 +208,11 @@ impl OutlineMaskProcessor {
             },
         });
 
-    /// Holds two pairs of pixel coordinates (one for each layer).
+    /// Holds two pixel offsets to the closest edge (one for each layer).
     const VORONOI_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
+
+    /// Holds for each layer how many mask samples of the pixel are covered.
+    const COVERAGE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg8Uint;
 
     /// Default MSAA state for the outline mask target.
     pub fn mask_default_msaa_state(tier: DeviceCapabilityTier) -> wgpu::MultisampleState {
@@ -265,6 +286,14 @@ impl OutlineMaskProcessor {
             texture_pool.alloc(&ctx.device, &voronoi_texture_desc.with_label_push("0")),
             texture_pool.alloc(&ctx.device, &voronoi_texture_desc.with_label_push("1")),
         ];
+        let coverage_texture = texture_pool.alloc(
+            &ctx.device,
+            &crate::wgpu_resources::TextureDesc {
+                label: format!("{instance_label}::coverage_texture").into(),
+                format: Self::COVERAGE_FORMAT,
+                ..voronoi_texture_desc
+            },
+        );
 
         // ------------- Bind Groups -------------
 
@@ -303,7 +332,10 @@ impl OutlineMaskProcessor {
                 .shader_modules
                 .get_or_create(ctx, &jumpflooding_init_shader_module),
             vertex_buffers: smallvec![],
-            render_targets: smallvec![Some(Self::VORONOI_FORMAT.into())],
+            render_targets: smallvec![
+                Some(Self::VORONOI_FORMAT.into()),
+                Some(Self::COVERAGE_FORMAT.into())
+            ],
             primitive: wgpu::PrimitiveState::default(),
             depth_stencil: None,
             multisample: wgpu::MultisampleState::default(),
@@ -327,6 +359,7 @@ impl OutlineMaskProcessor {
                     ctx,
                     &include_shader_module!("../../shader/outlines/jumpflooding_step.wgsl"),
                 ),
+                render_targets: smallvec![Some(Self::VORONOI_FORMAT.into())],
                 ..jumpflooding_init_desc
             },
         );
@@ -336,6 +369,7 @@ impl OutlineMaskProcessor {
             mask_texture,
             mask_depth,
             voronoi_textures,
+            coverage_texture,
             bind_group_jumpflooding_init,
             bind_group_jumpflooding_steps,
             render_pipeline_jumpflooding_init,
@@ -348,6 +382,11 @@ impl OutlineMaskProcessor {
         // We start writing to voronoi_textures[0] and then do `num_steps` ping-pong rendering.
         // Therefore, the last texture is voronoi_textures[num_steps % 2]
         &self.voronoi_textures[self.bind_group_jumpflooding_steps.len() % 2]
+    }
+
+    /// For each layer, one where the mask fully covers the pixel and zero elsewhere.
+    pub fn coverage_texture(&self) -> &GpuTexture {
+        &self.coverage_texture
     }
 
     pub fn start_mask_render_pass<'a>(
@@ -390,15 +429,24 @@ impl OutlineMaskProcessor {
         };
 
         // Initialize the jump flooding into voronoi texture 0 by looking at the mask texture.
+        // This also writes the coverage texture.
         {
             let mut jumpflooding_init = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Label::from(format!("{} - jumpflooding_init", self.label)).wgpu_label(),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &self.voronoi_textures[0].default_view,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops,
-                })],
+                color_attachments: &[
+                    Some(wgpu::RenderPassColorAttachment {
+                        view: &self.voronoi_textures[0].default_view,
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops,
+                    }),
+                    Some(wgpu::RenderPassColorAttachment {
+                        view: &self.coverage_texture.default_view,
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops,
+                    }),
+                ],
                 depth_stencil_attachment: None,
                 timestamp_writes: None,
                 occlusion_query_set: None,
@@ -522,8 +570,12 @@ impl OutlineMaskProcessor {
                 },
             );
 
-        let max_step_width =
-            (config.outline_radius_pixel.max(1.0).ceil() as u32).next_power_of_two();
+        // The flood has to reach as far as the outer and the inner part of the outline.
+        let max_radius_pixel = config
+            .outline_radius_pixel
+            .max(config.inner_radius_pixel)
+            .max(1.0);
+        let max_step_width = (max_radius_pixel.ceil() as u32).next_power_of_two();
         let num_steps = max_step_width.ilog2() + 1;
         let uniform_buffer_jumpflooding_steps_bindings = create_and_fill_uniform_buffer_batch(
             ctx,

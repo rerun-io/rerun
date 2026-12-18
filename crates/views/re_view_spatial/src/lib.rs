@@ -2,6 +2,7 @@
 //!
 //! Views that show entities in a 2D or 3D spatial relationship.
 
+mod background;
 mod caches;
 mod contexts;
 mod default_bounds_2d;
@@ -28,12 +29,6 @@ mod visualizers;
 
 pub(crate) use pickable_textured_rect::{PickableRectSourceData, PickableTexturedRect};
 pub(crate) use pinhole::Pinhole;
-use re_sdk_types::blueprint::archetypes::Background;
-use re_sdk_types::blueprint::components::BackgroundKind;
-use re_sdk_types::components::Color;
-// ---
-use re_viewer_context::{ViewContext, ViewSystemExecutionError};
-use re_viewport_blueprint::ViewProperty;
 pub use ui::SpatialViewState;
 pub use view_2d::SpatialView2D;
 pub use view_3d::SpatialView3D;
@@ -57,46 +52,6 @@ impl SpaceKind {
         match self {
             Self::TwoD => SpatialView2D::identifier(),
             Self::ThreeD => SpatialView3D::identifier(),
-        }
-    }
-}
-
-pub fn configure_background(
-    ctx: &ViewContext<'_>,
-    background: &ViewProperty,
-) -> Result<(Option<re_renderer::QueueableDrawData>, re_renderer::Rgba), ViewSystemExecutionError> {
-    use re_renderer::renderer;
-
-    let kind: BackgroundKind =
-        background.component_or_fallback(ctx, Background::descriptor_kind().component)?;
-
-    match kind {
-        BackgroundKind::GradientDark => Ok((
-            Some(
-                renderer::GenericSkyboxDrawData::new(
-                    ctx.render_ctx(),
-                    renderer::GenericSkyboxType::GradientDark,
-                )?
-                .into(),
-            ),
-            re_renderer::Rgba::TRANSPARENT, // All zero is slightly faster to clear usually.
-        )),
-
-        BackgroundKind::GradientBright => Ok((
-            Some(
-                renderer::GenericSkyboxDrawData::new(
-                    ctx.render_ctx(),
-                    renderer::GenericSkyboxType::GradientBright,
-                )?
-                .into(),
-            ),
-            re_renderer::Rgba::TRANSPARENT, // All zero is slightly faster to clear usually.
-        )),
-
-        BackgroundKind::SolidColor => {
-            let color: Color =
-                background.component_or_fallback(ctx, Background::descriptor_color().component)?;
-            Ok((None, color.into()))
         }
     }
 }

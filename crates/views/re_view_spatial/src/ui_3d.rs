@@ -5,9 +5,7 @@ use re_chunk_store::MissingChunkReporter;
 use re_math::BoundingBox;
 use re_renderer::view_builder::{Projection, TargetConfiguration, ViewBuilder};
 use re_renderer::{LineDrawableBuilder, Size};
-use re_sdk_types::blueprint::archetypes::{
-    Background, EyeControls3D, LineGrid3D, SpatialInformation,
-};
+use re_sdk_types::blueprint::archetypes::{EyeControls3D, LineGrid3D, SpatialInformation};
 use re_sdk_types::blueprint::components::{Enabled, GridSpacing};
 use re_sdk_types::components::{ViewCoordinates, Visible};
 use re_tf::image_view_coordinates;
@@ -25,6 +23,7 @@ use re_viewport_blueprint::ViewProperty;
 use super::eye::{Eye, EyeState};
 use crate::SpaceKind;
 use crate::SpatialView3D;
+use crate::background::ViewBackground;
 use crate::eye::find_camera;
 use crate::pinhole_wrapper::PinholeWrapper;
 use crate::ui::{SpatialViewState, create_labels, draw_bounding_boxes, draw_origin_axes};
@@ -254,6 +253,12 @@ impl SpatialView3D {
             (response, None)
         };
 
+        let background = {
+            let view_ctx = self.view_context(ctx, query.view_id, state, query.space_origin);
+            ViewBackground::new(&view_ctx)?
+        };
+        let outline_color = background.outline_color;
+
         let target_config = TargetConfiguration {
             name: query.space_origin.to_string().into(),
             render_mode: ctx.render_mode(),
@@ -274,7 +279,7 @@ impl SpatialView3D {
             outline_config: query
                 .highlights
                 .any_outlines()
-                .then(|| re_view::outline_config(ui.ctx())),
+                .then(|| re_view::outline_config(ui.ctx(), background.is_bright)),
             blend_with_background: re_renderer::BlendWithBackground::No,
             picking_config,
         };
@@ -373,7 +378,7 @@ impl SpatialView3D {
                 space_cameras,
                 state,
                 selected_context,
-                ui.selection_stroke().color,
+                outline_color,
             );
         }
         if let Some(hovered_context) = ctx.selection_state().hovered_item_context() {
@@ -382,7 +387,7 @@ impl SpatialView3D {
                 space_cameras,
                 state,
                 hovered_context,
-                ui.hover_stroke().color,
+                outline_color,
             );
         }
 
@@ -408,17 +413,14 @@ impl SpatialView3D {
         // Commit ui induced lines.
         view_builder.queue_draw(ctx.render_ctx(), line_builder.into_draw_data()?)?;
 
-        let background = ViewProperty::from_archetype::<Background>(&view_ctx);
-        let (background_drawable, clear_color) =
-            crate::configure_background(&view_ctx, &background)?;
-        if let Some(background_drawable) = background_drawable {
+        if let Some(background_drawable) = background.draw_data {
             view_builder.queue_draw(ctx.render_ctx(), background_drawable)?;
         }
 
         ui.painter().add(gpu_bridge::new_renderer_callback(
             view_builder,
             ui_rect,
-            clear_color,
+            background.clear_color,
         ));
 
         // Add egui-rendered loading indicators on top of re_renderer content:

@@ -51,7 +51,7 @@ fn has_edge(max_coord: vec2i, closest_center_sample: vec2u, sample_coord: vec2i,
 //
 // Note that the algorithm should still produce _some_ edges if this is not the case!
 @fragment
-fn main(in: FragmentInput) -> @location(0) vec4f {
+fn main(in: FragmentInput) -> JumpfloodingInitOutput {
     let resolution = textureDimensions(mask_texture).xy;
     let center_coord = vec2i(vec2f(resolution) * in.texcoord);
     let max_coord = vec2i(resolution) - vec2i(1);
@@ -130,5 +130,8 @@ fn main(in: FragmentInput) -> @location(0) vec4f {
         num_edges_a_and_b += edge;
     }
 
-    return compute_pixel_coords(center_coord, edge_pos_a_and_b, num_edges_a_and_b);
+    let zero = vec2u(0u);
+    let covered_samples = vec2u(mask_top_left != zero) + vec2u(mask_right_top != zero)
+        + vec2u(mask_left_bottom != zero) + vec2u(mask_bottom_right != zero);
+    return jumpflooding_init_output(edge_pos_a_and_b, num_edges_a_and_b, covered_samples);
 }

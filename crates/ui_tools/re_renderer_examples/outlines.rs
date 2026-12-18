@@ -70,6 +70,8 @@ impl framework::Example for Outlines {
                     outline_radius_pixel: (secs_since_startup * 2.0).sin().abs() * 10.0 + 2.0,
                     color_layer_a: re_renderer::Rgba::from_rgb(1.0, 0.6, 0.0),
                     color_layer_b: re_renderer::Rgba::from_rgba_unmultiplied(0.25, 0.3, 1.0, 0.5),
+                    inner_radius_pixel: 0.0,
+                    inner_color: None,
                 }),
                 ..Default::default()
             },

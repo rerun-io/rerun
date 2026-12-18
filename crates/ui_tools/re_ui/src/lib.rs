@@ -5,6 +5,7 @@ mod color_table;
 mod command;
 mod command_palette;
 mod context_ext;
+mod contrast;
 #[cfg(debug_assertions)]
 pub mod debug_only;
 mod design_tokens;
@@ -62,6 +63,7 @@ pub use self::command_palette::{
     paint_command_row,
 };
 pub use self::context_ext::ContextExt;
+pub use self::contrast::{black_or_white_on, is_bright};
 pub use self::design_tokens::{
     AlertVisuals, ButtonVisuals, DesignTokens, ListItemDensity, MetaLineVisuals, Outlines,
     TabVisuals, TableStyle, TextEditVisuals, WindowFrameConfig,

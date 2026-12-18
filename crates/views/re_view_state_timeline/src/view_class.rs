@@ -1141,7 +1141,7 @@ fn paint_single_phase(
             egui::Align2::LEFT_TOP,
             &style.label,
             font_id.clone(),
-            readable_text_color(style.color),
+            re_ui::black_or_white_on(style.color),
         );
     }
 }
@@ -1263,15 +1263,6 @@ fn show_item_tooltip(
             egui::Stroke::new(1.0, weak),
         );
     });
-}
-
-/// Choose white or black text depending on background luminance.
-fn readable_text_color(bg: egui::Color32) -> egui::Color32 {
-    if bg.intensity() > 0.6 {
-        egui::Color32::BLACK
-    } else {
-        egui::Color32::WHITE
-    }
 }
 
 #[test]

@@ -8,14 +8,14 @@ use re_plot::RulersLayout;
 use re_renderer::LineDrawableBuilder;
 use re_renderer::view_builder::{TargetConfiguration, ViewBuilder};
 use re_sdk_types::blueprint::archetypes::{
-    Background, NearClipPlane, Rulers, SpatialInformation, VisualBounds2D,
+    NearClipPlane, Rulers, SpatialInformation, VisualBounds2D,
 };
 use re_sdk_types::blueprint::components::{self as blueprint_components, BoundsFit, Enabled};
 use re_sdk_types::components::{Name, ViewCoordinates, Visible};
 use re_sdk_types::encodings::ViewDir;
 use re_sdk_types::{Archetype as _, archetypes};
 use re_tf::{TransformFrameIdHash, image_view_coordinates};
-use re_ui::{ContextExt as _, Help, MouseButtonText, UiExt as _};
+use re_ui::{Help, MouseButtonText, UiExt as _};
 use re_view::controls::DRAG_PAN2D_BUTTON;
 use re_viewer_context::{
     ItemContext, QueryContext, ViewClassExt as _, ViewContext, ViewQuery, ViewSystemExecutionError,
@@ -26,6 +26,7 @@ use re_viewport_blueprint::ViewProperty;
 use super::eye::Eye;
 use super::ui::{create_labels, draw_bounding_boxes, draw_origin_axes};
 use crate::SpaceKind;
+use crate::background::ViewBackground;
 use crate::contexts::TransformTreeContext;
 use crate::ui::{
     LabelExtent2D, LabelPlacement, ScreenSpace2D, SpatialViewState, transform_rect_unmirrored,
@@ -401,6 +402,8 @@ impl SpatialView2D {
         }
 
         let view_ctx = self.view_context(ctx, query.view_id, state, query.space_origin);
+        let background = ViewBackground::new(&view_ctx)?;
+        let outline_color = background.outline_color;
         let near_clip_plane: blueprint_components::NearClipPlane = clip_property
             .component_or_fallback(
                 &view_ctx,
@@ -426,7 +429,10 @@ impl SpatialView2D {
             content_bounds,
             near_clip_plane,
             &query.space_origin.to_string(),
-            query.highlights.any_outlines(),
+            query
+                .highlights
+                .any_outlines()
+                .then(|| re_view::outline_config(painter.ctx(), background.is_bright)),
             state.pinhole_at_origin.as_ref(),
         ) else {
             return Ok(view_ui_output);
@@ -513,11 +519,7 @@ impl SpatialView2D {
         }
         view_builder.queue_draw(ctx.render_ctx(), line_builder.into_draw_data()?)?;
 
-        let view_ctx = self.view_context(ctx, query.view_id, state, query.space_origin);
-        let background = ViewProperty::from_archetype::<Background>(&view_ctx);
-        let (background_drawable, clear_color) =
-            crate::configure_background(&view_ctx, &background)?;
-        if let Some(background_drawable) = background_drawable {
+        if let Some(background_drawable) = background.draw_data {
             view_builder.queue_draw(ctx.render_ctx(), background_drawable)?;
         }
 
@@ -528,7 +530,7 @@ impl SpatialView2D {
         painter.add(gpu_bridge::new_renderer_callback(
             view_builder,
             ui_rect,
-            clear_color,
+            background.clear_color,
         ));
 
         if state.bounding_boxes.current.is_nothing() && !system_output.any_missing_chunks() {
@@ -548,7 +550,7 @@ impl SpatialView2D {
                 view_target_frame,
                 &ui_from_scene,
                 selected_context,
-                ui.selection_stroke().color,
+                outline_color,
             ));
         }
         if let Some(hovered_context) = ctx.selection_state().hovered_item_context() {
@@ -557,7 +559,7 @@ impl SpatialView2D {
                 view_target_frame,
                 &ui_from_scene,
                 hovered_context,
-                ui.hover_stroke().color,
+                outline_color,
             ));
         }
 
@@ -583,7 +585,7 @@ fn setup_target_config(
     content_bounds: Rect,
     near_clip_plane: f32,
     space_name: &str,
-    any_outlines: bool,
+    outline_config: Option<re_renderer::OutlineConfig>,
     scene_pinhole: Option<&Pinhole>,
 ) -> anyhow::Result<TargetConfiguration> {
     // ⚠️ When changing this code, make sure to run `tests/rust/test_pinhole_projection`.
@@ -685,7 +687,7 @@ fn setup_target_config(
             viewport_transformation,
             mirror,
             pixels_per_point,
-            outline_config: any_outlines.then(|| re_view::outline_config(egui_painter.ctx())),
+            outline_config,
             blend_with_background: re_renderer::BlendWithBackground::No,
             picking_config: None,
         }
@@ -761,7 +763,7 @@ fn show_projections_from_3d_space(
     target_frame: TransformFrameIdHash,
     ui_from_scene: &RectTransform,
     item_context: &ItemContext,
-    circle_fill_color: egui::Color32,
+    outline_color: egui::Color32,
 ) -> Vec<Shape> {
     let mut shapes = Vec::new();
     if let ItemContext::ThreeD {
@@ -775,12 +777,12 @@ fn show_projections_from_3d_space(
                 // User is hovering a 2D point inside a 3D view.
                 let pos_in_ui = ui_from_scene.transform_pos(pos2(pos_2d.x, pos_2d.y));
                 let radius = 4.0;
+                shapes.push(Shape::circle_filled(pos_in_ui, radius + 2.0, outline_color));
                 shapes.push(Shape::circle_filled(
                     pos_in_ui,
-                    radius + 2.0,
-                    ui.visuals().extreme_bg_color,
+                    radius,
+                    re_ui::black_or_white_on(outline_color),
                 ));
-                shapes.push(Shape::circle_filled(pos_in_ui, radius, circle_fill_color));
 
                 let text_color = ui.visuals().strong_text_color();
                 let text = format!("Depth: {}", re_format::format_f32(pos_2d.z));

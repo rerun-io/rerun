@@ -17,7 +17,7 @@ fn has_edge(max_coord: vec2i, closest_center_sample: vec2u, sample_coord: vec2i)
 // For a more accurate version refer to `jumpflooding_init_msaa.wgsl`.
 // This is a simplified version that works on WebGL.
 @fragment
-fn main(in: FragmentInput) -> @location(0) vec4f {
+fn main(in: FragmentInput) -> JumpfloodingInitOutput {
     let resolution = textureDimensions(mask_texture).xy;
     let center_coord = vec2i(vec2f(resolution) * in.texcoord);
     let max_coord = vec2i(resolution) - vec2i(1);
@@ -81,5 +81,6 @@ fn main(in: FragmentInput) -> @location(0) vec4f {
         num_edges_a_and_b += edge;
     }
 
-    return compute_pixel_coords(center_coord, edge_pos_a_and_b, num_edges_a_and_b);
+    let covered_samples = select(vec2u(0u), vec2u(4u), mask_center != vec2u(0u));
+    return jumpflooding_init_output(edge_pos_a_and_b, num_edges_a_and_b, covered_samples);
 }

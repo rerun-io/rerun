@@ -5,6 +5,7 @@ use anyhow::Context as _;
 use egui::{Color32, Margin, Stroke, Theme, Vec2};
 
 use crate::color_table::{ColorTable, ColorToken, Hue, Scale};
+use crate::contrast::contrast_ratio;
 use crate::format_with_decimals_in_range;
 
 #[derive(Debug)]
@@ -368,6 +369,12 @@ pub struct DesignTokens {
     pub icon_color_on_primary_hovered: Color32,
     pub selection_stroke_color: Color32,
     pub selection_bg_fill: Color32,
+
+    /// Hover and selection outlines in a view with a dark background, whatever the theme.
+    pub view_outline_color_on_dark_background: Color32,
+
+    /// Hover and selection outlines in a view with a bright background, whatever the theme.
+    pub view_outline_color_on_bright_background: Color32,
 
     // Selection panel history button colors:
     pub history_button_fill: Color32,
@@ -744,6 +751,12 @@ impl DesignTokens {
             icon_color_on_primary_hovered: get_color("icon_color_on_primary_hovered"),
             selection_bg_fill,
             selection_stroke_color: get_color("selection_stroke_color"),
+            view_outline_color_on_dark_background: get_color(
+                "view_outline_color_on_dark_background",
+            ),
+            view_outline_color_on_bright_background: get_color(
+                "view_outline_color_on_bright_background",
+            ),
             history_button_fill: get_color("history_button_fill"),
             history_button_fill_hovered: get_color("history_button_fill_hovered"),
             history_button_icon_active: get_color("history_button_icon_active"),
@@ -1493,18 +1506,6 @@ impl RonExt for ron::Value {
             _ => None,
         }
     }
-}
-
-/// WCAG 2.1 contrast ratio between two opaque colors, in `[1, 21]`.
-///
-/// See <https://www.w3.org/TR/WCAG21/#dfn-contrast-ratio>.
-fn contrast_ratio(a: Color32, b: Color32) -> f32 {
-    let luminance = |color: Color32| {
-        let rgba = egui::Rgba::from(color);
-        0.2126 * rgba.r() + 0.7152 * rgba.g() + 0.0722 * rgba.b()
-    };
-    let (a, b) = (luminance(a), luminance(b));
-    (a.max(b) + 0.05) / (a.min(b) + 0.05)
 }
 
 /// Build the [`ColorTable`] based on the content of `design_token.ron`

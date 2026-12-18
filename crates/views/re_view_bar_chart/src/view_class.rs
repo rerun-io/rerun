@@ -250,10 +250,10 @@ impl ViewClass for BarChartView {
             let egui_plot::PlotResponse { response, .. } = plot.show(ui, |plot_ui| {
                 for resolved in &resolved_bars {
                     let egui_color = resolved.color;
-                    let base_fill = if background_color.intensity() < 0.5 {
-                        egui_color.gamma_multiply(0.75).additive()
-                    } else {
+                    let base_fill = if re_ui::is_bright(background_color) {
                         egui_color.gamma_multiply(0.75)
+                    } else {
+                        egui_color.gamma_multiply(0.75).additive()
                     };
                     let base_stroke_color = base_fill.linear_multiply(0.5);
 

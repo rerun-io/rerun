@@ -124,7 +124,7 @@ impl FuzzyMatch {
         };
 
         // Make the color stronger:
-        format.color = if format.color.intensity() > 0.5 {
+        format.color = if crate::is_bright(format.color) {
             Color32::WHITE
         } else {
             Color32::BLACK

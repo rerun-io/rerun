@@ -32,3 +32,13 @@ fn srgb_from_linear(color_linear: vec3f) -> vec3f {
 fn srgba_from_linear(srgb_a: vec4f) -> vec4f {
     return vec4f(srgb_from_linear(srgb_a.rgb), srgb_a.a);
 }
+
+// Converts a color from 0-1 linear to 0-1 sRGB, assuming pre-multiplied alpha.
+// Returns an sRGB color with alpha pre-multiplication.
+fn srgba_premultiplied_from_linear_premultiplied(linear_premultiplied: vec4f) -> vec4f {
+    // Unmultiply, gamma-correct, re-multiply. The `saturate` on the unmultiplied rgb is
+    // load-bearing: it clamps invalid premultiplied colors (rgb > a) back to 1.0 so they
+    // don't blow up through the gamma curve and collapse to black after re-multiplying.
+    let linear = saturate(linear_premultiplied.rgb / max(linear_premultiplied.a, 1e-6));
+    return vec4f(srgb_from_linear(linear) * linear_premultiplied.a, linear_premultiplied.a);
+}

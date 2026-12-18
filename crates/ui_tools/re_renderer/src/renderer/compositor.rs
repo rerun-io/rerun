@@ -24,12 +24,16 @@ mod gpu_data {
     pub struct CompositeUniformBuffer {
         pub outline_color_layer_a: wgpu_buffer_types::Vec4,
         pub outline_color_layer_b: wgpu_buffer_types::Vec4,
+        pub outline_inner_color: wgpu_buffer_types::Vec4,
+
         pub outline_radius_pixel: f32,
-        pub blend_with_background: u32,
+        pub outline_inner_radius_pixel: f32,
 
         /// Nonzero for each axis along which the image is flipped.
         pub mirror: [u32; 2],
-        pub end_padding: [wgpu_buffer_types::PaddingRow; 16 - 3],
+        pub blend_with_background: u32,
+        pub padding: [u32; 3],
+        pub end_padding: [wgpu_buffer_types::PaddingRow; 16 - 5],
     }
 }
 
@@ -74,6 +78,7 @@ impl CompositorDrawData {
         ctx: &RenderContext,
         color_texture: &GpuTexture,
         outline_final_voronoi: Option<&GpuTexture>,
+        outline_coverage: Option<&GpuTexture>,
         outline_config: Option<&OutlineConfig>,
         blend_with_background: BlendWithBackground,
         mirror: re_mirror::Mirror,
@@ -84,6 +89,8 @@ impl CompositorDrawData {
             outline_radius_pixel: 0.0,
             color_layer_a: Rgba::TRANSPARENT,
             color_layer_b: Rgba::TRANSPARENT,
+            inner_radius_pixel: 0.0,
+            inner_color: None,
         });
 
         let uniform_buffer_binding = create_and_fill_uniform_buffer(
@@ -92,15 +99,25 @@ impl CompositorDrawData {
             gpu_data::CompositeUniformBuffer {
                 outline_color_layer_a: outline_config.color_layer_a.into(),
                 outline_color_layer_b: outline_config.color_layer_b.into(),
+                outline_inner_color: outline_config
+                    .inner_color
+                    .unwrap_or(Rgba::TRANSPARENT)
+                    .into(),
                 outline_radius_pixel: outline_config.outline_radius_pixel,
-                blend_with_background: blend_with_background as u32,
+                outline_inner_radius_pixel: outline_config.inner_radius_pixel,
                 mirror: [u32::from(mirror.x), u32::from(mirror.y)],
+                blend_with_background: blend_with_background as u32,
+                padding: Default::default(),
                 end_padding: Default::default(),
             },
         );
 
         let outline_final_voronoi_handle = outline_final_voronoi.map_or_else(
             || ctx.texture_manager_2d.white_texture_unorm().handle,
+            |t| t.handle,
+        );
+        let outline_coverage_handle = outline_coverage.map_or_else(
+            || ctx.texture_manager_2d.zeroed_texture_uint().handle,
             |t| t.handle,
         );
 
@@ -113,7 +130,8 @@ impl CompositorDrawData {
                     entries: smallvec![
                         uniform_buffer_binding,
                         BindGroupEntry::DefaultTextureView(color_texture.handle),
-                        BindGroupEntry::DefaultTextureView(outline_final_voronoi_handle)
+                        BindGroupEntry::DefaultTextureView(outline_final_voronoi_handle),
+                        BindGroupEntry::DefaultTextureView(outline_coverage_handle)
                     ],
                     layout: compositor.bind_group_layout,
                 },
@@ -161,6 +179,16 @@ impl Renderer for Compositor {
                         visibility: wgpu::ShaderStages::FRAGMENT,
                         ty: wgpu::BindingType::Texture {
                             sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                            view_dimension: wgpu::TextureViewDimension::D2,
+                            multisampled: false,
+                        },
+                        count: None,
+                    },
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 3,
+                        visibility: wgpu::ShaderStages::FRAGMENT,
+                        ty: wgpu::BindingType::Texture {
+                            sample_type: wgpu::TextureSampleType::Uint,
                             view_dimension: wgpu::TextureViewDimension::D2,
                             multisampled: false,
                         },

@@ -138,6 +138,14 @@
     "selection_stroke_color": {
       "color": "{Blue.900}"
     },
+    // Outlines of hovered and selected things in a view.
+    // They follow the background of the view, not the theme, so both themes have the same values.
+    "view_outline_color_on_dark_background": {
+      "color": "{Blue.900}"
+    },
+    "view_outline_color_on_bright_background": {
+      "color": "{Blue.450}"
+    },
     // Selection-panel history back/forward buttons:
     "history_button_fill": {"color": "{Gray.800}"},
     "history_button_fill_hovered": {"color": "{Gray.750}"},

@@ -6,10 +6,16 @@
 struct CompositeUniformBuffer {
     outline_color_layer_a: vec4f,
     outline_color_layer_b: vec4f,
+
+    /// Color of the outline on the inner side of the edge. Zero alpha: each layer uses its own color.
+    outline_inner_color: vec4f,
+
     outline_radius_pixel: f32,
-    blend_with_background: u32,
+    outline_inner_radius_pixel: f32,
     mirror: vec2u,
+    blend_with_background: u32,
 };
+
 @group(1) @binding(0)
 var<uniform> uniforms: CompositeUniformBuffer;
 
@@ -19,11 +25,36 @@ var color_texture: texture_2d<f32>;
 @group(1) @binding(2)
 var outline_voronoi_texture: texture_2d<f32>;
 
+@group(1) @binding(3)
+var outline_coverage_texture: texture_2d<u32>;
+
+/// Signed distance to the closest outline edge for both outline layers: positive outside the object, negative inside.
+///
+/// The voronoi texture holds the offset to the closest edge,
+/// and the coverage texture how many of the 4 mask samples the object covers.
+///
+/// The outline parts on either side of the edge split a partly covered pixel by its coverage.
+/// Fully covered and uncovered pixels are always at least half a pixel from the edge.
+fn outline_signed_distances(texcoord: vec2f) -> vec2f {
+    let to_closest = textureSampleLevel(outline_voronoi_texture, nearest_sampler_clamped, texcoord, 0.0);
+    let unsigned_distance = vec2f(length(to_closest.xy), length(to_closest.zw));
+    let coverage_resolution = textureDimensions(outline_coverage_texture);
+    let coverage_coord = min(vec2u(texcoord * vec2f(coverage_resolution)), coverage_resolution - vec2u(1u));
+    let covered_samples = textureLoad(outline_coverage_texture, coverage_coord, 0).xy;
+
+    let partial_distance = 0.5 - vec2f(covered_samples) / 4.0;
+    let outside_distance = max(unsigned_distance, vec2f(0.5));
+    let inside_distance = min(-unsigned_distance, vec2f(-0.5));
+    return select(
+        select(partial_distance, inside_distance, covered_samples == vec2u(4u)),
+        outside_distance,
+        covered_samples == vec2u(0u),
+    );
+}
+
 @fragment
 fn main(in: FragmentInput) -> @location(0) vec4f {
-    let resolution = vec2f(textureDimensions(color_texture).xy);
     let texcoord = select(in.texcoord, vec2f(1.0) - in.texcoord, uniforms.mirror != vec2u(0u));
-    let pixel_coordinates = floor(resolution * texcoord);
 
     // Note that we can't use a simple textureLoad using @builtin(position) here despite the lack of filtering.
     // The issue is that positions provided by @builtin(position) are not dependent on the set viewport,
@@ -50,40 +81,6 @@ fn main(in: FragmentInput) -> @location(0) vec4f {
         color = vec4f(color.rgb, color.a);
     }
 
-    // Outlines
-    {
-        let closest_positions = textureSample(outline_voronoi_texture, nearest_sampler_clamped, texcoord);
-
-        let distance_pixel_a = distance(pixel_coordinates, closest_positions.xy);
-        let distance_pixel_b = distance(pixel_coordinates, closest_positions.zw);
-
-        let sharpness = 1.0; // Fun to play around with, but not exposed yet.
-        let outline_a = saturate((uniforms.outline_radius_pixel - distance_pixel_a) * sharpness);
-        let outline_b = saturate((uniforms.outline_radius_pixel - distance_pixel_b) * sharpness);
-
-        let outline_color_a = outline_a * uniforms.outline_color_layer_a;
-        let outline_color_b = outline_b * uniforms.outline_color_layer_b;
-
-        // Blend outlines with screen color:
-        if false {
-            // Normal blending with premul alpha.
-            // Problem: things that are both hovered and selected will get double outlines,
-            // which can look really ugly if e.g. the selection is dark blue and the hover is bright white.
-            color = color * (1.0 - outline_color_a.a) + outline_color_a;
-            color = color * (1.0 - outline_color_b.a) + outline_color_b;
-        } else {
-            // Add the two outline colors, then blend that in:
-            let outline_color_sum = saturate(outline_color_a + outline_color_b);
-            color = color * (1.0 - outline_color_sum.a) + outline_color_sum;
-        }
-
-        // Show only the outline. Useful for debugging.
-        //color = outline_color_b;
-
-        // Show the raw voronoi texture. Useful for debugging.
-        //color = vec4f(closest_positions.xy / resolution, 0.0, 1.0);
-    }
-
     color = saturate(color); // TODO(andreas): Do something meaningful with values above 1
 
     // Apply srgb gamma curve - this is necessary since the final eframe output does *not* have an srgb format.
@@ -92,12 +89,35 @@ fn main(in: FragmentInput) -> @location(0) vec4f {
     // Note that egui doing blending in non-linear is a workaround for otherwise poor text rendering, see:
     // * https://github.com/emilk/egui/pull/2071
     // * http://hikogui.org/2022/10/24/the-trouble-with-anti-aliasing.html
+    color = srgba_premultiplied_from_linear_premultiplied(color);
 
-    // Unmultiply, gamma-correct, re-multiply. The `saturate` on the unmultiplied rgb is
-    // load-bearing: it clamps invalid premultiplied colors (rgb > a) back to 1.0 so they
-    // don't blow up through the gamma curve and collapse to black after re-multiplying.
-    let unmultiplied_rgb = saturate(color.rgb / max(color.a, 1e-6));
-    color = vec4f(srgb_from_linear(unmultiplied_rgb) * color.a, color.a);
+    // Outlines are blended in gamma space, the same as egui blends its strokes.
+    if uniforms.outline_radius_pixel > 0.0 {
+        let signed_distance = outline_signed_distances(texcoord);
+
+        // Each layer has an outer part and an inner part that meet at the edge of the object.
+        // Layer a is at .x, layer b at .y.
+        let outer = saturate(signed_distance + 0.5)
+            * saturate(uniforms.outline_radius_pixel + 0.5 - signed_distance);
+        let inner = f32(uniforms.outline_inner_radius_pixel > 0.0)
+            * saturate(0.5 - signed_distance)
+            * saturate(uniforms.outline_inner_radius_pixel + 0.5 + signed_distance);
+
+        let layer_a = srgba_premultiplied_from_linear_premultiplied(uniforms.outline_color_layer_a);
+        let layer_b = srgba_premultiplied_from_linear_premultiplied(uniforms.outline_color_layer_b);
+        let inner_color = srgba_premultiplied_from_linear_premultiplied(uniforms.outline_inner_color);
+        let color_a = outer.x * layer_a + inner.x * mix(layer_a, inner_color * layer_a.a, inner_color.a);
+        let color_b = outer.y * layer_b + inner.y * mix(layer_b, inner_color * layer_b.a, inner_color.a);
+
+        // Layer b covers layer a.
+        // Adding them instead would give a wrong color wherever the two layers have different colors.
+        let coverage_b = saturate(outer.y + inner.y);
+        let outline_color = saturate(color_b + (1.0 - coverage_b) * color_a);
+        color = color * (1.0 - outline_color.a) + outline_color;
+
+        // Show only the outline. Useful for debugging.
+        //color = outline_color;
+    }
 
     return color;
 }

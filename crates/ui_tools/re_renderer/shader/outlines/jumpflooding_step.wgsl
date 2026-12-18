@@ -16,36 +16,46 @@ struct FrameUniformBuffer {
 var<uniform> uniforms: FrameUniformBuffer;
 
 
+// The voronoi texture holds for each pixel the offset in pixels to its closest edge, see `jumpflooding_init_shared.wgsl`.
 @fragment
 fn main(in: FragmentInput) -> @location(0) vec4f {
     let resolution = vec2f(textureDimensions(voronoi_texture).xy);
     let pixel_step = vec2f(f32(uniforms.step_width), f32(uniforms.step_width)) / resolution;
     let pixel_coordinates = floor(resolution * in.texcoord);
 
-    var closest_positions_a = vec2f(f32min);
+    var closest_offset_a = vec2f(0.0);
     var closest_distance_sq_a = f32max;
-    var closest_positions_b = vec2f(f32min);
+    var closest_offset_b = vec2f(0.0);
     var closest_distance_sq_b = f32max;
 
     for (var y: i32 = -1; y <= 1; y += 1) {
         for (var x: i32 = -1; x <= 1; x += 1) {
-            let texcoord = in.texcoord + vec2f(f32(x), f32(y)) * pixel_step;
-            let positions_a_and_b = textureSampleLevel(voronoi_texture, voronoi_sampler, texcoord, 0.0);
-            let to_positions_a_and_b = positions_a_and_b - pixel_coordinates.xyxy;
+            let neighbor_step = vec2f(f32(x), f32(y));
+            let texcoord = in.texcoord + neighbor_step * pixel_step;
+            let neighbor_offsets_a_and_b = textureSampleLevel(voronoi_texture, voronoi_sampler, texcoord, 0.0);
 
-            let distance_sq_a = dot(to_positions_a_and_b.xy, to_positions_a_and_b.xy);
+            // The sampler clamps to the border, so the sampled pixel is the clamped neighbor.
+            let neighbor_coordinates = clamp(
+                pixel_coordinates + neighbor_step * f32(uniforms.step_width),
+                vec2f(0.0),
+                resolution - vec2f(1.0),
+            );
+            let to_neighbor = neighbor_coordinates - pixel_coordinates;
+            let offsets_a_and_b = neighbor_offsets_a_and_b + to_neighbor.xyxy;
+
+            let distance_sq_a = dot(offsets_a_and_b.xy, offsets_a_and_b.xy);
             if closest_distance_sq_a > distance_sq_a {
                 closest_distance_sq_a = distance_sq_a;
-                closest_positions_a = positions_a_and_b.xy;
+                closest_offset_a = offsets_a_and_b.xy;
             }
 
-            let distance_sq_b = dot(to_positions_a_and_b.zw, to_positions_a_and_b.zw);
+            let distance_sq_b = dot(offsets_a_and_b.zw, offsets_a_and_b.zw);
             if closest_distance_sq_b > distance_sq_b {
                 closest_distance_sq_b = distance_sq_b;
-                closest_positions_b = positions_a_and_b.zw;
+                closest_offset_b = offsets_a_and_b.zw;
             }
         }
     }
 
-    return vec4f(closest_positions_a, closest_positions_b);
+    return vec4f(closest_offset_a, closest_offset_b);
 }
