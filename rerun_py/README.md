@@ -1,6 +1,7 @@
+<!-- Set only the width of this image, not also its height: PyPI shrinks the width on narrow screens but keeps a fixed height, which squashes the logo. -->
 <h3 align="center">
   <a href="https://www.rerun.io/">
-    <img width="1000" height="200" alt="Rerun" src="https://static.rerun.io/d0f5443d4803cac65c73fcc064936c09f5e7f208_rerun_banner.png" />
+    <img width="1000" alt="Rerun" src="https://static.rerun.io/d0f5443d4803cac65c73fcc064936c09f5e7f208_rerun_banner.png" />
   </a>
 </h3>
 
