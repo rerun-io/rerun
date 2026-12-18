@@ -15,6 +15,15 @@ use re_agent::{
     TranscriptItem, TurnId, message_text,
 };
 
+/// What the user asked for after a prompt failed.
+pub enum Retry {
+    /// Send the prompt again in the same session.
+    Resend(Prompt),
+
+    /// Start a new session, which reads the API key again, and resend the last prompt there.
+    RestartAndResend,
+}
+
 /// Each ended turn with an agent answer gets a footer that offers to copy that answer.
 ///
 /// In an ended turn, consecutive tool calls fold into one row.
@@ -22,12 +31,12 @@ use re_agent::{
 /// The copied text is the last agent message of the turn with non-blank text, not the whole turn.
 /// The last turn counts as ended only when no turn is in progress.
 ///
-/// Returns the prompt to send again, if the user asked to retry the last one after it failed.
+/// Returns how to retry the last prompt, if the user asked to after it failed.
 pub fn transcript_ui(
     ui: &mut egui::Ui,
     session: &AgentSession,
     show_thoughts: bool,
-) -> Option<Prompt> {
+) -> Option<Retry> {
     let transcript = session.transcript();
     ui.spacing_mut().item_spacing.y = 10.0;
 
@@ -63,7 +72,13 @@ pub fn transcript_ui(
                     .filter(|(error_index, _)| *error_index == index)
                     .map(|(_, prompt)| prompt);
                 if agent_error_ui(ui, error, prompt.is_some()) {
-                    retry = prompt.cloned();
+                    retry = prompt.map(|prompt| {
+                        if error.api_key_rejected {
+                            Retry::RestartAndResend
+                        } else {
+                            Retry::Resend(prompt.clone())
+                        }
+                    });
                 }
                 None
             } else {
@@ -112,16 +127,27 @@ pub fn transcript_ui(
 
 /// An error the agent reported, saying who reported it and what to do about it.
 ///
-/// Returns `true` if the user clicked "Retry".
+/// Returns `true` if the user clicked the retry button.
 fn agent_error_ui(ui: &mut egui::Ui, error: &AgentError, can_retry: bool) -> bool {
     let title = format!("Error from {}", error.reporter());
     Alert::error()
         .show_with_title(ui, title, |ui| {
             ui.structured_error_ui(&StructuredError::parse(&error.message));
             ui.add(egui::Label::new(error.hint()).wrap());
-            can_retry && ui.button("Retry").clicked()
+            can_retry && retry_button_ui(ui, error).clicked()
         })
         .inner
+}
+
+fn retry_button_ui(ui: &mut egui::Ui, error: &AgentError) -> egui::Response {
+    if error.api_key_rejected {
+        ui.button("Restart and resend").on_hover_text(
+            "Restarts the agent to pick up your API key and resends your last prompt, \
+             including attachments, in a new session without the previous conversation context.",
+        )
+    } else {
+        ui.button("Retry")
+    }
 }
 
 /// What the turn footer needs to know about the turn shown so far.

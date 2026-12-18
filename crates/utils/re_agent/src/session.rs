@@ -468,7 +468,12 @@ impl AgentSession {
             })
     }
 
-    fn push_agent_error(&mut self, request: FailedRequest, message: String) {
+    fn push_agent_error(
+        &mut self,
+        request: FailedRequest,
+        message: String,
+        api_key_rejected: bool,
+    ) {
         let AgentInfo {
             model_api_provider,
             name,
@@ -486,6 +491,7 @@ impl AgentSession {
             source,
             request,
             message,
+            api_key_rejected,
         });
     }
 
@@ -1253,7 +1259,15 @@ impl AgentSession {
                     }
                     Ok(_) => TurnOutcome::Completed,
                     Err(err) => {
-                        self.push_agent_error(FailedRequest::Prompt, err.to_string());
+                        let api_key_rejected = matches!(
+                            &err,
+                            crate::TurnError::ModelApi(err) if err.is_api_key_rejected()
+                        );
+                        self.push_agent_error(
+                            FailedRequest::Prompt,
+                            err.to_string(),
+                            api_key_rejected,
+                        );
                         TurnOutcome::Error
                     }
                 };
@@ -1274,7 +1288,7 @@ impl AgentSession {
                 }
                 self.log.push_back(LogLine { direction, line });
             }
-            AgentEvent::Error(err) => self.push_agent_error(FailedRequest::Other, err),
+            AgentEvent::Error(err) => self.push_agent_error(FailedRequest::Other, err, false),
             AgentEvent::Disconnected => {
                 self.finish_turn(TurnOutcome::Aborted, "The agent exited before finishing");
                 self.finish_startup(StartupOutcome::Exited);

@@ -20,7 +20,7 @@ use super::MAX_REQUEST_CONTENT_HEIGHT;
 use super::elicitation_ui::ElicitationUi;
 use super::pasted_image;
 use super::tool_call_ui::{code_ui, tool_fields_ui, tool_input_ui};
-use super::transcript_ui::{plan_ui, transcript_ui};
+use super::transcript_ui::{Retry, plan_ui, transcript_ui};
 use re_agent::{AgentPreferences, AgentSession, AuthPrompt, Phase, Prompt, PromptImage};
 
 /// How far the contents of the composer sit from its edges: the prompt text, the settings
@@ -293,10 +293,16 @@ pub fn chat_ui(
                     if is_empty {
                         update_recommendation_ui(ui, session, &mut input.upgrade_notice_dismissed);
                     }
-                    if let Some(prompt) = transcript_ui(ui, session, show_thoughts)
-                        && !session.send_prompt(prompt)
-                    {
-                        re_log::warn!("The agent cannot retry the prompt at the moment");
+                    match transcript_ui(ui, session, show_thoughts) {
+                        Some(Retry::Resend(prompt)) => {
+                            if !session.send_prompt(prompt) {
+                                re_log::warn!("The agent cannot retry the prompt at the moment");
+                            }
+                        }
+                        Some(Retry::RestartAndResend) => {
+                            input.restart_after_login_requested = true;
+                        }
+                        None => {}
                     }
 
                     if let Phase::Connecting { status_text } = session.phase()

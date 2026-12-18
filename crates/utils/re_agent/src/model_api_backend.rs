@@ -58,6 +58,18 @@ pub enum ModelApiError {
     Provider { err: Box<rig_core::ProviderError> },
 }
 
+impl ModelApiError {
+    /// Whether the provider rejected the API key.
+    pub fn is_api_key_rejected(&self) -> bool {
+        match self {
+            Self::Provider { err } => err
+                .provider_response_status()
+                .is_some_and(|status| status == reqwest::StatusCode::UNAUTHORIZED),
+            Self::HttpClient { .. } | Self::Model { .. } => false,
+        }
+    }
+}
+
 /// The id of the one session the backend runs.
 const SESSION_ID: &str = "model-api";
 
@@ -1441,6 +1453,25 @@ mod tests {
         let status = http::StatusCode::from_u16(status).expect("valid status");
         let err = rig_core::ProviderError::from_http_response(status, body);
         ModelApiError::Provider { err: Box::new(err) }.to_string()
+    }
+
+    #[test]
+    fn only_401_rejects_the_api_key() {
+        let rejected = |status: u16| {
+            let status = http::StatusCode::from_u16(status).expect("valid status");
+            let err = rig_core::ProviderError::from_http_response(status, "{}");
+            ModelApiError::Provider { err: Box::new(err) }.is_api_key_rejected()
+        };
+        assert!(rejected(401));
+        assert!(!rejected(403));
+        assert!(!rejected(429));
+        assert!(!rejected(500));
+        assert!(
+            !ModelApiError::Model {
+                message: "401".to_owned()
+            }
+            .is_api_key_rejected()
+        );
     }
 
     #[test]

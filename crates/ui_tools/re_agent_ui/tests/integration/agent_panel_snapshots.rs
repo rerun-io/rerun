@@ -621,6 +621,53 @@ fn chat_turn_error() {
     harness.snapshot("chat_turn_error_details");
 }
 
+/// A rejected API key offers to restart the session, which reads the key again.
+#[test]
+fn chat_model_api_key_rejected() {
+    model_api_error_snapshot(
+        "chat_model_api_key_rejected",
+        "The API key was rejected: invalid x-api-key",
+        true,
+    );
+}
+
+/// Any other model API error offers a plain retry in the same session.
+#[test]
+fn chat_model_api_rate_limited() {
+    model_api_error_snapshot(
+        "chat_model_api_rate_limited",
+        "The model API is rate limiting requests: rate limit exceeded",
+        false,
+    );
+}
+
+fn model_api_error_snapshot(name: &str, message: &str, api_key_rejected: bool) {
+    let mut panel = panel();
+    panel.show_chat();
+    let session = panel.session_mut();
+    open_session(session);
+    let transcript = session.transcript_mut();
+    transcript.push_user("plot length vs joint spread".into());
+    transcript.push_agent_error(re_agent::AgentError {
+        source: re_agent::AgentErrorSource::ModelApi {
+            provider: re_agent::ModelApiProvider::Anthropic,
+        },
+        request: re_agent::FailedRequest::Prompt,
+        message: message.to_owned(),
+        api_key_rejected,
+    });
+
+    let mut harness = harness(panel);
+    harness.run_steps(4);
+    harness.snapshot(name);
+
+    assert_eq!(
+        harness.query_by_label("Restart and resend").is_some(),
+        api_key_rejected
+    );
+    assert_eq!(harness.query_by_label("Retry").is_some(), !api_key_rejected);
+}
+
 /// Tool calls fold once the turn has ended, failed or not, and expand again on click.
 #[test]
 fn tool_calls_fold_when_turn_ended() {

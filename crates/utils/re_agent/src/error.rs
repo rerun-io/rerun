@@ -217,6 +217,9 @@ pub struct AgentError {
 
     /// What went wrong, as [`re_error::StructuredError`] text.
     pub message: String,
+
+    /// The model API rejected the API key, which a session keeps until it restarts.
+    pub api_key_rejected: bool,
 }
 
 impl AgentError {
