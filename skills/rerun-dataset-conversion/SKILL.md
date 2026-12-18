@@ -40,6 +40,7 @@ Read each one at the stage that needs it:
 | `rerun-mcap` / `rerun-parquet` / `rerun-lerobot` / `rerun-robot-model` / `rerun-mp4` | When the source has that format.                                                                                        |
 | `rerun-blueprint`                                                                    | When designing the default view.                                                                                        |
 | `rerun-catalog-queries`                                                              | When registering or querying a catalog.                                                                                 |
+| `rerun-time-aligned-layer`                                                           | When the dataset will be used to train a model at a fixed frame rate. It builds a time-aligned training layer.          |
 
 A conversion project's conventions belong in that project's own docs. The skill only carries principles and decision points.
 
@@ -150,6 +151,7 @@ Pause for user to sign-off on the conversion mapping, properties record, and lay
 
 At this step, the user decides whether to enrich the dataset with external data, such as a URDF model, or with data derived from existing layers, such as embeddings.
 Enrichment may run as its own process, with or without a conversion.
+If the user will train a model on the dataset, read `rerun-time-aligned-layer`: a training layer aligned on a frame grid is often worth proposing as an enrichment.
 
 Once the user decides to enrich the dataset, write the new layer module.
 

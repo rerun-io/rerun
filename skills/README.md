@@ -26,6 +26,7 @@ Ingestion is ordered: decide the data model first, then the mechanism, then read
 | [`rerun-robot-model`](rerun-robot-model/SKILL.md)               | `UrdfTree`/`MjcfTree`: static model plus forward kinematics as a transform layer         |
 | [`rerun-lerobot`](rerun-lerobot/SKILL.md)                       | LeRobot datasets: the built-in directory importer, per-episode splitting                 |
 | [`rerun-dataset-conversion`](rerun-dataset-conversion/SKILL.md) | The workflow for a whole dataset: survey, layers, default blueprint, catalog, validation |
+| [`rerun-time-aligned-layer`](rerun-time-aligned-layer/SKILL.md) | A training layer for `TimeAlignedSampling`: frame grid, keyframe interval, chunk layout  |
 
 Standalone:
 
