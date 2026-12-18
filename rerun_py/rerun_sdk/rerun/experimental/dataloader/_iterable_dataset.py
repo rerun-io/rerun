@@ -35,7 +35,6 @@ from ._utils import (
     _resolve_decode_requests_in_block,
     _resolve_decode_threads,
     _validate_source_schema,
-    _warn_if_fork_unsafe,
     _WorkerConnection,
 )
 from .decoders._base import DecodedSample
@@ -54,6 +53,9 @@ if TYPE_CHECKING:
 _DEFAULT_MAX_CONSECUTIVE_SKIPPED_SAMPLES = 1000
 _YIELDED_METRICS_BATCH_SIZE = 4096
 _YIELDED_METRICS_PUBLISH_INTERVAL_SECONDS = 1.0
+
+# A shuffled run can span hundreds of segments. Keep its error message short enough for worker logs.
+_MAX_NAMED_SEGMENTS = 5
 
 
 def _skip_incomplete(
@@ -82,12 +84,15 @@ def _skip_incomplete(
     skipped = 0
     consecutive_skipped = 0
     skipped_by_field: dict[str, int] = {}
+    run_segments: dict[str, None] = {}
     issues = _IssueReporter(metrics)
     try:
         for sample in samples:
             missing = {key: value for key, value in sample.items() if isinstance(value, _Missing)}
             if not missing:
-                consecutive_skipped = 0
+                if consecutive_skipped:
+                    run_segments.clear()
+                    consecutive_skipped = 0
                 yield cast("DecodedSample", sample)
                 continue
 
@@ -100,6 +105,8 @@ def _skip_incomplete(
             set_current_span_attributes({"rerun.dataloader.iter.num_samples_skipped": skipped})
             for key in sorted(missing):
                 value = missing[key]
+                if max_consecutive_skipped_samples is not None and value.segment_id is not None:
+                    run_segments[value.segment_id] = None
                 issues.report(
                     _Issue(value.reason, field=key, segment_id=value.segment_id, index_value=value.index_value)
                 )
@@ -108,10 +115,21 @@ def _skip_incomplete(
                 raise TooManySkippedSamplesError(
                     f"Exceeded max_consecutive_skipped_samples={max_consecutive_skipped_samples} after "
                     f"encountering {consecutive_skipped} consecutive incomplete samples "
-                    f"({skipped} total; missing fields: {field_counts})"
+                    f"({skipped} total; missing fields: {field_counts}){_describe_segments(run_segments)}. "
+                    "Check whether a field is missing throughout a segment. Fix or exclude that segment, "
+                    "raise max_consecutive_skipped_samples, or pass None for no limit."
                 )
     finally:
         samples.close()
+
+
+def _describe_segments(segments: dict[str, None]) -> str:
+    if not segments:
+        return ""
+    named = list(itertools.islice(segments, _MAX_NAMED_SEGMENTS))
+    more = len(segments) - len(named)
+    suffix = f" and {more} more" if more else ""
+    return f", from segment{'s' if len(segments) > 1 else ''} {', '.join(named)}{suffix}"
 
 
 def _count_yields(
@@ -469,7 +487,6 @@ class RerunIterableDataset(torch.utils.data.IterableDataset[DecodedSample]):
     ) -> None:
         super().__init__()
 
-        _warn_if_fork_unsafe(stacklevel=3)
         if type(seed) is not int or seed < 0:
             raise ValueError("seed must be a non-negative integer")
         if type(fetch_block_size) is not int or fetch_block_size <= 0:

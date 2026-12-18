@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import contextvars
-import multiprocessing
 import os
-import sys
 import time
 import warnings
 from collections import defaultdict
@@ -197,33 +195,6 @@ class PreparedBlock:
     fields: dict[str, PreparedField]
 
 
-def _warn_if_fork_unsafe(stacklevel: int) -> None:
-    """
-    Warn when DataLoader workers will be started with `fork`.
-
-    Rerun's `rerun_bindings` extension uses a process-global tokio runtime.
-    `fork` only carries the calling thread into the child, so the runtime's
-    worker threads vanish and the first catalog call from a DataLoader
-    worker deadlocks. Only `spawn` (and `forkserver`) are currently safe.
-    """
-    method = multiprocessing.get_start_method(allow_none=True)
-    will_be_fork = method == "fork" or (method is None and sys.platform.startswith("linux"))
-    if not will_be_fork:
-        return
-    warnings.warn(
-        "The default multiprocessing start method is 'fork'. The Rerun "
-        "dataloader needs 'spawn' or 'forkserver' for DataLoader workers "
-        "(num_workers > 0). Forked workers will deadlock on their first "
-        "catalog call. Pass "
-        "`multiprocessing_context=multiprocessing.get_context('spawn')` to "
-        "your DataLoader, or call "
-        "`torch.multiprocessing.set_start_method('spawn')` before creating "
-        "workers. You can ignore this warning if you use num_workers=0.",
-        RuntimeWarning,
-        stacklevel=stacklevel,
-    )
-
-
 _DATALOADER_CLIENT_NAME = "rerun-py-dataloader"
 """Reported in `x-rerun-client-version`, so the server can tell dataloader traffic apart from other SDK queries."""
 
@@ -276,7 +247,7 @@ class _WorkerConnection:
         self._segments = None if segments is None else list(segments)
         self._content_filters = content_filters
         self._initialized: bool = False
-        self._init_pid: int = -1
+        self._owner_pid = os.getpid()
         self._view: DatasetEntry | DatasetSelection | None = None
         self._decoders: dict[str, ColumnDecoder[DecodedValue]] = {}
 
@@ -307,7 +278,16 @@ class _WorkerConnection:
     def ensure(self) -> tuple[DatasetEntry | DatasetSelection, dict[str, ColumnDecoder[DecodedValue]]]:
         """Return `(view, decoders)`, building them once per worker process."""
         pid = os.getpid()
-        if self._initialized and self._init_pid == pid:
+        # Spawn and forkserver unpickle the connection in the worker, resetting its owner.
+        # Fork inherits the parent's Tokio runtime without the threads that service catalog calls.
+        if self._owner_pid != pid:
+            warnings.warn(
+                "This DataLoader worker was started with 'fork' and will deadlock on its first catalog call. "
+                "Pass multiprocessing_context='spawn' or 'forkserver' to your DataLoader.",
+                RuntimeWarning,
+                stacklevel=3,
+            )
+        elif self._initialized:
             assert self._view is not None  # always set once `_initialized`
             return self._view, self._decoders
 
@@ -340,7 +320,7 @@ class _WorkerConnection:
             view = view.filter_segments(self._segments)
         self._view = view
         self._initialized = True
-        self._init_pid = pid
+        self._owner_pid = pid
         return self._view, self._decoders
 
     def __getstate__(self) -> dict[str, Any]:
@@ -354,6 +334,7 @@ class _WorkerConnection:
 
     def __setstate__(self, state: dict[str, Any]) -> None:
         self.__dict__.update(state)
+        self._owner_pid = os.getpid()
         attach_parent_carrier(state.get("_parent_trace_carrier"))
 
 

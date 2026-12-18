@@ -162,7 +162,6 @@ def test_curated_windows_reject_unrepresentable_endpoints(index_type: pa.DataTyp
         SampleIndex.from_curation(curation, fields, timeline_sampling=sampling)
 
 
-@pytest.mark.filterwarnings("ignore:The default multiprocessing start method is 'fork':RuntimeWarning")
 @pytest.mark.parametrize(
     "strategy",
     [
@@ -221,7 +220,6 @@ def test_seeded_sharding_covers_every_candidate_and_survives_spawn(
     assert np.array_equal(np.concatenate(restored_blocks), expected_order)
 
 
-@pytest.mark.filterwarnings("ignore:The default multiprocessing start method is 'fork':RuntimeWarning")
 def test_span_table_to_curation_loads_images_and_skips_missing_values(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

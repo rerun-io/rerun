@@ -161,6 +161,15 @@ def test_raises_after_consecutive_skip_limit_with_per_field_counts() -> None:
     assert "2 total; missing fields: action=1, image=2" in str(error.value)
 
 
+def test_skip_limit_names_distinct_segments_in_the_current_run() -> None:
+    def incomplete(segment: str) -> _RawSample:
+        return {"image": _Missing(Reason.NO_VALUE, segment), "action": torch.ones(7)}
+
+    samples = _stream(incomplete("previous"), _complete(), *(incomplete(segment) for segment in "bbacdef"))
+    with pytest.raises(TooManySkippedSamplesError, match=r"from segments b, a, c, d, e and 1 more\."):
+        list(_skip_incomplete(samples, max_consecutive_skipped_samples=6))
+
+
 def test_rejects_a_negative_skip_budget() -> None:
     with pytest.raises(ValueError, match="max_consecutive_skipped_samples must be non-negative"):
         list(_skip_incomplete(_stream(), max_consecutive_skipped_samples=-1))

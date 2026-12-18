@@ -219,7 +219,6 @@ def rrd_without_keyframes(tmp_path: Path) -> tuple[Path, list[int]]:
     return rrd_dir, keyframes
 
 
-@pytest.mark.filterwarnings("ignore:The default multiprocessing start method is 'fork':RuntimeWarning")
 def test_keyframe_path_decodes_mid_gop_target(rrd_with_keyframes: tuple[Path, list[int]]) -> None:
     """The `is_keyframe` column expands a mid-GOP request back to its prior keyframe."""
     rrd_dir, keyframes = rrd_with_keyframes
@@ -251,7 +250,6 @@ def test_keyframe_path_decodes_mid_gop_target(rrd_with_keyframes: tuple[Path, li
     assert float(state[0]) == float(target)
 
 
-@pytest.mark.filterwarnings("ignore:The default multiprocessing start method is 'fork':RuntimeWarning")
 @pytest.mark.parametrize("window_storage", ["copy", "view"])
 def test_windowed_video_returns_frame_stack(
     rrd_with_keyframes: tuple[Path, list[int]],
@@ -292,7 +290,6 @@ def test_windowed_video_returns_frame_stack(
     assert torch.equal(clip[-1], frame)
 
 
-@pytest.mark.filterwarnings("ignore:The default multiprocessing start method is 'fork':RuntimeWarning")
 def test_windowed_video_can_remain_yuv420(rrd_with_keyframes: tuple[Path, list[int]]) -> None:
     """The YUV output crosses the complete map-dataset pipeline without implicit RGB conversion."""
     rrd_dir, keyframes = rrd_with_keyframes
@@ -321,7 +318,6 @@ def test_windowed_video_can_remain_yuv420(rrd_with_keyframes: tuple[Path, list[i
     assert clip.y.shape[-1] == clip.uv.shape[-1] * 2
 
 
-@pytest.mark.filterwarnings("ignore:The default multiprocessing start method is 'fork':RuntimeWarning")
 @pytest.mark.parametrize("dataset_type", [RerunMapDataset, RerunIterableDataset])
 @pytest.mark.parametrize("timeline_sampling", [None, TimeAlignedSampling(keyframe_interval=30)])
 def test_missing_is_keyframe_column_raises(
@@ -347,7 +343,6 @@ def test_missing_is_keyframe_column_raises(
             )
 
 
-@pytest.mark.filterwarnings("ignore:The default multiprocessing start method is 'fork':RuntimeWarning")
 def test_aligned_layout_decodes_identical_samples_with_keyframe_markers(
     rrd_with_keyframes: tuple[Path, list[int]],
 ) -> None:
@@ -385,7 +380,6 @@ def test_aligned_layout_decodes_identical_samples_with_keyframe_markers(
         assert actions.tolist() == [[float(anchor + 1)], [float(anchor + 2)]]
 
 
-@pytest.mark.filterwarnings("ignore:The default multiprocessing start method is 'fork':RuntimeWarning")
 @pytest.mark.parametrize("dataset_type", [RerunMapDataset, RerunIterableDataset])
 @pytest.mark.parametrize("dense_keyframes", [False, True])
 def test_aligned_sampling_marks_unmarked_decode_start_incomplete(
@@ -445,7 +439,6 @@ def test_aligned_sampling_marks_unmarked_decode_start_incomplete(
             assert "no value for field 'image'" in caplog.text
 
 
-@pytest.mark.filterwarnings("ignore:The default multiprocessing start method is 'fork':RuntimeWarning")
 def test_aligned_sampling_does_not_fill_missing_numeric_values(tmp_path: Path) -> None:
     rrd_path = tmp_path / "sparse.rrd"
     with rr.RecordingStream("rerun_example_test_aligned_sampling", recording_id="sparse") as rec:
@@ -474,7 +467,6 @@ def test_aligned_sampling_does_not_fill_missing_numeric_values(tmp_path: Path) -
         assert values == expected
 
 
-@pytest.mark.filterwarnings("ignore:The default multiprocessing start method is 'fork':RuntimeWarning")
 @pytest.mark.parametrize(
     "index,timeline_sampling",
     [

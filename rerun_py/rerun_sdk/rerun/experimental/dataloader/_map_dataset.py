@@ -28,7 +28,6 @@ from ._utils import (
     _resolve_decode_requests_in_block,
     _resolve_decode_threads,
     _validate_source_schema,
-    _warn_if_fork_unsafe,
     _WorkerConnection,
 )
 from .decoders._base import DecodedSample
@@ -107,8 +106,6 @@ class RerunMapDataset(torch.utils.data.Dataset[DecodedSample]):
         decode_threads: int | None = None,
     ) -> None:
         super().__init__()
-
-        _warn_if_fork_unsafe(stacklevel=3)
 
         self._fields = fields
         self._timeline_sampling = timeline_sampling

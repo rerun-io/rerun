@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import pickle
 from typing import TYPE_CHECKING, cast
 
 import pyarrow as pa
@@ -27,7 +28,6 @@ if TYPE_CHECKING:
 
     from rerun.catalog import DatasetEntry
 
-pytestmark = pytest.mark.filterwarnings("ignore:The default multiprocessing start method is 'fork':RuntimeWarning")
 
 _DatasetType = type[RerunMapDataset] | type[RerunIterableDataset]
 
@@ -98,6 +98,20 @@ def _loader(
 def _values(dataset: RerunMapDataset | RerunIterableDataset) -> list[float]:
     samples = dataset.__getitems__(list(range(len(dataset)))) if isinstance(dataset, RerunMapDataset) else list(dataset)
     return [float(cast("torch.Tensor", sample["value"]).item()) for sample in samples]
+
+
+@pytest.mark.parametrize("dataset_type", [RerunMapDataset, RerunIterableDataset])
+def test_only_an_inherited_worker_connection_warns_about_fork(
+    source_dataset: DatasetEntry, dataset_type: _DatasetType
+) -> None:
+    dataset = _loader(dataset_type, DataSource(source_dataset))
+    dataset._connection._owner_pid = -1
+
+    # Spawn and forkserver pickle the dataset, whereas fork preserves its owner.
+    restored = pickle.loads(pickle.dumps(dataset))
+    expected = _values(restored)
+    with pytest.warns(RuntimeWarning, match="started with 'fork'"):
+        assert _values(dataset) == expected
 
 
 @pytest.mark.parametrize("dataset_type", [RerunMapDataset, RerunIterableDataset])

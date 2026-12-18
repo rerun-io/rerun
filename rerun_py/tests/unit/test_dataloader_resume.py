@@ -34,10 +34,7 @@ if TYPE_CHECKING:
     from rerun.experimental.dataloader._config import DataSource
     from rerun.experimental.dataloader.decoders._base import DecodedSample
 
-pytestmark = [
-    pytest.mark.filterwarnings("ignore::RuntimeWarning"),  # fork-safety and skipped-sample warnings
-    pytest.mark.usefixtures("stub_catalog"),
-]
+pytestmark = pytest.mark.usefixtures("stub_catalog")
 
 
 # 12 samples across two segments, with globally unique anchors so a sample is identified by its anchor.

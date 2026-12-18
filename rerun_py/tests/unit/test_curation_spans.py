@@ -20,8 +20,6 @@ if TYPE_CHECKING:
     import torch
     from rerun.catalog import DatasetEntry
 
-pytestmark = pytest.mark.filterwarnings("ignore:The default multiprocessing start method is 'fork':RuntimeWarning")
-
 
 def _points(intervals: dict[str, list[tuple[int, int]]]) -> set[tuple[str, int]]:
     return {(segment, t) for segment, spans in intervals.items() for start, end in spans for t in range(start, end + 1)}
