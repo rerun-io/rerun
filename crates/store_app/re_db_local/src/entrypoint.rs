@@ -75,7 +75,7 @@ pub struct Args {
     /// Additional origin patterns allowed to make cross-origin requests to the server
     /// (can be specified multiple times).
     ///
-    /// By default, only `localhost`, `127.0.0.1`, `[::1]`, `rerun.io`, and its subdomains are allowed.
+    /// By default, only `localhost`, `127.0.0.1`, `[::1]`, `rerun.com`, `rerun.io`, and their subdomains are allowed.
     /// Patterns are matched against the full `Origin` header value,
     /// using glob-style matching where `*` matches any sequence of characters.
     #[clap(long = "cors-allow-origin")]

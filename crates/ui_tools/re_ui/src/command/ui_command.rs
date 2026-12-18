@@ -144,7 +144,7 @@ impl UICommand {
             #[cfg(not(target_arch = "wasm32"))]
             Self::Quit => ("Quit", "Close the Rerun Viewer"),
 
-            Self::OpenRerunWebsite => ("rerun.io", "Visit our homepage"),
+            Self::OpenRerunWebsite => ("rerun.com", "Visit our homepage"),
             Self::OpenDocsWebsite => (
                 "Docs",
                 "Visit the docs on our website, with troubleshooting tips and more",

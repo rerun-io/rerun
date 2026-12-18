@@ -34,7 +34,7 @@
   "bugs": {
     "url": "https://github.com/rerun-io/rerun/issues"
   },
-  "homepage": "https://rerun.io",
+  "homepage": "https://rerun.com",
   "type": "module",
   "main": "index.js",
   "types": "index.d.ts",

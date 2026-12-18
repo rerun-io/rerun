@@ -539,7 +539,7 @@ impl Object {
         is_testing_fqname(&self.fqname)
     }
 
-    /// Does this object get a page at <https://rerun.io/docs/reference/types>?
+    /// Does this object get a page at <https://rerun.com/docs/reference/types>?
     ///
     /// False for testing types, blueprint types other than views, and experimental views.
     pub fn has_website_page(&self) -> bool {

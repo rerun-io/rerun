@@ -78,7 +78,7 @@ jobs:
 
             | Result | Commit  | Link  |
             | ------ | ------- | ----- |
-            | ✅ | ${{ steps.get-sha.outputs.sha }} | https://rerun.io/docs/pr-${{ inputs.PR_NUMBER }} |
+            | ✅ | ${{ steps.get-sha.outputs.sha }} | https://rerun.com/docs/pr-${{ inputs.PR_NUMBER }} |
 
             <sup>Note: This comment is updated whenever you push a commit.</sup>
 

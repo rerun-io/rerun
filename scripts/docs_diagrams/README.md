@@ -1,6 +1,6 @@
 # Docs diagrams
 
-Every diagram in the docs is generated from Python by this script, in one style: the style of the product visuals on rerun.io.
+Every diagram in the docs is generated from Python by this script, in one style: the style of the product visuals on rerun.com.
 
 - `diagrams.py` has one function per diagram, listed in `DIAGRAMS`, and `diagrams_db.py` has those of the product introduction and the Rerun DB pages, listed in `DB_DIAGRAMS`.
   These are the files to edit.

@@ -53,7 +53,7 @@ class UpcomingAssetLinksTest(unittest.TestCase):
                 self.assert_rejected(f'<video src="{url}"></video>\n')
 
     def test_accepts_named_markdown_link(self) -> None:
-        self.assertEqual(self.check("[Documentation](https://rerun.io/docs)\n"), [])
+        self.assertEqual(self.check("[Documentation](https://rerun.com/docs)\n"), [])
 
     def test_accepts_embedded_permanent_asset(self) -> None:
         content = '<video controls src="https://static.rerun.io/demo.mp4"></video>\n'
@@ -90,7 +90,7 @@ class EmptyLinkTargetsTest(unittest.TestCase):
                 self.assertEqual(self.check(content), ["E007"])
 
     def test_accepts_filled_targets(self) -> None:
-        self.assertEqual(self.check("See [the example](https://rerun.io).\n"), [])
+        self.assertEqual(self.check("See [the example](https://rerun.com).\n"), [])
 
     def test_ignores_code(self) -> None:
         content = "Call `handlers[name]()` first.\n\n```py\nhandlers[name]()\n```\n"

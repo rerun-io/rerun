@@ -11,15 +11,15 @@ signed distance fields, or occupancy probabilities sampled on a regular grid.
 
 The values are a 3D tensor with dimensions ordered `[z, y, x]`, i.e. the last dimension varies
 fastest and runs along the local X axis. This matches the row-major layout of
-[`archetypes.Image`](https://rerun.io/docs/reference/types/archetypes/image), with slices stacked along the local Z axis.
+[`archetypes.Image`](https://rerun.com/docs/reference/types/archetypes/image), with slices stacked along the local Z axis.
 The tensor element at `[k, j, i]` is thus the voxel with grid index `[i, j, k]`.
 
-Voxels are positioned exactly like those of [`archetypes.VoxelGridMap`](https://rerun.io/docs/reference/types/archetypes/voxel_grid_map):
+Voxels are positioned exactly like those of [`archetypes.VoxelGridMap`](https://rerun.com/docs/reference/types/archetypes/voxel_grid_map):
 the minimum corner of the voxel with `[0, 0, 0]` index is located at the origin of the entity's
 coordinate frame and can have an additional offset from there through the optional translation
 and rotation fields, and a voxel center is at `(index + 0.5) * voxel_size` in local grid
 coordinates (i.e. relative to the minimum corner).
-This archetype and a [`archetypes.VoxelGridMap`](https://rerun.io/docs/reference/types/archetypes/voxel_grid_map) with the same `voxel_size` and pose
+This archetype and a [`archetypes.VoxelGridMap`](https://rerun.com/docs/reference/types/archetypes/voxel_grid_map) with the same `voxel_size` and pose
 therefore agree voxel for voxel, the dense volume covering indices `[0, 0, 0]` up to
 `[width - 1, height - 1, depth - 1]`.
 

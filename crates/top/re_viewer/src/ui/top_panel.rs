@@ -527,7 +527,7 @@ impl TopBarWarnings {
         if let Some(adapter_summary) = software_rasterizer {
             ui.hyperlink_to(
                 warning_text(ui, "⚠ Software rasterizer"),
-                "https://www.rerun.io/docs/getting-started/install-rerun#graphics-issues",
+                "https://rerun.com/docs/getting-started/install-rerun#graphics-issues",
             )
             .on_hover_ui(|ui| {
                 ui.label("Software rasterizer detected - expect poor performance.");

@@ -28,7 +28,7 @@ By using COLMAP in combination with Rerun, a highly-detailed reconstruction of t
 
 ## Used Rerun types
 
-[`Points2D`](https://www.rerun.io/docs/reference/types/archetypes/points2d), [`Points3D`](https://www.rerun.io/docs/reference/types/archetypes/points3d), [`Transform3D`](https://www.rerun.io/docs/reference/types/archetypes/transform3d), [`SeriesLines`](https://www.rerun.io/docs/reference/types/archetypes/series_lines), [`Scalars`](https://www.rerun.io/docs/reference/types/archetypes/scalars), [`Pinhole`](https://www.rerun.io/docs/reference/types/archetypes/pinhole), [`Image`](https://www.rerun.io/docs/reference/types/archetypes/image), [`TextDocument`](https://www.rerun.io/docs/reference/types/archetypes/text_document)
+[`Points2D`](https://rerun.com/docs/reference/types/archetypes/points2d), [`Points3D`](https://rerun.com/docs/reference/types/archetypes/points3d), [`Transform3D`](https://rerun.com/docs/reference/types/archetypes/transform3d), [`SeriesLines`](https://rerun.com/docs/reference/types/archetypes/series_lines), [`Scalars`](https://rerun.com/docs/reference/types/archetypes/scalars), [`Pinhole`](https://rerun.com/docs/reference/types/archetypes/pinhole), [`Image`](https://rerun.com/docs/reference/types/archetypes/image), [`TextDocument`](https://rerun.com/docs/reference/types/archetypes/text_document)
 
 ## Logging and visualizing with Rerun
 
@@ -37,14 +37,14 @@ The visualizations in this example were created with the following Rerun code:
 ### Timelines
 
 All data logged using Rerun in the following sections is connected to a specific frame.
-Rerun assigns a frame id to each piece of logged data, and these frame ids are associated with a [`timeline`](https://www.rerun.io/docs/data-model/timelines).
+Rerun assigns a frame id to each piece of logged data, and these frame ids are associated with a [`timeline`](https://rerun.com/docs/data-model/timelines).
 
  ```python
 rr.set_time("frame", sequence=frame_idx)
  ```
 
 ### Images
-The images are logged through the [`Image`](https://www.rerun.io/docs/reference/types/archetypes/image) to the `camera/image` entity.
+The images are logged through the [`Image`](https://rerun.com/docs/reference/types/archetypes/image) to the `camera/image` entity.
 
 ```python
 rr.log("camera/image", rr.Image(rgb).compress(jpeg_quality=75))
@@ -55,9 +55,9 @@ The images stem from pinhole cameras located in the 3D world. To visualize the i
 to be logged and the camera pose (this is often referred to as the intrinsics and extrinsics of the camera,
 respectively).
 
-The [`Pinhole`](https://www.rerun.io/docs/reference/types/archetypes/pinhole) is logged to the `camera/image` entity and defines the intrinsics of the camera.
+The [`Pinhole`](https://rerun.com/docs/reference/types/archetypes/pinhole) is logged to the `camera/image` entity and defines the intrinsics of the camera.
 This defines how to go from the 3D camera frame to the 2D image plane. The extrinsics are logged as an
-[`Transform3D`](https://www.rerun.io/docs/reference/types/archetypes/transform3d) to the `camera` entity.
+[`Transform3D`](https://rerun.com/docs/reference/types/archetypes/transform3d) to the `camera` entity.
 
 ```python
 rr.log(
@@ -80,7 +80,7 @@ rr.log(
 ```
 
 ### Reprojection error
-For each image a [`Scalars`](https://www.rerun.io/docs/reference/types/archetypes/scalars) archetype containing the average reprojection error of the keypoints is logged to the
+For each image a [`Scalars`](https://rerun.com/docs/reference/types/archetypes/scalars) archetype containing the average reprojection error of the keypoints is logged to the
 `plot/avg_reproj_err` entity.
 
 ```python
@@ -88,7 +88,7 @@ rr.log("plot/avg_reproj_err", rr.Scalars(np.mean(point_errors)))
 ```
 
 ### 2D points
-The 2D image points that are used to triangulate the 3D points are visualized by logging as [`Points2D`](https://www.rerun.io/docs/reference/types/archetypes/points2d)
+The 2D image points that are used to triangulate the 3D points are visualized by logging as [`Points2D`](https://rerun.com/docs/reference/types/archetypes/points2d)
 to the `camera/image/keypoints` entity. Note that these keypoints are a child of the
 `camera/image` entity, since the points should show in the image plane.
 
@@ -97,7 +97,7 @@ rr.log("camera/image/keypoints", rr.Points2D(visible_xys, colors=[34, 138, 167])
 ```
 
 ### 3D points
-The colored 3D points were added to the visualization by logging the [`Points3D`](https://www.rerun.io/docs/reference/types/archetypes/points3d) archetype to the `points` entity.
+The colored 3D points were added to the visualization by logging the [`Points3D`](https://rerun.com/docs/reference/types/archetypes/points3d) archetype to the `points` entity.
 ```python
 rr.log("points", rr.Points3D(points, colors=point_colors), rr.AnyValues(error=point_errors))
 ```

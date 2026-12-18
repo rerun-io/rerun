@@ -7,7 +7,7 @@ use re_ui::notifications::{Notification, NotificationLevel};
 use crate::AppEnvironment;
 
 const LATEST_RELEASE_URL: &str = "https://api.github.com/repos/rerun-io/rerun/releases/latest";
-const INSTALL_RERUN_URL: &str = "https://rerun.io/docs/getting-started/install-rerun";
+const INSTALL_RERUN_URL: &str = "https://rerun.com/docs/getting-started/install-rerun";
 const PYTHON_SDK_URL: &str = "https://pypi.org/project/rerun-sdk/";
 
 #[derive(serde::Deserialize)]

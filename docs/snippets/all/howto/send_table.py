@@ -14,7 +14,7 @@ import pyarrow as pa
 record_batch = pa.RecordBatch.from_pydict({
     "id": [1, 2, 3],
     "url": [
-        "https://www.rerun.io",
+        "https://rerun.com",
         "https://github.com/rerun-io/rerun",
         "https://crates.io/crates/rerun",
     ],

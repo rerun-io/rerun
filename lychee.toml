@@ -205,7 +205,7 @@ exclude = [
 
   # `CHANGELOG.md` links to a release's changeset page, which only goes live with the docs deploy
   # that follows the release — so the newest links 404 until then.
-  'https://rerun.io/docs/changelog/changeset-.*',
+  'https://rerun.com/docs/changelog/changeset-.*',
 
   # Each `CHANGELOG.md` release heading links to the compare view up to the release's tag,
   # which only exists once the release is tagged.
@@ -248,8 +248,8 @@ exclude = [
   'https://api.linear.app/graphql',
   'https://api.rootly.com/.*',
   'https://api.workos.com/.*',
-  'https://rerun.io/api',
-  'https://rerun.io/login',
+  'https://rerun.com/api',
+  'https://rerun.com/login',
 
   # '^file:///',                                  # Ignore local file links. They need to be tested, but it's useful for external links we have to ping.
 ]

@@ -12,7 +12,7 @@ The id refers either to a class or key-point id
 #### `id`
 Type: non-null `UInt16`
 
-[`encodings.ClassId`](https://rerun.io/docs/reference/types/encodings/class_id) or [`encodings.KeypointId`](https://rerun.io/docs/reference/types/encodings/keypoint_id) to which this annotation info belongs.
+[`encodings.ClassId`](https://rerun.com/docs/reference/types/encodings/class_id) or [`encodings.KeypointId`](https://rerun.com/docs/reference/types/encodings/keypoint_id) to which this annotation info belongs.
 
 #### `label`
 Type: [`Utf8`](../encodings/utf8.md)

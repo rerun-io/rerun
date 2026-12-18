@@ -20,11 +20,11 @@ The dataset contains color images, depth images, the reconstructed mesh, and lab
 </picture>
 
 ## Used Rerun types
-[`Image`](https://www.rerun.io/docs/reference/types/archetypes/image),
-[`DepthImage`](https://www.rerun.io/docs/reference/types/archetypes/depth_image), [`Transform3D`](https://www.rerun.io/docs/reference/types/archetypes/transform3d),
-[`Pinhole`](https://www.rerun.io/docs/reference/types/archetypes/pinhole), [`Mesh3D`](https://www.rerun.io/docs/reference/types/archetypes/mesh3d),
-[`Boxes3D`](https://www.rerun.io/docs/reference/types/archetypes/boxes3d),
-[`TextDocument`](https://www.rerun.io/docs/reference/types/archetypes/text_document)
+[`Image`](https://rerun.com/docs/reference/types/archetypes/image),
+[`DepthImage`](https://rerun.com/docs/reference/types/archetypes/depth_image), [`Transform3D`](https://rerun.com/docs/reference/types/archetypes/transform3d),
+[`Pinhole`](https://rerun.com/docs/reference/types/archetypes/pinhole), [`Mesh3D`](https://rerun.com/docs/reference/types/archetypes/mesh3d),
+[`Boxes3D`](https://rerun.com/docs/reference/types/archetypes/boxes3d),
+[`TextDocument`](https://rerun.com/docs/reference/types/archetypes/text_document)
 
 ## Background
 
@@ -43,7 +43,7 @@ rr.log(f"{entity_id}/depth", rr.DepthImage(depth, meter=1000))
 ```
 
 ### Ground-truth mesh
-The mesh is logged as an [rr.Mesh3D archetype](https://www.rerun.io/docs/reference/types/archetypes/mesh3d).
+The mesh is logged as an [rr.Mesh3D archetype](https://rerun.com/docs/reference/types/archetypes/mesh3d).
 In this case the mesh is composed of mesh vertices, indices (i.e., which vertices belong to the same face), and vertex
 colors.
 ```python

@@ -18,7 +18,7 @@ Use the [MediaPipe](https://github.com/google-ai-edge/mediapipe) Face Detector a
 </picture>
 
 ## Used Rerun types
-[`Image`](https://www.rerun.io/docs/reference/types/archetypes/image), [`Points2D`](https://www.rerun.io/docs/reference/types/archetypes/points2d), [`Points3D`](https://www.rerun.io/docs/reference/types/archetypes/points3d), [`Boxes2D`](https://www.rerun.io/docs/reference/types/archetypes/boxes2d), [`AnnotationContext`](https://www.rerun.io/docs/reference/types/archetypes/annotation_context), [`Scalars`](https://www.rerun.io/docs/reference/types/archetypes/scalars)
+[`Image`](https://rerun.com/docs/reference/types/archetypes/image), [`Points2D`](https://rerun.com/docs/reference/types/archetypes/points2d), [`Points3D`](https://rerun.com/docs/reference/types/archetypes/points3d), [`Boxes2D`](https://rerun.com/docs/reference/types/archetypes/boxes2d), [`AnnotationContext`](https://rerun.com/docs/reference/types/archetypes/annotation_context), [`Scalars`](https://rerun.com/docs/reference/types/archetypes/scalars)
 
 ## Background
 The face and face landmark detection technology aims to give the ability of the devices to interpret face movements and facial expressions as commands or inputs.
@@ -33,7 +33,7 @@ The visualizations in this example were created with the following Rerun code.
 
 ### Timelines
 
-For each processed video frame, all data sent to Rerun is associated with the two [`timelines`](https://www.rerun.io/docs/data-model/timelines) `time` and `frame_idx`.
+For each processed video frame, all data sent to Rerun is associated with the two [`timelines`](https://rerun.com/docs/data-model/timelines) `time` and `frame_idx`.
 
 ```python
 rr.set_time("time", duration=bgr_frame.time)
@@ -41,7 +41,7 @@ rr.set_time("frame_idx", sequence=bgr_frame.idx)
 ```
 
 ### Video
-The input video is logged as a sequence of [`Image`](https://www.rerun.io/docs/reference/types/archetypes/image) objects to the 'Video' entity.
+The input video is logged as a sequence of [`Image`](https://rerun.com/docs/reference/types/archetypes/image) objects to the 'Video' entity.
 ```python
 rr.log("video/image", rr.Image(frame).compress(jpeg_quality=75))
 ```
@@ -52,9 +52,9 @@ The 2D points are visualized over the video/image for a better understanding and
 The 3D points allows the creation of a 3D model of the face reconstruction for a more comprehensive representation of the face.
 
 The 2D and 3D points are logged through a combination of two archetypes. First, a static
-[`ClassDescription`](https://www.rerun.io/docs/reference/types/encodings/class_description) is logged, that contains the information which maps keypoint ids to labels and how to connect
+[`ClassDescription`](https://rerun.com/docs/reference/types/encodings/class_description) is logged, that contains the information which maps keypoint ids to labels and how to connect
 the keypoints. Defining these connections automatically renders lines between them.
-Second, the actual keypoint positions are logged in 2D and 3D as [`Points2D`](https://www.rerun.io/docs/reference/types/archetypes/points2d) and [`Points3D`](https://www.rerun.io/docs/reference/types/archetypes/points3d) archetypes, respectively.
+Second, the actual keypoint positions are logged in 2D and 3D as [`Points2D`](https://rerun.com/docs/reference/types/archetypes/points2d) and [`Points3D`](https://rerun.com/docs/reference/types/archetypes/points3d) archetypes, respectively.
 
 #### Label mapping and keypoint connections
 

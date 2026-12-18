@@ -385,7 +385,7 @@ def serve_relay(
         If `False`, the messages will be played back in the order they arrived.
     cors_allow_origin:
         Additional origin patterns allowed to make CORS requests to the Rerun Relay.
-        By default, only localhost, rerun.io, and its subdomains are allowed.
+        By default, only localhost, 127.0.0.1, [::1], rerun.com, rerun.io, and their subdomains are allowed.
         Patterns are matched against the full `Origin` header (e.g. `"https://example.com:8080"`),
         using glob-style matching where `*` matches any sequence of characters.
         Examples: `"https://*.example.com"`, `"https://example.com:8080"`,

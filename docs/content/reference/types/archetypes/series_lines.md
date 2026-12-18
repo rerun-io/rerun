@@ -9,7 +9,7 @@ This archetype only provides styling information.
 Changes over time are supported for most but not all its fields (see respective fields for details),
 it's generally recommended to log this type as static.
 
-The underlying data needs to be logged to the same entity-path using [`archetypes.Scalars`](https://rerun.io/docs/reference/types/archetypes/scalars).
+The underlying data needs to be logged to the same entity-path using [`archetypes.Scalars`](https://rerun.com/docs/reference/types/archetypes/scalars).
 Dimensionality of the scalar arrays logged at each time point is assumed to be the same over time.
 
 ## Fields

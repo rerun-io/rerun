@@ -229,7 +229,7 @@ class ShuffleStrategy(ABC):
     """
     Determines the order in which an epoch's samples are fetched.
 
-    See [the training guide](https://rerun.io/docs/train/dataloader) for the trade-offs.
+    See [the training guide](https://rerun.com/docs/train/dataloader) for the trade-offs.
     """
 
     RECIPE_TAG: ClassVar[str]

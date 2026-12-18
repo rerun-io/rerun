@@ -18,7 +18,7 @@ fn test_help() {
 
                 ui.help_button(|ui| {
                     let mut help = Help::new("Help example")
-                        .docs_link("https://rerun.io/docs/reference/types/views/map_view")
+                        .docs_link("https://rerun.com/docs/reference/types/views/map_view")
                         .control("Pan", "drag")
                         .control(
                             "Zoom",

@@ -7,7 +7,7 @@ allowed-tools: Read, Grep, Glob, WebFetch
 
 # Rerun docs
 
-The source of <https://rerun.io/docs> and every code snippet it shows are plain files. Read them instead of guessing.
+The source of <https://rerun.com/docs> and every code snippet it shows are plain files. Read them instead of guessing.
 
 ## Where
 
@@ -15,13 +15,13 @@ The source of <https://rerun.io/docs> and every code snippet it shows are plain 
 - Anywhere else: fetch the files for the Rerun version in use from GitHub, e.g. <https://raw.githubusercontent.com/rerun-io/rerun/0.27.0/docs/snippets/INDEX.md> for 0.27.0.
   Get the version from `rerun --version`, `rerun.__version__`, or `viewer_get_state` for the Viewer you are connected to.
   Use `main` only for a development build: it may describe features that are not released yet.
-  <https://rerun.io/docs> shows only the latest release, which can be newer than the version in use.
+  <https://rerun.com/docs> shows only the latest release, which can be newer than the version in use.
 
 ## Layout
 
 | Path | What |
 |------|------|
-| `docs/content/**/*.md` | The website pages. `docs/content/<section>/<name>.md` maps to `rerun.io/docs/<section>/<name>`. |
+| `docs/content/**/*.md` | The website pages. `docs/content/<section>/<name>.md` maps to `rerun.com/docs/<section>/<name>`. |
 | `docs/content/reference/types/` | One page per archetype, component, view, and blueprint type. |
 | `docs/content/reference/cli.md` | CLI reference. |
 | `docs/content/getting-started/` | What is Rerun, quickstart, install, project setup, and how Rerun works. |
@@ -45,5 +45,5 @@ Each markdown page starts with front matter (`title`, `order`); the body is the 
 
 Point the user at the example that matches what they are building, rather than describing one in prose.
 
-- <https://rerun.io/examples> lists the examples, and their code is under `examples/` in <https://github.com/rerun-io/rerun>.
+- <https://rerun.com/examples> lists the examples, and their code is under `examples/` in <https://github.com/rerun-io/rerun>.
 - <https://github.com/rerun-io/examples-monorepo> holds larger applications, one runnable package each in a Pixi workspace.

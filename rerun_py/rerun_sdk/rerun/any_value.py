@@ -19,7 +19,7 @@ class AnyValues(AsComponents):
             confidence=[1.2, 3.4, 5.6],
             description="Bla bla bla…",
             # URIs will become clickable links
-            homepage="https://www.rerun.io",
+            homepage="https://rerun.com",
             repository="https://github.com/rerun-io/rerun",
         ),
     )

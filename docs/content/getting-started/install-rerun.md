@@ -294,7 +294,7 @@ To pick a different backend or graphics adapter:
 
 -   Pass `--renderer` to the native Viewer, e.g. `rerun --renderer=gl`, or to a web Viewer started from the command line, e.g. `rerun --web-viewer --renderer=webgl`.
 -   Set the `WGPU_BACKEND` or `WGPU_POWER_PREF` environment variable for the native Viewer.
--   Add the `renderer` URL parameter to a web Viewer, e.g. [https://rerun.io/viewer?renderer=webgl](https://rerun.io/viewer?renderer=webgl).
+-   Add the `renderer` URL parameter to a web Viewer, e.g. [https://rerun.com/viewer?renderer=webgl](https://rerun.com/viewer?renderer=webgl).
 
 The [CLI reference](../reference/cli.md#rerun) lists the accepted values of `--renderer` and of the environment variables.
 

@@ -88,7 +88,7 @@ impl View3DState {
 
 pub fn help(os: egui::os::OperatingSystem) -> Help {
     Help::new("3D view")
-        .docs_link("https://rerun.io/docs/reference/types/views/spatial3d_view")
+        .docs_link("https://rerun.com/docs/reference/types/views/spatial3d_view")
         .control("Pan", MouseButtonText::drag(DRAG_PAN3D_BUTTON))
         .control("Zoom", "scroll")
         .control("Rotate", MouseButtonText::drag(ROTATE3D_BUTTON))

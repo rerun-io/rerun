@@ -11,7 +11,7 @@ The hard part of ingesting a dataset is the **modeling decision**, not the API c
 Get the model right and any mechanism works; get it wrong and queries, views, and training all break.
 This skill is just the decisions.
 For mechanism details see `rerun-chunk-processing` (pipeline mechanics) and the importer skills it routes to: `rerun-mcap`, `rerun-robot-model`, `rerun-parquet`, `rerun-mp4`, `rerun-lerobot`.
-For exact signatures, see the docs at `rerun.io/docs/log/send-data` and `rerun.io/docs/convert/open-any-file`.
+For exact signatures, see the docs at `rerun.com/docs/log/send-data` and `rerun.com/docs/convert/open-any-file`.
 
 Once per session, before you start, check the Rerun version with the `rerun-update` skill.
 
@@ -37,7 +37,7 @@ Dataset → Segment → Layer → Recording → Entity → Component → Chunk
 - **Component** = one typed field on it (positions, image, a scalar).
 - **Archetype** = a standard bundle of components that log and render together (`Points3D`, `Image`, `Transform3D`).
 - Every value you log sits on two axes: **where** (entity path + component) and **when** (which timeline, or _static_ = all time).
-- **Segment** = one episode; a recording's `recording_id` becomes its `segment_id` by default, unless a write or registration specifies another ID (see [segment ID requirements](https://rerun.io/docs/manage/layers#how-can-i-register-a-recording-under-another-segment-id)).
+- **Segment** = one episode; a recording's `recording_id` becomes its `segment_id` by default, unless a write or registration specifies another ID (see [segment ID requirements](https://rerun.com/docs/manage/layers#how-can-i-register-a-recording-under-another-segment-id)).
 - **Layer** = a named part of a segment, such as derived data on top of a base recording. Attach it with `dataset.segment(segment_id).write_layer(name, source).wait()`.
 
 ## The decisions

@@ -703,10 +703,10 @@ fn show_analytics_notice(command_sender: &crate::CommandSender) {
     let text = if is_first_run {
         "We collect usage data to improve our products, never the data you view. \
          Nothing is sent during this first visit, so you can turn it off first. \
-         [Privacy policy](https://rerun.io/privacy). Change anytime in Settings."
+         [Privacy policy](https://rerun.com/privacy). Change anytime in Settings."
     } else {
         "We collect usage data to improve our products, never the data you view. \
-         [Privacy policy](https://rerun.io/privacy). Change anytime in Settings."
+         [Privacy policy](https://rerun.com/privacy). Change anytime in Settings."
     };
     let notification = Notification::new(NotificationLevel::Info, text)
         .with_action(NotificationAction::new("Turn off analytics", move || {
@@ -1111,13 +1111,8 @@ mod tests {
             let id_array = UInt64Array::from(vec![1, 2, 3, 4, 5]);
 
             // Create a String array
-            let name_array = StringArray::from(vec![
-                "Alice",
-                "Bob",
-                "Charlie",
-                "Dave",
-                "http://www.rerun.io",
-            ]);
+            let name_array =
+                StringArray::from(vec!["Alice", "Bob", "Charlie", "Dave", "http://rerun.com"]);
 
             // Convert arrays to ArrayRef (trait objects)
             let arrays: Vec<ArrayRef> = vec![

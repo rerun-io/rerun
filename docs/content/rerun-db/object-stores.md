@@ -149,11 +149,12 @@ If a recording with a large manifest fails to open, check that your bucket allow
 Allow the origins from which your users open the Web Viewer.
 
 * Your deployment’s [Web Viewer origin](onboarding.md#connect-to-rerun-db), for example `https://example.cloud.rerun.io`.
-* `https://rerun.io`, for `https://rerun.io/viewer?url=rerun://…` links.
+* `https://rerun.com`, for `https://rerun.com/viewer?url=rerun://…` links.
 * `https://app.rerun.io`, if you [embed](../integrations/embed-web.md) `app.rerun.io` in an `<iframe>`.
 * The origin of any Web Viewer you host yourself.
 
 The bucket needs a CORS configuration that allows each origin you open the Web Viewer from to read.
+If your bucket already allows `https://rerun.io`, add `https://rerun.com` for direct reads from the new Viewer origin.
 If the Web Viewer warns that it failed to read an RRD footer directly from the bucket, its origin is most likely missing from this list.
 
 What the Viewer sends and reads:
@@ -171,7 +172,7 @@ Otherwise, omit the second rule.
 {
   "CORSRules": [
     {
-      "AllowedOrigins": ["https://example.cloud.rerun.io", "https://rerun.io", "https://app.rerun.io"],
+      "AllowedOrigins": ["https://example.cloud.rerun.io", "https://rerun.com", "https://rerun.io", "https://app.rerun.io"],
       "AllowedMethods": ["GET", "HEAD"],
       "AllowedHeaders": ["Range", "If-Match"],
       "ExposeHeaders": ["Content-Range", "ETag", "Last-Modified", "Accept-Ranges"],

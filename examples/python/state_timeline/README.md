@@ -17,17 +17,17 @@ Use `pixi run upload-image --help` for instructions.
 
 ## Used Rerun types
 
-[`StateChange`](https://www.rerun.io/docs/reference/types/archetypes/state_change), [`StateConfiguration`](https://www.rerun.io/docs/reference/types/archetypes/state_configuration), [`TextDocument`](https://www.rerun.io/docs/reference/types/archetypes/text_document)
+[`StateChange`](https://rerun.com/docs/reference/types/archetypes/state_change), [`StateConfiguration`](https://rerun.com/docs/reference/types/archetypes/state_configuration), [`TextDocument`](https://rerun.com/docs/reference/types/archetypes/text_document)
 
 ## Logging and visualizing with Rerun
 
-Discrete states are logged with the [`StateChange`](https://www.rerun.io/docs/reference/types/archetypes/state_change) archetype.
+Discrete states are logged with the [`StateChange`](https://rerun.com/docs/reference/types/archetypes/state_change) archetype.
 Each logged `StateChange` marks a transition into a new state, and the state timeline view displays these as horizontal colored lanes over time.
 
 The example covers all features of the view:
 
 - **State transitions**: each entity gets its own lane, and a state extends until the next transition (`robot/task`).
-- **Custom styling**: [`StateConfiguration`](https://www.rerun.io/docs/reference/types/archetypes/state_configuration) maps raw state values to display labels and colors (`robot/task`).
+- **Custom styling**: [`StateConfiguration`](https://rerun.com/docs/reference/types/archetypes/state_configuration) maps raw state values to display labels and colors (`robot/task`).
 - **Automatic styling**: without a configuration, raw values are used as labels and colors come from a built-in palette (`robot/gripper`).
 - **Label fallback**: a `labels` array shorter than `values` falls back to the raw value for the missing entries (`robot/connection`).
 - **State resets**: logging an empty string resets the state and leaves a gap in the lane (`robot/connection`).

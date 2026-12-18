@@ -15,7 +15,7 @@ This means that if you first log a transform with only a translation, and then l
 it will be resolved to a transform with only a rotation.
 (This is unlike how we usually apply latest-at semantics on an archetype where we take the latest state of any component independently)
 
-For transforms that affect only a single entity and do not propagate along the entity tree refer to [`archetypes.InstancePoses3D`](https://rerun.io/docs/reference/types/archetypes/instance_poses3d).
+For transforms that affect only a single entity and do not propagate along the entity tree refer to [`archetypes.InstancePoses3D`](https://rerun.com/docs/reference/types/archetypes/instance_poses3d).
 
 ## Fields
 ### Optional

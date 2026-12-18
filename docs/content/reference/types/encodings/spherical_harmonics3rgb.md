@@ -18,7 +18,7 @@ This per-coefficient order matches the `f_rest_*` properties of the PLY files us
 but those store the channels channel-major (all 15 coefficients of R, then G, then B),
 so they must be transposed on import.
 
-The degree-0 (DC) term is *not* included — it is represented as a [`encodings.Rgba32`](https://rerun.io/docs/reference/types/encodings/rgba32) color instead.
+The degree-0 (DC) term is *not* included — it is represented as a [`encodings.Rgba32`](https://rerun.com/docs/reference/types/encodings/rgba32) color instead.
 
 Data of a lower spherical harmonics degree should be zero-padded,
 which represents the exact same function (the spherical harmonics basis is orthonormal).

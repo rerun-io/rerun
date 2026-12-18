@@ -707,7 +707,7 @@ impl AppCore {
                 )
                 .with_link(re_ui::Link {
                     text: "Install…".into(),
-                    url: "https://rerun.io/docs/getting-started/install-rerun#viewer".into(),
+                    url: "https://rerun.com/docs/getting-started/install-rerun#viewer".into(),
                 })
                 .no_toast()
                 .permanent_dismiss_id(egui::Id::unique("install_native_viewer_prompt"));

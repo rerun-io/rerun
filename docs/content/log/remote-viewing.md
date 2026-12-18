@@ -105,7 +105,7 @@ Then open the printed URL in your browser.
 If you open the web Viewer by the remote machine's own address instead (for example `http://remote-host:9090`), three things change:
 - Start it with `rerun --serve-web --bind 0.0.0.0`, so that both servers accept connections from other machines.
 - The `url` parameter must point at the remote machine: `http://remote-host:9090?url=rerun%2Bhttp%3A%2F%2Fremote-host%3A9876%2Frelay`.
-- By default, the gRPC server only accepts browser requests from pages on `localhost`, `127.0.0.1`, `[::1]`, and `rerun.io` (and its subdomains).
+- By default, the gRPC server only accepts browser requests from pages on `localhost`, `127.0.0.1`, `[::1]`, `rerun.com`, `rerun.io`, and their subdomains.
   Allow the page's origin with `--cors-allow-origin`, for example `rerun --serve-web --bind 0.0.0.0 --cors-allow-origin "http://remote-host:9090"`.
 
 The web Viewer runs as WebAssembly in your browser, so it has less memory available, and is slower, than the native Viewer.
@@ -139,7 +139,8 @@ The proxy must forward gRPC traffic.
 Native Viewers and SDKs use gRPC over HTTP/2.
 Web Viewers use gRPC-Web over HTTP, which the server also accepts.
 
-If a web Viewer is hosted on an origin other than `localhost`, `127.0.0.1`, `[::1]`, or `rerun.io` and its subdomains, allow that origin on the gRPC server:
+For older servers that do not yet allow `https://rerun.com`, pass `--cors-allow-origin https://rerun.com`.
+If you host the Viewer on another origin, allow that origin on the gRPC server:
 
 ```sh
 rerun --serve-relay --cors-allow-origin "https://viewer.example.com"

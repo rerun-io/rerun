@@ -36,7 +36,7 @@ Replace each of these with the placeholder in angle brackets:
 | Companies, customers, teams, products that are not Rerun                       | `<org>`     | `Acme Robotics`, `acme-prod`                                               |
 | Project, dataset, robot, and vehicle names                                      | `<project>` | `warehouse-pick-v3`, `robot-07`                                            |
 | Email addresses, phone numbers, postal addresses                               | `<contact>` |                                                                            |
-| Hostnames, IP addresses, URLs other than rerun.io, github.com/rerun-io, and public documentation sites | `<host>` | `redap.acme.internal:51234` |
+| Hostnames, IP addresses, URLs other than rerun.com, rerun.io, github.com/rerun-io, and public documentation sites | `<host>` | `redap.acme.internal:51234` |
 | UUIDs, hashes, recording ids, dataset ids, segment ids, ticket numbers          | `<id>`      | `1830B33B45B963E7774455beb91701ae`                                         |
 | API keys, tokens, passwords, connection strings, anything that looks like a secret | `<secret>` | `hf_…`, `sk-…`, `Bearer …`                                             |
 | File and directory names that carry any of the above                            | as above, keeping the extension | `/data/acme/run_42.rrd` becomes `/data/<org>/<project>.rrd` |

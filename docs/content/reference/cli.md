@@ -39,7 +39,7 @@ The Rerun command-line interface:
 > - A path to a Rerun .rrd recording
 > - A path to a Rerun .rbl blueprint
 > - An HTTP(S) URL to an .rrd or .rbl file to load
-> - A path to an image or mesh, or any other file that Rerun can load (see https://www.rerun.io/docs/convert/open-any-file#importers)
+> - A path to an image or mesh, or any other file that Rerun can load (see https://rerun.com/docs/convert/open-any-file#importers)
 >
 > If no arguments are given, a server will be hosted which a Rerun SDK can connect to.
 
@@ -50,7 +50,7 @@ The Rerun command-line interface:
 >
 > Assets hold static data, such as a mesh or a robot model, that is shared by every recording in the dataset. Can be specified multiple times. Every asset applies to all local `.rrd` recordings on the command line, regardless of argument order, so `rerun --asset mesh.rrd robot.rrd other.rrd --asset urdf.rrd` registers both assets with the datasets of both recordings.
 >
-> See <https://www.rerun.io/docs/manage/catalog-object-model#assets>
+> See <https://rerun.com/docs/manage/catalog-object-model#assets>
 >
 > The files are then loaded through the Viewer catalog, which turns on the "Load files via Viewer catalog" setting if it is off.
 
@@ -337,7 +337,7 @@ This command opens a page in your default browser, allowing you to log in to Rer
 
 Once you've logged in, your credentials are stored on your machine.
 
-To sign up, contact us through the form at <https://rerun.io/contact/demo>.
+To sign up, contact us through the form at <https://rerun.com/contact/demo>.
 
 **Usage**: `rerun auth login [OPTIONS]`
 
@@ -587,7 +587,7 @@ Run an MCP server that lets an agent drive a running Rerun Viewer and read a cat
 
 Register it with your agent using `claude mcp add rerun -- rerun mcp` or `codex mcp add rerun -- rerun mcp`, or add an `mcp.json` entry with `"command": "rerun"` and `"args": ["mcp"]`.
 
-See <https://rerun.io/docs/agents/mcp> for details.
+See <https://rerun.com/docs/agents/mcp> for details.
 
 **Usage**: `rerun mcp [OPTIONS]`
 
@@ -1149,7 +1149,7 @@ Rerun DB Local.
 * `--cors-allow-origin <CORS_ALLOW_ORIGIN>`
 > Additional origin patterns allowed to make cross-origin requests to the server (can be specified multiple times).
 >
-> By default, only `localhost`, `127.0.0.1`, `[::1]`, `rerun.io`, and its subdomains are allowed. Patterns are matched against the full `Origin` header value, using glob-style matching where `*` matches any sequence of characters.
+> By default, only `localhost`, `127.0.0.1`, `[::1]`, `rerun.com`, `rerun.io`, and their subdomains are allowed. Patterns are matched against the full `Origin` header value, using glob-style matching where `*` matches any sequence of characters.
 
 * `-V, --version `
 > Print version.

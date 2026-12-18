@@ -7,10 +7,10 @@ title: "Ellipsoids3D"
 
 This archetype is for ellipsoids or spheres whose size is a key part of the data
 (e.g. a bounding sphere).
-For points whose radii are for the sake of visualization, use [`archetypes.Points3D`](https://rerun.io/docs/reference/types/archetypes/points3d) instead.
+For points whose radii are for the sake of visualization, use [`archetypes.Points3D`](https://rerun.com/docs/reference/types/archetypes/points3d) instead.
 
 If there's more instance poses than half sizes, the last ellipsoid/sphere's orientation will be repeated for the remaining poses.
-Orienting and placing ellipsoids/spheres forms a separate transform that is applied prior to [`archetypes.InstancePoses3D`](https://rerun.io/docs/reference/types/archetypes/instance_poses3d) and [`archetypes.Transform3D`](https://rerun.io/docs/reference/types/archetypes/transform3d).
+Orienting and placing ellipsoids/spheres forms a separate transform that is applied prior to [`archetypes.InstancePoses3D`](https://rerun.com/docs/reference/types/archetypes/instance_poses3d) and [`archetypes.Transform3D`](https://rerun.com/docs/reference/types/archetypes/transform3d).
 
 ## Fields
 ### Required

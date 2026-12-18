@@ -43,11 +43,11 @@ on [Components and archetypes](../../data-model/components-and-archetypes.md).
 * [`HalfSize2D`](components/half_size2d.md): Half-size (radius) of a 2D box.
 * [`HalfSize3D`](components/half_size3d.md): Half-size (radius) of a 3D box.
 * [`ImageBuffer`](components/image_buffer.md): A buffer that is known to store image data.
-* [`ImageFormat`](components/image_format.md): The metadata describing the contents of a [`components.ImageBuffer`](https://rerun.io/docs/reference/types/components/image_buffer).
+* [`ImageFormat`](components/image_format.md): The metadata describing the contents of a [`components.ImageBuffer`](https://rerun.com/docs/reference/types/components/image_buffer).
 * [`ImagePlaneDistance`](components/image_plane_distance.md): The distance from the camera origin to the image plane when the projection is shown in a 3D viewer.
 * [`Interactive`](components/interactive.md): Whether the entity can be interacted with.
 * [`InterpolationMode`](components/interpolation_mode.md): Specifies how values between data points are interpolated in time series.
-* [`IsKeyframe`](components/is_keyframe.md): Whether a [`components.VideoSample`](https://rerun.io/docs/reference/types/components/video_sample) contains a keyframe (also known as a sync sample or IDR).
+* [`IsKeyframe`](components/is_keyframe.md): Whether a [`components.VideoSample`](https://rerun.com/docs/reference/types/components/video_sample) contains a keyframe (also known as a sync sample or IDR).
 * [`KeyValuePairs`](components/key_value_pairs.md): A map of string keys to string values.
 * [`KeypointId`](components/keypoint_id.md): A 16-bit ID representing a type of semantic keypoint within a class.
 * [`LatLon`](components/lat_lon.md): A geospatial position expressed in [EPSG:4326](https://epsg.io/4326) latitude and longitude (North/East-positive degrees).
@@ -77,7 +77,7 @@ on [Components and archetypes](../../data-model/components-and-archetypes.md).
 * [`Scalar`](components/scalar.md): A scalar value, encoded as a 64-bit floating point.
 * [`Scale3D`](components/scale3d.md): A 3D scale factor.
 * [`SchemaId`](components/schema_id.md): A 16-bit unique identifier for a schema within the MCAP file.
-* [`ShowLabels`](components/show_labels.md): Whether the entity's [`components.Text`](https://rerun.io/docs/reference/types/components/text) label is shown.
+* [`ShowLabels`](components/show_labels.md): Whether the entity's [`components.Text`](https://rerun.com/docs/reference/types/components/text) label is shown.
 * [`SphericalHarmonics3Rgb`](components/spherical_harmonics3rgb.md): View-dependent color, expressed as spherical harmonics coefficients of degrees 1 through 3.
 * [`SphericalHarmonicsDegree`](components/spherical_harmonics_degree.md): The highest spherical harmonics degree to evaluate when rendering, 0-3.
 * [`StrokeWidth`](components/stroke_width.md): The width of a stroke specified in UI points.
@@ -101,9 +101,9 @@ on [Components and archetypes](../../data-model/components-and-archetypes.md).
 * [`Variance`](components/variance.md): Variance of a scalar measurement, i.e. σ², in the units of the value squared.
 * [`Vector2D`](components/vector2d.md): A vector in 2D space.
 * [`Vector3D`](components/vector3d.md): A vector in 3D space.
-* [`VideoCodec`](components/video_codec.md): The codec used to encode video stored in [`components.VideoSample`](https://rerun.io/docs/reference/types/components/video_sample).
+* [`VideoCodec`](components/video_codec.md): The codec used to encode video stored in [`components.VideoSample`](https://rerun.com/docs/reference/types/components/video_sample).
 * [`VideoSample`](components/video_sample.md): Video sample data (also known as "video chunk").
-* [`VideoTimestamp`](components/video_timestamp.md): Timestamp inside a [`archetypes.AssetVideo`](https://rerun.io/docs/reference/types/archetypes/asset_video).
+* [`VideoTimestamp`](components/video_timestamp.md): Timestamp inside a [`archetypes.AssetVideo`](https://rerun.com/docs/reference/types/archetypes/asset_video).
 * [`ViewCoordinates`](components/view_coordinates.md): An orientation convention for a camera or 3D view.
 * [`Visible`](components/visible.md): Whether the container, view, entity, or instance is currently visible.
 * [`VoxelIndex`](components/voxel_index.md): Integer index of a voxel in a sparse 3D voxel grid.

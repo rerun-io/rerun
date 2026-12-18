@@ -1,5 +1,5 @@
 <h1 align="center">
-  <a href="https://www.rerun.io/">
+  <a href="https://rerun.com/">
     <img width="1000" height="200" alt="Banner with Rerun logo" src="https://static.rerun.io/d0f5443d4803cac65c73fcc064936c09f5e7f208_rerun_banner.png" />
   </a>
 </h1>
@@ -50,7 +50,7 @@ Empty strings are valid if you size the canvas with your own CSS.
 
 `rrd` is a URL that points to one of:
 - A hosted `.rrd` file, such as <https://app.rerun.io/version/0.38.1/examples/dna.rrd>
-- A Rerun Relay started with the SDK's [`serve_relay`](https://rerun.io/docs/log/sinks-and-modes#serve_relay) API, such as `rerun+http://127.0.0.1:9876/relay`
+- A Rerun Relay started with the SDK's [`serve_relay`](https://rerun.com/docs/log/sinks-and-modes#serve_relay) API, such as `rerun+http://127.0.0.1:9876/relay`
 
 Without an `rrd`, the Viewer shows the same welcome screen as <https://app.rerun.io>.
 To hide it, set the `hideWelcomeScreen` prop to `true`.
@@ -81,14 +81,14 @@ To send nothing, set the `analytics` prop to `"off"`:
 
 Users can always turn usage data off in the Viewer's settings, which overrides `"on"`.
 If your app leaves usage data on, consider mentioning Rerun in your privacy policy.
-See the [Rerun privacy policy](https://rerun.io/privacy) for what is collected.
+See the [Rerun privacy policy](https://rerun.com/privacy) for what is collected.
 
 ## Compatibility
 
 The package version matches the Rerun SDK version.
 The Viewer reads `.rrd` files written by the same SDK version, and by any older version from `0.23` on.
 A Viewer is not guaranteed to read data from a newer SDK, so keep the package at least as new as the SDK that writes your data.
-See [RRD file backwards compatibility](https://rerun.io/docs/log/tutorial#rrd-file-backwards-compatibility) for details.
+See [RRD file backwards compatibility](https://rerun.com/docs/log/tutorial#rrd-file-backwards-compatibility) for details.
 
 The package targets recent browsers.
 If your target browser does not support Wasm imports or top-level await, your bundler may need extra plugins.
@@ -96,7 +96,7 @@ For example, Vite needs [`vite-plugin-wasm`](https://www.npmjs.com/package/vite-
 
 ## Resources
 
-- [Embedding guide](https://rerun.io/docs/integrations/embed-web#using-the-javascript-package)
+- [Embedding guide](https://rerun.com/docs/integrations/embed-web#using-the-javascript-package)
 - [API reference](https://ref.rerun.io/docs/js/0.38.1/web-viewer-react/index.html)
-- [Troubleshooting](https://rerun.io/docs/getting-started/install-rerun#troubleshooting)
+- [Troubleshooting](https://rerun.com/docs/getting-started/install-rerun#troubleshooting)
 - [Discord](https://discord.gg/Gcm8BbTaAj)

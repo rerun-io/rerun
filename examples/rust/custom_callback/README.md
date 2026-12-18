@@ -31,7 +31,7 @@ This example is divided into two parts:
 In both versions, the `app` does all of the logging, and the control panel only sends it commands.
 
 The communication between the viewer and the `app` is implemented in the [`comms`](src/comms/) module.
-It defines a simple set of messages in [`protocol.rs`](src/comms/protocol.rs), such as logging a [`Boxes3D`](https://www.rerun.io/docs/reference/types/archetypes/boxes3d) or [`Point3D`](https://www.rerun.io/docs/reference/types/archetypes/points3d) to an entity, or changing the radius of a set of points that is being logged.
+It defines a simple set of messages in [`protocol.rs`](src/comms/protocol.rs), such as logging a [`Boxes3D`](https://rerun.com/docs/reference/types/archetypes/boxes3d) or [`Point3D`](https://rerun.com/docs/reference/types/archetypes/points3d) to an entity, or changing the radius of a set of points that is being logged.
 
 Both control panels send these messages to the same WebSocket, `ws://127.0.0.1:9091/ws`, as JSON, for example `{"DynamicPosition": {"radius": 0.2, "offset": 1.0}}`.
 The `app` runs this server in [`comms/app.rs`](src/comms/app.rs), and also serves the browser panel from it.

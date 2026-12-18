@@ -9,7 +9,7 @@ thumbnail_dimensions = [768, 576]
 
 https://vimeo.com/1155605317?loop=1&autopause=0&background=1&muted=1&ratio=2802:1790
 
-[SAM 3D Body](https://github.com/facebookresearch/sam-3d-body) is a promptable model for single-image full-body 3D human mesh recovery (HMR) from Meta. This example showcases an unofficial playground with promptable SAM3 masks and live [Rerun](https://rerun.io/) visualization, using Gradio for the UI and Pixi for one-command setup.
+[SAM 3D Body](https://github.com/facebookresearch/sam-3d-body) is a promptable model for single-image full-body 3D human mesh recovery (HMR) from Meta. This example showcases an unofficial playground with promptable SAM3 masks and live [Rerun](https://rerun.com/) visualization, using Gradio for the UI and Pixi for one-command setup.
 
 ## Background
 

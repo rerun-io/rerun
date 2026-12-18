@@ -7,7 +7,7 @@
 /// To show an entire video, a video frame reference for each frame of the video should be logged.
 /// References to a [`rerun::archetypes::VideoStream`] use the active Viewer timeline.
 ///
-/// See <https://rerun.io/docs/log/media#video> for details of what is and isn't supported.
+/// See <https://rerun.com/docs/log/media#video> for details of what is and isn't supported.
 ///
 /// \example archetypes/video_auto_frames title="Video with automatically determined frames" image="https://static.rerun.io/video_manual_frames/7f4263da9ad15b1f5e0f86890289f3e4ae49a216/1024w.png" alt="Rerun Viewer playing a video in a 2D view, an animated forest scene with a large tree above a burrow in a grassy mound"
 /// \example archetypes/video_manual_frames title="Demonstrates manual use of video frame references" image="https://static.rerun.io/video_manual_frames/12dfbb95e9f2e20dd8b70fcd1dbc7c9660db6c78/1024w.png" alt="Two side-by-side 2D views named frame_1s and frame_2s, each showing a different frame of the same video"

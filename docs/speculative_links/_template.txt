@@ -5,7 +5,7 @@
 # Each line is a regular expression lychee matches against the full URL; lines starting with `#` are comments.
 # Escape the dots and anchor the regex at the start, e.g.:
 #
-# ^https://rerun\.io/docs/howto/catalog-tables
+# ^https://rerun\.(?:io|com)/docs/howto/catalog-tables
 #
 # `pixi run link-check` and `pixi run link-check-pr` combine these files into `.lycheeignore`, which lychee reads.
 # Each rc and final release deletes every file here except this one (`RELEASES.md` step 5),

@@ -8,7 +8,7 @@ sort_children: alphabetical
 Data types are the lowest layer of the data model hierarchy. They are re-usable types used by the components.
 
 
-* [`AbsoluteTimeRange`](encodings/absolute_time_range.md): Two [`encodings.TimeInt`](https://rerun.io/docs/reference/types/encodings/time_int) describing a range of time.
+* [`AbsoluteTimeRange`](encodings/absolute_time_range.md): Two [`encodings.TimeInt`](https://rerun.com/docs/reference/types/encodings/time_int) describing a range of time.
 * [`Angle`](encodings/angle.md): Angle in radians.
 * [`AnnotationInfo`](encodings/annotation_info.md): Annotation info annotating a class id or key-point id.
 * [`Blob`](encodings/blob.md): A binary blob of data.
@@ -16,20 +16,20 @@ Data types are the lowest layer of the data model hierarchy. They are re-usable 
 * [`ChannelCountPair`](encodings/channel_count_pair.md): A pair representing a channel ID and its associated message count.
 * [`ChannelDatatype`](encodings/channel_datatype.md): The innermost datatype of an image.
 * [`ClassDescription`](encodings/class_description.md): The description of a semantic Class.
-* [`ClassDescriptionMapElem`](encodings/class_description_map_elem.md): A helper type for mapping [`encodings.ClassId`](https://rerun.io/docs/reference/types/encodings/class_id)s to class descriptions.
+* [`ClassDescriptionMapElem`](encodings/class_description_map_elem.md): A helper type for mapping [`encodings.ClassId`](https://rerun.com/docs/reference/types/encodings/class_id)s to class descriptions.
 * [`ClassId`](encodings/class_id.md): A 16-bit ID representing a type of semantic class.
-* [`ColorModel`](encodings/color_model.md): Specifies what color components are present in an [`archetypes.Image`](https://rerun.io/docs/reference/types/archetypes/image).
+* [`ColorModel`](encodings/color_model.md): Specifies what color components are present in an [`archetypes.Image`](https://rerun.com/docs/reference/types/archetypes/image).
 * [`DVec2D`](encodings/dvec2d.md): A double-precision vector in 2D space.
 * [`EntityPath`](encodings/entity_path.md): A path to an entity in the `ChunkStore`.
 * [`Float32`](encodings/float32.md): A single-precision 32-bit IEEE 754 floating point number.
 * [`Float64`](encodings/float64.md): A double-precision 64-bit IEEE 754 floating point number.
 * [`IVec3D`](encodings/ivec3d.md): An int32 vector in 3D space.
-* [`ImageFormat`](encodings/image_format.md): The metadata describing the contents of a [`components.ImageBuffer`](https://rerun.io/docs/reference/types/components/image_buffer).
+* [`ImageFormat`](encodings/image_format.md): The metadata describing the contents of a [`components.ImageBuffer`](https://rerun.com/docs/reference/types/components/image_buffer).
 * [`KeypointId`](encodings/keypoint_id.md): A 16-bit ID representing a type of semantic keypoint within a class.
-* [`KeypointPair`](encodings/keypoint_pair.md): A connection between two [`encodings.KeypointId`](https://rerun.io/docs/reference/types/encodings/keypoint_id)s.
+* [`KeypointPair`](encodings/keypoint_pair.md): A connection between two [`encodings.KeypointId`](https://rerun.com/docs/reference/types/encodings/keypoint_id)s.
 * [`Mat3x3`](encodings/mat3x3.md): A 3x3 Matrix.
 * [`Mat4x4`](encodings/mat4x4.md): A 4x4 Matrix.
-* [`PixelFormat`](encodings/pixel_format.md): Specifieds a particular format of an [`archetypes.Image`](https://rerun.io/docs/reference/types/archetypes/image).
+* [`PixelFormat`](encodings/pixel_format.md): Specifieds a particular format of an [`archetypes.Image`](https://rerun.com/docs/reference/types/archetypes/image).
 * [`Plane3D`](encodings/plane3d.md): An infinite 3D plane represented by a unit normal vector and a distance.
 * [`Quaternion`](encodings/quaternion.md): A Quaternion represented by 4 real numbers.
 * [`Range1D`](encodings/range1d.md): A 1D range, specifying a lower and upper bound.
@@ -37,7 +37,7 @@ Data types are the lowest layer of the data model hierarchy. They are re-usable 
 * [`Rgba32`](encodings/rgba32.md): An RGBA color with unmultiplied/separate alpha, in sRGB gamma space with linear alpha.
 * [`RotationAxisAngle`](encodings/rotation_axis_angle.md): 3D rotation represented by a rotation around a given axis.
 * [`SphericalHarmonics3Rgb`](encodings/spherical_harmonics3rgb.md): Spherical harmonics coefficients of degrees 1 through 3 for RGB, as 15 half-precision RGB triples.
-* [`TensorBuffer`](encodings/tensor_buffer.md): The underlying storage for [`archetypes.Tensor`](https://rerun.io/docs/reference/types/archetypes/tensor).
+* [`TensorBuffer`](encodings/tensor_buffer.md): The underlying storage for [`archetypes.Tensor`](https://rerun.com/docs/reference/types/archetypes/tensor).
 * [`TensorData`](encodings/tensor_data.md): An N-dimensional array of numbers.
 * [`TensorDimensionIndexSelection`](encodings/tensor_dimension_index_selection.md): Indexing a specific tensor dimension.
 * [`TensorDimensionSelection`](encodings/tensor_dimension_selection.md): Selection of a single tensor dimension.
@@ -56,7 +56,7 @@ Data types are the lowest layer of the data model hierarchy. They are re-usable 
 * [`Vec2D`](encodings/vec2d.md): A vector in 2D space.
 * [`Vec3D`](encodings/vec3d.md): A vector in 3D space.
 * [`Vec4D`](encodings/vec4d.md): A vector in 4D space.
-* [`VideoTimestamp`](encodings/video_timestamp.md): Presentation timestamp within a [`archetypes.AssetVideo`](https://rerun.io/docs/reference/types/archetypes/asset_video).
+* [`VideoTimestamp`](encodings/video_timestamp.md): Presentation timestamp within a [`archetypes.AssetVideo`](https://rerun.com/docs/reference/types/archetypes/asset_video).
 * [`ViewCoordinates`](encodings/view_coordinates.md): An orientation convention for three-dimensional coordinates.
 * [`ViewDir`](encodings/view_dir.md): The six cardinal directions for 3D view-space.
 * [`VisibleTimeRange`](encodings/visible_time_range.md): Visible time range bounds for a specific timeline.

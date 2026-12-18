@@ -19,7 +19,7 @@ This example visualizes layout analysis and text detection of documents using Pa
 
 ## Used Rerun types
 
-[`Image`](https://www.rerun.io/docs/reference/types/archetypes/image), [`TextDocument`](https://rerun.io/docs/reference/types/archetypes/text_document), [`Boxes2D`](https://rerun.io/docs/reference/types/archetypes/boxes2d), [`AnnotationContext`](https://rerun.io/docs/reference/types/archetypes/annotation_context)
+[`Image`](https://rerun.com/docs/reference/types/archetypes/image), [`TextDocument`](https://rerun.com/docs/reference/types/archetypes/text_document), [`Boxes2D`](https://rerun.com/docs/reference/types/archetypes/boxes2d), [`AnnotationContext`](https://rerun.com/docs/reference/types/archetypes/annotation_context)
 
 ## Background
 
@@ -35,7 +35,7 @@ The visualizations in this example were created with the following Rerun code.
 
 ### Image
 
-The input document is logged as [`Image`](https://www.rerun.io/docs/reference/types/archetypes/image) object to the `{page_path}/Image` entity.
+The input document is logged as [`Image`](https://rerun.com/docs/reference/types/archetypes/image) object to the `{page_path}/Image` entity.
 
 ```python
     rr.log(f"{page_path}/Image", rr.Image(image_rgb))
@@ -43,7 +43,7 @@ The input document is logged as [`Image`](https://www.rerun.io/docs/reference/ty
 
 ### Label mapping
 
-An annotation context is logged with a class ID and a color assigned per layout type using [`AnnotationContext`](https://rerun.io/docs/reference/types/archetypes/annotation_context).
+An annotation context is logged with a class ID and a color assigned per layout type using [`AnnotationContext`](https://rerun.com/docs/reference/types/archetypes/annotation_context).
 
 ```python
 class LayoutType(Enum):
@@ -85,7 +85,7 @@ def detect_and_log_layout(img_path):
 
 ### Detections
 
-The detections include the layout types and the text detections. Both of them are logged as [`Boxes2D`](https://www.rerun.io/docs/reference/types/archetypes/boxes2d) to Rerun.
+The detections include the layout types and the text detections. Both of them are logged as [`Boxes2D`](https://rerun.com/docs/reference/types/archetypes/boxes2d) to Rerun.
 
 ```python
 rr.log(
@@ -112,7 +112,7 @@ rr.log(
 
 ### Setting up the blueprint
 
-[Blueprint](https://rerun.io/docs/visualize/inspect-recordings#recording-layout-and-blueprints) sets up the Rerun Viewer's layout. In this example, we set the layout for the layout classification, the Detections for the text detection and the Recovery for the restored detections, which includes both layout analysis and text detections.
+[Blueprint](https://rerun.com/docs/visualize/inspect-recordings#recording-layout-and-blueprints) sets up the Rerun Viewer's layout. In this example, we set the layout for the layout classification, the Detections for the text detection and the Recovery for the restored detections, which includes both layout analysis and text detections.
 We dynamically set the tabs, as there will be different tabs for figures, tables and text detection.
 
 The blueprint for this example is created by the following code:

@@ -226,7 +226,7 @@ class BacktickLinkError(Error):
 
             Our markdown renderer will treat the above link as a _relative path_
             instead of a URL. If the above markdown is in `examples/robotics/README.md`,
-            it will link to \"https://rerun.io/examples/robotics/`https://github.com/rerun-io/rerun`\".
+            it will link to \"https://rerun.com/examples/robotics/`https://github.com/rerun-io/rerun`\".
 
             Solution: Remove the backticks.
             ```

@@ -19,7 +19,7 @@ The solution here is mostly a toy example to show how ROS concepts can be mapped
 </picture>
 
 ## Used Rerun types
-[`Image`](https://www.rerun.io/docs/reference/types/archetypes/image), [`DepthImage`](https://rerun.io/docs/reference/types/archetypes/depth_image), [`Pinhole`](https://www.rerun.io/docs/reference/types/archetypes/pinhole), [`Transform3D`](https://www.rerun.io/docs/reference/types/archetypes/transform3d), [`GridMap`](https://www.rerun.io/docs/reference/types/archetypes/grid_map), [`Points3D`](https://www.rerun.io/docs/reference/types/archetypes/points3d), [`LineStrips3D`](https://www.rerun.io/docs/reference/types/archetypes/line_strips3d), [`Scalars`](https://www.rerun.io/docs/reference/types/archetypes/scalars)
+[`Image`](https://rerun.com/docs/reference/types/archetypes/image), [`DepthImage`](https://rerun.com/docs/reference/types/archetypes/depth_image), [`Pinhole`](https://rerun.com/docs/reference/types/archetypes/pinhole), [`Transform3D`](https://rerun.com/docs/reference/types/archetypes/transform3d), [`GridMap`](https://rerun.com/docs/reference/types/archetypes/grid_map), [`Points3D`](https://rerun.com/docs/reference/types/archetypes/points3d), [`LineStrips3D`](https://rerun.com/docs/reference/types/archetypes/line_strips3d), [`Scalars`](https://rerun.com/docs/reference/types/archetypes/scalars)
 
 ## Background
 The [Robot Operating System (ROS)](https://www.ros.org) helps build robot applications through software libraries and tools.
@@ -28,7 +28,7 @@ In this example, Rerun visualizes simulation data, including robot pose, images,
 
 ## Logging and visualizing with Rerun
 
-Find the detailed code walkthrough and explanation for visualizing this example here: [Using Rerun with ROS 2](https://www.rerun.io/docs/integrations/ros2-nav-turtlebot).
+Find the detailed code walkthrough and explanation for visualizing this example here: [Using Rerun with ROS 2](https://rerun.com/docs/integrations/ros2-nav-turtlebot).
 
 For more information on future improved ROS support, see tracking issue: [#1527](https://github.com/rerun-io/rerun/issues/1537)
 

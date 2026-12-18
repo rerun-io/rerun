@@ -29,7 +29,7 @@ The full code for this guide lives in [`examples/python/dataloader/`](https://gi
 A [vision-language-action policy](https://en.wikipedia.org/wiki/Vision-language-action_model) is trained on samples that align several columns of multimodal data at the same instant in time:
 
 <picture>
-  <img src="https://rerun.io/blog/data-layer-tax/vla.jpg" alt="A single training sample for a VLA model with camera, task, state, and action columns aligned at the current row">
+  <img src="https://rerun.com/blog/data-layer-tax/vla.jpg" alt="A single training sample for a VLA model with camera, task, state, and action columns aligned at the current row">
 </picture>
 
 The dataloader assembles those samples on demand from the per-recording [chunks](../data-model/chunks.md) in a Rerun [catalog](../manage/catalog-object-model.md#catalog), while the PyTorch `DataLoader` drives batching, shuffling, and worker parallelism.
@@ -95,7 +95,7 @@ Dataset construction checks the timeline and requested columns against the sourc
 Integer timelines use integral index-step offsets. Timestamp and duration timelines use seconds.
 
 <picture>
-  <img src="https://rerun.io/blog/data-layer-tax/vla-with-history.jpg" alt="Sample with non-uniform history showing the current row plus a windowed slice of preceding rows">
+  <img src="https://rerun.com/blog/data-layer-tax/vla-with-history.jpg" alt="Sample with non-uniform history showing the current row plus a windowed slice of preceding rows">
 </picture>
 
 snippet: howto/dataloader[window]
@@ -155,7 +155,7 @@ Keep source tensors alive until non-blocking device transfers finish.
 A `VideoFrameDecoder` looks like a regular field from the outside, but decoding any one frame of compressed video requires running the codec from the previous keyframe forward through the target frame. The chain of frames the codec has to walk through is bounded by the [GOP](https://en.wikipedia.org/wiki/Group_of_pictures) length:
 
 <picture>
-  <img src="https://rerun.io/blog/data-layer-tax/sample-construction-with-gops.jpg" alt="Sample construction for a VLA model: each video frame requires decoding from the preceding keyframe forward">
+  <img src="https://rerun.com/blog/data-layer-tax/sample-construction-with-gops.jpg" alt="Sample construction for a VLA model: each video frame requires decoding from the preceding keyframe forward">
 </picture>
 
 snippet: howto/dataloader[video_decoder]
@@ -648,6 +648,6 @@ For large-scale training (hundreds of recordings, multi-node), consider [Rerun D
 - [LeRobot ACT training example](https://github.com/rerun-io/rerun/tree/main/examples/python/dataloader)
 - [Train with `lerobot-train`](lerobot_train.md) (LeRobot's own training script, reading from a catalog)
 - [`rerun.experimental.dataloader`](https://ref.rerun.io/docs/python/stable/experimental_dataloader/) API reference
-- [The data layer tax in robot learning](https://rerun.io/blog/data-layer-tax) (figures used in this guide)
+- [The data layer tax in robot learning](https://rerun.com/blog/data-layer-tax) (figures used in this guide)
 - [Export recordings to LeRobot datasets](lerobot_export.md) (inverse: Rerun → LeRobot dataset)
 - [Comparison with LeRobot](../data-model/lerobot-comparison.md) (how LeRobot datasets map onto the Rerun data model)

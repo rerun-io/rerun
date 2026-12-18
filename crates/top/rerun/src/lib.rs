@@ -16,15 +16,15 @@
 //!
 //! ## Links
 //! - [Examples](https://github.com/rerun-io/rerun/tree/latest/examples/rust)
-//! - [High-level docs](https://rerun.io/docs)
+//! - [High-level docs](https://rerun.com/docs)
 //! - [Rust API docs](https://docs.rs/rerun/)
-//! - [Troubleshooting](https://www.rerun.io/docs/getting-started/install-rerun#troubleshooting)
+//! - [Troubleshooting](https://rerun.com/docs/getting-started/install-rerun#troubleshooting)
 //!
 //! There are many different ways of sending data to the Rerun Viewer depending on what you're
 //! trying to achieve and whether the viewer is running in the same process as your code, in
 //! another process, or even as a separate web application.
 //!
-//! Checkout [SDK Operating Modes](https://www.rerun.io/docs/log/sinks-and-modes#operating-modes) for an
+//! Checkout [SDK Operating Modes](https://rerun.com/docs/log/sinks-and-modes#operating-modes) for an
 //! overview of what's possible and how.
 //!
 //! If you get stuck on anything, open an issue at <https://github.com/rerun-io/rerun/issues>.

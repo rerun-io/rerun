@@ -5,9 +5,9 @@ title: "Asset3D"
 
 A prepacked 3D asset (`.gltf`, `.glb`, `.obj`, `.stl`, etc.).
 
-See also [`archetypes.Mesh3D`](https://rerun.io/docs/reference/types/archetypes/mesh3d).
+See also [`archetypes.Mesh3D`](https://rerun.com/docs/reference/types/archetypes/mesh3d).
 
-If there are multiple [`archetypes.InstancePoses3D`](https://rerun.io/docs/reference/types/archetypes/instance_poses3d) instances logged to the same entity as a mesh,
+If there are multiple [`archetypes.InstancePoses3D`](https://rerun.com/docs/reference/types/archetypes/instance_poses3d) instances logged to the same entity as a mesh,
 an instance of the mesh will be drawn for each transform.
 
 Meshes, or parts of meshes, without vertex normals get flat normals computed by the Viewer,

@@ -1167,13 +1167,13 @@ impl AppCore {
 
             UICommand::OpenRerunWebsite => {
                 egui_ctx.open_url(egui::output::OpenUrl {
-                    url: "https://rerun.io/".to_owned(),
+                    url: "https://rerun.com/".to_owned(),
                     new_tab: true,
                 });
             }
             UICommand::OpenDocsWebsite => {
                 egui_ctx.open_url(egui::output::OpenUrl {
-                    url: "https://rerun.io/docs/visualize/inspect-recordings#navigate-a-recording-layout"
+                    url: "https://rerun.com/docs/visualize/inspect-recordings#navigate-a-recording-layout"
                         .to_owned(),
                     new_tab: true,
                 });

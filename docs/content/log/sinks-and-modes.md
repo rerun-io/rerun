@@ -79,7 +79,7 @@ If the Viewer cannot start because its port is taken, run `rerun --port auto` (o
 
 There are many different ways of sending data to the Rerun Viewer depending on what you're trying to achieve and whether the Viewer is running in the same process as your code, in another process, or even as a separate web application.
 
-In the [official examples](https://rerun.io/examples), these different modes of operation are exposed via a standardized set of flags that we'll cover below.
+In the [official examples](https://rerun.com/examples), these different modes of operation are exposed via a standardized set of flags that we'll cover below.
 We will also demonstrate how you can achieve the same behavior in your own code.
 
 Before reading this section, you might want to familiarize yourself with the [Rerun application model](../getting-started/how-does-rerun-work.md).
@@ -251,7 +251,7 @@ We provide helpers for both Python & Rust to add and handle all of these flags i
 - For Python, check out [`rr.script_add_args`](https://ref.rerun.io/docs/python/stable/rerun/#rerun.script_add_args), [`rr.script_setup`](https://ref.rerun.io/docs/python/stable/rerun/#rerun.script_setup), and [`rr.script_teardown`](https://ref.rerun.io/docs/python/stable/rerun/#rerun.script_teardown).
 - For Rust, check out our [`clap` integration](https://docs.rs/rerun/latest/rerun/clap/index.html).
 
-Have a look at the [official examples](https://rerun.io/examples) to see these helpers in action.
+Have a look at the [official examples](https://rerun.com/examples) to see these helpers in action.
 
 ## See also
 

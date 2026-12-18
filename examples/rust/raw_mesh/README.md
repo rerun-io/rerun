@@ -5,7 +5,7 @@ thumbnail = "https://static.rerun.io/raw_mesh_thumbnail/1350b8893c54ef3bdeced630
 thumbnail_dimensions = [768, 576]
 -->
 
-This example demonstrates two ways to log the same GLB scene: converting it to raw [`Mesh3D`](https://rerun.io/docs/reference/types/archetypes/mesh3d) data or sending the original file as an [`Asset3D`](https://rerun.io/docs/reference/types/archetypes/asset3d).
+This example demonstrates two ways to log the same GLB scene: converting it to raw [`Mesh3D`](https://rerun.com/docs/reference/types/archetypes/mesh3d) data or sending the original file as an [`Asset3D`](https://rerun.com/docs/reference/types/archetypes/asset3d).
 The example uses `Mesh3D` by default and switches to `Asset3D` when you pass `--asset3d`.
 
 ## Choosing between `Mesh3D` and `Asset3D`

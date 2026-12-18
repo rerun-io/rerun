@@ -19,13 +19,13 @@ An example visualizing an analog clock with hour, minute and seconds hands using
 
 ## Used Rerun types
 
-[`Boxes3D`](https://www.rerun.io/docs/reference/types/archetypes/boxes3d), [`Points3D`](https://www.rerun.io/docs/reference/types/archetypes/points3d), [`Arrows3D`](https://www.rerun.io/docs/reference/types/archetypes/arrows3d)
+[`Boxes3D`](https://rerun.com/docs/reference/types/archetypes/boxes3d), [`Points3D`](https://rerun.com/docs/reference/types/archetypes/points3d), [`Arrows3D`](https://rerun.com/docs/reference/types/archetypes/arrows3d)
 
 ## Logging and visualizing with Rerun
 
 The visualizations in this example were created with the following Rerun code:
 
-The clock's frame is logged as a 3D box using [`Boxes3D`](https://www.rerun.io/docs/reference/types/archetypes/boxes3d) archetype.
+The clock's frame is logged as a 3D box using [`Boxes3D`](https://rerun.com/docs/reference/types/archetypes/boxes3d) archetype.
  ```python
 rr.log(
     "world/frame",
@@ -35,7 +35,7 @@ rr.log(
  ```
 
 Then, the positions and colors of points and arrows representing the hands of a clock for seconds, minutes, and hours are logged in each simulation time.
-It first sets the simulation time using [`timelines`](https://www.rerun.io/docs/data-model/timelines), calculates the data for each hand, and logs it using [`Points3D`](https://www.rerun.io/docs/reference/types/archetypes/points3d) and [`Arrows3D`](https://www.rerun.io/docs/reference/types/archetypes/arrows3d) archetypes.
+It first sets the simulation time using [`timelines`](https://rerun.com/docs/data-model/timelines), calculates the data for each hand, and logs it using [`Points3D`](https://rerun.com/docs/reference/types/archetypes/points3d) and [`Arrows3D`](https://rerun.com/docs/reference/types/archetypes/arrows3d) archetypes.
 This enables the visualization of the clock's movement over time.
 
  ```python

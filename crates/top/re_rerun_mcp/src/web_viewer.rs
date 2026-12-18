@@ -82,7 +82,8 @@ fn is_web_viewer_origin(origin: &HeaderValue) -> bool {
     };
     match url.host_str() {
         Some(host) => {
-            ["localhost", "127.0.0.1", "[::1]", "rerun.io"].contains(&host)
+            ["localhost", "127.0.0.1", "[::1]", "rerun.com", "rerun.io"].contains(&host)
+                || host.ends_with(".rerun.com")
                 || host.ends_with(".rerun.io")
         }
         None => false,
@@ -166,15 +167,23 @@ mod tests {
 
     #[test]
     fn only_web_viewer_origins_are_allowed() {
+        for domain in ["rerun.io", "rerun.com"] {
+            for (host, allowed) in [
+                (domain.to_owned(), true),
+                (format!("app.{domain}"), true),
+                (format!("evil{domain}"), false),
+                (format!("{domain}.evil.com"), false),
+            ] {
+                let origin = HeaderValue::from_str(&format!("https://{host}")).unwrap();
+                assert_eq!(is_web_viewer_origin(&origin), allowed, "{origin:?}");
+            }
+        }
+
         for (origin, allowed) in [
-            ("https://app.rerun.io", true),
-            ("https://rerun.io", true),
             ("http://localhost:9090", true),
             ("http://127.0.0.1:9090", true),
             ("http://[::1]:9090", true),
             ("http://[::2]:9090", false),
-            ("https://evilrerun.io", false),
-            ("https://rerun.io.evil.com", false),
             ("https://example.com", false),
             ("null", false),
         ] {

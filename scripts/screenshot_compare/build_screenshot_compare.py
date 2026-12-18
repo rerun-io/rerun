@@ -8,7 +8,7 @@ them side-by-side. It pulls from the following sources:
 
 - The screenshots listed in the type definitions (crates/build/re_type_definitions/rerun/**/*.rs),
   and the corresponding snippets in the docs (docs/snippets/*.rs)
-- The `rerun.io/viewer` examples, as built by the `re_dev_tools`/`build_examples` script.
+- The `rerun.com/viewer` examples, as built by the `re_dev_tools`/`build_examples` script.
 
 The comparisons are generated in the `compare_screenshot` directory. Use the `--serve`
 option to show them in a browser.

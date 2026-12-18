@@ -190,7 +190,7 @@ viewer.display()
 
 viewer.send_table(
     "My Table",
-    pa.RecordBatch.from_pydict({"Column A": [1, 2, 3], "Column B": ["https://www.rerun.io", "Hello", "World"]}),
+    pa.RecordBatch.from_pydict({"Column A": [1, 2, 3], "Column B": ["https://rerun.com", "Hello", "World"]}),
 )
 ```
 

@@ -21,7 +21,7 @@ This is a minimal CMake project that shows how to use Rerun in your code in conj
 
 
 # Used Rerun types
-[`Image`](https://www.rerun.io/docs/reference/types/archetypes/image), [`Points3D`](https://www.rerun.io/docs/reference/types/archetypes/points3d), [`Pinhole`](https://www.rerun.io/docs/reference/types/archetypes/pinhole), [`Transform3D`](https://www.rerun.io/docs/reference/types/archetypes/transform3d)
+[`Image`](https://rerun.com/docs/reference/types/archetypes/image), [`Points3D`](https://rerun.com/docs/reference/types/archetypes/points3d), [`Pinhole`](https://rerun.com/docs/reference/types/archetypes/pinhole), [`Transform3D`](https://rerun.com/docs/reference/types/archetypes/transform3d)
 
 # Background
 This C++ example demonstrates the integration of the Rerun with Eigen and OpenCV libraries.
@@ -33,7 +33,7 @@ The visualizations in this example were created with the following Rerun code:
 
 
 ## 3D points
-The positions of 3D points are logged to the "world/points_from_vector" and "world/points_from_matrix" entities using the [`Points3D`](https://www.rerun.io/docs/reference/types/archetypes/points3d) archetype.
+The positions of 3D points are logged to the "world/points_from_vector" and "world/points_from_matrix" entities using the [`Points3D`](https://rerun.com/docs/reference/types/archetypes/points3d) archetype.
 ```cpp
 rec.log("world/points_from_vector", rerun::Points3D(points3d_vector));
 ```
@@ -43,8 +43,8 @@ rec.log("world/points_from_matrix", rerun::Points3D(points3d_matrix));
 ```
 
 ## Pinhole camera
-A pinhole camera is logged to "world/camera" using the [`Pinhole`](https://www.rerun.io/docs/reference/types/archetypes/pinhole) archetype.
-Additionally, the 3D transformation of the camera, including its position and orientation, is logged using the [`Transform3D`](https://www.rerun.io/docs/reference/types/archetypes/transform3d) archetype.
+A pinhole camera is logged to "world/camera" using the [`Pinhole`](https://rerun.com/docs/reference/types/archetypes/pinhole) archetype.
+Additionally, the 3D transformation of the camera, including its position and orientation, is logged using the [`Transform3D`](https://rerun.com/docs/reference/types/archetypes/transform3d) archetype.
 ```cpp
 rec.log(
     "world/camera",
@@ -63,7 +63,7 @@ rec.log(
 ```
 
 ## Images
-Images are logged using the [`Image`](https://www.rerun.io/docs/reference/types/archetypes/image) archetype. Two methods are demonstrated: logging images with a tensor buffer and logging images by passing a pointer to the image data.
+Images are logged using the [`Image`](https://rerun.com/docs/reference/types/archetypes/image) archetype. Two methods are demonstrated: logging images with a tensor buffer and logging images by passing a pointer to the image data.
 ```cpp
 // Log image to rerun by borrowing binary data into a `Collection` from a pointer.
 rec.log(

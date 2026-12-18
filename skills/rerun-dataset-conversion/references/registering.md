@@ -36,7 +36,7 @@ Pick the method by where the data is:
 - Already readable by the server: use `register` for a list of URIs, or `register_prefix` for a storage prefix. Neither copies the files.
 
 Writes upload a new object on every call, including retries, and by default optimize and upload one recording of a file: the first, unless `store=` names another (needs the 0.46 SDK); use `optimize=False` to upload the entire file unchanged.
-See [Write data to a dataset](https://rerun.io/docs/manage/write-data).
+See [Write data to a dataset](https://rerun.com/docs/manage/write-data).
 
 ### Registering a list of files
 
@@ -95,7 +95,7 @@ dataset.register(
 - **The name comes from the deployment.** Use `client.get_storage_locations()` to discover aliases and check which are writable.
   If the SDK or server does not support discovery, ask for the configured alias rather than guessing.
 
-To upload a file for later registration, see [Staging files](https://rerun.io/docs/manage/write-data#stage-a-file-before-registering-it).
+To upload a file for later registration, see [Staging files](https://rerun.com/docs/manage/write-data#stage-a-file-before-registering-it).
 
 ### Registering a prefix
 

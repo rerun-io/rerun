@@ -9,14 +9,14 @@ One or more scalar measurements, each with a variance and a unit.
 Use this for sensors that report a value together with its uncertainty:
 pressure, temperature, illuminance, relative humidity, range, and so on.
 
-In a [`views.TimeSeriesView`](https://rerun.io/docs/reference/types/views/time_series_view) each series is drawn as a line with a translucent
+In a [`views.TimeSeriesView`](https://rerun.com/docs/reference/types/views/time_series_view) each series is drawn as a line with a translucent
 band around it, one standard deviation (the square root of the variance) wide in each direction.
 Leave `variances` unset if the uncertainty is unknown.
 
 The current timeline value is used for the time/X-axis, so measurements should not be
 static. Number of values per timestamp is expected to be the same over time.
 
-Unlike [`archetypes.Scalars`](https://rerun.io/docs/reference/types/archetypes/scalars), this archetype carries its own styling, so values and style
+Unlike [`archetypes.Scalars`](https://rerun.com/docs/reference/types/archetypes/scalars), this archetype carries its own styling, so values and style
 are logged together.
 Changes over time are supported for most but not all styling fields (see respective fields for details).
 

@@ -68,9 +68,9 @@ const URLS: &[(&str, &str)] = &[
     ("Remote file", "https://example.com/recordings/data.rrd"),
     (
         "Web-viewer share link",
-        "https://rerun.io/viewer?url=https://example.com/inner.rrd",
+        "https://rerun.com/viewer?url=https://example.com/inner.rrd",
     ),
-    ("Non-redap URL (plain link)", "https://rerun.io/"),
+    ("Non-redap URL (plain link)", "https://rerun.com/"),
 ];
 
 fn lookup() -> Arc<UrlNameLookup> {

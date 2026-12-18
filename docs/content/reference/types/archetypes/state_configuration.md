@@ -16,7 +16,7 @@ than `values` falls back to defaults for the missing entries.
 
 It's generally recommended to log this type as static.
 
-The underlying data needs to be logged to the same entity path using [`archetypes.StateChange`](https://rerun.io/docs/reference/types/archetypes/state_change).
+The underlying data needs to be logged to the same entity path using [`archetypes.StateChange`](https://rerun.com/docs/reference/types/archetypes/state_change).
 
 ## Fields
 ### Optional

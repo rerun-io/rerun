@@ -16,7 +16,7 @@ use crate::{ApiError, ApiErrorKind, ApiResponseStream, ApiResult, TraceId};
 
 #[cfg(any(target_arch = "wasm32", test))]
 const BUCKET_CORS_FIX: &str = "Fix: add the Web Viewer's origin to the bucket's allowed CORS origins \
-    (see https://rerun.io/docs/rerun-db/object-stores#cors). \
+    (see https://rerun.com/docs/rerun-db/object-stores#cors). \
     If you opened the dataset from another site, opening it in the Web Viewer of your Rerun DB \
     may also work.";
 
@@ -310,7 +310,7 @@ where
     /// The server may answer with manifest keys instead of inline manifests, in which case each
     /// part is fetched directly from the object store. In a browser that direct fetch only works
     /// when the bucket has a CORS configuration that allows it (see
-    /// <https://rerun.io/docs/rerun-db/object-stores#cors>), so wasm clients fall back to
+    /// <https://rerun.com/docs/rerun-db/object-stores#cors>), so wasm clients fall back to
     /// server-provided manifests when the first part fails on the network or is throttled.
     #[tracing::instrument(level = "info", skip_all)]
     pub async fn get_rrd_manifest_stream(
@@ -526,14 +526,14 @@ mod tests {
             "/GetRrdManifest",
         );
 
-        let error = after_direct_read_failed(Some("https://rerun.io"), &direct_err, fallback_err)
+        let error = after_direct_read_failed(Some("https://rerun.com"), &direct_err, fallback_err)
             .to_string();
         let mut lines = error.lines();
         assert_eq!(
             lines.next(),
             Some(
                 "Failed to read the RRD manifest directly from the bucket \
-                 (is `https://rerun.io` missing from the bucket's CORS configuration?), \
+                 (is `https://rerun.com` missing from the bucket's CORS configuration?), \
                  and then through Rerun DB: \
                  Error, encoded message length too large: found 15548167 bytes, the limit is: 8388608 bytes (OutOfRange)"
             )
@@ -562,7 +562,7 @@ mod tests {
         );
         let fallback_err = ApiError::internal(&origin, "/GetRrdManifest");
 
-        let error = after_direct_read_failed(Some("https://rerun.io"), &direct_err, fallback_err)
+        let error = after_direct_read_failed(Some("https://rerun.com"), &direct_err, fallback_err)
             .to_string();
         assert!(
             error.contains("the bucket is throttling requests"),

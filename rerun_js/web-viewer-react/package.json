@@ -26,7 +26,7 @@
   "bugs": {
     "url": "https://github.com/rerun-io/rerun/issues"
   },
-  "homepage": "https://rerun.io",
+  "homepage": "https://rerun.com",
   "type": "module",
   "exports": {
     ".": {

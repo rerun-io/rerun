@@ -214,7 +214,7 @@ catalog column splits.
 
 ### Splitting into layers
 
-See [Why Use Layers](https://rerun.io/docs/manage/layers#why-use-layers) to get a sense first.
+See [Why Use Layers](https://rerun.com/docs/manage/layers#why-use-layers) to get a sense first.
 
 - One base layer for one episode conversion is enough.
 - If not part of the raw conversion, write as separate layers.

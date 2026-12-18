@@ -86,7 +86,7 @@ impl std::str::FromStr for RedapUri {
     type Err = Error;
 
     fn from_str(input: &str) -> Result<Self, Self::Err> {
-        // If someone manually visits `https://rerun.io/viewer?url=rerun+https://…` then
+        // If someone manually visits `https://rerun.com/viewer?url=rerun+https://…` then
         // that `+` will be turned into a space. So let's gracefully handle that here:
         let input = &input
             .replace("rerun http", "rerun+http")

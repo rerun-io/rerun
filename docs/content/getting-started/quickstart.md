@@ -21,7 +21,7 @@ rerun path/to/recording.rrd
 ```
 
 Supports `.rrd`, `.mcap`, and [more](../convert/open-any-file.md).
-Also available in-browser at [rerun.io/viewer](https://rerun.io/viewer).
+Also available in-browser at [rerun.com/viewer](https://rerun.com/viewer).
 
 
 ## Scale across many recordings

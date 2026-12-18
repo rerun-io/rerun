@@ -20,7 +20,7 @@ Visualize the [nuScenes dataset](https://www.nuscenes.org/) including lidar, rad
 </picture>
 
 ## Used Rerun types
-[`Transform3D`](https://www.rerun.io/docs/reference/types/archetypes/transform3d), [`Points3D`](https://www.rerun.io/docs/reference/types/archetypes/points3d), [`Boxes3D`](https://www.rerun.io/docs/reference/types/archetypes/boxes3d), [`Pinhole`](https://www.rerun.io/docs/reference/types/archetypes/pinhole), [`EncodedImage`](https://www.rerun.io/docs/reference/types/archetypes/encoded_image)
+[`Transform3D`](https://rerun.com/docs/reference/types/archetypes/transform3d), [`Points3D`](https://rerun.com/docs/reference/types/archetypes/points3d), [`Boxes3D`](https://rerun.com/docs/reference/types/archetypes/boxes3d), [`Pinhole`](https://rerun.com/docs/reference/types/archetypes/pinhole), [`EncodedImage`](https://rerun.com/docs/reference/types/archetypes/encoded_image)
 
 ## Background
 This example demonstrates the ability to read and visualize scenes from the nuScenes dataset, which is a public large-scale dataset specifically designed for autonomous driving.
@@ -35,7 +35,7 @@ The visualizations in this example were created with the following Rerun code:
 
 ### Sensor calibration
 
-First, pinhole cameras and sensor poses are initialized to offer a 3D view and camera perspective. This is achieved using the [`Pinhole`](https://www.rerun.io/docs/reference/types/archetypes/pinhole) and [`Transform3D`](https://www.rerun.io/docs/reference/types/archetypes/transform3d) archetypes.
+First, pinhole cameras and sensor poses are initialized to offer a 3D view and camera perspective. This is achieved using the [`Pinhole`](https://rerun.com/docs/reference/types/archetypes/pinhole) and [`Transform3D`](https://rerun.com/docs/reference/types/archetypes/transform3d) archetypes.
 
 ```python
 rr.log(
@@ -64,7 +64,7 @@ rr.log(
 ### Timelines
 
 All data logged using Rerun in the following sections is initially connected to a specific time.
-Rerun assigns a timestamp to each piece of logged data, and these timestamps are associated with [`timelines`](https://www.rerun.io/docs/data-model/timelines).
+Rerun assigns a timestamp to each piece of logged data, and these timestamps are associated with [`timelines`](https://rerun.com/docs/data-model/timelines).
 
 ```python
 rr.set_time("timestamp", timestamp=sample_data["timestamp"] * 1e-6)
@@ -73,7 +73,7 @@ rr.set_time("timestamp", timestamp=sample_data["timestamp"] * 1e-6)
 
 ### Vehicle pose
 
-As the vehicle is moving, its pose needs to be updated. Consequently, the positions of pinhole cameras and sensors must also be adjusted using [`Transform3D`](https://www.rerun.io/docs/reference/types/archetypes/transform3d).
+As the vehicle is moving, its pose needs to be updated. Consequently, the positions of pinhole cameras and sensors must also be adjusted using [`Transform3D`](https://rerun.com/docs/reference/types/archetypes/transform3d).
 ```python
 rr.log(
     "world/ego_vehicle",
@@ -88,7 +88,7 @@ rr.log(
 #### GPS data
 
 GPS data is calculated from the scene's reference coordinates and the transformations (starting map point + odometry).
-The GPS coordinates are logged as [`GeoPoints`](https://www.rerun.io/docs/reference/types/archetypes/geo_points).
+The GPS coordinates are logged as [`GeoPoints`](https://rerun.com/docs/reference/types/archetypes/geo_points).
 
 ```python
 rr.log(
@@ -98,26 +98,26 @@ rr.log(
 ```
 
 ### LiDAR data
-LiDAR data is logged as [`Points3D`](https://www.rerun.io/docs/reference/types/archetypes/points3d) archetype.
+LiDAR data is logged as [`Points3D`](https://rerun.com/docs/reference/types/archetypes/points3d) archetype.
 ```python
 rr.log(f"world/ego_vehicle/{sensor_name}", rr.Points3D(points, colors=point_colors))
 ```
 
 ### Camera data
-Camera data is logged as encoded images using [`EncodedImage`](https://www.rerun.io/docs/reference/types/archetypes/encoded_image).
+Camera data is logged as encoded images using [`EncodedImage`](https://rerun.com/docs/reference/types/archetypes/encoded_image).
 ```python
 rr.log(f"world/ego_vehicle/{sensor_name}", rr.EncodedImage(path=data_file_path))
 ```
 
 ### Radar data
-Radar data is logged similar to LiDAR data, as [`Points3D`](https://www.rerun.io/docs/reference/types/archetypes/points3d).
+Radar data is logged similar to LiDAR data, as [`Points3D`](https://rerun.com/docs/reference/types/archetypes/points3d).
 ```python
 rr.log(f"world/ego_vehicle/{sensor_name}", rr.Points3D(points, colors=point_colors))
 ```
 
 ### Annotations
 
-Annotations are logged as [`Boxes3D`](https://www.rerun.io/docs/reference/types/archetypes/boxes3d), containing details such as object positions, sizes, and rotation.
+Annotations are logged as [`Boxes3D`](https://rerun.com/docs/reference/types/archetypes/boxes3d), containing details such as object positions, sizes, and rotation.
 ```python
 rr.log(
     "world/anns",

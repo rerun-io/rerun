@@ -6,9 +6,9 @@ title: "Cylinders3D"
 3D cylinders with flat caps.
 
 This archetype is for cylinder primitives defined by their axial length and radius.
-For points whose radii are for visualization purposes, use [`archetypes.Points3D`](https://rerun.io/docs/reference/types/archetypes/points3d) instead.
+For points whose radii are for visualization purposes, use [`archetypes.Points3D`](https://rerun.com/docs/reference/types/archetypes/points3d) instead.
 
-Orienting and placing cylinders forms a separate transform that is applied prior to [`archetypes.InstancePoses3D`](https://rerun.io/docs/reference/types/archetypes/instance_poses3d) and [`archetypes.Transform3D`](https://rerun.io/docs/reference/types/archetypes/transform3d).
+Orienting and placing cylinders forms a separate transform that is applied prior to [`archetypes.InstancePoses3D`](https://rerun.com/docs/reference/types/archetypes/instance_poses3d) and [`archetypes.Transform3D`](https://rerun.com/docs/reference/types/archetypes/transform3d).
 
 ## Fields
 ### Required

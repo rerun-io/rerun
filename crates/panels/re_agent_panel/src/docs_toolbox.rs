@@ -238,7 +238,7 @@ fn definition(git_ref: &str) -> ToolDefinition {
         "Read a file of the Rerun documentation for this viewer's version (`{git_ref}` of \
          <https://github.com/rerun-io/rerun>), by its path relative to `docs/`. \
          Use this instead of fetching the docs from the web.\n\
-         - Pages: `content/<section>/<name>.md` is the page `rerun.io/docs/<section>/<name>`, \
+         - Pages: `content/<section>/<name>.md` is the page `rerun.com/docs/<section>/<name>`, \
          e.g. `content/agents/mcp.md`. Types (archetypes, components, views) are under \
          `content/reference/types/`, the CLI is `content/reference/cli.md`.\n\
          - Code snippets: start from `snippets/INDEX.md`, which lists every snippet. \

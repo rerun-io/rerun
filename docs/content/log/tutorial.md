@@ -353,6 +353,6 @@ You can also open existing files (RRD, MCAP, images, video, point clouds, etc.) 
 This closes our tour of logging with Rerun.
 It covers a small part of what's possible, but gives you pointers to start experimenting.
 
-As a next step, browse through our [example gallery](https://rerun.io/examples) for some more realistic example use-cases, browse the [Types](../reference/types.md) section for more simple examples of how to use the main encodings, or dig deeper into [querying your logged data](../process/tutorial.md).
+As a next step, browse through our [example gallery](https://rerun.com/examples) for some more realistic example use-cases, browse the [Types](../reference/types.md) section for more simple examples of how to use the main encodings, or dig deeper into [querying your logged data](../process/tutorial.md).
 
 [^1]: Use Chrome or Firefox, and allow the prompt that asks whether `rerun.com` may access other apps and services on this device. Safari doesn't work because it blocks a web page from connecting to a program on your own machine.

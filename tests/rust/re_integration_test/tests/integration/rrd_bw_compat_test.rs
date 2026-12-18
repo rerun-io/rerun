@@ -125,7 +125,7 @@ struct ManifestEntry {
 
 /// Fetch the example manifest for a given version from `app.rerun.io`.
 ///
-/// This returns only the stable examples shown on `rerun.io/viewer`.
+/// This returns only the stable examples shown on `rerun.com/viewer`.
 #[expect(clippy::disallowed_methods)] // The downloads use a client of their own.
 async fn fetch_example_manifest(client: &reqwest::Client, version: &str) -> Vec<ManifestEntry> {
     let url = format!("https://app.rerun.io/version/{version}/examples_manifest.json");

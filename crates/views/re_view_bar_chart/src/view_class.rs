@@ -46,7 +46,7 @@ impl ViewClass for BarChartView {
         } = egui::InputOptions::default(); // This is OK, since we don't allow the user to change these modifiers.
 
         Help::new("Bar chart view")
-            .docs_link("https://rerun.io/docs/reference/types/views/bar_chart_view")
+            .docs_link("https://rerun.com/docs/reference/types/views/bar_chart_view")
             .control("Pan", "drag")
             .control(
                 "Horizontal pan",

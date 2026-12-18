@@ -11,7 +11,7 @@ https://vimeo.com/989548054?autoplay=1&loop=1&autopause=0&background=1&muted=1&r
 
 ## Used Rerun types
 
-[`Transform3D`](https://www.rerun.io/docs/reference/types/archetypes/transform3d), [`Points2D`](https://www.rerun.io/docs/reference/types/archetypes/points2d), [`Boxes3D`](https://www.rerun.io/docs/reference/types/archetypes/boxes3d), [`Pinhole`](https://www.rerun.io/docs/reference/types/archetypes/pinhole), [`Image`](https://www.rerun.io/docs/reference/types/archetypes/image), [`Mesh3D`](https://www.rerun.io/docs/reference/types/archetypes/mesh3d), [`LineStrips3D`](https://www.rerun.io/docs/reference/types/archetypes/line_strips3d),
+[`Transform3D`](https://rerun.com/docs/reference/types/archetypes/transform3d), [`Points2D`](https://rerun.com/docs/reference/types/archetypes/points2d), [`Boxes3D`](https://rerun.com/docs/reference/types/archetypes/boxes3d), [`Pinhole`](https://rerun.com/docs/reference/types/archetypes/pinhole), [`Image`](https://rerun.com/docs/reference/types/archetypes/image), [`Mesh3D`](https://rerun.com/docs/reference/types/archetypes/mesh3d), [`LineStrips3D`](https://rerun.com/docs/reference/types/archetypes/line_strips3d),
 
 ## Background
 
@@ -93,7 +93,7 @@ for link_name in chain.iter_links().map(|link| link.name.clone()) {
 }
 ```
 
-It's planned trajectory is visualized using [LineStrips3D](https://rerun.io/docs/reference/types/archetypes/line_strips3d).
+It's planned trajectory is visualized using [LineStrips3D](https://rerun.com/docs/reference/types/archetypes/line_strips3d).
 
 ```rust
 let strip: Vec<Vec3> = // …
@@ -157,7 +157,7 @@ for file in 0..14 { // The holder board has 6 files
 }
 ```
 
-To log the piece models we convert them from `.stl` files to [`rerun::Mesh3D`](https://www.rerun.io/docs/reference/types/archetypes/mesh3d) by first reading the `.stl` files using [stl_io](https://docs.rs/stl_io/latest/stl_io/) and then convert them to [`rerun::Mesh3D`](https://www.rerun.io/docs/reference/types/archetypes/mesh3d) using the function below.
+To log the piece models we convert them from `.stl` files to [`rerun::Mesh3D`](https://rerun.com/docs/reference/types/archetypes/mesh3d) by first reading the `.stl` files using [stl_io](https://docs.rs/stl_io/latest/stl_io/) and then convert them to [`rerun::Mesh3D`](https://rerun.com/docs/reference/types/archetypes/mesh3d) using the function below.
 
 ```rust
 fn stl_to_mesh3d(mesh: &IndexedMesh, color: impl Into<rerun::Color> + Clone) -> Mesh3D {

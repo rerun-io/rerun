@@ -1,6 +1,6 @@
 <!-- Set only the width of this image, not also its height: PyPI shrinks the width on narrow screens but keeps a fixed height, which squashes the logo. -->
 <h3 align="center">
-  <a href="https://www.rerun.io/">
+  <a href="https://rerun.com/">
     <img width="1000" alt="Rerun" src="https://static.rerun.io/d0f5443d4803cac65c73fcc064936c09f5e7f208_rerun_banner.png" />
   </a>
 </h3>
@@ -20,7 +20,7 @@ pip install rerun-sdk
 
 The Python module is called `rerun`, while the package published on PyPI is `rerun-sdk`.
 
-See [Install Rerun](https://rerun.io/docs/getting-started/install-rerun) for the Viewer and other SDK languages.
+See [Install Rerun](https://rerun.com/docs/getting-started/install-rerun) for the Viewer and other SDK languages.
 
 We also provide a [Jupyter widget](https://pypi.org/project/rerun-notebook/) for interactive data visualization in Jupyter notebooks:
 ```sh
@@ -51,11 +51,11 @@ rr.log("points3d", rr.Points3D(positions, colors=colors))
 
 ## Resources
 
-- [Examples](https://rerun.io/examples)
+- [Examples](https://rerun.com/examples)
 - [Python API reference](https://ref.rerun.io/docs/python)
-- [Log data](https://rerun.io/docs/log/tutorial)
-- [Query and transform data](https://rerun.io/docs/process/tutorial)
-- [Troubleshooting](https://rerun.io/docs/getting-started/install-rerun#troubleshooting)
+- [Log data](https://rerun.com/docs/log/tutorial)
+- [Query and transform data](https://rerun.com/docs/process/tutorial)
+- [Troubleshooting](https://rerun.com/docs/getting-started/install-rerun#troubleshooting)
 - [Discord](https://discord.com/invite/Gcm8BbTaAj)
 
 ## Logging and viewing in different processes
@@ -73,7 +73,7 @@ python3 examples/python/plots/plots.py --connect
 ```
 
 Note that SDK and Viewer can run on different machines!
-See [SDK operating modes](https://rerun.io/docs/log/sinks-and-modes#operating-modes) for connection options.
+See [SDK operating modes](https://rerun.com/docs/log/sinks-and-modes#operating-modes) for connection options.
 
 # Building Rerun from source
 

@@ -24,7 +24,7 @@ const SHOW_RECORDS: &str = "- When a table or dataset is on screen, a question t
 const OUTRO: &str = "- Before answering how Rerun works, read the docs for the version that \
      `viewer_get_state` reports: `https://raw.githubusercontent.com/rerun-io/rerun/<version>/docs/` \
      and `https://ref.rerun.io/docs/python/<version>/`, or `main` for a development build.\n\
-     - Point the user at a matching example from <https://rerun.io/examples> or \
+     - Point the user at a matching example from <https://rerun.com/examples> or \
      <https://github.com/rerun-io/examples-monorepo> rather than describing one in prose.\n\
      - Teach the user: point them to the scripts you wrote, and show how to do what they could do themselves.\n\
      - Keep answers short: the panel is narrow. Omit internal tool commentary unless the user asks for it.\n";
@@ -39,13 +39,13 @@ fn read_docs_with_tool() -> String {
          with `{docs_read}`. Do not fetch the docs from GitHub or build docs URLs yourself. \
          The Python API reference for this version is at \
          <https://ref.rerun.io/docs/python/{git_ref}/>. \
-         <https://rerun.io/docs> shows only the latest release, which can be newer than this viewer.\n"
+         <https://rerun.com/docs> shows only the latest release, which can be newer than this viewer.\n"
     )
 }
 
 const MODEL_API_OUTRO: &str = "- Rerun is open source, and its examples are worth reading and worth linking: \
      their code is under `examples/` in <https://github.com/rerun-io/rerun>, and \
-     <https://rerun.io/examples> walks through collecting, preparing, and training on robot \
+     <https://rerun.com/examples> walks through collecting, preparing, and training on robot \
      data. Larger applications — SLAM, gaussian splatting, \
      segmentation, depth — are one runnable package each in the Pixi workspace at \
      <https://github.com/rerun-io/examples-monorepo>. Point the user at the example that \

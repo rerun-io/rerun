@@ -64,7 +64,7 @@ When you are ready to add more recordings, see [Register a batch and retry failu
 
 Open your deployment in the Web Viewer and select the dataset you just created (`first_recordings` in the example).
 On the **Segments** tab, open your recording and scrub the timeline to check playback.
-In this [ARKitScenes room scan](https://rerun.io/blog/arkitscenes-data-layer), scrubbing moves the camera images, depth map, and motion sensor plots to the same point in time.
+In this [ARKitScenes room scan](https://rerun.com/blog/arkitscenes-data-layer), scrubbing moves the camera images, depth map, and motion sensor plots to the same point in time.
 
 <picture>
   <img src="https://static.rerun.io/onboarding_arkitscenes/ce42b154cc13b395fb7f189fd307b246d03ec618/full.png" alt="An ARKitScenes recording open in the Rerun Viewer, with a 3D room scan on the left, cameras and depth on the right, and motion sensor plots above the timeline.">

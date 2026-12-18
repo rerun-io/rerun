@@ -133,13 +133,13 @@ Rerun uses a path syntax inspired by [`jq`](https://jqlang.org/) to reach into y
 
 ## Resources
 
-- [Customize views](https://rerun.io/docs/visualize/customize-views)
-- [Plot any scalar](https://rerun.io/docs/reference/types/views/time_series_view#plot-any-scalar)
-- [Component Mappings Guide](https://rerun.io/docs/visualize/component-mappings)
+- [Customize views](https://rerun.com/docs/visualize/customize-views)
+- [Plot any scalar](https://rerun.com/docs/reference/types/views/time_series_view#plot-any-scalar)
+- [Component Mappings Guide](https://rerun.com/docs/visualize/component-mappings)
 
 ---
 
 ## Used Rerun types
 
-[`DynamicArchetype`](https://ref.rerun.io/docs/python/stable/rerun/#rerun.DynamicArchetype), [`SeriesLines`](https://rerun.io/docs/reference/types/archetypes/series_lines), [`SeriesPoints`](https://rerun.io/docs/reference/types/archetypes/series_points)
+[`DynamicArchetype`](https://ref.rerun.io/docs/python/stable/rerun/#rerun.DynamicArchetype), [`SeriesLines`](https://rerun.com/docs/reference/types/archetypes/series_lines), [`SeriesPoints`](https://rerun.com/docs/reference/types/archetypes/series_points)
 

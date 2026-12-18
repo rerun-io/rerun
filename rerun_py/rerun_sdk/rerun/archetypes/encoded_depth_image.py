@@ -31,7 +31,7 @@ class EncodedDepthImage(Archetype, VisualizableArchetype):
     """
     **Archetype**: A depth image encoded with a codec (e.g. RVL, PNG, or TIFF).
 
-    Rerun also supports uncompressed depth images with the [`archetypes.DepthImage`](https://rerun.io/docs/reference/types/archetypes/depth_image).
+    Rerun also supports uncompressed depth images with the [`archetypes.DepthImage`](https://rerun.com/docs/reference/types/archetypes/depth_image).
 
     ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
 

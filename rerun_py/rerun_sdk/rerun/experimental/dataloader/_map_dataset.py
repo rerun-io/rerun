@@ -50,7 +50,7 @@ class RerunMapDataset(torch.utils.data.Dataset[DecodedSample]):
         On Rerun DB Local, choose `RerunMapDataset` when your
         `DataLoader` or sampler requires a map-style dataset.
 
-        See [the training guide](https://rerun.io/docs/train/dataloader#choosing-a-dataset-style)
+        See [the training guide](https://rerun.com/docs/train/dataloader#choosing-a-dataset-style)
         for a comparison.
 
     Each batch is fetched when it is requested, and the worker waits for it

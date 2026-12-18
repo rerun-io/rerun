@@ -17,7 +17,7 @@ Visualize the [OpenCV Canny Edge Detection](https://docs.opencv.org/4.x/da/d22/t
 </picture>
 
 ## Used Rerun types
-[`Image`](https://www.rerun.io/docs/reference/types/archetypes/image)
+[`Image`](https://rerun.com/docs/reference/types/archetypes/image)
 
 ## Background
 In this example, the results of the [OpenCV Canny Edge Detection](https://docs.opencv.org/4.x/da/d22/tutorial_py_canny.html) algorithm are visualized.

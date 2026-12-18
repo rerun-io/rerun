@@ -33,7 +33,7 @@ await refresh();
 
 ## Read component values with `latestAt`
 
-Each refresh runs two [`latestAt` queries](https://rerun.io/docs/data-model/query-semantics#latest-at-queries) in parallel.
+Each refresh runs two [`latestAt` queries](https://rerun.com/docs/data-model/query-semantics#latest-at-queries) in parallel.
 Here's the one that reads the car's pose and GPS position:
 
 ```js

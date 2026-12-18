@@ -8,7 +8,7 @@ sort_children: alphabetical
 Views are the panels shown in the viewer's viewport and the primary means of inspecting & visualizing previously logged data. This page lists all built-in views.
 
 
-* [`AudioView`](views/audio_view.md): A view that shows the waveform of an [`archetypes.AssetAudio`](https://rerun.io/docs/reference/types/archetypes/asset_audio) and plays it back.
+* [`AudioView`](views/audio_view.md): A view that shows the waveform of an [`archetypes.AssetAudio`](https://rerun.com/docs/reference/types/archetypes/asset_audio) and plays it back.
 * [`BarChartView`](views/bar_chart_view.md): A bar chart view.
 * [`DataframeView`](views/dataframe_view.md): A view to display any data in a tabular form.
 * [`GraphView`](views/graph_view.md): A graph view to display time-variying, directed or undirected graph visualization.
@@ -16,10 +16,10 @@ Views are the panels shown in the viewer's viewport and the primary means of ins
 * [`RawDataView`](views/raw_data_view.md): A view that shows the raw component data of a single entity.
 * [`Spatial2DView`](views/spatial2d_view.md): For viewing spatial 2D data.
 * [`Spatial3DView`](views/spatial3d_view.md): For viewing spatial 3D data.
-* [`StateTimelineView`](views/state_timeline_view.md): A view for displaying state transitions over time, for use with [`archetypes.StateChange`](https://rerun.io/docs/reference/types/archetypes/state_change).
+* [`StateTimelineView`](views/state_timeline_view.md): A view for displaying state transitions over time, for use with [`archetypes.StateChange`](https://rerun.com/docs/reference/types/archetypes/state_change).
 * [`TensorView`](views/tensor_view.md): A view on a tensor of any dimensionality.
-* [`TextDocumentView`](views/text_document_view.md): A view of a single text document, for use with [`archetypes.TextDocument`](https://rerun.io/docs/reference/types/archetypes/text_document).
-* [`TextLogView`](views/text_log_view.md): A view of a text log, for use with [`archetypes.TextLog`](https://rerun.io/docs/reference/types/archetypes/text_log).
-* [`TimeSeriesView`](views/time_series_view.md): A time series view for scalars over time, for use with [`archetypes.Scalars`](https://rerun.io/docs/reference/types/archetypes/scalars).
+* [`TextDocumentView`](views/text_document_view.md): A view of a single text document, for use with [`archetypes.TextDocument`](https://rerun.com/docs/reference/types/archetypes/text_document).
+* [`TextLogView`](views/text_log_view.md): A view of a text log, for use with [`archetypes.TextLog`](https://rerun.com/docs/reference/types/archetypes/text_log).
+* [`TimeSeriesView`](views/time_series_view.md): A time series view for scalars over time, for use with [`archetypes.Scalars`](https://rerun.com/docs/reference/types/archetypes/scalars).
 * [`TransformsView`](views/transforms_view.md): A view that shows the transform graph, with transform frames as nodes and transforms as edges.
 

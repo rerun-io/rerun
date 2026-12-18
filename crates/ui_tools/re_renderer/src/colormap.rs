@@ -177,7 +177,7 @@ const RERUN_YELLOW: [u8; 4] = [246, 218, 117, 255]; // #F6DA75
 ///
 /// See [`colormap_rviz_costmap_srgba`] for the meaning of each value range.
 ///
-/// We use selected colors from the Rerun gradient palette here, see also: `<https://rerun.io/media>`
+/// We use selected colors from the Rerun gradient palette here, see also: `<https://rerun.com/media>`
 pub fn colormap_costmap_srgba(t: f32) -> [u8; 4] {
     let value = ((t.clamp(0.0, 1.0) * 255.0) + 0.5) as u8;
 

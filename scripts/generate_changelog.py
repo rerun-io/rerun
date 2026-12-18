@@ -337,7 +337,7 @@ def changeset_path(new_version: str) -> Path:
 
 def changeset_url(new_version: str) -> str:
     major, minor, _ = new_version.split(".")
-    return f"https://rerun.io/docs/changelog/changeset-{major}-{minor}"
+    return f"https://rerun.com/docs/changelog/changeset-{major}-{minor}"
 
 
 def changeset_headings(path: Path, section: str) -> list[str]:

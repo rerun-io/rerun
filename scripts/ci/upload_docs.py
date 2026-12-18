@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
 """
-Manage Rerun documentation and examples in GCS for the rerun.io website.
+Manage Rerun documentation and examples in GCS for the rerun.com website.
 
 The website (rerun-io/landing) reads its docs and examples from GCS at
 `gs://rerun-docs/prose/`, exposed publicly as `https://ref.rerun.io/prose/`.
@@ -50,7 +50,7 @@ SCHEMA_VERSION = 1
 
 BUCKET_NAME = "rerun-docs"
 GCS_PREFIX = "prose"
-DEFAULT_SITE_URL = "https://rerun.io"
+DEFAULT_SITE_URL = "https://rerun.com"
 
 # Files that should be uploaded for each subtree. The website only reads
 # these paths; uploading anything else just wastes space.
@@ -610,7 +610,7 @@ def cmd_delete(args: argparse.Namespace) -> int:
 
 
 def main(argv: Iterable[str] | None = None) -> int:
-    p = argparse.ArgumentParser(description="Manage Rerun docs/examples in GCS for the rerun.io website.")
+    p = argparse.ArgumentParser(description="Manage Rerun docs/examples in GCS for the rerun.com website.")
     sub = p.add_subparsers(dest="command", required=True)
 
     pu = sub.add_parser("upload", help="build & upload a version")

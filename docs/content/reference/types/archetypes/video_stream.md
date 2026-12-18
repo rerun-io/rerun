@@ -6,12 +6,12 @@ title: "VideoStream"
 ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
 Video stream consisting of raw video chunks.
 
-For logging video containers like mp4, refer to [`archetypes.AssetVideo`](https://rerun.io/docs/reference/types/archetypes/asset_video) and [`archetypes.VideoFrameReference`](https://rerun.io/docs/reference/types/archetypes/video_frame_reference).
-To learn more about video support in Rerun, check the [video reference](https://rerun.io/docs/log/media#video).
+For logging video containers like mp4, refer to [`archetypes.AssetVideo`](https://rerun.com/docs/reference/types/archetypes/asset_video) and [`archetypes.VideoFrameReference`](https://rerun.com/docs/reference/types/archetypes/video_frame_reference).
+To learn more about video support in Rerun, check the [video reference](https://rerun.com/docs/log/media#video).
 
 All components except `sample` are typically logged statically once per entity.
 `sample` is then logged repeatedly for each frame on the timeline.
-Individual frames can be displayed with [`archetypes.VideoFrameReference`](https://rerun.io/docs/reference/types/archetypes/video_frame_reference), which uses the active Viewer timeline.
+Individual frames can be displayed with [`archetypes.VideoFrameReference`](https://rerun.com/docs/reference/types/archetypes/video_frame_reference), which uses the active Viewer timeline.
 
 ## Fields
 ### Required

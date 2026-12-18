@@ -18,7 +18,7 @@ pub fn ingest(ctx: &Context) -> anyhow::Result<()> {
             hidden_tags: vec![],
             tags: vec![],
             content: category.prelude.clone(),
-            url: Url::parse(&format!("https://rerun.io/examples/{category_name}"))?,
+            url: Url::parse(&format!("https://rerun.com/examples/{category_name}"))?,
         });
 
         for example_name in &category.examples {
@@ -40,7 +40,7 @@ pub fn ingest(ctx: &Context) -> anyhow::Result<()> {
                     tags: example.tags,
                     content: example.readme_body,
                     url: Url::parse(&format!(
-                        "https://rerun.io/examples/{category_name}/{example_name}"
+                        "https://rerun.com/examples/{category_name}/{example_name}"
                     ))?,
                 });
 

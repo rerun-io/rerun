@@ -17,7 +17,7 @@ This page maps the ROS concepts that describe _data_, such as topics, messages, 
 Beyond the data model, once your data is in Rerun, you get:
 
 - **Importers and tools to wrangle data**, for example to merge data from multiple formats — not only ROS.
-  See the [robot data preprocessing example](https://rerun.io/examples/experiment-loop/robot_data_preprocessing) for a hands-on tutorial.
+  See the [robot data preprocessing example](https://rerun.com/examples/experiment-loop/robot_data_preprocessing) for a hands-on tutorial.
 - **A column-chunk-based storage format**, [RRD](rrd-format.md), that keeps your data raw and is fast to query and train on.
   See [MCAP and RRD](#mcap-and-rrd-row-based-vs-columnar-chunks) below for a comparison.
 - **A catalog to curate datasets** from many recordings, extend them with [layers](../manage/layers.md), and [curate](../train/spans.md#select-spans-for-training) and [train](../train.md) on them directly, see [Catalog](../manage.md).

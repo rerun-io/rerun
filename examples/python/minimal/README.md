@@ -16,17 +16,17 @@ Generates a 3D colored cube and demonstrates how to log a point cloud.
   <img src="https://static.rerun.io/minimal/0e47ac513ab25d56cf2b493128097d499a07e5e8/full.png" alt="Minimal example screenshot">
 </picture>
 
-Straightforward example from the [Quick Start guide](https://www.rerun.io/docs/log/tutorial) to generate a 3D colored cube and demonstrate how to log a point cloud.
+Straightforward example from the [Quick Start guide](https://rerun.com/docs/log/tutorial) to generate a 3D colored cube and demonstrate how to log a point cloud.
 
 ## Used Rerun types
 
-[`Points3D`](https://www.rerun.io/docs/reference/types/archetypes/points3d)
+[`Points3D`](https://rerun.com/docs/reference/types/archetypes/points3d)
 
 ## Logging and visualizing with Rerun
 
 The visualizations in this example were created with the following Rerun code:
 
-It logs 3D points, each associated with a specific color, forming a grid pattern using [`Points3D`](https://www.rerun.io/docs/reference/types/archetypes/points3d) archetype.
+It logs 3D points, each associated with a specific color, forming a grid pattern using [`Points3D`](https://rerun.com/docs/reference/types/archetypes/points3d) archetype.
 ```python
 import rerun as rr
 import numpy as np

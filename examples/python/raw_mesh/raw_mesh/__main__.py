@@ -3,9 +3,9 @@
 Shows how to log a 3D scene as raw mesh data or as a prepacked asset.
 
 By default, the example parses the scene and logs its geometry and transform hierarchy with
-[`Mesh3D`](https://rerun.io/docs/reference/types/archetypes/mesh3d).
+[`Mesh3D`](https://rerun.com/docs/reference/types/archetypes/mesh3d).
 Pass `--asset3d` to log the original file directly with
-[`Asset3D`](https://rerun.io/docs/reference/types/archetypes/asset3d).
+[`Asset3D`](https://rerun.com/docs/reference/types/archetypes/asset3d).
 """
 
 from __future__ import annotations

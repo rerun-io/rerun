@@ -24,7 +24,7 @@ Save each recording as an `.rrd` file (for example with `rr.save()`), and host t
 Then give each user a link with the file's URL in the `url` parameter:
 
 ```
-https://rerun.io/viewer?url=https%3A%2F%2Fdata.example.com%2Fruns%2F42.rrd
+https://rerun.com/viewer?url=https%3A%2F%2Fdata.example.com%2Fruns%2F42.rrd
 ```
 
 See [Open a file by URL](../visualize/extend.md#open-a-file-by-url) for the details: URL-encoding, presigned URLs, and the CORS headers that the file host must send.
@@ -40,12 +40,12 @@ Start `rerun server` with `--host 0.0.0.0`, so that users on other machines can 
 [Generate segment URLs in dataframes](../process/segment_url.md) shows how to create a link per segment.
 Put the segment URL, URL-encoded, in the `url` parameter of the web Viewer page.
 
-The server only accepts browser requests from pages on `localhost`, `127.0.0.1`, `[::1]`, and `rerun.io` (and its subdomains) by default.
+The server only accepts browser requests from pages on `localhost`, `127.0.0.1`, `[::1]`, `rerun.com`, `rerun.io`, and their subdomains by default.
 If you serve the Viewer from your own domain, allow it with `rerun server --cors-allow-origin "https://viewer.example.com"`.
 
 ## Where to host the Viewer
 
-- Use the hosted Viewer at `https://rerun.io/viewer`.
+- Use the hosted Viewer at `https://rerun.com/viewer`.
 - Embed it in your own page with an `<iframe>` or the JavaScript package.
   See [Embed Rerun in Web pages](embed-web.md).
 - Serve it yourself with `rerun --serve-web --bind 0.0.0.0`, which hosts the web Viewer on port `9090` (`--web-viewer-port`), and accepts connections from other machines.

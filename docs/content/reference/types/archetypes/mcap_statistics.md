@@ -11,8 +11,8 @@ counts of messages, schemas, channels, and other records, as well as timing info
 spanning the full recording duration. It is typically logged once per recording to provide
 an overview of the dataset's structure and content.
 
-See also [`archetypes.McapChannel`](https://rerun.io/docs/reference/types/archetypes/mcap_channel) for individual channel definitions,
-[`archetypes.McapMessage`](https://rerun.io/docs/reference/types/archetypes/mcap_message) for message content, [`archetypes.McapSchema`](https://rerun.io/docs/reference/types/archetypes/mcap_schema) for schema definitions,
+See also [`archetypes.McapChannel`](https://rerun.com/docs/reference/types/archetypes/mcap_channel) for individual channel definitions,
+[`archetypes.McapMessage`](https://rerun.com/docs/reference/types/archetypes/mcap_message) for message content, [`archetypes.McapSchema`](https://rerun.com/docs/reference/types/archetypes/mcap_schema) for schema definitions,
 and the [MCAP specification](https://mcap.dev/) for complete format details.
 
 ## Fields

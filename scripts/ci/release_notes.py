@@ -22,12 +22,12 @@ RUST_NOT_PUBLISHED = (
 )
 
 HEADER = """\
-[Rerun](https://www.rerun.io/) is an easy-to-use database and visualization toolbox for multimodal and temporal data.
+[Rerun](https://rerun.com/) is an easy-to-use database and visualization toolbox for multimodal and temporal data.
 
 - Python: `pip install -U rerun-sdk`
 - Rust: {rust}
 - C++ FetchContent: https://github.com/rerun-io/rerun/releases/download/{tag}/rerun_cpp_sdk.zip
-- Online demo: https://rerun.io/viewer
+- Online demo: https://rerun.com/viewer
 
 ---
 """

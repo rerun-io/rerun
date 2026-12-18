@@ -1,5 +1,5 @@
 <h1 align="center">
-  <a href="https://www.rerun.io/">
+  <a href="https://rerun.com/">
     <img width="1000" height="200" alt="Banner with Rerun logo" src="https://static.rerun.io/d0f5443d4803cac65c73fcc064936c09f5e7f208_rerun_banner.png" />
   </a>
 </h1>
@@ -31,9 +31,9 @@ rec.log("image", &rerun::archetypes::Image::new(image))?;
 
 ## Getting started
 - [Examples](https://github.com/rerun-io/rerun/tree/latest/examples/rust)
-- [High-level docs](https://rerun.io/docs)
+- [High-level docs](https://rerun.com/docs)
 - [Rust API docs](https://docs.rs/rerun/)
-- [Troubleshooting](https://www.rerun.io/docs/getting-started/install-rerun#troubleshooting)
+- [Troubleshooting](https://rerun.com/docs/getting-started/install-rerun#troubleshooting)
 
 ## Library
 You can add the `rerun` crate to your project with `cargo add rerun`.

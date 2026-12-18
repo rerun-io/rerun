@@ -166,7 +166,7 @@ impl SnippetsRefCodeGenerator {
             };
 
             let link_docs =
-                format!("https://rerun.io/docs/reference/types/{obj_kind}/{obj_name_snake}");
+                format!("https://rerun.com/docs/reference/types/{obj_kind}/{obj_name_snake}");
             let obj_name_rendered = if obj.has_website_page() {
                 format!("[`{obj_name}`]({link_docs})")
             } else {
@@ -332,7 +332,7 @@ Use it to quickly find copy-pastable snippets of code for any Rerun feature you'
 
 ### Archetypes
 
-_All snippets, organized by the [`Archetype`](https://rerun.io/docs/reference/types/archetypes)(s) they use._
+_All snippets, organized by the [`Archetype`](https://rerun.com/docs/reference/types/archetypes)(s) they use._
 
 | Archetype | Snippet | Description | Python | Rust | C+⁠+ |
 | --------- | ------- | ----------- | :----: | :--: | :-------: |
@@ -341,7 +341,7 @@ _All snippets, organized by the [`Archetype`](https://rerun.io/docs/reference/ty
 
 ### Views (blueprint)
 
-_All snippets, organized by the [`View`](https://rerun.io/docs/reference/types/views)(s) they use._
+_All snippets, organized by the [`View`](https://rerun.com/docs/reference/types/views)(s) they use._
 
 | Component | Snippet | Description | Python | Rust | C+⁠+ |
 | --------- | ------- | ----------- | :----: | :--: | :-------: |
@@ -350,7 +350,7 @@ _All snippets, organized by the [`View`](https://rerun.io/docs/reference/types/v
 
 ### Archetypes (blueprint)
 
-_All snippets, organized by the blueprint-related [`Archetype`](https://rerun.io/docs/reference/types/archetypes)(s) they use._
+_All snippets, organized by the blueprint-related [`Archetype`](https://rerun.com/docs/reference/types/archetypes)(s) they use._
 
 | Archetype | Snippet | Description | Python | Rust | C+⁠+ |
 | --------- | ------- | ----------- | :----: | :--: | :-------: |

@@ -19,7 +19,7 @@ Make sure to also update the `thumbnail` section in the metadata.
 
 ## Used Rerun types
 
-[`Image`](https://www.rerun.io/docs/reference/types/archetypes/image), …
+[`Image`](https://rerun.com/docs/reference/types/archetypes/image), …
 
 ## More details here
 

@@ -56,7 +56,7 @@ INDEX_LAG_TIMEOUT_SECS = 10 * 60
 # Caps the exponential backoff, so we notice the index catching up within a minute without polling it constantly.
 INDEX_LAG_MAX_DELAY_SECS = 60.0
 
-USER_AGENT = "rerun-publishing-script (rerun.io)"
+USER_AGENT = "rerun-publishing-script (rerun.com)"
 
 # Only an empty stub of this is on crates.io, with a fixed version.
 # We treat it as an external dependency: never bump its version, never publish it.

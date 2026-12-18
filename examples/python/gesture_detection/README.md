@@ -17,7 +17,7 @@ track hands and recognize gestures in images, video, and camera stream.
 </picture>
 
 ## Used Rerun types
-[`Image`](https://www.rerun.io/docs/reference/types/archetypes/image), [`Points2D`](https://www.rerun.io/docs/reference/types/archetypes/points2d), [`Points3D`](https://www.rerun.io/docs/reference/types/archetypes/points3d), [`LineStrips2D`](https://www.rerun.io/docs/reference/types/archetypes/line_strips2d), [`ClassDescription`](https://www.rerun.io/docs/reference/types/encodings/class_description), [`AnnotationContext`](https://www.rerun.io/docs/reference/types/archetypes/annotation_context), [`TextDocument`](https://www.rerun.io/docs/reference/types/archetypes/text_document)
+[`Image`](https://rerun.com/docs/reference/types/archetypes/image), [`Points2D`](https://rerun.com/docs/reference/types/archetypes/points2d), [`Points3D`](https://rerun.com/docs/reference/types/archetypes/points3d), [`LineStrips2D`](https://rerun.com/docs/reference/types/archetypes/line_strips2d), [`ClassDescription`](https://rerun.com/docs/reference/types/encodings/class_description), [`AnnotationContext`](https://rerun.com/docs/reference/types/archetypes/annotation_context), [`TextDocument`](https://rerun.com/docs/reference/types/archetypes/text_document)
 
 ## Background
 The hand tracking and gesture recognition technology aims to give the ability of the devices to interpret hand movements and gestures as commands or inputs.
@@ -33,7 +33,7 @@ The visualizations in this example were created with the following Rerun code.
 
 ### Timelines
 
-For each processed video frame, all data sent to Rerun is associated with the two [`timelines`](https://www.rerun.io/docs/data-model/timelines) `time` and `frame_idx`.
+For each processed video frame, all data sent to Rerun is associated with the two [`timelines`](https://rerun.com/docs/data-model/timelines) `time` and `frame_idx`.
 
 ```python
 rr.set_time("frame_nr", sequence=frame_idx)
@@ -41,7 +41,7 @@ rr.set_time("frame_time", duration=1e-9 * frame_time_nano)
 ```
 
 ### Video
-The input video is logged as a sequence of [`Image`](https://www.rerun.io/docs/reference/types/archetypes/image) objects to the `Media/Video` entity.
+The input video is logged as a sequence of [`Image`](https://rerun.com/docs/reference/types/archetypes/image) objects to the `Media/Video` entity.
 ```python
 rr.log("Media/Video", rr.Image(frame).compress(jpeg_quality=75))
 ```
@@ -53,9 +53,9 @@ Meanwhile, the 3D points allows the creation of a 3D model of the hand for a mor
 
 The 2D and 3D points are logged through a combination of two archetypes.
 For the 2D points, the Points2D and LineStrips2D archetypes are utilized. These archetypes help visualize the points and connect them with lines, respectively.
-As for the 3D points, the logging process involves two steps. First, a static [`ClassDescription`](https://www.rerun.io/docs/reference/types/encodings/class_description) is logged, that contains the information which maps keypoint ids to labels and how to connect
+As for the 3D points, the logging process involves two steps. First, a static [`ClassDescription`](https://rerun.com/docs/reference/types/encodings/class_description) is logged, that contains the information which maps keypoint ids to labels and how to connect
 the keypoints. Defining these connections automatically renders lines between them. Mediapipe provides the `HAND_CONNECTIONS` variable which contains the list of `(from, to)` landmark indices that define the connections.
-Second, the actual keypoint positions are logged in 3D [`Points3D`](https://www.rerun.io/docs/reference/types/archetypes/points3d) archetype.
+Second, the actual keypoint positions are logged in 3D [`Points3D`](https://rerun.com/docs/reference/types/archetypes/points3d) archetype.
 
 #### Label mapping and keypoint connections
 

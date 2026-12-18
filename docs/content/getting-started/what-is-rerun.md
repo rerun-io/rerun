@@ -45,7 +45,7 @@ You can open an `.rrd` file directly in the Viewer or register recordings in a d
 
 * **The Rerun SDK** is the open-source interface to robotics data, for Python, Rust, and C++.
   It logs, converts, processes, and queries data, and loads it for training.
-  It includes [the Viewer](../visualize/organization.md), which you run with `rerun` or in the browser at [rerun.io/viewer](https://rerun.io/viewer), and [Rerun DB Local](../manage/rerun-db-local.md) (`rerun server`), a local version of Rerun DB for local development and small setups.
+  It includes [the Viewer](../visualize/organization.md), which you run with `rerun` or in the browser at [rerun.com/viewer](https://rerun.com/viewer), and [Rerun DB Local](../manage/rerun-db-local.md) (`rerun server`), a local version of Rerun DB for local development and small setups.
 * **[Rerun DB](../rerun-db/overview.md)** is the database for robotics data at scale, and our commercial offering: a persistent, multi-user catalog that indexes recordings in place in your own object storage. <!-- TODO(RR-6462): confirm against the signed-off product messaging -->
   The [Rerun DB section](../rerun-db/object-stores.md) covers running it for a team.
 

@@ -34,7 +34,7 @@ Those marked _no visualizer of its own_ are drawn through another archetype, or 
 * [`EncodedDepthImage`](archetypes/encoded_depth_image.md): A depth image encoded with a codec (e.g. RVL, PNG, or TIFF).
 * [`EncodedImage`](archetypes/encoded_image.md): An image encoded as e.g. a JPEG or PNG.
 * [`Image`](archetypes/image.md): A monochrome or color image.
-* [`SegmentationImage`](archetypes/segmentation_image.md): An image made up of integer [`components.ClassId`](https://rerun.io/docs/reference/types/components/class_id)s.
+* [`SegmentationImage`](archetypes/segmentation_image.md): An image made up of integer [`components.ClassId`](https://rerun.com/docs/reference/types/components/class_id)s.
 * [`Tensor`](archetypes/tensor.md): An N-dimensional array of numbers.
 
 ## MCAP
@@ -89,7 +89,7 @@ Those marked _no visualizer of its own_ are drawn through another archetype, or 
 * [`CoordinateFrame`](archetypes/coordinate_frame.md): Specifies the coordinate frame for an entity. _(no visualizer of its own)_
 * [`Pinhole`](archetypes/pinhole.md): Camera perspective projection (a.k.a. intrinsics).
 * [`Transform3D`](archetypes/transform3d.md): A transform between two 3D spaces, i.e. a pose. _(no visualizer of its own)_
-* [`TransformAxes3D`](archetypes/transform_axes3d.md): A visual representation of a [`archetypes.Transform3D`](https://rerun.io/docs/reference/types/archetypes/transform3d).
+* [`TransformAxes3D`](archetypes/transform_axes3d.md): A visual representation of a [`archetypes.Transform3D`](https://rerun.com/docs/reference/types/archetypes/transform3d).
 * [`ViewCoordinates`](archetypes/view_coordinates.md): Sets the default orientation for 3D views at or below this entity. _(no visualizer of its own)_
 
 ## Video

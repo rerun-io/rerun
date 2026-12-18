@@ -83,7 +83,7 @@ pub struct ServerOptions {
 
     /// Additional origin patterns allowed to make cross-origin requests to the server.
     ///
-    /// By default, only `localhost`, `127.0.0.1`, `[::1]`, `rerun.io`, and its subdomains are allowed.
+    /// By default, only `localhost`, `127.0.0.1`, `[::1]`, `rerun.com`, `rerun.io`, and their subdomains are allowed.
     /// Patterns are matched against the full `Origin` header value (e.g. `https://example.com:8080`),
     /// using glob-style matching where `*` matches any sequence of characters.
     ///
@@ -172,6 +172,10 @@ const DEFAULT_CORS_PATTERNS: &[&str] = &[
     "*://127.0.0.1:*",
     "*://[::1]",
     "*://[::1]:*",
+    "*://rerun.com",
+    "*://rerun.com:*",
+    "*://*.rerun.com",
+    "*://*.rerun.com:*",
     "*://rerun.io",
     "*://rerun.io:*",
     "*://*.rerun.io",
@@ -185,7 +189,7 @@ fn is_origin_allowed(origin: &axum::http::HeaderValue, patterns: &[wildmatch::Wi
         .is_ok_and(|origin| patterns.iter().any(|pat| pat.matches(origin)))
 }
 
-/// Build a CORS layer that allows only localhost, 127.0.0.1, `[::1]`, rerun.io and its subdomains,
+/// Build a CORS layer that allows only localhost, 127.0.0.1, `[::1]`, rerun.com, rerun.io, and their subdomains,
 /// and any additional user-specified origin patterns.
 ///
 /// Patterns are matched against the full `Origin` header value,
@@ -2156,6 +2160,10 @@ mod tests {
             assert!(check("https://127.0.0.1:9090", &[]));
             assert!(check("http://[::1]", &[]));
             assert!(check("http://[::1]:9090", &[]));
+            assert!(check("https://rerun.com", &[]));
+            assert!(check("https://rerun.com:443", &[]));
+            assert!(check("https://app.rerun.com", &[]));
+            assert!(check("https://app.rerun.com:443", &[]));
             assert!(check("https://rerun.io", &[]));
             assert!(check("https://rerun.io:443", &[]));
             assert!(check("https://app.rerun.io", &[]));
@@ -2168,6 +2176,8 @@ mod tests {
             assert!(!check("https://notlocalhost.com", &[]));
             assert!(!check("https://localhost.evil.com", &[]));
             assert!(!check("http://[::2]:9090", &[]));
+            assert!(!check("https://evilrerun.com", &[]));
+            assert!(!check("https://rerun.com.evil.com", &[]));
             assert!(!check("https://evilrerun.io", &[]));
             assert!(!check("https://rerun.io.evil.com", &[]));
         }

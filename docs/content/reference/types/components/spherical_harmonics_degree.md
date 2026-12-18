@@ -8,7 +8,7 @@ The highest spherical harmonics degree to evaluate when rendering, 0-3.
 
 `0` renders the view-independent base color only, and is the fastest.
 Each higher degree brings in more view-dependent detail, at the cost of fetching and
-evaluating more coefficients ([`components.SphericalHarmonics3Rgb`](https://rerun.io/docs/reference/types/components/spherical_harmonics3rgb)):
+evaluating more coefficients ([`components.SphericalHarmonics3Rgb`](https://rerun.com/docs/reference/types/components/spherical_harmonics3rgb)):
 3 of them for degree 1, 8 for degree 2, and all 15 for degree 3.
 
 Lowering this in the blueprint can make the rendering a lot faster.

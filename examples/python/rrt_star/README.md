@@ -19,7 +19,7 @@ This example visualizes the path finding algorithm RRT\* in a simple environment
 </picture>
 
 ## Used Rerun types
-[`LineStrips2D`](https://www.rerun.io/docs/reference/types/archetypes/line_strips2d), [`Points2D`](https://www.rerun.io/docs/reference/types/archetypes/points2d), [`TextDocument`](https://www.rerun.io/docs/reference/types/archetypes/text_document)
+[`LineStrips2D`](https://rerun.com/docs/reference/types/archetypes/line_strips2d), [`Points2D`](https://rerun.com/docs/reference/types/archetypes/points2d), [`TextDocument`](https://rerun.com/docs/reference/types/archetypes/text_document)
 
 ## Background
 The algorithm finds a path between two points by randomly expanding a tree from the start point.
@@ -33,7 +33,7 @@ or in [this medium article](https://theclassytim.medium.com/robotic-path-plannin
 
 ## Logging and visualizing with Rerun
 
-All points are logged using the [`Points2D`](https://www.rerun.io/docs/reference/types/archetypes/points2d) archetype, while the lines are logged using the LineStrips2D [`LineStrips2D`](https://www.rerun.io/docs/reference/types/archetypes/line_strips2d).
+All points are logged using the [`Points2D`](https://rerun.com/docs/reference/types/archetypes/points2d) archetype, while the lines are logged using the LineStrips2D [`LineStrips2D`](https://rerun.com/docs/reference/types/archetypes/line_strips2d).
 
 The visualizations in this example were created with the following Rerun code:
 

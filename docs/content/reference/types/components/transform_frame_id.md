@@ -6,12 +6,12 @@ title: "TransformFrameId"
 A string identifier for a transform frame.
 
 Transform frames may be derived from entity paths to refer to Rerun's implicit
-entity path driven hierarchy which is defined via [`archetypes.Transform3D`](https://rerun.io/docs/reference/types/archetypes/transform3d), [`archetypes.Pinhole`](https://rerun.io/docs/reference/types/archetypes/pinhole) etc..
+entity path driven hierarchy which is defined via [`archetypes.Transform3D`](https://rerun.com/docs/reference/types/archetypes/transform3d), [`archetypes.Pinhole`](https://rerun.com/docs/reference/types/archetypes/pinhole) etc..
 These implicit transform frames look like `tf#path/to/entity`.
 
-Note that any [`archetypes.Transform3D`](https://rerun.io/docs/reference/types/archetypes/transform3d)s logged with both `parent_frame` and `child_frame` set
+Note that any [`archetypes.Transform3D`](https://rerun.com/docs/reference/types/archetypes/transform3d)s logged with both `parent_frame` and `child_frame` set
 describes a relationship between these parent and child transform frames, **not** the transform frame
-that the entity path may be using (defined by an [`archetypes.CoordinateFrame`](https://rerun.io/docs/reference/types/archetypes/coordinate_frame)).
+that the entity path may be using (defined by an [`archetypes.CoordinateFrame`](https://rerun.com/docs/reference/types/archetypes/coordinate_frame)).
 
 ## Rerun encoding
 [`Utf8`](../encodings/utf8.md)

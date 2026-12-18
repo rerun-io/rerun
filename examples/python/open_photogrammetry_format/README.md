@@ -20,7 +20,7 @@ Uses [`pyopf`](https://github.com/Pix4D/pyopf) to load and display a photogramme
 </picture>
 
 ## Used Rerun types
-[`Image`](https://www.rerun.io/docs/reference/types/archetypes/image), [`Points3D`](https://www.rerun.io/docs/reference/types/archetypes/points3d), [`Transform3D`](https://www.rerun.io/docs/reference/types/archetypes/transform3d), [`Pinhole`](https://www.rerun.io/docs/reference/types/archetypes/pinhole)
+[`Image`](https://rerun.com/docs/reference/types/archetypes/image), [`Points3D`](https://rerun.com/docs/reference/types/archetypes/points3d), [`Transform3D`](https://rerun.com/docs/reference/types/archetypes/transform3d), [`Pinhole`](https://rerun.com/docs/reference/types/archetypes/pinhole)
 
 ## Background
 
@@ -34,7 +34,7 @@ The visualizations in this example were created with the following Rerun code:
 
 ### Timelines
 
- For each processed frame, all data sent to Rerun is associated with specific time using [`timelines`](https://www.rerun.io/docs/data-model/timelines).
+ For each processed frame, all data sent to Rerun is associated with specific time using [`timelines`](https://rerun.com/docs/data-model/timelines).
 
 ```python
 rr.set_time("image", sequence=i)
@@ -42,7 +42,7 @@ rr.set_time("image", sequence=i)
 
 ### Video
 
-Pinhole camera is utilized for achieving a 3D view and camera perspective through the use of the [`Pinhole`](https://www.rerun.io/docs/reference/types/archetypes/pinhole) and [`Transform3D`](https://www.rerun.io/docs/reference/types/archetypes/transform3d) archetypes.
+Pinhole camera is utilized for achieving a 3D view and camera perspective through the use of the [`Pinhole`](https://rerun.com/docs/reference/types/archetypes/pinhole) and [`Transform3D`](https://rerun.com/docs/reference/types/archetypes/transform3d) archetypes.
 
 ```python
 rr.log("world/cameras", rr.Transform3D(translation=calib_camera.position, mat3x3=rot))
@@ -59,14 +59,14 @@ rr.log(
     ),
 )
 ```
-The input video is logged as a sequence of [`Image`](https://www.rerun.io/docs/reference/types/archetypes/image) objects to the `world/cameras/image/rgb` entity.
+The input video is logged as a sequence of [`Image`](https://rerun.com/docs/reference/types/archetypes/image) objects to the `world/cameras/image/rgb` entity.
 ```python
 rr.log("world/cameras/image/rgb", rr.Image(np.array(img)).compress(jpeg_quality=jpeg_quality))
 ```
 
 ### Point clouds
 
-Point clouds from the project are logged as [`Points3D`](https://www.rerun.io/docs/reference/types/archetypes/points3d) archetype to the `world/points` entity.
+Point clouds from the project are logged as [`Points3D`](https://rerun.com/docs/reference/types/archetypes/points3d) archetype to the `world/points` entity.
 
 ```python
 rr.log("world/points", rr.Points3D(points.position, colors=points.color), static=True)

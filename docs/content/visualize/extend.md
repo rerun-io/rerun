@@ -136,7 +136,7 @@ See [Generate segment URLs in dataframes](../process/segment_url.md) for those, 
 The web Viewer shows its Viewer URL in the address bar, URL-encoded as the `url` query parameter of the page:
 
 ```
-https://rerun.io/viewer?url=rerun%2Bhttp%3A%2F%2Flocalhost%3A51234%2Fentry%2F<ENTRY_ID>
+https://rerun.com/viewer?url=rerun%2Bhttp%3A%2F%2Flocalhost%3A51234%2Fentry%2F<ENTRY_ID>
 ```
 
 Opening such a page opens the URL in its `url` parameter, and a page with several `url` parameters opens all of them.
@@ -147,7 +147,7 @@ This makes the address bar a link to share, except for `about:recording`, `about
 The `url` parameter can also be an `http://` or `https://` URL of a file:
 
 ```
-https://rerun.io/viewer?url=https%3A%2F%2Fexample.com%2Frecording.rrd
+https://rerun.com/viewer?url=https%3A%2F%2Fexample.com%2Frecording.rrd
 ```
 
 `.rrd` recordings and `.rbl` blueprints are streamed in as they download.
@@ -166,14 +166,14 @@ Without encoding, the Viewer page reads each `&…` as one of its own parameters
 from urllib.parse import quote
 
 presigned = "https://my-bucket.s3.amazonaws.com/recording.rrd?X-Amz-Signature=…&X-Amz-Expires=3600"
-viewer_url = "https://rerun.io/viewer?url=" + quote(presigned, safe="")
+viewer_url = "https://rerun.com/viewer?url=" + quote(presigned, safe="")
 ```
 
 #### CORS
 
 The web Viewer downloads the file from your browser, so the file host must allow cross-origin requests from the page that runs the Viewer.
 Set `Access-Control-Allow-Origin` on the file host to that origin:
-- `https://rerun.io` for `https://rerun.io/viewer`.
+- `https://rerun.com` for `https://rerun.com/viewer`.
 - `https://app.rerun.io` if you [embed](../integrations/embed-web.md) `app.rerun.io` in an `<iframe>`, whatever the origin of the surrounding page.
 - The origin of your own page if you [host the Viewer yourself](../integrations/host-web-viewer.md).
 For S3 and GCS, this is the bucket's CORS configuration.

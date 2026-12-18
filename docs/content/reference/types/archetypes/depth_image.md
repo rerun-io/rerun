@@ -5,7 +5,7 @@ title: "DepthImage"
 
 A depth image, i.e. as captured by a depth camera.
 
-Each pixel corresponds to a depth value in units specified by [`components.DepthMeter`](https://rerun.io/docs/reference/types/components/depth_meter).
+Each pixel corresponds to a depth value in units specified by [`components.DepthMeter`](https://rerun.com/docs/reference/types/components/depth_meter).
 
 ## Fields
 ### Required

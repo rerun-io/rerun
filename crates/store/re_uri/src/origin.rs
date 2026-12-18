@@ -121,7 +121,7 @@ impl Origin {
             if input.contains("localhost") || input.contains("127.0.0.1") {
                 // Assume `rerun+http://`, because that is the default for localhost
                 (Scheme::RerunHttp, format!("http://{input}"))
-            } else if input.contains("rerun.io") {
+            } else if input.contains("rerun.io") || input.contains("rerun.com") {
                 // Default to `rerun://` (gRPC over TLS)
                 (Scheme::RerunHttps, format!("https://{input}"))
             } else {

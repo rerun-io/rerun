@@ -8,14 +8,14 @@ The annotation context provides additional information on how to display entitie
 
 An annotation context associates class IDs with labels and colors
 that can be reused across entities.
-Entities refer to a class with [`components.ClassId`](https://rerun.io/docs/reference/types/components/class_id)s,
-and to keypoints within that class with [`components.KeypointId`](https://rerun.io/docs/reference/types/components/keypoint_id)s.
+Entities refer to a class with [`components.ClassId`](https://rerun.com/docs/reference/types/components/class_id)s,
+and to keypoints within that class with [`components.KeypointId`](https://rerun.com/docs/reference/types/components/keypoint_id)s.
 Log it on an entity or an ancestor of the entities that use it.
 Each entity uses the nearest annotation context in its entity path hierarchy,
 including its own path.
 Annotation contexts are typically logged as static data, but can also change over time.
 
-Each [`encodings.ClassDescription`](https://rerun.io/docs/reference/types/encodings/class_description) can also define keypoint labels,
+Each [`encodings.ClassDescription`](https://rerun.com/docs/reference/types/encodings/class_description) can also define keypoint labels,
 colors, and connections.
 Keypoints are supported for 2D and 3D points.
 Keypoint properties override the corresponding class properties.

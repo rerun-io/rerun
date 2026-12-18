@@ -25,7 +25,7 @@ use ::std::borrow::Cow;
 ///
 /// Any data from the store can be shown, using a flexible, user-configurable query.
 ///
-/// See [Dataframe queries](https://rerun.io/docs/process/dataframe-queries) to learn more about the query model.
+/// See [Dataframe queries](https://rerun.com/docs/process/dataframe-queries) to learn more about the query model.
 #[derive(Clone, Debug, ::re_byte_size::SizeBytes)]
 pub struct DataframeView {
     /// Query of the dataframe.

@@ -3,7 +3,7 @@
 
 /// A depth image encoded with a codec (e.g. RVL, PNG, or TIFF).
 ///
-/// Rerun also supports uncompressed depth images with the [`archetypes.DepthImage`](https://rerun.io/docs/reference/types/archetypes/depth_image).
+/// Rerun also supports uncompressed depth images with the [`archetypes.DepthImage`](https://rerun.com/docs/reference/types/archetypes/depth_image).
 ///
 /// \example archetypes/encoded_depth_image title="Encoded depth image" image="https://static.rerun.io/encoded_depth_image/4d8f70d70bfd30498637fa67e76b4da74fbaeb2d/1024w.png" alt="Rerun Viewer with a 2D view of a depth image in a rainbow colormap, showing two arms reaching forward in front of a chair"
 #[rerun::rerun_type]

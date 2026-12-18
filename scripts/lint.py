@@ -217,7 +217,7 @@ def lint_url(url: str) -> str | None:
     return None
 
 
-docs_url = re.compile(r"rerun\.io/docs/([\w\-/]+)")
+docs_url = re.compile(r"rerun\.(?:io|com)/docs/([\w\-/]+)")
 
 
 @cache
@@ -242,7 +242,7 @@ def lint_docs_redirect_links(filepath: str, content: str, redirects: dict[str, s
     return errors
 
 
-absolute_docs_link = re.compile(r"https?://(?:www\.)?rerun\.io/docs/[^\s)\"'>]*")
+absolute_docs_link = re.compile(r"https?://(?:www\.)?rerun\.(?:io|com)/docs/[^\s)\"'>]*")
 python_sdk_source_link = re.compile(
     r"https://github\.com/rerun-io/rerun/(?:blob|tree)/[^\s)\"'>]*/rerun_py/rerun_sdk/[^\s)\"'>]*"
 )
@@ -1219,12 +1219,12 @@ def test_lint_docs_redirect_links() -> None:
         return [error for _, error in lint_docs_redirect_links(filepath, content, redirects)]
 
     expected = ["`docs/old/page` is a redirect: link to `docs/new/page` instead"]
-    assert errors("README.md", "https://rerun.io/docs/old/page") == expected
-    assert errors("README.md", "https://rerun.io/docs/old/page/#section") == expected
-    assert errors("README.md", "https://rerun.io/docs/new/page") == []
-    assert errors("README.md", "https://rerun.io/docs/old/page-two") == []
-    assert errors("CHANGELOG.md", "https://rerun.io/docs/old/page") == []
-    assert errors("docs/content/changelog/changeset-0-42.md", "https://rerun.io/docs/old/page") == []
+    assert errors("README.md", "https://rerun.com/docs/old/page") == expected
+    assert errors("README.md", "https://rerun.com/docs/old/page/#section") == expected
+    assert errors("README.md", "https://rerun.com/docs/new/page") == []
+    assert errors("README.md", "https://rerun.com/docs/old/page-two") == []
+    assert errors("CHANGELOG.md", "https://rerun.com/docs/old/page") == []
+    assert errors("docs/content/changelog/changeset-0-42.md", "https://rerun.com/docs/old/page") == []
 
 
 def test_lint_docs_page() -> None:
@@ -1237,14 +1237,14 @@ def test_lint_docs_page() -> None:
     assert num_errors("---\ntitle: A\ntype: feature\n---\n", filepath="docs/content/changelog/upcoming/x.md") == 0
 
     # Absolute links to docs pages.
-    assert num_errors("See [views](https://rerun.io/docs/viewer/views).\n") == 1
+    assert num_errors("See [views](https://rerun.com/docs/viewer/views).\n") == 1
     assert num_errors("See [views](../viewer/views.md).\n") == 0
-    assert num_errors("```python\nprint('https://rerun.io/docs/visualize')\n```\n") == 0
-    assert num_errors("See https://rerun.io/docs/visualize.\n", filepath="README.md") == 0
+    assert num_errors("```python\nprint('https://rerun.com/docs/visualize')\n```\n") == 0
+    assert num_errors("See https://rerun.com/docs/visualize.\n", filepath="README.md") == 0
     assert (
-        num_errors("See https://rerun.io/docs/visualize.\n", filepath="docs/content/changelog/changeset-0-42.md") == 0
+        num_errors("See https://rerun.com/docs/visualize.\n", filepath="docs/content/changelog/changeset-0-42.md") == 0
     )
-    assert num_errors("See https://rerun.io/docs/visualize.\n", filepath="docs/content/changelog/upcoming/x.md") == 1
+    assert num_errors("See https://rerun.com/docs/visualize.\n", filepath="docs/content/changelog/upcoming/x.md") == 1
 
     # Links to the Python SDK source.
     url = "https://github.com/rerun-io/rerun/blob/main/rerun_py/rerun_sdk/rerun/urdf.py"
@@ -1271,7 +1271,7 @@ def test_lint_docs_page() -> None:
     assert lint_docs_page("docs/content/a.md", "<!-- TODO(a) --> TODO(b)\n")[0][0] == 17
 
     # Readers never see HTML comments.
-    assert num_errors("<!-- See https://rerun.io/docs/visualize. -->\n") == 0
+    assert num_errors("<!-- See https://rerun.com/docs/visualize. -->\n") == 0
     assert num_errors("<!--\nSince Rerun 0.28, this works.\n-->\n") == 0
     assert num_errors("TODO(name): add docs link\n", filepath="docs/content/changelog/upcoming/x.md") == 0
     assert num_errors("```html\n<!-- start of embed\n```\nTODO(#1)\n") == 1

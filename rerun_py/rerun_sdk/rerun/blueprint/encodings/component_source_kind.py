@@ -67,7 +67,7 @@ class ComponentSourceKind(Enum):
 
     `source` is the physical name of the column, and is required for this kind.
     Every record of the table gives one instance of the target, in the order of the table.
-    For example, combining the columns `x` and `y` into the positions of [`archetypes.Points2D`](https://rerun.io/docs/reference/types/archetypes/points2d)
+    For example, combining the columns `x` and `y` into the positions of [`archetypes.Points2D`](https://rerun.com/docs/reference/types/archetypes/points2d)
     draws one point per record.
 
     This is only available for views that show the records of a table.

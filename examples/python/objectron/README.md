@@ -19,7 +19,7 @@ Visualize the [Google Research Objectron](https://github.com/google-research-dat
 </picture>
 
 ## Used Rerun types
- [`Points3D`](https://www.rerun.io/docs/reference/types/archetypes/points3d), [`Boxes3D`](https://www.rerun.io/docs/reference/types/archetypes/boxes3d), [`EncodedImage`](https://www.rerun.io/docs/reference/types/archetypes/encoded_image), [`Transform3D`](https://www.rerun.io/docs/reference/types/archetypes/transform3d), [`Pinhole`](https://www.rerun.io/docs/reference/types/archetypes/pinhole)
+ [`Points3D`](https://rerun.com/docs/reference/types/archetypes/points3d), [`Boxes3D`](https://rerun.com/docs/reference/types/archetypes/boxes3d), [`EncodedImage`](https://rerun.com/docs/reference/types/archetypes/encoded_image), [`Transform3D`](https://rerun.com/docs/reference/types/archetypes/transform3d), [`Pinhole`](https://rerun.com/docs/reference/types/archetypes/pinhole)
 
 ## Background
 
@@ -33,7 +33,7 @@ The visualizations in this example were created with the following Rerun code:
 
 ### Timelines
 
-For each processed frame, all data sent to Rerun is associated with the two [`timelines`](https://www.rerun.io/docs/data-model/timelines) `time` and `frame_idx`.
+For each processed frame, all data sent to Rerun is associated with the two [`timelines`](https://rerun.com/docs/data-model/timelines) `time` and `frame_idx`.
 
 ```python
 rr.set_time("frame", sequence=sample.index)
@@ -42,7 +42,7 @@ rr.set_time("time", duration=sample.timestamp)
 
 ### Video
 
-Pinhole camera is utilized for achieving a 3D view and camera perspective through the use of the [`Pinhole`](https://www.rerun.io/docs/reference/types/archetypes/pinhole) and [`Transform3D`](https://www.rerun.io/docs/reference/types/archetypes/transform3d) archetypes.
+Pinhole camera is utilized for achieving a 3D view and camera perspective through the use of the [`Pinhole`](https://rerun.com/docs/reference/types/archetypes/pinhole) and [`Transform3D`](https://rerun.com/docs/reference/types/archetypes/transform3d) archetypes.
 
 ```python
 rr.log(
@@ -61,14 +61,14 @@ rr.log(
     ),
 )
 ```
-The input video is logged as a sequence of [`EncodedImage`](https://www.rerun.io/docs/reference/types/archetypes/encoded_image) objects to the `world/camera` entity.
+The input video is logged as a sequence of [`EncodedImage`](https://rerun.com/docs/reference/types/archetypes/encoded_image) objects to the `world/camera` entity.
 ```python
 rr.log("world/camera", rr.EncodedImage(path=sample.image_path))
 ```
 
 ### Sparse point clouds
 
-Sparse point clouds from `ARFrame` are logged as [`Points3D`](https://www.rerun.io/docs/reference/types/archetypes/points3d) archetype to the `world/points` entity.
+Sparse point clouds from `ARFrame` are logged as [`Points3D`](https://rerun.com/docs/reference/types/archetypes/points3d) archetype to the `world/points` entity.
 
 ```python
 rr.log("world/points", rr.Points3D(positions, colors=[255, 255, 255, 255]))
@@ -76,7 +76,7 @@ rr.log("world/points", rr.Points3D(positions, colors=[255, 255, 255, 255]))
 
 ### Annotated bounding boxes
 
-Bounding boxes annotated from `ARFrame` are logged as [`Boxes3D`](https://www.rerun.io/docs/reference/types/archetypes/boxes3d), containing details such as object position, sizes, center and rotation.
+Bounding boxes annotated from `ARFrame` are logged as [`Boxes3D`](https://rerun.com/docs/reference/types/archetypes/boxes3d), containing details such as object position, sizes, center and rotation.
 
 ```python
 rr.log(

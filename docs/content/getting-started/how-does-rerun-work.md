@@ -145,7 +145,7 @@ Use the catalog as a data source for [training](../train/tutorial.md): a dataloa
 
 ### Hosted web viewer
 
-The Web Viewer is available at [rerun.io/viewer](https://rerun.io/viewer).
+The Web Viewer is available at [rerun.com/viewer](https://rerun.com/viewer).
 It's a great place to start exploring the examples.
 
 ### CLI

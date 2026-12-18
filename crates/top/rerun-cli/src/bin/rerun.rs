@@ -7,9 +7,9 @@
 //!
 //! ## Links
 //! - [Examples](https://github.com/rerun-io/rerun/tree/latest/examples/rust)
-//! - [High-level docs](https://rerun.io/docs)
+//! - [High-level docs](https://rerun.com/docs)
 //! - [Rust API docs](https://docs.rs/rerun/)
-//! - [Troubleshooting](https://www.rerun.io/docs/getting-started/install-rerun#troubleshooting)
+//! - [Troubleshooting](https://rerun.com/docs/getting-started/install-rerun#troubleshooting)
 use re_memory::AccountingAllocator;
 
 #[global_allocator]

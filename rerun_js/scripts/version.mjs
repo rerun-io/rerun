@@ -43,21 +43,17 @@ for (const pkgPath of rootPackageJson.workspaces) {
   // when the `+dev` is removed. at that point the new version will
   // be uploaded, so the links will work, and this is safe to bump.
   if (!version.includes("+dev")) {
-    readme = readme.replace(
-      /<https:\/\/app\.rerun\.io\/version\/.*\/examples\/dna\.rrd>/,
-      `<https://app.rerun.io/version/${version}/examples/dna.rrd>`,
-    );
+    const dnaUrl = /(https:\/\/app\.rerun\.(?:io|com))\/version\/[^/\s]+\/examples\/dna\.rrd/g;
+    const versionedDnaUrl = `$1/version/${version}/examples/dna.rrd`;
+    readme = readme.replace(dnaUrl, versionedDnaUrl);
     // pre-releases deploy their JS docs to `dev`, only final releases get a versioned directory.
     const jsDocsVersion = stripSemverBuildMetadata(version).includes("-") ? "dev" : version;
     readme = readme.replace(
-      /https:\/\/ref\.rerun\.io\/docs\/js\/[^/]+\/web-viewer/g,
-      `https://ref.rerun.io/docs/js/${jsDocsVersion}/web-viewer`,
+      /(https:\/\/ref\.rerun\.(?:io|com))\/docs\/js\/[^/\s]+\/web-viewer/g,
+      `$1/docs/js/${jsDocsVersion}/web-viewer`,
     );
     if (indexTs) {
-      indexTs = indexTs.replace(
-        /https:\/\/app\.rerun\.io\/version\/.*\/examples\/dna\.rrd/,
-        `https://app.rerun.io/version/${version}/examples/dna.rrd`,
-      );
+      indexTs = indexTs.replace(dnaUrl, versionedDnaUrl);
     }
   }
 

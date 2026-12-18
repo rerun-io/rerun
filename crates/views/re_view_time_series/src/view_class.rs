@@ -151,7 +151,7 @@ impl ViewClass for TimeSeriesView {
         } = egui::InputOptions::default(); // This is OK, since we don't allow the user to change these modifiers.
 
         Help::new("Time series view")
-            .docs_link("https://rerun.io/docs/reference/types/views/time_series_view")
+            .docs_link("https://rerun.com/docs/reference/types/views/time_series_view")
             .control("Pan", "drag")
             .control(
                 "Horizontal pan",

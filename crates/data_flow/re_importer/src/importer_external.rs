@@ -111,7 +111,7 @@ pub fn iter_external_importers() -> impl ExactSizeIterator<Item = PathBuf> {
 ///
 /// Refer to our `external_importer` example for more information.
 ///
-/// Checkout our [guide](https://www.rerun.io/docs/convert/open-any-file#importers) on
+/// Checkout our [guide](https://rerun.com/docs/convert/open-any-file#importers) on
 /// how to implement external importers.
 pub struct ExternalImporter;
 

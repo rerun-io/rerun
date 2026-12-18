@@ -1850,16 +1850,16 @@ mod tests {
     fn hosted_tool_steps_show_as_tool_calls() {
         let anthropic_call = serde_json::json!({
             "type": "server_tool_use", "id": "srvtoolu_1", "name": "web_fetch",
-            "input": { "url": "https://rerun.io" },
+            "input": { "url": "https://rerun.com" },
         });
         let Some(SessionUpdate::ToolCall(call)) = hosted_tool_update(&anthropic_call) else {
             panic!("a web fetch is a tool call");
         };
-        assert_eq!(call.title, "Fetch https://rerun.io");
+        assert_eq!(call.title, "Fetch https://rerun.com");
         assert_eq!(call.status, ToolCallStatus::InProgress);
         assert_eq!(
             call.raw_input,
-            Some(serde_json::json!({ "url": "https://rerun.io" }))
+            Some(serde_json::json!({ "url": "https://rerun.com" }))
         );
 
         let update_text = |item: &serde_json::Value| {
@@ -1904,7 +1904,7 @@ mod tests {
 
         let search_results = serde_json::json!({
             "type": "web_search_tool_result", "tool_use_id": "srvtoolu_3",
-            "content": [{ "type": "web_search_result", "url": "https://rerun.io" }],
+            "content": [{ "type": "web_search_result", "url": "https://rerun.com" }],
         });
         let (update, _) = update_text(&search_results);
         assert_eq!(update.fields.status, Some(ToolCallStatus::Completed));
@@ -1912,12 +1912,12 @@ mod tests {
 
         let openai_page = serde_json::json!({
             "type": "web_search_call", "id": "ws_1", "status": "completed",
-            "action": { "type": "open_page", "url": "https://rerun.io" },
+            "action": { "type": "open_page", "url": "https://rerun.com" },
         });
         let Some(SessionUpdate::ToolCall(call)) = hosted_tool_update(&openai_page) else {
             panic!("a page visit is a tool call");
         };
-        assert_eq!(call.title, "Fetch https://rerun.io");
+        assert_eq!(call.title, "Fetch https://rerun.com");
         assert_eq!(call.status, ToolCallStatus::Completed);
     }
 

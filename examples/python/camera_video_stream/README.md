@@ -7,7 +7,7 @@ thumbnail_dimensions = [768, 576]
 -->
 
 This example uses [pyAV](https://pypi.org/project/av/) to fetch and encode a video stream to H.264 video and streams it live
-to the Viewer using the [`VideoStream`](https://www.rerun.io/docs/reference/types/archetypes/video_stream) archetype
+to the Viewer using the [`VideoStream`](https://rerun.com/docs/reference/types/archetypes/video_stream) archetype
 
 <img src="https://static.rerun.io/camera_video_stream/b2f8f61eb62424aa942bdb5183e49246cf417e60/480w.png">
 
@@ -21,7 +21,7 @@ python -m camera_video_stream
 
 ## Details
 
-To learn more about video support in general check [the docs page on the topic](https://rerun.io/docs/log/media#video).
+To learn more about video support in general check [the docs page on the topic](https://rerun.com/docs/log/media#video).
 
 The example first sets up a video stream on an entity called `"video_stream"` with the H264 codec.
 ```py
@@ -33,15 +33,15 @@ Note that in `setup_output_stream` we specicifially configure `pyAV` to use low 
 ⚠️ Latency is expected to be well below a second, but as of writing Rerun is not well
 optimized for low latency video transmission as used for teleoperations.
 If you need lower latency you should consider tweaking the encoding settings further and
-configure Rerun's [Micro Batching](https://rerun.io/docs/log/logging-controls#micro-batching).
+configure Rerun's [Micro Batching](https://rerun.com/docs/log/logging-controls#micro-batching).
 
 For each frame we have to set a new timestamp.
 ```py
 rr.set_time("time", duration=float(packet.pts * packet.time_base))
 ```
 The time set here is the [_presentation timestamp_](https://en.wikipedia.org/wiki/Presentation_timestamp) (PTS) of the frame.
-Note that unlike with unlike with [`VideoAsset`](https://www.rerun.io/docs/reference/types/archetypes/asset_video),
-there's no need to log [`VideoFrameReference`](https://www.rerun.io/docs/reference/types/archetypes/video_frame_reference),
+Note that unlike with unlike with [`VideoAsset`](https://rerun.com/docs/reference/types/archetypes/asset_video),
+there's no need to log [`VideoFrameReference`](https://rerun.com/docs/reference/types/archetypes/video_frame_reference),
 to map the video's PTS to the Rerun timeline, since the time at which video samples
 are logged directly represents the PTS.
 TODO(#10090): In the presence of H.264/H.265 b-frames, separate _decode timestamps_ (DTS) are needed. This is not yet supported.

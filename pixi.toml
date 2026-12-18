@@ -25,7 +25,7 @@ name = "rerun"
 authors = ["rerun.io <opensource@rerun.io>"]
 channels = ["conda-forge"]
 description = "Log images, point clouds, etc, and visualize them effortlessly"
-homepage = "https://rerun.io"
+homepage = "https://rerun.com"
 license = "MIT OR Apache-2.0"
 platforms = [
   { name = "linux-64-glibc-2-28", platform = "linux-64", glibc = "2.28" },

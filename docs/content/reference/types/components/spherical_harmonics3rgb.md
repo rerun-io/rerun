@@ -6,7 +6,7 @@ title: "SphericalHarmonics3Rgb"
 ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
 View-dependent color, expressed as spherical harmonics coefficients of degrees 1 through 3.
 
-The view-independent (degree-0) base color is represented as a separate [`components.Color`](https://rerun.io/docs/reference/types/components/color).
+The view-independent (degree-0) base color is represented as a separate [`components.Color`](https://rerun.com/docs/reference/types/components/color).
 
 ## Rerun encoding
 [`SphericalHarmonics3Rgb`](../encodings/spherical_harmonics3rgb.md)

@@ -20,25 +20,25 @@ This example demonstrates how to log simple plots with the Rerun SDK. Charts can
 
 ## Used Rerun types
 
-[`BarChart`](https://www.rerun.io/docs/reference/types/archetypes/bar_chart), [`Scalars`](https://www.rerun.io/docs/reference/types/archetypes/scalars), [`SeriesPoints`](https://www.rerun.io/docs/reference/types/archetypes/series_points), [`SeriesLines`](https://www.rerun.io/docs/reference/types/archetypes/series_lines), [`Measurements`](https://www.rerun.io/docs/reference/types/archetypes/measurements), [`TextDocument`](https://www.rerun.io/docs/reference/types/archetypes/text_document)
+[`BarChart`](https://rerun.com/docs/reference/types/archetypes/bar_chart), [`Scalars`](https://rerun.com/docs/reference/types/archetypes/scalars), [`SeriesPoints`](https://rerun.com/docs/reference/types/archetypes/series_points), [`SeriesLines`](https://rerun.com/docs/reference/types/archetypes/series_lines), [`Measurements`](https://rerun.com/docs/reference/types/archetypes/measurements), [`TextDocument`](https://rerun.com/docs/reference/types/archetypes/text_document)
 
 ## Logging and visualizing with Rerun
 
 This example shows various plot types that you can create using Rerun. Common usecases for such plots would be logging
 losses or metrics over time, histograms, or general function plots.
 
-The bar chart is created by logging the [`BarChart`](https://www.rerun.io/docs/reference/types/archetypes/bar_chart) archetype.
-All other plots are created using the [`Scalars`](https://www.rerun.io/docs/reference/types/archetypes/scalars) archetype.
+The bar chart is created by logging the [`BarChart`](https://rerun.com/docs/reference/types/archetypes/bar_chart) archetype.
+All other plots are created using the [`Scalars`](https://rerun.com/docs/reference/types/archetypes/scalars) archetype.
 Each plot is created by logging scalars at different time steps (i.e., the x-axis).
-Additionally, the plots are styled using the [`SeriesLines`](https://www.rerun.io/docs/reference/types/archetypes/series_lines) and
-[`SeriesPoints`](https://www.rerun.io/docs/reference/types/archetypes/series_points) archetypes respectively.
+Additionally, the plots are styled using the [`SeriesLines`](https://rerun.com/docs/reference/types/archetypes/series_lines) and
+[`SeriesPoints`](https://rerun.com/docs/reference/types/archetypes/series_points) archetypes respectively.
 
 The visualizations in this example were created with the following Rerun code:
 
 ### Bar chart
 
 The `log_bar_chart` function logs a bar chat.
-It generates data for a Gaussian bell curve and logs it using [`BarChart`](https://www.rerun.io/docs/reference/types/archetypes/bar_chart) archetype.
+It generates data for a Gaussian bell curve and logs it using [`BarChart`](https://rerun.com/docs/reference/types/archetypes/bar_chart) archetype.
 ```python
 def log_bar_chart() -> None:
     # … existing code …
@@ -48,8 +48,8 @@ def log_bar_chart() -> None:
 ### Curves
 The `log_parabola` function logs a parabola curve (sine and cosine functions) as a time series.
 
-It first sets up a time sequence using [`timelines`](https://www.rerun.io/docs/data-model/timelines), then calculates the y-value of the parabola at each time step, and logs it using [`Scalars`](https://www.rerun.io/docs/reference/types/archetypes/scalars) archetype.
-It also adjusts the width and color of the plotted line based on the calculated y value using [`SeriesLines`](https://www.rerun.io/docs/reference/types/archetypes/series_lines) archetype.
+It first sets up a time sequence using [`timelines`](https://rerun.com/docs/data-model/timelines), then calculates the y-value of the parabola at each time step, and logs it using [`Scalars`](https://rerun.com/docs/reference/types/archetypes/scalars) archetype.
+It also adjusts the width and color of the plotted line based on the calculated y value using [`SeriesLines`](https://rerun.com/docs/reference/types/archetypes/series_lines) archetype.
 
 ```python
 def log_parabola() -> None:
@@ -73,8 +73,8 @@ def log_parabola() -> None:
 
 The `log_trig` function logs sin and cos functions as time series. Sin and cos are logged with the same parent entity (i.e.,`trig/{cos,sin}`) which will put them in the same view by default.
 
-It first logs the styling properties of the sin and cos plots using [`SeriesLines`](https://www.rerun.io/docs/reference/types/archetypes/series_lines) archetype.
-Then, it iterates over a range of time steps, calculates the sin and cos values at each time step, and logs them using [`Scalars`](https://www.rerun.io/docs/reference/types/archetypes/scalars) archetype.
+It first logs the styling properties of the sin and cos plots using [`SeriesLines`](https://rerun.com/docs/reference/types/archetypes/series_lines) archetype.
+Then, it iterates over a range of time steps, calculates the sin and cos values at each time step, and logs them using [`Scalars`](https://rerun.com/docs/reference/types/archetypes/scalars) archetype.
 
  ```python
 def log_trig() -> None:
@@ -96,9 +96,9 @@ def log_trig() -> None:
 
 The `log_classification` function simulates a classification problem by logging a line function and randomly generated samples around that line.
 
-It first logs the styling properties of the line plot using [`SeriesLines`](https://www.rerun.io/docs/reference/types/archetypes/series_lines) archetype.
-Then, it iterates over a range of time steps, calculates the y value of the line function at each time step, and logs it as a scalars using [`Scalars`](https://www.rerun.io/docs/reference/types/archetypes/scalars) archetype.
-Additionally, it generates random samples around the line function and logs them using [`Scalars`](https://www.rerun.io/docs/reference/types/archetypes/scalars) and [`SeriesPoints`](https://www.rerun.io/docs/reference/types/archetypes/series_points) archetypes.
+It first logs the styling properties of the line plot using [`SeriesLines`](https://rerun.com/docs/reference/types/archetypes/series_lines) archetype.
+Then, it iterates over a range of time steps, calculates the y value of the line function at each time step, and logs it as a scalars using [`Scalars`](https://rerun.com/docs/reference/types/archetypes/scalars) archetype.
+Additionally, it generates random samples around the line function and logs them using [`Scalars`](https://rerun.com/docs/reference/types/archetypes/scalars) and [`SeriesPoints`](https://rerun.com/docs/reference/types/archetypes/series_points) archetypes.
 
  ```python
 def log_classification() -> None:
@@ -117,7 +117,7 @@ def log_classification() -> None:
 
 ### Measurements
 
-The `log_measurements` function simulates a noisy temperature sensor and logs each reading together with a variance value using the [`Measurements`](https://www.rerun.io/docs/reference/types/archetypes/measurements) archetype.
+The `log_measurements` function simulates a noisy temperature sensor and logs each reading together with a variance value using the [`Measurements`](https://rerun.com/docs/reference/types/archetypes/measurements) archetype.
 The viewer draws the series as a line with a band one standard deviation wide, and shows the unit in the legend.
 
 ```python
@@ -158,4 +158,4 @@ python -m plots --help
 ## Advanced time series - [`send_columns`](https://ref.rerun.io/docs/python/stable/rerun/#rerun.send_columns)
 Logging many scalars individually can be slow.
 The [`send_columns`](https://ref.rerun.io/docs/python/stable/rerun/#rerun.send_columns) API can be used to log many scalars at once.
-Check the [`Scalars` `send_columns` snippet](https://rerun.io/docs/reference/types/archetypes/scalars#update-a-scalar-over-time-in-a-single-operation) to learn more.
+Check the [`Scalars` `send_columns` snippet](https://rerun.com/docs/reference/types/archetypes/scalars#update-a-scalar-over-time-in-a-single-operation) to learn more.

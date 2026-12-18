@@ -543,7 +543,7 @@ impl egui_tiles::Behavior<Tab> for MyTileTreeBehavior {
 
             ui.label("Help").on_hover_ui(|ui| {
                 Help::new("Help example")
-                    .docs_link("https://rerun.io/docs/reference/types/views/map_view")
+                    .docs_link("https://rerun.com/docs/reference/types/views/map_view")
                     .control("Pan", "drag")
                     .control(
                         "Zoom",

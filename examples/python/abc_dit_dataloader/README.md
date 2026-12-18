@@ -7,8 +7,8 @@ thumbnail = "https://static.rerun.io/ab4fb46718e28be07c6b93514d763b41610085a9_ab
 thumbnail_dimensions = [768, 576]
 -->
 
-We used the [Rerun dataloader](https://rerun.io/docs/train/dataloader) to fine-tune the [ABC-DiT XL](https://arxiv.org/abs/2606.27375) robot policy on demonstrations of pouring beads into a container.
-The dataloader streamed camera images, robot states, and actions from Cloudflare R2 through [Rerun DB](https://rerun.io/hub), so each training machine could start without downloading the full dataset.
+We used the [Rerun dataloader](https://rerun.com/docs/train/dataloader) to fine-tune the [ABC-DiT XL](https://arxiv.org/abs/2606.27375) robot policy on demonstrations of pouring beads into a container.
+The dataloader streamed camera images, robot states, and actions from Cloudflare R2 through [Rerun DB](https://rerun.com/hub), so each training machine could start without downloading the full dataset.
 We compared streaming with ABC’s local cache loader by measuring how fast the model trained and how often the trained policies completed the pour in [ABC-Sim](https://github.com/amazon-far/abc/blob/main/abc_sim/README.md).
 
 On the same two H100 GPUs, streaming reached **98.3% of the local-cache training rate**.
@@ -28,8 +28,8 @@ For the baseline, the [ABC training pipeline](https://github.com/amazon-far/abc)
 For the streaming runs, we registered the episode recordings in Rerun DB and used the Rerun dataloader to supply the same inputs to the trainer.
 
 At frame 27, for example, a sample pairs the three camera views and current robot state with the 30 demonstrated actions at frames 27 through 56.
-We added an optional training [layer](https://rerun.io/docs/manage/layers) with the cameras and robot signals aligned to a common frame index.
-That let [`TimeAlignedSampling`](https://rerun.io/docs/train/dataloader) read the fields at the requested frames and start video decoding at the preceding keyframe.
+We added an optional training [layer](https://rerun.com/docs/manage/layers) with the cameras and robot signals aligned to a common frame index.
+That let [`TimeAlignedSampling`](https://rerun.com/docs/train/dataloader) read the fields at the requested frames and start video decoding at the preceding keyframe.
 
 ![Frame 27 supplies the observation, frames 27 through 56 supply the actions, and video decoding starts at frame 20](https://static.rerun.io/ac107da30e8471355448a1f04e0a1a168ee9826b_sample-window.svg)
 

@@ -144,7 +144,7 @@ def main() -> None:
 
         recording_url = f"https://static.rerun.io/rrd/{gcp_path}"
         print(f"Recording at: {recording_url}")
-        print(f"View it at:   https://rerun.io/viewer/version/{version}/?url={recording_url}")
+        print(f"View it at:   https://rerun.com/viewer/version/{version}/?url={recording_url}")
 
     except RuntimeError as e:
         print(f"Error: {e.args[0]}", file=sys.stderr)

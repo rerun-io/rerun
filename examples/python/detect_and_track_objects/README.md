@@ -20,7 +20,7 @@ Visualize object detection and segmentation using the [Huggingface's Transformer
 </picture>
 
 ## Used Rerun types
-[`Image`](https://www.rerun.io/docs/reference/types/archetypes/image), [`AssetVideo`](https://www.rerun.io/docs/reference/types/archetypes/asset_video), [`VideoFrameReference`](https://rerun.io/docs/reference/types/archetypes/video_frame_reference), [`SegmentationImage`](https://www.rerun.io/docs/reference/types/archetypes/segmentation_image), [`AnnotationContext`](https://www.rerun.io/docs/reference/types/archetypes/annotation_context), [`Boxes2D`](https://www.rerun.io/docs/reference/types/archetypes/boxes2d), [`TextLog`](https://www.rerun.io/docs/reference/types/archetypes/text_log)
+[`Image`](https://rerun.com/docs/reference/types/archetypes/image), [`AssetVideo`](https://rerun.com/docs/reference/types/archetypes/asset_video), [`VideoFrameReference`](https://rerun.com/docs/reference/types/archetypes/video_frame_reference), [`SegmentationImage`](https://rerun.com/docs/reference/types/archetypes/segmentation_image), [`AnnotationContext`](https://rerun.com/docs/reference/types/archetypes/annotation_context), [`Boxes2D`](https://rerun.com/docs/reference/types/archetypes/boxes2d), [`TextLog`](https://rerun.com/docs/reference/types/archetypes/text_log)
 
 ## Background
 In this example, optical flow tracking from OpenCV is employed for tracking objects across frames.
@@ -32,14 +32,14 @@ The visualizations in this example were created with the following Rerun code.
 
 
 ### Timelines
-For each processed video frame, all data sent to Rerun is associated with the [`timelines`](https://www.rerun.io/docs/data-model/timelines) `frame_idx`.
+For each processed video frame, all data sent to Rerun is associated with the [`timelines`](https://rerun.com/docs/data-model/timelines) `frame_idx`.
 
 ```python
 rr.set_time("frame", sequence=frame_idx)
 ```
 
 ### Video
-The input video is logged as a static [`AssetVideo`](https://www.rerun.io/docs/reference/types/archetypes/asset_video) to the `video` entity.
+The input video is logged as a static [`AssetVideo`](https://rerun.com/docs/reference/types/archetypes/asset_video) to the `video` entity.
 
 ```python
 video_asset = rr.AssetVideo(path=video_path)
@@ -48,7 +48,7 @@ frame_timestamps_ns = video_asset.read_frame_timestamps_nanos()
 rr.log("video", video_asset, static=True)
 ```
 
-Each frame is processed and the timestamp is logged to the `frame` timeline using a [`VideoFrameReference`](https://www.rerun.io/docs/reference/types/archetypes/video_frame_reference).
+Each frame is processed and the timestamp is logged to the `frame` timeline using a [`VideoFrameReference`](https://rerun.com/docs/reference/types/archetypes/video_frame_reference).
 
 ```python
 rr.log("video", rr.VideoFrameReference(nanoseconds=frame_timestamps_ns[frame_idx]))
@@ -64,7 +64,7 @@ rr.log("segmentation/rgb_scaled", rr.Image(rgb_scaled).compress(jpeg_quality=85)
 ### Segmentations
 The segmentation results is logged through a combination of two archetypes.
 The segmentation image itself is logged as an
-[`SegmentationImage`](https://www.rerun.io/docs/reference/types/archetypes/segmentation_image) and
+[`SegmentationImage`](https://rerun.com/docs/reference/types/archetypes/segmentation_image) and
 contains the id for each pixel. It is logged to the `segmentation` entity.
 
 
@@ -73,7 +73,7 @@ rr.log("segmentation", rr.SegmentationImage(mask))
 ```
 
 The color and label for each class is determined by the
-[`AnnotationContext`](https://www.rerun.io/docs/reference/types/archetypes/annotation_context) which is
+[`AnnotationContext`](https://rerun.com/docs/reference/types/archetypes/annotation_context) which is
 logged to the root entity using `rr.log("/", …, static=True)` as it should apply to the whole sequence and all
 entities that have a class id.
 
@@ -83,7 +83,7 @@ rr.log("/", rr.AnnotationContext(class_descriptions), static=True)
 ```
 
 ### Detections
-The detections and tracked bounding boxes are visualized by logging the [`Boxes2D`](https://www.rerun.io/docs/reference/types/archetypes/boxes2d) to Rerun.
+The detections and tracked bounding boxes are visualized by logging the [`Boxes2D`](https://rerun.com/docs/reference/types/archetypes/boxes2d) to Rerun.
 
 #### Detections
 ```python
@@ -120,7 +120,7 @@ rr.log(
 ```
 
 The color and label of the bounding boxes is determined by their class id, relying on the same
-[`AnnotationContext`](https://www.rerun.io/docs/reference/types/archetypes/annotation_context) as the
+[`AnnotationContext`](https://rerun.com/docs/reference/types/archetypes/annotation_context) as the
 segmentation images. This ensures that a bounding box and a segmentation image with the same class id will also have the
 same color.
 
@@ -129,8 +129,8 @@ The annotation context is resolved by seeking up the entity hierarchy.
 
 ### Text log
 Rerun integrates with the [Python logging module](https://docs.python.org/3/library/logging.html).
-Through the [`TextLog`](https://www.rerun.io/docs/reference/types/archetypes/text_log#text_log_integration) text at different importance level can be logged. After an initial setup that is described on the
-[`TextLog`](https://www.rerun.io/docs/reference/types/archetypes/text_log#text_log_integration), statements
+Through the [`TextLog`](https://rerun.com/docs/reference/types/archetypes/text_log#text_log_integration) text at different importance level can be logged. After an initial setup that is described on the
+[`TextLog`](https://rerun.com/docs/reference/types/archetypes/text_log#text_log_integration), statements
 such as `logging.info("…")`, `logging.debug("…")`, etc. will show up in the Rerun viewer.
 
 ```python

@@ -13,7 +13,7 @@ from .check_doc_redirects import DOCS_ROOT, load_redirects
 
 # Absolute links to the docs site, which map onto `docs/content` so their `#fragments` are checked offline.
 # Lychee applies only the first remap that matches, so the redirect rules come before the generic rule.
-DOCS_URL = r"https://(?:www\.)?rerun\.io/docs/"
+DOCS_URL = r"https://(?:www\.)?rerun\.(?:io|com)/docs/"
 
 # Absolute docs URLs in released history (`CHANGELOG.md`, `changelog/changeset-*.md`) that we don't edit
 # although their page or section has moved since. They are remapped to themselves, so they stay unchecked offline.
@@ -38,7 +38,7 @@ def remap(source: str, destination: str) -> str:
 
 def docs_url_remap() -> str:
     """
-    Map `https://rerun.io/docs/<page>` onto `docs/content/<page>.md`.
+    Map `https://rerun.com/docs/<page>` onto `docs/content/<page>.md`.
 
     Only the current top-level sections match: other first segments are versions (`/docs/0.24/…`) or not docs pages.
     `changelog` is left out: the newest changeset pages only go live after their release (see `lychee.toml`).

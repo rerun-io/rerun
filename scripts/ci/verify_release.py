@@ -7,7 +7,7 @@ Checks:
 - registries: rerun-sdk and rerun-notebook on PyPI, @rerun-io/web-viewer on npm, rerun on crates.io.
   conda-forge lags behind by hours to days, so a missing conda-forge version is only a warning.
 - github-release: published, not a prerelease, marked latest, with assets.
-- website: rerun.io/docs and rerun.io/viewer serve the release, rerun.io/docs/changelog redirects to its changeset,
+- website: rerun.com/docs and rerun.io/viewer serve the release, rerun.com/docs/changelog redirects to its changeset,
   and app.rerun.io, the changeset page, and the Python reference docs exist for it.
 - landing: rerun-io/landing embeds the released @rerun-io/web-viewer.
   Dependabot opens that bump PR some time after the npm publish and it merges itself once its CI is green,
@@ -190,11 +190,11 @@ def check_website(version: str) -> str:
     major, minor, _ = parse_final_version(version)
     problems = []
 
-    status, docs = http_get("https://rerun.io/docs")
+    status, docs = http_get("https://rerun.com/docs")
     m = re.search(r'latestVersion:"([^"]+)"', docs)
-    print(f"  rerun.io/docs latest version: {m.group(1) if m else '?'}")
+    print(f"  rerun.com/docs latest version: {m.group(1) if m else '?'}")
     if status != 200 or m is None or m.group(1) != version:
-        problems.append(f"rerun.io/docs reports {m.group(1) if m else 'no version'}")
+        problems.append(f"rerun.com/docs reports {m.group(1) if m else 'no version'}")
 
     status, viewer = http_get("https://rerun.io/viewer")
     m = re.search(r'type:"version",slug:"([^"]+)"', viewer)
@@ -204,7 +204,7 @@ def check_website(version: str) -> str:
 
     for url in [
         f"https://app.rerun.io/version/{version}/re_viewer_bg.wasm",
-        f"https://rerun.io/docs/changelog/changeset-{major}-{minor}",
+        f"https://rerun.com/docs/changelog/changeset-{major}-{minor}",
         f"https://ref.rerun.io/docs/python/{version}/",
     ]:
         status, _ = http_get(url)
@@ -213,16 +213,16 @@ def check_website(version: str) -> str:
             problems.append(f"HTTP {status} for {url}")
 
     # Ensure that our changelog page redirects to the latest release
-    changelog = redirect_target("https://rerun.io/docs/changelog")
-    print(f"  rerun.io/docs/changelog redirects to: {changelog or '?'}")
+    changelog = redirect_target("https://rerun.com/docs/changelog")
+    print(f"  rerun.com/docs/changelog redirects to: {changelog or '?'}")
     if not changelog.endswith(f"/docs/changelog/changeset-{major}-{minor}"):
         problems.append(
-            f"rerun.io/docs/changelog redirects to {changelog or 'nowhere'}: redeploy the website to refresh it"
+            f"rerun.com/docs/changelog redirects to {changelog or 'nowhere'}: redeploy the website to refresh it"
         )
 
     if problems:
         raise CheckFailed("; ".join(problems))
-    return "rerun.io/docs, rerun.io/docs/changelog, rerun.io/viewer, app.rerun.io"
+    return "rerun.com/docs, rerun.com/docs/changelog, rerun.io/viewer, app.rerun.io"
 
 
 def check_landing(version: str) -> str:

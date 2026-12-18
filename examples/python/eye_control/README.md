@@ -18,7 +18,7 @@ thumbnail_dimensions = [768, 576]
 ## Used Rerun types
 
 [`EyeControls3D`](https://ref.rerun.io/docs/python/0.27.3/common/blueprint_archetypes/#rerun.blueprint.archetypes.EyeControls3D),
-[`Transform3D`](https://rerun.io/docs/reference/types/archetypes/transform3d), [`Points3D`](https://rerun.io/docs/reference/types/archetypes/points3d), [`Pinhole`](https://rerun.io/docs/reference/types/archetypes/pinhole), [`EncodedImage`](https://rerun.io/docs/reference/types/archetypes/encoded_image), [`Image`](https://rerun.io/docs/reference/types/archetypes/image), [`LineStrips3D`](https://rerun.io/docs/reference/types/archetypes/line_strips3d), [`Scalars`](https://rerun.io/docs/reference/types/archetypes/scalars), [`TextDocument`](https://rerun.io/docs/reference/types/archetypes/text_document)
+[`Transform3D`](https://rerun.com/docs/reference/types/archetypes/transform3d), [`Points3D`](https://rerun.com/docs/reference/types/archetypes/points3d), [`Pinhole`](https://rerun.com/docs/reference/types/archetypes/pinhole), [`EncodedImage`](https://rerun.com/docs/reference/types/archetypes/encoded_image), [`Image`](https://rerun.com/docs/reference/types/archetypes/image), [`LineStrips3D`](https://rerun.com/docs/reference/types/archetypes/line_strips3d), [`Scalars`](https://rerun.com/docs/reference/types/archetypes/scalars), [`TextDocument`](https://rerun.com/docs/reference/types/archetypes/text_document)
 
 ## Background
 
@@ -36,8 +36,8 @@ Finally, we demonstrate how to control the camera at runtime, enabling the creat
 
 Below you will find a collection of useful Rerun resources for this example:
 
-* [Blueprints](https://rerun.io/docs/visualize/inspect-recordings#recording-layout-and-blueprints)
-* [Building blueprints programmatically](https://rerun.io/docs/visualize/inspect-recordings#configure-a-recording-layout-from-code)
+* [Blueprints](https://rerun.com/docs/visualize/inspect-recordings#recording-layout-and-blueprints)
+* [Building blueprints programmatically](https://rerun.com/docs/visualize/inspect-recordings#configure-a-recording-layout-from-code)
 
 ## Run the code
 

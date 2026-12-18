@@ -94,8 +94,8 @@ tracing = ["opentelemetry-api", "opentelemetry-sdk", "opentelemetry-exporter-otl
 all = ["datafusion>=54.0.0,<55", "numpy>=2", "pandas>=2", "rerun-notebook==0.48.0-alpha.1+dev"]
 
 [project.urls]
-documentation = "https://www.rerun.io/docs"
-homepage = "https://www.rerun.io"
+documentation = "https://rerun.com/docs"
+homepage = "https://rerun.com"
 repository = "https://github.com/rerun-io/rerun"
 
 [project.scripts]

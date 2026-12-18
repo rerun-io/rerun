@@ -890,7 +890,7 @@ export type BlueprintTarget =
 
 /**
  * A whole blueprint, keyed by blueprint entity path, then archetype, then field.
- * See [Blueprints](https://rerun.io/docs/visualize/inspect-recordings#recording-layout-and-blueprints).
+ * See [Blueprints](https://rerun.com/docs/visualize/inspect-recordings#recording-layout-and-blueprints).
  *
  * A field with one instance holds its [component value](./component-values.md) directly.
  * A field with several instances holds an array; cleared fields are omitted.
@@ -1795,7 +1795,7 @@ export class ViewerControls<AdditionalEvents extends keyof LocalEvents = never> 
 
   /**
    * A recording's transform graph at its time cursor: its frames, and the edges between them.
-   * See [Transforms and coordinate frames](https://rerun.io/docs/data-model/transforms).
+   * See [Transforms and coordinate frames](https://rerun.com/docs/data-model/transforms).
    *
    * This API is experimental, and may change between releases.
    *

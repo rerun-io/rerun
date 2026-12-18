@@ -31,7 +31,7 @@ preview_rrd_url = "https://huggingface.co/datasets/pablovela5620/rrd-examples/re
 [RoboCap](https://www.gsi.company/blogs/robocap-10k) from GSI is a head-worn capture rig with six fisheye cameras, three IMUs, and an ARM computer with an NPU.
 This example follows its data around one loop: get data in, add labels, choose a training set, train hand models, validate on held-out scenes, and run live inference on the cap.
 Every step reads and writes to the same Rerun DB Local instance, in one format from capture to training.
-Each step adds its result as a new [layer](https://rerun.io/docs/manage/layers) on the same segments, without exporting or copying data.
+Each step adds its result as a new [layer](https://rerun.com/docs/manage/layers) on the same segments, without exporting or copying data.
 Every score points back to frames you can open in the Rerun viewer.
 
 <video width="100%" autoplay loop muted controls playsinline poster="https://static.rerun.io/a45b9f624b4d34ddcae9243f444a59e8bbcd815f_robocap-gsi-hero.webp">
@@ -107,7 +107,7 @@ It needs no GPU.
 
 Sessions come from three sources: the cap's own recorder, `robocap-recorder` on the cap, and GSI's public RoboCap-10k release.
 A converter puts every session into the entity layout `/world/rig_00/cam_NN/…`.
-It registers each session as one [segment](https://rerun.io/docs/manage/properties-and-segments) in a Rerun DB Local dataset.
+It registers each session as one [segment](https://rerun.com/docs/manage/properties-and-segments) in a Rerun DB Local dataset.
 The converter copies the recorded video with no re-encoding.
 This is the only conversion in the loop.
 
@@ -159,7 +159,7 @@ You choose training data by querying the segment table, not by copying data.
 Episodes from the same scene look alike, so step 5 uses whole held-out scenes.
 The query holds out 17 of GSI's scenes (173 episodes) using their `hf_shard` segment property.
 The training query keeps all the other episodes that have the label layers, including episodes registered later.
-A [`Curation`](https://rerun.io/docs/train/spans) sets which frames each segment supplies (about 3 per second), so every run reads the same frames.
+A [`Curation`](https://rerun.com/docs/train/spans) sets which frames each segment supplies (about 3 per second), so every run reads the same frames.
 
 Each batch is half GSI RoboCap-10k and half Gen-HumanEgo:
 
@@ -191,7 +191,7 @@ The training query is `training_segments` in [`packages/handtrack`](https://gith
 The cap runs two small hand models.
 DetNet-F finds the hands in each camera.
 KeyNet-F places keypoints in each hand crop.
-The trainer reads the segment IDs, frame ranges, labels, and video of steps 2 and 3 directly from Rerun DB Local with Rerun's [dataloader](https://rerun.io/docs/train/dataloader).
+The trainer reads the segment IDs, frame ranges, labels, and video of steps 2 and 3 directly from Rerun DB Local with Rerun's [dataloader](https://rerun.com/docs/train/dataloader).
 
 One GPU trained mix-2 on this mix in one night.
 The trainer is `tools/train.py` in [`packages/handtrack`](https://github.com/rerun-io/examples-monorepo/tree/main/packages/handtrack).
@@ -285,7 +285,7 @@ With `--save`, `robocap-live` also writes the stream to an `.rrd` file in the st
 
 ## Run it yourself
 
-Everything here runs on open-source [Rerun DB Local](https://rerun.io/docs/manage/rerun-db-local) (`rerun server`).
+Everything here runs on open-source [Rerun DB Local](https://rerun.com/docs/manage/rerun-db-local) (`rerun server`).
 The code is in the [examples-monorepo](https://github.com/rerun-io/examples-monorepo).
 Four parts run on public data without a RoboCap:
 * step 1, on one episode of GSI's public RoboCap-10k release;

@@ -9,7 +9,7 @@ A view to display any data in a tabular form.
 
 Any data from the store can be shown, using a flexible, user-configurable query.
 
-See [Dataframe queries](https://rerun.io/docs/process/dataframe-queries) to learn more about the query model.
+See [Dataframe queries](https://rerun.com/docs/process/dataframe-queries) to learn more about the query model.
 
 Use a dataframe view to inspect recording data as rows and columns.
 It is useful when you need exact values rather than a plot, or want to compare components across entities and timestamps with a configurable query.

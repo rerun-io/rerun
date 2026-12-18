@@ -103,8 +103,8 @@ mod tests {
             "see <https://claude.ai/settings/connectors>"
         );
         assert_eq!(
-            linkify_bare_urls("Go to https://rerun.io. Then http://a.b/c?d=1&e=2, ok?"),
-            "Go to <https://rerun.io>. Then <http://a.b/c?d=1&e=2>, ok?"
+            linkify_bare_urls("Go to https://rerun.com. Then http://a.b/c?d=1&e=2, ok?"),
+            "Go to <https://rerun.com>. Then <http://a.b/c?d=1&e=2>, ok?"
         );
         assert_eq!(
             linkify_bare_urls("(see https://example.com/wiki/Foo_(bar))"),
@@ -122,21 +122,21 @@ mod tests {
     fn links_code_spans_holding_only_a_url() {
         assert_eq!(
             linkify_bare_urls(
-                "Open `rerun://host/dataset/abc?segment_id=s1` or `https://rerun.io`."
+                "Open `rerun://host/dataset/abc?segment_id=s1` or `https://rerun.com`."
             ),
-            "Open <rerun://host/dataset/abc?segment_id=s1> or <https://rerun.io>."
+            "Open <rerun://host/dataset/abc?segment_id=s1> or <https://rerun.com>."
         );
     }
 
     #[test]
     fn leaves_existing_links_and_code_alone() {
         for unchanged in [
-            "[docs](https://rerun.io/docs)",
-            "<https://rerun.io>",
-            "`curl https://rerun.io`",
-            "`ftp://rerun.io`",
-            "```\ncurl https://rerun.io\n```",
-            "```\nhttps://rerun.io\n```",
+            "[docs](https://rerun.com/docs)",
+            "<https://rerun.com>",
+            "`curl https://rerun.com`",
+            "`ftp://rerun.com`",
+            "```\ncurl https://rerun.com\n```",
+            "```\nhttps://rerun.com\n```",
             "prefix/https://example.com/not-a-link",
         ] {
             assert_eq!(linkify_bare_urls(unchanged), unchanged, "{unchanged}");

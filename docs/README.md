@@ -1,12 +1,12 @@
 # Documentation system
 
-Source for https://www.rerun.io/docs and related API reference sites.
+Source for https://rerun.com/docs and related API reference sites.
 
 ## Sites overview
 
 | Site       | URL                          | Content source (this repo)     | Build tool                                      |
 |------------|------------------------------|--------------------------------|-------------------------------------------------|
-| Main docs  | `rerun.io/docs`              | `docs/content/`                | [landing](https://github.com/rerun-io/landing) (Vercel) |
+| Main docs  | `rerun.com/docs`              | `docs/content/`                | [landing](https://github.com/rerun-io/landing) (Vercel) |
 | Python API | `ref.rerun.io/docs/python/`  | Docstrings in `rerun_py/`      | MkDocs + mkdocstrings                           |
 | C++ API    | `ref.rerun.io/docs/cpp/`     | `///` comments in `rerun_cpp/` | Doxygen                                         |
 | JS API     | `ref.rerun.io/docs/js/`      | Source in `rerun_js/`          | TypeDoc                                         |
@@ -193,4 +193,4 @@ API docs are built and uploaded to Google Cloud Storage (`gs://rerun-docs/docs/{
 
 ## Search index
 
-The search at `rerun.io/docs` is powered by Meilisearch. The index is built by `pixi run search-index build`, which ingests content from docs pages, Python/Rust API docs, and code examples. This runs in CI on pushes to `docs-latest` (see `.github/workflows/on_push_docs.yml`). It requires a nightly Rust toolchain for rustdoc JSON output.
+The search at `rerun.com/docs` is powered by Meilisearch. The index is built by `pixi run search-index build`, which ingests content from docs pages, Python/Rust API docs, and code examples. This runs in CI on pushes to `docs-latest` (see `.github/workflows/on_push_docs.yml`). It requires a nightly Rust toolchain for rustdoc JSON output.

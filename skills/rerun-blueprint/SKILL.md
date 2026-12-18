@@ -66,11 +66,11 @@ Then check a screenshot for framing and readability before reporting completion.
 
 ### Component defaults and overrides
 
-For view-wide styling, prefer [component defaults](https://rerun.io/docs/agents/mcp#component-defaults-for-a-whole-view).
+For view-wide styling, prefer [component defaults](https://rerun.com/docs/agents/mcp#component-defaults-for-a-whole-view).
 For example, send `{"/view/<view UUID>/defaults": {"Boxes3D": {"show_labels": false}}}` as the `json` string of a partial update to hide Boxes3D labels.
 Defaults apply across the view but do not supersede logged values or per-entity overrides.
 
-For selected entities or to supersede logged values, follow the [MCP component override example](https://rerun.io/docs/agents/mcp#component-overrides).
+For selected entities or to supersede logged values, follow the [MCP component override example](https://rerun.com/docs/agents/mcp#component-overrides).
 Verify the effective value in the entity's Visualizers section and the visual result, not just stored rows.
 
 ### Component mappings
@@ -100,7 +100,7 @@ This plots the X of the positions on `/my_entity` in an existing `TimeSeries` vi
 }
 ```
 
-In Python, see [Remap your data](https://rerun.io/docs/visualize/component-mappings).
+In Python, see [Remap your data](https://rerun.com/docs/visualize/component-mappings).
 
 ### Read recording data in a web view
 

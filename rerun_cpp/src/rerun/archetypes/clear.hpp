@@ -37,7 +37,7 @@ namespace rerun::archetypes {
     /// Range queries, such as the ones of time series plots, are not affected.
     /// A static clear cannot be undone.
     ///
-    /// See <https://rerun.io/docs/data-model/conventions#clear> for how queries treat a clear.
+    /// See <https://rerun.com/docs/data-model/conventions#clear> for how queries treat a clear.
     ///
     /// ## Example
     ///

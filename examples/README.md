@@ -10,7 +10,7 @@ for this repository by running `git checkout v0.4.0`.
 
 ## Documentation
 
-The rendered examples documentation can be seen [here](https://rerun.io/examples).
+The rendered examples documentation can be seen [here](https://rerun.com/examples).
 
 The examples currently use the following structure:
 ```
@@ -28,7 +28,7 @@ examples/
         main.rs
 ```
 
-The important part is that each example has a `README.md` file. The contents of this `README.md` is used to render the examples in [the documentation](https://rerun.io/examples).
+The important part is that each example has a `README.md` file. The contents of this `README.md` is used to render the examples in [the documentation](https://rerun.com/examples).
 Check out [`examples/python/template/README.md`](python/template/README.md) to see its format.
 
 You are also encourage to add a _short_ `DESCRIPTION = """…"""` markdown to the top of the `main.py` and then log it with:
@@ -47,7 +47,7 @@ to that list. `pixi run uvpy scripts/ci/example_tags.py check` tells you which t
 suggests close matches; `… example_tags.py similar` reports tags that may be duplicates of each other;
 `… example_tags.py list --paths` shows how often each tag is used, and by which examples.
 
-The `manifest.toml` file describes the structure of the examples contained in this repository. Only the examples which appear in the manifest are included in the [generated documentation](https://rerun.io/examples). The file contains a description of its own format.
+The `manifest.toml` file describes the structure of the examples contained in this repository. Only the examples which appear in the manifest are included in the [generated documentation](https://rerun.com/examples). The file contains a description of its own format.
 
 A manifest category can declare an ordered list of `steps`, such as the experiment loop's `collect`, `prepare`, `train`, and `evaluate`.
 An example in such a category names the steps it covers with `steps` in its README frontmatter, e.g. `steps = ["prepare", "train"]`.

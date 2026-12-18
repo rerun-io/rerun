@@ -19,7 +19,7 @@ Visualize a [DICOM](https://en.wikipedia.org/wiki/DICOM) MRI scan with the tenso
 </picture>
 
 ## Used Rerun types
-[`Tensor`](https://www.rerun.io/docs/reference/types/archetypes/tensor), [`Volume3D`](../../../docs/content/reference/types/archetypes/volume3d.md), [`TextDocument`](https://www.rerun.io/docs/reference/types/archetypes/text_document)
+[`Tensor`](https://rerun.com/docs/reference/types/archetypes/tensor), [`Volume3D`](../../../docs/content/reference/types/archetypes/volume3d.md), [`TextDocument`](https://rerun.com/docs/reference/types/archetypes/text_document)
 
 ## Background
 Digital Imaging and Communications in Medicine (DICOM) serves as a technical standard for the digital storage and transmission of medical images.
@@ -41,7 +41,7 @@ rr.log("volume", rr.Volume3D(values, optical_density=0.5))
 ```
 
 The voxel data is transposed to the `[z, y, x]` order expected by [`Volume3D`](../../../docs/content/reference/types/archetypes/volume3d.md), cast to `float16`, and logged once to the `volume` entity without any further normalization.
-The Tensor view maps `Volume3D:values` to the [`Tensor`](https://www.rerun.io/docs/reference/types/archetypes/tensor) visualizer's `Tensor:data` component.
+The Tensor view maps `Volume3D:values` to the [`Tensor`](https://rerun.com/docs/reference/types/archetypes/tensor) visualizer's `Tensor:data` component.
 Both visualizers therefore read the same stored tensor data.
 
 The blueprint arranges the description and sliceable tensor vertically on the left, with the 3D volume on the right.

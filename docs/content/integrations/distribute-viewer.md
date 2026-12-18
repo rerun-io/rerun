@@ -20,7 +20,7 @@ https://app.rerun.io/version/<VERSION>/?url=https://example.com/my_recording.rrd
 ```
 
 For example, `https://app.rerun.io/version/0.41.0/?url=…` for data written with Rerun 0.41.0.
-`https://rerun.io/viewer?url=…` always uses the latest version.
+`https://rerun.com/viewer?url=…` always uses the latest version.
 
 The web server must allow cross-origin requests (CORS) for the file, because the browser loads it from another domain.
 See [Viewer URLs](../visualize/extend.md#in-the-web-viewer) and [Embed Rerun in web pages](embed-web.md).

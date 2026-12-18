@@ -2,7 +2,7 @@ use re_ui::{DesignTokens, UiExt as _};
 
 use super::entrance_animation::{EntranceAnimation, EntranceAnimationItem};
 
-pub(super) const DOCS_URL: &str = "https://www.rerun.io/docs";
+pub(super) const DOCS_URL: &str = "https://rerun.com/docs";
 pub(super) const WELCOME_SCREEN_TITLE: &str = "The data layer for physical AI";
 pub(super) const WELCOME_SCREEN_BULLET_TEXT: &[&str] = &[
     "Log multi-rate, multimodal data with the Rerun SDK in C++, Python, or Rust",

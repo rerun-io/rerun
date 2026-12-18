@@ -64,7 +64,7 @@ Setext heading 1
 Setext heading 2
 ----------------
 
-## Heading with `inline code`, *emphasis*, and a [link](https://rerun.io)
+## Heading with `inline code`, *emphasis*, and a [link](https://rerun.com)
 
 ## A heading that is long enough that it has to wrap onto a second row
 
@@ -285,7 +285,7 @@ fn tables() {
 |:-----|:------:|------:|
 | a | b | c |
 | longer cell | `code` | **bold** |
-| [link](https://rerun.io) | *italic* | 1234.5 |
+| [link](https://rerun.com) | *italic* | 1234.5 |
 |  | empty cells |  |
 
 A pipe in a cell, inside code and escaped `\\|`:
@@ -362,10 +362,10 @@ fn links_and_images() {
     snapshot_markdown(
         "links_and_images",
         "\
-An [inline link](https://rerun.io), a [link with a title](https://rerun.io \"Rerun\"),
+An [inline link](https://rerun.com), a [link with a title](https://rerun.com \"Rerun\"),
 and a [reference link][ref].
 
-An autolink: <https://rerun.io>, and an email: <hello@rerun.io>.
+An autolink: <https://rerun.com>, and an email: <hello@rerun.io>.
 
 A link with `code` inside: [`re_ui`](https://docs.rs/re_ui).
 
@@ -375,7 +375,7 @@ An image: ![The Rerun logo](bytes://rerun_logo.png)
 
 An image that cannot load: ![alt text](does-not-exist.png)
 
-[ref]: https://rerun.io
+[ref]: https://rerun.com
 ",
     );
 }

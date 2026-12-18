@@ -5,11 +5,11 @@ title: "VideoFrameReference"
 
 References a single video frame.
 
-Used to display individual video frames from an [`archetypes.AssetVideo`](https://rerun.io/docs/reference/types/archetypes/asset_video) or [`archetypes.VideoStream`](https://rerun.io/docs/reference/types/archetypes/video_stream).
+Used to display individual video frames from an [`archetypes.AssetVideo`](https://rerun.com/docs/reference/types/archetypes/asset_video) or [`archetypes.VideoStream`](https://rerun.com/docs/reference/types/archetypes/video_stream).
 To show an entire video, a video frame reference for each frame of the video should be logged.
-References to a [`archetypes.VideoStream`](https://rerun.io/docs/reference/types/archetypes/video_stream) use the active Viewer timeline.
+References to a [`archetypes.VideoStream`](https://rerun.com/docs/reference/types/archetypes/video_stream) use the active Viewer timeline.
 
-See <https://rerun.io/docs/log/media#video> for details of what is and isn't supported.
+See <https://rerun.com/docs/log/media#video> for details of what is and isn't supported.
 
 ## Fields
 ### Required

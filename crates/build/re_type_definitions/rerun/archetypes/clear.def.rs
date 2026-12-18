@@ -21,7 +21,7 @@
 /// Range queries, such as the ones of time series plots, are not affected.
 /// A static clear cannot be undone.
 ///
-/// See <https://rerun.io/docs/data-model/conventions#clear> for how queries treat a clear.
+/// See <https://rerun.com/docs/data-model/conventions#clear> for how queries treat a clear.
 ///
 /// \example archetypes/clear_simple title="Flat" image="https://static.rerun.io/clear_simple/fd121c832360f29e7a673cc990f10e491738ed10/1024w.png" alt="3D view with red, green, and blue arrows forming three sides of a square, partway through logging and clearing them"
 #[rerun::rerun_type]

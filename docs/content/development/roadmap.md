@@ -7,7 +7,7 @@ Rerun is building a data management and visualization engine for multimodal data
 We aim to make it fast, simple to use, and easy to adapt and integrate into your existing workflows.
 
 Open an issue or pull request on [GitHub](https://github.com/rerun-io/rerun) or join us on [Discord](https://discord.gg/Gcm8BbTaAj) to let the community know what you'd like to see.
-Or if you're open for a conversation, [sign up here](https://rerun.io/feedback).
+Or if you're open for a conversation, [sign up here](https://rerun.com/feedback).
 
 This page gives a high-level overview of ongoing and planned work.
 

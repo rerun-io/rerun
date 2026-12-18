@@ -189,10 +189,10 @@ impl ComponentType {
         if let Some(component_type_pascal_case) = self.full_name().strip_prefix("rerun.components.")
         {
             // This code should be correct as long as this url passes our link checker:
-            // https://rerun.io/docs/reference/types/components/line_strip2d
+            // https://rerun.com/docs/reference/types/components/line_strip2d
 
             let component_type_snake_case = re_case::to_snake_case(component_type_pascal_case);
-            let base_url = "https://rerun.io/docs/reference/types/components";
+            let base_url = "https://rerun.com/docs/reference/types/components";
             Some(format!("{base_url}/{component_type_snake_case}"))
         } else {
             None // A user component

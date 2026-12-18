@@ -405,7 +405,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <Eye3DKind as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "The kind of the 3D eye to view a scene in a [`views.Spatial3DView`](https://rerun.io/docs/reference/types/views/spatial3d_view).\n\nThis is used to specify how the controls of the view react to user input (such as mouse gestures).",
+                docstring_md: "The kind of the 3D eye to view a scene in a [`views.Spatial3DView`](https://rerun.com/docs/reference/types/views/spatial3d_view).\n\nThis is used to specify how the controls of the view react to user input (such as mouse gestures).",
                 deprecation_summary: None,
                 custom_placeholder: Some(Eye3DKind::default().to_arrow()?),
                 datatype: Eye3DKind::arrow_data_type(),
@@ -761,7 +761,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <QueryExpression as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "An individual query expression used to filter a set of [`encodings.EntityPath`](https://rerun.io/docs/reference/types/encodings/entity_path)s.\n\nEach expression is either an inclusion or an exclusion expression.\nInclusions start with an optional `+` and exclusions must start with a `-`.\n\nMultiple expressions are combined together as part of archetypes.ViewContents.\n\nThe `/**` suffix matches the whole subtree, i.e. self and any child, recursively\n(`/world/**` matches both `/world` and `/world/car/driver`).\nOther uses of `*` are not (yet) supported.",
+                docstring_md: "An individual query expression used to filter a set of [`encodings.EntityPath`](https://rerun.com/docs/reference/types/encodings/entity_path)s.\n\nEach expression is either an inclusion or an exclusion expression.\nInclusions start with an optional `+` and exclusions must start with a `-`.\n\nMultiple expressions are combined together as part of archetypes.ViewContents.\n\nThe `/**` suffix matches the whole subtree, i.e. self and any child, recursively\n(`/world/**` matches both `/world` and `/world/car/driver`).\nOther uses of `*` are not (yet) supported.",
                 deprecation_summary: None,
                 custom_placeholder: Some(QueryExpression::default().to_arrow()?),
                 datatype: QueryExpression::arrow_data_type(),
@@ -1250,7 +1250,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <AnnotationContext as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "The annotation context provides additional information on how to display entities.\n\nEntities can use [`encodings.ClassId`](https://rerun.io/docs/reference/types/encodings/class_id)s and [`encodings.KeypointId`](https://rerun.io/docs/reference/types/encodings/keypoint_id)s to provide annotations, and\nthe labels and colors will be looked up in the appropriate\nannotation context. We use the *first* annotation context we find in the\npath-hierarchy when searching up through the ancestors of a given entity\npath.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "The annotation context provides additional information on how to display entities.\n\nEntities can use [`encodings.ClassId`](https://rerun.com/docs/reference/types/encodings/class_id)s and [`encodings.KeypointId`](https://rerun.com/docs/reference/types/encodings/keypoint_id)s to provide annotations, and\nthe labels and colors will be looked up in the appropriate\nannotation context. We use the *first* annotation context we find in the\npath-hierarchy when searching up through the ancestors of a given entity\npath.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
                 deprecation_summary: None,
                 custom_placeholder: Some(AnnotationContext::default().to_arrow()?),
                 datatype: AnnotationContext::arrow_data_type(),
@@ -1468,7 +1468,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <DrawOrder as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Draw order of 2D elements. Higher values are drawn on top of lower values.\n\nAn entity can have only a single draw order component.\nWithin an entity draw order is governed by the order of the components.\n\nDraw order for entities with the same draw order is generally undefined.\n\nIf no draw order is set, the viewer uses these defaults:\n* -20: [`archetypes.DepthImage`](https://rerun.io/docs/reference/types/archetypes/depth_image), [`archetypes.EncodedDepthImage`](https://rerun.io/docs/reference/types/archetypes/encoded_depth_image)\n* -15: [`archetypes.VideoFrameReference`](https://rerun.io/docs/reference/types/archetypes/video_frame_reference), [`archetypes.VideoStream`](https://rerun.io/docs/reference/types/archetypes/video_stream)\n* -10: [`archetypes.Image`](https://rerun.io/docs/reference/types/archetypes/image), [`archetypes.EncodedImage`](https://rerun.io/docs/reference/types/archetypes/encoded_image), [`archetypes.GridMap`](https://rerun.io/docs/reference/types/archetypes/grid_map)\n* 0: [`archetypes.SegmentationImage`](https://rerun.io/docs/reference/types/archetypes/segmentation_image)\n* 10: [`archetypes.Boxes2D`](https://rerun.io/docs/reference/types/archetypes/boxes2d), [`archetypes.Ellipses2D`](https://rerun.io/docs/reference/types/archetypes/ellipses2d)\n* 20: [`archetypes.Arrows2D`](https://rerun.io/docs/reference/types/archetypes/arrows2d), [`archetypes.LineStrips2D`](https://rerun.io/docs/reference/types/archetypes/line_strips2d)\n* 30: [`archetypes.Points2D`](https://rerun.io/docs/reference/types/archetypes/points2d)\n\nFor example, to draw an image on top of a segmentation image, give the image a draw order above 0.",
+                docstring_md: "Draw order of 2D elements. Higher values are drawn on top of lower values.\n\nAn entity can have only a single draw order component.\nWithin an entity draw order is governed by the order of the components.\n\nDraw order for entities with the same draw order is generally undefined.\n\nIf no draw order is set, the viewer uses these defaults:\n* -20: [`archetypes.DepthImage`](https://rerun.com/docs/reference/types/archetypes/depth_image), [`archetypes.EncodedDepthImage`](https://rerun.com/docs/reference/types/archetypes/encoded_depth_image)\n* -15: [`archetypes.VideoFrameReference`](https://rerun.com/docs/reference/types/archetypes/video_frame_reference), [`archetypes.VideoStream`](https://rerun.com/docs/reference/types/archetypes/video_stream)\n* -10: [`archetypes.Image`](https://rerun.com/docs/reference/types/archetypes/image), [`archetypes.EncodedImage`](https://rerun.com/docs/reference/types/archetypes/encoded_image), [`archetypes.GridMap`](https://rerun.com/docs/reference/types/archetypes/grid_map)\n* 0: [`archetypes.SegmentationImage`](https://rerun.com/docs/reference/types/archetypes/segmentation_image)\n* 10: [`archetypes.Boxes2D`](https://rerun.com/docs/reference/types/archetypes/boxes2d), [`archetypes.Ellipses2D`](https://rerun.com/docs/reference/types/archetypes/ellipses2d)\n* 20: [`archetypes.Arrows2D`](https://rerun.com/docs/reference/types/archetypes/arrows2d), [`archetypes.LineStrips2D`](https://rerun.com/docs/reference/types/archetypes/line_strips2d)\n* 30: [`archetypes.Points2D`](https://rerun.com/docs/reference/types/archetypes/points2d)\n\nFor example, to draw an image on top of a segmentation image, give the image a draw order above 0.",
                 deprecation_summary: None,
                 custom_placeholder: Some(DrawOrder::default().to_arrow()?),
                 datatype: DrawOrder::arrow_data_type(),
@@ -1562,7 +1562,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <FillRatio as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "How much a primitive fills out the available space.\n\nUsed for instance to scale the points of the point cloud created from [`archetypes.DepthImage`](https://rerun.io/docs/reference/types/archetypes/depth_image) projection in 3D views.\nValid range is from 0 to max float although typically values above 1.0 are not useful.\n\nDefaults to 1.0.",
+                docstring_md: "How much a primitive fills out the available space.\n\nUsed for instance to scale the points of the point cloud created from [`archetypes.DepthImage`](https://rerun.com/docs/reference/types/archetypes/depth_image) projection in 3D views.\nValid range is from 0 to max float although typically values above 1.0 are not useful.\n\nDefaults to 1.0.",
                 deprecation_summary: None,
                 custom_placeholder: Some(FillRatio::default().to_arrow()?),
                 datatype: FillRatio::arrow_data_type(),
@@ -1688,7 +1688,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <ImageBuffer as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "A buffer that is known to store image data.\n\nTo interpret the contents of this buffer, see [`components.ImageFormat`](https://rerun.io/docs/reference/types/components/image_format).",
+                docstring_md: "A buffer that is known to store image data.\n\nTo interpret the contents of this buffer, see [`components.ImageFormat`](https://rerun.com/docs/reference/types/components/image_format).",
                 deprecation_summary: None,
                 custom_placeholder: None,
                 datatype: ImageBuffer::arrow_data_type(),
@@ -1701,7 +1701,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <ImageFormat as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "The metadata describing the contents of a [`components.ImageBuffer`](https://rerun.io/docs/reference/types/components/image_buffer).",
+                docstring_md: "The metadata describing the contents of a [`components.ImageBuffer`](https://rerun.com/docs/reference/types/components/image_buffer).",
                 deprecation_summary: None,
                 custom_placeholder: Some(ImageFormat::default().to_arrow()?),
                 datatype: ImageFormat::arrow_data_type(),
@@ -1770,7 +1770,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <IsKeyframe as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Whether a [`components.VideoSample`](https://rerun.io/docs/reference/types/components/video_sample) contains a keyframe (also known as a sync sample or IDR).\n\nA keyframe in this sense must be _decoder re-entrant_: a decoder must be able to start\ndecoding the stream from this sample alone, with no prior decoder state.\nNot every intra-coded frame qualifies. Some codecs have intra-only frames that may\nstill reference existing decoder state and are therefore not valid sync points.\nSee [`components.VideoCodec`](https://rerun.io/docs/reference/types/components/video_codec) for the codec-specific definition of a keyframe.",
+                docstring_md: "Whether a [`components.VideoSample`](https://rerun.com/docs/reference/types/components/video_sample) contains a keyframe (also known as a sync sample or IDR).\n\nA keyframe in this sense must be _decoder re-entrant_: a decoder must be able to start\ndecoding the stream from this sample alone, with no prior decoder state.\nNot every intra-coded frame qualifies. Some codecs have intra-only frames that may\nstill reference existing decoder state and are therefore not valid sync points.\nSee [`components.VideoCodec`](https://rerun.com/docs/reference/types/components/video_codec) for the codec-specific definition of a keyframe.",
                 deprecation_summary: None,
                 custom_placeholder: None,
                 datatype: IsKeyframe::arrow_data_type(),
@@ -2236,7 +2236,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <ShowLabels as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Whether the entity's [`components.Text`](https://rerun.io/docs/reference/types/components/text) label is shown.\n\nThe main purpose of this component existing separately from the labels themselves\nis to be overridden when desired, to allow hiding and showing from the viewer and\nblueprints.",
+                docstring_md: "Whether the entity's [`components.Text`](https://rerun.com/docs/reference/types/components/text) label is shown.\n\nThe main purpose of this component existing separately from the labels themselves\nis to be overridden when desired, to allow hiding and showing from the viewer and\nblueprints.",
                 deprecation_summary: None,
                 custom_placeholder: None,
                 datatype: ShowLabels::arrow_data_type(),
@@ -2249,7 +2249,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <SphericalHarmonics3Rgb as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "View-dependent color, expressed as spherical harmonics coefficients of degrees 1 through 3.\n\nThe view-independent (degree-0) base color is represented as a separate [`components.Color`](https://rerun.io/docs/reference/types/components/color).\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "View-dependent color, expressed as spherical harmonics coefficients of degrees 1 through 3.\n\nThe view-independent (degree-0) base color is represented as a separate [`components.Color`](https://rerun.com/docs/reference/types/components/color).\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
                 deprecation_summary: None,
                 custom_placeholder: None,
                 datatype: SphericalHarmonics3Rgb::arrow_data_type(),
@@ -2262,7 +2262,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <SphericalHarmonicsDegree as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "The highest spherical harmonics degree to evaluate when rendering, 0-3.\n\n`0` renders the view-independent base color only, and is the fastest.\nEach higher degree brings in more view-dependent detail, at the cost of fetching and\nevaluating more coefficients ([`components.SphericalHarmonics3Rgb`](https://rerun.io/docs/reference/types/components/spherical_harmonics3rgb)):\n3 of them for degree 1, 8 for degree 2, and all 15 for degree 3.\n\nLowering this in the blueprint can make the rendering a lot faster.\n\nDefaults to 3, i.e. every coefficient the data has.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "The highest spherical harmonics degree to evaluate when rendering, 0-3.\n\n`0` renders the view-independent base color only, and is the fastest.\nEach higher degree brings in more view-dependent detail, at the cost of fetching and\nevaluating more coefficients ([`components.SphericalHarmonics3Rgb`](https://rerun.com/docs/reference/types/components/spherical_harmonics3rgb)):\n3 of them for degree 1, 8 for degree 2, and all 15 for degree 3.\n\nLowering this in the blueprint can make the rendering a lot faster.\n\nDefaults to 3, i.e. every coefficient the data has.\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
                 deprecation_summary: None,
                 custom_placeholder: Some(SphericalHarmonicsDegree::default().to_arrow()?),
                 datatype: SphericalHarmonicsDegree::arrow_data_type(),
@@ -2405,7 +2405,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <TransformFrameId as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "A string identifier for a transform frame.\n\nTransform frames may be derived from entity paths to refer to Rerun's implicit\nentity path driven hierarchy which is defined via [`archetypes.Transform3D`](https://rerun.io/docs/reference/types/archetypes/transform3d), [`archetypes.Pinhole`](https://rerun.io/docs/reference/types/archetypes/pinhole) etc..\nThese implicit transform frames look like `tf#path/to/entity`.\n\nNote that any [`archetypes.Transform3D`](https://rerun.io/docs/reference/types/archetypes/transform3d)s logged with both `parent_frame` and `child_frame` set\ndescribes a relationship between these parent and child transform frames, **not** the transform frame\nthat the entity path may be using (defined by an [`archetypes.CoordinateFrame`](https://rerun.io/docs/reference/types/archetypes/coordinate_frame)).",
+                docstring_md: "A string identifier for a transform frame.\n\nTransform frames may be derived from entity paths to refer to Rerun's implicit\nentity path driven hierarchy which is defined via [`archetypes.Transform3D`](https://rerun.com/docs/reference/types/archetypes/transform3d), [`archetypes.Pinhole`](https://rerun.com/docs/reference/types/archetypes/pinhole) etc..\nThese implicit transform frames look like `tf#path/to/entity`.\n\nNote that any [`archetypes.Transform3D`](https://rerun.com/docs/reference/types/archetypes/transform3d)s logged with both `parent_frame` and `child_frame` set\ndescribes a relationship between these parent and child transform frames, **not** the transform frame\nthat the entity path may be using (defined by an [`archetypes.CoordinateFrame`](https://rerun.com/docs/reference/types/archetypes/coordinate_frame)).",
                 deprecation_summary: None,
                 custom_placeholder: None,
                 datatype: TransformFrameId::arrow_data_type(),
@@ -2557,7 +2557,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <VideoCodec as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "The codec used to encode video stored in [`components.VideoSample`](https://rerun.io/docs/reference/types/components/video_sample).\n\nSupport of these codecs by the Rerun Viewer is platform dependent.\nFor more details see check the [video reference](https://rerun.io/docs/log/media#video).\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "The codec used to encode video stored in [`components.VideoSample`](https://rerun.com/docs/reference/types/components/video_sample).\n\nSupport of these codecs by the Rerun Viewer is platform dependent.\nFor more details see check the [video reference](https://rerun.com/docs/log/media#video).\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
                 deprecation_summary: None,
                 custom_placeholder: None,
                 datatype: VideoCodec::arrow_data_type(),
@@ -2591,7 +2591,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <VideoSample as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Video sample data (also known as \"video chunk\").\n\nEach video sample must contain enough data for exactly one video frame\n(this restriction may be relaxed in the future for some codecs).\n\nKeyframes may require additional data, for details see [`components.VideoCodec`](https://rerun.io/docs/reference/types/components/video_codec).",
+                docstring_md: "Video sample data (also known as \"video chunk\").\n\nEach video sample must contain enough data for exactly one video frame\n(this restriction may be relaxed in the future for some codecs).\n\nKeyframes may require additional data, for details see [`components.VideoCodec`](https://rerun.com/docs/reference/types/components/video_codec).",
                 deprecation_summary: None,
                 custom_placeholder: None,
                 datatype: VideoSample::arrow_data_type(),
@@ -2604,7 +2604,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <VideoTimestamp as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "Timestamp inside a [`archetypes.AssetVideo`](https://rerun.io/docs/reference/types/archetypes/asset_video).",
+                docstring_md: "Timestamp inside a [`archetypes.AssetVideo`](https://rerun.com/docs/reference/types/archetypes/asset_video).",
                 deprecation_summary: None,
                 custom_placeholder: Some(VideoTimestamp::default().to_arrow()?),
                 datatype: VideoTimestamp::arrow_data_type(),
@@ -2617,7 +2617,7 @@ fn generate_component_reflection() -> Result<ComponentReflectionMap, Serializati
         (
             <ViewCoordinates as Component>::name(),
             ComponentTypeReflection {
-                docstring_md: "An orientation convention for a camera or 3D view.\n\nOn [`archetypes.Pinhole`](https://rerun.io/docs/reference/types/archetypes/pinhole), this component controls the camera orientation and projection direction.\nOn [SpatialInformation](https://rerun.io/docs/reference/types/views/spatial3d_view), it controls the 3D view's eye orientation, navigation, and default grid plane.\nA logged [`archetypes.ViewCoordinates`](https://rerun.io/docs/reference/types/archetypes/view_coordinates) provides the default for [SpatialInformation](https://rerun.io/docs/reference/types/views/spatial3d_view).\n\nThe three directions are always ordered as [x, y, z] and specify where each positive axis points.\nFor example, [Right, Down, Forward] means that +X points right, +Y points down, and +Z points forward.\n\n⚠ [Rerun does not yet support left-handed coordinate systems](https://github.com/rerun-io/rerun/issues/5032).\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
+                docstring_md: "An orientation convention for a camera or 3D view.\n\nOn [`archetypes.Pinhole`](https://rerun.com/docs/reference/types/archetypes/pinhole), this component controls the camera orientation and projection direction.\nOn [SpatialInformation](https://rerun.com/docs/reference/types/views/spatial3d_view), it controls the 3D view's eye orientation, navigation, and default grid plane.\nA logged [`archetypes.ViewCoordinates`](https://rerun.com/docs/reference/types/archetypes/view_coordinates) provides the default for [SpatialInformation](https://rerun.com/docs/reference/types/views/spatial3d_view).\n\nThe three directions are always ordered as [x, y, z] and specify where each positive axis points.\nFor example, [Right, Down, Forward] means that +X points right, +Y points down, and +Z points forward.\n\n⚠ [Rerun does not yet support left-handed coordinate systems](https://github.com/rerun-io/rerun/issues/5032).\n\n⚠\u{fe0f} **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**",
                 deprecation_summary: None,
                 custom_placeholder: Some(ViewCoordinates::default().to_arrow()?),
                 datatype: ViewCoordinates::arrow_data_type(),
@@ -2765,7 +2765,7 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         name: "class_ids",
                         display_name: "Class ids",
                         component_type: "rerun.components.ClassId".into(),
-                        docstring_md: "Optional class Ids for the points.\n\nThe [`components.ClassId`](https://rerun.io/docs/reference/types/components/class_id) provides colors and labels if not specified explicitly.",
+                        docstring_md: "Optional class Ids for the points.\n\nThe [`components.ClassId`](https://rerun.com/docs/reference/types/components/class_id) provides colors and labels if not specified explicitly.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                 ],
@@ -2824,7 +2824,7 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         name: "class_ids",
                         display_name: "Class ids",
                         component_type: "rerun.components.ClassId".into(),
-                        docstring_md: "Optional class Ids for the points.\n\nThe [`components.ClassId`](https://rerun.io/docs/reference/types/components/class_id) provides colors and labels if not specified explicitly.",
+                        docstring_md: "Optional class Ids for the points.\n\nThe [`components.ClassId`](https://rerun.com/docs/reference/types/components/class_id) provides colors and labels if not specified explicitly.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                 ],
@@ -2855,7 +2855,7 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         name: "albedo_factor",
                         display_name: "Albedo factor",
                         component_type: "rerun.components.AlbedoFactor".into(),
-                        docstring_md: "A color multiplier applied to the whole asset.\n\nFor mesh who already have `albedo_factor` in materials,\nit will be overwritten by actual `albedo_factor` of [`archetypes.Asset3D`](https://rerun.io/docs/reference/types/archetypes/asset3d) (if specified).",
+                        docstring_md: "A color multiplier applied to the whole asset.\n\nFor mesh who already have `albedo_factor` in materials,\nit will be overwritten by actual `albedo_factor` of [`archetypes.Asset3D`](https://rerun.com/docs/reference/types/archetypes/asset3d) (if specified).",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                 ],
@@ -3007,7 +3007,7 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         name: "class_ids",
                         display_name: "Class ids",
                         component_type: "rerun.components.ClassId".into(),
-                        docstring_md: "Optional [`components.ClassId`](https://rerun.io/docs/reference/types/components/class_id)s for the boxes.\n\nThe [`components.ClassId`](https://rerun.io/docs/reference/types/components/class_id) provides colors and labels if not specified explicitly.",
+                        docstring_md: "Optional [`components.ClassId`](https://rerun.com/docs/reference/types/components/class_id)s for the boxes.\n\nThe [`components.ClassId`](https://rerun.com/docs/reference/types/components/class_id) provides colors and labels if not specified explicitly.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                 ],
@@ -3087,7 +3087,7 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         name: "class_ids",
                         display_name: "Class ids",
                         component_type: "rerun.components.ClassId".into(),
-                        docstring_md: "Optional [`components.ClassId`](https://rerun.io/docs/reference/types/components/class_id)s for the boxes.\n\nThe [`components.ClassId`](https://rerun.io/docs/reference/types/components/class_id) provides colors and labels if not specified explicitly.",
+                        docstring_md: "Optional [`components.ClassId`](https://rerun.com/docs/reference/types/components/class_id)s for the boxes.\n\nThe [`components.ClassId`](https://rerun.com/docs/reference/types/components/class_id) provides colors and labels if not specified explicitly.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                 ],
@@ -3423,7 +3423,7 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         name: "class_ids",
                         display_name: "Class ids",
                         component_type: "rerun.components.ClassId".into(),
-                        docstring_md: "Optional [`components.ClassId`](https://rerun.io/docs/reference/types/components/class_id)s for the ellipses.\n\nThe [`components.ClassId`](https://rerun.io/docs/reference/types/components/class_id) provides colors and labels if not specified explicitly.",
+                        docstring_md: "Optional [`components.ClassId`](https://rerun.com/docs/reference/types/components/class_id)s for the ellipses.\n\nThe [`components.ClassId`](https://rerun.com/docs/reference/types/components/class_id) provides colors and labels if not specified explicitly.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                 ],
@@ -3735,7 +3735,7 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         name: "class_ids",
                         display_name: "Class ids",
                         component_type: "rerun.components.ClassId".into(),
-                        docstring_md: "Optional class Ids for the points.\n\nThe [`components.ClassId`](https://rerun.io/docs/reference/types/components/class_id) provides colors if not specified explicitly.",
+                        docstring_md: "Optional class Ids for the points.\n\nThe [`components.ClassId`](https://rerun.com/docs/reference/types/components/class_id) provides colors if not specified explicitly.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                 ],
@@ -3759,7 +3759,7 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         name: "graph_type",
                         display_name: "Graph type",
                         component_type: "rerun.components.GraphType".into(),
-                        docstring_md: "Specifies if the graph is directed or undirected.\n\nIf no [`components.GraphType`](https://rerun.io/docs/reference/types/components/graph_type) is provided, the graph is assumed to be undirected.",
+                        docstring_md: "Specifies if the graph is directed or undirected.\n\nIf no [`components.GraphType`](https://rerun.com/docs/reference/types/components/graph_type) is provided, the graph is assumed to be undirected.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                 ],
@@ -3849,21 +3849,21 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         name: "translation",
                         display_name: "Translation",
                         component_type: "rerun.components.Translation3D".into(),
-                        docstring_md: "Translation of the lower-left corner of the grid map in space.\n\nTogether with [`components.RotationAxisAngle`](https://rerun.io/docs/reference/types/components/rotation_axis_angle) or [`components.RotationQuat`](https://rerun.io/docs/reference/types/components/rotation_quat), this defines the pose of the\nlower-left image corner relative to the map's parent coordinate frame.\n\nIf not set, the lower-left image corner is placed at origin of the map's parent coordinate frame.",
+                        docstring_md: "Translation of the lower-left corner of the grid map in space.\n\nTogether with [`components.RotationAxisAngle`](https://rerun.com/docs/reference/types/components/rotation_axis_angle) or [`components.RotationQuat`](https://rerun.com/docs/reference/types/components/rotation_quat), this defines the pose of the\nlower-left image corner relative to the map's parent coordinate frame.\n\nIf not set, the lower-left image corner is placed at origin of the map's parent coordinate frame.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                     ArchetypeFieldReflection {
                         name: "rotation_axis_angle",
                         display_name: "Rotation axis angle",
                         component_type: "rerun.components.RotationAxisAngle".into(),
-                        docstring_md: "Rotation of the lower-left corner of the grid map in space via axis + angle.\n\nTogether with [`components.Translation3D`](https://rerun.io/docs/reference/types/components/translation3d), this defines the pose of the\nlower-left image corner relative to the map's parent coordinate frame.\n\nNote: either this or [`components.RotationQuat`](https://rerun.io/docs/reference/types/components/rotation_quat) can be set to specify the grid map's rotation, but not both.\nIf both this and [`components.RotationQuat`](https://rerun.io/docs/reference/types/components/rotation_quat) are set, this is ignored in favor of the quaternion.",
+                        docstring_md: "Rotation of the lower-left corner of the grid map in space via axis + angle.\n\nTogether with [`components.Translation3D`](https://rerun.com/docs/reference/types/components/translation3d), this defines the pose of the\nlower-left image corner relative to the map's parent coordinate frame.\n\nNote: either this or [`components.RotationQuat`](https://rerun.com/docs/reference/types/components/rotation_quat) can be set to specify the grid map's rotation, but not both.\nIf both this and [`components.RotationQuat`](https://rerun.com/docs/reference/types/components/rotation_quat) are set, this is ignored in favor of the quaternion.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                     ArchetypeFieldReflection {
                         name: "quaternion",
                         display_name: "Quaternion",
                         component_type: "rerun.components.RotationQuat".into(),
-                        docstring_md: "Rotation of the lower-left corner of the grid map in space via quaternion.\n\nTogether with [`components.Translation3D`](https://rerun.io/docs/reference/types/components/translation3d), this defines the pose of the\nlower-left image corner relative to the map's parent coordinate frame.",
+                        docstring_md: "Rotation of the lower-left corner of the grid map in space via quaternion.\n\nTogether with [`components.Translation3D`](https://rerun.com/docs/reference/types/components/translation3d), this defines the pose of the\nlower-left image corner relative to the map's parent coordinate frame.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                     ArchetypeFieldReflection {
@@ -3884,7 +3884,7 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         name: "colormap",
                         display_name: "Colormap",
                         component_type: "rerun.components.Colormap".into(),
-                        docstring_md: "Colormap to use for rendering single-channel grid maps.\n\nIf not set, the grid map is shown using the underlying [`components.ImageFormat`](https://rerun.io/docs/reference/types/components/image_format)\ninterpretation.",
+                        docstring_md: "Colormap to use for rendering single-channel grid maps.\n\nIf not set, the grid map is shown using the underlying [`components.ImageFormat`](https://rerun.com/docs/reference/types/components/image_format)\ninterpretation.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                 ],
@@ -4033,7 +4033,7 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         name: "class_ids",
                         display_name: "Class ids",
                         component_type: "rerun.components.ClassId".into(),
-                        docstring_md: "Optional [`components.ClassId`](https://rerun.io/docs/reference/types/components/class_id)s for the lines.\n\nThe [`components.ClassId`](https://rerun.io/docs/reference/types/components/class_id) provides colors and labels if not specified explicitly.",
+                        docstring_md: "Optional [`components.ClassId`](https://rerun.com/docs/reference/types/components/class_id)s for the lines.\n\nThe [`components.ClassId`](https://rerun.com/docs/reference/types/components/class_id) provides colors and labels if not specified explicitly.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                 ],
@@ -4085,7 +4085,7 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         name: "class_ids",
                         display_name: "Class ids",
                         component_type: "rerun.components.ClassId".into(),
-                        docstring_md: "Optional [`components.ClassId`](https://rerun.io/docs/reference/types/components/class_id)s for the lines.\n\nThe [`components.ClassId`](https://rerun.io/docs/reference/types/components/class_id) provides colors and labels if not specified explicitly.",
+                        docstring_md: "Optional [`components.ClassId`](https://rerun.com/docs/reference/types/components/class_id)s for the lines.\n\nThe [`components.ClassId`](https://rerun.com/docs/reference/types/components/class_id) provides colors and labels if not specified explicitly.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                 ],
@@ -4381,14 +4381,14 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         name: "face_rendering",
                         display_name: "Face rendering",
                         component_type: "rerun.components.MeshFaceRendering".into(),
-                        docstring_md: "Determines which faces of the mesh are rendered.\n\nThe default is [`components.MeshFaceRendering#DoubleSided`](https://rerun.io/docs/reference/types/components/mesh_face_rendering), meaning both front and back faces are shown.",
+                        docstring_md: "Determines which faces of the mesh are rendered.\n\nThe default is [`components.MeshFaceRendering#DoubleSided`](https://rerun.com/docs/reference/types/components/mesh_face_rendering), meaning both front and back faces are shown.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                     ArchetypeFieldReflection {
                         name: "albedo_texture_buffer",
                         display_name: "Albedo texture buffer",
                         component_type: "rerun.components.ImageBuffer".into(),
-                        docstring_md: "Optional albedo texture.\n\nUsed with the [`components.Texcoord2D`](https://rerun.io/docs/reference/types/components/texcoord2d) of the mesh.\n\nCurrently supports only sRGB(A) textures, ignoring alpha.\n(meaning that the tensor must have 3 or 4 channels and use the `u8` format)\n\nThe alpha channel is ignored.",
+                        docstring_md: "Optional albedo texture.\n\nUsed with the [`components.Texcoord2D`](https://rerun.com/docs/reference/types/components/texcoord2d) of the mesh.\n\nCurrently supports only sRGB(A) textures, ignoring alpha.\n(meaning that the tensor must have 3 or 4 channels and use the `u8` format)\n\nThe alpha channel is ignored.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                     ArchetypeFieldReflection {
@@ -4402,7 +4402,7 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         name: "class_ids",
                         display_name: "Class ids",
                         component_type: "rerun.components.ClassId".into(),
-                        docstring_md: "Optional class Ids for the vertices.\n\nThe [`components.ClassId`](https://rerun.io/docs/reference/types/components/class_id) provides colors and labels if not specified explicitly.",
+                        docstring_md: "Optional class Ids for the vertices.\n\nThe [`components.ClassId`](https://rerun.com/docs/reference/types/components/class_id) provides colors and labels if not specified explicitly.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                 ],
@@ -4433,21 +4433,21 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         name: "camera_xyz",
                         display_name: "Camera xyz",
                         component_type: "rerun.components.ViewCoordinates".into(),
-                        docstring_md: "Sets the camera orientation convention.\n\nAll common values are available as constants on the [`components.ViewCoordinates`](https://rerun.io/docs/reference/types/components/view_coordinates) class.\n\nThe default is `ViewCoordinates::RDF`: +X is right, +Y is down, and +Z is forward.\nThis makes the camera frustum point along +Z in the parent space, with its up direction along -Y.\n\nThe camera frustum points along the axis set to `F`, or opposite the axis set to `B`.\nWhen logging a depth image under this entity, this is the direction in which the point cloud is projected.\n\nThe frustum's up direction is the axis set to `U`, or opposite the axis set to `D`.\nThis matches the -Y direction of pixel space, where all images use RDF coordinates.\n\nThe frustum's right direction is the axis set to `R`, or opposite the axis set to `L`.\nThis matches the +X direction of pixel space.\n\nOther common formats are `RUB` (X=Right, Y=Up, Z=Back) and `FLU` (X=Forward, Y=Left, Z=Up).\n\n`image_from_camera` is always defined to project along +Z in camera coordinates.\n`camera_xyz` reorients that projection to the forward axis of the pinhole entity.",
+                        docstring_md: "Sets the camera orientation convention.\n\nAll common values are available as constants on the [`components.ViewCoordinates`](https://rerun.com/docs/reference/types/components/view_coordinates) class.\n\nThe default is `ViewCoordinates::RDF`: +X is right, +Y is down, and +Z is forward.\nThis makes the camera frustum point along +Z in the parent space, with its up direction along -Y.\n\nThe camera frustum points along the axis set to `F`, or opposite the axis set to `B`.\nWhen logging a depth image under this entity, this is the direction in which the point cloud is projected.\n\nThe frustum's up direction is the axis set to `U`, or opposite the axis set to `D`.\nThis matches the -Y direction of pixel space, where all images use RDF coordinates.\n\nThe frustum's right direction is the axis set to `R`, or opposite the axis set to `L`.\nThis matches the +X direction of pixel space.\n\nOther common formats are `RUB` (X=Right, Y=Up, Z=Back) and `FLU` (X=Forward, Y=Left, Z=Up).\n\n`image_from_camera` is always defined to project along +Z in camera coordinates.\n`camera_xyz` reorients that projection to the forward axis of the pinhole entity.",
                         flags: ArchetypeFieldFlags::empty(),
                     },
                     ArchetypeFieldReflection {
                         name: "child_frame",
                         display_name: "Child frame",
                         component_type: "rerun.components.TransformFrameId".into(),
-                        docstring_md: "The child frame this transform transforms from.\n\nThe entity at which the transform relationship of any given child frame is specified mustn't change over time, but is allowed to be different for static time.\nE.g. if you specified the child frame `\"robot_arm\"` on an entity named `\"my_transforms\"`, you may not log transforms\nwith the child frame `\"robot_arm\"` on any other entity than `\"my_transforms\"` unless one of them was logged with static time.\n\nIf not specified, this is set to the implicit transform frame of the current entity path.\nThis means that if a [`archetypes.Transform3D`](https://rerun.io/docs/reference/types/archetypes/transform3d) is set on an entity called `/my/entity/path` then this will default to `tf#/my/entity/path`.\n\nTo set the frame an entity is part of see [`archetypes.CoordinateFrame`](https://rerun.io/docs/reference/types/archetypes/coordinate_frame).\n\nAny update to this field will reset all other transform properties that aren't changed in the same log call or `send_columns` row.",
+                        docstring_md: "The child frame this transform transforms from.\n\nThe entity at which the transform relationship of any given child frame is specified mustn't change over time, but is allowed to be different for static time.\nE.g. if you specified the child frame `\"robot_arm\"` on an entity named `\"my_transforms\"`, you may not log transforms\nwith the child frame `\"robot_arm\"` on any other entity than `\"my_transforms\"` unless one of them was logged with static time.\n\nIf not specified, this is set to the implicit transform frame of the current entity path.\nThis means that if a [`archetypes.Transform3D`](https://rerun.com/docs/reference/types/archetypes/transform3d) is set on an entity called `/my/entity/path` then this will default to `tf#/my/entity/path`.\n\nTo set the frame an entity is part of see [`archetypes.CoordinateFrame`](https://rerun.com/docs/reference/types/archetypes/coordinate_frame).\n\nAny update to this field will reset all other transform properties that aren't changed in the same log call or `send_columns` row.",
                         flags: ArchetypeFieldFlags::empty(),
                     },
                     ArchetypeFieldReflection {
                         name: "parent_frame",
                         display_name: "Parent frame",
                         component_type: "rerun.components.TransformFrameId".into(),
-                        docstring_md: "The parent frame this transform transforms into.\n\nIf not specified, this is set to the implicit transform frame of the current entity path's parent.\nThis means that if a [`archetypes.Transform3D`](https://rerun.io/docs/reference/types/archetypes/transform3d) is set on an entity called `/my/entity/path` then this will default to `tf#/my/entity`.\n\nTo set the frame an entity is part of see [`archetypes.CoordinateFrame`](https://rerun.io/docs/reference/types/archetypes/coordinate_frame).\n\nAny update to this field will reset all other transform properties that aren't changed in the same log call or `send_columns` row.",
+                        docstring_md: "The parent frame this transform transforms into.\n\nIf not specified, this is set to the implicit transform frame of the current entity path's parent.\nThis means that if a [`archetypes.Transform3D`](https://rerun.com/docs/reference/types/archetypes/transform3d) is set on an entity called `/my/entity/path` then this will default to `tf#/my/entity`.\n\nTo set the frame an entity is part of see [`archetypes.CoordinateFrame`](https://rerun.com/docs/reference/types/archetypes/coordinate_frame).\n\nAny update to this field will reset all other transform properties that aren't changed in the same log call or `send_columns` row.",
                         flags: ArchetypeFieldFlags::empty(),
                     },
                     ArchetypeFieldReflection {
@@ -4527,14 +4527,14 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         name: "class_ids",
                         display_name: "Class ids",
                         component_type: "rerun.components.ClassId".into(),
-                        docstring_md: "Optional class Ids for the points.\n\nThe [`components.ClassId`](https://rerun.io/docs/reference/types/components/class_id) provides colors and labels if not specified explicitly.",
+                        docstring_md: "Optional class Ids for the points.\n\nThe [`components.ClassId`](https://rerun.com/docs/reference/types/components/class_id) provides colors and labels if not specified explicitly.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                     ArchetypeFieldReflection {
                         name: "keypoint_ids",
                         display_name: "Keypoint ids",
                         component_type: "rerun.components.KeypointId".into(),
-                        docstring_md: "Optional keypoint IDs for the points, identifying them within a class.\n\nIf keypoint IDs are passed in but no [`components.ClassId`](https://rerun.io/docs/reference/types/components/class_id)s were specified, the [`components.ClassId`](https://rerun.io/docs/reference/types/components/class_id) will\ndefault to 0.\nThis is useful to identify points within a single classification (which is identified\nwith `class_id`).\nE.g. the classification might be 'Person' and the keypoints refer to joints on a\ndetected skeleton.",
+                        docstring_md: "Optional keypoint IDs for the points, identifying them within a class.\n\nIf keypoint IDs are passed in but no [`components.ClassId`](https://rerun.com/docs/reference/types/components/class_id)s were specified, the [`components.ClassId`](https://rerun.com/docs/reference/types/components/class_id) will\ndefault to 0.\nThis is useful to identify points within a single classification (which is identified\nwith `class_id`).\nE.g. the classification might be 'Person' and the keypoints refer to joints on a\ndetected skeleton.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                 ],
@@ -4586,21 +4586,21 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         name: "point_shading",
                         display_name: "Point shading",
                         component_type: "rerun.components.PointShading".into(),
-                        docstring_md: "How points should be shaded.\n\nIf not set, points are rendered with [`components.PointShading#Gradient`](https://rerun.io/docs/reference/types/components/point_shading) by default.",
+                        docstring_md: "How points should be shaded.\n\nIf not set, points are rendered with [`components.PointShading#Gradient`](https://rerun.com/docs/reference/types/components/point_shading) by default.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                     ArchetypeFieldReflection {
                         name: "class_ids",
                         display_name: "Class ids",
                         component_type: "rerun.components.ClassId".into(),
-                        docstring_md: "Optional class Ids for the points.\n\nThe [`components.ClassId`](https://rerun.io/docs/reference/types/components/class_id) provides colors and labels if not specified explicitly.",
+                        docstring_md: "Optional class Ids for the points.\n\nThe [`components.ClassId`](https://rerun.com/docs/reference/types/components/class_id) provides colors and labels if not specified explicitly.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                     ArchetypeFieldReflection {
                         name: "keypoint_ids",
                         display_name: "Keypoint ids",
                         component_type: "rerun.components.KeypointId".into(),
-                        docstring_md: "Optional keypoint IDs for the points, identifying them within a class.\n\nIf keypoint IDs are passed in but no [`components.ClassId`](https://rerun.io/docs/reference/types/components/class_id)s were specified, the [`components.ClassId`](https://rerun.io/docs/reference/types/components/class_id) will\ndefault to 0.\nThis is useful to identify points within a single classification (which is identified\nwith `class_id`).\nE.g. the classification might be 'Person' and the keypoints refer to joints on a\ndetected skeleton.",
+                        docstring_md: "Optional keypoint IDs for the points, identifying them within a class.\n\nIf keypoint IDs are passed in but no [`components.ClassId`](https://rerun.com/docs/reference/types/components/class_id)s were specified, the [`components.ClassId`](https://rerun.com/docs/reference/types/components/class_id) will\ndefault to 0.\nThis is useful to identify points within a single classification (which is identified\nwith `class_id`).\nE.g. the classification might be 'Person' and the keypoints refer to joints on a\ndetected skeleton.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                 ],
@@ -4965,14 +4965,14 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         name: "child_frame",
                         display_name: "Child frame",
                         component_type: "rerun.components.TransformFrameId".into(),
-                        docstring_md: "The child frame this transform transforms from.\n\nThe entity at which the transform relationship of any given child frame is specified mustn't change over time, but is allowed to be different for static time.\nE.g. if you specified the child frame `\"robot_arm\"` on an entity named `\"my_transforms\"`, you may not log transforms\nwith the child frame `\"robot_arm\"` on any other entity than `\"my_transforms\"` unless one of them was logged with static time.\n\nIf not specified, this is set to the implicit transform frame of the current entity path.\nThis means that if a [`archetypes.Transform3D`](https://rerun.io/docs/reference/types/archetypes/transform3d) is set on an entity called `/my/entity/path` then this will default to `tf#/my/entity/path`.\n\nTo set the frame an entity is part of see [`archetypes.CoordinateFrame`](https://rerun.io/docs/reference/types/archetypes/coordinate_frame).\n\nAny update to this field will reset all other transform properties that aren't changed in the same log call or `send_columns` row.",
+                        docstring_md: "The child frame this transform transforms from.\n\nThe entity at which the transform relationship of any given child frame is specified mustn't change over time, but is allowed to be different for static time.\nE.g. if you specified the child frame `\"robot_arm\"` on an entity named `\"my_transforms\"`, you may not log transforms\nwith the child frame `\"robot_arm\"` on any other entity than `\"my_transforms\"` unless one of them was logged with static time.\n\nIf not specified, this is set to the implicit transform frame of the current entity path.\nThis means that if a [`archetypes.Transform3D`](https://rerun.com/docs/reference/types/archetypes/transform3d) is set on an entity called `/my/entity/path` then this will default to `tf#/my/entity/path`.\n\nTo set the frame an entity is part of see [`archetypes.CoordinateFrame`](https://rerun.com/docs/reference/types/archetypes/coordinate_frame).\n\nAny update to this field will reset all other transform properties that aren't changed in the same log call or `send_columns` row.",
                         flags: ArchetypeFieldFlags::empty(),
                     },
                     ArchetypeFieldReflection {
                         name: "parent_frame",
                         display_name: "Parent frame",
                         component_type: "rerun.components.TransformFrameId".into(),
-                        docstring_md: "The parent frame this transform transforms into.\n\nAny child frame has exactly one parent frame at any point in time, so logging a different `parent_frame` for a known `child_frame` replaces the previous relationship.\n\nIf not specified, this is set to the implicit transform frame of the current entity path's parent.\nThis means that if a [`archetypes.Transform3D`](https://rerun.io/docs/reference/types/archetypes/transform3d) is set on an entity called `/my/entity/path` then this will default to `tf#/my/entity`.\n\nTo set the frame an entity is part of see [`archetypes.CoordinateFrame`](https://rerun.io/docs/reference/types/archetypes/coordinate_frame).\n\nAny update to this field will reset all other transform properties that aren't changed in the same log call or `send_columns` row.",
+                        docstring_md: "The parent frame this transform transforms into.\n\nAny child frame has exactly one parent frame at any point in time, so logging a different `parent_frame` for a known `child_frame` replaces the previous relationship.\n\nIf not specified, this is set to the implicit transform frame of the current entity path's parent.\nThis means that if a [`archetypes.Transform3D`](https://rerun.com/docs/reference/types/archetypes/transform3d) is set on an entity called `/my/entity/path` then this will default to `tf#/my/entity`.\n\nTo set the frame an entity is part of see [`archetypes.CoordinateFrame`](https://rerun.com/docs/reference/types/archetypes/coordinate_frame).\n\nAny update to this field will reset all other transform properties that aren't changed in the same log call or `send_columns` row.",
                         flags: ArchetypeFieldFlags::empty(),
                     },
                 ],
@@ -5020,7 +5020,7 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         name: "video_reference",
                         display_name: "Video reference",
                         component_type: "rerun.components.EntityPath".into(),
-                        docstring_md: "Optional reference to an entity with an [`archetypes.AssetVideo`](https://rerun.io/docs/reference/types/archetypes/asset_video) or [`archetypes.VideoStream`](https://rerun.io/docs/reference/types/archetypes/video_stream).\n\nIf none is specified, the video is assumed to be at the same entity.\nNote that blueprint overrides on the referenced video will be ignored regardless,\nas this is always interpreted as a reference to the data store.\n\nFor a series of video frame references, it is recommended to specify this path only once\nat the beginning of the series and then rely on latest-at query semantics to\nkeep the video reference active.",
+                        docstring_md: "Optional reference to an entity with an [`archetypes.AssetVideo`](https://rerun.com/docs/reference/types/archetypes/asset_video) or [`archetypes.VideoStream`](https://rerun.com/docs/reference/types/archetypes/video_stream).\n\nIf none is specified, the video is assumed to be at the same entity.\nNote that blueprint overrides on the referenced video will be ignored regardless,\nas this is always interpreted as a reference to the data store.\n\nFor a series of video frame references, it is recommended to specify this path only once\nat the beginning of the series and then rely on latest-at query semantics to\nkeep the video reference active.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                     ArchetypeFieldReflection {
@@ -5058,14 +5058,14 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         name: "sample",
                         display_name: "Sample",
                         component_type: "rerun.components.VideoSample".into(),
-                        docstring_md: "Video sample data (also known as \"video chunk\").\n\nThe current timestamp is used as presentation timestamp (PTS) for all data in this sample.\nThere is currently no way to log differing decoding timestamps, meaning\nthat there is no support for B-frames.\nSee <https://github.com/rerun-io/rerun/issues/10090> for more details.\n\nRerun chunks containing frames (i.e. bundles of sample data) may arrive out of order,\nbut may cause the video playback in the Viewer to reset.\nIt is recommended to have all chunks for a video stream to be ordered temporally order.\n\nLogging separate videos on the same entity is allowed iff they share the exact same\ncodec parameters & resolution.\n\nThe samples are expected to be encoded using the `codec` field.\nEach video sample must contain enough data for exactly one video frame\n(this restriction may be relaxed in the future for some codecs).\n\nUnless your stream consists entirely of key-frames (in which case you should consider [`archetypes.EncodedImage`](https://rerun.io/docs/reference/types/archetypes/encoded_image))\nnever log this component as static data as this means that you loose all information of\nprevious samples which may be required to decode an image.\n\nClearing the fields of this archetype hides the video until the next sample, and samples after it can still decode from earlier keyframes.\n\nSee [`components.VideoCodec`](https://rerun.io/docs/reference/types/components/video_codec) for codec specific requirements.",
+                        docstring_md: "Video sample data (also known as \"video chunk\").\n\nThe current timestamp is used as presentation timestamp (PTS) for all data in this sample.\nThere is currently no way to log differing decoding timestamps, meaning\nthat there is no support for B-frames.\nSee <https://github.com/rerun-io/rerun/issues/10090> for more details.\n\nRerun chunks containing frames (i.e. bundles of sample data) may arrive out of order,\nbut may cause the video playback in the Viewer to reset.\nIt is recommended to have all chunks for a video stream to be ordered temporally order.\n\nLogging separate videos on the same entity is allowed iff they share the exact same\ncodec parameters & resolution.\n\nThe samples are expected to be encoded using the `codec` field.\nEach video sample must contain enough data for exactly one video frame\n(this restriction may be relaxed in the future for some codecs).\n\nUnless your stream consists entirely of key-frames (in which case you should consider [`archetypes.EncodedImage`](https://rerun.com/docs/reference/types/archetypes/encoded_image))\nnever log this component as static data as this means that you loose all information of\nprevious samples which may be required to decode an image.\n\nClearing the fields of this archetype hides the video until the next sample, and samples after it can still decode from earlier keyframes.\n\nSee [`components.VideoCodec`](https://rerun.com/docs/reference/types/components/video_codec) for codec specific requirements.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                     ArchetypeFieldReflection {
                         name: "is_keyframe",
                         display_name: "Is keyframe",
                         component_type: "rerun.components.IsKeyframe".into(),
-                        docstring_md: "Whether the corresponding [`components.VideoSample`](https://rerun.io/docs/reference/types/components/video_sample) contains a keyframe.\n\nA keyframe (also known as a sync sample or IDR) is a frame from which a decoder can\nstart decoding the stream with no prior decoder state. See [`components.IsKeyframe`](https://rerun.io/docs/reference/types/components/is_keyframe)\nand [`components.VideoCodec`](https://rerun.io/docs/reference/types/components/video_codec) for the codec-specific definition.\n\nThis field is optional. It does not change how the stream itself is decoded: it is\nmetadata that travels with the sample and can be inspected when querying the data\nback, for example to locate sync points or build a frame index.",
+                        docstring_md: "Whether the corresponding [`components.VideoSample`](https://rerun.com/docs/reference/types/components/video_sample) contains a keyframe.\n\nA keyframe (also known as a sync sample or IDR) is a frame from which a decoder can\nstart decoding the stream with no prior decoder state. See [`components.IsKeyframe`](https://rerun.com/docs/reference/types/components/is_keyframe)\nand [`components.VideoCodec`](https://rerun.com/docs/reference/types/components/video_codec) for the codec-specific definition.\n\nThis field is optional. It does not change how the stream itself is decoded: it is\nmetadata that travels with the sample and can be inspected when querying the data\nback, for example to locate sync points or build a frame index.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                     ArchetypeFieldReflection {
@@ -5125,14 +5125,14 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         name: "translation",
                         display_name: "Translation",
                         component_type: "rerun.components.Translation3D".into(),
-                        docstring_md: "Translation of the minimum corner of voxel `[0, 0, 0]`.\n\nTogether with [`components.RotationQuat`](https://rerun.io/docs/reference/types/components/rotation_quat), this defines the pose of the volume\nrelative to the entity's coordinate frame.\n\nIf not set, the minimum corner is placed at the origin of the entity's coordinate frame.",
+                        docstring_md: "Translation of the minimum corner of voxel `[0, 0, 0]`.\n\nTogether with [`components.RotationQuat`](https://rerun.com/docs/reference/types/components/rotation_quat), this defines the pose of the volume\nrelative to the entity's coordinate frame.\n\nIf not set, the minimum corner is placed at the origin of the entity's coordinate frame.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                     ArchetypeFieldReflection {
                         name: "quaternion",
                         display_name: "Quaternion",
                         component_type: "rerun.components.RotationQuat".into(),
-                        docstring_md: "Rotation of the volume via quaternion.\n\nTogether with [`components.Translation3D`](https://rerun.io/docs/reference/types/components/translation3d), this defines the pose of the volume\nrelative to the entity's coordinate frame.\nThe rotation is around the minimum corner of voxel `[0, 0, 0]`, and is applied before the\ntranslation.",
+                        docstring_md: "Rotation of the volume via quaternion.\n\nTogether with [`components.Translation3D`](https://rerun.com/docs/reference/types/components/translation3d), this defines the pose of the volume\nrelative to the entity's coordinate frame.\nThe rotation is around the minimum corner of voxel `[0, 0, 0]`, and is applied before the\ntranslation.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                     ArchetypeFieldReflection {
@@ -5205,21 +5205,21 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         name: "translation",
                         display_name: "Translation",
                         component_type: "rerun.components.Translation3D".into(),
-                        docstring_md: "Translation of the minimum corner of voxel `[0, 0, 0]`.\n\nTogether with [`components.RotationAxisAngle`](https://rerun.io/docs/reference/types/components/rotation_axis_angle) or [`components.RotationQuat`](https://rerun.io/docs/reference/types/components/rotation_quat), this defines the pose of the\ngrid relative to the map's parent coordinate frame.\n\nIf not set, the minimum corner is placed at the origin of the map's parent coordinate frame.",
+                        docstring_md: "Translation of the minimum corner of voxel `[0, 0, 0]`.\n\nTogether with [`components.RotationAxisAngle`](https://rerun.com/docs/reference/types/components/rotation_axis_angle) or [`components.RotationQuat`](https://rerun.com/docs/reference/types/components/rotation_quat), this defines the pose of the\ngrid relative to the map's parent coordinate frame.\n\nIf not set, the minimum corner is placed at the origin of the map's parent coordinate frame.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                     ArchetypeFieldReflection {
                         name: "rotation_axis_angle",
                         display_name: "Rotation axis angle",
                         component_type: "rerun.components.RotationAxisAngle".into(),
-                        docstring_md: "Rotation of the grid via axis + angle.\n\nTogether with [`components.Translation3D`](https://rerun.io/docs/reference/types/components/translation3d), this defines the pose of the grid relative to the\nmap's parent coordinate frame.\n\nNote: either this or [`components.RotationQuat`](https://rerun.io/docs/reference/types/components/rotation_quat) can be set to specify the grid's rotation, but not both.\nIf both this and [`components.RotationQuat`](https://rerun.io/docs/reference/types/components/rotation_quat) are set, this is ignored in favor of the quaternion.",
+                        docstring_md: "Rotation of the grid via axis + angle.\n\nTogether with [`components.Translation3D`](https://rerun.com/docs/reference/types/components/translation3d), this defines the pose of the grid relative to the\nmap's parent coordinate frame.\n\nNote: either this or [`components.RotationQuat`](https://rerun.com/docs/reference/types/components/rotation_quat) can be set to specify the grid's rotation, but not both.\nIf both this and [`components.RotationQuat`](https://rerun.com/docs/reference/types/components/rotation_quat) are set, this is ignored in favor of the quaternion.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                     ArchetypeFieldReflection {
                         name: "quaternion",
                         display_name: "Quaternion",
                         component_type: "rerun.components.RotationQuat".into(),
-                        docstring_md: "Rotation of the grid via quaternion.\n\nTogether with [`components.Translation3D`](https://rerun.io/docs/reference/types/components/translation3d), this defines the pose of the grid relative to the\nmap's parent coordinate frame.",
+                        docstring_md: "Rotation of the grid via quaternion.\n\nTogether with [`components.Translation3D`](https://rerun.com/docs/reference/types/components/translation3d), this defines the pose of the grid relative to the\nmap's parent coordinate frame.",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                     ArchetypeFieldReflection {
@@ -5325,7 +5325,7 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         name: "field_order",
                         display_name: "Field order",
                         component_type: "rerun.blueprint.components.ColumnName".into(),
-                        docstring_md: "Source columns visible by default in each card, in display order.\n\nUnlisted fields are hidden unless their archetypes.TableColumn visibility overrides the default.\nEach source column may appear at most once.\n\nThe first visible field of component type [`components.Flag`](https://rerun.io/docs/reference/types/components/flag) is shown in the card header\ninstead of the labeled-field list.",
+                        docstring_md: "Source columns visible by default in each card, in display order.\n\nUnlisted fields are hidden unless their archetypes.TableColumn visibility overrides the default.\nEach source column may appear at most once.\n\nThe first visible field of component type [`components.Flag`](https://rerun.com/docs/reference/types/components/flag) is shown in the card header\ninstead of the labeled-field list.",
                         flags: ArchetypeFieldFlags::REQUIRED | ArchetypeFieldFlags::UI_EDITABLE,
                     },
                 ],
@@ -6036,7 +6036,7 @@ fn generate_archetype_reflection() -> ArchetypeReflectionMap {
                         name: "axes",
                         display_name: "Axes",
                         component_type: "rerun.components.ViewCoordinates".into(),
-                        docstring_md: "Controls the orientation of the axes.\n\nThe three directions are always ordered as [x, y, z]\nand specify where each positive axis points.\nFor example, [Right, Down, Forward] means that\n+X points right, +Y points down, and +Z points forward.\n\nIn a 3D view, this determines the eye orientation, navigation, and default grid plane.\nWhen this property is unset, a 3D view first uses [`archetypes.ViewCoordinates`](https://rerun.io/docs/reference/types/archetypes/view_coordinates)\nlogged at its origin entity or the closest ancestor.\nIf none is found, it uses the camera orientation\nfrom the closest ancestor [`archetypes.Pinhole`](https://rerun.io/docs/reference/types/archetypes/pinhole).\nIf neither is found, the fallback is RFU.\n\nIn a 2D view, only the directions of X and Y are used,\nwhich determine where the axes point on screen.\nX points either left or right, and Y points either up or down.\nFor example, [Right, Up, Back] shows +Y pointing up, like in a plot.\nWhen this property is unset, a 2D view uses [`archetypes.ViewCoordinates`](https://rerun.io/docs/reference/types/archetypes/view_coordinates)\nlogged on the entity of its target frame,\nif X points left or right and Y points up or down.\nOtherwise it uses [Right, Down, Forward], like image coordinates.\n\n⚠ Rerun does not yet support left-handed coordinate systems in 3D views,\nsee [#5032](https://github.com/rerun-io/rerun/issues/5032).",
+                        docstring_md: "Controls the orientation of the axes.\n\nThe three directions are always ordered as [x, y, z]\nand specify where each positive axis points.\nFor example, [Right, Down, Forward] means that\n+X points right, +Y points down, and +Z points forward.\n\nIn a 3D view, this determines the eye orientation, navigation, and default grid plane.\nWhen this property is unset, a 3D view first uses [`archetypes.ViewCoordinates`](https://rerun.com/docs/reference/types/archetypes/view_coordinates)\nlogged at its origin entity or the closest ancestor.\nIf none is found, it uses the camera orientation\nfrom the closest ancestor [`archetypes.Pinhole`](https://rerun.com/docs/reference/types/archetypes/pinhole).\nIf neither is found, the fallback is RFU.\n\nIn a 2D view, only the directions of X and Y are used,\nwhich determine where the axes point on screen.\nX points either left or right, and Y points either up or down.\nFor example, [Right, Up, Back] shows +Y pointing up, like in a plot.\nWhen this property is unset, a 2D view uses [`archetypes.ViewCoordinates`](https://rerun.com/docs/reference/types/archetypes/view_coordinates)\nlogged on the entity of its target frame,\nif X points left or right and Y points up or down.\nOtherwise it uses [Right, Down, Forward], like image coordinates.\n\n⚠ Rerun does not yet support left-handed coordinate systems in 3D views,\nsee [#5032](https://github.com/rerun-io/rerun/issues/5032).",
                         flags: ArchetypeFieldFlags::UI_EDITABLE,
                     },
                 ],
@@ -6662,7 +6662,7 @@ fn generate_view_reflection() -> ViewReflectionMap {
         (
             ViewClassIdentifier::from_static_str("Audio"),
             ViewReflection {
-                description: "A view that shows the waveform of an [`archetypes.AssetAudio`](https://rerun.io/docs/reference/types/archetypes/asset_audio) and plays it back."
+                description: "A view that shows the waveform of an [`archetypes.AssetAudio`](https://rerun.com/docs/reference/types/archetypes/asset_audio) and plays it back."
                     .to_owned(),
                 keywords: vec![
                     "audio".to_owned(), "sound".to_owned(), "waveform".to_owned(),
@@ -6889,7 +6889,7 @@ fn generate_view_reflection() -> ViewReflectionMap {
         (
             ViewClassIdentifier::from_static_str("StateTimeline"),
             ViewReflection {
-                description: "A view for displaying state transitions over time, for use with [`archetypes.StateChange`](https://rerun.io/docs/reference/types/archetypes/state_change)."
+                description: "A view for displaying state transitions over time, for use with [`archetypes.StateChange`](https://rerun.com/docs/reference/types/archetypes/state_change)."
                     .to_owned(),
                 keywords: vec![
                     "state".to_owned(), "timeline".to_owned(), "transitions".to_owned(),
@@ -6931,7 +6931,7 @@ fn generate_view_reflection() -> ViewReflectionMap {
         (
             ViewClassIdentifier::from_static_str("TextDocument"),
             ViewReflection {
-                description: "A view of a single text document, for use with [`archetypes.TextDocument`](https://rerun.io/docs/reference/types/archetypes/text_document)."
+                description: "A view of a single text document, for use with [`archetypes.TextDocument`](https://rerun.com/docs/reference/types/archetypes/text_document)."
                     .to_owned(),
                 keywords: vec![
                     "text".to_owned(), "document".to_owned(), "markdown".to_owned()
@@ -6948,7 +6948,7 @@ fn generate_view_reflection() -> ViewReflectionMap {
         (
             ViewClassIdentifier::from_static_str("TextLog"),
             ViewReflection {
-                description: "A view of a text log, for use with [`archetypes.TextLog`](https://rerun.io/docs/reference/types/archetypes/text_log)."
+                description: "A view of a text log, for use with [`archetypes.TextLog`](https://rerun.com/docs/reference/types/archetypes/text_log)."
                     .to_owned(),
                 keywords: vec![
                     "text".to_owned(), "log".to_owned(), "severity".to_owned(), "logging"
@@ -6968,7 +6968,7 @@ fn generate_view_reflection() -> ViewReflectionMap {
         (
             ViewClassIdentifier::from_static_str("TimeSeries"),
             ViewReflection {
-                description: "A time series view for scalars over time, for use with [`archetypes.Scalars`](https://rerun.io/docs/reference/types/archetypes/scalars)."
+                description: "A time series view for scalars over time, for use with [`archetypes.Scalars`](https://rerun.com/docs/reference/types/archetypes/scalars)."
                     .to_owned(),
                 keywords: vec![
                     "time series".to_owned(), "plot".to_owned(), "scalar".to_owned(),

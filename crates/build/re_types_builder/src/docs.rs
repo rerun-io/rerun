@@ -250,7 +250,7 @@ mod doclink_translation {
                     .peek()
                     .is_some_and(|next_token| next_token.starts_with('('))
                 {
-                    // We are at the `)[` boundary of a markdown link, e.g. "[Rerun](https://rerun.io)",
+                    // We are at the `)[` boundary of a markdown link, e.g. "[Rerun](https://rerun.com)",
                     // so this is not a rerun doclink after all.
                     out_tokens.extend(doclink_tokens.iter().map(|&s| s.to_owned()));
                     continue;
@@ -404,11 +404,11 @@ mod doclink_translation {
                     return Ok(kind_and_type);
                 }
 
-                // For instance, https://rerun.io/docs/reference/types/views/spatial2d_view
+                // For instance, https://rerun.com/docs/reference/types/views/spatial2d_view
                 // TODO(emilk): relative links would be nicer for the local markdown files
                 let type_name_snake_case = re_case::to_snake_case(type_name);
                 let url =
-                    format!("https://rerun.io/docs/reference/types/{kind}/{type_name_snake_case}");
+                    format!("https://rerun.com/docs/reference/types/{kind}/{type_name_snake_case}");
                 if let Some(field_or_enum_name) = field_or_enum_name {
                     format!("[`{kind_and_type}#{field_or_enum_name}`]({url})")
                 } else {
@@ -516,7 +516,7 @@ mod tests {
 
         assert_eq!(
             translate_doc_line(&reporter, &objects, input, Target::WebDocsMarkdown),
-            "A vector `[1, 2, 3]` and a doclink [`views.Spatial2DView`](https://rerun.io/docs/reference/types/views/spatial2d_view) and a [url](www.rerun.io)."
+            "A vector `[1, 2, 3]` and a doclink [`views.Spatial2DView`](https://rerun.com/docs/reference/types/views/spatial2d_view) and a [url](www.rerun.io)."
         );
     }
 
@@ -580,7 +580,7 @@ mod tests {
 
         assert_eq!(
             translate_doc_line(&reporter, &objects, input, Target::WebDocsMarkdown),
-            "A vector `[1, 2, 3]` and a doclink [`views.Spatial2DView#position`](https://rerun.io/docs/reference/types/views/spatial2d_view) and a [url](www.rerun.io)."
+            "A vector `[1, 2, 3]` and a doclink [`views.Spatial2DView#position`](https://rerun.com/docs/reference/types/views/spatial2d_view) and a [url](www.rerun.io)."
         );
     }
 

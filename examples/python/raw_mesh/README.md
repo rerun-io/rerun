@@ -8,7 +8,7 @@ channel = "release"
 include_in_manifest = true
 -->
 
-Demonstrates two ways to log the same GLB scene: converting it to raw [`Mesh3D`](https://rerun.io/docs/reference/types/archetypes/mesh3d) data or sending the original file as an [`Asset3D`](https://rerun.io/docs/reference/types/archetypes/asset3d).
+Demonstrates two ways to log the same GLB scene: converting it to raw [`Mesh3D`](https://rerun.com/docs/reference/types/archetypes/mesh3d) data or sending the original file as an [`Asset3D`](https://rerun.com/docs/reference/types/archetypes/asset3d).
 The example uses `Mesh3D` by default and switches to `Asset3D` when you pass `--asset3d`.
 
 ## Choosing between `Mesh3D` and `Asset3D`
@@ -29,7 +29,7 @@ Logging primitives and transforms as separate entities lets you query and update
 </picture>
 
 ## Used Rerun types
-[`Asset3D`](https://www.rerun.io/docs/reference/types/archetypes/asset3d), [`Transform3D`](https://www.rerun.io/docs/reference/types/archetypes/transform3d), [`Mesh3D`](https://www.rerun.io/docs/reference/types/archetypes/mesh3d)
+[`Asset3D`](https://rerun.com/docs/reference/types/archetypes/asset3d), [`Transform3D`](https://rerun.com/docs/reference/types/archetypes/transform3d), [`Mesh3D`](https://rerun.com/docs/reference/types/archetypes/mesh3d)
 
 ## Background
 Raw 3D mesh data refers to the basic geometric representation of a three-dimensional object, typically composed of interconnected triangles.
@@ -43,7 +43,7 @@ The visualizations in this example were created with the following Rerun code:
 
 ### Raw 3D mesh data
 
-The raw 3D mesh data is logged as [`Mesh3D`](https://www.rerun.io/docs/reference/types/archetypes/mesh3d) objects.
+The raw 3D mesh data is logged as [`Mesh3D`](https://rerun.com/docs/reference/types/archetypes/mesh3d) objects.
 It includes vertex positions, colors, normals, texture coordinates, material properties, and face indices.
 
 ```python
@@ -61,7 +61,7 @@ rr.log(
 )
 ```
 
-The [`Transform3D`](https://www.rerun.io/docs/reference/types/archetypes/transform3d) archetype preserves the position and orientation of each mesh in the scene hierarchy.
+The [`Transform3D`](https://rerun.com/docs/reference/types/archetypes/transform3d) archetype preserves the position and orientation of each mesh in the scene hierarchy.
 
 ```python
 rr.log(
@@ -75,7 +75,7 @@ rr.log(
 
 ### Prepacked 3D asset
 
-With `--asset3d`, the scene file is stored in the recording as a single [`Asset3D`](https://www.rerun.io/docs/reference/types/archetypes/asset3d).
+With `--asset3d`, the scene file is stored in the recording as a single [`Asset3D`](https://rerun.com/docs/reference/types/archetypes/asset3d).
 
 ```python
 rr.log("world", rr.ViewCoordinates.RUB, static=True)

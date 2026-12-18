@@ -212,7 +212,7 @@ This can be useful for developer tools, e.g. for [setting up IntelliSense in VSC
 
 ## Building the docs
 
-High-level documentation for Rerun can be found at [https://rerun.io/docs](https://rerun.io/docs).
+High-level documentation for Rerun can be found at [https://rerun.com/docs](https://rerun.com/docs).
 It is built from [`docs/content`](docs/content) by the separate [landing](https://github.com/rerun-io/landing) repository, see [`docs/README.md`](docs/README.md).
 
 - 🌊 [C++ API docs](https://ref.rerun.io/docs/cpp) are built with `doxygen` and hosted on GitHub. Use `pixi run -e cpp cpp-docs` to build them locally. For details on the C++ doc-system, see [Writing Docs](rerun_cpp/docs/writing_docs.md).

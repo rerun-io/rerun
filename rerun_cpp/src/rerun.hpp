@@ -78,13 +78,13 @@ namespace rerun {
 
     // Document namespaces that span several files:
 
-    /// All built-in archetypes. See [Types](https://www.rerun.io/docs/reference/types) in the Rerun manual.
+    /// All built-in archetypes. See [Types](https://rerun.com/docs/reference/types) in the Rerun manual.
     namespace archetypes {}
 
-    /// All built-in components. See [Types](https://www.rerun.io/docs/reference/types) in the Rerun manual.
+    /// All built-in components. See [Types](https://rerun.com/docs/reference/types) in the Rerun manual.
     namespace components {}
 
-    /// All built-in encodings. See [Types](https://www.rerun.io/docs/reference/types) in the Rerun manual.
+    /// All built-in encodings. See [Types](https://rerun.com/docs/reference/types) in the Rerun manual.
     namespace encodings {}
 
     /// All blueprint types.

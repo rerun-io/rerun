@@ -19,7 +19,7 @@ Example of using Rerun to log and visualize the output of [Meta AI's Segment Any
 </picture>
 
 ## Used Rerun types
-[`Image`](https://www.rerun.io/docs/reference/types/archetypes/image), [`Tensor`](https://www.rerun.io/docs/reference/types/archetypes/tensor), [`SegmentationImage`](https://www.rerun.io/docs/reference/types/archetypes/segmentation_image), [`Boxes2D`](https://www.rerun.io/docs/reference/types/archetypes/boxes2d)
+[`Image`](https://rerun.com/docs/reference/types/archetypes/image), [`Tensor`](https://rerun.com/docs/reference/types/archetypes/tensor), [`SegmentationImage`](https://rerun.com/docs/reference/types/archetypes/segmentation_image), [`Boxes2D`](https://rerun.com/docs/reference/types/archetypes/boxes2d)
 
 ## Background
 This example showcases the visualization capabilities of [Meta AI's Segment Anything model](https://github.com/facebookresearch/segment-anything).
@@ -32,7 +32,7 @@ The visualizations in this example were created with the following Rerun code:
 ### Timelines
 
 All data logged using Rerun in the following sections is connected to a specific frame.
-Rerun assigns a frame to each piece of logged data, and these timestamps are associated with a [`timeline`](https://www.rerun.io/docs/data-model/timelines).
+Rerun assigns a frame to each piece of logged data, and these timestamps are associated with a [`timeline`](https://rerun.com/docs/data-model/timelines).
 
  ```python
 for n, image_uri in enumerate(args.images):
@@ -42,20 +42,20 @@ for n, image_uri in enumerate(args.images):
  ```
 
 ### Image
-The input image is logged as [`Image`](https://www.rerun.io/docs/reference/types/archetypes/image) to the `image` entity.
+The input image is logged as [`Image`](https://rerun.com/docs/reference/types/archetypes/image) to the `image` entity.
 ```python
 rr.log("image", rr.Image(image))
 ```
 ### Segmentation
-All masks are stacked together and logged using the [`Tensor`](https://www.rerun.io/docs/reference/types/archetypes/tensor) archetype.
+All masks are stacked together and logged using the [`Tensor`](https://rerun.com/docs/reference/types/archetypes/tensor) archetype.
 ```python
 rr.log("mask_tensor", rr.Tensor(mask_tensor))
 ```
-Then, all the masks are layered together and the result is logged as a [`SegmentationImage`](https://www.rerun.io/docs/reference/types/archetypes/segmentation_image) to the `image/masks` entity.
+Then, all the masks are layered together and the result is logged as a [`SegmentationImage`](https://rerun.com/docs/reference/types/archetypes/segmentation_image) to the `image/masks` entity.
 ```python
 rr.log("image/masks", rr.SegmentationImage(segmentation_img.astype(np.uint8)))
 ```
-For object localization, bounding boxes of segmentations are logged as [`Boxes2D`](https://www.rerun.io/docs/reference/types/archetypes/boxes2d).
+For object localization, bounding boxes of segmentations are logged as [`Boxes2D`](https://rerun.com/docs/reference/types/archetypes/boxes2d).
 ```python
 rr.log(
     "image/boxes",

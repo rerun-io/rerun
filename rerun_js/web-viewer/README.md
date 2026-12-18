@@ -26,7 +26,7 @@ npm i @rerun-io/web-viewer
 
 ## Open a recording
 
-Serve a recording at `/recording.rrd` alongside your app, or use the absolute URL of a [recording hosted on another origin](https://rerun.io/docs/visualize/extend#cors).
+Serve a recording at `/recording.rrd` alongside your app, or use the absolute URL of a [recording hosted on another origin](https://rerun.com/docs/visualize/extend#cors).
 
 ```js
 import { WebViewer } from "@rerun-io/web-viewer";
@@ -58,7 +58,7 @@ Call `viewer.stop()` when you remove the Viewer from your app to release its res
 Pass a URL to `start` to open one recording, or an array of URLs to open several.
 Each URL can point to:
 - A hosted `.rrd` file, such as <https://app.rerun.io/version/0.38.1/examples/dna.rrd>
-- A Rerun Relay started with the SDK's [`serve_relay`](https://rerun.io/docs/log/sinks-and-modes#serve_relay) API, such as `rerun+http://127.0.0.1:9876/relay`
+- A Rerun Relay started with the SDK's [`serve_relay`](https://rerun.com/docs/log/sinks-and-modes#serve_relay) API, such as `rerun+http://127.0.0.1:9876/relay`
 
 Pass `null` instead of a URL to start on the welcome screen.
 To hide it, set `hideWelcomeScreen: true` in the options of `viewer.start`.
@@ -94,22 +94,22 @@ await viewer.start(rrd, parentElement, { analytics: "off" });
 
 Users can always turn usage data off in the Viewer's settings, which overrides `"on"`.
 If your app leaves usage data on, consider mentioning Rerun in your privacy policy.
-See the [Rerun privacy policy](https://rerun.io/privacy) for what is collected.
+See the [Rerun privacy policy](https://rerun.com/privacy) for what is collected.
 
 ## Compatibility
 
 The package version matches the Rerun SDK version.
 The Viewer reads `.rrd` files written by the same SDK version, and by any older version from `0.23` on.
 A Viewer is not guaranteed to read data from a newer SDK, so keep the package at least as new as the SDK that writes your data.
-See [RRD file backwards compatibility](https://rerun.io/docs/log/tutorial#rrd-file-backwards-compatibility) for details.
+See [RRD file backwards compatibility](https://rerun.com/docs/log/tutorial#rrd-file-backwards-compatibility) for details.
 
 The package targets recent browsers.
 The [viewer control example](https://github.com/rerun-io/rerun/tree/main/examples/js/viewer_control) shows how to serve the Viewer with Vite.
 
 ## Resources
 
-- [Embedding guide](https://rerun.io/docs/integrations/embed-web#using-the-javascript-package)
+- [Embedding guide](https://rerun.com/docs/integrations/embed-web#using-the-javascript-package)
 - [Example project](https://github.com/rerun-io/web-viewer-example)
 - [Viewer control example in TypeScript](https://github.com/rerun-io/rerun/tree/main/examples/js/viewer_control)
-- [Troubleshooting](https://rerun.io/docs/getting-started/install-rerun#troubleshooting)
+- [Troubleshooting](https://rerun.com/docs/getting-started/install-rerun#troubleshooting)
 - [Discord](https://discord.gg/Gcm8BbTaAj)

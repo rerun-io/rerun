@@ -295,7 +295,7 @@ const RERUN_YELLOW: vec3f = vec3f(246.0, 218.0, 117.0) / 255.0; // #F6DA75
 ///
 /// See `colormap_rviz_costmap_srgba` for the meaning of each value range.
 ///
-/// We use selected colors from the Rerun gradient palette here, see also: https://rerun.io/media
+/// We use selected colors from the Rerun gradient palette here, see also: https://rerun.com/media
 fn colormap_costmap_srgba(t: f32) -> vec4f {
     let value = floor((saturate(t) * 255.0) + 0.5);
 

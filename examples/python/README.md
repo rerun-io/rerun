@@ -1,7 +1,7 @@
 # Rerun Python examples
 The simplest example is [`minimal`](minimal/minimal.py). You may want to start there!
 
-Read more about our examples at <https://www.rerun.io/examples>.
+Read more about our examples at <https://rerun.com/examples>.
 
 ## Setup
 First install the Rerun Python SDK with `pip install rerun-sdk` or via [`conda`](https://github.com/conda-forge/rerun-sdk-feedstock).

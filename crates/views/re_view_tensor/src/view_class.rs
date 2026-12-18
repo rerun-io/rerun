@@ -85,7 +85,7 @@ impl ViewClass for TensorView {
         let egui::InputOptions { zoom_modifier, .. } = egui::InputOptions::default(); // This is OK, since we don't allow the user to change this modifier.
 
         Help::new("Tensor view")
-            .docs_link("https://rerun.io/docs/reference/types/views/tensor_view")
+            .docs_link("https://rerun.com/docs/reference/types/views/tensor_view")
             .markdown(
                 "An N-dimensional tensor displayed as a 2D slice with a custom colormap.
 

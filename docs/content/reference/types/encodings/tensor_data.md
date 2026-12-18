@@ -23,7 +23,7 @@ Type: List of `Utf8`
 
 The names of the dimensions of the tensor (optional).
 
-If set, should be the same length as [`encodings.TensorData#shape`](https://rerun.io/docs/reference/types/encodings/tensor_data).
+If set, should be the same length as [`encodings.TensorData#shape`](https://rerun.com/docs/reference/types/encodings/tensor_data).
 If it has a different length your names may show up improperly,
 and some constructors may produce a warning or even an error.
 

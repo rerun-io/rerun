@@ -102,7 +102,7 @@ impl ViewClass for RawDataView {
 
     fn help(&self, _os: egui::os::OperatingSystem) -> Help {
         Help::new("Raw data view")
-            .docs_link("https://rerun.io/docs/reference/types/views/raw_data_view")
+            .docs_link("https://rerun.com/docs/reference/types/views/raw_data_view")
             .markdown(
                 "The raw component data of a single entity.
 You can pick the entity and the rows to show in the selection panel.

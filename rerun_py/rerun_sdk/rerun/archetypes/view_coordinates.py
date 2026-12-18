@@ -35,7 +35,7 @@ class ViewCoordinates(ViewCoordinatesExt, Archetype):
     For example, [Right, Down, Forward] means that +X points right, +Y points down, and +Z points forward.
 
     A 3D view uses the value logged at its origin entity or the closest ancestor.
-    [SpatialInformation](https://rerun.io/docs/reference/types/views/spatial3d_view) can override it for an individual view.
+    [SpatialInformation](https://rerun.com/docs/reference/types/views/spatial3d_view) can override it for an individual view.
 
     ⚠ [Rerun does not yet support left-handed coordinate systems](https://github.com/rerun-io/rerun/issues/5032).
 

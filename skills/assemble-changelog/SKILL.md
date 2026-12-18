@@ -126,10 +126,10 @@ The generated section is a starting point; edit it by hand so readers can find t
   Only reorder lines; don't move entries between subsections or drop them.
 - **Make entries clickable.**
   Wherever possible, link an entry (in the overview *and* in the details) to the docs that show how to use the feature: the how-to guide, the archetype/view reference page, the CLI or MCP reference section, the Python/JS ref site, or docs.rs.
-  Reuse the links the changeset already contains, converted to `https://rerun.io/docs/<path without .md>`, and check that each target file and `#anchor` heading exists.
+  Reuse the links the changeset already contains, converted to `https://rerun.com/docs/<path without .md>`, and check that each target file and `#anchor` heading exists.
   Link external names too (e.g. a third-party tool to its docs).
   In detail entries, link the key term, not the whole line, so the trailing commit/PR link stays distinct.
-- **Link each breaking change** to its subheading in the changeset: `https://rerun.io/docs/changelog/changeset-0-XX#<anchor>`.
+- **Link each breaking change** to its subheading in the changeset: `https://rerun.com/docs/changelog/changeset-0-XX#<anchor>`.
   Anchors are the lowercased heading with backticks and punctuation dropped and spaces turned into hyphens (`rrd::optimize` → `rrdoptimize`).
 - **Name the actual break.**
   A breaking-change heading (in the changeset and in `CHANGELOG.md`) must say what broke, e.g. "`WriteChunks` removed", not the new feature that replaces it ("Catalog staging").
@@ -162,7 +162,7 @@ The generated section is a starting point; edit it by hand so readers can find t
   All media must live on `static.rerun.io`.
   Reuse a PR's media only if it is already on `static.rerun.io` or publicly accessible: `github.com/user-attachments/…` links from the private monorepo return 404 for the public.
   Download those with `curl -L -H "Authorization: token $(gh auth token)" <url>` and upload them with `pixi run upload-image <file> --name <name>`.
-  Keep embedded videos in the rerun.io changeset, where they play inline.
+  Keep embedded videos in the rerun.com changeset, where they play inline.
   For every video used in the GitHub `CHANGELOG.md`, extract a representative still (`ffmpeg -ss <t> -i video.mp4 -frames:v 1 still.png`), upload it, and show it with a link to the video below.
   Look at the frames and pick one without a cursor over the subject, and crop away any black margins around the recording.
 

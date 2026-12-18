@@ -17,7 +17,7 @@ Demonstrates how Rerun can work with the Python `multiprocessing` library.
 </picture>
 
 ## Used Rerun types
-[`Boxes2D`](https://www.rerun.io/docs/reference/types/archetypes/boxes2d), [`TextLog`](https://www.rerun.io/docs/reference/types/archetypes/text_log)
+[`Boxes2D`](https://rerun.com/docs/reference/types/archetypes/boxes2d), [`TextLog`](https://rerun.com/docs/reference/types/archetypes/text_log)
 
 ## Logging and visualizing with Rerun
 This example demonstrates how to use the Rerun SDK with `multiprocessing` to log data from multiple processes to the same Rerun viewer.

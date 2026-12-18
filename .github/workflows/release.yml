@@ -407,7 +407,7 @@ jobs:
           fi
 
   # Force-pushes `latest` and `docs-latest` to the contents of the release branch.
-  # The push to `docs-latest` also triggers a re-deploy of `rerun.io`.
+  # The push to `docs-latest` also triggers a re-deploy of `rerun.com`.
   update-latest-branch:
     name: "Update Latest Branch"
     if: inputs.release-type == 'final' && !cancelled() && needs.all-published.result == 'success'
@@ -588,11 +588,11 @@ jobs:
 
           if [ ${{ inputs.release-type }} = "final" ]; then
             web_app_link="https://rerun.io/viewer/version/${{ needs.version.outputs.final }}"
-            rerun_io_docs_link="https://rerun.io/docs"
+            rerun_io_docs_link="https://rerun.com/docs"
             py_docs_link="https://ref.rerun.io/docs/python/${{ needs.version.outputs.final }}"
           else
             web_app_link="https://rerun.io/viewer/commit/$short_commit_hash"
-            rerun_io_docs_link="https://rerun.io/docs/pr-$pr_number"
+            rerun_io_docs_link="https://rerun.com/docs/pr-$pr_number"
             py_docs_link="https://ref.rerun.io/docs/python/dev"
           fi
           wheels_link="https://pypi.org/project/rerun-sdk/${{ needs.version.outputs.current }}"

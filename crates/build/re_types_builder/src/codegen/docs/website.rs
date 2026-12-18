@@ -1,4 +1,4 @@
-//! Generate the markdown files shown at <https://rerun.io/docs/reference/types>.
+//! Generate the markdown files shown at <https://rerun.com/docs/reference/types>.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
@@ -514,11 +514,11 @@ fn write_frontmatter(
         putln!(o, "keywords: {keywords:?}");
     }
     if let Some(order) = order {
-        // The order is used to sort `rerun.io/docs` side navigation
+        // The order is used to sort `rerun.com/docs` side navigation
         putln!(o, "order: {order}");
     }
     if let Some(sort_children) = sort_children {
-        // Sorts this page's children in the `rerun.io/docs` side navigation,
+        // Sorts this page's children in the `rerun.com/docs` side navigation,
         // overriding their individual `order`. Used here to keep the long,
         // generated type lists alphabetical without stamping an `order` on
         // every single page.

@@ -491,7 +491,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         See [`RegisteredBlueprint.name`][rerun.catalog.RegisteredBlueprint.name] for how names work.
 
         The URI is read by the server; this method does not upload a local file.
-        See [Configure table layouts and segment previews](https://rerun.io/docs/visualize/browse-datasets#configure-table-layouts-and-segment-previews)
+        See [Configure table layouts and segment previews](https://rerun.com/docs/visualize/browse-datasets#configure-table-layouts-and-segment-previews)
         for examples of saving and registering table blueprints with local or remote storage.
 
         The associated blueprint dataset is owned by this dataset for lifecycle purposes.
@@ -1845,7 +1845,7 @@ class DatasetEntry(Entry[DatasetEntryInternal]):
         - `"/points/**"` matches all entities under /points
         - `"-/text/**"` excludes all entities under /text
 
-        See [entity path filters](https://rerun.io/docs/data-model/entities#entity-path-filters) for the full syntax.
+        See [entity path filters](https://rerun.com/docs/data-model/entities#entity-path-filters) for the full syntax.
 
         Calling `filter_contents()` again on the result narrows it further: an entity is kept only if every
         call's expressions select it. To combine includes and excludes, pass them in a single call.
@@ -2443,7 +2443,7 @@ class DatasetSelection:
         - `"/points/**"` matches all entities under /points
         - `"-/text/**"` excludes all entities under /text
 
-        See [entity path filters](https://rerun.io/docs/data-model/entities#entity-path-filters) for the full syntax.
+        See [entity path filters](https://rerun.com/docs/data-model/entities#entity-path-filters) for the full syntax.
 
         Calling `filter_contents()` again on the result narrows it further: an entity is kept only if every
         call's expressions select it. To combine includes and excludes, pass them in a single call.
@@ -2668,7 +2668,7 @@ class TableEntry(Entry[TableEntryInternal]):
         See [`RegisteredBlueprint.name`][rerun.catalog.RegisteredBlueprint.name] for how names work.
 
         The URI is read by the server; this method does not upload a local file.
-        See [Configure table layouts and segment previews](https://rerun.io/docs/visualize/browse-datasets#configure-table-layouts-and-segment-previews)
+        See [Configure table layouts and segment previews](https://rerun.com/docs/visualize/browse-datasets#configure-table-layouts-and-segment-previews)
         for examples of configuring columns, cards, and previews, then saving and registering the result.
 
         The associated blueprint dataset is owned by this table for lifecycle purposes.

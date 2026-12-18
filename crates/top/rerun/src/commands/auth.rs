@@ -11,7 +11,7 @@ pub enum AuthCommands {
     ///
     /// Once you've logged in, your credentials are stored on your machine.
     ///
-    /// To sign up, contact us through the form at <https://rerun.io/contact/demo>.
+    /// To sign up, contact us through the form at <https://rerun.com/contact/demo>.
     Login(LoginCommand),
 
     /// Log out of Rerun.

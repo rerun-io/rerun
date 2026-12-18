@@ -60,7 +60,7 @@ dataset.register_table_blueprint(path.as_uri(), name="segments")
 
 `Column` takes the column's name as the table has it, such as `property:episode:uuid`, not its header.
 Registering makes it the default for everyone who opens the table, and the server must be able to read the URI.
-For a local file, [stage it first](https://rerun.io/docs/manage/write-data#stage-a-file-before-registering-it).
+For a local file, [stage it first](https://rerun.com/docs/manage/write-data#stage-a-file-before-registering-it).
 
 Row filters are SQL expressions, one per string, all of which must be true for a row:
 `rrb.TableBlueprint(filters=["\"task\" ILIKE '%pick%'", '"duration" > 10'])`.
@@ -111,7 +111,7 @@ Use `"partial"` when the user has already changed the table: it changes only the
 Every name in `field_order` must be a column from `viewer_get_table_schema`.
 Check the write with `viewer_get_blueprint`, not a full-window screenshot.
 For the whole Python API, including cards and segment previews, see
-[Configure table layouts and segment previews](https://rerun.io/docs/visualize/browse-datasets#configure-table-layouts-and-segment-previews).
+[Configure table layouts and segment previews](https://rerun.com/docs/visualize/browse-datasets#configure-table-layouts-and-segment-previews).
 
 ## View layouts
 

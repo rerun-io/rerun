@@ -686,7 +686,7 @@ class RecordingStream:
             If `False`, the messages will be played back in the order they arrived.
         cors_allow_origin:
             Additional origin patterns allowed to make CORS requests to the Rerun Relay.
-            By default, only localhost, rerun.io, and its subdomains are allowed.
+            By default, only localhost, 127.0.0.1, [::1], rerun.com, rerun.io, and their subdomains are allowed.
             Patterns are matched against the full `Origin` header (e.g. `"https://example.com:8080"`),
             using glob-style matching where `*` matches any sequence of characters.
             Examples: `"https://*.example.com"`, `"https://example.com:8080"`,
@@ -1056,7 +1056,7 @@ class RecordingStream:
         This is the main entry point for logging data to rerun. It can be used to log anything
         that implements the [`rerun.AsComponents`][] interface, or a collection of [`rerun.ComponentBatchLike`][] objects.
 
-        When logging data, you must always provide an [entity_path](https://www.rerun.io/docs/data-model/entities)
+        When logging data, you must always provide an [entity_path](https://rerun.com/docs/data-model/entities)
         for identifying the data. Note that paths prefixed with "__" are considered reserved for use by the Rerun SDK
         itself and should not be used for logging user data. This is where Rerun will log additional information
         such as properties and warnings.
@@ -1093,7 +1093,7 @@ class RecordingStream:
             This means that logging to `"world/my\ image\!"` is the same as logging
             to ["world", "my image!"].
 
-            See <https://www.rerun.io/docs/data-model/entities> for more on entity paths.
+            See <https://rerun.com/docs/data-model/entities> for more on entity paths.
 
         entity:
             Anything that implements the [`rerun.AsComponents`][] interface, usually an archetype.
@@ -1138,7 +1138,7 @@ class RecordingStream:
         This method blocks until either at least one `Importer` starts
         streaming data in or all of them fail.
 
-        See <https://www.rerun.io/docs/convert/open-any-file> for more information.
+        See <https://rerun.com/docs/convert/open-any-file> for more information.
 
         Parameters
         ----------
@@ -1185,7 +1185,7 @@ class RecordingStream:
         Pass multiple MCAP paths to import the files into this recording with their original timestamps.
         For each path, the call waits until an importer starts streaming data or all importers fail.
 
-        See <https://www.rerun.io/docs/convert/open-any-file> for more information.
+        See <https://rerun.com/docs/convert/open-any-file> for more information.
 
         Parameters
         ----------
@@ -1240,7 +1240,7 @@ class RecordingStream:
         entity_path:
             Path to the entity in the space hierarchy.
 
-            See <https://www.rerun.io/docs/data-model/entities> for more on entity paths.
+            See <https://rerun.com/docs/data-model/entities> for more on entity paths.
         indexes:
             The time values of this batch of data. Each `TimeColumnLike` object represents a single column
             of timestamps. Generally, you should use one of the provided class [`TimeColumn`][rerun.TimeColumn].

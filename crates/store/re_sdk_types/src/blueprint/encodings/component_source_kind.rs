@@ -61,7 +61,7 @@ pub enum ComponentSourceKind {
     ///
     /// `source` is the physical name of the column, and is required for this kind.
     /// Every record of the table gives one instance of the target, in the order of the table.
-    /// For example, combining the columns `x` and `y` into the positions of [`archetypes.Points2D`](https://rerun.io/docs/reference/types/archetypes/points2d)
+    /// For example, combining the columns `x` and `y` into the positions of [`archetypes.Points2D`](https://rerun.com/docs/reference/types/archetypes/points2d)
     /// draws one point per record.
     ///
     /// This is only available for views that show the records of a table.
@@ -184,7 +184,7 @@ impl ::re_types_core::reflection::Enum for ComponentSourceKind {
                 "Resolve the value from class and keypoint IDs using the recording's annotation context.\n\nIf the annotation context does not provide a value, default values are used instead.\n(Any overlapping recording values for the target component are ignored.)\n\nThis is only available for visualizers that support annotation context.\nSelecting it for an unsupported component is an error."
             }
             Self::Column => {
-                "Use the column of the table the view shows, defined by `source`.\n\n`source` is the physical name of the column, and is required for this kind.\nEvery record of the table gives one instance of the target, in the order of the table.\nFor example, combining the columns `x` and `y` into the positions of [`archetypes.Points2D`](https://rerun.io/docs/reference/types/archetypes/points2d)\ndraws one point per record.\n\nThis is only available for views that show the records of a table.\nSelecting it otherwise, or for a column the table doesn't have, is an error."
+                "Use the column of the table the view shows, defined by `source`.\n\n`source` is the physical name of the column, and is required for this kind.\nEvery record of the table gives one instance of the target, in the order of the table.\nFor example, combining the columns `x` and `y` into the positions of [`archetypes.Points2D`](https://rerun.com/docs/reference/types/archetypes/points2d)\ndraws one point per record.\n\nThis is only available for views that show the records of a table.\nSelecting it otherwise, or for a column the table doesn't have, is an error."
             }
         }
     }

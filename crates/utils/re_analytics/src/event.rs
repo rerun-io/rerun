@@ -396,15 +396,23 @@ impl Event for ViewerStarted {
 
 /// The only hosts whose page URL is sent, as `rerun_url`.
 ///
-/// Must not match other `*.rerun.io` hosts: Rerun DB viewers are served from
+/// Must not match other `*.rerun.io` or `*.rerun.com` hosts: Rerun DB viewers are served from
 /// `<stack>.cloud.rerun.io`, where the stack name identifies a customer.
-const RERUN_URL_HOSTS: [&str; 3] = ["rerun.io", "www.rerun.io", "app.rerun.io"];
+const RERUN_URL_HOSTS: [&str; 6] = [
+    "rerun.com",
+    "rerun.io",
+    "www.rerun.com",
+    "www.rerun.io",
+    "app.rerun.com",
+    "app.rerun.io",
+];
 
 /// Public hosting platforms whose name is sent as `web_host`.
 ///
 /// They say where a web viewer runs without identifying who runs it.
 /// A host matches an entry if it is the entry or one of its subdomains.
-const PUBLIC_WEB_HOSTS: [&str; 12] = [
+const PUBLIC_WEB_HOSTS: [&str; 14] = [
+    "cloud.rerun.com",
     "cloud.rerun.io", // Rerun DB; the subdomain is the stack, which is never sent
     "cloudfront.net",
     "github.dev",
@@ -414,6 +422,7 @@ const PUBLIC_WEB_HOSTS: [&str; 12] = [
     "kaggleusercontent.com",
     "netlify.app",
     "pages.dev",
+    "rerun.com",
     "rerun.io",
     "ts.net",
     "vercel.app",
@@ -1814,6 +1823,7 @@ mod tests {
     #[test]
     fn web_host_never_names_a_private_site() {
         for (url, expected) in [
+            ("https://rerun.com/viewer?url=x", Some("rerun.com")),
             ("https://rerun.io/viewer?url=x", Some("rerun.io")),
             ("https://App.Rerun.io/version/0.15.1/", Some("rerun.io")),
             ("https://my-stack.cloud.rerun.io/", Some("cloud.rerun.io")),

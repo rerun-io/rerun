@@ -116,7 +116,7 @@ pub fn about_rerun_ui(
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 0.0;
                 ui.label("Learn more at ");
-                ui.hyperlink_to("rerun.io", "https://rerun.io/");
+                ui.hyperlink_to("rerun.com", "https://rerun.com/");
                 ui.label(".");
             });
         });

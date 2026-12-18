@@ -307,5 +307,5 @@ the stream in memory; for large streams, write an RRD first and pass its path.
 
 - End-to-end example (MCAP + URDF + JSON sidecar, lenses, merge, optimize):
   `https://github.com/rerun-io/rerun/tree/main/examples/python/robot_data_preprocessing`
-- Docs: `https://rerun.io/docs/convert/chunk-processing-api`,
-  `https://rerun.io/docs/convert/lenses`
+- Docs: `https://rerun.com/docs/convert/chunk-processing-api`,
+  `https://rerun.com/docs/convert/lenses`

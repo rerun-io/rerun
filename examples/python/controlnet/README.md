@@ -18,7 +18,7 @@ Use [Hugging Face's ControlNet](https://huggingface.co/docs/diffusers/using-diff
 
 
 ## Used Rerun types
-[`Image`](https://www.rerun.io/docs/reference/types/archetypes/image), [`Tensor`](https://www.rerun.io/docs/reference/types/archetypes/tensor), [`TextDocument`](https://www.rerun.io/docs/reference/types/archetypes/text_document)
+[`Image`](https://rerun.com/docs/reference/types/archetypes/image), [`Tensor`](https://rerun.com/docs/reference/types/archetypes/tensor), [`TextDocument`](https://rerun.com/docs/reference/types/archetypes/text_document)
 
 
 ## Background

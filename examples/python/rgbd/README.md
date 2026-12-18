@@ -21,7 +21,7 @@ Visualizes an example recording from [the NYUD dataset](https://cs.nyu.edu/~ferg
 
 ## Used Rerun types
 
-[`Image`](https://www.rerun.io/docs/reference/types/archetypes/image), [`Pinhole`](https://www.rerun.io/docs/reference/types/archetypes/pinhole), [`DepthImage`](https://www.rerun.io/docs/reference/types/archetypes/depth_image)
+[`Image`](https://rerun.com/docs/reference/types/archetypes/image), [`Pinhole`](https://rerun.com/docs/reference/types/archetypes/pinhole), [`DepthImage`](https://rerun.com/docs/reference/types/archetypes/depth_image)
 
 ## Background
 
@@ -35,7 +35,7 @@ The visualizations in this example were created with the following Rerun code:
 ### Timelines
 
 All data logged using Rerun in the following sections is connected to a specific time.
-Rerun assigns a timestamp to each piece of logged data, and these timestamps are associated with a [`timeline`](https://www.rerun.io/docs/data-model/timelines).
+Rerun assigns a timestamp to each piece of logged data, and these timestamps are associated with a [`timeline`](https://rerun.com/docs/data-model/timelines).
 
 ```python
 rr.set_time("time", timestamp=time.timestamp())
@@ -43,7 +43,7 @@ rr.set_time("time", timestamp=time.timestamp())
 
 ### Image
 
-The example image is logged as [`Image`](https://www.rerun.io/docs/reference/types/archetypes/image) to the `world/camera/image/rgb` entity.
+The example image is logged as [`Image`](https://rerun.com/docs/reference/types/archetypes/image) to the `world/camera/image/rgb` entity.
 
 ```python
 rr.log("world/camera/image/rgb", rr.Image(img_rgb).compress(jpeg_quality=95))
@@ -51,7 +51,7 @@ rr.log("world/camera/image/rgb", rr.Image(img_rgb).compress(jpeg_quality=95))
 
 ### Depth image
 
-Pinhole camera is utilized for achieving a 3D view and camera perspective through the use of the [`Pinhole`](https://www.rerun.io/docs/reference/types/archetypes/pinhole).
+Pinhole camera is utilized for achieving a 3D view and camera perspective through the use of the [`Pinhole`](https://rerun.com/docs/reference/types/archetypes/pinhole).
 
 ```python
 rr.log(
@@ -63,7 +63,7 @@ rr.log(
 )
 ```
 
-Then, the depth image is logged as a [`DepthImage`](https://www.rerun.io/docs/reference/types/archetypes/depth_image) to the `world/camera/image/depth` entity.
+Then, the depth image is logged as a [`DepthImage`](https://rerun.com/docs/reference/types/archetypes/depth_image) to the `world/camera/image/depth` entity.
 
 ```python
 rr.log("world/camera/image/depth", rr.DepthImage(img_depth, meter=DEPTH_IMAGE_SCALING))

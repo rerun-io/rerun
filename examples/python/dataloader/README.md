@@ -1,6 +1,6 @@
 Train a [LeRobot](https://github.com/huggingface/lerobot) ACT policy using Rerun's experimental PyTorch dataloader, streaming trajectory data directly from a Rerun catalog.
 
-For an explanation of the dataloader API and how the example fits together, see the [Train PyTorch models with the Rerun dataloader](https://rerun.io/docs/train/dataloader) how-to guide.
+For an explanation of the dataloader API and how the example fits together, see the [Train PyTorch models with the Rerun dataloader](https://rerun.com/docs/train/dataloader) how-to guide.
 
 ## Run the code
 
@@ -38,7 +38,7 @@ This serves a Rerun server at `rerun+http://127.0.0.1:51234` (the default used b
 ### 3. Prepare and register the dataset
 
 Downloads a LeRobot dataset from HuggingFace, splits it into per-episode RRDs, and registers them as a dataset in the catalog.
-The dataset-wide LeRobot metadata (feature shapes and normalization statistics) is written to a separate static RRD and registered once as an [asset](https://rerun.io/docs/manage/catalog-object-model#assets) of the dataset, rather than being copied into every episode:
+The dataset-wide LeRobot metadata (feature shapes and normalization statistics) is written to a separate static RRD and registered once as an [asset](https://rerun.com/docs/manage/catalog-object-model#assets) of the dataset, rather than being copied into every episode:
 
 ```bash
 uv run python prepare_dataset.py
@@ -78,7 +78,7 @@ The `lerobot_rerun` package in this directory is a LeRobot storage backend, buil
 It trains from any dataset in which each segment is one episode, not only from one that was converted from LeRobot.
 
 First describe the dataset: say which column is which LeRobot feature.
-`describe_dataset.py` saves the frames to train on as a [curation](https://rerun.io/docs/train/dataloader#train-on-selected-spans), works out the shapes, computes the normalization statistics, and stores it all with the dataset.
+`describe_dataset.py` saves the frames to train on as a [curation](https://rerun.com/docs/train/dataloader#train-on-selected-spans), works out the shapes, computes the normalization statistics, and stores it all with the dataset.
 For the dataset of step 3:
 
 ```bash
@@ -107,7 +107,7 @@ uv run python describe_dataset.py \
 - Every episode gets the one `--task`.
 - A feature keeps its latest value through later gaps.
   `describe_dataset.py` fails if a feature has no value at a frame, which happens where its value was cleared.
-- For recordings of your own, run [`rerun rrd optimize`](https://rerun.io/docs/reference/cli#rerun-rrd-optimize) on them before registering: it compacts their chunks and derives the keyframe markers that video decoding needs.
+- For recordings of your own, run [`rerun rrd optimize`](https://rerun.com/docs/reference/cli#rerun-rrd-optimize) on them before registering: it compacts their chunks and derives the keyframe markers that video decoding needs.
 
 Then train. LeRobot loads the backend through `--dataset.discover_packages_path`:
 
