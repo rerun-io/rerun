@@ -2,6 +2,7 @@ use re_log_types::TimelineName;
 use re_sdk_types::blueprint::archetypes::{
     CardLayout as CardLayoutArchetype, PreviewsConfig as PreviewsConfigArchetype,
     TableBlueprint as TableBlueprintArchetype, TableLayout as TableLayoutArchetype,
+    ViewLayout as ViewLayoutArchetype,
 };
 use re_sdk_types::blueprint::components::{
     ColumnDisplayMode, ColumnName, PlayState, PlaybackSpeed, SortBy as BlueprintSortBy,
@@ -113,7 +114,7 @@ pub struct TableBlueprint<'a> {
     pub card_layout: Option<CardLayout<'a>>,
 
     /// The optional configuration for showing records in a view.
-    pub view_layout: Option<ViewLayout>,
+    pub view_layout: Option<ViewLayout<'a>>,
 }
 
 impl<'a> TableBlueprint<'a> {
@@ -158,6 +159,9 @@ impl<'a> TableBlueprint<'a> {
             .map(|sort_by| ResolvedSortBy::Blueprint(sort_by.into()))
             .or_else(|| default_sort_by.cloned().map(ResolvedSortBy::Default));
 
+        let table_layout =
+            TableLayout::load_and_resolve(blueprint_ctx, data_columns, &column_heuristics);
+
         // TODO(andreas): Should we only resolve the active layout?
         Self {
             column_display_mode,
@@ -191,17 +195,18 @@ impl<'a> TableBlueprint<'a> {
                         |fraction| fraction.clamp(0.0, 1.0),
                     ),
             },
-            table_layout: TableLayout::load_and_resolve(
+            view_layout: ViewLayout::load_and_resolve(
                 blueprint_ctx,
                 data_columns,
                 &column_heuristics,
+                &table_layout,
             ),
+            table_layout,
             card_layout: CardLayout::load_and_resolve(
                 blueprint_ctx,
                 data_columns,
                 &column_heuristics,
             ),
-            view_layout: ViewLayout::load(blueprint_ctx),
         }
     }
 
@@ -221,15 +226,19 @@ impl<'a> TableBlueprint<'a> {
         });
 
         match layout {
-            TableLayoutKind::Table | TableLayoutKind::View => blueprint_ctx
-                .save_blueprint_archetype(
-                    "/table/layouts/table".into(),
-                    &TableLayoutArchetype::update_fields().with_column_order(column_order),
-                ),
+            TableLayoutKind::Table => blueprint_ctx.save_blueprint_archetype(
+                "/table/layouts/table".into(),
+                &TableLayoutArchetype::update_fields().with_column_order(column_order),
+            ),
 
             TableLayoutKind::Cards => blueprint_ctx.save_blueprint_archetype(
                 "/table/layouts/cards".into(),
                 &CardLayoutArchetype::update_fields().with_field_order(column_order),
+            ),
+
+            TableLayoutKind::View => blueprint_ctx.save_blueprint_archetype(
+                "/table/layouts/view".into(),
+                &ViewLayoutArchetype::update_fields().with_field_order(column_order),
             ),
         }
     }
@@ -342,17 +351,17 @@ impl<'a> TableBlueprint<'a> {
 
     /// Iterates over all columns for the given layout.
     ///
-    /// The view layout uses the columns of the table layout.
+    /// The columns of the view layout are the fields of its hover card.
     pub fn iter_columns(&self, layout: TableLayoutKind) -> impl Iterator<Item = &TableColumn<'a>> {
-        match layout {
-            TableLayoutKind::Table | TableLayoutKind::View => {
-                itertools::Either::Left(self.table_layout.columns.iter())
-            }
-
-            TableLayoutKind::Cards => {
-                itertools::Either::Right(self.card_layout.iter().flat_map(CardLayout::fields))
-            }
-        }
+        let columns: &[TableColumn<'a>] = match layout {
+            TableLayoutKind::Table => &self.table_layout.columns,
+            TableLayoutKind::Cards => self.card_layout.as_ref().map_or(&[], |card| &card.fields),
+            TableLayoutKind::View => self
+                .view_layout
+                .as_ref()
+                .map_or(&[], |view_layout| &view_layout.card.fields),
+        };
+        columns.iter()
     }
 
     pub fn iter_visible_columns(

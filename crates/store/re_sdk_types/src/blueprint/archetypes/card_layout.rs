@@ -33,7 +33,8 @@ use ::std::borrow::Cow;
 pub struct CardLayout {
     /// The source column used for card titles.
     ///
-    /// If unset, the first visible string column is used as the title.
+    /// If unset, the first visible string column is used as the title,
+    /// else the `name` or `rerun_segment_id` column.
     pub title: Option<SerializedComponentBatch>,
 
     /// The source column containing the target opened when a card is activated.
@@ -259,7 +260,8 @@ impl CardLayout {
 
     /// The source column used for card titles.
     ///
-    /// If unset, the first visible string column is used as the title.
+    /// If unset, the first visible string column is used as the title,
+    /// else the `name` or `rerun_segment_id` column.
     #[inline]
     pub fn with_title(
         mut self,

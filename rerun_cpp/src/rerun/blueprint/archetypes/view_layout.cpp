@@ -14,6 +14,12 @@ namespace rerun::blueprint::archetypes {
         archetype.link =
             ComponentBatch::empty<rerun::blueprint::components::ColumnName>(Descriptor_link)
                 .value_or_throw();
+        archetype.title =
+            ComponentBatch::empty<rerun::blueprint::components::ColumnName>(Descriptor_title)
+                .value_or_throw();
+        archetype.field_order =
+            ComponentBatch::empty<rerun::blueprint::components::ColumnName>(Descriptor_field_order)
+                .value_or_throw();
         return archetype;
     }
 } // namespace rerun::blueprint::archetypes

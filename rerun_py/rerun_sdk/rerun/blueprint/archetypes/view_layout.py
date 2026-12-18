@@ -33,12 +33,21 @@ class ViewLayout(Archetype):
     Visualizers of `/rows` read the columns of the table through component mappings
     with the column source kind.
 
+    Hovering a record can show a card with its `title` and fields.
+
     ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
     """
 
     NAME: ClassVar[str] = "rerun.blueprint.archetypes.ViewLayout"
 
-    def __init__(self: Any, view: encodings.EntityPathLike, *, link: encodings.Utf8Like | None = None) -> None:
+    def __init__(
+        self: Any,
+        view: encodings.EntityPathLike,
+        *,
+        link: encodings.Utf8Like | None = None,
+        title: encodings.Utf8Like | None = None,
+        field_order: encodings.Utf8ArrayLike | None = None,
+    ) -> None:
         """
         Create a new instance of the ViewLayout archetype.
 
@@ -49,15 +58,26 @@ class ViewLayout(Archetype):
 
             Must reference a [`archetypes.ViewBlueprint`][rerun.blueprint.archetypes.ViewBlueprint] at `/view/{view_id}`.
         link:
-            The source column containing the target opened when a record is clicked in the view.
+            The source column containing the target opened for the records selected in the view.
 
-            If unset, the first preview column of the table layout is used.
+            If unset, a preview column is used, or else the segment link of the record.
+        title:
+            The source column used for the title of the card shown when a record is hovered.
+
+            If unset, a string column is used.
+        field_order:
+            Source columns shown in the card when a record is hovered, in display order.
+
+            Unlisted columns are hidden.
+            Configure columns at `/table/layouts/view/fields/{column_name}`.
+
+            If neither this nor `title` is set, the card shows the columns that the view reads.
 
         """
 
         # You can define your own __init__ function as a member of ViewLayoutExt in view_layout_ext.py
         with catch_and_log_exceptions(context=self.__class__.__name__):
-            self.__attrs_init__(view=view, link=link)
+            self.__attrs_init__(view=view, link=link, title=title, field_order=field_order)
             return
         self.__attrs_clear__()
 
@@ -66,6 +86,8 @@ class ViewLayout(Archetype):
         self.__attrs_init__(
             view=None,
             link=None,
+            title=None,
+            field_order=None,
         )
 
     @classmethod
@@ -82,6 +104,8 @@ class ViewLayout(Archetype):
         clear_unset: bool = False,
         view: encodings.EntityPathLike | None = None,
         link: encodings.Utf8Like | None = None,
+        title: encodings.Utf8Like | None = None,
+        field_order: encodings.Utf8ArrayLike | None = None,
     ) -> ViewLayout:
         """
         Update only some specific fields of a `ViewLayout`.
@@ -95,9 +119,20 @@ class ViewLayout(Archetype):
 
             Must reference a [`archetypes.ViewBlueprint`][rerun.blueprint.archetypes.ViewBlueprint] at `/view/{view_id}`.
         link:
-            The source column containing the target opened when a record is clicked in the view.
+            The source column containing the target opened for the records selected in the view.
 
-            If unset, the first preview column of the table layout is used.
+            If unset, a preview column is used, or else the segment link of the record.
+        title:
+            The source column used for the title of the card shown when a record is hovered.
+
+            If unset, a string column is used.
+        field_order:
+            Source columns shown in the card when a record is hovered, in display order.
+
+            Unlisted columns are hidden.
+            Configure columns at `/table/layouts/view/fields/{column_name}`.
+
+            If neither this nor `title` is set, the card shows the columns that the view reads.
 
         """
 
@@ -106,6 +141,8 @@ class ViewLayout(Archetype):
             kwargs: dict[str, Any] = {
                 "view": view,
                 "link": link,
+                "title": title,
+                "field_order": field_order,
             }
 
             if clear_unset:
@@ -138,6 +175,22 @@ class ViewLayout(Archetype):
             component_type=blueprint_components.ColumnNameBatch._COMPONENT_TYPE,
         )
 
+    @staticmethod
+    def descriptor_title() -> ComponentDescriptor:
+        return ComponentDescriptor(
+            "ViewLayout:title",
+            archetype=ViewLayout.NAME,
+            component_type=blueprint_components.ColumnNameBatch._COMPONENT_TYPE,
+        )
+
+    @staticmethod
+    def descriptor_field_order() -> ComponentDescriptor:
+        return ComponentDescriptor(
+            "ViewLayout:field_order",
+            archetype=ViewLayout.NAME,
+            component_type=blueprint_components.ColumnNameBatch._COMPONENT_TYPE,
+        )
+
     view: blueprint_components.IncludedContentBatch | None = field(
         metadata={"component": True},
         default=None,
@@ -154,9 +207,34 @@ class ViewLayout(Archetype):
         default=None,
         converter=blueprint_components.ColumnNameBatch._converter,  # type: ignore[misc]
     )
-    # The source column containing the target opened when a record is clicked in the view.
+    # The source column containing the target opened for the records selected in the view.
     #
-    # If unset, the first preview column of the table layout is used.
+    # If unset, a preview column is used, or else the segment link of the record.
+    #
+    # (Docstring intentionally commented out to hide this field from the docs)
+
+    title: blueprint_components.ColumnNameBatch | None = field(
+        metadata={"component": True},
+        default=None,
+        converter=blueprint_components.ColumnNameBatch._converter,  # type: ignore[misc]
+    )
+    # The source column used for the title of the card shown when a record is hovered.
+    #
+    # If unset, a string column is used.
+    #
+    # (Docstring intentionally commented out to hide this field from the docs)
+
+    field_order: blueprint_components.ColumnNameBatch | None = field(
+        metadata={"component": True},
+        default=None,
+        converter=blueprint_components.ColumnNameBatch._converter,  # type: ignore[misc]
+    )
+    # Source columns shown in the card when a record is hovered, in display order.
+    #
+    # Unlisted columns are hidden.
+    # Configure columns at `/table/layouts/view/fields/{column_name}`.
+    #
+    # If neither this nor `title` is set, the card shows the columns that the view reads.
     #
     # (Docstring intentionally commented out to hide this field from the docs)
 

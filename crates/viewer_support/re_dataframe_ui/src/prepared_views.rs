@@ -231,6 +231,14 @@ impl<'a> PreparedViews<'a> {
         self
     }
 
+    /// Records that the table shows its own card for the record hovered in the view `view_id`.
+    ///
+    /// The view then shows no tooltips.
+    pub fn with_record_card(mut self, view_id: ViewId) -> Self {
+        self.parts.active_tables.insert_record_card(view_id);
+        self
+    }
+
     fn view(&self, view_id: ViewId) -> Option<&ResolvedView<'a>> {
         self.views.iter().find(|view| view.view_id == view_id)
     }

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use ahash::HashMap;
+use ahash::{HashMap, HashSet};
 use arrow::array::ArrayRef;
 use re_chunk::RowId;
 
@@ -64,6 +64,9 @@ pub trait TableColumns: Send + Sync {
 #[derive(Clone, Default)]
 pub struct ActiveTables {
     columns: HashMap<ViewId, Arc<dyn TableColumns>>,
+
+    /// The views for which the table shows its own card for the hovered record.
+    record_cards: HashSet<ViewId>,
 }
 
 impl ActiveTables {
@@ -75,5 +78,15 @@ impl ActiveTables {
     /// The columns of the table whose records the view `id` shows, if it shows one.
     pub fn get(&self, id: ViewId) -> Option<&dyn TableColumns> {
         self.columns.get(&id).map(|columns| columns.as_ref())
+    }
+
+    /// Records that the table shows its own card for the record hovered in the view `id`.
+    pub fn insert_record_card(&mut self, id: ViewId) {
+        self.record_cards.insert(id);
+    }
+
+    /// Whether the table shows its own card for the record hovered in the view `id`.
+    pub fn shows_record_card(&self, id: ViewId) -> bool {
+        self.record_cards.contains(&id)
     }
 }

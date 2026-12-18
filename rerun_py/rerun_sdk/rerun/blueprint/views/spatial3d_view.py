@@ -155,7 +155,8 @@ class Spatial3DView(View):
 
             Hovering still highlights the data in this view and in the rest of the viewer.
 
-            Defaults to true if not specified.
+            Defaults to true.
+            Always off in table view layouts that show a card for the hovered record instead.
         defaults:
             List of archetypes or (described) component batches to add to the view.
             When an archetype in the view is missing a component included in this set,

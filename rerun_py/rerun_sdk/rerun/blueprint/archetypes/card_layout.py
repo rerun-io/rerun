@@ -49,7 +49,8 @@ class CardLayout(Archetype):
         title:
             The source column used for card titles.
 
-            If unset, the first visible string column is used as the title.
+            If unset, the first visible string column is used as the title,
+            else the `name` or `rerun_segment_id` column.
         link:
             The source column containing the target opened when a card is activated.
 
@@ -105,7 +106,8 @@ class CardLayout(Archetype):
         title:
             The source column used for card titles.
 
-            If unset, the first visible string column is used as the title.
+            If unset, the first visible string column is used as the title,
+            else the `name` or `rerun_segment_id` column.
         link:
             The source column containing the target opened when a card is activated.
 
@@ -189,7 +191,8 @@ class CardLayout(Archetype):
     )
     # The source column used for card titles.
     #
-    # If unset, the first visible string column is used as the title.
+    # If unset, the first visible string column is used as the title,
+    # else the `name` or `rerun_segment_id` column.
     #
     # (Docstring intentionally commented out to hide this field from the docs)
 

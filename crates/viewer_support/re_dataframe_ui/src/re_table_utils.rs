@@ -138,8 +138,9 @@ impl UiTableConfig<'_> {
         let listed_hidden_count = hidden.iter().filter(|(_, listed)| *listed).count();
 
         let layout_name = match layout_kind {
-            TableLayoutKind::Table | TableLayoutKind::View => "table",
+            TableLayoutKind::Table => "table",
             TableLayoutKind::Cards => "cards",
+            TableLayoutKind::View => "hover card",
         };
         let mut set_all_visible = None;
         let mut toggled_column = None;

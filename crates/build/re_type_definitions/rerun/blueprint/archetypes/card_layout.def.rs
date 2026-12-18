@@ -10,7 +10,8 @@
 pub struct CardLayout {
     /// The source column used for card titles.
     ///
-    /// If unset, the first visible string column is used as the title.
+    /// If unset, the first visible string column is used as the title,
+    /// else the `name` or `rerun_segment_id` column.
     #[rerun(optional)]
     pub title: Option<rerun::blueprint::components::ColumnName>,
 

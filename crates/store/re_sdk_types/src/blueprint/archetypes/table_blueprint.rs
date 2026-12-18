@@ -33,6 +33,8 @@ use ::std::borrow::Cow;
 /// * `/table/layouts/cards` for [`archetypes::CardLayout`][crate::blueprint::archetypes::CardLayout].
 /// * `/table/layouts/cards/fields/{column_name}` for card [`archetypes::TableColumn`][crate::blueprint::archetypes::TableColumn] archetypes and per-field options such as [`archetypes::TableColumnPreview`][crate::blueprint::archetypes::TableColumnPreview].
 /// * `/table/layouts/view` for [`archetypes::ViewLayout`][crate::blueprint::archetypes::ViewLayout].
+/// * `/table/layouts/view/fields/{column_name}` for [`archetypes::TableColumn`][crate::blueprint::archetypes::TableColumn]
+///   archetypes of the card shown when a record in the view layout is hovered.
 /// * `/view/{view_id}` for [`archetypes::ViewBlueprint`][crate::blueprint::archetypes::ViewBlueprint] definitions
 ///   of previews and of the view layout.
 ///

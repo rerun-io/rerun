@@ -3,6 +3,7 @@ use re_log_types::{EntityPath, TimePoint, Timeline};
 use re_test_context::TestContext;
 use re_test_context::external::egui_kittest::Harness;
 use re_test_viewport::TestContextExt as _;
+use re_ui::testing::HarnessClickExt as _;
 use re_view_state_timeline::StateTimelineView;
 use re_viewer_context::{Item, ViewClass as _, ViewId};
 use re_viewport_blueprint::ViewBlueprint;
@@ -30,19 +31,9 @@ fn log_data(test_context: &mut TestContext, timeline: Timeline) {
 }
 
 fn click_at(harness: &mut Harness<'_>, pos: egui::Pos2) {
-    harness.event(egui::Event::PointerMoved(pos));
+    harness.hover_at(pos);
     harness.step();
-    for pressed in [true, false] {
-        harness.event(egui::Event::PointerButton {
-            pos,
-            button: egui::PointerButton::Primary,
-            pressed,
-            modifiers: egui::Modifiers::NONE,
-        });
-        harness.step();
-    }
-    // The selection is applied through a system command, which lands on the next frame.
-    harness.step();
+    harness.click_at(pos);
 }
 
 fn selected_item(test_context: &TestContext) -> Option<Item> {

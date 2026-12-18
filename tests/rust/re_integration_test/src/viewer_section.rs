@@ -37,20 +37,15 @@ impl<'a, H: ViewerHarnessExt + ?Sized> ViewerSection<'a, H> {
         .unwrap_or(center)
     }
 
-    fn click_at(&mut self, pos: egui::Pos2, button: PointerButton, modifiers: egui::Modifiers) {
+    fn click_at(&mut self, pos: egui::Pos2) {
+        self.click_at_with_modifiers(pos, egui::Modifiers::NONE);
+    }
+
+    fn click_at_with_modifiers(&mut self, pos: egui::Pos2, modifiers: egui::Modifiers) {
         self.harness.queue_event(egui::Event::PointerMoved(pos));
-        self.harness
-            .queue_event(egui::Event::ModifiersChanged(modifiers));
-        for pressed in [true, false] {
-            self.harness.queue_event(egui::Event::PointerButton {
-                pos,
-                button,
-                pressed,
-                modifiers,
-            });
+        for event in re_ui::testing::click_events(pos, PointerButton::Primary, modifiers) {
+            self.harness.queue_event(event);
         }
-        self.harness
-            .queue_event(egui::Event::ModifiersChanged(egui::Modifiers::NONE));
         self.harness.run();
     }
 
@@ -107,7 +102,7 @@ impl<'a, H: ViewerHarnessExt + ?Sized> ViewerSection<'a, H> {
     /// Panics if there are zero or multiple nodes with the given label.
     pub fn click_list_item(&mut self, label: &str) {
         let pos = self.list_item_interaction_position(self.root().get_by_label(label).rect());
-        self.click_at(pos, PointerButton::Primary, egui::Modifiers::NONE);
+        self.click_at(pos);
     }
 
     /// Right-clicks the only node with the given label.
@@ -134,7 +129,7 @@ impl<'a, H: ViewerHarnessExt + ?Sized> ViewerSection<'a, H> {
     /// Panics if there are fewer such nodes than `index`.
     pub fn click_nth_list_item(&mut self, label: &str, index: usize) {
         let pos = self.list_item_interaction_position(self.get_nth_label(label, index).rect());
-        self.click_at(pos, PointerButton::Primary, egui::Modifiers::NONE);
+        self.click_at(pos);
     }
 
     /// Right-clicks the nth node with the given label.
@@ -161,7 +156,7 @@ impl<'a, H: ViewerHarnessExt + ?Sized> ViewerSection<'a, H> {
     /// Panics if there are zero or multiple nodes with the given label.
     pub fn click_list_item_modifiers(&mut self, label: &str, modifiers: egui::Modifiers) {
         let pos = self.list_item_interaction_position(self.root().get_by_label(label).rect());
-        self.click_at(pos, PointerButton::Primary, modifiers);
+        self.click_at_with_modifiers(pos, modifiers);
     }
 
     /// Clicks the only node with the label that contains the given text.
@@ -252,11 +247,7 @@ impl<'a, H: ViewerHarnessExt + ?Sized> ViewerSection<'a, H> {
         // Press and release must be flushed by the same `run`. Settling in between lets a busy
         // viewer hold the button for several frames, and once that exceeds egui's
         // `max_click_duration` the release is no longer a click.
-        self.click_at(
-            arrow_rect.center(),
-            PointerButton::Primary,
-            egui::Modifiers::NONE,
-        );
+        self.click_at(arrow_rect.center());
     }
 
     /// Helper function to get the node with the given label

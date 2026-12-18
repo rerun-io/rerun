@@ -250,6 +250,7 @@ impl<'a> SegmentPreviewRenderer<'a> {
         ui: &mut egui::Ui,
         row_nr: u64,
         row_hovered: bool,
+        all_previews_hints: AllPreviewsHints,
         display_record_batches: &[DisplayRecordBatch],
         view_states: &mut ViewStates,
     ) {
@@ -263,7 +264,15 @@ impl<'a> SegmentPreviewRenderer<'a> {
             )
         };
 
-        self.show_preview(app_ctx, ui, row_nr, row_hovered, recording, view_states);
+        self.show_preview(
+            app_ctx,
+            ui,
+            row_nr,
+            row_hovered,
+            all_previews_hints,
+            recording,
+            view_states,
+        );
     }
 
     fn resolve_recording_for_row<'ctx>(
@@ -324,6 +333,7 @@ impl<'a> SegmentPreviewRenderer<'a> {
         ui: &mut egui::Ui,
         row_nr: u64,
         row_hovered: bool,
+        all_previews_hints: AllPreviewsHints,
         recording: Option<PreviewRecording<'_>>,
         view_states: &mut ViewStates,
     ) {
@@ -466,6 +476,7 @@ impl<'a> SegmentPreviewRenderer<'a> {
             ui,
             timeline_id,
             row_hovered,
+            all_previews_hints,
             recording,
             views_rect,
         );
@@ -476,6 +487,7 @@ impl<'a> SegmentPreviewRenderer<'a> {
             recording,
             self.playback_speed,
             row_hovered,
+            all_previews_hints,
             views_rect,
         );
     }
@@ -510,6 +522,13 @@ fn elapsed_label(time_control: &TimeControl, recording: &EntityDb) -> Option<Str
     }
 }
 
+/// Whether a preview shows hints for acting on all previews at once.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum AllPreviewsHints {
+    Show,
+    Hide,
+}
+
 /// Shows the play button and the elapsed time over the bottom of a preview.
 fn preview_playback_ui(
     ui: &mut egui::Ui,
@@ -517,6 +536,7 @@ fn preview_playback_ui(
     recording: &EntityDb,
     speed: f32,
     hovered: bool,
+    all_previews_hints: AllPreviewsHints,
     rect: egui::Rect,
 ) {
     if !rect.is_finite() {
@@ -582,6 +602,9 @@ fn preview_playback_ui(
 
     let button = button.on_hover_ui(|ui| {
         ui.label(action);
+        if all_previews_hints == AllPreviewsHints::Hide {
+            return;
+        }
         let click =
             re_ui::ShortcutText::modifiers_and(ui.ctx().os(), ALL_PREVIEWS_MODIFIER, "click");
         let verb = if playing { "pause" } else { "play" };
@@ -710,6 +733,7 @@ fn preview_timeline(
     ui: &egui::Ui,
     id: egui::Id,
     row_hovered: bool,
+    all_previews_hints: AllPreviewsHints,
     recording: &EntityDb,
     views_rect: egui::Rect,
 ) {
@@ -759,7 +783,8 @@ fn preview_timeline(
                 egui::Sense::click_and_drag(),
             );
 
-            let show_hint = response.dragged()
+            let show_hint = all_previews_hints == AllPreviewsHints::Show
+                && response.dragged()
                 && ui.memory_mut(|mem| !mem.data.get_persisted::<bool>(mem_id).unwrap_or(false));
 
             let mut tooltip = egui::Tooltip::for_widget(&response);
@@ -971,6 +996,7 @@ mod tests {
                                 recording,
                                 *speed,
                                 *hovered_preview == Some(index),
+                                AllPreviewsHints::Show,
                                 rect,
                             );
                         }

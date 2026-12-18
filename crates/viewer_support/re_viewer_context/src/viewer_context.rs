@@ -131,6 +131,12 @@ impl ViewerContext<'_> {
         self.active_tables?.get(id)
     }
 
+    /// Whether a table shows its own card for the record hovered in the view `id`.
+    pub fn table_shows_record_card(&self, id: ViewId) -> bool {
+        self.active_tables
+            .is_some_and(|tables| tables.shows_record_card(id))
+    }
+
     /// All loaded tables.
     pub fn table_stores(&self) -> &crate::TableStores {
         self.app_ctx.table_stores()

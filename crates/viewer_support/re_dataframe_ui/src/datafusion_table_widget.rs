@@ -87,6 +87,15 @@ impl DataColumn<'_> {
     pub fn physical_name(&self) -> &ColumnName {
         &self.physical_name
     }
+
+    /// Whether the column is a component column with `Utf8` values.
+    pub fn is_string_component(&self) -> bool {
+        matches!(
+            &self.desc,
+            ColumnDescriptorRef::Component(component)
+                if component.store_datatype == arrow::datatypes::DataType::Utf8
+        )
+    }
 }
 
 /// One column of a table as the table layout last showed it.
@@ -1055,10 +1064,9 @@ impl<'a> DataFusionTableWidget<'a> {
         };
 
         let blueprint_db = blueprint_ctx.current_blueprint();
-        // The view layout shows no preview columns.
         let view_renderers = blueprint
             .iter_visible_columns(layout_kind)
-            .filter(|column| layout_kind != TableLayoutKind::View && column.is_preview())
+            .filter(|column| column.is_preview())
             .filter_map(|column| {
                 let data_column_index =
                     data_columns.index_by_physical_name(column.physical_name())?;
@@ -1088,9 +1096,14 @@ impl<'a> DataFusionTableWidget<'a> {
         }
 
         let mut playback_speed = blueprint.previews_config.playback_speed;
+
+        // The view layout shows one preview at a time, in the card of the hovered record.
+        let shows_playback_controls = has_previews && layout_kind != TableLayoutKind::View;
         let blueprint_columns = blueprint.iter_columns(layout_kind);
-        let show_columns_menu = layout_kind == TableLayoutKind::Table
-            || (layout_kind == TableLayoutKind::Cards && card_layout_available);
+        let show_columns_menu = match layout_kind {
+            TableLayoutKind::Table | TableLayoutKind::View => true,
+            TableLayoutKind::Cards => card_layout_available,
+        };
         let layout_kind_ref = if available_layouts.len() > 1 {
             MaybeMutRef::MutRef(&mut layout_kind)
         } else {
@@ -1114,7 +1127,7 @@ impl<'a> DataFusionTableWidget<'a> {
                         layout_kind: layout_kind_ref,
                         show_columns_menu,
                         available_layouts: &available_layouts,
-                        preview_state: has_previews
+                        preview_state: shows_playback_controls
                             .then(|| view_states.preview_state.get_or_insert_default()),
                         playback_speed: &mut playback_speed,
                         num_marked_rows: marked_rows.iter().filter(|marked| **marked).count(),
@@ -1208,7 +1221,13 @@ impl<'a> DataFusionTableWidget<'a> {
             )
         };
 
-        let num_visible_columns = blueprint.iter_visible_columns(layout_kind).count();
+        // The view layout shows no columns.
+        let num_visible_columns = match layout_kind {
+            TableLayoutKind::Table | TableLayoutKind::Cards => {
+                Some(blueprint.iter_visible_columns(layout_kind).count())
+            }
+            TableLayoutKind::View => None,
+        };
         let num_total_columns = data_columns.columns.len();
 
         let action = Self::bottom_bar_ui(
@@ -1343,17 +1362,20 @@ impl<'a> DataFusionTableWidget<'a> {
             }
             TableLayoutKind::View => {
                 if let Some(view_layout) = &blueprint.view_layout {
-                    crate::view_layout_ui::view_layout_ui(
-                        ctx,
-                        ui,
+                    let table = crate::view_layout_ui::ViewLayoutTable {
                         blueprint_db,
-                        blueprint_ctx.blueprint_query(),
+                        blueprint_query: blueprint_ctx.blueprint_query(),
                         view_layout,
-                        &data_columns,
+                        data_columns: &data_columns,
                         query_result,
+                        display_record_batches: &display_record_batches,
+                        view_renderers: &view_renderers,
+                        editable_columns: &editable_columns,
+                        segment_links: query_data.segment_links.as_ref(),
                         session_id,
-                        view_states,
-                    );
+                    };
+                    cell_changes =
+                        crate::view_layout_ui::view_layout_ui(ctx, ui, &table, view_states);
                 } else {
                     re_log::debug_panic!("the view layout shows without a view layout");
                     ui.error_label("No view layout defined in the table blueprint");
@@ -1420,7 +1442,7 @@ impl<'a> DataFusionTableWidget<'a> {
         ctx: &AppContext<'_>,
         session_id: Id,
         total_rows: u64,
-        visible_columns: usize,
+        visible_columns: Option<usize>,
         total_columns: usize,
         queried_at: Timestamp,
     ) -> Option<BottomBarAction> {
@@ -1448,14 +1470,16 @@ impl<'a> DataFusionTableWidget<'a> {
                             ui.label("rows");
                             ui.strong(format_uint(total_rows));
 
-                            ui.add_space(16.0);
+                            if let Some(visible_columns) = visible_columns {
+                                ui.add_space(16.0);
 
-                            ui.label("columns");
-                            ui.strong(format!(
-                                "{} out of {}",
-                                format_uint(visible_columns),
-                                format_uint(total_columns),
-                            ));
+                                ui.label("columns");
+                                ui.strong(format!(
+                                    "{} out of {}",
+                                    format_uint(visible_columns),
+                                    format_uint(total_columns),
+                                ));
+                            }
                         },
                         |ui| {
                             ui.set_height(height);
@@ -1540,10 +1564,11 @@ struct ToolbarControls<'a> {
     available_layouts: &'a [LayoutToggleEntry],
 
     /// Whether the columns menu shows. There are no columns to edit while the cards view shows
-    /// the screen to set up cards, or in the view layout.
+    /// the screen to set up cards.
     show_columns_menu: bool,
 
-    /// Set when the table shows previews, which puts the playback controls in the toolbar.
+    /// Set when the table shows previews outside the view layout, which puts the playback
+    /// controls in the toolbar.
     preview_state: Option<&'a mut re_viewer_context::PreviewState>,
 
     /// Playback speed of every preview, shown next to the playback controls.
@@ -2232,6 +2257,7 @@ impl egui_table::TableDelegate for DataFusionTableDelegate<'_> {
                             ui,
                             cell.row_nr,
                             row_hovered,
+                            crate::preview_renderer::AllPreviewsHints::Show,
                             self.display_record_batches,
                             self.view_states,
                         );

@@ -115,8 +115,8 @@ pub fn resolve_columns<'a>(
             .with_inferred_component_type();
 
         let default_visibility = match layout_kind {
-            TableLayoutKind::Table | TableLayoutKind::View => true,
-            TableLayoutKind::Cards => false,
+            TableLayoutKind::Table => true,
+            TableLayoutKind::Cards | TableLayoutKind::View => false,
         };
         column.with_default_visibility(default_visibility)
     }));
@@ -134,13 +134,11 @@ impl<'a> TableColumn<'a> {
     /// Returns the entity path for a source column's configuration in one layout.
     ///
     /// `EntityPathPart` keeps arbitrary physical column names within one path part.
-    /// The view layout uses the columns of the table layout.
     pub fn blueprint_path(layout_kind: TableLayoutKind, source: &ColumnName) -> EntityPath {
         let base = match layout_kind {
-            TableLayoutKind::Table | TableLayoutKind::View => {
-                EntityPath::from("/table/layouts/table/columns")
-            }
+            TableLayoutKind::Table => EntityPath::from("/table/layouts/table/columns"),
             TableLayoutKind::Cards => EntityPath::from("/table/layouts/cards/fields"),
+            TableLayoutKind::View => EntityPath::from("/table/layouts/view/fields"),
         };
         base / EntityPathPart::new(source.as_str())
     }
@@ -253,10 +251,8 @@ impl<'a> TableColumn<'a> {
     /// Returns whether this column is visible in the given layout.
     pub fn is_visible(&self, layout_kind: TableLayoutKind) -> bool {
         self.visible.unwrap_or_else(|| match layout_kind {
-            TableLayoutKind::Table | TableLayoutKind::View => {
-                !self.source.as_str().starts_with("rerun_")
-            }
-            TableLayoutKind::Cards => false,
+            TableLayoutKind::Table => !self.source.as_str().starts_with("rerun_"),
+            TableLayoutKind::Cards | TableLayoutKind::View => false,
         })
     }
 
@@ -333,9 +329,7 @@ impl<'a> TableColumn<'a> {
         let descriptor = self.resolved_component_descriptor()?;
         if descriptor.component_type.is_none()
             && let DisplayColumn::Component(column) = column
-            && column.string_value_at(row).is_some_and(|value| {
-                value.contains("://") && value.parse::<re_uri::RedapUri>().is_ok()
-            })
+            && column.is_rerun_uri_at(row)
         {
             return Some(descriptor.with_component_type(Url::name()));
         }

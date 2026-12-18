@@ -1,5 +1,5 @@
 use egui::Vec2;
-use egui_kittest::{HarnessBuilder, OsThreshold, SnapshotOptions};
+use egui_kittest::{Harness, HarnessBuilder, OsThreshold, SnapshotOptions};
 
 #[cfg(not(target_arch = "wasm32"))]
 mod polling;
@@ -35,6 +35,48 @@ pub fn new_harness<T>(option: TestOptions, size: impl Into<Vec2>) -> HarnessBuil
         .with_size(size)
         .with_options(options)
         .with_context_setup(crate::apply_style_and_install_loaders)
+}
+
+/// The events of a press and release of `button` at `pos` while `modifiers` are held.
+///
+/// Press and release land in the same frame.
+pub fn click_events(
+    pos: egui::Pos2,
+    button: egui::PointerButton,
+    modifiers: egui::Modifiers,
+) -> [egui::Event; 4] {
+    let pointer_button = |pressed| egui::Event::PointerButton {
+        pos,
+        button,
+        pressed,
+        modifiers,
+    };
+    [
+        egui::Event::ModifiersChanged(modifiers),
+        pointer_button(true),
+        pointer_button(false),
+        egui::Event::ModifiersChanged(egui::Modifiers::NONE),
+    ]
+}
+
+/// Pointer helpers for a [`Harness`] that work on a position instead of a node.
+pub trait HarnessClickExt {
+    /// Clicks the primary button at `pos` and runs the harness with [`Harness::run_ok`].
+    fn click_at(&mut self, pos: egui::Pos2) {
+        self.click_at_with_modifiers(pos, egui::Modifiers::NONE);
+    }
+
+    /// Clicks the primary button at `pos` while `modifiers` are held and runs the harness with [`Harness::run_ok`].
+    fn click_at_with_modifiers(&mut self, pos: egui::Pos2, modifiers: egui::Modifiers);
+}
+
+impl<State> HarnessClickExt for Harness<'_, State> {
+    fn click_at_with_modifiers(&mut self, pos: egui::Pos2, modifiers: egui::Modifiers) {
+        for event in click_events(pos, egui::PointerButton::Primary, modifiers) {
+            self.event(event);
+        }
+        self.run_ok();
+    }
 }
 
 /// Are we running on CI?

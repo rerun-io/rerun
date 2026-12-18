@@ -148,12 +148,17 @@ impl<'a> ViewContext<'a> {
 
     /// Runs `add_tooltip` if the view shows tooltips for the data under the pointer.
     ///
-    /// The view shows them if the `tooltips` of its blueprint, or its fallback, is true.
+    /// The view shows them if the `tooltips` of its blueprint, or its fallback, is true,
+    /// and no table shows its own card for the hovered record in this view.
     /// Each call queries the blueprint, so only call it when something is hovered.
     /// For a tooltip attached to a single [`egui::Response`], use [`Self::show_view_tooltip_for`].
     pub fn show_view_tooltip<R>(&self, add_tooltip: impl FnOnce() -> R) -> Option<R> {
         use re_sdk_types::Archetype as _;
         use re_sdk_types::blueprint::{archetypes::ViewBlueprint, components::Enabled};
+
+        if self.viewer_ctx.table_shows_record_card(self.view_id) {
+            return None;
+        }
 
         let component = ViewBlueprint::descriptor_tooltips().component;
         let view_path = self.view_id.as_entity_path();

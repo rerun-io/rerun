@@ -324,6 +324,9 @@ To color the points by a column with categories, map it to their colors with `Vi
 Setting `view_layout` makes the view layout available, and `default_layout="view"` makes it the initial layout.
 Mappings read every column of the query result, also hidden ones.
 
+Hovering a point shows the record's `title` and `fields` as a card.
+Click points to select records, and open them from the selection bar.
+
 ### Using remote storage
 
 Upload the `.rbl` file to storage the server has permission to read, then register its URI:
@@ -344,7 +347,8 @@ Each Python class maps to these entity paths and archetypes:
 | `Column` in a `TableLayout` | `/table/layouts/table/columns/{column}` | `TableColumn`, and `TableColumnPreview` for a `PreviewCell` |
 | `CardLayout` | `/table/layouts/cards` | `CardLayout`, with the fields in `field_order` |
 | `Column` in a `CardLayout` | `/table/layouts/cards/fields/{column}` | `TableColumn`, and `TableColumnPreview` for a `PreviewCell` |
-| `ViewLayout` | `/table/layouts/view` | `ViewLayout`, with the path of its view in `view` |
+| `ViewLayout` | `/table/layouts/view` | `ViewLayout`, with the path of its view in `view` and the fields in `field_order` |
+| `Column` in a `ViewLayout` | `/table/layouts/view/fields/{column}` | `TableColumn`, and `TableColumnPreview` for a `PreviewCell` |
 | A view in a `PreviewCell` or a `ViewLayout` | `/view/{view_id}` | `ViewBlueprint` and its view properties, as in a recording blueprint |
 
 In an entity path, `:` and spaces in a column name are escaped as `\:` and `\ `.

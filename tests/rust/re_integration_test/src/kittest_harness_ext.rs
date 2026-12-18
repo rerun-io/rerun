@@ -116,10 +116,7 @@ pub trait HarnessExt<'h>: ViewerHarnessExt {
     // Get the position of a node in the UI by its label.
     fn get_panel_position(&mut self, label: &str) -> egui::Rect;
 
-    // Click at a position in the UI.
-    fn click_at(&mut self, pos: egui::Pos2);
-
-    /// [`Self::click_at`], stepping one frame at a time instead of running until the UI settles.
+    /// Clicks at a position in the UI, stepping one frame at a time instead of running until the UI settles.
     fn step_click_at(&mut self, pos: egui::Pos2);
 
     fn right_click_at(&mut self, pos: egui::Pos2);
@@ -431,18 +428,6 @@ impl<'h> HarnessExt<'h> for egui_kittest::Harness<'h, re_viewer::App> {
         self.get_by_role_and_label(Role::Pane, label).rect()
     }
 
-    fn click_at(&mut self, pos: egui::Pos2) {
-        for pressed in [true, false] {
-            self.event(egui::Event::PointerButton {
-                pos,
-                button: PointerButton::Primary,
-                pressed,
-                modifiers: Modifiers::NONE,
-            });
-            self.run();
-        }
-    }
-
     fn step_click_at(&mut self, pos: egui::Pos2) {
         self.event(egui::Event::PointerMoved(pos));
         self.step();
@@ -458,18 +443,9 @@ impl<'h> HarnessExt<'h> for egui_kittest::Harness<'h, re_viewer::App> {
     }
 
     fn right_click_at(&mut self, pos: egui::Pos2) {
-        self.event(egui::Event::PointerButton {
-            pos,
-            button: PointerButton::Secondary,
-            pressed: true,
-            modifiers: Modifiers::NONE,
-        });
-        self.event(egui::Event::PointerButton {
-            pos,
-            button: PointerButton::Secondary,
-            pressed: false,
-            modifiers: Modifiers::NONE,
-        });
+        for event in re_ui::testing::click_events(pos, PointerButton::Secondary, Modifiers::NONE) {
+            self.event(event);
+        }
         self.run();
     }
 

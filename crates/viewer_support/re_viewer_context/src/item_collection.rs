@@ -54,6 +54,45 @@ pub enum ItemContext {
     },
 }
 
+impl ItemContext {
+    /// Whether `self` and `other` come from the same space or tree.
+    ///
+    /// The position of the pointer in a 2D or 3D space doesn't matter.
+    pub fn is_same_space(&self, other: &Self) -> bool {
+        match (self, other) {
+            (
+                Self::TwoD {
+                    space_2d_target_frame: frame,
+                    ..
+                },
+                Self::TwoD {
+                    space_2d_target_frame: other_frame,
+                    ..
+                },
+            )
+            | (
+                Self::ThreeD {
+                    space_3d_target_frame: frame,
+                    ..
+                },
+                Self::ThreeD {
+                    space_3d_target_frame: other_frame,
+                    ..
+                },
+            ) => frame == other_frame,
+            (Self::StreamsTree { .. }, Self::StreamsTree { .. })
+            | (Self::BlueprintTree { .. }, Self::BlueprintTree { .. }) => self == other,
+            (
+                Self::TwoD { .. }
+                | Self::ThreeD { .. }
+                | Self::StreamsTree { .. }
+                | Self::BlueprintTree { .. },
+                _,
+            ) => false,
+        }
+    }
+}
+
 /// An ordered collection of [`Item`] and optional associated context objects.
 ///
 /// Used to store what is currently selected and/or hovered.

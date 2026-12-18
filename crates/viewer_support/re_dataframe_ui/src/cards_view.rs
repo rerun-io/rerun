@@ -11,7 +11,8 @@ use crate::DisplayRecordBatch;
 use crate::blueprint::{CardLayout, TableColumn};
 use crate::datafusion_table_widget::{DataColumns, EditableColumn, find_row_batch};
 use crate::display_record_batch::DisplayColumn;
-use crate::preview_renderer::{PreviewLayout, SegmentPreviewRenderer};
+use crate::preview_renderer::{AllPreviewsHints, PreviewLayout, SegmentPreviewRenderer};
+use crate::view_layout_ui::ViewLayoutTable;
 
 const PREFERRED_PREVIEW_HEIGHT: f32 = 200.0;
 const MAX_PREVIEW_HEIGHT: f32 = 400.0;
@@ -32,12 +33,15 @@ pub struct CellChangeEvent {
 
 /// What a card uses a column that the card layout names for.
 #[derive(Clone, Copy)]
-enum CardColumnRole {
+pub enum CardColumnRole {
     /// The card opens the value of the column when clicked.
     Link,
 
     /// The value of the column is the title of the card.
     Title,
+
+    /// The record opens the segment link of the column when clicked.
+    SegmentLink,
 }
 
 impl CardColumnRole {
@@ -45,6 +49,7 @@ impl CardColumnRole {
         match self {
             Self::Link => "Link",
             Self::Title => "Title",
+            Self::SegmentLink => "Segment link",
         }
     }
 }
@@ -61,9 +66,33 @@ struct CardConfig<'a> {
     editable_columns: &'a [EditableColumn],
     preview_layouts: &'a [PreviewLayout],
     max_preview_height: f32,
+
+    /// Whether the previews show hints for acting on all previews at once.
+    all_previews_hints: AllPreviewsHints,
 }
 
-impl CardConfig<'_> {
+impl<'a> CardConfig<'a> {
+    fn new(
+        card_layout: &'a CardLayout<'a>,
+        columns: &DataColumns<'_>,
+        editable_columns: &'a [EditableColumn],
+        preview_layouts: &'a [PreviewLayout],
+        max_preview_height: f32,
+    ) -> Self {
+        // `TableBlueprint::apply_heuristics` resolves blueprint fields before this lookup.
+        let lookup = |name: &Option<ColumnName>, kind| lookup_column(columns, name.as_ref()?, kind);
+        Self {
+            title_col_index: lookup(&card_layout.title, CardColumnRole::Title),
+            url_col_index: lookup(&card_layout.link, CardColumnRole::Link),
+            fields: &card_layout.fields,
+            flag_field: card_layout.flag(),
+            editable_columns,
+            preview_layouts,
+            max_preview_height,
+            all_previews_hints: AllPreviewsHints::Show,
+        }
+    }
+
     /// Whether the values of the field can be edited.
     fn is_editable(&self, field: &TableColumn<'_>) -> bool {
         self.editable_columns
@@ -112,15 +141,6 @@ pub fn cards_ui(
 ) -> Vec<CellChangeEvent> {
     let mut cell_changes = Vec::new();
 
-    // Blueprint fields are expected to be resolved upstream via `TableBlueprint::apply_heuristics`,
-    // so we only need a direct name lookup here.
-    let title_col_index = card_layout
-        .title()
-        .and_then(|name| lookup_column(columns, name, CardColumnRole::Title));
-    let url_col_index = card_layout
-        .link()
-        .and_then(|name| lookup_column(columns, name, CardColumnRole::Link));
-
     let tokens = ui.tokens();
     let card_spacing = tokens.table_grid_view_card_spacing;
 
@@ -141,18 +161,16 @@ pub fn cards_ui(
 
     // Parent content can be wider than the visible viewport.
     let visible_rect = ui.available_rect_before_wrap().intersect(ui.clip_rect());
-    let card_config = CardConfig {
-        title_col_index,
-        url_col_index,
-        fields: card_layout.fields(),
-        flag_field: card_layout.flag(),
+    let card_config = CardConfig::new(
+        card_layout,
+        columns,
         editable_columns,
-        preview_layouts: &preview_layouts,
-        max_preview_height: visible_rect
+        &preview_layouts,
+        visible_rect
             .height()
             .at_least(0.0)
             .at_most(MAX_PREVIEW_HEIGHT),
-    };
+    );
 
     ui.scope_builder(egui::UiBuilder::new().max_rect(visible_rect), |ui| {
         egui::ScrollArea::vertical()
@@ -202,6 +220,49 @@ pub fn cards_ui(
     cell_changes
 }
 
+/// Shows the record at `row` as a card with the title, flag, previews, and shown fields of the
+/// view layout of `table`.
+///
+/// Returns the edits made to the card's fields.
+pub fn view_layout_card_ui(
+    ctx: &AppContext<'_>,
+    ui: &mut Ui,
+    table: &ViewLayoutTable<'_>,
+    view_states: &mut ViewStates,
+    link_column: Option<usize>,
+    row: u64,
+) -> Vec<CellChangeEvent> {
+    let preview_layouts = table
+        .view_renderers
+        .iter()
+        .map(|renderer| renderer.preferred_layout(ctx, view_states))
+        .collect::<Vec<_>>();
+    ui.set_max_width(CardWidths::new(ui.tokens(), &preview_layouts).preferred);
+
+    let config = CardConfig {
+        url_col_index: link_column,
+        all_previews_hints: AllPreviewsHints::Hide,
+        ..CardConfig::new(
+            &table.view_layout.card,
+            table.data_columns,
+            table.editable_columns,
+            &preview_layouts,
+            MAX_PREVIEW_HEIGHT,
+        )
+    };
+    record_card_ui(
+        ctx,
+        &config,
+        ui,
+        table.view_renderers,
+        view_states,
+        row,
+        table.data_columns,
+        table.display_record_batches,
+        true,
+    )
+}
+
 /// Choose the column count whose full-row width is closest to the preferred width.
 /// Cards grow beyond their preferred width to fill complete rows.
 fn preview_card_columns(
@@ -231,7 +292,7 @@ fn preview_card_columns(
 }
 
 /// Look up a column by its physical name, warning once if it is missing.
-fn lookup_column(
+pub fn lookup_column(
     columns: &DataColumns<'_>,
     name: &ColumnName,
     role: CardColumnRole,
@@ -273,6 +334,7 @@ fn record_card_ui(
         editable_columns: _,
         preview_layouts,
         max_preview_height,
+        all_previews_hints,
     } = config;
 
     let Some((display_record_batch, batch_index)) =
@@ -391,6 +453,7 @@ fn record_card_ui(
                 &mut child_ui,
                 row_idx,
                 card_hovered,
+                all_previews_hints,
                 display_record_batches,
                 view_states,
             );
@@ -456,7 +519,23 @@ fn record_card_ui(
 
     if let Some(new_tab) = open_recording
         && let Some(idx) = url_col_index
-        && let Some(DisplayColumn::Component(comp)) = display_record_batch.columns().get(idx)
+    {
+        open_link(ctx, ui, display_record_batch, batch_index, idx, new_tab);
+    }
+
+    cell_changes
+}
+
+/// Opens the URL in column `link_column` of row `batch_index` of `display_record_batch`.
+pub fn open_link(
+    ctx: &AppContext<'_>,
+    ui: &egui::Ui,
+    display_record_batch: &DisplayRecordBatch,
+    batch_index: usize,
+    link_column: usize,
+    new_tab: bool,
+) {
+    if let Some(DisplayColumn::Component(comp)) = display_record_batch.columns().get(link_column)
         && let Some(value) = comp.string_value_at(batch_index)
         && let Ok(uri) = match ctx.route.origin() {
             Some(base) => re_uri::RedapUri::parse_with_base(base, &value),
@@ -468,8 +547,6 @@ fn record_card_ui(
             new_tab,
         });
     }
-
-    cell_changes
 }
 
 #[cfg(test)]

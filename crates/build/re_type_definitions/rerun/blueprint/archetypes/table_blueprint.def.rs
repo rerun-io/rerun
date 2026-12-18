@@ -10,6 +10,8 @@
 /// * `/table/layouts/cards` for [`rerun::blueprint::archetypes::CardLayout`].
 /// * `/table/layouts/cards/fields/{column_name}` for card [`rerun::blueprint::archetypes::TableColumn`] archetypes and per-field options such as [`rerun::blueprint::archetypes::TableColumnPreview`].
 /// * `/table/layouts/view` for [`rerun::blueprint::archetypes::ViewLayout`].
+/// * `/table/layouts/view/fields/{column_name}` for [`rerun::blueprint::archetypes::TableColumn`]
+///   archetypes of the card shown when a record in the view layout is hovered.
 /// * `/view/{view_id}` for [`rerun::blueprint::archetypes::ViewBlueprint`] definitions
 ///   of previews and of the view layout.
 #[rerun::rerun_type]

@@ -92,6 +92,9 @@ pub struct DataFusionQueryResult {
     /// The record batches to display.
     sorbet_batches: WithGeneration<Vec<SorbetBatch>>,
 
+    /// Identifies the query this result comes from.
+    query_generation: Generation,
+
     /// The schemas of the record batches, and the filters and sort that the query left out.
     pub schema: QuerySchema,
 
@@ -281,6 +284,7 @@ impl DataFusionQueryResult {
     fn new(schema: QuerySchema, sorbet_batches: Vec<SorbetBatch>) -> Self {
         Self {
             sorbet_batches: WithGeneration::new(sorbet_batches),
+            query_generation: Generation::next(),
             schema,
             finished: false,
         }
@@ -296,6 +300,13 @@ impl DataFusionQueryResult {
     /// Changes on a new query and on cell edits.
     pub fn generation(&self) -> Generation {
         self.sorbet_batches.generation()
+    }
+
+    /// Changes on a new query, but not on new batches or cell edits.
+    ///
+    /// While it stays the same, a row index keeps pointing at the same row.
+    pub fn query_generation(&self) -> Generation {
+        self.query_generation
     }
 
     fn push_batch(&mut self, batch: SorbetBatch) {

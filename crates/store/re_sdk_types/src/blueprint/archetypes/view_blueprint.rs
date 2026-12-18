@@ -60,7 +60,8 @@ pub struct ViewBlueprint {
     ///
     /// Hovering still highlights the data in this view and in the rest of the viewer.
     ///
-    /// Defaults to true if not specified.
+    /// Defaults to true.
+    /// Always off in table view layouts that show a card for the hovered record instead.
     pub tooltips: Option<SerializedComponentBatch>,
 }
 
@@ -400,7 +401,8 @@ impl ViewBlueprint {
     ///
     /// Hovering still highlights the data in this view and in the rest of the viewer.
     ///
-    /// Defaults to true if not specified.
+    /// Defaults to true.
+    /// Always off in table view layouts that show a card for the hovered record instead.
     #[inline]
     pub fn with_tooltips(
         mut self,

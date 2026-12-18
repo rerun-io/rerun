@@ -36,4 +36,6 @@ pub use self::pending_upserts::write_pending_upserts;
 pub use self::re_table::ReTable;
 pub use self::streaming_cache::StreamingCacheTableProvider;
 pub use self::table_blueprints::{TableBlueprintError, TableBlueprints};
+pub use self::table_rows_chunk::ROWS_ENTITY_PATH;
+pub use self::view_layout_ui::is_shown_record;
 pub use re_sdk_types::blueprint::components::TableLayoutKind;

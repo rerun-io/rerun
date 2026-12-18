@@ -74,6 +74,7 @@ thiserror.workspace = true
 [dev-dependencies]
 re_component_ui.workspace = true
 re_test_context.workspace = true
+re_ui = { workspace = true, features = ["testing"] }
 re_view_spatial.workspace = true
 
 egui_kittest.workspace = true

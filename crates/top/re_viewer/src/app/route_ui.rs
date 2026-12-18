@@ -132,6 +132,7 @@ impl AppCore {
                 active_store_context,
                 &active_route,
                 viewport_ui.as_ref(),
+                &egui_ctx,
             );
         }
 
@@ -738,6 +739,7 @@ fn selection_on_frame_start(
     active_store_context: Option<&ActiveStoreContext<'_>>,
     route: &Route,
     viewport_ui: Option<&ViewportUi>,
+    egui_ctx: &egui::Context,
 ) {
     let selection_change = selection_state.on_frame_start(
         |item| {
@@ -766,6 +768,9 @@ fn selection_on_frame_start(
                 }
 
                 None
+            } else if let Some(shown) = re_dataframe_ui::is_shown_record(egui_ctx, item) {
+                // A record picked in the view of a table's view layout.
+                shown.then(|| item.clone())
             } else if item.requires_blueprint() {
                 // This item is invalid without an active blueprint
                 None

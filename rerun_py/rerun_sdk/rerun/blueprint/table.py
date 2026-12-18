@@ -193,7 +193,8 @@ class CardLayout:
     ----------
     title:
         Physical Arrow column name to use for card titles.
-        If unset or not found in the table, uses the first visible string field.
+        If unset or not found in the table, uses the first visible string field,
+        else the `name` or `rerun_segment_id` column.
     link:
         Physical Arrow column name containing the target to open when a card is activated.
         If unset or not found in the table, uses the first visible field with a
@@ -228,6 +229,8 @@ class ViewLayout:
     A mapping with several columns combines them, for example two scalar columns `x` and `y`
     into the positions of `Points2D`.
 
+    Hovering a record can show a card with its `title` and `fields`.
+
     For example, draw each record as a point, with its position taken from the `x` and `y` columns
     and its radius from the `size` column:
 
@@ -258,18 +261,29 @@ class ViewLayout:
         The view the records are shown in, of any view class.
         All settings of the view, like its contents, overrides, or visual bounds, are kept.
     link:
-        Physical Arrow column name containing the target to open when a record is clicked in the view.
-        If unset, the first preview column of the table layout is used.
+        Physical Arrow column name containing the target to open for the records selected in the view.
+        If unset, a preview column is used, or else the segment link of the record.
+    title:
+        Physical Arrow column name to use as the title of the card shown when a record is hovered.
+        If unset, a string column is used.
+    fields:
+        Fields shown in the card when a record is hovered, in display order, with each source listed at most once.
+        Listed fields are visible unless `visible=False`, and unlisted fields are hidden.
+        If `fields` is empty and `title` is unset, the card shows the columns that the view reads.
 
     """
 
     view: View
     link: str | None = None
+    title: str | None = None
+    fields: Sequence[Column] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.view, View):
             raise TypeError("ViewLayout.view must be a Rerun view")
         _validate_optional_string(self.link, "ViewLayout.link", allow_empty=False)
+        _validate_optional_string(self.title, "ViewLayout.title", allow_empty=False)
+        object.__setattr__(self, "fields", _validate_unique_sources(self.fields, "ViewLayout.fields"))
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -387,6 +401,8 @@ class TableBlueprint:
             layouts.append(self.table_layout.columns)
         if self.card_layout is not None:
             layouts.append(self.card_layout.fields)
+        if self.view_layout is not None:
+            layouts.append(self.view_layout.fields)
         views: dict[str, View] = {
             view.blueprint_path(): view
             for columns in layouts
@@ -442,5 +458,10 @@ class TableBlueprint:
                 ViewLayoutArchetype(
                     view=self.view_layout.view.blueprint_path(),
                     link=self.view_layout.link,
+                    title=self.view_layout.title,
+                    field_order=[field.source for field in self.view_layout.fields] or None,
                 ),
             )
+            for field in self.view_layout.fields:
+                source = escape_entity_path_part(field.source)
+                field._log_to_stream(stream, f"table/layouts/view/fields/{source}")

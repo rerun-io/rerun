@@ -190,7 +190,15 @@ def register_segments_chart(client: rr.catalog.CatalogClient) -> None:
         },
     )
     blueprint = rrb.TableBlueprint(
-        view_layout=rrb.table.ViewLayout(view=chart),
+        view_layout=rrb.table.ViewLayout(
+            view=chart,
+            link="recording link",  # Opened for the selected points.
+            # Shown in the card of a hovered point.
+            title="property:episode:uuid",
+            fields=[
+                rrb.table.Column("property:episode:current_task", name="Task"),
+            ],
+        ),
         default_layout="view",
     )
     path = Path("segments_chart.rbl").resolve()

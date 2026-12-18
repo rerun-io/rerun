@@ -184,6 +184,12 @@ impl DisplayComponentColumn {
         Some(string_array.value(0).to_owned())
     }
 
+    /// Whether the value at `row` is a string with a Rerun URI.
+    pub fn is_rerun_uri_at(&self, row: usize) -> bool {
+        self.string_value_at(row)
+            .is_some_and(|value| value.contains("://") && value.parse::<re_uri::RedapUri>().is_ok())
+    }
+
     /// The component type of the column's data, if it has one.
     pub fn component_type(&self) -> Option<ComponentType> {
         self.component_descr.component_type

@@ -25,7 +25,8 @@ namespace rerun::blueprint::archetypes {
     struct CardLayout {
         /// The source column used for card titles.
         ///
-        /// If unset, the first visible string column is used as the title.
+        /// If unset, the first visible string column is used as the title,
+        /// else the `name` or `rerun_segment_id` column.
         std::optional<ComponentBatch> title;
 
         /// The source column containing the target opened when a card is activated.
@@ -85,7 +86,8 @@ namespace rerun::blueprint::archetypes {
 
         /// The source column used for card titles.
         ///
-        /// If unset, the first visible string column is used as the title.
+        /// If unset, the first visible string column is used as the title,
+        /// else the `name` or `rerun_segment_id` column.
         CardLayout with_title(const rerun::blueprint::components::ColumnName& _title) && {
             title = ComponentBatch::from_loggable(_title, Descriptor_title).value_or_throw();
             return std::move(*this);

@@ -25,6 +25,8 @@ namespace rerun::blueprint::archetypes {
     /// Visualizers of `/rows` read the columns of the table through component mappings
     /// with the column source kind.
     ///
+    /// Hovering a record can show a card with its `title` and fields.
+    ///
     /// ⚠ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
     ///
     struct ViewLayout {
@@ -33,10 +35,23 @@ namespace rerun::blueprint::archetypes {
         /// Must reference a `archetypes::ViewBlueprint` at `/view/{view_id}`.
         std::optional<ComponentBatch> view;
 
-        /// The source column containing the target opened when a record is clicked in the view.
+        /// The source column containing the target opened for the records selected in the view.
         ///
-        /// If unset, the first preview column of the table layout is used.
+        /// If unset, a preview column is used, or else the segment link of the record.
         std::optional<ComponentBatch> link;
+
+        /// The source column used for the title of the card shown when a record is hovered.
+        ///
+        /// If unset, a string column is used.
+        std::optional<ComponentBatch> title;
+
+        /// Source columns shown in the card when a record is hovered, in display order.
+        ///
+        /// Unlisted columns are hidden.
+        /// Configure columns at `/table/layouts/view/fields/{column_name}`.
+        ///
+        /// If neither this nor `title` is set, the card shows the columns that the view reads.
+        std::optional<ComponentBatch> field_order;
 
       public:
         /// The name of the archetype as used in `ComponentDescriptor`s.
@@ -50,6 +65,16 @@ namespace rerun::blueprint::archetypes {
         /// `ComponentDescriptor` for the `link` field.
         static constexpr auto Descriptor_link = ComponentDescriptor(
             ArchetypeName, "ViewLayout:link",
+            Loggable<rerun::blueprint::components::ColumnName>::ComponentType
+        );
+        /// `ComponentDescriptor` for the `title` field.
+        static constexpr auto Descriptor_title = ComponentDescriptor(
+            ArchetypeName, "ViewLayout:title",
+            Loggable<rerun::blueprint::components::ColumnName>::ComponentType
+        );
+        /// `ComponentDescriptor` for the `field_order` field.
+        static constexpr auto Descriptor_field_order = ComponentDescriptor(
+            ArchetypeName, "ViewLayout:field_order",
             Loggable<rerun::blueprint::components::ColumnName>::ComponentType
         );
 
@@ -80,11 +105,33 @@ namespace rerun::blueprint::archetypes {
             return std::move(*this);
         }
 
-        /// The source column containing the target opened when a record is clicked in the view.
+        /// The source column containing the target opened for the records selected in the view.
         ///
-        /// If unset, the first preview column of the table layout is used.
+        /// If unset, a preview column is used, or else the segment link of the record.
         ViewLayout with_link(const rerun::blueprint::components::ColumnName& _link) && {
             link = ComponentBatch::from_loggable(_link, Descriptor_link).value_or_throw();
+            return std::move(*this);
+        }
+
+        /// The source column used for the title of the card shown when a record is hovered.
+        ///
+        /// If unset, a string column is used.
+        ViewLayout with_title(const rerun::blueprint::components::ColumnName& _title) && {
+            title = ComponentBatch::from_loggable(_title, Descriptor_title).value_or_throw();
+            return std::move(*this);
+        }
+
+        /// Source columns shown in the card when a record is hovered, in display order.
+        ///
+        /// Unlisted columns are hidden.
+        /// Configure columns at `/table/layouts/view/fields/{column_name}`.
+        ///
+        /// If neither this nor `title` is set, the card shows the columns that the view reads.
+        ViewLayout with_field_order(
+            const Collection<rerun::blueprint::components::ColumnName>& _field_order
+        ) && {
+            field_order = ComponentBatch::from_loggable(_field_order, Descriptor_field_order)
+                              .value_or_throw();
             return std::move(*this);
         }
 
@@ -97,7 +144,8 @@ namespace rerun::blueprint::archetypes {
         ///
         /// The specified `lengths` must sum to the total length of the component batch.
         Collection<ComponentColumn> columns(const Collection<uint32_t>& lengths_) {
-            return detail::partition_batches({&view, &link}, lengths_).value_or_throw();
+            return detail::partition_batches({&view, &link, &title, &field_order}, lengths_)
+                .value_or_throw();
         }
 
         /// Partitions the component data into unit-length sub-batches.
@@ -105,7 +153,8 @@ namespace rerun::blueprint::archetypes {
         /// This is semantically similar to calling `columns` with `std::vector<uint32_t>(n, 1)`,
         /// where `n` is automatically guessed.
         Collection<ComponentColumn> columns() {
-            return detail::partition_batches_of_unit_length({&view, &link}).value_or_throw();
+            return detail::partition_batches_of_unit_length({&view, &link, &title, &field_order})
+                .value_or_throw();
         }
     };
 
@@ -123,7 +172,9 @@ namespace rerun {
         static Result<Collection<ComponentBatch>> as_batches(
             const blueprint::archetypes::ViewLayout& archetype
         ) {
-            return detail::collect_batches({&archetype.view, &archetype.link});
+            return detail::collect_batches(
+                {&archetype.view, &archetype.link, &archetype.title, &archetype.field_order}
+            );
         }
     };
 } // namespace rerun

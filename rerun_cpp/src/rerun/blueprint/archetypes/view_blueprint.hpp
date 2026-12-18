@@ -55,7 +55,8 @@ namespace rerun::blueprint::archetypes {
         ///
         /// Hovering still highlights the data in this view and in the rest of the viewer.
         ///
-        /// Defaults to true if not specified.
+        /// Defaults to true.
+        /// Always off in table view layouts that show a card for the hovered record instead.
         std::optional<ComponentBatch> tooltips;
 
       public:
@@ -171,7 +172,8 @@ namespace rerun::blueprint::archetypes {
         ///
         /// Hovering still highlights the data in this view and in the rest of the viewer.
         ///
-        /// Defaults to true if not specified.
+        /// Defaults to true.
+        /// Always off in table view layouts that show a card for the hovered record instead.
         ViewBlueprint with_tooltips(const rerun::blueprint::components::Enabled& _tooltips) && {
             tooltips =
                 ComponentBatch::from_loggable(_tooltips, Descriptor_tooltips).value_or_throw();

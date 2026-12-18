@@ -160,13 +160,27 @@ def test_table_blueprint_logs_empty_table_layout(table_layout: rrb.table.TableLa
 
 
 def test_table_blueprint_logs_view_layout(tmp_path: Path) -> None:
-    """A view layout writes its view and archetype, and selects the view layout."""
+    """
+    A view layout writes its view, its archetype and the fields of its hover card, and selects the view layout.
+
+    The views of a preview field in the hover card are written too.
+    """
     view = rrb.MapView(contents="/rows", name="Episodes")
+    preview_view = rrb.Spatial2DView(origin="/camera")
     blueprint = rrb.table.TableBlueprint(
-        view_layout=rrb.table.ViewLayout(view=view, link="recording/link"),
+        view_layout=rrb.table.ViewLayout(
+            view=view,
+            link="recording/link",
+            title="name",
+            fields=[
+                rrb.table.Column("score", name="Score"),
+                rrb.table.Column("recording/link", column_type=rrb.table.PreviewCell(preview_view)),
+            ],
+        ),
         default_layout="view",
     )
     view_path = view.blueprint_path()
+    preview_path = preview_view.blueprint_path()
 
     data = _save_and_read(blueprint, tmp_path / "table.rbl")
 
@@ -174,8 +188,12 @@ def test_table_blueprint_logs_view_layout(tmp_path: Path) -> None:
         "/table",
         "/table/layouts/table",
         "/table/layouts/view",
+        "/table/layouts/view/fields/score",
+        "/table/layouts/view/fields/recording\\/link",
         f"/{view_path}",
         f"/{view_path}/ViewContents",
+        f"/{preview_path}",
+        f"/{preview_path}/ViewContents",
     }
     assert view_path.startswith("view/")
     assert data["/table"] == {
@@ -184,7 +202,11 @@ def test_table_blueprint_logs_view_layout(tmp_path: Path) -> None:
     assert data["/table/layouts/view"] == {
         "ViewLayout:view": [[view_path]],
         "ViewLayout:link": [["recording/link"]],
+        "ViewLayout:title": [["name"]],
+        "ViewLayout:field_order": [["score", "recording/link"]],
     }
+    assert data["/table/layouts/view/fields/score"] == {"TableColumn:name": [["Score"]]}
+    assert data["/table/layouts/view/fields/recording\\/link"] == {"TableColumnPreview:views": [[preview_path]]}
     assert data[f"/{view_path}"] == {
         "ViewBlueprint:class_identifier": [["Map"]],
         "ViewBlueprint:display_name": [["Episodes"]],

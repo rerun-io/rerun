@@ -32,6 +32,8 @@ use ::std::borrow::Cow;
 /// Visualizers of `/rows` read the columns of the table through component mappings
 /// with the column source kind.
 ///
+/// Hovering a record can show a card with its `title` and fields.
+///
 /// ⚠️ **This type is _unstable_ and may change significantly in a way that the data won't be backwards compatible.**
 #[derive(Clone, Debug, Default, ::re_byte_size::SizeBytes)]
 pub struct ViewLayout {
@@ -40,10 +42,23 @@ pub struct ViewLayout {
     /// Must reference a [`archetypes::ViewBlueprint`][crate::blueprint::archetypes::ViewBlueprint] at `/view/{view_id}`.
     pub view: Option<SerializedComponentBatch>,
 
-    /// The source column containing the target opened when a record is clicked in the view.
+    /// The source column containing the target opened for the records selected in the view.
     ///
-    /// If unset, the first preview column of the table layout is used.
+    /// If unset, a preview column is used, or else the segment link of the record.
     pub link: Option<SerializedComponentBatch>,
+
+    /// The source column used for the title of the card shown when a record is hovered.
+    ///
+    /// If unset, a string column is used.
+    pub title: Option<SerializedComponentBatch>,
+
+    /// Source columns shown in the card when a record is hovered, in display order.
+    ///
+    /// Unlisted columns are hidden.
+    /// Configure columns at `/table/layouts/view/fields/{column_name}`.
+    ///
+    /// If neither this nor `title` is set, the card shows the columns that the view reads.
+    pub field_order: Option<SerializedComponentBatch>,
 }
 
 impl ViewLayout {
@@ -74,6 +89,34 @@ impl ViewLayout {
             });
         (*DESCRIPTOR).clone()
     }
+
+    /// Returns the [`ComponentDescriptor`] for [`Self::title`].
+    ///
+    /// The corresponding component is [`crate::blueprint::components::ColumnName`].
+    #[inline]
+    pub fn descriptor_title() -> ComponentDescriptor {
+        static DESCRIPTOR: std::sync::LazyLock<ComponentDescriptor> =
+            std::sync::LazyLock::new(|| ComponentDescriptor {
+                archetype: Some("rerun.blueprint.archetypes.ViewLayout".into()),
+                component: "ViewLayout:title".into(),
+                component_type: Some("rerun.blueprint.components.ColumnName".into()),
+            });
+        (*DESCRIPTOR).clone()
+    }
+
+    /// Returns the [`ComponentDescriptor`] for [`Self::field_order`].
+    ///
+    /// The corresponding component is [`crate::blueprint::components::ColumnName`].
+    #[inline]
+    pub fn descriptor_field_order() -> ComponentDescriptor {
+        static DESCRIPTOR: std::sync::LazyLock<ComponentDescriptor> =
+            std::sync::LazyLock::new(|| ComponentDescriptor {
+                archetype: Some("rerun.blueprint.archetypes.ViewLayout".into()),
+                component: "ViewLayout:field_order".into(),
+                component_type: Some("rerun.blueprint.components.ColumnName".into()),
+            });
+        (*DESCRIPTOR).clone()
+    }
 }
 
 static REQUIRED_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 1usize]> =
@@ -82,15 +125,28 @@ static REQUIRED_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 1usize]> =
 static RECOMMENDED_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 0usize]> =
     std::sync::LazyLock::new(|| []);
 
-static OPTIONAL_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 1usize]> =
-    std::sync::LazyLock::new(|| [ViewLayout::descriptor_link()]);
+static OPTIONAL_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 3usize]> =
+    std::sync::LazyLock::new(|| {
+        [
+            ViewLayout::descriptor_link(),
+            ViewLayout::descriptor_title(),
+            ViewLayout::descriptor_field_order(),
+        ]
+    });
 
-static ALL_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 2usize]> =
-    std::sync::LazyLock::new(|| [ViewLayout::descriptor_view(), ViewLayout::descriptor_link()]);
+static ALL_COMPONENTS: std::sync::LazyLock<[ComponentDescriptor; 4usize]> =
+    std::sync::LazyLock::new(|| {
+        [
+            ViewLayout::descriptor_view(),
+            ViewLayout::descriptor_link(),
+            ViewLayout::descriptor_title(),
+            ViewLayout::descriptor_field_order(),
+        ]
+    });
 
 impl ViewLayout {
-    /// The total number of components in the archetype: 1 required, 0 recommended, 1 optional
-    pub const NUM_COMPONENTS: usize = 2usize;
+    /// The total number of components in the archetype: 1 required, 0 recommended, 3 optional
+    pub const NUM_COMPONENTS: usize = 4usize;
 }
 
 impl ::re_types_core::Archetype for ViewLayout {
@@ -142,7 +198,20 @@ impl ::re_types_core::Archetype for ViewLayout {
         let link = arrays_by_descr
             .get(&Self::descriptor_link())
             .map(|array| SerializedComponentBatch::new(array.clone(), Self::descriptor_link()));
-        Ok(Self { view, link })
+        let title = arrays_by_descr
+            .get(&Self::descriptor_title())
+            .map(|array| SerializedComponentBatch::new(array.clone(), Self::descriptor_title()));
+        let field_order = arrays_by_descr
+            .get(&Self::descriptor_field_order())
+            .map(|array| {
+                SerializedComponentBatch::new(array.clone(), Self::descriptor_field_order())
+            });
+        Ok(Self {
+            view,
+            link,
+            title,
+            field_order,
+        })
     }
 }
 
@@ -150,10 +219,15 @@ impl ::re_types_core::AsComponents for ViewLayout {
     #[inline]
     fn as_serialized_batches(&self) -> Vec<SerializedComponentBatch> {
         use ::re_types_core::Archetype as _;
-        [self.view.clone(), self.link.clone()]
-            .into_iter()
-            .flatten()
-            .collect()
+        [
+            self.view.clone(),
+            self.link.clone(),
+            self.title.clone(),
+            self.field_order.clone(),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
     }
 }
 
@@ -166,6 +240,8 @@ impl ViewLayout {
         Self {
             view: try_serialize_field(Self::descriptor_view(), [view]),
             link: None,
+            title: None,
+            field_order: None,
         }
     }
 
@@ -188,6 +264,14 @@ impl ViewLayout {
                 crate::blueprint::components::ColumnName::arrow_empty(),
                 Self::descriptor_link(),
             )),
+            title: Some(SerializedComponentBatch::new(
+                crate::blueprint::components::ColumnName::arrow_empty(),
+                Self::descriptor_title(),
+            )),
+            field_order: Some(SerializedComponentBatch::new(
+                crate::blueprint::components::ColumnName::arrow_empty(),
+                Self::descriptor_field_order(),
+            )),
         }
     }
 
@@ -203,12 +287,39 @@ impl ViewLayout {
         self
     }
 
-    /// The source column containing the target opened when a record is clicked in the view.
+    /// The source column containing the target opened for the records selected in the view.
     ///
-    /// If unset, the first preview column of the table layout is used.
+    /// If unset, a preview column is used, or else the segment link of the record.
     #[inline]
     pub fn with_link(mut self, link: impl Into<crate::blueprint::components::ColumnName>) -> Self {
         self.link = try_serialize_field(Self::descriptor_link(), [link]);
+        self
+    }
+
+    /// The source column used for the title of the card shown when a record is hovered.
+    ///
+    /// If unset, a string column is used.
+    #[inline]
+    pub fn with_title(
+        mut self,
+        title: impl Into<crate::blueprint::components::ColumnName>,
+    ) -> Self {
+        self.title = try_serialize_field(Self::descriptor_title(), [title]);
+        self
+    }
+
+    /// Source columns shown in the card when a record is hovered, in display order.
+    ///
+    /// Unlisted columns are hidden.
+    /// Configure columns at `/table/layouts/view/fields/{column_name}`.
+    ///
+    /// If neither this nor `title` is set, the card shows the columns that the view reads.
+    #[inline]
+    pub fn with_field_order(
+        mut self,
+        field_order: impl IntoIterator<Item = impl Into<crate::blueprint::components::ColumnName>>,
+    ) -> Self {
+        self.field_order = try_serialize_field(Self::descriptor_field_order(), field_order);
         self
     }
 }

@@ -1,6 +1,5 @@
 use re_sdk_types::blueprint::archetypes;
 use re_sdk_types::blueprint::components::{ColumnName, TableLayoutKind};
-use re_sorbet::ColumnDescriptorRef;
 use re_types_core::Archetype as _;
 use re_viewer_context::{AppBlueprintCtx, BlueprintContext as _};
 
@@ -12,38 +11,25 @@ use crate::datafusion_table_widget::{DataColumns, TableColumnHeuristic};
 ///
 /// Every source column is loaded from the table schema.
 /// `field_order` makes fields visible by default and orders them first.
+/// Every field has its visibility set, so it reads the same for any [`TableLayoutKind`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CardLayout<'a> {
     /// The physical name of the source column used for card titles.
     ///
-    /// If unset, the first visible string column is used as the title.
-    title: Option<ColumnName>,
+    /// If unset, the first visible string column is used as the title,
+    /// else the `name` or `rerun_segment_id` column.
+    pub title: Option<ColumnName>,
 
     /// The physical name of the source column containing the target opened when a card is activated.
     ///
     /// If unset, the first configured preview field is used, then the first inferred URL column.
-    link: Option<ColumnName>,
+    pub link: Option<ColumnName>,
 
     /// The columns included in each card, in display order.
-    fields: Vec<TableColumn<'a>>,
+    pub fields: Vec<TableColumn<'a>>,
 }
 
 impl<'a> CardLayout<'a> {
-    /// Returns the physical name of the source column used for card titles.
-    pub fn title(&self) -> Option<&ColumnName> {
-        self.title.as_ref()
-    }
-
-    /// Returns the physical name of the source column opened when a card is activated.
-    pub fn link(&self) -> Option<&ColumnName> {
-        self.link.as_ref()
-    }
-
-    /// Returns the columns included in each card, in display order.
-    pub fn fields(&self) -> &[TableColumn<'a>] {
-        &self.fields
-    }
-
     /// Loads the card layout from the blueprint and resolves its columns against the table schema.
     ///
     /// Returns `None` only when the blueprint contains no card layout fields at all.
@@ -60,34 +46,59 @@ impl<'a> CardLayout<'a> {
             return None;
         }
 
-        let field_order = results
-            .component_batch::<ColumnName>(
-                archetypes::CardLayout::descriptor_field_order().component,
-            )
-            .unwrap_or_default();
+        Some(Self::resolve(
+            blueprint,
+            TableLayoutKind::Cards,
+            results
+                .component_batch(archetypes::CardLayout::descriptor_field_order().component)
+                .unwrap_or_default(),
+            results.component_mono(archetypes::CardLayout::descriptor_title().component),
+            results.component_mono(archetypes::CardLayout::descriptor_link().component),
+            data_columns,
+            additional_column_heuristics,
+        ))
+    }
+
+    /// Resolves the fields listed in `field_order`, and the `title` and `link` columns, against
+    /// the table schema.
+    pub fn resolve(
+        blueprint: &AppBlueprintCtx<'_>,
+        layout_kind: TableLayoutKind,
+        field_order: Vec<ColumnName>,
+        title: Option<ColumnName>,
+        link: Option<ColumnName>,
+        data_columns: &'a DataColumns<'a>,
+        additional_column_heuristics: &TableColumnHeuristic<'_>,
+    ) -> Self {
         let mut fields = field_order
             .into_iter()
             .map(|source| {
-                TableColumn::load(source, blueprint, TableLayoutKind::Cards)
-                    .with_default_visibility(true) // Mentioned fields are default visible.
+                // Mentioned fields are default visible.
+                TableColumn::load(source, blueprint, layout_kind).with_default_visibility(true)
             })
             .collect();
         resolve_columns(
             blueprint,
-            TableLayoutKind::Cards,
+            layout_kind,
             &mut fields,
             data_columns,
             additional_column_heuristics,
         );
 
-        let link = load_and_resolve_link(data_columns, &results, &fields);
-        let title = load_and_resolve_title(data_columns, &results, &fields);
-
-        Some(Self {
-            title,
-            link,
+        Self {
+            title: resolve_title(data_columns, title, &fields),
+            link: resolve_link(data_columns, link, &fields),
             fields,
-        })
+        }
+    }
+
+    /// Whether the card has a title or a visible field.
+    pub fn has_content(&self) -> bool {
+        self.title.is_some()
+            || self
+                .fields
+                .iter()
+                .any(|field| field.is_visible(TableLayoutKind::Cards))
     }
 
     /// Returns the first visible field of component type [`re_sdk_types::components::Flag`],
@@ -99,14 +110,14 @@ impl<'a> CardLayout<'a> {
     }
 }
 
-fn load_and_resolve_title(
+/// The title column of a card, the configured `title` if the table has it.
+///
+/// Otherwise the first visible string field, else the `name` or `rerun_segment_id` column.
+fn resolve_title(
     data_columns: &DataColumns<'_>,
-    results: &re_entity_db::external::re_query::LatestAtResults,
+    mut title: Option<ColumnName>,
     fields: &[TableColumn<'_>],
 ) -> Option<ColumnName> {
-    let mut title =
-        results.component_mono::<ColumnName>(archetypes::CardLayout::descriptor_title().component);
-
     // Silently ignore invalid title.
     if title
         .as_ref()
@@ -116,30 +127,40 @@ fn load_and_resolve_title(
     }
 
     // Try coming up with a title.
-    title.or_else(|| {
-        fields.iter().find_map(|field| {
-            if !field.is_visible(TableLayoutKind::Cards) {
-                return None;
-            }
-            let (_, column) = data_columns.find_by_physical_name(field.physical_name())?;
-            matches!(
-                &column.desc,
-                ColumnDescriptorRef::Component(component)
-                    if component.store_datatype == arrow::datatypes::DataType::Utf8
-            )
-            .then(|| column.physical_name().clone())
+    title
+        .or_else(|| {
+            fields.iter().find_map(|field| {
+                if !field.is_visible(TableLayoutKind::Cards) {
+                    return None;
+                }
+                let (_, column) = data_columns.find_by_physical_name(field.physical_name())?;
+                column
+                    .is_string_component()
+                    .then(|| column.physical_name().clone())
+            })
         })
-    })
+        .or_else(|| name_column(data_columns))
 }
 
-fn load_and_resolve_link(
+/// The `name` or `rerun_segment_id` string column, whichever comes first in the table.
+fn name_column(data_columns: &DataColumns<'_>) -> Option<ColumnName> {
+    data_columns
+        .iter()
+        .find(|column| {
+            TableColumn::default_order_priority(column.physical_name()) == 0
+                && column.is_string_component()
+        })
+        .map(|column| column.physical_name().clone())
+}
+
+/// The link column of a record, the configured `link` if the table has it.
+///
+/// Otherwise the first visible preview field of `fields`.
+fn resolve_link(
     data_columns: &DataColumns<'_>,
-    results: &re_entity_db::external::re_query::LatestAtResults,
+    mut link: Option<ColumnName>,
     fields: &[TableColumn<'_>],
 ) -> Option<ColumnName> {
-    let mut link =
-        results.component_mono::<ColumnName>(archetypes::CardLayout::descriptor_link().component);
-
     // Silently ignore invalid column names on title & link.
     if link
         .as_ref()

@@ -34,6 +34,8 @@ class TableBlueprint(Archetype):
     * `/table/layouts/cards` for [`archetypes.CardLayout`][rerun.blueprint.archetypes.CardLayout].
     * `/table/layouts/cards/fields/{column_name}` for card [`archetypes.TableColumn`][rerun.blueprint.archetypes.TableColumn] archetypes and per-field options such as [`archetypes.TableColumnPreview`][rerun.blueprint.archetypes.TableColumnPreview].
     * `/table/layouts/view` for [`archetypes.ViewLayout`][rerun.blueprint.archetypes.ViewLayout].
+    * `/table/layouts/view/fields/{column_name}` for [`archetypes.TableColumn`][rerun.blueprint.archetypes.TableColumn]
+      archetypes of the card shown when a record in the view layout is hovered.
     * `/view/{view_id}` for [`archetypes.ViewBlueprint`][rerun.blueprint.archetypes.ViewBlueprint] definitions
       of previews and of the view layout.
 

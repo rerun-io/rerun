@@ -385,7 +385,14 @@ impl AppContext<'_> {
 
                     new_selection.retain(|item, ctx| {
                         if let Some(new_ctx) = toggle_items_set.get(item) {
-                            if new_ctx == ctx || new_ctx.is_none() {
+                            // Only a click in the same space deselects the item.
+                            // A click in another space moves its context there.
+                            let same_space = match (new_ctx, ctx) {
+                                (Some(new_ctx), Some(ctx)) => new_ctx.is_same_space(ctx),
+                                (None, _) => true,
+                                (Some(_), None) => false,
+                            };
+                            if same_space {
                                 toggle_items_set.remove(item);
                                 false
                             } else {
