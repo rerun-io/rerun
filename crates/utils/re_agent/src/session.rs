@@ -935,7 +935,7 @@ impl AgentSession {
             token_limit: self.transcript.usage.as_ref().map(|usage| usage.size),
             failed_tool_calls,
             off_limits_paths,
-            errors,
+            error_msgs: errors,
             permissions_requested,
             permissions_rejected,
         });
@@ -2154,7 +2154,7 @@ mod tests {
             report.failed_tool_calls,
             vec!["Run tests: assertion failed", "Fetch: timeout"]
         );
-        assert_eq!(report.errors, vec!["agent hiccup"]);
+        assert_eq!(report.error_msgs, vec!["agent hiccup"]);
         assert_eq!(report.permissions_requested, 2);
         assert_eq!(report.permissions_rejected, 1);
         assert!(session.take_reports().turns.is_empty());
@@ -2195,7 +2195,7 @@ mod tests {
         assert_eq!(failure.server_name, "rerun");
         assert_eq!(failure.requested_command.as_ref(), Some(&requested.command));
         assert_eq!(failure.requested_args, requested.args);
-        assert_eq!(failure.error, error);
+        assert_eq!(failure.error_msg, error);
         assert!(
             failure
                 .hint
@@ -2301,7 +2301,7 @@ mod tests {
         };
         assert_eq!(failure.requested_command.as_ref(), Some(&requested.command));
         assert_eq!(
-            failure.error,
+            failure.error_msg,
             "Its tools are unavailable in this session. Run /mcp for the error."
         );
 

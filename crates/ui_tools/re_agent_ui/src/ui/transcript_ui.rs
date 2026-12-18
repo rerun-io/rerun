@@ -416,7 +416,7 @@ fn timestamp_overlay(ui: &egui::Ui, entry_rect: egui::Rect, entry: &TranscriptEn
 fn mcp_startup_failure_ui(ui: &mut egui::Ui, failure: &McpStartupFailure) {
     let McpStartupFailure {
         server_name,
-        error,
+        error_msg,
         requested_command: _,
         requested_args: _,
         hint,
@@ -429,7 +429,7 @@ fn mcp_startup_failure_ui(ui: &mut egui::Ui, failure: &McpStartupFailure) {
                 ui.add(egui::Label::new(RichText::new(command).monospace()).selectable(true));
             });
         }
-        ui.add(egui::Label::new(error).selectable(true));
+        ui.add(egui::Label::new(error_msg).selectable(true));
         if let Some(hint) = hint {
             ui.label(hint);
         }

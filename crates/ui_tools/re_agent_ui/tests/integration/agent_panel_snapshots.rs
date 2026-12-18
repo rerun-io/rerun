@@ -882,7 +882,7 @@ fn chat_mcp_startup_failure() {
         .transcript_mut()
         .push_mcp_startup_failure(re_agent::McpStartupFailure {
             server_name: "rerun".to_owned(),
-            error: "missing field `cacheScope`".to_owned(),
+            error_msg: "missing field `cacheScope`".to_owned(),
             requested_command: Some(PathBuf::from("rerun")),
             requested_args: vec![
                 "mcp".to_owned(),

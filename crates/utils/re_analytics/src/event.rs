@@ -816,7 +816,7 @@ pub struct AgentTurn {
     /// Errors shown in the transcript during the turn.
     ///
     /// Sent as `error_text`, since [`AgentTurnUsage`] already counts them under `errors`.
-    pub errors: Vec<String>,
+    pub error_msgs: Vec<String>,
 }
 
 impl Event for AgentTurn {
@@ -830,13 +830,13 @@ impl Properties for AgentTurn {
             prompt,
             response,
             failed_tool_calls,
-            errors,
+            error_msgs,
         } = self;
         usage.serialize(event);
         event.insert("prompt", prompt);
         event.insert("response", response);
         event.insert("failed_tool_call_text", failed_tool_calls.join("\n"));
-        event.insert("error_text", errors.join("\n"));
+        event.insert("error_text", error_msgs.join("\n"));
     }
 }
 
@@ -1696,7 +1696,7 @@ mod tests {
             prompt: "hi".to_owned(),
             response: "ho".to_owned(),
             failed_tool_calls: vec!["a: boom".to_owned(), "b: bang".to_owned()],
-            errors: vec!["oh no".to_owned()],
+            error_msgs: vec!["oh no".to_owned()],
         }
         .serialize(&mut event);
 

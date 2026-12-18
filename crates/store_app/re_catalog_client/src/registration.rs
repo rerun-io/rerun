@@ -24,7 +24,7 @@ use crate::CatalogClient;
 pub struct SegmentRegistrationResult {
     pub recording_uri: url::Url,
     pub segment_id: SegmentId,
-    pub error: Option<String>,
+    pub error_msg: Option<String>,
 }
 
 /// A segment result paired with its position in the original descriptor list.
@@ -247,11 +247,11 @@ impl RegistrationHandle {
         let mut errors = Vec::new();
         for (descriptor, outcome) in std::iter::zip(self.descriptors(), outcomes) {
             let error = match outcome {
-                Some(result) if result.error.is_none() => {
+                Some(result) if result.error_msg.is_none() => {
                     segment_ids.push(result.segment_id);
                     continue;
                 }
-                Some(result) => result.error,
+                Some(result) => result.error_msg,
                 None => Some(format!(
                     "registration task '{}' completed without a result",
                     descriptor.task_id.id
@@ -316,7 +316,7 @@ fn completion_results(
                 result: SegmentRegistrationResult {
                     recording_uri: descriptor.storage_url.clone(),
                     segment_id: descriptor.segment_id.clone(),
-                    error: error.clone(),
+                    error_msg: error.clone(),
                 },
             })
         })

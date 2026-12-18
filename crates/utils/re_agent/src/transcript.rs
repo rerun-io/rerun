@@ -483,7 +483,7 @@ impl Transcript {
                     if let Some(command) = failure.requested_command_line() {
                         writeln!(out, "Requested: {command}").ok();
                     }
-                    writeln!(out, "Error: {}", failure.error).ok();
+                    writeln!(out, "Error: {}", failure.error_msg).ok();
                     if let Some(hint) = &failure.hint {
                         writeln!(out, "Hint: {hint}").ok();
                     }
@@ -585,7 +585,7 @@ impl Transcript {
                     if let Some(command) = failure.requested_command_line() {
                         writeln!(out, "Requested by the host: `{command}`\n").ok();
                     }
-                    writeln!(out, "{}\n", failure.error).ok();
+                    writeln!(out, "{}\n", failure.error_msg).ok();
                     if let Some(hint) = &failure.hint {
                         writeln!(out, "{hint}\n").ok();
                     }

@@ -136,7 +136,7 @@ pub struct TurnReport {
     pub off_limits_paths: Vec<PathBuf>,
 
     /// Errors reported in the transcript during the turn.
-    pub errors: Vec<String>,
+    pub error_msgs: Vec<String>,
 
     /// Permission requests the user was asked about, and how many they rejected.
     pub permissions_requested: u32,

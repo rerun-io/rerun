@@ -33,7 +33,7 @@ pub struct ComboItem<'a> {
     selected: bool,
     value: Option<ComboItemValue<'a>>,
     value_below: bool,
-    error: Option<String>,
+    error_msg: Option<String>,
 }
 
 impl<'a> ComboItem<'a> {
@@ -44,15 +44,15 @@ impl<'a> ComboItem<'a> {
             selected: false,
             value: None,
             value_below: false,
-            error: None,
+            error_msg: None,
         }
     }
 
     /// Show an error icon instead of the value on the right side.
     ///
     /// If the text isn't `""`, a tooltip with the message will be shown on hover.
-    pub fn error(mut self, error: Option<String>) -> Self {
-        self.error = error;
+    pub fn error(mut self, error_msg: Option<String>) -> Self {
+        self.error_msg = error_msg;
         self
     }
 
@@ -99,12 +99,12 @@ impl Widget for ComboItem<'_> {
             selected,
             value,
             value_below,
-            error,
+            error_msg,
         } = self;
 
         ui.spacing_mut().button_padding.x = 0.0;
 
-        if error.is_some() {
+        if error_msg.is_some() {
             label = label.color(ui.tokens().error_fg_color);
         }
 
@@ -151,7 +151,7 @@ impl Widget for ComboItem<'_> {
         } else {
             let mut atoms = Atoms::new((check_icon, label));
 
-            if error.is_some() {
+            if error_msg.is_some() {
                 atoms.push_right(Atom::grow().atom_size(Vec2::new(16.0, 0.0)));
                 atoms.push_right(Atom::custom(error_id, ui.tokens().small_icon_size));
             } else if value.is_some() {
@@ -181,15 +181,15 @@ impl Widget for ComboItem<'_> {
                 .tint(ui.tokens().alert_error.icon)
                 .paint_at(ui, rect);
 
-            if let Some(error) = error
-                && !error.is_empty()
+            if let Some(error_msg) = error_msg
+                && !error_msg.is_empty()
             {
                 ui.interact(
                     rect,
                     response.response.id.with("error_hover"),
                     Sense::hover(),
                 )
-                .on_hover_text(error);
+                .on_hover_text(error_msg);
             }
         } else if let Some(rect) = response.rect(value_atom_id)
             && let Some(value) = value

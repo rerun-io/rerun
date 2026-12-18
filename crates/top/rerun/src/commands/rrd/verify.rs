@@ -52,7 +52,7 @@ impl VerifyCommand {
 
                         Err(err) => {
                             verifier
-                                .errors
+                                .error_msgs
                                 .insert(format!("{source}: Corrupt RRD manifest: {err:#}"));
                             continue;
                         }
@@ -64,7 +64,7 @@ impl VerifyCommand {
                         .insert(rrd_manifest.store_id.clone(), rrd_manifest.clone())
                         .is_some()
                     {
-                        verifier.errors.insert(format!(
+                        verifier.error_msgs.insert(format!(
                             "{source}/{}/{}: More than one RRD manifest",
                             rrd_manifest.store_id.application_id(),
                             rrd_manifest.store_id.recording_id(),
@@ -75,7 +75,7 @@ impl VerifyCommand {
                         && let Err(err) =
                             load_from_rrd_filepath_with_rrd_manifest(path, &rrd_manifest)
                     {
-                        verifier.errors.insert(format!(
+                        verifier.error_msgs.insert(format!(
                             "{source}: Corrupt RRD manifest, cannot deserialize chunk data: {err:#}"
                         ));
                     }
@@ -85,13 +85,13 @@ impl VerifyCommand {
             for (source, rrd_footer) in &seen_files {
                 if rrd_footer.manifests.is_empty() {
                     verifier
-                        .errors
+                        .error_msgs
                         .insert(format!("{source}: Missing RRD footer / no RRD manifests"));
                 }
             }
         }
 
-        if verifier.errors.is_empty() {
+        if verifier.error_msgs.is_empty() {
             if seen_files.len() == 1 {
                 try_eprintln!("1 file verified without error.")?;
             } else {
@@ -99,12 +99,12 @@ impl VerifyCommand {
             }
             Ok(())
         } else {
-            for err in verifier.errors.iter().sorted() {
+            for err in verifier.error_msgs.iter().sorted() {
                 let _err = try_eprintln!("{err}");
             }
             Err(anyhow::anyhow!(
                 "Verification failed with {} errors",
-                verifier.errors.len()
+                verifier.error_msgs.len()
             ))
         }
     }
@@ -114,14 +114,14 @@ impl VerifyCommand {
 
 struct Verifier {
     reflection: &'static Reflection,
-    errors: HashSet<String>,
+    error_msgs: HashSet<String>,
 }
 
 impl Verifier {
     fn new() -> Self {
         Self {
             reflection: re_sdk_types::reflection::reflection(),
-            errors: HashSet::new(),
+            error_msgs: HashSet::new(),
         }
     }
 
@@ -138,7 +138,7 @@ impl Verifier {
     fn verify_chunk_batch(&mut self, source: &str, chunk_batch: &re_sorbet::ChunkBatch) {
         for (component_descriptor, column) in chunk_batch.component_columns() {
             if let Err(err) = self.verify_component_column(component_descriptor, column) {
-                self.errors.insert(format!(
+                self.error_msgs.insert(format!(
                     "{source}: Failed to deserialize column {}: {}. Column metadata: {:?}",
                     component_descriptor.column_name(re_sorbet::BatchType::Dataframe),
                     re_error::format(err),

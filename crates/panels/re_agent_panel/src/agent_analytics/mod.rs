@@ -13,7 +13,7 @@ struct RedactableText {
     prompt: String,
     response: String,
     failed_tool_calls: Vec<String>,
-    errors: Vec<String>,
+    error_msgs: Vec<String>,
 }
 
 impl RedactableText {
@@ -22,7 +22,7 @@ impl RedactableText {
             prompt: report.prompt.clone(),
             response: report.response.clone(),
             failed_tool_calls: report.failed_tool_calls.clone(),
-            errors: report.errors.clone(),
+            error_msgs: report.error_msgs.clone(),
         }
     }
 
@@ -36,7 +36,7 @@ impl RedactableText {
             prompt: text.clone(),
             response: text,
             failed_tool_calls: Vec::new(),
-            errors: Vec::new(),
+            error_msgs: Vec::new(),
         }
     }
 }
@@ -138,7 +138,7 @@ fn usage_from_report(report: &TurnReport) -> re_analytics::event::AgentTurnUsage
         tokens_used: report.tokens_used,
         token_limit: report.token_limit,
         failed_tool_calls: u32::try_from(report.failed_tool_calls.len()).unwrap_or(u32::MAX),
-        errors: u32::try_from(report.errors.len()).unwrap_or(u32::MAX),
+        errors: u32::try_from(report.error_msgs.len()).unwrap_or(u32::MAX),
         permissions_requested: report.permissions_requested,
         permissions_rejected: report.permissions_rejected,
     }
@@ -150,14 +150,14 @@ fn record(report: &TurnReport, text: RedactableText) {
         prompt,
         response,
         failed_tool_calls,
-        errors,
+        error_msgs,
     } = text;
     re_analytics::record(|| re_analytics::event::AgentTurn {
         usage,
         prompt,
         response,
         failed_tool_calls,
-        errors,
+        error_msgs,
     });
 }
 
@@ -181,12 +181,12 @@ mod tests {
             token_limit: Some(456),
             failed_tool_calls: Vec::new(),
             off_limits_paths: Vec::new(),
-            errors: vec!["boom".to_owned()],
+            error_msgs: vec!["boom".to_owned()],
             permissions_requested: 0,
             permissions_rejected: 0,
         };
         let text = RedactableText::from_report(&report);
         assert_eq!(text.prompt, "hello");
-        assert_eq!(text.errors, vec!["boom"]);
+        assert_eq!(text.error_msgs, vec!["boom"]);
     }
 }

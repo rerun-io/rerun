@@ -301,7 +301,7 @@ impl Trajectory {
                         Source::System,
                         format!(
                             "MCP server `{}` failed to start: {}",
-                            failure.server_name, failure.error
+                            failure.server_name, failure.error_msg
                         ),
                         entry.created_at,
                     ));

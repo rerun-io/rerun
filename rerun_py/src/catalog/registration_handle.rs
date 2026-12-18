@@ -73,7 +73,7 @@ impl PyRegistrationHandleInternal {
                             (
                                 result.recording_uri.to_string(),
                                 result.segment_id.to_string(),
-                                result.error,
+                                result.error_msg,
                             )
                         })
                         .map_err(|err| with_trace_id(to_py_err(err)));

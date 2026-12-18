@@ -730,7 +730,7 @@ fn failed_entry_ui(ctx: &AppContext<'_>, ui: &mut egui::Ui, failed_entry_data: &
                 is_selected,
                 is_active,
             },
-        error,
+        error_msg,
     } = failed_entry_data;
 
     let item = failed_entry_data.entry_data.item();
@@ -748,7 +748,7 @@ fn failed_entry_ui(ctx: &AppContext<'_>, ui: &mut egui::Ui, failed_entry_data: &
         ));
     }
 
-    item_response.on_hover_text(error);
+    item_response.on_hover_text(error_msg);
 }
 
 // ---

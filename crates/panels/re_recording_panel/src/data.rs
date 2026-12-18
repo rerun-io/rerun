@@ -448,7 +448,7 @@ impl<'a> ServerEntriesData<'a> {
                         Err(err) => {
                             entry_tree_entries.push(ServerLeafEntry::Failed(FailedEntryData {
                                 entry_data,
-                                error: err.to_string(),
+                                error_msg: err.to_string(),
                             }));
                         }
                     }
@@ -635,7 +635,7 @@ pub struct RemoteTableData {
 #[cfg_attr(feature = "testing", derive(serde::Serialize))]
 pub struct FailedEntryData {
     pub entry_data: EntryData,
-    pub error: String,
+    pub error_msg: String,
 }
 
 // ---

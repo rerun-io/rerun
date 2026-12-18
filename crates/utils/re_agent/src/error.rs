@@ -15,7 +15,7 @@ pub struct McpStartupFailure {
     pub server_name: String,
 
     /// Error reported by the agent or its adapter.
-    pub error: String,
+    pub error_msg: String,
 
     /// Executable the host asked the agent to start, when this was a host-provided server.
     pub requested_command: Option<PathBuf>,
@@ -44,9 +44,11 @@ impl McpStartupFailure {
     /// another version of `rerun`, and it connects to whichever viewer the agent names.
     pub fn replaced_by_agent_config_note(&self) -> Option<String> {
         let Self {
-            server_name, error, ..
+            server_name,
+            error_msg,
+            ..
         } = self;
-        error
+        error_msg
             .contains("the Codex config already defines an MCP server with this name")
             .then(|| {
                 format!(
@@ -155,7 +157,7 @@ impl McpStartupFailure {
 
     fn new(
         server_name: String,
-        error: String,
+        error_msg: String,
         requested_servers: &[McpStdioServer],
         hint: Option<String>,
     ) -> Self {
@@ -164,7 +166,7 @@ impl McpStartupFailure {
             .find(|server| server.name == server_name);
         Self {
             server_name,
-            error,
+            error_msg,
             requested_command: requested.map(|server| server.command.clone()),
             requested_args: requested
                 .map(|server| server.args.clone())
