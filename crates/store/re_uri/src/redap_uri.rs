@@ -188,12 +188,6 @@ mod tests {
     use crate::{DatasetResource, Scheme, TimeSelection};
 
     #[test]
-    fn scheme_conversion() {
-        assert_eq!(Scheme::RerunHttps.as_http_scheme(), "https");
-        assert_eq!(Scheme::RerunHttp.as_http_scheme(), "http");
-    }
-
-    #[test]
     fn origin_conversion() {
         let origin = crate::Origin {
             scheme: Scheme::RerunHttps,

@@ -225,16 +225,16 @@ impl VideoDataDescription {
     }
 
     /// If this video is a [`VideoCodec::ImageSequence`], returns the
-    /// specified or guessed image mime-type if it exists.
-    pub fn image_codec_mime_type(&self) -> Option<&str> {
+    /// specified or guessed image media type if it exists.
+    pub fn image_codec_media_type(&self) -> Option<MediaType> {
         let VideoCodec::ImageSequence(codec) = &self.codec else {
             return None;
         };
 
         if let Some(details) = &self.encoding_details {
-            Some(&details.codec_string)
+            Some(details.codec_string.as_str().into())
         } else {
-            codec.as_deref()
+            codec.as_deref().map(MediaType::from)
         }
     }
 
@@ -731,8 +731,8 @@ impl VideoDataDescription {
             VideoCodec::VP8 => "VP8",
             VideoCodec::VP9 => "VP9",
             VideoCodec::ImageSequence(_) => {
-                return if let Some(codec) = self.image_codec_mime_type() {
-                    codec.to_owned()
+                return if let Some(media_type) = self.image_codec_media_type() {
+                    media_type.to_string()
                 } else {
                     "unknown".to_owned()
                 };

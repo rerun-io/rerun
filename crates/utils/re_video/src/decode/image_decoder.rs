@@ -1,3 +1,6 @@
+#[cfg(not(target_arch = "wasm32"))]
+use re_media_type::MediaType;
+
 use crate::{DecodedFrameContent, PixelFormat};
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -12,12 +15,15 @@ pub struct SyncImageDecoder {
 impl SyncImageDecoder {
     pub fn try_new(descr: &crate::VideoDataDescription) -> Option<Self> {
         Some(Self {
-            image_format: image::ImageFormat::from_mime_type(descr.image_codec_mime_type()?)?,
+            image_format: image::ImageFormat::from_mime_type(
+                descr.image_codec_media_type()?.as_str(),
+            )?,
         })
     }
 
-    pub fn mime_type(&self) -> &'static str {
-        self.image_format.to_mime_type()
+    /// The media type of the images that this decoder decodes.
+    pub fn media_type(&self) -> MediaType {
+        self.image_format.to_mime_type().into()
     }
 }
 

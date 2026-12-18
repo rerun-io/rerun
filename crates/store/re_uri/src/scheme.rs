@@ -24,14 +24,6 @@ impl std::fmt::Display for Scheme {
 }
 
 impl Scheme {
-    /// Converts a [`Scheme`] to either `http` or `https`.
-    pub(crate) fn as_http_scheme(&self) -> &str {
-        match self {
-            Self::RerunHttps => "https",
-            Self::RerunHttp => "http",
-        }
-    }
-
     /// Converts a rerun url into a canonical http or https url.
     pub(crate) fn canonical_url(&self, input: &str) -> String {
         match self {

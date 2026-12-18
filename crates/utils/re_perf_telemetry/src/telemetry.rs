@@ -18,6 +18,29 @@ use crate::{LogFormat, SpanMetadataCleanupLayer, TelemetryArgs};
 
 const OTLP_EXPORTER_ENV_VAR: &str = "OTEL_EXPORTER_OTLP_ENDPOINT";
 
+/// Which trace exporters `Telemetry::init` builds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TraceMode {
+    Off,
+    Otlp,
+    RerunAuthed,
+    RerunAuthedAndOtlp,
+}
+
+impl TraceMode {
+    /// Short tag for the `Telemetry initialized` log line and the init-failure stderr fallback.
+    ///
+    /// Keep the strings stable — operators grep these out of logs.
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::Otlp => "otlp",
+            Self::RerunAuthed => "rerun-authed",
+            Self::RerunAuthedAndOtlp => "rerun-authed+otlp",
+        }
+    }
+}
+
 /// Resolved trace destinations for `Telemetry::init`. Each field is
 /// `Some(url)` iff the corresponding exporter should be built. The two
 /// fields are independent — both, either, or neither can be active.
@@ -111,15 +134,12 @@ impl ResolvedTraceEndpoints {
         self.rerun_authed.is_some() || self.standard.is_some()
     }
 
-    /// Short tag used in the `Telemetry initialized` log line and the
-    /// init-failure stderr fallback. Keep the strings stable — operators
-    /// grep these out of logs.
-    fn trace_mode(&self) -> &'static str {
+    fn trace_mode(&self) -> TraceMode {
         match (self.rerun_authed.is_some(), self.standard.is_some()) {
-            (true, true) => "rerun-authed+otlp",
-            (true, false) => "rerun-authed",
-            (false, true) => "otlp",
-            (false, false) => "off",
+            (true, true) => TraceMode::RerunAuthedAndOtlp,
+            (true, false) => TraceMode::RerunAuthed,
+            (false, true) => TraceMode::Otlp,
+            (false, false) => TraceMode::Off,
         }
     }
 
@@ -576,7 +596,7 @@ impl Telemetry {
         // Pipeline summary fields. Computed once here so the success (`info!` once
         // the subscriber is up) and failure (`eprintln!`, subscriber may not be up)
         // paths can emit the same set of decision details.
-        let trace_mode: &'static str = trace_endpoints.trace_mode();
+        let trace_mode = trace_endpoints.trace_mode().as_str();
         let traces_summary = trace_endpoints.summary();
         let logs_summary: String = if log_otlp_enabled && !log_endpoint.is_empty() {
             log_endpoint.clone()

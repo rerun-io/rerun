@@ -1036,7 +1036,12 @@ mod tests {
             };
             let video_stream = video_stream_result.unwrap();
             assert_eq!(
-                video_stream.read().video_descr().image_codec_mime_type(),
+                video_stream
+                    .read()
+                    .video_descr()
+                    .image_codec_media_type()
+                    .as_ref()
+                    .map(|media_type| media_type.as_str()),
                 Some("image/jpeg")
             );
         });

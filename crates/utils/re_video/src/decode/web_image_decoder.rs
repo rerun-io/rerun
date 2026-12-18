@@ -42,7 +42,7 @@ impl WebImageDecoder {
     ) -> Option<Self> {
         Some(Self {
             id: Tuid::new(),
-            image_media_type: video_descr.image_codec_mime_type()?.into(),
+            image_media_type: video_descr.image_codec_media_type()?,
             bit_depth: video_descr
                 .encoding_details
                 .as_ref()

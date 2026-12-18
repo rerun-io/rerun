@@ -11328,6 +11328,7 @@ dependencies = [
  "re_log_encoding",
  "re_log_msg",
  "re_log_types",
+ "re_media_type",
  "re_mutex",
  "re_perf_telemetry",
  "re_protos",

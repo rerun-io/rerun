@@ -69,8 +69,12 @@ impl Origin {
     /// This is the URL to connect to. An ip of "0.0.0.0" will be shown as "127.0.0.1".
     pub fn as_url(&self) -> String {
         let Self { scheme, host, port } = self;
+        let http_scheme = match scheme {
+            Scheme::RerunHttp => "http",
+            Scheme::RerunHttps => "https",
+        };
         let host = format_host(host);
-        format!("{}://{host}:{port}", scheme.as_http_scheme())
+        format!("{http_scheme}://{host}:{port}")
     }
 
     pub fn format_host(&self) -> String {

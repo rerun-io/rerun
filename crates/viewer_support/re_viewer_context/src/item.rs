@@ -336,36 +336,6 @@ impl std::fmt::Debug for Item {
     }
 }
 
-impl Item {
-    pub fn kind(&self) -> &'static str {
-        match self {
-            Self::AppId(_) => "Application",
-            Self::TableId(_) => "Table",
-            Self::DataSource(_) => "Data source",
-            Self::StoreId(store_id) => match store_id.kind() {
-                re_log_types::StoreKind::Recording => "Recording ID",
-                re_log_types::StoreKind::Blueprint => "Blueprint ID",
-            },
-            Self::InstancePath(instance_path) => instance_path.kind(),
-            Self::ComponentPath(_) => "Entity component",
-            Self::View(_) => "View",
-            Self::Container(_) => "Container",
-            Self::DataResult(data_result) => {
-                if data_result.instance_path.instance.is_specific() {
-                    "Data result instance"
-                } else {
-                    "Data result entity"
-                }
-            }
-            Self::RedapEntry { kind, .. } => match kind {
-                RedapEntryKind::Entry(_) => "Rerun DB entry",
-                RedapEntryKind::Folder(_) => "Rerun DB folder",
-            },
-            Self::RedapServer(_) => "Rerun DB server",
-        }
-    }
-}
-
 /// If the given item refers to the first element of an instance with a single element, resolve to a unindexed entity path.
 pub fn resolve_mono_instance_path_item(
     entity_db: &EntityDb,

@@ -42,6 +42,12 @@ impl MediaType {
     /// COLLADA model: `model/vnd.collada+xml`.
     pub const DAE: Self = Self(Cow::Borrowed("model/vnd.collada+xml"));
 
+    /// gRPC over HTTP/2, without a message format suffix such as `+proto`: `application/grpc`.
+    pub const GRPC: Self = Self(Cow::Borrowed("application/grpc"));
+
+    /// gRPC-Web, without a message format suffix such as `+proto`: `application/grpc-web`.
+    pub const GRPC_WEB: Self = Self(Cow::Borrowed("application/grpc-web"));
+
     /// RVL compressed depth image: `application/rvl`.
     pub const RVL: Self = Self(Cow::Borrowed("application/rvl"));
 

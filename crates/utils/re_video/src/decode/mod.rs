@@ -112,6 +112,8 @@ pub use webcodecs::WebVideoFrame;
 mod rvl_decoder;
 mod tiff_decoder;
 
+use re_media_type::MediaType;
+
 use crate::{
     FrameNumber, SampleIndex, Time, VideoDataDescription, VideoSource,
     player::VideoPlaybackIssueSeverity,
@@ -285,7 +287,7 @@ pub fn new_decoder(
                             Box::new(rvl_decoder::RvlDecoder),
                             output_sender,
                         )))
-                    } else if video.image_codec_mime_type() == Some("image/tiff") {
+                    } else if video.image_codec_media_type() == Some(MediaType::TIFF) {
                         // Must be matched before `WebImageDecoder`: browsers can't decode TIFF,
                         // and its CPU fallback (the `image` crate) can't represent
                         // single-channel floating point images.
@@ -346,7 +348,7 @@ pub fn new_decoder(
                             Box::new(rvl_decoder::RvlDecoder),
                             output_sender,
                         )))
-                    } else if video.image_codec_mime_type() == Some("image/tiff") {
+                    } else if video.image_codec_media_type() == Some(MediaType::TIFF) {
                         // Must be matched before `SyncImageDecoder`, which also accepts TIFF
                         // but decodes through the `image` crate, which can't represent
                         // single-channel floating point images.
@@ -357,7 +359,7 @@ pub fn new_decoder(
                         )))
                     } else if let Some(decoder) = image_decoder::SyncImageDecoder::try_new(video) {
                         Ok(Box::new(sync_decoder_wrapper::SyncDecoderWrapper::new(
-                            format!("image decoder ({})", decoder.mime_type()),
+                            format!("image decoder ({})", decoder.media_type()),
                             Box::new(decoder),
                             output_sender,
                         )))

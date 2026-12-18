@@ -15,6 +15,8 @@ use re_log_channel::{
 };
 use re_log_msg::{BlueprintActivationCommand, LogMsg, SetStoreInfo, StoreInfo, StoreSource};
 use re_log_types::{ApplicationId, EntryId, StoreId, StoreKind};
+#[cfg(not(target_arch = "wasm32"))]
+use re_media_type::MediaType;
 use re_protos::cloud::v1alpha1::rerun_cloud_service_client::RerunCloudServiceClient;
 use re_protos::common::v1alpha1::ext::DatasetKind;
 use re_types_core::SegmentId;
@@ -217,10 +219,10 @@ pub enum GrpcTransport {
 #[cfg(not(target_arch = "wasm32"))]
 impl GrpcTransport {
     /// Returns the transport's HTTP media type without a message format suffix such as `+proto`.
-    pub fn content_type(self) -> &'static str {
+    pub fn media_type(self) -> MediaType {
         match self {
-            Self::Native => "application/grpc",
-            Self::Web => "application/grpc-web",
+            Self::Native => MediaType::GRPC,
+            Self::Web => MediaType::GRPC_WEB,
         }
     }
 }
@@ -356,17 +358,13 @@ fn is_grpc_response(
     response: &tonic::codegen::http::Response<tonic::body::Body>,
     transport: GrpcTransport,
 ) -> bool {
-    let content_type = transport.content_type();
     response
         .headers()
         .get(http::header::CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
-        .is_some_and(|value| {
-            value == content_type
-                || value
-                    .strip_prefix(content_type)
-                    .is_some_and(|suffix| suffix.starts_with('+'))
-        })
+        .and_then(|value| value.strip_prefix(transport.media_type().as_str()))
+        // The `+` keeps `application/grpc-web` from passing as `application/grpc`.
+        .is_some_and(|suffix| suffix.is_empty() || suffix.starts_with('+'))
 }
 
 /// Turns a reply that is not a gRPC response into a [`tonic::Status`] that names the HTTP status.
@@ -401,7 +399,7 @@ pub fn check_response(
         format!(
             "server returned HTTP {} without an expected {} response; check the server or proxy configuration",
             response.status(),
-            transport.content_type(),
+            transport.media_type(),
         ),
     ))
 }
@@ -1625,7 +1623,7 @@ mod tests {
                 move |request: Request<Body>| {
                     assert_eq!(
                         request.headers()[header::CONTENT_TYPE],
-                        transport.content_type()
+                        transport.media_type().as_str()
                     );
                     calls.fetch_add(1, Ordering::Relaxed);
                     async {
@@ -1650,6 +1648,29 @@ mod tests {
             assert_eq!(err.code(), tonic::Code::Unavailable);
             assert_eq!(calls.load(Ordering::Relaxed), 1);
         }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn grpc_response_needs_the_content_type_of_the_transport() {
+        use super::{GrpcTransport, is_grpc_response};
+
+        let is_grpc = |content_type: &str, transport| {
+            let response = http::Response::builder()
+                .header(http::header::CONTENT_TYPE, content_type)
+                .body(tonic::body::Body::empty())
+                .unwrap();
+            is_grpc_response(&response, transport)
+        };
+
+        assert!(is_grpc("application/grpc", GrpcTransport::Native));
+        assert!(is_grpc("application/grpc+proto", GrpcTransport::Native));
+        assert!(!is_grpc("application/grpc-web", GrpcTransport::Native));
+        assert!(!is_grpc("text/html", GrpcTransport::Native));
+
+        assert!(is_grpc("application/grpc-web", GrpcTransport::Web));
+        assert!(is_grpc("application/grpc-web+proto", GrpcTransport::Web));
+        assert!(!is_grpc("application/grpc", GrpcTransport::Web));
     }
 
     /// Two payloads sliced out of one shared receive buffer.
