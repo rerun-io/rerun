@@ -89,8 +89,8 @@ pub fn encode_timestamp(timestamp: web_time::SystemTime) -> String {
 
 /// We encode time as seconds since the Unix epoch,
 /// with nanosecond precision, e.g. `1700000000.012345678`.
-pub fn parse_timestamp(timestamp: &str) -> Option<web_time::SystemTime> {
-    let parts: Vec<&str> = timestamp.split('.').collect();
+pub fn parse_timestamp(input: &str) -> Option<web_time::SystemTime> {
+    let parts: Vec<&str> = input.split('.').collect();
     if parts.len() != 2 {
         return None;
     }

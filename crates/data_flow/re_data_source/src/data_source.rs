@@ -102,34 +102,36 @@ impl LogDataSource {
     /// For instance a pure server or entry url is not a source of log data.
     pub fn from_uri(
         _file_source: re_log_msg::FileSource,
-        url: &str,
+        input: &str,
         options: &FromUriOptions,
     ) -> Option<Self> {
         #[cfg(not(target_arch = "wasm32"))]
         {
-            fn looks_like_a_file_path(uri: &str) -> bool {
+            fn looks_like_a_file_path(input: &str) -> bool {
                 // Files must have a supported extension.
-                let file_extension = uri.rsplit_once('.').map_or(uri, |(_, extension)| extension);
+                let file_extension = input
+                    .rsplit_once('.')
+                    .map_or(input, |(_, extension)| extension);
                 if !re_importer::is_supported_file_extension(file_extension) {
                     return false;
                 }
 
-                if uri.starts_with('/')
-                    || uri.starts_with("./")
-                    || uri.starts_with("../")
-                    || looks_like_windows_abs_path(uri)
+                if input.starts_with('/')
+                    || input.starts_with("./")
+                    || input.starts_with("../")
+                    || looks_like_windows_abs_path(input)
                 {
                     return true;
                 }
 
-                if url::Url::parse(uri).is_ok() {
+                if url::Url::parse(input).is_ok() {
                     // An explicit URI scheme cannot name a local path. Windows paths are handled
                     // above because the URL parser interprets their drive letter as a scheme.
                     return false;
                 }
 
                 // Multiple dots probably indicate a URL, such as `example.com/foo.zip`.
-                uri.split('.').count() == 2
+                input.split('.').count() == 2
             }
 
             // Reading from standard input in non-TTY environments (e.g. GitHub Actions, but I'm sure we can
@@ -138,20 +140,20 @@ impl LogDataSource {
             //
             // In order to avoid having to swallow errors based on unreliable heuristics (or inversely:
             // throwing errors when we shouldn't), we just make reading from standard input explicit.
-            if url == "-" {
+            if input == "-" {
                 return Some(Self::Stdin);
             }
 
-            if url == "/" {
+            if input == "/" {
                 // Technically an existing path, but not likely what the user wants.
                 // In particular, when typing `/` in the command palette,
                 // we don't want to offer opening the entire filesystem.
                 return None;
             }
 
-            let path = std::path::PathBuf::from(url);
-            let path = file_url_to_path(url)
-                .or_else(|| (path.exists() || looks_like_a_file_path(url)).then_some(path));
+            let path = std::path::PathBuf::from(input);
+            let path = file_url_to_path(input)
+                .or_else(|| (path.exists() || looks_like_a_file_path(input)).then_some(path));
             if let Some(path) = path {
                 return Some(Self::File {
                     file_source: _file_source,
@@ -162,23 +164,23 @@ impl LogDataSource {
         }
 
         // A dataset url without a segment names no data to load.
-        if let Ok(uri) = url.parse::<re_uri::DatasetUri>()
+        if let Ok(uri) = input.parse::<re_uri::DatasetUri>()
             && uri.segment_id.is_some()
         {
             Some(Self::RedapDatasetSegment {
                 uri,
                 open_behavior: RecordingOpenBehavior::OpenAndSelect,
             })
-        } else if let Ok(uri) = url.parse::<re_uri::RelayUri>() {
+        } else if let Ok(uri) = input.parse::<re_uri::RelayUri>() {
             Some(Self::RedapRelay(uri))
         } else {
             // Only do magic bytes loading if the url has a protocol
             // without this, `anything` or `xyz` would be a proper url we'd try to load from
             let mut was_proper_http_url = true;
-            let url = url::Url::parse(url)
+            let url = url::Url::parse(input)
                 .or_else(|_| {
                     was_proper_http_url = false;
-                    url::Url::parse(&format!("http://{url}"))
+                    url::Url::parse(&format!("http://{input}"))
                 })
                 .ok()?;
 
@@ -481,12 +483,12 @@ pub struct LogDataSourceAnalytics {
     pub file_source: Option<&'static str>,
 }
 
-/// Whether `path` is an absolute Windows path, i.e. a UNC path or one behind a drive letter.
+/// Whether `input` is an absolute Windows path, i.e. a UNC path or one behind a drive letter.
 ///
 /// See <https://learn.microsoft.com/en-us/dotnet/standard/io/file-path-formats>.
 #[cfg(not(target_arch = "wasm32"))]
-fn looks_like_windows_abs_path(path: &str) -> bool {
-    let path = path.as_bytes();
+fn looks_like_windows_abs_path(input: &str) -> bool {
+    let path = input.as_bytes();
     path.starts_with(br"\\")
         || (path.get(1).copied() == Some(b':')
             && matches!(path.get(2).copied(), Some(b'/' | b'\\')))
@@ -498,8 +500,8 @@ fn looks_like_windows_abs_path(path: &str) -> bool {
 /// a drive letter and a host naming a UNC share are only paths on Windows.
 /// `None` for anything that is not a `file://` URL naming a path on this platform.
 #[cfg(not(target_arch = "wasm32"))]
-fn file_url_to_path(url: &str) -> Option<std::path::PathBuf> {
-    let url = url::Url::parse(url).ok()?;
+fn file_url_to_path(input: &str) -> Option<std::path::PathBuf> {
+    let url = url::Url::parse(input).ok()?;
     if url.scheme() != "file" || url.path() == "/" {
         // A pathless URL such as `file://foo` names no file, and `Url::to_file_path`
         // debug-asserts on one when compiled for Windows.

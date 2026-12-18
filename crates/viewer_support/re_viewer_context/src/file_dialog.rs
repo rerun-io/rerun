@@ -5,8 +5,8 @@ fn is_safe_filename_char(c: char) -> bool {
 }
 
 /// Replace "dangerous" characters by a safe one.
-pub fn sanitize_file_name(file_name: &str) -> String {
-    file_name.replace(|c: char| !is_safe_filename_char(c), "-")
+pub fn sanitize_file_name(input: &str) -> String {
+    input.replace(|c: char| !is_safe_filename_char(c), "-")
 }
 
 impl CommandSender {

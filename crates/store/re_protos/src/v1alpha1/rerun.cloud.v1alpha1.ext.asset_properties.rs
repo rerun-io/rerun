@@ -40,8 +40,8 @@ impl AssetMode {
 
     /// Parse the [`ASSET_MODE_COMPONENT`] string, defaulting to [`AssetMode::OptOut`] for a missing
     /// or unrecognized value.
-    pub fn parse_or_default(mode: Option<&str>) -> Self {
-        match mode {
+    pub fn parse_or_default(input: Option<&str>) -> Self {
+        match input {
             Some("OptIn") => Self::OptIn,
             _ => Self::OptOut,
         }

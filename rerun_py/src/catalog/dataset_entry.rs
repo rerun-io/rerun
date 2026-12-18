@@ -1373,13 +1373,13 @@ enum WriteKind {
 }
 
 impl WriteKind {
-    fn parse(kind: &str) -> PyResult<Self> {
-        match kind {
+    fn parse(input: &str) -> PyResult<Self> {
+        match input {
             "asset" => Ok(Self::Asset),
             "blueprint" => Ok(Self::Blueprint),
             "segment" => Ok(Self::Segment),
             _ => Err(PyValueError::new_err(format!(
-                "invalid write kind: {kind:?}. Expected 'asset', 'blueprint', or 'segment'"
+                "invalid write kind: {input:?}. Expected 'asset', 'blueprint', or 'segment'"
             ))),
         }
     }

@@ -28,8 +28,8 @@ impl TaskStatus {
     /// The status for the text that the server reports.
     ///
     /// Text that is not a known status becomes [`Self::Other`].
-    pub fn parse(status: &str) -> Self {
-        match status {
+    pub fn parse(input: &str) -> Self {
+        match input {
             Self::CANCELLED_STR => Self::Cancelled,
             Self::SUCCESS_STR => Self::Success,
             other => Self::Other(other.to_owned()),

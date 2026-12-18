@@ -360,8 +360,8 @@ fn builtin_profiles() -> Vec<AgentProfile> {
 }
 
 /// Parses a hard-coded URL. `builtin()` is tested, so an invalid literal fails the tests.
-fn static_url(url: &'static str) -> url::Url {
-    url::Url::parse(url).expect("static URL is valid")
+fn static_url(input: &'static str) -> url::Url {
+    url::Url::parse(input).expect("static URL is valid")
 }
 
 #[cfg(agent_harness_backend)]

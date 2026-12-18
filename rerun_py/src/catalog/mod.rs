@@ -77,10 +77,10 @@ fn blueprint_fields(blueprint: RegisteredBlueprint) -> BlueprintFields {
 }
 
 /// The [`BlueprintKind`] with this name, or a `ValueError` for any other string.
-fn parse_blueprint_kind(kind: &str) -> PyResult<BlueprintKind> {
-    BlueprintKind::parse(kind).ok_or_else(|| {
+fn parse_blueprint_kind(input: &str) -> PyResult<BlueprintKind> {
+    BlueprintKind::parse(input).ok_or_else(|| {
         pyo3::exceptions::PyValueError::new_err(format!(
-            "Unknown blueprint kind {kind:?}, expected \"recording\" or \"table\""
+            "Unknown blueprint kind {input:?}, expected \"recording\" or \"table\""
         ))
     })
 }

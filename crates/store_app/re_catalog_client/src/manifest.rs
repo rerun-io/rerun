@@ -73,9 +73,9 @@ const MANIFEST_COLUMNS: [&str; 7] = [
 /// The status of one layer, as the server reported it.
 ///
 /// A status the viewer doesn't know comes from a newer server, so the layer reads as done.
-fn layer_status(status: &str) -> LayerRegistrationStatus {
-    status.parse().unwrap_or_else(|_| {
-        re_log::warn_once!("Unknown layer registration status {status:?}, treating it as done");
+fn layer_status(input: &str) -> LayerRegistrationStatus {
+    input.parse().unwrap_or_else(|_| {
+        re_log::warn_once!("Unknown layer registration status {input:?}, treating it as done");
         LayerRegistrationStatus::Done
     })
 }

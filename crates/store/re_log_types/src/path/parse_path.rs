@@ -318,21 +318,21 @@ fn join(tokens: &[&str]) -> String {
 }
 
 /// `"/foo/bar"` -> `["/", "foo", "/", "bar"]`
-fn tokenize_entity_path(path: &str) -> Vec<&str> {
-    tokenize_by(path, b"/")
+fn tokenize_entity_path(input: &str) -> Vec<&str> {
+    tokenize_by(input, b"/")
 }
 
 /// `"/foo/bar[#42]:Points3D:Color#colors"` -> `["/", "foo", "/", "bar", "[", "#", "42:", "]", ":", "Points3D", ":", "Color", "#", "colors"]`
-fn tokenize_data_path(path: &str) -> Vec<&str> {
-    tokenize_by(path, b"/[]:#")
+fn tokenize_data_path(input: &str) -> Vec<&str> {
+    tokenize_by(input, b"/[]:#")
 }
 
-pub fn tokenize_by<'s>(path: &'s str, special_chars: &[u8]) -> Vec<&'s str> {
+pub fn tokenize_by<'s>(input: &'s str, special_chars: &[u8]) -> Vec<&'s str> {
     #![expect(clippy::unwrap_used)]
 
     // We parse on bytes, and take care to only split on either side of a one-byte ASCII,
     // making the `from_utf8(…)`s below safe to unwrap.
-    let mut bytes = path.as_bytes();
+    let mut bytes = input.as_bytes();
 
     let mut tokens = vec![];
 

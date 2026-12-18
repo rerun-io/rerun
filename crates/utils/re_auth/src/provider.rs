@@ -170,10 +170,10 @@ impl RedapProvider {
     }
 
     /// Create an authentication provider from a secret key encoded as base64.
-    pub fn from_secret_key_base64(secret_key: &str) -> Result<Self, Error> {
+    pub fn from_secret_key_base64(base64: &str) -> Result<Self, Error> {
         crate::crypto_provider::install();
         Ok(Self {
-            secret_key: SecretKey::from_base64(secret_key)?,
+            secret_key: SecretKey::from_base64(base64)?,
             #[cfg(feature = "oauth")]
             oauth: None,
         })

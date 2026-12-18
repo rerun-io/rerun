@@ -712,9 +712,9 @@ pub fn detect_format_from_bytes(bytes: &[u8]) -> Option<String> {
 /// or for unrecognized types.
 ///
 /// Delegates to [`re_sdk_types::components::MediaType::file_extension`].
-pub fn content_type_to_extension(content_type: &str) -> Option<String> {
+pub fn content_type_to_extension(input: &str) -> Option<String> {
     // Take just the MIME type, ignoring parameters like charset
-    let mime = content_type.split(';').next()?.trim();
+    let mime = input.split(';').next()?.trim();
 
     // Skip overly generic types
     if mime == "application/octet-stream" {

@@ -26,8 +26,8 @@ use crate::catalog::to_py_err;
 use crate::utils::{get_tokio_runtime, wait_for_future};
 
 /// Parses the `upload_method` argument of the Python staging functions.
-pub fn stage_options(method: &str) -> PyResult<StageOpt> {
-    Ok(match method {
+pub fn stage_options(input: &str) -> PyResult<StageOpt> {
+    Ok(match input {
         "auto" => StageOpt::default(),
         "single" => StageOpt::single(),
         "multipart" => StageOpt::multipart(),

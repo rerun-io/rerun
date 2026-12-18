@@ -188,37 +188,37 @@ impl ViewerUrl {
     /// (e.g. the "Open URL" modal, command palette) with
     /// [`re_data_source::FromUriOptions::accept_extensionless_http`] set to `true`.
     pub fn parse_with_options(
-        url: &str,
+        input: &str,
         from_uri_options: &re_data_source::FromUriOptions,
     ) -> anyhow::Result<Self> {
-        if url == SETTINGS_URL {
+        if input == SETTINGS_URL {
             Ok(Self::Settings)
-        } else if let Some(url) = parse_chunk_store_browser_url(url)? {
+        } else if let Some(url) = parse_chunk_store_browser_url(input)? {
             Ok(url)
-        } else if let Some(url) = parse_local_recording_url(url)? {
+        } else if let Some(url) = parse_local_recording_url(input)? {
             Ok(url)
-        } else if let Some(url) = parse_local_table_url(url)? {
+        } else if let Some(url) = parse_local_table_url(input)? {
             Ok(url)
-        } else if let Ok(uri) = url.parse::<re_uri::CatalogUri>() {
+        } else if let Ok(uri) = input.parse::<re_uri::CatalogUri>() {
             Ok(Self::RedapCatalog(uri))
-        } else if let Ok(uri) = url.parse::<re_uri::EntryUri>() {
+        } else if let Ok(uri) = input.parse::<re_uri::EntryUri>() {
             Ok(Self::RedapEntry(uri))
-        } else if let Ok(uri) = url.parse::<re_uri::FolderUri>() {
+        } else if let Ok(uri) = input.parse::<re_uri::FolderUri>() {
             Ok(Self::RedapFolder(uri))
-        } else if let Ok(uri) = url.parse::<re_uri::DatasetUri>() {
+        } else if let Ok(uri) = input.parse::<re_uri::DatasetUri>() {
             Ok(Self::RedapDataset(uri))
-        } else if let Some(selection) = url.strip_prefix(INTRA_RECORDING_URL_SCHEME) {
+        } else if let Some(selection) = input.strip_prefix(INTRA_RECORDING_URL_SCHEME) {
             match selection.parse::<Item>() {
                 Ok(item) => Ok(Self::IntraRecordingSelection(item)),
                 Err(err) => {
                     anyhow::bail!("Failed to parse selection path {selection:?}: {err}")
                 }
             }
-        } else if url.starts_with(WEB_EVENT_LISTENER_SCHEME) {
+        } else if input.starts_with(WEB_EVENT_LISTENER_SCHEME) {
             // Web event listener (legacy notebooks).
             Ok(Self::WebEventListener)
         } else if let Some(data_source) =
-            LogDataSource::from_uri(re_log_msg::FileSource::Uri, url, from_uri_options)
+            LogDataSource::from_uri(re_log_msg::FileSource::Uri, input, from_uri_options)
         {
             match data_source {
                 LogDataSource::HttpUrl { url, .. } => Ok(Self::HttpUrl(url)),
@@ -241,19 +241,19 @@ impl ViewerUrl {
 
                 LogDataSource::RedapRelay(relay_uri) => Ok(Self::RedapRelay(relay_uri)),
             }
-        } else if let Ok(url) = parse_webviewer_url(url) {
+        } else if let Ok(url) = parse_webviewer_url(input) {
             // Web viewer URL with `url` parameters.
             Ok(url)
         } else {
-            anyhow::bail!("Failed to parse URL: {url}")
+            anyhow::bail!("Failed to parse URL: {input}")
         }
     }
 }
 
-fn parse_webviewer_url(url: &str) -> anyhow::Result<ViewerUrl> {
+fn parse_webviewer_url(input: &str) -> anyhow::Result<ViewerUrl> {
     use std::str::FromStr as _;
 
-    let url = Url::parse(url)?;
+    let url = Url::parse(input)?;
 
     // It's rare, but there might be *several* `url` parameters.
     let url_params = vec1::Vec1::try_from_vec(
@@ -950,10 +950,10 @@ fn open_redap_entry(
     }));
 }
 
-fn parse_local_recording_url(url: &str) -> anyhow::Result<Option<ViewerUrl>> {
-    let query = match url.strip_prefix(LOCAL_RECORDING_URL) {
+fn parse_local_recording_url(input: &str) -> anyhow::Result<Option<ViewerUrl>> {
+    let query = match input.strip_prefix(LOCAL_RECORDING_URL) {
         Some("") => {
-            anyhow::bail!("Expected `{LOCAL_RECORDING_URL}?app_id=…&recording_id=…`, got {url:?}")
+            anyhow::bail!("Expected `{LOCAL_RECORDING_URL}?app_id=…&recording_id=…`, got {input:?}")
         }
         Some(rest) => match rest.strip_prefix('?') {
             Some(query) => query,
@@ -973,7 +973,7 @@ fn parse_local_recording_url(url: &str) -> anyhow::Result<Option<ViewerUrl>> {
     }
 
     let (Some(application_id), Some(recording_id)) = (application_id, recording_id) else {
-        anyhow::bail!("A local recording URL must include both app_id and recording_id: {url:?}");
+        anyhow::bail!("A local recording URL must include both app_id and recording_id: {input:?}");
     };
     Ok(Some(ViewerUrl::LocalRecording(StoreId::recording(
         re_log_types::ApplicationId::try_new(application_id)?,
@@ -981,9 +981,9 @@ fn parse_local_recording_url(url: &str) -> anyhow::Result<Option<ViewerUrl>> {
     ))))
 }
 
-fn parse_local_table_url(url: &str) -> anyhow::Result<Option<ViewerUrl>> {
-    let query = match url.strip_prefix(LOCAL_TABLE_URL) {
-        Some("") => anyhow::bail!("Expected `{LOCAL_TABLE_URL}?id=…`, got {url:?}"),
+fn parse_local_table_url(input: &str) -> anyhow::Result<Option<ViewerUrl>> {
+    let query = match input.strip_prefix(LOCAL_TABLE_URL) {
+        Some("") => anyhow::bail!("Expected `{LOCAL_TABLE_URL}?id=…`, got {input:?}"),
         Some(rest) => match rest.strip_prefix('?') {
             Some(query) => query,
             None => return Ok(None),
@@ -993,13 +993,13 @@ fn parse_local_table_url(url: &str) -> anyhow::Result<Option<ViewerUrl>> {
 
     let Some((_, id)) = url::form_urlencoded::parse(query.as_bytes()).find(|(key, _)| key == "id")
     else {
-        anyhow::bail!("A local table URL must include an id: {url:?}");
+        anyhow::bail!("A local table URL must include an id: {input:?}");
     };
     Ok(Some(ViewerUrl::LocalTable(TableId::new(id.into_owned()))))
 }
 
-fn parse_chunk_store_browser_url(url: &str) -> anyhow::Result<Option<ViewerUrl>> {
-    let Some(rest) = url.strip_prefix(CHUNK_STORE_BROWSER_URL) else {
+fn parse_chunk_store_browser_url(input: &str) -> anyhow::Result<Option<ViewerUrl>> {
+    let Some(rest) = input.strip_prefix(CHUNK_STORE_BROWSER_URL) else {
         return Ok(None);
     };
 
@@ -1011,7 +1011,7 @@ fn parse_chunk_store_browser_url(url: &str) -> anyhow::Result<Option<ViewerUrl>>
     }
 
     let Some(query) = rest.strip_prefix('?') else {
-        anyhow::bail!("Invalid chunk store browser URL: {url}");
+        anyhow::bail!("Invalid chunk store browser URL: {input}");
     };
 
     let mut selected_chunk = None;

@@ -119,11 +119,11 @@ where
 ///
 /// Unknown fields are an error rather than being dropped, so a misspelled field fails instead of
 /// silently leaving its default.
-pub fn from_json_str<M>(json: &str) -> Result<M, JsonError>
+pub fn from_json_str<M>(input: &str) -> Result<M, JsonError>
 where
     M: prost::Message + prost::Name + Default,
 {
-    let mut deserializer = serde_json::Deserializer::from_str(json);
+    let mut deserializer = serde_json::Deserializer::from_str(input);
     let message = deserialize_message(&mut deserializer)?;
     deserializer.end().map_err(|err| JsonError::Deserialize {
         type_name: M::full_name(),

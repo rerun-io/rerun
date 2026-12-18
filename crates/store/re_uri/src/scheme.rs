@@ -33,20 +33,20 @@ impl Scheme {
     }
 
     /// Converts a rerun url into a canonical http or https url.
-    pub(crate) fn canonical_url(&self, url: &str) -> String {
+    pub(crate) fn canonical_url(&self, input: &str) -> String {
         match self {
             Self::RerunHttp => {
-                debug_assert!(url.starts_with("rerun+http://"));
-                url.replace("rerun+http://", "http://")
+                debug_assert!(input.starts_with("rerun+http://"));
+                input.replace("rerun+http://", "http://")
             }
             Self::RerunHttps => {
-                if url.starts_with("rerun://") {
-                    url.replace("rerun://", "https://")
-                } else if url.starts_with("rerun+https://") {
-                    url.replace("rerun+https://", "https://")
+                if input.starts_with("rerun://") {
+                    input.replace("rerun://", "https://")
+                } else if input.starts_with("rerun+https://") {
+                    input.replace("rerun+https://", "https://")
                 } else {
-                    debug_assert!(false, "unexpected url format: {url}");
-                    url.to_owned()
+                    debug_assert!(false, "unexpected url format: {input}");
+                    input.to_owned()
                 }
             }
         }

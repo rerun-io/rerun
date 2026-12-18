@@ -38,10 +38,10 @@ impl BlueprintKind {
     }
 
     /// The kind with this [`Self::as_str`] string, or `None` for any other string.
-    pub fn parse(kind: &str) -> Option<Self> {
+    pub fn parse(input: &str) -> Option<Self> {
         [Self::Recording, Self::Table]
             .into_iter()
-            .find(|candidate| candidate.as_str() == kind)
+            .find(|candidate| candidate.as_str() == input)
     }
 }
 

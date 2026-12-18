@@ -453,14 +453,14 @@ fn is_web_url(url: &Url) -> bool {
 ///
 /// A URL without a scheme gets `https://`, or `http://` if its host is this machine, where
 /// servers rarely have a certificate.
-fn parse_url(url: &str) -> Result<Url, UrlError> {
-    let url = url.trim();
-    let parsed = match Url::parse(url) {
-        Ok(parsed) if !starts_with_host_and_port(url) => parsed,
+fn parse_url(input: &str) -> Result<Url, UrlError> {
+    let input = input.trim();
+    let parsed = match Url::parse(input) {
+        Ok(parsed) if !starts_with_host_and_port(input) => parsed,
         Ok(_) | Err(ParseError::RelativeUrlWithoutBase) => {
-            let https = Url::parse(&format!("https://{url}"))?;
+            let https = Url::parse(&format!("https://{input}"))?;
             if is_loopback(&https) {
-                Url::parse(&format!("http://{url}"))?
+                Url::parse(&format!("http://{input}"))?
             } else {
                 https
             }
@@ -476,11 +476,12 @@ fn parse_url(url: &str) -> Result<Url, UrlError> {
     }
 }
 
-/// Whether `url` starts with a host and a port, like `localhost:8080/path`.
+/// Whether `input` starts with a host and a port, like `localhost:8080/path`.
 ///
 /// Such a URL parses, but with the host as its scheme.
-fn starts_with_host_and_port(url: &str) -> bool {
-    url.split_once(':')
+fn starts_with_host_and_port(input: &str) -> bool {
+    input
+        .split_once(':')
         .and_then(|(_host, rest)| rest.split(['/', '?', '#']).next())
         .is_some_and(|port| !port.is_empty() && port.bytes().all(|byte| byte.is_ascii_digit()))
 }

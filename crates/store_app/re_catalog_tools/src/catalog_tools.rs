@@ -154,9 +154,9 @@ impl CatalogTools {
     }
 
     /// Parse a catalog URL, see [`Origin::from_user_input`].
-    pub fn parse_url(url: &str) -> Result<Origin, CatalogToolError> {
-        Origin::from_user_input(url).map_err(|source| CatalogToolError::InvalidUrl {
-            input: url.to_owned(),
+    pub fn parse_url(input: &str) -> Result<Origin, CatalogToolError> {
+        Origin::from_user_input(input).map_err(|source| CatalogToolError::InvalidUrl {
+            input: input.to_owned(),
             source,
         })
     }

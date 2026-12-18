@@ -771,7 +771,7 @@ pub enum ParseDurationError {
     },
 }
 
-pub fn parse_duration(duration: &str) -> Result<f32, ParseDurationError> {
+pub fn parse_duration(input: &str) -> Result<f32, ParseDurationError> {
     fn parse_num(number: &str) -> Result<f32, ParseDurationError> {
         number
             .parse()
@@ -781,17 +781,17 @@ pub fn parse_duration(duration: &str) -> Result<f32, ParseDurationError> {
             })
     }
 
-    if let Some(ms) = duration.strip_suffix("ms") {
+    if let Some(ms) = input.strip_suffix("ms") {
         Ok(parse_num(ms)? * 1e-3)
-    } else if let Some(s) = duration.strip_suffix('s') {
+    } else if let Some(s) = input.strip_suffix('s') {
         Ok(parse_num(s)?)
-    } else if let Some(s) = duration.strip_suffix('m') {
+    } else if let Some(s) = input.strip_suffix('m') {
         Ok(parse_num(s)? * 60.0)
-    } else if let Some(s) = duration.strip_suffix('h') {
+    } else if let Some(s) = input.strip_suffix('h') {
         Ok(parse_num(s)? * 60.0 * 60.0)
     } else {
         Err(ParseDurationError::UnknownSuffix {
-            input: duration.to_owned(),
+            input: input.to_owned(),
         })
     }
 }

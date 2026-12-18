@@ -173,18 +173,18 @@ fn git_ref(version: CrateVersion<'_>) -> String {
     }
 }
 
-/// `path` relative to `docs/`, or an error if it could leave `docs/` or is not a plain path.
+/// The path relative to `docs/`, or an error if it could leave `docs/` or is not a plain path.
 ///
 /// A leading `/` or `docs/` is dropped, so that a path copied from the repository also works.
-fn normalize_path(path: &str) -> Result<DocsPath, DocsError> {
+fn normalize_path(input: &str) -> Result<DocsPath, DocsError> {
     let invalid = || DocsError::InvalidPath {
-        path: path.chars().take(MAX_PATH_LEN).collect(),
+        path: input.chars().take(MAX_PATH_LEN).collect(),
     };
-    if MAX_PATH_LEN < path.len() {
+    if MAX_PATH_LEN < input.len() {
         return Err(invalid());
     }
 
-    let trimmed = path.trim().trim_start_matches('/');
+    let trimmed = input.trim().trim_start_matches('/');
     let trimmed = trimmed.strip_prefix("docs/").unwrap_or(trimmed);
 
     let is_plain_segment = |segment: &str| {

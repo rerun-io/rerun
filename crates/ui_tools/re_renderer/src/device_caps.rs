@@ -315,13 +315,13 @@ fn supported_backends_str() -> String {
 
 /// Parses the graphics backend that a user asked for.
 ///
-/// Logs an error and returns `None` if `backend` does not name a graphics backend.
+/// Logs an error and returns `None` if `input` does not name a graphics backend.
 /// [`instance_descriptor`] checks that this build can use the backend.
-pub fn parse_forced_graphics_backend(backend: &str) -> Option<wgpu::Backend> {
-    let parsed = parse_graphics_backend(backend);
+pub fn parse_forced_graphics_backend(input: &str) -> Option<wgpu::Backend> {
+    let parsed = parse_graphics_backend(input);
     if parsed.is_none() {
         re_log::error!(
-            "Failed to parse rendering backend string {backend:?}. \
+            "Failed to parse rendering backend string {input:?}. \
             Supported on this platform are: {}.",
             supported_backends_str()
         );
@@ -557,8 +557,8 @@ pub fn default_backends() -> wgpu::Backends {
 }
 
 /// Generous parsing of a graphics backend string.
-pub fn parse_graphics_backend(backend: &str) -> Option<wgpu::Backend> {
-    match backend.to_lowercase().as_str() {
+pub fn parse_graphics_backend(input: &str) -> Option<wgpu::Backend> {
+    match input.to_lowercase().as_str() {
         // "vulcan" is a common typo that we just swallow. We know what you mean ;)
         "vulcan" | "vulkan" | "vk" => Some(wgpu::Backend::Vulkan),
 

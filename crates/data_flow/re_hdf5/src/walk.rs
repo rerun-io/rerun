@@ -47,14 +47,14 @@ impl H5Path {
 
     /// Parse a user-provided object path; trailing and repeated slashes
     /// are ignored (`"/"`, `""` → the root).
-    pub fn parse(path: &str) -> Self {
+    pub fn parse(input: &str) -> Self {
         Self {
-            segments: path
+            segments: input
                 .split('/')
                 .filter(|segment| !segment.is_empty())
                 .map(ToOwned::to_owned)
                 .collect(),
-            absolute: path.starts_with('/'),
+            absolute: input.starts_with('/'),
         }
     }
 

@@ -703,8 +703,8 @@ impl ChunkIndexingPolicy {
     }
 }
 
-fn normalized_entity_path(path: &str) -> String {
-    re_log_types::EntityPath::from(path).to_string()
+fn normalized_entity_path(input: &str) -> String {
+    re_log_types::EntityPath::from(input).to_string()
 }
 
 impl TryFrom<crate::cloud::v1alpha1::ChunkIndexingPolicy> for ChunkIndexingPolicy {
