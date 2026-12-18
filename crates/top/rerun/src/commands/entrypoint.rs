@@ -1586,10 +1586,11 @@ fn start_native_viewer(
                 app.open_url_or_file(&url);
             }
         }
-        if let Ok(url) = std::env::var("EXAMPLES_MANIFEST_URL")
-            && let Err(err) = app.set_examples_manifest_url(&url)
-        {
-            re_log::error!(?url, "Invalid `EXAMPLES_MANIFEST_URL`: {err}");
+        if let Ok(url) = std::env::var("EXAMPLES_MANIFEST_URL") {
+            match url.parse() {
+                Ok(url) => app.set_examples_manifest_url(url),
+                Err(err) => re_log::error!(?url, "Invalid `EXAMPLES_MANIFEST_URL`: {err}"),
+            }
         }
 
         app

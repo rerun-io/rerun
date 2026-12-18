@@ -801,9 +801,7 @@ impl ViewerUrl {
                     // We _are_ a web viewer.
                     // If the base URL doesn't match our own then that's reason for concern (==warn),
                     // because this URL was probably meant to be opened in a different Rerun version.
-                    if let Ok(location) = re_web::browser::current_page_url()
-                        && let Ok(location) = Url::parse(&location)
-                    {
+                    if let Ok(location) = re_web::browser::current_page_url() {
                         let current_webpage_base_url = base_url(&location);
 
                         if _base_url != current_webpage_base_url {

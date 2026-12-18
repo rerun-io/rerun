@@ -22,10 +22,12 @@ pub fn history() -> Result<web_sys::History, crate::Error> {
 
 /// Returns the URL of the current page.
 #[cfg(target_arch = "wasm32")]
-pub fn current_page_url() -> Result<String, crate::Error> {
-    location()?
+pub fn current_page_url() -> Result<url::Url, crate::Error> {
+    let href = location()?
         .href()
-        .map_err(|err| crate::Error::from_js_value("failed to read the current page URL", &err))
+        .map_err(|err| crate::Error::from_js_value("failed to read the current page URL", &err))?;
+    href.parse()
+        .map_err(|err| crate::Error::new(format!("failed to parse the current page URL: {err}")))
 }
 
 /// Sets a query parameter and navigates to the resulting URL.

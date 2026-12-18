@@ -839,13 +839,9 @@ impl AppCore {
     }
 
     /// Load the examples of the welcome screen from the manifest at `url`.
-    ///
-    /// If `url` is not a URL, the examples stay as they are.
-    pub fn set_examples_manifest_url(&mut self, url: &str) -> Result<(), url::ParseError> {
-        let url = url::Url::parse(url)?;
+    pub fn set_examples_manifest_url(&mut self, url: url::Url) {
         re_log::info!("Using manifest_url={url}");
         self.state.set_examples_manifest_url(&self.egui_ctx, url);
-        Ok(())
     }
 
     pub fn build_info(&self) -> &re_build_info::BuildInfo {

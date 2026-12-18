@@ -13,8 +13,10 @@ pub use version::{
 /// Download URL for the latest version of `FFmpeg` on the current platform.
 /// None if the platform is not supported.
 // TODO(andreas): as of writing, ffmpeg-sidecar doesn't define a download URL for linux arm.
-pub fn ffmpeg_download_url() -> Option<&'static str> {
-    ffmpeg_sidecar::download::ffmpeg_download_url().ok()
+pub fn ffmpeg_download_url() -> Option<url::Url> {
+    let url = ffmpeg_sidecar::download::ffmpeg_download_url().ok()?;
+    // `ffmpeg-sidecar` only has well-formed URLs.
+    url.parse().ok()
 }
 
 /// The `ffmpeg` executable on `PATH`, if there is one.

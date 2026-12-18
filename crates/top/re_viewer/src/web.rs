@@ -774,11 +774,11 @@ impl From<PanelStateOverrides> for crate::app_blueprint::PanelStateOverrides {
 }
 
 /// Parses a URL given to the web viewer, and warns if it is invalid.
-fn parse_url_or_warn(what: &str, url: &str) -> Option<url::Url> {
-    match url::Url::parse(url) {
+fn parse_url_or_warn(what: &str, input: &str) -> Option<url::Url> {
+    match url::Url::parse(input) {
         Ok(url) => Some(url),
         Err(err) => {
-            re_log::warn!(?url, "Invalid {what}: {err}");
+            re_log::warn!(url = ?input, "Invalid {what}: {err}");
             None
         }
     }
@@ -932,10 +932,13 @@ fn create_app(
         install_popstate_listener(&mut app).ok_or_log_error();
     }
 
-    if let Some(manifest_url) = manifest_url
-        && let Err(err) = app.set_examples_manifest_url(&manifest_url)
-    {
-        re_log::error!(url = ?manifest_url, "Invalid examples manifest URL: {err}");
+    if let Some(manifest_url) = manifest_url {
+        match manifest_url.parse() {
+            Ok(url) => app.set_examples_manifest_url(url),
+            Err(err) => {
+                re_log::error!(url = ?manifest_url, "Invalid examples manifest URL: {err}");
+            }
+        }
     }
 
     if let Some(ViewerControlLink { origin, secret }) = viewer_control {
