@@ -1,0 +1,14 @@
+{
+  "num_workers": 0,
+  "prefetch_factor": 2,
+  "in_order": true,
+  "fetch_block_size": 128,
+  "shuffle": "sample",
+  "shuffle_buffer_size": null,
+  "time_aligned_keyframe_interval": null,
+  "video_thread_count": 1,
+  "video_output_format": "rgb",
+  "pooled_batches": false,
+  "pin_memory": false,
+  "extra": {}
+}
