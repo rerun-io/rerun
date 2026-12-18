@@ -66,7 +66,7 @@ impl AssetVideo {
 
         Ok(re_video::VideoDataDescription::load_from_bytes(
             blob_bytes,
-            media_type.as_str(),
+            &media_type.into(),
             "AssetVideo",
         )?
         .frame_timestamps_nanos()

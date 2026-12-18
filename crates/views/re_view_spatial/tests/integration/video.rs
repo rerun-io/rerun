@@ -214,7 +214,7 @@ fn test_video(video_type: VideoType, codec: &VideoCodec) {
                     .unwrap();
             let video_data_description = VideoDataDescription::load_from_bytes(
                 blob_bytes,
-                MediaType::mp4().as_str(),
+                &MediaType::mp4().into(),
                 video_path.to_str().unwrap(),
             )
             .unwrap();
@@ -525,7 +525,7 @@ fn test_pinhole_resolution_fallback_from_video_stream() {
         encodings::Blob::serialized_blob_as_slice(video_asset.blob.as_ref().unwrap()).unwrap();
     let video_data_description = VideoDataDescription::load_from_bytes(
         blob_bytes,
-        MediaType::mp4().as_str(),
+        &MediaType::mp4().into(),
         video_path.to_str().unwrap(),
     )
     .unwrap();

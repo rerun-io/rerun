@@ -41,7 +41,7 @@ pub extern "C" fn rr_video_asset_read_frame_timestamps_nanos(
 
     let video = match re_video::VideoDataDescription::load_from_bytes(
         video_bytes,
-        media_type_str,
+        &media_type_str.into(),
         "AssetVideo",
     ) {
         Ok(video) => video,

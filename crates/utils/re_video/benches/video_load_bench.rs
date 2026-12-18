@@ -18,7 +18,7 @@ fn video_load(c: &mut Criterion) {
             |()| {
                 re_video::VideoDataDescription::load_from_bytes(
                     &video,
-                    "video/mp4",
+                    &re_media_type::MediaType::MP4,
                     "Big_Buck_Bunny_1080_10s_av1.mp4",
                 )
             },

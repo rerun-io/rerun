@@ -433,8 +433,12 @@ mod tests {
             )
             .join("../../../tests/assets/video/Big_Buck_Bunny_1080_1s_av1.mp4");
         let data = std::fs::read(&video_path).unwrap();
-        let video_descr =
-            VideoDataDescription::load_from_bytes(&data, "video/mp4", "av1 round trip").unwrap();
+        let video_descr = VideoDataDescription::load_from_bytes(
+            &data,
+            &re_media_type::MediaType::MP4,
+            "av1 round trip",
+        )
+        .unwrap();
 
         let (frame_tx, frame_rx) = crate::channel("av1 round trip");
         let should_stop = AtomicBool::new(false);

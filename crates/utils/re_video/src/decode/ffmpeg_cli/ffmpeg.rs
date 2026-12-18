@@ -1177,6 +1177,8 @@ impl CodecMeta {
 mod tests {
     use std::time::Duration;
 
+    use re_media_type::MediaType;
+
     use super::{FFmpegCliDecoder, FFmpegVersion, sanitize_ffmpeg_log_message};
     use crate::{AsyncDecoder as _, VideoDataDescription, player::VideoSliceSource};
 
@@ -1258,7 +1260,7 @@ mod tests {
 
         let data = read_video_asset("Big_Buck_Bunny_1080_1s_h264.mp4");
         let video_descr =
-            VideoDataDescription::load_from_bytes(&data, "video/mp4", "ffmpeg delay").unwrap();
+            VideoDataDescription::load_from_bytes(&data, &MediaType::MP4, "ffmpeg delay").unwrap();
 
         let (frame_tx, frame_rx) = crate::channel("ffmpeg delay");
         let mut decoder = FFmpegCliDecoder::new(
@@ -1327,7 +1329,8 @@ mod tests {
 
         let data = read_video_asset("Big_Buck_Bunny_1080_1s_h264.mp4");
         let video_descr =
-            VideoDataDescription::load_from_bytes(&data, "video/mp4", "pending version").unwrap();
+            VideoDataDescription::load_from_bytes(&data, &MediaType::MP4, "pending version")
+                .unwrap();
 
         let chunks: Vec<_> = video_descr
             .samples
@@ -1393,7 +1396,8 @@ mod tests {
 
         let data = read_video_asset("Big_Buck_Bunny_1080_1s_h265.mp4");
         let video_descr =
-            VideoDataDescription::load_from_bytes(&data, "video/mp4", "hevc end of video").unwrap();
+            VideoDataDescription::load_from_bytes(&data, &MediaType::MP4, "hevc end of video")
+                .unwrap();
 
         let (frame_tx, frame_rx) = crate::channel("hevc end of video");
         let mut decoder = FFmpegCliDecoder::new(

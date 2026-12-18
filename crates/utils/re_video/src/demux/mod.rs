@@ -12,6 +12,7 @@ use std::collections::BTreeMap;
 use bit_vec::BitVec;
 use itertools::Itertools as _;
 use re_log::{debug_assert, debug_panic};
+use re_media_type::MediaType;
 use re_span::Span;
 use re_tuid::Tuid;
 use web_time::Instant;
@@ -699,7 +700,7 @@ impl VideoDataDescription {
     /// Does not copy any sample data, but instead stores offsets into the buffer.
     pub fn load_from_bytes(
         data: &[u8],
-        media_type: &str,
+        media_type: &MediaType,
         debug_name: &str,
     ) -> Result<Self, VideoLoadError> {
         if data.is_empty() {
@@ -707,20 +708,16 @@ impl VideoDataDescription {
         }
 
         re_tracing::profile_function!();
-        match media_type {
-            "video/mp4" => Self::load_mp4(data, debug_name),
-
-            media_type => {
-                if media_type.starts_with("video/") {
-                    Err(VideoLoadError::UnsupportedMimeType {
-                        provided_or_detected_media_type: media_type.to_owned(),
-                    })
-                } else {
-                    Err(VideoLoadError::MimeTypeIsNotAVideo {
-                        provided_or_detected_media_type: media_type.to_owned(),
-                    })
-                }
-            }
+        if *media_type == MediaType::MP4 {
+            Self::load_mp4(data, debug_name)
+        } else if media_type.is_video() {
+            Err(VideoLoadError::UnsupportedMimeType {
+                provided_or_detected_media_type: media_type.clone(),
+            })
+        } else {
+            Err(VideoLoadError::MimeTypeIsNotAVideo {
+                provided_or_detected_media_type: media_type.clone(),
+            })
         }
     }
 
@@ -1478,13 +1475,13 @@ pub enum VideoLoadError {
     #[error("The media type of the blob is not a video: {provided_or_detected_media_type}")]
     MimeTypeIsNotAVideo {
         #[size_bytes(ignore)]
-        provided_or_detected_media_type: String,
+        provided_or_detected_media_type: MediaType,
     },
 
     #[error("MIME type '{provided_or_detected_media_type}' is not supported for videos")]
     UnsupportedMimeType {
         #[size_bytes(ignore)]
-        provided_or_detected_media_type: String,
+        provided_or_detected_media_type: MediaType,
     },
 
     /// Not used in `re_video` itself, but useful for media type detection ahead of calling [`VideoDataDescription::load_from_bytes`].
@@ -1700,7 +1697,7 @@ mod tests {
         let data = std::fs::read(&video_path).unwrap();
         let video_data = VideoDataDescription::load_from_bytes(
             &data,
-            "video/mp4",
+            &MediaType::MP4,
             &format!("test_{codec:?}_video_sampling"),
         )
         .unwrap();
@@ -1763,7 +1760,7 @@ mod tests {
         let data =
             std::fs::read(workspace_dir().join("tests/assets/video/mpeg4_part2.mp4")).unwrap();
 
-        match VideoDataDescription::load_from_bytes(&data, "video/mp4", "mpeg4_part2") {
+        match VideoDataDescription::load_from_bytes(&data, &MediaType::MP4, "mpeg4_part2") {
             Err(VideoLoadError::UnsupportedCodec(fourcc)) => {
                 assert_eq!(fourcc, re_mp4::FourCC::from(*b"mp4v"));
             }
@@ -1893,12 +1890,14 @@ mod tests {
     fn test_truncated_file_keeps_leading_samples() {
         // The VP8 fixture has its `moov` box up front, so cutting the file only loses samples.
         let full = fixture("vp8");
-        let full_video = VideoDataDescription::load_from_bytes(&full, "video/mp4", "vp8").unwrap();
+        let full_video =
+            VideoDataDescription::load_from_bytes(&full, &MediaType::MP4, "vp8").unwrap();
         let full_duration = full_video.duration().unwrap();
 
         // Cut one byte short of the end of sample 20.
         let truncated = &full[..sample_end(&full_video, 20) - 1];
-        let video = VideoDataDescription::load_from_bytes(truncated, "video/mp4", "vp8").unwrap();
+        let video =
+            VideoDataDescription::load_from_bytes(truncated, &MediaType::MP4, "vp8").unwrap();
 
         assert_eq!(video.samples.num_elements(), 20);
         assert!(
@@ -1913,11 +1912,13 @@ mod tests {
         let full =
             std::fs::read(workspace_dir().join("tests/assets/video/Sintel_1080_10s_av1.mp4"))
                 .unwrap();
-        let full_video = VideoDataDescription::load_from_bytes(&full, "video/mp4", "av1").unwrap();
+        let full_video =
+            VideoDataDescription::load_from_bytes(&full, &MediaType::MP4, "av1").unwrap();
         let second_keyframe = full_video.keyframe_indices[1];
 
         let truncated = &full[..sample_end(&full_video, second_keyframe) - 1];
-        let video = VideoDataDescription::load_from_bytes(truncated, "video/mp4", "av1").unwrap();
+        let video =
+            VideoDataDescription::load_from_bytes(truncated, &MediaType::MP4, "av1").unwrap();
 
         assert_eq!(video.samples.num_elements(), second_keyframe);
         assert_eq!(video.keyframe_indices, vec![full_video.keyframe_indices[0]]);
@@ -1927,7 +1928,7 @@ mod tests {
     #[test]
     fn test_truncated_trailing_box_is_ignored() {
         let full = fixture("h264");
-        let num_samples = VideoDataDescription::load_from_bytes(&full, "video/mp4", "h264")
+        let num_samples = VideoDataDescription::load_from_bytes(&full, &MediaType::MP4, "h264")
             .unwrap()
             .samples
             .num_elements();
@@ -1941,7 +1942,8 @@ mod tests {
             let mut data = full.clone();
             data.extend_from_slice(&moof[..cut]);
 
-            let video = VideoDataDescription::load_from_bytes(&data, "video/mp4", "h264").unwrap();
+            let video =
+                VideoDataDescription::load_from_bytes(&data, &MediaType::MP4, "h264").unwrap();
 
             assert_eq!(video.samples.num_elements(), num_samples, "cut at {cut}");
         }
@@ -1954,7 +1956,8 @@ mod tests {
             let mut data = fixture(codec);
             set_sample_size(&mut data, 10, u32::MAX);
 
-            let video = VideoDataDescription::load_from_bytes(&data, "video/mp4", codec).unwrap();
+            let video =
+                VideoDataDescription::load_from_bytes(&data, &MediaType::MP4, codec).unwrap();
 
             assert_eq!(video.samples.num_elements(), 10, "{codec}");
             assert_all_samples_readable(&video, &data);
@@ -1967,7 +1970,7 @@ mod tests {
             let mut data = fixture(codec);
             set_sample_size(&mut data, 0, u32::MAX);
 
-            match VideoDataDescription::load_from_bytes(&data, "video/mp4", codec) {
+            match VideoDataDescription::load_from_bytes(&data, &MediaType::MP4, codec) {
                 Err(VideoLoadError::SampleOutOfBounds { file_size, .. }) => {
                     assert_eq!(file_size, data.len() as u64);
                 }

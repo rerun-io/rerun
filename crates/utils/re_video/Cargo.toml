@@ -47,6 +47,7 @@ ignored = ["getrandom"]
 re_byte_size.workspace = true
 re_int.workspace = true
 re_log.workspace = true
+re_media_type.workspace = true
 re_mutex.workspace = true
 re_quota_channel.workspace = true
 re_rvl.workspace = true

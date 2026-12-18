@@ -199,6 +199,7 @@ re_grpc_headers = { path = "crates/utils/re_grpc_headers", version = "=0.48.0-al
 re_http = { path = "crates/utils/re_http", version = "=0.48.0-alpha.1", default-features = false }
 re_int = { path = "crates/utils/re_int", version = "=0.48.0-alpha.1", default-features = false }
 re_log = { path = "crates/utils/re_log", version = "=0.48.0-alpha.1", default-features = false }
+re_media_type = { path = "crates/utils/re_media_type", version = "=0.48.0-alpha.1", default-features = false }
 re_memory = { path = "crates/utils/re_memory", version = "=0.48.0-alpha.1", default-features = false }
 re_mutex = { path = "crates/utils/re_mutex", version = "=0.48.0-alpha.1", default-features = false }
 re_perf_telemetry = { path = "crates/utils/re_perf_telemetry", version = "=0.48.0-alpha.1", default-features = false }

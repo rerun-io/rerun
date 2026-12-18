@@ -10908,6 +10908,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "re_media_type"
+version = "0.48.0-alpha.1+dev"
+dependencies = [
+ "re_workspace_hack",
+]
+
+[[package]]
 name = "re_memory"
 version = "0.48.0-alpha.1+dev"
 dependencies = [
@@ -11682,6 +11689,7 @@ dependencies = [
  "re_log",
  "re_log_types",
  "re_math",
+ "re_media_type",
  "re_rvl",
  "re_tracing",
  "re_types_core",
@@ -12159,6 +12167,7 @@ dependencies = [
  "re_byte_size",
  "re_int",
  "re_log",
+ "re_media_type",
  "re_mp4",
  "re_mutex",
  "re_quota_channel",

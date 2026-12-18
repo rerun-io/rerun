@@ -4,58 +4,58 @@ use re_rvl::RosRvlMetadata;
 // TODO(#2388): come up with some DSL in `re_type_definitions` so that we can declare these
 // constants directly in there.
 impl MediaType {
-    /// Plain text.
-    pub const TEXT: &'static str = "text/plain";
+    /// Plain text: `text/plain`.
+    pub const TEXT: &'static str = re_media_type::MediaType::TEXT.as_str();
 
-    /// Markdown.
+    /// Markdown: `text/markdown`.
     ///
     /// <https://www.iana.org/assignments/media-types/text/markdown>
-    pub const MARKDOWN: &'static str = "text/markdown";
+    pub const MARKDOWN: &'static str = re_media_type::MediaType::MARKDOWN.as_str();
 
     // -------------------------------------------------------
     // Images:
 
     /// [JPEG image](https://en.wikipedia.org/wiki/JPEG): `image/jpeg`.
-    pub const JPEG: &'static str = "image/jpeg";
+    pub const JPEG: &'static str = re_media_type::MediaType::JPEG.as_str();
 
     /// [PNG image](https://en.wikipedia.org/wiki/PNG): `image/png`.
     ///
     /// <https://www.iana.org/assignments/media-types/image/png>
-    pub const PNG: &'static str = "image/png";
+    pub const PNG: &'static str = re_media_type::MediaType::PNG.as_str();
 
     /// [TIFF image](https://en.wikipedia.org/wiki/TIFF): `image/tiff`.
     ///
     /// <https://www.iana.org/assignments/media-types/image/tiff>
-    pub const TIFF: &'static str = "image/tiff";
+    pub const TIFF: &'static str = re_media_type::MediaType::TIFF.as_str();
 
     // -------------------------------------------------------
     // Meshes:
 
-    /// [`glTF`](https://en.wikipedia.org/wiki/GlTF).
+    /// [`glTF`](https://en.wikipedia.org/wiki/GlTF): `model/gltf+json`.
     ///
     /// <https://www.iana.org/assignments/media-types/model/gltf+json>
-    pub const GLTF: &'static str = "model/gltf+json";
+    pub const GLTF: &'static str = re_media_type::MediaType::GLTF.as_str();
 
-    /// Binary [`glTF`](https://en.wikipedia.org/wiki/GlTF).
+    /// Binary [`glTF`](https://en.wikipedia.org/wiki/GlTF): `model/gltf-binary`.
     ///
     /// <https://www.iana.org/assignments/media-types/model/gltf-binary>
-    pub const GLB: &'static str = "model/gltf-binary";
+    pub const GLB: &'static str = re_media_type::MediaType::GLB.as_str();
 
-    /// [Wavefront .obj](https://en.wikipedia.org/wiki/Wavefront_.obj_file).
+    /// [Wavefront .obj](https://en.wikipedia.org/wiki/Wavefront_.obj_file): `model/obj`.
     ///
     /// <https://www.iana.org/assignments/media-types/model/obj>
-    pub const OBJ: &'static str = "model/obj";
+    pub const OBJ: &'static str = re_media_type::MediaType::OBJ.as_str();
 
     /// [Stereolithography Model `stl`](https://en.wikipedia.org/wiki/STL_(file_format)): `model/stl`.
     ///
     /// Either binary or ASCII.
     /// <https://www.iana.org/assignments/media-types/model/stl>
-    pub const STL: &'static str = "model/stl";
+    pub const STL: &'static str = re_media_type::MediaType::STL.as_str();
 
-    /// [COLLADA `.dae`](https://en.wikipedia.org/wiki/COLLADA): `model/collada+xml`.
+    /// [COLLADA `.dae`](https://en.wikipedia.org/wiki/COLLADA): `model/vnd.collada+xml`.
     ///
     /// <https://www.iana.org/assignments/media-types/model/vnd.collada+xml>
-    pub const DAE: &'static str = "model/vnd.collada+xml";
+    pub const DAE: &'static str = re_media_type::MediaType::DAE.as_str();
 
     // -------------------------------------------------------
     // Compressed Depth Data:
@@ -64,7 +64,7 @@ impl MediaType {
     ///
     /// Run length encoding and Variable Length encoding schemes (RVL) compressed depth data format.
     /// <https://www.microsoft.com/en-us/research/wp-content/uploads/2018/09/p100-wilson.pdf>: `application/rvl`.
-    pub const RVL: &'static str = "application/rvl";
+    pub const RVL: &'static str = re_media_type::MediaType::RVL.as_str();
 
     // -------------------------------------------------------
     // Videos:
@@ -72,7 +72,7 @@ impl MediaType {
     /// [MP4 video](https://en.wikipedia.org/wiki/MP4_file_format): `video/mp4`.
     ///
     /// <https://www.iana.org/assignments/media-types/video/mp4>
-    pub const MP4: &'static str = "video/mp4";
+    pub const MP4: &'static str = re_media_type::MediaType::MP4.as_str();
 
     // -------------------------------------------------------
     // Audio:
@@ -80,28 +80,28 @@ impl MediaType {
     /// [AAC audio](https://en.wikipedia.org/wiki/Advanced_Audio_Coding) in a raw ADTS stream: `audio/aac`.
     ///
     /// <https://www.iana.org/assignments/media-types/audio/aac>
-    pub const AAC: &'static str = "audio/aac";
+    pub const AAC: &'static str = re_media_type::MediaType::AAC.as_str();
 
     /// [FLAC audio](https://en.wikipedia.org/wiki/FLAC): `audio/flac`.
-    pub const FLAC: &'static str = "audio/flac";
+    pub const FLAC: &'static str = re_media_type::MediaType::FLAC.as_str();
 
     /// [M4A audio](https://en.wikipedia.org/wiki/MP4_file_format) (AAC in an MP4 container): `audio/mp4`.
     ///
     /// <https://www.iana.org/assignments/media-types/audio/mp4>
-    pub const M4A: &'static str = "audio/mp4";
+    pub const M4A: &'static str = re_media_type::MediaType::M4A.as_str();
 
     /// [MP3 audio](https://en.wikipedia.org/wiki/MP3): `audio/mpeg`.
     ///
     /// <https://www.iana.org/assignments/media-types/audio/mpeg>
-    pub const MP3: &'static str = "audio/mpeg";
+    pub const MP3: &'static str = re_media_type::MediaType::MP3.as_str();
 
     /// [Ogg audio](https://en.wikipedia.org/wiki/Ogg) (Vorbis; Opus is not supported): `audio/ogg`.
     ///
     /// <https://www.iana.org/assignments/media-types/audio/ogg>
-    pub const OGG: &'static str = "audio/ogg";
+    pub const OGG: &'static str = re_media_type::MediaType::OGG.as_str();
 
     /// [WAV audio](https://en.wikipedia.org/wiki/WAV): `audio/wav`.
-    pub const WAV: &'static str = "audio/wav";
+    pub const WAV: &'static str = re_media_type::MediaType::WAV.as_str();
 
     // -------------------------------------------------------
     // Robotics formats:
@@ -110,13 +110,13 @@ impl MediaType {
     ///
     /// This is not a standardized format and mostly exists here to accommodate file type detection
     /// in the data loader.
-    pub const RRD: &'static str = "application/x-rerun";
+    pub const RRD: &'static str = re_media_type::MediaType::RRD.as_str();
 
     /// [MCAP](https://mcap.dev/) recording: `application/x-mcap`.
     ///
     /// This is not a standardized format and mostly exists here to accommodate file type detection
     /// in the data loader.
-    pub const MCAP: &'static str = "application/x-mcap";
+    pub const MCAP: &'static str = re_media_type::MediaType::MCAP.as_str();
 
     // -------------------------------------------------------
     // Geometry:
@@ -125,7 +125,7 @@ impl MediaType {
     ///
     /// This is not a standardized format and mostly exists here to accommodate file type detection
     /// in the data loader.
-    pub const PLY: &'static str = "application/x-ply";
+    pub const PLY: &'static str = re_media_type::MediaType::PLY.as_str();
 }
 
 impl MediaType {
@@ -474,6 +474,13 @@ impl MediaType {
     /// Returns `true` if this is an audio media type.
     pub fn is_audio(&self) -> bool {
         self.as_str().starts_with("audio/")
+    }
+}
+
+impl From<MediaType> for re_media_type::MediaType {
+    #[inline]
+    fn from(media_type: MediaType) -> Self {
+        media_type.as_str().into()
     }
 }
 

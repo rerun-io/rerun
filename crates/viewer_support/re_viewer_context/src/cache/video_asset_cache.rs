@@ -78,7 +78,7 @@ impl VideoAssetCache {
                 let _ = blob_row_id; // used to be the source id, now unused
                 let video = re_video::VideoDataDescription::load_from_bytes(
                     video_buffer,
-                    &media_type,
+                    &media_type.into(),
                     &debug_name,
                 )
                 .map(|data| Video::load(debug_name.clone(), data, decode_settings));

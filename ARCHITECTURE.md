@@ -322,6 +322,7 @@ Nothing Rerun-specific in here.
 | re_http             | Async HTTP client for native and WebAssembly targets.                                                                                                                      |
 | re_int              | Small numeric helper traits: saturating integer casts and unsigned absolute value                                                                                          |
 | re_log              | Helpers for setting up and doing text logging in the Rerun crates.                                                                                                         |
+| re_media_type       | A minimal media type (MIME type), such as `video/mp4`.                                                                                                                     |
 | re_memory           | Run-time memory tracking and profiling.                                                                                                                                    |
 | re_mutex            | A wrapper around `parking_lot::Mutex` useful for debugging deadlocks.                                                                                                      |
 | re_perf_telemetry   | In and out of process performance profiling utilities for Rerun & Redap                                                                                                    |
