@@ -1621,6 +1621,7 @@ mod tests {
     use re_test_context::external::egui_kittest;
     use re_test_context::external::egui_kittest::kittest::{NodeT as _, Queryable as _};
     use re_test_viewport::{TestContextExt as _, TestView};
+    use re_types_core::{LayerName, SegmentId};
     use re_viewer_context::{
         RecommendedView, TimeControlCommand, ViewClass as _, blueprint_timeline,
     };
@@ -2286,14 +2287,17 @@ mod tests {
         )
         .unwrap();
         if !layers.is_empty() {
-            raw = raw
-                .with_segment_layers(
-                    layers.iter().map(|(asset_id, _)| {
-                        asset_id.unwrap_or_else(|| store_id.recording_id().as_str())
-                    }),
-                    layers.iter().map(|(_, layer)| layer),
-                )
-                .unwrap();
+            let segment_ids = layers
+                .iter()
+                .map(|(asset_id, _)| {
+                    SegmentId::from(asset_id.unwrap_or_else(|| store_id.recording_id().as_str()))
+                })
+                .collect_vec();
+            let layer_names = layers
+                .iter()
+                .map(|(_, layer)| LayerName::try_new(*layer).unwrap())
+                .collect_vec();
+            raw = raw.with_segment_layers(&segment_ids, &layer_names).unwrap();
         }
 
         test_context.add_rrd_manifest(std::sync::Arc::new(

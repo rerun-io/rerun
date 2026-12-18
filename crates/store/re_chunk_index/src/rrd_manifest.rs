@@ -863,11 +863,13 @@ mod tests {
             return RrdManifest::try_new(&raw).unwrap();
         };
 
+        let segment_id = SegmentId::from(segment_id);
+        let layer = LayerName::try_new(layer).unwrap();
         let num_rows = raw.data.num_rows();
         let raw = raw
             .with_segment_layers(
-                std::iter::repeat_n(segment_id, num_rows),
-                std::iter::repeat_n(layer, num_rows),
+                std::iter::repeat_n(&segment_id, num_rows),
+                std::iter::repeat_n(&layer, num_rows),
             )
             .unwrap();
 

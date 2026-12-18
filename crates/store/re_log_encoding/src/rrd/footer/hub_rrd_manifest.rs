@@ -77,8 +77,8 @@ impl HubRrdManifest {
         let extended = raw
             .clone()
             .with_segment_layers(
-                std::iter::repeat_n(segment_id.as_str(), num_rows),
-                std::iter::repeat_n(layer.as_str(), num_rows),
+                std::iter::repeat_n(segment_id, num_rows),
+                std::iter::repeat_n(layer, num_rows),
             )
             .and_then(|extended| {
                 extended.with_appended_columns([(

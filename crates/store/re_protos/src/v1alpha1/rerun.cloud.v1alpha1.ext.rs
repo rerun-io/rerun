@@ -670,20 +670,20 @@ impl ChunkIndexingPolicy {
 
     /// Exactly the listed entity paths and timelines, with the entity paths normalized.
     pub fn explicit(
-        entity_paths: impl IntoIterator<Item = impl AsRef<str>>,
-        timelines: impl IntoIterator<Item = impl AsRef<str>>,
+        entity_paths: impl IntoIterator<Item = impl Into<re_log_types::EntityPath>>,
+        timelines: impl IntoIterator<Item = impl Into<TimelineName>>,
     ) -> Self {
         Self {
             entity_paths: IndexingPolicySelection::Explicit(
                 entity_paths
                     .into_iter()
-                    .map(|path| normalized_entity_path(path.as_ref()))
+                    .map(|path| path.into().to_string())
                     .collect(),
             ),
             timelines: IndexingPolicySelection::Explicit(
                 timelines
                     .into_iter()
-                    .map(|timeline| timeline.as_ref().to_owned())
+                    .map(|timeline| timeline.into().as_str().to_owned())
                     .collect(),
             ),
         }

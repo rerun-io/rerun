@@ -17,7 +17,7 @@ use re_sorbet::SchemaId;
 use re_types_core::reflection::ComponentDescriptorExt as _;
 use re_types_core::{
     ComponentDescriptor, FIELD_METADATA_KEY_ARCHETYPE, FIELD_METADATA_KEY_COMPONENT,
-    FIELD_METADATA_KEY_COMPONENT_TYPE,
+    FIELD_METADATA_KEY_COMPONENT_TYPE, LayerName, SegmentId,
 };
 
 use crate::{ChunkIndexError, ChunkIndexResult};
@@ -333,19 +333,23 @@ impl RawRrdManifest {
     /// Returns this manifest with the segment id and layer columns appended.
     ///
     /// Both have one entry per chunk.
-    pub fn with_segment_layers(
+    pub fn with_segment_layers<'a>(
         self,
-        segment_ids: impl IntoIterator<Item = impl AsRef<str>>,
-        layers: impl IntoIterator<Item = impl AsRef<str>>,
+        segment_ids: impl IntoIterator<Item = &'a SegmentId>,
+        layers: impl IntoIterator<Item = &'a LayerName>,
     ) -> Result<Self, ArrowError> {
         self.with_appended_columns([
             (
                 Self::COLUMN_CHUNK_PARTITION_ID.arrow_field_ref(),
-                Arc::new(StringArray::from_iter_values(segment_ids)) as ArrayRef,
+                Arc::new(StringArray::from_iter_values(
+                    segment_ids.into_iter().map(SegmentId::as_str),
+                )) as ArrayRef,
             ),
             (
                 Self::COLUMN_RERUN_PARTITION_LAYER.arrow_field_ref(),
-                Arc::new(StringArray::from_iter_values(layers)) as ArrayRef,
+                Arc::new(StringArray::from_iter_values(
+                    layers.into_iter().map(LayerName::as_str),
+                )) as ArrayRef,
             ),
         ])
     }
