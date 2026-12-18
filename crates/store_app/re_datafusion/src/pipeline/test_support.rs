@@ -636,8 +636,8 @@ pub async fn run_bridge(
     use futures::StreamExt as _;
     use re_dataframe::QueryExpression;
 
-    use super::FetchConfig;
     use super::bridge::{V2PartitionCtx, execute_partition};
+    use super::{FetchConfig, PipelineConfig};
 
     let partitions_remaining = Arc::new(AtomicUsize::new(1));
     let pending_analytics = test_pending_analytics();
@@ -655,10 +655,12 @@ pub async fn run_bridge(
         client: MockFetchClient::new(responses),
         object_store_auth: Arc::new(crate::chunk_fetcher::NoOpObjectStoreAuthenticator {}),
         io_handle: tokio::runtime::Handle::current(),
-        emitter_kind: super::RowEmitterKind::QueryHandle,
-        config: FetchConfig {
-            fetch_concurrency,
-            window_bytes: 64 * 1024 * 1024,
+        config: PipelineConfig {
+            fetch: FetchConfig {
+                fetch_concurrency,
+                window_bytes: 64 * 1024 * 1024,
+            },
+            emitter_kind: super::RowEmitterKind::QueryHandle,
         },
         trace_headers: None,
         server_trace_id: None,

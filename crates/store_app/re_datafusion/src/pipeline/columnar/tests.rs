@@ -138,7 +138,7 @@ async fn emit_arriving(
     let mut removed = Vec::new();
     for (step, &horizon) in horizons.iter().enumerate() {
         insert_arrivals(&mut emitter, step);
-        let outcome = emitter
+        let gc = emitter
             .flush_incremental_to(
                 TimeInt::new_temporal(horizon),
                 projected,
@@ -148,7 +148,7 @@ async fn emit_arriving(
             )
             .await
             .unwrap();
-        removed.push(outcome.gc.removed_chunks.len());
+        removed.push(gc.removed_chunks.len());
     }
     insert_arrivals(&mut emitter, horizons.len());
     emitter

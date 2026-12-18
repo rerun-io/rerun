@@ -405,13 +405,13 @@ async fn advance_head(
         if state.mode() == SegmentEmitMode::Watermark
             && let Some(horizon) = state.cursor.safe_horizon()
         {
-            let outcome = state
+            let gc = state
                 .emitter
                 .flush_incremental_to(horizon, projected_schema, tx, rows_sent, limit_rows)
                 .await?;
-            let est = state.est_bytes_for(outcome.gc.removed_chunks.iter().copied());
+            let est = state.est_bytes_for(gc.removed_chunks.iter().copied());
             state.ledger.release(est);
-            audit.released(outcome.gc.freed_bytes);
+            audit.released(gc.freed_bytes);
             if limit_rows.is_some_and(|l| *rows_sent >= l) {
                 return Ok(Progress::LimitReached);
             }

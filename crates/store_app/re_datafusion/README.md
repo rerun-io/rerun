@@ -9,4 +9,4 @@ Part of the [`rerun`](https://github.com/rerun-io/rerun) family of crates.
 
 DataFusion interfaces to Rerun gRPC queries
 
-See [`PIPELINE_BUDGET.md`](PIPELINE_BUDGET.md) for an explanation of the memory backpressure mechanism used by `SegmentStreamExec` to bound RAM across the IO → channel → in-memory store pipeline, and why a byte-bounded channel is not sufficient.
+See [`ARCHITECTURE.md`](ARCHITECTURE.md) for how `SegmentStreamExec` streams a scan and bounds its memory.

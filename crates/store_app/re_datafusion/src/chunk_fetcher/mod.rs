@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use arrow::array::{Array as _, RecordBatch};
+use arrow::array::RecordBatch;
 use futures::StreamExt as _;
 use itertools::Itertools as _;
 use tonic::IntoRequest as _;
@@ -93,7 +93,7 @@ pub(crate) mod metrics {
         );
     }
 
-    /// Record a gRPC fetch when no direct URLs were available in the batch.
+    /// Record a gRPC fetch for chunks without direct URLs.
     pub fn record_grpc_no_direct_urls(bytes: u64) {
         let m = get();
         m.grpc_no_direct_urls.add(1, &[]);
@@ -101,8 +101,6 @@ pub(crate) mod metrics {
             .add(bytes, &[KeyValue::new("method", "grpc")]);
     }
 }
-
-pub type SortedChunksWithSegment = (SegmentId, Vec<Chunk>);
 
 /// A [`MergedRange`] of one object, ready to send.
 struct MergedRangeRequest {
@@ -120,13 +118,6 @@ struct MergedRangeRequest {
 
     /// Wall-clock registration time of the parent segment, when known.
     registration_time: Option<jiff::Timestamp>,
-}
-
-/// Returns `true` if the batch contains at least one non-null direct URL.
-pub fn batch_has_any_direct_urls(batch: &RecordBatch) -> bool {
-    batch
-        .column_by_name(ChunkCandidatesDataframe::COLUMN_RERUN_LAYER_DIRECT_URL_NAME)
-        .is_some_and(|col| col.null_count() < col.len())
 }
 
 /// Split a batch into (direct-URL rows, non-URL rows).
@@ -172,18 +163,6 @@ pub fn batch_byte_size(batch: &RecordBatch) -> u64 {
         .optional()
         .extract(batch)
         .map_or(0, |column| column.iter().flatten().sum())
-}
-
-/// Sum of `chunk_byte_size_uncompressed` values in a batch, if the column is present.
-///
-/// Returns `None` when the server did not supply uncompressed sizes (older server or
-/// the column was not projected).
-pub fn batch_byte_size_uncompressed(batch: &RecordBatch) -> Option<u64> {
-    let column = ChunkCandidatesDataframe::COLUMN_CHUNK_BYTE_SIZE_UNCOMPRESSED
-        .optional()
-        .extract(batch)
-        .ok()?;
-    Some(column.iter().flatten().sum())
 }
 
 /// Fetch a batch of chunks via direct URLs.
@@ -712,7 +691,7 @@ async fn fetch_merged_range_bytes(
     layout: RangeLayout,
     segment_id: Option<&SegmentId>,
 ) -> Result<FetchedRange, DirectFetchError> {
-    let _permit = crate::pipeline_budget::direct_fetch_semaphore()
+    let _permit = crate::runtime_limits::direct_fetch_semaphore()
         .acquire()
         .await
         .expect("direct-fetch semaphore is never closed");

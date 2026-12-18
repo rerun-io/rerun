@@ -1,9 +1,7 @@
 //! Per-segment in-memory store + horizon-driven emit + carry-forward-safe GC.
 //!
 //! This is the latest-at correctness core of the streaming dataset-query
-//! pipeline, shared by the CPU worker (wrapped in its `CurrentStores`, which
-//! layers the pipeline-budget accounting and the per-entity manifest on top)
-//! and by the `pipeline` per-segment driver (`PIPELINE_V2.md`).
+//! pipeline, driven per segment by the `pipeline` driver.
 //!
 //! By design this module knows nothing about *when* it is safe to emit —
 //! callers supply the safe horizon — and nothing about memory accounting:
@@ -149,18 +147,6 @@ async fn send_next_row_batch(
     Ok(Some(()))
 }
 
-/// Outcome of one [`SegmentStore::flush_incremental_to`] cycle, reported
-/// back so the caller can drive its own accounting.
-#[derive(Default)]
-#[must_use]
-pub struct IncrementalFlushOutcome {
-    /// Rows emitted this cycle (0 on the fast-skip paths).
-    pub rows_emitted: usize,
-
-    /// What the GC step removed this cycle.
-    pub gc: GcOutcome,
-}
-
 /// What one [`SegmentStore::gc_up_to_horizon`] pass removed.
 #[derive(Default)]
 pub struct GcOutcome {
@@ -221,7 +207,7 @@ pub struct SegmentStore {
     /// horizon tick.
     pub processed_through_time: Option<TimeInt>,
 
-    /// Most recent horizon seen by `flush_incremental_to`.
+    /// Most recent horizon seen by [`Self::begin_incremental_flush`].
     /// Carried only to back the `debug_assert!` that the horizon is
     /// monotonically non-decreasing — if it ever regresses we'd
     /// re-emit rows we already shipped, or `gc_up_to_horizon` would
@@ -232,7 +218,7 @@ pub struct SegmentStore {
     /// the filtered timeline. `None` until the first temporal chunk
     /// arrives.
     ///
-    /// Used by [`Self::flush_incremental_to`] as a cheap pre-check: if no
+    /// Used by [`Self::begin_incremental_flush`] as a cheap pre-check: if no
     /// arrived chunk has rows past `processed_through_time`, building a
     /// fresh `QueryHandle` cannot produce output, so we skip the build.
     /// `time_max` (not `time_min`) is the right bound because a single
@@ -301,7 +287,7 @@ impl SegmentStore {
     /// arrival high-water mark on the filtered timeline.
     ///
     /// `max_arrived_time_max` is updated whenever the chunk is temporal
-    /// on the filtered timeline — `flush_incremental_to`'s path-1b
+    /// on the filtered timeline — `begin_incremental_flush`'s path-1b
     /// fast-skip relies on it being monotonic across the segment's full
     /// arrival history.
     ///
@@ -332,69 +318,30 @@ impl SegmentStore {
         Ok(())
     }
 
-    /// Run the safe-horizon emit + GC step for this segment, up to the
-    /// caller-supplied `horizon`.
+    /// The checks and fast paths every incremental flush starts with,
+    /// whichever path emits its rows.
     ///
-    /// Two paths:
-    /// 1. **Fast skip.** Horizon hasn't advanced since the last emit,
-    ///    or already at horizon = max → no work, no `next_n_rows` call.
-    /// 2. **Horizon emit + GC.** The horizon advanced → emit rows up to
-    ///    and including the new horizon, then drop chunks strictly
-    ///    below it from the in-memory store; the freed bytes are
-    ///    reported in the returned outcome.
+    /// `Some` is the whole outcome of a flush that has nothing to emit.
+    /// `None` means rows past `processed_through_time` may emit up to
+    /// `horizon`: the caller emits them, then calls
+    /// [`Self::gc_up_to_horizon`].
     ///
     /// Callers MUST only invoke this on the segment currently at the
     /// head of the emission order. Emitting rows from a non-head
     /// segment would violate the `[segment_id ASC, sort_index ASC]`
     /// ordering claim advertised by `SegmentStreamExec::try_new`.
     ///
-    /// Callers are also responsible for the two mode guards that live
-    /// above this layer: `using_index_values` segments must never take
-    /// the incremental path (the explicit value list overrides
-    /// `filtered_index_range`, so every cycle would replay all rows —
-    /// debug-asserted in [`Self::begin_incremental_flush`]), and the
-    /// horizon itself comes from the caller's tracking structure.
-    pub async fn flush_incremental_to(
-        &mut self,
-        horizon: TimeInt,
-        projected_schema: &Arc<Schema>,
-        output_channel: &Sender<RecordBatch>,
-        rows_sent: &mut usize,
-        limit_rows: Option<usize>,
-    ) -> ApiResult<IncrementalFlushOutcome> {
-        if let Some(outcome) = self.begin_incremental_flush(horizon) {
-            return Ok(outcome);
-        }
-
-        // Path 2: emit + GC up to the new horizon.
-        let rows_before = *rows_sent;
-        self.emit_up_to(
-            Some(horizon),
-            projected_schema,
-            output_channel,
-            rows_sent,
-            limit_rows,
-        )
-        .await?;
-        let gc = self.gc_up_to_horizon(horizon);
-        Ok(IncrementalFlushOutcome {
-            rows_emitted: *rows_sent - rows_before,
-            gc,
-        })
-    }
-
-    /// The checks and fast paths every incremental flush starts with,
-    /// whichever path emits its rows: `Some` is the whole outcome of a
-    /// flush that has nothing to emit, `None` means rows past
-    /// `processed_through_time` may emit up to `horizon`.
-    pub fn begin_incremental_flush(&mut self, horizon: TimeInt) -> Option<IncrementalFlushOutcome> {
+    /// `using_index_values` segments must never take the incremental path:
+    /// the explicit value list overrides `filtered_index_range`, so every
+    /// cycle would replay all rows.
+    pub fn begin_incremental_flush(&mut self, horizon: TimeInt) -> Option<GcOutcome> {
         // Catch a caller that failed to gate the incremental path on
-        // `using_index_values` (see `flush_incremental_to`'s docs). In
+        // `using_index_values` (see this method's docs). In
         // release the failure is silent: duplicated rows plus carry-forward
         // values the GC that follows has already stripped.
         re_log::debug_assert!(
             self.query_expression.using_index_values.is_none(),
-            "flush_incremental_to called on a using_index_values segment",
+            "incremental flush of a using_index_values segment",
         );
 
         // The horizon is required to be monotonically non-decreasing
@@ -416,7 +363,7 @@ impl SegmentStore {
         if let Some(last) = self.processed_through_time
             && horizon <= last
         {
-            return Some(IncrementalFlushOutcome::default());
+            return Some(GcOutcome::default());
         }
 
         // Path 1b (no-arrivals-in-range fast skip): no arrived chunk
@@ -434,10 +381,7 @@ impl SegmentStore {
         {
             let gc = self.gc_up_to_horizon(horizon);
             self.processed_through_time = Some(horizon);
-            return Some(IncrementalFlushOutcome {
-                rows_emitted: 0,
-                gc,
-            });
+            return Some(gc);
         }
 
         None
@@ -605,26 +549,6 @@ impl SegmentStore {
             freed_bytes: bytes_before.saturating_sub(bytes_after),
             removed_chunks,
         }
-    }
-
-    /// Final drain. Emits everything still in `store` that's past
-    /// `processed_through_time` through the output channel.
-    pub async fn flush(
-        &mut self,
-        projected_schema: &Arc<Schema>,
-        output_channel: &Sender<RecordBatch>,
-        rows_sent: &mut usize,
-        limit_rows: Option<usize>,
-    ) -> ApiResult<()> {
-        self.emit_up_to(
-            None,
-            projected_schema,
-            output_channel,
-            rows_sent,
-            limit_rows,
-        )
-        .await?;
-        Ok(())
     }
 }
 

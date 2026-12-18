@@ -10242,7 +10242,6 @@ dependencies = [
  "re_analytics",
  "re_arrow_util",
  "re_async",
- "re_byte_size",
  "re_dataframe",
  "re_direct_fetch",
  "re_format",

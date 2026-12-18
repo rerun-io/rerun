@@ -165,6 +165,9 @@ impl<T: DataframeClientAPI> FetchExecutor<T> {
                                     }
                                 }
                                 FetchTransport::Grpc => {
+                                    crate::chunk_fetcher::metrics::record_grpc_no_direct_urls(
+                                        crate::chunk_fetcher::batch_byte_size(&request.request),
+                                    );
                                     match fetch_batch_group_via_grpc(
                                         std::slice::from_ref(&request.request),
                                         &client,

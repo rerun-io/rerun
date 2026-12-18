@@ -18,7 +18,7 @@ use tokio::sync::mpsc::Sender;
 use super::RowEmitterKind;
 use super::columnar;
 use crate::dataframe_query_common::IndexValuesMap;
-use crate::dataframe_query_provider::segment_store::{IncrementalFlushOutcome, SegmentStore};
+use crate::dataframe_query_provider::segment_store::{GcOutcome, SegmentStore};
 
 /// Turns one segment's delivered chunks into output rows, as far as the
 /// driver's safe horizon allows.
@@ -33,7 +33,7 @@ use crate::dataframe_query_provider::segment_store::{IncrementalFlushOutcome, Se
 ///   the router drops unplanned and repeated chunks before they get here.
 /// * [`Self::flush_incremental_to`] emits every row at or before `horizon`
 ///   that no earlier call emitted, and may drop chunks it no longer needs.
-///   Each dropped chunk is reported exactly once in `gc.removed_chunks`, and
+///   Each dropped chunk is reported exactly once in `removed_chunks`, and
 ///   a kept chunk never is: the driver releases window bytes for exactly
 ///   those ids.
 /// * [`Self::flush`] is called once, on a complete segment, after which the
@@ -101,11 +101,10 @@ impl SegmentRowEmitter {
         output_channel: &Sender<RecordBatch>,
         rows_sent: &mut usize,
         limit_rows: Option<usize>,
-    ) -> ApiResult<IncrementalFlushOutcome> {
+    ) -> ApiResult<GcOutcome> {
         if let Some(outcome) = self.store.begin_incremental_flush(horizon) {
             return Ok(outcome);
         }
-        let rows_before = *rows_sent;
         self.emit(
             Some(horizon),
             projected_schema,
@@ -114,11 +113,7 @@ impl SegmentRowEmitter {
             limit_rows,
         )
         .await?;
-        let gc = self.store.gc_up_to_horizon(horizon);
-        Ok(IncrementalFlushOutcome {
-            rows_emitted: *rows_sent - rows_before,
-            gc,
-        })
+        Ok(self.store.gc_up_to_horizon(horizon))
     }
 
     /// Emit everything not yet emitted.

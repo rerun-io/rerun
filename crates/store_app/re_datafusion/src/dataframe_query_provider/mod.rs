@@ -1,56 +1,37 @@
-mod cpu_worker;
 pub(crate) mod fetch_plan;
-mod io_loop;
 pub(crate) mod segment_store;
 #[cfg(test)]
 mod test_utils;
 
 use std::collections::BTreeMap;
 use std::fmt::Debug;
-use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
-use std::task::{Context, Poll};
 
 use crate::analytics::{QueryErrorKind, build_metrics_set_for_explain};
-use crate::chunk_fetcher::{batch_byte_size, batch_byte_size_uncompressed};
 use crate::dataframe_query_common::{
     DataframeClientAPI, IndexValuesMap, PlanSummary, group_chunk_infos_by_segment_id,
     segment_belongs_to_partition, segment_stream_plan_properties,
 };
-use crate::pipeline::DataframePipeline;
-use crate::pipeline_budget::{PipelineBudget, SegmentAdmissionPolicy, SegmentAdmissionProfile};
+use crate::pipeline::PipelineConfig;
 use arrow::array::RecordBatch;
 use arrow::datatypes::{Schema, SchemaRef};
-use cpu_worker::{CpuWorkerMsg, chunk_store_cpu_worker_thread};
-use datafusion::common::{exec_datafusion_err, exec_err, plan_err};
+use datafusion::common::{exec_datafusion_err, plan_err};
 use datafusion::config::ConfigOptions;
 use datafusion::error::DataFusionError;
-use datafusion::execution::{RecordBatchStream, SendableRecordBatchStream, TaskContext};
+use datafusion::execution::{SendableRecordBatchStream, TaskContext};
 use datafusion::physical_expr::Partitioning;
 use datafusion::physical_plan::metrics::MetricsSet;
 use datafusion::physical_plan::{DisplayAs, DisplayFormatType, ExecutionPlan, PlanProperties};
-use futures::FutureExt as _;
-use futures_util::Stream;
-use io_loop::chunk_stream_io_loop;
 use itertools::Itertools as _;
 use re_dataframe::{Index, QueryExpression};
-use re_protos::cloud::v1alpha1::ext::ChunkCandidatesDataframe;
 use re_types_core::SegmentId;
 
-use re_redap_client::{ApiError, ApiResult};
+use re_redap_client::ApiError;
 
 use crate::{IntoDfError as _, ObjectStoreAuthenticator};
 use re_sorbet::{ColumnDescriptor, ColumnSelector};
 use tokio::runtime::Handle;
-use tokio::sync::mpsc::{Receiver, Sender};
-use tokio::task::JoinHandle;
-use tracing::Instrument as _;
-
-/// This parameter sets the back pressure that either the streaming provider
-/// can place on the CPU worker thread or the CPU worker thread can place on
-/// the IO stream.
-const CPU_THREAD_IO_CHANNEL_SIZE: usize = 32;
 
 /// Helper to attach parent trace context if available.
 /// Returns a guard that must be kept alive for the duration of the traced scope.
@@ -78,9 +59,8 @@ pub(crate) struct SegmentStreamExec<T: DataframeClientAPI> {
     chunk_info: Arc<BTreeMap<SegmentId, Vec<RecordBatch>>>,
 
     /// Whether the reader has a temporal index and `chunk_info`'s `chunk_timeline_start` values
-    /// are trustworthy for emission ordering on it. Plumbed through to the IO loop, which builds no per-segment manifest and falls
-    /// back to non-temporal fetch ordering/priorities when this is `false`, relying instead on
-    /// the completion-based [`CpuWorkerMsg::SegmentChunkCount`] path.
+    /// are trustworthy for emission ordering on it. When `false`, the fetch plan neither orders
+    /// nor emits any segment by them: every segment buffers until complete.
     starts_eligible: bool,
 
     query_expression: QueryExpression,
@@ -114,7 +94,7 @@ pub(crate) struct SegmentStreamExec<T: DataframeClientAPI> {
 
     /// Subscribers (from `query_metrics()`) captured at plan-construction
     /// time. Each receives a [`crate::QuerySnapshot`] when the last
-    /// per-partition stream completes — see [`DataframeSegmentStreamInner::maybe_emit_snapshot`].
+    /// per-partition stream completes — see [`emit_snapshot_if_last_partition`].
     captured_collectors: Vec<crate::MetricsCollector>,
 
     /// Counts down to zero as per-partition streams complete; on the
@@ -126,11 +106,6 @@ pub(crate) struct SegmentStreamExec<T: DataframeClientAPI> {
     /// Latched true the first time the snapshot is sent so cancellation /
     /// late drop doesn't produce a duplicate.
     snapshot_sent: Arc<AtomicBool>,
-
-    /// Shared byte budget for end-to-end pipeline backpressure.
-    /// Created once and shared across all partitions so the total memory
-    /// usage is bounded by a single global budget.
-    pipeline_budget: Arc<PipelineBudget>,
 
     /// Plan-time summary used by `DisplayAs::Verbose` so that `EXPLAIN` (without
     /// `ANALYZE`) also exposes the most useful planning-phase decisions.
@@ -146,221 +121,7 @@ pub(crate) struct SegmentStreamExec<T: DataframeClientAPI> {
     io_handle: Handle,
 
     /// Read from the environment once per query, in [`Self::try_new`].
-    pipeline: DataframePipeline,
-}
-
-pub struct DataframeSegmentStreamInner<T: DataframeClientAPI> {
-    projected_schema: SchemaRef,
-    client: T,
-    chunk_infos: Vec<RecordBatch>,
-
-    /// See [`SegmentStreamExec::starts_eligible`].
-    starts_eligible: bool,
-
-    chunk_tx: Option<Sender<ApiResult<CpuWorkerMsg>>>,
-    store_output_channel: Receiver<RecordBatch>,
-    io_join_handle: Option<JoinHandle<ApiResult<()>>>,
-    cpu_join_handle: Option<JoinHandle<ApiResult<()>>>,
-
-    /// Request trace-headers.
-    /// Passing trace headers between phases of execution pipeline helps keep
-    /// the entire operation under a single trace.
-    trace_headers: Option<crate::TraceHeaders>,
-
-    /// Server-assigned response trace-id for this scan.
-    /// This may or may not match request `trace_headers`.
-    server_trace_id: Option<re_redap_client::TraceId>,
-
-    /// Pending query analytics — keeps alive until stream completes. Owns the
-    /// shared [`crate::metrics_capture::QueryMetrics`] handle used by the snapshot path (same one as
-    /// the parent plan, by construction).
-    pending_analytics: crate::PendingQueryAnalytics,
-
-    /// Subscribers cloned from the parent `SegmentStreamExec`. On
-    /// end-of-stream the last partition to finish builds a
-    /// [`crate::QuerySnapshot`] and pushes it to each.
-    captured_collectors: Vec<crate::MetricsCollector>,
-
-    /// Shared partition countdown — see `SegmentStreamExec::partitions_remaining`.
-    partitions_remaining: Arc<AtomicUsize>,
-
-    /// Shared latch — see `SegmentStreamExec::snapshot_sent`.
-    snapshot_sent: Arc<AtomicBool>,
-
-    /// Set when `poll_next` observes clean end-of-stream and routes this
-    /// partition through [`emit_snapshot_if_last_partition`]. Tells `Drop`
-    /// that this stream has already been accounted for, so the drop fallback
-    /// only fires on a genuinely early drop (LIMIT short-circuit, plan
-    /// cancellation). Without it, the first partition to finish cleanly
-    /// would emit the snapshot from its own `Drop` (triggered by the
-    /// RR-4607 `inner = None` workaround) while other partitions are still
-    /// fetching — under-counting their fetches and making the
-    /// `partitions_remaining` countdown moot.
-    completed: bool,
-
-    /// Shared byte budget for end-to-end pipeline backpressure.
-    pipeline_budget: Arc<PipelineBudget>,
-
-    /// Authentication for direct chunk fetch requests.
-    object_store_auth: Arc<dyn ObjectStoreAuthenticator>,
-
-    /// See `SegmentStreamExec::io_handle`.
-    io_handle: Handle,
-}
-
-// TODO(RR-4607): This is a temporary fix to minimize the impact of leaking memory
-// per issue <https://github.com/rerun-io/dataplatform/issues/1494>.
-// The work around is to check for when the stream has exhausted and
-// to set the `inner` to None, thereby clearing the memory since
-// we are not properly getting a `drop` call from the upstream
-// FFI interface. When the upstream issue resolves, change
-// `DataframeSegmentStreamInner` back into `DataframeSegmentStream`
-// and delete this wrapper struct.
-pub struct DataframeSegmentStream<T: DataframeClientAPI> {
-    inner: Option<DataframeSegmentStreamInner<T>>,
-}
-
-impl<T: DataframeClientAPI> Stream for DataframeSegmentStream<T> {
-    type Item = Result<RecordBatch, DataFusionError>;
-
-    fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
-        let this_outer = self.get_mut();
-        let Some(this) = this_outer.inner.as_mut() else {
-            return Poll::Ready(None);
-        };
-
-        #[cfg(not(target_arch = "wasm32"))]
-        let _trace_guard = attach_trace_context(this.trace_headers.as_ref());
-
-        // If we have any errors on the worker threads, we want to ensure we pass them up
-        // through the stream. Any `ApiError` that didn't already carry a trace-id
-        // picks up the scan's server trace-id on the way out.
-        if let Some(join_handle) = this.cpu_join_handle.take_if(|h| h.is_finished())
-            && let Some(cpu_join_result) = join_handle.now_or_never()
-        {
-            match cpu_join_result {
-                Err(err) => {
-                    this.pending_analytics.record_error(QueryErrorKind::Decode);
-                    return Poll::Ready(Some(exec_err!("{err}")));
-                }
-                Ok(Err(err)) => {
-                    this.pending_analytics.record_error(QueryErrorKind::Decode);
-                    return Poll::Ready(Some(Err(err
-                        .with_trace_id(this.server_trace_id)
-                        .into_df_error())));
-                }
-                Ok(Ok(())) => {}
-            }
-        }
-
-        // Also check the IO task — if it failed (e.g. gRPC 500 from FetchChunks),
-        // the error would otherwise be silently lost because the CPU task sees a
-        // closed channel and exits with Ok(()).
-        if let Some(join_handle) = this.io_join_handle.take_if(|h| h.is_finished())
-            && let Some(io_join_result) = join_handle.now_or_never()
-        {
-            match io_join_result {
-                Err(err) => {
-                    this.pending_analytics.record_error(QueryErrorKind::Other);
-                    return Poll::Ready(Some(exec_err!("{err}")));
-                }
-                Ok(Err(err)) => {
-                    // The IO task's own error-recording will have already set a
-                    // more specific kind (direct_fetch / grpc_fetch) via OnceLock,
-                    // so this call is a no-op fallback if that hasn't happened.
-                    this.pending_analytics.record_error(QueryErrorKind::Other);
-                    return Poll::Ready(Some(Err(err
-                        .with_trace_id(this.server_trace_id)
-                        .into_df_error())));
-                }
-                Ok(Ok(())) => {}
-            }
-        }
-
-        // If this is the first call, we are uninitialized so create the io worker.
-        // We check both `io_join_handle` (not yet spawned) and `chunk_tx` (not yet taken)
-        // because the IO check above can consume `io_join_handle` after it finishes.
-        if this.io_join_handle.is_none()
-            && let Some(chunk_tx) = this.chunk_tx.take()
-        {
-            let io_handle = this.io_handle.clone();
-
-            let client = this.client.clone();
-            let chunk_infos = this.chunk_infos.clone();
-            let starts_eligible = this.starts_eligible;
-            let pending_analytics = this.pending_analytics.clone();
-            let pipeline_budget = Arc::clone(&this.pipeline_budget);
-            let object_store_auth = Arc::clone(&this.object_store_auth);
-
-            // Parent the IO pipeline under the original caller's trace via the
-            // `attach_trace_context` guard above, not under whichever DataFusion
-            // driver thread happens to poll us first.
-            let io_span = tracing::info_span!("chunk_io_pipeline");
-
-            this.io_join_handle = Some(
-                io_handle.spawn(
-                    async move {
-                        chunk_stream_io_loop(
-                            client,
-                            chunk_infos,
-                            starts_eligible,
-                            chunk_tx,
-                            pending_analytics,
-                            pipeline_budget,
-                            object_store_auth.as_ref(),
-                        )
-                        .await
-                    }
-                    .instrument(io_span),
-                ),
-            );
-        }
-
-        let result = this
-            .store_output_channel
-            .poll_recv(cx)
-            .map(|result| Ok(result).transpose());
-
-        if let Poll::Ready(Some(Ok(batch))) = &result {
-            // This could be the first time we return data that will actually be
-            // shown to the user — as close to the perceived latency as we'll get.
-            // `record_first_chunk` is OnceLock-backed; subsequent calls are no-ops.
-            this.pending_analytics.record_first_chunk();
-
-            // Payload actually delivered to the consumer — post-decode,
-            // post-query, post-client-filter. Two relaxed adds per batch
-            // (batches are coarse), summed across partitions via the shared
-            // atomics, so the snapshot reports whole-query delivered totals.
-            let metrics = this.pending_analytics.metrics();
-            metrics
-                .delivered_rows
-                .fetch_add(batch.num_rows() as u64, Ordering::Relaxed);
-            metrics
-                .delivered_bytes
-                .fetch_add(batch.get_array_memory_size() as u64, Ordering::Relaxed);
-        }
-
-        if matches!(&result, Poll::Ready(None)) {
-            // Eagerly produce a `QuerySnapshot` for `metrics_capture`
-            // subscribers when this is the last per-partition stream to
-            // finish — long before the FFI capsule on the Python side gets
-            // garbage-collected and triggers `PendingInner::Drop`.
-            this.completed = true;
-            this.maybe_emit_snapshot();
-            this_outer.inner = None;
-        }
-
-        result
-    }
-}
-
-impl<T: DataframeClientAPI> RecordBatchStream for DataframeSegmentStream<T> {
-    fn schema(&self) -> SchemaRef {
-        self.inner
-            .as_ref()
-            .map(|inner| inner.projected_schema.clone())
-            .unwrap_or_else(|| Schema::empty().into())
-    }
+    pipeline_config: PipelineConfig,
 }
 
 /// Build a [`crate::QuerySnapshot`] from the canonical sources and push it to
@@ -457,102 +218,6 @@ pub fn emit_snapshot_drop_fallback(
     build_and_push_snapshot(captured_collectors, pending_analytics);
 }
 
-impl<T: DataframeClientAPI> DataframeSegmentStreamInner<T> {
-    /// See [`emit_snapshot_if_last_partition`].
-    fn maybe_emit_snapshot(&self) {
-        emit_snapshot_if_last_partition(
-            &self.captured_collectors,
-            &self.partitions_remaining,
-            &self.snapshot_sent,
-            &self.pending_analytics,
-        );
-    }
-}
-
-impl<T: DataframeClientAPI> Drop for DataframeSegmentStreamInner<T> {
-    fn drop(&mut self) {
-        if self.completed {
-            // Clean end-of-stream: this partition already went through
-            // `emit_snapshot_if_last_partition` in `poll_next`; emission is
-            // the countdown's job so the snapshot carries every partition's
-            // counters, not just the first finisher's.
-            return;
-        }
-        // Dropped mid-stream (LIMIT short-circuit / cancellation) — emit
-        // eagerly with whatever has been recorded so far.
-        emit_snapshot_drop_fallback(
-            &self.captured_collectors,
-            &self.snapshot_sent,
-            &self.pending_analytics,
-        );
-    }
-}
-
-/// Sum the queried uncompressed sizes of a segment's chunks.
-///
-/// Returns `None` when the metadata is unusable for admission sizing. The
-/// caller only records that as `IncompleteMetadata`, so each rejection also
-/// logs *why* at debug level — the distinction between "the column isn't there
-/// at all" and "the column is there but carries nulls or zeros" is what tells
-/// you whether to look at the manifest schema or at the stored sizes.
-fn queried_uncompressed_segment_size(batches: &[RecordBatch]) -> Option<u64> {
-    // The column is declared nullable, but a null is exactly as unusable here as a missing
-    // column, so read it as required and let quiver's error say which of the two happened.
-    let column = ChunkCandidatesDataframe::COLUMN_CHUNK_BYTE_SIZE_UNCOMPRESSED.required();
-    let column_name = column.name;
-
-    let mut segment_size = 0u64;
-    for batch in batches {
-        let sizes = match column.extract(batch) {
-            Ok(sizes) => sizes,
-            Err(err) => {
-                re_log::debug!("adaptive segment admission: {err}");
-                return None;
-            }
-        };
-        for size in &sizes {
-            if size == 0 {
-                re_log::debug!("adaptive segment admission: {column_name} contains a zero size");
-                return None;
-            }
-            let Some(next) = segment_size.checked_add(size) else {
-                re_log::debug!(
-                    "adaptive segment admission: {column_name} sum overflows u64 at {segment_size}"
-                );
-                return None;
-            };
-            segment_size = next;
-        }
-    }
-    if segment_size == 0 {
-        re_log::debug!("adaptive segment admission: no {column_name} rows for this segment");
-        return None;
-    }
-    Some(segment_size)
-}
-
-fn segment_admission_profile(
-    chunk_info: &BTreeMap<SegmentId, Vec<RecordBatch>>,
-    index_values: &IndexValuesMap,
-) -> SegmentAdmissionProfile {
-    let selected_segments = chunk_info.iter().filter(|(segment_id, _)| {
-        index_values
-            .as_ref()
-            .is_none_or(|values| values.contains_key(*segment_id))
-    });
-    let (segment_count, segment_sizes) = selected_segments.fold(
-        (0usize, Some(Vec::new())),
-        |(count, sizes), (_, batches)| {
-            let sizes = sizes.and_then(|mut sizes| {
-                sizes.push(queried_uncompressed_segment_size(batches)?);
-                Some(sizes)
-            });
-            (count + 1, sizes)
-        },
-    );
-    SegmentAdmissionProfile::new(segment_count, segment_sizes)
-}
-
 impl<T: DataframeClientAPI> SegmentStreamExec<T> {
     #[tracing::instrument(level = "info", skip_all)]
     pub fn try_new(
@@ -591,7 +256,8 @@ impl<T: DataframeClientAPI> SegmentStreamExec<T> {
             query_expression.selection = Some(selection);
         }
 
-        let pipeline = DataframePipeline::from_env()?;
+        crate::runtime_limits::warn_removed_v1_env_vars();
+        let pipeline_config = PipelineConfig::from_env()?;
 
         // The output ordering of this table provider should always be rerun
         // segment ID and then time index. If the output does not have rerun
@@ -599,20 +265,8 @@ impl<T: DataframeClientAPI> SegmentStreamExec<T> {
         let props: Arc<PlanProperties> =
             segment_stream_plan_properties(&projected_schema, sort_index, num_partitions).into();
 
-        // Compute total uncompressed size for adaptive budget before consuming the batches.
-        let total_uncompressed: usize = chunk_info_batches
-            .iter()
-            .map(|b| batch_byte_size_uncompressed(b).unwrap_or_else(|| batch_byte_size(b)))
-            .sum::<u64>() as usize;
-
         let chunk_info = group_chunk_infos_by_segment_id(chunk_info_batches.as_slice())?;
         drop(chunk_info_batches);
-
-        let resolved_pipeline_budget =
-            PipelineBudget::resolve_size(total_uncompressed, num_partitions);
-        let admission_profile = segment_admission_profile(&chunk_info, &index_values);
-        let admission_policy =
-            SegmentAdmissionPolicy::from_env(&admission_profile, resolved_pipeline_budget.bytes());
 
         // The analytics' `QueryMetrics` carries the plan-time `QueryInfo`
         // (set by the caller in `dataframe_query_common::scan`) plus
@@ -625,11 +279,6 @@ impl<T: DataframeClientAPI> SegmentStreamExec<T> {
         // was active.
         let partitions_remaining = Arc::new(AtomicUsize::new(num_partitions));
         let snapshot_sent = Arc::new(AtomicBool::new(false));
-        let pipeline_budget = Arc::new(PipelineBudget::new_with_metrics(
-            resolved_pipeline_budget,
-            admission_policy,
-            Arc::clone(pending_analytics.metrics()),
-        ));
 
         Ok(Self {
             props,
@@ -644,14 +293,13 @@ impl<T: DataframeClientAPI> SegmentStreamExec<T> {
             trace_headers,
             server_trace_id,
             pending_analytics,
-            pipeline_budget,
             plan_summary,
             captured_collectors,
             partitions_remaining,
             snapshot_sent,
             object_store_auth,
             io_handle,
-            pipeline,
+            pipeline_config,
         })
     }
 
@@ -698,16 +346,13 @@ impl<T: DataframeClientAPI> ExecutionPlan for SegmentStreamExec<T> {
     ) -> datafusion::common::Result<SendableRecordBatchStream> {
         re_tracing::profile_function!();
 
-        // Attach the remote parent context so any spans created below
-        // (`cpu_worker`, and `chunk_io_pipeline` later in `poll_next`) inherit
-        // the caller's trace.
+        // Attach the remote parent context so the pipeline's spans inherit the
+        // caller's trace.
         //
         // We deliberately do NOT open an `execute` tracing span here: `execute`
-        // returns synchronously after spawning the workers (~µs), so an
+        // returns synchronously after spawning the pipeline (~µs), so an
         // `execute` span would be a misleading tiny leaf with the heavy
-        // long-running children (`cpu_worker`, `chunk_io_pipeline`) hidden
-        // beneath it. Parent those workers directly under the caller's trace
-        // instead.
+        // long-running work hidden beneath it.
         #[cfg(not(target_arch = "wasm32"))]
         let _trace_guard = attach_trace_context(self.trace_headers.as_ref());
 
@@ -718,12 +363,9 @@ impl<T: DataframeClientAPI> ExecutionPlan for SegmentStreamExec<T> {
                 .filter(|(segment_id, _)| {
                     segment_belongs_to_partition(segment_id, partition, self.target_partitions)
                 })
-                // Drop segments not referenced by `index_values` before
-                // they reach the IO loop. Otherwise the IO loop would
-                // fetch + `PipelineBudget::commit` their chunks, then the
-                // CPU worker would drop them on an `index_values` miss
-                // without releasing — leaking the reservation for the
-                // rest of the query.
+                // Drop segments not referenced by `index_values`: they cannot
+                // produce output, and keeping them would hide an empty
+                // partition from the check below.
                 .filter(|(segment_id, _)| {
                     self.index_values
                         .as_ref()
@@ -759,90 +401,29 @@ impl<T: DataframeClientAPI> ExecutionPlan for SegmentStreamExec<T> {
                 &self.snapshot_sent,
                 &self.pending_analytics,
             );
-            let stream: DataframeSegmentStream<T> = DataframeSegmentStream { inner: None };
-            return Ok(Box::pin(stream));
+            return Ok(crate::pipeline::empty_partition_stream(
+                self.projected_schema.clone(),
+            ));
         }
 
-        if let DataframePipeline::V2 {
-            fetch,
-            emitter_kind,
-        } = self.pipeline
-        {
-            return crate::pipeline::execute_partition(crate::pipeline::V2PartitionCtx {
-                chunk_infos,
-                query_expression: self.query_expression.clone(),
-                index_values: self.index_values.clone(),
-                projected_schema: self.projected_schema.clone(),
-                limit_rows: self.limit_rows,
-                starts_eligible: self.starts_eligible,
-                client: self.client.clone(),
-                object_store_auth: Arc::clone(&self.object_store_auth),
-                io_handle: self.io_handle.clone(),
-                config: fetch,
-                emitter_kind,
-                trace_headers: self.trace_headers.clone(),
-                server_trace_id: self.server_trace_id,
-                pending_analytics: self.pending_analytics.clone(),
-                captured_collectors: self.captured_collectors.clone(),
-                partitions_remaining: Arc::clone(&self.partitions_remaining),
-                snapshot_sent: Arc::clone(&self.snapshot_sent),
-            });
-        }
-
-        let pipeline_budget = Arc::clone(&self.pipeline_budget);
-        let (chunk_tx, chunk_rx) = tokio::sync::mpsc::channel(CPU_THREAD_IO_CHANNEL_SIZE);
-        let client = self.client.clone();
-
-        let (batches_tx, batches_rx) = tokio::sync::mpsc::channel(CPU_THREAD_IO_CHANNEL_SIZE);
-        let query_expression = self.query_expression.clone();
-        let projected_schema = self.projected_schema.clone();
-        let limit_rows = self.limit_rows;
-        let cpu_join_handle = Some(
-            CpuRuntime::try_get()
-                .map_err(|err| self.fail_partition_setup(err))?
-                .handle()
-                .spawn(
-                    chunk_store_cpu_worker_thread(
-                        client.origin().clone(),
-                        chunk_rx,
-                        batches_tx,
-                        query_expression,
-                        projected_schema,
-                        self.index_values.clone(),
-                        limit_rows,
-                        Arc::clone(&pipeline_budget),
-                    )
-                    .instrument(tracing::info_span!("cpu_worker")),
-                ),
-        );
-
-        let object_store_auth = self.object_store_auth.clone();
-
-        let stream = DataframeSegmentStreamInner {
-            projected_schema: self.projected_schema.clone(),
-            store_output_channel: batches_rx,
-            client,
+        crate::pipeline::execute_partition(crate::pipeline::V2PartitionCtx {
             chunk_infos,
+            query_expression: self.query_expression.clone(),
+            index_values: self.index_values.clone(),
+            projected_schema: self.projected_schema.clone(),
+            limit_rows: self.limit_rows,
             starts_eligible: self.starts_eligible,
-            chunk_tx: Some(chunk_tx),
-            io_join_handle: None,
-            cpu_join_handle,
+            client: self.client.clone(),
+            object_store_auth: Arc::clone(&self.object_store_auth),
+            io_handle: self.io_handle.clone(),
+            config: self.pipeline_config,
             trace_headers: self.trace_headers.clone(),
             server_trace_id: self.server_trace_id,
             pending_analytics: self.pending_analytics.clone(),
-            pipeline_budget,
             captured_collectors: self.captured_collectors.clone(),
             partitions_remaining: Arc::clone(&self.partitions_remaining),
             snapshot_sent: Arc::clone(&self.snapshot_sent),
-            completed: false,
-            object_store_auth,
-            io_handle: self.io_handle.clone(),
-        };
-        let stream = DataframeSegmentStream {
-            inner: Some(stream),
-        };
-
-        Ok(Box::pin(stream))
+        })
     }
 
     fn metrics(&self) -> Option<MetricsSet> {
@@ -882,7 +463,6 @@ impl<T: DataframeClientAPI> ExecutionPlan for SegmentStreamExec<T> {
             // in-flight writes are still observed by the original
             // `PendingInner::drop` snapshot path.
             pending_analytics: self.pending_analytics.clone(),
-            pipeline_budget: Arc::clone(&self.pipeline_budget),
             plan_summary: self.plan_summary.clone(),
             captured_collectors: self.captured_collectors.clone(),
             // Reset the partition counter for the repartitioned plan — it
@@ -894,7 +474,7 @@ impl<T: DataframeClientAPI> ExecutionPlan for SegmentStreamExec<T> {
             snapshot_sent: Arc::clone(&self.snapshot_sent),
             object_store_auth: Arc::clone(&self.object_store_auth),
             io_handle: self.io_handle.clone(),
-            pipeline: self.pipeline,
+            pipeline_config: self.pipeline_config,
         };
 
         let partitioning = match &plan.props.as_ref().partitioning {
@@ -949,7 +529,7 @@ impl<T: DataframeClientAPI> DisplayAs for SegmentStreamExec<T> {
 /// Sized to the machine's available parallelism, overridable via the
 /// `RERUN_SDK_NUM_CPUS` environment variable. This is a process-level resource
 /// decision, deliberately decoupled from any single query's `target_partitions` —
-/// that governs how many `cpu_worker` tasks are spawned, and they simply queue
+/// that governs how many partition pipelines are spawned, and they simply queue
 /// onto this fixed-size pool.
 fn shared_cpu_runtime_threads() -> usize {
     crate::rerun_sdk_num_cpus().unwrap_or_else(crate::available_cpus)
@@ -980,7 +560,7 @@ impl CpuRuntime {
     /// Return the process-wide, long-lived CPU runtime shared by every
     /// [`SegmentStreamExec`], creating it on first use.
     ///
-    /// This is where every `cpu_worker` task runs the CPU-bound half of the
+    /// This is where every partition's driver runs the CPU-bound half of the
     /// streaming pipeline: chunk-store inserts, horizon-driven emits, and GC.
     /// (Chunk *decode* happens on the IO side, in the fetch tasks.) Keeping
     /// that work off the ambient IO runtime stops heavy CPU bursts from
@@ -1020,65 +600,6 @@ impl CpuRuntime {
     /// Return a handle suitable for spawning CPU-bound tasks.
     pub fn handle(&self) -> &Handle {
         self.runtime.handle()
-    }
-}
-
-#[cfg(test)]
-mod segment_admission_profile_tests {
-    use arrow::array::{ArrayRef, UInt64Array};
-
-    use super::*;
-
-    fn batch(sizes: Vec<Option<u64>>, column_name: &str) -> RecordBatch {
-        RecordBatch::try_from_iter(vec![(
-            column_name,
-            Arc::new(UInt64Array::from(sizes)) as ArrayRef,
-        )])
-        .unwrap()
-    }
-
-    #[test]
-    fn queried_uncompressed_segment_size_requires_complete_positive_metadata() {
-        let column = ChunkCandidatesDataframe::COLUMN_CHUNK_BYTE_SIZE_UNCOMPRESSED_NAME;
-        assert_eq!(
-            queried_uncompressed_segment_size(&[
-                batch(vec![Some(10), Some(20)], column),
-                batch(vec![Some(30)], column),
-            ]),
-            Some(60)
-        );
-        assert_eq!(
-            queried_uncompressed_segment_size(&[batch(vec![Some(10), None], column)]),
-            None
-        );
-        assert_eq!(
-            queried_uncompressed_segment_size(&[batch(vec![Some(0)], column)]),
-            None
-        );
-        assert_eq!(
-            queried_uncompressed_segment_size(&[batch(vec![Some(10)], "other")]),
-            None
-        );
-    }
-
-    #[test]
-    fn segment_admission_profile_uses_only_index_selected_segments() {
-        let column = ChunkCandidatesDataframe::COLUMN_CHUNK_BYTE_SIZE_UNCOMPRESSED_NAME;
-        let selected_id: SegmentId = "selected".into();
-        let excluded_id: SegmentId = "excluded".into();
-        let chunk_info = BTreeMap::from([
-            (selected_id.clone(), vec![batch(vec![Some(10)], column)]),
-            (excluded_id, vec![batch(vec![None], column)]),
-        ]);
-        let index_values: IndexValuesMap = Some(Arc::new(BTreeMap::from([(
-            selected_id,
-            Default::default(),
-        )])));
-
-        assert_eq!(
-            segment_admission_profile(&chunk_info, &index_values),
-            SegmentAdmissionProfile::new(1, Some(vec![10]))
-        );
     }
 }
 

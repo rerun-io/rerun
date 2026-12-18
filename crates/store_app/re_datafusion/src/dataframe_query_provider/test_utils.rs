@@ -1,5 +1,4 @@
-//! Test-only chunk builders shared by the `segment_store` and `cpu_worker`
-//! test modules (and, once it lands, the `pipeline` driver's).
+//! Test-only chunk builders for the `segment_store` tests.
 
 use re_dataframe::external::re_chunk::{Chunk, RowId};
 use re_log_types::Timeline;

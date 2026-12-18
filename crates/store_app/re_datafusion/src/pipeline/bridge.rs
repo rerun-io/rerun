@@ -31,7 +31,7 @@ use super::driver::PartitionDriver;
 use super::executor::FetchExecutor;
 use super::plan::build_fetch_plan;
 use super::window::IssuanceWindow;
-use super::{FetchConfig, RowEmitterKind};
+use super::{FetchConfig, PipelineConfig};
 use crate::IntoDfError as _;
 use crate::analytics::QueryErrorKind;
 use crate::chunk_fetcher::ObjectStoreAuthenticator;
@@ -62,8 +62,7 @@ pub struct V2PartitionCtx<T> {
     /// The IO runtime for network spawns; the CPU runtime this tree runs on
     /// has no reactor. See `SegmentStreamExec::io_handle`.
     pub io_handle: tokio::runtime::Handle,
-    pub config: FetchConfig,
-    pub emitter_kind: RowEmitterKind,
+    pub config: PipelineConfig,
 
     pub trace_headers: Option<crate::TraceHeaders>,
     pub server_trace_id: Option<re_redap_client::TraceId>,
@@ -88,8 +87,15 @@ pub fn execute_partition<T: DataframeClientAPI>(
         client,
         object_store_auth,
         io_handle,
-        config,
-        emitter_kind,
+        config:
+            PipelineConfig {
+                fetch:
+                    FetchConfig {
+                        fetch_concurrency,
+                        window_bytes,
+                    },
+                emitter_kind,
+            },
         trace_headers,
         server_trace_id,
         pending_analytics,
@@ -147,7 +153,7 @@ pub fn execute_partition<T: DataframeClientAPI>(
         http_client: DIRECT_FETCH_HTTP_CLIENT.clone(),
         object_store_auth,
         io_handle,
-        window: Arc::new(IssuanceWindow::new(config.window_bytes)),
+        window: Arc::new(IssuanceWindow::new(window_bytes)),
         front: Arc::new(super::executor::DeliveryFront::default()),
         metrics,
         pending_analytics: pending_analytics.clone(),
@@ -155,7 +161,7 @@ pub fn execute_partition<T: DataframeClientAPI>(
     let driver = PartitionDriver {
         plan: Arc::new(plan),
         executor,
-        fetch_concurrency: config.fetch_concurrency,
+        fetch_concurrency,
         origin,
         query_expression,
         index_values,
@@ -195,10 +201,17 @@ pub fn execute_partition<T: DataframeClientAPI>(
     }))
 }
 
+/// An always-empty partition stream, for a partition no chunk maps to.
+pub fn empty_partition_stream(projected_schema: SchemaRef) -> SendableRecordBatchStream {
+    Box::pin(V2PartitionStream {
+        projected_schema,
+        inner: None,
+    })
+}
+
 /// Pipelining depth between the driver's emit loop and the DataFusion
 /// consumer. Emitted row batches are not window-accounted; this capacity
-/// bounds them. 32 matches the v1 pipeline's row-output channel, so both
-/// pipelines buffer the same number of emitted batches.
+/// bounds them.
 const OUTPUT_CHANNEL_SIZE: usize = 32;
 
 struct V2Inner {

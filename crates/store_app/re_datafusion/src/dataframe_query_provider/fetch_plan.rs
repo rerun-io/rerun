@@ -749,4 +749,117 @@ mod tests {
         .unwrap();
         assert_eq!(starts_of(&batches[0]), vec![Some(30), Some(10)]);
     }
+
+    /// Chunk-info batch without `chunk_timeline_start`/static columns (packing-only tests).
+    fn create_test_chunk_info(segment_id: &str, chunk_sizes: &[u64]) -> RecordBatch {
+        let num_chunks = chunk_sizes.len();
+        let segment_ids = StringArray::from(vec![segment_id; num_chunks]);
+        let sizes = UInt64Array::from(chunk_sizes.to_vec());
+        let mut chunk_id_builder = FixedSizeBinaryBuilder::with_capacity(num_chunks, 16);
+        for i in 0..num_chunks {
+            let mut id_bytes = [0u8; 16];
+            id_bytes[0..4].copy_from_slice(&(i as u32).to_le_bytes());
+            chunk_id_builder.append_value(id_bytes).unwrap();
+        }
+        let chunk_ids = chunk_id_builder.finish();
+
+        let schema = Arc::new(Schema::new_with_metadata(
+            vec![
+                ChunkCandidatesDataframe::COLUMN_CHUNK_SEGMENT_ID.arrow_field(),
+                Field::new(
+                    ChunkCandidatesDataframe::COLUMN_CHUNK_BYTE_LEN_NAME,
+                    arrow::datatypes::DataType::UInt64,
+                    false,
+                ),
+                ChunkCandidatesDataframe::COLUMN_CHUNK_ID.arrow_field(),
+            ],
+            HashMap::default(),
+        ));
+
+        RecordBatch::try_new_with_options(
+            schema,
+            vec![Arc::new(segment_ids), Arc::new(sizes), Arc::new(chunk_ids)],
+            &RecordBatchOptions::new().with_row_count(Some(num_chunks)),
+        )
+        .unwrap()
+    }
+
+    fn segment_order_as_strs(segment_order: &[SegmentId]) -> Vec<&str> {
+        segment_order.iter().map(SegmentId::as_ref).collect()
+    }
+
+    fn pack(chunk_infos: Vec<RecordBatch>, target_size: u64) -> BatchingResult {
+        create_request_batches_with_segment_limit(
+            &re_uri::Origin::test(),
+            chunk_infos,
+            target_size,
+            usize::MAX,
+            false,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn test_create_request_batches_single_small_segment() {
+        let chunk_info = create_test_chunk_info("seg1", &[100, 200, 300]); // 600 bytes total
+        let (batches, segment_order) = pack(vec![chunk_info], 1000);
+
+        assert_eq!(batches.len(), 1);
+        assert_eq!(batches[0].num_rows(), 3);
+        assert_eq!(segment_order_as_strs(&segment_order), vec!["seg1"]);
+    }
+
+    #[test]
+    fn test_create_request_batches_single_large_segment() {
+        let chunk_info = create_test_chunk_info("seg1", &[300, 400, 500, 600]); // 1800 bytes
+        let (batches, segment_order) = pack(vec![chunk_info], 1000);
+
+        // should be split into 3 as each batch should be under 1000 bytes
+        assert_eq!(batches.len(), 3);
+        assert_eq!(segment_order_as_strs(&segment_order), vec!["seg1"]);
+    }
+
+    #[test]
+    fn test_create_request_batches_multiple_small_segments_merge() {
+        let chunk_infos = vec![
+            create_test_chunk_info("seg1", &[100, 150]), // 250 bytes
+            create_test_chunk_info("seg2", &[200, 250]), // 450 bytes
+            create_test_chunk_info("seg3", &[300]),      // 300 bytes
+        ];
+        // seg1+seg2 fit together under 800; seg3 flushes to a second batch.
+        let (batches, segment_order) = pack(chunk_infos, 800);
+
+        assert_eq!(batches.len(), 2);
+        assert_eq!(batches[0].num_rows(), 4);
+        assert_eq!(batches[1].num_rows(), 1);
+        assert_eq!(
+            segment_order_as_strs(&segment_order),
+            vec!["seg1", "seg2", "seg3"]
+        );
+    }
+
+    /// Load-bearing for "issuance order = emission order": segments inside
+    /// a merged batch keep their global-order positions.
+    #[test]
+    fn test_segment_order_within_batches_is_preserved() {
+        let chunk_infos = vec![
+            create_test_chunk_info("segA", &[100]),
+            create_test_chunk_info("segB", &[200]),
+            create_test_chunk_info("segC", &[300]),
+        ];
+        let (batches, segment_order) = pack(chunk_infos, 1000);
+
+        assert_eq!(batches.len(), 1);
+        assert_eq!(batches[0].num_rows(), 3);
+        assert_eq!(
+            segment_order_as_strs(&segment_order),
+            vec!["segA", "segB", "segC"]
+        );
+
+        let segment_id_column = ChunkCandidatesDataframe::COLUMN_CHUNK_SEGMENT_ID
+            .extract(&batches[0])
+            .unwrap();
+        let batch_segment_ids: Vec<&str> = segment_id_column.iter().collect();
+        assert_eq!(batch_segment_ids, ["segA", "segB", "segC"]);
+    }
 }

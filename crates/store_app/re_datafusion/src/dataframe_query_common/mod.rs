@@ -102,10 +102,10 @@ pub(crate) fn force_grpc() -> bool {
 /// How many of a scan's `query_dataset` requests run concurrently.
 ///
 /// A scan may issue several; this bounds how many are in flight at
-/// once. On native the width is `pipeline_budget::query_dataset_max_concurrency`,
+/// once. On native the width is `runtime_limits::query_dataset_max_concurrency`,
 /// and each request also takes a permit from the process-wide
-/// `pipeline_budget::query_dataset_semaphore` so co-tenant scans share one
-/// ceiling. On wasm `pipeline_budget` isn't compiled in and there's no env, so
+/// `runtime_limits::query_dataset_semaphore` so co-tenant scans share one
+/// ceiling. On wasm the limiters aren't compiled in and there's no env, so
 /// the width is a small fixed constant.
 fn query_dataset_fanout() -> usize {
     cfg_select! {
@@ -115,7 +115,7 @@ fn query_dataset_fanout() -> usize {
             const WASM_QUERY_DATASET_FANOUT: usize = 8;
             WASM_QUERY_DATASET_FANOUT
         }
-        _ => crate::pipeline_budget::query_dataset_max_concurrency(),
+        _ => crate::runtime_limits::query_dataset_max_concurrency(),
     }
 }
 
@@ -640,7 +640,7 @@ async fn fetch_candidate_batches<T: DataframeClientAPI>(
     // ceiling on concurrent streams (the fan-out width alone only bounds a single scan).
     // Dropped when this task ends.
     #[cfg(not(target_arch = "wasm32"))]
-    let _permit = crate::pipeline_budget::query_dataset_semaphore()
+    let _permit = crate::runtime_limits::query_dataset_semaphore()
         .acquire()
         .await
         .expect("query_dataset semaphore is never closed");
