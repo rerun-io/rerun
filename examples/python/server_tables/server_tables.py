@@ -155,16 +155,7 @@ def process_segments(client: CatalogClient, dataset: DatasetEntry, segment_list:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Process some segments in a dataset.")
-    # TODO(#11760): Remove unneeded args when examples infra is fixed.
-    rr.script_add_args(parser)
-    args = parser.parse_args()
-    # TODO(#11760): Fake output to satisfy examples infra.
-    Path(args.save).touch()
-    run_example()
-
-
-def run_example() -> None:
+    argparse.ArgumentParser(description="Process some segments in a dataset.").parse_args()
     root_path = Path(__file__).parent.parent.parent.parent.resolve()
     with Server(temporary=True, datasets={DATASET_NAME: root_path / "tests/assets/rrd/dataset"}) as srv:
         client = srv.client()
