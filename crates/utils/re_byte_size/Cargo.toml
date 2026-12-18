@@ -26,6 +26,7 @@ egui_plot = ["dep:egui_plot"]
 emath = ["dep:emath"]
 glam = ["dep:glam"]
 re_math = ["dep:re_math"]
+url = ["dep:url"]
 
 
 [dependencies]
@@ -43,6 +44,7 @@ egui = { workspace = true, optional = true }
 egui_plot = { workspace = true, optional = true }
 emath = { workspace = true, optional = true }
 glam = { workspace = true, optional = true }
+url = { workspace = true, optional = true }
 
 
 [dev-dependencies]

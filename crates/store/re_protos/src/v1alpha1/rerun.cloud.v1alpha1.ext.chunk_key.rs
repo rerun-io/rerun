@@ -386,9 +386,12 @@ impl From<ETag> for String {
 
 // --- URL log redaction ---
 
-/// Strip the query string (and everything after `?`) from a URL.
-pub fn url_strip_query(url: &str) -> &str {
-    url.split_once('?').map_or(url, |(prefix, _)| prefix)
+/// The URL without its query and fragment.
+pub fn url_strip_query(url: &url::Url) -> url::Url {
+    let mut url = url.clone();
+    url.set_query(None);
+    url.set_fragment(None);
+    url
 }
 
 #[cfg(test)]
@@ -549,14 +552,16 @@ mod tests {
 
     #[test]
     fn url_strip_query_basics() {
+        let strip = |url: &str| url_strip_query(&url::Url::parse(url).unwrap()).to_string();
         assert_eq!(
-            url_strip_query("https://bucket.s3/key?x=1&y=2"),
+            strip("https://bucket.s3/key?x=1&y=2"),
             "https://bucket.s3/key"
         );
+        assert_eq!(strip("https://bucket.s3/key"), "https://bucket.s3/key");
+        assert_eq!(strip("https://bucket.s3/key#frag"), "https://bucket.s3/key");
         assert_eq!(
-            url_strip_query("https://bucket.s3/key"),
+            strip("https://bucket.s3/key?x=1#frag"),
             "https://bucket.s3/key"
         );
-        assert_eq!(url_strip_query(""), "");
     }
 }

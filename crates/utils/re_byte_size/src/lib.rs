@@ -12,6 +12,8 @@ mod primitive_sizes;
 mod smallvec_sizes;
 mod std_sizes;
 mod tuple_sizes;
+#[cfg(feature = "url")]
+mod url_sizes;
 
 pub mod testing;
 

@@ -647,14 +647,14 @@ async fn fetch_merged_range(
             match decode_chunk_from_bytes(bytes) {
                 Ok(chunk) => Ok((info.row, chunk)),
                 Err(err) => {
-                    let logged_url = url_strip_query(source_url.as_str());
+                    let logged_url = url_strip_query(&source_url);
                     let drifted = match (expected_etag, version.etag.as_ref()) {
                         (Some(want), Some(got)) => !want.matches(got),
                         _ => false,
                     };
                     re_log::error!(
                         segment_id = segment_id.map(|s| s.as_str()).unwrap_or("unknown"),
-                        url = logged_url,
+                        url = %logged_url,
                         range_start = file_range.start,
                         range_len = file_range.len,
                         chunk_offset = info.span_in_merged.start,

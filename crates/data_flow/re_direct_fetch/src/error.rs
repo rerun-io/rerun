@@ -77,7 +77,7 @@ impl DirectFetchError {
         Self {
             msg: re_error::format_with_details(
                 self.msg,
-                format!("URL: {}", url_strip_query(source_url.as_str())),
+                format!("URL: {}", url_strip_query(source_url)),
             ),
             kind: self.kind,
         }
@@ -170,7 +170,7 @@ impl From<reqwest::Error> for DirectFetchError {
         // Strip the query string before the URL enters any error message:
         // presigned URLs carry credentials (`X-Amz-Security-Token`, signature)
         // that must not leak into logs.
-        let redacted_url = err.url().map(|u| url_strip_query(u.as_str()).to_owned());
+        let redacted_url = err.url().map(url_strip_query);
         let err = err.without_url();
 
         let mut msg = match status {

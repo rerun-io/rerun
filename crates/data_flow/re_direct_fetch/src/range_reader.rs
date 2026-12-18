@@ -150,8 +150,8 @@ impl HttpRangeReader {
     /// The URL without its query, safe to show in diagnostics.
     ///
     /// The query of a presigned URL carries credentials.
-    pub fn redacted_url(&self) -> &str {
-        url_strip_query(self.url.as_str())
+    pub fn redacted_url(&self) -> url::Url {
+        url_strip_query(&self.url)
     }
 
     /// The object's size in bytes.
@@ -240,7 +240,7 @@ impl AsyncReadAt for HttpRangeReader {
 impl std::fmt::Debug for HttpRangeReader {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("HttpRangeReader")
-            .field("url", &self.redacted_url())
+            .field("url", &self.redacted_url().as_str())
             .field("size", &self.size)
             .finish_non_exhaustive()
     }

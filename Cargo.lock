@@ -9685,6 +9685,7 @@ dependencies = [
  "re_math",
  "re_workspace_hack",
  "smallvec",
+ "url",
  "vec1",
 ]
 

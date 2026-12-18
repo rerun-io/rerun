@@ -95,7 +95,7 @@ async fn fetch_rrd_manifest_via_key(
 
     let response = re_http::fetch(request).await;
 
-    let redacted_url = url_strip_query(direct_url.as_str());
+    let redacted_url = url_strip_query(&direct_url);
 
     // The URL is context, not part of the sentence: it goes on a detail line, so that it ends up
     // in the details section instead of stretching the summary.
