@@ -180,10 +180,12 @@ struct LeRobotDatasetV2Info {
     chunks_size: usize,
 
     /// The path template for accessing episode data files.
-    data_path: String,
+    #[serde(rename = "data_path")]
+    data_path_template: String,
 
     /// The path template for accessing video files for an episode.
-    video_path: Option<String>,
+    #[serde(rename = "video_path")]
+    video_path_template: Option<String>,
 
     /// The frame rate of the recorded episode data.
     fps: f32,
@@ -229,7 +231,7 @@ impl LeRobotDatasetV2Info {
 
         // TODO(gijsd): Need a better way to handle this, as this only supports the default.
         Ok(self
-            .data_path
+            .data_path_template
             .replace("{episode_chunk:03d}", &format!("{chunk:03}"))
             .replace("{episode_index:06d}", &format!("{:06}", episode.0))
             .into())
@@ -255,7 +257,7 @@ impl LeRobotDatasetV2Info {
         }
 
         // TODO(gijsd): Need a better way to handle this, as this only supports the default.
-        self.video_path
+        self.video_path_template
             .as_ref()
             .ok_or_else(|| LeRobotError::MissingDatasetInfo("video_path".to_owned()))
             .map(|path| {
@@ -328,8 +330,8 @@ mod tests {
             total_episodes: 1,
             total_chunks: 1,
             chunks_size: 1,
-            data_path: "episode_000000.parquet".to_owned(),
-            video_path: None,
+            data_path_template: "episode_000000.parquet".to_owned(),
+            video_path_template: None,
             fps: 30.0,
             features,
         };

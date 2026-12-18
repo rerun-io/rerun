@@ -219,10 +219,11 @@ fn short_id(entry_id: EntryId) -> String {
 }
 
 /// The leaf of a dotted dataset-hierarchy folder path (e.g. `perception.detection` → `detection`).
-fn folder_leaf(path: &str) -> String {
-    path.rsplit('.')
+fn folder_leaf(dotted_name: &str) -> String {
+    dotted_name
+        .rsplit('.')
         .next()
         .filter(|leaf| !leaf.is_empty())
-        .unwrap_or(path)
+        .unwrap_or(dotted_name)
         .to_owned()
 }

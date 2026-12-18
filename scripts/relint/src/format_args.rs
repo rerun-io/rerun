@@ -124,8 +124,8 @@ pub fn parse_placeholders(format: &str) -> Vec<Placeholder> {
 }
 
 /// The number of leading arguments of an `assert!`-like macro that come before its format string.
-fn num_operands(macro_path: &str) -> usize {
-    match macro_path.rsplit("::").next().unwrap_or(macro_path) {
+fn num_operands(qualified_name: &str) -> usize {
+    match qualified_name.rsplit("::").next().unwrap_or(qualified_name) {
         "assert" | "debug_assert" => 1,
         "assert_eq" | "assert_ne" | "debug_assert_eq" | "debug_assert_ne" => 2,
         _ => 0,
@@ -157,14 +157,14 @@ pub struct FormatCall {
 }
 
 impl FormatCall {
-    /// Find the format string of a call to the macro at `macro_path`:
+    /// Find the format string of a call to the macro named `qualified_name`:
     /// the first top-level string literal argument, after any leading operands.
     ///
     /// This covers `format!("…", …)`, `write!(f, "…", …)`, `assert_eq!(a, b, "…", …)`,
     /// and logging macros with leading structured fields, such as `warn!(?url, "…", …)`.
-    pub fn parse(macro_path: &str, token_tree: &ast::TokenTree) -> Option<Self> {
+    pub fn parse(qualified_name: &str, token_tree: &ast::TokenTree) -> Option<Self> {
         let args = macro_args(token_tree);
-        let num_operands = num_operands(macro_path);
+        let num_operands = num_operands(qualified_name);
         let format_index = num_operands
             + args
                 .iter()

@@ -23,7 +23,9 @@ pub const RULE: Rule = Rule {
 
 fn check(file: &SourceFile, diagnostics: &mut Vec<Diagnostic>) {
     for invocation in macro_invocations(file) {
-        let Some(format_call) = FormatCall::parse(&invocation.path, &invocation.token_tree) else {
+        let Some(format_call) =
+            FormatCall::parse(&invocation.qualified_name, &invocation.token_tree)
+        else {
             continue;
         };
         for (placeholder, printed) in format_call.printed() {

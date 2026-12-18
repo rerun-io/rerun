@@ -42,7 +42,7 @@ fn check(
     file: &SourceFile,
     diagnostics: &mut Vec<Diagnostic>,
     rule: &'static str,
-    error_type: &str,
+    error_type_name: &str,
     alias: &str,
 ) {
     // Any `Result<…>` segment: in a type, or in an expression such as `Result::<T, E>::Ok(…)`.
@@ -65,12 +65,12 @@ fn check(
             && let Some(ast::Type::PathType(error)) = error.ty()
             && error
                 .path()
-                .is_some_and(|path| path_text(&path) == error_type)
+                .is_some_and(|path| path_text(&path) == error_type_name)
         {
             diagnostics.push(Diagnostic::new(
                 rule,
                 segment.syntax().text_range().start(),
-                format!("Prefer using `{alias}<T>` over `Result<T, {error_type}>`"),
+                format!("Prefer using `{alias}<T>` over `Result<T, {error_type_name}>`"),
             ));
         }
     }

@@ -14,10 +14,14 @@ pub const RULE: Rule = Rule {
 
 fn check(file: &SourceFile, diagnostics: &mut Vec<Diagnostic>) {
     for invocation in macro_invocations(file) {
-        let name = invocation.path.rsplit("::").next().unwrap_or_default();
-        let is_std = invocation.path == name
-            || invocation.path.starts_with("std::")
-            || invocation.path.starts_with("core::");
+        let name = invocation
+            .qualified_name
+            .rsplit("::")
+            .next()
+            .unwrap_or_default();
+        let is_std = invocation.qualified_name == name
+            || invocation.qualified_name.starts_with("std::")
+            || invocation.qualified_name.starts_with("core::");
         let is_placeholder = is_std && matches!(name, "todo" | "unimplemented");
         if is_placeholder && macro_args(&invocation.token_tree).is_empty() {
             diagnostics.push(Diagnostic::new(

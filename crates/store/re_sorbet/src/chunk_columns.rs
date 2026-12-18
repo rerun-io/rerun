@@ -62,14 +62,17 @@ impl ChunkColumnDescriptors {
     ///
     /// See also [`Self::indices_and_components`].
     // TODO(#9922): stop ignoring row_id
-    pub fn get_index_or_component(&self, index_ignoring_row_id: usize) -> Option<ColumnDescriptor> {
-        if index_ignoring_row_id < self.indices.len() {
+    pub fn get_index_or_component(
+        &self,
+        index_ignoring_row_id_column: usize,
+    ) -> Option<ColumnDescriptor> {
+        if index_ignoring_row_id_column < self.indices.len() {
             Some(ColumnDescriptor::Time(
-                self.indices[index_ignoring_row_id].clone(),
+                self.indices[index_ignoring_row_id_column].clone(),
             ))
         } else {
             self.components
-                .get(index_ignoring_row_id - self.indices.len())
+                .get(index_ignoring_row_id_column - self.indices.len())
                 .cloned()
                 .map(ColumnDescriptor::Component)
         }

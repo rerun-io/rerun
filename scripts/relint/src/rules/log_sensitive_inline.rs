@@ -39,13 +39,15 @@ pub const RULE: Rule = Rule {
 fn check(file: &SourceFile, diagnostics: &mut Vec<Diagnostic>) {
     for invocation in macro_invocations(file) {
         let (krate, name) = invocation
-            .path
+            .qualified_name
             .rsplit_once("::")
-            .unwrap_or(("", invocation.path.as_str()));
+            .unwrap_or(("", invocation.qualified_name.as_str()));
         if !MACROS.contains(&name) || !LOG_CRATES.contains(&krate) {
             continue;
         }
-        let Some(format_call) = FormatCall::parse(&invocation.path, &invocation.token_tree) else {
+        let Some(format_call) =
+            FormatCall::parse(&invocation.qualified_name, &invocation.token_tree)
+        else {
             continue;
         };
         for placeholder in &format_call.placeholders {

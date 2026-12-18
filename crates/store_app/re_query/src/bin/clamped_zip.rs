@@ -31,7 +31,7 @@ impl Params {
     }
 
     /// `R0, R1, R2…`.
-    fn to_required_types(&self) -> Vec<String> {
+    fn to_required_type_params(&self) -> Vec<String> {
         self.to_required_names()
             .into_iter()
             .map(|s| s.to_uppercase())
@@ -40,7 +40,7 @@ impl Params {
 
     /// `r0: R0, r1: R1, r2: R2…`.
     fn to_required_params(&self) -> Vec<String> {
-        izip!(self.to_required_names(), self.to_required_types())
+        izip!(self.to_required_names(), self.to_required_type_params())
             .map(|(n, t)| format!("{n}: {t}"))
             .collect()
     }
@@ -48,7 +48,7 @@ impl Params {
     /// `R0: (Into)Iterator, R1: (Into)Iterator, R2: (Into)Iterator…`
     fn to_required_clauses(&self, into: bool) -> Vec<String> {
         let trait_name = if into { "IntoIterator" } else { "Iterator" };
-        self.to_required_types()
+        self.to_required_type_params()
             .into_iter()
             .map(|t| format!("{t}: {trait_name}"))
             .collect()
@@ -62,7 +62,7 @@ impl Params {
     }
 
     /// `O0, O1, O2…`.
-    fn to_optional_types(&self) -> Vec<String> {
+    fn to_optional_type_params(&self) -> Vec<String> {
         self.to_optional_names()
             .into_iter()
             .map(|s| s.to_uppercase())
@@ -71,7 +71,7 @@ impl Params {
 
     /// `o0: O0, o1: O1, o2: O2…`.
     fn to_optional_params(&self) -> Vec<String> {
-        izip!(self.to_optional_names(), self.to_optional_types())
+        izip!(self.to_optional_names(), self.to_optional_type_params())
             .map(|(n, t)| format!("{n}: {t}"))
             .collect()
     }
@@ -79,7 +79,7 @@ impl Params {
     /// `O0: IntoIterator, O0::Item: Clone, O1: IntoIterator, O1::Item: Clone…`
     fn to_optional_clauses(&self, into: bool) -> Vec<String> {
         let trait_name = if into { "IntoIterator" } else { "Iterator" };
-        self.to_optional_types()
+        self.to_optional_type_params()
             .into_iter()
             .map(|t| format!("{t}: {trait_name}, {t}::Item: Clone"))
             .collect()
@@ -93,7 +93,7 @@ impl Params {
     }
 
     /// `D0, D1, D2…`.
-    fn to_optional_fn_types(&self) -> Vec<String> {
+    fn to_optional_fn_type_params(&self) -> Vec<String> {
         (0..self.num_optional)
             .map(|n| format!("D{n}"))
             .collect_vec()
@@ -101,16 +101,22 @@ impl Params {
 
     /// `o0_default_fn: D0, o1_default_fn: D1…`.
     fn to_optional_fn_params(&self) -> Vec<String> {
-        izip!(self.to_optional_fn_names(), self.to_optional_fn_types())
-            .map(|(n, t)| format!("{n}: {t}"))
-            .collect()
+        izip!(
+            self.to_optional_fn_names(),
+            self.to_optional_fn_type_params()
+        )
+        .map(|(n, t)| format!("{n}: {t}"))
+        .collect()
     }
 
     /// `D0: Fn() -> O0::Item, D1: Fn() -> O1::Item…`
     fn to_optional_fn_clauses(&self) -> Vec<String> {
-        izip!(self.to_optional_fn_types(), self.to_optional_types())
-            .map(|(tl, tr)| format!("{tl}: Fn() -> {tr}::Item"))
-            .collect()
+        izip!(
+            self.to_optional_fn_type_params(),
+            self.to_optional_type_params()
+        )
+        .map(|(tl, tr)| format!("{tl}: Fn() -> {tr}::Item"))
+        .collect()
     }
 }
 
@@ -123,9 +129,9 @@ fn generate_helper_func(params: &Params) -> String {
     let required_names = backticked(params.to_required_names()).join(", ");
     let optional_names = backticked(params.to_optional_names()).join(", ");
     let optional_fn_names = backticked(params.to_optional_fn_names()).join(", ");
-    let required_types = params.to_required_types().join(", ");
-    let optional_types = params.to_optional_types().join(", ");
-    let optional_fn_types = params.to_optional_fn_types().join(", ");
+    let required_types = params.to_required_type_params().join(", ");
+    let optional_types = params.to_optional_type_params().join(", ");
+    let optional_fn_types = params.to_optional_fn_type_params().join(", ");
     let required_clauses = params.to_required_clauses(true /* into */).join(", ");
     let optional_clauses = params.to_optional_clauses(true /* into */).join(", ");
     let optional_fn_clauses = params.to_optional_fn_clauses().join(", ");
@@ -137,14 +143,14 @@ fn generate_helper_func(params: &Params) -> String {
 
     let ret_clause = chain!(
         params
-            .to_required_types()
+            .to_required_type_params()
             .into_iter()
             .map(|r| format!("{r}::IntoIter")),
         params
-            .to_optional_types()
+            .to_optional_type_params()
             .into_iter()
             .map(|o| format!("{o}::IntoIter")),
-        params.to_optional_fn_types(),
+        params.to_optional_fn_type_params(),
     )
     .collect_vec()
     .join(", ");
@@ -198,9 +204,9 @@ fn generate_helper_func(params: &Params) -> String {
 
 fn generate_struct(params: &Params) -> String {
     let suffix = params.to_suffix();
-    let required_types = params.to_required_types().join(", ");
-    let optional_types = params.to_optional_types().join(", ");
-    let optional_fn_types = params.to_optional_fn_types().join(", ");
+    let required_types = params.to_required_type_params().join(", ");
+    let optional_types = params.to_optional_type_params().join(", ");
+    let optional_fn_types = params.to_optional_fn_type_params().join(", ");
     let required_clauses = params.to_required_clauses(false /* into */).join(", ");
     let optional_clauses = params.to_optional_clauses(false /* into */).join(", ");
     let optional_fn_clauses = params.to_optional_fn_clauses().join(", ");
@@ -208,7 +214,7 @@ fn generate_struct(params: &Params) -> String {
     let optional_params = params.to_optional_params().join(", ");
     let optional_fn_params = params.to_optional_fn_params().join(", ");
 
-    let latest_values = izip!(params.to_optional_names(), params.to_optional_types())
+    let latest_values = izip!(params.to_optional_names(), params.to_optional_type_params())
         .map(|(n, t)| format!("{n}_latest_value: Option<{t}::Item>"))
         .collect_vec()
         .join(",\n");
@@ -237,20 +243,20 @@ fn generate_struct(params: &Params) -> String {
 
 fn generate_impl(params: &Params) -> String {
     let suffix = params.to_suffix();
-    let required_types = params.to_required_types().join(", ");
-    let optional_types = params.to_optional_types().join(", ");
-    let optional_fn_types = params.to_optional_fn_types().join(", ");
+    let required_types = params.to_required_type_params().join(", ");
+    let optional_types = params.to_optional_type_params().join(", ");
+    let optional_fn_types = params.to_optional_fn_type_params().join(", ");
     let required_clauses = params.to_required_clauses(false /* into */).join(", ");
     let optional_clauses = params.to_optional_clauses(false /* into */).join(", ");
     let optional_fn_clauses = params.to_optional_fn_clauses().join(", ");
 
     let items = chain!(
         params
-            .to_required_types()
+            .to_required_type_params()
             .into_iter()
             .map(|r| format!("{r}::Item")),
         params
-            .to_optional_types()
+            .to_optional_type_params()
             .into_iter()
             .map(|o| format!("{o}::Item")),
     )

@@ -6,16 +6,16 @@ pub const DATASET_HIERARCHY_SEPARATOR: char = '.';
 ///
 /// Trailing separators are part of the leaf name, not hierarchy delimiters:
 /// `"a.b."` becomes `["a", "b."]`, and `"a."` becomes `["a."]`.
-pub fn split_dataset_hierarchy_path(path: &str) -> impl Iterator<Item = &str> {
-    let hierarchy_path = path.trim_end_matches(DATASET_HIERARCHY_SEPARATOR);
+pub fn split_dataset_hierarchy_path(dotted_name: &str) -> impl Iterator<Item = &str> {
+    let hierarchy_path = dotted_name.trim_end_matches(DATASET_HIERARCHY_SEPARATOR);
 
     let (parents, leaf) = if let Some((parents, _leaf_without_trailing_separators)) =
         hierarchy_path.rsplit_once(DATASET_HIERARCHY_SEPARATOR)
     {
         let leaf_start = parents.len() + DATASET_HIERARCHY_SEPARATOR.len_utf8();
-        (Some(parents), &path[leaf_start..])
+        (Some(parents), &dotted_name[leaf_start..])
     } else {
-        (None, path)
+        (None, dotted_name)
     };
 
     std::iter::chain(
@@ -29,8 +29,10 @@ pub fn split_dataset_hierarchy_path(path: &str) -> impl Iterator<Item = &str> {
 }
 
 /// Returns the leaf segment of an entry name using [`split_dataset_hierarchy_path`] semantics.
-pub fn dataset_hierarchy_leaf_name(path: &str) -> &str {
-    split_dataset_hierarchy_path(path).last().unwrap_or(path)
+pub fn dataset_hierarchy_leaf_name(dotted_name: &str) -> &str {
+    split_dataset_hierarchy_path(dotted_name)
+        .last()
+        .unwrap_or(dotted_name)
 }
 
 #[cfg(test)]

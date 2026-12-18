@@ -21,15 +21,14 @@ impl InjectedErrors {
         Self(Arc::new(Mutex::new(HashSet::new())))
     }
 
-    /// Mark a gRPC endpoint to fail. The `method` is matched against the
-    /// gRPC method name, e.g. `"FetchChunks"`.
-    pub fn inject(&self, method: &str) {
-        self.0.lock().insert(method.to_owned());
+    /// Mark a gRPC endpoint to fail, e.g. `"FetchChunks"`.
+    pub fn inject(&self, grpc_method_name: &str) {
+        self.0.lock().insert(grpc_method_name.to_owned());
     }
 
     /// Stop failing a previously injected endpoint.
-    pub fn clear(&self, method: &str) {
-        self.0.lock().remove(method);
+    pub fn clear(&self, grpc_method_name: &str) {
+        self.0.lock().remove(grpc_method_name);
     }
 
     /// Stop failing all endpoints.

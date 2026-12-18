@@ -25,7 +25,7 @@ impl TableMsg {
         if let Some(key) = location.metadata_key() {
             self.data
                 .schema_metadata_mut()
-                .insert(key.to_owned(), re_sorbet::latency_metadata::now_timestamp());
+                .insert(key.to_owned(), re_sorbet::latency_metadata::encode_now());
         }
     }
 }

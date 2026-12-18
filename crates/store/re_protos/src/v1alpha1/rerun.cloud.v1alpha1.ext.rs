@@ -294,7 +294,9 @@ pub const MAX_BANDWIDTH_TEST_BYTES: u64 = 32 * 1024 * 1024;
 pub struct BandwidthTestPayloadIter {
     remaining: u64,
     chunk_size: u64,
-    state: u64,
+
+    /// The whole state of the xorshift64* generator.
+    rng: u64,
 }
 
 impl BandwidthTestPayloadIter {
@@ -302,7 +304,7 @@ impl BandwidthTestPayloadIter {
         Self {
             remaining: num_bytes,
             chunk_size: BANDWIDTH_TEST_CHUNK_BYTES,
-            state: 0x9E37_79B9_7F4A_7C15,
+            rng: 0x9E37_79B9_7F4A_7C15,
         }
     }
 }
@@ -318,11 +320,11 @@ impl Iterator for BandwidthTestPayloadIter {
         let mut buf = vec![0u8; chunk_len];
         let mut i = 0;
         while i < chunk_len {
-            let mut x = self.state;
+            let mut x = self.rng;
             x ^= x >> 12;
             x ^= x << 25;
             x ^= x >> 27;
-            self.state = x;
+            self.rng = x;
             let v = x.wrapping_mul(0x2545_F491_4F6C_DD1D).to_le_bytes();
             let n = (chunk_len - i).min(8);
             buf[i..i + n].copy_from_slice(&v[..n]);

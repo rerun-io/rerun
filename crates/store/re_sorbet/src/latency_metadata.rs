@@ -74,7 +74,7 @@ impl LatencyLocation {
 
 /// We encode time as seconds since the Unix epoch,
 /// with nanosecond precision, e.g. `1700000000.012345678`.
-pub fn now_timestamp() -> String {
+pub fn encode_now() -> String {
     encode_timestamp(web_time::SystemTime::now())
 }
 

@@ -92,7 +92,7 @@ pub fn parse(
         .iter()
         .filter(|(_, feature)| feature.dtype == DType::Video)
         .collect();
-    if !video_features.is_empty() && metadata.info.video_path.is_none() {
+    if !video_features.is_empty() && metadata.info.video_path_template.is_none() {
         for (key, _) in &video_features {
             diagnostics.add(LeRobotDiagnostic::SkippedFeature {
                 feature: (*key).clone(),
@@ -388,7 +388,7 @@ fn resolve_episode(
     })?;
 
     let mut videos = HashMap::default();
-    if info.video_path.is_some() {
+    if info.video_path_template.is_some() {
         for &(key, feature) in video_features {
             // Feature-scoped: an unresolvable video drops that emit for this episode only.
             let file = match info.video_path(key, episode_data) {
@@ -405,7 +405,7 @@ fn resolve_episode(
             let timestamps = episode_data
                 .feature_files
                 .get(key)
-                .and_then(|f| Option::zip(f.from_timestamp, f.to_timestamp));
+                .and_then(|f| Option::zip(f.from_timestamp_secs, f.to_timestamp_secs));
             // Invalid `video.fps` was cleared (with a warning) when the metadata was parsed.
             let fps = feature
                 .info
@@ -650,10 +650,10 @@ struct FeatureV3FileMetadata {
     file_index: usize,
 
     /// Start of the episode's slice of the file, in seconds since the start of the file
-    from_timestamp: Option<f64>,
+    from_timestamp_secs: Option<f64>,
 
     /// Exclusive end of the episode's slice, in seconds since the start of the file
-    to_timestamp: Option<f64>,
+    to_timestamp_secs: Option<f64>,
 }
 
 /// Episode metadata for a `LeRobot` v3 dataset.
@@ -792,12 +792,12 @@ impl LeRobotEpisodeV3MetaData {
                         FeatureV3FileMetadata {
                             chunk_index,
                             file_index,
-                            from_timestamp: metadata.from_timestamp.as_ref().and_then(
+                            from_timestamp_secs: metadata.from_timestamp.as_ref().and_then(
                                 |timestamps| timestamps.is_valid(i).then(|| timestamps.value(i)),
                             ),
-                            to_timestamp: metadata.to_timestamp.as_ref().and_then(|timestamps| {
-                                timestamps.is_valid(i).then(|| timestamps.value(i))
-                            }),
+                            to_timestamp_secs: metadata.to_timestamp.as_ref().and_then(
+                                |timestamps| timestamps.is_valid(i).then(|| timestamps.value(i)),
+                            ),
                         },
                     ))
                 })
@@ -939,10 +939,12 @@ struct LeRobotDatasetV3Info {
     chunks_size: usize,
 
     /// The path template for accessing episode data files.
-    data_path: String,
+    #[serde(rename = "data_path")]
+    data_path_template: String,
 
     /// The path template for accessing video files for an episode.
-    video_path: Option<String>,
+    #[serde(rename = "video_path")]
+    video_path_template: Option<String>,
 
     /// The frame rate of the recorded episode data.
     fps: f32,
@@ -972,7 +974,7 @@ impl LeRobotDatasetV3Info {
     /// Generates the file path for a given episode's Parquet data.
     fn episode_data_path(&self, episode_data: &LeRobotEpisodeV3MetaData) -> PathBuf {
         // TODO(gijsd): Need a better way to handle this, as this only supports the default.
-        self.data_path
+        self.data_path_template
             .replace(
                 "{chunk_index:03d}",
                 &format!("{:03}", episode_data.data_chunk_index),
@@ -1006,7 +1008,7 @@ impl LeRobotDatasetV3Info {
         }
 
         let video_path_template = self
-            .video_path
+            .video_path_template
             .as_ref()
             .ok_or_else(|| LeRobotError::MissingDatasetInfo("video_path".to_owned()))?;
 
@@ -1161,8 +1163,8 @@ mod tests {
             &mut LeRobotDiagnostics::default(),
         );
         let file = episodes[0].feature_files.get("cam").expect("cam parsed");
-        assert_eq!(file.from_timestamp, Some(1.5));
-        assert_eq!(file.to_timestamp, Some(3.0));
+        assert_eq!(file.from_timestamp_secs, Some(1.5));
+        assert_eq!(file.to_timestamp_secs, Some(3.0));
     }
 
     #[test]
@@ -1182,8 +1184,8 @@ mod tests {
             FeatureV3FileMetadata {
                 chunk_index: 0,
                 file_index: 0,
-                from_timestamp: Some(2.0),
-                to_timestamp: Some(1.0),
+                from_timestamp_secs: Some(2.0),
+                to_timestamp_secs: Some(1.0),
             },
         );
         let mut diagnostics = LeRobotDiagnostics::default();
@@ -1315,8 +1317,8 @@ mod tests {
                     total_frames: 0,
                     total_tasks: 0,
                     chunks_size: 1000,
-                    data_path: String::new(),
-                    video_path: None,
+                    data_path_template: String::new(),
+                    video_path_template: None,
                     fps: 30.0,
                     features: BTreeMap::new(),
                 },

@@ -280,10 +280,10 @@ impl LoopbackServices {
     /// Add an HTTP route that may only be reached from the local machine.
     pub fn add_http_route(
         &mut self,
-        path: impl Into<String>,
-        route: axum::routing::MethodRouter,
+        route: impl Into<String>,
+        handler: axum::routing::MethodRouter,
     ) -> &mut Self {
-        self.http_routes.push((path.into(), route));
+        self.http_routes.push((route.into(), handler));
         self
     }
 }
@@ -441,10 +441,10 @@ async fn serve_impl(
     service_names.push(MessageRelayServiceServer::<MessageRelay>::NAME);
     service_names.push(MessageProxyServiceServer::<MessageRelay>::NAME);
     let mut routes = re_protos::reflection::with_reflection(builder.routes(), service_names)?;
-    for (path, route) in http_routes {
+    for (route, handler) in http_routes {
         let router = std::mem::take(routes.axum_router_mut()).route(
-            &path,
-            route.layer(axum::middleware::from_fn(loopback_only_http)),
+            &route,
+            handler.layer(axum::middleware::from_fn(loopback_only_http)),
         );
         *routes.axum_router_mut() = router;
     }

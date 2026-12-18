@@ -4,17 +4,17 @@ use re_viewer_context::{CommandSender, Route, SystemCommand, SystemCommandSender
 
 const CRUMB_SIZE: Size = Size::Tiny;
 
-/// Clickable crumbs for the server and every folder above the entry named `path`, excluding its leaf.
+/// Clickable crumbs for the server and each folder above `dotted_name`, excluding its leaf.
 ///
 /// Folder paths are rebuilt from [`split_dataset_hierarchy_path`] segments, so they match the
 /// folders of the recording panel tree.
 pub fn hierarchy_breadcrumbs_ui(
     ui: &mut egui::Ui,
     origin: &re_uri::Origin,
-    path: &str,
+    dotted_name: &str,
     command_sender: &CommandSender,
 ) {
-    let segments: Vec<&str> = split_dataset_hierarchy_path(path).collect();
+    let segments: Vec<&str> = split_dataset_hierarchy_path(dotted_name).collect();
     let parents = &segments[..segments.len().saturating_sub(1)];
 
     // Shift so the first crumb's text, not its button frame, aligns with the content below.

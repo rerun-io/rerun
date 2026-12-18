@@ -293,8 +293,8 @@ impl ServerBuilder {
         self
     }
 
-    pub fn with_http_route(mut self, path: &str, handler: axum::routing::MethodRouter) -> Self {
-        self.axum_routes = self.axum_routes.route(path, handler);
+    pub fn with_http_route(mut self, route: &str, handler: axum::routing::MethodRouter) -> Self {
+        self.axum_routes = self.axum_routes.route(route, handler);
         self
     }
 

@@ -63,14 +63,15 @@ fn check(file: &SourceFile, diagnostics: &mut Vec<Diagnostic>) {
     }
 
     for inv in macro_invocations(file) {
-        if inv.path == "cfg" || inv.path.ends_with("::cfg") {
+        if inv.qualified_name == "cfg" || inv.qualified_name.ends_with("::cfg") {
             let tokens = non_trivia_tokens(inv.token_tree.syntax());
             if let Some(args) = strip_outer_delims(&tokens)
                 && let Some(offset) = find_not_feature(args, false)
             {
                 diagnostics.push(Diagnostic::new(NAME, offset, MESSAGE));
             }
-        } else if inv.path == "cfg_select" || inv.path.ends_with("::cfg_select") {
+        } else if inv.qualified_name == "cfg_select" || inv.qualified_name.ends_with("::cfg_select")
+        {
             let tokens = non_trivia_tokens(inv.token_tree.syntax());
             if let Some(args) = strip_outer_delims(&tokens) {
                 check_cfg_select(args, diagnostics);

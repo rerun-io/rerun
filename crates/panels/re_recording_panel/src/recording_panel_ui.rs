@@ -1033,13 +1033,14 @@ fn expand_folder_nodes_containing_entry(
     false
 }
 
-/// Iterate every ancestor folder path of a dotted hierarchy `path`, shallowest first,
-/// including `path` itself. `"a.b.c"` → `"a"`, `"a.b"`, `"a.b.c"`. Allocation-free.
-fn ancestor_folder_paths(path: &str) -> impl Iterator<Item = &str> {
+/// Iterate every ancestor folder path of `dotted_name`, shallowest first,
+/// including `dotted_name` itself. `"a.b.c"` → `"a"`, `"a.b"`, `"a.b.c"`. Allocation-free.
+fn ancestor_folder_paths(dotted_name: &str) -> impl Iterator<Item = &str> {
     std::iter::chain(
-        path.match_indices(re_uri::DATASET_HIERARCHY_SEPARATOR)
-            .map(|(idx, _)| &path[..idx]),
-        std::iter::once(path),
+        dotted_name
+            .match_indices(re_uri::DATASET_HIERARCHY_SEPARATOR)
+            .map(|(idx, _)| &dotted_name[..idx]),
+        std::iter::once(dotted_name),
     )
     .filter(|s| !s.is_empty())
 }

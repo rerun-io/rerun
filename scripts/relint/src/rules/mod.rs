@@ -94,7 +94,7 @@ pub fn check_file(file: &SourceFile, rules: &[&Rule]) -> Vec<Diagnostic> {
     let macro_bodies = file.syntax().descendants().filter_map(|node| {
         if let Some(call) = ast::MacroCall::cast(node.clone()) {
             // `quote!` templates are full of `#var` interpolations, which do not parse as Rust.
-            let is_quote = macro_path(&call)
+            let is_quote = qualified_name(&call)
                 .is_some_and(|path| path.ends_with("quote") || path.ends_with("quote_spanned"));
             (!is_quote).then(|| call.token_tree()).flatten()
         } else if let Some(rules) = ast::MacroRules::cast(node.clone()) {
@@ -233,8 +233,8 @@ fn path_text(path: &ast::Path) -> String {
         .collect()
 }
 
-/// The path of a macro call, e.g. `re_log::warn` for `re_log::warn!(…)` or `::re_log::warn!(…)`.
-fn macro_path(call: &ast::MacroCall) -> Option<String> {
+/// The name of a called macro, e.g. `re_log::warn` for `re_log::warn!(…)` or `::re_log::warn!(…)`.
+fn qualified_name(call: &ast::MacroCall) -> Option<String> {
     call.path()
         .map(|path| path_text(&path).trim_start_matches("::").to_owned())
 }
@@ -242,7 +242,7 @@ fn macro_path(call: &ast::MacroCall) -> Option<String> {
 /// A macro invocation.
 pub struct MacroInvocation {
     /// E.g. `re_log::warn` for `re_log::warn!(…)`.
-    pub path: String,
+    pub qualified_name: String,
 
     /// The arguments.
     pub token_tree: ast::TokenTree,
@@ -258,7 +258,8 @@ pub struct MacroInvocation {
 fn macro_invocations(file: &SourceFile) -> Vec<MacroInvocation> {
     let mut invocations = Vec::new();
     for call in file.syntax().descendants().filter_map(ast::MacroCall::cast) {
-        if let (Some(path), Some(token_tree)) = (macro_path(&call), call.token_tree()) {
+        if let (Some(qualified_name), Some(token_tree)) = (qualified_name(&call), call.token_tree())
+        {
             collect_nested_invocations(&token_tree, &mut invocations);
             // Not the start of `call`, which includes its attributes and doc comments.
             let offset = call
@@ -267,7 +268,7 @@ fn macro_invocations(file: &SourceFile) -> Vec<MacroInvocation> {
                     path.syntax().text_range().start()
                 });
             invocations.push(MacroInvocation {
-                path,
+                qualified_name,
                 token_tree,
                 offset,
             });
@@ -304,14 +305,14 @@ fn collect_nested_invocations(token_tree: &ast::TokenTree, invocations: &mut Vec
                     .iter()
                     .any(|c| c.kind() == SyntaxKind::IDENT)
             {
-                let path: String = children[start..bang]
+                let qualified_name: String = children[start..bang]
                     .iter()
                     .filter_map(SyntaxElement::as_token)
                     .map(SyntaxToken::text)
                     .collect();
-                let path = path.trim_start_matches("::").to_owned();
+                let qualified_name = qualified_name.trim_start_matches("::").to_owned();
                 invocations.push(MacroInvocation {
-                    path,
+                    qualified_name,
                     token_tree: nested.clone(),
                     offset: children[start].text_range().start(),
                 });
