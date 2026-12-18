@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import os
 import threading
+import time
+import uuid
 import weakref
 from contextlib import contextmanager
 from contextvars import ContextVar
+from dataclasses import dataclass, field
 from multiprocessing import shared_memory
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal, overload
 
 import torch
 
@@ -24,6 +27,7 @@ _DEFAULT_MAX_WORKERS = 256
 # read coherent per-process values without synchronizing with the dataloader hot path.
 _HEADER_WORDS = 3  # sequence, pid, slot ID
 _COUNTER_NAMES = (
+    "samples_yielded",
     "samples_fetched",
     "samples_skipped",
     "fetch_direct_original_ranges",
@@ -36,6 +40,7 @@ _COUNTER_NAMES = (
     "video_output_frames",
 )
 _NUM_COUNTERS = len(_COUNTER_NAMES)
+_COUNTER_INDICES = {name: index for index, name in enumerate(_COUNTER_NAMES)}
 
 # After the counters, a slot holds a count and the nanoseconds waited for every reason and field, and for every reason without a field.
 _REASONS = tuple(Reason)
@@ -51,6 +56,192 @@ def _slot_words(num_fields: int) -> int:
     return _HEADER_WORDS + _NUM_COUNTERS + _num_issue_words(num_fields)
 
 
+def _issue_counts_from_values(fields: tuple[str, ...], issues: tuple[int, ...]) -> list[IssueCount]:
+    columns = (None, *fields)
+    counts = []
+    for reason_index, reason in enumerate(_REASONS):
+        for column, field_name in enumerate(columns):
+            word = (reason_index * len(columns) + column) * _ISSUE_WORDS
+            if issues[word] == 0:
+                continue
+            counts.append(
+                IssueCount(
+                    reason=reason.value,
+                    outcome=reason.outcome.value,
+                    field=field_name,
+                    count=issues[word],
+                    wait_secs=issues[word + 1] / 1e9 if reason.waits else None,
+                )
+            )
+    return counts
+
+
+def _subtract_values(current: tuple[int, ...], previous: tuple[int, ...], *, name: str) -> tuple[int, ...]:
+    if len(current) != len(previous):
+        raise ValueError(f"Cannot subtract snapshots with different {name} layouts")
+    if any(value < old_value for value, old_value in zip(current, previous, strict=True)):
+        raise ValueError(f"Cannot subtract snapshots because their cumulative {name} decreased")
+    return tuple(value - old_value for value, old_value in zip(current, previous, strict=True))
+
+
+@dataclass(frozen=True, slots=True)
+class DataLoaderMetricsSnapshot:
+    """Immutable cumulative metrics captured from one [`DataLoaderMetrics`][rerun.experimental.dataloader.DataLoaderMetrics]."""
+
+    collector_id: str
+    """Identifier of the metrics collector that produced this snapshot."""
+
+    elapsed_ns: int
+    """Elapsed nanoseconds represented by this snapshot."""
+
+    is_complete: bool
+    """Whether every active worker slot was read coherently."""
+
+    _fields: tuple[str, ...] = field(repr=False)
+    _counter_values: tuple[int, ...] = field(repr=False)
+    _issue_values: tuple[int, ...] = field(repr=False)
+
+    def _counter(self, name: str) -> int:
+        return self._counter_values[_COUNTER_INDICES[name]]
+
+    def _totals(self) -> dict[str, int]:
+        return dict(zip(_COUNTER_NAMES, self._counter_values, strict=True))
+
+    @property
+    def elapsed_seconds(self) -> float:
+        """Elapsed seconds represented by this snapshot."""
+        return self.elapsed_ns / 1_000_000_000
+
+    @property
+    def samples_yielded(self) -> int:
+        """Samples delivered to the dataset consumer."""
+        return self._counter("samples_yielded")
+
+    @property
+    def samples_fetched(self) -> int:
+        """Sample targets whose fetch blocks completed."""
+        return self._counter("samples_fetched")
+
+    @property
+    def samples_skipped(self) -> int:
+        """Live samples dropped because at least one field was unresolved."""
+        return self._counter("samples_skipped")
+
+    @property
+    def fetch_direct_original_ranges(self) -> int:
+        """Source byte ranges before adjacent direct HTTP ranges were merged."""
+        return self._counter("fetch_direct_original_ranges")
+
+    @property
+    def fetch_direct_merged_ranges(self) -> int:
+        """Direct HTTP range requests after adjacent source ranges were merged."""
+        return self._counter("fetch_direct_merged_ranges")
+
+    @property
+    def fetch_grpc_requests(self) -> int:
+        """GRPC chunk fetch requests."""
+        return self._counter("fetch_grpc_requests")
+
+    @property
+    def delivered_bytes(self) -> int:
+        """Query result bytes delivered to the dataloader."""
+        return self._counter("delivered_bytes")
+
+    @property
+    def fetch_stall_ns(self) -> int:
+        """Nanoseconds consumers waited for fetch blocks."""
+        return self._counter("fetch_stall_ns")
+
+    @property
+    def decode_elapsed_ns(self) -> int:
+        """Nanoseconds spent decoding completed blocks."""
+        return self._counter("decode_elapsed_ns")
+
+    @property
+    def video_frames_decoded(self) -> int:
+        """Frames produced by video decoders, including reference frames."""
+        return self._counter("video_frames_decoded")
+
+    @property
+    def video_output_frames(self) -> int:
+        """Distinct video frames requested as output."""
+        return self._counter("video_output_frames")
+
+    @overload
+    def delta(
+        self,
+        previous: DataLoaderMetricsSnapshot,
+        *,
+        raise_on_error: Literal[True],
+    ) -> DataLoaderMetricsSnapshot: ...
+
+    @overload
+    def delta(
+        self,
+        previous: DataLoaderMetricsSnapshot,
+        *,
+        raise_on_error: bool = False,
+    ) -> DataLoaderMetricsSnapshot | None: ...
+
+    def delta(
+        self,
+        previous: DataLoaderMetricsSnapshot,
+        *,
+        raise_on_error: bool = False,
+    ) -> DataLoaderMetricsSnapshot | None:
+        """
+        Return the metrics accumulated after `previous`, or `None` when the snapshots cannot be compared.
+
+        Both snapshots must be complete, ordered, and produced by the same collector.
+
+        Parameters
+        ----------
+        previous:
+            The earlier cumulative snapshot.
+        raise_on_error:
+            If `True`, raise `ValueError` instead of returning `None` when validation fails.
+
+        Raises
+        ------
+        ValueError
+            If `raise_on_error` is `True` and the snapshots are incomplete, out of order, from different collectors,
+            have incompatible layouts, or contain decreased cumulative values.
+
+        """
+        try:
+            if self.collector_id != previous.collector_id:
+                raise ValueError("Cannot subtract snapshots from different DataLoaderMetrics collectors")
+            if not self.is_complete or not previous.is_complete:
+                raise ValueError("Cannot subtract incomplete DataLoaderMetrics snapshots; take another snapshot")
+            if self.elapsed_ns < previous.elapsed_ns:
+                raise ValueError("Cannot subtract a newer DataLoaderMetrics snapshot from an older one")
+            return DataLoaderMetricsSnapshot(
+                collector_id=self.collector_id,
+                elapsed_ns=self.elapsed_ns - previous.elapsed_ns,
+                is_complete=True,
+                _fields=self._fields,
+                _counter_values=_subtract_values(self._counter_values, previous._counter_values, name="counter"),
+                _issue_values=_subtract_values(self._issue_values, previous._issue_values, name="issue"),
+            )
+        except ValueError:
+            if raise_on_error:
+                raise
+            return None
+
+    def summary(self, *, prefix: str = "") -> dict[str, float]:
+        """
+        Return available metrics as a flat dictionary.
+
+        `prefix` is prepended to every key, for example `"dataloader/"` for
+        Weights & Biases or `"dataloader."` for MLflow.
+        """
+        return _summary_from_totals(self._totals(), prefix)
+
+    def issues(self) -> list[IssueCount]:
+        """Return the issues represented by this snapshot, by reason and field."""
+        return _issue_counts_from_values(self._fields, self._issue_values)
+
+
 _active_worker_metrics: ContextVar[_WorkerMetricsPublisher | None] = ContextVar(
     "rerun_dataloader_worker_metrics", default=None
 )
@@ -58,6 +249,44 @@ _active_worker_metrics: ContextVar[_WorkerMetricsPublisher | None] = ContextVar(
 
 def _ratio(numerator: int, denominator: int) -> float | None:
     return numerator / denominator if denominator > 0 else None
+
+
+def _read_metrics_values(
+    buffer: memoryview,
+    max_workers: int,
+    slot_words: int,
+) -> tuple[dict[str, int], tuple[int, ...], bool]:
+    totals = dict.fromkeys(_COUNTER_NAMES, 0)
+    issues = [0] * (slot_words - _HEADER_WORDS - _NUM_COUNTERS)
+    complete = True
+    for slot in range(max_workers + 1):
+        start = slot * slot_words
+        values: list[int] | None = None
+        slot_was_active = False
+        for _ in range(3):
+            sequence_before = int(buffer[start])
+            if sequence_before == 0:
+                break
+            slot_was_active = True
+            if sequence_before % 2:
+                continue
+            candidate = [int(buffer[start + index]) for index in range(1, slot_words)]
+            sequence_after = int(buffer[start])
+            if sequence_before == sequence_after and sequence_after % 2 == 0:
+                values = candidate
+                break
+        if values is None:
+            if slot_was_active:
+                complete = False
+            continue
+        if values[0] == 0:
+            continue
+        measured = values[2:]
+        for name, value in zip(_COUNTER_NAMES, measured[:_NUM_COUNTERS], strict=True):
+            totals[name] += value
+        for index, value in enumerate(measured[_NUM_COUNTERS:]):
+            issues[index] += value
+    return totals, tuple(issues), complete
 
 
 def _summary_from_totals(totals: dict[str, int], prefix: str) -> dict[str, float]:
@@ -82,6 +311,7 @@ def _summary_from_totals(totals: dict[str, int], prefix: str) -> dict[str, float
 class _WorkerAccumulator:
     __slots__ = (*_COUNTER_NAMES, "issues")
 
+    samples_yielded: int
     samples_fetched: int
     samples_skipped: int
     fetch_direct_original_ranges: int
@@ -339,6 +569,16 @@ class _WorkerMetricsPublisher:
             self._publish()
             return issues[word]
 
+    def record_samples_yielded(self, count: int) -> None:
+        """Record samples delivered to the dataset consumer."""
+        with self._lock:
+            if not self._ensure_attached():
+                return
+            assert self._accumulator is not None
+            self._accumulator.samples_yielded += max(0, count)
+            self._dirty = True
+            self._publish()
+
     def record_video_frames(self, *, decoded: int = 0, output: int = 0) -> None:
         """
         Record decoded frames, including references, and distinct requested output frames.
@@ -413,11 +653,19 @@ class DataLoaderMetrics:
     """
     Live cumulative metrics for a Rerun dataset.
 
-    Access this object through `dataset.metrics`. Calling
-    [`summary`][rerun.experimental.dataloader.DataLoaderMetrics.summary] returns
-    a flat dictionary of available derived metrics, suitable for experiment
-    trackers. The values are a best-effort aggregate of completed worker
-    measurements, not an atomic boundary with concurrently running workers.
+    Access this object through `dataset.metrics`.
+    [`snapshot`][rerun.experimental.dataloader.DataLoaderMetrics.snapshot] returns immutable cumulative metrics that
+    can be compared with
+    [`DataLoaderMetricsSnapshot.delta`][rerun.experimental.dataloader.DataLoaderMetricsSnapshot.delta].
+    [`summary`][rerun.experimental.dataloader.DataLoaderMetrics.summary] returns a flat dictionary of available derived
+    metrics suitable for experiment trackers.
+    These values are a best-effort aggregate of completed worker measurements, not an atomic boundary with concurrently
+    running workers.
+
+    Metrics are stored in shared memory with `max_workers` slots for PyTorch worker IDs and one additional slot for the
+    parent process, whose synthetic slot ID is `max_workers`.
+    Each publisher marks its slot sequence odd while writing and even when complete; readers retry unless both sequence
+    reads match, which prevents torn per-process snapshots without synchronizing the worker hot path.
     """
 
     def __init__(self, *, max_workers: int = _DEFAULT_MAX_WORKERS, fields: Sequence[str] = ()) -> None:
@@ -425,6 +673,8 @@ class DataLoaderMetrics:
             raise ValueError(f"max_workers must be at least 1, got {max_workers}")
         self._fields = tuple(fields)
         self._slot_words = _slot_words(len(self._fields))
+        self._collector_id = uuid.uuid4().hex
+        self._started_ns = time.perf_counter_ns()
         self._shm = shared_memory.SharedMemory(create=True, size=(max_workers + 1) * self._slot_words * 8)
         shm_buffer = self._shm.buf
         assert shm_buffer is not None
@@ -436,58 +686,31 @@ class DataLoaderMetrics:
     def _worker_publisher(self) -> _WorkerMetricsPublisher:
         return self._publisher
 
-    def _totals(self) -> tuple[dict[str, int], list[int]]:
-        """Sum every worker's counters, and its counts and waits of issues."""
-        counters = [0] * _NUM_COUNTERS
-        issues = [0] * _num_issue_words(len(self._fields))
+    def snapshot(self) -> DataLoaderMetricsSnapshot:
+        """
+        Return an immutable cumulative snapshot aggregated across all workers.
+
+        A snapshot may be incomplete when an active worker remains in the middle of publishing across the bounded read
+        attempts.
+        Incomplete snapshots remain useful for best-effort monitoring, but cannot be used with
+        [`DataLoaderMetricsSnapshot.delta`][rerun.experimental.dataloader.DataLoaderMetricsSnapshot.delta].
+        """
+        self._publisher.flush()
         shm_buffer = self._shm.buf
         assert shm_buffer is not None
         buffer = shm_buffer.cast("Q")
         try:
-            for slot in range(self._max_workers + 1):
-                start = slot * self._slot_words
-                values: list[int] | None = None
-                for _ in range(3):
-                    sequence_before = int(buffer[start])
-                    if sequence_before == 0:
-                        break
-                    if sequence_before % 2:
-                        continue
-                    candidate = [int(buffer[start + index]) for index in range(1, self._slot_words)]
-                    sequence_after = int(buffer[start])
-                    if sequence_before == sequence_after and sequence_after % 2 == 0:
-                        values = candidate
-                        break
-                if values is None or values[0] == 0:
-                    continue
-                measured = values[2:]
-                for index, value in enumerate(measured[:_NUM_COUNTERS]):
-                    counters[index] += value
-                for index, value in enumerate(measured[_NUM_COUNTERS:]):
-                    issues[index] += value
+            totals, issues, complete = _read_metrics_values(buffer, self._max_workers, self._slot_words)
         finally:
             buffer.release()
-
-        return dict(zip(_COUNTER_NAMES, counters, strict=True)), issues
-
-    def _issue_counts(self, issues: list[int]) -> list[IssueCount]:
-        columns = (None, *self._fields)
-        counts = []
-        for reason_index, reason in enumerate(_REASONS):
-            for column, field in enumerate(columns):
-                word = (reason_index * len(columns) + column) * _ISSUE_WORDS
-                if issues[word] == 0:
-                    continue
-                counts.append(
-                    IssueCount(
-                        reason=reason.value,
-                        outcome=reason.outcome.value,
-                        field=field,
-                        count=issues[word],
-                        wait_secs=issues[word + 1] / 1e9 if reason.waits else None,
-                    )
-                )
-        return counts
+        return DataLoaderMetricsSnapshot(
+            collector_id=self._collector_id,
+            elapsed_ns=max(0, time.perf_counter_ns() - self._started_ns),
+            is_complete=complete,
+            _fields=self._fields,
+            _counter_values=tuple(totals[name] for name in _COUNTER_NAMES),
+            _issue_values=issues,
+        )
 
     def summary(self, *, prefix: str = "") -> dict[str, float]:
         """
@@ -496,8 +719,7 @@ class DataLoaderMetrics:
         `prefix` is prepended to every key, for example `"dataloader/"` for
         Weights & Biases or `"dataloader."` for MLflow.
         """
-        totals, _ = self._totals()
-        return _summary_from_totals(totals, prefix)
+        return self.snapshot().summary(prefix=prefix)
 
     def issues(self) -> list[IssueCount]:
         """
@@ -506,8 +728,7 @@ class DataLoaderMetrics:
         An issue is anything the dataset recovered from without ending the run,
         such as a sample it skipped. Kinds that never happened are left out.
         """
-        _, issues = self._totals()
-        return self._issue_counts(issues)
+        return self.snapshot().issues()
 
     def close(self) -> None:
         """Release the shared-memory metrics store."""

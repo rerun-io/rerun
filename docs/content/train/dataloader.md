@@ -368,13 +368,29 @@ Use the standard PyTorch `DataLoader` and read the report from the dataset when 
 
 snippet: howto/dataloader_performance[metrics]
 
-`summary()` returns a flat dictionary containing the available cumulative metrics.
-It is an aggregate of completed worker measurements.
+`summary()` returns the available cumulative metrics as a flat dictionary:
+
+```python
+for batch in loader:
+    train_step(batch)
+print(dataset.metrics.summary())
+```
+
 The optional prefix makes the dictionary directly usable with experiment trackers:
 
 ```python
 mlflow.log_metrics(dataset.metrics.summary(prefix="dataloader."), step=epoch)
 wandb_run.log(dataset.metrics.summary(prefix="dataloader/"), step=epoch)
+```
+
+```python
+before = dataset.metrics.snapshot()
+for batch in loader:
+    train_step(batch)
+after = dataset.metrics.snapshot()
+
+if (measurement := after.delta(before)) is not None:
+    report = measurement.summary()
 ```
 
 The compact report answers:

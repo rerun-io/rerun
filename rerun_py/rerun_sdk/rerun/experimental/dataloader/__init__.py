@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from ._issues import DataLoaderError, IssueCount, TooManySkippedSamplesError
     from ._iterable_dataset import RerunIterableDataset
     from ._map_dataset import RerunMapDataset
-    from ._metrics import DataLoaderMetrics
+    from ._metrics import DataLoaderMetrics, DataLoaderMetricsSnapshot
     from ._pooled_batches import PackedBatch, PooledBatchCollator
     from ._yuv import Yuv420Collator, Yuv420Frame
     from .decoders import (
@@ -36,6 +36,7 @@ __all__ = [
     "ColumnDecoder",
     "DataLoaderError",
     "DataLoaderMetrics",
+    "DataLoaderMetricsSnapshot",
     "DataSource",
     "DecodeRequest",
     "Field",
@@ -76,6 +77,7 @@ _LAZY_SUBMODULES = {
     "IssueCount": "._issues",
     "NumericDecoder": ".decoders",
     "DataLoaderMetrics": "._metrics",
+    "DataLoaderMetricsSnapshot": "._metrics",
     "PooledBatchCollator": "._pooled_batches",
     "TooManySkippedSamplesError": "._issues",
     "PackedBatch": "._pooled_batches",

@@ -52,6 +52,8 @@ if TYPE_CHECKING:
 
 
 _DEFAULT_MAX_CONSECUTIVE_SKIPPED_SAMPLES = 1000
+_YIELDED_METRICS_BATCH_SIZE = 4096
+_YIELDED_METRICS_PUBLISH_INTERVAL_SECONDS = 1.0
 
 
 def _skip_incomplete(
@@ -114,6 +116,8 @@ def _skip_incomplete(
 
 def _count_yields(
     samples: Generator[DecodedSample, None, None],
+    *,
+    metrics: _WorkerMetricsPublisher | None = None,
 ) -> Generator[DecodedSample, None, None]:
     """
     Yield `samples` through, recording the yield count and downstream pull gaps on the current span.
@@ -122,12 +126,32 @@ def _count_yields(
     Closes `samples` on exit: a plain `for` loop does not delegate `close()` to
     the source the way `yield from` does, and the fetch executor's shutdown
     hangs off that close.
+
+    Parameters
+    ----------
+    samples
+        Source generator whose samples are yielded unchanged.
+    metrics
+        Worker metrics publisher that receives batched yield counts.
+
     """
     count = 1
+    pending_yielded = 0
+    last_metrics_publish = time.perf_counter()
     pull_gap_seconds_total = 0.0
     pull_gap_seconds_max = 0.0
     try:
         for sample in samples:
+            now = time.perf_counter()
+            pending_yielded += 1
+            if pending_yielded >= _YIELDED_METRICS_BATCH_SIZE or (
+                now - last_metrics_publish >= _YIELDED_METRICS_PUBLISH_INTERVAL_SECONDS
+            ):
+                if metrics is not None:
+                    metrics.record_samples_yielded(pending_yielded)
+                pending_yielded = 0
+                last_metrics_publish = now
+
             set_current_span_attributes({"rerun.dataloader.iter.num_samples_yielded": count})
             before_yield = time.perf_counter()
             try:
@@ -142,6 +166,8 @@ def _count_yields(
                 })
             count += 1
     finally:
+        if metrics is not None and pending_yielded > 0:
+            metrics.record_samples_yielded(pending_yielded)
         samples.close()
 
 
@@ -840,7 +866,7 @@ class RerunIterableDataset(torch.utils.data.IterableDataset[DecodedSample]):
                 max_consecutive_skipped_samples=self._max_consecutive_skipped_samples,
                 metrics=self._metrics_publisher,
             )
-            yield from _count_yields(samples)
+            yield from _count_yields(samples, metrics=self._metrics_publisher)
 
     def _worker_order(self, progress: _Progress) -> _WorkOrder:
         """Return the lazily materialized shard of `progress`'s epoch and worker, in fetch order."""

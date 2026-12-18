@@ -275,5 +275,5 @@ class RerunMapDataset(torch.utils.data.Dataset[DecodedSample]):
                     preparation_elapsed_ns=preparation_elapsed_ns,
                 )
             ]
-        self._metrics_publisher.flush()
+        self._metrics_publisher.record_samples_yielded(len(samples))
         return samples

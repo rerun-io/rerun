@@ -12,7 +12,16 @@ import numpy as np
 import pyarrow as pa
 import pytest
 import torch
-from rerun.experimental.dataloader import DataLoaderMetrics, NumericDecoder, _utils
+from rerun.experimental.dataloader import (
+    DataLoaderMetrics,
+    DataLoaderMetricsSnapshot,
+    IssueCount,
+    NumericDecoder,
+    _metrics,
+    _utils,
+)
+from rerun.experimental.dataloader._issues import Reason
+from rerun.experimental.dataloader._iterable_dataset import _count_yields
 from rerun.experimental.dataloader._metrics import (
     _record_video_frames,
     _worker_metrics_scope,
@@ -27,7 +36,9 @@ from rerun.experimental.dataloader._utils import (
 from rerun.experimental.dataloader.decoders import DecodeRequest, FieldBatch
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Generator, Iterator
+
+    from rerun.experimental.dataloader.decoders._base import DecodedSample
 
 
 class _MeasuredIterable(torch.utils.data.IterableDataset[int]):
@@ -67,6 +78,101 @@ def _publisher_for_worker(
 def test_metrics_reject_invalid_worker_limit() -> None:
     with pytest.raises(ValueError, match="max_workers"):
         DataLoaderMetrics(max_workers=0)
+
+
+def test_snapshot_delta_returns_interval_metrics(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = iter([100, 150, 250])
+    monkeypatch.setattr(_metrics.time, "perf_counter_ns", lambda: next(clock))
+    metrics = DataLoaderMetrics(max_workers=1, fields=["image"])
+    try:
+        before = metrics.snapshot()
+
+        publisher = metrics._worker_publisher()
+        publisher.record_samples_yielded(8)
+        publisher.record_fetch(
+            stall_ns=30,
+            samples_fetched=10,
+            direct_original_ranges=20,
+            direct_merged_ranges=2,
+            grpc_requests=3,
+            delivered_bytes=1_000,
+        )
+        publisher.record_skipped_samples(3)
+        publisher.record_video_frames(decoded=55, output=10)
+        publisher.record_decode(elapsed_ns=70)
+        publisher.record_issue(Reason.NO_VALUE, "image", wait_ns=0)
+        publisher.flush()
+
+        after = metrics.snapshot()
+        measurement = after.delta(before)
+
+        assert isinstance(measurement, DataLoaderMetricsSnapshot)
+        assert before.elapsed_ns == 50
+        assert after.elapsed_ns == 150
+        assert measurement.elapsed_ns == 100
+        assert measurement.elapsed_seconds == pytest.approx(100 / 1_000_000_000)
+        assert measurement.is_complete
+        assert measurement.samples_yielded == 8
+        assert measurement.samples_fetched == 10
+        assert measurement.samples_skipped == 3
+        assert measurement.fetch_direct_original_ranges == 20
+        assert measurement.fetch_direct_merged_ranges == 2
+        assert measurement.fetch_grpc_requests == 3
+        assert measurement.delivered_bytes == 1_000
+        assert measurement.fetch_stall_ns == 30
+        assert measurement.decode_elapsed_ns == 70
+        assert measurement.video_frames_decoded == 55
+        assert measurement.video_output_frames == 10
+        assert measurement.summary() == pytest.approx({
+            "fetch_wait_fraction": 0.3,
+            "decode_fraction": 0.7,
+            "fetch_requests_per_sample": 0.5,
+            "fetch_request_merge_factor": 10.0,
+            "decoded_frames_per_output_frame": 5.5,
+            "skipped_samples": 3.0,
+        })
+        assert measurement.issues() == [
+            IssueCount(reason="no_value", outcome="skipped", field="image", count=1, wait_secs=None)
+        ]
+    finally:
+        metrics.close()
+
+
+def test_snapshot_delta_returns_none_or_raises_for_unrelated_or_reversed_snapshots(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = iter([100, 200, 300, 400, 500])
+    monkeypatch.setattr(_metrics.time, "perf_counter_ns", lambda: next(clock))
+    first_metrics = DataLoaderMetrics(max_workers=1)
+    second_metrics = DataLoaderMetrics(max_workers=1)
+    try:
+        first = first_metrics.snapshot()
+        later = first_metrics.snapshot()
+        unrelated = second_metrics.snapshot()
+
+        assert later.delta(unrelated) is None
+        assert first.delta(later) is None
+        with pytest.raises(ValueError, match="different DataLoaderMetrics collectors"):
+            later.delta(unrelated, raise_on_error=True)
+        with pytest.raises(ValueError, match=r"newer.*older"):
+            first.delta(later, raise_on_error=True)
+    finally:
+        first_metrics.close()
+        second_metrics.close()
+
+
+def test_iterable_yields_are_included_in_snapshots() -> None:
+    metrics = DataLoaderMetrics(max_workers=1)
+    try:
+        samples = cast(
+            "Generator[DecodedSample, None, None]",
+            ({"value": torch.tensor(value)} for value in range(3)),
+        )
+
+        assert len(list(_count_yields(samples, metrics=metrics._worker_publisher()))) == 3
+        assert metrics.snapshot().samples_yielded == 3
+    finally:
+        metrics.close()
 
 
 def test_summary_derives_compact_pipeline_indicators() -> None:
@@ -169,6 +275,32 @@ def test_summary_aggregates_workers_and_restarted_generations(monkeypatch: pytes
         assert report["fetch_requests_per_sample"] == pytest.approx(4 / 9)
         assert report["fetch_request_merge_factor"] == pytest.approx(4.5)
         assert report["skipped_samples"] == pytest.approx(0.0)
+    finally:
+        metrics.close()
+
+
+def test_snapshot_marks_partial_worker_aggregate_incomplete(monkeypatch: pytest.MonkeyPatch) -> None:
+    metrics = DataLoaderMetrics(max_workers=1)
+    try:
+        worker = _publisher_for_worker(metrics, monkeypatch, 0)
+        worker.record_samples_yielded(10)
+        worker.close()
+        complete_snapshot = metrics.snapshot()
+
+        shm_buffer = metrics._shm.buf
+        assert shm_buffer is not None
+        buffer = shm_buffer.cast("Q")
+        worker_sequence = int(buffer[0])
+        buffer[0] = worker_sequence + 1
+        try:
+            incomplete_snapshot = metrics.snapshot()
+            assert not incomplete_snapshot.is_complete
+            assert incomplete_snapshot.delta(complete_snapshot) is None
+            with pytest.raises(ValueError, match="incomplete"):
+                incomplete_snapshot.delta(complete_snapshot, raise_on_error=True)
+        finally:
+            buffer[0] = worker_sequence
+            buffer.release()
     finally:
         metrics.close()
 
