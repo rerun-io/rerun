@@ -1,5 +1,4 @@
 use egui_kittest::kittest::Queryable as _;
-use re_chunk_index::sha256_to_hex;
 use re_integration_test::{InspectionHarness, ViewerHarnessExt as _};
 use re_log_encoding::RrdFingerprint;
 use re_sdk::RecordingStreamBuilder;
@@ -35,11 +34,7 @@ async fn viewer_catalog_uses_rrd_fingerprint_layers() {
         )
         .await
         .expect("failed to fingerprint RRD");
-        recordings.push((
-            path,
-            format!("{filename}-{}", sha256_to_hex(fingerprint.as_bytes())),
-            entity,
-        ));
+        recordings.push((path, format!("{filename}-{fingerprint}"), entity));
     }
     assert_ne!(recordings[0].1, recordings[1].1);
 

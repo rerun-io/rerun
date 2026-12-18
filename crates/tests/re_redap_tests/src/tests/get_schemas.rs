@@ -39,7 +39,7 @@ pub async fn get_schemas(service: impl RerunCloudService) {
     assert_eq!(manifest_ids.len(), 2, "expected two distinct layer schemas");
 
     // Duplicates are sent on the wire on purpose: the clean request type would drop them.
-    let unknown_id = SchemaId::from_sha256([0xab; 32]);
+    let unknown_id = SchemaId::from([0xab; 32]);
     let mut requested: Vec<SchemaId> = manifest_ids.iter().copied().collect();
     requested.push(unknown_id);
     requested.push(requested[0]);

@@ -9877,6 +9877,7 @@ dependencies = [
  "re_arrow_util",
  "re_byte_size",
  "re_chunk",
+ "re_hash",
  "re_log",
  "re_log_types",
  "re_sorbet",
@@ -9884,7 +9885,6 @@ dependencies = [
  "re_tracing",
  "re_types_core",
  "re_workspace_hack",
- "sha2 0.10.9",
  "thiserror 2.0.19",
  "tracing",
 ]
@@ -10492,6 +10492,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "re_hash"
+version = "0.48.0-alpha.1+dev"
+dependencies = [
+ "re_workspace_hack",
+ "sha2 0.10.9",
+ "thiserror 2.0.19",
+]
+
+[[package]]
 name = "re_hdf5"
 version = "0.48.0-alpha.1+dev"
 dependencies = [
@@ -10784,6 +10793,7 @@ dependencies = [
  "re_chunk",
  "re_chunk_index",
  "re_format",
+ "re_hash",
  "re_http",
  "re_log",
  "re_log_msg",
@@ -10796,7 +10806,6 @@ dependencies = [
  "re_tracing",
  "re_types_core",
  "re_workspace_hack",
- "sha2 0.10.9",
  "similar-asserts",
  "tempfile",
  "thiserror 2.0.19",
@@ -11753,6 +11762,7 @@ dependencies = [
  "quiver",
  "re_arrow_util",
  "re_byte_size",
+ "re_hash",
  "re_log",
  "re_log_types",
  "re_tracing",

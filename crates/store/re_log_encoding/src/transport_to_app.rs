@@ -118,7 +118,13 @@ impl ToTransport for RawRrdManifest {
 
         Ok(Self::Output {
             store_id: Some(self.store_id.clone().into()),
-            sorbet_schema_sha256: Some(self.sorbet_schema_sha256.sha256().to_vec().into()),
+            sorbet_schema_sha256: Some(
+                self.sorbet_schema_sha256
+                    .sha256()
+                    .as_bytes()
+                    .to_vec()
+                    .into(),
+            ),
             sorbet_schema: Some(sorbet_schema),
             data: Some(data),
         })

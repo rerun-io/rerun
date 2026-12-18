@@ -84,7 +84,7 @@ mod tests {
     use super::*;
 
     fn schema_id(byte: u8) -> SchemaId {
-        SchemaId::from_sha256([byte; 32])
+        SchemaId::from([byte; 32])
     }
 
     fn schema(name: &str) -> Arc<ArrowSchema> {

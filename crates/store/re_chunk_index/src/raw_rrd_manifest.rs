@@ -11,6 +11,7 @@ use arrow::{
 use itertools::Itertools as _;
 use re_chunk::external::nohash_hasher::IntMap;
 use re_chunk::{ArchetypeName, ChunkError, ChunkId, ComponentIdentifier, ComponentType, Timeline};
+use re_hash::Sha256;
 use re_log_types::{AbsoluteTimeRange, EntityPath, StoreId, TimeType, TimelineName};
 use re_sorbet::SchemaId;
 use re_types_core::reflection::ComponentDescriptorExt as _;
@@ -204,24 +205,13 @@ pub type RrdManifestTemporalMap = IntMap<
 ///
 /// [RRD manifest's payload]: `RawRrdManifest::data`
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct RrdManifestSha256(pub [u8; 32]);
+pub struct RrdManifestSha256(pub Sha256);
 
 impl std::fmt::Display for RrdManifestSha256 {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "RrdManifest#{}", sha256_to_hex(&self.0))
+        let Self(sha256) = self;
+        write!(f, "RrdManifest#{sha256}")
     }
-}
-
-/// Format a SHA256 hash as a lowercase hex string.
-pub fn sha256_to_hex(sha256: &[u8; 32]) -> String {
-    use std::fmt::Write as _;
-
-    sha256
-        .iter()
-        .fold(String::with_capacity(2 * sha256.len()), |mut hex, byte| {
-            write!(hex, "{byte:02x}").ok();
-            hex
-        })
 }
 
 impl RawRrdManifest {
@@ -484,15 +474,7 @@ impl RawRrdManifest {
             data_ipc
         };
 
-        use sha2::Digest as _;
-        let mut hash = [0u8; 32];
-        let mut hasher = sha2::Sha256::new();
-        hasher.update(&data_ipc);
-        hasher.finalize_into(sha2::digest::generic_array::GenericArray::from_mut_slice(
-            &mut hash,
-        ));
-
-        Ok(RrdManifestSha256(hash))
+        Ok(RrdManifestSha256(Sha256::digest(&data_ipc)))
     }
 
     /// Computes a map-based representation of the static data in this RRD manifest.
@@ -935,15 +917,7 @@ impl RawRrdManifest {
             schema_ipc
         };
 
-        use sha2::Digest as _;
-        let mut hash = [0u8; 32];
-        let mut hasher = sha2::Sha256::new();
-        hasher.update(&partition_schema_ipc);
-        hasher.finalize_into(sha2::digest::generic_array::GenericArray::from_mut_slice(
-            &mut hash,
-        ));
-
-        Ok(SchemaId::from_sha256(hash))
+        Ok(SchemaId::from_sha256(Sha256::digest(&partition_schema_ipc)))
     }
 
     /// Computes the appropriate column name for the provided parts.

@@ -81,7 +81,6 @@ impl InternalCatalog {
 /// Derived from the RRD fingerprint, so re-opening the same file addresses the existing object.
 #[cfg(target_arch = "wasm32")]
 fn object_key(fingerprint: re_log_encoding::RrdFingerprint) -> anyhow::Result<ObjectKey> {
-    let fingerprint = re_chunk_index::sha256_to_hex(fingerprint.as_bytes());
     Ok(ObjectKey::try_new(format!(
         "uploads/{fingerprint}/recording.rrd"
     ))?)

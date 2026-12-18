@@ -137,7 +137,7 @@ mod tests {
     #[tokio::test]
     async fn get_schemas_serves_cached_ids_without_the_server() {
         let client = client_without_server();
-        let schema_id = SchemaId::from_sha256([1; 32]);
+        let schema_id = SchemaId::from([1; 32]);
         let schema = Arc::new(ArrowSchema::new_with_metadata(
             vec![arrow::datatypes::Field::new(
                 "a",
@@ -166,10 +166,7 @@ mod tests {
         client.schema_cache.set_get_schemas_unimplemented();
 
         let err = client
-            .get_schemas(
-                EntryId::new(),
-                &BTreeSet::from([SchemaId::from_sha256([1; 32])]),
-            )
+            .get_schemas(EntryId::new(), &BTreeSet::from([SchemaId::from([1; 32])]))
             .await
             .unwrap_err();
 

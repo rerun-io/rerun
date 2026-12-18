@@ -843,10 +843,7 @@ async fn register_file(
         .file_name()
         .unwrap_or(path.as_os_str())
         .to_string_lossy();
-    let layer = LayerName::try_new(format!(
-        "{filename}-{}",
-        re_chunk_index::sha256_to_hex(fingerprint.as_bytes())
-    ))?;
+    let layer = LayerName::try_new(format!("{filename}-{fingerprint}"))?;
 
     let file_url = catalog
         .stage_file(

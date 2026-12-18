@@ -194,14 +194,14 @@ impl TryFrom<crate::common::v1alpha1::SchemaId> for re_sorbet::SchemaId {
                 format!("expected 32 bytes, got {}", sha256.len())
             )
         })?;
-        Ok(Self::from_sha256(sha256))
+        Ok(Self::from(sha256))
     }
 }
 
 impl From<re_sorbet::SchemaId> for crate::common::v1alpha1::SchemaId {
     fn from(value: re_sorbet::SchemaId) -> Self {
         Self {
-            sha256: Some(value.sha256().to_vec().into()),
+            sha256: Some(value.sha256().as_bytes().to_vec().into()),
         }
     }
 }

@@ -43,7 +43,7 @@ async fn get_schemas_splits_ids_over_the_request_limit() {
     let unknown = (0..GetSchemasRequest::MAX_SCHEMA_IDS as u32).map(|index| {
         let mut sha256 = [0xff; 32];
         sha256[..4].copy_from_slice(&index.to_le_bytes());
-        SchemaId::from_sha256(sha256)
+        SchemaId::from(sha256)
     });
     let requested: BTreeSet<SchemaId> =
         std::iter::chain(registered.iter().copied(), unknown).collect();

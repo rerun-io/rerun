@@ -4052,7 +4052,7 @@ mod tests {
         let last_updated_at = vec![2];
         let num_chunks = vec![1];
         let size_bytes = vec![2];
-        let schema_sha256 = vec![SchemaId::from_sha256([1; 32])];
+        let schema_sha256 = vec![SchemaId::from([1; 32])];
         let registration_status = vec![LayerRegistrationStatus::Done];
 
         let batch = ScanDatasetManifestDataframe::new(

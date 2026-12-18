@@ -1,3 +1,5 @@
+use re_hash::Sha256;
+
 /// Identifies an Arrow schema by the SHA-256 of its canonical form.
 ///
 /// The canonical form has its fields sorted, its top-level metadata dropped, and is encoded as
@@ -31,25 +33,25 @@ static_assertions::assert_not_impl_any!(SchemaId: nohash_hasher::IsEnabled);
 
 impl SchemaId {
     /// Length of a SHA-256 digest.
-    pub const NUM_BYTES: usize = 32;
+    pub const NUM_BYTES: usize = Sha256::NUM_BYTES;
 
     /// Wraps a digest computed elsewhere, e.g. read back from storage or the wire.
     #[inline]
-    pub fn from_sha256(sha256: [u8; Self::NUM_BYTES]) -> Self {
-        Self(sha256)
+    pub fn from_sha256(sha256: Sha256) -> Self {
+        Self(*sha256.as_bytes())
     }
 
-    /// The raw 32-byte digest.
+    /// The digest of the canonical form.
     #[inline]
-    pub fn sha256(&self) -> &[u8; Self::NUM_BYTES] {
-        &self.0
+    pub fn sha256(&self) -> Sha256 {
+        Sha256::from_bytes(self.0)
     }
 }
 
 impl From<[u8; Self::NUM_BYTES]> for SchemaId {
     #[inline]
-    fn from(sha256: [u8; Self::NUM_BYTES]) -> Self {
-        Self(sha256)
+    fn from(bytes: [u8; Self::NUM_BYTES]) -> Self {
+        Self(bytes)
     }
 }
 
@@ -65,7 +67,7 @@ quiver::newtype_data_type!(SchemaId, quiver::FixedSizeBinary<32>, primitive);
 
 impl std::fmt::Display for SchemaId {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        self.0.iter().try_for_each(|byte| write!(f, "{byte:02x}"))
+        self.sha256().fmt(f)
     }
 }
 

@@ -52,6 +52,7 @@ re_byte_size.workspace = true
 re_chunk.workspace = true
 re_chunk_index.workspace = true
 re_format.workspace = true
+re_hash.workspace = true
 re_http = { workspace = true, optional = true }
 re_log_msg.workspace = true
 re_log_types.workspace = true
@@ -74,7 +75,6 @@ jiff.workspace = true
 lz4_flex = { workspace = true }
 parking_lot.workspace = true
 quiver.workspace = true
-sha2.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 url.workspace = true
