@@ -1,5 +1,10 @@
 //! Client for the Rerun Relay server (`re_relay_server`).
 
+#[cfg(not(target_arch = "wasm32"))]
+mod connection;
+#[cfg(not(target_arch = "wasm32"))]
+pub use connection::{ConnectionError, viewer_channel};
+
 pub mod read;
 pub use read::stream;
 
@@ -8,9 +13,6 @@ pub mod write;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use write::Client;
-
-#[cfg(not(target_arch = "wasm32"))]
-pub mod write_table;
 
 // TODO(RR-6696): use `MessageRelayServiceClient` once servers older than 0.47 are unsupported.
 /// The gRPC client of the Rerun Relay.
@@ -89,8 +91,8 @@ impl std::error::Error for TonicStatusError {
 pub enum StreamError {
     /// Native connection error
     #[cfg(not(target_arch = "wasm32"))]
-    #[error("connection failed: {0}")]
-    Transport(#[from] tonic::transport::Error),
+    #[error(transparent)]
+    Transport(#[from] ConnectionError),
 
     #[error(transparent)]
     TonicStatus(#[from] TonicStatusError),

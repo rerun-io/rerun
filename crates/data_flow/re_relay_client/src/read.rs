@@ -31,20 +31,12 @@ async fn stream_async(
     tx: &re_log_channel::LogSender,
 ) -> Result<(), StreamError> {
     let mut client = {
-        let url = uri.origin.as_url();
-
         let tonic_client = cfg_select! {
             target_arch = "wasm32" => tonic_web_wasm_client::Client::new_with_options(
-                url,
+                uri.origin.as_url(),
                 tonic_web_wasm_client::options::FetchOptions::new(),
             ),
-            _ => {{
-                re_tls::install_default_crypto_provider();
-                tonic::transport::Endpoint::new(url)?
-                    .http2_adaptive_window(true) // Optimize for throughput
-                    .connect()
-                    .await?
-            }}
+            _ => crate::connection::relay_channel(&uri.origin).await?,
         };
 
         crate::RelayServiceClient::new(tonic_client)

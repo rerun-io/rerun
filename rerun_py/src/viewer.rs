@@ -8,7 +8,6 @@ use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 use re_log_types::TableId;
 use re_protos::viewer_control::v1alpha1::viewer_control_service_client::ViewerControlServiceClient;
-use re_relay_client::write_table::channel;
 
 use crate::catalog::to_py_err;
 use crate::utils::wait_for_future;
@@ -36,7 +35,7 @@ impl PyViewerClientInternal {
     fn new(py: Python<'_>, addr: &str) -> PyResult<Self> {
         let origin = addr.parse::<re_uri::Origin>().map_err(to_py_err)?;
 
-        let conn = ViewerConnectionHandle::new(py, origin.clone())?;
+        let conn = ViewerConnectionHandle::new(py, &origin)?;
 
         Ok(Self { conn })
     }
@@ -73,8 +72,9 @@ pub struct ViewerConnectionHandle {
 }
 
 impl ViewerConnectionHandle {
-    pub fn new(py: Python<'_>, origin: re_uri::Origin) -> PyResult<Self> {
-        let channel = wait_for_future(py, channel(origin.clone())).map_err(to_py_err)?;
+    pub fn new(py: Python<'_>, origin: &re_uri::Origin) -> PyResult<Self> {
+        let channel =
+            wait_for_future(py, re_relay_client::viewer_channel(origin)).map_err(to_py_err)?;
 
         let client = re_relay_client::RelayServiceClient::new(channel.clone())
             .max_decoding_message_size(re_relay_client::MAX_DECODING_MESSAGE_SIZE);

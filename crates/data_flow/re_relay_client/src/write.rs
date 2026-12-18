@@ -398,7 +398,8 @@ async fn relay_client(
                     if last_connect_failure_log_time
                         .is_none_or(|last_log_time| log_interval < last_log_time.elapsed())
                     {
-                        re_log::debug!(?uri, "Failed to connect: {err}, retrying…");
+                        let err = crate::ConnectionError::relay(&uri.origin, &err);
+                        re_log::debug!("Retrying connection: {err}");
                         last_connect_failure_log_time = Some(Instant::now());
                     }
 

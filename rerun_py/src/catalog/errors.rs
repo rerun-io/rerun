@@ -72,7 +72,7 @@ enum ExternalError {
     TonicStatusError(Box<TonicStatusError>),
 
     #[error("{0}")]
-    TonicTransportError(Box<tonic::transport::Error>),
+    RelayConnectionError(Box<re_relay_client::ConnectionError>),
 
     #[error("{0}")]
     UriError(#[from] re_uri::Error),
@@ -147,7 +147,7 @@ impl_from_boxed!(re_chunk::ChunkError, ChunkError);
 impl_from_boxed!(re_chunk_store::ChunkStoreError, ChunkStoreError);
 impl_from_boxed!(re_redap_client::ApiError, ApiError);
 impl_from_boxed!(re_catalog_client::StagingError, StagingError);
-impl_from_boxed!(tonic::transport::Error, TonicTransportError);
+impl_from_boxed!(re_relay_client::ConnectionError, RelayConnectionError);
 impl_from_boxed!(re_redap_client::TonicStatusError, TonicStatusError);
 
 impl From<tonic::Status> for ExternalError {
@@ -204,7 +204,9 @@ impl From<ExternalError> for PyErr {
                 }
             }
 
-            ExternalError::TonicTransportError(err) => PyConnectionError::new_err(err.to_string()),
+            ExternalError::RelayConnectionError(err) => {
+                PyConnectionError::new_err(re_error::format_ref(err.as_ref()))
+            }
 
             ExternalError::UriError(err) => PyValueError::new_err(format!("Invalid URI: {err}")),
 

@@ -47,6 +47,26 @@ def test_viewer_client_wildcard_import() -> None:
     assert namespace["ViewerClient"] is Viewer
 
 
+@pytest.mark.parametrize("scheme", ["rerun+http", "rerun"])
+def test_connect_error_reports_cause_and_origin(scheme: str) -> None:
+    # No server can listen on port zero. The OS determines the specific connection error.
+    url = f"{scheme}://secret-user:secret-password@127.0.0.1:0/relay?token=secret-token#secret-fragment"
+    with pytest.raises(ConnectionError) as exc:
+        Viewer.connect(url)
+
+    message = str(exc.value)
+    summary, cause, endpoint = message.split("\n- ")
+    assert summary.startswith("Failed to connect to the Rerun Viewer.")
+    assert cause.strip() not in ("", "transport error")
+    assert endpoint == f"Endpoint: {scheme}://127.0.0.1:0"
+    assert "secret" not in message
+
+
+def test_connect_invalid_url() -> None:
+    with pytest.raises(ValueError, match="Invalid URI"):
+        Viewer.connect("invalid://example.com/relay")
+
+
 def _controlling_viewer(
     monkeypatch: pytest.MonkeyPatch,
     responses: dict[str, Any],
